@@ -1506,18 +1506,6 @@
     "issue": 47
   },
   {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:No, keep it",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:Yes, delete it",
-    "issue": 47
-  },
-  {
     "screen": "Reset",
     "rule": "touch-action",
     "target": "button:Save and sign in",
