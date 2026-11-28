@@ -247,7 +247,7 @@ describe('Publish catalog on Products', () => {
   test('a /first-run held past FIRST_RUN_WAIT_MS does not stop the tap', async () => {
     const server = startServer()
     const held = deferred()
-    server.firstRun = () => held.reply as unknown as Response
+    server.firstRun = () => held.reply
     renderProducts()
     await readinessSettled(server)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -285,8 +285,8 @@ describe('Publish catalog on Products', () => {
     await readinessSettled(server)
     const readinessHeld = deferred()
     const publishHeld = deferred()
-    server.readiness = () => readinessHeld.reply as unknown as Response
-    server.publish = () => publishHeld.reply as unknown as Response
+    server.readiness = () => readinessHeld.reply
+    server.publish = () => publishHeld.reply
 
     tapOnce()
 
@@ -353,7 +353,7 @@ describe('Publish catalog on Products', () => {
     renderProducts()
     await readinessSettled(server)
     const publishHeld = deferred()
-    server.publish = () => publishHeld.reply as unknown as Response
+    server.publish = () => publishHeld.reply
 
     await act(async () => {
       fireEvent.click(button())
@@ -397,7 +397,7 @@ describe('Publish catalog on Products', () => {
     renderProducts()
     await readinessSettled(server)
     const held = deferred()
-    server.readiness = () => held.reply as unknown as Response
+    server.readiness = () => held.reply
 
     tapOnce()
     await screen.findByRole('button', { name: 'Publishing…' })
@@ -415,7 +415,7 @@ describe('Publish catalog on Products', () => {
     renderProducts()
     await readinessSettled(server)
     const held = deferred()
-    server.readiness = () => held.reply as unknown as Response
+    server.readiness = () => held.reply
 
     tapOnce()
     await screen.findByRole('button', { name: 'Publishing…' })
@@ -439,7 +439,7 @@ describe('Publish catalog on Products', () => {
     expect(button().hasAttribute('disabled')).toBe(false)
 
     const held = deferred()
-    server.readiness = () => held.reply as unknown as Response
+    server.readiness = () => held.reply
     tapOnce()
     expect(screen.getByRole('button', { name: 'Publishing…' }).hasAttribute('disabled')).toBe(false)
     expectNoSecrets()
