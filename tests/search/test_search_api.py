@@ -336,3 +336,169 @@ def test_the_other_business_lookalikes_are_never_returned(
     assert [h["id"] for h in _search(client, "lavanda")["products"]] == [own_product]
     assert [h["id"] for h in _search(other_client, "fran")["customers"]] == [other_customer]
     assert [h["id"] for h in _search(other_client, "lavanda")["products"]] == [other_product]
+
+
+# -- the Sales group ---------------------------------------------------------------------
+
+
+def _sale(
+    client: TestClient,
+    product_id: int,
+    customer_id: int | None = None,
+    on: str | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "payment": {"kind": "paid", "payment_method_id": 1},
+        "lines": [{"product_id": product_id, "quantity": "1"}],
+        **extra,
+    }
+    if customer_id is not None:
+        body["customer_id"] = customer_id
+    if on is not None:
+        body["date"] = on
+    response = client.post("/sales", json=body)
+    assert response.status_code == 201, response.text
+    sale: dict[str, Any] = response.json()
+    return sale
+
+
+def _sale_numbers(client: TestClient, q: str) -> list[int]:
+    return [hit["number"] for hit in _search(client, q)["sales"]]
+
+
+def test_a_sale_is_found_by_its_number_and_by_its_customer_name(client: TestClient) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    _sale(client, product_id, _customer(client, "Pedro Gómez"))
+    customer_id = _customer(client, "María Ángeles")
+    # The bare digit 2 would be a short query: '#2' is not.
+    sale = _sale(client, product_id, customer_id, "2026-03-05")
+
+    for q in (f"#{sale['number']}", "maria", "ANGEL"):
+        assert _search(client, q)["sales"] == [
+            {
+                "id": sale["id"],
+                "number": sale["number"],
+                "date": "2026-03-05",
+                "customer": {"id": customer_id, "name": "María Ángeles"},
+                "total": 1_000,
+            }
+        ]
+
+
+def test_a_number_finds_that_sale_and_never_one_that_only_contains_it(client: TestClient) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    sales = [_sale(client, product_id) for _ in range(112)]
+
+    assert _sale_numbers(client, "12") == [12]
+    assert _sale_numbers(client, "#112") == [112]
+    assert _search(client, "12")["sales"][0]["id"] == sales[11]["id"]
+
+
+def test_a_number_never_finds_a_sale_because_its_customer_s_phone_contains_it(
+    client: TestClient,
+) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    customer_id = _customer(client, "Fran Araujo", "11 2312-6789")
+    _sale(client, product_id, customer_id)
+    assert [h["id"] for h in _search(client, "12")["customers"]] == [customer_id]
+
+    assert _search(client, "12")["sales"] == []
+
+
+def test_a_sale_with_no_customer_is_found_by_its_number_only(client: TestClient) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    _customer(client, "Fran Araujo")
+    sale = _sale(client, product_id, None, note="Fran Araujo")
+
+    [hit] = _search(client, f"#{sale['number']}")["sales"]
+
+    assert hit["customer"] is None
+    assert _search(client, "fran")["sales"] == []
+    assert _search(client, "araujo")["sales"] == []
+
+
+def test_sales_inserted_out_of_order_come_back_by_date_then_number_descending(
+    client: TestClient,
+) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    customer_id = _customer(client, "Fran Araujo")
+    middle = _sale(client, product_id, customer_id, "2026-02-01")
+    oldest = _sale(client, product_id, customer_id, "2026-01-01")
+    same_day_later_number = _sale(client, product_id, customer_id, "2026-02-01")
+    newest = _sale(client, product_id, customer_id, "2026-03-01")
+
+    ids = [h["id"] for h in _search(client, "fran")["sales"]]
+
+    assert ids == [newest["id"], same_day_later_number["id"], middle["id"], oldest["id"]]
+
+
+def test_the_sales_group_holds_at_most_five_of_the_newest(client: TestClient) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    customer_id = _customer(client, "Fran Araujo")
+    sales = [_sale(client, product_id, customer_id) for _ in range(7)]
+
+    found = _search(client, "fran")["sales"]
+
+    assert [h["id"] for h in found] == [s["id"] for s in reversed(sales)][:5]
+
+
+def test_the_newest_sale_of_the_501st_matching_customer_comes_first(client: TestClient) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    customers = [_customer(client, f"Cliente {n:03d}") for n in range(501)]
+    for customer_id in customers[:5]:
+        _sale(client, product_id, customer_id, "2026-01-01")
+    newest = _sale(client, product_id, customers[500], "2026-03-01")
+
+    found = _search(client, "cliente")["sales"]
+
+    assert found[0]["id"] == newest["id"]
+    assert found[0]["customer"] == {"id": customers[500], "name": "Cliente 500"}
+    assert len(found) == 5
+
+
+def test_the_total_is_the_one_the_sales_list_gives_at_both_scales(
+    client: TestClient, money_scale: int
+) -> None:
+    extra: dict[str, Any] = {"shipping_charged": 500}
+    if money_scale == 2:
+        saved = client.put("/api/money-format", json={"symbol": "$", "decimals": 2})
+        assert saved.status_code == 200, saved.text
+        extra = {"shipping_charged": 2.5}
+    product_id = _product(client, "Rosa", 1_000)
+    customer_id = _customer(client, "Fran Araujo")
+    sale = _sale(client, product_id, customer_id, **extra)
+
+    [hit] = _search(client, "fran")["sales"]
+
+    listed = next(s for s in client.get("/sales").json() if s["id"] == sale["id"])
+    assert hit["total"] == listed["total"] == sale["total"]
+    assert hit["total"] == (1_002.5 if money_scale == 2 else 1_500)
+
+
+def test_a_ten_digit_query_gives_no_sales_and_no_error(client: TestClient) -> None:
+    product_id = _product(client, "Rosa", 1_000)
+    customer_id = _customer(client, "1234567890")
+    _sale(client, product_id, customer_id)
+
+    assert _search(client, "1234567890")["sales"] == []
+    assert _search(client, "#1234567890")["sales"] == []
+    assert [h["id"] for h in _search(client, "1234567890")["customers"]] == [customer_id]
+
+
+def test_the_other_business_sales_are_never_returned(
+    client: TestClient, other_client: TestClient
+) -> None:
+    own_product = _product(client, "Rosa", 1_000)
+    other_product = _product(other_client, "Rosa", 1_000)
+    other_customer = _customer(other_client, "Fran Araujo")
+    owing = {"payment": {"kind": "owing"}}
+    other_sale = _sale(other_client, other_product, other_customer, **owing)
+    assert _search(client, "fran")["sales"] == []
+    assert _search(client, f"#{other_sale['number']}")["sales"] == []
+
+    own_sale = _sale(client, own_product, _customer(client, "Fran Araujo"), **owing)
+
+    assert other_sale["number"] == own_sale["number"]
+    assert [h["id"] for h in _search(client, "fran")["sales"]] == [own_sale["id"]]
+    assert [h["id"] for h in _search(client, f"#{own_sale['number']}")["sales"]] == [own_sale["id"]]
