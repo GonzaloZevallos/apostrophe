@@ -492,7 +492,7 @@ def test_the_other_business_sales_are_never_returned(
     own_product = _product(client, "Rosa", 1_000)
     other_product = _product(other_client, "Rosa", 1_000)
     other_customer = _customer(other_client, "Fran Araujo")
-    owing = {"payment": {"kind": "owing"}}
+    owing: dict[str, Any] = {"payment": {"kind": "owing"}}
     other_sale = _sale(other_client, other_product, other_customer, **owing)
     assert _search(client, "fran")["sales"] == []
     assert _search(client, f"#{other_sale['number']}")["sales"] == []
