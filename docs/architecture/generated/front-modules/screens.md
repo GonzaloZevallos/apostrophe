@@ -207,6 +207,7 @@ subgraph src["src"]
     src_screens_priceDeleteNotice_ts["priceDeleteNotice.ts"]
     src_screens_stockEntryChoice_ts["stockEntryChoice.ts"]
     src_screens_telegramPreview_ts["telegramPreview.ts"]
+    src_screens_usePublishCatalog_ts["usePublishCatalog.ts"]
   end
 end
 src_screens_AnalisisTablas_tsx-->src_screens_analisis_CostLines_tsx
@@ -239,6 +240,7 @@ src_screens_Gastos_tsx-->src_screens_expenses_ExpenseEditSheet_tsx
 src_screens_Gastos_tsx-->src_screens_expenses_ExpensesTitleRow_tsx
 src_screens_Gastos_tsx-->src_screens_expenses_MonthBody_tsx
 src_screens_Inicio_tsx-->src_screens_inicio_InicioPanel_tsx
+src_screens_PinPublish_tsx-->src_screens_usePublishCatalog_ts
 src_screens_StockEntryForm_tsx-->src_screens_Variedades_tsx
 src_screens_StockEntryForm_tsx-->src_screens_stockEntryChoice_ts
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsBody_tsx
