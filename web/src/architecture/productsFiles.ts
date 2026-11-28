@@ -28,6 +28,7 @@ export const PRODUCTS_FILES = [
   'src/screens/varieties/StockActions.tsx',
   'src/screens/varieties/ProductsSummary.tsx',
   'src/screens/varieties/ProductsEmpty.tsx',
+  'src/screens/varieties/PublishCatalog.tsx',
 ]
 
 const TYPE_ONLY = /^import\s+type\b/

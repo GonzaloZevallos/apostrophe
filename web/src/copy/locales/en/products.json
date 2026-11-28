@@ -3,5 +3,14 @@
     "catalog": "Catalog",
     "stock": "Stock",
     "label": "Products view"
+  },
+  "publish": {
+    "button": "Publish catalog",
+    "pending": "Publishing…",
+    "notReady": {
+      "noBot": "No bot is set up for the catalog. Add it in Integrations.",
+      "noChannel": "The catalog channel is not set up. Add it in Integrations."
+    },
+    "nothingToOffer": "Add a product with a price and its stock"
   }
 }
