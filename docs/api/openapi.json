@@ -1854,6 +1854,17 @@
             "title": "Name",
             "type": "string"
           },
+          "share": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
           "total": {
             "anyOf": [
               {
@@ -1869,7 +1880,8 @@
         "required": [
           "category_id",
           "name",
-          "total"
+          "total",
+          "share"
         ],
         "title": "ExpenseCategoryTotalOut",
         "type": "object"
