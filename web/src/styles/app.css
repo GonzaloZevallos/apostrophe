@@ -4495,25 +4495,36 @@ a.ajustes-tema__opcion {
   box-shadow: none;
 }
 
+/* A section of a variety's page is a card (ProductoDetalle.dc.html): the surface token, a 16 px
+ * radius and 14 px of padding. There is no shadow token, so the card has none. The page body
+ * puts --espacio-xl between its children; two consecutive cards sit --espacio-md apart. */
 .seccion-variedad {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-sm);
-  padding-top: var(--espacio-xl);
+  padding: 14px;
+  background: var(--superficie);
+  border-radius: var(--radio-campo);
+}
+
+.seccion-variedad + .seccion-variedad {
+  margin-block-start: calc(var(--espacio-md) - var(--espacio-xl));
 }
 
 .seccion-variedad__cabecera {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--espacio-md);
+  min-block-size: var(--alto-tocable);
   font-size: 14px;
 }
 
 .seccion-variedad__titulo {
+  min-inline-size: 0;
   margin: 0;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--tinta2);
 }
 
@@ -4537,15 +4548,13 @@ a.ajustes-tema__opcion {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--espacio-md);
   margin: 0;
-  padding: var(--espacio-lg);
-  background: var(--superficie);
-  border-radius: var(--radio-panel);
 }
 
 .seccion-variedad__dato {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-inline-size: 0;
 }
 
 .seccion-variedad__dato dt {
@@ -4596,6 +4605,71 @@ a.ajustes-tema__opcion {
 
 .seccion-variedad__cabecera a {
   color: var(--acento);
+}
+
+/* The controls of a variety's page: the sections' buttons and the switch, and the removal
+ * group's, tap without a double-tap zoom and select no text. Each keeps its 44 x 44 target. */
+.seccion-variedad .boton,
+.seccion-variedad .boton-icono,
+.seccion-variedad .boton--enlace,
+.seccion-variedad .interruptor,
+.variedad-retiro .boton {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.seccion-variedad .boton--enlace,
+.variedad-retiro .boton {
+  min-block-size: var(--alto-tocable);
+  min-inline-size: var(--alto-tocable);
+}
+
+/* The delete of a price row is a quiet neutral icon in the row's own muted ink, on the card. */
+.seccion-variedad .historial-fila .boton-icono {
+  background: none;
+  color: var(--tinta2);
+  margin-inline-start: auto;
+}
+
+/* The rows of Precios and Stock y entradas: a --linea divider between rows, none under the
+ * last, and a row that is too narrow for its 44 x 44 control wraps it under the text. */
+.seccion-variedad .historial-fila,
+.seccion-variedad .fila-entrada {
+  flex-wrap: wrap;
+  padding-block: var(--espacio-md);
+}
+
+.seccion-variedad .historial-fila:last-child {
+  border-bottom: 0;
+}
+
+.seccion-variedad .historial-fila__fecha,
+.seccion-variedad .fila-entrada__texto,
+.seccion-variedad .fila-entrada__enlace {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.seccion-variedad .fila-entrada__enlace {
+  flex-wrap: wrap;
+  touch-action: manipulation;
+}
+
+.seccion-variedad .historial-fila__precio,
+.seccion-variedad .fila-entrada__costo {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.seccion-variedad .seccion-variedad__fila {
+  flex-wrap: wrap;
+  min-block-size: var(--alto-tocable);
+}
+
+.seccion-variedad .seccion-variedad__valor {
+  flex: 1 1 auto;
+  min-inline-size: 0;
 }
 
 /* Variedades (Variedades.dc.html, VariedadesCompu.dc.html): the list's header, its actions
