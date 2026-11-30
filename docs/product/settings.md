@@ -96,7 +96,7 @@ El componente `SettingsNav` (`web/src/screens/settings/SettingsNav.tsx`) dibuja 
 5. **Una sola fuente.** Ningún texto, ícono ni dirección de la lista se declara fuera de `settingsRows.ts`; ningún valor hex en el componente ni en su CSS; ninguna dirección del front nueva o cambiada.
 6. **Conectada solo en el celular.** `SettingsHome` la conecta; la Settings de computadora no cambia.
 
-Métrica: la cumplen los tests de Testing Library de los criterios 1 a 3: orden de títulos y tira, conteos de filas por contexto, nombres y destinos de los shortcuts, `enteredFrom: 'settings'` en cada link y grupo vacío sin título. Los cubren `SettingsHomeList.test.tsx` y `settingsRows.test.ts`. La medida del job para quien vende (llegar a la pantalla correcta sin buscar) la toman `SettingsHome.test.tsx` y `tapBudget.spec.ts`.
+Métrica: la cumplen los tests de Testing Library de los criterios 1 a 3: orden de títulos y tira, conteos de filas por contexto, nombres y destinos de los shortcuts, `enteredFrom: 'settings'` en cada link y grupo vacío sin título. Los cubren `SettingsHomeList.test.tsx` (que prueba `SettingsNav`), `SettingsNav.test.tsx` y `settingsRows.test.ts`. La medida del job para quien vende (llegar a la pantalla correcta sin buscar) la toman `SettingsHome.test.tsx` y `tapBudget.spec.ts`.
 
 ## Comportamiento
 
@@ -110,11 +110,9 @@ Solo por debajo de 900 px. `SettingsHome` (`web/src/screens/settings/SettingsHom
 4. los tres atajos;
 5. los cinco grupos en el orden de `SETTINGS_GROUPS`, cada uno con su encabezado y sus filas visibles.
 
-Mientras la búsqueda está abierta y el campo tiene texto, la tarjeta, los atajos y los grupos se ocultan, y en su lugar van la línea de encabezado de la búsqueda y los resultados. `SettingsHome` le pasa a `SettingsSearch` los grupos a la vista (`shownRowsByGroup(ctx)`), si las dos lecturas ya respondieron o fallaron, y la tarjeta con la lista como contenido normal.
+Mientras la búsqueda está abierta y el campo tiene texto, la tarjeta, los atajos y los grupos se ocultan, y en su lugar van la línea de encabezado de la búsqueda y los resultados. `SettingsHome` le pasa a `SettingsSearch` los grupos a la vista (`shownRowsByGroup(ctx)`), si las dos lecturas ya respondieron o fallaron (`settled`), y `SettingsNav` (la tarjeta, los atajos y los grupos) como contenido normal.
 
-La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsNav` como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo. El contenido queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente.
-
-La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsHomeList` y a la búsqueda como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo, ni en los grupos ni en los resultados. El contenido (`ContentArea`) queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente.
+La pantalla hace, mediante `useSettingsRowContext`, las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa como contexto a `SettingsNav` y a la búsqueda: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo, ni en los grupos ni en los resultados. El contenido (`ContentArea`) queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente, y la búsqueda se da por resuelta cuando ninguna lo está.
 
 Los estilos de la pantalla viven en `styles/app.css` con sus propias raíces de clases: `ajustes-inicio__*` para el marco, el título y las filas, `ajustes-inicio-busqueda__*` para la búsqueda y `ajustes-inicio-tarjeta__*` para la tarjeta. Usan solo tokens de diseño, en claro y en oscuro.
 
@@ -131,7 +129,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - "Cancel" (la clave compartida `common:cancel`, con un objetivo de al menos `--alto-tocable`) aparece solo con la búsqueda abierta y la cierra.
 - Una × con el nombre "Clear" (`settings:search.clear`) aparece solo mientras hay texto. Borra solo el texto: la búsqueda sigue abierta y el campo conserva el foco.
 - El botón nativo para borrar del campo de búsqueda queda oculto.
-- Con la búsqueda abierta y el campo vacío se ven la tarjeta, los atajos y los grupos de siempre. Vaciarlo (con la × o borrando el texto) o tocar Cancel los vuelve a mostrar.
+- Con la búsqueda abierta y el campo vacío se ven la tarjeta, los atajos y los grupos de siempre, bajados por la altura de la línea de encabezado abierta. Vaciarlo (con la × o borrando el texto) o tocar Cancel los vuelve a mostrar.
 - La tecla de buscar del teclado del teléfono saca el foco del campo, lo que cierra el teclado, y deja los resultados en pantalla. Nunca abre un resultado, ni siquiera cuando hay uno solo, y no cambia la entrada del historial: quien vende siempre elige la configuración.
 - La barra del celular sigue a la vista.
 
@@ -217,7 +215,7 @@ El dibujo de la pantalla de inicio es `Configuracion.dc.html` y su gemelo oscuro
 3. El campo de búsqueda "Search settings" va entre el `h1` y la tarjeta del Business, así que la tarjeta y los atajos bajan la altura del campo, a 320, 375 y 430 px, en claro y en oscuro. El dueño lo aceptó en GH-844 (decisión 1 del humano, "Drawing 1: accept") con una condición: los tres atajos siguen enteros en la primera pantalla a los tres anchos y en los dos temas. Cualquier otro cambio en la disposición de la tarjeta o de los atajos vuelve al dueño.
 4. Las nueve filas sin encabezados del dibujo se reemplazan por los cinco grupos con encabezado del registro. Varias de esas filas del dibujo no tienen ninguna capacidad detrás.
 
-Además, por **Drawing as guide** y sin cambiar lo que quien vende lee o hace: el título mide 26 px en vez de 28, y la inicial va en el tinte suave del acento con texto en el color del acento, en vez del acento sólido con texto blanco.
+Además, por **Drawing as guide** y sin cambiar lo que quien vende lee o hace: el título mide 26 px en vez de 28, la inicial va en el tinte suave del acento con texto en el color del acento, en vez del acento sólido con texto blanco, y el campo de búsqueda cerrado no lleva el borde de 1 px del dibujo.
 
 El estado de búsqueda con texto está dibujado en `ConfiguracionBuscar.dc.html` y su gemelo oscuro. Lo construido sigue la definición escrita donde difiere, que gana sobre el dibujo:
 - el `h1` se queda, mientras que el dibujo reemplaza el encabezado por el campo;
