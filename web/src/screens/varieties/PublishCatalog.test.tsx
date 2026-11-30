@@ -201,8 +201,8 @@ describe('Publish catalog on Products', () => {
   })
 
   test.each([
-    ['not_tested', NOT_TESTED, 'No bot is set up for the catalog. Add it in Integrations.'],
-    ['channel_missing', NO_CHANNEL, 'The catalog channel is not set up. Add it in Integrations.'],
+    ['not_tested', NOT_TESTED, 'No bot is set up for the catalog: add it in Integrations.'],
+    ['channel_missing', NO_CHANNEL, 'The catalog channel is not set up: add it in Integrations.'],
   ])('%s shows its line with no tap, and a tap goes to Integrations with no POST', async (_name, answer, text) => {
     const server = startServer()
     server.readiness = () => json(200, answer)

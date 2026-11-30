@@ -149,7 +149,7 @@ La parte 2 de GH-848 construye las piezas sin conectarlas a ninguna pantalla: el
   - si no, publica mediante `usePublishCatalog`, único dueño del POST, de su mapeo de fallas y del toast "Catalog published": al tener éxito no hay línea y sale el toast; una negativa muestra su texto; un NetworkError muestra la línea sin conexión;
   - un toque mientras hay una lectura o un Publish pendiente devuelve la misma promesa en curso y no inicia ningún pedido nuevo.
 - **La línea bajo el botón**: como máximo una, y sale solo de `lineFor({ readiness, tapOutcome })`, con esta precedencia:
-  1. no disponible: hay disponibilidad leída y `can_publish` es falso. Se ve antes de tocar y gana sobre un resultado de toque anterior. Se mapea con un `Record<PublishBlockedBy, key>` exhaustivo: `not_tested` → "No bot is set up for the catalog. Add it in Integrations.", `channel_missing` → "The catalog channel is not set up. Add it in Integrations.";
+  1. no disponible: hay disponibilidad leída y `can_publish` es falso. Se ve antes de tocar y gana sobre un resultado de toque anterior. Se mapea con un `Record<PublishBlockedBy, key>` exhaustivo: `not_tested` → "No bot is set up for the catalog: add it in Integrations.", `channel_missing` → "The catalog channel is not set up: add it in Integrations.";
   2. nada para ofrecer: "Add a product with a price and its stock";
   3. el último resultado de toque: negativa (su texto), sin conexión o falla (su texto);
   4. si no, ninguna línea.
