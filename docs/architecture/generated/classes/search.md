@@ -29,12 +29,32 @@ classDiagram
   search --> ports
 ```
 
+#### adapters
+
+```mermaid
+classDiagram
+  class adapters {
+  }
+  class name_search {
+  }
+  class router {
+  }
+  class schemas {
+  }
+  class sql_sale_search {
+  }
+  router --> name_search
+  router --> schemas
+  router --> sql_sale_search
+```
+
 ## domain
 
 ```mermaid
 classDiagram
   class SearchQuery {
     folded : str
+    is_number_query : bool
     is_short : bool
     q : str
     sale_number : int #124; None
@@ -47,7 +67,7 @@ classDiagram
 ```mermaid
 classDiagram
   class CustomerHit {
-    balance : Money
+    balance : int
     id : int
     name : str
   }
@@ -63,9 +83,26 @@ classDiagram
     find(query: SearchQuery, limit: int) list~ProductHit~
   }
   class SaleHit {
+    customer : SaleHitCustomer #124; None
+    id : int
+    number : int
+    sold_on : date
+    total : int
+  }
+  class SaleHitCustomer {
+    id : int
+    name : str
+  }
+  class SaleReads {
+    read(ids: Sequence~int~) list~SaleHit~
+  }
+  class SaleRef {
+    id : int
+    number : int
+    sold_on : date
   }
   class SaleSearch {
-    find(query: SearchQuery, limit: int) list~SaleHit~
+    find(query: SearchQuery, limit: int) list~SaleRef~
   }
   class SearchResult {
     customers : list~CustomerHit~
@@ -76,4 +113,48 @@ classDiagram
 
 ## adapters
 
-No such layer in this package.
+```mermaid
+classDiagram
+  class CustomerHitOut {
+    balance
+    id : int
+    name : str
+    of(hit: CustomerHit) CustomerHitOut
+  }
+  class ProductHitOut {
+    id : int
+    name : str
+    quantity
+    of(hit: ProductHit) ProductHitOut
+  }
+  class SearchOut {
+    customers : list~CustomerHitOut~
+    products : list~ProductHitOut~
+    sales : list~SearchSaleOut~
+    of(result: SearchResult) SearchOut
+  }
+  class SearchSaleCustomerOut {
+    id : int
+    name : str
+  }
+  class SearchSaleOut {
+    customer : SearchSaleCustomerOut #124; None
+    date : date
+    id : int
+    number : int
+    total
+    of(hit: SaleHit) SearchSaleOut
+  }
+  class SqlCustomerSearch {
+    find(query: SearchQuery, limit: int) list~CustomerHit~
+  }
+  class SqlProductSearch {
+    find(query: SearchQuery, limit: int) list~ProductHit~
+  }
+  class SqlSaleReads {
+    read(ids: Sequence~int~) list~SaleHit~
+  }
+  class SqlSaleSearch {
+    find(query: SearchQuery, limit: int) list~SaleRef~
+  }
+```
