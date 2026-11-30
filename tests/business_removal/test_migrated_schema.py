@@ -189,7 +189,7 @@ def test_the_export_carries_catalog_attribute_with_is_shown_and_is_vip_on_custom
 
 
 def test_payment_has_one_single_column_key_to_app_user_and_is_deleted_before_it() -> None:
-    """0035 gives `payment` a plain key to `app_user` for who recorded it: reflection must
+    """0036 gives `payment` a plain key to `app_user` for who recorded it: reflection must
     keep it single-column, and the delete order must put `payment` before `app_user`."""
     schema = _schema_rows().schema()
 

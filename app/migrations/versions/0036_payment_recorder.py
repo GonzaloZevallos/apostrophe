@@ -1,7 +1,7 @@
 """A payment can keep who recorded it (docs/product/payments.md; GH-1057).
 
-Revision ID: 0035
-Revises: 0034
+Revision ID: 0036
+Revises: 0035
 
 Adds two nullable columns to `payment`: `recorded_by_initials` (up to 32 characters, kept
 as saved) and `recorded_by_app_user_id`, a plain foreign key to `app_user.id`, ON DELETE
@@ -13,13 +13,13 @@ id, the counts are compared (a difference refuses with the table name only), `pa
 dropped, `_new_payment` is renamed, and only then are the indexes created.
 
 What protects the swap: (1) `app/migrations/runner.py` turns foreign keys off before the
-transaction opens and checks them once after it; (2) no table points at `payment` at 0034,
+transaction opens and checks them once after it; (2) no table points at `payment` at 0035,
 so the drop and the rename cannot orphan a row of another table; (3) the pragma check and
 the restore in `finally` below only guard a caller that bypasses the runner. The pragma
 check is no guarantee inside an open transaction, which is why (1) matters.
 
 The downgrade refuses, before any write, while any payment holds either new column
-(dropping them would lose a recorded fact); otherwise it puts back the 0034 table.
+(dropping them would lose a recorded fact); otherwise it puts back the 0035 table.
 """
 
 from collections.abc import Sequence
@@ -27,8 +27,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0035"
-down_revision: str | None = "0034"
+revision: str = "0036"
+down_revision: str | None = "0035"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -46,7 +46,7 @@ class RebuildLeftBrokenReferences(RuntimeError):
 
 
 class PaymentRecorderSet(RuntimeError):
-    """A payment that keeps its recorder has nowhere to keep it in 0034."""
+    """A payment that keeps its recorder has nowhere to keep it in 0035."""
 
 
 def _count(table: str) -> int:
@@ -143,7 +143,7 @@ def downgrade() -> None:
         .scalar_one()
     ):
         raise PaymentRecorderSet(
-            "a payment that keeps its recorder has no place to keep it before 0035"
+            "a payment that keeps its recorder has no place to keep it before 0036"
         )
     raw = op.get_bind().connection.dbapi_connection
     assert raw is not None

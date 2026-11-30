@@ -1,7 +1,7 @@
-"""Migration 0035 adds two nullable columns to `payment` (who recorded it) and changes
+"""Migration 0036 adds two nullable columns to `payment` (who recorded it) and changes
 nothing that existed: no value (the shared comparator) and no constraint or index name (a
 reflection diff). Deleting the recording User clears the link and keeps the initials. The
-downgrade refuses while either column is set and otherwise restores the 0034 shape."""
+downgrade refuses while either column is set and otherwise restores the 0035 shape."""
 
 from typing import Any
 
@@ -24,9 +24,9 @@ NEW_FOREIGN_KEY = (
 NEW_INDEX = ("ix_payment_recorded_by_app_user_id", ("recorded_by_app_user_id",), 0)
 
 
-def _engine_at_0034() -> Engine:
+def _engine_at_0035() -> Engine:
     engine = make_engine("sqlite://")
-    upgrade_to(engine, "0034")
+    upgrade_to(engine, "0035")
     with engine.begin() as connection:
         connection.execute(text("INSERT INTO business (id, name, language) VALUES (1, 'A', 'en')"))
         connection.execute(text("INSERT INTO business (id, name, language) VALUES (2, 'B', 'en')"))
@@ -99,7 +99,7 @@ def _payments(engine: Engine) -> list[Any]:
 def test_the_upgrade_keeps_every_payment_and_adds_only_two_null_columns_a_key_and_an_index() -> (
     None
 ):
-    engine = _engine_at_0034()
+    engine = _engine_at_0035()
     before = snapshot(engine)
     shape = _shape(engine)
 
@@ -134,7 +134,7 @@ def test_the_upgrade_keeps_every_payment_and_adds_only_two_null_columns_a_key_an
 
 
 def test_deleting_the_recording_user_clears_the_link_and_keeps_the_initials() -> None:
-    engine = _engine_at_0034()
+    engine = _engine_at_0035()
     upgrade_to_head(engine)
     with engine.connect() as connection:
         assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
@@ -170,15 +170,15 @@ def test_deleting_the_recording_user_clears_the_link_and_keeps_the_initials() ->
 def test_the_downgrade_refuses_while_a_recorder_is_set_and_changes_nothing(
     assignment: str,
 ) -> None:
-    engine = _engine_at_0034()
+    engine = _engine_at_0035()
     upgrade_to_head(engine)
     with engine.begin() as connection:
         connection.execute(text(f"UPDATE payment SET {assignment} WHERE id = 2"))
     before = snapshot(engine)
     shape = _shape(engine)
 
-    with pytest.raises(Exception, match="no place to keep it before 0035") as refusal:
-        downgrade_to(engine, "0034")
+    with pytest.raises(Exception, match="no place to keep it before 0036") as refusal:
+        downgrade_to(engine, "0035")
 
     assert "AB" not in str(refusal.value)
     assert "_new_payment" not in sa.inspect(engine).get_table_names()
@@ -186,40 +186,40 @@ def test_the_downgrade_refuses_while_a_recorder_is_set_and_changes_nothing(
     compare(before, snapshot(engine))
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == "0035"
+    assert version == "0036"
     engine.dispose()
 
 
-def test_a_clean_downgrade_restores_the_0034_shape_and_values() -> None:
-    engine = _engine_at_0034()
-    shape_0034 = _shape(engine)
+def test_a_clean_downgrade_restores_the_0035_shape_and_values() -> None:
+    engine = _engine_at_0035()
+    shape_0035 = _shape(engine)
     before = snapshot(engine)
     upgrade_to_head(engine)
 
-    downgrade_to(engine, "0034")
+    downgrade_to(engine, "0035")
 
-    assert _shape(engine) == shape_0034
+    assert _shape(engine) == shape_0035
     assert snapshot(engine) == before
     with engine.connect() as connection:
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []
     engine.dispose()
 
 
-def test_the_upgrade_refuses_a_payment_left_pointing_at_nothing_and_stays_at_0034() -> None:
-    engine = _engine_at_0034()
+def test_the_upgrade_refuses_a_payment_left_pointing_at_nothing_and_stays_at_0035() -> None:
+    engine = _engine_at_0035()
     with engine.connect() as connection:
         connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
         connection.execute(text("UPDATE payment SET customer_id = 99 WHERE id = 1"))
         connection.commit()
     before = snapshot(engine)
 
-    with pytest.raises(Exception, match="^0035$") as refusal:
+    with pytest.raises(Exception, match="^0036$") as refusal:
         upgrade_to_head(engine)
 
     assert type(refusal.value).__name__ == "RebuildLeftBrokenReferences"
     with engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == "0034"
+    assert version == "0035"
     assert "recorded_by_initials" not in {
         column["name"] for column in sa.inspect(engine).get_columns("payment")
     }
