@@ -8,7 +8,6 @@
 import type { CopyKind } from './limits.ts'
 
 /**
- * The twelve wordings as keys of the `emptyStates` namespace (`locales/<tag>/emptyStates.json`).
  * The fifteen wordings as keys of the `emptyStates` namespace (`locales/<tag>/emptyStates.json`).
  * Customers and Home share `nobodyOwes`. No words here: a screen resolves the key at render.
  */
