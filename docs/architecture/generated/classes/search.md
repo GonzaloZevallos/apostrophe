@@ -29,6 +29,22 @@ classDiagram
   search --> ports
 ```
 
+#### adapters
+
+```mermaid
+classDiagram
+  class adapters {
+  }
+  class name_search {
+  }
+  class router {
+  }
+  class schemas {
+  }
+  router --> name_search
+  router --> schemas
+```
+
 ## domain
 
 ```mermaid
@@ -47,7 +63,7 @@ classDiagram
 ```mermaid
 classDiagram
   class CustomerHit {
-    balance : Money
+    balance : int
     id : int
     name : str
   }
@@ -76,4 +92,35 @@ classDiagram
 
 ## adapters
 
-No such layer in this package.
+```mermaid
+classDiagram
+  class CustomerHitOut {
+    balance
+    id : int
+    name : str
+    of(hit: CustomerHit) CustomerHitOut
+  }
+  class EmptySaleSearch {
+    find(query: SearchQuery, limit: int) list~SaleHit~
+  }
+  class ProductHitOut {
+    id : int
+    name : str
+    quantity
+    of(hit: ProductHit) ProductHitOut
+  }
+  class SearchOut {
+    customers : list~CustomerHitOut~
+    products : list~ProductHitOut~
+    sales : list~SearchSaleOut~
+    of(result: SearchResult) SearchOut
+  }
+  class SearchSaleOut {
+  }
+  class SqlCustomerSearch {
+    find(query: SearchQuery, limit: int) list~CustomerHit~
+  }
+  class SqlProductSearch {
+    find(query: SearchQuery, limit: int) list~ProductHit~
+  }
+```
