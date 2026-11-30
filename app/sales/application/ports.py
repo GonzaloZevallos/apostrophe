@@ -133,6 +133,11 @@ class SaleViews(Protocol):
         """Same ordering and range semantics as `Sales.list`."""
         ...
 
+    def views_of(self, ids: Sequence[int]) -> Sequence[SaleView]:
+        """The views of those sales, the statements and money factor of `list_views`.
+        An id that is no sale of this business gives none; `[]` for no ids."""
+        ...
+
 
 @dataclass(frozen=True)
 class CustomerSettlement:

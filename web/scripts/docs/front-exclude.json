@@ -17,6 +17,8 @@
   "^src/screens/stubFetchWithSettings\\.ts$",
   "^src/screens/ventas/lineProduct\\.ts$",
   "^src/screens/ventas/saleWith\\.ts$",
+  "^src/screens/ventas/SaleCustomerCard\\.tsx$",
+  "^src/screens/ventas/SaleDetailCard\\.tsx$",
   "^src/screens/ventas/NewSaleSheetHost\\.tsx$",
   "^src/i18n/switchFixture\\.ts$",
   "^src/components/selectorTestKit\\.tsx$",
@@ -44,6 +46,9 @@
   "^src/screens/ventas/renderNuevaVentaSheet\\.tsx$",
   "^src/screens/settings/settingsSearch\\.ts$",
   "^src/screens/settings/useSettingsSearchEntry\\.ts$",
-  "^src/screens/varieties/productsSegment\\.ts$",
-  "^src/components/DateRow\\.tsx$"
+  "^src/domain/unitCost\\.ts$",
+  "^src/screens/expenses/expensesSummary\\.ts$",
+  "^src/screens/expenses/shortText\\.ts$",
+  "^src/screens/clientes/cobroLabels\\.ts$",
+  "^src/screens/clientes/CobroPreviewLine\\.tsx$"
 ]

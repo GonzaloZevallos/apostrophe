@@ -9,6 +9,7 @@ flowchart LR
 subgraph src["src"]
   subgraph src_domain["domain"]
     src_domain_costPerGram_ts["costPerGram.ts"]
+    src_domain_stockUnit_ts["stockUnit.ts"]
   end
 end
 ```

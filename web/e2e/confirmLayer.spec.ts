@@ -1,6 +1,6 @@
 /**
  * The phone's confirmation layer in a real phone browser (GH-1065): on the pinned fixture's
- * owing sale, "Delete sale" asks over the bottom bar. Both answers are what a tap at their centre
+ * owing sale, "Void" asks over the bottom bar. Both answers are what a tap at their centre
  * reaches and at least 44 px tall, a swipe on the scrim never moves the page behind, and
  * answering "No" leaves the page where it was. Four sizes (320, 375, 430 and 246 CSS px, which is
  * 320 at 130 %), light and dark, in the phone check's own project and server.
@@ -58,7 +58,7 @@ async function swipe(client: CDPSession, from: { x: number; y: number }, to: { x
 
 for (const size of SIZES) {
   for (const theme of THEMES) {
-    test(`Delete sale asks above the bar at ${size}, ${theme}`, async ({ browser }) => {
+    test(`Void asks above the bar at ${size}, ${theme}`, async ({ browser }) => {
       const facts = parseFacts(JSON.parse(readFileSync(MOBILE_FACTS_FILE, 'utf-8')))
       const context = await newCell(browser, size, theme, MOBILE_STATE_FILE)
       await guardWrites(context)
@@ -67,7 +67,7 @@ for (const size of SIZES) {
       await settle(page)
 
       // The page must scroll: lower the viewport until it does, so the precondition is never skipped.
-      const opener = page.getByRole('button', { name: 'Delete sale', exact: true })
+      const opener = page.getByRole('button', { name: 'Void', exact: true })
       await expect(opener).toBeVisible()
       let height = viewportOf(size).height
       while (
@@ -94,7 +94,7 @@ for (const size of SIZES) {
       await expect(page.getByRole('alertdialog')).toBeVisible()
       await expect(page.locator('.confirm-layer .confirmacion')).toHaveCount(1)
 
-      await expectAnswersReachable(page, ['No, keep it', 'Yes, delete it'])
+      await expectAnswersReachable(page, ['No, keep it', 'Yes, void'])
 
       // A swipe on the scrim, above the dialog, moves nothing behind it.
       const client = await context.newCDPSession(page)
