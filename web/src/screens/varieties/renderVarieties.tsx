@@ -6,8 +6,10 @@
  * shell's.
  */
 
+import type { ReactElement, ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import type { Me } from '../../api/me'
@@ -34,6 +36,15 @@ import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
 import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { ProductsSearchProvider } from './productsSearch'
+
+/**
+ * `ui` under the Products search store, for a test router that renders a Products or Variedades
+ * screen without `Shell` (which holds the store itself): `element: withProductsSearch(<Outlet />)`.
+ */
+export function withProductsSearch(ui: ReactNode): ReactElement {
+  return <ProductsSearchProvider>{ui}</ProductsSearchProvider>
+}
 
 export const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', shown_language: 'en' as ShownLanguage, money: { symbol: '$', decimals: 0 } }
 
@@ -132,6 +143,14 @@ export function renderVarieties(initialEntries: string[], fetchImpl: FetchImpl) 
   )
   render(<RouterProvider router={router} />)
   return { router, queryClient, fetchMock }
+}
+
+/**
+ * Taps the "Stock" pill of the phone Products screen: the one way a phone test reaches a Stock-only
+ * control (the summary line, + Stock entry, Take from stock, All entries, Archived (N)).
+ */
+export async function tapStock(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Stock' }))
 }
 
 /** The requests that changed something, in order: `METHOD path` and the parsed body. */
