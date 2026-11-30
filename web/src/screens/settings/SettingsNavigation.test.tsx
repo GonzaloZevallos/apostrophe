@@ -19,7 +19,6 @@ import {
   SETTINGS_PAYMENTS,
   SETTINGS_PAYMENT_METHODS,
   SETTINGS_PAYMENT_METHODS_ARCHIVED,
-  SETTINGS_PRICES,
   type Viewport,
 } from '../../routes'
 import { stubViewport } from '../../test-viewport'
@@ -31,7 +30,7 @@ function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-const BUSINESS = { users: [{ email: 'u0@x.com' }], selectable_languages: ['en'] }
+const BUSINESS = { name: 'La Huerta', language: 'en', selectable_languages: ['en'], users: [{ email: 'u0@x.com' }] }
 const PRICING = { is_bulk_pricing: false, is_vip_customers: false }
 
 function serve() {
@@ -41,7 +40,7 @@ function serve() {
       const path = String(input)
       if (path.includes('/auth/me')) return Promise.resolve(json(ME))
       if (path.includes('/pricing-settings')) return Promise.resolve(json(PRICING))
-      if (path.includes('/business')) return Promise.resolve(json(BUSINESS))
+      if (path.endsWith('/business')) return Promise.resolve(json(BUSINESS))
       return Promise.resolve(json([]))
     }),
   )
@@ -101,12 +100,12 @@ test('Close on Expense categories, opened from the group, goes back through hist
   await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_PAYMENTS))
 })
 
-test('Close on Customer types, with nothing in history, lands on Prices', async () => {
+test('Close on Customer types, with nothing in history, lands on Settings', async () => {
   await open(SETTINGS_CUSTOMER_TYPES)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
 
-  await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_PRICES))
+  await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS))
 })
 
 test('Close on Archived payment methods, with nothing in history, lands on Payment methods', async () => {

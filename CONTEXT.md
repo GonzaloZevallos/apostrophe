@@ -21,6 +21,11 @@ Un link que deja entrar a una persona, una sola vez, en un plazo de siete días:
 _In the app_: Invitation
 _Avoid_: signup link, referral, code
 
+**Business logo**:
+La imagen propia de un Business, un PNG o JPEG de hasta 1.048.576 bytes; es un registro de ese Business, nunca se ve desde otro, y no es la Yerba mark, que es del producto. Todavía no se muestra en ningún lado: ni en el Catalog, ni en Telegram, ni en una pantalla.
+_In the app_: no tiene palabra propia
+_Avoid_: logo, avatar, Yerba mark
+
 ## Catalog y precios
 
 **Product**:
@@ -349,7 +354,7 @@ La persona que maneja la instalación desde afuera de la app. Ejecuta scripts/in
 _Avoid_: admin, administrator, superuser, owner, PM
 
 **Business export**:
-Un archivo JSON con cada dato registrado de un Business tal como está guardado, cada registro con el nombre de aquello a lo que se refiere, sin ninguna cifra calculada, hash de contraseña, secreto ni Invitation. Sus montos van a la Money scale del Business, con `money {scale, decimals}` al lado para leerlos. Se escribe solo como primer paso de la Business removal.
+Un archivo JSON con cada dato registrado de un Business tal como está guardado, cada registro con el nombre de aquello a lo que se refiere, sin ninguna cifra calculada, hash de contraseña, secreto ni Invitation. Sus montos van a la Money scale del Business, con `money {scale, decimals}` al lado para leerlos. Los bytes de una columna binaria van en base64 estándar bajo la clave `<columna>_base64`, tal como están guardados. Se escribe solo como primer paso de la Business removal.
 _Avoid_: backup, dump, archive
 
 **Business removal**:
@@ -419,7 +424,7 @@ Cuáles de Bulk price y Customer types usa un Business: dos interruptores indepe
 _Avoid_: price config, pricing mode, plan, tariff settings
 
 **Money format**:
-El símbolo de la moneda (de 1 a 4 code points de caracteres visibles, sin dos asteriscos seguidos, siempre antes del monto) y los decimales (de 0 a 2) con que un Business muestra y acepta su dinero, "$" y 0 por defecto. Cualquier User cambia el símbolo en Settings → Business → Currency and decimals; subir los decimales por encima de 0 llama al rescale cuando la escala todavía es 0, bajarlos se rechaza mientras algún monto registrado tenga más, y un cambio nunca cambia el valor de un monto. Se guarda en una fila de money_format por Business, junto con la Money scale (ADR-0058).
+El símbolo de la moneda (de 1 a 4 code points de caracteres visibles, sin dos asteriscos seguidos, siempre antes del monto) y los decimales (de 0 a 2) con que un Business muestra y acepta su dinero, "$" y 0 por defecto. Cualquier User cambia el símbolo en Settings → Currency and decimals; subir los decimales por encima de 0 llama al rescale cuando la escala todavía es 0, bajarlos se rechaza mientras algún monto registrado tenga más, y un cambio nunca cambia el valor de un monto. Se guarda en una fila de money_format por Business, junto con la Money scale (ADR-0058).
 _Avoid_: currency settings, locale, number format
 
 **Money scale**:
@@ -523,12 +528,24 @@ El cuarto criterio del dueño: la app nunca fija en el código la forma de traba
 _Avoid_: business-neutral, white label, vertical, preset, template, multi-tenant
 
 **Sale bill**:
-Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano con Share o Copy en el detalle de la Sale; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y la acción dice Share / Copy.
+Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
 _Avoid_: invoice, receipt, statement, ticket
 
 **Documentation language**:
 El idioma en que se escribe la documentación funcional y técnica del producto, `docs/product/` y las definiciones de `CONTEXT.md` incluidas: español rioplatense, con identificadores, nombres de clases, nombres UML, términos del glosario y palabras de pantalla en inglés. No es el Product language, que sigue en inglés, y no cambia nada de lo que muestra la app. En la app: no tiene palabra propia.
 _Avoid_: Product language, locale, idioma de la app, traducción
+
+## Planned in GH-1063 (not yet in the code)
+
+Estos términos no forman parte del glosario actual. El código, los tests y las pantallas conservan los términos actuales hasta que se entregue la parte que registra un Deposit; la definición de On-the-spot payment de arriba no cambia hasta entonces. Cada línea da el término y el ADR que lo decide.
+
+**Deposit**:
+Un On-the-spot payment parcial: un monto mayor que $0 y menor que el total de la Sale, con uno de los Payment methods del Business, que salda solo su propia Sale. Existe solo como el de un Order. El Settlement arranca esa Sale en su total menos el Deposit; la cuenta del Customer la muestra con su total completo seguida de una fila de Deposit. Decidido en docs/adr/20261125-an-on-the-spot-payment-may-be-partial-only-as-an-orders-deposit-and-settlement-starts-its-sale-at-total-minus-it.md.
+_Avoid_: down payment, advance, anticipo
+
+**Order**:
+Un pedido de un Customer que se registra como una Sale y puede llevar un Deposit. Decidido en docs/adr/20261125-an-on-the-spot-payment-may-be-partial-only-as-an-orders-deposit-and-settlement-starts-its-sale-at-total-minus-it.md.
+_Avoid_: reservation, preorder
 
 ## Planned in GH-318 (not yet in the code)
 
@@ -581,7 +598,7 @@ Un Product que quien vende eligió dejar fuera del Catalog, sin importar su prec
 _Avoid_: hidden variety, inactive, disabled, archived
 
 **Withdrawal reason**:
-Uno de los motivos de la lista propia de un Business bajo el que se registra cada Stock withdrawal, con un nombre único en el Business (sin importar mayúsculas, minúsculas ni espacios, de hasta 60 caracteres) y una posición. Un Business nuevo arranca con "Marketing" y "Own use" en su Stored language, que un cambio de idioma nunca renombra. La lista se edita solo en Settings → Business → Withdrawal reasons, nunca queda vacía, y un motivo con retiros no se puede eliminar; nunca registra Stock perdido, que es un Adjustment negativo. _In the app_: Withdrawal reasons (la lista), Reason (en el formulario), y cada motivo por su nombre.
+Uno de los motivos de la lista propia de un Business bajo el que se registra cada Stock withdrawal, con un nombre único en el Business (sin importar mayúsculas, minúsculas ni espacios, de hasta 60 caracteres) y una posición. Un Business nuevo arranca con "Marketing" y "Own use" en su Stored language, que un cambio de idioma nunca renombra. La lista se edita solo en Settings → Withdrawal reasons, nunca queda vacía, y un motivo con retiros no se puede eliminar; nunca registra Stock perdido, que es un Adjustment negativo. _In the app_: Withdrawal reasons (la lista), Reason (en el formulario), y cada motivo por su nombre.
 _Avoid_: category, type, tag, cause, Promotion (old name of one default reason)
 
 **VIP type**:
@@ -621,7 +638,7 @@ Las reglas de redacción del texto que la app muestra en pantalla: límites de l
 _Avoid_: style guide, copy guide, UI guidelines
 
 **New sale suggestions**:
-Los ids que la lectura de ventas le ofrece a New sale para acortar elecciones: hasta 8 Customers a los que se les vendió más recientemente, hasta 8 Products más vendidos en los 30 días que terminan en la fecha de la venta (sin Gifts ni Archived products) y el Payment method de la última Sale pagada en el momento, o ninguno si ese medio está archivado. Solo acortan elecciones: nunca fijan un precio, un monto ni una cantidad, y salen solo del propio Business. En la app: todavía no tiene palabra propia.
+Los ids que la lectura de ventas le ofrece a New sale para acortar elecciones: hasta 8 Customers a los que se les vendió más recientemente, hasta 8 Products más vendidos en los 30 días que terminan en la fecha de la venta (sin Gifts ni Archived products) y el Payment method de la última Sale pagada por completo en el momento (su On-the-spot payment igual a sus líneas más el Shipping charged, así que un pago parcial en el momento nunca cuenta), o ninguno si ese medio está archivado. Solo acortan elecciones: nunca fijan un precio, un monto ni una cantidad, y salen solo del propio Business.
 _Avoid_: recommendations, favorites, shortcuts, defaults, quick picks
 
 **So far**:
@@ -659,3 +676,7 @@ _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 **Settings search**:
 El campo "Search settings" de la pantalla de inicio de Settings en el celular. Encuentra por etiqueta solo las filas que Settings muestra para el Business y abre la pantalla de la elegida con un toque. Su estado es una marca del historial, no un Sheet. Nunca muestra una fila oculta ni da una cantidad o "Nothing found" antes de que lleguen los datos, y al volver cae en los grupos con el campo vacío. _In the app_: Search settings.
 _Avoid_: filter, finder, lookup, global search, command palette
+
+**Recorder**:
+El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; todavía ningún router lo usa ni ninguna pantalla lo muestra (partes posteriores de GH-1057). En la app: todavía no tiene palabra propia.
+_Avoid_: author, creator, cashier, collector, owner, recorded by user

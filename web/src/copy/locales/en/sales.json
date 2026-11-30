@@ -7,6 +7,7 @@
     "name": "{{customer}}, {{items}}, {{payment}}, total {{total}}",
     "payment": {
       "paid": "Paid",
+      "paidWith": "Paid · {{method}}",
       "unpaid": "Unpaid",
       "partPaid": "Part-paid · {{amount}} owed",
       "unknown": "Payment can't be shown"
@@ -19,5 +20,23 @@
   },
   "loading": {
     "label": "Loading sales"
+  },
+  "detail": {
+    "void": "Void",
+    "yesVoid": "Yes, void",
+    "heading": "Detail",
+    "total": "Total",
+    "shipping": "Shipping charged",
+    "assignCustomer": "Assign customer",
+    "share": "Share",
+    "title": "Sale #"
+  },
+  "bill": {
+    "actionsName": "Sharing the bill",
+    "copy": "Copy",
+    "copied": "Bill copied",
+    "shareFailed": "Couldn't share. Tap Copy and paste it into the chat.",
+    "copyFailed": "Couldn't copy. Select the text below and copy it by hand.",
+    "blockName": "Sale bill"
   }
 }

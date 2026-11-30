@@ -164,6 +164,25 @@ describe('the Business card', () => {
   })
 })
 
+describe('the page structure', () => {
+  test('the frame holds the title, the search field, the card and the list in that order, with no row marked', async () => {
+    await open({ business: users(2), pricing: { is_bulk_pricing: false, is_vip_customers: false } })
+    const view = await card()
+    const title = screen.getByRole('heading', { level: 1 })
+    const list = screen.getByRole('link', { name: testT(SHORTCUTS[0].labelKey) }).closest('div')
+    if (list === null) throw new Error('no list around the shortcuts')
+
+    const frame = Array.from((title.parentElement ?? view).children)
+
+    // The search field sits between the title and the card (GH-844 part 2, the accepted drawing departure).
+    expect(frame).toHaveLength(4)
+    expect(frame[0]).toBe(title)
+    expect(frame[1]).toContainElement(screen.getByRole('searchbox', { name: testT('settings:search.label') }))
+    expect(frame.slice(2)).toEqual([view, list])
+    expect(within(screen.getByRole('main')).queryByRole('link', { current: 'page' })).not.toBeInTheDocument()
+  })
+})
+
 describe('the first paint while both reads are held', () => {
   test('lists the 11 unconditional rows under their headings, the three shortcuts and no conditional row', async () => {
     await open({ business: 'held', pricing: 'held' })
