@@ -20,37 +20,7 @@
   {
     "screen": "CatalogoAtributos",
     "rule": "touch-action",
-    "target": "button:Archive product",
-    "issue": 47
-  },
-  {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
-    "target": "button:Delete this price",
-    "issue": 47
-  },
-  {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
-    "target": "button:Edit warning",
-    "issue": 47
-  },
-  {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
-    "target": "button:Edit catalog",
-    "issue": 47
-  },
-  {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
     "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
-    "target": "switch:Warn when running low",
     "issue": 47
   },
   {
@@ -616,24 +586,6 @@
     "rule": "touch-action",
     "target": "button:Delete@#/# · Variedad sin ventasPurch",
     "issue": 47
-  },
-  {
-    "screen": "EstadosConfirmar",
-    "rule": "touch-action",
-    "target": "button:Delete sale",
-    "issue": 49
-  },
-  {
-    "screen": "EstadosConfirmar",
-    "rule": "touch-action",
-    "target": "button:No, keep it",
-    "issue": 49
-  },
-  {
-    "screen": "EstadosConfirmar",
-    "rule": "touch-action",
-    "target": "button:Yes, delete it",
-    "issue": 49
   },
   {
     "screen": "EstadosGoneAviso",
@@ -1550,49 +1502,7 @@
   {
     "screen": "PrecioConfirmarBorrado",
     "rule": "touch-action",
-    "target": "button:Archive product",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:Delete this price",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:Edit warning",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:Edit catalog",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
     "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:No, keep it",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "button:Yes, delete it",
-    "issue": 47
-  },
-  {
-    "screen": "PrecioConfirmarBorrado",
-    "rule": "touch-action",
-    "target": "switch:Warn when running low",
     "issue": 47
   },
   {
@@ -1668,69 +1578,9 @@
     "issue": 47
   },
   {
-    "screen": "VariedadArchivada",
-    "rule": "touch-action",
-    "target": "button:Restore",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "button:Archive product",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "button:Delete this price",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "button:Edit warning",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "button:Edit catalog",
-    "issue": 47
-  },
-  {
     "screen": "VariedadDetalle",
     "rule": "touch-action",
     "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "switch:Warn when running low",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "button:Archive product",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "button:Delete this price",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "button:Edit warning",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "button:Edit catalog",
     "issue": 47
   },
   {
@@ -1740,45 +1590,9 @@
     "issue": 47
   },
   {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "switch:Warn when running low",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "button:Archive product",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "button:Delete this price",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "button:Edit warning",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "button:Edit catalog",
-    "issue": 47
-  },
-  {
     "screen": "VariedadUmbral",
     "rule": "touch-action",
     "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "switch:Warn when running low",
     "issue": 47
   },
   {
@@ -1822,17 +1636,6 @@
   {
     "screen": "VentaAsignarCliente",
     "rule": "touch-action",
-    "target": "button:Delete sale",
-    "issue": 78,
-    "sizes": [
-      "320x568",
-      "375x812",
-      "430x932"
-    ]
-  },
-  {
-    "screen": "VentaAsignarCliente",
-    "rule": "touch-action",
     "target": "button:Cliente LarguísimoLarguísimoLarguísimoLarguísimoLargu",
     "issue": 78,
     "sizes": [
@@ -1850,15 +1653,6 @@
       "320x568",
       "375x812",
       "430x932"
-    ]
-  },
-  {
-    "screen": "VentaAsignarCliente",
-    "rule": "touch-action",
-    "target": "button:Delete sale",
-    "issue": 78,
-    "sizes": [
-      "246x437"
     ]
   },
   {
@@ -1960,30 +1754,6 @@
     "sizes": [
       "246x437"
     ]
-  },
-  {
-    "screen": "VentaBorrar",
-    "rule": "touch-action",
-    "target": "button:Delete sale",
-    "issue": 78
-  },
-  {
-    "screen": "VentaBorrar",
-    "rule": "touch-action",
-    "target": "button:No, keep it",
-    "issue": 78
-  },
-  {
-    "screen": "VentaBorrar",
-    "rule": "touch-action",
-    "target": "button:Yes, delete it",
-    "issue": 78
-  },
-  {
-    "screen": "VentaDetalle",
-    "rule": "touch-action",
-    "target": "button:Delete sale",
-    "issue": 78
   },
   {
     "screen": "Ventas",
