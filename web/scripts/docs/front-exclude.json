@@ -48,5 +48,7 @@
   "^src/screens/settings/useSettingsSearchEntry\\.ts$",
   "^src/domain/unitCost\\.ts$",
   "^src/screens/expenses/expensesSummary\\.ts$",
-  "^src/screens/expenses/shortText\\.ts$"
+  "^src/screens/expenses/shortText\\.ts$",
+  "^src/screens/clientes/cobroLabels\\.ts$",
+  "^src/screens/clientes/CobroPreviewLine\\.tsx$"
 ]
