@@ -60,6 +60,7 @@ src_copy-->src_api
 src_copy-->src_i18n
 src_customerTypes-->src_api
 src_customerTypes-->src_copy
+src_domain-->src_copy
 src_flash-->src_api
 src_flash-->src_components
 src_format-->src_copy
@@ -114,6 +115,7 @@ src_shell-->src_format
 src_shell-->src_i18n
 src_shell-->src_routes_ts
 src_shell-->src_sales
+src_shell-->src_screens
 src_stock-->src_api
 src_stock-->src_copy
 src_stock-->src_format
