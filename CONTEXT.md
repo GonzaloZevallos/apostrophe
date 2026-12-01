@@ -21,6 +21,11 @@ Un link que deja entrar a una persona, una sola vez, en un plazo de siete días:
 _In the app_: Invitation
 _Avoid_: signup link, referral, code
 
+**Business logo**:
+La imagen propia de un Business, un PNG o JPEG de hasta 1.048.576 bytes; es un registro de ese Business, nunca se ve desde otro, y no es la Yerba mark, que es del producto. Todavía no se muestra en ningún lado: ni en el Catalog, ni en Telegram, ni en una pantalla.
+_In the app_: no tiene palabra propia
+_Avoid_: logo, avatar, Yerba mark
+
 ## Catalog y precios
 
 **Product**:
@@ -523,7 +528,7 @@ El cuarto criterio del dueño: la app nunca fija en el código la forma de traba
 _Avoid_: business-neutral, white label, vertical, preset, template, multi-tenant
 
 **Sale bill**:
-Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano con Share o Copy en el detalle de la Sale; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y la acción dice Share / Copy.
+Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
 _Avoid_: invoice, receipt, statement, ticket
 
 **Documentation language**:
@@ -573,7 +578,7 @@ La marca del producto Apostrophe: un cuadrado redondeado #1E6B47 con el apóstro
 _Avoid_: logo, icon, badge, Business logo
 
 **Wordmark**:
-El nombre "apostrophe" en minúscula, en Geist 600, con el ’ en `--acento`. Acompaña a la Yerba mark en Sign in, en la aceptación de Invitation, en el primer paso del Onboarding y arriba de la barra lateral de la computadora. Es fijo para toda la instalación: ninguna configuración ni idioma lo renombra. En la app: apostrophe.
+El nombre "apostrophe" en minúscula, en Geist 600, con el ’ en `--acento`. Acompaña a la Yerba mark en Sign in, en la aceptación de Invitation y arriba de la barra lateral de la computadora; desde GH-1070 ningún paso del Onboarding lo muestra. Es fijo para toda la instalación: ninguna configuración ni idioma lo renombra. En la app: apostrophe.
 _Avoid_: logo, title, brand name, Business name
 
 **Tabular figures**:
@@ -667,6 +672,10 @@ _Avoid_: refund, Credit, vuelto, balance, difference
 **Undo**:
 Eliminar con un toque, sin confirmación, la última Sale guardada desde New sale, durante los 5 segundos de su aviso "Sale to {name} saved". Es la misma eliminación que se hace desde el detalle de la Sale, y siempre muestra cómo terminó; un Home que ya está en pantalla conserva sus cifras. _In the app_: Undo.
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
+
+**Offline notice**:
+El único aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, igual en el banner global y en el aviso en línea: el título "You're offline" y el detalle "apostrophe needs a connection.". No promete ni ofrece reintentar (docs/product/offline-notice.md). En el teléfono el banner global flota en `.aviso-flotante`; en la computadora va en el flujo, arriba de la columna de contenido del Shell o arriba de la página sin Shell, y nunca hay más de uno en pantalla. _In the app_: You're offline.
+_Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
 El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; todavía ningún router lo usa ni ninguna pantalla lo muestra (partes posteriores de GH-1057). En la app: todavía no tiene palabra propia.

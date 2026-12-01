@@ -50,13 +50,25 @@ export function assertScreens(screens, pantallas = PANTALLAS) {
       throw new Error(`${s.screen}: design_viewport must be two positive integers, width and height`)
     }
     if ('steps' in s) assertSteps(s)
+    if ('reads' in s) assertReads(s)
     if ('needs' in s) assertNeeds(s, all, seen)
-    if ('design' in s || 'section' in s) assertDesign(s, pantallas)
-    if (isDarkTwin(s.screen)) assertTwinDrawing(s, pantallas)
+    if ('no_design' in s) assertNoDesign(s)
+    if (!('no_design' in s) && ('design' in s || 'section' in s)) assertDesign(s, pantallas)
+    if (isDarkTwin(s.screen) && !('no_design' in s)) assertTwinDrawing(s, pantallas)
     if ('account' in s) assertAccount(s)
     if (reachesListo(s) && !('account' in s)) {
       throw new Error(`${s.screen}: an entry that reaches ${LISTO} must name an account of its own`)
     }
+  }
+}
+
+// `no_design: true` marks a row kept as a capture of the built screen only: no drawing exists for
+// it, so it names none and is never compared against one.
+/** @param {Readonly<Record<string, unknown>>} s */
+function assertNoDesign(s) {
+  if (s.no_design !== true) throw new Error(`${s.screen}: no_design must be true`)
+  for (const key of ['design', 'section', 'design_viewport']) {
+    if (key in s) throw new Error(`${s.screen}: no_design cannot be used with ${key}`)
   }
 }
 
@@ -180,6 +192,55 @@ function assertSteps(s) {
   })
 }
 
+// `reads` is the walked state's forced reads, copied into the row (registry.test.ts pins the copy
+// equal to the state): each one a GET the capture answers with its status before the page opens.
+// The path is written in the plain form a person writes (`^/payments/debtors$`) and anchored.
+const READ_KEYS = ['path', 'status']
+const READ_STATUS_MIN = 400
+const READ_STATUS_MAX = 599
+
+/** @param {Readonly<Record<string, unknown>>} s */
+function assertReads(s) {
+  if (!('walked_as' in s)) throw new Error(`${s.screen}: reads is only for a row with walked_as`)
+  if (!Array.isArray(s.reads) || s.reads.length === 0) throw new Error(`${s.screen}: reads must be a non-empty list`)
+  s.reads.forEach((read, index) => {
+    const at = `${s.screen}: read ${index}`
+    if (!hasExactly(read, READ_KEYS)) throw new Error(`${at} must be exactly {path, status}`)
+    if (typeof read.path !== 'string') throw new Error(`${at} path must be a string`)
+    try {
+      new RegExp(read.path)
+    } catch {
+      throw new Error(`${at} path must compile as a RegExp`)
+    }
+    if (!read.path.startsWith('^') || !read.path.endsWith('$')) throw new Error(`${at} path must start with ^ and end with $`)
+    if (!Number.isInteger(read.status) || read.status < READ_STATUS_MIN || read.status > READ_STATUS_MAX) {
+      throw new Error(`${at} status must be an integer from ${READ_STATUS_MIN} to ${READ_STATUS_MAX}`)
+    }
+  })
+}
+
+// The stubs a row forces, as the capture applies them; a row without `reads` has none.
+/**
+ * @param {Readonly<Record<string, unknown>>} s
+ * @returns {Array<{ path: RegExp, status: number }>}
+ */
+export function readStubsOf(s) {
+  if (!Array.isArray(s.reads)) return []
+  return s.reads.map((read) => ({ path: new RegExp(read.path), status: read.status }))
+}
+
+// The stub that answers a request, or null: GET only, fetch and xhr only, the pathname tested against
+// the stub's path (the same rules as `stubReads` in web/e2e/mobile/network.ts).
+/**
+ * @param {ReadonlyArray<{ path: RegExp, status: number }>} stubs
+ * @param {{ method: string, resourceType: string, pathname: string }} request
+ * @returns {{ path: RegExp, status: number } | null}
+ */
+export function stubbedRead(stubs, { method, resourceType, pathname }) {
+  if (method !== 'GET' || !['fetch', 'xhr'].includes(resourceType)) return null
+  return stubs.find((stub) => stub.path.test(pathname)) ?? null
+}
+
 // `needs` names the earlier entry whose state this one relies on (a capture runs the whole
 // file in order over one sample). `seen` holds the entries up to and including `s`, so a
 // target outside it is later in the file, or `s` itself.
@@ -245,11 +306,22 @@ function assertAccount(s) {
 const LISTO = 'OnboardingListo'
 const DEFAULT_ACCOUNT = 'La Huerta'
 
-// The one definition of "this entry reaches Listo": the design it is compared against,
-// which is its own screen name unless `design` says otherwise.
+// The drawing a row is compared against: `design`, else its own screen name; null for a
+// `no_design` row, which has none. The only reader of `design ?? screen`: every other module
+// asks here (the validators below read the raw field only to check its type).
+/**
+ * @param {Readonly<Record<string, unknown>>} s
+ * @returns {string | null}
+ */
+export function designOf(s) {
+  if (s.no_design === true) return null
+  return /** @type {string} */ (s.design ?? s.screen)
+}
+
+// The one definition of "this entry reaches Listo": the design it is compared against.
 /** @param {Readonly<Record<string, unknown>>} s */
 function reachesListo(s) {
-  return (s.design ?? s.screen) === LISTO
+  return designOf(s) === LISTO
 }
 
 // The kinds are `account_kinds` of screens.json, the one list; a test ties it to the kinds

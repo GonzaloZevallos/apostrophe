@@ -24,7 +24,6 @@ end
 src_App_tsx-->src_queryClient_ts
 src_App_tsx-->src_router_tsx
 src_Root_tsx-->src_queryClient_ts
-src_Root_tsx-->src_useOnline_ts
 src_main_tsx-->src_App_tsx
 src_main_tsx-->src_fontsReady_ts
 src_main_tsx-->src_theme_ts
