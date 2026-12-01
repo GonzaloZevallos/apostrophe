@@ -6178,6 +6178,8 @@ a.ajustes-tema__opcion {
   min-height: var(--alto-tocable);
 }
 
+/* No user-select here: the global .boton--enlace is already unselectable through the shared pressed
+ * list, and a compound selector with it fails userSelectViolations (touch.test.ts). */
 .ficha-cliente__superior .boton--enlace {
   display: inline-flex;
   align-items: center;
