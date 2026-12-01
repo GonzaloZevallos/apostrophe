@@ -674,8 +674,8 @@ Eliminar con un toque, sin confirmación, la última Sale guardada desde New sal
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
 **Offline notice**:
-El único aviso global que dice que el dispositivo está sin conexión. Su texto y el momento en que aparece y desaparece son de accounts.md. En el teléfono flota en `.aviso-flotante`; en la computadora va en el flujo, arriba de la columna de contenido del Shell o arriba de la página sin Shell, y nunca hay más de uno en pantalla. _In the app_: No connection.
-_Avoid_: offline banner, toast, connection error, alert, banner
+El único aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, igual en el banner global y en el aviso en línea: el título "You're offline" y el detalle "apostrophe needs a connection.". No promete ni ofrece reintentar (docs/product/offline-notice.md). En el teléfono el banner global flota en `.aviso-flotante`; en la computadora va en el flujo, arriba de la columna de contenido del Shell o arriba de la página sin Shell, y nunca hay más de uno en pantalla. _In the app_: You're offline.
+_Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
 El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; todavía ningún router lo usa ni ninguna pantalla lo muestra (partes posteriores de GH-1057). En la app: todavía no tiene palabra propia.
