@@ -15,6 +15,7 @@ import {
   stubbedRead,
 } from '../../../scripts/design/screens.mjs'
 import { ROUTE_REGISTRY } from '../mobile-standard/registry'
+import { CUSTOMERS } from '../routes'
 import { COMPUTER_MIN_WIDTH } from '../shell/useViewport'
 import screens from '../../../scripts/design/screens.json'
 import { TEXT_SCALE } from '../../../scripts/design/textScale.mjs'
@@ -1584,7 +1585,7 @@ describe('reads: the forced reads a walked_as row carries', () => {
     const get = { method: 'GET', resourceType: 'fetch', pathname: '/payments/debtors' }
     expect(stubbedRead(stubs, get)).toEqual(stubs[0])
     expect(stubbedRead(stubs, { ...get, resourceType: 'xhr' })).toEqual(stubs[0])
-    expect(stubbedRead(stubs, { ...get, pathname: '/customers', resourceType: 'document' })).toBeNull()
+    expect(stubbedRead(stubs, { ...get, pathname: CUSTOMERS, resourceType: 'document' })).toBeNull()
     expect(stubbedRead(stubs, { ...get, resourceType: 'document' })).toBeNull()
     expect(stubbedRead(stubs, { ...get, method: 'POST' })).toBeNull()
     expect(stubbedRead(stubs, { ...get, pathname: '/payments/debtors/x' })).toBeNull()
