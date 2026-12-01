@@ -1047,6 +1047,36 @@
         "title": "CurrentPriceOut",
         "type": "object"
       },
+      "CustomerHitOut": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Balance"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "balance"
+        ],
+        "title": "CustomerHitOut",
+        "type": "object"
+      },
       "CustomerIn": {
         "properties": {
           "customer_type_id": {
@@ -1159,6 +1189,16 @@
             ],
             "title": "Phone Display"
           },
+          "phone_local": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhoneLocalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "standing": {
             "enum": [
               "owes",
@@ -1178,6 +1218,7 @@
           "name",
           "phone",
           "phone_display",
+          "phone_local",
           "vip",
           "customer_type_id",
           "balance",
@@ -1834,12 +1875,24 @@
               }
             ],
             "title": "Total"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
           }
         },
         "required": [
           "category_id",
           "name",
-          "total"
+          "total",
+          "share"
         ],
         "title": "ExpenseCategoryTotalOut",
         "type": "object"
@@ -3412,6 +3465,25 @@
         "title": "PhoneCountryOut",
         "type": "object"
       },
+      "PhoneLocalOut": {
+        "description": "The national part of a phone, grouped by its listed country's template.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "text"
+        ],
+        "title": "PhoneLocalOut",
+        "type": "object"
+      },
       "PinStatusOut": {
         "properties": {
           "last_published_on": {
@@ -3967,6 +4039,29 @@
           "cost"
         ],
         "title": "ProductDetailOut",
+        "type": "object"
+      },
+      "ProductHitOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "quantity"
+        ],
+        "title": "ProductHitOut",
         "type": "object"
       },
       "ProductIn": {
@@ -5179,6 +5274,103 @@
           "payment_method"
         ],
         "title": "SaleRefOut",
+        "type": "object"
+      },
+      "SearchOut": {
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerHitOut"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductHitOut"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/SearchSaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sales",
+          "customers",
+          "products"
+        ],
+        "title": "SearchOut",
+        "type": "object"
+      },
+      "SearchSaleCustomerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SearchSaleCustomerOut",
+        "type": "object"
+      },
+      "SearchSaleOut": {
+        "properties": {
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchSaleCustomerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "date",
+          "customer",
+          "total"
+        ],
+        "title": "SearchSaleOut",
         "type": "object"
       },
       "SessionOut": {
@@ -9770,6 +9962,54 @@
         "summary": "Assign Customer",
         "tags": [
           "sales"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "grouped_search_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grouped Search",
+        "tags": [
+          "search"
         ]
       }
     },

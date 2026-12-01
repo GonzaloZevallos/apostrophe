@@ -359,6 +359,7 @@ classDiagram
   class SaleViews {
     get_view(sale_id: int) SaleView #124; None
     list_views(date_from: date #124; None, date_to: date #124; None) Sequence~SaleView~
+    views_of(ids: Sequence~int~) Sequence~SaleView~
   }
   class Sales {
     add(sale: Sale) Sale
@@ -553,6 +554,7 @@ classDiagram
     get_view(sale_id: int) SaleView #124; None
     list(date_from: date #124; None, date_to: date #124; None) list~Sale~
     list_views(date_from: date #124; None, date_to: date #124; None) Sequence~SaleView~
+    views_of(ids: Sequence~int~) Sequence~SaleView~
   }
   class SqlSalesLedger {
     all() list~SaleRecord~
