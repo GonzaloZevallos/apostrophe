@@ -46,6 +46,8 @@
   "^src/screens/ventas/renderNuevaVentaSheet\\.tsx$",
   "^src/screens/settings/settingsSearch\\.ts$",
   "^src/screens/settings/useSettingsSearchEntry\\.ts$",
+  "^src/api/businessLogo\\.ts$",
+  "^src/settings/logoRefusal\\.ts$",
   "^src/domain/unitCost\\.ts$",
   "^src/screens/expenses/expensesSummary\\.ts$",
   "^src/screens/expenses/shortText\\.ts$",
