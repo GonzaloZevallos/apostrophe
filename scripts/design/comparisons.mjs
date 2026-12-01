@@ -66,7 +66,7 @@ import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { assertAccountKinds, assertScreens, assertSelectedAccounts, assertSelectedNeeds, designOf, viewportsOf } from './screens.mjs'
+import { assertAccountKinds, assertScreens, assertSelectedAccounts, assertSelectedNeeds, designOf, readStubsOf, stubbedRead, viewportsOf } from './screens.mjs'
 import { pngCssWidth, sheetHtml } from './sheet.mjs'
 import { FONT_FAMILIES, fontCss, fontRoute } from './fonts.mjs'
 import { applyInPage } from './textScale.mjs'
@@ -353,6 +353,27 @@ async function captureBuilt(browser, s, options, census, probe) {
   }
 }
 
+// A row that carries `reads` (the forced reads of its walked state, screens.mjs) has the matching fetch and
+// xhr GETs answered with the row's status on this context, so the screen draws the state the sample never
+// shows on its own. Everything else goes on unchanged; a row without `reads` registers no route at all.
+async function stubForcedReads(context, s) {
+  const stubs = readStubsOf(s)
+  if (stubs.length === 0) return
+  await context.route('**/*', async (route) => {
+    const request = route.request()
+    const stub = stubbedRead(stubs, {
+      method: request.method(),
+      resourceType: request.resourceType(),
+      pathname: new URL(request.url()).pathname,
+    })
+    if (stub === null) {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ status: stub.status, contentType: 'application/json', body: '{}' })
+  })
+}
+
 async function captureBuiltIn(context, s, census, probe) {
   await pauseClock(context)
   await addProbe(context)
@@ -383,6 +404,7 @@ async function captureBuiltIn(context, s, census, probe) {
     })
     if (!login.ok()) throw new Error(`login failed: ${login.status()}`)
   }
+  await stubForcedReads(context, s)
   const page = await context.newPage()
   page.setDefaultTimeout(TIMEOUT)
   watchWrites(page, probe)
