@@ -50,6 +50,7 @@ export function assertScreens(screens, pantallas = PANTALLAS) {
       throw new Error(`${s.screen}: design_viewport must be two positive integers, width and height`)
     }
     if ('steps' in s) assertSteps(s)
+    if ('reads' in s) assertReads(s)
     if ('needs' in s) assertNeeds(s, all, seen)
     if ('no_design' in s) assertNoDesign(s)
     if (!('no_design' in s) && ('design' in s || 'section' in s)) assertDesign(s, pantallas)
@@ -189,6 +190,55 @@ function assertSteps(s) {
     }
     if (key === 'offline' && value !== true) throw new Error(`${at} offline must be true`)
   })
+}
+
+// `reads` is the walked state's forced reads, copied into the row (registry.test.ts pins the copy
+// equal to the state): each one a GET the capture answers with its status before the page opens.
+// The path is written in the plain form a person writes (`^/payments/debtors$`) and anchored.
+const READ_KEYS = ['path', 'status']
+const READ_STATUS_MIN = 400
+const READ_STATUS_MAX = 599
+
+/** @param {Readonly<Record<string, unknown>>} s */
+function assertReads(s) {
+  if (!('walked_as' in s)) throw new Error(`${s.screen}: reads is only for a row with walked_as`)
+  if (!Array.isArray(s.reads) || s.reads.length === 0) throw new Error(`${s.screen}: reads must be a non-empty list`)
+  s.reads.forEach((read, index) => {
+    const at = `${s.screen}: read ${index}`
+    if (!hasExactly(read, READ_KEYS)) throw new Error(`${at} must be exactly {path, status}`)
+    if (typeof read.path !== 'string') throw new Error(`${at} path must be a string`)
+    try {
+      new RegExp(read.path)
+    } catch {
+      throw new Error(`${at} path must compile as a RegExp`)
+    }
+    if (!read.path.startsWith('^') || !read.path.endsWith('$')) throw new Error(`${at} path must start with ^ and end with $`)
+    if (!Number.isInteger(read.status) || read.status < READ_STATUS_MIN || read.status > READ_STATUS_MAX) {
+      throw new Error(`${at} status must be an integer from ${READ_STATUS_MIN} to ${READ_STATUS_MAX}`)
+    }
+  })
+}
+
+// The stubs a row forces, as the capture applies them; a row without `reads` has none.
+/**
+ * @param {Readonly<Record<string, unknown>>} s
+ * @returns {Array<{ path: RegExp, status: number }>}
+ */
+export function readStubsOf(s) {
+  if (!Array.isArray(s.reads)) return []
+  return s.reads.map((read) => ({ path: new RegExp(read.path), status: read.status }))
+}
+
+// The stub that answers a request, or null: GET only, fetch and xhr only, the pathname tested against
+// the stub's path (the same rules as `stubReads` in web/e2e/mobile/network.ts).
+/**
+ * @param {ReadonlyArray<{ path: RegExp, status: number }>} stubs
+ * @param {{ method: string, resourceType: string, pathname: string }} request
+ * @returns {{ path: RegExp, status: number } | null}
+ */
+export function stubbedRead(stubs, { method, resourceType, pathname }) {
+  if (method !== 'GET' || !['fetch', 'xhr'].includes(resourceType)) return null
+  return stubs.find((stub) => stub.path.test(pathname)) ?? null
 }
 
 // `needs` names the earlier entry whose state this one relies on (a capture runs the whole

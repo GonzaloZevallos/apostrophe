@@ -9,10 +9,13 @@ import {
   assertSelectedNeeds,
   captureSelection,
   designOf,
+  readStubsOf,
   screenImageRows,
   sectionOccurrences,
+  stubbedRead,
 } from '../../../scripts/design/screens.mjs'
 import { ROUTE_REGISTRY } from '../mobile-standard/registry'
+import { CUSTOMERS } from '../routes'
 import { COMPUTER_MIN_WIDTH } from '../shell/useViewport'
 import screens from '../../../scripts/design/screens.json'
 import { TEXT_SCALE } from '../../../scripts/design/textScale.mjs'
@@ -1565,5 +1568,73 @@ describe('the no_design mark', () => {
         assertSelectedAccounts([{ screen: 'OnboardingListo', no_design: true }, { screen: 'OnboardingListo2', design: 'OnboardingListo' }], kinds),
       ).not.toThrow()
     })
+  })
+})
+
+describe('reads: the forced reads a walked_as row carries', () => {
+  const base = { screen: 'Aviso', walked_as: 'State/one' }
+  const debtors = { path: '^/payments/debtors$', status: 500 }
+
+  it('turns a row into its stubs, and a row without reads into none', () => {
+    expect(readStubsOf({ ...base, reads: [debtors] })).toEqual([{ path: /^\/payments\/debtors$/, status: 500 }])
+    expect(readStubsOf(base)).toEqual([])
+  })
+
+  it('matches the debtors fetch and xhr GETs, nothing else', () => {
+    const stubs = readStubsOf({ ...base, reads: [debtors] })
+    const get = { method: 'GET', resourceType: 'fetch', pathname: '/payments/debtors' }
+    expect(stubbedRead(stubs, get)).toEqual(stubs[0])
+    expect(stubbedRead(stubs, { ...get, resourceType: 'xhr' })).toEqual(stubs[0])
+    expect(stubbedRead(stubs, { ...get, pathname: CUSTOMERS, resourceType: 'document' })).toBeNull()
+    expect(stubbedRead(stubs, { ...get, resourceType: 'document' })).toBeNull()
+    expect(stubbedRead(stubs, { ...get, method: 'POST' })).toBeNull()
+    expect(stubbedRead(stubs, { ...get, pathname: '/payments/debtors/x' })).toBeNull()
+    expect(stubbedRead([], get)).toBeNull()
+  })
+
+  it('accepts the plain and the escaped form of a path, which compile to the same source', () => {
+    const plain = { ...base, reads: [{ path: '^/a/b$', status: 500 }] }
+    const escaped = { ...base, reads: [{ path: '^\\/a\\/b$', status: 500 }] }
+    expect(() => assertScreens([plain])).not.toThrow()
+    expect(() => assertScreens([escaped])).not.toThrow()
+    expect(readStubsOf(plain)[0]?.path.source).toBe(readStubsOf(escaped)[0]?.path.source)
+  })
+
+  it('accepts a well-formed reads on a walked_as row', () => {
+    expect(() => assertScreens([{ ...base, reads: [debtors] }])).not.toThrow()
+  })
+
+  it('refuses reads on a row without walked_as, naming the row', () => {
+    expect(() => assertScreens([{ screen: 'Aviso', reads: [debtors] }])).toThrow('Aviso: reads is only for a row with walked_as')
+  })
+
+  it('refuses reads that are not a non-empty list of objects', () => {
+    const message = 'Aviso: reads must be a non-empty list'
+    expect(() => assertScreens([{ ...base, reads: [] }])).toThrow(message)
+    expect(() => assertScreens([{ ...base, reads: {} }])).toThrow(message)
+    expect(() => assertScreens([{ ...base, reads: ['x'] }])).toThrow('Aviso: read 0 must be exactly {path, status}')
+  })
+
+  it('refuses an entry with a key other than path and status', () => {
+    const message = 'Aviso: read 0 must be exactly {path, status}'
+    expect(() => assertScreens([{ ...base, reads: [{ ...debtors, body: {} }] }])).toThrow(message)
+    expect(() => assertScreens([{ ...base, reads: [{ path: '^/a$' }] }])).toThrow(message)
+  })
+
+  it('refuses a path that does not compile or lacks the ^ and the $', () => {
+    expect(() => assertScreens([{ ...base, reads: [{ path: '^/a(', status: 500 }] }])).toThrow('Aviso: read 0 path must compile as a RegExp')
+    const message = 'Aviso: read 0 path must start with ^ and end with $'
+    expect(() => assertScreens([{ ...base, reads: [{ path: '/a$', status: 500 }] }])).toThrow(message)
+    expect(() => assertScreens([{ ...base, reads: [{ path: '^/a', status: 500 }] }])).toThrow(message)
+    expect(() => assertScreens([{ ...base, reads: [{ path: 7, status: 500 }] }])).toThrow('Aviso: read 0 path must be a string')
+  })
+
+  it('refuses a status that is not an integer from 400 to 599', () => {
+    const message = 'Aviso: read 0 status must be an integer from 400 to 599'
+    for (const status of [200, 399, 600, 500.5, '500']) {
+      expect(() => assertScreens([{ ...base, reads: [{ path: '^/a$', status }] }]), String(status)).toThrow(message)
+    }
+    expect(() => assertScreens([{ ...base, reads: [{ path: '^/a$', status: 400 }] }])).not.toThrow()
+    expect(() => assertScreens([{ ...base, reads: [{ path: '^/a$', status: 599 }] }])).not.toThrow()
   })
 })
