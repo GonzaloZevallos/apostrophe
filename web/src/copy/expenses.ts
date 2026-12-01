@@ -47,8 +47,6 @@ export const EXPENSES_TEXT = {
   newCategoryName: 'New category name',
   createCategory: 'Create category',
   createANewCategory: 'Create a new category',
-  details: 'Details',
-  saveTheExpense: 'Save the expense',
   deleteExpense: 'Delete expense',
   discardTheExpense: 'Discard the expense?',
   saleStaysAsItIs: 'Your sale in progress stays as it is.',
@@ -64,6 +62,7 @@ export const EXPENSES_TEXT = {
   millionSuffix: 'M',
   barLabel: (segments: string) => `Spending by category: ${segments}`,
   barSegment: (name: string, percent: string | number) => `${name} ${percent}%`,
+  barSegmentSeparator: ', ',
   today: 'today',
   /** Short weekdays, index 0 = Monday (the order `relativeDay` returns). */
   weekdaysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],

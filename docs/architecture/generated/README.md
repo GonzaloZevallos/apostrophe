@@ -6,6 +6,7 @@ A diagram shows only its own package: classes of other packages, and the edges t
 
 - [app-root.md](app-root.md)
 - [classes/accounts.md](classes/accounts.md)
+- [classes/business_logo.md](classes/business_logo.md)
 - [classes/business_removal.md](classes/business_removal.md)
 - [classes/catalog.md](classes/catalog.md)
 - [classes/customer_types.md](classes/customer_types.md)

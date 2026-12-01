@@ -58,3 +58,24 @@ def test_nine_digits_are_a_sale_number_and_ten_are_not() -> None:
 @pytest.mark.parametrize("raw", ["a5", "5a", "##5", "#", "", "1 2", "#-5"])
 def test_other_text_is_not_a_sale_number(raw: str) -> None:
     assert SearchQuery.of(raw).sale_number is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "is_number", "number"),
+    [
+        ("12", True, 12),
+        ("#12", True, 12),
+        ("00", True, 0),
+        ("#0", True, 0),
+        ("1234567890", True, None),
+        ("#1234567890", True, None),
+        ("# 12", False, None),
+        ("1x", False, None),
+    ],
+)
+def test_a_number_query_is_digits_of_any_length_and_only_short_ones_are_a_sale_number(
+    raw: str, is_number: bool, number: int | None
+) -> None:
+    query = SearchQuery.of(raw)
+    assert query.is_number_query is is_number
+    assert query.sale_number == number
