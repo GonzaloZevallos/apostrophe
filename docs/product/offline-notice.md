@@ -3,11 +3,6 @@
 - Cuando estoy trabajando en el teléfono y la app no puede llegar al servidor, sea al abrirla o al guardar algo como una Sale, un Customer o una configuración, quiero que el aviso me diga claramente que estoy sin conexión y que la app necesita conexión, así sé que el problema es mi señal y no la app, y no pienso que algo que guardé se perdió sin enterarme.
 - **Cuando** se corta la conexión mientras trabajo en la computadora, **quiero** que me avisen que estoy sin conexión sin perder de vista dónde estoy ni qué puedo hacer después, **para poder** conservar mi lugar, saber que lo que veo puede estar desactualizado y decidir si espero o vuelvo a intentar.
 
-- Sostiene los jobs del BRIEF (registrar una venta o un Payment, leer quién debe qué) y no agrega un job nuevo: un aviso que tapa la página no puede frenar ninguno de ellos. Cambia dónde se muestra el aviso, no cuándo (parte 2 de GH-1073).
-- Rige solo en la computadora. El teléfono no cambia, así que no entra en conflicto con **Phone first**.
-- Antes: en la computadora el aviso flotaba en `.aviso-flotante` sobre la parte de arriba de la página y tapaba el título de la pantalla (por ejemplo "Sales"). Quien vendía solo podía esperar a que se fuera o recargar. El hallazgo salió de revisar contra el dibujo `EstadosSinConexionCompu`, no de un uso real. El dibujo muestra el aviso a lo ancho de la columna de contenido, arriba del título, y bajo **Drawing as guide** cuenta como hallazgo porque el dueño leería la pantalla distinto.
-- Es un solo job en todas las pantallas: el **Offline notice** nunca tapa de qué trata la página.
-
 # Offline notice
 
 ## Qué es
@@ -67,6 +62,13 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 ## Dónde se muestra (parte 2 de GH-1073)
 
 El **Offline notice** es el único aviso global que dice que el dispositivo no tiene conexión. Su texto y el momento en que aparece y desaparece son de accounts.md ("You're offline", con su línea de detalle) y no cambian acá. Este archivo dice solo dónde se muestra, según el ancho y según si la pantalla tiene el marco de la app (el Shell). Los toasts no son el Offline notice y no los gobierna este archivo.
+
+### Contexto
+
+- Sostiene los jobs del BRIEF (registrar una venta o un Payment, leer quién debe qué) y no agrega un job nuevo: un aviso que tapa la página no puede frenar ninguno de ellos. Cambia dónde se muestra el aviso, no cuándo.
+- Rige solo en la computadora. El teléfono no cambia, así que no entra en conflicto con **Phone first**.
+- Antes: en la computadora el aviso flotaba en `.aviso-flotante` sobre la parte de arriba de la página y tapaba el título de la pantalla (por ejemplo "Sales"). Quien vendía solo podía esperar a que se fuera o recargar. El hallazgo salió de revisar contra el dibujo `EstadosSinConexionCompu`, no de un uso real. El dibujo muestra el aviso a lo ancho de la columna de contenido, arriba del título, y bajo **Drawing as guide** cuenta como hallazgo porque el dueño leería la pantalla distinto.
+- Es un solo job en todas las pantallas: el **Offline notice** nunca tapa de qué trata la página.
 
 Criterios de éxito:
 
