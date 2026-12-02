@@ -58,11 +58,18 @@ export const SEARCHING = CUSTOMERS_TEXT.searching
 
 /**
  * Where focus lands when the customer's "Collect" is gone: the "Owed to you" block, the debtors
- * notice (its button once shown, else its slot) or the search while it filters.
+ * notice (its button once shown, else its slot), the selected segment option (the "All" view has
+ * no block), else the search field (a typed query draws the flat list with no segments).
  */
-function owedOrSearch(root: HTMLElement): HTMLElement | null {
+function segmentPlace(root: HTMLElement): HTMLElement | null {
   const notice = root.querySelector<HTMLElement>(`[data-place="${DEBTORS_NOTICE_PLACE}"]`)
-  return owedPlace(root) ?? notice?.querySelector<HTMLElement>('button') ?? notice ?? root.querySelector<HTMLElement>('input[type="text"]')
+  return (
+    owedPlace(root) ??
+    notice?.querySelector<HTMLElement>('button') ??
+    notice ??
+    root.querySelector<HTMLElement>('.segmentos-clientes [aria-checked="true"]') ??
+    root.querySelector<HTMLElement>('input[type="search"]')
+  )
 }
 
 export default function Clientes() {
@@ -123,7 +130,7 @@ export default function Clientes() {
     root,
     ready: data !== undefined && !isPlaceholderData && !isFetching && !debtors.fetching,
     owns: !besideCard,
-    fallback: owedOrSearch,
+    fallback: segmentPlace,
   })
 
   return (
@@ -136,7 +143,7 @@ export default function Clientes() {
         <label className="campo">
           <span className="visualmente-oculto">{SEARCH_LABEL}</span>
           <input
-            className="campo__input"
+            className="campo__input clientes__buscar"
             type="search"
             enterKeyHint="search"
             autoComplete="off"

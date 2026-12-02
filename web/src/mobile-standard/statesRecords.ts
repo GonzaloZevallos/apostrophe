@@ -124,6 +124,22 @@ const ARCHIVED_ENTRY = {
 const ARCHIVED_ENTRY_READ = { path: /^\/stock\/entries\/1$/, status: 200, body: ARCHIVED_ENTRY }
 const ARCHIVED_ONLY = /^\?archived=true$/
 
+/** The debtors read the two Customers states below answer or hold. */
+const DEBTORS_PATH = /\/payments\/debtors$/
+
+/** The sample's customers: Nico, Tincho, Mica and Lu (`scripts/design/sample_app.py`). */
+const SAMPLE_CUSTOMER_COUNT = 4
+
+/** A `Debtors` (web/src/api/payments.ts) with nobody owing; the customers are still counted. */
+const NO_DEBTORS_BODY = {
+  total_owed: 0,
+  sales_owing_count: 0,
+  customer_count: SAMPLE_CUSTOMER_COUNT,
+  debtor_count: 0,
+  buckets: { this_week: 0, days_8_30: 0, over_30: 0 },
+  debtors: [],
+}
+
 /** The search typed on Customers to reach Nico Parra, the sample debtor. */
 const SEARCH_NICO = { label: CUSTOMERS_TEXT.searchCustomer, value: 'Nico' }
 
@@ -347,6 +363,37 @@ export const RECORDS_STATES: readonly WalkState[] = [
     route: VARIETIES,
     steps: [{ click: products('products:segment.stock') }],
     visible: common('common:stockEntry'),
+  },
+  {
+    // The screen opens on 'Owed to you': the segment control is on it and the owed block draws.
+    screen: 'customers/segment-owed',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedToYou'),
+  },
+  {
+    // One tap on 'All': Mica, a VIP who owes nothing, is listed with her mark; 'Owed to you' never lists her.
+    screen: 'customers/segment-all',
+    route: CUSTOMERS,
+    steps: [{ click: common('common:customerSegmentAll') }],
+    visible: common('common:vip'),
+  },
+  {
+    // Nobody owes: the debtors read answers `debtor_count` 0 (the sample always has debtors), with the
+    // sample's four customers still counted under 'All'.
+    screen: 'customers/nobody-owing',
+    route: CUSTOMERS,
+    steps: [],
+    visible: emptyState('emptyStates:nobodyOwes'),
+    reads: [{ path: DEBTORS_PATH, status: 200, body: NO_DEBTORS_BODY }],
+  },
+  {
+    // The debtors read held: the segments show as a skeleton with nothing below (the walk's held pass).
+    screen: 'customers/debtors-loading',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedToYou'),
+    holds: DEBTORS_PATH,
   },
 
   {

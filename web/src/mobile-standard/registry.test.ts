@@ -279,10 +279,14 @@ describe('walked_as: a row whose screen a walked state proves', () => {
     const proved = REGISTRY.filter((screen) => screen.walkedAs !== null)
     expect(proved.map((screen) => screen.screen)).toEqual([
       'VentaEnCurso',
+      'ClientesTeDeben',
+      'ClientesTodos',
       'ClientesBusquedaResultado',
       'ClientesBusquedaSinResultado',
       'ClientesBusquedaLimpiada',
       'ClientesAvisoDeudores',
+      'ClientesTeDebenOscuro',
+      'ClientesTodosOscuro',
       'VentaVuelve',
       'ProductosStock',
       'ProductosStockOscuro',
