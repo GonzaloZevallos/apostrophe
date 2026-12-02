@@ -98,6 +98,7 @@ classDiagram
   class PhoneNumber {
     digits : str
     display : str
+    national : tuple~PhoneCountry, str~ #124; None
     value : str
     of(raw: str, country: PhoneCountry #124; None) PhoneNumber
     optional(raw: str #124; None, country: PhoneCountry #124; None) PhoneNumber #124; None
@@ -175,6 +176,7 @@ classDiagram
     owing_since : date #124; None
     phone : str #124; None
     phone_display : str #124; None
+    phone_local : PhoneLocalOut #124; None
     standing : Literal
     vip : bool
     of(customer: Customer, balance: CustomerBalance, vip_type_id: int #124; None) 'CustomerOut'
@@ -204,6 +206,10 @@ classDiagram
     code : str
     example : str
     national_lengths : list~int~
+  }
+  class PhoneLocalOut {
+    country : str
+    text : str
   }
   class SqlCustomerTypeLookup {
     exists(type_id: int) bool

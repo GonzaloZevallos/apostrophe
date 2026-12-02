@@ -234,6 +234,20 @@ body {
   gap: var(--espacio-xs);
 }
 
+/* Record payment's preview line (`CobroPreviewLine`): two lines of body text high in every state, so
+ * the sheet does not move when the figure arrives. */
+.cobro__vista-previa {
+  margin: 0;
+  line-height: 1.5;
+  min-height: 3em;
+}
+
+.cobro__vista-previa:has(> .aviso-ambar__icono) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-xs);
+}
+
 /* The customer form's focus state (`NuevaVentaCliente.dc.html`): a heavy inset ring on
  * the focused field. Only `CustomerFields` carries the class; the outline stays (made
  * transparent, so forced-colors still draws it) and is never removed. */
@@ -338,7 +352,8 @@ body {
   cursor: pointer;
 }
 
-.boton:disabled {
+.boton:disabled,
+.boton[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
@@ -366,6 +381,12 @@ body {
   background: var(--superficie);
   border-radius: var(--radio-panel-grande);
   padding: var(--espacio-lg) var(--espacio-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.confirmacion__texto {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-sm);
@@ -555,6 +576,23 @@ body {
   z-index: 10;
   /* A toast is only told, never tapped: it must not swallow a tap on the "Cerrar" it floats over. */
   pointer-events: none;
+}
+
+/* The offline notice in the page's flow (`offlineBannerSlot.tsx`): on a computer the first child
+ * of the Shell's content column, column-wide; `.disposicion` already applies the insets there. */
+.aviso-sin-conexion {
+  padding: var(--espacio-lg) var(--margen-pantalla) 0;
+}
+
+/* With no Shell the row owns the insets itself. */
+.aviso-sin-conexion--pagina {
+  padding: calc(var(--inset-arriba) + var(--espacio-lg)) calc(var(--inset-derecha) + var(--margen-pantalla)) 0
+    calc(var(--inset-izquierda) + var(--margen-pantalla));
+}
+
+/* The phone's notice keeps floating exactly as before: no padding of its own. */
+.aviso-flotante .aviso-sin-conexion {
+  padding: 0;
 }
 
 .cuerpo {
@@ -1152,6 +1190,7 @@ body {
 
 .ajustes__item-flecha {
   display: flex;
+  align-items: center;
   color: var(--tinta2);
 }
 
@@ -1906,21 +1945,6 @@ a.ajustes-tema__opcion {
   background: var(--tinta);
 }
 
-.gastos__pie {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--espacio-md);
-}
-
-.gastos__pie .pie {
-  padding: 0;
-  color: var(--tinta2);
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .fila-gasto {
   display: flex;
   align-items: center;
@@ -2018,6 +2042,21 @@ a.ajustes-tema__opcion {
   align-self: flex-start;
 }
 
+/* Save carries its amount: it may wrap onto a second line and is never cut, 44 px tall at least.
+ * The amount itself stays in one piece. */
+.gasto-form .boton[type="submit"] {
+  height: auto;
+  min-height: max(44px, var(--alto-boton));
+  padding-block: var(--espacio-sm);
+  text-align: center;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.gasto-form__monto {
+  white-space: nowrap;
+}
+
 .nueva-venta .nueva-venta__cerrar .boton--enlace,
 .gasto-form .gasto-form__cerrar .boton--enlace {
   box-shadow: none;
@@ -2072,8 +2111,7 @@ a.ajustes-tema__opcion {
     grid-template-columns: minmax(320px, 420px) minmax(320px, 420px);
     grid-template-areas:
       'cabecera cabecera'
-      'resumen ultimos'
-      'pie ultimos';
+      'resumen ultimos';
     align-content: start;
     column-gap: 28px;
   }
@@ -2093,10 +2131,6 @@ a.ajustes-tema__opcion {
 
   .gastos__ultimos {
     grid-area: ultimos;
-  }
-
-  .gastos__pie {
-    grid-area: pie;
   }
 }
 
@@ -4354,24 +4388,73 @@ a.ajustes-tema__opcion {
 
 /* ===== end auth-layout ===== */
 
-/* A variety's page (VariedadDetalle.dc.html): one summary line, two equal actions and the
- * four sections, all from the tokens. */
-.variedad-resumen {
+/* A Product's state block (ProductoDetalle.dc.html): three rows that wrap and grow, never
+ * clipped. Ink is neutral; MarcaEstado brings its own state shape. The loading shape is the same
+ * rows with a neutral bar each, at the row's own line height. */
+.product-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
   margin: 0;
-  font-size: 15px;
-  color: var(--deuda);
+  padding: 0;
+  list-style: none;
+  font-size: var(--tamano-fila);
+  color: var(--tinta);
 }
 
+.product-state__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-xs) var(--espacio-md);
+  min-block-size: calc(var(--interlineado-fila) * 1em);
+  line-height: var(--interlineado-fila);
+  overflow-wrap: anywhere;
+}
+
+.product-state__row:nth-child(n + 2) {
+  color: var(--tinta2);
+}
+
+.product-state__row .marca-estado {
+  gap: var(--espacio-xs);
+  margin-inline-start: var(--espacio-sm);
+}
+
+.product-state__row .marca-estado__palabra {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+.product-state__row .insignia {
+  margin-inline-start: var(--espacio-sm);
+}
+
+.product-state__oculta {
+  font-style: italic;
+}
+
+.product-state__bar {
+  display: block;
+  inline-size: 40%;
+  min-block-size: calc(var(--interlineado-fila) * 1em);
+  border-radius: var(--radio-campo);
+  background: var(--linea);
+}
+
+
+/* A variety's page (ProductoDetalle.dc.html): the state block (`.product-state`), the actions and
+ * the sections, all from the tokens. */
 .variedad-resumen__oculta {
   font-weight: 600;
 }
 
-/* An archived variety's summary (VariedadArchivada.dc.html): the figures in the quiet ink, then
- * the marks on their own line, "Archivada" as the neutral Insignia and "Oculta" in words. */
-.variedad-resumen--archivada {
-  color: var(--tinta2);
-}
-
+/* The archived list's marks (ArchivedVarieties): "Archivada" as the neutral Insignia and "Oculta" in words. */
 .variedad-marcas {
   display: flex;
   align-items: center;
@@ -4393,10 +4476,15 @@ a.ajustes-tema__opcion {
 
 .variedad-acciones .boton {
   flex: 1 1 auto;
-  white-space: nowrap;
-  height: 52px;
-  font-size: 15px;
+  block-size: auto;
+  min-block-size: var(--alto-tocable);
+  min-inline-size: var(--alto-tocable);
+  padding-block: var(--espacio-sm);
+  padding-inline: var(--espacio-lg);
+  font-size: var(--tamano-fila);
   text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
 }
 
 .variedad-retiro {
@@ -4425,25 +4513,36 @@ a.ajustes-tema__opcion {
   box-shadow: none;
 }
 
+/* A section of a variety's page is a card (ProductoDetalle.dc.html): the surface token, a 16 px
+ * radius and 14 px of padding. There is no shadow token, so the card has none. The page body
+ * puts --espacio-xl between its children; two consecutive cards sit --espacio-md apart. */
 .seccion-variedad {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-sm);
-  padding-top: var(--espacio-xl);
+  padding: 14px;
+  background: var(--superficie);
+  border-radius: var(--radio-campo);
+}
+
+.seccion-variedad + .seccion-variedad {
+  margin-block-start: calc(var(--espacio-md) - var(--espacio-xl));
 }
 
 .seccion-variedad__cabecera {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--espacio-md);
+  min-block-size: var(--alto-tocable);
   font-size: 14px;
 }
 
 .seccion-variedad__titulo {
+  min-inline-size: 0;
   margin: 0;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--tinta2);
 }
 
@@ -4467,15 +4566,13 @@ a.ajustes-tema__opcion {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--espacio-md);
   margin: 0;
-  padding: var(--espacio-lg);
-  background: var(--superficie);
-  border-radius: var(--radio-panel);
 }
 
 .seccion-variedad__dato {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-inline-size: 0;
 }
 
 .seccion-variedad__dato dt {
@@ -4518,20 +4615,6 @@ a.ajustes-tema__opcion {
   background: var(--papel);
 }
 
-/* On a variety's page the status word is read, not hidden: shape and word together. */
-.variedad-resumen .marca-estado {
-  gap: var(--espacio-xs);
-}
-
-.variedad-resumen .marca-estado__palabra {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip: auto;
-}
-
 .seccion-variedad__cabecera a,
 .variedad-acciones a,
 .encabezado__fila .boton--enlace {
@@ -4540,6 +4623,71 @@ a.ajustes-tema__opcion {
 
 .seccion-variedad__cabecera a {
   color: var(--acento);
+}
+
+/* The controls of a variety's page: the sections' buttons and the switch, and the removal
+ * group's, tap without a double-tap zoom and select no text. Each keeps its 44 x 44 target. */
+.seccion-variedad .boton,
+.seccion-variedad .boton-icono,
+.seccion-variedad .boton--enlace,
+.seccion-variedad .interruptor,
+.variedad-retiro .boton {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.seccion-variedad .boton--enlace,
+.variedad-retiro .boton {
+  min-block-size: var(--alto-tocable);
+  min-inline-size: var(--alto-tocable);
+}
+
+/* The delete of a price row is a quiet neutral icon in the row's own muted ink, on the card. */
+.seccion-variedad .historial-fila .boton-icono {
+  background: none;
+  color: var(--tinta2);
+  margin-inline-start: auto;
+}
+
+/* The rows of Precios and Stock y entradas: a --linea divider between rows, none under the
+ * last, and a row that is too narrow for its 44 x 44 control wraps it under the text. */
+.seccion-variedad .historial-fila,
+.seccion-variedad .fila-entrada {
+  flex-wrap: wrap;
+  padding-block: var(--espacio-md);
+}
+
+.seccion-variedad .historial-fila:last-child {
+  border-bottom: 0;
+}
+
+.seccion-variedad .historial-fila__fecha,
+.seccion-variedad .fila-entrada__texto,
+.seccion-variedad .fila-entrada__enlace {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.seccion-variedad .fila-entrada__enlace {
+  flex-wrap: wrap;
+  touch-action: manipulation;
+}
+
+.seccion-variedad .historial-fila__precio,
+.seccion-variedad .fila-entrada__costo {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.seccion-variedad .seccion-variedad__fila {
+  flex-wrap: wrap;
+  min-block-size: var(--alto-tocable);
+}
+
+.seccion-variedad .seccion-variedad__valor {
+  flex: 1 1 auto;
+  min-inline-size: 0;
 }
 
 /* Variedades (Variedades.dc.html, VariedadesCompu.dc.html): the list's header, its actions
@@ -4575,8 +4723,10 @@ a.ajustes-tema__opcion {
 /* The Products phone title block (`ProductsPhone`): a plain div that scrolls with the screen, one
  * nowrap row. The heading takes what is left; the 44 px "New product" button and the avatar keep
  * their size. 12 px between the targets leaves 8 px between the button and the avatar's 44 px
- * box, whose -4 px margins eat 4 px of the gap. The button is `.boton-icono` (44 x 44, round) filled
- * with --boton-texto on --boton; its own class sets no colour. */
+ * box, whose -4 px margins eat 4 px of the gap. The button is `.boton-icono` (44 x 44, round) with
+ * the `.boton-icono--contorno` border: --superficie, --tinta and --linea, the neutral round "+" of
+ * Clientes.dc.html, never green (green is the avatar's). The same look at every phone width: the
+ * labelled pill does not fit the row at 246 px, so nothing here switches by width. */
 .productos-cabecera {
   display: flex;
   flex-wrap: nowrap;
@@ -4589,9 +4739,15 @@ a.ajustes-tema__opcion {
   min-width: 0;
 }
 
-.boton-icono--lleno {
-  background: var(--boton);
-  color: var(--boton-texto);
+/* The neutral round add (Products' and Customers' phone title rows, New sale's results table): the
+ * plain `.boton-icono` surface and ink (--superficie, --tinta) with a --linea ring, never --boton.
+ * The ring is inside the 44 px target: a link is content-box by default, so without border-box it
+ * grows to 46. */
+.boton-icono--contorno {
+  box-sizing: border-box;
+  border: 1px solid var(--linea);
+  user-select: none;
+  touch-action: manipulation;
 }
 
 .productos-cabecera__nueva {
@@ -4999,6 +5155,71 @@ a.ajustes-tema__opcion {
   .confirmacion__acciones .boton {
     height: auto;
     min-height: var(--alto-tocable);
+    touch-action: manipulation;
+  }
+}
+
+/* `ConfirmLayer` (ADR 20261126): on the phone every `ConfirmDialog` is drawn in one layer pinned to
+ * the visible viewport, above the bar (5), the sheets (20) and the sheet toast (30). Both answers
+ * stay inside it; only the text scrolls. The layer is the only owner of `html--confirmando`. */
+.confirm-app {
+  display: contents;
+}
+
+@media (max-width: 899.98px) {
+  .confirm-layer:not([data-open]) {
+    display: none;
+  }
+
+  .confirm-layer[data-open] {
+    box-sizing: border-box;
+    position: fixed;
+    top: var(--vv-top, 0px);
+    height: var(--vv-alto, 100dvh);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: calc(var(--margen-pantalla) + var(--inset-arriba))
+      calc(var(--margen-pantalla) + var(--inset-derecha))
+      calc(var(--margen-pantalla) + var(--inset-abajo))
+      calc(var(--margen-pantalla) + var(--inset-izquierda));
+    overscroll-behavior: contain;
+  }
+
+  /* The scrim is drawn behind the dialog, not as the layer's own background: the phone check reads
+   * the colours of an element's ancestors, and a translucent colour-mix up there makes every
+   * text inside unprovable. */
+  .confirm-layer[data-open]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--tinta) 40%, transparent);
+  }
+
+  .confirm-layer > .confirmacion {
+    max-height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .confirmacion__texto {
+    overflow: auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    min-height: 0;
+  }
+
+  .confirmacion__acciones {
+    flex-shrink: 0;
+  }
+
+  html.html--confirmando {
+    overflow: hidden;
   }
 }
 /* ===== end primitivas-telefono ===== */
@@ -5804,15 +6025,30 @@ a.ajustes-tema__opcion {
   color: var(--tinta);
 }
 
+/* The input is painted invisible by its text fill, not by `opacity: 0`, as `.fecha-fila__input` is: its
+ * `color` and `background` stay real tokens, so the contrast check reads a readable value in claro and
+ * oscuro, and it stays a visible, 44 px-tall control to assistive technology. */
 .date-row__input {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
-  opacity: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  -webkit-text-fill-color: transparent;
   cursor: inherit;
   font-size: 16px;
+}
+
+.date-row__input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
 }
 
 /* pressed */
@@ -5837,7 +6073,7 @@ a.ajustes-tema__opcion {
  *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .pestanas__opcion,
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
- *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
+ *   the --superficie group): .search-field__clear (the search field's ×, over the input's --superficie), .ajustes-tema__opcion and .inicio-segmento, plain and
  *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
@@ -5942,7 +6178,9 @@ a.ajustes-tema__opcion {
     .inicio-segmento--activa,
     /* Expenses' month arrows rest on the --superficie pill, so the --superficie fill shows nothing. */
     .gastos__mes-boton,
-    .selector__campo
+    .selector__campo,
+    /* The search field's Clear is transparent over the input's --superficie fill. */
+    .search-field__clear
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   background-color: var(--linea);
@@ -5996,7 +6234,8 @@ a.ajustes-tema__opcion {
     .historial-fila__borrar,
     .fila-stock--enlace,
     .selector__campo,
-    .selector-lista__fila
+    .selector-lista__fila,
+    .search-field__clear
   ) {
   -webkit-user-select: none;
   user-select: none;
@@ -6066,6 +6305,18 @@ a.ajustes-tema__opcion {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--espacio-md);
+}
+
+/* On the phone the row is one line: the title is cut by `.cabecera-fila`, the round add and the
+ * avatar keep their 44 px. */
+@media (max-width: 899.98px) {
+  .clientes__encabezado {
+    flex-wrap: nowrap;
+  }
+
+  .clientes__encabezado > .boton-icono {
+    flex-shrink: 0;
+  }
 }
 
 .clientes__encabezado > .boton {
@@ -7131,15 +7382,9 @@ a.ajustes-tema__opcion {
 }
 
 /* Tap targets on Varieties and Expenses (GH-319): "New variety", the Expenses "Add expense" and
- * month arrows, and "Categories" are each at least 44 x 44 on the phone. The computer keeps
- * its sizes (the Expenses rules at 900 px and up set their own). */
+ * month arrows are each at least 44 x 44 on the phone. The computer keeps its sizes (the
+ * Expenses rules at 900 px and up set their own). */
 @media (max-width: 899.98px) {
-  .gastos__pie .boton--enlace {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--alto-tocable);
-  }
-
   .gastos__cargar {
     width: var(--alto-tocable);
     height: var(--alto-tocable);
@@ -7458,6 +7703,81 @@ a.ajustes-tema__opcion {
   opacity: 1;
 }
 
+/* The search field (Products search on the phone): a controlled filter input, not a `Selector`.
+ * The wrapper only positions; the input carries the border, radius and 44 px height, and
+ * Clear lies over its right edge with the input's right-hand radius. 16 px so the browser
+ * does not zoom. The placeholder is the only visible name: --tinta2 holds 4.5:1 on both themes. */
+.search-field {
+  position: relative;
+}
+
+.search-field__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--alto-tocable);
+  padding: 0;
+  padding-left: calc(var(--espacio-md) + 18px + var(--espacio-sm));
+  padding-right: var(--alto-tocable);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+  color: var(--tinta);
+  font: inherit;
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-field__input::placeholder {
+  color: var(--tinta2);
+  opacity: 1;
+  font-size: 16px;
+}
+
+/* The native clear control and the magnifier decoration are hidden: the field draws its own. */
+.search-field__input::-webkit-search-cancel-button,
+.search-field__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-field__icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--espacio-md);
+  display: flex;
+  align-items: center;
+  color: var(--tinta2);
+  pointer-events: none;
+}
+
+.search-field__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.search-field__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alto-tocable);
+  min-width: var(--alto-tocable);
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--radio-campo) var(--radio-campo) 0;
+  background: transparent;
+  color: var(--tinta2);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .selector-lista__filas {
   display: flex;
   flex: 1;
@@ -7555,6 +7875,23 @@ a.ajustes-tema__opcion {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Settings → Payments and expenses: the count before the chevron (`ConfiguracionCobros.dc.html`),
+ * a bare number in the row's secondary colour, inside the chevron's box and tabular through `cifra-n`. */
+.ajustes__item-cuenta {
+  margin-inline-end: var(--espacio-sm);
+  font-size: 13px;
+  color: var(--tinta2);
+}
+
+/* Settings → Expense categories: every button of the group (its add and submit, the rows' Rename
+ * and Delete, the delete confirmation) and the group's own Close in the header above it take no
+ * tap delay. Scoped to this wrapper, never to the editor, so the Onboarding step's listed
+ * touch-action offenders do not move. */
+.categorias-grupo button,
+.ajustes-grupo:has(.categorias-grupo) .ajustes-grupo__encabezado button {
+  touch-action: manipulation;
 }
 
 /* Settings → Payments and expenses, restyled (`ConfiguracionCobros.dc.html` and its dark twin):
