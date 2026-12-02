@@ -14,6 +14,8 @@ classDiagram
   }
   class assemble {
   }
+  class buckets {
+  }
   class costed_sales {
   }
   class domain {
@@ -47,6 +49,8 @@ classDiagram
   analyse --> ports
   assemble --> figures
   assemble --> schemas
+  buckets --> figures
+  period_figures --> buckets
   period_figures --> costed_sales
   period_figures --> figures
   period_figures --> ledger
