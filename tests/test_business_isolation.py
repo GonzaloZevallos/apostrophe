@@ -1904,3 +1904,34 @@ def test_each_business_lists_only_its_own_methods_each_in_use_by_its_own_expense
         assert [m["id"] for m in listed if m["in_use"]] == [used[key]]
         assert used[other] not in [m["id"] for m in listed]
         assert f"Used {other}" not in [m["name"] for m in listed]
+
+
+def test_a_search_of_sales_returns_only_the_session_business_s_sales(
+    business_a: TestClient, business_b: TestClient, seeded: dict[str, int]
+) -> None:
+    """B has a Sale with the same number as A's and a lookalike customer with a Sale."""
+    product = business_b.post("/api/products", json={"name": f"{MARKER} b variety"}).json()
+    business_b.post(
+        f"/api/products/{product['id']}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 11_000},
+    )
+    customer = business_b.post("/customers", json={"name": f"{MARKER} sales customer"}).json()
+    b_sale = business_b.post(
+        "/sales", json=_sale_body(variety_id=product["id"], customer_id=customer["id"])
+    ).json()
+    a_sale_numbers = {s["number"] for s in business_a.get("/sales").json()}
+    assert b_sale["number"] in a_sale_numbers
+    a_sales = {s["id"] for s in business_a.get("/sales").json()}
+    assert b_sale["id"] not in a_sales
+
+    by_name = business_a.get(f"/search?q={MARKER} sales customer").json()["sales"]
+    by_number = business_a.get(f"/search?q=%23{b_sale['number']}").json()["sales"]
+
+    assert by_name and by_number
+    assert {hit["id"] for hit in by_name + by_number} <= a_sales
+    assert [hit["id"] for hit in by_number] == [
+        s["id"] for s in business_a.get("/sales").json() if s["number"] == b_sale["number"]
+    ]
+    assert [
+        hit["id"] for hit in business_b.get(f"/search?q=%23{b_sale['number']}").json()["sales"]
+    ] == [b_sale["id"]]

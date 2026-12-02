@@ -4,6 +4,9 @@
     "stock": "Stock",
     "label": "Products view"
   },
+  "searchLabel": "Search products",
+  "searchPlaceholder": "Search products",
+  "searchClear": "Clear",
   "badge": {
     "soldOut": "Sold out",
     "low": "Low"

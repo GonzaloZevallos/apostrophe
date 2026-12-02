@@ -14,6 +14,8 @@ classDiagram
   }
   class assemble {
   }
+  class buckets {
+  }
   class costed_sales {
   }
   class domain {
@@ -32,8 +34,6 @@ classDiagram
   }
   class results {
   }
-  class rounding {
-  }
   class router {
   }
   class schemas {
@@ -49,10 +49,11 @@ classDiagram
   analyse --> ports
   assemble --> figures
   assemble --> schemas
+  buckets --> figures
+  period_figures --> buckets
   period_figures --> costed_sales
   period_figures --> figures
   period_figures --> ledger
-  period_figures --> rounding
   ports --> ledger
   read_panel --> figures
   read_panel --> period_figures
@@ -74,7 +75,6 @@ classDiagram
   today_ordering --> ledger
   today_series --> ledger
   today_series --> period_figures
-  today_series --> rounding
 ```
 
 ## domain
@@ -163,6 +163,7 @@ classDiagram
   class ExpenseCategoryTotal {
     category_id : int
     name : str
+    share : int #124; None
     total : int
   }
   class ExpenseRecord {
@@ -605,6 +606,7 @@ classDiagram
   class ExpenseCategoryTotalOut {
     category_id : int
     name : str
+    share : int #124; None
     total
   }
   class HourlyPointOut {
