@@ -10,6 +10,7 @@ from app.search.application.ports import (
     ProductHit,
     ProductSearch,
     SaleHit,
+    SaleReads,
     SaleSearch,
 )
 from app.search.domain.query import GROUP_LIMIT, SearchQuery
@@ -25,6 +26,7 @@ class SearchResult:
 def search(
     query: SearchQuery,
     sales: SaleSearch,
+    sale_reads: SaleReads,
     customers: CustomerSearch,
     products: ProductSearch,
 ) -> SearchResult:
@@ -32,7 +34,20 @@ def search(
     if query.is_short:
         return SearchResult([], [], [])
     return SearchResult(
-        sales.find(query, GROUP_LIMIT),
+        _sales_group(query, sales, sale_reads),
         customers.find(query, GROUP_LIMIT),
         products.find(query, GROUP_LIMIT),
     )
+
+
+def _sales_group(query: SearchQuery, sales: SaleSearch, sale_reads: SaleReads) -> list[SaleHit]:
+    """The newest Sales, by (date desc, number desc) and cut to the limit here, whatever
+    order the finder or the reader answers in; the cut comes before the read."""
+    by_id = {ref.id: ref for ref in sales.find(query, GROUP_LIMIT)}
+    winners = sorted(by_id.values(), key=lambda r: (r.sold_on, r.number), reverse=True)
+    winners = winners[:GROUP_LIMIT]
+    if not winners:
+        return []
+    rank = {ref.id: position for position, ref in enumerate(winners)}
+    hits = [hit for hit in sale_reads.read([ref.id for ref in winners]) if hit.id in rank]
+    return sorted(hits, key=lambda hit: rank[hit.id])

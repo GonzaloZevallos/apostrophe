@@ -16,6 +16,7 @@ import { SHOWN_EN } from '../../test/shownLanguage'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
 import { PUBLISH_LINE } from './BotStep'
+import { SETTINGS_TEXT } from '../../copy/settings'
 import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
 import { OnboardingEntry, OnboardingStepRoute } from './OnboardingRoutes'
@@ -400,6 +401,15 @@ test('step 4 passes done after a successful Probarlo and shows no catalog link; 
   expect(bodies).toEqual([{ step: 'bot', as: 'done' }])
 })
 
+test('step 4 with no token saved shows the encrypted-storage help line under "Bot token"', async () => {
+  stubFetch(answer(['done', 'done', 'done', 'pending', 'pending', 'pending'], { stock_entries_count: 1 }), {
+    'GET /pinned-catalog': () => json({ token_saved_on: null, own_chat: null, channel_chat: null }),
+  })
+  renderAt(ONBOARDING_BOT)
+
+  expect(await screen.findByLabelText('Bot token')).toHaveAccessibleDescription(SETTINGS_TEXT.tokenStoredEncrypted)
+})
+
 test('step 4 says where to publish only after a successful Probarlo, not before and not after a failed one', async () => {
   let refuse = true
   stubFetch(answer(['done', 'done', 'done', 'pending', 'pending', 'pending'], { stock_entries_count: 1 }), {
@@ -478,6 +488,7 @@ test('step 6 adding a category saves at once and passes nothing; only Seguir pas
 
   expect(await screen.findByText('Insumos')).toBeInTheDocument()
   expect(screen.queryByLabelText('New category')).not.toBeInTheDocument()
+  expect(screen.getByText('Adding, renaming or removing a category saves right away.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Category' }))
   await user.type(screen.getByLabelText('New category'), 'Luz')
   await user.click(screen.getByRole('button', { name: '+ Category' }))
