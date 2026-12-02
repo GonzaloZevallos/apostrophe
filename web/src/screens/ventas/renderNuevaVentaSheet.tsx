@@ -11,12 +11,13 @@ import { vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { CompleteSale } from '../../sales/newSalePricing'
 import type { CustomerView } from '../../sales/newSaleView'
+import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { type SaleDraftApi, useSaleDraft } from '../../sales/useSaleDraft'
 import type { Variety } from '../Variedades'
 import NuevaVentaSheet from './NuevaVentaSheet'
 
 export const TODAY = '2026-10-02'
-export const LATER = '2026-10-05'
+export const OTHER_DAY = '2026-09-28'
 export const FORMAT = { symbol: '$', decimals: 0 }
 
 type PriceEntry = NonNullable<Variety['current_price']>
@@ -91,6 +92,7 @@ export interface RenderedSheet {
   onClose: ReturnType<typeof vi.fn<() => void>>
   onChangeCustomer: ReturnType<typeof vi.fn<() => void>>
   onCollect: ReturnType<typeof vi.fn<(sale: CompleteSale) => void>>
+  onOpenLine: ReturnType<typeof vi.fn<(productId: number) => void>>
   /** The draft the Sheet is driven by. */
   draft: () => SaleDraftApi
   /** Holds a read back from now on (a request already answered is not undone). */
@@ -120,10 +122,12 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
   const onClose = vi.fn<() => void>()
   const onChangeCustomer = vi.fn<() => void>()
   const onCollect = vi.fn<(sale: CompleteSale) => void>()
+  const onOpenLine = vi.fn<(productId: number) => void>()
   let current: SaleDraftApi | null = null
 
   function Host() {
     const draft = useSaleDraft({ today: TODAY })
+    const { reads, pricing } = useNewSalePricing({ state: draft.state, customer })
     const { addProduct, typeQuantity, setShipping } = draft
     useEffect(() => {
       for (const line of lines) {
@@ -139,9 +143,12 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
       <NuevaVentaSheet
         draft={draft}
         customer={customer}
+        reads={reads}
+        pricing={pricing}
         onClose={onClose}
         onChangeCustomer={onChangeCustomer}
         onCollect={onCollect}
+        onOpenLine={onOpenLine}
         computer={false}
         computerClass="pantalla cobro-modal"
         computerDialog
@@ -160,6 +167,7 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
     onClose,
     onChangeCustomer,
     onCollect,
+    onOpenLine,
     draft: () => {
       if (current === null) throw new Error('the Sheet is not mounted')
       return current

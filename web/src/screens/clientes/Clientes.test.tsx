@@ -30,7 +30,7 @@ import { SAVED_TOAST } from './ClienteForm'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import CobroRoute from './CobroRoute'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { keys } from '../../api/keys'
@@ -44,6 +44,7 @@ import { baselineText } from '../../i18n/testing'
 
 const EMPTY_CUSTOMERS = baselineText('customers.ts:EMPTY_CUSTOMERS')
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
+const noMatchLine = (q: string): string => `No customer matches «${q}».`
 const SAVED_TOAST_TEXT = baselineText('common.ts:COMMON_TEXT.customerSaved')
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
@@ -223,6 +224,9 @@ test('a result still catching up to a newer keystroke is marked pending, not cur
   await waitFor(() => expect(screen.getByText('Searching…')).toBeInTheDocument())
   const list = screen.getByText('Searching…').closest('.lista-clientes')
   expect(list).toHaveAttribute('aria-busy', 'true')
+  // Only the Searching line: the previous rows and the empty line are not the answer.
+  expect(screen.queryByText('Mica Solano')).not.toBeInTheDocument()
+  expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
   resolveX?.(jsonResponse(200, []))
 })
 
@@ -784,7 +788,8 @@ test('every action on the list and in Te deben is icon + text, and Cobrar keeps 
   expectIconAndTextRule(document.body, RULE)
 })
 
-test('the header holds the title and "New customer" with its icon, and no count line', async () => {
+test('on a computer the header holds the title and "New customer" with its icon, and no count line', async () => {
+  stubViewport('computer')
   vi.mocked(fetch).mockImplementation(
     fetchStub(() => jsonResponse(200, [customerFixture]), () => jsonResponse(200, DEBTORS_FIXTURE)),
   )
@@ -796,6 +801,24 @@ test('the header holds the title and "New customer" with its icon, and no count 
   expect(within(header as HTMLElement).getByText('Customers')).toBeInTheDocument()
   expect(nuevo).toHaveTextContent('New customer')
   expect(nuevo.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.queryByText(/^\d+ customers?$/)).not.toBeInTheDocument()
+})
+
+test('on a phone the header holds the title and a round "New customer" with no visible word, and no count line', async () => {
+  stubViewport('phone')
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [customerFixture]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+
+  const nuevo = await screen.findByRole('link', { name: 'New customer' })
+  const header = nuevo.closest('.clientes__encabezado')
+  expect(header).not.toBeNull()
+  expect(within(header as HTMLElement).getByText('Customers')).toBeInTheDocument()
+  expect(nuevo).toHaveTextContent('')
+  expect(within(header as HTMLElement).queryByText('New customer')).not.toBeInTheDocument()
+  expect(nuevo.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getAllByRole('link', { name: 'New customer' })).toHaveLength(1)
   expect(screen.queryByText(/^\d+ customers?$/)).not.toBeInTheDocument()
 })
 
@@ -943,6 +966,284 @@ test('with no hand-off the list moves nothing and focuses nothing', async () => 
 
   expect(collect).not.toHaveFocus()
   expect(scrollTo).not.toHaveBeenCalled()
+})
+
+const MICA = { id: 1, name: 'Mica Solano', phone: '+5491160337725', phone_display: '+54 9 11 6033-7725', vip: false, balance: 0, owing_since: null, standing: 'settled' }
+
+test('typing hides the segments, the card and the Total owed at once', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [customerFixture, LU_SETTLED]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'a')
+
+  expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Owed to you' })).not.toBeInTheDocument()
+  expect(screen.queryByText(`$ ${DEBTORS_FIXTURE.total_owed.toLocaleString('es-AR')}`)).not.toBeInTheDocument()
+  expect(screen.queryByText(NOBODY_OWES)).not.toBeInTheDocument()
+})
+
+test('a debtor in the result keeps the debtor row', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub((query) => jsonResponse(200, query === '' ? [LU_SETTLED] : [customerFixture]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'ana')
+
+  expect(await screen.findByRole('link', { name: `Collect from ${customerFixture.name}` })).toBeInTheDocument()
+  expect(screen.getByText('owes you since 14/09')).toBeInTheDocument()
+})
+
+test('the first keystroke never shows the full list as the answer', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      (query) => (query === '' ? jsonResponse(200, [MICA]) : new Promise<Response>(() => {})),
+      () => jsonResponse(200, DEBTORS_FIXTURE),
+    ),
+  )
+  renderClientes()
+  await showAll()
+  expect(await screen.findByText('Mica Solano')).toBeInTheDocument()
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'x')
+
+  expect(screen.getByText('Searching…')).toBeInTheDocument()
+  expect(screen.queryByText('Mica Solano')).not.toBeInTheDocument()
+})
+
+test('no match shows only the no-match line, and never while the answer is pending', async () => {
+  let answer: ((value: Response) => void) | undefined
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      (query) =>
+        query === 'zz'
+          ? new Promise<Response>((resolve) => {
+              answer = resolve
+            })
+          : jsonResponse(200, [MICA]),
+      () => jsonResponse(200, DEBTORS_FIXTURE),
+    ),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'zz')
+  await screen.findByText('Searching…')
+  await waitFor(() => expect(answer).toBeDefined())
+  expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
+
+  answer?.(jsonResponse(200, []))
+
+  expect(await screen.findByText(noMatchLine('zz'))).toBeInTheDocument()
+  expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
+  expect(screen.queryByText('Searching…')).not.toBeInTheDocument()
+  expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Owed to you' })).not.toBeInTheDocument()
+  expect(screen.queryByText(NOBODY_OWES)).not.toBeInTheDocument()
+})
+
+test('a query that matches nobody says so with its own line, with the header, the search and the segments in place', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub((query) => jsonResponse(200, query === '' ? [MICA] : []), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'Zzzzz')
+
+  const line = await screen.findByText(noMatchLine('Zzzzz'))
+  expect(line).toHaveAttribute('data-copy', 'emptyLine')
+  expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Search customer')).toHaveValue('Zzzzz')
+  expect(screen.getByRole('link', { name: 'New customer' })).toBeInTheDocument()
+  expectIconAndTextRule(document.body, RULE)
+})
+
+test('no customers and no query keeps the empty wording, not the no-match line', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [])))
+  renderClientes()
+  await showAll()
+
+  const empty = await screen.findByText(EMPTY_CUSTOMERS)
+
+  expect(empty).toHaveAttribute('data-copy', 'emptyTitle')
+  expect(screen.queryByText(/No customer matches/)).not.toBeInTheDocument()
+})
+
+test('clearing a query that matched nobody brings the list back', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub((query) => jsonResponse(200, query === '' ? [MICA] : []), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await showAll()
+  await screen.findByText('Mica Solano')
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'Zzzzz')
+  await screen.findByText(noMatchLine('Zzzzz'))
+  await userEvent.clear(screen.getByLabelText('Search customer'))
+
+  expect(await screen.findByText('Mica Solano')).toBeInTheDocument()
+  expect(screen.queryByText(/No customer matches/)).not.toBeInTheDocument()
+})
+
+test('the no-match line shows the query without its trailing space', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub((query) => jsonResponse(200, query === '' ? [MICA] : [])))
+  renderClientes()
+  await showAll()
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'Zzzzz ')
+
+  expect(await screen.findByText('No customer matches «Zzzzz».')).toBeInTheDocument()
+})
+
+test('a 60-character query shows the whole no-match line', async () => {
+  const long = 'q'.repeat(60)
+  vi.mocked(fetch).mockImplementation(fetchStub((query) => jsonResponse(200, query === '' ? [MICA] : [])))
+  renderClientes()
+  await showAll()
+
+  await userEvent.type(screen.getByLabelText('Search customer'), long)
+
+  const line = await screen.findByText(`No customer matches «${long}».`)
+  expect(line.textContent).toBe(`No customer matches «${long}».`)
+})
+
+test('a failed search shows the load-failure message, not the no-match line', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      (query) => (query === 'zz' ? new Response('boom', { status: 500 }) : jsonResponse(200, [MICA])),
+      () => jsonResponse(200, DEBTORS_FIXTURE),
+    ),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'zz')
+
+  expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
+  expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
+  expect(screen.queryByText('Mica Solano')).not.toBeInTheDocument()
+  expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
+  expect(screen.queryByText(NOBODY_OWES)).not.toBeInTheDocument()
+})
+
+test('a query of only spaces does not collapse the screen', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [MICA]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+
+  await userEvent.type(screen.getByLabelText('Search customer'), '   ')
+
+  expect(screen.getByRole('radiogroup', { name: 'Customers view' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Owed to you' })).toBeInTheDocument()
+  expect(screen.queryByText('Searching…')).not.toBeInTheDocument()
+})
+
+test('selecting All, typing and clearing returns to All with the full list, never the old matches', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(
+      (query) => jsonResponse(200, query === 'lu' ? [LU_SETTLED] : [MICA, LU_SETTLED]),
+      () => jsonResponse(200, DEBTORS_FIXTURE),
+    ),
+  )
+  renderClientes()
+  await showAll()
+  await screen.findByText('Mica Solano')
+  const input = screen.getByLabelText('Search customer')
+
+  await userEvent.type(input, 'lu')
+  await waitFor(() => expect(screen.queryByText('Mica Solano')).not.toBeInTheDocument())
+  await userEvent.clear(input)
+
+  expect(await screen.findByRole('radio', { name: 'All' })).toBeChecked()
+  expect(await screen.findByText('Mica Solano')).toBeInTheDocument()
+  expect(screen.getByText('Lu')).toBeInTheDocument()
+})
+
+test('typing on Owed to you and clearing returns to Owed to you', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [MICA]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+  const input = screen.getByLabelText('Search customer')
+
+  await userEvent.type(input, 'mi')
+  expect(screen.queryByRole('region', { name: 'Owed to you' })).not.toBeInTheDocument()
+  await userEvent.clear(input)
+
+  expect(screen.getByRole('radio', { name: 'Owed to you' })).toBeChecked()
+  expect(await screen.findByRole('region', { name: 'Owed to you' })).toBeInTheDocument()
+})
+
+test('a fresh mount opens on Owed to you, whatever the last visit held', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [MICA]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await showAll()
+  expect(screen.getByRole('radio', { name: 'All' })).toBeChecked()
+  cleanup()
+
+  renderClientes()
+
+  expect(await screen.findByRole('radio', { name: 'Owed to you' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: 'All' })).not.toBeChecked()
+})
+
+test('typing a query and clearing it before the debounce never fetches it', async () => {
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [MICA]), () => jsonResponse(200, DEBTORS_FIXTURE)),
+  )
+  renderClientes()
+  await screen.findByRole('region', { name: 'Owed to you' })
+  const input = screen.getByLabelText('Search customer')
+
+  await userEvent.type(input, 'ni')
+  await userEvent.clear(input)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  })
+
+  expect(fetch).not.toHaveBeenCalledWith('/customers?q=ni', expect.anything())
+  expect(screen.getByRole('region', { name: 'Owed to you' })).toBeInTheDocument()
+})
+
+interface Deferred {
+  promise: Promise<Response>
+  settle: (response: Response) => void
+}
+
+function deferred(): Deferred {
+  let settle: (response: Response) => void = () => undefined
+  const promise = new Promise<Response>((resolve) => {
+    settle = resolve
+  })
+  return { promise, settle }
+}
+
+test('while the full list is pending on a failed debtors read, the list section is not drawn at all', async () => {
+  const debtors = deferred()
+  vi.mocked(fetch).mockImplementation(fetchStub(() => new Promise<Response>(() => {}), () => debtors.promise))
+  renderClientes()
+
+  // Pending: the debtors read is held on a promise this test controls, so no host speed can
+  // have reached the failed state before the views are checked.
+  expect(screen.getByRole('radiogroup', { name: 'Customers view' })).toBeInTheDocument()
+
+  await act(async () => {
+    debtors.settle(new Response('boom', { status: 500 }))
+  })
+  await waitFor(() => expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument())
+
+  expect(document.querySelector('.lista-clientes')).toBeNull()
+  expect(screen.queryByText(EMPTY_CUSTOMERS)).not.toBeInTheDocument()
 })
 
 // The debtors notice (`DebtorsSlot`): shown over the flat list when the owed figures did not load.
@@ -1311,4 +1612,91 @@ test('with the debtors read failing and a query typed the return lands on the se
   expect(search).toHaveValue('Ana')
   expect(peekPaymentReturn()).toBeNull()
   expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
+})
+
+// The Owed summary card (`OwedSummary`): Clientes decides once, from `debtorsState` and
+// `customersView`, whether it draws the card, its skeleton or nothing.
+const SUMMARY_NAME = 'Summary of what customers owe'
+const SKELETON = '[aria-hidden="true"] ul'
+
+test('while the debtors read is held, Owed to you shows the card skeleton and no summary region', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture]), () => new Promise<Response>(() => {}) as never))
+  renderClientes()
+
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/payments/debtors', expect.anything()))
+  await waitFor(() => expect(document.querySelector(SKELETON)).not.toBeNull())
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+  expect(screen.queryByText(/^\$ /)).not.toBeInTheDocument()
+})
+
+test('released, the card replaces the skeleton and shows the API total_owed', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture]), () => jsonResponse(200, DEBTORS_FIXTURE)))
+  renderClientes()
+
+  const region = await screen.findByRole('region', { name: SUMMARY_NAME })
+  expect(within(region).getByRole('group', { name: 'Total owed' })).toHaveTextContent(
+    `$ ${DEBTORS_FIXTURE.total_owed.toLocaleString('es-AR')}`,
+  )
+  expect(document.querySelector(SKELETON)).toBeNull()
+})
+
+test('with All held while the debtors read is held, there is no skeleton and no summary region', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture]), () => new Promise<Response>(() => {}) as never))
+  renderClientes()
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/payments/debtors', expect.anything()))
+  await waitFor(() => expect(document.querySelector(SKELETON)).not.toBeNull())
+
+  await showAll()
+
+  await waitFor(() => expect(document.querySelector(SKELETON)).toBeNull())
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+})
+
+test('a first failed debtors read shows the flat list with no card and no skeleton', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture]), () => new Response('boom', { status: 500 })))
+  renderClientes()
+
+  expect(await screen.findByText(customerFixture.name)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+  expect(document.querySelector(SKELETON)).toBeNull()
+})
+
+test('a card on screen and then a failed debtors re-read drops to the flat list with the notice, not a stale card', async () => {
+  let failing = false
+  vi.mocked(fetch).mockImplementation(
+    fetchStub(() => jsonResponse(200, [customerFixture]), () => (failing ? new Response('boom', { status: 500 }) : jsonResponse(200, DEBTORS_FIXTURE))),
+  )
+  const queryClient = renderClientes()
+  await screen.findByRole('region', { name: SUMMARY_NAME })
+
+  failing = true
+  await act(() => queryClient.invalidateQueries({ queryKey: keys.debtors() }))
+
+  expect(await screen.findByRole('button', { name: DEBTORS_NOTICE })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+  expect(document.querySelector(SKELETON)).toBeNull()
+  expect(screen.getByText(customerFixture.name)).toBeInTheDocument()
+})
+
+test('All, a typed query and nobody owing draw no card and no skeleton', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture, LU_SETTLED]), () => jsonResponse(200, DEBTORS_FIXTURE)))
+  renderClientes()
+  await screen.findByRole('region', { name: SUMMARY_NAME })
+
+  await showAll()
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+  expect(document.querySelector(SKELETON)).toBeNull()
+
+  await userEvent.type(screen.getByLabelText('Search customer'), 'a')
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+  expect(document.querySelector(SKELETON)).toBeNull()
+})
+
+test('nobody owing draws "Nobody owes you" and no card', async () => {
+  vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [LU_SETTLED]), () => jsonResponse(200, NO_DEBTORS)))
+  renderClientes()
+
+  expect(await screen.findByText(NOBODY_OWES)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
+  expect(document.querySelector(SKELETON)).toBeNull()
 })

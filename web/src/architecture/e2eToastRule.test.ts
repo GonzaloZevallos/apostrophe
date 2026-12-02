@@ -45,13 +45,14 @@ export const STILL_OWING_PREFIX = 'Payment saved · still owing '
 
 /**
  * The closed set of success toasts (`SuccessToast`, `components/AvisoExito.tsx`), each copy
- * constant once. The three `common:` members are keys, matched by the English they resolve to;
+ * constant once. The `common:` members are keys, matched by the English they resolve to;
  * `savedStillOwing` is one prefix entry: the balance after the prefix is free.
  */
 export const SUCCESS_TOASTS = [
   { key: 'common:customerSaved' },
   { key: 'common:entrySaved' },
   { key: 'common:entryDeleted' },
+  { key: 'common:saleDeletedGramsBack' },
   VARIETIES_TEXT.variedadGuardada,
   VARIETIES_TEXT.variedadEliminada,
   VARIETIES_TEXT.variedadArchivada,
@@ -457,9 +458,9 @@ export const KEPT: readonly string[] = [
   `customers.spec.ts:65 — ${ONE_MATCH}`,
   `customers.spec.ts:87 — ${ONE_MATCH}`,
   `flow.spec.ts:49 — ${NO_TIMER}`,
-  `flow.spec.ts:172 — ${CATEGORY_TOAST}`,
-  `flow.spec.ts:176 — ${CATEGORY_TOAST}`,
-  `flow.spec.ts:184 — ${NO_TIMER}`,
+  `flow.spec.ts:174 — ${CATEGORY_TOAST}`,
+  `flow.spec.ts:178 — ${CATEGORY_TOAST}`,
+  `flow.spec.ts:186 — ${NO_TIMER}`,
   `panel.spec.ts:210 — ${NO_TIMER}`,
   `payments.spec.ts:77 — ${ONE_MATCH}`,
   `settings.spec.ts:96 — ${CATEGORY_TOAST}`,

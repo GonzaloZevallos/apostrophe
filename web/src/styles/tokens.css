@@ -31,6 +31,7 @@
   --deuda-fondo: #fbf1e3; /* derivado */
   --deuda2: #8a5a1f; /* derivado */
   --deuda-linea: #ecdcc3; /* derivado */
+  --deuda-reciente: #8dbba1;
 
   --critico: #26332b; /* derivado */
   --critico-texto: #f6f7f5; /* derivado */
@@ -47,12 +48,27 @@
   --serie3: #4c7fd0;
   --serie4: #b8457a;
   --serie5: #b9c2bc;
+  --gasto1: #1e6b47;
+  --gasto2: #a85a06;
+  --gasto3: #1c6fa8;
+  --gasto-otros: #7e8c84;
+  --fondo-grafico: #ffffff;
+  --grafico1: #1e6b47;
+  --grafico2: #a85a06;
+  --grafico3: #4c7fd0;
+  --grafico4: #b8457a;
+  --grafico5: #7e8c84;
 
   /* Tipografía */
   --fuente: 'Geist', system-ui, -apple-system, sans-serif;
-  /* cifra-m: la única clase de texto que lee su tamaño de acá (el pie de Nueva venta también) */
+  /* cifra-l y cifra-m: las clases de texto que leen su tamaño de acá (el pie de Nueva venta también; el Total del detalle de venta en teléfonos angostos) */
+  --cifra-l-tamano: 38px;
+  --cifra-l-interlineado: 1.05;
   --cifra-m-tamano: 25px;
   --cifra-m-interlineado: 1.1;
+  /* La fila del bloque de estado de un Product: su alto mínimo, y el de su barra mientras carga */
+  --interlineado-fila: 1.5;
+  --tamano-fila: 16px; /* el paso del cuerpo de la escala */
   /* La marca (BrandMark): su tamaño y el de la palabra "apostrophe" junto a ella */
   --marca-lockup-tamano: 40px;
   --marca-palabra-tamano: 34px;
@@ -82,6 +98,8 @@
   --opacidad-fondo-hoja: 0.35;
   --alto-tocable: 44px;
   --alto-boton: 56px;
+  /* Alto fijo del recuadro del gráfico de barra apilada (ChartBox) */
+  --alto-grafico-barra: 3.5rem;
 
   /* Zonas seguras del sistema (muesca, barra de inicio): lo único que lee env() */
   --inset-arriba: env(safe-area-inset-top, 0px);
@@ -110,6 +128,7 @@
   --deuda-fondo: #2b2110; /* derivado */
   --deuda2: #c9944a; /* derivado */
   --deuda-linea: #3d2e17; /* derivado */
+  --deuda-reciente: #3d7a5c; /* derivado */
 
   --critico: #f0bb68; /* derivado */
   --critico-texto: #0e1411; /* derivado */
@@ -126,6 +145,16 @@
   --serie3: #7fa8e8;
   --serie4: #e07aa8;
   --serie5: #7f8c85;
+  --gasto1: #5cc594;
+  --gasto2: #e8a54b;
+  --gasto3: #5aa9e6;
+  --gasto-otros: #7e8c84;
+  --fondo-grafico: #18211c;
+  --grafico1: #5cc594;
+  --grafico2: #f0b95a;
+  --grafico3: #7fa8e8;
+  --grafico4: #e07aa8;
+  --grafico5: #7f8c85;
 }
 
 html,
@@ -138,7 +167,7 @@ body {
 
 /* Clases de texto — mismos valores que `texto` en tokens.ts */
 .cifra-xl { font-size: 54px; font-weight: 600; letter-spacing: -0.045em; line-height: 1.05 }
-.cifra-l  { font-size: 38px; font-weight: 600; letter-spacing: -0.04em;  line-height: 1.05 }
+.cifra-l  { font-size: var(--cifra-l-tamano); font-weight: 600; letter-spacing: -0.04em;  line-height: var(--cifra-l-interlineado) }
 .cifra-m  { font-size: var(--cifra-m-tamano); font-weight: 600; letter-spacing: -0.035em; line-height: var(--cifra-m-interlineado) }
 .cifra-s  { font-size: 17px; font-weight: 600 }
 .titulo   { font-size: 20px; font-weight: 600; letter-spacing: -0.02em }

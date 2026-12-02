@@ -25,6 +25,9 @@ import {
   SETTINGS_PRICES,
   SETTINGS_USERS,
   SETTINGS_WITHDRAWAL_REASONS,
+  parentOf,
+  screenAtPath,
+  screenOf,
 } from '../../routes'
 
 /** The groups, in the order they show. */
@@ -107,6 +110,33 @@ export const SETTINGS_ROWS: readonly SettingsRow[] = [
   row('account', 'teamAndApp', 'cuenta', SETTINGS_ACCOUNT),
 ]
 
+/** The heading text of each group, as a literal key so the key type checks it. */
+export const SETTINGS_GROUP_LABEL_KEYS: Readonly<Record<SettingsGroup, CopyKey>> = {
+  business: 'settings:groups.business',
+  catalog: 'settings:groups.catalog',
+  paymentsAndStock: 'settings:groups.paymentsAndStock',
+  channels: 'settings:groups.channels',
+  teamAndApp: 'settings:groups.teamAndApp',
+}
+
+export interface ShownGroup {
+  readonly group: SettingsGroup
+  readonly labelKey: CopyKey
+  readonly rows: readonly SettingsRow[]
+}
+
+/** The groups in `SETTINGS_GROUPS` order, each with its rows that `isShown(ctx)` lets through; an empty group is left out. */
+export function shownRowsByGroup(
+  ctx: SettingsRowContext,
+  rows: readonly SettingsRow[] = SETTINGS_ROWS,
+): readonly ShownGroup[] {
+  return SETTINGS_GROUPS.map((group) => ({
+    group,
+    labelKey: SETTINGS_GROUP_LABEL_KEYS[group],
+    rows: rows.filter((candidate) => candidate.group === group && candidate.isShown(ctx)),
+  })).filter((entry) => entry.rows.length > 0)
+}
+
 /** The rows a shortcut may name: each has a `settings:shortcuts.<row>` text. */
 export type ShortcutRowKey = Extract<SettingsRowKey, 'prices' | 'paymentMethods' | 'integrations'>
 
@@ -132,6 +162,41 @@ export function shortcutTarget(s: Shortcut, rows: readonly SettingsRow[] = SETTI
   const found = rows.find((candidate) => candidate.key === s.row)
   if (found === undefined) throw new Error(`no settings row ${s.row}`)
   return found.to
+}
+
+/** The row that owns `to` among `rows`: the first `SHARED_TO` key present for a shared `to`, else the first row with it. */
+function rowOwning(to: string, rows: readonly SettingsRow[]): SettingsRow | undefined {
+  const sharedKeys = SHARED_TO[to]
+  if (sharedKeys !== undefined) {
+    for (const key of sharedKeys) {
+      const found = rows.find((candidate) => candidate.key === key && candidate.to === to)
+      if (found !== undefined) return found
+    }
+  }
+  return rows.find((candidate) => candidate.to === to)
+}
+
+/**
+ * The row to mark for `pathname`: walks the computer parent chain from the screen at `pathname`
+ * and stops at the first screen that is some row's `to`. That row's key when `isShown(ctx)`,
+ * otherwise `undefined`, and the walk does not go on. Never matches by path prefix or by label.
+ * It runs during a render, so a repeated screen in the chain ends the walk instead of throwing.
+ */
+export function activeSettingsRow(
+  pathname: string,
+  ctx: SettingsRowContext,
+  rows: readonly SettingsRow[] = SETTINGS_ROWS,
+): SettingsRowKey | undefined {
+  const seen = new Set<string>()
+  let screen = screenAtPath(pathname)
+  while (screen !== undefined && !seen.has(screen.id)) {
+    seen.add(screen.id)
+    const owner = rowOwning(screen.path, rows)
+    if (owner !== undefined) return owner.isShown(ctx) ? owner.key : undefined
+    const parent = parentOf(screen.id, 'computer')
+    screen = parent === undefined ? undefined : screenOf(parent.id)
+  }
+  return undefined
 }
 
 export interface NonRowRoute {

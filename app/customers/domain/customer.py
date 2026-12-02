@@ -15,8 +15,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from app.shared.names import fold
-from app.shared.phone_country import PhoneCountry, PhoneCountryRule, grouped, listed_country_of
+from app.shared.names import fold, name_matches
+from app.shared.phone_country import (
+    PhoneCountry,
+    PhoneCountryRule,
+    grouped,
+    listed_country_of,
+    national_grouped,
+)
 
 NAME_MAX_LENGTH = 60
 
@@ -254,6 +260,13 @@ class PhoneNumber:
         number that fits no template is the stored value."""
         return grouped(self.digits) or self.value
 
+    @property
+    def national(self) -> tuple[PhoneCountry, str] | None:
+        """The listed country and the national part grouped by its template, with no
+        calling code and no mobile nine; `None` when `display` falls back to the stored
+        value."""
+        return national_grouped(self.digits)
+
 
 @dataclass(frozen=True)
 class CustomerName:
@@ -287,7 +300,7 @@ class Customer:
         stripped = query.strip()
         if not stripped:
             return True
-        if fold(stripped) in fold(self.name.value):
+        if name_matches(self.name.value, stripped):
             return True
         if self.phone is None:
             return False
