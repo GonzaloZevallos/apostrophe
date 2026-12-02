@@ -2,18 +2,41 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel
 
 from app.money_schema import MoneyOut
 from app.products.adapters.schemas import QuantityOut
-from app.search.application.ports import CustomerHit, ProductHit
+from app.search.application.ports import CustomerHit, ProductHit, SaleHit
 from app.search.application.search import SearchResult
 
 
+class SearchSaleCustomerOut(BaseModel):
+    id: int
+    name: str
+
+
 class SearchSaleOut(BaseModel):
-    """Placeholder: the Sales group arrives in a later part, and its list is empty."""
+    id: int
+    number: int
+    date: date
+    customer: SearchSaleCustomerOut | None
+    total: MoneyOut
+
+    @classmethod
+    def of(cls, hit: SaleHit) -> SearchSaleOut:
+        return cls(
+            id=hit.id,
+            number=hit.number,
+            date=hit.sold_on,
+            customer=None
+            if hit.customer is None
+            else SearchSaleCustomerOut(id=hit.customer.id, name=hit.customer.name),
+            # The domain int, as `SaleOut.of` fills it: `MoneyOut` scales it once.
+            total=Decimal(hit.total),
+        )
 
 
 class CustomerHitOut(BaseModel):
@@ -45,7 +68,7 @@ class SearchOut(BaseModel):
     @classmethod
     def of(cls, result: SearchResult) -> SearchOut:
         return cls(
-            sales=[SearchSaleOut() for _ in result.sales],
+            sales=[SearchSaleOut.of(h) for h in result.sales],
             customers=[CustomerHitOut.of(h) for h in result.customers],
             products=[ProductHitOut.of(h) for h in result.products],
         )

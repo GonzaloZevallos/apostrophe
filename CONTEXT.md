@@ -578,7 +578,7 @@ La marca del producto Apostrophe: un cuadrado redondeado #1E6B47 con el apóstro
 _Avoid_: logo, icon, badge, Business logo
 
 **Wordmark**:
-El nombre "apostrophe" en minúscula, en Geist 600, con el ’ en `--acento`. Acompaña a la Yerba mark en Sign in, en la aceptación de Invitation, en el primer paso del Onboarding y arriba de la barra lateral de la computadora. Es fijo para toda la instalación: ninguna configuración ni idioma lo renombra. En la app: apostrophe.
+El nombre "apostrophe" en minúscula, en Geist 600, con el ’ en `--acento`. Acompaña a la Yerba mark en Sign in, en la aceptación de Invitation y arriba de la barra lateral de la computadora; desde GH-1070 ningún paso del Onboarding lo muestra. Es fijo para toda la instalación: ninguna configuración ni idioma lo renombra. En la app: apostrophe.
 _Avoid_: logo, title, brand name, Business name
 
 **Tabular figures**:
@@ -673,6 +673,14 @@ _Avoid_: refund, Credit, vuelto, balance, difference
 Eliminar con un toque, sin confirmación, la última Sale guardada desde New sale, durante los 5 segundos de su aviso "Sale to {name} saved". Es la misma eliminación que se hace desde el detalle de la Sale, y siempre muestra cómo terminó; un Home que ya está en pantalla conserva sus cifras. _In the app_: Undo.
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
+**Offline notice**:
+El único aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, igual en el banner global y en el aviso en línea: el título "You're offline" y el detalle "apostrophe needs a connection.". No promete ni ofrece reintentar (docs/product/offline-notice.md). En el teléfono el banner global flota en `.aviso-flotante`; en la computadora va en el flujo, arriba de la columna de contenido del Shell o arriba de la página sin Shell, y nunca hay más de uno en pantalla. _In the app_: You're offline.
+_Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
+
 **Recorder**:
 El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; todavía ningún router lo usa ni ninguna pantalla lo muestra (partes posteriores de GH-1057). En la app: todavía no tiene palabra propia.
 _Avoid_: author, creator, cashier, collector, owner, recorded by user
+
+**Products search**:
+La búsqueda por nombre dentro de la pestaña Products del celular: quien vende tipea una parte del nombre de un Product y ve solo los que coinciden. Su texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo. Todavía ninguna pantalla la muestra (GH-1219); su campo es `SearchField` y en la app se rotula "Search products".
+_Avoid_: Global search, filter, lookup, finder, Ctrl K

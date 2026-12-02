@@ -143,14 +143,16 @@ test('a seller does everything the backend offers today, from the front alone', 
   await page.getByRole('button', { name: 'Previous month' }).click()
   await expectPath(page, EXPENSES, /\?month=\d{4}-\d{2}/)
   await page.getByRole('button', { name: 'Next month' }).click()
-  await expect(page.getByText(/Flower purchases don't go here/)).toBeVisible()
+  await expect(page.getByText('You spent this month')).toBeVisible()
 
   await page.goto(`${EXPENSES}?month=2026-01`)
   await expectPath(page, EXPENSES, '?month=2026-01')
-  await expect(page.getByText(/Flower purchases don't go here/)).toBeVisible()
+  await expect(page.getByText('You spent this month')).toBeVisible()
+  await expect(page.getByText('January 2026', { exact: true })).toBeVisible()
   await page.reload()
   await expectPath(page, EXPENSES, '?month=2026-01')
-  await expect(page.getByText(/Flower purchases don't go here/)).toBeVisible()
+  await expect(page.getByText('You spent this month')).toBeVisible()
+  await expect(page.getByText('January 2026', { exact: true })).toBeVisible()
   await page.goto(ANALYSIS)
   await expectPath(page, ANALYSIS)
   await expect(
@@ -167,7 +169,7 @@ test('a seller does everything the backend offers today, from the front alone', 
   // (`app/expenses/domain/category.py`'s `DEFAULT_CATEGORY_NAMES`), so this one
   // uses a name of its own.
   await page.goto(EXPENSE_CATEGORIES)
-  await page.getByLabel('New category', { exact: true }).fill('Delivery en bici')
+  await page.getByRole('button', { name: 'Category', exact: true }).click(); await page.getByLabel('New category', { exact: true }).fill('Delivery en bici')
   await page.getByRole('button', { name: '+ Category' }).click()
   await expect(page.getByText('Category saved')).toBeVisible()
   const newRow = page.locator('.fila', { hasText: 'Delivery en bici' })

@@ -1189,6 +1189,16 @@
             ],
             "title": "Phone Display"
           },
+          "phone_local": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhoneLocalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "standing": {
             "enum": [
               "owes",
@@ -1208,6 +1218,7 @@
           "name",
           "phone",
           "phone_display",
+          "phone_local",
           "vip",
           "customer_type_id",
           "balance",
@@ -3454,6 +3465,25 @@
         "title": "PhoneCountryOut",
         "type": "object"
       },
+      "PhoneLocalOut": {
+        "description": "The national part of a phone, grouped by its listed country's template.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "text"
+        ],
+        "title": "PhoneLocalOut",
+        "type": "object"
+      },
       "PinStatusOut": {
         "properties": {
           "last_published_on": {
@@ -5278,9 +5308,68 @@
         "title": "SearchOut",
         "type": "object"
       },
+      "SearchSaleCustomerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SearchSaleCustomerOut",
+        "type": "object"
+      },
       "SearchSaleOut": {
-        "description": "Placeholder: the Sales group arrives in a later part, and its list is empty.",
-        "properties": {},
+        "properties": {
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchSaleCustomerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "date",
+          "customer",
+          "total"
+        ],
         "title": "SearchSaleOut",
         "type": "object"
       },

@@ -46,8 +46,18 @@
   "^src/screens/ventas/renderNuevaVentaSheet\\.tsx$",
   "^src/screens/settings/settingsSearch\\.ts$",
   "^src/screens/settings/useSettingsSearchEntry\\.ts$",
+  "^src/screens/varieties/catalogRow\\.ts$",
+  "^src/api/businessLogo\\.ts$",
+  "^src/settings/logoRefusal\\.ts$",
+  "^src/domain/unitCost\\.ts$",
   "^src/screens/expenses/expensesSummary\\.ts$",
   "^src/screens/varieties/usePublishFromProducts\\.ts$",
   "^src/screens/varieties/PublishCatalog\\.tsx$",
-  "^src/screens/expenses/shortText\\.ts$"
+  "^src/screens/expenses/shortText\\.ts$",
+  "^src/screens/clientes/cobroLabels\\.ts$",
+  "^src/screens/clientes/CobroPreviewLine\\.tsx$",
+  "^src/components/SearchField\\.tsx$",
+  "^src/components/charts/load\\.ts$",
+  "^src/components/charts/ChartsImpl\\.tsx$",
+  "^src/components/charts/ChartBox\\.tsx$"
 ]

@@ -83,6 +83,10 @@ export const STATE_NAMES: readonly string[] = [
   'EstadosGoneAviso',
   // Records areas (`states-records`).
   'ClientesBusqueda',
+  'customers/segment-owed',
+  'customers/segment-all',
+  'customers/nobody-owing',
+  'customers/debtors-loading',
   'customer/search-held',
   'customer/search-answered',
   'customer/search-no-match',
@@ -128,6 +132,7 @@ export const STATE_NAMES: readonly string[] = [
   'GastoDesdeGastos',
   'GastoEditar',
   'GastoConfirmarBorrado',
+  'ConfiguracionCategoriaNueva',
   'ConfiguracionCategoriaRenombrar',
   'ConfiguracionCategoriaConfirmarBorrado',
   'ConfiguracionTipoClienteNuevo',

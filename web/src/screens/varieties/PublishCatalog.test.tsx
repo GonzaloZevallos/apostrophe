@@ -187,7 +187,7 @@ describe('Publish catalog on Products', () => {
     expectNoSecrets()
   })
 
-  test('a NetworkError on the POST shows Offline: check your internet and try again.', async () => {
+  test("a NetworkError on the POST shows the offline line", async () => {
     const server = startServer()
     server.publish = () => new TypeError('Failed to fetch')
     renderProducts()
@@ -195,7 +195,7 @@ describe('Publish catalog on Products', () => {
 
     tapOnce()
 
-    expect(await screen.findByText('Offline: check your internet and try again.')).toBeTruthy()
+    expect(await screen.findByText("You're offline")).toBeTruthy()
     expect(server.count('POST', PUBLISH_PATH)).toBe(1)
     expect(button().textContent).toBe('Publish catalog')
   })
@@ -317,7 +317,7 @@ describe('Publish catalog on Products', () => {
 
     tapOnce()
 
-    expect(await screen.findByText('Offline: check your internet and try again.')).toBeTruthy()
+    expect(await screen.findByText("You're offline")).toBeTruthy()
     expect(button().textContent).toBe('Publish catalog')
     expect(server.count('POST', PUBLISH_PATH)).toBe(0)
     expect(location()).toBe('/products')
@@ -344,7 +344,7 @@ describe('Publish catalog on Products', () => {
 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.queryByText('Offline: check your internet and try again.')).toBeNull()
+    expect(screen.queryByText("You're offline")).toBeNull()
     expect(button().textContent).toBe('Publish catalog')
   })
 

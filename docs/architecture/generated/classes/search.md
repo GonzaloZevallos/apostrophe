@@ -41,8 +41,11 @@ classDiagram
   }
   class schemas {
   }
+  class sql_sale_search {
+  }
   router --> name_search
   router --> schemas
+  router --> sql_sale_search
 ```
 
 ## domain
@@ -51,6 +54,7 @@ classDiagram
 classDiagram
   class SearchQuery {
     folded : str
+    is_number_query : bool
     is_short : bool
     q : str
     sale_number : int #124; None
@@ -79,9 +83,26 @@ classDiagram
     find(query: SearchQuery, limit: int) list~ProductHit~
   }
   class SaleHit {
+    customer : SaleHitCustomer #124; None
+    id : int
+    number : int
+    sold_on : date
+    total : int
+  }
+  class SaleHitCustomer {
+    id : int
+    name : str
+  }
+  class SaleReads {
+    read(ids: Sequence~int~) list~SaleHit~
+  }
+  class SaleRef {
+    id : int
+    number : int
+    sold_on : date
   }
   class SaleSearch {
-    find(query: SearchQuery, limit: int) list~SaleHit~
+    find(query: SearchQuery, limit: int) list~SaleRef~
   }
   class SearchResult {
     customers : list~CustomerHit~
@@ -100,9 +121,6 @@ classDiagram
     name : str
     of(hit: CustomerHit) CustomerHitOut
   }
-  class EmptySaleSearch {
-    find(query: SearchQuery, limit: int) list~SaleHit~
-  }
   class ProductHitOut {
     id : int
     name : str
@@ -115,12 +133,28 @@ classDiagram
     sales : list~SearchSaleOut~
     of(result: SearchResult) SearchOut
   }
+  class SearchSaleCustomerOut {
+    id : int
+    name : str
+  }
   class SearchSaleOut {
+    customer : SearchSaleCustomerOut #124; None
+    date : date
+    id : int
+    number : int
+    total
+    of(hit: SaleHit) SearchSaleOut
   }
   class SqlCustomerSearch {
     find(query: SearchQuery, limit: int) list~CustomerHit~
   }
   class SqlProductSearch {
     find(query: SearchQuery, limit: int) list~ProductHit~
+  }
+  class SqlSaleReads {
+    read(ids: Sequence~int~) list~SaleHit~
+  }
+  class SqlSaleSearch {
+    find(query: SearchQuery, limit: int) list~SaleRef~
   }
 ```

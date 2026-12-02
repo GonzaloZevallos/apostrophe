@@ -11,7 +11,7 @@ Build the parts of a "Publish catalog" button for the Products screen, without w
 - At the fetch seam, through a harness that renders `PublishCatalog` with the hook, a successful Publish makes exactly one POST and shows the "Catalog published" toast with no line.
 - A refused Publish shows the refusal text as the line.
 - A NetworkError on the POST shows the "No connection" line.
-- With `not_tested` the "No bot is set up for the catalog. Add it in Integrations." line shows before any tap. With `channel_missing` the "The catalog channel is not set up. Add it in Integrations." line shows before any tap. In both cases a tap navigates to `SETTINGS_INTEGRATIONS` with no POST.
+- With `not_tested` the "No bot is set up for the catalog: add it in Integrations." line shows before any tap. With `channel_missing` the "The catalog channel is not set up: add it in Integrations." line shows before any tap. In both cases a tap navigates to `SETTINGS_INTEGRATIONS` with no POST.
 - When the first-run checklist says nothing qualifies, the "Add a product with a price and its stock" line shows and there is no POST.
 - A `/first-run` read that fails, is held, or does not return a checklist never stops a tap: the tap still POSTs.
 - A tap before the readiness read answers shows "Publishing…" with `aria-busy`, then branches on what the read returned.

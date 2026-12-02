@@ -234,6 +234,20 @@ body {
   gap: var(--espacio-xs);
 }
 
+/* Record payment's preview line (`CobroPreviewLine`): two lines of body text high in every state, so
+ * the sheet does not move when the figure arrives. */
+.cobro__vista-previa {
+  margin: 0;
+  line-height: 1.5;
+  min-height: 3em;
+}
+
+.cobro__vista-previa:has(> .aviso-ambar__icono) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-xs);
+}
+
 /* The customer form's focus state (`NuevaVentaCliente.dc.html`): a heavy inset ring on
  * the focused field. Only `CustomerFields` carries the class; the outline stays (made
  * transparent, so forced-colors still draws it) and is never removed. */
@@ -367,6 +381,12 @@ body {
   background: var(--superficie);
   border-radius: var(--radio-panel-grande);
   padding: var(--espacio-lg) var(--espacio-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.confirmacion__texto {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-sm);
@@ -556,6 +576,23 @@ body {
   z-index: 10;
   /* A toast is only told, never tapped: it must not swallow a tap on the "Cerrar" it floats over. */
   pointer-events: none;
+}
+
+/* The offline notice in the page's flow (`offlineBannerSlot.tsx`): on a computer the first child
+ * of the Shell's content column, column-wide; `.disposicion` already applies the insets there. */
+.aviso-sin-conexion {
+  padding: var(--espacio-lg) var(--margen-pantalla) 0;
+}
+
+/* With no Shell the row owns the insets itself. */
+.aviso-sin-conexion--pagina {
+  padding: calc(var(--inset-arriba) + var(--espacio-lg)) calc(var(--inset-derecha) + var(--margen-pantalla)) 0
+    calc(var(--inset-izquierda) + var(--margen-pantalla));
+}
+
+/* The phone's notice keeps floating exactly as before: no padding of its own. */
+.aviso-flotante .aviso-sin-conexion {
+  padding: 0;
 }
 
 .cuerpo {
@@ -1153,6 +1190,7 @@ body {
 
 .ajustes__item-flecha {
   display: flex;
+  align-items: center;
   color: var(--tinta2);
 }
 
@@ -1247,6 +1285,13 @@ a.ajustes-tema__opcion {
 /* The phone field's example: the secondary ink, fully opaque, so it reads at 4.5:1 in both themes
    (the browser's own placeholder grey does not in the dark one). */
 .campo__input[type='tel']::placeholder {
+  color: var(--tinta2);
+  opacity: 1;
+}
+
+/* The customer search's example: the secondary ink, fully opaque, as the phone field's above (the
+   browser's own placeholder grey fails contrast on the dark surface). */
+.clientes__buscar::placeholder {
   color: var(--tinta2);
   opacity: 1;
 }
@@ -1907,21 +1952,6 @@ a.ajustes-tema__opcion {
   background: var(--tinta);
 }
 
-.gastos__pie {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--espacio-md);
-}
-
-.gastos__pie .pie {
-  padding: 0;
-  color: var(--tinta2);
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .fila-gasto {
   display: flex;
   align-items: center;
@@ -2088,8 +2118,7 @@ a.ajustes-tema__opcion {
     grid-template-columns: minmax(320px, 420px) minmax(320px, 420px);
     grid-template-areas:
       'cabecera cabecera'
-      'resumen ultimos'
-      'pie ultimos';
+      'resumen ultimos';
     align-content: start;
     column-gap: 28px;
   }
@@ -2109,10 +2138,6 @@ a.ajustes-tema__opcion {
 
   .gastos__ultimos {
     grid-area: ultimos;
-  }
-
-  .gastos__pie {
-    grid-area: pie;
   }
 }
 
@@ -5137,6 +5162,71 @@ a.ajustes-tema__opcion {
   .confirmacion__acciones .boton {
     height: auto;
     min-height: var(--alto-tocable);
+    touch-action: manipulation;
+  }
+}
+
+/* `ConfirmLayer` (ADR 20261126): on the phone every `ConfirmDialog` is drawn in one layer pinned to
+ * the visible viewport, above the bar (5), the sheets (20) and the sheet toast (30). Both answers
+ * stay inside it; only the text scrolls. The layer is the only owner of `html--confirmando`. */
+.confirm-app {
+  display: contents;
+}
+
+@media (max-width: 899.98px) {
+  .confirm-layer:not([data-open]) {
+    display: none;
+  }
+
+  .confirm-layer[data-open] {
+    box-sizing: border-box;
+    position: fixed;
+    top: var(--vv-top, 0px);
+    height: var(--vv-alto, 100dvh);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: calc(var(--margen-pantalla) + var(--inset-arriba))
+      calc(var(--margen-pantalla) + var(--inset-derecha))
+      calc(var(--margen-pantalla) + var(--inset-abajo))
+      calc(var(--margen-pantalla) + var(--inset-izquierda));
+    overscroll-behavior: contain;
+  }
+
+  /* The scrim is drawn behind the dialog, not as the layer's own background: the phone check reads
+   * the colours of an element's ancestors, and a translucent colour-mix up there makes every
+   * text inside unprovable. */
+  .confirm-layer[data-open]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--tinta) 40%, transparent);
+  }
+
+  .confirm-layer > .confirmacion {
+    max-height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .confirmacion__texto {
+    overflow: auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    min-height: 0;
+  }
+
+  .confirmacion__acciones {
+    flex-shrink: 0;
+  }
+
+  html.html--confirmando {
+    overflow: hidden;
   }
 }
 /* ===== end primitivas-telefono ===== */
@@ -5990,7 +6080,7 @@ a.ajustes-tema__opcion {
  *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .pestanas__opcion,
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
- *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
+ *   the --superficie group): .search-field__clear (the search field's ×, over the input's --superficie), .ajustes-tema__opcion and .inicio-segmento, plain and
  *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
@@ -6095,7 +6185,9 @@ a.ajustes-tema__opcion {
     .inicio-segmento--activa,
     /* Expenses' month arrows rest on the --superficie pill, so the --superficie fill shows nothing. */
     .gastos__mes-boton,
-    .selector__campo
+    .selector__campo,
+    /* The search field's Clear is transparent over the input's --superficie fill. */
+    .search-field__clear
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   background-color: var(--linea);
@@ -6149,7 +6241,8 @@ a.ajustes-tema__opcion {
     .historial-fila__borrar,
     .fila-stock--enlace,
     .selector__campo,
-    .selector-lista__fila
+    .selector-lista__fila,
+    .search-field__clear
   ) {
   -webkit-user-select: none;
   user-select: none;
@@ -7296,15 +7389,9 @@ a.ajustes-tema__opcion {
 }
 
 /* Tap targets on Varieties and Expenses (GH-319): "New variety", the Expenses "Add expense" and
- * month arrows, and "Categories" are each at least 44 x 44 on the phone. The computer keeps
- * its sizes (the Expenses rules at 900 px and up set their own). */
+ * month arrows are each at least 44 x 44 on the phone. The computer keeps its sizes (the
+ * Expenses rules at 900 px and up set their own). */
 @media (max-width: 899.98px) {
-  .gastos__pie .boton--enlace {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--alto-tocable);
-  }
-
   .gastos__cargar {
     width: var(--alto-tocable);
     height: var(--alto-tocable);
@@ -7623,6 +7710,81 @@ a.ajustes-tema__opcion {
   opacity: 1;
 }
 
+/* The search field (Products search on the phone): a controlled filter input, not a `Selector`.
+ * The wrapper only positions; the input carries the border, radius and 44 px height, and
+ * Clear lies over its right edge with the input's right-hand radius. 16 px so the browser
+ * does not zoom. The placeholder is the only visible name: --tinta2 holds 4.5:1 on both themes. */
+.search-field {
+  position: relative;
+}
+
+.search-field__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--alto-tocable);
+  padding: 0;
+  padding-left: calc(var(--espacio-md) + 18px + var(--espacio-sm));
+  padding-right: var(--alto-tocable);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+  color: var(--tinta);
+  font: inherit;
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-field__input::placeholder {
+  color: var(--tinta2);
+  opacity: 1;
+  font-size: 16px;
+}
+
+/* The native clear control and the magnifier decoration are hidden: the field draws its own. */
+.search-field__input::-webkit-search-cancel-button,
+.search-field__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-field__icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--espacio-md);
+  display: flex;
+  align-items: center;
+  color: var(--tinta2);
+  pointer-events: none;
+}
+
+.search-field__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.search-field__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alto-tocable);
+  min-width: var(--alto-tocable);
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--radio-campo) var(--radio-campo) 0;
+  background: transparent;
+  color: var(--tinta2);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .selector-lista__filas {
   display: flex;
   flex: 1;
@@ -7720,6 +7882,23 @@ a.ajustes-tema__opcion {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Settings → Payments and expenses: the count before the chevron (`ConfiguracionCobros.dc.html`),
+ * a bare number in the row's secondary colour, inside the chevron's box and tabular through `cifra-n`. */
+.ajustes__item-cuenta {
+  margin-inline-end: var(--espacio-sm);
+  font-size: 13px;
+  color: var(--tinta2);
+}
+
+/* Settings → Expense categories: every button of the group (its add and submit, the rows' Rename
+ * and Delete, the delete confirmation) and the group's own Close in the header above it take no
+ * tap delay. Scoped to this wrapper, never to the editor, so the Onboarding step's listed
+ * touch-action offenders do not move. */
+.categorias-grupo button,
+.ajustes-grupo:has(.categorias-grupo) .ajustes-grupo__encabezado button {
+  touch-action: manipulation;
 }
 
 /* Settings → Payments and expenses, restyled (`ConfiguracionCobros.dc.html` and its dark twin):
