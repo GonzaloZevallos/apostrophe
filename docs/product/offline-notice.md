@@ -1,0 +1,139 @@
+## Jobs
+
+- Cuando estoy trabajando en el teléfono y la app no puede llegar al servidor, sea al abrirla o al guardar algo como una Sale, un Customer o una configuración, quiero que el aviso me diga claramente que estoy sin conexión y que la app necesita conexión, así sé que el problema es mi señal y no la app, y no pienso que algo que guardé se perdió sin enterarme.
+- **Cuando** se corta la conexión mientras trabajo en la computadora, **quiero** que me avisen que estoy sin conexión sin perder de vista dónde estoy ni qué puedo hacer después, **para poder** conservar mi lugar, saber que lo que veo puede estar desactualizado y decidir si espero o vuelvo a intentar.
+
+# Offline notice
+
+## Qué es
+
+El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red. Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
+
+- **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
+- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale y Settings → Business → Withdrawal reasons al eliminar un motivo.
+
+En todos los lugares dice exactamente lo mismo. El formulario queda abierto y conserva lo tipeado, así que se puede volver a guardar cuando vuelve la conexión; una solicitud posterior que sale bien saca el aviso, y uno que vuelve a fallar sin red muestra el mismo aviso, sin apilarse.
+
+En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechazo o cualquier otro error sigue mostrando su propia fila de texto con `role=alert`.
+
+![Offline notice en el teléfono](../assets/screens/EstadosSinConexion.webp)
+
+## Qué dice
+
+- **Título**: "You're offline" (`common:offline`).
+- **Detalle**: "apostrophe needs a connection." (`common:offlineDetail`).
+
+"apostrophe" va en minúscula porque es el Wordmark: ninguna configuración ni ningún idioma lo renombra ni lo pone en mayúscula. La constante deprecada `SIN_CONEXION_MENSAJE` de `web/src/copy/common.ts` repite el título, y ningún código en ejecución la lee.
+
+La frase vieja "Offline: check your internet and try again." ya no aparece en ningún lado.
+
+El aviso de Undo cuando no hay red (`common:undoSaleOffline`) es otro mensaje y no es el Offline notice.
+
+## Botones de reintento sin red
+
+Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es el Offline notice y no usa el título solo como rótulo, porque "You're offline" no dice que tocarlo reintenta. Lleva su propia clave, `common:offlineRetry`, "You're offline · Try again", que es también su nombre accesible, y no muestra la línea de detalle.
+
+- Hoy es el botón del campo Product del formulario de Stock entry cuando no se pudo leer la lista de Archived products por falta de red; tocarlo la vuelve a leer. Ante otro error, el mismo botón sigue diciendo el reintento genérico.
+- Cualquier otro lugar que use el texto sin red como rótulo de una acción sigue la misma regla; un lugar que solo muestra el estado usa el título.
+
+## Cómo se ve
+
+- Es un aviso de atención: se dibuja dentro de `AvisoAmbar`, con el Attention icon, `role=status`, el título en `span.aviso-ambar__titulo` y el detalle debajo en `span.aviso-ambar__detalle`.
+- Usa solo tokens y se lee igual en claro y en oscuro: el título en `--deuda`, el detalle en `--deuda2`, sobre `--deuda-fondo`.
+- No se puede tocar: no tiene botón, link ni acción.
+- En un teléfono angosto, las dos líneas se parten dentro del recuadro y el título nunca se corta.
+- En el teléfono cumple el estándar móvil sin ningún infractor nuevo en el Mobile check; un hallazgo sobre la línea de detalle se corrige en los tokens, nunca se agrega a una lista.
+- Se juzga contra el estado 'Sin conexión' de `docs/product/design-system/pantallas/Estados.dc.html` según el Drawing as guide. Las capturas del registro de pantallas (`EstadosSinConexion`, `EstadosSinConexionCompu` y sus versiones oscuras) esperan "You're offline".
+
+## Lo que no hace
+
+- No reintenta solo. El dibujo agrega que la app reintenta sola; esa mitad se deja afuera porque la app no reintenta sola, y prometerlo sería falso (decisión del dueño en GH-1073, Dibujo 1). Si algún día la app reintenta sola, devolver esa mitad es un trabajo aparte.
+- El aviso no tiene acción de reintentar ni botón; los botones de reintento que ya existían conservan su acción con su propio rótulo (arriba).
+- No cambia la única excepción que ya existe: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
+- No depende del service worker ni del origen (accounts.md, Sin red).
+
+## Métricas (parte 1)
+
+- **Mismas dos líneas en todos lados**: en el banner global y en el aviso en línea se leen "You're offline" y "apostrophe needs a connection.", con 0 apariciones de la frase vieja en `web/` y `scripts/design/`.
+- **Reintento con nombre**: todo botón de reintento sin red se lee "You're offline · Try again"; ninguno se rotula solo con el título.
+- **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
+- **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
+
+## Dónde se muestra (parte 2 de GH-1073)
+
+El **Offline notice** es el único aviso global que dice que el dispositivo no tiene conexión. Su texto y el momento en que aparece y desaparece son de accounts.md ("You're offline", con su línea de detalle) y no cambian acá. Este archivo dice solo dónde se muestra, según el ancho y según si la pantalla tiene el marco de la app (el Shell). Los toasts no son el Offline notice y no los gobierna este archivo.
+
+### Contexto
+
+- Sostiene los jobs del BRIEF (registrar una venta o un Payment, leer quién debe qué) y no agrega un job nuevo: un aviso que tapa la página no puede frenar ninguno de ellos. Cambia dónde se muestra el aviso, no cuándo.
+- Rige solo en la computadora. El teléfono no cambia, así que no entra en conflicto con **Phone first**.
+- Antes: en la computadora el aviso flotaba en `.aviso-flotante` sobre la parte de arriba de la página y tapaba el título de la pantalla (por ejemplo "Sales"). Quien vendía solo podía esperar a que se fuera o recargar. El hallazgo salió de revisar contra el dibujo `EstadosSinConexionCompu`, no de un uso real. El dibujo muestra el aviso a lo ancho de la columna de contenido, arriba del título, y bajo **Drawing as guide** cuenta como hallazgo porque el dueño leería la pantalla distinto.
+- Es un solo job en todas las pantallas: el **Offline notice** nunca tapa de qué trata la página.
+
+Criterios de éxito:
+
+1. **Nada queda tapado en la computadora.** Sin conexión, a 900 px o más, el título de la pantalla y la barra lateral con su "+ New sale" nunca quedan tapados por el aviso y se pueden seguir tocando.
+2. **Se nota, en los mismos momentos.** En la computadora el aviso se ve con facilidad arriba de la columna de contenido. Aparece y desaparece exactamente en los mismos momentos que antes de este cambio.
+3. **El teléfono no cambia.** Por debajo de 900 px el aviso sigue en `.aviso-flotante`, también sobre una **Sheet** abierta. Los toasts no cambian, ni en el teléfono ni en la computadora.
+4. **Uno solo, siempre.** Nunca hay más de un aviso de sin conexión en pantalla, tampoco al cambiar el tamaño de la ventana cruzando los 900 px.
+
+### Comportamiento
+
+Lo que cuenta como teléfono o computadora lo decide solo `useViewport` (`web/src/shell/useViewport.ts`). No hay ningún literal de breakpoint propio, y `format/breakpoints.ts` no cambia.
+
+- **El aviso en sí.** Es el `SinConexion` de la parte 1, con su mismo panel, su mismo texto (título y línea de detalle) y su mismo ícono, dentro de `div.aviso-sin-conexion`. No es un control ni un **Tappable notice**. Lleva el Attention icon, el título y la línea de detalle, como el bloque de dos líneas del dibujo; su forma viene del componente, no del lugar.
+- **Computadora, pantallas con el Shell.** El aviso es el primer hijo de `.columna-principal`, en sus dos variantes (con barra y `columna-principal--sin-bar`), arriba de la flecha de regreso y de la fila del título. Está en el flujo normal: empuja la pantalla hacia abajo y se va con el scroll, así que en una columna larga sale de la vista. Ocupa el ancho de la columna, como lo dibuja `EstadosSinConexionCompu`. Su envoltorio lleva el padding `var(--espacio-lg) var(--margen-pantalla) 0`, solo con tokens y sin insets propios, porque `.disposicion` ya los aplica. La barra lateral y su "+ New sale" siguen visibles y se pueden tocar. Un modal de computadora (`.capa`) se dibuja encima del aviso, igual que antes.
+- **Computadora, pantallas sin el Shell.** Son Sign in, la aceptación de una **Invitation**, el reseteo de contraseña (`/reset/{token}`), el **Onboarding** y el estado pendiente o fallido de `me` en `GatedLayout`. El aviso es una fila simple en el flujo, arriba de la página y fuera de `.aviso-flotante`, con el modificador `aviso-sin-conexion--pagina`. Ese modificador suma al padding los insets `--inset-arriba`, `--inset-derecha` y `--inset-izquierda`. La página baja debajo de la fila. Si `me` falla con un `NetworkError`, se ven el aviso y el aviso en línea de `GatedLayout`.
+- **Teléfono.** El aviso sigue en `.aviso-flotante`, sobre una Sheet abierta, exactamente como antes. Ahí `.aviso-flotante .aviso-sin-conexion` no lleva padding propio, así que se ve igual que antes. El Shell no dibuja ningún aviso en el teléfono.
+- **Toasts.** Siguen en `.aviso-flotante`, sin ningún cambio.
+- **Cambio de tamaño.** Cruzar los 900 px mueve el aviso de un lugar al otro en un solo commit. Nunca hay cero avisos ni dos.
+- **El Shell se desmonta.** Si el Shell se desmonta (por ejemplo, con un 401), el aviso sigue en pantalla: lo muestra Root en su lugar arriba de la página.
+- **Primera carga y rutas del Shell.** En una primera carga, Root le pasa el aviso al Shell una sola vez, antes de la primera pintura. Desde el primer commit del Shell, el aviso es el mismo nodo del DOM en todas sus rutas, así que no parpadea ni se vuelve a montar.
+
+#### Cómo se decide quién lo dibuja
+
+- `web/src/shell/useOfflineBannerSlot.ts` tiene el lugar del aviso. Es un store leído con `useSyncExternalStore` que guarda un Set de tokens de `useId`, y lo usan dos hooks:
+  - `useClaimOfflineBannerSlot()`: el Shell toma el lugar en un `useLayoutEffect` mientras está montado y en cualquier ancho, y lo suelta en el cleanup de ese efecto, así que sigue bien bajo StrictMode;
+  - `useOfflineBannerSlotClaimed()`: Root lee si algún Shell tomó el lugar.
+- Fuera de un provider nadie toma nada: el contexto por defecto es un store vacío que sigue vacío.
+- `web/src/shell/offlineBannerSlot.tsx` tiene dos piezas:
+  - `OfflineBannerSlotProvider`: Root crea el store una sola vez, y el valor del contexto nunca cambia, así que tomar o soltar el lugar vuelve a dibujar solo a quien lo lee;
+  - el único `OfflineBanner` compartido: lee `useOnline()` y dibuja `SinConexion` dentro de `div.aviso-sin-conexion`, con las variantes `flotante` (teléfono, envuelto en `.aviso-flotante`), `pagina` (computadora sin Shell) y sin variante (columna del Shell).
+- `web/src/Root.tsx` dibuja el aviso cuando `useViewport()==='phone'` o cuando nadie tomó el lugar: en el teléfono, en `.aviso-flotante`; en la computadora sin Shell, como fila en el flujo arriba de la página. Solo en la computadora lee si el lugar está tomado, así que en el teléfono un Shell que se monta o se va no vuelve a dibujar nada en Root.
+- `web/src/shell/Shell.tsx` dibuja el aviso cuando `useViewport()==='computer'`.
+- Root y el Shell leen el mismo store de `useViewport`, así que un cambio de tamaño los da vuelta en el mismo commit.
+
+### Restricciones
+
+- Esta parte no cambia el texto del aviso (lo fijó la parte 1) ni el momento en que se muestra (accounts.md), y no hay cambios en el **Copy module**.
+- No se tocan `GatedLayout`, `format/breakpoints.ts` ni los toasts.
+- La computadora no recibe pulido dedicado más allá de la forma del dibujo (**Phone first**).
+- En el CSS, solo tokens. No crece ninguna lista de infractores, ni se agranda ninguna tolerancia ni ningún control.
+- El aviso nunca se vuelve a poner en `.aviso-flotante` en la computadora, ni visible ni oculto, para satisfacer un localizador del e2e. Cada uso del aviso como referencia en el e2e se migra en la misma tarea que lo mueve (D-69509906).
+- La **Design capture** de `EstadosSinConexionCompu` y `EstadosSinConexionCompuOscuro` (`/sales` a 1280×920) es evidencia para la revisión y nunca un paso del **Gate**. Empareja el bloque "Sin conexión" del dibujo de teléfono `Estados.dc.html` con la computadora, y el aviso a lo ancho de la columna es la forma de ese bloque.
+- No hay dibujo de computadora sin conexión para las pantallas sin Shell, y ninguna fila del registro de pantallas las compara sin conexión. Por eso el ancho de su fila junto a formularios angostos todavía no se miró a ojo; queda como observación de la revisión final de la parte 2 de GH-1073.
+
+### Métricas
+
+- **Un solo aviso (criterio 4)**: `web/src/shell/offlineBannerSlot.test.tsx` corre con Vitest, con Root y Shell bajo un memory router, el viewport fijado con `web/src/test-viewport.ts` y la app sin conexión. Hay exactamente un `.aviso-sin-conexion` en cada caso:
+  - en el teléfono, dentro de `.aviso-flotante`;
+  - en la computadora con Shell, primero en `.columna-principal` y antes de la flecha de regreso;
+  - en la computadora sin Shell, fuera de `.aviso-flotante` y con el modificador `--pagina`;
+  - después de un cambio de tamaño que cruza los 900;
+  - bajo StrictMode.
+
+  Además, el mismo test comprueba que:
+  - si el Shell se desmonta por un 401, queda el aviso de Root;
+  - es el mismo nodo del DOM en dos rutas del Shell;
+  - tomar y soltar el lugar no vuelve a dibujar la pantalla hoja.
+
+  100 % en verde.
+- **Nada tapado (criterio 1)**: `web/e2e/offlineBanner.spec.ts`, en `/sales` a 900x800 y a 1280x900 y sin conexión, cumple tres cosas en los dos viewports:
+  - el borde inferior del aviso queda a la altura del borde superior del `.cabecera-fila` que contiene el título "Sales", o por encima;
+  - el aviso queda dentro de `.columna-principal` en sentido horizontal;
+  - el punto central del "+ New sale" de la barra lateral cae sobre ese link (`elementFromPoint`), y un clic real en él llega a New sale.
+
+  En `/login` a 1280x900 hay un solo aviso, fuera de `.aviso-flotante`, y su borde inferior queda a la altura del borde superior del lockup de Sign in, o por encima.
+- **En la columna, no flotando (criterio 2)**: en la computadora, `web/e2e/insets.spec.ts` comprueba que el aviso está en `.columna-principal` y no tiene `position: fixed`. Si `me` de `GatedLayout` falla con `NetworkError`, se ven el aviso y el aviso en línea (Vitest).
+- **El teléfono y los toasts no cambian (criterio 3)**: los viewports de teléfono de `insets.spec.ts` conservan la prueba de sin conexión. El margen del toast se lee del flash de Save de Registrar cobro, en el formulario que el spec ya abrió, una sola vez, en el último viewport (computadora). El spec pasa dos veces seguidas.
+- **Como el dibujo**: Design capture en claro y en oscuro de `EstadosSinConexionCompu`, juzgada a ojo, con una nota de que el aviso a lo ancho de la columna es la forma del bloque "Sin conexión" del dibujo leído en la computadora. En la revisión final de la parte 2 de GH-1073, las dos filas dieron `ok`.

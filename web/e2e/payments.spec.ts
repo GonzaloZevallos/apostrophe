@@ -72,7 +72,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Phone', { exact: true }).fill('+5491155550099')
   await page.getByLabel('Name', { exact: true }).fill('Carla Pérez')
-  await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save and use' }).click())
+  await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   await expectPath(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
 
@@ -164,16 +164,20 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   // --- Deleting a sale names the grams returning to stock (sales.md, left over
   // from #20), never the debt or the credit it leaves. ---
   await page.goto(SALES)
-  const saleTwoRow = page.locator('.fila-venta').filter({ hasText: '$ 8.000' })
-  await expect(saleTwoRow.getByText('owes you')).toBeVisible()
-  await saleTwoRow.click()
-  await page.getByRole('button', { name: 'Delete sale' }).click()
+  const saleTwoCard = page
+    .locator('.sale-card')
+    .filter({ has: page.locator('.sale-card__total', { hasText: /^\$ 8\.000$/ }) })
+    .filter({ hasText: 'Carla Pérez' })
+  await expect(saleTwoCard).toHaveCount(1)
+  await expect(saleTwoCard.locator('.payment-chip')).toHaveText('Unpaid')
+  await saleTwoCard.click()
+  await page.getByRole('button', { name: 'Void' }).click()
   await expect(
     page.getByRole('alertdialog', {
       name: `Delete the sale of $ 8.000 from ${today}? 8 g go back to stock.`,
     }),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Yes, delete it' }).click()
+  await page.getByRole('button', { name: 'Yes, void' }).click()
   await expectPath(page, SALES)
   await expect(page.getByText('Sale deleted')).toBeVisible()
 
@@ -208,8 +212,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await expectToast(page, 'Payment saved', () => page.getByRole('button', { name: 'Save' }).click())
 
   await page.goto(creditSaleUrl)
-  await page.getByRole('button', { name: 'Delete sale' }).click()
-  await page.getByRole('button', { name: 'Yes, delete it' }).click()
+  await page.getByRole('button', { name: 'Void' }).click()
+  await page.getByRole('button', { name: 'Yes, void' }).click()
   await expectPath(page, SALES)
   await expect(page.getByText('Sale deleted')).toBeVisible()
 

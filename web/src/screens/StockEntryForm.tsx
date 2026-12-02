@@ -24,7 +24,8 @@ import { ApiError, NetworkError, UNKNOWN_CODE, get } from '../api/client'
 import { invalidateResource, keys } from '../api/keys'
 import { isGone, resolveOverride, type RefusalCode } from '../api/refusals'
 import { type Origin, type StockEntry, deleteEntry, editEntry, readStock, recordEntry } from '../api/stock'
-import { costPerGram, gramsToHundredths } from '../domain/costPerGram'
+import { gramsToHundredths } from '../domain/stockUnit'
+import { costPerGram } from '../domain/costPerGram'
 import ConfirmDialog from '../components/ConfirmDialog'
 import MoneyInput from '../components/MoneyInput'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
@@ -432,7 +433,7 @@ export default function StockEntryForm({
               <div className="campo">
                 <span className="campo__rotulo">{COMMON_TEXT.variety}</span>
                 <Boton variant="notice" onClick={() => void archivedQuery.refetch()}>
-                  {archivedQuery.error instanceof NetworkError ? t('common:offline') : t('common:genericError')}
+                  {archivedQuery.error instanceof NetworkError ? t('common:offlineRetry') : t('common:genericError')}
                 </Boton>
                 {varietyHelp}
               </div>

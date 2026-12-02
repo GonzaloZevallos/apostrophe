@@ -57,6 +57,8 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "weeks[].withdrawals[].amount": "integer",
         "months[].shortfall": ShapeOf("analysis", "months[].shortfall"),
         "months[].withdrawals[].amount": "integer",
+        "month_expenses.categories[].share": "integer",
+        "since_first_record_expenses.categories[].share": "integer",
     },
     "analysis-empty": {
         # `analysis-empty.json` is a business with no record at all: every nullable
@@ -76,10 +78,13 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "weeks[].withdrawals[].amount": "integer",
         "months[].shortfall": ShapeOf("analysis", "months[].shortfall"),
         "months[].withdrawals[].amount": "integer",
+        "month_expenses.categories[].share": "integer",
+        "since_first_record_expenses.categories[].share": "integer",
     },
     "customer": {
         "phone": "string",
         "phone_display": "string",
+        "phone_local": ShapeOf("customer", "phone_local"),
         "customer_type_id": "integer",
         "owing_since": "string",
     },
@@ -87,6 +92,7 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         # A customer with no phone (ADR-0021): every nullable field is `null` here.
         "phone": "string",
         "phone_display": "string",
+        "phone_local": ShapeOf("customer", "phone_local"),
         "customer_type_id": "integer",
         "owing_since": "string",
     },
@@ -112,6 +118,7 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "periods.week.withdrawals[].amount": "integer",
         "periods.month.withdrawals[].amount": "integer",
         "today.change_percent": "integer",
+        "today.owed.debtors[].phone": "string",
         "debts.oldest": "string",
         "stock[].sold_out_since": "string",
         "stock[].threshold": "number",
