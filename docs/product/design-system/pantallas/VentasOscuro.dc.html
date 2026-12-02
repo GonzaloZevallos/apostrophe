@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 · Sales list</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#5cc594}a:hover{color:#e7eee9}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 16px; background: #0e1411; font-family: 'Geist', system-ui, -apple-system, sans-serif; color: #e7eee9; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+<h1 style="margin: 4px 6px 4px; font-size: 28px; font-weight: 600">Sales</h1>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px"><li><a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; background: #18211c; border-radius: 20px; color: #e7eee9; text-decoration: none">
+    <div style="display: flex; align-items: baseline; gap: 12px"><span style="flex: 1; min-width: 0; font-size: 17px; font-weight: 500">Luli Erre</span><span style="flex: none; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">$ 196.800</span></div>
+    <span style="font-size: 14px; color: #9aaaa1">Wednesday 2 · 3 products</span>
+    <span style="font-size: 14px; color: #e8a54b; font-variant-numeric: tabular-nums">Owes $ 96.800 of $ 196.800</span><div role="img" aria-label="Paid 51 percent" style="display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 3px">
+    <span style="flex: 100000; background: #5cc594"></span><span style="flex: 96800; background: #e8a54b"></span>
+  </div>
+  </a></li><li><a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; background: #18211c; border-radius: 20px; color: #e7eee9; text-decoration: none">
+    <div style="display: flex; align-items: baseline; gap: 12px"><span style="flex: 1; min-width: 0; font-size: 17px; font-weight: 500">No customer</span><span style="flex: none; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">$ 12.000</span></div>
+    <span style="font-size: 14px; color: #9aaaa1">Wednesday 2 · 1 product</span>
+    <span style="font-size: 14px; color: #9aaaa1">Paid</span>
+  </a></li><li><a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; background: #18211c; border-radius: 20px; color: #e7eee9; text-decoration: none">
+    <div style="display: flex; align-items: baseline; gap: 12px"><span style="flex: 1; min-width: 0; font-size: 17px; font-weight: 500">Marta Gómez</span><span style="flex: none; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">$ 54.000</span></div>
+    <span style="font-size: 14px; color: #9aaaa1">Tuesday 1 · 2 products</span>
+    <span style="font-size: 14px; color: #e8a54b; font-variant-numeric: tabular-nums">Owes all of it</span>
+  </a></li><li><a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; background: #18211c; border-radius: 20px; color: #e7eee9; text-decoration: none">
+    <div style="display: flex; align-items: baseline; gap: 12px"><span style="flex: 1; min-width: 0; font-size: 17px; font-weight: 500">Juan Pérez <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #5cc594">VIP</span></span><span style="flex: none; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">$ 88.500</span></div>
+    <span style="font-size: 14px; color: #9aaaa1">Tuesday 1 · 4 products</span>
+    <span style="font-size: 14px; color: #9aaaa1">Paid</span>
+  </a></li></ul>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
