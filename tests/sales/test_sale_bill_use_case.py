@@ -13,10 +13,16 @@ from app.sales.application.ports import (
     SaleViewCustomer,
     SaleViewLine,
 )
-from app.sales.application.sale_bill import sale_bill
+from app.sales.application.sale_bill import sale_bill, view_payment
 from app.sales.domain.pricing import PricingRule
 from app.sales.domain.sale import OnTheSpotPayment, Sale, SaleLine
-from app.sales.domain.sale_bill import BillPayment, SaleBill, SaleBillLine
+from app.sales.domain.sale_bill import (
+    BillPayment,
+    PaymentState,
+    SaleBill,
+    SaleBillLine,
+    SalePayment,
+)
 from app.shared.payment_method import PaymentMethodId
 from app.shared.quantity import Quantity
 
@@ -127,3 +133,16 @@ def test_a_business_name_that_cannot_be_read_gives_no_bill() -> None:
 
     assert sale_bill(_view(), CustomerSettlement(0, {SALE_ID: 0}), names) is None
     assert names.reads == 1
+
+
+def test_view_payment_gives_none_for_an_owed_figure_outside_the_total_of_an_unpaid_sale() -> None:
+    for owed in (10_001, -1):
+        assert view_payment(_view(), owed) is None
+
+
+def test_view_payment_keeps_the_part_paid_figure_inside_the_total() -> None:
+    payment = view_payment(_view(), 4_000)
+
+    assert payment == SalePayment(PaymentState.PART_PAID, 4_000, 10_000)
+    assert payment is not None
+    assert payment.paid == 6_000
