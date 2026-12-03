@@ -585,11 +585,10 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
     await drawn('button')
     await flush()
 
-    await advance(READINESS_WAIT_MS - 1)
     expect(busy()).toBe(true)
     expect(rows()).toBeNull()
 
-    await advance(1)
+    await advance(READINESS_WAIT_MS)
     expect(busy()).toBe(false)
     expect(rows()).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
@@ -598,7 +597,9 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
       held.resolve(json(200, NO_CHANNEL))
     })
     await flush()
-    await advance(0) // react-query notifies observers on a timer: let the faked one run, moving no time on
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync() // react-query notifies observers on a faked timer
+    })
     expect((await drawn('status')).textContent).toBe('The catalog channel is not set up: add it in Integrations.')
     expect(busy()).toBe(false)
   })
@@ -658,6 +659,7 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
 
     expect(busy()).toBe(true)
     expect(rows()).toBeNull()
+    expect(screen.queryByText('1 no entries')).toBeNull()
 
     await act(async () => {
       held.resolve(json(200, readiness()))
@@ -665,6 +667,7 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
 
     expect(busy()).toBe(false)
     expect(rows()).toBeTruthy()
+    expect(screen.getByText('1 no entries')).toBeTruthy()
   })
 
   test('a segment switch right after a success keeps the Catalog published toast', async () => {

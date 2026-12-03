@@ -44,7 +44,7 @@ export default function ProductsBody({ view, newProduct }: { view: ProductsView;
   const { rows, hidden, summary, failure, ready, publish, archivedCount, feedback, goneExited, today, computer } = view
   return (
     <>
-      <ProductsSummary summary={summary} />
+      <ProductsSummary summary={ready ? summary : null} />
       <div className="variedades__acciones">
         <PublishCatalog {...publish} />
         <StockActions />

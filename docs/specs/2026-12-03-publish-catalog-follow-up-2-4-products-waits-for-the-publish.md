@@ -23,7 +23,7 @@ On Products, the seller sees the Products rows and the "catalog can't be publish
 - With nothing that qualifies, the line 'Add a product with a price and its stock' shows from its single source `products:publish.nothingToOffer`, with unchanged text (vitest).
 - A products or stock failure still shows at once. The error state is unchanged.
 - web, vitest, e2e and docs are green, including the Mobile check on the existing Productos/ProductosOscuro cells. A red cell is reported (row, theme, check, measurement) in the PR and on GH-1285, and nothing is widened.
-- A case-insensitive search for 'send catalog' over `web/src` and `web/e2e` returns nothing, and the PR records it.
+- A case-insensitive search for the retired link's text over `web/src` and `web/e2e` returns nothing, and the PR records it.
 - The PR names `READINESS_WAIT_MS`. Only pinned-catalog.md states its value, once.
 
 ## Out of scope
@@ -52,7 +52,7 @@ On Products, the seller sees the Products rows and the "catalog can't be publish
 
 The existing loading look and the error state next to a pending readiness read were not checked against the approved drawing. If they differ, the owner decides.
 An existing Mobile check cell on Productos or ProductosOscuro may turn red because of the gate. It must be reported and wait for the owner, never widened.
-The zero-hit 'send catalog' search depends on the copy strings `mandarCatalogo` and the Onboarding line having been removed by another part of GH-1285.
+The zero-hit search for the retired link's text depends on the copy strings `mandarCatalogo` and the Onboarding line having been removed by another part of GH-1285.
 A latch built wrongly (deriving `settled` from the current query status) would make the rows busy again on a refetch.
 
 ## Screens
@@ -69,7 +69,7 @@ The screens come from the design stage.
 - `publishGated(view)` gates the Catalog view on the phone and the whole computer layout. Stock stays ungated. A unit test covers `publishGated`.
 - The listed `PublishCatalog.test.tsx` cases pass: readiness held, rejected, never resolving, Stock not waiting, toast surviving a segment switch, not ready opening Integrations, and the nothing-to-offer line.
 - web, vitest, e2e and docs are green, including the Mobile check on the existing Productos/ProductosOscuro cells, with nothing widened.
-- The 'send catalog' search over `web/src` and `web/e2e` returns 0 hits, and the PR names `READINESS_WAIT_MS`.
+- The search for the retired link's text over `web/src` and `web/e2e` returns 0 hits, and the PR names `READINESS_WAIT_MS`.
 
 #### Risks
 
