@@ -102,6 +102,7 @@ subgraph src["src"]
       src_screens_settings_SettingsComputer_tsx["SettingsComputer.tsx"]
       src_screens_settings_SettingsGroup_tsx["SettingsGroup.tsx"]
       src_screens_settings_SettingsHome_tsx["SettingsHome.tsx"]
+      src_screens_settings_SettingsLayout_tsx["SettingsLayout.tsx"]
       src_screens_settings_SettingsNav_tsx["SettingsNav.tsx"]
       src_screens_settings_SettingsPaneContext_ts["SettingsPaneContext.ts"]
       src_screens_settings_Settings_tsx["Settings.tsx"]
@@ -381,8 +382,11 @@ src_screens_settings_PricingGroup_tsx-->src_screens_settings_SettingsGroup_tsx
 src_screens_settings_SettingsGroup_tsx-->src_screens_settings_SettingsPaneContext_ts
 src_screens_settings_SettingsHome_tsx-->src_screens_settings_SettingsNav_tsx
 src_screens_settings_SettingsHome_tsx-->src_screens_settings_useSettingsRowContext_ts
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_SettingsNav_tsx
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_SettingsPaneContext_ts
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_settingsRows_ts
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_useSettingsRowContext_ts
 src_screens_settings_SettingsNav_tsx-->src_screens_settings_settingsRows_ts
-src_screens_settings_Settings_tsx-->src_screens_settings_SettingsComputer_tsx
 src_screens_settings_Settings_tsx-->src_screens_settings_SettingsHome_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_InvitePartner_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_SettingsGroup_tsx
