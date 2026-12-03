@@ -198,6 +198,65 @@ export const CARD_WITHOUT_COUNT_STATE: WalkState = {
   reads: [{ path: /^\/business$/, status: 500 }],
 }
 
+/** The readiness read and the publish write the three Products publish states hold or answer. */
+const PINNED_CATALOG_PATH = /\/pinned-catalog$/
+const PUBLISH_PATH = /\/pinned-catalog\/publish$/
+
+/**
+ * A `GET /pinned-catalog` answer, built field by field: it mirrors `PinnedCatalog` (`api/pinnedCatalog.ts`), which the
+ * walk's NodeNext build cannot import (its relative imports carry no extension). `states.test.ts` holds the builder
+ * to the real type, so it cannot drift from the API.
+ */
+export interface PinnedCatalogBody {
+  token_saved_on: string | null
+  own_chat: string | null
+  channel_chat: string | null
+  can_publish: boolean
+  publish_blocked_by: 'not_tested' | 'channel_missing' | null
+  status: { state: 'up_to_date' | 'out_of_date'; reason: null; last_published_on: string | null } | null
+}
+
+/** A bot ready to publish (the button draws), with `over` changed. */
+export function pinnedCatalogOf(over: Partial<PinnedCatalogBody>): PinnedCatalogBody {
+  return {
+    token_saved_on: '2026-09-01',
+    own_chat: '123456',
+    channel_chat: '-100123456',
+    can_publish: true,
+    publish_blocked_by: null,
+    status: { state: 'out_of_date', reason: null, last_published_on: null },
+    ...over,
+  }
+}
+
+/** The bot not tested yet: no Publish catalog button, the noBot line in its place. */
+const NOT_READY_CATALOG = pinnedCatalogOf({ can_publish: false, publish_blocked_by: 'not_tested' })
+
+/** The bot ready: the button draws. */
+const READY_CATALOG = pinnedCatalogOf({})
+
+/** What the publish write answers once sent: the pin is up to date. */
+const PUBLISHED_CATALOG = pinnedCatalogOf({
+  status: { state: 'up_to_date', reason: null, last_published_on: '2026-09-02' },
+})
+
+/** A `GET /first-run` checklist answer, built field by field: it mirrors `FirstRunAnswer` (`api/firstRun.ts`), held to it by `states.test.ts`. */
+export function checklistOf(nothingQualifies: boolean) {
+  return {
+    kind: 'checklist' as const,
+    checklist: [
+      { step: 'priced_variety' as const, required: true, done: !nothingQualifies },
+      { step: 'stock_entry' as const, required: true, done: false },
+      { step: 'published' as const, required: true, done: false },
+      { step: 'second_user' as const, required: false, done: false },
+    ],
+    import_notice: false,
+    nothing_qualifies: nothingQualifies,
+  }
+}
+
+const FIRST_RUN_PATH = /\/first-run$/
+
 export const RECORDS_STATES: readonly WalkState[] = [
   {
     // Twelve reasons, one of 60 characters: the phone list is open and its search shows.
@@ -460,6 +519,49 @@ export const RECORDS_STATES: readonly WalkState[] = [
     route: VARIETIES,
     steps: [{ click: products('products:segment.stock') }, { click: products('products:segment.catalog') }],
     visible: products('products:publish.button'),
+  },
+  {
+    // Held: GET /pinned-catalog, so the first load is judged as loading (the content area stays aria-busy until the
+    // readiness read answers or READINESS_WAIT_MS passes), then released and judged loaded, with the line and the
+    // rows together. Stubbed: that read answers can_publish false, not_tested. Frames collected: loading, loaded.
+    screen: 'products/publish-not-ready',
+    route: VARIETIES,
+    steps: [],
+    visible: products('products:publish.notReady.noBot'),
+    offendersAs: 'Productos',
+    reads: [{ path: PINNED_CATALOG_PATH, status: 200, body: NOT_READY_CATALOG }],
+    holds: PINNED_CATALOG_PATH,
+  },
+  {
+    // Stubbed: readiness can_publish true, the first-run checklist with nothing_qualifies false, and the publish POST
+    // answered 200 (an aborted write would end on the offline line). Held: the tap's GET /pinned-catalog re-read
+    // (staleTime 0), across the one click on the button. Frames collected: loaded (before the tap), released (after
+    // it, shift only). The held 'Publishing…' label is not collected, so it is not measured; the success toast lives
+    // 3000 ms, so it is in the released frame only when the measurement lands within that time.
+    screen: 'products/publish-pending',
+    route: VARIETIES,
+    steps: [],
+    visible: products('products:publish.button'),
+    offendersAs: 'Productos',
+    reads: [
+      { path: PINNED_CATALOG_PATH, status: 200, body: READY_CATALOG },
+      { path: FIRST_RUN_PATH, status: 200, body: checklistOf(false) },
+    ],
+    writes: [{ method: 'POST', path: PUBLISH_PATH, status: 200, body: PUBLISHED_CATALOG }],
+    refetch: { holds: PINNED_CATALOG_PATH, steps: [{ click: products('products:publish.button') }] },
+  },
+  {
+    // Stubbed: readiness can_publish true and the first-run checklist with nothing_qualifies true; one tap on the
+    // button draws the nothing-to-offer line, and no POST is sent. Nothing is held. Frame collected: loaded, after the tap.
+    screen: 'products/publish-nothing-to-offer',
+    route: VARIETIES,
+    steps: [{ click: products('products:publish.button') }],
+    visible: products('products:publish.nothingToOffer'),
+    offendersAs: 'Productos',
+    reads: [
+      { path: PINNED_CATALOG_PATH, status: 200, body: READY_CATALOG },
+      { path: FIRST_RUN_PATH, status: 200, body: checklistOf(true) },
+    ],
   },
   {
     // Products on the Stock segment: the stock actions, the summary and the foot links.
