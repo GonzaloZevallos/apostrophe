@@ -71,6 +71,7 @@ interface StubSale {
   still_owing: boolean
   payment_state: 'paid' | 'unpaid' | 'part_paid' | null
   still_owed: number | null
+  paid: number | null
   payment_method: { id: number; name: string; icon: string } | null
 }
 
@@ -99,6 +100,7 @@ export const UNKNOWN_PAYMENT_ROW = {
   still_owing: true,
   payment_state: null,
   still_owed: null,
+  paid: null,
   payment_method: null,
 } satisfies StubSale
 
@@ -117,6 +119,7 @@ export const UNKNOWN_PAYMENT_SALES = [
     still_owing: false,
     payment_state: 'paid',
     still_owed: 0,
+    paid: null,
     payment_method: { id: 1, name: 'Cash', icon: 'banknote' },
   },
   {
@@ -132,6 +135,7 @@ export const UNKNOWN_PAYMENT_SALES = [
     still_owing: true,
     payment_state: 'unpaid',
     still_owed: 10000,
+    paid: null,
     payment_method: null,
   },
   {
@@ -147,6 +151,7 @@ export const UNKNOWN_PAYMENT_SALES = [
     still_owing: true,
     payment_state: 'part_paid',
     still_owed: 4000,
+    paid: 6000,
     payment_method: null,
   },
   UNKNOWN_PAYMENT_ROW,
