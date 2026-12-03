@@ -92,7 +92,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the unknown-payment Sales list, as Ventas, the cleared Customers search and the Customers notice state, as Clientes', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the unknown-payment Sales list, as Ventas, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
@@ -100,6 +100,9 @@ describe('a state that lists its offenders as a registry row', () => {
       ['sale/expense-returned', 'NuevaVenta'],
       ['sales/unknown-payment', 'Ventas'],
       ['customer/search-cleared-to-all', 'Clientes'],
+      ['customer/owed-summary', 'Clientes'],
+      ['customer/owed-summary-zero-bucket', 'Clientes'],
+      ['customer/owed-summary-nine-digits', 'Clientes'],
       ['ClientesSinCifras', 'Clientes'],
     ])
   })
