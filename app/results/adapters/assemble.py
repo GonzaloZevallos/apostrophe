@@ -49,9 +49,7 @@ def _cost(figure: CostFigure) -> CostOut:
 
 
 def _amount_with_pending(figure: AmountWithPending) -> AmountWithPendingOut:
-    return AmountWithPendingOut(
-        amount=Decimal(figure.amount), pending_quantity=figure.pending_quantity.as_decimal()
-    )
+    return AmountWithPendingOut.of(figure)
 
 
 def _row_cost(figure: RowCost) -> RowCostOut:
@@ -74,7 +72,9 @@ def _optional_money(amount: int | None) -> Decimal | None:
 def _breakdown(breakdown: ExpenseBreakdown) -> ExpenseBreakdownOut:
     return ExpenseBreakdownOut(
         categories=[
-            ExpenseCategoryTotalOut(category_id=c.category_id, name=c.name, total=Decimal(c.total))
+            ExpenseCategoryTotalOut(
+                category_id=c.category_id, name=c.name, total=Decimal(c.total), share=c.share
+            )
             for c in breakdown.categories
         ],
         total=Decimal(breakdown.total),

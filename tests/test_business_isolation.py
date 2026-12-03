@@ -70,6 +70,8 @@ from tests.fakes.telegram import FakeTelegram
 from tests.payment_body import payment_body
 
 MARKER = "zz-isolation-marker"
+# The day `seed_sales` records its Sales, and the `on` the suggestions route is swept with.
+SEEDED_ON = TODAY.isoformat()
 
 
 def seed_varieties(client: TestClient) -> dict[str, int]:
@@ -78,6 +80,18 @@ def seed_varieties(client: TestClient) -> dict[str, int]:
         f"/api/products/{variety['id']}/prices",
         json={"effective_from": "2026-01-01", "list_price": 11_000},
     ).json()
+    # A costed Purchase: the cost the product detail shows is read only inside the business
+    # that recorded it (`test_a_purchase_never_feeds_another_business_s_cost`).
+    purchase = client.post(
+        "/stock/entries",
+        json={
+            "product_id": variety["id"],
+            "origin": "purchase",
+            "quantity": "30",
+            "total_cost": 10_000,
+        },
+    )
+    assert purchase.status_code == 201, purchase.text
     # `product_id` fills the `{product_id}` path parameter of the sweep's routes; `variety_id`
     # is the key the tests below read back.
     return {"variety_id": variety["id"], "product_id": variety["id"], "entry_id": entry["id"]}
@@ -98,6 +112,7 @@ def seed_expenses(client: TestClient) -> dict[str, int]:
     category = client.post("/expense-categories", json={"name": f"{MARKER} category"})
     assert category.status_code == 201, category.text
     category_id = category.json()["id"]
+    method_id = client.get("/api/payment-methods").json()[0]["id"]
     expense = client.post(
         "/expenses",
         json={
@@ -105,6 +120,7 @@ def seed_expenses(client: TestClient) -> dict[str, int]:
             "category_id": category_id,
             "amount": 1_000,
             "detail": f"{MARKER} detail",
+            "payment_method_id": method_id,
         },
     )
     assert expense.status_code == 201, expense.text
@@ -143,7 +159,27 @@ def seed_sales(client: TestClient) -> dict[str, int]:
             "lines": [{"product_id": variety["id"], "quantity": "10"}],
         },
     )
-    return {"sale_id": without_customer["id"]}
+    # A Sale paid on the spot, to the seeded customer, so the suggestions read has all
+    # three ids to hold: the customer, the variety and the method (never a marker string:
+    # the read answers ids only).
+    method = payment_body("cash", client)
+    assert method is not None
+    paid = client.post(
+        "/sales",
+        json={
+            "payment": method,
+            "date": SEEDED_ON,
+            "customer_id": customer["id"],
+            "lines": [{"product_id": variety["id"], "quantity": "1"}],
+        },
+    )
+    assert paid.status_code == 201, paid.text
+    return {
+        "sale_id": without_customer["id"],
+        "suggested_customer_id": customer["id"],
+        "suggested_product_id": variety["id"],
+        "suggested_method_id": method["payment_method_id"],
+    }
 
 
 def seed_catalog(client: TestClient) -> dict[str, int]:
@@ -256,7 +292,42 @@ def seed_payments(client: TestClient) -> dict[str, int]:
         json={"paid_on": "2026-09-20", "amount": 1_000, "payment_method_id": 1},
     )
     assert payment.status_code == 201, payment.text
-    return {"customer_id": customer_id, "payment_id": payment.json()["payment"]["id"]}
+    money_in_method = client.post(
+        "/api/payment-methods", json={"name": f"{MARKER} money-in method"}
+    )
+    assert money_in_method.status_code == 201, money_in_method.text
+    method_id = money_in_method.json()["id"]
+    paid_today = client.post(
+        f"/customers/{customer_id}/payments",
+        json={"paid_on": TODAY.isoformat(), "amount": 1_000, "payment_method_id": method_id},
+    )
+    assert paid_today.status_code == 201, paid_today.text
+    # A customer whose only Sale is older than the account read's six-month window:
+    # every month 0 and no Average sale, still isolated like the others (GH-498 part 3).
+    empty_month = client.post(
+        "/customers",
+        json={
+            "name": f"{MARKER} empty-month customer",
+            "phone": "11 4444-3334",
+            "phone_country": "AR",
+        },
+    ).json()
+    older_sale = client.post(
+        "/sales",
+        json={
+            "payment": {"kind": "owing"},
+            "customer_id": empty_month["id"],
+            "date": "2026-03-01",
+            "lines": [{"product_id": variety["id"], "quantity": "1"}],
+        },
+    )
+    assert older_sale.status_code == 201, older_sale.text
+    return {
+        "customer_id": customer_id,
+        "empty_month_customer_id": empty_month["id"],
+        "payment_id": payment.json()["payment"]["id"],
+        "money_in_method_id": method_id,
+    }
 
 
 def seed_pricing_settings(client: TestClient) -> dict[str, int]:
@@ -324,12 +395,16 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "category_id": 1,
         "amount": 500,
         "detail": "another expense",
+        # Static, like `category_id`: it is not the isolation proof of the method (that is
+        # `test_a_body_reference_to_a_missing_or_foreign_payment_method_is_refused_the_same_way`).
+        "payment_method_id": 1,
     },
     ("PUT", "/expenses/{expense_id}"): {
         "spent_on": "2026-10-02",
         "category_id": 1,
         "amount": 999,
         "detail": "edited expense",
+        "payment_method_id": 1,
     },
     ("PATCH", "/business"): {"name": "Renamed by B"},
     # `de` is selectable in this module (the `settings` fixture below), so the body really
@@ -420,9 +495,13 @@ def _operations() -> list[tuple[str, str, bool]]:
 
 OPERATIONS = _operations()
 BY_ID = [(m, p) for m, p, _ in OPERATIONS if "{" in p]
-LISTS = [p for m, p, _ in OPERATIONS if m == "GET" and "{" not in p]
+# The suggestions route has no answer without its `on`, so only its dated form is read.
+LISTS = [p for m, p, _ in OPERATIONS if m == "GET" and "{" not in p and p != "/sales/suggestions"]
 # The same route with a query that reads other rows: the archived varieties' stock.
 LISTS.append("/stock?archived=true")
+LISTS.append(f"/sales/suggestions?on={SEEDED_ON}")
+# The search route finds rows by a query, so it is read with one that finds A's own.
+LISTS.append(f"/search?q={MARKER}")
 # A non-GET route with no `{` in its path never names a record: the business it acts on
 # can only come from the session. B calling one must never move anything A can see
 # through `LISTS` (a `GET /business` with no path parameter is itself one of `LISTS`,
@@ -518,6 +597,15 @@ def test_every_route_that_takes_a_body_has_an_example() -> None:
 
 def test_there_are_routes_that_name_a_record() -> None:
     assert len(BY_ID) > 0 and len(LISTS) > 0
+
+
+def test_a_search_for_the_marker_returns_the_business_s_own_customer_and_product(
+    business_a: TestClient, seeded: dict[str, int]
+) -> None:
+    found = business_a.get(f"/search?q={MARKER}").json()
+
+    assert any(MARKER in hit["name"] for hit in found["customers"])
+    assert any(MARKER in hit["name"] for hit in found["products"])
 
 
 def _lists_snapshot(business_a: TestClient) -> dict[str, Any]:
@@ -627,6 +715,65 @@ def test_a_body_reference_to_a_missing_or_foreign_variety_is_refused_the_same_wa
         "/sales", json=_sale_body(variety_id=own_variety["id"], customer_id=customer_id)
     )
     assert valid.status_code == 201, valid.text
+
+
+def test_a_body_reference_to_a_missing_or_foreign_payment_method_is_refused_the_same_way(
+    business_a: TestClient, business_b: TestClient, seeded_b: dict[str, int]
+) -> None:
+    foreign_method = business_a.get("/api/payment-methods").json()[0]["id"]
+    category = next(c for c in business_b.get("/expense-categories").json() if c["name"] == "Other")
+
+    def record(method_id: int) -> Any:
+        return business_b.post(
+            "/expenses",
+            json={
+                "spent_on": "2026-10-02",
+                "category_id": category["id"],
+                "amount": 500,
+                "detail": "B expense",
+                "payment_method_id": method_id,
+            },
+        )
+
+    missing = record(999_999)
+    other_business = record(foreign_method)
+
+    assert missing.status_code == 404, missing.text
+    assert other_business.status_code == 404, other_business.text
+    assert missing.json()["code"] == "payment_method.unavailable"
+    assert missing.content == other_business.content
+
+    own_method = business_b.get("/api/payment-methods").json()[0]["id"]
+    valid = record(own_method)
+    assert valid.status_code == 201, valid.text
+
+
+def test_a_purchase_never_feeds_another_business_s_cost(
+    business_a: TestClient, business_b: TestClient, seeded_b: dict[str, int]
+) -> None:
+    purchase = business_a.post(
+        "/stock/entries",
+        json={
+            "product_id": seeded_b["variety_id"],
+            "origin": "purchase",
+            "quantity": "30",
+            "total_cost": 10_000,
+        },
+    )
+    assert purchase.status_code == 201, purchase.text
+    own = business_b.post("/api/products", json={"name": "B cost variety"}).json()
+    business_b.post(
+        f"/api/products/{own['id']}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 11_000},
+    )
+
+    mine = business_a.get(f"/api/products/{seeded_b['variety_id']}")
+    theirs = business_b.get(f"/api/products/{own['id']}")
+    foreign = business_b.get(f"/api/products/{seeded_b['variety_id']}")
+
+    assert mine.json()["cost"]["amount"] == 333
+    assert theirs.json()["cost"] == {"amount": None, "margins": []}
+    assert foreign.status_code == 404, foreign.text
 
 
 def test_a_withdrawal_naming_a_missing_or_foreign_variety_is_refused_the_same_way(
@@ -788,6 +935,23 @@ def test_another_business_reads_none_of_the_archived_stock_rows(
     ]
 
     assert business_b.get("/stock?archived=true").json()["products"] == []
+
+
+def test_another_business_gets_the_empty_suggestions_and_never_a_ids(
+    business_a: TestClient, business_b: TestClient, seeded: dict[str, int]
+) -> None:
+    path = f"/sales/suggestions?on={SEEDED_ON}"
+
+    # Other seeders record Sales too, so A's answer holds these ids among others.
+    answer = business_a.get(path).json()
+    assert seeded["suggested_customer_id"] in answer["recent_customer_ids"]
+    assert seeded["suggested_product_id"] in answer["most_sold_product_ids"]
+    assert answer["last_payment_method_id"] == seeded["suggested_method_id"]
+    assert business_b.get(path).json() == {
+        "recent_customer_ids": [],
+        "most_sold_product_ids": [],
+        "last_payment_method_id": None,
+    }
 
 
 @pytest.mark.parametrize("path", LISTS)
@@ -993,7 +1157,122 @@ def test_another_business_reads_debtors_as_zero_while_a_has_debt(
     assert a_debtors["debtors"] != []
 
     b_debtors = business_b.get("/payments/debtors").json()
-    assert b_debtors == {"total_owed": 0, "sales_owing_count": 0, "debtors": []}
+    assert b_debtors == {
+        "total_owed": 0,
+        "sales_owing_count": 0,
+        "debtors": [],
+        "customer_count": 0,
+        "debtor_count": 0,
+        "buckets": {"this_week": 0, "days_8_30": 0, "over_30": 0},
+    }
+
+
+def _owes_one_sale(client: TestClient, *, name: str, on: str, quantity: str) -> dict[str, Any]:
+    """A business's own priced variety, customer and one owing Sale: its number is 1 in
+    whichever business, so two businesses collide on it."""
+    variety = client.post("/api/products", json={"name": f"{name} variety"}).json()
+    client.post(
+        f"/api/products/{variety['id']}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 1_000},
+    )
+    customer = client.post(
+        "/customers", json={"name": name, "phone": "11 3000-0000", "phone_country": "AR"}
+    ).json()
+    sale = client.post(
+        "/sales",
+        json={
+            "payment": {"kind": "owing"},
+            "customer_id": customer["id"],
+            "date": on,
+            "lines": [{"product_id": variety["id"], "quantity": quantity}],
+        },
+    )
+    assert sale.status_code == 201, sale.text
+    return {"customer": customer["id"], "number": sale.json()["number"]}
+
+
+def test_each_business_reads_only_its_own_still_owing_lines_when_sale_numbers_collide(
+    business_a: TestClient, business_b: TestClient
+) -> None:
+    a = _owes_one_sale(business_a, name="Ana", on="2026-09-10", quantity="3")
+    b = _owes_one_sale(business_b, name="Beto", on="2026-09-14", quantity="5")
+    assert a["number"] == b["number"], "both businesses start numbering at 1"
+
+    a_debtors = business_a.get("/payments/debtors?with_lines=true").json()["debtors"]
+    b_debtors = business_b.get("/payments/debtors?with_lines=true").json()["debtors"]
+
+    assert [(row["customer"]["id"], row["still_owing"]) for row in a_debtors] == [
+        (a["customer"], [{"sale_number": a["number"], "date": "2026-09-10", "remaining": 3_000}])
+    ]
+    assert [(row["customer"]["id"], row["still_owing"]) for row in b_debtors] == [
+        (b["customer"], [{"sale_number": b["number"], "date": "2026-09-14", "remaining": 5_000}])
+    ]
+
+
+def test_another_business_sees_none_of_a_debtor_a_credit_or_a_customer_without_sales(
+    business_a: TestClient, business_b: TestClient, seeded: dict[str, int]
+) -> None:
+    """A holds a debtor (seeded), a customer with no sales (seeded) and, added here, a
+    Credit; B's counts and age groups stay at zero while A's own include all three."""
+    variety_id = seeded["suggested_product_id"]
+    before = business_a.get("/payments/debtors").json()
+    credit = business_a.post(
+        "/customers",
+        json={"name": f"{MARKER} credit customer", "phone": "11 7777-7777", "phone_country": "AR"},
+    ).json()["id"]
+    sales = [
+        business_a.post(
+            "/sales",
+            json={
+                "payment": {"kind": "owing"},
+                "customer_id": credit,
+                "lines": [{"product_id": variety_id, "quantity": quantity}],
+            },
+        )
+        for quantity in ("1", "2")
+    ]
+    kept, removed = (sale.json() for sale in sales)
+    paid = business_a.post(
+        f"/customers/{credit}/payments",
+        json={
+            "paid_on": SEEDED_ON,
+            "amount": kept["total"] + removed["total"],
+            "payment_method_id": 1,
+        },
+    )
+    assert paid.status_code == 201, paid.text
+    assert business_a.delete(f"/sales/{removed['id']}").status_code == 200
+    assert business_a.get(f"/customers/{credit}/account").json()["standing"] == "credit"
+
+    a_debtors = business_a.get("/payments/debtors").json()
+    assert a_debtors["debtor_count"] == before["debtor_count"] >= 1
+    assert a_debtors["customer_count"] == before["customer_count"] + 1
+    assert a_debtors["total_owed"] == before["total_owed"]
+    assert sum(a_debtors["buckets"].values()) == a_debtors["total_owed"] > 0
+
+    b_debtors = business_b.get("/payments/debtors").json()
+    assert b_debtors["customer_count"] == 0
+    assert b_debtors["debtor_count"] == 0
+    assert b_debtors["buckets"] == {"this_week": 0, "days_8_30": 0, "over_30": 0}
+    assert b_debtors["debtors"] == []
+
+
+def test_the_panel_money_in_shows_no_payment_method_of_another_business(
+    business_a: TestClient,
+    business_b: TestClient,
+    seeded: dict[str, int],
+) -> None:
+    assert seeded["money_in_method_id"] > 0
+    owner_money_in = business_a.get("/panel").json()["today"]["money_in"]
+    other = business_b.get("/panel")
+
+    by_name = {m["name"]: m for m in owner_money_in["methods"]}
+    assert by_name[f"{MARKER} money-in method"]["amount"] == 1_000
+    assert by_name[f"{MARKER} money-in method"]["payment_method_id"] == seeded["money_in_method_id"]
+    assert owner_money_in["total"] == sum(m["amount"] for m in owner_money_in["methods"])
+    assert other.status_code == 200, other.text
+    assert other.json()["today"]["money_in"] == {"total": 0, "methods": []}
+    assert MARKER not in other.text
 
 
 def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
@@ -1122,6 +1401,105 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
         "teaser": [],
     }
     assert b_panel["stock"] == []
+    assert b_panel["today"]["owed"] == {
+        "total_owed": 0,
+        "debtor_count": 0,
+        "sales_owing_count": 0,
+        "debtors": [],
+    }
+
+    # B now has its own debtor with its own phone: A's phone and debtor name still never
+    # reach B's panel, and each Business's today.owed holds its own stored phone.
+    b_variety = business_b.post("/api/products", json={"name": "B panel variety"}).json()
+    business_b.post(
+        f"/api/products/{b_variety['id']}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 10_000},
+    )
+    b_customer = business_b.post(
+        "/customers",
+        json={"name": "B panel customer", "phone": "11 3333-4444", "phone_country": "AR"},
+    ).json()
+    b_owing = business_b.post(
+        "/sales",
+        json={
+            "date": today,
+            "customer_id": b_customer["id"],
+            "payment": {"kind": "owing"},
+            "lines": [{"product_id": b_variety["id"], "quantity": "1"}],
+        },
+    )
+    assert b_owing.status_code == 201, b_owing.text
+    assert b_customer["phone"] is not None
+    assert customer["phone"] is not None
+    assert b_customer["phone"] != customer["phone"]
+
+    b_response = business_b.get("/panel")
+    assert b_response.status_code == 200, b_response.text
+    assert customer["phone"] not in b_response.text
+    assert customer["name"] not in b_response.text
+    [a_row] = business_a.get("/panel").json()["today"]["owed"]["debtors"]
+    [b_row] = b_response.json()["today"]["owed"]["debtors"]
+    assert a_row["phone"] == customer["phone"]
+    assert b_row["phone"] == b_customer["phone"]
+    for client in (business_a, business_b):
+        [teaser] = client.get("/panel").json()["debts"]["teaser"]
+        [debtor] = client.get("/payments/debtors").json()["debtors"]
+        assert "phone" not in teaser
+        assert "phone" not in debtor
+        assert "phone" not in debtor["customer"]
+
+
+def test_another_business_reads_none_of_the_low_or_best_selling_products(
+    business_a: TestClient, business_b: TestClient, engine: Engine, clock: MovableClock
+) -> None:
+    """A seeds a low Product, a hidden low one, an archived one sold this week and one
+    sold with no entries: none of their ids or names reaches B's Today block, and B's
+    month Profit is its own Month row."""
+    today = clock().date().isoformat()
+    ids = {}
+    for key in ("low", "hidden", "archived", "negative"):
+        variety = business_a.post("/api/products", json={"name": f"{MARKER} {key}"}).json()
+        business_a.post(
+            f"/api/products/{variety['id']}/prices",
+            json={"effective_from": "2026-01-01", "list_price": 1_000},
+        )
+        ids[key] = variety["id"]
+    for key in ("low", "hidden", "archived"):
+        entry = business_a.post(
+            "/stock/entries",
+            json={"product_id": ids[key], "origin": "opening_stock", "quantity": "2"},
+        )
+        assert entry.status_code == 201, entry.text
+    for key in ("low", "hidden"):
+        threshold = business_a.put(f"/stock/products/{ids[key]}/threshold", json={"quantity": "10"})
+        assert threshold.status_code == 200, threshold.text
+    hidden = business_a.put(
+        f"/catalog/products/{ids['hidden']}",
+        json={"shown": False, "emoji": None, "indica_share": None, "aroma": None},
+    )
+    assert hidden.status_code == 200, hidden.text
+    for key in ("archived", "negative"):
+        sale = business_a.post(
+            "/sales",
+            json={
+                "date": today,
+                "payment": {"kind": "paid", "payment_method_id": 1},
+                "lines": [{"product_id": ids[key], "quantity": "1"}],
+            },
+        )
+        assert sale.status_code == 201, sale.text
+    archive_by_hand(engine, ids["archived"])
+    a_block = business_a.get("/panel").json()["today"]
+    assert a_block["low_stock"]["count"] == 3
+    assert [row["name"] for row in a_block["best_sellers"]] != []
+
+    b_response = business_b.get("/panel")
+    b_block = b_response.json()["today"]
+
+    assert b_block["low_stock"] == {"count": 0, "rows": []}
+    assert b_block["best_sellers"] == []
+    assert b_block["month_profit"] == {"amount": 0, "pending_quantity": 0}
+    assert MARKER not in b_response.text
 
 
 def test_another_business_gets_404_deleting_an_on_the_spot_payment(
@@ -1462,3 +1840,110 @@ def _owner(session: Session, type_id: int) -> int:
     row = session.get(CustomerTypeRow, type_id)
     assert row is not None
     return row.business_id
+
+
+def test_another_business_never_changes_still_owed(
+    business_a: TestClient, business_b: TestClient
+) -> None:
+    """The same customer name and phone, the same sale and a part-payment in business B
+    leave A's sale unpaid with its whole total, on the list and on the detail."""
+
+    def record(client: TestClient) -> dict[str, Any]:
+        variety = client.post("/api/products", json={"name": "Misma flor"}).json()
+        client.post(
+            f"/api/products/{variety['id']}/prices",
+            json={"effective_from": "2026-01-01", "list_price": 11_000},
+        )
+        customer = client.post(
+            "/customers",
+            json={"name": "Misma clienta", "phone": "11 4444-5555", "phone_country": "AR"},
+        ).json()
+        sale = client.post(
+            "/sales",
+            json=_sale_body(variety_id=variety["id"], customer_id=customer["id"]),
+        )
+        assert sale.status_code == 201, sale.text
+        sold: dict[str, Any] = sale.json()
+        sold["customer_id"] = customer["id"]
+        return sold
+
+    mine = record(business_a)
+    theirs = record(business_b)
+    method = business_b.get("/api/payment-methods").json()[0]["id"]
+    paid = business_b.post(
+        f"/customers/{theirs['customer_id']}/payments",
+        json={"paid_on": NOW.date().isoformat(), "amount": 4_000, "payment_method_id": method},
+    )
+    assert paid.status_code == 201, paid.text
+    assert business_b.get(f"/sales/{theirs['id']}").json()["payment_state"] == "part_paid"
+
+    listed = business_a.get("/sales").json()
+    detail = business_a.get(f"/sales/{mine['id']}").json()
+
+    assert theirs["id"] != mine["id"]
+    assert [sale["id"] for sale in listed] == [mine["id"]]
+    for read in (listed[0], detail):
+        assert (read["payment_state"], read["still_owed"]) == ("unpaid", mine["total"])
+    assert business_a.get(f"/sales/{theirs['id']}").status_code == 404
+
+
+def test_each_business_lists_only_its_own_methods_each_in_use_by_its_own_expense(
+    business_a: TestClient, business_b: TestClient
+) -> None:
+    """`in_use` reads each business's own Expenses: a method only an Expense points at
+    is in use for its owner, and neither list names the other's method."""
+    used: dict[str, int] = {}
+    for key, client in (("a", business_a), ("b", business_b)):
+        method = client.post("/api/payment-methods", json={"name": f"Used {key}"})
+        assert method.status_code == 201, method.text
+        used[key] = int(method.json()["id"])
+        category = next(c for c in client.get("/expense-categories").json() if c["name"] == "Other")
+        expense = client.post(
+            "/expenses",
+            json={
+                "spent_on": "2026-10-02",
+                "category_id": category["id"],
+                "amount": 1_000,
+                "detail": "fletes",
+                "payment_method_id": used[key],
+            },
+        )
+        assert expense.status_code == 201, expense.text
+
+    for key, client in (("a", business_a), ("b", business_b)):
+        listed = client.get("/api/payment-methods").json()
+        other = "b" if key == "a" else "a"
+        assert [m["id"] for m in listed if m["in_use"]] == [used[key]]
+        assert used[other] not in [m["id"] for m in listed]
+        assert f"Used {other}" not in [m["name"] for m in listed]
+
+
+def test_a_search_of_sales_returns_only_the_session_business_s_sales(
+    business_a: TestClient, business_b: TestClient, seeded: dict[str, int]
+) -> None:
+    """B has a Sale with the same number as A's and a lookalike customer with a Sale."""
+    product = business_b.post("/api/products", json={"name": f"{MARKER} b variety"}).json()
+    business_b.post(
+        f"/api/products/{product['id']}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 11_000},
+    )
+    customer = business_b.post("/customers", json={"name": f"{MARKER} sales customer"}).json()
+    b_sale = business_b.post(
+        "/sales", json=_sale_body(variety_id=product["id"], customer_id=customer["id"])
+    ).json()
+    a_sale_numbers = {s["number"] for s in business_a.get("/sales").json()}
+    assert b_sale["number"] in a_sale_numbers
+    a_sales = {s["id"] for s in business_a.get("/sales").json()}
+    assert b_sale["id"] not in a_sales
+
+    by_name = business_a.get(f"/search?q={MARKER} sales customer").json()["sales"]
+    by_number = business_a.get(f"/search?q=%23{b_sale['number']}").json()["sales"]
+
+    assert by_name and by_number
+    assert {hit["id"] for hit in by_name + by_number} <= a_sales
+    assert [hit["id"] for hit in by_number] == [
+        s["id"] for s in business_a.get("/sales").json() if s["number"] == b_sale["number"]
+    ]
+    assert [
+        hit["id"] for hit in business_b.get(f"/search?q=%23{b_sale['number']}").json()["sales"]
+    ] == [b_sale["id"]]

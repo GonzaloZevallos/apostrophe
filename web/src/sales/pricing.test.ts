@@ -1,24 +1,43 @@
+/**
+ * Re-pricing cases (`repricing` in `pricing-matrix.json`) run through the real `priceSale` and
+ * `linesRepriced`. The matrix keeps the type rule as `vip` and `storedRule` maps it to `type`;
+ * it has no date key, so a date change is a different quote on the same lines. A case fails
+ * hard, naming itself, when a referenced entry has a line with an empty or duplicate id, when
+ * its lines disagree on customerIsVip or settings, or when the pair differs in line ids or
+ * their order, gramsHundredths, gift, specialPrice or shippingCharged. Entries no case names
+ * keep their old shape (lines without ids).
+ */
 import { describe, expect, test } from 'vitest'
 import type { Variety } from '../screens/Variedades'
 import matrix from './pricing-matrix.json'
+import { MAX_QUANTITY_HUNDREDTHS } from './saleDraft'
 import {
+  LINE_STEP_HUNDREDTHS,
   GiftWithSpecialPrice,
   InvalidSpecialPrice,
   NonPositiveGrams,
   NoPriceThatDay,
   type LineInput,
+  type PaymentChoice,
   type PricedSale,
   type PricedSaleLine,
   type PricingRule,
   type SaleLineInput,
+  changeFor,
   fromHundredths,
   hundredthsOfApiGrams,
   linesRepriced,
+  lineValidationsOf,
+  payStateOf,
+  payStateOfEffective,
   paymentChoiceOf,
   priceLine,
   priceSale,
+  quantityOfHundredths,
   quoteOf,
+  rowPrices,
   saleTotals,
+  signedHundredthsOfApiGrams,
   toHundredths,
   validateSale,
 } from './pricing'
@@ -490,5 +509,404 @@ describe('linesRepriced', () => {
       })
     expect(linesRepriced(run(true), run(false))).toBe(true)
     expect(linesRepriced(run(true), run(true))).toBe(false)
+  })
+})
+
+type MatrixLine = (typeof matrix.totals)[number]['lines'][number]
+type MatrixEntry = (typeof matrix.totals)[number]
+type RepricingCase = (typeof matrix.repricing)[number]
+
+const entryNamed = (caseName: string, side: string, name: string): MatrixEntry => {
+  const found = matrix.totals.find((candidate) => candidate.name === name)
+  if (found === undefined) throw new Error(`${caseName}: ${side} ${JSON.stringify(name)} names no totals entry`)
+  return found
+}
+
+const idOf = (line: MatrixLine): unknown => (line as { id?: unknown }).id
+
+/** The structure rules, checked before any pricing: they fail naming the case. */
+function checkedEntry(caseName: string, side: string, entry: MatrixEntry): MatrixLine[] {
+  const lines: MatrixLine[] = entry.lines
+  const ids = lines.map(idOf)
+  if (!ids.every((id) => typeof id === 'string' && id !== '')) {
+    throw new Error(`${caseName}: ${side} has a line without a non-empty id`)
+  }
+  if (new Set(ids).size !== ids.length) throw new Error(`${caseName}: ${side} has duplicate line ids`)
+  if (new Set(lines.map((line) => line.customerIsVip)).size > 1) {
+    throw new Error(`${caseName}: ${side} lines disagree on customerIsVip`)
+  }
+  const settings = JSON.stringify(lines[0]?.settings)
+  if (lines.some((line) => JSON.stringify(line.settings) !== settings)) {
+    throw new Error(`${caseName}: ${side} lines disagree on settings`)
+  }
+  return lines
+}
+
+const PAIR_FIELDS = ['gramsHundredths', 'gift', 'specialPrice'] as const
+
+/** Both entries of a re-pricing case, once the pair is known to differ only in what may differ. */
+function checkedPair(repricing: RepricingCase, resolve: typeof entryNamed = entryNamed) {
+  const { name } = repricing
+  const before = resolve(name, 'before', repricing.before)
+  const after = resolve(name, 'after', repricing.after)
+  const beforeLines = checkedEntry(name, 'before', before)
+  const afterLines = checkedEntry(name, 'after', after)
+  if (JSON.stringify(beforeLines.map(idOf)) !== JSON.stringify(afterLines.map(idOf))) {
+    throw new Error(`${name}: before and after differ in line ids or their order`)
+  }
+  for (const field of PAIR_FIELDS) {
+    if (JSON.stringify(beforeLines.map((line) => line[field])) !== JSON.stringify(afterLines.map((line) => line[field]))) {
+      throw new Error(`${name}: before and after differ in ${field}`)
+    }
+  }
+  if (before.shippingCharged !== after.shippingCharged) {
+    throw new Error(`${name}: before and after differ in shippingCharged`)
+  }
+  return { before, after }
+}
+
+const CUSTOMER_TYPE_ID = 1
+
+/** An API-shaped Variety for one line: id index+1, the quote as the API would answer it. No
+ * arithmetic but the bulk minimum's /100 (hundredths of a gram to API grams). */
+function varietyOf(line: MatrixLine, index: number): Variety {
+  const { quote } = line
+  if (quote === null) return variety(index + 1, null)
+  return variety(
+    index + 1,
+    entry({
+      list_price: quote.listPrice,
+      bulk_price: quote.bulk === null ? null : quote.bulk.price,
+      bulk_minimum: quote.bulk === null ? null : quote.bulk.minimumHundredths / 100,
+      type_prices: quote.vipPrice === null ? [] : [{ customer_type_id: CUSTOMER_TYPE_ID, price: quote.vipPrice }],
+    }),
+  )
+}
+
+function pricedEntry(entryToPrice: MatrixEntry, lines: MatrixLine[]): PricedSale {
+  const first = lines[0]
+  if (first === undefined) throw new Error(`${entryToPrice.name}: has no lines`)
+  return priceSale({
+    lines: lines.map((line, index) => ({
+      id: idOf(line) as string,
+      productId: index + 1,
+      gramsHundredths: line.gramsHundredths,
+      gift: line.gift,
+      specialPrice: line.specialPrice,
+    })),
+    customerTypeId: first.customerIsVip ? CUSTOMER_TYPE_ID : null,
+    pricingSettings: first.settings,
+    products: lines.map(varietyOf),
+    shippingCharged: entryToPrice.shippingCharged,
+  })
+}
+
+function repriced(repricing: RepricingCase) {
+  const { before, after } = checkedPair(repricing)
+  const priced = (side: MatrixEntry) => pricedEntry(side, side.lines)
+  return { before, after, was: priced(before), now: priced(after) }
+}
+
+describe('priceSale and linesRepriced, against the shared re-pricing matrix', () => {
+  // The matrix has no date key: a date change is a different quote on the same lines. The type
+  // rule stays `vip` in the JSON; `storedRule` maps it to `type`.
+  for (const repricing of matrix.repricing) {
+    test(repricing.name, () => {
+      const { before, after, was, now } = repriced(repricing)
+      for (const [side, priced] of [[before, was], [after, now]] as const) {
+        expect(priced.lines.map((line) => line.pricing?.rule)).toEqual((side.expectRules ?? []).map(storedRule))
+        expect(priced.totals.total).toBe(side.expectTotal)
+      }
+      expect(linesRepriced(was, now)).toBe(repricing.expectChanged)
+    })
+  }
+
+  test('the comparison is load-bearing: a flipped expectChanged would fail', () => {
+    const repricing = matrix.repricing[0] as RepricingCase
+    const { was, now } = repriced(repricing)
+    expect(linesRepriced(was, now)).not.toBe(!repricing.expectChanged)
+  })
+})
+
+describe('the re-pricing structure rules', () => {
+  const base = matrix.repricing.find((candidate) => candidate.name === 'date change') as RepricingCase
+  /** `base` with its `after` entry replaced by an edited copy. */
+  const broken = (edit: (copy: MatrixEntry) => void): (() => unknown) => {
+    const copy = structuredClone(entryNamed(base.name, 'after', base.after))
+    edit(copy)
+    const resolve = (caseName: string, side: string, name: string) =>
+      name === base.after ? copy : entryNamed(caseName, side, name)
+    return () => checkedPair(base, resolve)
+  }
+  const lineOf = (copy: MatrixEntry, index: number) => copy.lines[index] as MatrixLine & { id?: string }
+
+  test('a well-formed pair is accepted', () => {
+    expect(broken(() => undefined)).not.toThrow()
+  })
+
+  test.each([
+    ['an empty id', (c: MatrixEntry) => { lineOf(c, 1).id = '' }, 'after has a line without a non-empty id'],
+    ['a missing id', (c: MatrixEntry) => { delete lineOf(c, 1).id }, 'after has a line without a non-empty id'],
+    ['a duplicate id', (c: MatrixEntry) => { lineOf(c, 1).id = 'a' }, 'after has duplicate line ids'],
+    ['another id', (c: MatrixEntry) => { lineOf(c, 0).id = 'z' }, 'before and after differ in line ids or their order'],
+    ['another order', (c: MatrixEntry) => { c.lines.reverse() }, 'before and after differ in line ids or their order'],
+    ['customerIsVip', (c: MatrixEntry) => { lineOf(c, 1).customerIsVip = true }, 'after lines disagree on customerIsVip'],
+    ['settings', (c: MatrixEntry) => { lineOf(c, 1).settings = { bulk: false, vip: true } }, 'after lines disagree on settings'],
+    ['grams', (c: MatrixEntry) => { lineOf(c, 0).gramsHundredths = 999 }, 'before and after differ in gramsHundredths'],
+    ['gift', (c: MatrixEntry) => { lineOf(c, 0).gift = true }, 'before and after differ in gift'],
+    ['specialPrice', (c: MatrixEntry) => { lineOf(c, 0).specialPrice = 5 }, 'before and after differ in specialPrice'],
+    ['shipping', (c: MatrixEntry) => { c.shippingCharged += 7 }, 'before and after differ in shippingCharged'],
+  ])('%s is refused, naming the case', (_label, edit, message) => {
+    expect(broken(edit)).toThrow(`date change: ${message}`)
+  })
+
+  test('a case naming no totals entry is refused', () => {
+    expect(() => checkedPair({ ...base, after: 'no such entry' })).toThrow('date change: after "no such entry" names no totals entry')
+  })
+})
+
+describe('changeFor', () => {
+  const whole = { symbol: '$', decimals: 0 }
+  const cents = { symbol: '$', decimals: 2 }
+
+  test.each([
+    ['short', '10.000', 11000, null],
+    ['equal', '11.000', 11000, 0],
+    ['over', '12.000', 11000, 1000],
+    ['empty', '', 11000, null],
+    ['not a number', 'abc', 11000, null],
+    ['negative', '-5', 11000, null],
+    ['zero against a $0 sale', '0', 0, 0],
+    ['zero against a sale above $0', '0', 11000, null],
+    ['positive against a $0 sale', '5', 0, 5],
+    ['too many decimals', '10,5', 11000, null],
+  ])('0 decimals, %s', (_label, received, total, expected) => {
+    expect(changeFor(received, total, whole)).toBe(expected)
+  })
+
+  test.each([
+    ['10,10', 10.1, 0],
+    ['10,20', 10.1, 0.1],
+    ['0,07', 0.07, 0],
+    ['1.234,56', 1000, 234.56],
+    ['1,234', 1, null],
+    ['10,00', 10.1, null],
+    ['0,00', 0, 0],
+    ['0', 0, 0],
+    ['0,00', 10.1, null],
+    ['0,001', 0, null],
+  ])('2 decimals, %s against %s', (received, total, expected) => {
+    expect(changeFor(received, total, cents)).toBe(expected)
+  })
+
+  test('a Received near the safe-integer limit gives the exact difference', () => {
+    expect(changeFor('90071992547408,00', 90071992547407, cents)).toBe(1)
+  })
+})
+
+describe('payStateOf', () => {
+  test('an unset choice is no state and no method', () => {
+    expect(payStateOf(null)).toEqual({ payState: null, method: null })
+  })
+
+  test('owing has no method', () => {
+    expect(payStateOf({ kind: 'owing' })).toEqual({ payState: 'owing', method: null })
+  })
+
+  test('paid carries its method', () => {
+    expect(payStateOf({ kind: 'paid', payment_method_id: 7 })).toEqual({ payState: 'paid', method: 7 })
+  })
+
+  test('is the inverse of paymentChoiceOf', () => {
+    const choices: (PaymentChoice | null)[] = [null, { kind: 'owing' }, { kind: 'paid', payment_method_id: 7 }]
+    for (const choice of choices) {
+      const { payState, method } = payStateOf(choice)
+      expect(paymentChoiceOf(payState, method, 1000)).toEqual(choice)
+    }
+  })
+
+  test('validateSale does not refuse an unset choice above zero: the API does', () => {
+    expect(validateSale({ ...payStateOf(null), total: 1000, hasCustomer: false, lines: [] })).toEqual([])
+  })
+})
+
+describe('payStateOfEffective', () => {
+  test('no method is paying with none known: refused above zero, allowed at zero', () => {
+    expect(payStateOfEffective(null)).toEqual({ payState: 'paid', method: null })
+    expect(validateSale({ ...payStateOfEffective(null), total: 1000, hasCustomer: false, lines: [] })).toEqual([
+      { field: 'method' },
+    ])
+    expect(validateSale({ ...payStateOfEffective(null), total: 0, hasCustomer: false, lines: [] })).toEqual([])
+  })
+
+  test('a $0 sale with no method sends no payment', () => {
+    const { payState, method } = payStateOfEffective(null)
+    expect(paymentChoiceOf(payState, method, 0)).toBeNull()
+  })
+
+  test('any other choice is read as payStateOf reads it', () => {
+    const choices: PaymentChoice[] = [{ kind: 'owing' }, { kind: 'paid', payment_method_id: 7 }]
+    for (const choice of choices) expect(payStateOfEffective(choice)).toEqual(payStateOf(choice))
+    expect(
+      validateSale({ ...payStateOfEffective({ kind: 'paid', payment_method_id: 7 }), total: 1000, hasCustomer: false, lines: [] }),
+    ).toEqual([])
+  })
+})
+
+describe('lineValidationsOf', () => {
+  const pricing = { pricePerGram: 10, rule: 'list', lineTotal: 100, customerTypeId: null } as unknown as NonNullable<
+    PricedSaleLine['pricing']
+  >
+  const sale = (lines: PricedSaleLine[]): PricedSale => ({
+    lines,
+    totals: { total: 0, shippingCharged: 0 } as unknown as PricedSale['totals'],
+  })
+
+  test('an unpriced line is refused as a line error', () => {
+    const errors = validateSale({
+      ...payStateOfEffective({ kind: 'paid', payment_method_id: 1 }),
+      total: 100,
+      hasCustomer: false,
+      lines: lineValidationsOf(sale([{ id: 'a', gift: false, gramsHundredths: 100, pricing: null }])),
+    })
+    expect(errors.map((error) => error.field)).toEqual(['line:a'])
+  })
+
+  test('a priced line gives no error, whatever its rule', () => {
+    const lines = lineValidationsOf(
+      sale([
+        { id: 'a', gift: false, gramsHundredths: 100, pricing },
+        { id: 'b', gift: true, gramsHundredths: 100, pricing: { ...pricing, rule: 'gift' } as typeof pricing },
+      ]),
+    )
+    expect(lines).toHaveLength(2)
+    expect(validateSale({ payState: null, method: null, total: 100, hasCustomer: false, lines })).toEqual([])
+  })
+})
+
+describe('quantityOfHundredths', () => {
+  test.each([
+    [350, '3.5'],
+    [300, '3'],
+    [5, '0.05'],
+    [10, '0.1'],
+    [0, '0'],
+    [12345, '123.45'],
+  ])('%s is %s', (hundredths, expected) => {
+    expect(quantityOfHundredths(hundredths)).toBe(expected)
+  })
+
+  test.each([1, 5, 10, 300, 350, 12345, MAX_QUANTITY_HUNDREDTHS])('%s round-trips through toHundredths', (h) => {
+    expect(toHundredths(quantityOfHundredths(h))).toBe(h)
+  })
+
+  test.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 2])('%s is refused', (h) => {
+    expect(() => quantityOfHundredths(h)).toThrow('quantityOfHundredths expects a safe integer of hundredths, 0 or more')
+  })
+})
+
+describe('rowPrices', () => {
+  const BOTH_ON = { bulk: true, vip: true }
+  const PRODUCTS = [
+    variety(1, entry({ list_price: 1000 })),
+    variety(2, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 5 })),
+    variety(3, entry({ list_price: 1000, type_prices: [{ customer_type_id: 7, price: 800 }] })),
+    variety(4, null),
+    variety(5, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 1e-7 })),
+    variety(6, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 1 })),
+  ]
+  const rows = (over: Partial<Parameters<typeof rowPrices>[0]> = {}) =>
+    rowPrices({
+      productIds: [1, 2, 3, 4, 99],
+      products: PRODUCTS,
+      customerTypeId: null,
+      pricingSettings: BOTH_ON,
+      ...over,
+    })
+
+  test('a row is priced at one step, at the list price', () => {
+    expect(rows().get(1)).toEqual({ rule: 'list', pricePerGram: 1000, lineTotal: 1000 })
+  })
+
+  test('a bulk price whose minimum is above one step is not met', () => {
+    expect(rows().get(2)).toEqual({ rule: 'list', pricePerGram: 1000, lineTotal: 1000 })
+  })
+
+  test('a Customer-type price applies when the customer has that type', () => {
+    expect(rows({ customerTypeId: 7 }).get(3)).toEqual({ rule: 'type', pricePerGram: 800, lineTotal: 800 })
+  })
+
+  test('a Customer-type price of another type, or no type, is not used', () => {
+    expect(rows({ customerTypeId: 8 }).get(3)).toMatchObject({ rule: 'list' })
+    expect(rows().get(3)).toMatchObject({ rule: 'list' })
+  })
+
+  test('with the switch off the type price is not used', () => {
+    expect(rows({ customerTypeId: 7, pricingSettings: { bulk: true, vip: false } }).get(3)).toMatchObject({
+      rule: 'list',
+      pricePerGram: 1000,
+    })
+  })
+
+  test('with the bulk switch off a bulk price met at one step is not used', () => {
+    expect(rows({ productIds: [6] }).get(6)).toEqual({ rule: 'bulk', pricePerGram: 900, lineTotal: 900 })
+    expect(rows({ productIds: [6], pricingSettings: { bulk: false, vip: true } }).get(6)).toEqual({
+      rule: 'list',
+      pricePerGram: 1000,
+      lineTotal: 1000,
+    })
+  })
+
+  test('a Product with no price, and a Product that is missing, are null', () => {
+    const result = rows()
+    expect(result.get(4)).toBeNull()
+    expect(result.has(99)).toBe(true)
+    expect(result.get(99)).toBeNull()
+  })
+
+  test('every id asked for is in the map', () => {
+    expect([...rows().keys()]).toEqual([1, 2, 3, 4, 99])
+  })
+
+  test('an error that is not a broken sale rule propagates', () => {
+    expect(() => rows({ productIds: [5] })).toThrow('toHundredths expects grams already validated by parse.ts')
+  })
+
+  test('agrees with a one-line priceSale at one step', () => {
+    const result = rows({ customerTypeId: 7, productIds: [1, 2, 3, 4] })
+    for (const id of [1, 2, 3, 4]) {
+      const sold = priceSale({
+        lines: [{ id: 'x', productId: id, gramsHundredths: LINE_STEP_HUNDREDTHS, gift: false, specialPrice: null }],
+        customerTypeId: 7,
+        pricingSettings: BOTH_ON,
+        products: PRODUCTS,
+        shippingCharged: 0,
+      }).lines[0]?.pricing
+      const expected =
+        sold === null || sold === undefined
+          ? null
+          : { rule: sold.rule, pricePerGram: sold.pricePerGram, lineTotal: sold.lineTotal }
+      expect(result.get(id)).toEqual(expected)
+    }
+  })
+})
+
+describe('signedHundredthsOfApiGrams', () => {
+  test('zero and negative zero give 0, never -0', () => {
+    expect(Object.is(signedHundredthsOfApiGrams(0), 0)).toBe(true)
+    expect(Object.is(signedHundredthsOfApiGrams(-0), 0)).toBe(true)
+  })
+
+  test.each([
+    [-3.5, -350],
+    [1.5, 150],
+    [3, 300],
+    [-0.05, -5],
+  ])('%s gives %s', (grams, expected) => {
+    expect(signedHundredthsOfApiGrams(grams)).toBe(expected)
+  })
+
+  test.each([1e-7, 1e21, -1e21])('%s, written with an exponent, throws instead of rendering blank', (grams) => {
+    expect(() => signedHundredthsOfApiGrams(grams)).toThrow('toHundredths expects grams already validated by parse.ts')
   })
 })

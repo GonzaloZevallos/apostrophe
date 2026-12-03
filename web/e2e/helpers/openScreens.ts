@@ -1,5 +1,6 @@
 import { ANALYSIS, CATALOG, EXPENSES, HOME, WITHDRAWAL_NEW } from '../../src/routes.js'
 import { expectPath } from './url.js'
+import { openStockSegment } from './stockSegment.js'
 import { expect } from '../fixtures.js'
 import type { Page } from '@playwright/test'
 
@@ -54,20 +55,30 @@ export async function openGastos(page: Page): Promise<void> {
 export async function openTakeFromStock(page: Page): Promise<void> {
   await onPhone(page, async () => {
     await page.getByRole('link', { name: 'Products', exact: true }).click()
+    await openStockSegment(page)
     await page.getByRole('link', { name: 'Take from stock' }).click()
     await expectPath(page, WITHDRAWAL_NEW)
     await expect(page.getByRole('button', { name: 'Close' })).toBeVisible()
   })
 }
 
-/** The catalog, reached the way a seller reaches it: the Products tab, then "Send catalog". On a
- * computer Variedades would select its first variety and take the click's navigation over, so the
- * viewport only changes back once the catalog's own heading is on show. */
+/** The Catalog screen, reached by its address (`/varieties/catalog`): Products no longer links to it
+ * (D-69509906); a seller finds it from Settings → Integrations ("Go to the catalog"). On a computer
+ * Variedades would select its first variety and take the navigation over, so the viewport only changes
+ * back once the catalog's own heading is on show. */
 export async function openCatalog(page: Page): Promise<void> {
   await onPhone(page, async () => {
-    await page.getByRole('link', { name: 'Products', exact: true }).click()
-    await page.getByRole('link', { name: 'Send catalog' }).click()
+    await page.goto(CATALOG)
     await expectPath(page, CATALOG)
     await expect(page.getByRole('heading', { name: 'Catalog', level: 1 })).toBeVisible()
   })
+}
+
+/** Customers' "All" segment: the screen opens on "Owed to you", and a customer who owes nothing, or has
+ * credit, is only on the full list. Call it once the screen is reached; it waits for the segment to
+ * be the chosen one. */
+export async function openAllCustomers(page: Page): Promise<void> {
+  const all = page.getByRole('radiogroup', { name: 'Customers view' }).getByRole('radio', { name: 'All', exact: true })
+  await all.click()
+  await expect(all).toBeChecked()
 }

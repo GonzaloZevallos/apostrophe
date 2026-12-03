@@ -127,7 +127,7 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Phone', { exact: true }).fill('+5491155550077')
   await page.getByLabel('Name', { exact: true }).fill('Lucía Borde')
-  await page.getByRole('button', { name: 'Save and use' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expectPath(page, CUSTOMER)
   await page.getByRole('link', { name: 'New sale to Lucía Borde' }).click()
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
@@ -195,16 +195,43 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     })
     expectInside(where('cobro form button'), await box(page, 'button:has-text("Save")'), viewport)
 
-    // A toast: the offline notice is the one that needs no timing.
+    if (!viewport.wide) {
+      // A toast on the phone: the offline notice floats there and needs no timing.
+      await page.context().setOffline(true)
+      await expect(page.locator('.aviso-flotante')).toBeVisible()
+      const toast = await box(page, '.aviso-flotante')
+      // Below 900 px the toast moved from the top to sit above the bar and the pinned action.
+      expect(toast.bottom, where('toast bottom')).toBeLessThanOrEqual(viewport.height - BOTTOM - TOAST_MARGIN)
+      expect(toast.left, where('toast left')).toBeGreaterThanOrEqual(SIDE + TOAST_MARGIN)
+      expect(toast.right, where('toast right')).toBeLessThanOrEqual(viewport.width - SIDE - TOAST_MARGIN)
+      await page.context().setOffline(false)
+      continue
+    }
+
+    // On a computer the offline notice is no toast (D-69509906): it is in the column, never in
+    // `.aviso-flotante`.
     await page.context().setOffline(true)
+    await expect(page.locator('.aviso-sin-conexion')).toBeVisible()
+    const notice = await page.locator('.aviso-sin-conexion').evaluate((element) => ({
+      inColumn: element.closest('.columna-principal') !== null,
+      position: getComputedStyle(element).position,
+    }))
+    expect(notice.inColumn, where('offline notice is in the column')).toBe(true)
+    expect(notice.position, where('offline notice is in the flow')).not.toBe('fixed')
+    await page.context().setOffline(false)
+
+    // A real toast on a computer: the Business group's rename flash sits in `.aviso-flotante`.
+    // (Registrar cobro's Save flash is an inline `.aviso-exito`, so it has no fixed inset to read.)
+    // The computer is the last viewport, so this rename runs once.
+    await page.goto(SETTINGS_BUSINESS)
+    await setInsets(page, true)
+    await page.getByLabel('Business name', { exact: true }).fill(`Flores del Borde ${uniqueTag()}`)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.locator('.aviso-flotante')).toBeVisible()
     const toast = await box(page, '.aviso-flotante')
-    // Below 900 px the toast moved from the top to sit above the bar and the pinned action.
-    if (viewport.wide) expect(toast.top, where('toast top')).toBeGreaterThanOrEqual(TOP + TOAST_MARGIN)
-    else expect(toast.bottom, where('toast bottom')).toBeLessThanOrEqual(viewport.height - BOTTOM - TOAST_MARGIN)
+    expect(toast.top, where('toast top')).toBeGreaterThanOrEqual(TOP + TOAST_MARGIN)
     expect(toast.left, where('toast left')).toBeGreaterThanOrEqual(SIDE + TOAST_MARGIN)
     expect(toast.right, where('toast right')).toBeLessThanOrEqual(viewport.width - SIDE - TOAST_MARGIN)
-    await page.context().setOffline(false)
   }
 
   expect(consoleMessages).toEqual([])

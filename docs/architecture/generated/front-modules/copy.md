@@ -9,11 +9,13 @@ flowchart LR
 subgraph src["src"]
   subgraph src_copy["copy"]
     subgraph src_copy_readers["readers"]
+      src_copy_readers_customerSegments_ts["customerSegments.ts"]
       src_copy_readers_customerTypeIcons_ts["customerTypeIcons.ts"]
       src_copy_readers_homeViews_ts["homeViews.ts"]
       src_copy_readers_newSaleDescription_ts["newSaleDescription.ts"]
       src_copy_readers_paymentMethodIcons_ts["paymentMethodIcons.ts"]
       src_copy_readers_paymentStates_ts["paymentStates.ts"]
+      src_copy_readers_productsSegments_ts["productsSegments.ts"]
       src_copy_readers_shippedLanguages_ts["shippedLanguages.ts"]
     end
     src_copy_analysis_ts["analysis.ts"]
@@ -27,6 +29,8 @@ subgraph src["src"]
     src_copy_expenses_ts["expenses.ts"]
     src_copy_inicio_ts["inicio.ts"]
     src_copy_limits_ts["limits.ts"]
+    src_copy_logoRefusals_ts["logoRefusals.ts"]
+    src_copy_logoSettings_ts["logoSettings.ts"]
     src_copy_onboarding_ts["onboarding.ts"]
     src_copy_payments_ts["payments.ts"]
     src_copy_pinnedCatalog_ts["pinnedCatalog.ts"]
@@ -58,10 +62,13 @@ src_copy_emptyStates_ts-->src_copy_limits_ts
 src_copy_expenses_ts-->src_copy_baselineArgs_ts
 src_copy_expenses_ts-->src_copy_expenses_ts
 src_copy_expenses_ts-->src_copy_limits_ts
+src_copy_expenses_ts-->src_copy_stock_ts
 src_copy_inicio_ts-->src_copy_baselineArgs_ts
 src_copy_inicio_ts-->src_copy_common_ts
 src_copy_inicio_ts-->src_copy_inicio_ts
 src_copy_inicio_ts-->src_copy_limits_ts
+src_copy_logoRefusals_ts-->src_copy_limits_ts
+src_copy_logoSettings_ts-->src_copy_limits_ts
 src_copy_onboarding_ts-->src_copy_baselineArgs_ts
 src_copy_onboarding_ts-->src_copy_limits_ts
 src_copy_onboarding_ts-->src_copy_onboarding_ts

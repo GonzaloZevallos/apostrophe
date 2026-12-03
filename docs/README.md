@@ -10,6 +10,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Análisis](product/analysis.md)
 - [Brand](product/brand.md)
 - [Catalog](product/catalog.md)
+- [Costo y márgenes](product/cost-and-margins.md)
 - [Clientes](product/customers.md)
 - [Decisiones del dueño](product/decisiones-del-dueño.md)
 - [Design capture](product/design-capture.md)
@@ -18,26 +19,35 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Gate](product/gate.md)
 - [Icon and text rule](product/icon-and-text-rule.md)
 - [Import](product/import.md)
+- [Iniciales](product/initials.md)
 - [Language](product/language.md)
 - [Dinero](product/money.md)
 - [Mobile check](product/mobile-check.md)
 - [Navigation](product/navigation.md)
+- [Offline notice](product/offline-notice.md)
 - [Onboarding](product/onboarding.md)
 - [Pagos](product/payments.md)
 - [Payment methods](product/payment-methods.md)
+- [Payment state](product/payment-state.md)
 - [Phone first](product/phone-first.md)
 - [Pinned catalog](product/pinned-catalog.md)
 - [Pricing settings](product/pricing-settings.md)
 - [Product language](product/product-language.md)
+- [Products search](product/products-search.md)
 - [Cantidad](product/quantity.md)
 - [Results](product/results.md)
 - [Sale bill](product/sale-bill.md)
+- [Detalle de una Sale](product/sale-detail.md)
+- [Sale in progress](product/sale-in-progress.md)
 - [Screen images](product/screen-images.md)
 - [Ventas](product/sales.md)
 - [Selector](product/selector.md)
+- [Customer search](product/customer-search.md)
+- [Settings](product/settings.md)
 - [Stock](product/stock.md)
 - [Stored language](product/stored-language.md)
 - [Elección de tema y paleta](product/theme-choice.md)
+- [Undo](product/undo.md)
 - [Varieties](product/varieties.md)
 
 El contrato de diseño del front está en [el sistema de diseño](product/design-system/).
@@ -48,3 +58,9 @@ El contrato de diseño del front está en [el sistema de diseño](product/design
 - [Decisiones](architecture/decisiones.md): el índice de los ADR de [docs/adr/](adr/).
 - Los documentos generados (`docs/api/`, `docs/architecture/generated/` y `decisiones.md`, que sale del `summary:` de cada ADR) no se editan a mano. Git los fusiona con el driver `merge=regen`: al fusionar master en una rama gana la copia de master, y al fusionar una rama en master, en local, gana la de la rama y `regen` escribe encima en master. Un archivo generado borrado en un lado y editado en el otro sigue en conflicto y se resuelve regenerándolo. Después de una fusión se corre `generate` y se confirma. Ver la [ADR](adr/20261112-generated-docs-and-the-adr-index-are-built-on-master.md).
 - [Referencia de la API](api/index.html): el documento OpenAPI exportado de la app, como página estática.
+
+## Cómo se corre
+
+- [Development](development.md): levantarlo en la máquina, correr los controles y cambiar el esquema (en inglés).
+- [Deploy](../deploy/README.md): Render, Turso, UptimeRobot y la copia diaria cifrada.
+- La presentación del proyecto está en el [README](../README.md), en inglés y en [español](../README.es.md).

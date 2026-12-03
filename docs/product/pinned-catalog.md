@@ -1,12 +1,3 @@
-# Pinned catalog
-
-El bot de Telegram propio de cada **Business** entrega el texto del **Catalog** (catalog.md) en el chat del Business, en un solo mensaje que deja fijado, y lo mantiene al día por su cuenta. El vendedor ve primero un **Test send** en su propio chat. Lo ve solo su Business (ADR-0004). El texto sale del único autor del Catalog (ADR-0022). Esta capacidad lo envía y lo mantiene al día. El bot solo publica; nunca toma pedidos.
-
-Dónde viven sus partes (navigation.md):
-- los **Bot settings**, Find my chat y Test it están en Settings → Integrations, con un enlace simple a la pantalla del Catalog;
-- el estado del **Pinned catalog** y **Publish** están en la pantalla del Catalog (catalog.md);
-- Home lleva el aviso de **Out of date**.
-
 ## Jobs
 
 **Cuando** algo cambia lo que dice mi Catalog (se registra o se elimina un precio, un producto se agota o vuelve, oculto, archivo, restauro o edito un producto, cambio el header o el footer, activo o desactivo el Bulk price), **quiero** que el Pinned catalog del chat de Telegram de mi negocio se actualice solo, después de haber visto un Test send en mi propio chat antes que los clientes, **para que** mis clientes nunca vean un precio desactualizado ni un producto que no puedo vender, y yo nunca tenga que acordarme de copiarlo, pegarlo y fijarlo de nuevo.
@@ -14,6 +5,10 @@ Dónde viven sus partes (navigation.md):
 **Cuando** conecto mi bot en Settings → Integrations y toco Test it, **quiero** que, si falla, me diga en una oración qué tengo que arreglar (el token, mi chat sin iniciar o mi número de chat), **para** arreglarlo desde el teléfono, probar de nuevo y llegar a publicar el Catalog sin adivinar ni pedirle ayuda a nadie.
 
 Esto afina el paso de configuración del primer job (el Test send antes de que lo vean los clientes); no es un job nuevo. Se cargó como un bug: Test it le echaba la culpa al canal por fallas del chat propio, y la línea de ayuda del chat propio prometía algo que la pantalla no hacía. Antes del arreglo, el vendedor adivinaba, revisando el token y el número a ciegas, o le pedía ayuda a alguien.
+
+**Cuando** estoy por pegar el token de mi bot de Telegram, **quiero** saber qué va a hacer la app con él antes de guardarlo, **para** pegarlo sin miedo a que se vuelva a mostrar o se filtre. (GH-1070: mientras el campo "Bot token" está abierto para tipear, sin token guardado o después de Change, se ve "Saved encrypted and never shown again." bajo el campo, en Settings → Integrations y en el paso 4 del Onboarding, que comparten el formulario.)
+
+**Cuando** acabo de cambiar mis Products, precios o Stock y quiero que los clientes lo vean ya, o nunca publiqué, **quiero** publicar el Catalog desde Products con un toque, **para** saber que el mensaje fijado está al día sin entrar a Settings; y si no puede salir, quiero una sola línea clara que diga por qué y qué hacer después. (GH-848. Está bajo el job del Catalog del BRIEF y no reemplaza a la Upkeep, que sigue editando sola el Pinned catalog: el botón es para no esperar y para el primer Publish, ya que la Upkeep solo edita un Pinned catalog que ya existe, así que este botón es también la forma de que un Catalog entre al canal por primera vez o vuelva después de que se eliminó el mensaje. Antes, Products tenía un link "Send catalog" que abría la pantalla del Catalog, deshabilitado con un motivo cuando no se podía mandar, y publicar fuera de eso era ir a Settings → Integrations.)
 
 **Cuando** llevo mi negocio desde el teléfono entre pedidos o en medio de un chat con un cliente, varias veces por día, **quiero** cada configuración del negocio en un solo lugar, **para** nunca preguntarme cuál de varias pantallas tiene lo que necesito. (Es el job de navegación, navigation.md: acá lo sirven los Bot settings en Settings → Integrations.)
 
@@ -25,6 +20,16 @@ Esto afina el paso de configuración del primer job (el Test send antes de que l
 
 Esto afina los criterios "se ve como fue diseñado" (icon-and-text-rule.md criterio 6, la métrica de diseño de navigation.md); no es un job de producto nuevo. Su protagonista es quien aprueba el rediseño (el revisor y, al final, Zeta), no el vendedor. Su propósito es encontrar diferencias no buscadas, no juzgar si la pantalla se ve bien. Salió del rediseño de Integrations de GH-116, cuya aprobación se apoyó solo en una captura del "después".
 
+# Pinned catalog
+
+El bot de Telegram propio de cada **Business** entrega el texto del **Catalog** (catalog.md) en el chat del Business, en un solo mensaje que deja fijado, y lo mantiene al día por su cuenta. El vendedor ve primero un **Test send** en su propio chat. Lo ve solo su Business (ADR-0004). El texto sale del único autor del Catalog (ADR-0022). Esta capacidad lo envía y lo mantiene al día. El bot solo publica; nunca toma pedidos.
+
+Dónde viven sus partes (navigation.md):
+- los **Bot settings**, Find my chat y Test it están en Settings → Integrations, con un enlace simple a la pantalla del Catalog; el paso 4 del Onboarding usa el mismo formulario (onboarding.md);
+- el estado del **Pinned catalog** y **Publish** están en la pantalla del Catalog (catalog.md), a la que se llega por `/varieties/catalog` y desde Settings → Integrations;
+- el botón "Publish catalog" está en Products: en el celular solo en la vista Catalog, nunca en Stock; en la computadora, en el lugar del viejo link "Send catalog" (GH-848, parte 3);
+- Home lleva el aviso de **Out of date**.
+
 Criterios de éxito:
 
 1. **Ningún paso propio**: una vez guardado un cambio que afecta al Catalog, el Pinned catalog ya lo muestra la próxima vez que alguien mira Telegram. Esto incluye una Price entry cuya fecha llega sin que nadie guarde nada.
@@ -32,7 +37,7 @@ Criterios de éxito:
 3. **Lo que leen los clientes es el Catalog**: el mismo texto que la vista previa de la app y que el Test send de Test it, con negrita real a partir del mismo emparejamiento de `**` de izquierda a derecha (ADR-0022).
 4. **Nunca sorprendido por una falla**: el guardado que disparó la Upkeep (venta, precio, Stock, retiro, edición del Catalog, archivar o restaurar, Pricing settings) siempre tiene éxito por su cuenta, y la Upkeep ocurre después. Un Pinned catalog trabado se muestra como "Out of date", con un motivo de una línea, en la pantalla del Catalog y en Home.
 5. **Los Businesses nunca se mezclan y el token sigue secreto**: un bot, un token, un chat del canal y un chat propio por Business. El token nunca se vuelve a mostrar una vez guardado. Nada de la configuración ni de una Upkeep se filtra entre Businesses (ADR-0004, ADR-0005).
-6. **Hecho desde el teléfono**: la configuración, Find my chat y Test it en Integrations, Publish y ver si el Pinned catalog está Out of date en la pantalla del Catalog funcionan todos desde el teléfono, sin llamar a la API a mano. Desde Integrations, un enlace simple lleva a la pantalla del Catalog para publicar.
+6. **Hecho desde el teléfono**: la configuración, Find my chat y Test it en Integrations, Publish y ver si el Pinned catalog está Out of date en la pantalla del Catalog, y Publish catalog en Products funcionan todos desde el teléfono, sin llamar a la API a mano. Desde Integrations, un enlace simple lleva a la pantalla del Catalog para publicar.
 7. **Cada causa de un Test it fallido tiene su propio motivo fijo**, con una acción concreta.
    - Un token inválido y un chat propio sin iniciar muestran cada uno su propio motivo.
    - El "chat not found" de Telegram no distingue un número equivocado de un chat sin iniciar. Su único motivo nombra los dos arreglos, así que nunca apunta al equivocado.
@@ -44,26 +49,36 @@ Criterios de éxito:
     - un rediseño se aprueba sobre una comparación de antes y después: teléfono y computadora, claro y oscuro, capturados de la misma forma (ADR-0042);
     - cada diferencia se lista como buscada o arreglada;
     - no cambia nada de lo que el vendedor lee o hace ahí.
+12. **Saber qué pasa con el token antes de pegarlo** (GH-1070): siempre que el campo "Bot token" está abierto para tipear (sin token guardado, o después de tocar Change con uno guardado), bajo él se ve "Saved encrypted and never shown again.", atada al campo con `aria-describedby`, en Integrations y en el paso 4 del Onboarding; con un token guardado y el campo cerrado, solo "Saved on … · not shown again".
+13. **Publish catalog desde Products: un toque, un final** (GH-848): un toque en la vista Catalog publica, y termina de exactamente una de dos formas: el toast "Catalog published", que sigue en pantalla si quien vende cambia de vista, o una sola línea bajo el botón con el motivo (bot sin configurar, canal sin configurar, nada para ofrecer, sin conexión o la negativa de Telegram). El e2e "Publish within 2 taps" cuenta los toques hasta el botón.
+14. **Publish catalog desde Products: nunca trabado** (GH-848): quien todavía no puede publicar ve el motivo antes de tocar, y ese mismo toque lo lleva a Settings → Integrations; el botón nunca está desactivado. Arreglar la configuración ahí queda fuera del presupuesto de toques.
+15. **Publish catalog desde Products: nunca dos veces** (GH-848): tocar dos veces, o tocar mientras trabaja, nunca envía el Catalog dos veces; mientras trabaja dice "Publishing…" con `aria-busy`. Ningún estado muestra un token, un número de chat ni el nombre del bot.
+16. **Publish catalog desde Products: nada salta** (GH-848; el botón llegó en la parte 3, la compuerta de lectura y la medición llegan con #1285): el botón se dibuja desde el primer pintado; la línea y las filas llegan juntas en el lugar del esqueleto, y el corrimiento de contenido queda dentro de `CONTENT_SHIFT_PX` 48 en cada celda de `Productos` y `ProductosOscuro`, en los dos temas, 320 px y 130 % / 246 px incluidos donde se listan. Una celda que falla va al dueño; ninguna lista de infractores, tolerancia ni control se amplía. Hasta #1285, el botón ya se dibuja desde el primer pintado, pero la línea de no disponible puede llegar después de las filas.
 
-La configuración (token, chats, Find my chat, primer Test it y Publish) se juzga con los criterios 3, 5, 6, 7, 8, 9 y 10. La Upkeep se juzga con los criterios 1, 2, 4 y 8. La Upkeep empieza solo después del primer Publish exitoso. Un rediseño de Integrations se juzga con el criterio 11.
+La configuración (token, chats, Find my chat, primer Test it y Publish) se juzga con los criterios 3, 5, 6, 7, 8, 9, 10 y 12. La Upkeep se juzga con los criterios 1, 2, 4 y 8. La Upkeep empieza solo después del primer Publish exitoso. Un rediseño de Integrations se juzga con el criterio 11. Publish catalog desde Products se juzga con los criterios 13, 14, 15 y 16.
 
 ## Comportamiento
 
 ### Bot settings, por negocio (Settings → Integrations)
 
+![Settings → Integrations en el teléfono](../assets/screens/ConfiguracionIntegraciones.webp)
+
 - Un token, un chat del canal y un chat propio por Business.
-- **Dónde**: el grupo Integrations de Settings, un formulario (navigation.md): "Close", y una confirmación al salir con algo tipeado y sin guardar. Es el único lugar donde se ven o se cambian; la pantalla del Catalog ya no los tiene.
+- **Dónde**: el grupo Integrations de Settings, un formulario (navigation.md): "Close", y una confirmación al salir con algo tipeado y sin guardar. Es el único lugar donde se ven o se cambian; la pantalla del Catalog ya no los tiene. El paso 4 del Onboarding usa el mismo formulario (`IntegrationsForm`), con las mismas reglas.
 - **Token**:
   - se guarda cifrado, con una clave derivada de `APOSTROPHE_SECRET_KEY`;
   - una vez guardado, ninguna ruta lo devuelve y nunca se registra en logs;
-  - en pantalla: "Saved on dd/mm · not shown again" con **Change**.
+  - **con el campo abierto para tipear**, sea porque no hay token guardado o porque el vendedor tocó **Change** sobre uno guardado: bajo "Bot token" la línea de ayuda fija "Saved encrypted and never shown again." (`campo__ayuda`, atada al campo con `aria-describedby`). Es la línea que dibuja `OnboardingBot.dc.html` para el estado sin token; `ConfiguracionIntegraciones` no dibuja ese estado ni el de Change, y la reusa tal cual (GH-1070). Dice lo mismo en los dos casos porque el token nuevo también se guarda cifrado y nunca se vuelve a mostrar;
+  - en pantalla, con un token guardado y el campo cerrado: "Saved on dd/mm · not shown again" con **Change**, sin la línea de ayuda. Lo que hace hoy esa línea mientras Change está abierto no cambia;
+  - cuando Test it se rechaza, la línea de ayuda queda en su lugar y el motivo se ve debajo, con su redacción y su lugar de siempre; el campo queda atado a los dos textos para los lectores de pantalla.
 - **Chat del canal y chat propio**:
   - texto libre, del que solo se revisa que no esté en blanco;
   - se muestran en texto plano y se editan en el lugar;
   - nunca van a los logs, la consola ni el almacenamiento del navegador;
   - cada campo tiene una línea de ayuda corta y fija.
 - **La línea de ayuda del chat propio**: "Tap Start in your bot; find your number with @userinfobot." (80 caracteres como máximo, GH-97; sacó "Open your bot in Telegram" y "or tap Find my chat", que ya dice el botón al lado del campo). Reemplazó a "Open your chat with the bot and write anything to see it here.", que prometía algo que la pantalla no hacía. La línea de ayuda del chat del canal no cambia. El cómo más largo (abrir el bot, tocar Iniciar, después Find my chat completa el número, o buscarlo con @userinfobot) está detrás de More info ("More info") en esa línea, cerrado en cada apertura.
-- **Todavía nada guardado**: campos vacíos y ninguna línea "Saved".
+- **Todavía nada guardado**: campos vacíos, ninguna línea "Saved" y, bajo "Bot token", la línea de ayuda del token.
+- **Mientras carga**: Integrations muestra su estado de carga y dibuja el formulario solo cuando ya conoce la configuración guardada, así que la línea de ayuda del token nunca aparece de paso en un Business que tiene un token guardado.
 - **Se guardan solo con Test it**: la configuración se guarda solo cuando una prueba de los valores tipeados tiene éxito, así que la configuración guardada siempre fue probada.
 - **Cambiar cualquiera de los tres** vuelve a exigir un Test send antes de Publish. El Test it exitoso que guarda el cambio vuelve a cumplir ese requisito.
 - **Cambiar solo el chat propio** deja el canal y su Pinned catalog como estaban: la Upkeep sigue y el estado no cambia.
@@ -76,7 +91,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 - **Token que usa**: el token que usaría Test it.
   - Es el token tipeado, si el vendedor tocó Change y tipeó uno.
   - Si no, es el guardado, que nunca sale del servidor y nunca se muestra, se registra en logs ni se devuelve.
-- **Sin token de ningún tipo**: el botón está desactivado y dice "Enter the token first" con palabras, nunca solo por color.
+- **Sin token de ningún tipo**: el botón está desactivado y dice "Enter the token first" con palabras, nunca solo por color. Esa línea no está en `OnboardingBot.dc.html`; queda como está hasta que el dueño decida.
 - **Qué lee**: solo los chats privados que le escribieron al bot.
   - Un chat privado cuenta como una persona, sea cual sea la cantidad de mensajes.
   - Los grupos y los canales nunca cuentan.
@@ -103,7 +118,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 - Prueba los valores tipeados en la pantalla, no los guardados.
 - Necesita el token y el chat propio. El chat del canal puede estar en blanco, y Test it nunca lo revisa ni lo toca.
 - **Si tiene éxito**: los valores tipeados se guardan, la prueba cuenta para el requisito de Publish, y se muestra el toast "Test sent".
-- **Si falla**: no se guarda nada. Se muestra un motivo fijo en línea que nunca repite lo tipeado, y todo lo tipeado queda.
+- **Si falla**: no se guarda nada. Se muestra un motivo fijo en línea que nunca repite lo tipeado, y todo lo tipeado queda. La línea de ayuda del token, si se estaba viendo, sigue en su lugar.
 
 | Causa | Motivo |
 |---|---|
@@ -130,6 +145,36 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
   - Un canal equivocado, o un bot que no puede enviar o fijar ahí, falla en línea con un motivo fijo que nunca repite lo tipeado. Un 401, 403 o 400 contra el canal dice "The bot cannot post in the channel", como antes; Publish no tiene un motivo de token propio.
   - Un texto por encima del límite de Telegram falla en línea con "It is too long for Telegram: shorten aromas or hide products." No se envía nada.
 
+### Publish catalog desde Products (GH-848)
+
+El botón "Publish catalog" reemplazó al link "Send catalog" de Products (parte 3 de GH-848). Usa las piezas de la parte 2: el hook `usePublishFromProducts`, la función pura `lineFor`, la hoja `PublishCatalog` y sus textos en el namespace `products`. Ya no están en `web/scripts/docs/front-exclude.json`. `SendCatalog.tsx` se eliminó junto con sus entradas en `PRODUCTS_FILES`, `productsFiles.test.ts` y `copyImports.json`; el link "Send catalog" no existe más, visible ni oculto, y cada uso de e2e y vitest se migró en el mismo cambio (D-69509906), incluido el paso `products/catalog` del recorrido del estándar móvil, que ahora busca el texto de "Publish catalog".
+
+- **Dónde**:
+  - en el celular, solo en la vista Catalog del segmento Catalog · Stock de Products, nunca en Stock (varieties.md);
+  - en la computadora, en el lugar del viejo link, primero en la columna de acciones, antes de las acciones de Stock y de "New product", sin pulido dedicado (**Phone first**); una línea bajo el botón queda entre él y las acciones de Stock;
+  - no se agrega ni se redirige ninguna dirección del front. La pantalla del Catalog sigue en `/varieties/catalog` y se llega a ella desde Settings → Integrations; Products ya no tiene un link a ella.
+- **Desvío del dibujo aceptado** (dueño, 2026-12-03): `Productos.dc.html` y `ProductosOscuro` dibujan el link "Send catalog" sin línea debajo; lo que se ve es el botón "Publish catalog" en su lugar, con como máximo una línea debajo. Actualizar el dibujo es otro trabajo. A 900 px, la captura difiere solo en el botón.
+- **Un toque**:
+  - lee en paralelo, con `fetchQuery` y `staleTime` 0, la disponibilidad de Publish (`can_publish` y `publish_blocked_by` de `GET /api/pinned-catalog`, con la clave `keys.pinnedCatalogReadiness()`, bajo `keys.pinnedCatalog()`, y el fetcher compartido `readPinnedCatalog`) y la lista del primer uso (`/first-run`, que `Variedades` lee solo al tocar, mediante `firstRunQuery`, y le pasa al hook como `readFirstRun`). Decide solo sobre lo que devolvieron esas lecturas, nunca sobre el estado de pantalla;
+  - una lectura de `/first-run` que falla o queda pendiente nunca frena Publish: cuenta como que algo califica;
+  - si falla la lectura de disponibilidad: ningún POST ni navegación; un NetworkError da la línea sin conexión (el **Offline notice**, "You're offline" / "apostrophe needs a connection.", nunca más de uno en pantalla), cualquier otro error da `GENERIC_REFUSAL_MESSAGE`;
+  - si `can_publish` es falso: navega a `SETTINGS_INTEGRATIONS`, sin POST. Así se sostiene la regla del Test send antes de Publish: el botón nunca la saltea;
+  - si la lista dice que nada califica: muestra la línea de nada para ofrecer y no envía nada. A diferencia de Publish en la pantalla del Catalog, desde Products nunca se publica el Catalog vacío;
+  - si no, publica mediante `usePublishCatalog`, único dueño del POST, de su mapeo de fallas y del toast "Catalog published": al tener éxito no hay línea y sale el toast; una negativa muestra su texto; un NetworkError muestra la línea sin conexión;
+  - un toque mientras hay una lectura o un Publish pendiente devuelve la misma promesa en curso y no inicia ningún pedido nuevo.
+- **La línea bajo el botón**: como máximo una, y sale solo de `lineFor({ readiness, tapOutcome })`, con esta precedencia:
+  1. no disponible: hay disponibilidad leída y `can_publish` es falso. Se ve antes de tocar y gana sobre un resultado de toque anterior. Se mapea con un `Record<PublishBlockedBy, key>` exhaustivo: `not_tested` → "No bot is set up for the catalog: add it in Integrations.", `channel_missing` → "The catalog channel is not set up: add it in Integrations.";
+  2. nada para ofrecer: "Add a product with a price and its stock";
+  3. el último resultado de toque: negativa (su texto), sin conexión o falla (su texto);
+  4. si no, ninguna línea.
+
+  La disponibilidad es la última lectura exitosa: una lectura fallida sin toque no muestra línea, y un toque vuelve a intentar la lectura y, si está disponible, publica en ese mismo toque. La línea de un toque queda hasta el próximo toque, que la reinicia. No disponible y nada para ofrecer usan el cuerpo del aviso de atención (Attention icon); una negativa y una falla usan `campo__error`; sin conexión usa `SinConexion`.
+- **El botón**: el `Boton` primario, ancho completo, con el ícono `telegram` (el mismo del viejo link), nunca desactivado y con `touch-action: manipulation`. Se dibuja desde el primer pintado, arriba de las filas o de su esqueleto (en el lugar que antes guardaba `catalogHeld`, que ya no existe). Dice "Publish catalog"; mientras un toque está pendiente dice "Publishing…", con `aria-busy`, sin spinner ni cambio de color, y conserva su tamaño y su lugar. Ningún estado muestra un token, un número de chat ni el nombre del bot.
+- **El área de contenido**: hasta #1285, Products no espera la lectura de disponibilidad para mostrar las filas, así que la línea de no disponible puede llegar después de ellas. La parte #1285 agrega la compuerta de lectura: el área de contenido queda `aria-busy` hasta que la lectura de disponibilidad termina, con éxito o con falla, y la línea y las filas llegan juntas en el lugar del esqueleto.
+- **El toast** "Catalog published" (`AvisoExito`) lo dibuja `Variedades` una sola vez, arriba de las dos disposiciones, o sea arriba del título "Products", como un bloque en el flujo que empuja la pantalla hacia abajo. Un cambio de vista (una navegación `replace` en la misma ruta) no lo desmonta, así que sigue en pantalla también en la vista Stock.
+- **El Onboarding** todavía dice "Whenever you like, publish it from Products → Send catalog" (`publishItFromVarieties`, onboarding.md); #1285 lo cambia a "Publish catalog". Hasta entonces, el texto `VARIETIES_TEXT.mandarCatalogo` y `CATALOG_DISABLED_REASON` siguen en el copy sin que ninguna pantalla los lea (decisión del dueño).
+- **En qué se diferencia de Publish en la pantalla del Catalog**: aquel se muestra desactivado cuando no está disponible y envía el Catalog vacío cuando nada califica; este nunca está desactivado (lleva a Integrations) y con nada para ofrecer no envía nada.
+
 ### Upkeep (edición automática del Pinned catalog)
 
 - Se aplica a un chat del canal solo después del primer Publish exitoso a él.
@@ -142,7 +187,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
   - Stock withdrawals registradas, editadas o eliminadas;
   - Sales registradas o eliminadas, Undo incluido;
   - un guardado de Settings → Prices que cambia cualquiera de los dos interruptores de Pricing settings (pricing-settings.md), ya que la línea de Bulk price depende de Bulk price;
-  - un guardado de Settings → Business → Currency and decimals que cambia el símbolo o los decimales (money.md), ya que el Catalog escribe el dinero con ellos;
+  - un guardado de Settings → Currency and decimals que cambia el símbolo o los decimales (money.md), ya que el Catalog escribe el dinero con ellos;
   - el comienzo de un nuevo día en hora argentina, para las Price entries que entran en vigencia ese día.
 - **Regla**: el texto se vuelve a armar ante un disparador. El Pinned catalog se edita solo si el texto nuevo difiere del **Last published text**. Reponer un Product que ya está en el Catalog, o retirar gramos dejándolo con Stock mayor que cero, no envía nada.
 - **Solo edita.** La Upkeep nunca envía un mensaje nuevo, ni siquiera cuando el viejo se eliminó a mano.
@@ -172,7 +217,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 - **Dónde se muestra**:
   - en la pantalla del Catalog, junto a Publish (catalog.md);
   - en Home: mientras el estado es "Out of date", la línea fija "Your Telegram catalog is out of date", que abre la pantalla del Catalog. Es un aviso, no una cifra (results.md);
-  - nunca en Integrations.
+  - nunca en Integrations ni junto a Publish catalog en Products.
 
 ### Cuando nada califica
 
@@ -180,6 +225,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 - Esto cuenta como "Up to date".
 - El estado vacío propio de la pantalla del Catalog y Copy no cambian: no hay nada para copiar (catalog.md).
 - Cuando un Product vuelve a calificar, la Upkeep restaura el Catalog completo.
+- Publish catalog desde Products no publica en este caso: muestra "Add a product with a price and its stock" y no envía nada.
 
 ### Cambiar el canal o el token
 
@@ -221,6 +267,9 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
   - sin mensajes, varios chats y mensajes que no se pueden leer de Find my chat.
 - Ninguna ruta, error, línea de log ni estado revela otro Business o su bot (ADR-0004, ADR-0005).
 - El token, los chats, el número encontrado, el texto enviado y cualquier cosa que responda Telegram nunca aparecen en los logs, la consola ni el almacenamiento del navegador. La respuesta de Find my chat tiene solo el número encontrado o un código de negativa: nunca un nombre, un nombre de usuario, el token ni el texto propio de Telegram.
+- La disponibilidad de Publish en el front sale solo de `can_publish` y `publish_blocked_by` de `GET /api/pinned-catalog`, leídos bajo `keys.pinnedCatalog()` con `readPinnedCatalog`; ningún código del front la deduce de un token o un chat.
+- El POST de Publish, su mapeo de fallas y el toast "Catalog published" viven solo en `usePublishCatalog`; ningún otro código copia el try/catch de `PinPublish`.
+- Todo texto de pantalla de Publish catalog vive en `web/src/copy/` en inglés (namespace `products`, con en-XA y tipos generados); ningún texto en español de un dibujo se publica.
 
 ## Métricas
 
@@ -249,6 +298,13 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
   - el enlace a la pantalla del Catalog, ningún estado del Pinned catalog y ningún Publish;
   - campos vacíos y ninguna línea "Saved" sin nada guardado;
   - la línea "unpin it yourself in Telegram" después de un cambio de token o de canal.
+- **La línea de ayuda del token (criterio 12)**: una prueba del front del formulario compartido muestra:
+  - sin token guardado, "Saved encrypted and never shown again." bajo "Bot token" y atada con `aria-describedby`;
+  - con un token guardado y sin tocar Change, solo "Saved on … · not shown again", sin la línea de ayuda;
+  - con un token guardado, al tocar Change, la línea de ayuda bajo el campo reabierto, atada con `aria-describedby`;
+  - ante un Test it rechazado, la línea en su lugar con el motivo debajo.
+
+  Capturas claro y oscuro, teléfono y computadora, de `ConfiguracionIntegraciones`, `OnboardingBot` y `OnboardingBotCompu`. Ninguna lista de infractores, tolerancia ni control se amplía. 100% de aprobación.
 - **Motivos de Test it (criterio 7)**: 100% de aprobación.
   - Hay una prueba por causa: 401; 403 (tanto "can't initiate conversation" como "blocked by the user"); 400 chat not found, que muestra "We could not find your chat: check the number and tap Start in your bot."; Telegram caído, 429 o sin conexión; demasiado largo; y cualquier otra falla.
   - Cada una muestra su texto fijo, no repite nada de lo tipeado, conserva el formulario y no guarda nada.
@@ -279,6 +335,16 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
   - cuatro lados (teléfono y computadora, claro y oscuro), cada uno con un resultado en `index.json` y en la salida de `ae.mjs`: 0 faltantes;
   - `ae.mjs` sale con 0, o cada línea distinta de cero se corresponde en el PR con "buscada" o con un arreglo: 0 diferencias sin listar ni arreglar en el head que se integra;
   - las suites de pinned-catalog, navigation, icon-and-text y feedback pasan con 0 pruebas editadas.
+- **Publish catalog desde Products: un toque, un final (criterio 13)**:
+  - en el arnés del hook con la hoja, cada toque termina en el toast sin línea o en exactamente una línea; las pruebas unitarias de `lineFor` cubren toda la tabla de precedencia, incluida una negativa seguida de un cambio a no disponible, donde gana no disponible;
+  - el e2e "Publish within 2 taps" (`web/e2e/tapBudget.spec.ts`), con los Bot settings guardados y probados una vez antes de contar (`readyToPublish`, por la API real contra `E2eTelegram`, sin `page.route`), publica desde Products en cada Tab root y ve "Catalog published" en 2 toques como máximo hasta el botón "Publish catalog";
+  - llega con #1285: un vitest que cambia de vista (navegación `replace`) dentro de los 3 s de un éxito y ve que el toast sigue en pantalla.
+
+  100% de aprobación.
+- **Publish catalog desde Products: nunca trabado (criterio 14)**: con `not_tested` y con `channel_missing` la línea se ve sin tocar, y un toque da 1 navegación a Integrations y 0 POST; el botón está desactivado en 0 estados; en la costura de fetch de la pantalla de Products, una lectura de `/first-run` fallida o retenida más allá de su espera igual da 1 POST, y un toque con nada para ofrecer muestra su línea con 0 POST. Llega con #1285: el vitest en la costura de fetch de Products para "no disponible abre Integrations".
+- **Publish catalog desde Products: nunca dos veces (criterio 15)**: dos toques en un mismo acto, o un toque mientras trabaja, dan exactamente 1 POST; mientras trabaja tiene `aria-busy` y dice "Publishing…"; 0 apariciones de token, número de chat o nombre del bot en cualquier estado.
+- **Publish catalog desde Products: nada salta (criterio 16)**: hoy, el proyecto mobile de `npm --prefix web run e2e` recorre el estado por defecto de `Productos` y `ProductosOscuro` con el botón a la vista, sin ningún infractor agregado. Llega con #1285: los WalkStates del toque pendiente y de la línea de no disponible, en `web/src/mobile-standard/states*.ts`, pasan ese proyecto en cada celda de `Productos` y `ProductosOscuro`, en los dos temas: corrimiento de contenido dentro de `CONTENT_SHIFT_PX` 48, contraste, tamaño de texto, objetivo táctil, `user-select` y `touch-action`. 0 infractores agregados, 0 listas, tolerancias o controles ampliados; el PR adjunta el resultado del proyecto mobile y los conteos de infractores de `compare.sh`, y lista la diferencia de captura a 900 px (solo el botón).
+- **El link se fue del todo (D-69509906)**: 0 archivos o imports de `SendCatalog` y 0 links "Send catalog" dibujados; ninguna lectura de `mandarCatalogo` fuera de `web/src/copy/`; la vista Stock muestra 0 botones "Publish catalog" y la vista Catalog muestra uno (`stockSegment.spec.ts`). Llega con #1285: sacar `mandarCatalogo`, `CATALOG_DISABLED_REASON` y la línea del Onboarding, después de lo cual no queda ningún "Send catalog" en `web/src` ni en `web/e2e`.
 
 ## Fuera de alcance
 
@@ -299,3 +365,5 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 - Guardar un número encontrado por Find my chat sin un Test it exitoso.
 - Mostrar los nombres o nombres de usuario de las personas que le escribieron al bot, o dejar que el vendedor elija entre varias.
 - Un requisito o una política nueva para rediseños futuros; juzgar si Integrations se ve bien; comparar después del merge o en la revisión de diseño.
+- Separar el formulario para que solo el Onboarding muestre la línea de ayuda del token, o mostrarla solo a un Business que nunca guardó un token; cambiar lo que hace "Saved on … · not shown again" mientras Change está abierto; cambiar la redacción o el lugar de los motivos de Test it; quitar "Enter the token first" (pendiente del dueño).
+- En Publish catalog desde Products (GH-848): cambiar la Upkeep, el Publish de la pantalla del Catalog o el de Integrations; actualizar el dibujo `Productos` / `ProductosOscuro`; arreglar desde Products la configuración que frena un Publish (eso pasa en Integrations); agregar o redirigir una dirección del front.

@@ -133,12 +133,20 @@ class SaleViews(Protocol):
         """Same ordering and range semantics as `Sales.list`."""
         ...
 
+    def views_of(self, ids: Sequence[int]) -> Sequence[SaleView]:
+        """The views of those sales, the statements and money factor of `list_views`.
+        An id that is no sale of this business gives none; `[]` for no ids."""
+        ...
+
 
 @dataclass(frozen=True)
 class CustomerSettlement:
     """One customer's settlement as sales reads it: the signed `balance` and, per sale
-    id, the amount still owed. `still_owed` holds exactly the sales `settle()` reports
-    (every sale not paid on the spot, a paid one at 0) and is read-only."""
+    id, the amount still owed. `still_owed` holds exactly the sales `settle()` reports:
+    every sale with a customer not paid on the spot in full, a paid one at 0, and a
+    Deposit sale (paid in part on the spot) at what is still owed on it. Sales paid on
+    the spot in full and sales with no customer are absent. It is read-only. No Deposit
+    is recorded before GH-1083 part 3, which makes `settle()` report one."""
 
     balance: int
     still_owed: Mapping[int, int]
@@ -164,11 +172,22 @@ class OwingSales(Protocol):
         never in it: settlement never sees one."""
         ...
 
+    def owed_of(self, customer_ids: Collection[int]) -> Mapping[int, int]:
+        """The amount still owed on each sale of these customers that settlement
+        reports, from one read of their ledgers: a sale not paid on the spot, a paid
+        one at 0, and a Deposit sale (paid in part on the spot) at what is still owed
+        on it. Sales paid on the spot in full and sales with no customer are absent. No
+        Deposit is recorded before GH-1083 part 3, which makes `settle()` report one.
+        `still_owing` is exactly the ids of this mapping above 0."""
+        ...
+
     def settlement_of(self, customer_id: int) -> CustomerSettlement:
         """The customer's balance and the amount still owed per sale for every sale
-        `settle()` reports: every sale not paid on the spot, a paid one at 0; sales
-        paid on the spot are absent. A customer with no ledger answers a balance of 0
-        and an empty mapping."""
+        `settle()` reports: a sale not paid on the spot, a paid one at 0, and a Deposit
+        sale (paid in part on the spot) at what is still owed on it. Sales paid on the
+        spot in full and sales with no customer are absent. No Deposit is recorded
+        before GH-1083 part 3, which makes `settle()` report one. A customer with no
+        ledger answers a balance of 0 and an empty mapping."""
         ...
 
 
@@ -203,4 +222,34 @@ class LineCosts(Protocol):
 
     def for_sale(self, sale: Sale) -> list[LineCost]:
         """One `LineCost` per line of `sale`, in the same order as `sale.lines`."""
+        ...
+
+
+@dataclass(frozen=True)
+class LastPaidMethod:
+    """The method of the most recent Sale paid on the spot, as a fact: whether it is
+    archived is the use case's to judge, never the query's."""
+
+    payment_method_id: int
+    is_archived: bool
+
+
+class NewSaleSuggestions(Protocol):
+    """What New sale shortens (docs/product/sales.md, New sale suggestions): ids only,
+    for one business. Built for it; every statement filters on it."""
+
+    def recent_customer_ids(self, limit: int) -> list[int]:
+        """Each Customer once, ranked by their latest Sale (date, then number), highest
+        first; Sales without a Customer are left out."""
+        ...
+
+    def most_sold_product_ids(self, start: date, end: date, limit: int) -> list[int]:
+        """Products by quantity sold over `[start, end]` (both included), highest first,
+        ties by the stored name key then id. Gift lines, archived Products and a zero
+        sum are left out."""
+        ...
+
+    def last_paid_method(self) -> LastPaidMethod | None:
+        """The payment of the Sale paid on the spot with the highest Sale number, or
+        `None` when there is none. Archived methods are reported, never filtered."""
         ...

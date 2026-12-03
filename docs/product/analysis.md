@@ -24,6 +24,8 @@ Este job afina el primero para cada fila de semana y de mes; no es un job nuevo.
 
 **Cuando** miro hacia atrás una semana o un mes, **quiero** tener en Analysis, en un solo lugar, cada cifra que me daban Week y Month de Home (ventas, Average sale, cantidad vendida y regalada, costos, Purchases, Profit, Cash y lo que me queda), **para** saber si gano plata, cuánta tengo de verdad y qué reponer. (Parte 5 de GH-497, Decisión 3 del humano / Dibujo 9: es el job de resultados del brief aplicado a Analysis. Esta parte entrega solo la API y estos docs; la pantalla la entrega su propia parte de GH-497. Antes, el vendedor saltaba entre Week o Month de Home y Analysis.)
 
+**Cuando** miro un mes, o todo lo que pasó desde mi First record, en Analysis, **quiero** saber qué parte de mis Expenses se lleva cada Expense category, **para** ver adónde se va mi plata y qué recortar, sin hacer la división de cabeza. (Parte 1 de GH-1233: afina el primer job en la parte de "adónde se va la plata de las Expenses"; no es un job nuevo. Antes, Analysis daba solo el total de cada Expense category y el vendedor sacaba la proporción a ojo o a mano. Esta parte pone la cifra solo en la respuesta de `/analysis`; la muestra en pantalla una parte posterior de GH-1233.)
+
 Criterios de éxito:
 
 1. **Respuestas sin cuentas**: desde una sola pantalla en el teléfono, un vendedor puede nombrar el producto de mayor Margin del mes elegido y el de menor Margin, la Best week de las últimas 8 semanas, el Best weekday y la Expense category que más se llevó ese mes.
@@ -45,11 +47,16 @@ Criterios de éxito:
 12. **Se llega sin More** (GH-651): en el teléfono, Analysis se abre en 1 toque desde Home con el segmento Home | Analysis, y Expenses y su formulario se abren desde la tarjeta Expenses de Analysis.
 13. **El segmento nombra sus vistas** (#733): en el teléfono, las opciones del segmento de Analysis dicen "Home" y "Analysis", en pantalla y en su nombre accesible; ninguna dice "Today", y "Home" vuelve a Home en 1 toque.
 14. **El mismo encabezado que Home** (parte 2 de GH-723): en el teléfono, Analysis muestra la misma línea de fecha (el hoy del Business, nunca el mes que se lee), el mismo avatar y el mismo segmento, en el mismo lugar que Home, sin título visible y con un solo h1, oculto a la vista. Están en todos los estados de Analysis. En la computadora solo se ve el h1 "Analysis", como antes.
-15. **Todo lo de Home, en Analysis** (parte 5 de GH-497, Dibujo 9): para la misma semana y el mismo mes, cada cifra que muestran Week y Month de Home está en `GET /analysis` con exactamente el mismo valor, porque sale del mismo cálculo `totals_between`, nunca de una copia. El vendedor nunca necesita volver a Home por una cifra de período. What you have left está completa: cada Product sin archivar, con su Stock, su Stock status y sus Days left. Ninguna cifra ni nombre nuevo revela nada de otro negocio.
+15. **La parte de cada Expense category** (parte 1 de GH-1233):
+    - En `/analysis`, cada Expense category de `month_expenses` y de `since_first_record_expenses` lleva `share`: el porcentaje entero de su total sobre la suma de los totales de todas las Expense categories de esa misma lista, sin las Purchases, redondeado la mitad hacia arriba.
+    - Es el mismo con Money scale 0 o 2.
+    - Un período sin Expenses no lista ninguna Expense category, así que no hay ninguna parte para leer.
+    - Ninguna cifra existente de `/panel` ni de `/analysis` cambia, y ninguna pantalla cambia.
+16. **Todo lo de Home, en Analysis** (parte 5 de GH-497, Dibujo 9): para la misma semana y el mismo mes, cada cifra que muestran Week y Month de Home está en `GET /analysis` con exactamente el mismo valor, porque sale del mismo cálculo `totals_between`, nunca de una copia. El vendedor nunca necesita volver a Home por una cifra de período. What you have left está completa: cada Product sin archivar, con su Stock, su Stock status y sus Days left. Ninguna cifra ni nombre nuevo revela nada de otro negocio.
 
 # Análisis
 
-Dónde un negocio gana y pierde plata, a lo largo de los períodos y hasta cada producto: Margin por producto de un mes elegido; ventas, Cost of goods sold, Stock shortfall, Profit y Cash de las últimas 8 semanas y los últimos 12 meses; el patrón por día de la semana; los totales desde el First record, y las Expenses por Expense category. Desde la parte 5 de GH-497, la API de Analysis también lleva cada cifra de Week y Month de Home y la lista What you have left (ver "Lo que sumó el Dibujo 9"). Es de solo lectura y lo ve solo su negocio (ADR-0004). Cada cifra que comparte con Resultados (#7) sale del cálculo de #7. El Cost of goods sold, el Stock shortfall y el costo de los Stock withdrawals por Withdrawal reason siguen a los Lots como están hoy (ADR-0009, ADR-0010). Lee ventas, stock (Stock entries, Stock withdrawals y la lista de Withdrawal reasons), Payments y Expenses. Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barra lateral en la computadora (navigation.md). En el teléfono, además, es el lugar desde donde se llega a Expenses y al formulario de la Expense, por su tarjeta Expenses.
+Dónde un negocio gana y pierde plata, a lo largo de los períodos y hasta cada producto: Margin por producto de un mes elegido; ventas, Cost of goods sold, Stock shortfall, Profit y Cash de las últimas 8 semanas y los últimos 12 meses; el patrón por día de la semana; los totales desde el First record, y las Expenses por Expense category, cada una con su parte de las Expenses. Desde la parte 5 de GH-497, la API de Analysis también lleva cada cifra de Week y Month de Home y la lista What you have left (ver "Lo que sumó el Dibujo 9"). Es de solo lectura y lo ve solo su negocio (ADR-0004). Cada cifra que comparte con Resultados (#7) sale del cálculo de #7. El Cost of goods sold, el Stock shortfall y el costo de los Stock withdrawals por Withdrawal reason siguen a los Lots como están hoy (ADR-0009, ADR-0010). Lee ventas, stock (Stock entries, Stock withdrawals y la lista de Withdrawal reasons), Payments y Expenses. Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barra lateral en la computadora (navigation.md). En el teléfono, además, es el lugar desde donde se llega a Expenses y al formulario de la Expense, por su tarjeta Expenses.
 
 ## Comportamiento
 
@@ -86,6 +93,7 @@ Dónde un negocio gana y pierde plata, a lo largo de los períodos y hasta cada 
   - La línea nunca se oculta porque su costo esté pendiente.
   - El Profit, los Margins, los Margin percentages y el Average margin siguen sus propias reglas.
   - La API dice si una cifra está toda pendiente, una vez por cifra; el front solo le da formato.
+- **Porcentajes**: toda parte en porcentaje entero (la parte de cada Expense category y cualquier parte posterior) la calcula solo `app.shared.rounding.percent`, sobre los enteros guardados del dominio y nunca sobre un Decimal, con redondeo de mitad hacia arriba, floor(x + 1/2), en los dos signos. Da nulo cuando la base es 0. No se agrega ningún otro código de porcentaje con mitad hacia arriba (ADR-0020, ADR-0058).
 
 ### El mes elegido, por producto
 
@@ -173,6 +181,13 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 ### Expenses por Expense category: el mes elegido y desde el First record
 
 - Dos desgloses, cada uno con solo las Expense categories que tienen Expenses en su ventana, ordenadas por nombre como en Expenses, cada una con su total.
+- **La parte de cada Expense category** (parte 1 de GH-1233): en la API de `/analysis`, cada Expense category de `month_expenses` y de `since_first_record_expenses` lleva `share`.
+  - `share` es el porcentaje entero de su total sobre la suma de los totales de todas las Expense categories del mismo desglose. Las Purchases nunca entran en esa base.
+  - Lo calcula `app.shared.rounding.percent` en `_expense_breakdown`, sobre los enteros guardados del dominio, con mitad hacia arriba. Por eso es el mismo con Money scale 0 o 2.
+  - Es nulo solo cuando la base es 0. Hoy `/analysis` no puede dar ese caso: cada Expense category listada tiene al menos una Expense, y el dominio rechaza una Expense de monto 0.
+  - Las partes no se normalizan. Cada una se redondea por su cuenta, así que un desglose puede sumar 99 o 101. Nunca se ajusta una Expense category para llegar a 100, ni en la API ni en la pantalla que la muestre después.
+  - Un período sin Expenses no lista ninguna Expense category (`categories == []`), así que no hay ninguna parte para leer.
+  - Todavía ninguna pantalla la muestra; la muestra una parte posterior de GH-1233.
 - Las Purchases son siempre una línea propia en los dos, $0 incluido, con "Kept apart, added in Stock". Nunca se cuentan dentro de las Expenses.
 - Los Stock withdrawals nunca son Expenses y nunca aparecen acá.
 - Cómo se ubican los dos desgloses lo decide diseño.
@@ -212,7 +227,7 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 - **Mismas cifras, mismo orden, mismas etiquetas**: cada tarjeta lleva cada cifra de la fila que reemplaza, en el orden de esa fila, con las etiquetas que ya tiene el Copy module (y, para un Withdrawal reason, su nombre). Nada se reordena, se esconde detrás de un toque ni se pliega, y no hay saltos entre secciones.
 - **Cifra principal**: las ventas son la cifra principal de una tarjeta. Entran en una línea, y su "$" nunca se separa de su número.
 - **Ajuste**:
-  - Los nombres, los nombres de Withdrawal reason y las etiquetas de período se cortan con puntos suspensivos. El nombre completo de un producto se sigue leyendo en la computadora y en su página, y el de un Withdrawal reason en Settings → Business → Withdrawal reasons.
+  - Los nombres, los nombres de Withdrawal reason y las etiquetas de período se cortan con puntos suspensivos. El nombre completo de un producto se sigue leyendo en la computadora y en su página, y el de un Withdrawal reason en Settings → Withdrawal reasons.
   - Las cifras nunca se cortan, nunca pasan a otra línea, nunca se parten y nunca pierden su "$".
   - Una marca de pendiente ("and N g without cost", o "N g without cost" cuando toda la cifra está pendiente) va en la línea de abajo de su cifra, dentro de la misma tarjeta, y nunca se corta ni se recorta. Así, una cifra con parte pendiente nunca se lee como completa.
   - Nada se desplaza de costado a 320 px ni a 246 px (texto al 130 %), con un nombre de 60 caracteres y cifras de nueve dígitos. Ningún texto mide menos de 12 px. Cada zona de toque mide al menos 44×44, las flechas del mes incluidas. Las dos acciones de la tarjeta Expenses pasan a dos líneas antes que achicarse.
@@ -226,6 +241,7 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 - El código de dominio de `app/results/domain/` recibe la zona horaria como un `tzinfo` y nunca importa `app.clock` ni `zoneinfo`.
 - La cantidad de sentencias de `GET /analysis` no crece con el tamaño de la historia (estilo ADR-0038); What you have left se arma una sola vez por respuesta.
 - Cada regla del teléfono va debajo del corte de 900 px; por ellas, las capturas de la computadora no cambian.
+- `percent` se importa solo desde `app.shared.rounding`; no queda ningún alias ni shim en `app/results/domain/rounding.py`, que no existe más. `HEXAGON_ROOTS` no cambia.
 
 ## Métricas
 
@@ -240,7 +256,7 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
     - Las líneas de los Withdrawal reasons siguen el orden de la lista y llevan el nombre actual del Withdrawal reason.
     - 0 diferencias.
   - `tests/design/test_muestra_seed.py` compara las filas con el Panel en vez de afirmar que el Stock shortfall no está.
-- **Todo lo de Home, en Analysis (criterio 15)**: 0 diferencias, 100% de aprobación.
+- **Todo lo de Home, en Analysis (criterio 16)**: 0 diferencias, 100% de aprobación.
   - Pruebas de comportamiento con TestClient: para la semana y el mes en curso, el Average sale, la cantidad vendida, la cantidad regalada, las Purchases y el Cash de la cabecera del mes de `GET /analysis` son iguales a `periods.week` y `periods.month` de `/panel`; las cifras que Analysis ya tenía, el Cash de las filas incluido, también.
   - Una fila de semana pasada es igual a `totals_between` para esa semana.
   - What you have left es igual a la lista de Home: mismos Products, mismo orden, Stock negativo a la vista, Days left ausentes donde el glosario lo dice, Products sin movimientos, ocultos y sin precio adentro, Archived products afuera; y es la misma al pedir otro mes.
@@ -296,6 +312,19 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
   - la Best week.
 
   El único cambio de presentación fuera de las filas es un Stock shortfall o la línea de un Withdrawal reason toda pendiente en la cabecera o desde el First record, que ahora muestra solo sus gramos en vez de "$ 0 and N g without cost".
+- **La parte de cada Expense category (criterio 15, parte 1 de GH-1233)**: 100% de aprobación.
+  - Una prueba HTTP en `tests/results/test_analysis_api.py`:
+    - un mes con Expenses de 1, 3 y 4 en tres Expense categories da `share` 13, 38 y 50;
+    - Expenses de 1 y 2 dan 33 y 67;
+    - las dos cosas se afirman en `month_expenses` y en `since_first_record_expenses`;
+    - un mes sin Expenses da `categories == []`.
+  - `tests/shared/test_rounding.py`, que junta las dos pruebas viejas de `percent` con cada caso una sola vez, cubre:
+    - la tabla de mitad hacia arriba en los dos signos;
+    - una base 0 que da `None`;
+    - valores grandes;
+    - que multiplicar los dos argumentos por 100 da el mismo porcentaje (Money scale 0 contra 2).
+  - El pin `tests/results/pins/analysis.json` (con `"share":100`), el snapshot de OpenAPI y `web/src/api/fixtures/analysis.json` (62/38 y 55/45) llevan la clave nueva. Toda otra prueba de `/panel` y `/analysis` pasa sin editarse, y la forma vacía de `tests/test_business_isolation.py` queda igual.
+  - Buscar `results.domain.rounding` en todo el repositorio no da ningún resultado. `mypy --strict` y `ruff` pasan sin silenciar nada, y `HEXAGON_ROOTS` no cambia.
 - **Se lee de arriba abajo en el teléfono (criterio 7)**: con los datos extremos de la semilla (un nombre de 60 caracteres, un nombre de Withdrawal reason de 60 caracteres y cifras de nueve dígitos), a 320 px y a 246 px (130 %):
   - el Mobile check no encuentra desplazamiento de costado en ninguno de los estados recorridos de Analysis;
   - los nombres terminan en puntos suspensivos;
@@ -316,8 +345,9 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 - **Se llega sin More (criterio 12)**: pruebas de Testing Library a través del router real, en ancho de teléfono: tocar "Analysis" en el segmento de Home lleva a `/analysis`; tocar "Home" en el de Analysis lleva a `/`; "Record expense" de la tarjeta abre el formulario de la Expense y "See expenses" abre Expenses; Analysis tiene la barra con su + y Home marcada como activa. 100% de aprobación.
 - **El segmento nombra sus vistas (criterio 13, #733)**: en ancho de teléfono, el grupo "Home view" de Analysis tiene exactamente dos links, de nombre accesible "Home" y "Analysis", y ninguno "Today"; el proyecto e2e `mobile` pasa en `Analisis` y `AnalisisOscuro` sin ningún infractor agregado. 100% de aprobación.
 - **El mismo encabezado que Home (criterio 14, parte 2 de GH-723)**: pruebas de Testing Library a través del router real (`HomeLayout.test.tsx`): en `/analysis` hay exactamente un h1, con `visualmente-oculto` en el teléfono y visible en la computadora, también cargando y con error; la línea de fecha muestra el hoy de la Session (`03/10` para 2026-10-03); la fila del encabezado no tiene otro elemento interactivo que las dos opciones del segmento y el avatar; cambiar de opción deja `router.state.historyAction === 'REPLACE'` con el índice del historial sin cambios, y la vista elegida abre arriba. El proyecto e2e `mobile` pasa en `Analisis` y `AnalisisOscuro` a 320, 360 y 390 px y al 130 %, con la línea de fecha en una sola línea y sin ningún infractor agregado, y la captura de `AnalisisCompu` no cambia. 100% de aprobación.
-- **Aislamiento (criterio 5 y 15)**: cada ruta de Analysis está en el barrido y responde solo las cifras, los nombres de Withdrawal reason y los Products de su propio negocio, nunca los datos del otro negocio sembrado; el barrido cubre cada campo que sumó el Dibujo 9, la lista What you have left incluida.
+- **Aislamiento (criterio 5 y 16)**: cada ruta de Analysis está en el barrido y responde solo las cifras, los nombres de Withdrawal reason y los Products de su propio negocio, nunca los datos del otro negocio sembrado; el barrido cubre cada campo que sumó el Dibujo 9, la lista What you have left incluida.
 - **Sentencias que no crecen**: una prueba al estilo de ADR-0038 verifica que la cantidad de sentencias de `GET /analysis`, con las cifras del Dibujo 9 y What you have left, no crece con el tamaño de la historia.
+- **Aislamiento de la parte de cada Expense category (criterio 15)**: cada ruta de Analysis está en el barrido y responde solo las cifras y los nombres de Withdrawal reason de su propio negocio, nunca los datos del otro negocio sembrado. La parte de cada Expense category sale solo de las Expenses del propio negocio.
 - **Sin eco**: después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen montos ni nombres.
 - **Velocidad**: la pantalla responde en menos de 300 ms con un año de unos cientos de ventas y unas decenas de productos (el disparador de revisión de ADR-0010).
 - **Sin curl**: la corrida de punta a punta del front:
@@ -329,7 +359,7 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 ## Fuera de alcance
 
 - Un rango de fechas a medida (Dates) o un selector de semana.
-- Editar cualquier cosa desde Analysis, la lista de Withdrawal reasons incluida (se edita en Settings → Business → Withdrawal reasons).
+- Editar cualquier cosa desde Analysis, la lista de Withdrawal reasons incluida (se edita en Settings → Withdrawal reasons).
 - Un monto inicial de Cash o la plata en mano.
 - Stock shortfall por producto; el costo de cada Withdrawal reason por producto.
 - Un total de Cost of goods sold en la cabecera del mes o desde el First record.
@@ -345,6 +375,8 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 - La barra inferior con su + y las etiquetas de la barra en Analysis (son de Navigation, parte 1 de GH-319 y parte 3 de GH-727; el "+ New sale" flotante ya no existe).
 - La pantalla Analysis rediseñada completa (sus pestañas Day/Week/Month/Year, la tarjeta Expenses con superficie propia y ubicada después de los resúmenes) y un conteo de Expenses en la tarjeta: los construye su propio issue de rediseño.
 - Mostrar en el encabezado el período que se lee ("Octubre de 2026" en el dibujo) y una función detrás del lugar vacío ("Sumar gráfico" en el dibujo) (parte 2 de GH-723).
+- Mostrar en pantalla la parte de cada Expense category: lo hace una parte posterior de GH-1233. Esta parte no toca `web/src/api/analysis.ts` ni el `docs/api` generado.
+- Normalizar las partes de las Expense categories para que sumen 100.
 - Mostrar en pantalla las cifras del Dibujo 9 y What you have left en Analysis: lo entrega la parte de pantalla de GH-497.
 - Sacar Week o Month de Home (parte parte 5 de GH-497 no saca nada de Home).
 - Una lista de Stock por fila de semana o de mes, o un Stock histórico.

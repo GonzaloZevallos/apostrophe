@@ -66,6 +66,7 @@ erDiagram
     INTEGER amount
     VARCHAR(200) detail
     DATETIME recorded_at
+    INTEGER payment_method_id FK "nullable"
   }
   expense_category {
     INTEGER id PK
@@ -128,6 +129,8 @@ erDiagram
     INTEGER sale_id FK "nullable"
     DATETIME recorded_at
     INTEGER payment_method_id FK
+    VARCHAR(32) recorded_by_initials "nullable"
+    INTEGER recorded_by_app_user_id FK "nullable"
   }
   payment_method {
     INTEGER id PK
@@ -248,6 +251,7 @@ erDiagram
     VARCHAR(60) name_key
     INTEGER position
   }
+  app_user ||--o{ payment : recorded_by_app_user_id
   app_user ||--o| reset_link : app_user_id
   business ||--o{ app_user : business_id
   business ||--o{ catalog_attribute : business_id
@@ -281,7 +285,9 @@ erDiagram
   customer_type ||--o{ customer_type_price : customer_type_id
   expense_category ||--o{ expense : expense_category_id
   expense_category }o--o{ expense : business_id
+  payment_method ||--o{ expense : payment_method_id
   payment_method ||--o{ payment : payment_method_id
+  payment_method }o--o{ expense : business_id
   payment_method }o--o{ payment : business_id
   price_entry ||--o{ customer_type_price : price_entry_id
   sale ||--o{ payment : sale_id

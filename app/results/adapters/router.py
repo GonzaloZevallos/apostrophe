@@ -1,5 +1,5 @@
 """`GET /panel`: no path, query or body parameter (plan invariant; ADR-0013 amendment
-GH-70). It reads `get_today` once and builds `StockFigures`, the same `SalesLedger`,
+GH-70). It reads the clock once (`get_clock`) and builds `StockFigures`, the same `SalesLedger`,
 `PaymentsLedger`, `ExpensesLedger` and `Purchases` ports `GET /analysis` uses, and
 `DebtSummary`, each from its own `app.state` factory over the request's `Session` and
 business — the same shape `app/sales/adapters/router.py` already uses for
@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.accounts.adapters.deps import CurrentBusinessId
-from app.clock import get_today
+from app.clock import BUSINESS_TIMEZONE, Clock, get_clock, get_today
 from app.db import get_session
 from app.http_errors import TranslateErrors
 from app.results.adapters.assemble import assemble
@@ -34,6 +34,7 @@ from app.results.application.analyse import AnalysisRuleBroken, analyse
 from app.results.application.ports import (
     DebtSummary,
     ExpensesLedger,
+    PaymentMethods,
     PaymentsLedger,
     Purchases,
     SalesLedger,
@@ -46,6 +47,7 @@ router = APIRouter(tags=["results"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 TodayDep = Annotated[date, Depends(get_today)]
+ClockDep = Annotated[Clock, Depends(get_clock)]
 
 
 def get_stock_figures(
@@ -99,7 +101,17 @@ def get_withdrawal_reasons(
     return factory(session, business_id)
 
 
+def get_payment_methods(
+    request: Request, session: SessionDep, business_id: CurrentBusinessId
+) -> PaymentMethods:
+    factory = cast(
+        Callable[[Session, int], PaymentMethods], request.app.state.results_payment_methods
+    )
+    return factory(session, business_id)
+
+
 WithdrawalReasonsDep = Annotated[WithdrawalReasons, Depends(get_withdrawal_reasons)]
+PaymentMethodsDep = Annotated[PaymentMethods, Depends(get_payment_methods)]
 StockFiguresDep = Annotated[StockFigures, Depends(get_stock_figures)]
 DebtSummaryDep = Annotated[DebtSummary, Depends(get_debt_summary)]
 SalesLedgerDep = Annotated[SalesLedger, Depends(get_sales_ledger)]
@@ -110,7 +122,7 @@ PurchasesDep = Annotated[Purchases, Depends(get_purchases)]
 
 @router.get("/panel")
 def get_panel(
-    today: TodayDep,
+    clock: ClockDep,
     stock: StockFiguresDep,
     sales: SalesLedgerDep,
     payments: PaymentsLedgerDep,
@@ -118,8 +130,20 @@ def get_panel(
     purchases: PurchasesDep,
     debts: DebtSummaryDep,
     reasons: WithdrawalReasonsDep,
+    methods: PaymentMethodsDep,
 ) -> PanelOut:
-    panel = read_panel(today, stock, sales, payments, expenses, purchases, debts, reasons)
+    panel = read_panel(
+        clock(),
+        BUSINESS_TIMEZONE,
+        stock,
+        sales,
+        payments,
+        expenses,
+        purchases,
+        debts,
+        reasons,
+        methods,
+    )
     return PanelOut.of(panel)
 
 

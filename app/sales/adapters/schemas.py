@@ -2,20 +2,30 @@
 rule stays the domain's and its message is a fixed string (ADR-0005). Quantity are typed
 `Decimal` here and become `Quantity` only through `Quantity.of`, at the router."""
 
+import re
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.money_schema import MoneyAmount, MoneyOut
 from app.payments.adapters.schemas import PaymentMethodLabelOut
 from app.products.adapters.schemas import QuantityOut
 from app.sales.application.ports import LineCost, SaleView, SaleViewCustomer, SaleViewLine
+from app.sales.application.suggest_for_new_sale import NewSaleSuggestionIds
 from app.sales.application.view_sales import SaleDetail
 from app.sales.domain.pricing import PricingRule
 from app.sales.domain.sale import Sale
-from app.sales.domain.sale_bill import BillPayment, BillRule, BillState, SaleBill, SaleBillLine
+from app.sales.domain.sale_bill import (
+    BillPayment,
+    BillRule,
+    BillState,
+    PaymentState,
+    SaleBill,
+    SaleBillLine,
+    SalePayment,
+)
 
 
 class PaidIn(BaseModel):
@@ -109,9 +119,12 @@ class SaleOut(BaseModel):
     total: MoneyOut
     lines: list[SaleLineOut]
     still_owing: bool
+    payment_state: PaymentState | None
+    still_owed: MoneyOut | None
+    paid: MoneyOut | None
 
     @classmethod
-    def of(cls, view: SaleView, still_owing: bool = False) -> "SaleOut":
+    def of(cls, view: SaleView, still_owing: bool, payment: SalePayment | None) -> "SaleOut":
         sale = view.sale
         assert sale.id is not None, "only stored sales go out"
         return cls(
@@ -126,11 +139,28 @@ class SaleOut(BaseModel):
             total=Decimal(sale.total),
             lines=[SaleLineOut.of(line) for line in view.lines],
             still_owing=still_owing,
+            payment_state=_state_out(payment),
+            still_owed=_owed_out(payment),
+            paid=_paid_out(payment),
         )
 
 
 def _money_or_none(units: int | None) -> Decimal | None:
     return None if units is None else Decimal(units)
+
+
+def _state_out(payment: SalePayment | None) -> PaymentState | None:
+    return None if payment is None else payment.state
+
+
+def _owed_out(payment: SalePayment | None) -> Decimal | None:
+    return None if payment is None else Decimal(payment.still_owed)
+
+
+def _paid_out(payment: SalePayment | None) -> Decimal | None:
+    if payment is None or payment.paid is None:
+        return None
+    return Decimal(payment.paid)
 
 
 def _method_out(sale: Sale) -> PaymentMethodLabelOut | None:
@@ -266,6 +296,9 @@ class SaleDetailOut(BaseModel):
     lines: list[SaleLineDetailOut]
     total_quantity: QuantityOut
     still_owing: bool
+    payment_state: PaymentState | None
+    still_owed: MoneyOut | None
+    paid: MoneyOut | None
     bill: SaleBillOut | None
 
     @classmethod
@@ -290,6 +323,9 @@ class SaleDetailOut(BaseModel):
             ],
             total_quantity=sale.total_quantity.as_decimal(),
             still_owing=detail.still_owing,
+            payment_state=_state_out(detail.payment),
+            still_owed=_owed_out(detail.payment),
+            paid=_paid_out(detail.payment),
             bill=None if detail.bill is None else SaleBillOut.of(detail.bill),
         )
 
@@ -304,3 +340,37 @@ class DeleteSaleOut(BaseModel):
     the sale's own lines and sorted by `product_id`."""
 
     returned: list[ReturnedQuantityOut]
+
+
+_ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _strict_day(raw: Any) -> date:
+    """`YYYY-MM-DD` and nothing else: `date` alone also takes `20261119`, `2026-W47-4`
+    and a timestamp. The message names the rule, never the value (ADR-0005)."""
+    if not isinstance(raw, str) or _ISO_DAY.match(raw) is None:
+        raise ValueError("a day is written YYYY-MM-DD")
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        raise ValueError("a day is written YYYY-MM-DD") from None
+
+
+StrictDay = Annotated[date, BeforeValidator(_strict_day)]
+
+
+class SuggestionsOut(BaseModel):
+    """Ids only (docs/product/sales.md, New sale suggestions): never a name, a price or
+    an amount."""
+
+    recent_customer_ids: list[int]
+    most_sold_product_ids: list[int]
+    last_payment_method_id: int | None
+
+    @classmethod
+    def of(cls, ids: NewSaleSuggestionIds) -> "SuggestionsOut":
+        return cls(
+            recent_customer_ids=ids.recent_customer_ids,
+            most_sold_product_ids=ids.most_sold_product_ids,
+            last_payment_method_id=ids.last_payment_method_id,
+        )

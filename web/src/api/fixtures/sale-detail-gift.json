@@ -41,6 +41,9 @@
     }
   ],
   "still_owing": false,
+  "payment_state": "paid",
+  "still_owed": 0,
+  "paid": null,
   "total_quantity": 4.5,
   "bill": null
 }

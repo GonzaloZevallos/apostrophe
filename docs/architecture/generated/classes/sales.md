@@ -40,6 +40,8 @@ classDiagram
   }
   class sale_bill {
   }
+  class suggest_for_new_sale {
+  }
   class view_sales {
   }
   assign_customer --> errors
@@ -48,6 +50,7 @@ classDiagram
   delete_sale --> ports
   record_sale --> ports
   sale_bill --> ports
+  suggest_for_new_sale --> ports
   view_sales --> errors
   view_sales --> ports
   view_sales --> sale_bill
@@ -75,7 +78,11 @@ classDiagram
   }
   class sql_sales {
   }
+  class sql_suggestions {
+  }
   class tables {
+  }
+  class unreconciled {
   }
   import_port --> price_book
   import_port --> sql_sales
@@ -85,8 +92,11 @@ classDiagram
   router --> price_book
   router --> schemas
   router --> sql_sales
+  router --> sql_suggestions
+  router --> unreconciled
   sales_ledger --> tables
   sql_sales --> tables
+  sql_suggestions --> tables
 ```
 
 ## domain
@@ -163,6 +173,9 @@ classDiagram
   class PaymentRequired {
     code : ClassVar~str~
   }
+  class PaymentState {
+    name
+  }
   class PriceQuote {
     bulk : BulkQuote #124; None
     list_price : int
@@ -218,6 +231,12 @@ classDiagram
     quantity : Quantity
     variety_id : int
   }
+  class SalePayment {
+    paid : int #124; None
+    state
+    still_owed : int
+    total : int
+  }
   class SaleRuleBroken {
     code : ClassVar~str~
   }
@@ -246,6 +265,7 @@ classDiagram
   SaleBill --> BillPayment : payment
   SaleDateInFuture --|> SaleRuleBroken
   SaleLine --> PricingRule : pricing_rule
+  SalePayment --> PaymentState : state
 ```
 
 ## application
@@ -262,6 +282,10 @@ classDiagram
     balance : int
     still_owed : Mapping~int, int~
   }
+  class LastPaidMethod {
+    is_archived : bool
+    payment_method_id : int
+  }
   class LineCost {
     costed : int #124; None
     pending_quantity : Quantity
@@ -275,10 +299,26 @@ classDiagram
     special_price : Decimal #124; None
     variety_id : int
   }
+  class ListedSale {
+    payment : SalePayment #124; None
+    still_owing : bool
+    view
+  }
   class MoneyFormatReader {
     current() MoneyFormat
   }
+  class NewSaleSuggestionIds {
+    last_payment_method_id : int #124; None
+    most_sold_product_ids : list~int~
+    recent_customer_ids : list~int~
+  }
+  class NewSaleSuggestions {
+    last_paid_method() LastPaidMethod #124; None
+    most_sold_product_ids(start: date, end: date, limit: int) list~int~
+    recent_customer_ids(limit: int) list~int~
+  }
   class OwingSales {
+    owed_of(customer_ids: Collection~int~) Mapping~int, int~
     settlement_of(customer_id: int) CustomerSettlement
     still_owing(customer_ids: Collection~int~) frozenset~int~
   }
@@ -295,6 +335,7 @@ classDiagram
   class SaleDetail {
     bill : SaleBill #124; None
     costs : list~LineCost~
+    payment : SalePayment #124; None
     still_owing : bool
     view
   }
@@ -319,6 +360,7 @@ classDiagram
   class SaleViews {
     get_view(sale_id: int) SaleView #124; None
     list_views(date_from: date #124; None, date_to: date #124; None) Sequence~SaleView~
+    views_of(ids: Sequence~int~) Sequence~SaleView~
   }
   class Sales {
     add(sale: Sale) Sale
@@ -327,6 +369,7 @@ classDiagram
     get(sale_id: int) Sale #124; None
     list(date_from: date #124; None, date_to: date #124; None) list~Sale~
   }
+  ListedSale --> SaleView : view
   SaleDetail --> SaleView : view
 ```
 
@@ -406,9 +449,12 @@ classDiagram
     lines : list~SaleLineDetailOut~
     note : str #124; None
     number : int
+    paid : MoneyOut #124; None
     payment : Literal
     payment_method : PaymentMethodLabelOut #124; None
+    payment_state : PaymentState #124; None
     shipping_charged
+    still_owed : MoneyOut #124; None
     still_owing : bool
     total
     total_quantity
@@ -463,12 +509,15 @@ classDiagram
     lines : list~SaleLineOut~
     note : str #124; None
     number : int
+    paid : MoneyOut #124; None
     payment : Literal
     payment_method : PaymentMethodLabelOut #124; None
+    payment_state : PaymentState #124; None
     shipping_charged
+    still_owed : MoneyOut #124; None
     still_owing : bool
     total
-    of(view: SaleView, still_owing: bool) 'SaleOut'
+    of(view: SaleView, still_owing: bool, payment: SalePayment #124; None) 'SaleOut'
   }
   class SaleRow {
     business_id : Mapped~int~
@@ -492,6 +541,11 @@ classDiagram
   class SqlCustomerFacts {
     get(customer_id: int) CustomerFact #124; None
   }
+  class SqlNewSaleSuggestions {
+    last_paid_method() LastPaidMethod #124; None
+    most_sold_product_ids(start: date, end: date, limit: int) list~int~
+    recent_customer_ids(limit: int) list~int~
+  }
   class SqlPriceBook {
     for_variety(variety_id: int, day: date, customer_type_id: int #124; None) VarietyPricing #124; None
   }
@@ -503,9 +557,16 @@ classDiagram
     get_view(sale_id: int) SaleView #124; None
     list(date_from: date #124; None, date_to: date #124; None) list~Sale~
     list_views(date_from: date #124; None, date_to: date #124; None) Sequence~SaleView~
+    views_of(ids: Sequence~int~) Sequence~SaleView~
   }
   class SqlSalesLedger {
     all() list~SaleRecord~
+  }
+  class SuggestionsOut {
+    last_payment_method_id : int #124; None
+    most_sold_product_ids : list~int~
+    recent_customer_ids : list~int~
+    of(ids: NewSaleSuggestionIds) 'SuggestionsOut'
   }
   class _FixedSettings {
     current() PricingSettings

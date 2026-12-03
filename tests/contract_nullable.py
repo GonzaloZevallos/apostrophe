@@ -37,6 +37,8 @@ class ShapeOf:
 NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
     "account": {
         "owing_since": "string",
+        "age_days": "integer",
+        "average_sale": "integer",
         "rows[sale].sale.payment_method": ShapeOf("sale-detail-gift", "payment_method"),
     },
     "analysis": {
@@ -61,6 +63,8 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "stock[].sold_out_since": "string",
         "stock[].threshold": "number",
         "stock[].days_left": "integer",
+        "month_expenses.categories[].share": "integer",
+        "since_first_record_expenses.categories[].share": "integer",
     },
     "analysis-empty": {
         # `analysis-empty.json` is a business with no record at all: every nullable
@@ -86,10 +90,13 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "stock[].sold_out_since": "string",
         "stock[].threshold": "number",
         "stock[].days_left": "integer",
+        "month_expenses.categories[].share": "integer",
+        "since_first_record_expenses.categories[].share": "integer",
     },
     "customer": {
         "phone": "string",
         "phone_display": "string",
+        "phone_local": ShapeOf("customer", "phone_local"),
         "customer_type_id": "integer",
         "owing_since": "string",
     },
@@ -97,11 +104,14 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         # A customer with no phone (ADR-0021): every nullable field is `null` here.
         "phone": "string",
         "phone_display": "string",
+        "phone_local": ShapeOf("customer", "phone_local"),
         "customer_type_id": "integer",
         "owing_since": "string",
     },
     "debtors": {
         "debtors[].owing_since": "string",
+        "debtors[].customer_type_id": "integer",
+        "debtors[].still_owing": ShapeOf("debtors", "debtors[].still_owing"),
     },
     "movements": {
         # The fixture is a bare list of `kind`-discriminated items.
@@ -119,6 +129,8 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "periods.today.withdrawals[].amount": "integer",
         "periods.week.withdrawals[].amount": "integer",
         "periods.month.withdrawals[].amount": "integer",
+        "today.change_percent": "integer",
+        "today.owed.debtors[].phone": "string",
         "debts.oldest": "string",
         "stock[].sold_out_since": "string",
         "stock[].threshold": "number",
@@ -158,12 +170,18 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
     "sale": {
         "customer": ShapeOf("sale", "customer"),
         "payment_method": ShapeOf("sale-detail-gift", "payment_method"),
+        "payment_state": "string",
+        "still_owed": "integer",
+        "paid": "integer",
         "note": "string",
         "lines[].customer_type_name": "string",
     },
     "sale-detail": {
         "customer": ShapeOf("sale-detail", "customer"),
         "payment_method": ShapeOf("sale-detail-gift", "payment_method"),
+        "payment_state": "string",
+        "still_owed": "integer",
+        "paid": "integer",
         "note": "string",
         "lines[].cost.costed": "integer",
         "lines[].customer_type_name": "string",
@@ -178,6 +196,9 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         # `sale-detail-gift.json`'s own `customer` is `null`: the sibling fixture
         # `sale-detail` is the one that shows the object non-null.
         "customer": ShapeOf("sale-detail", "customer"),
+        "payment_state": "string",
+        "still_owed": "integer",
+        "paid": "integer",
         "note": "string",
         "lines[].cost.costed": "integer",
         "lines[].customer_type_name": "string",

@@ -32,6 +32,31 @@
       },
       "AccountOut": {
         "properties": {
+          "age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Days"
+          },
+          "average_sale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Sale"
+          },
           "balance": {
             "anyOf": [
               {
@@ -63,13 +88,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/PaymentAccountRowOut"
-                },
-                {
-                  "$ref": "#/components/schemas/CreditAccountRowOut"
                 }
               ]
             },
             "title": "Rows",
+            "type": "array"
+          },
+          "sales_by_month": {
+            "items": {
+              "$ref": "#/components/schemas/MonthTotalOut"
+            },
+            "title": "Sales By Month",
             "type": "array"
           },
           "standing": {
@@ -80,13 +109,24 @@
             ],
             "title": "Standing",
             "type": "string"
+          },
+          "still_owing": {
+            "items": {
+              "$ref": "#/components/schemas/StillOwingLineOut"
+            },
+            "title": "Still Owing",
+            "type": "array"
           }
         },
         "required": [
           "balance",
           "owing_since",
           "standing",
-          "rows"
+          "rows",
+          "age_days",
+          "still_owing",
+          "sales_by_month",
+          "average_sale"
         ],
         "title": "AccountOut",
         "type": "object"
@@ -472,6 +512,36 @@
           "customer_id"
         ],
         "title": "AssignCustomerIn",
+        "type": "object"
+      },
+      "BestSellerOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Sales"
+          }
+        },
+        "required": [
+          "product_id",
+          "name",
+          "sales"
+        ],
+        "title": "BestSellerOut",
         "type": "object"
       },
       "BillPaymentOut": {
@@ -895,64 +965,6 @@
         "title": "CostOut",
         "type": "object"
       },
-      "CreditAccountRowOut": {
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Amount"
-          },
-          "date": {
-            "format": "date",
-            "title": "Date",
-            "type": "string"
-          },
-          "kind": {
-            "const": "credit",
-            "default": "credit",
-            "title": "Kind",
-            "type": "string"
-          },
-          "payment": {
-            "$ref": "#/components/schemas/AccountPaymentRefOut"
-          },
-          "running_balance": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Running Balance"
-          },
-          "standing": {
-            "enum": [
-              "owes",
-              "credit",
-              "settled"
-            ],
-            "title": "Standing",
-            "type": "string"
-          }
-        },
-        "required": [
-          "date",
-          "running_balance",
-          "standing",
-          "payment",
-          "amount"
-        ],
-        "title": "CreditAccountRowOut",
-        "type": "object"
-      },
       "CurrentPriceOut": {
         "description": "The entry in force, with the price each customer type has in it (docs/adr/0059):\nin this part, only the VIP type's.",
         "properties": {
@@ -1033,6 +1045,36 @@
           "type_prices"
         ],
         "title": "CurrentPriceOut",
+        "type": "object"
+      },
+      "CustomerHitOut": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Balance"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "balance"
+        ],
+        "title": "CustomerHitOut",
         "type": "object"
       },
       "CustomerIn": {
@@ -1147,6 +1189,16 @@
             ],
             "title": "Phone Display"
           },
+          "phone_local": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhoneLocalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "standing": {
             "enum": [
               "owes",
@@ -1166,6 +1218,7 @@
           "name",
           "phone",
           "phone_display",
+          "phone_local",
           "vip",
           "customer_type_id",
           "balance",
@@ -1339,6 +1392,76 @@
         "title": "CustomerTypePatchIn",
         "type": "object"
       },
+      "DaySalesOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Sales"
+          }
+        },
+        "required": [
+          "day",
+          "sales"
+        ],
+        "title": "DaySalesOut",
+        "type": "object"
+      },
+      "DebtBucketsOut": {
+        "properties": {
+          "days_8_30": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Days 8 30"
+          },
+          "over_30": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Over 30"
+          },
+          "this_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "This Week"
+          }
+        },
+        "required": [
+          "this_week",
+          "days_8_30",
+          "over_30"
+        ],
+        "title": "DebtBucketsOut",
+        "type": "object"
+      },
       "DebtorCustomerOut": {
         "properties": {
           "id": {
@@ -1359,6 +1482,17 @@
       },
       "DebtorsOut": {
         "properties": {
+          "buckets": {
+            "$ref": "#/components/schemas/DebtBucketsOut"
+          },
+          "customer_count": {
+            "title": "Customer Count",
+            "type": "integer"
+          },
+          "debtor_count": {
+            "title": "Debtor Count",
+            "type": "integer"
+          },
           "debtors": {
             "items": {
               "$ref": "#/components/schemas/app__payments__adapters__schemas__DebtorOut"
@@ -1385,7 +1519,10 @@
         "required": [
           "total_owed",
           "sales_owing_count",
-          "debtors"
+          "debtors",
+          "customer_count",
+          "debtor_count",
+          "buckets"
         ],
         "title": "DebtorsOut",
         "type": "object"
@@ -1728,6 +1865,17 @@
             "title": "Name",
             "type": "string"
           },
+          "share": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
           "total": {
             "anyOf": [
               {
@@ -1743,7 +1891,8 @@
         "required": [
           "category_id",
           "name",
-          "total"
+          "total",
+          "share"
         ],
         "title": "ExpenseCategoryTotalOut",
         "type": "object"
@@ -1767,8 +1916,20 @@
             "type": "integer"
           },
           "detail": {
+            "default": "",
             "title": "Detail",
             "type": "string"
+          },
+          "payment_method_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method Id"
           },
           "spent_on": {
             "format": "date",
@@ -1779,8 +1940,7 @@
         "required": [
           "spent_on",
           "category_id",
-          "amount",
-          "detail"
+          "amount"
         ],
         "title": "ExpenseIn",
         "type": "object"
@@ -1810,6 +1970,16 @@
             "title": "Id",
             "type": "integer"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpensePaymentMethodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "spent_on": {
             "format": "date",
             "title": "Spent On",
@@ -1821,9 +1991,33 @@
           "spent_on",
           "category_id",
           "amount",
-          "detail"
+          "detail",
+          "payment_method"
         ],
         "title": "ExpenseOut",
+        "type": "object"
+      },
+      "ExpensePaymentMethodOut": {
+        "properties": {
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "icon"
+        ],
+        "title": "ExpensePaymentMethodOut",
         "type": "object"
       },
       "FirstRunKind": {
@@ -1895,6 +2089,31 @@
           "footer"
         ],
         "title": "HeaderFooterIn",
+        "type": "object"
+      },
+      "HourlyPointOut": {
+        "properties": {
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "hour",
+          "total"
+        ],
+        "title": "HourlyPointOut",
         "type": "object"
       },
       "InvitationKind": {
@@ -2060,6 +2279,60 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "LowStockOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/LowStockRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "rows"
+        ],
+        "title": "LowStockOut",
+        "type": "object"
+      },
+      "LowStockRowOut": {
+        "description": "A Product to restock: Stock as stored (negatives included) and its status, the\nvalues `GET /stock` gives the same Product.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "sold_out",
+              "low"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "name",
+          "quantity",
+          "status"
+        ],
+        "title": "LowStockRowOut",
+        "type": "object"
+      },
       "MarginOut": {
         "description": "A margin in pesos, worked out over costed grams only (ADR-0020): a product's own\nmargin, or the chosen month's average margin. `percent` is `null` when the sales it\nis taken over are $0; `pending_quantity` is the sold-or-gifted grams behind it that are\nnot costed yet.",
         "properties": {
@@ -2146,6 +2419,36 @@
           "name"
         ],
         "title": "MethodIn",
+        "type": "object"
+      },
+      "MethodMoneyOut": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Amount"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "title": "Payment Method Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payment_method_id",
+          "name",
+          "amount"
+        ],
+        "title": "MethodMoneyOut",
         "type": "object"
       },
       "MethodOut": {
@@ -2243,6 +2546,35 @@
         "title": "MoneyFormatOut",
         "type": "object"
       },
+      "MoneyInOut": {
+        "description": "Today's Payments by method, only methods with a Payment today, in list order.",
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodMoneyOut"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "total",
+          "methods"
+        ],
+        "title": "MoneyInOut",
+        "type": "object"
+      },
       "MonthRowOut": {
         "properties": {
           "cash": {
@@ -2336,6 +2668,31 @@
         "title": "MonthRowOut",
         "type": "object"
       },
+      "MonthTotalOut": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "month",
+          "total"
+        ],
+        "title": "MonthTotalOut",
+        "type": "object"
+      },
       "MonthlyViewOut": {
         "properties": {
           "categories": {
@@ -2395,6 +2752,109 @@
         ],
         "title": "Origin",
         "type": "string"
+      },
+      "OwedDebtorOut": {
+        "description": "One of the oldest debtors on the panel: the only schema that carries a Customer's\nstored `phone` (`null` when it has none).",
+        "properties": {
+          "age_days": {
+            "title": "Age Days",
+            "type": "integer"
+          },
+          "age_level": {
+            "enum": [
+              "none",
+              "warning",
+              "overdue"
+            ],
+            "title": "Age Level",
+            "type": "string"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Balance"
+          },
+          "customer_id": {
+            "title": "Customer Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owing_since": {
+            "format": "date",
+            "title": "Owing Since",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "balance",
+          "owing_since",
+          "age_days",
+          "age_level",
+          "phone"
+        ],
+        "title": "OwedDebtorOut",
+        "type": "object"
+      },
+      "OwedOut": {
+        "description": "What the debts block already reports (`total_owed`, `sales_owing_count`), the\nnumber of Customers owing and the oldest few of them, never `null`.",
+        "properties": {
+          "debtor_count": {
+            "title": "Debtor Count",
+            "type": "integer"
+          },
+          "debtors": {
+            "items": {
+              "$ref": "#/components/schemas/OwedDebtorOut"
+            },
+            "title": "Debtors",
+            "type": "array"
+          },
+          "sales_owing_count": {
+            "title": "Sales Owing Count",
+            "type": "integer"
+          },
+          "total_owed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total Owed"
+          }
+        },
+        "required": [
+          "total_owed",
+          "debtor_count",
+          "sales_owing_count",
+          "debtors"
+        ],
+        "title": "OwedOut",
+        "type": "object"
       },
       "OwingIn": {
         "properties": {
@@ -2477,10 +2937,14 @@
             },
             "title": "Stock",
             "type": "array"
+          },
+          "today": {
+            "$ref": "#/components/schemas/TodayOut"
           }
         },
         "required": [
           "periods",
+          "today",
           "debts",
           "stock"
         ],
@@ -2580,13 +3044,14 @@
       },
       "PaymentAccountRowOut": {
         "properties": {
-          "applied_to": {
-            "$ref": "#/components/schemas/AppliedToOut"
-          },
           "date": {
             "format": "date",
             "title": "Date",
             "type": "string"
+          },
+          "is_partial": {
+            "title": "Is Partial",
+            "type": "boolean"
           },
           "kind": {
             "const": "payment",
@@ -2622,8 +3087,8 @@
           "date",
           "running_balance",
           "standing",
-          "payment",
-          "applied_to"
+          "is_partial",
+          "payment"
         ],
         "title": "PaymentAccountRowOut",
         "type": "object"
@@ -2787,6 +3252,16 @@
         ],
         "title": "PaymentRefOut",
         "type": "object"
+      },
+      "PaymentState": {
+        "description": "Where a sale stands on being paid (CONTEXT.md: Payment state). The values are the\nwire strings.",
+        "enum": [
+          "paid",
+          "unpaid",
+          "part_paid"
+        ],
+        "title": "PaymentState",
+        "type": "string"
       },
       "PeriodOut": {
         "properties": {
@@ -2988,6 +3463,25 @@
           "example"
         ],
         "title": "PhoneCountryOut",
+        "type": "object"
+      },
+      "PhoneLocalOut": {
+        "description": "The national part of a phone, grouped by its listed country's template.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "text"
+        ],
+        "title": "PhoneLocalOut",
         "type": "object"
       },
       "PinStatusOut": {
@@ -3399,6 +3893,29 @@
         "title": "PriceEntryOut",
         "type": "object"
       },
+      "PriceMarginOut": {
+        "properties": {
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "list",
+              "bulk",
+              "vip"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "percent"
+        ],
+        "title": "PriceMarginOut",
+        "type": "object"
+      },
       "PricingRule": {
         "enum": [
           "list",
@@ -3430,12 +3947,54 @@
         "title": "PricingSettingsBody",
         "type": "object"
       },
+      "ProductCostOut": {
+        "description": "What the latest costed Purchase cost per unit, in the unit of the business's decimals\nand sent in currency units (docs/adr/0058), and the margin against each price in use.\n`amount` is `null` while the cost is pending.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "margins": {
+            "items": {
+              "$ref": "#/components/schemas/PriceMarginOut"
+            },
+            "title": "Margins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "amount",
+          "margins"
+        ],
+        "title": "ProductCostOut",
+        "type": "object"
+      },
       "ProductDetailOut": {
         "description": "One product's page: also the one removal action it offers, worked out from history\nwhen it is read (`null` for an archived product).",
         "properties": {
           "archived": {
             "title": "Archived",
             "type": "boolean"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductCostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "current_price": {
             "anyOf": [
@@ -3476,9 +4035,33 @@
           "name",
           "current_price",
           "archived",
-          "removal"
+          "removal",
+          "cost"
         ],
         "title": "ProductDetailOut",
+        "type": "object"
+      },
+      "ProductHitOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "quantity"
+        ],
+        "title": "ProductHitOut",
         "type": "object"
       },
       "ProductIn": {
@@ -3949,6 +4532,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
           "running_balance": {
             "anyOf": [
               {
@@ -3977,6 +4564,7 @@
           "date",
           "running_balance",
           "standing",
+          "number",
           "sale"
         ],
         "title": "SaleAccountRowOut",
@@ -4198,6 +4786,20 @@
             "title": "Number",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "payment": {
             "enum": [
               "paid",
@@ -4217,6 +4819,16 @@
               }
             ]
           },
+          "payment_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shipping_charged": {
             "anyOf": [
               {
@@ -4227,6 +4839,20 @@
               }
             ],
             "title": "Shipping Charged"
+          },
+          "still_owed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Owed"
           },
           "still_owing": {
             "title": "Still Owing",
@@ -4261,6 +4887,9 @@
           "lines",
           "total_quantity",
           "still_owing",
+          "payment_state",
+          "still_owed",
+          "paid",
           "bill"
         ],
         "title": "SaleDetailOut",
@@ -4528,6 +5157,20 @@
             "title": "Number",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "payment": {
             "enum": [
               "paid",
@@ -4547,6 +5190,16 @@
               }
             ]
           },
+          "payment_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shipping_charged": {
             "anyOf": [
               {
@@ -4557,6 +5210,20 @@
               }
             ],
             "title": "Shipping Charged"
+          },
+          "still_owed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Owed"
           },
           "still_owing": {
             "title": "Still Owing",
@@ -4585,7 +5252,10 @@
           "payment_method",
           "total",
           "lines",
-          "still_owing"
+          "still_owing",
+          "payment_state",
+          "still_owed",
+          "paid"
         ],
         "title": "SaleOut",
         "type": "object"
@@ -4634,6 +5304,103 @@
           "payment_method"
         ],
         "title": "SaleRefOut",
+        "type": "object"
+      },
+      "SearchOut": {
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerHitOut"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductHitOut"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/SearchSaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sales",
+          "customers",
+          "products"
+        ],
+        "title": "SearchOut",
+        "type": "object"
+      },
+      "SearchSaleCustomerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SearchSaleCustomerOut",
+        "type": "object"
+      },
+      "SearchSaleOut": {
+        "properties": {
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchSaleCustomerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "date",
+          "customer",
+          "total"
+        ],
+        "title": "SearchSaleOut",
         "type": "object"
       },
       "SessionOut": {
@@ -4760,6 +5527,37 @@
         "title": "StepState",
         "type": "string"
       },
+      "StillOwingLineOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "sale_number": {
+            "title": "Sale Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sale_number",
+          "date",
+          "remaining"
+        ],
+        "title": "StillOwingLineOut",
+        "type": "object"
+      },
       "StockOut": {
         "description": "`GET /stock`'s own shape: the business's total grams, every product's own row,\nand its entries, newest date first then most recently recorded first.",
         "properties": {
@@ -4788,6 +5586,43 @@
           "entries"
         ],
         "title": "StockOut",
+        "type": "object"
+      },
+      "SuggestionsOut": {
+        "description": "Ids only (docs/product/sales.md, New sale suggestions): never a name, a price or\nan amount.",
+        "properties": {
+          "last_payment_method_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Payment Method Id"
+          },
+          "most_sold_product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Most Sold Product Ids",
+            "type": "array"
+          },
+          "recent_customer_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Recent Customer Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recent_customer_ids",
+          "most_sold_product_ids",
+          "last_payment_method_id"
+        ],
+        "title": "SuggestionsOut",
         "type": "object"
       },
       "TargetOut": {
@@ -4831,6 +5666,122 @@
           "quantity"
         ],
         "title": "ThresholdIn",
+        "type": "object"
+      },
+      "TodayOut": {
+        "description": "Today's Sales and the so-far comparison against the same weekday last week.\n`change_percent` is `null` when last week's so-far is 0, never 0 or infinite.\n`hourly_today` ends at the current hour and can end below `sales` (a Sale recorded\non another day than its date counts at hour 23); `hourly_last_week` runs 0..23.",
+        "properties": {
+          "best_sellers": {
+            "items": {
+              "$ref": "#/components/schemas/BestSellerOut"
+            },
+            "title": "Best Sellers",
+            "type": "array"
+          },
+          "change_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Percent"
+          },
+          "hourly_last_week": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyPointOut"
+            },
+            "title": "Hourly Last Week",
+            "type": "array"
+          },
+          "hourly_today": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyPointOut"
+            },
+            "title": "Hourly Today",
+            "type": "array"
+          },
+          "last_7_days": {
+            "items": {
+              "$ref": "#/components/schemas/DaySalesOut"
+            },
+            "title": "Last 7 Days",
+            "type": "array"
+          },
+          "last_week_day": {
+            "format": "date",
+            "title": "Last Week Day",
+            "type": "string"
+          },
+          "last_week_so_far": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Last Week So Far"
+          },
+          "low_stock": {
+            "$ref": "#/components/schemas/LowStockOut"
+          },
+          "money_in": {
+            "$ref": "#/components/schemas/MoneyInOut"
+          },
+          "month_profit": {
+            "$ref": "#/components/schemas/AmountWithPendingOut"
+          },
+          "owed": {
+            "$ref": "#/components/schemas/OwedOut"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Sales"
+          },
+          "sales_count": {
+            "title": "Sales Count",
+            "type": "integer"
+          },
+          "so_far": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "So Far"
+          }
+        },
+        "required": [
+          "sales",
+          "sales_count",
+          "so_far",
+          "last_week_so_far",
+          "last_week_day",
+          "change_percent",
+          "hourly_today",
+          "hourly_last_week",
+          "last_7_days",
+          "money_in",
+          "low_stock",
+          "best_sellers",
+          "month_profit",
+          "owed"
+        ],
+        "title": "TodayOut",
         "type": "object"
       },
       "TypePriceOut": {
@@ -5235,6 +6186,10 @@
       },
       "app__payments__adapters__schemas__DebtorOut": {
         "properties": {
+          "age_days": {
+            "title": "Age Days",
+            "type": "integer"
+          },
           "balance": {
             "anyOf": [
               {
@@ -5246,8 +6201,28 @@
             ],
             "title": "Balance"
           },
+          "bucket": {
+            "enum": [
+              "this_week",
+              "days_8_30",
+              "over_30"
+            ],
+            "title": "Bucket",
+            "type": "string"
+          },
           "customer": {
             "$ref": "#/components/schemas/DebtorCustomerOut"
+          },
+          "customer_type_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type Id"
           },
           "owing_since": {
             "anyOf": [
@@ -5269,13 +6244,31 @@
             ],
             "title": "Standing",
             "type": "string"
+          },
+          "still_owing": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StillOwingLineOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Owing"
           }
         },
         "required": [
           "customer",
           "balance",
           "owing_since",
-          "standing"
+          "standing",
+          "age_days",
+          "bucket",
+          "customer_type_id",
+          "still_owing"
         ],
         "title": "DebtorOut",
         "type": "object"
@@ -8245,6 +9238,18 @@
     "/payments/debtors": {
       "get": {
         "operationId": "get_debtors_payments_debtors_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "with_lines",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "With Lines",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8255,6 +9260,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -8783,6 +9798,54 @@
         ]
       }
     },
+    "/sales/suggestions": {
+      "get": {
+        "operationId": "new_sale_suggestions_sales_suggestions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "On",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "New Sale Suggestions",
+        "tags": [
+          "sales"
+        ]
+      }
+    },
     "/sales/{sale_id}": {
       "delete": {
         "operationId": "delete_sale_sales__sale_id__delete",
@@ -8929,6 +9992,54 @@
         "summary": "Assign Customer",
         "tags": [
           "sales"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "grouped_search_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grouped Search",
+        "tags": [
+          "search"
         ]
       }
     },

@@ -20,14 +20,23 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel
 
 from app.money_schema import MoneyOut
 from app.products.adapters.schemas import QuantityOut
 from app.results.application.ports import DebtorRow, StockRow
-from app.results.application.read_panel import CostLineFigures, DebtsSummary, Panel, PeriodFigures
-from app.results.domain.figures import ReasonCost
+from app.results.application.read_panel import (
+    CostLineFigures,
+    DebtsSummary,
+    Panel,
+    PeriodFigures,
+    TodayFigures,
+)
+from app.results.domain.figures import AmountWithPending, ReasonCost
+from app.results.domain.today_ordering import AgeLevel, BestSeller, LowStock, OwedRow, OwedSummary
+from app.results.domain.today_series import MoneyIn
 from app.stock.adapters.schemas import Status
 
 
@@ -173,8 +182,191 @@ class PeriodsOut(BaseModel):
     month: PeriodOut
 
 
+class HourlyPointOut(BaseModel):
+    hour: int
+    total: MoneyOut
+
+
+def hourly_points(totals: tuple[int, ...]) -> list[HourlyPointOut]:
+    return [HourlyPointOut(hour=hour, total=Decimal(total)) for hour, total in enumerate(totals)]
+
+
+class DaySalesOut(BaseModel):
+    day: date
+    sales: MoneyOut
+
+
+class MethodMoneyOut(BaseModel):
+    payment_method_id: int
+    name: str
+    amount: MoneyOut
+
+
+class MoneyInOut(BaseModel):
+    """Today's Payments by method, only methods with a Payment today, in list order."""
+
+    total: MoneyOut
+    methods: list[MethodMoneyOut]
+
+    @classmethod
+    def of(cls, figures: MoneyIn) -> MoneyInOut:
+        return cls(
+            total=Decimal(figures.total),
+            methods=[
+                MethodMoneyOut(
+                    payment_method_id=line.payment_method_id,
+                    name=line.name,
+                    amount=Decimal(line.amount),
+                )
+                for line in figures.methods
+            ],
+        )
+
+
+class AmountWithPendingOut(BaseModel):
+    """A money figure (profit) together with the pending grams behind it, for one
+    period."""
+
+    amount: MoneyOut
+    pending_quantity: QuantityOut
+
+    @classmethod
+    def of(cls, figure: AmountWithPending) -> AmountWithPendingOut:
+        return cls(
+            amount=Decimal(figure.amount), pending_quantity=figure.pending_quantity.as_decimal()
+        )
+
+
+class LowStockRowOut(BaseModel):
+    """A Product to restock: Stock as stored (negatives included) and its status, the
+    values `GET /stock` gives the same Product."""
+
+    product_id: int
+    name: str
+    quantity: QuantityOut
+    status: Literal["sold_out", "low"]
+
+    @classmethod
+    def of(cls, row: StockRow) -> LowStockRowOut:
+        if row.status not in ("sold_out", "low"):
+            raise ValueError("only a sold out or low row is listed")
+        return cls(
+            product_id=row.variety_id,
+            name=row.name,
+            quantity=row.quantity.as_decimal(),
+            status=row.status,
+        )
+
+
+class LowStockOut(BaseModel):
+    count: int
+    rows: list[LowStockRowOut]
+
+    @classmethod
+    def of(cls, low: LowStock[StockRow]) -> LowStockOut:
+        return cls(count=low.count, rows=[LowStockRowOut.of(row) for row in low.rows])
+
+
+class BestSellerOut(BaseModel):
+    product_id: int
+    name: str
+    sales: MoneyOut
+
+    @classmethod
+    def of(cls, seller: BestSeller) -> BestSellerOut:
+        return cls(product_id=seller.variety_id, name=seller.name, sales=Decimal(seller.sales))
+
+
+class OwedDebtorOut(BaseModel):
+    """One of the oldest debtors on the panel: the only schema that carries a Customer's
+    stored `phone` (`null` when it has none)."""
+
+    customer_id: int
+    name: str
+    balance: MoneyOut
+    owing_since: date
+    age_days: int
+    age_level: AgeLevel
+    phone: str | None
+
+    @classmethod
+    def of(cls, row: OwedRow) -> OwedDebtorOut:
+        return cls(
+            customer_id=row.customer_id,
+            name=row.name,
+            balance=Decimal(row.balance),
+            owing_since=row.owing_since,
+            age_days=row.age_days,
+            age_level=row.age_level,
+            phone=row.phone,
+        )
+
+
+class OwedOut(BaseModel):
+    """What the debts block already reports (`total_owed`, `sales_owing_count`), the
+    number of Customers owing and the oldest few of them, never `null`."""
+
+    total_owed: MoneyOut
+    debtor_count: int
+    sales_owing_count: int
+    debtors: list[OwedDebtorOut]
+
+    @classmethod
+    def of(cls, summary: OwedSummary) -> OwedOut:
+        return cls(
+            total_owed=Decimal(summary.total_owed),
+            debtor_count=summary.debtor_count,
+            sales_owing_count=summary.sales_owing_count,
+            debtors=[OwedDebtorOut.of(row) for row in summary.debtors],
+        )
+
+
+class TodayOut(BaseModel):
+    """Today's Sales and the so-far comparison against the same weekday last week.
+    `change_percent` is `null` when last week's so-far is 0, never 0 or infinite.
+    `hourly_today` ends at the current hour and can end below `sales` (a Sale recorded
+    on another day than its date counts at hour 23); `hourly_last_week` runs 0..23."""
+
+    sales: MoneyOut
+    sales_count: int
+    so_far: MoneyOut
+    last_week_so_far: MoneyOut
+    last_week_day: date
+    change_percent: int | None
+    hourly_today: list[HourlyPointOut]
+    hourly_last_week: list[HourlyPointOut]
+    last_7_days: list[DaySalesOut]
+    money_in: MoneyInOut
+    low_stock: LowStockOut
+    best_sellers: list[BestSellerOut]
+    month_profit: AmountWithPendingOut
+    owed: OwedOut
+
+    @classmethod
+    def of(cls, figures: TodayFigures) -> TodayOut:
+        return cls(
+            sales=Decimal(figures.sales),
+            sales_count=figures.sales_count,
+            so_far=Decimal(figures.so_far),
+            last_week_so_far=Decimal(figures.last_week_so_far),
+            last_week_day=figures.last_week_day,
+            change_percent=figures.change_percent,
+            hourly_today=hourly_points(figures.hourly_today),
+            hourly_last_week=hourly_points(figures.hourly_last_week),
+            last_7_days=[
+                DaySalesOut(day=item.day, sales=Decimal(item.sales)) for item in figures.last_7_days
+            ],
+            money_in=MoneyInOut.of(figures.money_in),
+            low_stock=LowStockOut.of(figures.low_stock),
+            best_sellers=[BestSellerOut.of(seller) for seller in figures.best_sellers],
+            month_profit=AmountWithPendingOut.of(figures.month_profit),
+            owed=OwedOut.of(figures.owed),
+        )
+
+
 class PanelOut(BaseModel):
     periods: PeriodsOut
+    today: TodayOut
     debts: DebtsOut
     stock: list[PanelProductOut]
 
@@ -186,6 +378,7 @@ class PanelOut(BaseModel):
                 week=PeriodOut.of(panel.week),
                 month=PeriodOut.of(panel.month),
             ),
+            today=TodayOut.of(panel.today_block),
             debts=DebtsOut.of(panel.debts),
             stock=[PanelProductOut.of_row(row) for row in panel.stock],
         )
@@ -204,14 +397,6 @@ class MarginOut(BaseModel):
 
 class CostOut(BaseModel):
     costed: MoneyOut
-    pending_quantity: QuantityOut
-
-
-class AmountWithPendingOut(BaseModel):
-    """A money figure (profit) together with the pending grams behind it, for one
-    period."""
-
-    amount: MoneyOut
     pending_quantity: QuantityOut
 
 
@@ -310,6 +495,7 @@ class ExpenseCategoryTotalOut(BaseModel):
     category_id: int
     name: str
     total: MoneyOut
+    share: int | None
 
 
 class ExpenseBreakdownOut(BaseModel):

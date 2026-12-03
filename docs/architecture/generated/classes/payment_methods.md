@@ -8,6 +8,8 @@
 classDiagram
   class adapters {
   }
+  class any_usage {
+  }
   class application {
   }
   class babel_defaults {
@@ -28,6 +30,8 @@ classDiagram
   }
   class ports {
   }
+  class results_methods {
+  }
   class router {
   }
   class schemas {
@@ -36,6 +40,7 @@ classDiagram
   }
   class tables {
   }
+  any_usage --> ports
   babel_defaults --> method
   import_port --> method
   import_port --> sql_payment_methods
@@ -48,6 +53,7 @@ classDiagram
   opening --> ports
   opening --> sql_payment_methods
   ports --> method
+  results_methods --> tables
   router --> application
   router --> errors
   router --> method
@@ -141,6 +147,9 @@ classDiagram
 
 ```mermaid
 classDiagram
+  class AnyUsage {
+    in_use_among(method_ids: Sequence~int~) frozenset~int~
+  }
   class BabelMethodDefaults {
     for_language(language: Language) tuple~PaymentMethodName, ...~
   }
@@ -197,6 +206,9 @@ classDiagram
     restore(method_id: int) None
     save_details(method: PaymentMethod) PaymentMethod
     swap_positions(first: PaymentMethod, second: PaymentMethod) None
+  }
+  class SqlResultsPaymentMethods {
+    all() Sequence~PaymentMethodRecord~
   }
   Holding --> Holder : holder
 ```

@@ -6,6 +6,7 @@ A diagram shows only its own package: classes of other packages, and the edges t
 
 - [app-root.md](app-root.md)
 - [classes/accounts.md](classes/accounts.md)
+- [classes/business_logo.md](classes/business_logo.md)
 - [classes/business_removal.md](classes/business_removal.md)
 - [classes/catalog.md](classes/catalog.md)
 - [classes/customer_types.md](classes/customer_types.md)
@@ -20,6 +21,7 @@ A diagram shows only its own package: classes of other packages, and the edges t
 - [classes/products.md](classes/products.md)
 - [classes/results.md](classes/results.md)
 - [classes/sales.md](classes/sales.md)
+- [classes/search.md](classes/search.md)
 - [classes/shared.md](classes/shared.md)
 - [classes/spreadsheet_import.md](classes/spreadsheet_import.md)
 - [classes/stock.md](classes/stock.md)
