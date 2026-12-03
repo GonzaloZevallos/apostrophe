@@ -21,7 +21,7 @@ would.
 
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1275,6 +1275,55 @@ def test_the_panel_money_in_shows_no_payment_method_of_another_business(
     assert MARKER not in other.text
 
 
+def test_a_business_last_7_days_never_sees_another_business_first_record(
+    business_a: TestClient, business_b: TestClient, clock: MovableClock
+) -> None:
+    """A's only record is today's; B's oldest is a Stock entry 3 days ago. A's series
+    stays `null` (B's older record must not make it non-null), and B's null days start
+    at B's own First record, not at A's."""
+    today = clock().date()
+
+    def stock_a_variety(client: TestClient, stocked_on: date, name: str) -> int:
+        variety = client.post("/api/products", json={"name": name}).json()
+        priced = client.post(
+            f"/api/products/{variety['id']}/prices",
+            json={"effective_from": "2020-01-01", "list_price": 1_000},
+        )
+        assert priced.status_code == 201, priced.text
+        entry = client.post(
+            "/stock/entries",
+            json={
+                "product_id": variety["id"],
+                "origin": "opening_stock",
+                "quantity": "10",
+                "date": stocked_on.isoformat(),
+            },
+        )
+        assert entry.status_code == 201, entry.text
+        return int(variety["id"])
+
+    a_variety = stock_a_variety(business_a, today, f"{MARKER} series variety")
+    sold = business_a.post(
+        "/sales",
+        json={
+            "date": today.isoformat(),
+            "payment": {"kind": "paid", "payment_method_id": 1},
+            "lines": [{"product_id": a_variety, "quantity": "1"}],
+        },
+    )
+    assert sold.status_code == 201, sold.text
+    stock_a_variety(business_b, today - timedelta(days=3), "B series variety")
+
+    a_series = business_a.get("/panel").json()["today"]["last_7_days"]
+    b_series = business_b.get("/panel").json()["today"]["last_7_days"]
+
+    assert a_series is None
+    assert b_series == [
+        {"day": (today - timedelta(days=n)).isoformat(), "sales": None if n > 3 else 0}
+        for n in range(6, -1, -1)
+    ]
+
+
 def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
     business_a: TestClient, business_b: TestClient, clock: MovableClock
 ) -> None:
@@ -1401,6 +1450,7 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
         "teaser": [],
     }
     assert b_panel["stock"] == []
+    assert b_panel["today"]["last_7_days"] is None
     assert b_panel["today"]["owed"] == {
         "total_owed": 0,
         "debtor_count": 0,
