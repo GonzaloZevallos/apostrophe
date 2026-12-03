@@ -4786,6 +4786,20 @@
             "title": "Number",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "payment": {
             "enum": [
               "paid",
@@ -4875,6 +4889,7 @@
           "still_owing",
           "payment_state",
           "still_owed",
+          "paid",
           "bill"
         ],
         "title": "SaleDetailOut",
@@ -5142,6 +5157,20 @@
             "title": "Number",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "payment": {
             "enum": [
               "paid",
@@ -5225,7 +5254,8 @@
           "lines",
           "still_owing",
           "payment_state",
-          "still_owed"
+          "still_owed",
+          "paid"
         ],
         "title": "SaleOut",
         "type": "object"

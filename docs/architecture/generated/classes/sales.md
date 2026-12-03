@@ -232,6 +232,7 @@ classDiagram
     variety_id : int
   }
   class SalePayment {
+    paid : int #124; None
     state
     still_owed : int
     total : int
@@ -448,6 +449,7 @@ classDiagram
     lines : list~SaleLineDetailOut~
     note : str #124; None
     number : int
+    paid : MoneyOut #124; None
     payment : Literal
     payment_method : PaymentMethodLabelOut #124; None
     payment_state : PaymentState #124; None
@@ -507,6 +509,7 @@ classDiagram
     lines : list~SaleLineOut~
     note : str #124; None
     number : int
+    paid : MoneyOut #124; None
     payment : Literal
     payment_method : PaymentMethodLabelOut #124; None
     payment_state : PaymentState #124; None
