@@ -141,7 +141,7 @@ classDiagram
   }
   class DaySales {
     day : date
-    sales : int
+    sales : int #124; None
   }
   class DrawRow {
     costed : int #124; None
@@ -509,7 +509,7 @@ classDiagram
     change_percent : int #124; None
     hourly_last_week : tuple~int, ...~
     hourly_today : tuple~int, ...~
-    last_7_days : tuple~DaySales, ...~
+    last_7_days : tuple~DaySales, ...~ #124; None
     last_week_day : date
     last_week_so_far : int
     low_stock : LowStock~StockRow~
@@ -582,7 +582,7 @@ classDiagram
   }
   class DaySalesOut {
     day : date
-    sales
+    sales : MoneyOut #124; None
   }
   class DebtorOut {
     balance
@@ -747,7 +747,7 @@ classDiagram
     change_percent : int #124; None
     hourly_last_week : list~HourlyPointOut~
     hourly_today : list~HourlyPointOut~
-    last_7_days : list~DaySalesOut~
+    last_7_days : list~DaySalesOut~ #124; None
     last_week_day : date
     last_week_so_far
     low_stock
