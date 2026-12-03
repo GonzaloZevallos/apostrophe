@@ -121,6 +121,7 @@ class SaleOut(BaseModel):
     still_owing: bool
     payment_state: PaymentState | None
     still_owed: MoneyOut | None
+    paid: MoneyOut | None
 
     @classmethod
     def of(cls, view: SaleView, still_owing: bool, payment: SalePayment | None) -> "SaleOut":
@@ -140,6 +141,7 @@ class SaleOut(BaseModel):
             still_owing=still_owing,
             payment_state=_state_out(payment),
             still_owed=_owed_out(payment),
+            paid=_paid_out(payment),
         )
 
 
@@ -153,6 +155,12 @@ def _state_out(payment: SalePayment | None) -> PaymentState | None:
 
 def _owed_out(payment: SalePayment | None) -> Decimal | None:
     return None if payment is None else Decimal(payment.still_owed)
+
+
+def _paid_out(payment: SalePayment | None) -> Decimal | None:
+    if payment is None or payment.paid is None:
+        return None
+    return Decimal(payment.paid)
 
 
 def _method_out(sale: Sale) -> PaymentMethodLabelOut | None:
@@ -290,6 +298,7 @@ class SaleDetailOut(BaseModel):
     still_owing: bool
     payment_state: PaymentState | None
     still_owed: MoneyOut | None
+    paid: MoneyOut | None
     bill: SaleBillOut | None
 
     @classmethod
@@ -316,6 +325,7 @@ class SaleDetailOut(BaseModel):
             still_owing=detail.still_owing,
             payment_state=_state_out(detail.payment),
             still_owed=_owed_out(detail.payment),
+            paid=_paid_out(detail.payment),
             bill=None if detail.bill is None else SaleBillOut.of(detail.bill),
         )
 

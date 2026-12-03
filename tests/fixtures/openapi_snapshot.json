@@ -4840,6 +4840,20 @@
             ],
             "title": "Still Owed"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "still_owing": {
             "title": "Still Owing",
             "type": "boolean"
@@ -4875,6 +4889,7 @@
           "still_owing",
           "payment_state",
           "still_owed",
+          "paid",
           "bill"
         ],
         "title": "SaleDetailOut",
@@ -5196,6 +5211,20 @@
             ],
             "title": "Still Owed"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "still_owing": {
             "title": "Still Owing",
             "type": "boolean"
@@ -5225,7 +5254,8 @@
           "lines",
           "still_owing",
           "payment_state",
-          "still_owed"
+          "still_owed",
+          "paid"
         ],
         "title": "SaleOut",
         "type": "object"

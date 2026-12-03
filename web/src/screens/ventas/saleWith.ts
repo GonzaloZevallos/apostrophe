@@ -1,7 +1,7 @@
 /**
- * Test-only: a typed `Sale` whose `payment_state` and `still_owed` are set as a pair, the way the
+ * Test-only: a typed `Sale` whose `payment_state`, `still_owed` and `paid` are set together, the way the
  * API answers them (paid: 0, unpaid: the whole total, part_paid: a positive amount under the
- * total, unknown: both null). Imports types only; no test library.
+ * total, unknown: all null; `paid` is set only when part_paid). Imports types only; no test library.
  */
 
 import type { Sale } from '../../api/sales'
@@ -13,6 +13,12 @@ const STILL_OWED: Record<NonNullable<Sale['payment_state']>, number> = {
   paid: 0,
   unpaid: TOTAL,
   part_paid: PART_OWED,
+}
+// What the API answers for `paid`, written by hand: TOTAL 11000 less PART_OWED 4000.
+const PAID: Record<NonNullable<Sale['payment_state']>, number | null> = {
+  paid: null,
+  unpaid: null,
+  part_paid: 7000,
 }
 
 export function saleWith(state: Sale['payment_state'], overrides: Partial<Sale> = {}): Sale {
@@ -29,6 +35,7 @@ export function saleWith(state: Sale['payment_state'], overrides: Partial<Sale> 
     still_owing: state === 'unpaid' || state === 'part_paid',
     payment_state: state,
     still_owed: state === null ? null : STILL_OWED[state],
+    paid: state === null ? null : PAID[state],
     payment_method: state === 'paid' ? { id: 1, name: 'Cash', icon: 'banknote' } : null,
   }
   return { ...base, ...overrides }

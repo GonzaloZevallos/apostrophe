@@ -157,6 +157,25 @@ def test_a_sale_payment_that_contradicts_its_state_is_a_programming_error(
         SalePayment(state, owed, total)
 
 
+def test_paid_of_a_part_paid_sale_is_the_total_less_what_is_still_owed() -> None:
+    assert SalePayment(PaymentState.PART_PAID, 4_000, 10_000).paid == 6_000
+    assert SalePayment(PaymentState.PART_PAID, 1, 10_000).paid == 9_999
+
+
+@pytest.mark.parametrize("owed", [1, 4_000, 9_999])
+def test_paid_and_still_owed_add_up_to_the_total_when_part_paid(owed: int) -> None:
+    payment = SalePayment(PaymentState.PART_PAID, owed, 10_000)
+
+    assert payment.paid is not None
+    assert payment.paid + payment.still_owed == payment.total
+
+
+def test_paid_is_none_when_paid_and_when_unpaid() -> None:
+    assert SalePayment(PaymentState.PAID, 0, 10_000).paid is None
+    assert SalePayment(PaymentState.PAID, 0, 0).paid is None
+    assert SalePayment(PaymentState.UNPAID, 10_000, 10_000).paid is None
+
+
 def test_the_bill_payment_of_each_state() -> None:
     assert bill_payment_of(SalePayment(PaymentState.PAID, 0, 10_000)) == BillPayment("paid", None)
     assert bill_payment_of(SalePayment(PaymentState.UNPAID, 10_000, 10_000)) == BillPayment(
