@@ -58,7 +58,7 @@ export const ONBOARDING_TEXT = {
   addAVariety: 'Add a product',
   varietyNamed: (name: string | number) => `Product: ${name}`,
   saveTheVariety: 'Save the product',
-  publishItFromVarieties: 'Whenever you like, publish it from Products → Send catalog',
+  publishItFromVarieties: 'Whenever you like, publish it from Products → Publish catalog',
   forLaterIn: (later: string | number) => `For later — in ${later}`,
   doneWith: (detail: string | number) => `Done · ${detail}`,
   goOnToTheSetup: 'Go on to the setup',

@@ -8,6 +8,8 @@ Antes, quien vendía caía en un Home vacío y abría Products, la pantalla del 
 
 **Cuando** estoy por pegar el token de mi bot de Telegram, **quiero** saber qué va a hacer la app con él antes de guardarlo, **para** pegarlo sin miedo a que se vuelva a mostrar o se filtre. (Se define en pinned-catalog.md; lo sirve acá el paso 4, que comparte el formulario de Integrations y muestra "Saved encrypted and never shown again." bajo "Bot token" mientras el campo está abierto para tipear: sin token guardado, o después de Change.)
 
+**Cuando** acabo de probar mi bot de Telegram durante la configuración, **quiero** que me digan dónde voy a publicar mi Catalog, **para** terminar la configuración ahora y publicarlo más adelante desde Products → Publish catalog sin tener que buscarlo. (GH-1285 parte 1: el paso 4 nombra el botón Publish catalog que reemplazó al viejo link en #1213; es el único lugar del Onboarding que dice dónde vive **Publish**.)
+
 **Cuando** manejo mi negocio desde el celular entre pedidos o en medio de un chat con un cliente, varias veces al día, **quiero** la app organizada según lo que de verdad hago y cada cuánto, **para** volver con el cliente en vez de buscar entre menús. (El job de navegación, navigation.md: lo sirve acá el Onboarding como el único camino guiado de un Business nuevo, abierto al aceptar su Invitation; Home no muestra ningún aviso de primer uso.)
 
 **Cuando** abro Home en el celular para ver cómo viene el día, **quiero** ver solo lo que vendí, lo que me deben y mi Stock por Product, **para** llevar el negocio de un vistazo sin avisos de configuración en el medio. (Se define en results.md; lo sirve acá que el Onboarding no ponga ningún aviso en Home: se entra solo al aceptar la Invitation o abriendo `/onboarding`.)
@@ -42,6 +44,7 @@ Criterios de éxito:
 8. **Home queda limpio**: ningún estado del Onboarding (sin empezar, a mitad de camino, con todo hecho o pasado sin "Done", terminado) pone un aviso, insignia ni recordatorio en Home ni en ningún otro lado.
 9. **El paso 1 muestra solo lo que pide** (GH-1070): en el celular (320 px incluidos) y en la computadora, el bloque de título queda justo arriba de "Name", sin la marca, sin línea de moneda y sin hueco; a 320 px el orden es el mismo y nada queda fuera de la pantalla. No se pierde nada que quien vende necesite: los campos de precio conservan el símbolo del Business como prefijo, y el símbolo y los decimales se siguen cambiando en Settings → Business → Currency and decimals.
 10. **Saber qué pasa con el token antes de pegarlo** (GH-1070): mientras el campo "Bot token" está abierto para tipear (sin token guardado, o después de Change), el paso 4 muestra "Saved encrypted and never shown again." bajo él, atada al campo; con un token guardado y el campo cerrado, solo "Saved on … · not shown again" (pinned-catalog.md).
+11. **Saber dónde publicar** (GH-1285 parte 1): después de un Test it exitoso en el paso 4, quien vende lee exactamente "Whenever you like, publish it from Products → Publish catalog", en el celular primero y en la computadora, en claro y oscuro, y ese nombre es el de un botón que existe. "Send catalog" no aparece en ningún lado del producto, y la oración de nada para ofrecer de Products tiene una sola fuente, `products:publish.nothingToOffer`, con su texto en inglés sin cambios.
 
 ## Comportamiento
 
@@ -58,8 +61,8 @@ Criterios de éxito:
 ### Home y las demás pantallas mientras no terminó
 
 - **Home no muestra nada del Onboarding**: ni avance, ni paso que falta, ni "Start with your products". Un Business a mitad de camino ve el Panel normal con sus estados vacíos de siempre, sin texto de configuración (results.md).
-- **Sin reglas laterales propias**: el + de la barra, el "+ New sale" de la barra lateral y "Send catalog" se comportan mientras corre el Onboarding como para cualquier Business. Lo que falta lo dicen el propio "<product> has no price for that date" de New sale antes de guardar y el estado vacío propio de la pantalla del Catalog. Las reglas laterales del "+ New sale" de la barra lateral y de "Send catalog" para un Business que existía antes del Onboarding (navigation.md) no son del Onboarding.
-- **El Onboarding no arma nada en Home** y no lee ni escribe el estado de primer uso de `/first-run` más allá de su propio fin.
+- **Sin reglas laterales propias**: el + de la barra, el "+ New sale" de la barra lateral y el botón "Publish catalog" de Products se comportan mientras corre el Onboarding como para cualquier Business. Lo que falta lo dicen el propio "<product> has no price for that date" de New sale antes de guardar, la línea de nada para ofrecer de Publish catalog (`products:publish.nothingToOffer`) y el estado vacío propio de la pantalla del Catalog. Las reglas laterales del "+ New sale" de la barra lateral para un Business que existía antes del Onboarding (navigation.md) no son del Onboarding.
+- **El Onboarding no arma nada en Home** y no lee ni escribe el estado de primer uso de `/first-run` más allá de su propio fin. Products lee `/first-run` solo al tocar Publish catalog, y solo le importa `nothing_qualifies`, para mostrar la línea de nada para ofrecer.
 
 ### Entrada y cómo se vuelve
 
@@ -103,7 +106,7 @@ Criterios de éxito:
   - Con un Product alcanza para seguir.
   - El avance se queda en los pasos 1–2 mientras se agregan Products.
   - "Add another product" es la única forma en que el Onboarding agrega otro Product.
-- **El paso 4** termina en el bot guardado y dice: "Whenever you like, publish it from Products → Send catalog". **Publish** y el estado del fijado quedan en la pantalla del Catalog.
+- **El paso 4** termina en el bot guardado y, después de un Test it exitoso o al volver a un paso 4 ya hecho, dice: "Whenever you like, publish it from Products → Publish catalog" (`ONBOARDING_TEXT.publishItFromVarieties`, que `BotStep.tsx` lee como `PUBLISH_LINE`). El Onboarding nunca publica: **Publish** queda en el botón Publish catalog de Products y en la pantalla del Catalog, y el estado del fijado en la pantalla del Catalog.
 - **El paso 5** dice "Send the link to your partner" y nunca espera a que el socio se sume.
 - **Un paso salteado** dice dónde se puede hacer más adelante: Settings → Integrations, Users, Catalog message o Expense categories. Saltear el paso 3 o el 6 conserva los valores por defecto.
 
@@ -132,6 +135,11 @@ Criterios de éxito:
 
 - Es el mismo formulario que Settings → Integrations (`IntegrationsForm`), con sus reglas, motivos y líneas de ayuda (pinned-catalog.md).
 - **La línea de ayuda del token** (GH-1070): mientras el campo "Bot token" está abierto para tipear (sin token guardado, o después de tocar Change sobre uno guardado), bajo él se ve "Saved encrypted and never shown again.", como línea de ayuda del campo (`campo__ayuda`, atada con `aria-describedby`). Con un token guardado y el campo cerrado la reemplaza "Saved on … · not shown again". Cuando Test it se rechaza, la línea queda y el motivo se ve debajo, con su redacción y su lugar de siempre; el campo queda atado a los dos textos.
+- **La línea de dónde publicar** (GH-1285 parte 1): después de un Test it exitoso, y también al volver a un paso 4 ya hecho (`done || tested`), se ve "Whenever you like, publish it from Products → Publish catalog". Antes de un Test it exitoso, con un Test it rechazado o con el paso salteado no se ve.
+  - Es el único lugar del Onboarding que dice dónde vive Publish, y nombra el botón que #1213 puso en lugar del viejo link: su nombre es el mismo texto que la etiqueta del botón (`products:publish.button`).
+  - Es solo informativa, en el mismo pie de texto atenuado de siempre (`<p className="pie">`): no es un control ni un Tappable notice, no lleva Attention icon y nunca hace falta seguirla para terminar el paso. En un celular angosto puede ocupar dos líneas, pero nunca se achica ni se recorta.
+  - En el celular, Publish catalog está en el segmento Catalog de Products, así que seguir la línea más tarde lleva hasta 3 toques (Products, Catalog, Publish catalog).
+  - `OnboardingBot.dc.html` todavía muestra el texto viejo en español; el dueño aceptó la diferencia (GH-1285, Drawing 1: accept, 2026-12-03) y el dibujo queda registrado como desactualizado, para que diseño lo corrija en su propio trabajo.
 - **"Enter the token first"**, el motivo del "Find my chat" desactivado, no está en `OnboardingBot.dc.html`; queda como está hasta que el dueño decida.
 
 ### Hecho y pasado
@@ -192,7 +200,7 @@ Criterios de éxito:
   - captura la sección nombrada entera;
   - los dos tests del registro se declaran como costuras;
   - se conserva cada guard de esos tests.
-- **Cada diferencia se lista** en el PR como buscada, como un defecto conocido del diseño (como la etiqueta "Origin" del dibujo en el paso 2), como una diferencia aceptada por el dueño (como el "‹ Back" del dibujo en el paso 1) o como un defecto.
+- **Cada diferencia se lista** en el PR como buscada, como un defecto conocido del diseño (como la etiqueta "Origin" del dibujo en el paso 2), como una diferencia aceptada por el dueño (como el "‹ Back" del dibujo en el paso 1, o el texto viejo de dónde publicar en `OnboardingBot.dc.html`, "drawing out of date") o como un defecto.
   - Una diferencia que el cambio introdujo respecto de la base de la tarea es una regresión, y se corrige en la misma tarea, salvo que sea la intención decidida del propio cambio.
   - Una diferencia ya presente en la base de la tarea se carga como un issue de seguimiento nuevo, que el PR enlaza, y no se corrige ahí.
   - No queda ninguna diferencia sin explicar.
@@ -209,6 +217,7 @@ Criterios de éxito:
 - Nada sobre él va a los logs, la consola ni el almacenamiento del navegador (ADR-0005, ADR-0026). No se guarda ni se registra nada sobre el tiempo que llevó ni sobre dónde se fue quien vende.
 - No hay ninguna ruta, campo ni estado para una palabra de lo que vende el Business.
 - Quitar un elemento que la suite e2e usa como referencia migra en la misma tarea cada uso e2e de él, y el elemento nunca vuelve, visible ni oculto, para satisfacer un localizador (D-69509906).
+- Los archivos generados (`en.baseline.json`, en-XA, los tipos generados) salen de sus scripts y nunca se editan a mano; un texto más largo que rechaza `copyLimits.test.ts` se reescribe solo con el dueño, nunca subiendo un límite.
 
 ## Métricas
 
@@ -239,6 +248,13 @@ No hay telemetría.
   - el símbolo del Business antes del List price, el Bulk price y el VIP price y nunca antes del Bulk minimum, y ningún campo ni chip de fecha.
 - **El paso 1 muestra solo lo que pide (criterio 9)**: tests del front (`OnboardingStep.test.tsx`) muestran que ningún paso dibuja el lockup de la marca ni una línea de moneda, y que el paso 1 tiene solo "Close" en su cabecera; los estados del recorrido de `web/src/mobile-standard/statesRecords.ts` y cada uso e2e de los elementos quitados se migran en la misma tarea; `ONBOARDING_TEXT.currencyLine` y su entrada de `en.baseline.json` ya no existen. El Mobile check pasa sin ampliar ninguna lista de infractores, tolerancia ni control. Las capturas de `OnboardingVariedad` y `OnboardingVariedadCompu`, claro y oscuro, muestran el bloque de título justo arriba de "Name", también a 320 px.
 - **El token, antes de pegarlo (criterio 10)**: tests del front del formulario compartido muestran "Saved encrypted and never shown again." bajo "Bot token" y atada con `aria-describedby` sin token guardado y después de tocar Change, solo "Saved on … · not shown again" con un token guardado y el campo cerrado, y la línea en su lugar con el motivo debajo cuando Test it se rechaza; un test del paso 4 muestra la línea sin token guardado. Capturas de `OnboardingBot` y `OnboardingBotCompu`, claro y oscuro.
+- **Saber dónde publicar (criterio 11)**, leído del PR y de los tests:
+  - un test de pantalla del Onboarding (`Steps.test.tsx`) muestra, a través de lo que ve quien vende, el texto literal "Whenever you like, publish it from Products → Publish catalog" en el paso 4 después de un Test it exitoso y al volver a un paso 4 ya hecho, que no se ve antes de Test it, y que la línea contiene el texto de la etiqueta `products:publish.button`;
+  - un test de Products (`Variedades.test.tsx`) muestra que `/first-run` no se lee al abrir la pantalla y se lee exactamente una vez al tocar Publish catalog;
+  - una búsqueda sin distinguir mayúsculas de "send catalog" y "mandarCatalogo" sobre `web/src` y `web/e2e` da 0 resultados, registrada en el PR;
+  - `VARIETIES_TEXT.mandarCatalogo` y `CATALOG_DISABLED_REASON` (con su entrada de `LIMITED_COPY`) ya no existen; la oración de nada para ofrecer sale solo de `products:publish.nothingToOffer`, con su texto en inglés sin cambios, y el control de límites de texto cubre `products:publish.nothingToOffer`, `products:publish.notReady.noBot` y `products:publish.notReady.noChannel` como textos de ayuda, registrados en `web/src/copy/productsPublish.ts`;
+  - copyLimits y baseline en verde, con los archivos generados salidos de sus scripts; web, vitest, e2e y docs en verde sin ampliar ninguna lista de infractores, tolerancia ni control;
+  - capturas de antes y después de `OnboardingBot` y `OnboardingBotCompu`, claro y oscuro, con "drawing out of date" frente a `OnboardingBot.dc.html`. Esas filas no llegan al estado posterior a Test it, así que la línea queda "not compared" y su evidencia es el test de pantalla.
 - **El chip del paso 2**: tests del front (`web/src/screens/StockEntryForm.test.tsx`) muestran:
   - ninguna etiqueta "Origin" sobre el chip fijo "Initial stock" del paso 2. La aserción de que estaba presente pasa a ausente en el mismo diff que este doc, y el PR la lista (icon-and-text-rule.md criterio 5);
   - la elección de origen del formulario completo de Stock entry sin cambios, con cada aserción sobre ella sin editar.
@@ -250,7 +266,7 @@ No hay telemetría.
   - el Business de un User que se sumó y un Business preexistente nunca lo ven;
   - los pasos pasados recordados nunca hacen que la Spreadsheet import rechace.
 - **Home limpio (criterio 8)**, tests del front en celular y computadora: Home no muestra ningún aviso del Onboarding ni "Start with your products" para un Business sin empezar, a mitad de camino, con todo hecho o pasado sin "Done", ni terminado; ninguna pantalla fuera del Onboarding enlaza a `/onboarding`; nada bajo `web/src`, `web/e2e` ni `tests` nombra `OnboardingNotice`.
-- **Marco**: el + de la barra, el "+ New sale" de la barra lateral y "Send catalog" se comportan como para cualquier Business mientras corre; el Onboarding no tiene barra ni +; New sale abierta desde "Done" vuelve a Home.
+- **Marco**: el + de la barra, el "+ New sale" de la barra lateral y el botón "Publish catalog" de Products se comportan como para cualquier Business mientras corre; el Onboarding no tiene barra ni +; New sale abierta desde "Done" vuelve a Home.
 - **Ninguna palabra que elegir (criterio 7)**: tests del front muestran que ningún paso ni "Done" muestra "What you sell", ningún campo de Unit ni la palabra "variety"; el barrido de palabras de varieties.md cubre los textos del Onboarding.
 - **Aislamiento**: las rutas están en el barrido de aislamiento y en el test de rutas protegidas; la Business removal deja 0 filas del estado y conteo exportado = conteo borrado.
 - **Diseño (criterio 5)**: cada pantalla en `screens.json`, `compare.sh` antes y después, y una pasada a ojo en celular y computadora en los dos temas; el marco del paso y el paso 1 coinciden con `OnboardingVariedad` (el paso del Product) y `OnboardingCategorias` (el paso de las Expense categories), salvo el "‹ Back" del paso 1, que el dueño aceptó dejar afuera. El paso de precio del paso 1 está registrado en `screens.json` y capturado antes y después de que le llegue el símbolo (varieties.md).
@@ -274,9 +290,11 @@ No hay telemetría.
 - Preguntar la Unit en el Onboarding: se elige por Product al crearlo (#390).
 - Hacerlo de nuevo, o cualquier entrada que vuelva a apuntar a él una vez que terminó.
 - Cualquier aviso, insignia, recordatorio o link hacia el Onboarding en Home, Settings, More o cualquier otra pantalla; un mensaje a los Users existentes de que el aviso de Home se fue.
+- Un aviso a quienes ya terminaron el Onboarding sobre el cambio de la línea de dónde publicar.
 - "Finish for now" como segunda salida.
 - Ofrecerlo a Businesses importados, de un User que se sumó o preexistentes.
-- Las reglas laterales del "+ New sale" de la barra lateral y de "Send catalog" para Businesses preexistentes (navigation.md).
+- Las reglas laterales del "+ New sale" de la barra lateral para Businesses preexistentes (navigation.md).
+- Cambiar el comportamiento de Publish catalog, `FIRST_RUN_READERS` o el texto en inglés de la oración de nada para ofrecer.
 - Quitar `/onboarding-progress` o `/first-run` del backend: decisión aparte.
 - Terminar el Onboarding desde afuera, sin llegar a "Done".
 - Publicar el Catalog desde el Onboarding.
@@ -287,7 +305,7 @@ No hay telemetría.
 - Cambiar la redacción o el lugar de los motivos de Test it, o "Enter the token first" (pendiente del dueño).
 - Los pasos todavía no construidos de `Onboarding.dc.html` (#418, #329).
 - Una etiqueta "Origin" sobre el chip del paso 2; cualquier cambio en la elección de origen del formulario completo de Stock entry o en su etiqueta.
-- Corregir `Onboarding*.dc.html` como parte de la revisión de un cambio: diseño corrige sus propios dibujos.
+- Corregir `Onboarding*.dc.html` como parte de la revisión de un cambio: diseño corrige sus propios dibujos (incluido el texto viejo de dónde publicar en `OnboardingBot.dc.html`).
 - Corregir, en el cambio en revisión, una diferencia de diseño ya presente en su base de tarea: va a un seguimiento.
 - Hacer de la comparación de diseño un paso del Gate, o cualquier control automático de una captura.
 - Seguimiento de uso, un dashboard o un script del Operator para sus métricas.
