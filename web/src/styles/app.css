@@ -4828,7 +4828,7 @@ a.ajustes-tema__opcion {
 
 .variedades__acciones .boton {
   text-decoration: none;
-  /* Publish catalog is a button here (the Send catalog link it replaced was an <a>): the phone
+  /* Publish catalog is a button here (the old link it replaced was an <a>): the phone
    * standard wants a tap on a button to be a tap, with no double-tap zoom. */
   touch-action: manipulation;
 }

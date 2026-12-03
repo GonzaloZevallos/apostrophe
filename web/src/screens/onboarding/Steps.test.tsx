@@ -13,9 +13,9 @@ import { createMemoryRouter, Outlet, RouterProvider, type RouteObject } from 're
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
+import { testT } from '../../i18n/testing'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
-import { PUBLISH_LINE } from './BotStep'
 import { SETTINGS_TEXT } from '../../copy/settings'
 import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
@@ -130,6 +130,8 @@ const spies = logs.map((name) => vi.spyOn(console, name).mockImplementation(() =
 beforeEach(() => {
   spies.forEach((spy) => spy.mockClear())
 })
+
+const PUBLISH_LINE_TEXT = 'Whenever you like, publish it from Products → Publish catalog'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -424,15 +426,16 @@ test('step 4 says where to publish only after a successful Probarlo, not before 
   renderAt(ONBOARDING_BOT)
 
   await user.type(await screen.findByLabelText('Bot token'), '123:abc')
-  expect(screen.queryByText(PUBLISH_LINE)).not.toBeInTheDocument()
+  expect(screen.queryByText(PUBLISH_LINE_TEXT)).not.toBeInTheDocument()
   await user.type(screen.getByLabelText('Your chat'), '555')
   await user.click(screen.getByRole('button', { name: 'Test it' }))
   expect(await screen.findByRole('alert')).toBeInTheDocument()
-  expect(screen.queryByText(PUBLISH_LINE)).not.toBeInTheDocument()
+  expect(screen.queryByText(PUBLISH_LINE_TEXT)).not.toBeInTheDocument()
 
   refuse = false
   await user.click(screen.getByRole('button', { name: 'Test it' }))
-  expect(await screen.findByText(PUBLISH_LINE)).toBeInTheDocument()
+  expect(await screen.findByText(PUBLISH_LINE_TEXT)).toBeInTheDocument()
+  expect(screen.getByText(PUBLISH_LINE_TEXT).textContent).toContain(testT('products:publish.button'))
 })
 
 test('step 4 shows the publish line at once on a step already done, a bot saved earlier', async () => {
@@ -441,7 +444,8 @@ test('step 4 shows the publish line at once on a step already done, a bot saved 
   })
   renderAt(ONBOARDING_BOT)
 
-  expect(await screen.findByText(PUBLISH_LINE)).toBeInTheDocument()
+  expect(await screen.findByText(PUBLISH_LINE_TEXT)).toBeInTheDocument()
+  expect(screen.getByText(PUBLISH_LINE_TEXT).textContent).toContain(testT('products:publish.button'))
   expect(screen.getByText(CHECKLIST_DONE)).toBeInTheDocument()
 })
 
