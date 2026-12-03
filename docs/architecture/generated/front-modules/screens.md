@@ -29,6 +29,7 @@ subgraph src["src"]
       src_screens_clientes_CobroRoute_tsx["CobroRoute.tsx"]
       src_screens_clientes_Cobro_tsx["Cobro.tsx"]
       src_screens_clientes_CustomerCardBehind_tsx["CustomerCardBehind.tsx"]
+      src_screens_clientes_CustomerCardTopRow_tsx["CustomerCardTopRow.tsx"]
       src_screens_clientes_CustomerFields_tsx["CustomerFields.tsx"]
       src_screens_clientes_CustomerSearch_ts["CustomerSearch.ts"]
       src_screens_clientes_CustomerSegments_tsx["CustomerSegments.tsx"]
@@ -260,6 +261,7 @@ src_screens_analisis_CostLines_tsx-->src_screens_analisis_AmountRow_tsx
 src_screens_catalogCopy_ts-->src_screens_telegramPreview_ts
 src_screens_clientes_AccountRowLine_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_AccountRowLine_tsx
+src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerTypeLine_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_ClienteForm_tsx-->src_screens_clientes_CustomerFields_tsx
@@ -284,6 +286,7 @@ src_screens_clientes_CobroRoute_tsx-->src_screens_clientes_CobroFrame_tsx
 src_screens_clientes_CobroRoute_tsx-->src_screens_clientes_Cobro_tsx
 src_screens_clientes_Cobro_tsx-->src_screens_clientes_ClienteForm_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_AccountRowLine_tsx
+src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerTypeLine_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_CustomerFields_tsx-->src_screens_clientes_usePhoneCountryField_ts
