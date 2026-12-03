@@ -13,14 +13,13 @@ import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import {
   EXPENSE_CATEGORIES,
-  EXPENSES,
   HOME,
   SCREENS,
   SETTINGS,
   SETTINGS_BUSINESS,
   SETTINGS_CUSTOMER_TYPES,
   SETTINGS_PAYMENT_METHODS_ARCHIVED,
-  SETTINGS_PRICES,
+  SETTINGS_PAYMENTS,
   type Viewport,
 } from '../../routes'
 import { flipViewport, stubViewport } from '../../test-viewport'
@@ -150,26 +149,15 @@ test('Customer types with its toggle off renders its page and marks nothing', as
   expect(marked()).toHaveLength(0)
 })
 
-test('Prices → Customer types keeps Close, and Close returns to Prices, marked', async () => {
-  await open(SETTINGS)
-  await userEvent.click(await screen.findByRole('link', { name: nameOf(PRICES_ROW) }))
-  await userEvent.click(await waitFor(() => within(screen.getByRole('main')).getByRole('link', { name: /Customer types/ })))
-
-  await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_CUSTOMER_TYPES))
-  await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
-
-  await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_PRICES))
-  await waitFor(() => expect(marked().map((link) => link.textContent)).toEqual([nameOf(PRICES_ROW)]))
-})
-
-test('Expenses → Expense categories keeps Close, and Close returns to Expenses', async () => {
-  await open(EXPENSES)
-  await userEvent.click(await screen.findByRole('link', { name: /categories/i }))
+test('Payments and expenses, opened by address → Expense categories keeps Close, and Close returns to it', async () => {
+  await open(SETTINGS_PAYMENTS)
+  const group = await screen.findByRole('navigation', { name: 'Payments and expenses' })
+  await userEvent.click(await within(group).findByRole('link', { name: /^Expense categories/ }))
 
   await waitFor(() => expect(router.state.location.pathname).toBe(EXPENSE_CATEGORIES))
   await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
 
-  await waitFor(() => expect(router.state.location.pathname).toBe(EXPENSES))
+  await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_PAYMENTS))
 })
 
 test('a dirty page asks before another row is opened', async () => {

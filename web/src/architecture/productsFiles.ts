@@ -20,11 +20,16 @@ export const PRODUCTS_FILES = [
   'src/screens/varieties/ProductsBody.tsx',
   'src/screens/varieties/ProductsComputer.tsx',
   'src/screens/varieties/ProductsPhone.tsx',
+  'src/screens/varieties/ProductsPhoneBodies.tsx',
+  'src/screens/varieties/productsSegment.ts',
+  'src/screens/varieties/showsData.ts',
   'src/screens/varieties/VarietyRows.tsx',
   'src/screens/varieties/SendCatalog.tsx',
   'src/screens/varieties/StockActions.tsx',
   'src/screens/varieties/ProductsSummary.tsx',
   'src/screens/varieties/ProductsEmpty.tsx',
+  'src/screens/varieties/PublishCatalog.tsx',
+  'src/screens/varieties/catalogRow.ts',
 ]
 
 const TYPE_ONLY = /^import\s+type\b/

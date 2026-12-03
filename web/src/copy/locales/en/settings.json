@@ -72,5 +72,13 @@
       "description": "Change your password or sign out"
     }
   },
-  "panePrompt": "Choose a setting"
+  "panePrompt": "Choose a setting",
+  "logo": {
+    "label": "Logo",
+    "add": "Add",
+    "replace": "Change",
+    "remove": "Remove",
+    "imageName": "Logo of {{business}}",
+    "saveFailed": "Couldn't save the logo. Try again."
+  }
 }

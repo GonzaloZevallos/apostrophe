@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
+import registryJson from '../../../scripts/design/screens.json' with { type: 'json' }
 import { HOME } from '../routes.ts'
 import { STATES } from './allStates.ts'
+import type { ReadStub } from './states.ts'
 import {
   parseFacts,
   parseRegistry,
@@ -225,6 +227,31 @@ describe('parseRouteRegistry', () => {
   })
 })
 
+/** A read as the row writes it, and as the state's own is compared with it: the regex source and the integer status. */
+interface ForcedRead {
+  source: string
+  status: number
+}
+
+/** The state's reads in the row's format; a read that carries more than `path` and `status` is one the row cannot express. */
+function forcedReadsOfState(screen: string, reads: readonly ReadStub[] = []): ForcedRead[] {
+  return reads.map((read) => {
+    if (read.body !== undefined || read.query !== undefined || read.offline !== undefined) {
+      throw new Error(`${screen}: a state read with body, query or offline cannot be a row's reads`)
+    }
+    return { source: read.path.source, status: read.status }
+  })
+}
+
+/** The row's own `reads` (missing counts as none), straight from the JSON: `parseRegistry` does not keep them. */
+function forcedReadsOfRow(screen: string): ForcedRead[] {
+  const raw = (registryJson.screens as ReadonlyArray<{ screen: string; reads?: ReadonlyArray<{ path: string; status: number }> }>).find(
+    (candidate) => candidate.screen === screen,
+  )
+  if (raw === undefined) throw new Error(`${screen}: not in screens.json`)
+  return (raw.reads ?? []).map((read) => ({ source: new RegExp(read.path).source, status: read.status }))
+}
+
 describe('walked_as: a row whose screen a walked state proves', () => {
   const row = (extra: Record<string, unknown> = {}) => entry({ screen: 'Proved', walked_as: 'State/one', ...extra })
 
@@ -252,11 +279,17 @@ describe('walked_as: a row whose screen a walked state proves', () => {
     const proved = REGISTRY.filter((screen) => screen.walkedAs !== null)
     expect(proved.map((screen) => screen.screen)).toEqual([
       'VentaEnCurso',
+      'ClientesTeDeben',
+      'ClientesTodos',
       'ClientesBusquedaResultado',
       'ClientesBusquedaSinResultado',
       'ClientesBusquedaLimpiada',
       'ClientesAvisoDeudores',
+      'ClientesTeDebenOscuro',
+      'ClientesTodosOscuro',
       'VentaVuelve',
+      'ProductosStock',
+      'ProductosStockOscuro',
     ])
     for (const screen of proved) {
       const state = STATES.find((candidate) => candidate.screen === screen.walkedAs)
@@ -271,7 +304,22 @@ describe('walked_as: a row whose screen a walked state proves', () => {
       const own = trailing !== undefined && 'scroll_top' in trailing ? screen.steps.slice(0, -1) : screen.steps
       expect(own, screen.screen).toEqual([...state.steps, { wait: state.visible }])
       expect(screen.route, screen.screen).toBe(state.route)
+      // The state owns the forced reads; the row's copy is equal to it, never a second source.
+      expect(forcedReadsOfRow(screen.screen), screen.screen).toEqual(forcedReadsOfState(state.screen, state.reads))
     }
+  })
+
+  test('a state read the row format cannot express is refused, saying which state', () => {
+    const message = 'State/one: a state read with body, query or offline cannot be a row\'s reads'
+    expect(() => forcedReadsOfState('State/one', [{ path: /^\/a$/, status: 500, body: [] }])).toThrow(message)
+    expect(() => forcedReadsOfState('State/one', [{ path: /^\/a$/, status: 500, query: /x/ }])).toThrow(message)
+    expect(() => forcedReadsOfState('State/one', [{ path: /^\/a$/, status: 500, offline: true }])).toThrow(message)
+    expect(forcedReadsOfState('State/one', [{ path: /^\/a$/, status: 500 }])).toEqual([{ source: '^\\/a$', status: 500 }])
+  })
+
+  test('a row whose reads differ from its state is caught', () => {
+    expect(forcedReadsOfRow('ClientesBusquedaResultado')).toEqual([])
+    expect(forcedReadsOfRow('ClientesAvisoDeudores')).not.toEqual(forcedReadsOfState('customer/search-answered'))
   })
 })
 
