@@ -100,8 +100,6 @@ classDiagram
   }
   class babel_defaults {
   }
-  class draw_costs {
-  }
   class draw_rows {
   }
   class import_port {
@@ -140,10 +138,6 @@ classDiagram
   }
   class variety_catalog {
   }
-  draw_costs --> draw_rows
-  draw_costs --> sql_draws
-  draw_costs --> sql_stock_entries
-  draw_costs --> sql_stock_withdrawals
   import_port --> sql_stock_entries
   import_port --> sql_thresholds
   import_port --> tables
@@ -530,9 +524,6 @@ classDiagram
     id : int
     name : str
     of(reason: WithdrawalReasonEntity) 'ReasonOut'
-  }
-  class SqlDrawCosts {
-    rows() list~DrawRow~
   }
   class SqlDraws {
     for_varieties(variety_ids: Collection~int~ #124; None) list~SaleLineDraw~
