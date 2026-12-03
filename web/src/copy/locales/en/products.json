@@ -17,5 +17,14 @@
     "noPriceHint": "A product needs a price before you can sell it.",
     "bulk": " · Bulk {{amount}}",
     "a11yName": "{{name}}, {{items}}"
+  },
+  "publish": {
+    "button": "Publish catalog",
+    "pending": "Publishing…",
+    "notReady": {
+      "noBot": "No bot is set up for the catalog: add it in Integrations.",
+      "noChannel": "The catalog channel is not set up: add it in Integrations."
+    },
+    "nothingToOffer": "Add a product with a price and its stock"
   }
 }

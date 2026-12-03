@@ -51,6 +51,8 @@
   "^src/settings/logoRefusal\\.ts$",
   "^src/domain/unitCost\\.ts$",
   "^src/screens/expenses/expensesSummary\\.ts$",
+  "^src/screens/varieties/usePublishFromProducts\\.ts$",
+  "^src/screens/varieties/PublishCatalog\\.tsx$",
   "^src/screens/expenses/shortText\\.ts$",
   "^src/screens/clientes/cobroLabels\\.ts$",
   "^src/screens/clientes/CobroPreviewLine\\.tsx$",
