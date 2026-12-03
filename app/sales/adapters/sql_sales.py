@@ -20,6 +20,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.accounts.adapters.tables import BusinessRow
+from app.customer_types.adapters.tables import CustomerTypeRow
 from app.customer_types.adapters.vip_type import SqlVipType
 from app.customers.adapters.tables import CustomerRow
 from app.db import (
@@ -169,9 +170,10 @@ class SqlSales:
         date_to: date | None = None,
     ) -> Sequence[SaleView]:
         """`SaleViews` (docs/adr/0011): two statements whatever the number of sales.
-        The first joins the sale to its customer and its payment, both filtered on
-        this business in their `ON` clause as well as the sale's own `WHERE`; the
-        second joins every listed sale's lines to their variety, the same way."""
+        The first joins the sale to its customer, the customer's type and its payment,
+        each filtered on this business in their `ON` clause as well as the sale's own
+        `WHERE`; the second joins every listed sale's lines to their variety, the same
+        way."""
         factor = money_scale_factor(self._session, self._business_id)
         statement = (
             select(
@@ -180,6 +182,7 @@ class SqlSales:
                 CustomerRow.id,
                 CustomerRow.name,
                 CustomerRow.customer_type_id,
+                CustomerTypeRow.name,
                 PaymentRow.id,
                 PaymentRow.paid_on,
                 scaled(PaymentRow.amount, factor),
@@ -190,6 +193,11 @@ class SqlSales:
                 CustomerRow,
                 (CustomerRow.id == SaleRow.customer_id)
                 & (CustomerRow.business_id == self._business_id),
+            )
+            .outerjoin(
+                CustomerTypeRow,
+                (CustomerTypeRow.id == CustomerRow.customer_type_id)
+                & (CustomerTypeRow.business_id == self._business_id),
             )
             .outerjoin(
                 PaymentRow,
@@ -216,7 +224,14 @@ class SqlSales:
         for row in rows:
             sale_row, shipping = row[0], self._units(row[1])
             customer_id, customer_name, customer_type_id = row[2], row[3], row[4]
-            payment_id, paid_on, amount, payment_customer_id, method_row = row[5:10]
+            type_name = row[5]
+            payment_id, paid_on, amount, payment_customer_id, method_row = (
+                row[6],
+                row[7],
+                row[8],
+                row[9],
+                row[10],
+            )
             customer = (
                 None
                 if customer_id is None
@@ -252,7 +267,9 @@ class SqlSales:
                 id=sale_row.id,
                 number=sale_row.number,
             )
-            views.append(SaleView(sale=sale, customer=customer, lines=lines))
+            views.append(
+                SaleView(sale=sale, customer=customer, lines=lines, customer_type_name=type_name)
+            )
         return views
 
     def _line_views_by_sale(self, sale_ids: Sequence[int]) -> dict[int, tuple[SaleViewLine, ...]]:
