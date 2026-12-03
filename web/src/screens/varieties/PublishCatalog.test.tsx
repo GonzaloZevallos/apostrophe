@@ -7,15 +7,21 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, RouterProvider, createMemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { firstRunQuery } from '../../api/firstRun'
+import { keys } from '../../api/keys'
+import { readPinnedCatalog } from '../../api/pinnedCatalog'
 import type { FirstRunAnswer } from '../../api/firstRun'
 import type { PinnedCatalog } from '../../api/pinnedCatalog'
 import AvisoExito from '../../components/AvisoExito'
-import { SETTINGS_INTEGRATIONS } from '../../routes'
+import { SheetRouterProvider } from '../../components/useSheetStack'
+import { SETTINGS_INTEGRATIONS, STOCK as STOCK_ENTRIES, VARIETIES } from '../../routes'
+import { router as appRouter } from '../../router'
+import { renderWithViewport } from '../../test-viewport'
 import PublishCatalog from './PublishCatalog'
-import { FIRST_RUN_WAIT_MS, usePublishFromProducts } from './usePublishFromProducts'
+import { withSegment } from './productsSegment'
+import { FIRST_RUN_WAIT_MS, READINESS_WAIT_MS, usePublishFromProducts } from './usePublishFromProducts'
 
 type Reply = Response | Promise<Response> | Error
 
@@ -449,5 +455,256 @@ describe('Publish catalog on Products', () => {
     await waitFor(() => expect(location()).toBe(SETTINGS_INTEGRATIONS))
     expectNoSecrets()
     expect(screen.getByRole('button', { name: 'Publish catalog' }).hasAttribute('disabled')).toBe(false)
+  })
+})
+
+/** Products (`Variedades`) over the app's route table: what the content area does while the readiness read is out. */
+describe('Products waits for the publish readiness read, at most READINESS_WAIT_MS', () => {
+  const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
+  const PRODUCTS = [{ id: 4, name: 'Sir Jack', archived: false, current_price: null }]
+  const STOCK = {
+    total: 0,
+    products: [{ product_id: 4, quantity: 0, status: 'no_entries', sold_out_since: null, threshold: null, days_left: null }],
+    entries: [],
+  }
+  const CATALOG = { text: '', header: '', footer: '', products: [] }
+
+  const realSetTimeout = globalThis.setTimeout
+
+  /** Lets pending promises settle on the real clock, so a faked clock does not move. */
+  async function flush() {
+    await act(async () => {
+      await new Promise((resolve) => realSetTimeout(resolve, 20))
+    })
+  }
+
+  /** `findByRole` waits on a timer that a faked clock never fires: poll on the real clock instead. */
+  async function drawn(role: 'button' | 'status') {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const found = role === 'button' ? screen.queryByRole('button', { name: 'Publish catalog' }) : screen.queryByRole('status')
+      if (found !== null) return found
+      await flush()
+    }
+    throw new Error(`no ${role} was drawn: ${document.body.textContent}`)
+  }
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
+
+  interface Opened {
+    server: Server
+    queryClient: QueryClient
+    router: ReturnType<typeof createMemoryRouter>
+  }
+
+  function open({
+    computer = false,
+    segment = null,
+    from = null,
+    seed,
+  }: { computer?: boolean; from?: string | null; segment?: 'stock' | null; seed?: (queryClient: QueryClient, server: Server) => Promise<void> } = {}): Opened {
+    const server = startServer()
+    const base = fetch
+    vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+      if (path === '/auth/me') return Promise.resolve(json(200, ME))
+      if (path === '/api/products') return Promise.resolve(json(200, PRODUCTS))
+      if (path === '/stock') return Promise.resolve(json(200, STOCK))
+      if (path === '/catalog') return Promise.resolve(json(200, CATALOG))
+      return base(path, init)
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const entry = segment === null ? VARIETIES : { pathname: VARIETIES, state: withSegment(undefined, segment) }
+    const router = createMemoryRouter(appRouter.routes, { initialEntries: [from ?? entry] })
+    const mount = () =>
+      renderWithViewport(computer ? 'computer' : 'phone', () =>
+        render(
+          <QueryClientProvider client={queryClient}>
+            <SheetRouterProvider router={router}>
+              <RouterProvider router={router} />
+            </SheetRouterProvider>
+          </QueryClientProvider>,
+        ),
+      )
+    if (seed === undefined) mount()
+    else void seed(queryClient, server).then(mount)
+    return { server, queryClient, router }
+  }
+
+  const content = () => {
+    const anchor = screen.queryByRole('button', { name: 'Publish catalog' }) ?? screen.getByRole('link', { name: /All entries/ })
+    const area = anchor.closest('main')
+    if (area === null) throw new Error('the Products content area is missing')
+    return area
+  }
+  const busy = () => content().getAttribute('aria-busy') === 'true'
+  const rows = () => screen.queryByText('Sir Jack')
+
+  test('held readiness: the Catalog area stays busy, then the line and the rows appear together', async () => {
+    const held = deferred()
+    const { server } = open()
+    server.readiness = () => held.reply
+    await screen.findByRole('button', { name: 'Publish catalog' })
+    await flush()
+
+    expect(busy()).toBe(true)
+    expect(rows()).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+
+    await act(async () => {
+      held.resolve(json(200, NOT_TESTED))
+    })
+
+    const line = await screen.findByRole('status')
+    expect(line.textContent).toBe('No bot is set up for the catalog: add it in Integrations.')
+    expect(rows()).toBeTruthy()
+    expect(busy()).toBe(false)
+  })
+
+  test('a rejected readiness read releases the rows at once, with no line', async () => {
+    const { server } = open()
+    server.readiness = () => new TypeError('Failed to fetch')
+
+    expect(await screen.findByText('Sir Jack')).toBeTruthy()
+    expect(busy()).toBe(false)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  test('a read that never resolves releases the rows at READINESS_WAIT_MS with no line; a later not-ready answer shows the line', async () => {
+    const held = deferred()
+    const { server, router } = open({ from: STOCK_ENTRIES })
+    server.readiness = () => held.reply
+    await screen.findAllByRole('heading')
+    // The app boots on the real clock; the visit to Products, and so its wait, starts on a faked one.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await act(async () => {
+      await router.navigate(VARIETIES)
+    })
+    await drawn('button')
+    await flush()
+
+    expect(busy()).toBe(true)
+    expect(rows()).toBeNull()
+
+    await advance(READINESS_WAIT_MS)
+    expect(busy()).toBe(false)
+    expect(rows()).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+
+    await act(async () => {
+      held.resolve(json(200, NO_CHANNEL))
+    })
+    await flush()
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync() // react-query notifies observers on a faked timer
+    })
+    expect((await drawn('status')).textContent).toBe('The catalog channel is not set up: add it in Integrations.')
+    expect(busy()).toBe(false)
+  })
+
+  test('Stock with the readiness held is not busy once products and stock answer', async () => {
+    const held = deferred()
+    const { server } = open({ segment: 'stock' })
+    server.readiness = () => held.reply
+
+    expect(await screen.findByText('Sir Jack')).toBeTruthy()
+    expect(busy()).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Publish catalog' })).toBeNull()
+  })
+
+  test.each([
+    ['a success', async (queryClient: QueryClient) => queryClient.setQueryData(keys.pinnedCatalogReadiness(), readiness())],
+    [
+      'an error',
+      async (queryClient: QueryClient) => {
+        await queryClient
+          .fetchQuery({ queryKey: keys.pinnedCatalogReadiness(), queryFn: readPinnedCatalog })
+          .catch(() => undefined)
+      },
+    ],
+  ])('a readiness cache already holding %s is never busy on arrival', async (_name, prepare) => {
+    const held = deferred()
+    open({
+      seed: async (queryClient, server) => {
+        server.readiness = () => new TypeError('Failed to fetch')
+        await prepare(queryClient)
+        server.readiness = () => held.reply
+      },
+    })
+
+    expect(await screen.findByText('Sir Jack')).toBeTruthy()
+    expect(busy()).toBe(false)
+  })
+
+  test('a success, then a tap whose readiness refetch fails, leaves the area released', async () => {
+    const { server } = open()
+    expect(await screen.findByText('Sir Jack')).toBeTruthy()
+    server.readiness = () => json(500, {})
+
+    fireEvent.click(button())
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Check the details and try again.')
+    expect(busy()).toBe(false)
+    expect(rows()).toBeTruthy()
+  })
+
+  test('on the computer layout, held means busy with the button visible; released shows the rows', async () => {
+    const held = deferred()
+    const { server } = open({ computer: true })
+    server.readiness = () => held.reply
+    await screen.findByRole('button', { name: 'Publish catalog' })
+    await flush()
+
+    expect(busy()).toBe(true)
+    expect(rows()).toBeNull()
+    expect(screen.queryByText('1 no entries')).toBeNull()
+
+    await act(async () => {
+      held.resolve(json(200, readiness()))
+    })
+
+    expect(busy()).toBe(false)
+    expect(rows()).toBeTruthy()
+    expect(screen.getByText('1 no entries')).toBeTruthy()
+  })
+
+  test('a segment switch right after a success keeps the Catalog published toast', async () => {
+    const { server, router } = open()
+    await screen.findByText('Sir Jack')
+
+    fireEvent.click(button())
+    expect(await screen.findByText('Catalog published')).toBeTruthy()
+    expect(server.count('POST', PUBLISH_PATH)).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stock' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stock' }).getAttribute('aria-pressed')).toBe('true'))
+    expect(router.state.location.pathname).toBe(VARIETIES)
+    expect(screen.getByText('Catalog published')).toBeTruthy()
+  })
+
+  test('not ready: the tap opens Settings, Integrations', async () => {
+    const { server, router } = open()
+    server.readiness = () => json(200, NOT_TESTED)
+    await screen.findByRole('status')
+
+    fireEvent.click(button())
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_INTEGRATIONS))
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
+  })
+
+  test('nothing qualifies: the line says so and no POST is made', async () => {
+    const { server } = open()
+    server.readiness = () => json(200, readiness({ can_publish: true }))
+    server.firstRun = () => json(200, NOTHING_QUALIFIES)
+    await screen.findByText('Sir Jack')
+
+    fireEvent.click(button())
+
+    expect((await screen.findByRole('status')).textContent).toBe('Add a product with a price and its stock')
+    expect(server.count('POST', PUBLISH_PATH)).toBe(0)
   })
 })
