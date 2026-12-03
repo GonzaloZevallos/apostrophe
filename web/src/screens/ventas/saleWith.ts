@@ -26,7 +26,7 @@ export function saleWith(state: Sale['payment_state'], overrides: Partial<Sale> 
     id: 10,
     number: 2,
     date: '2026-09-14',
-    customer: { id: 1, name: 'Ana Pérez', vip: false },
+    customer: { id: 1, name: 'Ana Pérez', vip: false, type_name: null },
     shipping_charged: 500,
     note: null,
     payment: state === 'paid' ? 'paid' : 'owing',

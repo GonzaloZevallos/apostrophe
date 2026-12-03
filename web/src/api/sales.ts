@@ -24,6 +24,12 @@ export interface SaleCustomer {
   vip: boolean
 }
 
+/** The customer on a Sales list row (`SaleListCustomerOut`): the detail has no `type_name`. */
+export interface SaleListCustomer extends SaleCustomer {
+  /** The Customer type's current name; `null` with Customer types off, no customer or no type. */
+  type_name: string | null
+}
+
 export interface SaleLine {
   product_id: number
   product_name: string
@@ -40,7 +46,7 @@ export interface Sale {
   /** The Sale number: the seller's own count in this business, never the id. */
   number: number
   date: string
-  customer: SaleCustomer | null
+  customer: SaleListCustomer | null
   shipping_charged: number
   note: string | null
   payment: Payment
@@ -141,7 +147,8 @@ export const BILL_STATES = [
 ] as const satisfies readonly BillState[]
 export const BILL_RULES = ['bulk', 'gift'] as const satisfies readonly BillRule[]
 
-export interface SaleDetail extends Omit<Sale, 'lines'> {
+export interface SaleDetail extends Omit<Sale, 'lines' | 'customer'> {
+  customer: SaleCustomer | null
   lines: SaleDetailLine[]
   /** Every line's quantity summed, gifts included (sales.md: named in the delete
    * confirmation, "Vuelven N g al stock" — the front never adds this up itself). */
