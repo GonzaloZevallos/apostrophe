@@ -447,7 +447,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
           total_owed: 999_999_999,
           buckets: { this_week: 333_333_333, days_8_30: 333_333_333, over_30: 333_333_333 },
           debtor_count: 1,
-          sales_owing_count: 3,
+          sales_owing_count: 1,
           debtors: [owingRow(1, 'Ana Pérez', 999_999_999, 'days_8_30')],
         }),
       },
