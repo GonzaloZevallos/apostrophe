@@ -6,7 +6,7 @@
  *
  * `ICON_NAMES` is the one list of what is drawn; `componentes.ts` names the same set
  * for the design and the same test fails when the two differ. `'agregar'`
- * and `'telegram'` are drawn here and named there too.
+ * is drawn here and named there too.
  *
  * Decorative (`aria-hidden`) unless a caller passes `label`, which makes it
  * `role="img"` with that `aria-label` instead; a caller that wants the icon
@@ -25,7 +25,6 @@ export const ICON_NAMES = [
   'chevron',
   'abajo',
   'buscar',
-  'telegram',
   'tacho',
   'cobro',
   'personaMas',
@@ -114,7 +113,6 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
       <path d="M15.5 15.5 21 21" />
     </>
   ),
-  telegram: <path d="M21 4.5 3.8 11.2l5 1.7 1.7 5.6 3-3.6 4.6 3.2z" />,
   tacho: (
     <>
       <path d="M5 7h14" />

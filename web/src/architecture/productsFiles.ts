@@ -24,7 +24,6 @@ export const PRODUCTS_FILES = [
   'src/screens/varieties/productsSegment.ts',
   'src/screens/varieties/showsData.ts',
   'src/screens/varieties/VarietyRows.tsx',
-  'src/screens/varieties/SendCatalog.tsx',
   'src/screens/varieties/StockActions.tsx',
   'src/screens/varieties/ProductsSummary.tsx',
   'src/screens/varieties/ProductsEmpty.tsx',

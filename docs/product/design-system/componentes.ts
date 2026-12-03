@@ -270,7 +270,6 @@ export type NombreIcono =
   | 'chevron'
   | 'abajo'
   | 'buscar'
-  | 'telegram'
   | 'tacho'
   | 'cobro'
   | 'personaMas'
