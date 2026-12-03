@@ -70,7 +70,6 @@ describe('CatalogBody', () => {
   test('draws Publish catalog and the rows, and never a stock block', () => {
     renderLeaf(<CatalogBody view={viewOf()} />)
     expect(publishCatalog()).toBeTruthy()
-    expect(screen.queryByText('Send catalog')).toBeNull()
     expect(screen.getByText('24K Gold')).toBeTruthy()
     expect(screen.queryByText('1 product in stock')).toBeNull()
     expect(stockEntry()).toBeNull()

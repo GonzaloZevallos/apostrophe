@@ -47,7 +47,7 @@ export default function PublishCatalog({ pending, line, onTap }: PublishCatalogP
   const { t } = useTranslation()
   return (
     <>
-      <Boton icon="publicar" ariaBusy={pending} onClick={onTap}>
+      <Boton icon="telegram" ariaBusy={pending} onClick={onTap}>
         {pending ? t('products:publish.pending') : t('products:publish.button')}
       </Boton>
       {line !== null && <LineBelow line={line} />}

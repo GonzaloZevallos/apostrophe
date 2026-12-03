@@ -62,13 +62,13 @@ export async function openTakeFromStock(page: Page): Promise<void> {
   })
 }
 
-/** The catalog, reached the way a seller reaches it: the Products tab, then "Send catalog". On a
- * computer Variedades would select its first variety and take the click's navigation over, so the
- * viewport only changes back once the catalog's own heading is on show. */
+/** The Catalog screen, reached by its address (`/varieties/catalog`): Products no longer links to it
+ * (D-69509906); a seller finds it from Settings → Integrations ("Go to the catalog"). On a computer
+ * Variedades would select its first variety and take the navigation over, so the viewport only changes
+ * back once the catalog's own heading is on show. */
 export async function openCatalog(page: Page): Promise<void> {
   await onPhone(page, async () => {
-    await page.getByRole('link', { name: 'Products', exact: true }).click()
-    await page.getByRole('link', { name: 'Send catalog' }).click()
+    await page.goto(CATALOG)
     await expectPath(page, CATALOG)
     await expect(page.getByRole('heading', { name: 'Catalog', level: 1 })).toBeVisible()
   })

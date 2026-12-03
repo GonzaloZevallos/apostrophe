@@ -22,7 +22,7 @@ test('a seller saves a stock entry from Stock and is still on Stock with "Entry 
   await seedRecords(page, 'Carla Segmento')
 
   await page.goto(VARIETIES)
-  await expect(page.getByRole('link', { name: 'Send catalog' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Publish catalog' })).toBeVisible()
   await expect(page.getByRole('link', { name: '+ Stock entry' })).toHaveCount(0)
 
   await openStockSegment(page)
@@ -36,6 +36,6 @@ test('a seller saves a stock entry from Stock and is still on Stock with "Entry 
   const group = page.getByRole('group', { name: 'Products view' })
   await expect(group.getByRole('button', { name: 'Stock', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('link', { name: '+ Stock entry' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Send catalog' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Publish catalog' })).toHaveCount(0)
   expect(consoleMessages).toEqual([])
 })
