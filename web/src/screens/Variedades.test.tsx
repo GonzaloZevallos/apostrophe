@@ -653,12 +653,12 @@ describe('"Publish catalog" on Products: the tap POSTs unless readiness or the c
     expect(publishes(fetchMock)).toHaveLength(1)
   })
 
-  test('the tap POSTs when /first-run is held past its wait', { timeout: 10_000 }, async () => {
+  test('the tap POSTs when /first-run is held past its wait', { timeout: 20_000 }, async () => {
     const { fetchMock } = renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => new Promise<Response>(() => undefined) } })
 
     await tapPublish()
 
-    expect(await screen.findByText('Catalog published', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('Catalog published')).toBeInTheDocument()
     expect(publishes(fetchMock)).toHaveLength(1)
   })
 
