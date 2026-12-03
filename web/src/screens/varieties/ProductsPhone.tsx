@@ -25,6 +25,7 @@ import { VARIETY_NEW } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
 import { readSegment, withSegment } from './productsSegment'
+import { publishGated } from './showsData'
 
 export default function ProductsPhone({ view }: { view: ProductsView }) {
   const { t } = useTranslation()
@@ -33,6 +34,7 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
   const segment = readSegment(location.state)
   const title = useRef<HTMLDivElement>(null)
   const shown = useRef(segment)
+  const catalog = publishGated(view)
   useEffect(() => {
     if (shown.current === segment) return
     shown.current = segment
@@ -60,8 +62,8 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
           ariaLabel={t('products:segment.label')}
           onChange={(next) => navigate(location.pathname, { replace: true, state: withSegment(location.state, next) })}
         />
-        <ProductsNotices view={view} />
-        {segment === 'stock' ? <StockBody view={view} /> : <CatalogBody view={view} />}
+        <ProductsNotices view={segment === 'stock' ? view : catalog} />
+        {segment === 'stock' ? <StockBody view={view} /> : <CatalogBody view={catalog} />}
       </div>
     </ContentArea>
   )

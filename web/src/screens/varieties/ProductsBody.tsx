@@ -30,8 +30,8 @@ export interface ProductsView {
   /** `network` when the read failed for want of a connection, `other` for any other failure. */
   failure: 'network' | 'other' | null
   ready: boolean
-  /** What `usePublishFromProducts` decided: the pending tap, the one line and the tap itself. */
-  publish: { pending: boolean; line: PublishCatalogProps['line']; onTap: () => void }
+  /** What `usePublishFromProducts` decided: the pending tap, the one line, the tap itself and whether the readiness read has settled. */
+  publish: { pending: boolean; line: PublishCatalogProps['line']; onTap: () => void; settled: boolean }
   archivedCount: number
   feedback: Feedback | null
   goneExited: boolean
@@ -54,7 +54,7 @@ export default function ProductsBody({ view, newProduct }: { view: ProductsView;
       {failure !== null && (failure === 'network' ? <SinConexion /> : <ErrorGenerico />)}
       {failure === null && !ready && <Loading />}
       {failure === null && ready && rows.length === 0 && <ProductsEmpty />}
-      {rows.length > 0 && <VarietyRows rows={rows} hidden={hidden} today={today} computer={computer} />}
+      {ready && rows.length > 0 && <VarietyRows rows={rows} hidden={hidden} today={today} computer={computer} />}
       <InAppLink to={STOCK} className="variedades__todas">
         <span>{t('common:allEntries')}</span>
         <span aria-hidden="true">›</span>

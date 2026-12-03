@@ -12,7 +12,7 @@ import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { EMPTY_TITLE, VARIETIES_TEXT } from '../../copy/varieties'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
-import { showsData } from './showsData'
+import { publishGated, showsData } from './showsData'
 import { withProductsSearch } from './renderVarieties'
 
 const ROW = {
@@ -27,7 +27,7 @@ function viewOf(overrides: Partial<ProductsView> = {}): ProductsView {
     summary: '1 product in stock',
     failure: null,
     ready: true,
-    publish: { pending: false, line: null, onTap: () => undefined },
+    publish: { pending: false, line: null, onTap: () => undefined, settled: true },
     archivedCount: 3,
     feedback: null,
     goneExited: false,
@@ -58,6 +58,28 @@ const isBlankLine = (_: string, element: Element | null) => element?.tagName ===
 const publishCatalog = () => screen.queryByRole('button', { name: 'Publish catalog' })
 const stockEntry = () => screen.queryByRole('link', { name: VARIETIES_TEXT.entradaDeStock })
 
+describe('publishGated', () => {
+  const settled = (value: boolean) => ({ pending: false, line: null, onTap: () => undefined, settled: value })
+
+  test('holds a ready view until the publish readiness has settled', () => {
+    const held = publishGated(viewOf({ ready: true, publish: settled(false) }))
+    expect(held.ready).toBe(false)
+    expect(showsData(held)).toBe(false)
+  })
+
+  test('keeps a ready, settled view ready and a view not yet ready not ready', () => {
+    expect(publishGated(viewOf({ ready: true, publish: settled(true) })).ready).toBe(true)
+    expect(publishGated(viewOf({ ready: false, publish: settled(true) })).ready).toBe(false)
+  })
+
+  test('changes nothing but ready, and never changes its input', () => {
+    const view = viewOf({ publish: settled(false) })
+    const gated = publishGated(view)
+    expect(gated).toEqual({ ...view, ready: false })
+    expect(view.ready).toBe(true)
+  })
+})
+
 describe('showsData', () => {
   test('is true only when the data is in and nothing failed', () => {
     expect(showsData(viewOf())).toBe(true)
@@ -85,7 +107,7 @@ describe('CatalogBody', () => {
 
   test('Publish catalog is never disabled, and a tap calls onTap', async () => {
     const onTap = vi.fn()
-    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: false, line: null, onTap } })} />)
+    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: false, line: null, onTap, settled: true } })} />)
     const button = screen.getByRole('button', { name: 'Publish catalog' })
     expect(button.hasAttribute('disabled')).toBe(false)
     await userEvent.click(button)
@@ -93,7 +115,7 @@ describe('CatalogBody', () => {
   })
 
   test('a pending tap reads Publishing… and stays enabled and aria-busy', () => {
-    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: true, line: null, onTap: () => undefined } })} />)
+    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: true, line: null, onTap: () => undefined, settled: true } })} />)
     const button = screen.getByRole('button', { name: 'Publishing…' })
     expect(button.hasAttribute('disabled')).toBe(false)
     expect(button.getAttribute('aria-busy')).toBe('true')
@@ -101,7 +123,7 @@ describe('CatalogBody', () => {
 
   test('its one line sits under the button', () => {
     renderLeaf(
-      <CatalogBody view={viewOf({ publish: { pending: false, line: { kind: 'nothingToOffer' }, onTap: () => undefined } })} />,
+      <CatalogBody view={viewOf({ publish: { pending: false, line: { kind: 'nothingToOffer' }, onTap: () => undefined, settled: true } })} />,
     )
     expect(screen.getByText('Add a product with a price and its stock')).toBeTruthy()
   })

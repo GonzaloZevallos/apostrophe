@@ -14,6 +14,13 @@
  * answer that is not the checklist counts as "something qualifies".
  *
  * The button is never disabled: a tap while one is in flight returns the same promise.
+ *
+ * `settled` tells Products when to stop holding the content area for the readiness read, so the
+ * not-ready line and the rows arrive together. It is true once the read succeeded or failed, or once
+ * `READINESS_WAIT_MS` has passed since mount, and it is a latch: nothing sets it back while the hook
+ * is mounted (a refetch, even a failed one, never makes the rows busy again). It starts true when the
+ * query cache already holds a success or an error. Past the wait the rows show with no line, and a
+ * later not-ready line may push them down: PM accepted that only for a read that hangs.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -31,6 +38,9 @@ import type { PublishOutcome } from '../usePublishCatalog'
 
 /** How long a tap waits for `/first-run` once the readiness has answered. */
 export const FIRST_RUN_WAIT_MS = 2000
+
+/** The longest Products holds its content area for the readiness read, counted from mount. */
+export const READINESS_WAIT_MS = 2000
 
 export type NotReadyKey = 'products:publish.notReady.noBot' | 'products:publish.notReady.noChannel'
 
@@ -100,6 +110,8 @@ export interface PublishFromProducts {
   pending: boolean
   line: Line | null
   toast: SuccessToast | null
+  /** The readiness read answered (or failed), or `READINESS_WAIT_MS` passed: never goes back to false. */
+  settled: boolean
 }
 
 export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>): PublishFromProducts {
@@ -112,6 +124,17 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
   const mounted = useRef(false)
   const [pending, setPending] = useState(false)
   const [tapState, setTapState] = useState<TapState>({ kind: 'idle' })
+  const [settled, setSettled] = useState(() => {
+    const state = queryClient.getQueryState(keys.pinnedCatalogReadiness())
+    return state !== undefined && (state.status === 'success' || state.status === 'error')
+  })
+  if (!settled && (readiness.isSuccess || readiness.isError)) setSettled(true)
+
+  // The wait counts from mount; setting an already-settled latch is a no-op.
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), READINESS_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     mounted.current = true
@@ -166,5 +189,5 @@ export function usePublishFromProducts(readFirstRun: () => Promise<FirstRunRead>
   }
 
   const tapOutcome: TapOutcome = tapState.kind === 'published' ? outcome : tapState
-  return { tap, pending, line: lineFor({ readiness: readiness.data, tapOutcome }), toast }
+  return { tap, pending, line: lineFor({ readiness: readiness.data, tapOutcome }), toast, settled }
 }

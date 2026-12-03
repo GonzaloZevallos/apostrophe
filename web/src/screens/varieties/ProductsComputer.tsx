@@ -8,6 +8,7 @@ import ContentArea from '../../components/ContentArea'
 import SettingsAvatar from '../../components/SettingsAvatar'
 import { VARIETY_NEW } from '../../routes'
 import ProductsBody, { type ProductsView } from './ProductsBody'
+import { publishGated } from './showsData'
 
 export default function ProductsComputer({ view }: { view: ProductsView }) {
   const { t } = useTranslation()
@@ -19,7 +20,7 @@ export default function ProductsComputer({ view }: { view: ProductsView }) {
           <SettingsAvatar />
         </div>
         <ProductsBody
-          view={view}
+          view={publishGated(view)}
           newProduct={
             <span className="variedades__nueva">
               <BotonLink to={VARIETY_NEW} variant="link">
