@@ -48,7 +48,7 @@ Título "Customer", con el botón de ícono "Close". Nombre de la Sheet: "Choose
 En todos los estados, la lista desplazable va en este orden:
 
 1. Las coincidencias, o los Recent customers.
-2. "Create «query»" (nombre accesible "Create customer query", con lo tipeado).
+2. "Create «query»" (nombre accesible "Create customer «query»", con lo tipeado).
    - Aparece solo cuando lo tipeado no está en blanco, aunque coincida exactamente con el nombre de un Customer existente.
    - Lanza `onCreate(query)` con lo tipeado sin espacios en los extremos y nunca cierra la Sheet.
    - Corta una búsqueda larga con puntos suspensivos.
