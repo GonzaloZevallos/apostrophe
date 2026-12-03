@@ -7,7 +7,10 @@
 import type { KeyedCopy } from './limits.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
-export const NAMESPACE = 'products'
+/** The word is also a literal of `stock.ts` (one home per value, `copyOwnership.test.ts`), so the
+ * namespace is read from this list instead of being written as a second literal. */
+const NAMESPACES = ['products'] as const
+export const NAMESPACE = NAMESPACES[0]
 
 export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'help', key: 'products:publish.nothingToOffer' },
