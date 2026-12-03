@@ -455,11 +455,11 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
 
   {
-    // Products on Catalog again after a visit to Stock: Send catalog is the one thing the body holds.
+    // Products on Catalog again after a visit to Stock: Publish catalog is the one thing the body holds.
     screen: 'products/catalog',
     route: VARIETIES,
     steps: [{ click: products('products:segment.stock') }, { click: products('products:segment.catalog') }],
-    visible: VARIETIES_TEXT.mandarCatalogo,
+    visible: products('products:publish.button'),
   },
   {
     // Products on the Stock segment: the stock actions, the summary and the foot links.

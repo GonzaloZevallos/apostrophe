@@ -330,8 +330,8 @@ Un registro con fecha de gramos de uno o más Products sacados del Stock por un 
 _Avoid_: gift (a gift is a sale line at $0 price), shrinkage, write-off
 
 **Publish**:
-Enviar y fijar el Catalog en el chat del canal del Business, o editar ahí el Pinned catalog que ya existe. Siempre envía, incluso cuando el texto no cambió. _In the app_: Publish.
-_Avoid_: broadcast, push, sync
+Enviar y fijar el Catalog en el chat del canal del Business, o editar ahí el Pinned catalog que ya existe. Se dispara desde la pantalla del Catalog, donde siempre envía aunque el texto no haya cambiado, o con el botón "Publish catalog" de Products, que con nada para ofrecer no envía nada y, si falta configuración, lleva a Settings → Integrations. _In the app_: Publish; en Products, Publish catalog.
+_Avoid_: broadcast, push, sync, Send catalog
 
 **Bot settings**:
 El único token de bot de Telegram de un Business, guardado cifrado y que nunca se vuelve a mostrar una vez que se guarda, más el chat de su canal y el chat propio del User. Cambiar cualquiera de ellos exige un nuevo Test send antes de publicar. _In the app_: Integrations, en Settings.

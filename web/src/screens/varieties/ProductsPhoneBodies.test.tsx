@@ -1,14 +1,15 @@
 /**
  * The phone Products leaves, rendered from a `ProductsView`: what each segment's body draws and
- * never draws, the held data (no empty wording, no digit), a failure shown once, and the held
- * Send catalog block.
+ * never draws, the held data (no empty wording, no digit), a failure shown once, and the
+ * Publish catalog button drawn at once.
  */
 
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
-import { CATALOG_DISABLED_REASON, EMPTY_TITLE, VARIETIES_TEXT } from '../../copy/varieties'
+import { EMPTY_TITLE, VARIETIES_TEXT } from '../../copy/varieties'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
 import { showsData } from './showsData'
@@ -26,7 +27,7 @@ function viewOf(overrides: Partial<ProductsView> = {}): ProductsView {
     summary: '1 product in stock',
     failure: null,
     ready: true,
-    catalogDisabled: false,
+    publish: { pending: false, line: null, onTap: () => undefined },
     archivedCount: 3,
     feedback: null,
     goneExited: false,
@@ -54,7 +55,7 @@ function renderLeaf(ui: React.ReactNode) {
 const HELD: Partial<ProductsView> = { ready: false, rows: [], summary: null }
 /** The reserved summary line: a paragraph holding only a non-breaking space. */
 const isBlankLine = (_: string, element: Element | null) => element?.tagName === 'P' && element.textContent === '\u00a0'
-const sendCatalog = () => screen.queryByText(VARIETIES_TEXT.mandarCatalogo)
+const publishCatalog = () => screen.queryByRole('button', { name: 'Publish catalog' })
 const stockEntry = () => screen.queryByRole('link', { name: VARIETIES_TEXT.entradaDeStock })
 
 describe('showsData', () => {
@@ -66,9 +67,9 @@ describe('showsData', () => {
 })
 
 describe('CatalogBody', () => {
-  test('draws Send catalog and the rows, and never a stock block', () => {
+  test('draws Publish catalog and the rows, and never a stock block', () => {
     renderLeaf(<CatalogBody view={viewOf()} />)
-    expect(screen.getByRole('link', { name: VARIETIES_TEXT.mandarCatalogo })).toBeTruthy()
+    expect(publishCatalog()).toBeTruthy()
     expect(screen.getByText('24K Gold')).toBeTruthy()
     expect(screen.queryByText('1 product in stock')).toBeNull()
     expect(stockEntry()).toBeNull()
@@ -82,10 +83,27 @@ describe('CatalogBody', () => {
     expect(screen.getByText(EMPTY_TITLE)).toBeTruthy()
   })
 
-  test('disabled Send catalog shows its reason', () => {
-    renderLeaf(<CatalogBody view={viewOf({ catalogDisabled: true })} />)
-    expect(screen.getByRole('button', { name: VARIETIES_TEXT.mandarCatalogo }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText(CATALOG_DISABLED_REASON)).toBeTruthy()
+  test('Publish catalog is never disabled, and a tap calls onTap', async () => {
+    const onTap = vi.fn()
+    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: false, line: null, onTap } })} />)
+    const button = screen.getByRole('button', { name: 'Publish catalog' })
+    expect(button.hasAttribute('disabled')).toBe(false)
+    await userEvent.click(button)
+    expect(onTap).toHaveBeenCalledTimes(1)
+  })
+
+  test('a pending tap reads Publishing… and stays enabled and aria-busy', () => {
+    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: true, line: null, onTap: () => undefined } })} />)
+    const button = screen.getByRole('button', { name: 'Publishing…' })
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+
+  test('its one line sits under the button', () => {
+    renderLeaf(
+      <CatalogBody view={viewOf({ publish: { pending: false, line: { kind: 'nothingToOffer' }, onTap: () => undefined } })} />,
+    )
+    expect(screen.getByText('Add a product with a price and its stock')).toBeTruthy()
   })
 
   test('held data draws no empty wording and no digit', () => {
@@ -95,19 +113,16 @@ describe('CatalogBody', () => {
     expect(screen.queryByText('24K Gold')).toBeNull()
   })
 
-  test('catalogHeld draws a reserved busy block with no text, then Send catalog once released', () => {
-    const { container, rerender } = renderLeaf(<CatalogBody view={viewOf({ catalogDisabled: true })} catalogHeld />)
-    expect(sendCatalog()).toBeNull()
-    expect(screen.queryByText(CATALOG_DISABLED_REASON)).toBeNull()
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
-    rerender(inRouter(<CatalogBody view={viewOf()} catalogHeld={false} />))
-    expect(screen.getByRole('link', { name: VARIETIES_TEXT.mandarCatalogo })).toBeTruthy()
+  test('the button is drawn while the data is held, with no busy placeholder in its place', () => {
+    const { container } = renderLeaf(<CatalogBody view={viewOf(HELD)} />)
+    const button = screen.getByRole('button', { name: 'Publish catalog' })
+    expect(button.hasAttribute('disabled')).toBe(false)
     expect(container.querySelector('[aria-busy="true"]')).toBeNull()
   })
 })
 
 describe('StockBody', () => {
-  test('draws the summary, both actions, the rows, All entries and Archived (N), and never Send catalog', () => {
+  test('draws the summary, both actions, the rows, All entries and Archived (N), and never Publish catalog', () => {
     renderLeaf(<StockBody view={viewOf()} />)
     expect(screen.getByText('1 product in stock')).toBeTruthy()
     expect(stockEntry()).toBeTruthy()
@@ -115,7 +130,7 @@ describe('StockBody', () => {
     expect(screen.getByText('24K Gold')).toBeTruthy()
     expect(screen.getByText(/all entries/i)).toBeTruthy()
     expect(screen.getByText('Archived (3)')).toBeTruthy()
-    expect(sendCatalog()).toBeNull()
+    expect(publishCatalog()).toBeNull()
   })
 
   test('held data keeps the actions, a blank reserved line, and no empty wording or digit', () => {

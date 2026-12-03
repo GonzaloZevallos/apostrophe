@@ -125,7 +125,7 @@ Criterios de éxito:
 1. **Los jobs diarios, por frecuencia.** Desde cualquier Tab root en el celular:
    - una **Sale** se abre en 1 toque (el + de la barra, desde la parte 3 de GH-727 también desde cada tarjeta y detalle con barra; criterio 46);
    - la Sheet de **Payment** con el **Customer** ya elegido se abre en 2 toques como máximo (Customers → "Collect", o "Collect" directo en Home);
-   - la pantalla del Catalog se abre en 2 toques como máximo (Products → "Send catalog");
+   - publicar el Catalog se hace en 2 toques como máximo (Products → "Publish catalog"); la pantalla del Catalog se abre en `/varieties/catalog` y desde Settings → Integrations, ya no desde un link de Products;
    - una Stock entry se abre en 3 toques como máximo en el celular (Products → Stock → "+ Stock entry"; desde GH-898 Stock es una de las dos vistas de Products, Catalog | Stock, y Catalog es la que abre) y en 2 en la computadora, que no tiene segmentos;
    - un **Stock withdrawal** se abre en 3 toques como máximo en el celular (Products → Stock → "Take from stock") y en 2 en la computadora;
    - el formulario de **Expense** se abre en 2 toques desde cada Tab root del celular (Home, Sales, Customers, Products y Analysis) con el + de la barra → "Expense" (la fila "Other things to record" de New sale, que se ofrece también sin líneas; sales.md), y desde Home también en 2 con el segmento "Analysis" → "Record expense" de la tarjeta Expenses. Cuentan solo los toques hasta que el formulario está abierto; sus campos no. Este archivo es el único lugar de este presupuesto; otro documento que lo nombre remite acá. La ubicación sigue los dibujos aprobados; no se rediseña para bajar la cuenta.

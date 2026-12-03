@@ -7,7 +7,7 @@
 import { expect, test } from 'vitest'
 import { PRODUCTS_FILES, findProductsFileImports } from './productsFiles'
 
-const PATH = 'src/screens/varieties/SendCatalog.tsx'
+const PATH = 'src/screens/varieties/PublishCatalog.tsx'
 
 function find(content: string, path = PATH): string[] {
   return findProductsFileImports([{ path, content }])

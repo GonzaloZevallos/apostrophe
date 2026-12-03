@@ -91,7 +91,6 @@
   {"file":"src/screens/varieties/ProductsBody.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/ProductsEmpty.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/RenameForm.tsx","imports":["varieties.ts"],"issue":352},
-  {"file":"src/screens/varieties/SendCatalog.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/StockActions.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/ThresholdForm.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/VarietyCatalogSection.tsx","imports":["varieties.ts"],"issue":352},
