@@ -303,7 +303,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 - El Business sale de la Session.
 - La ruta del Panel entra en el barrido de aislamiento y en la prueba de rutas protegidas.
 - Cada cifra se calcula en el servidor, y también si se muestra el aviso de desactualizado, qué líneas de Withdrawal reason se muestran y en qué orden, y si una línea de Withdrawal reason está toda pendiente. El navegador nunca ordena ni suma nada. Lo mismo vale para So far, su cambio en porcentaje, las series por hora, `last_7_days` (su orden, qué días son nulos y si el campo entero es nulo incluidos), Money in (su total, qué medios aparecen y su orden), `low_stock` (qué Products entran, su orden y su `count`), `best_sellers` (sus montos, cuáles entran y su orden) y `month_profit`.
-- Home no lee `/first-run` ni `/onboarding-progress`. Esas rutas siguen en el backend: `/onboarding-progress` lo lee el Onboarding, y `/first-run` la línea de precio faltante del "+ New sale" de la barra lateral de la computadora y Products, para las reglas laterales de navigation.md. Ningún código del marco del celular lee `/first-run`.
+- Home no lee `/first-run` ni `/onboarding-progress`. Esas rutas siguen en el backend: `/onboarding-progress` lo lee el Onboarding, y `/first-run` la línea de precio faltante del "+ New sale" de la barra lateral de la computadora y Products solo cuando se toca Publish catalog (y solo importa `nothing_qualifies`), para las reglas laterales de navigation.md. Ningún código del marco del celular lee `/first-run`.
 - Ninguna cifra ni nombre va a los logs, la consola ni el almacenamiento del navegador; tampoco los nombres ni los montos de Payment methods de Money in, ni los nombres, cantidades ni montos de los Products de `low_stock` y `best_sellers`. El Phone number de un deudor sale del servidor solo en el bloque de deudores de Today.
 - Las palabras del avatar y del segmento ("Settings", "Home", "Analysis", "Home view") salen del Copy module; la opción "Home" es `common:homeSegmentHome`. La línea de fecha usa el formateador de fechas que ya existe y no suma nada al Copy module. Las iniciales del avatar salen solo de `initialsOf`, y el avatar no agrega ninguna ruta de API.
 
@@ -385,7 +385,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 - Los gramos totales del stock en el Panel.
 - Cualquier aviso, insignia, recordatorio o elemento de primer uso en Home, o un reemplazo de los avisos sacados en otra pantalla; un mensaje a los Users existentes de que se fueron.
 - Un link al Onboarding desde Home.
-- Quitar `/first-run` o `/onboarding-progress` del backend, o cambiar las reglas laterales del "+ New sale" de la barra lateral de la computadora y de "Send catalog" (navigation.md).
+- Quitar `/first-run` o `/onboarding-progress` del backend, o cambiar la regla lateral del "+ New sale" de la barra lateral de la computadora o la lectura al tocar de Publish catalog (navigation.md).
 - Una línea de precio faltante o cualquier otro aviso de qué falta en el marco del celular; ese motivo lo da New sale en su campo de producto (sales.md).
 - Archived products en What you have left y en `low_stock`; solo aparecen en `best_sellers`, por nombre, y en las cifras del período.
 - Poner primero los Products bajos en What you have left.

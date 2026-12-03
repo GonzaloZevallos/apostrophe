@@ -662,6 +662,19 @@ describe('"Publish catalog" on Products: the tap POSTs unless readiness or the c
     expect(publishes(fetchMock)).toHaveLength(1)
   })
 
+  test('Products reads /first-run only on the tap of Publish catalog', async () => {
+    const { fetchMock } = renderApp(VARIETIES_PATH)
+    const firstRunReads = () => fetchMock.mock.calls.filter(([url, init]) => url === '/first-run' && ((init as RequestInit | undefined)?.method ?? 'GET') === 'GET')
+
+    await screen.findByText('24K Gold')
+    expect(firstRunReads()).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish catalog' }))
+
+    await screen.findByText('Catalog published')
+    expect(firstRunReads()).toHaveLength(1)
+  })
+
   test('the button is enabled and shows no line before any tap, even when nothing qualifies', async () => {
     renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(200, { ...CHECKLIST, nothing_qualifies: true }) } })
 

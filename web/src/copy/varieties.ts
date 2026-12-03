@@ -15,15 +15,12 @@ export const EMPTY_TITLE = 'No products yet'
 export const EMPTY_DETAIL = 'Add the first one with its price so you can sell and send your catalog.'
 export const NO_ARCHIVED_MESSAGE = 'You have no archived products'
 export const PRICE_HISTORY_HELP = 'Each sale uses the price in force that day, even if you change it later.'
-/** Why "Mandar catálogo" is disabled, only while /first-run answers checklist and nothing qualifies. */
-export const CATALOG_DISABLED_REASON = 'Add a product with a price and its stock'
 
 const LIMITED_COPY_0: readonly LimitedCopy[] = [
   { kind: 'emptyTitle', text: EMPTY_TITLE },
   { kind: 'emptyLine', text: EMPTY_DETAIL },
   { kind: 'emptyTitle', text: NO_ARCHIVED_MESSAGE },
   { kind: 'help', text: PRICE_HISTORY_HELP },
-  { kind: 'help', text: CATALOG_DISABLED_REASON },
 ]
 /** The fixed help lines under the price form's fields and the new-variety form's name,
  * always on screen, and the toast after a price is saved (`PRICE_SAVED`, which `AvisoExito`
@@ -76,7 +73,6 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
 
 /** Every text a person reads in this area that is not a named message above, by key. */
 export const VARIETIES_TEXT = {
-  mandarCatalogo: 'Send catalog',
   entradaDeStock: '+ Stock entry',
   oculta: 'Hidden',
   archivadas: 'Archived (',

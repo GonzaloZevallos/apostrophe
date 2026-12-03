@@ -1282,9 +1282,10 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
-/* The phone field's example: the secondary ink, fully opaque, so it reads at 4.5:1 in both themes
-   (the browser's own placeholder grey does not in the dark one). */
-.campo__input[type='tel']::placeholder {
+/* The phone field's example and the Name field's hint: the secondary ink, fully opaque, so they read
+   at 4.5:1 in both themes (the browser's own placeholder grey does not in the dark one). */
+.campo__input[type='tel']::placeholder,
+.campo__input--pista::placeholder {
   color: var(--tinta2);
   opacity: 1;
 }
@@ -4828,7 +4829,7 @@ a.ajustes-tema__opcion {
 
 .variedades__acciones .boton {
   text-decoration: none;
-  /* Publish catalog is a button here (the Send catalog link it replaced was an <a>): the phone
+  /* Publish catalog is a button here (the old link it replaced was an <a>): the phone
    * standard wants a tap on a button to be a tap, with no double-tap zoom. */
   touch-action: manipulation;
 }
@@ -6454,9 +6455,29 @@ a.ajustes-tema__opcion {
   flex-shrink: 0;
 }
 
-/* "Editar" on a customer's card keeps its plain accent link look: no underline. */
-.ficha-cliente__encabezado .boton--enlace {
+/* The card's own top row, directly under the shell's single back: "Edit" right-aligned, one touch
+ * target tall, drawn in every state but gone so the content does not move when the customer arrives. */
+.ficha-cliente__superior {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: var(--alto-tocable);
+}
+
+/* No user-select here: the global .boton--enlace is already unselectable through the shared pressed
+ * list, and a compound selector with it fails userSelectViolations (touch.test.ts). */
+.ficha-cliente__superior .boton--enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alto-tocable);
+  padding-inline: var(--espacio-md);
+  touch-action: manipulation;
   box-shadow: none;
+}
+
+/* The name row keeps one line of title height while the name is not there yet. */
+.ficha-cliente__encabezado .encabezado__titulo {
+  min-height: 1lh;
 }
 
 /* "Borrar cobro" is the trash at the end of its account row. */

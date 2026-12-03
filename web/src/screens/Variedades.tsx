@@ -82,7 +82,7 @@ export default function Variedades() {
   const stockQuery = useQuery({ queryKey: keys.stock(), queryFn: readStock })
   const catalogQuery = useQuery(catalogQueryOptions())
   const queryClient = useQueryClient()
-  const { tap, pending, line, toast } = usePublishFromProducts(() => queryClient.fetchQuery(firstRunQuery))
+  const { tap, pending, line, toast, settled } = usePublishFromProducts(() => queryClient.fetchQuery(firstRunQuery))
   const archivedCount = useQuery(archivedVarietiesQueryOptions()).data?.length ?? 0
 
   const error = varietiesQuery.error ?? stockQuery.error
@@ -97,7 +97,7 @@ export default function Variedades() {
     : []
   const summary = ready ? summaryLine(rows.map(({ row }) => row.status)) : null
 
-  const view: ProductsView = { rows, hidden, summary, failure, ready, publish: { pending, line, onTap: tap }, archivedCount, feedback, goneExited, today: me.today, computer }
+  const view: ProductsView = { rows, hidden, summary, failure, ready, publish: { pending, line, onTap: tap, settled }, archivedCount, feedback, goneExited, today: me.today, computer }
   return (
     <>
       {toast && <AvisoExito texto={toast} />}

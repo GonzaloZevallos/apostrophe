@@ -14,6 +14,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Clientes](product/customers.md)
 - [Decisiones del dueño](product/decisiones-del-dueño.md)
 - [Design capture](product/design-capture.md)
+- [Design direction](product/design-direction.md)
 - [Drawing as guide](product/drawing-as-guide.md)
 - [Expenses](product/expenses.md)
 - [Gate](product/gate.md)
