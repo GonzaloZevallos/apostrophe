@@ -34,6 +34,7 @@ subgraph src["src"]
     src_copy_onboarding_ts["onboarding.ts"]
     src_copy_payments_ts["payments.ts"]
     src_copy_pinnedCatalog_ts["pinnedCatalog.ts"]
+    src_copy_productsPublish_ts["productsPublish.ts"]
     src_copy_sales_ts["sales.ts"]
     src_copy_settings_ts["settings.ts"]
     src_copy_shell_ts["shell.ts"]
@@ -77,6 +78,7 @@ src_copy_payments_ts-->src_copy_baselineArgs_ts
 src_copy_payments_ts-->src_copy_limits_ts
 src_copy_payments_ts-->src_copy_payments_ts
 src_copy_pinnedCatalog_ts-->src_copy_limits_ts
+src_copy_productsPublish_ts-->src_copy_limits_ts
 src_copy_sales_ts-->src_copy_baselineArgs_ts
 src_copy_sales_ts-->src_copy_common_ts
 src_copy_sales_ts-->src_copy_customers_ts
