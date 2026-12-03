@@ -17,7 +17,12 @@ export interface WalkScreen extends Omit<RegistryScreen, 'steps' | 'walkedAs' | 
 
 export type Facts = Readonly<Record<string, string | number>>
 
-/** A click names what the seller reads: its text, or, for an icon-only button or link, or a radio that carries a count, its accessible name. Waits for any. */
+/** What the seller reads: its text, or a radio option's name (its text may carry an aria-hidden count that is no part of the name). */
+function textOrRadio(page: Page, name: string): Locator {
+  return page.getByText(name, { exact: true }).or(page.getByRole('radio', { name, exact: true })).first()
+}
+
+/** A click names what the seller reads: its text or radio, or, for an icon-only button or link, its accessible name. Waits for any. */
 function clickTarget(page: Page, name: string): Locator {
   return page
     .getByText(name, { exact: true })
@@ -50,7 +55,7 @@ async function run(page: Page, step: WalkStep, facts: Facts): Promise<void> {
     await page.getByLabel(step.select.label, { exact: true }).selectOption({ index: step.select.index }, options)
   } else if ('fill' in step) {
     await fill(page, step.fill.label, resolvePlaceholders(step.fill.value, facts), STEP_TIMEOUT_MS)
-  } else if ('wait' in step) await page.getByText(step.wait, { exact: true }).first().waitFor(options)
+  } else if ('wait' in step) await textOrRadio(page, step.wait).waitFor(options)
   else await page.context().setOffline(true)
 }
 

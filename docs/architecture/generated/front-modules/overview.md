@@ -39,10 +39,8 @@ end
 src_App_tsx-->src_components
 src_App_tsx-->src_queryClient_ts
 src_App_tsx-->src_router_tsx
-src_Root_tsx-->src_components
 src_Root_tsx-->src_queryClient_ts
 src_Root_tsx-->src_shell
-src_Root_tsx-->src_useOnline_ts
 src_api-->src_components
 src_api-->src_copy
 src_api-->src_format
@@ -60,6 +58,7 @@ src_copy-->src_api
 src_copy-->src_i18n
 src_customerTypes-->src_api
 src_customerTypes-->src_copy
+src_domain-->src_copy
 src_flash-->src_api
 src_flash-->src_components
 src_format-->src_copy
@@ -80,9 +79,11 @@ src_router_tsx-->src_routes_ts
 src_router_tsx-->src_screens
 src_router_tsx-->src_shell
 src_sales-->src_api
+src_sales-->src_clipboard_ts
 src_sales-->src_copy
 src_sales-->src_format
 src_sales-->src_screens
+src_sales-->src_share_ts
 src_screens-->src_api
 src_screens-->src_clipboard_ts
 src_screens-->src_components
@@ -112,6 +113,8 @@ src_shell-->src_format
 src_shell-->src_i18n
 src_shell-->src_routes_ts
 src_shell-->src_sales
+src_shell-->src_screens
+src_shell-->src_useOnline_ts
 src_stock-->src_api
 src_stock-->src_copy
 src_stock-->src_format

@@ -5,6 +5,7 @@
  * (plan, "Gone records").
  */
 
+import { testT } from '../../i18n/testing'
 import { DETECTED_COUNTRY_BUTTON } from '../../mobile-standard/countryField.ts'
 import { CUSTOMER, CUSTOMERS, CUSTOMER_EDIT, CUSTOMER_NEW, LOGIN, pathTo, SETTINGS_CUSTOMER_TYPES } from '../../routes'
 import { useGoneNotice } from '../../components/goneExit'
@@ -16,7 +17,7 @@ import { type ReactElement, type ReactNode, StrictMode } from 'react'
 import { inAppState } from '../../components/inAppState'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render as renderBare, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render as renderBare, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, Outlet, RouterProvider, useLocation } from 'react-router'
 import FlashProvider from '../../flash/FlashProvider'
@@ -128,7 +129,7 @@ let api: ReturnType<typeof stubFetchWithSettings>
 
 /** Save waits for the Phone country list (the Selector is loading and Save off until it is in). */
 async function clickSave(): Promise<void> {
-  const button = screen.getByRole('button', { name: 'Save and use' })
+  const button = screen.getByRole('button', { name: 'Save' })
   await waitFor(() => expect(button).toBeEnabled())
   await userEvent.click(button)
 }
@@ -156,6 +157,19 @@ test('registers a customer and lands on its card', async () => {
     '/customers',
     expect.objectContaining({ method: 'POST' }),
   )
+})
+
+test('the submit reads Save on /customers/new and on the edit route', async () => {
+  renderForm(CUSTOMER_NEW)
+  expect(await screen.findByRole('button', { name: 'Save' })).toHaveAttribute('type', 'submit')
+  cleanup()
+
+  api.mockResolvedValueOnce(
+    jsonResponse(200, { id: 7, name: 'Tincho', phone: '+5491144861258', phone_display: '+5491144861258', vip: false }),
+  )
+  renderForm(pathTo(CUSTOMER_EDIT, { id: 7 }))
+  expect(await screen.findByLabelText('Name')).toHaveValue('Tincho')
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('type', 'submit')
 })
 
 test('only Nombre is marked required; Teléfono stays optional', () => {
@@ -597,7 +611,7 @@ test('the form follows the icon and text rule: its submit and its Cerrar are tex
   // Once the Phone country list is in: the rule reads a control's text, which a busy Selector has none of.
   await waitFor(async () => expect(await countryField()).toHaveTextContent('Argentina'))
 
-  expect(screen.getByRole('button', { name: 'Save and use' })).toHaveAttribute('type', 'submit')
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('type', 'submit')
   expectIconAndTextRule(document.body)
 })
 
@@ -763,7 +777,7 @@ test('after a failed load the field stays busy with the failure line, described 
   renderForm(pathTo(CUSTOMER_EDIT, { id: 7 }))
   const user = userEvent.setup()
 
-  const line = await screen.findByText('Offline: check your internet and try again.')
+  const line = await screen.findByText(testT('common:offline'))
   const field = await typeField()
   expect(field).toBeDisabled()
   expect(screen.queryByText('No type')).not.toBeInTheDocument()
@@ -982,9 +996,9 @@ describe('the Phone country', () => {
     renderForm(CUSTOMER_NEW)
 
     expect(await countryField()).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByRole('button', { name: 'Save and use' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     release(jsonResponse(200, PHONE_COUNTRIES))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save and use' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
     expect(await countryField()).not.toHaveAttribute('aria-busy')
   })
 
@@ -994,7 +1008,7 @@ describe('the Phone country', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(await countryField()).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByRole('button', { name: 'Save and use' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   test('Edit on a +598 number opens locked on Uruguay and an untouched Save sends neither phone nor country', async () => {

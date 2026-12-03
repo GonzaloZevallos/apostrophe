@@ -24,6 +24,8 @@ classDiagram
   }
   class lot_order {
   }
+  class movement_order {
+  }
   class stock_level {
   }
   class threshold {
@@ -62,6 +64,8 @@ classDiagram
   }
   class ports {
   }
+  class read_movements {
+  }
   class read_stock {
   }
   class set_threshold {
@@ -76,6 +80,8 @@ classDiagram
   manage_withdrawals --> errors
   manage_withdrawals --> ports
   manage_withdrawals --> variety_use
+  read_movements --> errors
+  read_movements --> ports
   read_stock --> history
   read_stock --> ports
   set_threshold --> errors
@@ -212,6 +218,9 @@ classDiagram
   class EntryQuantityInvalid {
     code : ClassVar~str~
   }
+  class InvalidMovementCursor {
+    code : ClassVar~str~
+  }
   class LastReason {
     code : ClassVar~str~
   }
@@ -232,6 +241,18 @@ classDiagram
     rank : int
     recorded_at : datetime
     ref_id : int
+  }
+  class MovementCursor {
+    decode(text: str) MovementKey
+    encode(key: MovementKey) str
+  }
+  class MovementKey {
+    day : date
+    id : int
+    rank : int
+    recorded_at : datetime
+    comes_after(cursor: MovementKey) bool
+    newest_first() tuple~int, int, int, int~
   }
   class Origin {
     name
@@ -364,11 +385,29 @@ classDiagram
     entries : list~StockEntry~
     grouped : dict~int, tuple~list~Lot~, list~Draw~~~
   }
+  class BusinessMovements {
+    page(before: MovementKey #124; None, limit: int) list~StockEntry #124; Withdrawal~
+  }
+  class BusinessMovementsPage {
+    labels : dict~int, ProductLabel~
+    next : str #124; None
+    reason_names : dict~int, str~
+    rows : list~StockEntry #124; Withdrawal~
+  }
   class Draws {
     for_varieties(variety_ids: Collection~int~ #124; None) list~SaleLineDraw~
   }
   class MoneyFormatReader {
     current() MoneyFormat
+  }
+  class MovementLabelMissing {
+  }
+  class ProductLabel {
+    archived : bool
+    name : str
+  }
+  class ProductLabels {
+    labels(variety_ids: Collection~int~) dict~int, ProductLabel~
   }
   class ReasonDefaults {
     for_language(language: Language) tuple~ReasonName, ...~

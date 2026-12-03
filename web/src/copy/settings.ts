@@ -16,6 +16,15 @@ export const PASSWORD_CHANGED_SUCCESS = 'Password changed · we signed out your 
 export const BUSINESS_NAME_INVALID_MESSAGE = 'Give the business a name, without extra spaces'
 export const GENERIC_REFUSAL_MESSAGE = 'Check the details and try again.'
 
+/** The exports below that are moved to keys: the English baseline records them under their keys. */
+export const MOVED_TO_KEYS = ['LOGO_REFUSAL_TEXT'] as const
+
+/** @deprecated read `refusals:logoTooBig` and `refusals:logoWrongType` */
+export const LOGO_REFUSAL_TEXT = {
+  too_big: 'Use an image of 1 MB or less.',
+  wrong_type: 'Use a PNG or JPEG.',
+} as const
+
 /** Under an amount field the API refused with `money.too_many_decimals`: what to do, by the
  * decimals the business shows its money with. It names no currency, and the amount typed is
  * never repeated. */
@@ -32,7 +41,7 @@ export const FOOTER_TOO_LONG_MESSAGE = 'The footer is too long'
 /** The line under a fresh invitation link: one sentence, a help line (<= 80). `date` is `dd/mm`. */
 export const inviteExpiry = (date: string): string => `A one-time link, it expires on ${date}`
 
-/** The line under the Onboarding's collapsed "Category" action (a help line, <= 80): true because
+/** The line the Onboarding's step passes as the editor's footnote, under the "Category" action (a help line, <= 80): true because
  * adding, renaming and removing each save at once, through the owner's own routes. */
 export const CATEGORIES_SAVE_AT_ONCE = 'Adding, renaming or removing a category saves right away.'
 
@@ -114,6 +123,7 @@ export const SETTINGS_TEXT = {
   botToken: 'Bot token',
   savedOn: 'Saved on ',
   notShownAgain: ' · not shown again',
+  tokenStoredEncrypted: 'Saved encrypted and never shown again.',
   channelChat: 'Channel chat',
   yourChat: 'Your chat',
   findMyChat: 'Find my chat',

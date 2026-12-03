@@ -28,6 +28,7 @@ import { LIMITS } from '../copy/limits'
 import emptyStates from '../copy/locales/en/emptyStates.json'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import { withProductsSearch } from './varieties/renderVarieties'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
@@ -60,7 +61,7 @@ async function renderFromVariety() {
 function Provide() {
   return (
     <FlashProvider>
-      <MoneyFormatProvider format={ME.money}><Outlet context={ME} /></MoneyFormatProvider>
+      <MoneyFormatProvider format={ME.money}>{withProductsSearch(<Outlet context={ME} />)}</MoneyFormatProvider>
     </FlashProvider>
   )
 }
@@ -1009,6 +1010,24 @@ test('a negative Adjustment is typed with a minus and a cost on it is refused on
 
   expect(await screen.findByText('A negative adjustment carries no cost')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Adjustment' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('negative grams on an Adjustment show no per-gram preview, whatever the cost typed', async () => {
+  fakeVarieties(VARIETIES)
+  renderForm(STOCK_ENTRY_NEW)
+
+  await userEvent.click(screen.getByRole('button', { name: 'Adjustment' }))
+  await userEvent.type(screen.getByLabelText(/^Total cost/), '1000')
+  await userEvent.type(screen.getByLabelText('Grams'), '3')
+  expect(await screen.findByText(/^It comes to .* per gram$/)).toBeInTheDocument()
+
+  await userEvent.clear(screen.getByLabelText('Grams'))
+  await userEvent.type(screen.getByLabelText('Grams'), '-3,5')
+  expect(screen.queryByText(/per gram/)).not.toBeInTheDocument()
+
+  await userEvent.clear(screen.getByLabelText('Grams'))
+  await userEvent.type(screen.getByLabelText('Grams'), '-0,05')
+  expect(screen.queryByText(/per gram/)).not.toBeInTheDocument()
 })
 
 test('with the archived name still loading the field is busy and saving the edit still sends the stored Variety', async () => {

@@ -158,6 +158,9 @@ class SqlSales:
     def list_views(self, date_from: date | None, date_to: date | None) -> Sequence[SaleView]:
         return self._views(date_from=date_from, date_to=date_to)
 
+    def views_of(self, ids: Sequence[int]) -> Sequence[SaleView]:
+        return self._views(sale_ids=list(ids)) if ids else []
+
     def _views(
         self,
         *,

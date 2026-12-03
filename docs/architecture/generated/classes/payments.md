@@ -151,9 +151,11 @@ classDiagram
   class OwedSale {
     date : date
     id : int
+    is_deposit : bool
     number : int
+    on_the_spot_amount : int
     on_the_spot_method : PaymentMethodLabel #124; None
-    paid_on_the_spot : bool
+    opening_owed : int
     recorded_at : datetime
     total : int
   }
@@ -419,6 +421,8 @@ classDiagram
     paid_on : Mapped~date~
     payment_method_id : Mapped~int~
     recorded_at : Mapped~datetime~
+    recorded_by_app_user_id : Mapped~int #124; None~
+    recorded_by_initials : Mapped~str #124; None~
     sale_id : Mapped~int #124; None~
   }
   class PaymentsImport {

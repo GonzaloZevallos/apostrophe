@@ -5,7 +5,7 @@ import { GONE_NOTICE } from '../api/refusals.ts'
 import { recordExpense } from '../api/expenses.ts'
 import { HOME, SALE_NEW } from '../routes.ts'
 import { STATE_NAMES, WALKABLE } from './registry.ts'
-import { common, emptyState, refusal } from './copy.ts'
+import { common, emptyState, expenses, refusal } from './copy.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { PENDING_TAPS } from './pending.ts'
 import { offendersAsProblems, stateNameProblems, type WalkState } from './states.ts'
@@ -14,7 +14,10 @@ import { SALES_TEXT } from '../copy/sales.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE } from './statesSales.ts'
+import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
+import type { Sale } from '../api/sales.ts'
+import { moneyFormatter } from '../format/money.ts'
+import { paymentView } from '../screens/ventas/salePayment.ts'
 
 describe('the walked states name no key yet', () => {
   it('has no key-shaped click, press, wait or fill.label in any state', () => {
@@ -47,8 +50,8 @@ describe('the walked states of the Customers search', () => {
     return found
   }
 
-  it('ends the no-match state on the existing no-match line, and the cleared state on a customer who owes nothing', () => {
-    expect(state('customer/search-no-match').visible).toBe(emptyState('emptyStates:customersList'))
+  it('ends the no-match state on the customer no-match line, and the cleared state on a customer who owes nothing', () => {
+    expect(state('customer/search-no-match').visible).toBe(emptyState('emptyStates:customersNoMatch', { name: 'Gelato' }))
     expect(state('customer/search-cleared-to-all').visible).toBe('Mica Solano')
     expect(state('customer/search-cleared-to-all').steps).toContainEqual({ click: common('common:customerSegmentAll') })
     expect(state('customer/search-cleared-to-all').steps.at(-1)).toEqual({ fill: { label: CUSTOMERS_TEXT.searchCustomer, value: '' } })
@@ -89,12 +92,13 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the unknown-payment Sales list, as Ventas, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
       ['new-sale/date-change-refetching', 'NuevaVenta'],
       ['sale/expense-returned', 'NuevaVenta'],
+      ['sales/unknown-payment', 'Ventas'],
       ['customer/search-cleared-to-all', 'Clientes'],
       ['customer/owed-summary', 'Clientes'],
       ['customer/owed-summary-zero-bucket', 'Clientes'],
@@ -171,7 +175,7 @@ describe('the walk reads the shared words from the English bundle', () => {
     expect(state('EstadosReintento').visible).toBe('Something went wrong. Try again.')
     expect(state('EstadosGoneAviso').visible).toBe(refusal(GONE_NOTICE))
     expect(refusal(GONE_NOTICE)).toBe('That is gone. The list is up to date.')
-    expect(state('EstadosGoneAviso').steps).toContainEqual({ click: 'Yes, delete it' })
+    expect(state('EstadosGoneAviso').steps).toContainEqual({ click: 'Yes, void' })
   })
 
   it('taps the payment form by the words the form shows', () => {
@@ -230,8 +234,8 @@ describe('the walked states of an expense over a sale in progress', () => {
       { click: EXPENSES_TEXT.pickACategory },
       { press: 'Packaging' },
       { fill: { label: 'Amount', value: '1500' } },
-      { fill: { label: EXPENSES_TEXT.details, value: 'Cinta' } },
-      { click: EXPENSES_TEXT.saveTheExpense },
+      { fill: { label: expenses('expenses:form.detailsOptional'), value: 'Cinta' } },
+      { click: expenses('expenses:form.saveWithAmount', { amount: '$ 1.500' }) },
       { wait: SALE_IN_PROGRESS_LINE.total },
     ])
     expect(returned.visible).toBe(SALES_TEXT.expenseRecorded)
@@ -248,7 +252,7 @@ describe('the walked states of an expense over a sale in progress', () => {
         return Promise.resolve(new Response('{}', { status: 201 }))
       }),
     )
-    await recordExpense({ spent_on: '2026-01-01', category_id: 1, amount: 1, detail: 'x' })
+    await recordExpense({ spent_on: '2026-01-01', category_id: 1, amount: 1, detail: 'x', payment_method_id: null })
     const sentPath = new URL(sent[0] ?? '', 'http://api.test').pathname
     const stubs = state('sale/expense-returned').writes ?? []
     expect(stubs).toHaveLength(1)
@@ -265,5 +269,57 @@ describe('the walked states of an expense over a sale in progress', () => {
     for (const name of ['sale/expense-strip', 'sale/expense-returned']) {
       expect(state(name).visible, name).not.toMatch(/loading|saving|…/i)
     }
+  })
+})
+
+describe('the walked state sales/unknown-payment', () => {
+  it('stubs one sale for each way the chip can read, so the degraded line is really visited', () => {
+    const money = moneyFormatter({ symbol: '$', decimals: 0 })
+    const variants = UNKNOWN_PAYMENT_SALES.map((row) => paymentView(row.payment_state, row.still_owed, money).variant)
+    expect([...variants].sort()).toEqual(['paid', 'part_paid', 'unknown', 'unpaid'])
+  })
+
+  it('holds rows the real Sale type accepts, so the stub cannot drift from the API', () => {
+    const rows = UNKNOWN_PAYMENT_SALES satisfies readonly Sale[]
+    expect(rows).toHaveLength(4)
+  })
+
+  it('gives each stub sale its own customer name, so a name finds one card', () => {
+    const names = UNKNOWN_PAYMENT_SALES.map((row) => row.customer.name)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('keeps each row\'s still_owing and payment in agreement with its payment pair', () => {
+    for (const row of UNKNOWN_PAYMENT_SALES) {
+      expect(row.still_owing, row.customer.name).toBe(row.payment_state !== 'paid')
+      expect(row.payment, row.customer.name).toBe(row.payment_state === 'paid' ? 'paid' : 'owing')
+    }
+  })
+
+  it('refuses a row read as the unknown line when its pair is not null (rejects a wrong reading)', () => {
+    const money = moneyFormatter({ symbol: '$', decimals: 0 })
+    expect(paymentView('part_paid', null, money).variant).toBe('unknown')
+    expect(paymentView('part_paid', 0, money).variant).toBe('unknown')
+  })
+})
+
+describe('the walked states of the expense form', () => {
+  const state = (screen: string): WalkState => {
+    const found = STATES.find((candidate) => candidate.screen === screen)
+    if (found === undefined) throw new Error(`${screen} is not walked`)
+    return found
+  }
+
+  it('opens the How you paid list over the form and ends on a method in it', () => {
+    expect(state('expense/method-selector-open').steps).toEqual([
+      // The button is named by the label then the value shown (the empty wording on a new expense), never the label alone.
+      { press: `${expenses('expenses:form.paymentMethod')} ${expenses('expenses:form.paymentMethodNone')}` },
+    ])
+    expect(state('expense/method-selector-open').visible).toBe(common('common:transfer'))
+  })
+
+  it('types a nine-digit amount and ends on the Save label that carries it', () => {
+    expect(state('expense/amount-nine-digits').steps).toEqual([{ fill: { label: common('common:amount'), value: '123456789' } }])
+    expect(state('expense/amount-nine-digits').visible).toBe('Save expense · $ 123.456.789')
   })
 })
