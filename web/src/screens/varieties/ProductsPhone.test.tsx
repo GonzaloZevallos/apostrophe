@@ -18,7 +18,7 @@ const VIEW: ProductsView = {
   summary: null,
   failure: null,
   ready: true,
-  catalogDisabled: false,
+  publish: { pending: false, line: null, onTap: () => undefined },
   archivedCount: 0,
   feedback: null,
   goneExited: false,

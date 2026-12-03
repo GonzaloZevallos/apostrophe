@@ -19,7 +19,7 @@ import { VARIETIES_TEXT } from '../../copy/varieties'
 import type { Variety } from '../Variedades'
 import ProductsEmpty from './ProductsEmpty'
 import ProductsSummary from './ProductsSummary'
-import SendCatalog from './SendCatalog'
+import PublishCatalog, { type PublishCatalogProps } from './PublishCatalog'
 import StockActions from './StockActions'
 import { VarietyRows, type VarietyFigures } from './VarietyRows'
 
@@ -30,7 +30,8 @@ export interface ProductsView {
   /** `network` when the read failed for want of a connection, `other` for any other failure. */
   failure: 'network' | 'other' | null
   ready: boolean
-  catalogDisabled: boolean
+  /** What `usePublishFromProducts` decided: the pending tap, the one line and the tap itself. */
+  publish: { pending: boolean; line: PublishCatalogProps['line']; onTap: () => void }
   archivedCount: number
   feedback: Feedback | null
   goneExited: boolean
@@ -40,12 +41,12 @@ export interface ProductsView {
 
 export default function ProductsBody({ view, newProduct }: { view: ProductsView; newProduct: ReactNode | null }) {
   const { t } = useTranslation()
-  const { rows, hidden, summary, failure, ready, catalogDisabled, archivedCount, feedback, goneExited, today, computer } = view
+  const { rows, hidden, summary, failure, ready, publish, archivedCount, feedback, goneExited, today, computer } = view
   return (
     <>
       <ProductsSummary summary={summary} />
       <div className="variedades__acciones">
-        <SendCatalog disabled={catalogDisabled} />
+        <PublishCatalog {...publish} />
         <StockActions />
         {newProduct}
       </div>

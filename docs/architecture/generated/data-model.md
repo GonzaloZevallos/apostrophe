@@ -129,6 +129,8 @@ erDiagram
     INTEGER sale_id FK "nullable"
     DATETIME recorded_at
     INTEGER payment_method_id FK
+    VARCHAR(32) recorded_by_initials "nullable"
+    INTEGER recorded_by_app_user_id FK "nullable"
   }
   payment_method {
     INTEGER id PK
@@ -249,6 +251,7 @@ erDiagram
     VARCHAR(60) name_key
     INTEGER position
   }
+  app_user ||--o{ payment : recorded_by_app_user_id
   app_user ||--o| reset_link : app_user_id
   business ||--o{ app_user : business_id
   business ||--o{ catalog_attribute : business_id

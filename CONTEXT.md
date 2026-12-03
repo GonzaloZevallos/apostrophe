@@ -21,6 +21,11 @@ Un link que deja entrar a una persona, una sola vez, en un plazo de siete días:
 _In the app_: Invitation
 _Avoid_: signup link, referral, code
 
+**Business logo**:
+La imagen propia de un Business, un PNG o JPEG de hasta 1.048.576 bytes; es un registro de ese Business, nunca se ve desde otro, y no es la Yerba mark, que es del producto. Todavía no se muestra en ningún lado: ni en el Catalog, ni en Telegram, ni en una pantalla.
+_In the app_: no tiene palabra propia
+_Avoid_: logo, avatar, Yerba mark
+
 ## Catalog y precios
 
 **Product**:
@@ -325,8 +330,8 @@ Un registro con fecha de gramos de uno o más Products sacados del Stock por un 
 _Avoid_: gift (a gift is a sale line at $0 price), shrinkage, write-off
 
 **Publish**:
-Enviar y fijar el Catalog en el chat del canal del Business, o editar ahí el Pinned catalog que ya existe. Siempre envía, incluso cuando el texto no cambió. _In the app_: Publish.
-_Avoid_: broadcast, push, sync
+Enviar y fijar el Catalog en el chat del canal del Business, o editar ahí el Pinned catalog que ya existe. Se dispara desde la pantalla del Catalog, donde siempre envía aunque el texto no haya cambiado, o con el botón "Publish catalog" de Products, que con nada para ofrecer no envía nada y, si falta configuración, lleva a Settings → Integrations. _In the app_: Publish; en Products, Publish catalog.
+_Avoid_: broadcast, push, sync, Send catalog
 
 **Bot settings**:
 El único token de bot de Telegram de un Business, guardado cifrado y que nunca se vuelve a mostrar una vez que se guarda, más el chat de su canal y el chat propio del User. Cambiar cualquiera de ellos exige un nuevo Test send antes de publicar. _In the app_: Integrations, en Settings.
@@ -523,7 +528,7 @@ El cuarto criterio del dueño: la app nunca fija en el código la forma de traba
 _Avoid_: business-neutral, white label, vertical, preset, template, multi-tenant
 
 **Sale bill**:
-Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano con Share o Copy en el detalle de la Sale; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y la acción dice Share / Copy.
+Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
 _Avoid_: invoice, receipt, statement, ticket
 
 **Documentation language**:
@@ -573,7 +578,7 @@ La marca del producto Apostrophe: un cuadrado redondeado #1E6B47 con el apóstro
 _Avoid_: logo, icon, badge, Business logo
 
 **Wordmark**:
-El nombre "apostrophe" en minúscula, en Geist 600, con el ’ en `--acento`. Acompaña a la Yerba mark en Sign in, en la aceptación de Invitation, en el primer paso del Onboarding y arriba de la barra lateral de la computadora. Es fijo para toda la instalación: ninguna configuración ni idioma lo renombra. En la app: apostrophe.
+El nombre "apostrophe" en minúscula, en Geist 600, con el ’ en `--acento`. Acompaña a la Yerba mark en Sign in, en la aceptación de Invitation y arriba de la barra lateral de la computadora; desde GH-1070 ningún paso del Onboarding lo muestra. Es fijo para toda la instalación: ninguna configuración ni idioma lo renombra. En la app: apostrophe.
 _Avoid_: logo, title, brand name, Business name
 
 **Tabular figures**:
@@ -649,8 +654,8 @@ Los Payments con fecha de hoy de un Business, On-the-spot payments y posteriores
 _Avoid_: income, revenue, collections, takings, cobrado, Cash, cash in hand
 
 **Payment state**:
-Cómo está pagada una Sale: pagada (paid), pagada en parte (part_paid) o sin pagar (unpaid), junto con lo que todavía se debe de ella (`still_owed`), exactamente lo que da el Settlement. Lo calcula una sola regla de dominio, `payment_state`, y nunca se guarda; una Sale cuyos hechos de pago no se pueden conciliar no tiene ninguno. Lo muestra el chip de pago de cada tarjeta de la lista de Sales desde #1020 (payment-state.md), que nunca lo vuelve a calcular y muestra "Payment can't be shown" cuando falta o cuando una pagada en parte no tiene un monto adeudado mayor que 0. _In the app_: Paid, Unpaid, Part-paid · {amount} owed, Payment can't be shown.
-_Avoid_: status, payment status, settled, paid flag, estado de cobro, owes you
+Cómo está pagada una Sale: pagada (paid), pagada en parte (part_paid) o sin pagar (unpaid), junto con lo que todavía se debe de ella (`still_owed`) y, solo si está pagada en parte, lo que el Settlement ya cubrió de ella (`paid`, el total menos `still_owed`, que nunca es lo que el Customer entregó por esa Sale), exactamente lo que da el Settlement. Lo calcula una sola regla de dominio, `payment_state`, y nunca se guarda; una Sale cuyos hechos de pago no se pueden conciliar no tiene ninguno, y entonces `paid` es null, nunca $0. Lo muestra el chip de pago de cada tarjeta de la lista de Sales desde #1020 (payment-state.md), que nunca lo vuelve a calcular y muestra "Payment can't be shown" cuando falta o cuando una pagada en parte no tiene un monto adeudado mayor que 0; `paid` todavía no lo muestra ninguna pantalla (parte 2 de GH-1278). _In the app_: Paid, Unpaid, Part-paid · {amount} owed, Payment can't be shown.
+_Avoid_: status, payment status, settled, paid flag, estado de cobro, owes you, amount given, amount handed over
 
 **Best sellers**:
 Hasta 4 Products de un Business con más plata cobrada en las Sales con fecha desde el lunes de la semana en curso hasta hoy: la suma de los totales guardados de sus Sale lines, sin envío y con los Gifts en $0. Se dejan afuera los de $0, los empates van por nombre, entran los Archived y los Hidden products, y nunca se completa con otra semana. En la app: todavía no tiene palabra propia (la muestran partes posteriores de GH-497).
@@ -664,10 +669,22 @@ _Avoid_: tendered, cash given, amount paid, pago, Payment
 El vuelto que la vendedora devuelve: Received menos el total de la Sale, calculado solo por `changeFor` a los decimales del Money format y mostrado solo cuando Received alcanza el total (0 si son iguales). Es una ayuda para la entrega: nunca se guarda, nunca se manda y no es un Credit ni un Payment. _In the app_: Change.
 _Avoid_: refund, Credit, vuelto, balance, difference
 
+**Customer search**:
+La Sheet de New sale con la que se elige el Customer de la Sale in progress, entre los Customers a los que se les vendió más recientemente o tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas. Ofrece "Create «query»" y "No customer" como salidas, y nunca elige a nadie sin un toque en una fila. Hasta la parte flip de GH-496 no la monta ninguna ruta. En la app: Customer (título) y Choose a customer (nombre de la Sheet).
+_Avoid_: customer picker, customer selector, lookup, autocomplete, contact search
+
 **Undo**:
 Eliminar con un toque, sin confirmación, la última Sale guardada desde New sale, durante los 5 segundos de su aviso "Sale to {name} saved". Es la misma eliminación que se hace desde el detalle de la Sale, y siempre muestra cómo terminó; un Home que ya está en pantalla conserva sus cifras. _In the app_: Undo.
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
+**Offline notice**:
+El único aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, igual en el banner global y en el aviso en línea: el título "You're offline" y el detalle "apostrophe needs a connection.". No promete ni ofrece reintentar (docs/product/offline-notice.md). En el teléfono el banner global flota en `.aviso-flotante`; en la computadora va en el flujo, arriba de la columna de contenido del Shell o arriba de la página sin Shell, y nunca hay más de uno en pantalla. _In the app_: You're offline.
+_Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
+
 **Recorder**:
 El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; todavía ningún router lo usa ni ninguna pantalla lo muestra (partes posteriores de GH-1057). En la app: todavía no tiene palabra propia.
 _Avoid_: author, creator, cashier, collector, owner, recorded by user
+
+**Products search**:
+La búsqueda por nombre dentro de la pestaña Products del celular: quien vende tipea una parte del nombre de un Product y ve solo los que coinciden. Su texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo. Todavía ninguna pantalla la muestra (GH-1219); su campo es `SearchField` y en la app se rotula "Search products".
+_Avoid_: Global search, filter, lookup, finder, Ctrl K

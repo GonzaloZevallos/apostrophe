@@ -17,6 +17,8 @@ import { inAppState } from '../../components/inAppState'
 import { consumePaymentReturn, peekPaymentReturn, setPaymentReturn } from '../../paymentReturn'
 import { toast } from '../../components/feedback'
 import { LIMITS, SAMPLES } from '../../copy/limits'
+import { choosePaymentMethod } from '../../components/selectorTestKit'
+import { withPaymentMethods } from '../../test-payment-methods'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 import { stubViewport } from '../../test-viewport'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
@@ -1213,15 +1215,31 @@ test('typing a query and clearing it before the debounce never fetches it', asyn
   expect(screen.getByRole('region', { name: 'Owed to you' })).toBeInTheDocument()
 })
 
+interface Deferred {
+  promise: Promise<Response>
+  settle: (response: Response) => void
+}
+
+function deferred(): Deferred {
+  let settle: (response: Response) => void = () => undefined
+  const promise = new Promise<Response>((resolve) => {
+    settle = resolve
+  })
+  return { promise, settle }
+}
+
 test('while the full list is pending on a failed debtors read, the list section is not drawn at all', async () => {
-  vi.mocked(fetch).mockImplementation(
-    fetchStub(() => new Promise<Response>(() => {}), () => new Response('boom', { status: 500 })),
-  )
+  const debtors = deferred()
+  vi.mocked(fetch).mockImplementation(fetchStub(() => new Promise<Response>(() => {}), () => debtors.promise))
   renderClientes()
 
-  // Pending: the debtors read has not answered, so the views are still drawn. Nothing awaited
-  // before this line, so a fast host cannot have reached the failed state first.
+  // Pending: the debtors read is held on a promise this test controls, so no host speed can
+  // have reached the failed state before the views are checked.
   expect(screen.getByRole('radiogroup', { name: 'Customers view' })).toBeInTheDocument()
+
+  await act(async () => {
+    debtors.settle(new Response('boom', { status: 500 }))
+  })
   await waitFor(() => expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument())
 
   expect(document.querySelector('.lista-clientes')).toBeNull()
@@ -1466,6 +1484,134 @@ test('after a save and a failed debtors read focus lands on the customer\'s Coll
   await screen.findByRole('button', { name: DEBTORS_NOTICE })
   const collect = (await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!
   await waitFor(() => expect(collect).toHaveFocus())
+})
+
+// GH-942: where the return lands. The customer's "Collect" is the first place; once that row
+// owes nothing any more (the customer paid), focus falls to the owed block, else the selected
+// segment option, else the search field.
+const SETTLED_ANA = { ...customerFixture, balance: 0, owing_since: null, standing: 'settled' }
+
+/** The app after a payment: the debtors read and the customers list answer as if Ana had paid. */
+function fetchAfterPayment(state: { paid: boolean }, debtors: () => Promise<Response> = () => Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))) {
+  return (input: RequestInfo | URL): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (state.paid && url === '/payments/debtors') return debtors()
+    if (state.paid && url.startsWith('/customers') && !url.includes('/preview') && !/^\/customers\/\d/.test(url)) {
+      return Promise.resolve(jsonResponse(200, [SETTLED_ANA]))
+    }
+    return fetchApp(input)
+  }
+}
+
+/** Leaves Customers through Ana's "Collect", records that she paid, and comes back with the hand-off. */
+async function collectAndReturn(router: ReturnType<typeof renderApp>, state: { paid: boolean }) {
+  await userEvent.click((await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!)
+  await screen.findByRole('button', { name: 'Save' })
+  state.paid = true
+  setPaymentReturn(customerFixture.id)
+  await act(() => router.navigate(-1))
+}
+
+test('leaving from Owed to you, the return lands on the owed block with the segment unchanged', async () => {
+  const state = { paid: false }
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const router = renderApp()
+
+  await collectAndReturn(router, state)
+
+  const nobody = await screen.findByText(NOBODY_OWES)
+  await waitFor(() => expect(nobody).toHaveFocus())
+  expect(screen.getByRole('radio', { name: /^Owed to you/ })).toBeChecked()
+})
+
+test('leaving from All, the return lands on the All option, still selected', async () => {
+  const state = { paid: false }
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const router = renderApp()
+  await showAll()
+
+  await collectAndReturn(router, state)
+
+  const all = await screen.findByRole('radio', { name: /^All/ })
+  await waitFor(() => expect(all).toHaveFocus())
+  expect(all).toBeChecked()
+})
+
+test('leaving with a query typed, the return lands on the search field with its text', async () => {
+  const state = { paid: false }
+  vi.mocked(fetch).mockImplementation(fetchAfterPayment(state))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const router = renderApp()
+  await userEvent.type(await screen.findByLabelText('Search customer'), 'ana')
+
+  await collectAndReturn(router, state)
+
+  const search = await screen.findByLabelText('Search customer')
+  await waitFor(() => expect(search).toHaveFocus())
+  expect(search).toHaveValue('ana')
+})
+
+test('after a save the return waits for the debtors refetch the save triggers: focus stays put and the hand-off is kept, then it lands', async () => {
+  let release: (response: Response) => void = () => undefined
+  const held = new Promise<Response>((resolve) => {
+    release = resolve
+  })
+  let saved = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      withPaymentMethods((url: string, init?: RequestInit) => {
+        if (init?.method === 'POST' && url === `/customers/${customerFixture.id}/payments`) {
+          saved = true
+          return Promise.resolve(jsonResponse(201, paymentPreviewFixture))
+        }
+        if (saved && url === '/payments/debtors') return held
+        return fetchApp(url)
+      }),
+    ),
+  )
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const router = renderApp()
+
+  await userEvent.click((await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!)
+  await screen.findByRole('button', { name: 'Save' })
+  await choosePaymentMethod(userEvent, 'Cash')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe(CUSTOMERS))
+
+  const collect = (await screen.findAllByRole('link', { name: `Collect from ${customerFixture.name}` }))[0]!
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(collect).not.toHaveFocus()
+  expect(peekPaymentReturn()).not.toBeNull()
+
+  await act(async () => {
+    release(jsonResponse(200, DEBTORS_FIXTURE))
+    await held
+  })
+  await waitFor(() => expect(collect).toHaveFocus())
+  expect(peekPaymentReturn()).toBeNull()
+})
+
+test('with the debtors read failing and a query typed the return lands on the search field and the hand-off is consumed', async () => {
+  const state = { paid: false }
+  vi.mocked(fetch).mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url === '/payments/debtors') return Promise.resolve(jsonResponse(500, {}))
+    return fetchAfterPayment(state)(input)
+  })
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const router = renderApp()
+
+  await userEvent.type(await screen.findByLabelText('Search customer'), 'Ana')
+  await collectAndReturn(router, state)
+
+  const search = await screen.findByLabelText('Search customer')
+  await waitFor(() => expect(search).toHaveFocus())
+  expect(search).toHaveValue('Ana')
+  expect(peekPaymentReturn()).toBeNull()
+  expect(screen.queryByRole('radiogroup', { name: 'Customers view' })).not.toBeInTheDocument()
 })
 
 // The Owed summary card (`OwedSummary`): Clientes decides once, from `debtorsState` and

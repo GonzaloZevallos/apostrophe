@@ -113,6 +113,15 @@ class SalePayment:
             "a sale is part-paid exactly when the amount owed lies strictly inside its total"
         )
 
+    @property
+    def paid(self) -> int | None:
+        """What settlement covered of this sale: the total less what is still owed when
+        part-paid, `None` in every other state. Never stored; the only place this
+        subtraction is made."""
+        if self.state is PaymentState.PART_PAID:
+            return self.total - self.still_owed
+        return None
+
 
 def sale_payment(
     total: int,

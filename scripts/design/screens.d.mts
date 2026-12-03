@@ -4,6 +4,7 @@ export function assertSelectedAccounts(
   kinds: Readonly<Record<string, 'open' | 'ended'>>,
 ): void;
 export function assertAccountKinds(accounts: Readonly<Record<string, unknown>>, kinds: unknown): void;
+export function designOf(s: Readonly<Record<string, unknown>>): string | null;
 export function sectionOccurrences(html: string, label: string): number;
 export function assertSelectedNeeds(
   selected: ReadonlyArray<Readonly<Record<string, unknown>>>,
@@ -20,3 +21,8 @@ export function screenImageRows(
 export function captureSelection(
   screens: ReadonlyArray<Readonly<Record<string, unknown>>>,
 ): Array<Readonly<Record<string, unknown>>>;
+export function readStubsOf(s: Readonly<Record<string, unknown>>): Array<{ path: RegExp; status: number }>;
+export function stubbedRead(
+  stubs: ReadonlyArray<{ path: RegExp; status: number }>,
+  request: { method: string; resourceType: string; pathname: string },
+): { path: RegExp; status: number } | null;

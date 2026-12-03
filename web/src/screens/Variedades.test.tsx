@@ -5,18 +5,18 @@
  * API answered: nothing here asks the front to decide one.
  */
 
-import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { FirstRunAnswer } from '../api/firstRun'
+import type { PinnedCatalog } from '../api/pinnedCatalog'
 import type { VarietyStock } from '../api/stock'
 import { router as appRouter } from '../router'
 import { renderWithViewport } from '../test-viewport'
 import { expectIconAndTextRule, iconAndTextProblems } from '../test/iconAndTextRule'
 import {
-  CATALOG,
   STOCK as STOCK_PATH,
   STOCK_ENTRY_NEW,
   VARIETIES as VARIETIES_PATH,
@@ -80,6 +80,15 @@ function catalogOf(hidden: number[]) {
   }
 }
 
+const READY: PinnedCatalog = {
+  token_saved_on: null,
+  own_chat: null,
+  channel_chat: null,
+  can_publish: true,
+  publish_blocked_by: null,
+  status: null,
+}
+
 const FIRST_RUN_NONE: FirstRunAnswer = { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false }
 
 function json(status: number, body: unknown): Response {
@@ -95,6 +104,8 @@ function defaults(): Answers {
     'GET /stock': () => json(200, STOCK),
     'GET /catalog': () => json(200, catalogOf([])),
     'GET /first-run': () => json(200, FIRST_RUN_NONE),
+    'GET /pinned-catalog': () => json(200, READY),
+    'POST /pinned-catalog/publish': () => json(200, READY),
     'GET /api/products/1': () => json(200, VARIETIES[3]),
     'GET /api/products/1/prices': () => json(200, [price(12000)]),
     'GET /api/products/7': () => json(200, { id: 7, name: 'Sir Jack', current_price: null }),
@@ -224,7 +235,7 @@ describe('the list', () => {
 
     expect(await screen.findByText('No products yet')).toBeInTheDocument()
     expect(screen.queryByText(/all ok|no entries ·/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toHaveAttribute('href', CATALOG)
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'New product' })).toBeInTheDocument()
   })
 
@@ -232,7 +243,7 @@ describe('the list', () => {
     renderApp(VARIETIES_PATH)
 
     await screen.findByText('24K Gold')
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toHaveAttribute('href', CATALOG)
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'New product' })).toHaveAttribute('href', VARIETY_NEW)
     await tapStock()
     expect(screen.getByRole('link', { name: '+ Stock entry' })).toHaveAttribute('href', STOCK_ENTRY_NEW)
@@ -295,7 +306,7 @@ describe('on the phone', () => {
     renderApp(pathTo(VARIETY, { id: 1 }), { computer: false })
 
     expect(await screen.findByRole('heading', { name: '24K Gold' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Send catalog' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publish catalog' })).not.toBeInTheDocument()
   })
 })
 
@@ -305,7 +316,7 @@ describe('on a computer: two panes', () => {
 
     expect(await screen.findByRole('heading', { name: '24K Gold' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(pathTo(VARIETY, { id: 1 }))
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeInTheDocument()
     expect(router.state.historyAction).toBe('REPLACE')
   })
 
@@ -316,7 +327,7 @@ describe('on a computer: two panes', () => {
     await userEvent.click(screen.getByRole('link', { name: /Sir Jack/ }))
 
     expect(router.state.location.pathname).toBe(pathTo(VARIETY, { id: 4 }))
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeInTheDocument()
     expect(router.state.historyAction).toBe('REPLACE')
   })
 
@@ -324,7 +335,7 @@ describe('on a computer: two panes', () => {
     renderApp(pathTo(VARIETY, { id: 7 }), { computer: true })
 
     expect(await screen.findByRole('heading', { name: 'Sir Jack' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeInTheDocument()
     expect(screen.getByText('24K Gold')).toBeInTheDocument()
   })
 
@@ -362,7 +373,7 @@ describe('on a computer: two panes', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument())
     expect(router.state.location.pathname).toBe(pathTo(VARIETY, { id: 7 }))
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeInTheDocument()
   })
 })
 
@@ -473,7 +484,7 @@ describe('the icon and text rule', () => {
     await screen.findByText('24K Gold')
 
     expectIconAndTextRule(screen.getByRole('main'), { optionClasses: ['variedad-fila', 'variedades__todas', 'inicio__avatar', 'pestanas__opcion'] })
-    expect(screen.getByRole('link', { name: 'Send catalog' }).querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('button', { name: 'Publish catalog' }).querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     await tapStock()
     expectIconAndTextRule(screen.getByRole('main'), { optionClasses: ['variedad-fila', 'variedades__todas', 'inicio__avatar', 'pestanas__opcion'] })
     for (const name of ['+ Stock entry', 'Take from stock']) {
@@ -600,9 +611,8 @@ describe('Nueva variety and the icon and text rule', () => {
   })
 })
 
-describe('"Send catalog" while /first-run answers checklist and nothing qualifies', () => {
-  const REASON = 'Add a product with a price and its stock'
-  const CHECKLIST_EMPTY: FirstRunAnswer = {
+describe('"Publish catalog" on Products: the tap POSTs unless readiness or the checklist says otherwise', () => {
+  const CHECKLIST: FirstRunAnswer = {
     kind: 'checklist',
     checklist: [
       { step: 'priced_variety', required: true, done: false },
@@ -611,63 +621,73 @@ describe('"Send catalog" while /first-run answers checklist and nothing qualifie
       { step: 'second_user', required: false, done: false },
     ],
     import_notice: false,
-    nothing_qualifies: true,
+    nothing_qualifies: false,
+  }
+  const publishes = (fetchMock: ReturnType<typeof renderApp>['fetchMock']) =>
+    writes(fetchMock).filter(({ call }) => call === 'POST /pinned-catalog/publish')
+
+  async function tapPublish() {
+    await screen.findByText('24K Gold')
+    await userEvent.click(screen.getByRole('button', { name: 'Publish catalog' }))
   }
 
-  test.each(['claro', 'oscuro'] as const)('is disabled with its reason in words while the checklist shows and nothing qualifies (%s)', async (theme) => {
-    chooseTheme(theme)
-    renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(200, CHECKLIST_EMPTY) } })
-
-    const button = await screen.findByRole('button', { name: 'Send catalog' })
-    expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription(REASON)
-    expect(screen.queryByRole('link', { name: 'Send catalog' })).not.toBeInTheDocument()
-    expect(document.querySelectorAll('[data-copy="help"]')).toHaveLength(1)
-    expectIconAndTextRule(button.closest<HTMLElement>('.variedades__acciones')!, { limits: LIMITS })
-  })
-
   test.each([
-    ['the checklist shows and something qualifies', { ...CHECKLIST_EMPTY, nothing_qualifies: false }],
+    ['the checklist shows and something qualifies', CHECKLIST],
     ['no first-run element shows', FIRST_RUN_NONE],
     ['the Onboarding shows', { ...FIRST_RUN_NONE, kind: 'onboarding' as const }],
-  ])('is enabled and has no reason when %s', async (_name, answer) => {
-    renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(200, answer) } })
+  ])('the tap POSTs and shows "Catalog published" when %s', async (_name, answer) => {
+    const { fetchMock } = renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(200, answer) } })
 
-    await screen.findByText('24K Gold')
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Send catalog' })).toHaveAttribute('href', CATALOG))
-    expect(screen.queryByText(REASON)).not.toBeInTheDocument()
+    await tapPublish()
+
+    expect(await screen.findByText('Catalog published')).toBeInTheDocument()
+    expect(publishes(fetchMock)).toHaveLength(1)
   })
 
-  test('is enabled while /first-run is pending', async () => {
-    renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => new Promise<Response>(() => undefined) } })
+  test('the tap POSTs when /first-run fails', async () => {
+    const { fetchMock } = renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(500, { code: 'boom' }) } })
 
-    await screen.findByText('24K Gold')
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toHaveAttribute('href', CATALOG)
-    expect(screen.queryByText(REASON)).not.toBeInTheDocument()
+    await tapPublish()
+
+    expect(await screen.findByText('Catalog published')).toBeInTheDocument()
+    expect(publishes(fetchMock)).toHaveLength(1)
   })
 
-  test('is enabled again when a refetch of /first-run fails after an answer', async () => {
-    let reads = 0
-    renderApp(VARIETIES_PATH, {
-      answers: { 'GET /first-run': () => (reads++ === 0 ? json(200, CHECKLIST_EMPTY) : json(500, { code: 'boom' })) },
-    })
-    expect(await screen.findByRole('button', { name: 'Send catalog' })).toBeDisabled()
+  test('the tap POSTs when /first-run is held past its wait', { timeout: 20_000 }, async () => {
+    const { fetchMock } = renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => new Promise<Response>(() => undefined) } })
 
-    act(() => {
-      focusManager.setFocused(false)
-      focusManager.setFocused(true)
-    })
+    await tapPublish()
 
-    expect(await screen.findByRole('link', { name: 'Send catalog' })).toHaveAttribute('href', CATALOG)
-    expect(screen.queryByText(REASON)).not.toBeInTheDocument()
+    expect(await screen.findByText('Catalog published')).toBeInTheDocument()
+    expect(publishes(fetchMock)).toHaveLength(1)
   })
 
-  test('is enabled when /first-run fails', async () => {
-    renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(500, { code: 'boom' }) } })
+  test('the button is enabled and shows no line before any tap, even when nothing qualifies', async () => {
+    renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(200, { ...CHECKLIST, nothing_qualifies: true }) } })
 
     await screen.findByText('24K Gold')
-    expect(screen.getByRole('link', { name: 'Send catalog' })).toHaveAttribute('href', CATALOG)
-    expect(screen.queryByText(REASON)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Publish catalog' })).toBeEnabled()
+    expect(screen.queryByText('Add a product with a price and its stock')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('[data-copy="help"]')).toHaveLength(0)
+  })
+
+  test('a tap while nothing qualifies shows its line and sends no POST', async () => {
+    const { fetchMock } = renderApp(VARIETIES_PATH, { answers: { 'GET /first-run': () => json(200, { ...CHECKLIST, nothing_qualifies: true }) } })
+
+    await tapPublish()
+
+    expect(await screen.findByText('Add a product with a price and its stock')).toBeInTheDocument()
+    expect(publishes(fetchMock)).toHaveLength(0)
+    expect(screen.queryByText('Catalog published')).not.toBeInTheDocument()
+  })
+
+  test.each(['claro', 'oscuro'] as const)('the button follows the icon and text rule (%s)', async (theme) => {
+    chooseTheme(theme)
+    renderApp(VARIETIES_PATH)
+
+    await screen.findByText('24K Gold')
+    const button = screen.getByRole('button', { name: 'Publish catalog' })
+    expectIconAndTextRule(button.closest<HTMLElement>('.variedades__acciones')!, { limits: LIMITS })
   })
 })
 
@@ -729,17 +749,16 @@ describe.each([
 
     expect(actions).toHaveClass('variedades__acciones')
     if (computer) {
-      expect(Array.from(actions.children).map((child) => child.tagName)).toEqual(['A', 'A', 'A', 'SPAN'])
+      expect(Array.from(actions.children).map((child) => child.tagName)).toEqual(['BUTTON', 'A', 'A', 'SPAN'])
     } else {
       expect(Array.from(actions.children).map((child) => child.tagName)).toEqual(['A', 'A'])
     }
     const [send, entry, withdrawal, fresh] = Array.from(actions.children) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
     if (computer) {
-      expect(send).toHaveAccessibleName('Send catalog')
-      expect(send).toHaveAttribute('href', CATALOG)
+      expect(send).toHaveAccessibleName('Publish catalog')
     } else {
-      // The Stock body has the stock actions only: no Send catalog.
-      expect(screen.queryByRole('link', { name: 'Send catalog' })).not.toBeInTheDocument()
+      // The Stock body has the stock actions only: no Publish catalog.
+      expect(screen.queryByRole('button', { name: 'Publish catalog' })).not.toBeInTheDocument()
     }
     const [entryLink, withdrawalLink] = computer ? [entry, withdrawal] : [send, entry]
     expect(entryLink).toHaveAttribute('href', STOCK_ENTRY_NEW)
@@ -818,23 +837,17 @@ describe.each([
     expect(screen.queryByText(EMPTY_DETAIL)).not.toBeInTheDocument()
   })
 
-  test('Send catalog is a disabled button with its reason when nothing qualifies', async () => {
+  test('Publish catalog is an enabled button, alone in the Catalog body and first in the computer actions', async () => {
     renderApp(VARIETIES_PATH, { computer, answers: { 'GET /first-run': () => json(200, CHECKLIST_EMPTY) } })
 
-    const button = await screen.findByRole('button', { name: 'Send catalog' })
-    expect(button).toBeDisabled()
-    expect(button).toHaveAttribute('aria-describedby', 'mandar-catalogo-motivo')
-    const reason = document.getElementById('mandar-catalogo-motivo') as HTMLElement
-    expect(reason.tagName).toBe('P')
-    expect(reason).toHaveClass('variedades__motivo')
-    expect(reason).toHaveAttribute('data-copy', 'help')
-    expect(reason).toHaveTextContent('Add a product with a price and its stock')
-    expect(button.nextElementSibling).toBe(reason)
+    const button = await screen.findByRole('button', { name: 'Publish catalog' })
+    expect(button).toBeEnabled()
+    expect(button).not.toHaveAttribute('aria-describedby')
     if (computer) {
-      expect(reason.nextElementSibling).toBe(screen.getByRole('link', { name: '+ Stock entry' }))
+      expect(button.nextElementSibling).toBe(screen.getByRole('link', { name: '+ Stock entry' }))
     } else {
-      // The Catalog body holds the Send catalog block alone: no stock action beside it.
-      expect(reason.nextElementSibling).toBeNull()
+      // The Catalog body holds the Publish catalog block alone: no stock action beside it.
+      expect(button.nextElementSibling).toBeNull()
       expect(screen.queryByRole('link', { name: '+ Stock entry' })).not.toBeInTheDocument()
     }
   })
@@ -891,7 +904,7 @@ describe('the Catalog | Stock pills on the phone', () => {
     expect(pill('Stock')).toHaveAttribute('aria-pressed', 'true')
     expect(pill('Catalog')).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('link', { name: '+ Stock entry' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Send catalog' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publish catalog' })).not.toBeInTheDocument()
     expect(router.state.historyAction).toBe('REPLACE')
     expect(segmentOf(router)).toBe('stock')
   })
@@ -935,7 +948,7 @@ describe('the Catalog | Stock pills on the phone', () => {
 
     await userEvent.click(within(bar).getByRole('link', { name: 'Products' }))
 
-    expect(await screen.findByRole('link', { name: 'Send catalog' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Publish catalog' })).toBeInTheDocument()
     expect(pill('Catalog')).toHaveAttribute('aria-pressed', 'true')
     expect(router.state.historyAction).toBe('REPLACE')
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
@@ -973,9 +986,9 @@ describe('the Catalog | Stock pills on the phone', () => {
     expect(router.state.location.state).toMatchObject({ flashFollows: true })
   })
 
-  test('a computer render with first-run held draws Send catalog at once and no pill', async () => {
+  test('a computer render with first-run held draws Publish catalog at once and no pill', async () => {
     renderApp(VARIETIES_PATH, { computer: true, answers: { 'GET /first-run': () => new Promise<Response>(() => undefined) } })
-    expect(await screen.findByRole('link', { name: 'Send catalog' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Publish catalog' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Stock' })).not.toBeInTheDocument()
   })
 

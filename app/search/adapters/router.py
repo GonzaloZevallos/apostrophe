@@ -11,8 +11,10 @@ from app.customers.adapters.sql_customers import SqlCustomers
 from app.customers.application.ports import Balances
 from app.db import get_session
 from app.products.adapters.sql_products import SqlProducts
-from app.search.adapters.name_search import EmptySaleSearch, SqlCustomerSearch, SqlProductSearch
+from app.sales.adapters.sql_sales import SqlSales
+from app.search.adapters.name_search import SqlCustomerSearch, SqlProductSearch
 from app.search.adapters.schemas import SearchOut
+from app.search.adapters.sql_sale_search import SqlSaleReads, SqlSaleSearch
 from app.search.application.search import search
 from app.search.domain.query import SearchQuery
 from app.stock.adapters.sql_draws import SqlDraws
@@ -47,7 +49,8 @@ def grouped_search(
 ) -> SearchOut:
     result = search(
         SearchQuery.of(q),
-        EmptySaleSearch(),
+        SqlSaleSearch(session, business_id, SqlCustomers(session, business_id)),
+        SqlSaleReads(SqlSales(session, business_id)),
         SqlCustomerSearch(SqlCustomers(session, business_id), balances),
         SqlProductSearch(
             SqlProducts(session, business_id),

@@ -1,5 +1,5 @@
-"""The Customers, Products and Sales groups of grouped search, over the stores that own
-the rows (GH-1059).
+"""The Customers and Products groups of grouped search, over the stores that own the rows
+(GH-1059); the Sales group is `sql_sale_search`.
 
 Cost: every request is O(customers + products) of the business, folded in Python,
 because `search_order_key` cannot be an SQL `ORDER BY`. Balances and Stock are read only
@@ -18,7 +18,7 @@ from datetime import date
 from app.customers.adapters.schemas import NO_BALANCE
 from app.customers.application.ports import Balances, Customers
 from app.products.application.ports import Products
-from app.search.application.ports import CustomerHit, ProductHit, SaleHit
+from app.search.application.ports import CustomerHit, ProductHit
 from app.search.domain.query import SearchQuery
 from app.shared.names import name_matches, search_order_key
 from app.stock.application.ports import Draws, StockEntries, WithdrawalDraws
@@ -81,10 +81,3 @@ class SqlProductSearch:
             for p in cut
             if p.id is not None
         ]
-
-
-class EmptySaleSearch:
-    """The Sales group answers nothing until its own part."""
-
-    def find(self, query: SearchQuery, limit: int) -> list[SaleHit]:
-        return []

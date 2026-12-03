@@ -19,6 +19,7 @@ subgraph src["src"]
     src_components_Boton_tsx["Boton.tsx"]
     src_components_BrandMark_tsx["BrandMark.tsx"]
     src_components_ConfirmDialog_tsx["ConfirmDialog.tsx"]
+    src_components_ConfirmLayer_tsx["ConfirmLayer.tsx"]
     src_components_ContentArea_tsx["ContentArea.tsx"]
     src_components_DateRow_tsx["DateRow.tsx"]
     src_components_ErrorGenerico_tsx["ErrorGenerico.tsx"]
@@ -47,6 +48,7 @@ subgraph src["src"]
     src_components_Sheet_tsx["Sheet.tsx"]
     src_components_SinConexion_tsx["SinConexion.tsx"]
     src_components_botonVisual_tsx["botonVisual.tsx"]
+    src_components_confirmLayerContext_ts["confirmLayerContext.ts"]
     src_components_feedback_ts["feedback.ts"]
     src_components_fixedSets_ts["fixedSets.ts"]
     src_components_goneExit_ts["goneExit.ts"]
@@ -73,6 +75,9 @@ src_components_BotonLink_tsx-->src_components_botonVisual_tsx
 src_components_Boton_tsx-->src_components_Icono_tsx
 src_components_Boton_tsx-->src_components_botonVisual_tsx
 src_components_ConfirmDialog_tsx-->src_components_AnswerButton_tsx
+src_components_ConfirmDialog_tsx-->src_components_confirmLayerContext_ts
+src_components_ConfirmLayer_tsx-->src_components_confirmLayerContext_ts
+src_components_ConfirmLayer_tsx-->src_components_useVisualViewport_ts
 src_components_ContentArea_tsx-->src_components_useLoading_ts
 src_components_ErrorGenerico_tsx-->src_components_AvisoAmbar_tsx
 src_components_FieldRefusal_tsx-->src_components_AvisoAmbar_tsx

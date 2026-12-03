@@ -4,7 +4,7 @@
  * from Sales, Customers and Products, one from Gastos; Settings in one from each phone Tab root
  * (the avatar; phone Gastos is a detail screen with no avatar and no figure, owner's decision on
  * #724); a stock entry and a stock withdrawal in three on the phone (Products, Stock, then the action; two
- * from Products itself) and in two on a computer, which has no segment; Send catalog in two. A
+ * from Products itself) and in two on a computer, which has no segment; Publish catalog in two (the Products tab, then the button, ending on the "Catalog published" toast). A
  * computer never takes more taps than the phone. A tap is a click this spec makes through `tap()`, so the count is of what a seller
  * does, not of what the code calls. One expense is also recorded from the Expenses card on
  * Analysis, and the form's exit goes back by history to the screen that opened it.
@@ -13,9 +13,9 @@
 import { expectPath } from './helpers/url.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expensesCard } from './helpers/openScreens.js'
+import { readyToPublish } from './helpers/readyToPublish.js'
 import {
   ANALYSIS,
-  CATALOG,
   CUSTOMER,
   CUSTOMERS,
   CUSTOMER_PAYMENT,
@@ -187,12 +187,14 @@ function phoneBudget(key: string): number {
   return key.startsWith('stock entry') || key.startsWith('withdrawal') ? 3 : 2
 }
 
-test('the sale form, Registrar cobro, the catalog and a stock entry open within the tap budget', async ({ page }) => {
+test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry open within the tap budget', async ({ page }) => {
   test.setTimeout(180_000)
   const consoleMessages: string[] = []
   watchConsole(page, consoleMessages)
   await signUp(page, 'Toques')
   await seedRecords(page, 'Carla Toques')
+  // Once, outside every counter: the Bot settings saved and tested, so the tap publishes.
+  await readyToPublish(page)
 
   const taps: Record<string, Record<'phone' | 'computer', number>> = {}
   const measure = (key: string, device: 'phone' | 'computer', count: number): void => {
@@ -253,9 +255,8 @@ test('the sale form, Registrar cobro, the catalog and a stock entry open within 
       counter = { taps: 0 }
       if (root !== VARIETIES) await viaTab(page, counter, computer, 'Products')
       await settled(page, computer)
-      await tap(counter, page.getByRole('link', { name: 'Send catalog' }))
-      await expectPath(page, CATALOG)
-      measure(`catalog ${root}`, device, counter.taps)
+      await expectToast(page, 'Catalog published', () => tap(counter, page.getByRole('button', { name: 'Publish catalog' })))
+      measure(`publish ${root}`, device, counter.taps)
 
       await page.goto(root)
       counter = { taps: 0 }
