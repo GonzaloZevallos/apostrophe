@@ -165,6 +165,17 @@ afterEach(() => {
 })
 
 describe('Publish catalog on Products', () => {
+  test('a tap re-reads the readiness while the mount read is cached, so the phone walk can hold that re-read', async () => {
+    const server = startServer()
+    renderProducts()
+    await readinessSettled(server)
+
+    tapOnce()
+
+    expect(await screen.findByText('Catalog published')).toBeTruthy()
+    expect(server.count('GET', READINESS_PATH)).toBeGreaterThanOrEqual(2)
+  })
+
   test('a tap that publishes sends one POST, shows the toast and no line', async () => {
     const server = startServer()
     renderProducts()
