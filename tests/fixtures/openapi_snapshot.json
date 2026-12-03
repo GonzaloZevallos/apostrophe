@@ -5099,12 +5099,48 @@
         "title": "SaleLineOut",
         "type": "object"
       },
+      "SaleListCustomerOut": {
+        "description": "The customer on a Sales list row: also the current name of their Customer type,\n`None` unless the Customer types switch is on and they are in one. The Sale detail\nkeeps `SaleCustomerOut`.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Name"
+          },
+          "vip": {
+            "title": "Vip",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vip",
+          "type_name"
+        ],
+        "title": "SaleListCustomerOut",
+        "type": "object"
+      },
       "SaleOut": {
         "properties": {
           "customer": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SaleCustomerOut"
+                "$ref": "#/components/schemas/SaleListCustomerOut"
               },
               {
                 "type": "null"
