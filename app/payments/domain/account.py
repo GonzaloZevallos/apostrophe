@@ -5,7 +5,8 @@ Settlement, Credit; ADR-0012; the ledger-walk ADR
 One row per Sale and one row per later Payment, ordered by `ledger_key`:
 `(date, recorded_at, Sale before Payment, id)`. That is a plain ledger walk, not the
 Settlement order: a Sale adds what it owes at its start (`opening_owed`) and a
-Payment subtracts its full amount, whatever Sales it settles.
+Payment subtracts its full amount, whatever Sales it settles. A Deposit Sale shows at its
+full total, followed by its own Deposit row, which subtracts the Deposit's amount.
 
 Every row carries its own `running_balance` and `standing`, read only from
 `standing_of`. A row can go below zero mid-ledger (a Payment dated before its Sale, or
@@ -34,7 +35,7 @@ from app.payments.domain.settlement import (
 )
 from app.shared.payment_method import PaymentMethodLabel
 
-HowPaid = Literal["paid", "owing", "none"]
+HowPaid = Literal["paid", "deposit", "owing", "none"]
 
 # A row's own `date` field shadows the `date` type for any field declared after it in
 # the same class body; every later annotation in `PaymentRow` (e.g.
@@ -44,6 +45,8 @@ RowDate = date
 
 
 def _how_paid(sale: OwedSale) -> HowPaid:
+    if sale.is_deposit:
+        return "deposit"
     if sale.on_the_spot_method is not None:
         return "paid"
     return "owing" if sale.total > 0 else "none"
@@ -78,7 +81,22 @@ class PaymentRow:
     kind: Literal["payment"] = "payment"
 
 
-AccountRow = SaleRow | PaymentRow
+@dataclass(frozen=True)
+class DepositRow:
+    """The Deposit of a Deposit Sale, right after that Sale's row: the Sale's date and the
+    amount left on the spot. It is not a ledger entry, so it has no id of its own."""
+
+    date: RowDate
+    running_balance: int
+    standing: Standing
+    sale_id: int
+    amount: int
+    method: PaymentMethodLabel
+    is_partial: bool
+    kind: Literal["deposit"] = "deposit"
+
+
+AccountRow = SaleRow | PaymentRow | DepositRow
 
 
 @dataclass(frozen=True)
@@ -116,7 +134,7 @@ def account_of(sales: Sequence[OwedSale], payments: Sequence[LaterPaymentEntry])
     running = 0
     for _, entry in entries:
         if isinstance(entry, OwedSale):
-            running += entry.opening_owed
+            running += entry.total if entry.is_deposit else entry.opening_owed
             rows.append(
                 SaleRow(
                     date=entry.date,
@@ -129,6 +147,21 @@ def account_of(sales: Sequence[OwedSale], payments: Sequence[LaterPaymentEntry])
                     payment_method=entry.on_the_spot_method,
                 )
             )
+            if entry.is_deposit:
+                deposit_method = entry.on_the_spot_method
+                assert deposit_method is not None, "a Deposit Sale always carries a method"
+                running -= entry.on_the_spot_amount
+                rows.append(
+                    DepositRow(
+                        date=entry.date,
+                        running_balance=running,
+                        standing=standing_of(running),
+                        sale_id=entry.id,
+                        amount=entry.on_the_spot_amount,
+                        method=deposit_method,
+                        is_partial=running > 0,
+                    )
+                )
             continue
         method = entry.method
         assert method is not None, "an account's own later payments always carry a method"

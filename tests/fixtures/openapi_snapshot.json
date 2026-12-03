@@ -88,6 +88,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/PaymentAccountRowOut"
+                },
+                {
+                  "$ref": "#/components/schemas/DepositAccountRowOut"
                 }
               ]
             },
@@ -1640,6 +1643,86 @@
         "title": "DeleteSaleOut",
         "type": "object"
       },
+      "DepositAccountRowOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "deposit": {
+            "$ref": "#/components/schemas/DepositRefOut"
+          },
+          "is_partial": {
+            "title": "Is Partial",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "deposit",
+            "default": "deposit",
+            "title": "Kind",
+            "type": "string"
+          },
+          "running_balance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Running Balance"
+          },
+          "standing": {
+            "enum": [
+              "owes",
+              "credit",
+              "settled"
+            ],
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "running_balance",
+          "standing",
+          "is_partial",
+          "deposit"
+        ],
+        "title": "DepositAccountRowOut",
+        "type": "object"
+      },
+      "DepositRefOut": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Amount"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethodLabelOut"
+          },
+          "sale_id": {
+            "title": "Sale Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sale_id",
+          "amount",
+          "payment_method"
+        ],
+        "title": "DepositRefOut",
+        "type": "object"
+      },
       "EntryIn": {
         "properties": {
           "date": {
@@ -1915,17 +1998,6 @@
             "title": "Name",
             "type": "string"
           },
-          "total": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Total"
-          },
           "share": {
             "anyOf": [
               {
@@ -1936,6 +2008,17 @@
               }
             ],
             "title": "Share"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Total"
           }
         },
         "required": [
@@ -4873,6 +4956,20 @@
             "title": "Number",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "payment": {
             "enum": [
               "paid",
@@ -4926,20 +5023,6 @@
               }
             ],
             "title": "Still Owed"
-          },
-          "paid": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paid"
           },
           "still_owing": {
             "title": "Still Owing",
@@ -5244,6 +5327,20 @@
             "title": "Number",
             "type": "integer"
           },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "payment": {
             "enum": [
               "paid",
@@ -5298,20 +5395,6 @@
             ],
             "title": "Still Owed"
           },
-          "paid": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paid"
-          },
           "still_owing": {
             "title": "Still Owing",
             "type": "boolean"
@@ -5352,6 +5435,7 @@
           "how_paid": {
             "enum": [
               "paid",
+              "deposit",
               "owing",
               "none"
             ],
@@ -5791,7 +5875,6 @@
             "type": "array"
           },
           "last_7_days": {
-            "title": "Last 7 Days",
             "anyOf": [
               {
                 "items": {
@@ -5802,7 +5885,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Last 7 Days"
           },
           "last_week_day": {
             "format": "date",

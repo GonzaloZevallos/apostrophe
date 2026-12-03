@@ -21,7 +21,8 @@ def owed_sale(
     on_the_spot_amount: int | None = None,
 ) -> OwedSale:
     """An `OwedSale`; its Sale number is its id unless a test says otherwise. A sale given a
-    method is paid in full on the spot unless a test lowers `on_the_spot_amount`."""
+    method is paid in full on the spot unless a test lowers `on_the_spot_amount`: that is the
+    one way to build a Deposit Sale (a method with an amount below the total)."""
     if on_the_spot_amount is None:
         on_the_spot_amount = total if on_the_spot_method is not None else 0
     return OwedSale(
