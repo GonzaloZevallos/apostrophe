@@ -123,19 +123,36 @@ def test_money_in_raises_a_named_error_for_an_unknown_method_without_leaking_dat
     assert "123456" not in str(raised.value)
 
 
-def test_last_7_days_is_seven_days_oldest_first_with_today_last() -> None:
-    result = last_7_days(_buckets(), TODAY)
+def test_last_7_days_is_none_without_a_first_record() -> None:
+    assert last_7_days(_buckets(), TODAY, None) is None
 
+
+def test_last_7_days_is_none_when_the_first_record_is_today() -> None:
+    assert last_7_days(_buckets(), TODAY, TODAY) is None
+
+
+def test_last_7_days_is_none_when_the_first_record_is_after_today() -> None:
+    assert last_7_days(_buckets(), TODAY, TODAY + timedelta(days=1)) is None
+
+
+def test_last_7_days_is_null_before_the_first_record_and_zero_from_it() -> None:
+    first = TODAY - timedelta(days=3)
+    buckets = _buckets(sales=[_sale(1, TODAY, 900, recorded=TODAY)])
+
+    result = last_7_days(buckets, TODAY, first)
+
+    assert result is not None
     assert [item.day for item in result] == [TODAY - timedelta(days=n) for n in range(6, -1, -1)]
-    assert all(item.sales == 0 for item in result)
+    assert [item.sales for item in result] == [None, None, None, 0, 0, 0, 900]
 
 
-def test_last_7_days_crosses_a_month_boundary_and_zero_fills_empty_days() -> None:
+def test_last_7_days_has_every_amount_when_the_first_record_is_older_than_the_window() -> None:
     today = date(2026, 11, 2)
     buckets = _buckets(sales=[_sale(1, date(2026, 10, 31), 800, recorded=date(2026, 10, 31))])
 
-    result = last_7_days(buckets, today)
+    result = last_7_days(buckets, today, date(2026, 1, 1))
 
+    assert result is not None
     assert result[0] == DaySales(date(2026, 10, 27), 0)
     assert result[4] == DaySales(date(2026, 10, 31), 800)
     assert result[5] == DaySales(date(2026, 11, 1), 0)
@@ -152,8 +169,9 @@ def test_each_day_of_last_7_days_is_the_total_between_reads_for_that_day() -> No
     ]
     buckets = _buckets(sales=sales)
 
-    result = last_7_days(buckets, TODAY)
+    result = last_7_days(buckets, TODAY, TODAY - timedelta(days=30))
 
+    assert result is not None
     assert len(result) == 7
     for item in result:
         assert item.sales == totals_between(buckets, item.day, item.day).sales
