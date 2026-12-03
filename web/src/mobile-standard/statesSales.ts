@@ -54,7 +54,7 @@ interface StubSale {
   id: number
   number: number
   date: string
-  customer: { id: number; name: string; vip: boolean } | null
+  customer: { id: number; name: string; vip: boolean; type_name: string | null } | null
   shipping_charged: number
   note: string | null
   payment: 'paid' | 'owing' | 'none'
@@ -90,7 +90,7 @@ export const UNKNOWN_PAYMENT_ROW = {
   id: 9004,
   number: 4,
   date: '2026-09-16',
-  customer: { id: 9004, name: 'Dora Vega', vip: false },
+  customer: { id: 9004, name: 'Dora Vega', vip: false, type_name: null },
   shipping_charged: 0,
   note: null,
   payment: 'owing',
@@ -108,7 +108,7 @@ export const UNKNOWN_PAYMENT_SALES = [
     id: 9001,
     number: 1,
     date: '2026-09-16',
-    customer: { id: 9001, name: 'Ana Ruiz', vip: false },
+    customer: { id: 9001, name: 'Ana Ruiz', vip: false, type_name: null },
     shipping_charged: 0,
     note: null,
     payment: 'paid',
@@ -123,7 +123,7 @@ export const UNKNOWN_PAYMENT_SALES = [
     id: 9002,
     number: 2,
     date: '2026-09-16',
-    customer: { id: 9002, name: 'Beto Sosa', vip: false },
+    customer: { id: 9002, name: 'Beto Sosa', vip: false, type_name: null },
     shipping_charged: 0,
     note: null,
     payment: 'owing',
@@ -138,7 +138,7 @@ export const UNKNOWN_PAYMENT_SALES = [
     id: 9003,
     number: 3,
     date: '2026-09-16',
-    customer: { id: 9003, name: 'Caro Paz', vip: false },
+    customer: { id: 9003, name: 'Caro Paz', vip: false, type_name: null },
     shipping_charged: 0,
     note: null,
     payment: 'owing',

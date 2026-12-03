@@ -194,18 +194,19 @@ def record_sale(
             left_owing=isinstance(body.payment, OwingIn),
             recorded_at=clock(),
         )
-        return _sale_out(sales, owing_sales, sale.id, business_id)
+        return _sale_out(sales, owing_sales, pricing_settings, sale.id, business_id)
 
 
 @router.get("")
 def list_sales(
     sales: SalesDep,
     owing_sales: OwingSalesDep,
+    pricing_settings: PricingSettingsDep,
     business_id: CurrentBusinessId,
     date_from: date | None = None,
     date_to: date | None = None,
 ) -> list[SaleOut]:
-    listed = view_sales.list_sales(sales, owing_sales, date_from, date_to)
+    listed = view_sales.list_sales(sales, owing_sales, pricing_settings, date_from, date_to)
     return [_out(item, business_id) for item in listed]
 
 
@@ -239,12 +240,13 @@ def assign_customer(
     sales: SalesDep,
     customer_facts: CustomerFactsDep,
     owing_sales: OwingSalesDep,
+    pricing_settings: PricingSettingsDep,
     session: SessionDep,
     business_id: CurrentBusinessId,
 ) -> SaleOut:
     with as_http:
         sale = assign_customer_use_case(sales, customer_facts, session, sale_id, body.customer_id)
-        return _sale_out(sales, owing_sales, sale.id, business_id)
+        return _sale_out(sales, owing_sales, pricing_settings, sale.id, business_id)
 
 
 def _view_of(sales: SqlSales, sale_id: int | None) -> SaleView:
@@ -259,14 +261,18 @@ def _out(listed: ListedSale, business_id: int) -> SaleOut:
     # that carries it (docs/product/sales.md).
     if listed.payment is None:
         log_unreconciled(business_id, listed.view.number)
-    return SaleOut.of(listed.view, listed.still_owing, listed.payment)
+    return SaleOut.of(listed)
 
 
 def _sale_out(
-    sales: SqlSales, owing_sales: OwingSales, sale_id: int | None, business_id: int
+    sales: SqlSales,
+    owing_sales: OwingSales,
+    pricing_settings: PricingSettingsReader,
+    sale_id: int | None,
+    business_id: int,
 ) -> SaleOut:
     view = _view_of(sales, sale_id)
-    return _out(view_sales.read_sale(view, owing_sales), business_id)
+    return _out(view_sales.read_sale(view, owing_sales, pricing_settings), business_id)
 
 
 @router.delete("/{sale_id}", status_code=200)

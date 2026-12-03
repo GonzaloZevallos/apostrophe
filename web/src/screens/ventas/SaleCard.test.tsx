@@ -96,7 +96,7 @@ describe('what the card shows', () => {
   })
 
   test('a VIP customer gets no badge', () => {
-    renderCard(saleWith('paid', { customer: { id: 1, name: 'Ana Pérez', vip: true }, lines: ONE_LINE }))
+    renderCard(saleWith('paid', { customer: { id: 1, name: 'Ana Pérez', vip: true, type_name: null }, lines: ONE_LINE }))
     expect(screen.queryByText(/VIP/i)).not.toBeInTheDocument()
   })
 

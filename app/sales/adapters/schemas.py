@@ -12,9 +12,9 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from app.money_schema import MoneyAmount, MoneyOut
 from app.payments.adapters.schemas import PaymentMethodLabelOut
 from app.products.adapters.schemas import QuantityOut
-from app.sales.application.ports import LineCost, SaleView, SaleViewCustomer, SaleViewLine
+from app.sales.application.ports import LineCost, SaleViewCustomer, SaleViewLine
 from app.sales.application.suggest_for_new_sale import NewSaleSuggestionIds
-from app.sales.application.view_sales import SaleDetail
+from app.sales.application.view_sales import ListedSale, SaleDetail
 from app.sales.domain.pricing import PricingRule
 from app.sales.domain.sale import Sale
 from app.sales.domain.sale_bill import (
@@ -84,6 +84,18 @@ class SaleCustomerOut(BaseModel):
         return cls(id=customer.id, name=customer.name, vip=customer.vip)
 
 
+class SaleListCustomerOut(SaleCustomerOut):
+    """The customer on a Sales list row: also the current name of their Customer type,
+    `None` unless the Customer types switch is on and they are in one. The Sale detail
+    keeps `SaleCustomerOut`."""
+
+    type_name: str | None
+
+    @classmethod
+    def listed(cls, customer: SaleViewCustomer, type_name: str | None) -> "SaleListCustomerOut":
+        return cls(id=customer.id, name=customer.name, vip=customer.vip, type_name=type_name)
+
+
 class SaleLineOut(BaseModel):
     product_id: int
     product_name: str
@@ -111,7 +123,7 @@ class SaleOut(BaseModel):
     id: int
     number: int
     date: SaleDate
-    customer: SaleCustomerOut | None
+    customer: SaleListCustomerOut | None
     shipping_charged: MoneyOut
     note: str | None
     payment: PaymentOut
@@ -123,21 +135,24 @@ class SaleOut(BaseModel):
     still_owed: MoneyOut | None
 
     @classmethod
-    def of(cls, view: SaleView, still_owing: bool, payment: SalePayment | None) -> "SaleOut":
+    def of(cls, listed: ListedSale) -> "SaleOut":
+        view, payment = listed.view, listed.payment
         sale = view.sale
         assert sale.id is not None, "only stored sales go out"
         return cls(
             id=sale.id,
             number=view.number,
             date=sale.date,
-            customer=None if view.customer is None else SaleCustomerOut.of(view.customer),
+            customer=None
+            if view.customer is None
+            else SaleListCustomerOut.listed(view.customer, listed.customer_type_name),
             shipping_charged=Decimal(sale.shipping_charged),
             note=sale.note,
             payment=_payment_out(sale),
             payment_method=_method_out(sale),
             total=Decimal(sale.total),
             lines=[SaleLineOut.of(line) for line in view.lines],
-            still_owing=still_owing,
+            still_owing=listed.still_owing,
             payment_state=_state_out(payment),
             still_owed=_owed_out(payment),
         )

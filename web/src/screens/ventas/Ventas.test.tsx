@@ -137,7 +137,7 @@ test('Fechas opens on the current month and never lets the start run past the en
 test("the period's total and count are the sum and the number of sales shown", async () => {
   api.mockResolvedValue(
     jsonResponse(200, [
-      saleWith('paid', { id: 1, total: 6000, customer: { id: 5, name: 'Nico', vip: true }, lines: [line('Blue Dream', 5)] }),
+      saleWith('paid', { id: 1, total: 6000, customer: { id: 5, name: 'Nico', vip: true, type_name: null }, lines: [line('Blue Dream', 5)] }),
       saleWith('unpaid', { id: 2, total: 4000, customer: null, lines: [line('OG Kush', 2)] }),
     ]),
   )
@@ -170,8 +170,8 @@ test('the header shows the range next to the total, dd/mm, collapsed to one date
 test('one card per sale, each a link to its sale', async () => {
   api.mockResolvedValue(
     jsonResponse(200, [
-      saleWith('paid', { id: 11, customer: { id: 1, name: 'Ana Pérez', vip: false } }),
-      saleWith('unpaid', { id: 12, customer: { id: 2, name: 'Beto Díaz', vip: false } }),
+      saleWith('paid', { id: 11, customer: { id: 1, name: 'Ana Pérez', vip: false, type_name: null } }),
+      saleWith('unpaid', { id: 12, customer: { id: 2, name: 'Beto Díaz', vip: false, type_name: null } }),
     ]),
   )
   renderVentas()
@@ -184,9 +184,9 @@ test('one card per sale, each a link to its sale', async () => {
 test('each card shows the chip of its own Payment state, from the API', async () => {
   api.mockResolvedValue(
     jsonResponse(200, [
-      saleWith('paid', { id: 1, customer: { id: 1, name: 'Ana Pérez', vip: false } }),
-      saleWith('unpaid', { id: 2, customer: { id: 2, name: 'Beto Díaz', vip: false } }),
-      saleWith('part_paid', { id: 3, customer: { id: 3, name: 'Carla Ruiz', vip: false } }),
+      saleWith('paid', { id: 1, customer: { id: 1, name: 'Ana Pérez', vip: false, type_name: null } }),
+      saleWith('unpaid', { id: 2, customer: { id: 2, name: 'Beto Díaz', vip: false, type_name: null } }),
+      saleWith('part_paid', { id: 3, customer: { id: 3, name: 'Carla Ruiz', vip: false, type_name: null } }),
     ]),
   )
   renderVentas()
@@ -216,10 +216,10 @@ test('a nine-digit part-paid amount is one element, never split from its symbol'
 test("a state that cannot be shown says so, and the card beside it is unaffected", async () => {
   api.mockResolvedValue(
     jsonResponse(200, [
-      saleWith(null, { id: 1, customer: { id: 1, name: 'Ana Pérez', vip: false } }),
-      saleWith('part_paid', { id: 2, still_owed: 0, customer: { id: 2, name: 'Beto Díaz', vip: false } }),
-      saleWith('part_paid', { id: 3, still_owed: null, customer: { id: 3, name: 'Carla Ruiz', vip: false } }),
-      saleWith('paid', { id: 4, customer: { id: 4, name: 'Dora Gil', vip: false } }),
+      saleWith(null, { id: 1, customer: { id: 1, name: 'Ana Pérez', vip: false, type_name: null } }),
+      saleWith('part_paid', { id: 2, still_owed: 0, customer: { id: 2, name: 'Beto Díaz', vip: false, type_name: null } }),
+      saleWith('part_paid', { id: 3, still_owed: null, customer: { id: 3, name: 'Carla Ruiz', vip: false, type_name: null } }),
+      saleWith('paid', { id: 4, customer: { id: 4, name: 'Dora Gil', vip: false, type_name: null } }),
     ]),
   )
   renderVentas()
@@ -254,7 +254,7 @@ test('a sale with two lines shows the first and "+1 more"', async () => {
 test('the list shows no "owes you" mark, VIP badge or grams, even for a VIP customer still owing', async () => {
   api.mockResolvedValue(
     jsonResponse(200, [
-      saleWith('unpaid', { customer: { id: 1, name: 'Ana Pérez', vip: true }, lines: [line('Blue Dream', 5)] }),
+      saleWith('unpaid', { customer: { id: 1, name: 'Ana Pérez', vip: true, type_name: null }, lines: [line('Blue Dream', 5)] }),
     ]),
   )
   renderVentas()

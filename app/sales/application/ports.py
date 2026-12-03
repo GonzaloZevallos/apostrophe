@@ -105,12 +105,19 @@ class SaleViewLine:
 class SaleView:
     """A sale labelled with what a screen needs to show it (docs/adr/0011): the
     stored `Sale` itself, its customer's current name and VIP flag (`None` for a
-    sale without one), and each line's variety name. Read-only: nothing here is
-    ever written back."""
+    sale without one), that customer's type's current name, and each line's variety
+    name. Read-only: nothing here is ever written back."""
 
     sale: Sale
     customer: SaleViewCustomer | None
+    # The customer's Customer type's current name, as stored: whether to show it is the
+    # Customer types switch's call, made once in `view_sales.customer_type_name_shown`.
+    customer_type_name: str | None
     lines: tuple[SaleViewLine, ...]
+
+    def __post_init__(self) -> None:
+        if self.customer is None and self.customer_type_name is not None:
+            raise ValueError("a sale without a customer has no customer type name")
 
     @property
     def number(self) -> int:

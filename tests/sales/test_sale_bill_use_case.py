@@ -59,6 +59,7 @@ def _view(
     return SaleView(
         sale=sale,
         customer=CUSTOMER if customer else None,
+        customer_type_name=None,
         lines=tuple(
             SaleViewLine(line, name)
             for line, name in zip(lines, ("Lavanda", "Romero", "Menta"), strict=True)

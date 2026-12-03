@@ -514,7 +514,12 @@ def test_get_and_list_label_the_sale_with_the_customer_s_current_name_and_vip_fl
     assert got["customer"] == {"id": customer_id, "name": "Juana", "vip": True}
 
     listed = client.get("/sales").json()
-    assert listed[0]["customer"] == {"id": customer_id, "name": "Juana", "vip": True}
+    assert listed[0]["customer"] == {
+        "id": customer_id,
+        "name": "Juana",
+        "vip": True,
+        "type_name": "VIP",
+    }
 
 
 def test_assigning_a_vip_customer_later_does_not_reprice_the_sale(
