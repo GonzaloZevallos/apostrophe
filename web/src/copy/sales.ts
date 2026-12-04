@@ -57,6 +57,8 @@ export const SALE_BILL_TEXT = {
   unit: 'g',
 }
 
+/** Why the date and the shipping cannot be changed on the Collect Sheet (its price is fixed at the tap). */
+const DATE_SHIPPING_LOCKED = 'The price is set when you tap Collect, so the date and shipping stay.'
 /** The Collect Sheet's Received field: a help line, never a refusal. */
 const RECEIVED_HELP = "Type what they hand over to see the change. It isn't saved."
 
@@ -150,6 +152,7 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
   { kind: 'help', text: NEW_SALE_TEXT.productSearchPlaceholder },
   { kind: 'help', text: NEW_SALE_TEXT.addProductToCollect },
   { kind: 'help', text: RECEIVED_HELP },
+  { kind: 'help', text: DATE_SHIPPING_LOCKED },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.hint },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.searchLabel },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.recentHeading },
@@ -185,6 +188,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'SALES_TEXT.products': counted((n) => [n]),
   'SALES_TEXT.collectTitle': counted((n) => [n]),
   'SALES_TEXT.collect': [[M]],
+  'SALES_TEXT.dateShippingNoteSummaryShipping': [[M]],
   'SALES_TEXT.saleInProgressName': [
     ['2 products', M],
     ['1 product', null],
@@ -289,6 +293,12 @@ export const SALES_TEXT = {
   collectShort: COMMON_TEXT.collect,
   /** The Collect Sheet's Total row: the label alone, its figure drawn beside it. */
   totalLabel: 'Total',
+  /** The Collect Sheet's one collapsed row for the date, the shipping and the note. */
+  dateShippingNoteTitle: 'Date, shipping and note',
+  /** `amount` is the shipping in the business's Money format (`useMoney().money`). */
+  dateShippingNoteSummaryShipping: (amount: string) => `Shipping ${amount}`,
+  dateShippingNoteSummaryNote: COMMON_TEXT.note,
+  dateShippingLocked: DATE_SHIPPING_LOCKED,
   receivedLabel: 'Received',
   receivedHelp: RECEIVED_HELP,
   changeLabel: COMMON_TEXT.change,
