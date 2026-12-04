@@ -300,6 +300,7 @@ classDiagram
     variety_id : int
   }
   class ListedSale {
+    customer_type_name : str #124; None
     payment : SalePayment #124; None
     still_owing : bool
     view
@@ -344,6 +345,7 @@ classDiagram
   }
   class SaleView {
     customer : SaleViewCustomer #124; None
+    customer_type_name : str #124; None
     lines : tuple~SaleViewLine, ...~
     number : int
     sale : Sale
@@ -502,8 +504,12 @@ classDiagram
     sale_id : Mapped~int~
     variety_id : Mapped~int~
   }
+  class SaleListCustomerOut {
+    type_name : str #124; None
+    listed(customer: SaleViewCustomer, type_name: str #124; None) 'SaleListCustomerOut'
+  }
   class SaleOut {
-    customer : SaleCustomerOut #124; None
+    customer : SaleListCustomerOut #124; None
     date : date
     id : int
     lines : list~SaleLineOut~
@@ -517,7 +523,7 @@ classDiagram
     still_owed : MoneyOut #124; None
     still_owing : bool
     total
-    of(view: SaleView, still_owing: bool, payment: SalePayment #124; None) 'SaleOut'
+    of(view: SaleView, still_owing: bool, payment: SalePayment #124; None, customer_type_name: str #124; None) 'SaleOut'
   }
   class SaleRow {
     business_id : Mapped~int~
@@ -579,4 +585,5 @@ classDiagram
   }
   SaleBillOut --> BillPaymentOut : payment
   SaleLineDetailOut --> LineCostOut : cost
+  SaleListCustomerOut --|> SaleCustomerOut
 ```
