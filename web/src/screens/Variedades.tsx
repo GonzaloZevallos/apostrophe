@@ -3,8 +3,8 @@
  * the tab root. Every unarchived variety, hidden ones included, sorted by name; each row tells its stock
  * status by shape and word (`MarcaEstado`), "Oculta" beside it when the catalog hides it,
  * grams and days left, and today's list price per gram or "Sin precio: no se puede vender".
- * Above the list: the summary line, "Mandar catálogo" and "+ Entrada de stock" and
- * "Sacar del stock" (the withdrawal form, no variety chosen); "Nueva variedad" below them
+ * Above the list: the summary line, "Publish catalog" (on the Catalog segment and on the computer)
+ * and "+ Entrada de stock" and "Sacar del stock" (the withdrawal form, no variety chosen); "Nueva variedad" below them
  * and "Todas las entradas" and, when there are archived ones, "Archivadas (N)" at the foot.
  * This file reads and decides; `varieties/ProductsComputer` and `varieties/ProductsPhone` draw the body
  * from what it passes, the one `computer` value choosing between them.
@@ -13,20 +13,21 @@
  * `GET /api/products`', "Oculta" is `GET /catalog`'s own `shown`, and the summary line is counted
  * only by `summaryLine`. A row links to a variety's page by its id alone, never a business id.
  *
- * "Mandar catálogo" is disabled, with its reason in words, only while `GET /first-run` says the
- * checklist shows and nothing qualifies (`navigation.md`); the server
- * decides, the front never counts what the catalog could send. While that read is pending or
- * has failed it is enabled, like in every other state.
+ * "Publish catalog" is never disabled: `usePublishFromProducts` decides what a tap does and what
+ * line sits under it (`pinned-catalog.md`), and its "Catalog published" toast is drawn here, once,
+ * above both layouts, so a segment switch (a replace navigation) never unmounts it. `/first-run` is
+ * read here, only on a tap, through `firstRunQuery`, and handed to the hook as `readFirstRun`.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useOutletContext } from 'react-router'
 import { NetworkError, get } from '../api/client'
 import { catalogQueryOptions } from '../api/catalog'
-import { actionableFirstRun, firstRunQuery } from '../api/firstRun'
+import { firstRunQuery } from '../api/firstRun'
 import { keys } from '../api/keys'
 import type { Me } from '../api/me'
 import { readStock } from '../api/stock'
+import AvisoExito from '../components/AvisoExito'
 import { useGoneNotice } from '../components/goneExit'
 import { readFeedback } from '../components/feedback'
 import { useViewport } from '../shell/useViewport'
@@ -36,6 +37,7 @@ import { varietiesByName } from './varieties/varietiesByName'
 import type { ProductsView } from './varieties/ProductsBody'
 import ProductsComputer from './varieties/ProductsComputer'
 import ProductsPhone from './varieties/ProductsPhone'
+import { usePublishFromProducts } from './varieties/usePublishFromProducts'
 import { VARIETIES_TEXT } from '../copy/varieties'
 import { GENERIC_REFUSAL_MESSAGE as COPY_GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
 
@@ -79,8 +81,8 @@ export default function Variedades() {
   })
   const stockQuery = useQuery({ queryKey: keys.stock(), queryFn: readStock })
   const catalogQuery = useQuery(catalogQueryOptions())
-  const firstRun = actionableFirstRun(useQuery(firstRunQuery))
-  const catalogDisabled = firstRun?.kind === 'checklist' && firstRun.nothing_qualifies
+  const queryClient = useQueryClient()
+  const { tap, pending, line, toast, settled } = usePublishFromProducts(() => queryClient.fetchQuery(firstRunQuery))
   const archivedCount = useQuery(archivedVarietiesQueryOptions()).data?.length ?? 0
 
   const error = varietiesQuery.error ?? stockQuery.error
@@ -95,6 +97,11 @@ export default function Variedades() {
     : []
   const summary = ready ? summaryLine(rows.map(({ row }) => row.status)) : null
 
-  const view: ProductsView = { rows, hidden, summary, failure, ready, catalogDisabled, archivedCount, feedback, goneExited, today: me.today, computer }
-  return computer ? <ProductsComputer view={view} /> : <ProductsPhone view={view} />
+  const view: ProductsView = { rows, hidden, summary, failure, ready, publish: { pending, line, onTap: tap, settled }, archivedCount, feedback, goneExited, today: me.today, computer }
+  return (
+    <>
+      {toast && <AvisoExito texto={toast} />}
+      {computer ? <ProductsComputer view={view} /> : <ProductsPhone view={view} />}
+    </>
+  )
 }

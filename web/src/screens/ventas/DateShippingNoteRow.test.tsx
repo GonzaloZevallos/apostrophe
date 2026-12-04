@@ -138,7 +138,7 @@ test('max follows today: after today moves one day, that day is accepted', async
 test('locked: date and shipping are disabled, keep their values and point at the reason; the note stays editable', async () => {
   render(<Host locked />)
   await open()
-  const reason = screen.getByText('Date and shipping cannot be changed here yet')
+  const reason = screen.getByText('The price is set when you tap Collect, so the date and shipping stay.')
   for (const input of [dateInput(), shippingInput()]) {
     expect(input).toBeDisabled()
     expect(input).toHaveAttribute('aria-describedby', reason.id)
@@ -155,7 +155,7 @@ test('locked: date and shipping are disabled, keep their values and point at the
 test('unlocked: there is no reason text and nothing is disabled', async () => {
   render(<Host />)
   await open()
-  expect(screen.queryByText('Date and shipping cannot be changed here yet')).toBeNull()
+  expect(screen.queryByText('The price is set when you tap Collect, so the date and shipping stay.')).toBeNull()
   expect(dateInput()).toBeEnabled()
   expect(shippingInput()).toBeEnabled()
   expect(dateInput()).not.toHaveAttribute('aria-describedby')

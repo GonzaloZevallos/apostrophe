@@ -29,7 +29,6 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'ONBOARDING_TEXT.varietyNamed': [['Rosa']],
   'ONBOARDING_TEXT.forLaterIn': [['Settings']],
   'ONBOARDING_TEXT.doneWith': [['Rosa']],
-  'ONBOARDING_TEXT.currencyLine': [['US$', '2']],
   'ONBOARDING_TEXT.ifYouSkipIt': [['Settings']],
 })
 
@@ -59,10 +58,9 @@ export const ONBOARDING_TEXT = {
   addAVariety: 'Add a product',
   varietyNamed: (name: string | number) => `Product: ${name}`,
   saveTheVariety: 'Save the product',
-  publishItFromVarieties: 'Whenever you like, publish it from Products → Send catalog',
+  publishItFromVarieties: 'Whenever you like, publish it from Products → Publish catalog',
   forLaterIn: (later: string | number) => `For later — in ${later}`,
   doneWith: (detail: string | number) => `Done · ${detail}`,
-  currencyLine: (symbol: string | number, decimals: string | number) => `Currency: ${symbol}, ${decimals} ${Number(decimals) === 1 ? 'decimal' : 'decimals'}`,
   goOnToTheSetup: 'Go on to the setup',
   discardWhatYouTyped: 'Discard what you typed?',
   createTheLink: 'Create the link',

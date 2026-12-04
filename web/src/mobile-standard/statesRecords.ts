@@ -33,7 +33,7 @@ import {
 import { AUTH_TEXT } from '../copy/auth.ts'
 import { DETECTED_COUNTRY_BUTTON } from './countryField.ts'
 import { REFUSAL_KEY } from '../i18n/refusalTable.ts'
-import { common, emptyState, products, refusal, settings } from './copy.ts'
+import { common, emptyState, expenses, products, refusal, settings } from './copy.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { SETTINGS_TEXT } from '../copy/settings.ts'
@@ -45,8 +45,8 @@ import type { WalkState } from './states.ts'
  * Configuración's other inner states are not walked, each for a reason: Usuarios' invite
  * panel and the Integrations token field exist only after a write the walk aborts (the
  * invitation is a POST), or never in this fixture (no bot token is saved, so the field is
- * already open and "Cambiar" is absent). The new-category field is always on its group's
- * route, which the registry walks.
+ * already open and "Cambiar" is absent). The new-category field is closed on its group's
+ * route behind "+ Category"; `ConfiguracionCategoriaNueva` taps it open.
  */
 
 /**
@@ -55,6 +55,42 @@ import type { WalkState } from './states.ts'
  * (its neighbour's row overlaps it), so the walk opens the entry by its route.
  */
 const ENTRY_ROUTE = pathTo(STOCK_ENTRY, { id: 1 })
+
+interface OwingRow {
+  customer: { id: number; name: string }
+  balance: number
+  owing_since: string
+  standing: 'owes'
+  age_days: number
+  bucket: string
+  customer_type_id: null
+  still_owing: { sale_number: number; date: string; remaining: number }[]
+}
+
+/** One debtor row of a stubbed `/payments/debtors` answer, owing `balance` in `bucket`. */
+function owingRow(id: number, name: string, balance: number, bucket: string): OwingRow {
+  return {
+    customer: { id, name },
+    balance,
+    owing_since: '2026-09-14',
+    standing: 'owes',
+    age_days: 18,
+    bucket,
+    customer_type_id: null,
+    still_owing: [{ sale_number: id, date: '2026-08-01', remaining: balance }],
+  }
+}
+
+/** A `/payments/debtors` answer, built field by field (the `test/` helper is not importable from the walk's NodeNext build). */
+function debtorsOf(over: {
+  total_owed: number
+  buckets: { this_week: number; days_8_30: number; over_30: number }
+  debtor_count: number
+  sales_owing_count: number
+  debtors: OwingRow[]
+}) {
+  return { customer_count: 6, ...over }
+}
 
 /** The variety the sample app seeds below its stock threshold, by the registry's placeholder. */
 const LOW_VARIETY = VARIETY.replace(':id', '{low}')
@@ -124,6 +160,22 @@ const ARCHIVED_ENTRY = {
 const ARCHIVED_ENTRY_READ = { path: /^\/stock\/entries\/1$/, status: 200, body: ARCHIVED_ENTRY }
 const ARCHIVED_ONLY = /^\?archived=true$/
 
+/** The debtors read the two Customers states below answer or hold. */
+const DEBTORS_PATH = /\/payments\/debtors$/
+
+/** The sample's customers: Nico, Tincho, Mica and Lu (`scripts/design/sample_app.py`). */
+const SAMPLE_CUSTOMER_COUNT = 4
+
+/** A `Debtors` (web/src/api/payments.ts) with nobody owing; the customers are still counted. */
+const NO_DEBTORS_BODY = {
+  total_owed: 0,
+  sales_owing_count: 0,
+  customer_count: SAMPLE_CUSTOMER_COUNT,
+  debtor_count: 0,
+  buckets: { this_week: 0, days_8_30: 0, over_30: 0 },
+  debtors: [],
+}
+
 /** The search typed on Customers to reach Nico Parra, the sample debtor. */
 const SEARCH_NICO = { label: CUSTOMERS_TEXT.searchCustomer, value: 'Nico' }
 
@@ -146,6 +198,65 @@ export const CARD_WITHOUT_COUNT_STATE: WalkState = {
   reads: [{ path: /^\/business$/, status: 500 }],
 }
 
+/** The readiness read and the publish write the three Products publish states hold or answer. */
+const PINNED_CATALOG_PATH = /\/pinned-catalog$/
+const PUBLISH_PATH = /\/pinned-catalog\/publish$/
+
+/**
+ * A `GET /pinned-catalog` answer, built field by field: it mirrors `PinnedCatalog` (`api/pinnedCatalog.ts`), which the
+ * walk's NodeNext build cannot import (its relative imports carry no extension). `states.test.ts` holds the builder
+ * to the real type, so it cannot drift from the API.
+ */
+export interface PinnedCatalogBody {
+  token_saved_on: string | null
+  own_chat: string | null
+  channel_chat: string | null
+  can_publish: boolean
+  publish_blocked_by: 'not_tested' | 'channel_missing' | null
+  status: { state: 'up_to_date' | 'out_of_date'; reason: null; last_published_on: string | null } | null
+}
+
+/** A bot ready to publish (the button draws), with `over` changed. */
+export function pinnedCatalogOf(over: Partial<PinnedCatalogBody>): PinnedCatalogBody {
+  return {
+    token_saved_on: '2026-09-01',
+    own_chat: '123456',
+    channel_chat: '-100123456',
+    can_publish: true,
+    publish_blocked_by: null,
+    status: { state: 'out_of_date', reason: null, last_published_on: null },
+    ...over,
+  }
+}
+
+/** The bot not tested yet: no Publish catalog button, the noBot line in its place. */
+const NOT_READY_CATALOG = pinnedCatalogOf({ can_publish: false, publish_blocked_by: 'not_tested' })
+
+/** The bot ready: the button draws. */
+const READY_CATALOG = pinnedCatalogOf({})
+
+/** What the publish write answers once sent: the pin is up to date. */
+const PUBLISHED_CATALOG = pinnedCatalogOf({
+  status: { state: 'up_to_date', reason: null, last_published_on: '2026-09-02' },
+})
+
+/** A `GET /first-run` checklist answer, built field by field: it mirrors `FirstRunAnswer` (`api/firstRun.ts`), held to it by `states.test.ts`. */
+export function checklistOf(nothingQualifies: boolean) {
+  return {
+    kind: 'checklist' as const,
+    checklist: [
+      { step: 'priced_variety' as const, required: true, done: !nothingQualifies },
+      { step: 'stock_entry' as const, required: true, done: false },
+      { step: 'published' as const, required: true, done: false },
+      { step: 'second_user' as const, required: false, done: false },
+    ],
+    import_notice: false,
+    nothing_qualifies: nothingQualifies,
+  }
+}
+
+const FIRST_RUN_PATH = /\/first-run$/
+
 export const RECORDS_STATES: readonly WalkState[] = [
   {
     // Twelve reasons, one of 60 characters: the phone list is open and its search shows.
@@ -162,6 +273,21 @@ export const RECORDS_STATES: readonly WalkState[] = [
     steps: [{ press: `${common('common:category')} ${EXPENSES_TEXT.pickACategory}` }],
     visible: emptyState('emptyStates:selectorNoCategories'),
     reads: [{ path: /^\/expense-categories$/, status: 200, body: [] }],
+  },
+  {
+    // The How you paid list open over the Expense form: the form is inert beneath it. The business's default methods are Cash and Transfer.
+    screen: 'expense/method-selector-open',
+    route: EXPENSE_NEW,
+    // The button's name is the label then the value shown, which on a new expense is the empty wording.
+    steps: [{ press: `${expenses('expenses:form.paymentMethod')} ${expenses('expenses:form.paymentMethodNone')}` }],
+    visible: common('common:transfer'),
+  },
+  {
+    // A nine-digit amount typed: Save carries it in its label (`expenses:form.saveWithAmount`), and it must still fit the phone.
+    screen: 'expense/amount-nine-digits',
+    route: EXPENSE_NEW,
+    steps: [{ fill: { label: common('common:amount'), value: '123456789' } }],
+    visible: expenses('expenses:form.saveWithAmount', { amount: '$ 123.456.789' }),
   },
   {
     // A stored line on a Variety archived since: its 60-character name shows with the mark.
@@ -318,13 +444,124 @@ export const RECORDS_STATES: readonly WalkState[] = [
     // It ends on the Customers page with the search empty, so its placeholder is the row's own listed offender.
     offendersAs: 'Clientes',
   },
+  {
+    // The Owed summary card over three ordinary buckets; judged as Clientes (the page is its own).
+    screen: 'customer/owed-summary',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedSummaryTotal'),
+    offendersAs: 'Clientes',
+    reads: [
+      {
+        path: DEBTORS_PATH,
+        status: 200,
+        body: debtorsOf({
+          total_owed: 37_000,
+          buckets: { this_week: 12_000, days_8_30: 15_000, over_30: 10_000 },
+          debtor_count: 3,
+          sales_owing_count: 3,
+          debtors: [
+            owingRow(1, 'Ana Pérez', 15_000, 'days_8_30'),
+            owingRow(2, 'Beto Ríos', 12_000, 'this_week'),
+            owingRow(3, 'Caro Sosa', 10_000, 'over_30'),
+          ],
+        }),
+      },
+    ],
+  },
+  {
+    // The middle bucket at $0: its legend line stays, its bar part takes no room.
+    screen: 'customer/owed-summary-zero-bucket',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedSummaryDays8to30'),
+    offendersAs: 'Clientes',
+    reads: [
+      {
+        path: DEBTORS_PATH,
+        status: 200,
+        body: debtorsOf({
+          total_owed: 35_000,
+          buckets: { this_week: 20_000, days_8_30: 0, over_30: 15_000 },
+          debtor_count: 2,
+          sales_owing_count: 2,
+          debtors: [owingRow(1, 'Ana Pérez', 20_000, 'this_week'), owingRow(3, 'Caro Sosa', 15_000, 'over_30')],
+        }),
+      },
+    ],
+  },
+  {
+    // Nine-digit amounts everywhere (the total, the three buckets and the one debtor). The total label is the
+    // visible text: the formatted figure shows twice (summary and debtor row), so it cannot be matched alone.
+    screen: 'customer/owed-summary-nine-digits',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedSummaryTotal'),
+    offendersAs: 'Clientes',
+    reads: [
+      {
+        path: DEBTORS_PATH,
+        status: 200,
+        body: debtorsOf({
+          total_owed: 999_999_999,
+          buckets: { this_week: 333_333_333, days_8_30: 333_333_333, over_30: 333_333_333 },
+          debtor_count: 1,
+          sales_owing_count: 1,
+          debtors: [owingRow(1, 'Ana Pérez', 999_999_999, 'days_8_30')],
+        }),
+      },
+    ],
+  },
 
   {
-    // Products on Catalog again after a visit to Stock: Send catalog is the one thing the body holds.
+    // Products on Catalog again after a visit to Stock: Publish catalog is the one thing the body holds.
     screen: 'products/catalog',
     route: VARIETIES,
     steps: [{ click: products('products:segment.stock') }, { click: products('products:segment.catalog') }],
-    visible: VARIETIES_TEXT.mandarCatalogo,
+    visible: products('products:publish.button'),
+  },
+  {
+    // Held: GET /pinned-catalog, so the first load is judged as loading (the content area stays aria-busy until the
+    // readiness read answers or READINESS_WAIT_MS passes), then released and judged loaded, with the line and the
+    // rows together. Stubbed: that read answers can_publish false, not_tested. Frames collected: loading, loaded.
+    screen: 'products/publish-not-ready',
+    route: VARIETIES,
+    steps: [],
+    visible: products('products:publish.notReady.noBot'),
+    offendersAs: 'Productos',
+    reads: [{ path: PINNED_CATALOG_PATH, status: 200, body: NOT_READY_CATALOG }],
+    holds: PINNED_CATALOG_PATH,
+  },
+  {
+    // Stubbed: readiness can_publish true, the first-run checklist with nothing_qualifies false, and the publish POST
+    // answered 200 (an aborted write would end on the offline line). Held: the tap's GET /pinned-catalog re-read
+    // (staleTime 0), across the one click on the button. Frames collected: loaded (before the tap), released (after
+    // it, shift only). The held 'Publishing…' label is not collected, so it is not measured; the success toast lives
+    // 3000 ms, so it is in the released frame only when the measurement lands within that time.
+    screen: 'products/publish-pending',
+    route: VARIETIES,
+    steps: [],
+    visible: products('products:publish.button'),
+    offendersAs: 'Productos',
+    reads: [
+      { path: PINNED_CATALOG_PATH, status: 200, body: READY_CATALOG },
+      { path: FIRST_RUN_PATH, status: 200, body: checklistOf(false) },
+    ],
+    writes: [{ method: 'POST', path: PUBLISH_PATH, status: 200, body: PUBLISHED_CATALOG }],
+    refetch: { holds: PINNED_CATALOG_PATH, steps: [{ click: products('products:publish.button') }] },
+  },
+  {
+    // Stubbed: readiness can_publish true and the first-run checklist with nothing_qualifies true; one tap on the
+    // button draws the nothing-to-offer line, and no POST is sent. Nothing is held. Frame collected: loaded, after the tap.
+    screen: 'products/publish-nothing-to-offer',
+    route: VARIETIES,
+    steps: [{ click: products('products:publish.button') }],
+    visible: products('products:publish.nothingToOffer'),
+    offendersAs: 'Productos',
+    reads: [
+      { path: PINNED_CATALOG_PATH, status: 200, body: READY_CATALOG },
+      { path: FIRST_RUN_PATH, status: 200, body: checklistOf(true) },
+    ],
   },
   {
     // Products on the Stock segment: the stock actions, the summary and the foot links.
@@ -332,6 +569,37 @@ export const RECORDS_STATES: readonly WalkState[] = [
     route: VARIETIES,
     steps: [{ click: products('products:segment.stock') }],
     visible: common('common:stockEntry'),
+  },
+  {
+    // The screen opens on 'Owed to you': the segment control is on it and the owed block draws.
+    screen: 'customers/segment-owed',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedToYou'),
+  },
+  {
+    // One tap on 'All': Mica, a VIP who owes nothing, is listed with her mark; 'Owed to you' never lists her.
+    screen: 'customers/segment-all',
+    route: CUSTOMERS,
+    steps: [{ click: common('common:customerSegmentAll') }],
+    visible: common('common:vip'),
+  },
+  {
+    // Nobody owes: the debtors read answers `debtor_count` 0 (the sample always has debtors), with the
+    // sample's four customers still counted under 'All'.
+    screen: 'customers/nobody-owing',
+    route: CUSTOMERS,
+    steps: [],
+    visible: emptyState('emptyStates:nobodyOwes'),
+    reads: [{ path: DEBTORS_PATH, status: 200, body: NO_DEBTORS_BODY }],
+  },
+  {
+    // The debtors read held: the segments show as a skeleton with nothing below (the walk's held pass).
+    screen: 'customers/debtors-loading',
+    route: CUSTOMERS,
+    steps: [],
+    visible: common('common:owedToYou'),
+    holds: DEBTORS_PATH,
   },
 
   {
@@ -385,7 +653,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     screen: 'GastoDesdeGastos',
     route: EXPENSES,
     steps: [{ activate: common('common:addExpense') }],
-    visible: 'Save the expense',
+    visible: expenses('expenses:form.save'),
   },
   {
     screen: 'GastoEditar',
@@ -400,6 +668,12 @@ export const RECORDS_STATES: readonly WalkState[] = [
     visible: 'Delete the expense?',
   },
 
+  {
+    screen: 'ConfiguracionCategoriaNueva',
+    route: EXPENSE_CATEGORIES,
+    steps: [{ click: common('common:category') }],
+    visible: SETTINGS_TEXT.newCategory,
+  },
   {
     screen: 'ConfiguracionCategoriaRenombrar',
     route: EXPENSE_CATEGORIES,

@@ -16,6 +16,7 @@ import { DOCUMENT_CHANGED, DOCUMENT_CHANGED_AT_MARK, NO_RECORDER, expectToast } 
 import { expectPath } from './helpers/url.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { railSettingsLink } from './helpers/chrome.js'
+import { settingsRow } from './helpers/settingsHome.js'
 import { uniqueTag } from './helpers/unique.js'
 
 async function addToast(page: Page, text: string, options: { remove: boolean }): Promise<void> {
@@ -150,7 +151,7 @@ test('real screens: a flash toast, a toast on its own timer and the card\'s hist
   // IntegrationsGroup: its own 3 s timer.
   await page.goto(HOME)
   await railSettingsLink(page).click()
-  await page.getByRole('link', { name: 'Integrations', exact: true }).click()
+  await settingsRow(page, 'Channels', 'Integrations').click()
   await page.getByLabel('Bot token', { exact: true }).fill('123456:fake-token-for-e2e')
   await page.getByLabel('Your chat', { exact: true }).fill('111111')
   await expectToast(page, 'Test sent', () => page.getByRole('button', { name: 'Test it' }).click())
@@ -158,7 +159,7 @@ test('real screens: a flash toast, a toast on its own timer and the card\'s hist
   // ClienteFicha: the toast comes in history state, with no timer.
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill('Noe Registro')
-  await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save and use' }).click())
+  await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   await expectPath(page, CUSTOMER)
   // No product timer on this one (history state): the page check stays next to the recorder's.
   await expect(page.getByText('Customer saved')).toBeVisible()

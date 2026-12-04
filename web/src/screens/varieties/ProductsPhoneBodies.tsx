@@ -8,7 +8,6 @@
  */
 
 import { useTranslation } from 'react-i18next'
-import { botonClass } from '../../components/botonVisual'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneNotice from '../../components/GoneNotice'
 import InAppLink from '../../components/InAppLink'
@@ -19,7 +18,7 @@ import { ARCHIVED_VARIETIES, STOCK } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import ProductsEmpty from './ProductsEmpty'
 import ProductsSummary from './ProductsSummary'
-import SendCatalog from './SendCatalog'
+import PublishCatalog from './PublishCatalog'
 import StockActions from './StockActions'
 import { showsData } from './showsData'
 import { VarietyRows } from './VarietyRows'
@@ -42,15 +41,12 @@ function Rows({ view }: { view: ProductsView }) {
   return <VarietyRows rows={view.rows} hidden={view.hidden} today={view.today} computer={view.computer} />
 }
 
-/**
- * Send catalog, then the rows or the empty state. While `catalogHeld` the block keeps its place
- * as an empty reserved block, so the button does not flip to disabled once `firstRun` answers.
- */
-export function CatalogBody({ view, catalogHeld = false }: { view: ProductsView; catalogHeld?: boolean }) {
+/** Publish catalog, drawn at once whatever the data does, then the rows or the empty state. */
+export function CatalogBody({ view }: { view: ProductsView }) {
   return (
     <>
       <div className="variedades__acciones">
-        {catalogHeld ? <div className={botonClass('primary')} aria-busy="true" /> : <SendCatalog disabled={view.catalogDisabled} />}
+        <PublishCatalog {...view.publish} />
       </div>
       <Rows view={view} />
     </>

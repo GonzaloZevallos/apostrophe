@@ -1,7 +1,9 @@
 /**
  * `GET /first-run` (docs/adr/0046): the one answer the Shell (the missing-price line on
- * "+ New sale") and Variedades (the disabled "Send catalog" with its reason) read the first-run
- * checklist's side rules from. Inicio reads none of it (GH-560); the
+ * "+ New sale") and Variedades read the first-run checklist's side rules from. Products reads
+ * it only on a tap of Publish catalog, and only `nothing_qualifies` matters there, to show the
+ * nothing-to-offer line (`FIRST_RUN_READERS` in architecture/homeFirstRun.ts names the readers;
+ * `Variedades.test.tsx` pins that no read happens before the tap). Inicio reads none of it (GH-560); the
  * dismissal endpoint has no caller and `import_notice` no reader. Matches `web/src/api/fixtures/firstRun.json` and
  * `app/onboarding/adapters/first_run_schemas.py` field for field. The front decides no
  * step, no kind and no notice: it shows what this answers. No path, query or body

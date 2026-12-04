@@ -64,6 +64,8 @@ classDiagram
   }
   class ports {
   }
+  class read_movements {
+  }
   class read_stock {
   }
   class set_threshold {
@@ -78,6 +80,8 @@ classDiagram
   manage_withdrawals --> errors
   manage_withdrawals --> ports
   manage_withdrawals --> variety_use
+  read_movements --> errors
+  read_movements --> ports
   read_stock --> history
   read_stock --> ports
   set_threshold --> errors
@@ -95,8 +99,6 @@ classDiagram
   class adapters {
   }
   class babel_defaults {
-  }
-  class draw_costs {
   }
   class draw_rows {
   }
@@ -136,10 +138,6 @@ classDiagram
   }
   class variety_catalog {
   }
-  draw_costs --> draw_rows
-  draw_costs --> sql_draws
-  draw_costs --> sql_stock_entries
-  draw_costs --> sql_stock_withdrawals
   import_port --> sql_stock_entries
   import_port --> sql_thresholds
   import_port --> tables
@@ -381,11 +379,29 @@ classDiagram
     entries : list~StockEntry~
     grouped : dict~int, tuple~list~Lot~, list~Draw~~~
   }
+  class BusinessMovements {
+    page(before: MovementKey #124; None, limit: int) list~StockEntry #124; Withdrawal~
+  }
+  class BusinessMovementsPage {
+    labels : dict~int, ProductLabel~
+    next : str #124; None
+    reason_names : dict~int, str~
+    rows : list~StockEntry #124; Withdrawal~
+  }
   class Draws {
     for_varieties(variety_ids: Collection~int~ #124; None) list~SaleLineDraw~
   }
   class MoneyFormatReader {
     current() MoneyFormat
+  }
+  class MovementLabelMissing {
+  }
+  class ProductLabel {
+    archived : bool
+    name : str
+  }
+  class ProductLabels {
+    labels(variety_ids: Collection~int~) dict~int, ProductLabel~
   }
   class ReasonDefaults {
     for_language(language: Language) tuple~ReasonName, ...~
@@ -508,9 +524,6 @@ classDiagram
     id : int
     name : str
     of(reason: WithdrawalReasonEntity) 'ReasonOut'
-  }
-  class SqlDrawCosts {
-    rows() list~DrawRow~
   }
   class SqlDraws {
     for_varieties(variety_ids: Collection~int~ #124; None) list~SaleLineDraw~

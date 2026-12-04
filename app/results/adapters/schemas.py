@@ -193,7 +193,7 @@ def hourly_points(totals: tuple[int, ...]) -> list[HourlyPointOut]:
 
 class DaySalesOut(BaseModel):
     day: date
-    sales: MoneyOut
+    sales: MoneyOut | None
 
 
 class MethodMoneyOut(BaseModel):
@@ -335,7 +335,7 @@ class TodayOut(BaseModel):
     change_percent: int | None
     hourly_today: list[HourlyPointOut]
     hourly_last_week: list[HourlyPointOut]
-    last_7_days: list[DaySalesOut]
+    last_7_days: list[DaySalesOut] | None
     money_in: MoneyInOut
     low_stock: LowStockOut
     best_sellers: list[BestSellerOut]
@@ -353,8 +353,11 @@ class TodayOut(BaseModel):
             change_percent=figures.change_percent,
             hourly_today=hourly_points(figures.hourly_today),
             hourly_last_week=hourly_points(figures.hourly_last_week),
-            last_7_days=[
-                DaySalesOut(day=item.day, sales=Decimal(item.sales)) for item in figures.last_7_days
+            last_7_days=None
+            if figures.last_7_days is None
+            else [
+                DaySalesOut(day=item.day, sales=None if item.sales is None else Decimal(item.sales))
+                for item in figures.last_7_days
             ],
             money_in=MoneyInOut.of(figures.money_in),
             low_stock=LowStockOut.of(figures.low_stock),
@@ -430,6 +433,9 @@ class AnalysisMonthOut(BaseModel):
     sales_without_shipping: MoneyOut
     quantity_sold: QuantityOut
     quantity_gifted: QuantityOut
+    average_sale: MoneyOut | None
+    purchases: MoneyOut
+    cash: MoneyOut
     average_margin: MarginOut
     shortfall: RowCostOut | None
     withdrawals: list[ReasonCostOut]
@@ -441,6 +447,10 @@ class WeekOut(BaseModel):
     last_day: date
     sales: MoneyOut
     quantity: QuantityOut
+    average_sale: MoneyOut | None
+    quantity_sold: QuantityOut
+    quantity_gifted: QuantityOut
+    purchases: MoneyOut
     cost_of_goods: RowCostOut
     shortfall: RowCostOut | None
     withdrawals: list[ReasonCostOut]
@@ -456,6 +466,10 @@ class MonthRowOut(BaseModel):
     last_day: date
     sales: MoneyOut
     quantity: QuantityOut
+    average_sale: MoneyOut | None
+    quantity_sold: QuantityOut
+    quantity_gifted: QuantityOut
+    purchases: MoneyOut
     cost_of_goods: RowCostOut
     shortfall: RowCostOut | None
     withdrawals: list[ReasonCostOut]
@@ -484,6 +498,7 @@ class ExpenseCategoryTotalOut(BaseModel):
     category_id: int
     name: str
     total: MoneyOut
+    share: int | None
 
 
 class ExpenseBreakdownOut(BaseModel):
@@ -505,3 +520,4 @@ class AnalysisOut(BaseModel):
     since_first_record: SinceFirstRecordOut | None
     month_expenses: ExpenseBreakdownOut
     since_first_record_expenses: ExpenseBreakdownOut
+    stock: list[PanelProductOut]

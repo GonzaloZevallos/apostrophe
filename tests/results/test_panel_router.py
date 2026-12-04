@@ -693,11 +693,15 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
         "all_pending": False,
     }
     # The row order is the PRD's.
-    assert list(week_row)[:9] == [
+    assert list(week_row)[:13] == [
         "first_day",
         "last_day",
         "sales",
         "quantity",
+        "average_sale",
+        "quantity_sold",
+        "quantity_gifted",
+        "purchases",
         "cost_of_goods",
         "shortfall",
         "withdrawals",
@@ -1217,12 +1221,34 @@ def test_money_in_total_is_todays_payments_received_in_cash(
     ]
 
 
-def test_the_last_day_of_last_7_days_is_todays_sales(
+def test_last_7_days_is_null_before_the_first_record_and_its_last_day_is_todays_sales(
+    client: TestClient, clock: MovableClock
+) -> None:
+    variety_id = _variety(client, "Criolla", price=1_000)
+    day = BLOCK_DAY
+    clock.set(_art(day, 8))
+    _entry(client, variety_id, quantity="1000", on=(day - timedelta(days=3)).isoformat())
+    _sale_recorded_at(client, clock, variety_id, on=day, at=_art(day, 9), quantity="3")
+
+    block = _today_block(client, clock, _art(day, 12))
+
+    assert block["last_7_days"] == [
+        {"day": "2026-10-04", "sales": None},
+        {"day": "2026-10-05", "sales": None},
+        {"day": "2026-10-06", "sales": None},
+        {"day": "2026-10-07", "sales": 0},
+        {"day": "2026-10-08", "sales": 0},
+        {"day": "2026-10-09", "sales": 0},
+        {"day": "2026-10-10", "sales": 3_000},
+    ]
+    assert block["last_7_days"][-1]["sales"] == block["sales"]
+
+
+def test_last_7_days_counts_sales_dated_on_each_day_with_shipping(
     client: TestClient, clock: MovableClock
 ) -> None:
     variety_id = _stocked_variety(client)
     day = BLOCK_DAY
-    _sale_recorded_at(client, clock, variety_id, on=day, at=_art(day, 9), quantity="3")
     _sale_recorded_at(
         client, clock, variety_id, on=day - timedelta(days=2), at=_art(day, 9), shipping=250
     )
@@ -1233,10 +1259,36 @@ def test_the_last_day_of_last_7_days_is_todays_sales(
     assert [item["day"] for item in series] == [
         (day - timedelta(days=n)).isoformat() for n in range(6, -1, -1)
     ]
-    assert series[-1] == {"day": day.isoformat(), "sales": 3_000}
-    assert series[-1]["sales"] == block["sales"]
-    assert series[4]["sales"] == 1_250
-    assert series[0]["sales"] == 0
+    assert [item["sales"] for item in series] == [0, 0, 0, 0, 1_250, 0, 0]
+
+
+def test_last_7_days_is_null_when_only_today_has_records(
+    client: TestClient, clock: MovableClock
+) -> None:
+    variety_id = _variety(client, "Criolla", price=1_000)
+    day = BLOCK_DAY
+    clock.set(_art(day, 8))
+    _entry(client, variety_id, quantity="1000", on=day.isoformat())
+    _sale_recorded_at(client, clock, variety_id, on=day, at=_art(day, 9))
+
+    assert _today_block(client, clock, _art(day, 12))["last_7_days"] is None
+
+
+def test_last_7_days_is_null_for_a_business_with_no_records(
+    client: TestClient, clock: MovableClock
+) -> None:
+    assert _today_block(client, clock, _art(BLOCK_DAY, 12))["last_7_days"] is None
+
+
+def test_last_7_days_is_null_when_the_only_record_is_dated_after_today(
+    client: TestClient, clock: MovableClock
+) -> None:
+    later = BLOCK_DAY + timedelta(days=2)
+    variety_id = _variety(client, "Criolla", price=1_000)
+    clock.set(_art(later, 8))
+    _entry(client, variety_id, quantity="1000", on=later.isoformat())
+
+    assert _today_block(client, clock, _art(BLOCK_DAY, 12))["last_7_days"] is None
 
 
 def test_a_renamed_method_shows_its_new_name_in_money_in(

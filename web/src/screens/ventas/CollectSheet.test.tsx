@@ -844,7 +844,7 @@ test('the row sits first in the block that locks while saving, collapsed, with d
   expect(row).toHaveAttribute('aria-expanded', 'false')
   expect(row.closest('[inert]')).toBeNull()
   await user.click(row)
-  const reason = screen.getByText('Date and shipping cannot be changed here yet')
+  const reason = screen.getByText('The price is set when you tap Collect, so the date and shipping stay.')
   for (const name of ['Date', 'Shipping charged']) {
     const input = screen.getByLabelText(name)
     expect(input).toBeDisabled()

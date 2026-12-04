@@ -19,7 +19,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext, useSearchParams } from 'react-router'
 import InAppLink from '../components/InAppLink'
 import AnswerButton from '../components/AnswerButton'
-import BotonLink from '../components/BotonLink'
 import { ApiError, NetworkError } from '../api/client'
 import { type Expense, deleteExpense, monthlyView } from '../api/expenses'
 import { invalidateResource, keys } from '../api/keys'
@@ -34,15 +33,16 @@ import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGeneri
 import Icono from '../components/Icono'
 import SinConexion from '../components/SinConexion'
 import Loading from '../components/Loading'
+import { useViewport } from '../shell/useViewport'
 import { useFlash } from '../flash/useFlash'
-import { EXPENSE_CATEGORIES, EXPENSE_NEW } from '../routes'
+import { EXPENSE_NEW } from '../routes'
 import ExpenseEditSheet from './expenses/ExpenseEditSheet'
+import ExpensesTitleRow from './expenses/ExpensesTitleRow'
 import MonthBody from './expenses/MonthBody'
-import { FLOWER_NOTICE, EXPENSES_TEXT } from '../copy/expenses'
+import { EXPENSES_TEXT } from '../copy/expenses'
 import { COMMON_TEXT } from '../copy/common'
 import ContentArea from '../components/ContentArea'
 
-export { FLOWER_NOTICE }
 export const NO_DISCARD_TITLE = COMMON_TEXT.noKeep
 export const YES_DELETE_TITLE = COMMON_TEXT.yesDelete
 
@@ -126,6 +126,7 @@ export default function Gastos() {
 }
 
 function GastosScreen() {
+  const viewport = useViewport()
   const me = useOutletContext<Me>()
   const flash = useFlash()
   const queryClient = useQueryClient()
@@ -157,35 +158,31 @@ function GastosScreen() {
     return found?.name ?? ''
   }
 
+  const monthLine = (
+    <div className="gastos__mes">
+      <button type="button" className="gastos__mes-boton" aria-label={COMMON_TEXT.previousMonth} onClick={() => moveMonth(-1)}>
+        <Icono nombre="atras" />
+      </button>
+      <span className="gastos__mes-etiqueta">{formatMonthLong(month)}</span>
+      <button type="button" className="gastos__mes-boton" aria-label={COMMON_TEXT.nextMonth} onClick={() => moveMonth(1)}>
+        <Icono nombre="chevron" />
+      </button>
+    </div>
+  )
+
   return (
     <ContentArea as="main" className="pantalla">
       <div className="cuerpo gastos">
-        <div className="gastos__cabecera">
-          <span className="encabezado__titulo gastos__titulo">{COMMON_TEXT.expenses}</span>
-          <InAppLink to={EXPENSE_NEW} className="gastos__cargar" aria-label={COMMON_TEXT.addExpense}>
-            <Icono nombre="agregar" />
-            <span className="gastos__cargar-texto">{COMMON_TEXT.addExpense}</span>
-          </InAppLink>
-          <div className="gastos__mes">
-            <button
-              type="button"
-              className="gastos__mes-boton"
-              aria-label={COMMON_TEXT.previousMonth}
-              onClick={() => moveMonth(-1)}
-            >
-              <Icono nombre="atras" />
-            </button>
-            <span className="gastos__mes-etiqueta">{formatMonthLong(month)}</span>
-            <button
-              type="button"
-              className="gastos__mes-boton"
-              aria-label={COMMON_TEXT.nextMonth}
-              onClick={() => moveMonth(1)}
-            >
-              <Icono nombre="chevron" />
-            </button>
+        {viewport === 'phone' ? <ExpensesTitleRow month={monthLine} /> : (
+          <div className="gastos__cabecera">
+            <span className="encabezado__titulo gastos__titulo">{COMMON_TEXT.expenses}</span>
+            <InAppLink to={EXPENSE_NEW} className="gastos__cargar" aria-label={COMMON_TEXT.addExpense}>
+              <Icono nombre="agregar" />
+              <span className="gastos__cargar-texto">{COMMON_TEXT.addExpense}</span>
+            </InAppLink>
+            {monthLine}
           </div>
-        </div>
+        )}
 
         {view.isPending && <Loading />}
         {view.isError && view.error instanceof NetworkError && <SinConexion />}
@@ -194,13 +191,6 @@ function GastosScreen() {
         {view.data !== undefined && (
           <MonthBody view={view.data} today={me.today} onEdit={setEditTarget} />
         )}
-
-        <div className="gastos__pie">
-          <span className="pie">{FLOWER_NOTICE}</span>
-          <BotonLink to={EXPENSE_CATEGORIES} variant="link">
-            {EXPENSES_TEXT.categories}
-          </BotonLink>
-        </div>
       </div>
 
       {editTarget !== null && (

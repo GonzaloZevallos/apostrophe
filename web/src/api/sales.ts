@@ -52,6 +52,9 @@ export interface Sale {
   payment_state: 'paid' | 'unpaid' | 'part_paid' | null
   /** The amount still owed on the sale, `0` when paid; `null` with `payment_state`. */
   still_owed: number | null
+  /** What the Settlement covered of the sale: set only when `payment_state` is `part_paid`
+   * (the total less `still_owed`, worked out by the API); `null` in every other state. */
+  paid: number | null
   /** How the sale was paid, as the seller named it; `null` when it was not paid with a method. */
   payment_method: { id: number; name: string; icon: string } | null
 }

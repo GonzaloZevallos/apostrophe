@@ -2,7 +2,8 @@
  * The Products phone layout: a title block at the top, then the shared body. The block is a plain
  * div that scrolls with the screen (never a header, never fixed or sticky): the title, nothing
  * for the Publish catalog slot (no element until that action exists), the "New product" action
- * as an icon-only round button named by its words (the row has no room for them), and the
+ * as the neutral icon-only round button named by its words (the labelled pill does not fit the
+ * row at 246 px, measured by `e2e/productsHeader.spec.ts`; never green next to the avatar), and the
  * Settings avatar. Under it the Catalog | Stock pill row (it scrolls with the content, never sticky),
  * the notices drawn once, and the body of the segment. The "New product" link is the block's alone.
  *
@@ -24,6 +25,7 @@ import { VARIETY_NEW } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
 import { readSegment, withSegment } from './productsSegment'
+import { publishGated } from './showsData'
 
 export default function ProductsPhone({ view }: { view: ProductsView }) {
   const { t } = useTranslation()
@@ -32,6 +34,7 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
   const segment = readSegment(location.state)
   const title = useRef<HTMLDivElement>(null)
   const shown = useRef(segment)
+  const catalog = publishGated(view)
   useEffect(() => {
     if (shown.current === segment) return
     shown.current = segment
@@ -59,8 +62,8 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
           ariaLabel={t('products:segment.label')}
           onChange={(next) => navigate(location.pathname, { replace: true, state: withSegment(location.state, next) })}
         />
-        <ProductsNotices view={view} />
-        {segment === 'stock' ? <StockBody view={view} /> : <CatalogBody view={view} />}
+        <ProductsNotices view={segment === 'stock' ? view : catalog} />
+        {segment === 'stock' ? <StockBody view={view} /> : <CatalogBody view={catalog} />}
       </div>
     </ContentArea>
   )

@@ -5,7 +5,8 @@
  *
  *   1. `screens/Inicio.tsx` and everything under `screens/inicio/` import neither module;
  *   2. outside `api/`, `api/firstRun` has exactly two named readers, the Shell (the "+ New sale"
- *      side rule) and Products (the "Send catalog" side rule).
+ *      side rule) and Products. Products reads it only on a tap of Publish catalog, and only
+ *      `nothing_qualifies` matters, to show the nothing-to-offer line (`Variedades.test.tsx`).
  *
  * Tests and this folder are not scanned: they name the modules to fake or to check them.
  */

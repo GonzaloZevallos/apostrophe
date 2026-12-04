@@ -80,13 +80,13 @@ from app.products.application.ports import LatestCostedPurchase
 from app.results.adapters.router import router as results_router
 from app.sales.adapters.router import router as sales_router
 from app.sales.adapters.sales_ledger import SqlSalesLedger
+from app.search.adapters.router import router as search_router
 from app.settings import Settings
 from app.shared.copy import CopyCatalog
 from app.shared.language import BusinessLanguage
 from app.shared.money import MoneyNotRepresentable, TooManyDecimals
 from app.static_spa import FrontNavigation, MissingBuiltFront, ShellPage, SpaStatic, api_segments
 from app.stock.adapters.babel_defaults import BabelReasonDefaults
-from app.stock.adapters.draw_costs import SqlDrawCosts
 from app.stock.adapters.latest_costed_purchase import SqlLatestCostedPurchase
 from app.stock.adapters.leaving import SqlStockLeaving
 from app.stock.adapters.line_costs import SqlLineCosts
@@ -344,14 +344,13 @@ def create_app(
     # business_id)` factory shape as `line_costs` and `balances` above.
     app.state.debt_summary = SqlDebtSummary
     # Five more factories of the same shape: results reaches every ledger only
-    # through its own ports (`DrawCosts`, `SalesLedger`, `PaymentsLedger`,
+    # through its own ports (`StockFigures`, `SalesLedger`, `PaymentsLedger`,
     # `ExpensesLedger`, `Purchases`), never `app.stock`, `app.sales`, `app.payments`
     # or `app.expenses` adapters directly. `app/results/adapters/router.py` builds
     # each over the request's own `Session` and business, the way `get_line_costs`
     # already does for `line_costs`. `GET /panel` and `GET /analysis` share every one
     # of these (ADR-0013 amendment GH-70): both read `period_figures`'s one
     # computation, never a second sum of their own.
-    app.state.draw_costs = SqlDrawCosts
     app.state.results_withdrawal_reasons = SqlResultsWithdrawalReasons
     app.state.results_payment_methods = SqlResultsPaymentMethods
     app.state.sales_ledger = SqlSalesLedger
@@ -392,6 +391,8 @@ def create_app(
     app.include_router(products_router, dependencies=money_upkeep_gated)
     app.include_router(customers_router, dependencies=money_gated)
     app.include_router(phone_countries_router, dependencies=gated)
+    # It answers `MoneyOut`; no upkeep, because reading writes nothing.
+    app.include_router(search_router, dependencies=money_gated)
     # `customer_types` never imports `customers`: the count of customers in a type
     # reaches its router from here (the `CustomersInType` port).
     app.include_router(

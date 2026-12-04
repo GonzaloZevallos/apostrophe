@@ -127,6 +127,16 @@ classDiagram
     this_week : int
     total : int
   }
+  class DepositRow {
+    amount : int
+    date : date
+    is_partial : bool
+    kind : Literal~'deposit'~
+    method : PaymentMethodLabel
+    running_balance : int
+    sale_id : int
+    standing : Literal
+  }
   class LaterPaymentEntry {
     amount : int
     id : int
@@ -373,6 +383,19 @@ classDiagram
     total_owed
     of(debtors: Debtors, with_lines: bool) DebtorsOut
   }
+  class DepositAccountRowOut {
+    date : date
+    deposit
+    is_partial : bool
+    kind : Literal~'deposit'~
+    running_balance
+    standing : Literal
+  }
+  class DepositRefOut {
+    amount
+    payment_method
+    sale_id : int
+  }
   class MonthTotalOut {
     month : str
     total
@@ -421,6 +444,8 @@ classDiagram
     paid_on : Mapped~date~
     payment_method_id : Mapped~int~
     recorded_at : Mapped~datetime~
+    recorded_by_app_user_id : Mapped~int #124; None~
+    recorded_by_initials : Mapped~str #124; None~
     sale_id : Mapped~int #124; None~
   }
   class PaymentsImport {
@@ -444,7 +469,7 @@ classDiagram
     standing : Literal
   }
   class SaleRefOut {
-    how_paid : Literal~'paid', 'owing', 'none'~
+    how_paid : Literal~'paid', 'deposit', 'owing', 'none'~
     id : int
     payment_method : PaymentMethodLabelOut #124; None
     total
@@ -482,6 +507,8 @@ classDiagram
   AccountPaymentRefOut --> PaymentMethodLabelOut : payment_method
   DebtorOut --> DebtorCustomerOut : customer
   DebtorsOut --> DebtBucketsOut : buckets
+  DepositAccountRowOut --> DepositRefOut : deposit
+  DepositRefOut --> PaymentMethodLabelOut : payment_method
   PaymentAccountRowOut --> AccountPaymentRefOut : payment
   PaymentPreviewOut --> AfterOut : after
   RecordPaymentOut --> AfterOut : after

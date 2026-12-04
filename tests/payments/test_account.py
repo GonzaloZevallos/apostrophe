@@ -12,7 +12,14 @@ from __future__ import annotations
 import random
 from datetime import date, datetime, timedelta
 
-from app.payments.domain.account import Account, PaymentRow, SaleRow, account_of, ledger_key
+from app.payments.domain.account import (
+    Account,
+    DepositRow,
+    PaymentRow,
+    SaleRow,
+    account_of,
+    ledger_key,
+)
 from app.payments.domain.settlement import LaterPaymentEntry, Ledger, OwedSale, settle
 from app.shared.payment_method import PaymentMethodLabel
 from tests.payments.builders import owed_sale
@@ -31,14 +38,14 @@ def _account(sales: list[OwedSale], payments: list[LaterPaymentEntry]) -> Accoun
         assert account.rows[-1].running_balance == result.balance
     assert account.balance == result.balance
     for row in account.rows:
-        if isinstance(row, PaymentRow):
+        if isinstance(row, PaymentRow | DepositRow):
             assert row.is_partial == (row.running_balance > 0)
     return account
 
 
 def _ids(account: Account) -> list[tuple[str, int]]:
     return [
-        (row.kind, row.sale_id if isinstance(row, SaleRow) else row.payment_id)
+        (row.kind, row.payment_id if isinstance(row, PaymentRow) else row.sale_id)
         for row in account.rows
     ]
 
@@ -290,18 +297,67 @@ def test_ledgers_in_any_order_keep_the_newest_row_equal_to_the_balance() -> None
         keys = [
             ledger_key(row.date, recorded[(row.kind, identity)], rank, identity)
             for row, rank, identity in (
-                (row, 0, row.sale_id) if isinstance(row, SaleRow) else (row, 1, row.payment_id)
+                (row, 1, row.payment_id) if isinstance(row, PaymentRow) else (row, 0, row.sale_id)
                 for row in account.rows
             )
         ]
         assert keys == sorted(keys)
 
 
-def test_a_deposit_sale_moves_the_running_balance_by_what_it_owes_at_its_start() -> None:
+def test_a_deposit_sale_shows_at_full_total_then_its_deposit_row_then_the_later_payment() -> None:
+    """A Deposit Sale adds its full total, its Deposit row subtracts the amount, and the
+    later Payment subtracts its own: `[100, 70, 50]` (Human Decision 1)."""
     deposit = owed_sale(1, date(2026, 9, 1), 100, on_the_spot_method=CASH, on_the_spot_amount=30)
     later = LaterPaymentEntry(10, date(2026, 9, 5), AT, 20, TRANSFER)
 
     account = _account([deposit], [later])
 
-    assert [row.running_balance for row in account.rows] == [70, 50]
+    assert [row.kind for row in account.rows] == ["sale", "deposit", "payment"]
+    assert [row.running_balance for row in account.rows] == [100, 70, 50]
     assert account.balance == 50
+
+
+def test_how_paid_reads_deposit_paid_owing_and_none() -> None:
+    sales = [
+        owed_sale(1, date(2026, 9, 1), 100, on_the_spot_method=CASH, on_the_spot_amount=30),
+        owed_sale(2, date(2026, 9, 2), 100, on_the_spot_method=CASH),
+        owed_sale(3, date(2026, 9, 3), 100),
+        owed_sale(4, date(2026, 9, 4), 0),
+        owed_sale(5, date(2026, 9, 5), 0, on_the_spot_method=CASH),
+    ]
+
+    account = _account(sales, [])
+
+    sale_rows = [row for row in account.rows if isinstance(row, SaleRow)]
+    assert [row.how_paid for row in sale_rows] == ["deposit", "paid", "owing", "none", "paid"]
+
+
+def test_a_deposit_row_carries_the_sales_date_amount_and_method() -> None:
+    deposit = owed_sale(7, date(2026, 9, 1), 100, on_the_spot_method=CASH, on_the_spot_amount=30)
+
+    account = _account([deposit], [])
+
+    sale_row, deposit_row = account.rows
+    assert isinstance(sale_row, SaleRow)
+    assert sale_row.total == 100
+    assert sale_row.how_paid == "deposit"
+    assert sale_row.payment_method == CASH
+    assert deposit_row == DepositRow(
+        date=date(2026, 9, 1),
+        running_balance=70,
+        standing="owes",
+        sale_id=7,
+        amount=30,
+        method=CASH,
+        is_partial=True,
+    )
+
+
+def test_a_deposit_row_follows_its_sale_even_when_a_payment_shares_the_sales_date() -> None:
+    deposit = owed_sale(1, date(2026, 9, 1), 100, on_the_spot_method=CASH, on_the_spot_amount=30)
+    same_day = LaterPaymentEntry(10, date(2026, 9, 1), AT, 20, TRANSFER)
+
+    account = _account([deposit], [same_day])
+
+    assert [row.kind for row in account.rows] == ["sale", "deposit", "payment"]
+    assert [row.running_balance for row in account.rows] == [100, 70, 50]

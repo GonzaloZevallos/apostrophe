@@ -29,12 +29,14 @@ subgraph src["src"]
       src_screens_clientes_CobroRoute_tsx["CobroRoute.tsx"]
       src_screens_clientes_Cobro_tsx["Cobro.tsx"]
       src_screens_clientes_CustomerCardBehind_tsx["CustomerCardBehind.tsx"]
+      src_screens_clientes_CustomerCardTopRow_tsx["CustomerCardTopRow.tsx"]
       src_screens_clientes_CustomerFields_tsx["CustomerFields.tsx"]
       src_screens_clientes_CustomerSearch_ts["CustomerSearch.ts"]
       src_screens_clientes_CustomerSegments_tsx["CustomerSegments.tsx"]
       src_screens_clientes_CustomerTypeField_tsx["CustomerTypeField.tsx"]
       src_screens_clientes_CustomerTypeLine_tsx["CustomerTypeLine.tsx"]
       src_screens_clientes_CustomersBehind_tsx["CustomersBehind.tsx"]
+      src_screens_clientes_CustomersTitleRow_tsx["CustomersTitleRow.tsx"]
       src_screens_clientes_DebtorsUnavailable_tsx["DebtorsUnavailable.tsx"]
       src_screens_clientes_OwedSummary_tsx["OwedSummary.tsx"]
       src_screens_clientes_TeDeben_tsx["TeDeben.tsx"]
@@ -48,6 +50,7 @@ subgraph src["src"]
       src_screens_expenses_ExpenseNewRoute_tsx["ExpenseNewRoute.tsx"]
       src_screens_expenses_ExpenseNewSheet_tsx["ExpenseNewSheet.tsx"]
       src_screens_expenses_ExpensesBehind_tsx["ExpensesBehind.tsx"]
+      src_screens_expenses_ExpensesTitleRow_tsx["ExpensesTitleRow.tsx"]
       src_screens_expenses_MonthBody_tsx["MonthBody.tsx"]
     end
     subgraph src_screens_inicio["inicio"]
@@ -100,6 +103,7 @@ subgraph src["src"]
       src_screens_settings_SettingsComputer_tsx["SettingsComputer.tsx"]
       src_screens_settings_SettingsGroup_tsx["SettingsGroup.tsx"]
       src_screens_settings_SettingsHome_tsx["SettingsHome.tsx"]
+      src_screens_settings_SettingsLayout_tsx["SettingsLayout.tsx"]
       src_screens_settings_SettingsNav_tsx["SettingsNav.tsx"]
       src_screens_settings_SettingsPaneContext_ts["SettingsPaneContext.ts"]
       src_screens_settings_Settings_tsx["Settings.tsx"]
@@ -120,14 +124,15 @@ subgraph src["src"]
       src_screens_varieties_PriceHistory_tsx["PriceHistory.tsx"]
       src_screens_varieties_PriceNew_tsx["PriceNew.tsx"]
       src_screens_varieties_PriceRows_tsx["PriceRows.tsx"]
+      src_screens_varieties_ProductStateBlock_tsx["ProductStateBlock.tsx"]
       src_screens_varieties_ProductsBody_tsx["ProductsBody.tsx"]
       src_screens_varieties_ProductsComputer_tsx["ProductsComputer.tsx"]
       src_screens_varieties_ProductsEmpty_tsx["ProductsEmpty.tsx"]
       src_screens_varieties_ProductsPhoneBodies_tsx["ProductsPhoneBodies.tsx"]
       src_screens_varieties_ProductsPhone_tsx["ProductsPhone.tsx"]
       src_screens_varieties_ProductsSummary_tsx["ProductsSummary.tsx"]
+      src_screens_varieties_PublishCatalog_tsx["PublishCatalog.tsx"]
       src_screens_varieties_RenameForm_tsx["RenameForm.tsx"]
-      src_screens_varieties_SendCatalog_tsx["SendCatalog.tsx"]
       src_screens_varieties_StockActions_tsx["StockActions.tsx"]
       src_screens_varieties_ThresholdForm_tsx["ThresholdForm.tsx"]
       src_screens_varieties_VarietiesBehind_tsx["VarietiesBehind.tsx"]
@@ -148,9 +153,11 @@ subgraph src["src"]
       src_screens_varieties_fieldIds_ts["fieldIds.ts"]
       src_screens_varieties_isStillCurrent_ts["isStillCurrent.ts"]
       src_screens_varieties_priceFieldRules_ts["priceFieldRules.ts"]
+      src_screens_varieties_productsSearch_ts["productsSearch.ts"]
       src_screens_varieties_productsSegment_ts["productsSegment.ts"]
       src_screens_varieties_restoreLanding_ts["restoreLanding.ts"]
       src_screens_varieties_showsData_ts["showsData.ts"]
+      src_screens_varieties_usePublishFromProducts_ts["usePublishFromProducts.ts"]
       src_screens_varieties_useRestore_tsx["useRestore.tsx"]
       src_screens_varieties_useSelectedVariety_ts["useSelectedVariety.ts"]
       src_screens_varieties_useVipPriceField_ts["useVipPriceField.ts"]
@@ -204,6 +211,7 @@ subgraph src["src"]
     src_screens_priceDeleteNotice_ts["priceDeleteNotice.ts"]
     src_screens_stockEntryChoice_ts["stockEntryChoice.ts"]
     src_screens_telegramPreview_ts["telegramPreview.ts"]
+    src_screens_usePublishCatalog_ts["usePublishCatalog.ts"]
   end
 end
 src_screens_AnalisisTablas_tsx-->src_screens_analisis_CostLines_tsx
@@ -233,14 +241,17 @@ src_screens_Entrar_tsx-->src_screens_ForgotSheet_tsx
 src_screens_EntriesList_tsx-->src_screens_Variedades_tsx
 src_screens_EntriesList_tsx-->src_screens_originLabel_ts
 src_screens_Gastos_tsx-->src_screens_expenses_ExpenseEditSheet_tsx
+src_screens_Gastos_tsx-->src_screens_expenses_ExpensesTitleRow_tsx
 src_screens_Gastos_tsx-->src_screens_expenses_MonthBody_tsx
 src_screens_Inicio_tsx-->src_screens_inicio_InicioPanel_tsx
+src_screens_PinPublish_tsx-->src_screens_usePublishCatalog_ts
 src_screens_StockEntryForm_tsx-->src_screens_Variedades_tsx
 src_screens_StockEntryForm_tsx-->src_screens_stockEntryChoice_ts
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsBody_tsx
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsComputer_tsx
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsPhone_tsx
 src_screens_Variedades_tsx-->src_screens_varieties_archivedVarieties_ts
+src_screens_Variedades_tsx-->src_screens_varieties_usePublishFromProducts_ts
 src_screens_Variedades_tsx-->src_screens_varieties_varietiesByName_ts
 src_screens_analisisCards_ts-->src_screens_analisisCost_ts
 src_screens_analisisCards_ts-->src_screens_analisis_marks_ts
@@ -250,6 +261,7 @@ src_screens_analisis_CostLines_tsx-->src_screens_analisis_AmountRow_tsx
 src_screens_catalogCopy_ts-->src_screens_telegramPreview_ts
 src_screens_clientes_AccountRowLine_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_AccountRowLine_tsx
+src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerTypeLine_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_ClienteForm_tsx-->src_screens_clientes_CustomerFields_tsx
@@ -263,6 +275,7 @@ src_screens_clientes_ClientesLayout_tsx-->src_screens_clientes_CustomersBehind_t
 src_screens_clientes_Clientes_tsx-->src_screens_clientes_ClienteFila_tsx
 src_screens_clientes_Clientes_tsx-->src_screens_clientes_CustomerSearch_ts
 src_screens_clientes_Clientes_tsx-->src_screens_clientes_CustomerSegments_tsx
+src_screens_clientes_Clientes_tsx-->src_screens_clientes_CustomersTitleRow_tsx
 src_screens_clientes_Clientes_tsx-->src_screens_clientes_DebtorsUnavailable_tsx
 src_screens_clientes_Clientes_tsx-->src_screens_clientes_OwedSummary_tsx
 src_screens_clientes_Clientes_tsx-->src_screens_clientes_TeDeben_tsx
@@ -273,12 +286,14 @@ src_screens_clientes_CobroRoute_tsx-->src_screens_clientes_CobroFrame_tsx
 src_screens_clientes_CobroRoute_tsx-->src_screens_clientes_Cobro_tsx
 src_screens_clientes_Cobro_tsx-->src_screens_clientes_ClienteForm_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_AccountRowLine_tsx
+src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerTypeLine_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_CustomerFields_tsx-->src_screens_clientes_usePhoneCountryField_ts
 src_screens_clientes_CustomersBehind_tsx-->src_screens_clientes_ClienteFila_tsx
 src_screens_clientes_CustomersBehind_tsx-->src_screens_clientes_CustomerSearch_ts
 src_screens_clientes_CustomersBehind_tsx-->src_screens_clientes_CustomerSegments_tsx
+src_screens_clientes_CustomersBehind_tsx-->src_screens_clientes_CustomersTitleRow_tsx
 src_screens_clientes_CustomersBehind_tsx-->src_screens_clientes_OwedSummary_tsx
 src_screens_clientes_OwedSummary_tsx-->src_screens_clientes_figureCh_ts
 src_screens_clientes_TeDeben_tsx-->src_screens_clientes_ClienteFila_tsx
@@ -287,6 +302,7 @@ src_screens_expenses_ExpenseEditSheet_tsx-->src_screens_expenses_ExpenseForm_tsx
 src_screens_expenses_ExpenseNewRoute_tsx-->src_screens_expenses_ExpenseNewSheet_tsx
 src_screens_expenses_ExpenseNewRoute_tsx-->src_screens_expenses_ExpensesBehind_tsx
 src_screens_expenses_ExpenseNewSheet_tsx-->src_screens_expenses_ExpenseForm_tsx
+src_screens_expenses_ExpensesBehind_tsx-->src_screens_expenses_ExpensesTitleRow_tsx
 src_screens_expenses_ExpensesBehind_tsx-->src_screens_expenses_MonthBody_tsx
 src_screens_inicio_InicioFondo_tsx-->src_screens_inicio_InicioPanel_tsx
 src_screens_inicio_InicioPanel_tsx-->src_screens_inicio_PeriodFigures_tsx
@@ -371,8 +387,11 @@ src_screens_settings_PricingGroup_tsx-->src_screens_settings_SettingsGroup_tsx
 src_screens_settings_SettingsGroup_tsx-->src_screens_settings_SettingsPaneContext_ts
 src_screens_settings_SettingsHome_tsx-->src_screens_settings_SettingsNav_tsx
 src_screens_settings_SettingsHome_tsx-->src_screens_settings_useSettingsRowContext_ts
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_SettingsNav_tsx
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_SettingsPaneContext_ts
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_settingsRows_ts
+src_screens_settings_SettingsLayout_tsx-->src_screens_settings_useSettingsRowContext_ts
 src_screens_settings_SettingsNav_tsx-->src_screens_settings_settingsRows_ts
-src_screens_settings_Settings_tsx-->src_screens_settings_SettingsComputer_tsx
 src_screens_settings_Settings_tsx-->src_screens_settings_SettingsHome_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_InvitePartner_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_SettingsGroup_tsx
@@ -402,23 +421,27 @@ src_screens_varieties_PriceNew_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_PriceNew_tsx-->src_screens_varieties_PriceForm_tsx
 src_screens_varieties_PriceNew_tsx-->src_screens_varieties_PriceFrame_tsx
 src_screens_varieties_PriceRows_tsx-->src_screens_priceDeleteNotice_ts
+src_screens_varieties_ProductStateBlock_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_ProductsEmpty_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_ProductsSummary_tsx
-src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_SendCatalog_tsx
+src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_PublishCatalog_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_StockActions_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_VarietyRows_tsx
 src_screens_varieties_ProductsComputer_tsx-->src_screens_varieties_ProductsBody_tsx
+src_screens_varieties_ProductsComputer_tsx-->src_screens_varieties_showsData_ts
 src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_ProductsBody_tsx
 src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_ProductsEmpty_tsx
 src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_ProductsSummary_tsx
-src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_SendCatalog_tsx
+src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_PublishCatalog_tsx
 src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_StockActions_tsx
 src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_VarietyRows_tsx
 src_screens_varieties_ProductsPhoneBodies_tsx-->src_screens_varieties_showsData_ts
 src_screens_varieties_ProductsPhone_tsx-->src_screens_varieties_ProductsBody_tsx
 src_screens_varieties_ProductsPhone_tsx-->src_screens_varieties_ProductsPhoneBodies_tsx
 src_screens_varieties_ProductsPhone_tsx-->src_screens_varieties_productsSegment_ts
+src_screens_varieties_ProductsPhone_tsx-->src_screens_varieties_showsData_ts
+src_screens_varieties_PublishCatalog_tsx-->src_screens_varieties_usePublishFromProducts_ts
 src_screens_varieties_RenameForm_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_ThresholdForm_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_VarietiesBehind_tsx-->src_screens_Variedades_tsx
@@ -440,6 +463,7 @@ src_screens_varieties_VarietyNew_tsx-->src_screens_varieties_VarietyNameForm_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_CatalogAttributesForm_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_PriceRows_tsx
+src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_ProductStateBlock_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_RenameForm_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_ThresholdForm_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_VarietyCatalogSection_tsx
@@ -460,6 +484,8 @@ src_screens_varieties_archivedVarieties_ts-->src_screens_Variedades_tsx
 src_screens_varieties_restoreLanding_ts-->src_screens_Variedades_tsx
 src_screens_varieties_restoreLanding_ts-->src_screens_varieties_varietiesByName_ts
 src_screens_varieties_showsData_ts-->src_screens_varieties_ProductsBody_tsx
+src_screens_varieties_usePublishFromProducts_ts-->src_screens_usePublishCatalog_ts
+src_screens_varieties_usePublishFromProducts_ts-->src_screens_usePublishCatalog_ts
 src_screens_varieties_useRestore_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_useRestore_tsx-->src_screens_varieties_restoreLanding_ts
 src_screens_varieties_useSelectedVariety_ts-->src_screens_Variedades_tsx

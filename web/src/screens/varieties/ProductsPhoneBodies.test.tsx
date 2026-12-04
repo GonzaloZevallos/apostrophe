@@ -1,17 +1,19 @@
 /**
  * The phone Products leaves, rendered from a `ProductsView`: what each segment's body draws and
- * never draws, the held data (no empty wording, no digit), a failure shown once, and the held
- * Send catalog block.
+ * never draws, the held data (no empty wording, no digit), a failure shown once, and the
+ * Publish catalog button drawn at once.
  */
 
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
-import { describe, expect, test } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { describe, expect, test, vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
-import { CATALOG_DISABLED_REASON, EMPTY_TITLE, VARIETIES_TEXT } from '../../copy/varieties'
+import { EMPTY_TITLE, VARIETIES_TEXT } from '../../copy/varieties'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
-import { showsData } from './showsData'
+import { publishGated, showsData } from './showsData'
+import { withProductsSearch } from './renderVarieties'
 
 const ROW = {
   variety: { id: 1, name: '24K Gold', archived: false, current_price: null },
@@ -25,7 +27,7 @@ function viewOf(overrides: Partial<ProductsView> = {}): ProductsView {
     summary: '1 product in stock',
     failure: null,
     ready: true,
-    catalogDisabled: false,
+    publish: { pending: false, line: null, onTap: () => undefined, settled: true },
     archivedCount: 3,
     feedback: null,
     goneExited: false,
@@ -35,19 +37,48 @@ function viewOf(overrides: Partial<ProductsView> = {}): ProductsView {
   }
 }
 
+/** `ui` as a data router's one route, under the Products search store (which reads the matches). */
+function inRouter(ui: React.ReactNode) {
+  const router = createMemoryRouter([
+    {
+      path: '*',
+      element: withProductsSearch(<MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>{ui}</MoneyFormatProvider>),
+    },
+  ])
+  return <RouterProvider router={router} />
+}
+
 function renderLeaf(ui: React.ReactNode) {
-  return render(
-    <MemoryRouter>
-      <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>{ui}</MoneyFormatProvider>
-    </MemoryRouter>,
-  )
+  return render(inRouter(ui))
 }
 
 const HELD: Partial<ProductsView> = { ready: false, rows: [], summary: null }
 /** The reserved summary line: a paragraph holding only a non-breaking space. */
 const isBlankLine = (_: string, element: Element | null) => element?.tagName === 'P' && element.textContent === '\u00a0'
-const sendCatalog = () => screen.queryByText(VARIETIES_TEXT.mandarCatalogo)
+const publishCatalog = () => screen.queryByRole('button', { name: 'Publish catalog' })
 const stockEntry = () => screen.queryByRole('link', { name: VARIETIES_TEXT.entradaDeStock })
+
+describe('publishGated', () => {
+  const settled = (value: boolean) => ({ pending: false, line: null, onTap: () => undefined, settled: value })
+
+  test('holds a ready view until the publish readiness has settled', () => {
+    const held = publishGated(viewOf({ ready: true, publish: settled(false) }))
+    expect(held.ready).toBe(false)
+    expect(showsData(held)).toBe(false)
+  })
+
+  test('keeps a ready, settled view ready and a view not yet ready not ready', () => {
+    expect(publishGated(viewOf({ ready: true, publish: settled(true) })).ready).toBe(true)
+    expect(publishGated(viewOf({ ready: false, publish: settled(true) })).ready).toBe(false)
+  })
+
+  test('changes nothing but ready, and never changes its input', () => {
+    const view = viewOf({ publish: settled(false) })
+    const gated = publishGated(view)
+    expect(gated).toEqual({ ...view, ready: false })
+    expect(view.ready).toBe(true)
+  })
+})
 
 describe('showsData', () => {
   test('is true only when the data is in and nothing failed', () => {
@@ -58,9 +89,9 @@ describe('showsData', () => {
 })
 
 describe('CatalogBody', () => {
-  test('draws Send catalog and the rows, and never a stock block', () => {
+  test('draws Publish catalog and the rows, and never a stock block', () => {
     renderLeaf(<CatalogBody view={viewOf()} />)
-    expect(screen.getByRole('link', { name: VARIETIES_TEXT.mandarCatalogo })).toBeTruthy()
+    expect(publishCatalog()).toBeTruthy()
     expect(screen.getByText('24K Gold')).toBeTruthy()
     expect(screen.queryByText('1 product in stock')).toBeNull()
     expect(stockEntry()).toBeNull()
@@ -74,10 +105,27 @@ describe('CatalogBody', () => {
     expect(screen.getByText(EMPTY_TITLE)).toBeTruthy()
   })
 
-  test('disabled Send catalog shows its reason', () => {
-    renderLeaf(<CatalogBody view={viewOf({ catalogDisabled: true })} />)
-    expect(screen.getByRole('button', { name: VARIETIES_TEXT.mandarCatalogo }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText(CATALOG_DISABLED_REASON)).toBeTruthy()
+  test('Publish catalog is never disabled, and a tap calls onTap', async () => {
+    const onTap = vi.fn()
+    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: false, line: null, onTap, settled: true } })} />)
+    const button = screen.getByRole('button', { name: 'Publish catalog' })
+    expect(button.hasAttribute('disabled')).toBe(false)
+    await userEvent.click(button)
+    expect(onTap).toHaveBeenCalledTimes(1)
+  })
+
+  test('a pending tap reads Publishing… and stays enabled and aria-busy', () => {
+    renderLeaf(<CatalogBody view={viewOf({ publish: { pending: true, line: null, onTap: () => undefined, settled: true } })} />)
+    const button = screen.getByRole('button', { name: 'Publishing…' })
+    expect(button.hasAttribute('disabled')).toBe(false)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+
+  test('its one line sits under the button', () => {
+    renderLeaf(
+      <CatalogBody view={viewOf({ publish: { pending: false, line: { kind: 'nothingToOffer' }, onTap: () => undefined, settled: true } })} />,
+    )
+    expect(screen.getByText('Add a product with a price and its stock')).toBeTruthy()
   })
 
   test('held data draws no empty wording and no digit', () => {
@@ -87,25 +135,16 @@ describe('CatalogBody', () => {
     expect(screen.queryByText('24K Gold')).toBeNull()
   })
 
-  test('catalogHeld draws a reserved busy block with no text, then Send catalog once released', () => {
-    const { container, rerender } = renderLeaf(<CatalogBody view={viewOf({ catalogDisabled: true })} catalogHeld />)
-    expect(sendCatalog()).toBeNull()
-    expect(screen.queryByText(CATALOG_DISABLED_REASON)).toBeNull()
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
-    rerender(
-      <MemoryRouter>
-        <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
-          <CatalogBody view={viewOf()} catalogHeld={false} />
-        </MoneyFormatProvider>
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole('link', { name: VARIETIES_TEXT.mandarCatalogo })).toBeTruthy()
+  test('the button is drawn while the data is held, with no busy placeholder in its place', () => {
+    const { container } = renderLeaf(<CatalogBody view={viewOf(HELD)} />)
+    const button = screen.getByRole('button', { name: 'Publish catalog' })
+    expect(button.hasAttribute('disabled')).toBe(false)
     expect(container.querySelector('[aria-busy="true"]')).toBeNull()
   })
 })
 
 describe('StockBody', () => {
-  test('draws the summary, both actions, the rows, All entries and Archived (N), and never Send catalog', () => {
+  test('draws the summary, both actions, the rows, All entries and Archived (N), and never Publish catalog', () => {
     renderLeaf(<StockBody view={viewOf()} />)
     expect(screen.getByText('1 product in stock')).toBeTruthy()
     expect(stockEntry()).toBeTruthy()
@@ -113,7 +152,7 @@ describe('StockBody', () => {
     expect(screen.getByText('24K Gold')).toBeTruthy()
     expect(screen.getByText(/all entries/i)).toBeTruthy()
     expect(screen.getByText('Archived (3)')).toBeTruthy()
-    expect(sendCatalog()).toBeNull()
+    expect(publishCatalog()).toBeNull()
   })
 
   test('held data keeps the actions, a blank reserved line, and no empty wording or digit', () => {

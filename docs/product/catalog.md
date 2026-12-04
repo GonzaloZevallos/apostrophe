@@ -18,6 +18,8 @@ Configurar los Catalog attributes y el Catalog header and footer es el paso de c
 
 **Cuando** mi negocio cuenta la plata en otra moneda o con centavos, **quiero** elegir yo mismo, desde Settings, el símbolo de la moneda y la cantidad de decimales, **para que** cada pantalla muestre y acepte la plata como la contamos mis clientes y yo, sin que ningún monto que ya registré cambie de valor. (Se define en money.md: acá lo sirve que los precios del Catalog y del Pinned catalog lleven el símbolo y los decimales del Business.)
 
+**Cuando** una parte posterior, quien revisa o el dueño abre los docs del producto para ver cómo funciona publicar el Catalog, **quiero** que cada doc describa el botón Publish catalog, la lectura al tocar y la compuerta de lectura como se comporta el código integrado, **para** construir y revisar contra los docs sin encontrarme con el link retirado ni con su regla de desactivado. (GH-1285, parte 3 del plan: se define en pinned-catalog.md; acá lo sirve que la pantalla del Catalog ya no diga que se abre desde Products ni tenga una regla de link desactivado.)
+
 # Catalog
 
 El texto que les ofrece a los Customers de un negocio los Products que se pueden vender hoy. Lo ve solo su **Business** (ADR-0004). Se arma a partir de:
@@ -31,7 +33,7 @@ El texto que les ofrece a los Customers de un negocio los Products que se pueden
 entre el **Catalog header and footer** propios del Business. El **Pinned catalog** (pinned-catalog.md) envía exactamente este texto por el bot de Telegram propio del Business y lo mantiene al día. Share y Copy quedan para enviarlo a mano, en una forma que se pega en cualquier app de chat con sus saltos de línea (ver Copy y Share). Un **Archived product** (varieties.md) nunca forma parte de él.
 
 Dónde viven sus partes (navigation.md):
-- la pantalla del **Catalog** (`/varieties/catalog`) se abre desde "Send catalog" en Products;
+- la pantalla del **Catalog** (`/varieties/catalog`) se abre desde Settings → Integrations y desde el aviso de Out of date de Home; Products ya no tiene un link a ella: su botón "Publish catalog" publica el Catalog en el lugar (pinned-catalog.md);
 - los atributos de un Product se editan en su página, en "In the catalog";
 - el header y el footer se editan en Settings → Catalog message (o, hasta que exista ese grupo, en el lugar provisorio al que se llega desde la pantalla del Catalog; ver más abajo).
 
@@ -47,7 +49,7 @@ Criterios de éxito:
 2. **Hoy, solo lo que se puede vender**: un Product aparece solo cuando no está archivado, se muestra, tiene un Current price en la fecha de hoy en Argentina y tiene Stock mayor que cero en este momento.
    - Los Products archivados, ocultos, sin precio, agotados y que nunca tuvieron Stock quedan afuera.
    - El Stock bajo sigue adentro.
-3. **Rápido, desde el teléfono**: desde Products → "Send catalog", el vendedor comparte o copia el texto de hoy en unos segundos sin tipear nada. Share le pasa a la hoja nativa de compartir exactamente la versión plana de Copy; sin hoja de compartir, queda Copy. Una hoja de compartir que nunca termina nunca deja la pantalla trabada: Share y Copy siguen usables. Esto incluye el teléfono en la red de la casa por http plano. No hay ninguna llamada a la API a mano.
+3. **Rápido, desde el teléfono**: desde la pantalla del Catalog, el vendedor comparte o copia el texto de hoy en unos segundos sin tipear nada. Share le pasa a la hoja nativa de compartir exactamente la versión plana de Copy; sin hoja de compartir, queda Copy. Una hoja de compartir que nunca termina nunca deja la pantalla trabada: Share y Copy siguen usables. Esto incluye el teléfono en la red de la casa por http plano. No hay ninguna llamada a la API a mano.
 4. **Sin adivinar por qué**: cada Product sin archivar que no sale da un motivo, el primero que corresponda: oculto, sin precio hoy, después agotado o sin movimientos. Se dice con palabra, nunca solo por color.
 5. **Los Businesses nunca se mezclan** (ADR-0004): los atributos, el header, el footer y el Money format pertenecen a un solo Business. El texto y la lista nunca incluyen datos de otro Business.
 6. **Los clientes nunca ven el VIP price**: el texto nunca lo lleva, sean cuales sean los interruptores.
@@ -110,7 +112,7 @@ Criterios de éxito:
 - **Frescura**: el texto se calcula en cada apertura a partir de los datos, las Pricing settings, el Shown language y el Money format tal como están. No se guarda nada, y la pantalla no se actualiza sola mientras está abierta. Disparan la Upkeep del Pinned catalog (pinned-catalog.md, stored-language.md, money.md):
   - un guardado de Prices que cambia cualquiera de los dos interruptores;
   - un cambio del Stored language;
-  - un cambio guardado del símbolo o de los decimales en Settings → Business → Currency and decimals.
+  - un cambio guardado del símbolo o de los decimales en Settings → Currency and decimals.
 - **Cuando nada califica**: no hay texto, y la pantalla dice que hoy no hay nada en el Catalog. El Pinned catalog envía en cambio su propio mensaje vacío (pinned-catalog.md).
 
 ### Marcadores de negrita
@@ -125,8 +127,8 @@ Criterios de éxito:
 ### En pantalla: la pantalla del Catalog
 
 - **Ruta**: `/varieties/catalog`. El viejo `/catalogo` responde como una dirección desconocida (navigation.md, Direcciones retiradas).
-- **Se abre desde**: "Send catalog" en Products, y el aviso "Your Telegram catalog is out of date" de Home. Es un detalle (navigation.md): la barra con su + en el celular, o la barra lateral en la computadora, y "‹ Products".
-- **Siempre se abre**, también cuando nada califica: muestra entonces el estado vacío, y el Pinned catalog conserva su propio mensaje vacío y "Up to date" (pinned-catalog.md). "Send catalog" está desactivado, con su motivo en palabras (p. ej. "Add a product with a price and its stock"), solo para un Business anterior al Onboarding que no cumplió los dos pasos obligatorios, mientras nada califica (navigation.md).
+- **Se abre desde**: el enlace para publicar de Settings → Integrations (pinned-catalog.md), el aviso "Your Telegram catalog is out of date" de Home y su propia dirección. Products ya no tiene un link a ella: su botón "Publish catalog" publica en el lugar y nunca abre esta pantalla (pinned-catalog.md). Es un detalle (navigation.md): la barra con su + en el celular, o la barra lateral en la computadora, y "‹ Products".
+- **Siempre se abre**, también cuando nada califica: muestra entonces el estado vacío, y el Pinned catalog conserva su propio mensaje vacío y "Up to date" (pinned-catalog.md).
 - **"How it looks in Telegram"**: el texto como lo lee un cliente. No cambia por cómo funciona Copy.
   - La negrita sigue la regla de emparejamiento de arriba.
   - Cada otra línea, salto, línea en blanco, emoji y precio es idéntico a la versión plana de Copy.
@@ -218,10 +220,10 @@ Criterios de éxito:
   - Share no escribe nada en el portapapeles en ningún resultado;
   - ningún mensaje lleva texto del Catalog.
 - **Share en el iPhone (criterio 3)**: antes del merge, el dueño comparte desde el iPhone por el link HTTPS a un contacto de Telegram, un contacto de WhatsApp y una nota; donde la hoja gira, la cierra y confirma que Share y Copy siguen funcionando. El resultado se registra en el PR, y una hoja que se cuelga solo con cierto contenido es un hallazgo que se devuelve, nunca un cambio en el contenido.
-- **Siempre se abre**: la pantalla del Catalog se abre sin nada que califique fuera del primer uso, y "Send catalog" está desactivado solo para un Business anterior al Onboarding que no cumplió los dos pasos obligatorios, mientras nada califica (navigation.md).
+- **Siempre se abre**: la pantalla del Catalog se abre también sin nada que califique, con su estado vacío; ningún link hacia ella está desactivado, y desde Products se publica con "Publish catalog", que nunca está desactivado (pinned-catalog.md).
 - **Dirección**: `/varieties/catalog` abre la pantalla del Catalog, también al recargar; `/catalogo` responde como una dirección desconocida (navigation.md, Direcciones retiradas).
 - **Lugar provisorio**: mientras no existan los grupos de Settings, una prueba del front muestra que los Bot settings y el header y el footer se guardan desde ahí, que los dos enlaces lo abren, que no muestra estado del Pinned catalog ni Publish, y que ninguna pestaña, More ni Settings lleva a él.
-- **Sin curl (criterio 3)**: la corrida de punta a punta del front edita los atributos de un Product en su página y el header y el footer (en Settings, o en el lugar provisorio hasta que exista), abre Products → "Send catalog" y toca Copy. La parte plana del portapapeles es igual al texto de la API con los marcadores emparejados quitados.
+- **Sin curl (criterio 3)**: la corrida de punta a punta del front edita los atributos del Catalog de un Product en su propia página, edita el header y el footer desde "Edit header and footer" de la pantalla del Catalog, llega a esa pantalla por su dirección `/varieties/catalog` (la que abre "Go to the catalog" de Settings → Integrations) y toca Copy (`web/e2e/catalog.spec.ts`). La parte plana del portapapeles es igual al texto de la API con los marcadores emparejados quitados. Que "Publish catalog" está en Products lo fijan `web/e2e/tapBudget.spec.ts` (el toque termina en el toast "Catalog published") y `web/e2e/stockSegment.spec.ts` (el botón se ve en la vista Catalog y no en Stock).
 - **Velocidad (criterio 3)**: la pantalla responde en menos de 300 ms con unas decenas de Products, y se abre a 2 toques como máximo desde cualquier Tab root.
 - **Aislamiento (criterio 5)**: cada ruta del Catalog está en el barrido y responde 404 o vacío desde otro Business. Los interruptores, el idioma o el Money format de un Business nunca cambian el texto de otro.
 - **Sin eco**: ninguna negativa ni línea de log contiene el header, el footer, el Aroma ni el emoji tipeados; después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ningún texto del Catalog.
@@ -229,10 +231,12 @@ Criterios de éxito:
 - **El inglés sin cambios (criterio 8)**: cada línea fija movida y los valores por defecto del header y el footer se muestran en inglés exactamente como en `en.baseline.json`; el conjunto de referencia con el Money format por defecto, más el caso vacío, muestra 0 diferencias con lo de antes de la mudanza.
 - **Sigue al idioma (criterio 7)**: con un `de` de prueba (`selectable_languages=("en","de")`), un Business guardado como `de` recibe las líneas fijas de `de` desde `GET /catalog`, Test it, Publish y la corrida de comienzo del día del Ticker, mientras que un Business en `en` en la misma corrida sigue idéntico byte a byte a la línea de base. Las pruebas unitarias del dominio arman `CatalogWords` a mano. 100% de aprobación.
 - **Sin inglés sobrante**: con el `en-XA` forzado, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto que muestra la fuente de valores por defecto contienen, después de quitar los segmentos `⟦…⟧`, los datos guardados y los tokens de plata y gramos, 0 letras; un literal plantado hace fallar el control.
+- **Los docs dicen lo que hace el código (parte 3 del plan de GH-1285)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre las líneas que esa parte escribe o cambia en este archivo da 0 resultados, y ninguna regla de link desactivado queda en él.
 
 ## Fuera de alcance
 
 - El bot de Telegram (Test send, Publish, fijar, token y chats): pinned-catalog.md.
+- Publish catalog desde Products, su lectura al tocar y la compuerta de lectura de Products: pinned-catalog.md.
 - Quitar los marcadores `**` del `catalog.text` del servidor o de lo que envía el Pinned catalog.
 - Cambiar la vista previa "How it looks in Telegram".
 - Una versión enriquecida para Share.

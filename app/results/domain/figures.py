@@ -43,7 +43,7 @@ class RowCost:
     """One Análisis cost line (cost of goods or stock shortfall):
     its costed amount, its own pending grams and whether *every* gram behind it is
     pending, so the screen reads "N g sin costo" and never "$ 0". `row_cost` in
-    `period_figures` is the only place `all_pending` is decided."""
+    `buckets` is the only place `all_pending` is decided."""
 
     amount: int
     pending_quantity: Quantity
@@ -101,6 +101,9 @@ class MonthFigures:
     sales_without_shipping: int
     quantity_sold: Quantity
     quantity_gifted: Quantity
+    average_sale: int | None
+    purchases: int
+    cash: int
     average_margin: MarginFigure
     shortfall: RowCost | None
     withdrawals: tuple[ReasonCost, ...]
@@ -113,6 +116,10 @@ class WeekFigures:
     last_day: date
     sales: int
     quantity: Quantity
+    average_sale: int | None
+    quantity_sold: Quantity
+    quantity_gifted: Quantity
+    purchases: int
     expenses: int
     cost_of_goods: RowCost
     shortfall: RowCost | None
@@ -129,6 +136,10 @@ class MonthRowFigures:
     last_day: date
     sales: int
     quantity: Quantity
+    average_sale: int | None
+    quantity_sold: Quantity
+    quantity_gifted: Quantity
+    purchases: int
     expenses: int
     cost_of_goods: RowCost
     shortfall: RowCost | None
@@ -160,6 +171,7 @@ class ExpenseCategoryTotal:
     category_id: int
     name: str
     total: int
+    share: int | None
 
 
 @dataclass(frozen=True)

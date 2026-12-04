@@ -14,6 +14,8 @@ classDiagram
   }
   class assemble {
   }
+  class buckets {
+  }
   class costed_sales {
   }
   class domain {
@@ -32,8 +34,6 @@ classDiagram
   }
   class results {
   }
-  class rounding {
-  }
   class router {
   }
   class schemas {
@@ -47,12 +47,15 @@ classDiagram
   analyse --> figures
   analyse --> period_figures
   analyse --> ports
+  analyse --> sorting
+  assemble --> analyse
   assemble --> figures
   assemble --> schemas
+  buckets --> figures
+  period_figures --> buckets
   period_figures --> costed_sales
   period_figures --> figures
   period_figures --> ledger
-  period_figures --> rounding
   ports --> ledger
   read_panel --> figures
   read_panel --> period_figures
@@ -74,7 +77,6 @@ classDiagram
   today_ordering --> ledger
   today_series --> ledger
   today_series --> period_figures
-  today_series --> rounding
 ```
 
 ## domain
@@ -141,7 +143,7 @@ classDiagram
   }
   class DaySales {
     day : date
-    sales : int
+    sales : int #124; None
   }
   class DrawRow {
     costed : int #124; None
@@ -163,6 +165,7 @@ classDiagram
   class ExpenseCategoryTotal {
     category_id : int
     name : str
+    share : int #124; None
     total : int
   }
   class ExpenseRecord {
@@ -196,9 +199,12 @@ classDiagram
   }
   class MonthFigures {
     average_margin
+    average_sale : int #124; None
+    cash : int
     month : Month
     next : Month #124; None
     previous : Month #124; None
+    purchases : int
     quantity_gifted : Quantity
     quantity_sold : Quantity
     sales : int
@@ -208,6 +214,7 @@ classDiagram
     withdrawals : tuple~ReasonCost, ...~
   }
   class MonthRowFigures {
+    average_sale : int #124; None
     cash : int
     cost_of_goods
     expenses : int
@@ -215,7 +222,10 @@ classDiagram
     last_day : date
     month : Month
     profit
+    purchases : int
     quantity : Quantity
+    quantity_gifted : Quantity
+    quantity_sold : Quantity
     sales : int
     shortfall : RowCost #124; None
     withdrawals : tuple~ReasonCost, ...~
@@ -317,6 +327,7 @@ classDiagram
     variety_id : int
   }
   class WeekFigures {
+    average_sale : int #124; None
     best : bool
     cash : int
     cost_of_goods
@@ -324,7 +335,10 @@ classDiagram
     first_day : date
     last_day : date
     profit
+    purchases : int
     quantity : Quantity
+    quantity_gifted : Quantity
+    quantity_sold : Quantity
     sales : int
     shortfall : RowCost #124; None
     withdrawals : tuple~ReasonCost, ...~
@@ -409,6 +423,10 @@ classDiagram
 
 ```mermaid
 classDiagram
+  class Analysis {
+    figures : AnalysisFigures
+    stock : tuple~StockRow, ...~
+  }
   class AnalysisRuleBroken {
     code : ClassVar~str~
   }
@@ -436,9 +454,6 @@ classDiagram
     sales_owing_count : int
     teaser : tuple~DebtorRow, ...~
     total_owed : int
-  }
-  class DrawCosts {
-    rows() Sequence~DrawRow~
   }
   class ExpensesLedger {
     all() Sequence~ExpenseRecord~
@@ -508,7 +523,7 @@ classDiagram
     change_percent : int #124; None
     hourly_last_week : tuple~int, ...~
     hourly_today : tuple~int, ...~
-    last_7_days : tuple~DaySales, ...~
+    last_7_days : tuple~DaySales, ...~ #124; None
     last_week_day : date
     last_week_so_far : int
     low_stock : LowStock~StockRow~
@@ -542,10 +557,13 @@ classDiagram
   }
   class AnalysisMonthOut {
     average_margin
+    average_sale : MoneyOut #124; None
+    cash
     month : str
     next : str #124; None
     previous : str #124; None
     products : list~ProductRowOut~
+    purchases
     quantity_gifted
     quantity_sold
     sales
@@ -560,6 +578,7 @@ classDiagram
     months : list~MonthRowOut~
     since_first_record : SinceFirstRecordOut #124; None
     since_first_record_expenses
+    stock : list~PanelProductOut~
     today : date
     weekdays : list~WeekdayOut~
     weeks : list~WeekOut~
@@ -581,7 +600,7 @@ classDiagram
   }
   class DaySalesOut {
     day : date
-    sales
+    sales : MoneyOut #124; None
   }
   class DebtorOut {
     balance
@@ -605,6 +624,7 @@ classDiagram
   class ExpenseCategoryTotalOut {
     category_id : int
     name : str
+    share : int #124; None
     total
   }
   class HourlyPointOut {
@@ -639,6 +659,7 @@ classDiagram
     of(figures: MoneyIn) MoneyInOut
   }
   class MonthRowOut {
+    average_sale : MoneyOut #124; None
     cash
     cost_of_goods
     expenses
@@ -646,7 +667,10 @@ classDiagram
     last_day : date
     month : str
     profit
+    purchases
     quantity
+    quantity_gifted
+    quantity_sold
     sales
     shortfall : RowCostOut #124; None
     withdrawals : list~ReasonCostOut~
@@ -745,7 +769,7 @@ classDiagram
     change_percent : int #124; None
     hourly_last_week : list~HourlyPointOut~
     hourly_today : list~HourlyPointOut~
-    last_7_days : list~DaySalesOut~
+    last_7_days : list~DaySalesOut~ #124; None
     last_week_day : date
     last_week_so_far
     low_stock
@@ -758,6 +782,7 @@ classDiagram
     of(figures: TodayFigures) TodayOut
   }
   class WeekOut {
+    average_sale : MoneyOut #124; None
     best : bool
     cash
     cost_of_goods
@@ -765,7 +790,10 @@ classDiagram
     first_day : date
     last_day : date
     profit
+    purchases
     quantity
+    quantity_gifted
+    quantity_sold
     sales
     shortfall : RowCostOut #124; None
     withdrawals : list~ReasonCostOut~
