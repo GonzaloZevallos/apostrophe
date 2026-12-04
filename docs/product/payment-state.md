@@ -195,4 +195,3 @@ Son las palabras exactas de la tabla del Tech Writer que el humano pegó en la d
 - Los comentarios de cabecera de `SaleCard.tsx` y `SalePaymentChip.tsx` todavía dicen que no están en ninguna pantalla; ya no es cierto.
 - Mostrar `paid` en la lista de Sales y en el detalle: no tiene parte programada (la parte 2 de GH-1278 entregó `customer.type_name` en su lugar). Su texto no puede llamarlo lo que el Customer entregó por la Sale.
 - Mostrar el Customer type en la tarjeta de Sales a partir de `customer.type_name`: una parte posterior que programa el dueño, con su propia redacción y su comparación con el dibujo. Su texto no puede presentarlo como el motivo del precio de la venta.
-- sales.md, criterio 56, todavía dice que `GET /sales` hace 9 sentencias; desde la parte 2 de GH-1278 son 10 (7 sin Customer).
