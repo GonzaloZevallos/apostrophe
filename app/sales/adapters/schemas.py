@@ -84,6 +84,18 @@ class SaleCustomerOut(BaseModel):
         return cls(id=customer.id, name=customer.name, vip=customer.vip)
 
 
+class SaleListCustomerOut(SaleCustomerOut):
+    """The customer on a Sales list row: the detail's customer plus the Customer
+    type's current name, `None` when the Customer types switch is off, the sale has no
+    customer or the customer has no type. Only `SaleOut.customer` uses it."""
+
+    type_name: str | None
+
+    @classmethod
+    def listed(cls, customer: SaleViewCustomer, type_name: str | None) -> "SaleListCustomerOut":
+        return cls(id=customer.id, name=customer.name, vip=customer.vip, type_name=type_name)
+
+
 class SaleLineOut(BaseModel):
     product_id: int
     product_name: str
@@ -111,7 +123,7 @@ class SaleOut(BaseModel):
     id: int
     number: int
     date: SaleDate
-    customer: SaleCustomerOut | None
+    customer: SaleListCustomerOut | None
     shipping_charged: MoneyOut
     note: str | None
     payment: PaymentOut
@@ -124,14 +136,22 @@ class SaleOut(BaseModel):
     paid: MoneyOut | None
 
     @classmethod
-    def of(cls, view: SaleView, still_owing: bool, payment: SalePayment | None) -> "SaleOut":
+    def of(
+        cls,
+        view: SaleView,
+        still_owing: bool,
+        payment: SalePayment | None,
+        customer_type_name: str | None,
+    ) -> "SaleOut":
         sale = view.sale
         assert sale.id is not None, "only stored sales go out"
         return cls(
             id=sale.id,
             number=view.number,
             date=sale.date,
-            customer=None if view.customer is None else SaleCustomerOut.of(view.customer),
+            customer=None
+            if view.customer is None
+            else SaleListCustomerOut.listed(view.customer, customer_type_name),
             shipping_charged=Decimal(sale.shipping_charged),
             note=sale.note,
             payment=_payment_out(sale),

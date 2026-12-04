@@ -386,7 +386,10 @@ test('assigning a customer shows the customer the second GET answers, never the 
     if (method === 'PUT' && url === '/sales/10/customer') {
       const { bill: _bill, ...saleOut } = SALE
       return Promise.resolve(
-        jsonResponse(200, { ...saleOut, customer: { id: 5, name: 'From The PUT', vip: false } }),
+        jsonResponse(200, {
+          ...saleOut,
+          customer: { id: 5, name: 'From The PUT', vip: false, type_name: null },
+        }),
       )
     }
     return Promise.resolve(jsonResponse(200, []))

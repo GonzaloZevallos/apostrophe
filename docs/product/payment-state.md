@@ -6,7 +6,9 @@
 
 **Cuando** busco una venta en el teléfono, **quiero** que cada venta muestre para quién fue, su total y cómo está de pago (pagada, pagada en parte con lo que todavía se debe, o sin pagar), **para** saber cuáles están saldadas sin abrirlas. (#1020, parte 2 de GH-928: la vendedora abre Sales para encontrar una venta puntual, casi siempre reciente o una por la que pregunta un cliente, y abrirla para mirarla, compartir su Sale bill, corregirla o borrarla. "Cuánto me deben en total" ya lo contestan el bloque "Owed to you" de Home y la vista "Owed to you" de Customers).
 
-**Cuando** miro una Sale que un Customer me pagó solo en parte, **quiero** ver cuánto de ella ya está cubierto junto a cuánto se debe todavía, **para** decidir si le reclamo el resto y con cuánta insistencia, sin abrir su cuenta ni hacer la cuenta yo. (GH-1278: la parte 1 agrega la cifra `paid` a la API de ventas y la parte 2 la muestra en la lista de Sales y en el detalle. La cifra es lo que el **Settlement** cubrió de esa Sale, no lo que el Customer entregó por ella; los Payments de a uno se siguen leyendo en la cuenta del Customer).
+**Cuando** miro una Sale que un Customer me pagó solo en parte, **quiero** ver cuánto de ella ya está cubierto junto a cuánto se debe todavía, **para** decidir si le reclamo el resto y con cuánta insistencia, sin abrir su cuenta ni hacer la cuenta yo. (Parte 1 de GH-1278: agrega la cifra `paid` a la API de ventas; ninguna pantalla la muestra todavía y no hay parte programada para mostrarla. La cifra es lo que el **Settlement** cubrió de esa Sale, no lo que el Customer entregó por ella; los Payments de a uno se siguen leyendo en la cuenta del Customer).
+
+**Cuando** recorro mi lista de Sales en el teléfono, **quiero** ver a qué **Customer type** pertenece ahora el Customer de cada venta, **para** reconocer a quién le vendí sin abrir el Customer. (Parte 2 de GH-1278: agrega `customer.type_name` a la fila de la API de ventas; ninguna pantalla lo muestra todavía, y la parte que lo muestre en la tarjeta de Sales la programa el dueño, con su propia comparación con el dibujo. No dice por qué una venta costó lo que costó: eso lo guarda cada Sale line en su **Pricing rule** y se mira en el detalle de la Sale).
 
 # Payment state en pantalla
 
@@ -15,7 +17,7 @@ Cómo se muestra el **Payment state** de una Sale:
 - un chip, `SalePaymentChip` (`web/src/screens/ventas/SalePaymentChip.tsx`);
 - la tarjeta de Sales, `SaleCard` (`web/src/screens/ventas/SaleCard.tsx`), que lleva el chip y repite su oración en su nombre accesible. Desde #1020 es lo que muestra la lista de Sales, una tarjeta por venta, en todo ancho.
 
-La regla que calcula el estado y lo que todavía se debe vive en la API y está definida en sales.md ("Payment state por venta", parte 1 de GH-500). La cifra de lo ya cubierto (`paid`), que sale de ese mismo estado, está definida acá, en "Lo cubierto de una venta en la API" (parte 1 de GH-1278). Esta capacidad solo muestra el estado y nunca lo vuelve a calcular.
+La regla que calcula el estado y lo que todavía se debe vive en la API y está definida en sales.md ("Payment state por venta", parte 1 de GH-500). La cifra de lo ya cubierto (`paid`), que sale de ese mismo estado, está definida acá, en "Lo cubierto de una venta en la API" (parte 1 de GH-1278). El nombre actual del Customer type en la fila de la lista (`customer.type_name`) está definido acá, en "El tipo actual del Customer en la fila de la API" (parte 2 de GH-1278). Esta capacidad solo muestra el estado y nunca lo vuelve a calcular.
 
 Antes, la vendedora no podía saber desde una Sale si estaba pagada en parte ni cuánto quedaba. La lista de Sales mostraba filas con una marca ámbar "owes you" que no decía si la deuda era parcial ni cuánto faltaba, así que abría la venta o la ficha del Customer y lo sacaba a mano. Supuesto: no hay otro atajo que importe. El Balance, el **Total owed**, las **Sales still owing** y "Owed to you" quedan exactamente como están; el conteo de Sales still owing se sigue viendo en el bloque "Owed to you" de Home.
 
@@ -27,7 +29,7 @@ Desde GH-1201 (parte 2 de GH-1116), el detalle de la Sale muestra el mismo `Sale
 
 ### Lo cubierto de una venta en la API (`paid`, parte 1 de GH-1278)
 
-Sin la cifra, la vendedora restaba lo adeudado del total de cabeza o abría la cuenta del Customer y leía los Payments. La API de ventas ahora da lo que ya está cubierto de una Sale pagada en parte. Ninguna pantalla lo muestra todavía: eso es de la parte 2 de GH-1278.
+Sin la cifra, la vendedora restaba lo adeudado del total de cabeza o abría la cuenta del Customer y leía los Payments. La API de ventas ahora da lo que ya está cubierto de una Sale pagada en parte. Ninguna pantalla lo muestra todavía, y no hay ninguna parte programada para mostrarlo.
 
 - **Qué es**: lo que el **Settlement** cubrió de esa Sale puntual, empezando por la deuda más antigua. No es lo que el Customer entregó por esa Sale, porque un solo Payment puede repartirse entre varias Sales. Ningún texto lo llama así. Un **Deposit** (planeado en GH-1063) cuenta como cubierto sin ningún caso especial, porque el Settlement arranca esa Sale en su total menos el Deposit.
 - **Dónde se calcula**: solo en el dominio, en la propiedad de solo lectura `SalePayment.paid` (`app/sales/domain/sale_bill.py`). Para `PaymentState.PART_PAID` es el total menos `still_owed`; para cualquier otro estado es None. Se calcula en cada lectura a partir del mismo Payment state que `still_owed` y nunca se guarda, así que un Payment registrado o eliminado después lo cambia en la lectura siguiente. Ningún router, schema, ayuda de tests ni código del front resta `still_owed` del total.
@@ -35,6 +37,23 @@ Sin la cifra, la vendedora restaba lo adeudado del total de cabeza o abría la c
 - **Dónde va**: `paid: MoneyOut | None`, en la misma forma de dinero que los otros montos y en el Money format del Business, en `SaleOut` (la fila de `GET /api/sales`) y en `SaleDetailOut` (`GET /api/sales/{id}`). Lo arma `_paid_out` (`app/sales/adapters/schemas.py`), que lee solo `payment.paid`. `POST /api/sales` y `PUT /api/sales/{id}/customer` devuelven, para la misma Sale, el mismo valor que la fila de la lista.
 - **Lo que no cambia**: el **Sale bill** (`BillPayment`, `BillPaymentOut`), `docs/api/**`, el chip y la tarjeta.
 - **Contrato y front**: `paid` es obligatorio y nullable en los tipos de la lista y del detalle de `web/src/api/sales.ts`, con el tipo de dinero que ya existe. También figura en los fixtures `sale.json`, `sale-detail.json` y `sale-detail-gift.json`, en `tests/contract_nullable.py`, en `saleWith.ts` y en `statesSales.ts`.
+
+### El tipo actual del Customer en la fila de la API (`customer.type_name`, parte 2 de GH-1278)
+
+Sin el campo, para saber a qué Customer type pertenece el Customer de una venta, la vendedora abre la ficha del Customer o se lo acuerda. Supuesto: no hay otro atajo que importe (ni una nota en la venta ni una planilla aparte). La API de ventas ahora da el nombre actual del tipo en la fila de la lista, para que una parte posterior lo muestre en la tarjeta de Sales. Ninguna pantalla lo muestra todavía.
+
+- **Qué es**: el nombre **actual** del Customer type del Customer de la venta, leído en el momento del pedido. Un tipo renombrado se lee con su nombre nuevo. No es lo que cotizó la venta: cada Sale line guarda su **Pricing rule** y su propia copia del nombre del tipo, que nunca sigue un renombre ni un borrado, y eso se mira en el detalle de la Sale. Ningún texto puede presentar este nombre como el motivo de un precio.
+- **Dónde va**: `customer.type_name: str | None` solo en la fila de la lista, `SaleOut`, mediante `SaleListCustomerOut` (que extiende `SaleCustomerOut`) en `app/sales/adapters/schemas.py`. La llevan `GET /api/sales`, `POST /api/sales` y `PUT /api/sales/{id}/customer`, que dan el mismo valor, campo por campo, que la fila de la lista para la misma Sale. `_out` sigue siendo el único que arma un `SaleOut`.
+- **Null en cuatro casos**:
+  - el interruptor Customer types de las **Pricing settings** está apagado, también para un Customer del **VIP type**: la pertenencia se conserva pero ni se muestra ni se aplica;
+  - la venta no tiene Customer (**Sale without a customer**);
+  - el Customer no tiene tipo;
+  - el tipo es de otro Business. El join del adaptador está acotado al propio Business, así que nada de otro Business, ni señal de que existe, llega a la fila. El caso es un estado imposible que solo construye un test por el motor, y la fila igual dice null.
+- **Dónde se aplica el interruptor**: solo en la capa de aplicación de ventas, con `customer_type_name_shown(view, settings)` (`app/sales/application/view_sales.py`), que devuelve el nombre solo con `settings.is_vip_customers` encendido y la venta con Customer. El adaptador SQL (`SqlSales._views`) trae el nombre con un `outerjoin` a `CustomerTypeRow` acotado al Business y nunca lee las Pricing settings.
+- **Costo**: una cantidad fija por pedido, nunca una lectura más por fila: una lectura de las Pricing settings por pedido. `tests/sales/test_list_cost.py` fija 10 sentencias (antes 9, sales.md criterio 56) y 7 sin Customer (antes 6); la igualdad entre 30 y 300 ventas y el control del plan siguen.
+- **Lo que no cambia**: el detalle de la Sale (`SaleDetailOut`, `GET /api/sales/{id}`) sigue con `SaleCustomerOut` y no tiene la clave `type_name`; `customer.vip` se comporta exactamente como antes; el Sale bill, el chip, la tarjeta y toda pantalla quedan como estaban.
+- **Contrato y front**: `type_name: string | null` es obligatorio solo en el tipo del Customer de la lista en `web/src/api/sales.ts`. Figura en el fixture `sale.json` (no en los del detalle), declarado nullable en `tests/contract_nullable.py`, y en `saleWith.ts`, `statesSales.ts` y los fakes que marque el chequeo de tipos. No agrega ningún WalkState, infractor ni entrada de `front-exclude.json`.
+- **Entrega**: agregar el schema propio de la fila es un corte para el chequeo de diferencias de la API (ADR-0066). El cuerpo del pull request lleva, en una línea propia, la declaración `Breaking-API:` que dice que las tres rutas devuelven el Customer con el `type_name` nullable agregado y que `id`, `name` y `vip` no cambian. Va en el cuerpo, nunca en un mensaje de commit, y `docs/api/**` no se edita a mano.
 
 ### Una sola fuente para la oración del pago
 
@@ -83,14 +102,14 @@ El chip dibuja esa oración y la tarjeta la lleva en su nombre accesible, así q
 ### La tarjeta de Sales (`SaleCard`)
 
 - **Qué es**: un solo `InAppLink` con clase `.sale-card` que lleva al detalle de la Sale (`/sales/:id`, armado desde la tabla de rutas con `pathTo(SALE, { id })`). Recibe la Sale (prop `sale`) y usa `useMoney()`. Mide al menos 44 px de alto (`min-height: var(--alto-tocable)`).
-- **Qué lee**: de la Sale, solo `payment_state`, `still_owed`, `total`, `lines`, el nombre del Customer, `id` y `date`. Nunca lee `still_owing`, los Payments, una marca VIP, el Payment method ni el Balance del Customer, y nunca lee el reloj del dispositivo.
+- **Qué lee**: de la Sale, solo `payment_state`, `still_owed`, `total`, `lines`, el nombre del Customer, `id` y `date`. Nunca lee `still_owing`, los Payments, una marca VIP, el Payment method ni el Balance del Customer, y nunca lee el reloj del dispositivo. Todavía no lee `customer.type_name` (parte 2 de GH-1278): mostrarlo es de una parte posterior.
 - **Contenido, en este orden**:
   1. `.sale-card__name`: el nombre del Customer, o "No customer" en una **Sale without a customer**. Nunca muestra una marca VIP, aunque el Customer la tenga.
   2. `.sale-card__items`: la primera Sale line en el orden guardado, como `{{name}} × {{quantity}}` (`.sale-card__item`), con el formateador de cantidad de siempre y sin palabra de unidad (**Assume nothing**). La × es U+00D7. Cuando hay otras líneas le sigue `.sale-card__more`, "+N more" con la cantidad de líneas restantes. Un **Gift** cuenta como línea.
   3. `.sale-card__total`: el total de la Sale con el **Shipping charged**, en la clase de cifra `cifra-n` (**Tabular figures**).
   4. El chip de pago, sin medio.
   5. `.sale-card__date`: la fecha propia de la Sale como dd/mm (`formatDateShort(sale.date)`), también para las de hoy.
-- **Lo que no muestra**: gramos, la **Note**, el **Sale number**, una marca VIP, un chevrón, el Payment method ni el Balance del Customer. Todo eso, salvo el Balance, sigue en el detalle de la Sale.
+- **Lo que no muestra**: gramos, la **Note**, el **Sale number**, una marca VIP, el Customer type, un chevrón, el Payment method ni el Balance del Customer. Todo eso, salvo el Balance y el Customer type, sigue en el detalle de la Sale.
 - **Nombre accesible**: `sales:card.name`, "{{customer}}, {{items}}, {{payment}}, total {{total}}". Por ejemplo: "Ana Pérez, Blue Dream × 5 +1 more, Paid, total $ 11.000".
   - `{{items}}` es el texto de la primera línea, más un espacio y "+N more" cuando lo hay.
   - `{{payment}}` es la oración del chip, tomada de `salePayment.ts`.
@@ -112,9 +131,9 @@ El chip dibuja esa oración y la tarjeta la lleva en su nombre accesible, así q
 
 - **La lista**: `Ventas.tsx` dibuja una `SaleCard` por venta dentro de `.sale-card-list`, en todo ancho. Cada tarjeta es un solo link a su venta, así que encontrar y abrir una venta lleva 2 toques desde cualquier Tab root y llegar a su Sale bill lleva 3, los mismos que con las filas.
 - **Lo que no cambia**: las pestañas de período, el total y la cantidad del período, el orden, el estado de carga y el estado vacío siguen como los define sales.md.
-- **Lo que se fue, para siempre**: las filas `.lista-ventas`/`.fila-venta*`, la marca "owes you" con su total ámbar (`SALES_TEXT.owesYou`, sacado del Copy module y de `en.baseline.json`), la insignia VIP y los gramos de cada venta. Ninguno vuelve, ni visible ni oculto (D-69509906). La lista ya no lee la configuración de precios para la insignia VIP, así que abrir Sales hace un pedido menos. El conteo de **Sales still owing** ya no se muestra en Sales: se ve solo en el bloque "Owed to you" de Home.
+- **Lo que se fue, para siempre**: las filas `.lista-ventas`/`.fila-venta*`, la marca "owes you" con su total ámbar (`SALES_TEXT.owesYou`, sacado del Copy module y de `en.baseline.json`), la insignia VIP y los gramos de cada venta. Ninguno vuelve, ni visible ni oculto (D-69509906). La lista del front ya no lee la configuración de precios para la insignia VIP, así que abrir Sales hace un pedido menos; el servidor sí lee las Pricing settings una vez por pedido para decidir `customer.type_name` (parte 2 de GH-1278). El conteo de **Sales still owing** ya no se muestra en Sales: se ve solo en el bloque "Owed to you" de Home.
 - **En la computadora**: las mismas tarjetas, más anchas, sin pulido dedicado (**Phone first**). `Ventas.dc.html` y `VentasCompu.dc.html` quedan reemplazados para la lista (decisiones 1 y 2 del humano en GH-928).
-- **Sin filtro ni orden por estado**: la lista no filtra ni ordena por Payment state.
+- **Sin filtro ni orden por estado**: la lista no filtra ni ordena por Payment state ni por Customer type.
 - **Salida ante "Payment can't be shown"**: abrir la venta. Desde GH-1201 el detalle muestra el mismo chip con la misma regla, así que ahí también se lee "Payment can't be shown". Lo que se debe se lee en la cuenta del Customer.
 - **e2e**: los localizadores de la lista son `.sale-card`; `payments.spec.ts` encuentra la tarjeta por `.sale-card__total` y espera que su `.payment-chip` diga `Unpaid`.
 
@@ -138,11 +157,11 @@ Son las palabras exactas de la tabla del Tech Writer que el humano pegó en la d
 - `sales:card.more`: "+{{count}} more". Sigue la regla de conteo del repo, con la misma forma para todo conteo (`more_one` y `more_other`).
 - `sales:card.name`: "{{customer}}, {{items}}, {{payment}}, total {{total}}".
 
-`SALES_TEXT.owesYou` ("owes you") ya no existe (#1020). Ninguno de estos textos nombra una unidad, una moneda ni un tipo de producto (**Assume nothing**). El nombre del medio de "Paid · <medio>" es dato propio del Business, nunca un texto fijo, y solo aparece en el detalle. La parte 1 de GH-1278 no agrega ningún texto.
+`SALES_TEXT.owesYou` ("owes you") ya no existe (#1020). Ninguno de estos textos nombra una unidad, una moneda ni un tipo de producto (**Assume nothing**). El nombre del medio de "Paid · <medio>" es dato propio del Business, nunca un texto fijo, y solo aparece en el detalle. Las partes 1 y 2 de GH-1278 no agregan ningún texto; el nombre del Customer type es dato propio del Business.
 
 ### Ayuda de tests
 
-`saleWith(state, overrides?)` (`web/src/screens/ventas/saleWith.ts`, solo para tests) devuelve una `Sale` tipada con `payment_state` y `still_owed` puestos como par y con `paid`, obligatorio y nullable, desde la parte 1 de GH-1278. Los `overrides` se aplican al final. Las pruebas de la tarjeta arman sus ventas solo con `saleWith`, nunca con `still_owing` ni `payment`. Ni `saleWith` ni ningún fake calcula `paid` restando `still_owed` del total.
+`saleWith(state, overrides?)` (`web/src/screens/ventas/saleWith.ts`, solo para tests) devuelve una `Sale` tipada con `payment_state` y `still_owed` puestos como par, con `paid`, obligatorio y nullable, desde la parte 1 de GH-1278, y con `customer.type_name`, obligatorio y nullable, desde la parte 2. Los `overrides` se aplican al final. Las pruebas de la tarjeta arman sus ventas solo con `saleWith`, nunca con `still_owing` ni `payment`. Ni `saleWith` ni ningún fake calcula `paid` restando `still_owed` del total.
 
 ## Criterios de éxito
 
@@ -161,6 +180,11 @@ Son las palabras exactas de la tabla del Tech Writer que el humano pegó en la d
 13. **Sin cifra no es $0** (parte 1 de GH-1278): una Sale pagada, una sin pagar o una cuyo pago no se puede mostrar (incluida una pagada en parte con `still_owed` fuera del rango entre 0 y el total) tiene `paid` null, nunca $0, y las demás filas no cambian. Evidencia: los tests con `_bend` en `GET /api/sales`, `GET /api/sales/{id}` y `PUT /api/sales/{id}/customer`, y el test de `view_payment`.
 14. **La misma cifra en cada respuesta** (parte 1 de GH-1278): la fila de la lista, el detalle y las respuestas de `POST /api/sales` y `PUT /api/sales/{id}/customer` dan el mismo `paid` para la misma Sale.
 15. **Una sola resta** (parte 1 de GH-1278): `paid` sale solo de `SalePayment.paid`, a partir del mismo Settlement que el Payment state, y nunca se guarda. Ningún router, schema, ayuda de tests ni código del front resta `still_owed` del total.
+16. **Apagado no se ve** (parte 2 de GH-1278): con Customer types apagado, `customer.type_name` es null en toda fila, también para un Customer del VIP type, y en ese mismo caso `vip` no cambia. Evidencia: `tests/sales/test_sale_list_type_name.py`.
+17. **El nombre de hoy** (parte 2 de GH-1278): con Customer types encendido, la fila da el nombre actual del tipo del Customer, y un tipo renombrado por su ruta se lee con su nombre nuevo. `PUT /api/sales/{id}/customer` da el tipo del Customer recién asignado. Evidencia: `tests/sales/test_sale_list_type_name.py`.
+18. **Sin Customer o sin tipo, nada** (parte 2 de GH-1278): una Sale without a customer y una venta de un Customer sin tipo dan `type_name` null. Evidencia: `tests/sales/test_sale_list_type_name.py`.
+19. **Nada de otro Business** (parte 2 de GH-1278): un Customer apuntado por el motor a un tipo de otro Business da `type_name` null, y ninguna respuesta revela que ese Business existe. Evidencia: el test de aislamiento con `other_client` de `tests/sales/test_sale_list_type_name.py`.
+20. **Todo lo demás igual** (parte 2 de GH-1278): `GET /api/sales/{id}` no tiene la clave `type_name`; las respuestas de `POST /api/sales` y `PUT /api/sales/{id}/customer` son iguales, campo por campo, a la fila de la lista; la lista hace 10 sentencias con Customer y 7 sin él, las mismas con 30 que con 300 ventas, sin nada agregado por fila. Evidencia: `tests/sales/test_sale_list_type_name.py` y `tests/sales/test_list_cost.py`.
 
 ## Pendiente
 
@@ -169,4 +193,5 @@ Son las palabras exactas de la tabla del Tech Writer que el humano pegó en la d
 - Decidir si "Payment can't be shown" necesita una forma de resolverlo ahí mismo. Hoy la salida es abrir la Sale, que muestra el mismo chip.
 - Volver a tomar `Ventas.webp` después del merge de #1020.
 - Los comentarios de cabecera de `SaleCard.tsx` y `SalePaymentChip.tsx` todavía dicen que no están en ninguna pantalla; ya no es cierto.
-- Mostrar `paid` en la lista de Sales y en el detalle: parte 2 de GH-1278, con su propia redacción y su comparación con el dibujo. Su texto no puede llamarlo lo que el Customer entregó por la Sale.
+- Mostrar `paid` en la lista de Sales y en el detalle: no tiene parte programada (la parte 2 de GH-1278 entregó `customer.type_name` en su lugar). Su texto no puede llamarlo lo que el Customer entregó por la Sale.
+- Mostrar el Customer type en la tarjeta de Sales a partir de `customer.type_name`: una parte posterior que programa el dueño, con su propia redacción y su comparación con el dibujo. Su texto no puede presentarlo como el motivo del precio de la venta.

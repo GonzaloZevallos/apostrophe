@@ -41,16 +41,17 @@ from app.db import make_engine
 SALES_INDEX = "ix_sale_business_id_sold_on"
 LINES_INDEX = "ix_sale_line_sale_id"
 PAYMENT_INDEX = "ix_payment_sale_id"
-LIST_TABLES = ("sale", "sale_line", "payment")
+LIST_TABLES = ("sale", "sale_line", "payment", "customer_type")
 
 # The statements `GET /sales` emits for a signed-in request: the session's user and
-# business (2), the VIP type (1), the two list statements (2), then the settlement's
-# three reads (3), and the business's money scale (1), looked up once per unit of work.
+# business (2), the VIP type (1), the pricing settings (1), the two list statements (2),
+# then the settlement's three reads (3), and the business's money scale (1), looked up
+# once per unit of work.
 # Pinned so a constant increase fails too, not only one that grows with the data.
-PINNED_STATEMENTS = 9
+PINNED_STATEMENTS = 10
 # A period of only customer-less sales: the same statements minus the customer-keyed ones,
 # measured once and pinned.
-PINNED_STATEMENTS_NO_CUSTOMER = 6
+PINNED_STATEMENTS_NO_CUSTOMER = 7
 
 # The $0 sale and the sale settled by a Credit `_seed_the_other_states` leaves in the period.
 EXTRA_SALES = 2

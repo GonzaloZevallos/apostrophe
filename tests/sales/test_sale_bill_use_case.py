@@ -69,6 +69,7 @@ def _view(
             SaleViewLine(line, name)
             for line, name in zip(lines, ("Lavanda", "Romero", "Menta"), strict=True)
         ),
+        customer_type_name=None,
     )
 
 
