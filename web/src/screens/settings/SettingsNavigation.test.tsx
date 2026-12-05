@@ -22,6 +22,13 @@ import {
   type Viewport,
 } from '../../routes'
 import { stubViewport } from '../../test-viewport'
+import { SETTINGS_ROWS, type SettingsRow } from './settingsRows'
+
+function rowByKey(key: SettingsRow['key']): SettingsRow {
+  const found = SETTINGS_ROWS.find((candidate) => candidate.key === key)
+  if (found === undefined) throw new Error(`no row ${key}`)
+  return found
+}
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
@@ -153,6 +160,28 @@ describe('Settings search on the phone home', () => {
     await userEvent.click(screen.getByRole('button', { name: CANCEL }))
     await waitFor(() => expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument())
     expect(isOpen()).toBe(false)
+  })
+
+  test('a result opens its page in place of the search entry, and back lands on the groups with search closed', async () => {
+    await open(SETTINGS)
+    const field = await screen.findByRole('searchbox')
+    const row = rowByKey('paymentMethods')
+    await userEvent.type(field, testT(row.labelKey))
+    const entries = window.history.length
+
+    await userEvent.click(await screen.findByRole('link', { name: new RegExp(`^${testT(row.labelKey)}, `) }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(row.to))
+    expect((router.state.location.state as { enteredFrom?: string } | null)?.enteredFrom).toBe('settings')
+    expect(window.history.length).toBe(entries)
+
+    await act(() => router.navigate(-1))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS))
+    expect(isOpen()).toBe(false)
+    expect(await screen.findByRole('searchbox')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument()
+    expect((await screen.findAllByRole('heading', { level: 2 })).length).toBeGreaterThan(0)
   })
 
   test('a reload on a search entry shows the groups with search closed', async () => {

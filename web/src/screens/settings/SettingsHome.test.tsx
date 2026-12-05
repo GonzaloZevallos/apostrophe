@@ -298,6 +298,63 @@ describe('the search field', () => {
   })
 })
 
+/** A result's accessible name: the label, then the group's name. */
+function resultName(row: SettingsRow): string {
+  const group = shownRowsByGroup({ selectableLanguages: ['en', 'es'], isCustomerTypesOn: true }).find((entry) =>
+    entry.rows.includes(row),
+  )
+  if (group === undefined) throw new Error(`no group for ${row.key}`)
+  return `${testT(row.labelKey)}, ${testT(group.labelKey)}`
+}
+
+describe('the search results', () => {
+  test('typing lists each matching row as a link to its page, with its group on a second line', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const row = rowOf('businessName')
+
+    await user.type(await screen.findByRole('searchbox'), testT(row.labelKey).toUpperCase())
+
+    const link = screen.getByRole('link', { name: resultName(row) })
+    expect(link).toHaveAttribute('href', row.to)
+    expect(within(link).getByText(testT(row.labelKey))).toBeInTheDocument()
+    expect(within(link).getByText(resultName(row).slice(testT(row.labelKey).length + 2))).toBeInTheDocument()
+  })
+
+  test('while /business is held it lists the rows already shown', async () => {
+    const user = userEvent.setup()
+    await open({ business: 'held', pricing: 'held' })
+    const row = rowOf('businessName')
+
+    await user.type(await screen.findByRole('searchbox'), testT(row.labelKey))
+
+    expect(screen.getByRole('link', { name: resultName(row) })).toBeInTheDocument()
+  })
+
+  test('a hidden row is never listed', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const hidden = rowOf('language')
+
+    await user.type(await screen.findByRole('searchbox'), testT(hidden.labelKey))
+
+    expect(within(screen.getByRole('main')).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  test('emptying the field with Clear brings the card and the shortcuts back', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    await user.type(await screen.findByRole('searchbox'), testT(rowOf('businessName').labelKey))
+    expect(screen.queryByText(ME.business_name)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: testT('settings:search.clear') }))
+
+    expect(await screen.findByText(ME.business_name)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: testT(SHORTCUTS[0].labelKey) })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: resultName(rowOf('businessName')) })).not.toBeInTheDocument()
+  })
+})
+
 describe('opening a page from Settings home', () => {
   test('Payment methods from its shortcut shows "‹ Settings", and tapping it lands on Settings home', async () => {
     const user = userEvent.setup()

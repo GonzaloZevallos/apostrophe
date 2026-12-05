@@ -41,7 +41,7 @@ function HomeBody() {
   return (
     <div className="cuerpo ajustes-inicio__marco">
       <h1 className="ajustes-inicio__encabezado">{t('settings:home.title')}</h1>
-      <SettingsSearch search={search} />
+      <SettingsSearch search={search} ctx={ctx} />
       {search.isSearching ? null : <SettingsNav ctx={ctx} card={{ businessName: me.business_name, userCount }} />}
     </div>
   )

@@ -159,7 +159,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Un texto vacío o solo de espacios no encuentra nada, y el campo muestra la tarjeta, los atajos y los grupos de siempre.
 
 **Qué se ve mientras se busca**
-- Mientras el texto encuentra algo o nada, la tarjeta del Business y sus atajos se ocultan, y los resultados o 'Nothing found' empiezan justo debajo del campo, así el primer resultado no queda bajo el teclado (decisión 4 del humano). Vuelven cuando el campo queda vacío o se cierra la búsqueda.
+- Mientras el texto encuentra algo o nada, la tarjeta del Business y sus atajos se ocultan, y los resultados empiezan justo debajo del campo, así el primer resultado no queda bajo el teclado (decisión 4 del humano). Vuelven cuando el campo queda vacío o se cierra la búsqueda.
 - La barra del celular sigue.
 
 **Cada resultado**
@@ -169,15 +169,14 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Su nombre accesible es la etiqueta más el nombre del grupo.
 - Se identifica por `row.key`.
 
-**El lugar del encabezado**
-- Es un `<p>` que siempre está, el mismo nodo antes y después de llenarse, con un `block-size` fijo de un token, así nada se corre. Es una región en vivo cortés y arranca vacío.
-- Queda vacío, sin ningún dígito, mientras cualquiera de las dos lecturas está pendiente; el contenido queda `aria-busy`. Las filas que ya coinciden se listan igual.
-- Cuando las dos lecturas respondieron o fallaron, muestra "1 result" o "{n} results", o 'Nothing found'.
-- 'Nothing found' reemplaza la lista y va solo: no repite el texto tipeado, no sugiere nada y no tiene botón. Quien vende edita el texto o toca ×.
+**El lugar del encabezado (queda para #1307)**
+- Este cambio no lo construye. Mientras no llegue #1307, un texto que no encuentra nada oculta la tarjeta y los grupos y deja vacío el espacio debajo del campo, sin conteo ni 'Nothing found'; #1307 tiene que salir antes de liberar esta parte.
+- Lo que #1307 construye: un `<p>` que siempre está, el mismo nodo antes y después de llenarse, con un `block-size` fijo de un token, como región en vivo cortés que arranca vacía. Queda vacío, sin ningún dígito, mientras cualquiera de las dos lecturas está pendiente; cuando las dos respondieron o fallaron muestra "1 result" o "{n} results", o 'Nothing found'.
+- 'Nothing found' reemplaza la lista y va solo: no repite el texto tipeado, no sugiere nada y no tiene botón. Quien vende edita el texto o toca ×. Se registra en `web/src/copy/emptyStates.ts` y se dibuja desde ahí; `search.results_one` y `search.results_other` son de #1307.
 
 **Estilos y texto**
 - CSS en la hoja de Settings existente, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro.
-- Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.cancel` ("Cancel", o una clave Cancel compartida si existe), `search.clear` ("Clear"), `search.results_one` ("1 result") y `search.results_other` ("{n} results"). 'Nothing found' se registra en `web/src/copy/emptyStates.ts` y se dibuja desde ahí. El texto es neutro para cualquier Business (**Assume nothing**).
+- Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings") y `search.clear` ("Clear"). "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**).
 
 **Qué no cambia**
 - No se agrega ninguna dirección, redirección ni ruta del front; las filas de búsqueda de `screens.json` usan la ruta y el path `/settings`.
