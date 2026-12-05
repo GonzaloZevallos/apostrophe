@@ -11,7 +11,8 @@
  * While the text is searching, the results are the rows `searchSettingsRows` finds in
  * `shownRowsByGroup(ctx)`, so a hidden or pending row is never listed. A result replaces the search
  * entry with the page (`replace`), so back from the page lands on the groups with search closed.
- * With no match the area under the field is empty: the count and 'Nothing found' are #1307's.
+ * With no match the area under the field is empty: the count and 'Nothing found' belong to the
+ * heading-slot task (issue 1307).
  */
 
 import { useTranslation } from 'react-i18next'
