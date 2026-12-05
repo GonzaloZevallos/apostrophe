@@ -400,7 +400,7 @@ Una pantalla principal de una pestaña: Home, Sales, Customers, Products y Analy
 _Avoid_: home, main screen, section, More
 
 **Settings**:
-El único lugar que reúne cada configuración de todo el Business. Sus filas y sus atajos salen solo del registro `settingsRows.ts`. En el celular abre con una tarjeta de solo lectura del Business (inicial, nombre y cantidad de Users) y tres atajos (Prices, Payment methods, Integrations), y sigue con cinco grupos con encabezado: Business, Catalog, Payments and stock, Channels, y Team and app. En la computadora conserva su lista de siempre, y la configuración de un solo Product vive en el Product, nunca acá. _In the app_: Settings.
+El único lugar que reúne cada configuración de todo el Business. Sus filas, sus atajos y su búsqueda salen solo del registro `settingsRows.ts`. En el celular abre con el campo Search settings (la Settings search), una tarjeta de solo lectura del Business (inicial, nombre y cantidad de Users) y tres atajos (Prices, Payment methods, Integrations), y sigue con cinco grupos con encabezado: Business, Catalog, Payments and stock, Channels, y Team and app; en la computadora conserva su lista de siempre, sin búsqueda, y la configuración de un solo Product vive en el Product, nunca acá. _In the app_: Settings.
 _Avoid_: Ajustes (in the spreadsheet that held prices), preferences, admin, Negocio (that is one group), menu
 
 **Onboarding**:
@@ -688,3 +688,7 @@ _Avoid_: author, creator, cashier, collector, owner, recorded by user
 **Products search**:
 La búsqueda por nombre dentro de la pestaña Products del celular: quien vende tipea una parte del nombre de un Product y ve solo los que coinciden. Su texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo. Todavía ninguna pantalla la muestra (GH-1219); su campo es `SearchField` y en la app se rotula "Search products".
 _Avoid_: Global search, filter, lookup, finder, Ctrl K
+
+**Settings search**:
+La búsqueda por etiqueta de fila en la pantalla de inicio de Settings del celular: quien vende tipea una parte del nombre de una configuración y toca la fila que coincide para abrir su pantalla en un paso. Busca solo entre las filas que mostrarían los grupos, sin importar acentos ni mayúsculas, y su estado es una entrada del historial con la marca `settingsSearch`, nunca un Sheet (ADR 20261123); mientras el texto encuentra algo o nada, la tarjeta del Business y los atajos se ocultan. En el código: `SettingsSearch`, `searchSettingsRows` y `useSettingsSearchEntry`; _In the app_: Search settings.
+_Avoid_: Global search, Products search, filter, lookup, finder, settings finder
