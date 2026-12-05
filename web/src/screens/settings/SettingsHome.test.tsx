@@ -26,7 +26,23 @@ import {
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
-type Read = 'held' | 'failed' | object
+/** A read that stays pending until the test releases it with a body and a status. */
+class Gate {
+  readonly response: Promise<Response>
+  private settle: (response: Response) => void = () => undefined
+
+  constructor() {
+    this.response = new Promise((resolve) => {
+      this.settle = resolve
+    })
+  }
+
+  release(body: unknown, status = 200): void {
+    this.settle(json(body, status))
+  }
+}
+
+type Read = 'held' | 'failed' | Gate | object
 
 interface Served {
   readonly business: Read
@@ -40,6 +56,7 @@ function json(body: unknown, status = 200): Response {
 
 function answer(read: Read): Promise<Response> {
   if (read === 'held') return new Promise(() => undefined)
+  if (read instanceof Gate) return read.response
   if (read === 'failed') return Promise.resolve(json({ detail: 'boom' }, 500))
   return Promise.resolve(json(read))
 }
@@ -507,13 +524,42 @@ describe('the heading slot', () => {
     await waitFor(() => expect(slot()).toHaveTextContent(testT('emptyStates:settingsNoMatch')))
   })
 
-  test('the slot is the same node before and after it fills', async () => {
+  test('a held /business read: the slot is empty, then fills with the count once the read answers', async () => {
     const user = userEvent.setup()
-    await open(LOADED)
+    const gate = new Gate()
+    await open({ business: gate, pricing: { is_bulk_pricing: false, is_vip_customers: false } })
+
+    await user.type(await screen.findByRole('searchbox'), testT(rowOf('businessName').labelKey))
+
+    expect(slot().textContent).toBe('')
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
+    await act(async () => gate.release(users(1)))
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('settings:search.results', { count: 1 })))
+    expect(listedLinks()).toHaveLength(1)
+  })
+
+  test('a held /business read that then fails with a 500 also fills the slot', async () => {
+    const user = userEvent.setup()
+    const gate = new Gate()
+    await open({ business: gate, pricing: { is_bulk_pricing: false, is_vip_customers: false } })
+
+    await user.type(await screen.findByRole('searchbox'), 'zzzz')
+
+    expect(slot().textContent).toBe('')
+    await act(async () => gate.release({ detail: 'boom' }, 500))
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('emptyStates:settingsNoMatch')))
+  })
+
+  test('the slot is the same node while empty and held, after it fills, and after the text is cleared', async () => {
+    const user = userEvent.setup()
+    const gate = new Gate()
+    await open({ business: gate, pricing: { is_bulk_pricing: false, is_vip_customers: false } })
     const field = await screen.findByRole('searchbox')
     await user.type(field, 'er')
     const before = slot()
+    expect(before).toBeEmptyDOMElement()
 
+    await act(async () => gate.release({ ...users(1), selectable_languages: ['en'] }))
     await waitFor(() => expect(slot()).not.toBeEmptyDOMElement())
 
     expect(slot()).toBe(before)
