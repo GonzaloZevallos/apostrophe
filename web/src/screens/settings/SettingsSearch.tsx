@@ -3,11 +3,11 @@
  * state comes from `useSettingsSearch`. The one `<input>` is never unmounted, so the keyboard stays
  * up while search opens and closes. Search opens on a tap or on typing (`onClickCapture`, `onChange`),
  * never on focus. The tap handler is the capture form because the control scan (`controlScan.ts`)
- * reads an `onClick` on an `<input>` as a tap on something that is not a control. While search is open "Cancel" closes it (the same as back); the × clears only the
- * text and puts focus back in the field. Every text is a copy key; Cancel is the shared one.
+ * reads an `onClick` on an `<input>` as a tap on something that is not a control. While search is
+ * open "Cancel" closes it (the same as back); the × clears only the text and puts focus back in
+ * the field, found from the click, because no ref is added (plan invariant 1). Every text is a copy key; Cancel is the shared one.
  */
 
-import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import Icono from '../../components/Icono'
@@ -19,14 +19,12 @@ interface SettingsSearchProps {
 
 export default function SettingsSearch({ search }: SettingsSearchProps) {
   const { t } = useTranslation()
-  const inputRef = useRef<HTMLInputElement>(null)
   const { isOpen, text, setText, open, close } = search
 
   return (
     <div className="ajustes-inicio__busqueda">
       <div className="ajustes-inicio__campo">
         <input
-          ref={inputRef}
           className="ajustes-inicio__entrada"
           type="search"
           autoComplete="off"
@@ -52,8 +50,8 @@ export default function SettingsSearch({ search }: SettingsSearchProps) {
               onMouseDown={(event) => {
                 event.preventDefault()
               }}
-              onClick={() => {
-                inputRef.current?.focus()
+              onClick={(event) => {
+                event.currentTarget.closest('div')?.querySelector('input')?.focus()
                 setText('')
               }}
             />
