@@ -106,12 +106,14 @@ subgraph src["src"]
       src_screens_settings_SettingsLayout_tsx["SettingsLayout.tsx"]
       src_screens_settings_SettingsNav_tsx["SettingsNav.tsx"]
       src_screens_settings_SettingsPaneContext_ts["SettingsPaneContext.ts"]
+      src_screens_settings_SettingsSearch_tsx["SettingsSearch.tsx"]
       src_screens_settings_Settings_tsx["Settings.tsx"]
       src_screens_settings_UsersGroup_tsx["UsersGroup.tsx"]
       src_screens_settings_WithdrawalReasons_tsx["WithdrawalReasons.tsx"]
       src_screens_settings_customerTypeIcons_ts["customerTypeIcons.ts"]
       src_screens_settings_settingsRows_ts["settingsRows.ts"]
       src_screens_settings_useSettingsRowContext_ts["useSettingsRowContext.ts"]
+      src_screens_settings_useSettingsSearch_ts["useSettingsSearch.ts"]
     end
     subgraph src_screens_varieties["varieties"]
       src_screens_varieties_ArchivedIndex_tsx["ArchivedIndex.tsx"]
@@ -386,12 +388,16 @@ src_screens_settings_PaymentsGroup_tsx-->src_screens_settings_SettingsGroup_tsx
 src_screens_settings_PricingGroup_tsx-->src_screens_settings_SettingsGroup_tsx
 src_screens_settings_SettingsGroup_tsx-->src_screens_settings_SettingsPaneContext_ts
 src_screens_settings_SettingsHome_tsx-->src_screens_settings_SettingsNav_tsx
+src_screens_settings_SettingsHome_tsx-->src_screens_settings_SettingsSearch_tsx
 src_screens_settings_SettingsHome_tsx-->src_screens_settings_useSettingsRowContext_ts
+src_screens_settings_SettingsHome_tsx-->src_screens_settings_useSettingsSearch_ts
 src_screens_settings_SettingsLayout_tsx-->src_screens_settings_SettingsNav_tsx
 src_screens_settings_SettingsLayout_tsx-->src_screens_settings_SettingsPaneContext_ts
 src_screens_settings_SettingsLayout_tsx-->src_screens_settings_settingsRows_ts
 src_screens_settings_SettingsLayout_tsx-->src_screens_settings_useSettingsRowContext_ts
 src_screens_settings_SettingsNav_tsx-->src_screens_settings_settingsRows_ts
+src_screens_settings_SettingsSearch_tsx-->src_screens_settings_settingsRows_ts
+src_screens_settings_SettingsSearch_tsx-->src_screens_settings_useSettingsSearch_ts
 src_screens_settings_Settings_tsx-->src_screens_settings_SettingsHome_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_InvitePartner_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_SettingsGroup_tsx
