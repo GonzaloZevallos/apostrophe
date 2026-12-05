@@ -355,6 +355,173 @@ describe('the search results', () => {
   })
 })
 
+/** The heading slot: the one polite live region of the screen. It has no role, so it is found by that. */
+function slot(): HTMLElement {
+  const found = within(screen.getByRole('main')).getAllByText((_, element) => element?.getAttribute('aria-live') === 'polite')
+  const [only, ...extra] = found
+  if (only === undefined || extra.length > 0) throw new Error(`expected one polite live region, found ${found.length}`)
+  return only
+}
+
+function listedLinks(): HTMLElement[] {
+  return within(screen.getByRole('main')).queryAllByRole('link')
+}
+
+const ALL_ON = {
+  business: { ...users(1), selectable_languages: ['en', 'es'] },
+  pricing: { is_bulk_pricing: false, is_vip_customers: true },
+}
+
+describe('the heading slot', () => {
+  test('on first render it is a polite live region, empty, and marked as taking no space', async () => {
+    await open(LOADED)
+    await screen.findByRole('searchbox')
+
+    const heading = slot()
+
+    expect(heading).toHaveAttribute('aria-live', 'polite')
+    expect(heading).toBeEmptyDOMElement()
+    expect(heading).toHaveClass('ajustes-inicio__encabezado--reposo')
+  })
+
+  test('typing removes the idle mark, and emptying the text puts it back', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const field = await screen.findByRole('searchbox')
+
+    await user.type(field, 'er')
+    expect(slot()).not.toHaveClass('ajustes-inicio__encabezado--reposo')
+    await user.clear(field)
+
+    expect(slot()).toHaveClass('ajustes-inicio__encabezado--reposo')
+  })
+
+  test('shows the plural count, equal to the number of listed results', async () => {
+    const user = userEvent.setup()
+    await open(ALL_ON)
+
+    await user.type(await screen.findByRole('searchbox'), 'at')
+
+    await waitFor(() => expect(slot()).not.toBeEmptyDOMElement())
+    const count = listedLinks().length
+    expect(count).toBeGreaterThan(1)
+    expect(slot()).toHaveTextContent(testT('settings:search.results', { count }))
+  })
+
+  test('shows the singular count for one match', async () => {
+    const user = userEvent.setup()
+    await open(ALL_ON)
+
+    await user.type(await screen.findByRole('searchbox'), testT(rowOf('businessName').labelKey))
+
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('settings:search.results', { count: 1 })))
+    expect(listedLinks()).toHaveLength(1)
+  })
+
+  test('a row hidden by Customer types being off is not counted', async () => {
+    const user = userEvent.setup()
+    await open({ ...ALL_ON, pricing: { is_bulk_pricing: false, is_vip_customers: false } })
+
+    await user.type(await screen.findByRole('searchbox'), 'er')
+
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('settings:search.results', { count: 1 })))
+    expect(listedLinks()).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: resultName(rowOf('customerTypes')) })).not.toBeInTheDocument()
+  })
+
+  test('with Customer types on, the same text counts both rows', async () => {
+    const user = userEvent.setup()
+    await open(ALL_ON)
+
+    await user.type(await screen.findByRole('searchbox'), 'er')
+
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('settings:search.results', { count: 2 })))
+    expect(screen.getByRole('link', { name: resultName(rowOf('customerTypes')) })).toBeInTheDocument()
+  })
+
+  test('no match shows Nothing found, lists nothing and uses no icon or alert', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+
+    await user.type(await screen.findByRole('searchbox'), 'zzzz')
+
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('emptyStates:settingsNoMatch')))
+    expect(slot()).toHaveTextContent(/^Nothing found$/)
+    expect(listedLinks()).toHaveLength(0)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(slot().querySelector('svg')).toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('while /business is held the rows are listed, the slot is empty with no digit and the area is busy', async () => {
+    const user = userEvent.setup()
+    await open({ business: 'held', pricing: 'held' })
+    const row = rowOf('businessName')
+
+    await user.type(await screen.findByRole('searchbox'), testT(row.labelKey))
+
+    expect(screen.getByRole('link', { name: resultName(row) })).toBeInTheDocument()
+    expect(slot().textContent).toBe('')
+    expect(slot().textContent).not.toMatch(/\d/)
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
+    expect(slot()).not.toHaveAttribute('aria-busy')
+  })
+
+  test('while a read is held and nothing matches, the slot and the area under it stay empty', async () => {
+    const user = userEvent.setup()
+    await open({ business: 'held', pricing: 'held' })
+
+    await user.type(await screen.findByRole('searchbox'), 'zzzz')
+
+    expect(slot().textContent).toBe('')
+    expect(listedLinks()).toHaveLength(0)
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  test('only /business answering does not fill the slot while /pricing-settings is held', async () => {
+    const user = userEvent.setup()
+    await open({ business: users(1), pricing: 'held' })
+
+    await user.type(await screen.findByRole('searchbox'), 'zzzz')
+
+    await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true'))
+    expect(slot().textContent).toBe('')
+  })
+
+  test('the slot fills when /business fails with a 500, and shows the count of the rows on screen', async () => {
+    const user = userEvent.setup()
+    await open({ business: 'failed', pricing: { is_bulk_pricing: false, is_vip_customers: false } })
+
+    await user.type(await screen.findByRole('searchbox'), testT(rowOf('businessName').labelKey))
+
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('settings:search.results', { count: 1 })))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('the slot fills with Nothing found when a read fails and nothing matches', async () => {
+    const user = userEvent.setup()
+    await open({ business: 'failed', pricing: { is_bulk_pricing: false, is_vip_customers: false } })
+
+    await user.type(await screen.findByRole('searchbox'), 'zzzz')
+
+    await waitFor(() => expect(slot()).toHaveTextContent(testT('emptyStates:settingsNoMatch')))
+  })
+
+  test('the slot is the same node before and after it fills', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const field = await screen.findByRole('searchbox')
+    await user.type(field, 'er')
+    const before = slot()
+
+    await waitFor(() => expect(slot()).not.toBeEmptyDOMElement())
+
+    expect(slot()).toBe(before)
+    await user.clear(field)
+    expect(slot()).toBe(before)
+  })
+})
+
 describe('opening a page from Settings home', () => {
   test('Payment methods from its shortcut shows "‹ Settings", and tapping it lands on Settings home', async () => {
     const user = userEvent.setup()

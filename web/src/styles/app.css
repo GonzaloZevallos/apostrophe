@@ -8829,3 +8829,22 @@ button:has(> .venta-en-curso) {
   transition: none;
 }
 /* ===== end ajustes-inicio: the search results ===== */
+
+/* ===== ajustes-inicio: the heading slot (`SettingsSearch`) ===== */
+/* One caption line right under the field: the count or 'Nothing found', in --tinta2 through
+ * `.ajustes-inicio__detalle` (13 px, one line, ellipsis). The `<p>` is always in the page: it has a
+ * fixed height while text is searched, so nothing below moves when it fills, and the idle modifier
+ * folds it to no height (never `display: none`, so the live region stays registered). The padding
+ * lines the text up with the result rows. Tokens only, so light and dark follow the theme. */
+.ajustes-inicio__ranura {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--espacio-lg);
+  block-size: var(--espacio-xxl);
+  line-height: var(--espacio-xxl);
+}
+
+.ajustes-inicio__ranura.ajustes-inicio__encabezado--reposo {
+  block-size: 0;
+}
+/* ===== end ajustes-inicio: the heading slot ===== */
