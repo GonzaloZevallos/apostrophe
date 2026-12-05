@@ -4,10 +4,11 @@
  * in history goes to the group's own parent in the route list, never to a fixed screen.
  */
 
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import App from '../../App'
+import { testT } from '../../i18n/testing'
 import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import {
@@ -102,4 +103,67 @@ test('Close on Archived payment methods, with nothing in history, lands on Payme
   await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
 
   await waitFor(() => expect(router.state.location.pathname).toBe(SETTINGS_PAYMENT_METHODS))
+})
+
+describe('Settings search on the phone home', () => {
+  const CANCEL = testT('common:cancel')
+  const isOpen = () => (router.state.location.state as { settingsSearch?: boolean } | null)?.settingsSearch === true
+
+  test('a tap and then typing, in one act or apart, push one history entry; Cancel and back each return to the groups', async () => {
+    await open(SETTINGS)
+    const field = await screen.findByRole('searchbox')
+    const before = window.history.length
+
+    await act(async () => {
+      fireEvent.click(field)
+      fireEvent.change(field, { target: { value: 'b' } })
+      fireEvent.change(field, { target: { value: 'bu' } })
+    })
+    await userEvent.type(field, 's')
+
+    expect(window.history.length).toBe(before + 1)
+    expect(isOpen()).toBe(true)
+    expect(field).toHaveValue('bus')
+
+    await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+    await waitFor(() => expect(field).toHaveValue(''))
+    expect(isOpen()).toBe(false)
+    expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0)
+
+    await userEvent.type(field, 'x')
+    expect(isOpen()).toBe(true)
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(field).toHaveValue(''))
+    expect(isOpen()).toBe(false)
+    expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument()
+  })
+
+  test('type, Cancel, then forward: the groups show, the field is empty and one more Cancel closes search', async () => {
+    await open(SETTINGS)
+    const field = await screen.findByRole('searchbox')
+    await userEvent.type(field, 'bus')
+    await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+    await waitFor(() => expect(field).toHaveValue(''))
+
+    await act(() => router.navigate(1))
+
+    expect(await screen.findByRole('button', { name: CANCEL })).toBeInTheDocument()
+    expect(field).toHaveValue('')
+    expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument())
+    expect(isOpen()).toBe(false)
+  })
+
+  test('a reload on a search entry shows the groups with search closed', async () => {
+    await act(() => router.navigate(SETTINGS, { state: { settingsSearch: true } }))
+    serve()
+    stubViewport('phone')
+    render(<App />)
+    await screen.findByRole('main')
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument())
+    expect(isOpen()).toBe(false)
+    expect((await screen.findAllByRole('heading', { level: 2 })).length).toBeGreaterThan(0)
+  })
 })

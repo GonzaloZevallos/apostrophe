@@ -8708,3 +8708,100 @@ button:has(> .venta-en-curso) {
   }
 }
 /* ===== end ajustes-capa ===== */
+
+/* ===== ajustes-inicio: the search field (`SettingsSearch`) ===== */
+/* The field under the title: the input carries the border, radius and 44 px height, the magnifier
+ * and the × lie over it; "Cancel" stands beside it while search is open. 16 px so the browser does
+ * not zoom. Every target is 44 px. Tokens only, so light and dark follow the theme. */
+.ajustes-inicio__busqueda {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  margin: var(--espacio-md) 0;
+}
+
+.ajustes-inicio__campo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ajustes-inicio__entrada {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--alto-tocable);
+  padding: 0 var(--alto-tocable) 0 calc(var(--espacio-md) + 18px + var(--espacio-sm));
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+  color: var(--tinta);
+  font: inherit;
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ajustes-inicio__entrada::placeholder {
+  color: var(--tinta2);
+  opacity: 1;
+  font-size: 16px;
+}
+
+.ajustes-inicio__entrada::-webkit-search-cancel-button,
+.ajustes-inicio__entrada::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ajustes-inicio__lupa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--espacio-md);
+  display: flex;
+  align-items: center;
+  color: var(--tinta2);
+  pointer-events: none;
+}
+
+.ajustes-inicio__lupa svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ajustes-inicio__borrar,
+.ajustes-inicio__cancelar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--alto-tocable);
+  min-height: var(--alto-tocable);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ajustes-inicio__borrar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--tinta2);
+}
+
+.ajustes-inicio__cancelar {
+  flex: none;
+  padding: 0 var(--espacio-sm);
+  color: var(--acento);
+  font: inherit;
+}
+
+.ajustes-inicio__borrar:active,
+.ajustes-inicio__cancelar:active {
+  background-color: var(--papel);
+  transition: none;
+}
+/* ===== end ajustes-inicio: the search field ===== */

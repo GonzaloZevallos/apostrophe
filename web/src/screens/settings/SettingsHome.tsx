@@ -1,6 +1,7 @@
 /**
- * `SettingsHome`, the phone Settings home (`Configuracion.dc.html`): the title, the Business card,
- * then `SettingsNav` (the three shortcuts and the five groups). The screen reads the rows' context
+ * `SettingsHome`, the phone Settings home (`Configuracion.dc.html`): the title, the search field,
+ * the Business card, then `SettingsNav` (the three shortcuts and the five groups). While the field
+ * holds text, the card and `SettingsNav` give way to the results. The screen reads the rows' context
  * through `useSettingsRowContext` (`/business` and `/pricing-settings`) and hands the list its
  * values as plain context; each is `undefined` until it has answered, so a conditional row never
  * shows early. The screen owns the `ContentArea`, so it is the one that calls `useLoading`.
@@ -17,6 +18,8 @@ import type { Me } from '../../api/me'
 import ContentArea from '../../components/ContentArea'
 import { useLoading } from '../../components/useLoading'
 import SettingsNav from './SettingsNav'
+import SettingsSearch from './SettingsSearch'
+import { useSettingsSearch } from './useSettingsSearch'
 import { useSettingsRowContext } from './useSettingsRowContext'
 
 export default function SettingsHome() {
@@ -33,11 +36,13 @@ function HomeBody() {
   const me = useOutletContext<Me>()
   const { ctx, userCount, isPending } = useSettingsRowContext()
   useLoading(isPending)
+  const search = useSettingsSearch()
 
   return (
     <div className="cuerpo ajustes-inicio__marco">
       <h1 className="ajustes-inicio__encabezado">{t('settings:home.title')}</h1>
-      <SettingsNav ctx={ctx} card={{ businessName: me.business_name, userCount }} />
+      <SettingsSearch search={search} />
+      {search.isSearching ? null : <SettingsNav ctx={ctx} card={{ businessName: me.business_name, userCount }} />}
     </div>
   )
 }
