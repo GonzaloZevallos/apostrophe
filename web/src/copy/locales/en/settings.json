@@ -2,6 +2,11 @@
   "home": {
     "title": "Settings"
   },
+  "search": {
+    "placeholder": "Search settings",
+    "label": "Search settings",
+    "clear": "Clear"
+  },
   "card": {
     "users_one": "{{count}} user",
     "users_other": "{{count}} users"

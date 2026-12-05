@@ -171,7 +171,9 @@ describe('the page structure', () => {
     const list = screen.getByRole('link', { name: testT(SHORTCUTS[0].labelKey) }).closest('div')
     if (list === null) throw new Error('no list around the shortcuts')
 
-    expect(Array.from((title.parentElement ?? view).children)).toEqual([title, view, list])
+    const frame = Array.from((title.parentElement ?? view).children)
+    expect(frame).toEqual([title, expect.anything(), view, list])
+    expect(frame[1]).toContainElement(screen.getByRole('searchbox'))
     expect(within(screen.getByRole('main')).queryByRole('link', { current: 'page' })).not.toBeInTheDocument()
   })
 })
@@ -212,6 +214,144 @@ describe('the first paint while both reads are held', () => {
 
     expect(await screen.findByRole('link', { name: nameOf(rowOf('language')) })).toBeInTheDocument()
     expect(rowLinksUnderHeadings()).toHaveLength(12)
+  })
+})
+
+const LOADED = {
+  business: { ...users(1), selectable_languages: ['en'] },
+  pricing: { is_bulk_pricing: false, is_vip_customers: false },
+}
+
+describe('the search field', () => {
+  test('is one search input under the title with the field attributes, and focus alone does not open search', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+
+    const field = await screen.findByRole('searchbox', { name: testT('settings:search.label') })
+
+    expect(field).toHaveAttribute('placeholder', testT('settings:search.placeholder'))
+    expect(field).toHaveAttribute('type', 'search')
+    expect(field).toHaveAttribute('autocomplete', 'off')
+    expect(field).toHaveAttribute('enterkeyhint', 'search')
+    await act(() => field.focus())
+    expect(screen.queryByRole('button', { name: testT('common:cancel') })).not.toBeInTheDocument()
+    await user.click(field)
+    expect(screen.getByRole('button', { name: testT('common:cancel') })).toBeInTheDocument()
+  })
+
+  test('typing hides the card, shortcuts and groups', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+
+    await user.type(await screen.findByRole('searchbox'), testT(rowOf('businessName').labelKey))
+
+    expect(screen.queryByText(ME.business_name)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: testT(SHORTCUTS[0].labelKey) })).not.toBeInTheDocument()
+  })
+
+  test('text that matches nothing hides the groups and lists no result', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+
+    await user.type(await screen.findByRole('searchbox'), 'zzzz')
+
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  test('spaces alone keep the groups and the card', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+
+    await user.type(await screen.findByRole('searchbox'), '   ')
+
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(SETTINGS_GROUPS.length)
+    expect(await card()).toBeInTheDocument()
+  })
+
+  test('Clear empties only the text, keeps focus and keeps search open', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const field = await screen.findByRole('searchbox')
+    await user.type(field, 'pric')
+
+    await user.click(screen.getByRole('button', { name: testT('settings:search.clear') }))
+
+    expect(field).toHaveValue('')
+    expect(field).toHaveFocus()
+    expect(screen.getByRole('button', { name: testT('common:cancel') })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(SETTINGS_GROUPS.length)
+    expect(screen.queryByRole('button', { name: testT('settings:search.clear') })).not.toBeInTheDocument()
+  })
+
+  test('the field stays the same node while search opens and closes', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const field = await screen.findByRole('searchbox')
+
+    await user.type(field, 'pric')
+    await user.click(screen.getByRole('button', { name: testT('common:cancel') }))
+
+    await waitFor(() => expect(field).toHaveValue(''))
+    expect(screen.getByRole('searchbox')).toBe(field)
+  })
+})
+
+/** A result's accessible name: the label, then the group's name. */
+function resultName(row: SettingsRow): string {
+  const group = shownRowsByGroup({ selectableLanguages: ['en', 'es'], isCustomerTypesOn: true }).find((entry) =>
+    entry.rows.includes(row),
+  )
+  if (group === undefined) throw new Error(`no group for ${row.key}`)
+  return `${testT(row.labelKey)}, ${testT(group.labelKey)}`
+}
+
+describe('the search results', () => {
+  test('typing lists each matching row as a link to its page, with its group on a second line', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const row = rowOf('businessName')
+
+    await user.type(await screen.findByRole('searchbox'), testT(row.labelKey).toUpperCase())
+
+    const link = screen.getByRole('link', { name: resultName(row) })
+    expect(link).toHaveAttribute('href', row.to)
+    expect(within(link).getByText(testT(row.labelKey))).toBeInTheDocument()
+    expect(within(link).getByText(resultName(row).slice(testT(row.labelKey).length + 2))).toBeInTheDocument()
+  })
+
+  test('while /business is held it lists the rows already shown', async () => {
+    const user = userEvent.setup()
+    await open({ business: 'held', pricing: 'held' })
+    const row = rowOf('businessName')
+
+    await user.type(await screen.findByRole('searchbox'), testT(row.labelKey))
+
+    expect(screen.getByRole('link', { name: resultName(row) })).toBeInTheDocument()
+  })
+
+  test('a hidden row is never listed', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    const hidden = rowOf('language')
+
+    await user.type(await screen.findByRole('searchbox'), testT(hidden.labelKey))
+
+    expect(within(screen.getByRole('main')).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  test('emptying the field with Clear brings the card and the shortcuts back', async () => {
+    const user = userEvent.setup()
+    await open(LOADED)
+    await user.type(await screen.findByRole('searchbox'), testT(rowOf('businessName').labelKey))
+    expect(screen.queryByText(ME.business_name)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: testT('settings:search.clear') }))
+
+    expect(await screen.findByText(ME.business_name)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: testT(SHORTCUTS[0].labelKey) })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: resultName(rowOf('businessName')) })).not.toBeInTheDocument()
   })
 })
 
