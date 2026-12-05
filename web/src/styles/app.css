@@ -8711,8 +8711,8 @@ button:has(> .venta-en-curso) {
 
 /* ===== ajustes-inicio: the search field (`SettingsSearch`) ===== */
 /* The field under the title: the input carries the border, radius and 44 px height, the magnifier
- * and the × lie over it; "Cancel" stands beside it while search is open. 16 px so the browser does
- * not zoom. Every target is 44 px. Tokens only, so light and dark follow the theme. */
+ * and the × (a `Boton`, 44 px, with its own pressed state) lie over it; "Cancel" (a `Boton` link)
+ * stands beside it while search is open. 16 px so the browser does not zoom. Tokens only, so light and dark follow the theme. */
 .ajustes-inicio__busqueda {
   display: flex;
   align-items: center;
@@ -8769,39 +8769,19 @@ button:has(> .venta-en-curso) {
   height: 18px;
 }
 
-.ajustes-inicio__borrar,
-.ajustes-inicio__cancelar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--alto-tocable);
-  min-height: var(--alto-tocable);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
 .ajustes-inicio__borrar {
   position: absolute;
   top: 0;
   right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
   color: var(--tinta2);
 }
 
 .ajustes-inicio__cancelar {
+  display: flex;
   flex: none;
-  padding: 0 var(--espacio-sm);
-  color: var(--acento);
-  font: inherit;
-}
-
-.ajustes-inicio__borrar:active,
-.ajustes-inicio__cancelar:active {
-  background-color: var(--papel);
-  transition: none;
+  align-items: center;
 }
 /* ===== end ajustes-inicio: the search field ===== */

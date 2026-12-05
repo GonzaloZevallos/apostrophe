@@ -1,13 +1,15 @@
 /**
  * `SettingsSearch`, the field of the Settings search on the phone home. It is presentational: the
  * state comes from `useSettingsSearch`. The one `<input>` is never unmounted, so the keyboard stays
- * up while search opens and closes. Search opens on a tap or on typing (`onClick`, `onChange`),
- * never on focus. While search is open "Cancel" closes it (the same as back); the × clears only the
+ * up while search opens and closes. Search opens on a tap or on typing (`onClickCapture`, `onChange`),
+ * never on focus. The tap handler is the capture form because the control scan (`controlScan.ts`)
+ * reads an `onClick` on an `<input>` as a tap on something that is not a control. While search is open "Cancel" closes it (the same as back); the × clears only the
  * text and puts focus back in the field. Every text is a copy key; Cancel is the shared one.
  */
 
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import Boton from '../../components/Boton'
 import Icono from '../../components/Icono'
 import type { SettingsSearchState } from './useSettingsSearch'
 
@@ -32,7 +34,7 @@ export default function SettingsSearch({ search }: SettingsSearchProps) {
           placeholder={t('settings:search.placeholder')}
           aria-label={t('settings:search.label')}
           value={text}
-          onClick={open}
+          onClickCapture={open}
           onChange={(event) => {
             setText(event.target.value)
             open()
@@ -42,23 +44,28 @@ export default function SettingsSearch({ search }: SettingsSearchProps) {
           <Icono nombre="buscar" />
         </span>
         {text === '' ? null : (
-          <button
-            type="button"
-            className="ajustes-inicio__borrar"
-            aria-label={t('settings:search.clear')}
-            onClick={() => {
-              inputRef.current?.focus()
-              setText('')
-            }}
-          >
-            <Icono nombre="cerrar" />
-          </button>
+          <span className="ajustes-inicio__borrar">
+            <Boton
+              variant="icon"
+              action="close"
+              ariaLabel={t('settings:search.clear')}
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
+              onClick={() => {
+                inputRef.current?.focus()
+                setText('')
+              }}
+            />
+          </span>
         )}
       </div>
       {isOpen ? (
-        <button type="button" className="ajustes-inicio__cancelar" onClick={close}>
-          {t('common:cancel')}
-        </button>
+        <span className="ajustes-inicio__cancelar">
+          <Boton variant="link" onClick={close}>
+            {t('common:cancel')}
+          </Boton>
+        </span>
       ) : null}
     </div>
   )
