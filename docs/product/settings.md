@@ -54,10 +54,10 @@
 
 ### Criterios de éxito de la búsqueda (GH-844, #1029)
 
-1. **Tipear y un toque.** Quien vende encuentra y abre cualquier configuración que ve en los grupos tipeando una palabra y tocando una vez, en menos de 10 segundos.
+1. **Tipear y un toque.** Quien vende encuentra y abre cualquier configuración que ve en los grupos tipeando una palabra y tocando una vez, en menos de 10 segundos. Su forma comprobable: un toque desde un resultado hasta su pantalla, con `enteredFrom: 'settings'`.
 2. **Nunca queda atrapado en la búsqueda.** Atrás desde un resultado, o el '‹' de su pantalla, vuelve a los grupos con la búsqueda cerrada; Cancel hace lo mismo. Recargar sobre una entrada de búsqueda muestra los grupos.
 3. **Los atajos siguen en la primera pantalla.** Con el campo en su lugar y la búsqueda cerrada, los tres atajos quedan enteros en la primera pantalla a 320, 375 y 430 px, en claro y en oscuro (decisión 1 del humano). Si una captura no lo cumple, la tarea se frena y va al dueño, sin ampliar nada.
-4. **Nada que los grupos no muestren, ninguna cifra provisoria.** La búsqueda nunca muestra una fila que los grupos no mostrarían. El conteo, o 'Nothing found', aparece solo cuando las dos lecturas respondieron o fallaron.
+4. **Nada que los grupos no muestren.** La búsqueda nunca muestra una fila que los grupos no mostrarían. El conteo de resultados, o 'Nothing found', que aparece solo cuando las dos lecturas respondieron o fallaron, es de #1307 (decisión 5 del humano).
 
 ## Un solo registro
 
@@ -69,7 +69,7 @@ Las filas de Settings, sus tres shortcuts y la búsqueda salen de un único regi
 - Los grupos son cinco, en el orden de `SETTINGS_GROUPS`; el título de cada uno sale de `SETTINGS_GROUP_LABEL_KEYS` (`settings:groups.<grupo>`, cada clave escrita literal).
 - `shownRowsByGroup(ctx, rows)` es la función pura que da los grupos en el orden de `SETTINGS_GROUPS`, cada uno con sus filas que `isShown(ctx)` deja pasar, en el orden del registro; un grupo sin ninguna fila a la vista queda afuera.
 - No se agrega, mueve ni redirige ninguna dirección del front.
-- La búsqueda por etiqueta de fila tiene su función pura, `searchSettingsRows`, y su estado en una marca del historial, `settingsSearch`, no en un Sheet (ADR [20261123-settings-search-is-a-history-entry-flag-not-a-sheet](../adr/20261123-settings-search-is-a-history-entry-flag-not-a-sheet.md)). Desde #1029 las usa la pantalla de inicio de Settings del celular, por medio de `SettingsSearch.tsx`; sus firmas no cambian.
+- La búsqueda por etiqueta de fila tiene su función pura, `searchSettingsRows`, y su estado en una marca del historial, `settingsSearch`, no en un Sheet (ADR [20261123-settings-search-is-a-history-entry-flag-not-a-sheet](../adr/20261123-settings-search-is-a-history-entry-flag-not-a-sheet.md)). Desde #1029 las usa la pantalla de inicio de Settings del celular, por medio de `useSettingsSearch.ts` y `SettingsSearch.tsx`; sus firmas no cambian.
 - **Un solo camino a cada pantalla (GH-1068).** La pantalla de una fila se abre solo desde esa fila (o desde su atajo, o desde su resultado de búsqueda). La página de un grupo no repite como link otra fila del registro: la página Business no lleva links a Currency and decimals ni a Withdrawal reasons, y la página Prices no lleva link a Customer types. Así no queda ninguna pantalla inalcanzable, porque cada una tiene su fila: `currency` (grupo Business), `withdrawalReasons` (grupo Payments and stock) y `customerTypes` (con la misma condición de antes, Customer types guardado como activado).
 
 ## La lista de inicio (celular)
@@ -130,7 +130,7 @@ Solo por debajo de 900 px. `SettingsHome` (`web/src/screens/settings/SettingsHom
 4. los tres atajos;
 5. los cinco grupos en el orden de `SETTINGS_GROUPS`, cada uno con su encabezado y sus filas visibles.
 
-Mientras el campo tiene texto que encuentra algo o nada, la tarjeta y los atajos se ocultan y los grupos se reemplazan por los resultados o por 'Nothing found' (abajo).
+Mientras el campo tiene texto que no es solo espacios, la tarjeta, los atajos y los grupos (`SettingsNav`) no se dibujan, y en su lugar van los resultados de la búsqueda (abajo).
 
 La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsNav` como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo. El contenido queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente.
 
@@ -138,20 +138,22 @@ Los estilos de la pantalla usan sus propias raíces de clases, `ajustes-inicio__
 
 ### Búsqueda de Settings (celular, GH-844 parte 2, #1029)
 
-La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, que usa `SettingsHome`. Conecta `searchSettingsRows` y `useSettingsSearchEntry` de la parte 1 sin cambiar sus firmas. Solo en el celular: `SettingsComputer`, `SettingsHomeList` y `useSheetStack` no cambian.
+La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, que es solo de presentación, y en `web/src/screens/settings/useSettingsSearch.ts`, que envuelve `useSettingsSearchEntry` y guarda el texto en memoria. Las dos las usa `SettingsHome`. Conecta `searchSettingsRows` y `useSettingsSearchEntry` de la parte 1 sin cambiar sus firmas. Solo en el celular: `SettingsComputer`, `SettingsHomeList` y `useSheetStack` no cambian.
 
 **El campo**
-- Un solo `<input>` que nunca se vuelve a montar, con `type=search`, `autoComplete=off`, `enterKeyHint=search` y una letra de al menos 16 px (así el teléfono no hace zoom).
-- Su placeholder y su `aria-label` son "Search settings", y muestra un ícono de lupa.
+- Un solo `<input>` que nunca se vuelve a montar, así el teclado sigue arriba al abrir y cerrar la búsqueda, con `type=search`, `autoComplete=off`, `enterKeyHint=search` y una letra de 16 px (así el teléfono no hace zoom).
+- Mide 44 px de alto (`--alto-tocable`), con un borde fino de token, y muestra una lupa decorativa de 18 px en `--tinta2`.
+- Su placeholder y su `aria-label` son "Search settings".
 - El botón nativo de borrar de los campos de búsqueda queda oculto.
 - Va debajo del `h1` y arriba de la tarjeta del Business, que baja la altura del campo (decisión 1 del humano). Con el campo en su lugar y la búsqueda cerrada, los tres atajos siguen enteros en la primera pantalla a 320, 375 y 430 px, en claro y en oscuro. Una captura que no lo cumpla frena la tarea y va al dueño, sin ampliar ninguna lista ni tolerancia.
 
 **Abrir y cerrar**
-- La búsqueda se abre con un toque en el campo (`onClick`) o al tipear (`onChange`), nunca con solo recibir el foco.
+- La búsqueda se abre con un toque en el campo o al tipear, nunca con solo recibir el foco.
 - Abrirla empuja una sola entrada del historial con la marca `settingsSearch`. Un toque y después tipear siguen siendo una sola entrada.
-- "Cancel" cierra la búsqueda, igual que el gesto de volver: los dos vuelven a los grupos.
-- Una × con el nombre "Clear" borra solo el texto, conserva el foco y deja la búsqueda abierta.
+- Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío.
+- Una × con el nombre "Clear", que aparece solo cuando hay texto y mide al menos 44 px, borra solo el texto, devuelve el foco al campo y deja la búsqueda abierta.
 - Recargar sobre una entrada de búsqueda muestra los grupos con la búsqueda cerrada.
+- Después de Cancel o de volver, el foco no vuelve al campo, así que tipear de nuevo cuesta un toque más; devolver el foco es de #1044.
 
 **Qué se busca**
 - Solo las etiquetas de fila, plegadas sin acentos ni mayúsculas, en el orden del registro; nunca el título de un grupo ni la segunda línea.
@@ -159,29 +161,30 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Un texto vacío o solo de espacios no encuentra nada, y el campo muestra la tarjeta, los atajos y los grupos de siempre.
 
 **Qué se ve mientras se busca**
-- Mientras el texto encuentra algo o nada, la tarjeta del Business y sus atajos se ocultan, y los resultados empiezan justo debajo del campo, así el primer resultado no queda bajo el teclado (decisión 4 del humano). Vuelven cuando el campo queda vacío o se cierra la búsqueda.
+- Mientras el texto no es solo espacios, la tarjeta del Business y sus atajos se ocultan junto con los grupos, y los resultados empiezan justo debajo del campo, así el primer resultado no queda bajo el teclado (decisión 4 del humano). Vuelven cuando el campo queda vacío o se cierra la búsqueda.
+- Mientras una lectura está pendiente, los resultados salen de las filas que ya se muestran.
 - La barra del celular sigue.
 
 **Cada resultado**
 - Es un `InAppLink` a la dirección (`to`) de su fila, con `replace: true` y el estado `{enteredFrom: 'settings'}`. Así, atrás (o el '‹' de su pantalla) cae en los grupos con la búsqueda cerrada, no en la búsqueda.
 - Muestra el ícono del registro en `--tinta2`, sin recuadro; la etiqueta, y debajo el nombre del grupo, cada uno en una línea que termina en puntos suspensivos; y un chevron decorativo.
-- Mide al menos 44 px de alto y tiene un estado `:active`.
-- Su nombre accesible es la etiqueta más el nombre del grupo.
+- Los resultados van en una tarjeta de superficie con separadores finos.
+- Cada uno mide al menos 44 px de alto y tiene un estado `:active`.
+- Su nombre accesible es la etiqueta más el nombre del grupo ("etiqueta, grupo").
 - Se identifica por `row.key`.
 
-**El lugar del encabezado (queda para #1307)**
-- Este cambio no lo construye. Mientras no llegue #1307, un texto que no encuentra nada oculta la tarjeta y los grupos y deja vacío el espacio debajo del campo, sin conteo ni 'Nothing found'; #1307 tiene que salir antes de liberar esta parte.
-- Lo que #1307 construye: un `<p>` que siempre está, el mismo nodo antes y después de llenarse, con un `block-size` fijo de un token, como región en vivo cortés que arranca vacía. Queda vacío, sin ningún dígito, mientras cualquiera de las dos lecturas está pendiente; cuando las dos respondieron o fallaron muestra "1 result" o "{n} results", o 'Nothing found'.
-- 'Nothing found' reemplaza la lista y va solo: no repite el texto tipeado, no sugiere nada y no tiene botón. Quien vende edita el texto o toca ×. Se registra en `web/src/copy/emptyStates.ts` y se dibuja desde ahí; `search.results_one` y `search.results_other` son de #1307.
+**Sin coincidencias, hasta #1307**
+- Esta parte no construye el lugar del encabezado (decisión 5 del humano). Mientras no llegue #1307, un texto que no encuentra nada oculta la tarjeta, los atajos y los grupos y deja vacío el espacio debajo del campo, sin conteo ni 'Nothing found'. Quien vende igual puede editar el texto, tocar × o Cancel. #1307 tiene que salir antes de liberar esta parte.
+- Lo que construye #1307: un `<p>` que siempre está, el mismo nodo antes y después de llenarse, con un `block-size` fijo de un token, como región en vivo cortés que arranca vacía. Queda vacío, sin ningún dígito, mientras cualquiera de las dos lecturas está pendiente; cuando las dos respondieron o fallaron muestra "1 result" o "{n} results", o 'Nothing found', que reemplaza la lista y va solo (no repite el texto tipeado, no sugiere nada, no tiene botón), registrado en `web/src/copy/emptyStates.ts`. Las claves `search.results_one` y `search.results_other` también son de #1307.
 
 **Estilos y texto**
-- CSS en la hoja de Settings existente, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro.
+- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro; Cancel y la × llevan `touch-action: manipulation` y `user-select: none`.
 - Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings") y `search.clear` ("Clear"). "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**).
 
 **Qué no cambia**
-- No se agrega ninguna dirección, redirección ni ruta del front; las filas de búsqueda de `screens.json` usan la ruta y el path `/settings`.
+- No se agrega ninguna dirección, redirección ni ruta del front.
 - No se amplía ninguna lista de infractores, tolerancia ni control.
-- Quedan para #1044: devolver el foco después de Cancel o de volver, las filas de Design capture de la búsqueda en `screens.json`, los estados de la búsqueda en el recorrido del Mobile check, la limpieza de `web/scripts/docs/front-exclude.json` y la corrida del Mobile check (decisión 2 del humano).
+- Quedan para #1044: devolver el foco después de Cancel o de volver, las filas de Design capture de la búsqueda en `screens.json` (con la ruta y el path `/settings`), los estados de la búsqueda en el recorrido del Mobile check, la limpieza de `web/scripts/docs/front-exclude.json` y la corrida del Mobile check (decisión 2 del humano).
 
 ### Tarjeta del Business
 
@@ -194,7 +197,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Mientras la lectura está pendiente, la cantidad queda vacía y el contenido se marca ocupado (`aria-busy`). Si la lectura falla, la cantidad queda vacía y no se muestra ningún error.
 - Es de solo lectura: no tiene link, botón ni chevron. Para entrar a esas pantallas están las filas Business y Users.
 - No muestra ningún rol, porque los roles dentro de un Business quedan fuera de alcance (BRIEF).
-- Se oculta, junto con los atajos, mientras la búsqueda muestra resultados o 'Nothing found'.
+- Se oculta, junto con los atajos, mientras el campo de búsqueda tiene texto que no es solo espacios.
 
 ### Atajos
 
@@ -258,7 +261,7 @@ Las dos páginas siguen sus dibujos aprobados, en el celular y en la computadora
 
 ### Texto e idioma
 
-Todo el texto está en inglés, en el **Copy module**, bajo `settings:*` (y 'Nothing found' en `emptyStates`). No sale ningún texto en español de un dibujo.
+Todo el texto está en inglés, en el **Copy module**, bajo `settings:*`, salvo "Cancel" de la búsqueda, que usa `common:cancel`. No sale ningún texto en español de un dibujo.
 
 ### Diferencias con el dibujo aceptadas por el dueño
 
@@ -278,16 +281,25 @@ En GH-1069 (decisión 1 del humano, 2026-11-26) el dueño aceptó otras cuatro d
 3. Integrations conserva el link "Go to the catalog" al pie, la única entrada a la pantalla del Catalog además de la línea "Out of date" de Home (#848).
 4. En el celular, Payments and expenses (`ConfiguracionCobros.dc.html`) se abre como un grupo con "Close" (decisión 21), no como la página con "‹ Ajustes" del dibujo.
 
-En #1029 (GH-844 parte 2) el dueño aceptó dos diferencias más:
+En #1029 (GH-844 parte 2) el dueño aceptó dos diferencias más, y una tercera recorta lo que entrega esta parte:
 
 1. El campo "Search settings" va entre el `h1` y la tarjeta del Business, que baja la altura del campo, siempre que los tres atajos queden enteros en la primera pantalla a 320, 375 y 430 px, en claro y en oscuro (decisión 1). Cualquier otro cambio de la tarjeta o los atajos vuelve al dueño.
-2. Mientras el campo tiene texto que encuentra algo o nada, la tarjeta y los atajos se ocultan y los resultados o 'Nothing found' empiezan justo debajo del campo; vuelven con el campo vacío o la búsqueda cerrada (decisión 4). El dibujo no tiene un estado de búsqueda, así que el resultado y el lugar del encabezado siguen el diseño escrito.
+2. Mientras el campo tiene texto que no es solo espacios, la tarjeta y los atajos se ocultan y los resultados empiezan justo debajo del campo; vuelven con el campo vacío o la búsqueda cerrada (decisión 4).
+3. El conteo de resultados y 'Nothing found' pasan a #1307 (decisión 5): hasta entonces, sin coincidencias, el espacio debajo del campo queda vacío.
+
+El estado de búsqueda sí está dibujado, en `ConfiguracionBuscar` y `ConfiguracionBuscarOscuro`. Estas diferencias con ese dibujo quedan señaladas para el dueño, sin una decisión todavía, y no cambian lo que quien vende puede hacer:
+
+- se conserva el `h1` con el campo debajo, donde el dibujo sube el campo al encabezado y saca el `h1`;
+- los íconos de los resultados van sin recuadro de color;
+- no está la línea de ayuda debajo de los resultados, porque cada fila ya muestra su grupo;
+- el campo no tiene el borde de foco de 2 px en el color principal: se ve el contorno del navegador;
+- el radio del campo (16 px) y el espacio alrededor son algo mayores que en el dibujo.
 
 ## Métricas
 
 - Toques desde la pantalla de inicio de Settings hasta la pantalla de cualquier fila: 1, para cada fila del registro, según el recorrido de vitest con la tabla de rutas real (`SettingsHome.test.tsx`, con las dos filas condicionales visibles).
 - Toques desde un Tab root del celular hasta la pantalla de cada atajo: 2 (antes eran 3 para los Payment methods), según `tapBudget.spec.ts` y `paymentMethods.spec.ts`.
-- Atajos enteros en la primera pantalla, sin scroll, a 320, 375 y 430 px: 3 de 3, según el e2e del proyecto de celular y la Design capture (#994); desde #1029 también con el campo de búsqueda en su lugar y la búsqueda cerrada, en claro y en oscuro (captura del paso 0).
+- Atajos enteros en la primera pantalla, sin scroll, a 320, 375 y 430 px: 3 de 3, según el e2e del proyecto de celular y la Design capture (#994); desde #1029 también con el campo de búsqueda en su lugar y la búsqueda cerrada, en claro y en oscuro (capturas del paso 0 adjuntas al PR).
 - Objetivos táctiles de la pantalla de inicio de Settings por debajo de 44 px: 0, según el Mobile check, sin que crezca ninguna lista de infractores.
 - Cantidades de Users equivocadas o rotas mostradas durante una lectura pendiente o fallida: 0, según los tests de Testing Library.
 - Cambios en la Settings de computadora: 0, según los tests de Settings existentes contra la vista de computadora y la captura de ConfiguracionCompu antes y después (#994).
@@ -302,6 +314,7 @@ En #1029 (GH-844 parte 2) el dueño aceptó dos diferencias más:
 - Caminos nombrados en el Copy module o en `docs/product/` que pasan por "Settings → Business →" hacia Currency and decimals o Withdrawal reasons, o por "Settings → Prices → Customer types": 0 (GH-1068).
 - Toques desde un resultado de búsqueda hasta la pantalla de su fila: 1, con `enteredFrom: 'settings'`, según `SettingsNavigation.test.tsx` (#1029).
 - Entradas del historial que empuja abrir la búsqueda y tipear: 1, según `SettingsNavigation.test.tsx` (#1029).
-- Vueltas (atrás, '‹' de la pantalla o Cancel) que caen en los grupos con la búsqueda cerrada: 100 %, y recargas sobre una entrada de búsqueda que muestran los grupos: 100 %, según `SettingsNavigation.test.tsx` (#1029).
-- Resultados que muestran una fila que los grupos no mostrarían: 0, según los tests de Testing Library de `SettingsSearch` (#1029).
-- Conteos de resultados o 'Nothing found' mostrados mientras una lectura está pendiente: 0; el lugar del encabezado se llena tanto cuando la lectura responde como cuando falla, y es el mismo nodo antes y después, según los tests de Testing Library (#1029).
+- Vueltas (atrás, '‹' de la pantalla o Cancel) que caen en los grupos con la búsqueda cerrada y el campo vacío: 100 %, y recargas sobre una entrada de búsqueda que muestran los grupos: 100 %, según `SettingsNavigation.test.tsx` (#1029).
+- Resultados que muestran una fila que los grupos no mostrarían: 0, según los tests de Testing Library de `SettingsHome.test.tsx` (#1029).
+- Tarjeta y atajos visibles mientras el campo tiene texto que no es solo espacios: 0; visibles otra vez con el campo vacío: 100 %, según `SettingsHome.test.tsx` (#1029).
+- Conteos de resultados o 'Nothing found' mostrados mientras una lectura está pendiente: 0, medido cuando #1307 construya el lugar del encabezado.
