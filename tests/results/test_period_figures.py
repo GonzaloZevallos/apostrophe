@@ -8,6 +8,7 @@ from typing import Literal, Protocol
 
 import pytest
 
+from app.results.domain.buckets import Buckets
 from app.results.domain.figures import (
     AmountWithPending,
     AnalysisFigures,
@@ -24,7 +25,7 @@ from app.results.domain.ledger import (
     ReasonRecord,
     SaleRecord,
 )
-from app.results.domain.period_figures import Buckets, period_figures, scan, totals_between
+from app.results.domain.period_figures import period_figures, scan, totals_between
 from app.shared.average import average_sale
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity

@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from itertools import accumulate
 
+from app.results.domain.buckets import Buckets
 from app.results.domain.ledger import PaymentMethodRecord, SaleRecord
-from app.results.domain.period_figures import Buckets
 from app.shared.calendar import local_day
 from app.shared.rounding import percent
 

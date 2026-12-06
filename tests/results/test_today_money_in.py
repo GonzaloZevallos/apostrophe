@@ -6,8 +6,9 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.results.domain.buckets import Buckets
 from app.results.domain.ledger import PaymentMethodRecord, PaymentRecord, SaleRecord
-from app.results.domain.period_figures import Buckets, scan, totals_between
+from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.today_series import (
     DaySales,
     MethodMoney,
