@@ -145,7 +145,7 @@ Solo por debajo de 900 px. `SettingsHome` (`web/src/screens/settings/SettingsHom
 
 Mientras el campo tiene texto que no es solo espacios, la tarjeta, los atajos y los grupos (`SettingsNav`) no se dibujan, y en su lugar van el lugar del encabezado y los resultados de la búsqueda (abajo).
 
-La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsNav` como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo. El contenido queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente.
+La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsNav` como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo. El contenido queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente. A `SettingsSearch` le pasa además `isSettled={!isPending}`, que es verdadero cuando las dos lecturas respondieron o fallaron.
 
 Los estilos de la pantalla usan sus propias raíces de clases, `ajustes-inicio__*` para el marco, el título y la búsqueda, y `ajustes-inicio-tarjeta__*` para la tarjeta, y solo tokens de diseño.
 
@@ -187,18 +187,18 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Se identifica por `row.key`.
 
 **El lugar del encabezado: conteo y 'Nothing found' (#1307)**
-- Un `<p>` en `SettingsSearch.tsx` que siempre está dibujado y es el mismo nodo en todo estado: nunca se vuelve a montar entre vacío, pendiente y lleno. Es una región en vivo cortés (`aria-live="polite"`) que arranca vacía.
-- **Cuándo ocupa espacio.** Toma su altura fija (`block-size` de un token) solo mientras se busca un texto que no es solo espacios. Con el campo vacío o la búsqueda cerrada sigue en la página pero no ocupa espacio, así ninguna franja vacía baja la tarjeta del Business ni los atajos y la primera pantalla a 320 px queda como la protege #1029 (**Phone first**).
-- **Mientras carga.** Mientras cualquiera de las dos lecturas (`/business`, `/pricing-settings`) está pendiente, el lugar queda vacío, sin ningún dígito ni spinner, y el contenido queda `aria-busy`. Las filas ya mostradas que coinciden se siguen listando; si ninguna coincide todavía, el espacio debajo del campo también queda vacío: 'Nothing found' nunca aparece antes de que las dos lecturas terminen.
-- **Cuando las dos respondieron o fallaron.** El lugar muestra "1 result", "{{count}} results" o 'Nothing found'. La cifra es exactamente la cantidad de resultados listados, las filas que deja pasar `shownRowsByGroup(ctx)`, así que el conteo y la lista nunca se contradicen. Una lectura fallida no agrega ningún texto de error: el lugar muestra lo que dicen las filas en pantalla, y la falla de red la cubre el **Offline notice**.
-- **Cómo se ve.** Una sola línea de leyenda discreta, en la tinta secundaria y con el token de texto chico, justo debajo del campo y arriba de la lista, alineada a la izquierda con los resultados. El conteo y 'Nothing found' comparten estilo y lugar. La cifra no va en **Tabular figures**, porque es un número dentro de una oración.
-- **'Nothing found'.** Texto plano en el lugar, sin repetir lo tipeado, sin sugerencia, sin botón, sin ilustración y sin **Attention icon**: no encontrar nada no es una falla ni le pide nada a quien vende (**Icon and text rule**). Reemplaza la lista y el espacio de abajo queda vacío. Está registrado en `web/src/copy/emptyStates.ts` y se dibuja desde ahí; ese archivo es solo la fuente del texto, no le agrega el aspecto habitual de un estado vacío. Las salidas son las de siempre: editar el texto, tocar × o Cancel.
+- Un `<p>` en `SettingsSearch.tsx`, entre el bloque del campo y la lista, que siempre está dibujado y es el mismo nodo en todo estado: nunca se vuelve a montar entre vacío, pendiente y lleno. Es una región en vivo cortés (`aria-live="polite"`) que arranca vacía. Nunca va entre una fila y la línea de su grupo.
+- **Cuándo ocupa espacio.** Toma su altura fija (`block-size` de un token) solo mientras se busca un texto que no es solo espacios. Con el campo vacío o la búsqueda cerrada sigue en la página pero no ocupa espacio (altura 0, nunca `display: none`), así ninguna franja vacía baja la tarjeta del Business ni los atajos y la primera pantalla a 320 px queda como la protege #1029 (**Phone first**).
+- **Mientras carga.** Mientras cualquiera de las dos lecturas (`/business`, `/pricing-settings`) está pendiente, el lugar queda vacío, sin ningún dígito ni spinner, y el contenido (`<main>`) queda `aria-busy`; el lugar mismo nunca lleva `aria-busy`. Las filas ya mostradas que coinciden se siguen listando; si ninguna coincide todavía, el espacio debajo del campo también queda vacío: 'Nothing found' nunca aparece antes de que las dos lecturas terminen.
+- **Cuando las dos respondieron o fallaron.** El lugar muestra "1 result", "{{count}} results" o 'Nothing found'. La cifra es exactamente la cantidad de resultados listados, las filas que deja pasar `shownRowsByGroup(ctx)`: el conteo, la lista y 'Nothing found' salen del mismo arreglo `results`, así que nunca se contradicen. Una lectura fallida no agrega ningún texto de error: el lugar muestra lo que dicen las filas en pantalla, y la falla de red la cubre el **Offline notice**.
+- **Cómo se ve.** Una sola línea de leyenda discreta de 13 px en `--tinta2`, que toma de `.ajustes-inicio__detalle` (una línea, con puntos suspensivos; su 13 px es un valor fijo anterior a esta tarea, porque no hay token de texto chico), justo debajo del campo y arriba de la lista, alineada a la izquierda con los resultados. El conteo y 'Nothing found' comparten estilo y lugar. La cifra no va en **Tabular figures**, porque es un número dentro de una oración. El modo oscuro no tiene regla propia: `--tinta2` ya tiene su valor oscuro.
+- **'Nothing found'.** Texto plano en el lugar, sin repetir lo tipeado, sin sugerencia, sin botón, sin ilustración y sin **Attention icon**: no encontrar nada no es una falla ni le pide nada a quien vende (**Icon and text rule**). Reemplaza la lista y el espacio de abajo queda vacío. Está registrado en `web/src/copy/emptyStates.ts` como `settingsNoMatch` (tipo `emptyLine`) y se dibuja desde ahí; ese archivo es solo la fuente del texto, no le agrega el aspecto habitual de un estado vacío. Las salidas son las de siempre: editar el texto, tocar × o Cancel.
 - **Anuncios.** Cada cambio del lugar se anuncia de forma cortés, sin demora ni debounce. El lugar vacío mientras carga nunca se anuncia; una respuesta posterior (una relectura) actualiza y anuncia el lugar de la misma forma.
-- **Cómo se construye.** Un solo nodo; el modificador de reposo (`ajustes-inicio__encabezado--reposo`) sigue a `!isSearching` y nunca a si ya respondieron las lecturas; la altura es `--espacio-xxl`. La base de la clase es `ajustes-inicio__ranura`, porque `ajustes-inicio__encabezado` ya es el título `<h1>` de la pantalla.
+- **Cómo se construye.** Un solo nodo; el modificador de reposo (`ajustes-inicio__encabezado--reposo`) sigue a `!isSearching` y nunca a si ya respondieron las lecturas. La base de la clase es `ajustes-inicio__ranura`, porque `ajustes-inicio__encabezado` ya es el título `<h1>` de la pantalla: altura y alto de línea `--espacio-xxl`, sin margen y con un relleno horizontal `--espacio-lg` que lo alinea con las filas de resultados.
 
 **Estilos y texto**
 - CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel y la × llevan `touch-action: manipulation` y `user-select: none`.
-- Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.clear` ("Clear"), y desde #1307 `search.results_one` ("1 result") y `search.results_other` ("{{count}} results"). 'Nothing found' vive en `web/src/copy/emptyStates.ts`. "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**).
+- Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.clear` ("Clear"), y desde #1307 `search.results_one` ("1 result") y `search.results_other` ("{{count}} results"). 'Nothing found' vive en `web/src/copy/emptyStates.ts` (`emptyStates:settingsNoMatch`), con su gemelo `en-XA`. "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**).
 
 **Qué no cambia**
 - No se agrega ninguna dirección, redirección ni ruta del front, ni ningún pedido a la API: el conteo sale de las dos lecturas que ya hace `SettingsHome`.
@@ -280,7 +280,7 @@ Las dos páginas siguen sus dibujos aprobados, en el celular y en la computadora
 
 ### Texto e idioma
 
-Todo el texto está en inglés, en el **Copy module**, bajo `settings:*`, salvo "Cancel" de la búsqueda, que usa `common:cancel`, y 'Nothing found', que vive en `emptyStates`. No sale ningún texto en español de un dibujo.
+Todo el texto está en inglés, en el **Copy module**, bajo `settings:*`, salvo "Cancel" de la búsqueda, que usa `common:cancel`, y 'Nothing found', que vive en `emptyStates`. No sale ningún texto en español de un dibujo: el conteo del dibujo de búsqueda ("3 resultados") sale en inglés hasta #317 (dibujo 1, aceptado por el dueño con la regla del 2026-11-19).
 
 ### Diferencias con el dibujo aceptadas por el dueño
 
@@ -312,9 +312,10 @@ El estado de búsqueda sí está dibujado, en `ConfiguracionBuscar` y `Configura
 - los íconos de los resultados van sin recuadro de color;
 - no está la línea de ayuda debajo de los resultados, porque cada fila ya muestra su grupo;
 - el campo no tiene el borde de foco de 2 px en el color principal: se ve el contorno del navegador;
-- el radio del campo (16 px) y el espacio alrededor son algo mayores que en el dibujo.
+- el radio del campo (16 px) y el espacio alrededor son algo mayores que en el dibujo;
+- el conteo, que el dibujo pone como un `h2` de peso 600, se construye como un `<p>` de leyenda de peso normal (decisión del PRD de #1307); la navegación por encabezados de un lector de pantalla no cae en él.
 
-De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo declarado los cubre: el lugar del encabezado debajo del campo, que no ocupe espacio mientras no se busca, y el aspecto de 'Nothing found' como texto plano. Las posiciones siguen la decisión del dueño en #1029.
+De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda todavía no tiene Design capture; llega con #1044.
 
 ## Métricas
 
@@ -340,5 +341,5 @@ De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unver
 - Tarjeta y atajos visibles mientras el campo tiene texto que no es solo espacios: 0; visibles otra vez con el campo vacío: 100 %, según `SettingsHome.test.tsx` (#1029).
 - Búsquedas con texto, con las dos lecturas respondidas o fallidas, que muestran el conteo o 'Nothing found' en el lugar del encabezado: 100 %, según `SettingsHome.test.tsx` (#1307).
 - Conteos de resultados o 'Nothing found' mostrados mientras una lectura está pendiente: 0, según el test con `/business` retenido (#1307).
-- Conteos distintos de la cantidad de resultados listados: 0 (#1307).
+- Conteos distintos de la cantidad de resultados listados: 0, según el test con Customer types desactivado y el de varias coincidencias de `SettingsHome.test.tsx` (#1307).
 - Veces que el lugar del encabezado se vuelve a montar entre vacío y lleno: 0, según el test del mismo nodo (#1307).
