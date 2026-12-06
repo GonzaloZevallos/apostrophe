@@ -30,11 +30,11 @@ const emptyStates: CopyModule = {
 describe('the empty-state keys', () => {
   const en = loadBundle('en')
 
-  test('are fifteen, each with a limit kind, and the nobodyOwes key is one key', () => {
-    expect(Object.keys(EMPTY_STATE_KEYS)).toHaveLength(15)
+  test('are sixteen, each with a limit kind, and the nobodyOwes key is one key', () => {
+    expect(Object.keys(EMPTY_STATE_KEYS)).toHaveLength(16)
     expect(Object.keys(EMPTY_STATE_LIMITS).sort()).toEqual(Object.keys(EMPTY_STATE_KEYS).sort())
     expect(EMPTY_STATE_KEYS.nobodyOwes).toBe('emptyStates:nobodyOwes')
-    expect(new Set(Object.values(EMPTY_STATE_KEYS)).size).toBe(15)
+    expect(new Set(Object.values(EMPTY_STATE_KEYS)).size).toBe(16)
   })
 
   test('salesUnpaid resolves to its English line', () => {

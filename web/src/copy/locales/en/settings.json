@@ -5,7 +5,9 @@
   "search": {
     "placeholder": "Search settings",
     "label": "Search settings",
-    "clear": "Clear"
+    "clear": "Clear",
+    "results_one": "1 result",
+    "results_other": "{{count}} results"
   },
   "card": {
     "users_one": "{{count}} user",

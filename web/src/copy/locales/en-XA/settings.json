@@ -5,7 +5,9 @@
   "search": {
     "placeholder": "⟦Šèåřçĥ šèťťìňĝš·~·~·~⟧",
     "label": "⟦Šèåřçĥ šèťťìňĝš·~·~·~⟧",
-    "clear": "⟦Çłèåř·~⟧"
+    "clear": "⟦Çłèåř·~⟧",
+    "results_one": "⟦1 řèšûłť·~·⟧",
+    "results_other": "⟦{{count}} řèšûłťš·~·⟧"
   },
   "card": {
     "users_one": "⟦{{count}} ûšèř·~⟧",
