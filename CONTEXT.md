@@ -692,3 +692,7 @@ _Avoid_: Global search, filter, lookup, finder, Ctrl K
 **Settings search**:
 La búsqueda por etiqueta de fila en la pantalla de inicio de Settings del celular: quien vende tipea una parte del nombre de una configuración y toca la fila que coincide para abrir su pantalla en un paso. Busca solo entre las filas que mostrarían los grupos, sin importar acentos ni mayúsculas, y su estado es una entrada del historial con la marca `settingsSearch`, nunca un Sheet (ADR 20261123); mientras el texto encuentra algo o nada, la tarjeta del Business y los atajos se ocultan. En el código: `SettingsSearch`, `searchSettingsRows` y `useSettingsSearchEntry`; _In the app_: Search settings.
 _Avoid_: Global search, Products search, filter, lookup, finder, settings finder
+
+**Sales summary**:
+El encabezado de sección de la pestaña Sales: el nombre del período elegido (Today, Week, Month o Dates, nunca las fechas), la cantidad de Sales de la lista como frase y, a la derecha, el total de esas Sales, pagadas o no y con envío incluido, que salen siempre de la misma lista que las tarjetas. Nunca es Profit ni Cash, y no muestra lo que se debe. _In the app_: Sales summary (el nombre accesible de su grupo).
+_Avoid_: period total line, dashboard, resumen, totals bar, section header
