@@ -6,6 +6,8 @@ import {
   RECENT_ROWS,
   resolveRecent,
   type SearchableCustomer,
+  type SearchViewInput,
+  searchView,
 } from './customerSearch'
 
 function customer(id: number, name: string, phone: string | null = null): SearchableCustomer {
@@ -178,5 +180,24 @@ describe('highlightRanges', () => {
     expect(highlightRanges('099 123 456', 'ana', 'phone')).toBeNull()
     expect(highlightRanges('099 123 456', ' - + ', 'phone')).toBeNull()
     expect(highlightRanges('', '123', 'phone')).toBeNull()
+  })
+})
+
+describe('searchView', () => {
+  const base: SearchViewInput = { read: 'success', hasData: true, fetching: false, recent: 'ready', typed: false }
+  const table: [string, Partial<SearchViewInput>, 'skeleton' | 'failed' | 'rows'][] = [
+    ['empty query, recent ready, read pending', { read: 'pending', hasData: false, fetching: true }, 'skeleton'],
+    ['empty query, data present, recent loading', { recent: 'loading' }, 'skeleton'],
+    ['typed, data present, recent loading', { recent: 'loading', typed: true }, 'rows'],
+    ['no data, error, not fetching', { read: 'error', hasData: false }, 'failed'],
+    ['no data, error, fetching (a retry)', { read: 'error', hasData: false, fetching: true }, 'skeleton'],
+    ['typed, no data, pending, recent loading', { read: 'pending', hasData: false, fetching: true, typed: true, recent: 'loading' }, 'skeleton'],
+    ['data present, error, not fetching', { read: 'error' }, 'rows'],
+    ['data present, background refetch running', { fetching: true }, 'rows'],
+    ['recent failed, data present', { recent: 'failed' }, 'rows'],
+    ['recent failed, no data, error', { recent: 'failed', read: 'error', hasData: false }, 'failed'],
+  ]
+  test.each(table)('%s', (_name, change, expected) => {
+    expect(searchView({ ...base, ...change })).toBe(expected)
   })
 })

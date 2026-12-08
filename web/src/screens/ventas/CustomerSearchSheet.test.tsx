@@ -11,8 +11,9 @@ import { useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Customer } from '../../api/customers'
-import { invalidateResource } from '../../api/keys'
+import { invalidateResource, keys } from '../../api/keys'
 import { HOME, SALE_NEW } from '../../routes'
+import { RECENT_ROWS } from '../../sales/customerSearch'
 import { SheetRouterProvider, SheetStackProvider, useSheet } from '../../components/useSheetStack'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import CustomerSearchSheet from './CustomerSearchSheet'
@@ -37,7 +38,7 @@ const LUIS = customer(3, 'Luis Ramos')
 const ZOE = customer(4, 'Zoe Luna', '+54 9 11 4444-5555')
 const ALL = [ANA, LUCIA, LUIS, ZOE]
 
-type Recent = { status: 'loading' | 'ready'; ids: number[] }
+type Recent = { status: 'loading' | 'ready' | 'failed'; ids: number[] }
 
 const calls = { created: [] as string[], withoutCustomer: 0 }
 let requests: string[] = []
@@ -361,4 +362,175 @@ test('the search field is a search input with autocomplete off and a search key 
 
   expect(screen.getByText('Customer id: none')).toBeInTheDocument()
   expect(screen.getByRole('dialog', { name: 'Choose a customer' })).toBeInTheDocument()
+})
+
+/** One customers read the test answers by hand: `fetch` returns a promise the test settles. */
+function holdCustomers(): { settle: (index: number, outcome: Customer[] | 'fail') => Promise<void> } {
+  const pending: { resolve: (response: Response) => void; reject: (error: Error) => void }[] = []
+  requests = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string) => {
+      requests.push(path)
+      return new Promise<Response>((resolve, reject) => pending.push({ resolve, reject }))
+    }),
+  )
+  return {
+    settle: async (index, outcome) => {
+      await waitFor(() => expect(pending.length).toBeGreaterThan(index))
+      await act(async () => {
+        const read = pending[index]
+        if (outcome === 'fail') read?.reject(new TypeError('Failed to fetch'))
+        else read?.resolve(json(outcome))
+      })
+    },
+  }
+}
+
+const SEARCH = { name: 'Search customers' }
+const NO_CUSTOMER = { name: 'Continue without a customer' }
+
+test('skeletons named Loading customers are held while recent is loading, with No customer in place', async () => {
+  stubCustomers(ALL)
+  const { user } = renderParent({ status: 'loading', ids: [3] })
+  await openSearch(user)
+  await waitFor(() => expect(requests).toHaveLength(1))
+
+  const loading = screen.getByRole('progressbar', { name: 'Loading customers' })
+  expect(loading).toHaveAttribute('aria-busy', 'true')
+  expect(loading.children).toHaveLength(RECENT_ROWS)
+  expect(screen.queryByRole('heading', { name: 'Recent customers' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Recent ready' }))
+  expect(await screen.findByRole('button', { name: /^Luis Ramos/ })).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('with a typed query the matches show while recent is still loading', async () => {
+  stubCustomers(ALL)
+  const { user } = renderParent({ status: 'loading', ids: [3] })
+  await openSearch(user)
+
+  await user.type(screen.getByRole('searchbox', SEARCH), 'lu')
+
+  expect(await screen.findByRole('button', { name: /^Lucía Gómez/ })).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('a rejected customers read shows the notice and no no-match line, with Create and No customer in place', async () => {
+  const reads = holdCustomers()
+  const { user } = renderParent({ status: 'ready', ids: [3] })
+  await openSearch(user)
+  expect(screen.getByRole('progressbar', { name: 'Loading customers' })).toBeInTheDocument()
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
+  await user.type(screen.getByRole('searchbox', SEARCH), 'xyz')
+
+  await reads.settle(0, 'fail')
+
+  const notice = await screen.findByRole('alert')
+  expect(notice).toHaveTextContent('Customers did not load.')
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  expect(screen.queryByText(/No customer matches/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Create customer xyz' })).toBeInTheDocument()
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
+})
+
+test('Try again shows the skeletons, keeps the query and focus on the field, and lands on the matches', async () => {
+  const reads = holdCustomers()
+  const { user } = renderParent({ status: 'ready', ids: [] })
+  await openSearch(user)
+  await user.type(screen.getByRole('searchbox', SEARCH), 'lu')
+  await reads.settle(0, 'fail')
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+  expect(screen.getByRole('progressbar', { name: 'Loading customers' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.getByRole('searchbox', SEARCH)).toHaveFocus()
+  expect(screen.getByRole('searchbox', SEARCH)).toHaveValue('lu')
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
+
+  await reads.settle(1, ALL)
+
+  expect(await screen.findByRole('button', { name: /^Lucía Gómez/ })).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(requests).toHaveLength(2)
+})
+
+test('a second failure brings the notice back with focus on the field', async () => {
+  const reads = holdCustomers()
+  const { user } = renderParent({ status: 'ready', ids: [] })
+  await openSearch(user)
+  await reads.settle(0, 'fail')
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  await reads.settle(1, 'fail')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Customers did not load.')
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(screen.getByRole('searchbox', SEARCH)).toHaveFocus()
+})
+
+test('a failed suggestions read shows no recent rows and no notice', async () => {
+  stubCustomers(ALL)
+  const { user } = renderParent({ status: 'failed', ids: [3] })
+  await openSearch(user)
+  await screen.findByRole('button', NO_CUSTOMER)
+  await waitFor(() => expect(requests).toHaveLength(1))
+
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Recent customers' })).not.toBeInTheDocument()
+  expect(rowNames()).toEqual([])
+})
+
+test('a refetch that fails after a first success keeps the rows and shows no notice', async () => {
+  const reads = holdCustomers()
+  const { user, client } = renderParent({ status: 'ready', ids: [3] })
+  await openSearch(user)
+  await reads.settle(0, ALL)
+  await screen.findByRole('button', { name: /^Luis Ramos/ })
+
+  const refetch = client.refetchQueries({ queryKey: keys.saleFormCustomers() })
+  await reads.settle(1, 'fail')
+  await act(async () => {
+    await refetch
+  })
+
+  expect(screen.getByRole('button', { name: /^Luis Ramos/ })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('a reopening with the read held shows the skeletons again, never the old list', async () => {
+  const reads = holdCustomers()
+  const { user } = renderParent({ status: 'ready', ids: [3] })
+  await openSearch(user)
+  await reads.settle(0, ALL)
+  await screen.findByRole('button', { name: /^Luis Ramos/ })
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  await openSearch(user)
+
+  expect(screen.getByRole('progressbar', { name: 'Loading customers' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Luis Ramos/ })).not.toBeInTheDocument()
+})
+
+test('No customer is present while loading, after a failure and once loaded', async () => {
+  const reads = holdCustomers()
+  const { user } = renderParent({ status: 'ready', ids: [3] })
+  await openSearch(user)
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
+
+  await reads.settle(0, 'fail')
+  await screen.findByRole('alert')
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  await reads.settle(1, ALL)
+  await screen.findByRole('button', { name: /^Luis Ramos/ })
+  expect(screen.getByRole('button', NO_CUSTOMER)).toBeInTheDocument()
 })

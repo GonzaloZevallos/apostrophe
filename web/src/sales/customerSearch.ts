@@ -80,3 +80,31 @@ export function highlightRanges(
 ): [number, number] | null {
   return field === 'name' ? matchRange(shown, query) : phoneRange(shown, query)
 }
+
+/** What `searchView` reads: the customers read's status, whether it holds data, whether it is
+ * fetching, the suggestions' status and whether the query holds anything but spaces. */
+export type SearchViewInput = {
+  read: 'pending' | 'error' | 'success'
+  hasData: boolean
+  fetching: boolean
+  recent: 'loading' | 'ready' | 'failed'
+  typed: boolean
+}
+
+/** What the Sheet's rows slot shows. */
+export type SearchView = 'skeleton' | 'failed' | 'rows'
+
+/** The one decision of the slot. The skeletons and the failure notice replace the rows only while the
+ * customers read has no data: a read that holds data keeps its rows whatever its status, so a
+ * background refetch, failed or running, never brings them back. With no data, a failed read that is
+ * not being run again is `failed`, a pending or retried one is `skeleton`. With data and an empty
+ * query, the skeletons also wait for the suggestions; a typed query ignores them, and a failed
+ * suggestions read counts as ready with no ids. */
+export function searchView({ read, hasData, fetching, recent, typed }: SearchViewInput): SearchView {
+  if (!hasData) {
+    if (read === 'error' && !fetching) return 'failed'
+    return 'skeleton'
+  }
+  if (!typed && recent === 'loading') return 'skeleton'
+  return 'rows'
+}

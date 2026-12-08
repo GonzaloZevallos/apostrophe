@@ -93,8 +93,8 @@ const NEW_SALE_TEXT = {
   addProductToCollect: 'Add a product to collect',
 }
 
-/** New sale's customer search Sheet (`CustomerSearchSheet.tsx`). `query` is what the seller typed. The loading and
- * failure texts arrive with #1013. */
+/** New sale's customer search Sheet (`CustomerSearchSheet.tsx`). `query` is what the seller typed. `loading` names
+ * the skeleton rows (it is not drawn); `failed` and `retry` are the notice of a customers read that failed. */
 const CUSTOMER_SEARCH_TEXT = {
   title: 'Customer',
   sheetName: 'Choose a customer',
@@ -107,6 +107,9 @@ const CUSTOMER_SEARCH_TEXT = {
   none: 'No customer',
   noneName: 'Continue without a customer',
   noMatch: (query: string) => `No customer matches «${query}».`,
+  loading: 'Loading customers',
+  failed: 'Customers did not load.',
+  retry: 'Try again',
 }
 
 /** The computer register's Product results table (`ProductResultsTable.tsx`). The Add header
@@ -159,6 +162,9 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.create(SAMPLES.name) },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.createName(SAMPLES.name) },
   { kind: 'emptyLine', text: CUSTOMER_SEARCH_TEXT.noMatch(SAMPLES.name) },
+  { kind: 'help', text: CUSTOMER_SEARCH_TEXT.loading },
+  { kind: 'notice', text: CUSTOMER_SEARCH_TEXT.failed },
+  { kind: 'help', text: CUSTOMER_SEARCH_TEXT.retry },
 
   { kind: 'help', text: LINE_DETAIL_TEXT.lineDetailDone },
   { kind: 'help', text: LINE_DETAIL_TEXT.removeLineButton },
