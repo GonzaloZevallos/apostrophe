@@ -4,8 +4,8 @@
  * later) reads that result. Not mounted by any route until the flip part of GH-496.
  *
  * Shipping reaches only the totals (`priceSale` prices each line without it), so `sale.lines` is the
- * same for any shipping text. `complete` is the sale only when it can be saved as typed: shipping
- * parsed and every line priced.
+ * same for any shipping text. `complete` is the sale only when it can be saved as typed: shipping blank
+ * (priced as 0) or parsed, and every line priced.
  */
 
 import type { MoneyFormat } from '../format/money'
@@ -13,13 +13,13 @@ import type { Variety } from '../screens/Variedades'
 import type { PricedSale, PricedSaleLine, PricingSettings } from './pricing'
 import { priceSale } from './pricing'
 import { saleLineInputsOf, type DraftLine } from './saleDraft'
-import { parseShipping } from './shipping'
+import { isBlankShipping, parseShipping } from './shipping'
 import type { NewSaleReads } from './useNewSaleReads'
 
 /** Private to this module, and never exported: a type-only brand that only `pricedSaleOf` can put on a sale. */
 declare const complete: unique symbol
 
-/** A priced sale whose shipping parsed and whose every line has a price. */
+/** A priced sale whose shipping was blank or parsed and whose every line has a price. */
 export type CompleteSale = PricedSale & { readonly [complete]: true }
 
 export type NewSalePricing =
@@ -54,14 +54,18 @@ export function newSaleReady(
   )
 }
 
-/** Not ready gives `notReady` and no `priceSale` call; otherwise exactly one, with a blank or unreadable
- * shipping charged as 0 (`complete` is then `null`: the save refuses what the parser cannot read). */
+/** Not ready gives `notReady` and no `priceSale` call; otherwise exactly one. A blank shipping charged is
+ * priced as 0 and keeps `complete`; an unreadable one is priced as 0 too, but `complete` is then `null`:
+ * the save refuses what the parser cannot read.
+ *
+ * Flip risk (GH-496): the host starts the form's shipping at '0' (`setShipping('0')`). If that effect is
+ * dropped, a blank on the form also means $0. That is intended and accepted. */
 export function pricedSaleOf(
   input: NewSaleInputs & { lines: readonly DraftLine[]; shipping: string; format: MoneyFormat },
 ): NewSalePricing {
   if (!newSaleReady(input)) return { kind: 'notReady' }
   const { products, settings, customerTypeId, lines, shipping, format } = input
-  const shippingCharged = parseShipping(shipping, format)
+  const shippingCharged = isBlankShipping(shipping) ? 0 : parseShipping(shipping, format)
   const sale = priceSale({
     lines: saleLineInputsOf(lines),
     customerTypeId,

@@ -1,7 +1,7 @@
 /** `parseShipping` at its own seam: zero is valid, blank and garbage are not. */
 
 import { expect, test } from 'vitest'
-import { parseShipping } from './shipping'
+import { isBlankShipping, parseShipping } from './shipping'
 
 const TABLE: { name: string; input: string; decimals: number; expected: number | null }[] = [
   { name: 'blank, whole', input: '', decimals: 0, expected: null },
@@ -20,4 +20,13 @@ const TABLE: { name: string; input: string; decimals: number; expected: number |
 
 test.each(TABLE)('$name', ({ input, decimals, expected }) => {
   expect(parseShipping(input, { symbol: '$', decimals })).toBe(expected)
+})
+
+test.each([
+  { text: '', blank: true },
+  { text: '  ', blank: true },
+  { text: '\t', blank: true },
+  { text: '0', blank: false },
+])('isBlankShipping of $text is $blank', ({ text, blank }) => {
+  expect(isBlankShipping(text)).toBe(blank)
 })
