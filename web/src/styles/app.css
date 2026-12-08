@@ -3214,8 +3214,8 @@ a.ajustes-tema__opcion {
   gap: 2px;
 }
 
-.customer-search__skeleton-phone {
-  width: 90px;
+.customer-search__skeleton-row .customer-search__skeleton-phone {
+  width: 30%;
 }
 
 .customer-search__failed {
