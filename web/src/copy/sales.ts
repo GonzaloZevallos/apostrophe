@@ -6,7 +6,7 @@
 
 import { baselineArgs, counted, FIXTURE } from './baselineArgs.ts'
 import type * as Self from './sales.ts'
-import { SAMPLES, type LimitedCopy } from './limits.ts'
+import { SAMPLES, type KeyedCopy, type LimitedCopy } from './limits.ts'
 import { COMMON_TEXT } from './common.ts'
 import { CUSTOMERS_TEXT } from './customers.ts'
 import { ONBOARDING_TEXT } from './onboarding.ts'
@@ -14,6 +14,8 @@ import { STOCK_TEXT } from './stock.ts'
 import { VARIETIES_TEXT } from './varieties.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
+/** The keyed sentences of the sale detail's payment block live in `locales/en/sales.json` (`detail.payment.*`). */
+export const NAMESPACE = 'sales'
 
 export const GRAMS_HELP = 'Comma, up to two decimals'
 export const OWING_HINT = 'To leave it owing, pick a customer'
@@ -131,7 +133,7 @@ export const SALE_PRODUCT_TABLE_TEXT = {
   statusLow: STOCK_TEXT.statusLow,
 } as const
 
-export const LIMITED_COPY: readonly LimitedCopy[] = [
+export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: OWING_HINT },
   { kind: 'help', text: NO_PRICE_HINT },
   { kind: 'help', text: GRAMS_HELP },
@@ -170,10 +172,18 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
   { kind: 'help', text: LINE_DETAIL_TEXT.removeLineButton },
   { kind: 'help', text: LINE_DETAIL_TEXT.lineQuantityLabel },
   { kind: 'help', text: LINE_DETAIL_TEXT.lineQuantityInvalid },
+
+  { kind: 'help', key: 'sales:detail.payment.unpaid' },
+  { kind: 'help', key: 'sales:detail.payment.partPaid' },
+  { kind: 'help', key: 'sales:detail.payment.partPaidMethod' },
+  { kind: 'help', key: 'sales:detail.payment.paidMethod' },
+  { kind: 'help', key: 'sales:detail.payment.paid' },
+  { kind: 'help', key: 'sales:detail.payment.unknown' },
+  { kind: 'help', key: 'sales:detail.customer.none' },
 ]
 
-/** Nothing here is over 80 characters. */
-export const LONG_REFUSALS: readonly string[] = []
+/** The sales card's accessible name holds a customer, the items, the payment and the total: over 80 by design (it is read, never drawn). */
+export const LONG_REFUSALS: readonly string[] = ['sales:card.name']
 
 
 const { money: M, attachedZero: AZ, date: D, grams: G } = FIXTURE

@@ -23,6 +23,7 @@ export const PLACEHOLDERS: Record<string, keyof typeof SAMPLES> = {
   method: 'name',
   name: 'name',
   negativeAmount: 'negativeAmount',
+  paid: 'amount',
   parent: 'name',
   payment: 'payment',
   quantity: 'quantity',
