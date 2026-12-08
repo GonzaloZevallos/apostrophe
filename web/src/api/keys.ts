@@ -123,7 +123,12 @@ export const keys = {
   // sets its data directly.
   pricingSettings: () => [PREFIX.pricingSettings] as const,
   customerAccount: (id: string) => [PREFIX.payments, 'account', id] as const,
-  debtors: () => [PREFIX.payments, 'debtors'] as const,
+  // Bare, the prefix every debtors read sits under; with options, the read itself. The flag is an
+  // extra element after 'debtors', so the `payments` prefix `invalidateResource` uses reaches both.
+  debtors: (opts?: { withLines: boolean }) =>
+    opts === undefined
+      ? ([PREFIX.payments, 'debtors'] as const)
+      : ([PREFIX.payments, 'debtors', { withLines: opts.withLines }] as const),
   // "Registrar cobro"'s own preview (plan, "keys.ts"): a dry-run of the settlement,
   // never cached across calls (`gcTime: 0` at the call site) and outside the
   // `Resource`/`PREFIX` invalidation system, the same way `saleFormVarieties` is —

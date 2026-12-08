@@ -6,7 +6,7 @@
   "buckets": { "this_week": 12000, "days_8_30": 15000, "over_30": 10000 },
   "debtors": [
     {
-      "customer": { "id": 1, "name": "Ana Pérez" },
+      "customer": { "id": 1, "name": "Ana Pérez", "phone": "+59899123456" },
       "balance": 15000,
       "owing_since": "2026-09-14",
       "standing": "owes",

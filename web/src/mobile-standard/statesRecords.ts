@@ -57,7 +57,7 @@ import type { WalkState } from './states.ts'
 const ENTRY_ROUTE = pathTo(STOCK_ENTRY, { id: 1 })
 
 interface OwingRow {
-  customer: { id: number; name: string }
+  customer: { id: number; name: string; phone: null }
   balance: number
   owing_since: string
   standing: 'owes'
@@ -70,7 +70,7 @@ interface OwingRow {
 /** One debtor row of a stubbed `/payments/debtors` answer, owing `balance` in `bucket`. */
 function owingRow(id: number, name: string, balance: number, bucket: string): OwingRow {
   return {
-    customer: { id, name },
+    customer: { id, name, phone: null },
     balance,
     owing_since: '2026-09-14',
     standing: 'owes',

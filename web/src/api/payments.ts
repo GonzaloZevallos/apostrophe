@@ -98,11 +98,17 @@ export interface StillOwingLine {
   remaining: number
 }
 
+/** The age bucket the API puts a debtor in. */
+export type DebtorBucket = 'this_week' | 'days_8_30' | 'over_30'
+
 export interface Debtor {
-  customer: { id: number; name: string }
+  customer: { id: number; name: string; phone: string | null }
   balance: number
   owing_since: string | null
   standing: Standing
+  age_days: number
+  bucket: DebtorBucket
+  customer_type_id: number | null
   still_owing: StillOwingLine[] | null
 }
 
@@ -137,12 +143,13 @@ export function deletePayment(id: string): Promise<void> {
   return del<void>(`/payments/${encodeURIComponent(id)}`)
 }
 
-export function getDebtors(): Promise<Debtors> {
-  return get<Debtors>('/payments/debtors')
+/** `GET /payments/debtors`; `withLines` adds `?with_lines=true`, so each debtor carries `still_owing`. */
+export function getDebtors(opts?: { withLines?: boolean }): Promise<Debtors> {
+  return get<Debtors>(opts?.withLines === true ? '/payments/debtors?with_lines=true' : '/payments/debtors')
 }
 
 /** The debtors read as a query: "Te deben" and the list that returns to its place share one cache entry. */
 export const debtorsQuery = queryOptions({
-  queryKey: keys.debtors(),
-  queryFn: () => getDebtors(),
+  queryKey: keys.debtors({ withLines: true }),
+  queryFn: () => getDebtors({ withLines: true }),
 })

@@ -11,6 +11,7 @@ import { SheetRouterProvider } from '../../components/useSheetStack'
 import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import { debtorsOf } from '../../test/debtors'
+import { requestKey } from '../../test/debtorsRead'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: 'US$', decimals: 2 } }
 const OWING = { id: 1, name: 'Ana Pérez', phone: '+5491122334455', phone_display: '+54 9 11 2233-4455', vip: false, balance: 11000, owing_since: '2026-09-14', standing: 'owes' }
@@ -23,7 +24,7 @@ const ACCOUNT = {
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
-  debtors: [{ customer: { id: 1, name: 'Ana Pérez' }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', still_owing: null }],
+  debtors: [{ customer: { id: 1, name: 'Ana Pérez', phone: null }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null }],
 })
 const RECORDED = {
   payment: { id: 5, paid_on: '2026-10-03', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
@@ -58,7 +59,7 @@ function renderApp(entries: { pathname: string; state?: unknown }[], viewport: V
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      const answer = table[`${init?.method ?? 'GET'} ${url}`]
+      const answer = table[requestKey(init?.method, url)]
       return answer === undefined ? Promise.resolve(jsonResponse(404, {})) : Promise.resolve(answer())
     }),
   )

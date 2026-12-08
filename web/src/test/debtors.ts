@@ -6,7 +6,7 @@
  */
 
 import debtorsFixture from '../api/fixtures/debtors.json'
-import type { Debtor, Debtors, Standing } from '../api/payments'
+import type { Debtor, DebtorBucket, Debtors, Standing } from '../api/payments'
 
 const STANDING_VALUES: Record<Standing, true> = { owes: true, credit: true, settled: true }
 
@@ -17,10 +17,19 @@ function narrowStanding(value: string): Standing {
   throw new Error(`The debtors fixture holds an unknown standing: ${value}`)
 }
 
+const BUCKETS: DebtorBucket[] = ['this_week', 'days_8_30', 'over_30']
+
+function narrowBucket(value: string): DebtorBucket {
+  const found = BUCKETS.find((bucket) => bucket === value)
+  if (found === undefined) throw new Error(`The debtors fixture holds an unknown bucket: ${value}`)
+  return found
+}
+
 function fixtureDebtors(): Debtors {
   const rows: Debtor[] = debtorsFixture.debtors.map((row) => ({
     ...row,
     standing: narrowStanding(row.standing),
+    bucket: narrowBucket(row.bucket),
   }))
   return { ...debtorsFixture, debtors: rows }
 }

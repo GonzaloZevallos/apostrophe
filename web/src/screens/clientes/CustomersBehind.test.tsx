@@ -14,6 +14,7 @@ import { baselineText } from '../../i18n/testing'
 import { debtorsOf } from '../../test/debtors'
 import CustomersBehind from './CustomersBehind'
 import { CustomerSearchContext } from './CustomerSearch'
+import { isDebtorsRead } from '../../test/debtorsRead'
 
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
 const LU = { id: 2, name: 'Lu', phone: '+5491100000002', phone_display: '+54 9 11 0000-0002', vip: false, balance: 0, owing_since: null, standing: 'settled' }
@@ -25,7 +26,7 @@ function jsonResponse(status: number, body: unknown): Response {
 function stub(debtors: () => Response) {
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
-    return Promise.resolve(url === '/payments/debtors' ? debtors() : jsonResponse(200, [LU]))
+    return Promise.resolve(isDebtorsRead(url) ? debtors() : jsonResponse(200, [LU]))
   })
 }
 
@@ -96,7 +97,7 @@ test('while the debtors read is pending it draws no card and no skeleton', async
   stub(() => new Promise<Response>(() => {}) as never)
   renderBehind()
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/payments/debtors', expect.anything()))
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => isDebtorsRead(String(input)))).toBe(true))
   await act(async () => {})
   expect(screen.queryByRole('region', { name: 'Summary of what customers owe' })).not.toBeInTheDocument()
   expect(document.querySelector('[aria-hidden="true"] ul')).toBeNull()

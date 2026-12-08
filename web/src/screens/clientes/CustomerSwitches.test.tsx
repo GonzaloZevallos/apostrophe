@@ -21,6 +21,7 @@ import ClientesLayout from './ClientesLayout'
 import ClienteForm from './ClienteForm'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { NO_DEBTORS } from '../../test/debtors'
+import { requestKey } from '../../test/debtorsRead'
 
 const ME: Me = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
@@ -38,7 +39,7 @@ function stub(vip: boolean, extra: Record<string, unknown>): void {
     'fetch',
     vi.fn((path: string) =>
       Promise.resolve(
-        `GET ${path}` in answers ? json(answers[`GET ${path}`]) : new Response('{}', { status: 404 }),
+        requestKey('GET', path) in answers ? json(answers[requestKey('GET', path)]) : new Response('{}', { status: 404 }),
       ),
     ),
   )
