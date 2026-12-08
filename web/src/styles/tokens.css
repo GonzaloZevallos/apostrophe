@@ -66,6 +66,9 @@
   --cifra-l-interlineado: 1.05;
   --cifra-m-tamano: 25px;
   --cifra-m-interlineado: 1.1;
+  /* La cabecera de sección (`.seccion`): el título de una lista */
+  --seccion-tamano: 15px;
+  --seccion-interlineado: 1.3;
   /* La fila del bloque de estado de un Product: su alto mínimo, y el de su barra mientras carga */
   --interlineado-fila: 1.5;
   --tamano-fila: 16px; /* el paso del cuerpo de la escala */

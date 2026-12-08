@@ -39,6 +39,55 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Section header (`SalesSectionHeader`): the title row of a list. */
+.seccion {
+  font-size: var(--seccion-tamano);
+  line-height: var(--seccion-interlineado);
+  font-weight: 600;
+}
+
+.seccion-cuenta {
+  font-weight: 500;
+  color: var(--tinta2);
+}
+
+.seccion-cabecera {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-md);
+  padding: var(--espacio-xl) var(--espacio-xl) var(--espacio-sm);
+  min-height: calc(var(--seccion-tamano) * var(--seccion-interlineado) + var(--espacio-xl) + var(--espacio-sm));
+}
+
+.seccion-cabecera__titulo {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Narrow rows cut the name first, then the count; the total is never cut. */
+.seccion-cabecera__nombre {
+  flex-shrink: 1000;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seccion-cabecera__cuenta {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seccion-cabecera__total {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Visible to a screen reader only — the design's own technique for a label a
  * placeholder already shows visibly (`Clientes.dc.html`'s "Buscar cliente"). */
 .visualmente-oculto {

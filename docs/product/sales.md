@@ -523,6 +523,7 @@ Solo el diseño del teléfono; `NuevaVentaCompu` mantiene el suyo, salvo el desp
   - Month es el mes calendario actual.
   - Dates abre en el primer y el último día del mes actual. El inicio no puede quedar después del fin.
 - **El total y la cantidad del período**:
+  - cómo se muestran (el encabezado de sección de la pestaña) se define en [sales-summary.md](sales-summary.md);
   - el total es la suma de los totales de las ventas mostradas, pagadas o no, envío incluido;
   - la cantidad es de ventas, no de líneas;
   - el total nunca se presenta como **Profit** ni como **Cash**.
