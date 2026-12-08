@@ -12,8 +12,14 @@
  *   part of the sale.
  * - Escape is the parent's: neither this Sheet nor the sheet stack listens for it, so the flip part of
  *   GH-496 wires it to the same close as Close.
- * - Loading and failure states arrive in GH-1013: until then a pending or failed read shows no rows,
- *   no heading and no no-match line, and Create and No customer stay.
+ * - The rows slot is one of three views, decided only by `searchView` in `sales/customerSearch.ts`:
+ *   skeleton rows named "Loading customers" (under `aria-busy`), the "Customers did not load." notice
+ *   with Try again, or the rows. The skeletons and the notice replace the rows only while the customers
+ *   read has no data; a read that holds data keeps showing it whatever its status. The no-match line
+ *   shows only with the rows; Create (once something is typed) and No customer stay in every view.
+ * - `recent.status` is `loading`, `ready` or `failed`: the flip part of GH-496 maps a failed suggestions
+ *   read to `failed`, which shows as no recent customers (no skeletons, no notice). Try again re-runs
+ *   only the customers read, and puts focus on the search field first, so it never falls to the body.
  * - The level comes from `SheetLevel` only: Close is the entry at `level + 1`, and while the entry
  *   over this one is open everything here is `inert`; when it closes, focus returns to the field.
  * - Matching, recent resolution and highlight come only from `sales/customerSearch.ts`.
@@ -23,11 +29,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { type Customer, listCustomers } from '../../api/customers'
 import { keys } from '../../api/keys'
+import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
 import Icono from '../../components/Icono'
 import { SheetLevel, useSheet } from '../../components/useSheetStack'
 import { SALES_TEXT } from '../../copy/sales'
-import { highlightRanges, matchCustomers, RECENT_ROWS, resolveRecent } from '../../sales/customerSearch'
+import { highlightRanges, matchCustomers, RECENT_ROWS, resolveRecent, searchView } from '../../sales/customerSearch'
 
 const TEXT = SALES_TEXT.customerSearch
 
@@ -35,8 +42,8 @@ export interface CustomerSearchSheetProps {
   onChoose: (customer: Customer) => void
   onContinueWithout: () => void
   onCreate: (query: string) => void
-  /** The seller's recent customers' ids, newest first; `loading` shows no Recent block yet. */
-  recent: { status: 'loading' | 'ready'; ids: number[] }
+  /** The seller's recent customers' ids, newest first; `loading` holds the skeletons (empty query), `failed` is `ready` with no ids. */
+  recent: { status: 'loading' | 'ready' | 'failed'; ids: number[] }
 }
 
 /** `text` with the `[start, end)` range in a `<mark>`; the range comes from `customerSearch.ts`. */
@@ -48,6 +55,16 @@ function Highlighted({ text, range }: { text: string; range: [number, number] | 
       <mark className="customer-search__mark">{text.slice(range[0], range[1])}</mark>
       {text.slice(range[1])}
     </>
+  )
+}
+
+/** One placeholder row, sized like a customer row: a name line and a phone line. */
+function SkeletonRow() {
+  return (
+    <div className="customer-search__skeleton-row" aria-hidden="true">
+      <span className="cargando__barra cargando__barra--corta" />
+      <span className="cargando__barra cargando__barra--corta customer-search__skeleton-phone" />
+    </div>
   )
 }
 
@@ -94,13 +111,20 @@ export default function CustomerSearchSheet({ onChoose, onContinueWithout, onCre
   }, [covered])
 
   const typed = query.trim() !== ''
-  const customers = read.isSuccess ? read.data : null
+  const customers = read.data ?? null
+  const view = searchView({
+    read: read.status,
+    hasData: read.data !== undefined,
+    fetching: read.isFetching,
+    recent: recent.status,
+    typed,
+  })
   let rows: Customer[] = []
   if (customers !== null) {
     if (typed) rows = matchCustomers(customers, query)
     else if (recent.status === 'ready') rows = resolveRecent(customers, recent.ids, RECENT_ROWS)
   }
-  const noMatch = typed && customers !== null && rows.length === 0
+  const noMatch = view === 'rows' && typed && customers !== null && rows.length === 0
   const trimmed = query.trim()
 
   return (
@@ -135,10 +159,32 @@ export default function CustomerSearchSheet({ onChoose, onContinueWithout, onCre
             {TEXT.hint}
           </p>
           <div className="customer-search__list">
-            {!typed && rows.length > 0 && <h2 className="customer-search__heading">{TEXT.recentHeading}</h2>}
-            {rows.map((customer) => (
-              <CustomerRow key={customer.id} customer={customer} query={query} onChoose={onChoose} />
-            ))}
+            {view === 'skeleton' && (
+              <div className="customer-search__skeleton" role="progressbar" aria-label={TEXT.loading} aria-busy="true">
+                {Array.from({ length: RECENT_ROWS }, (_, index) => (
+                  <SkeletonRow key={index} />
+                ))}
+              </div>
+            )}
+            {view === 'failed' && (
+              <div className="customer-search__failed">
+                <AvisoAmbar attention role="alert">
+                  {TEXT.failed}
+                </AvisoAmbar>
+                <Boton
+                  variant="link"
+                  onClick={() => {
+                    field.current?.focus({ preventScroll: true })
+                    void read.refetch()
+                  }}
+                >
+                  {TEXT.retry}
+                </Boton>
+              </div>
+            )}
+            {view === 'rows' && !typed && rows.length > 0 && <h2 className="customer-search__heading">{TEXT.recentHeading}</h2>}
+            {view === 'rows' &&
+              rows.map((customer) => <CustomerRow key={customer.id} customer={customer} query={query} onChoose={onChoose} />)}
             {noMatch && <p className="customer-search__no-match">{TEXT.noMatch(trimmed)}</p>}
             {typed && (
               <Boton variant="secondary" icon="personaMas" ariaLabel={TEXT.createName(trimmed)} onClick={() => onCreate(trimmed)}>

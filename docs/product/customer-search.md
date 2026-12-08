@@ -3,6 +3,7 @@
 ## Jobs
 
 - When I am recording a sale for someone who just ordered, I want to pick them from the people I sold to most recently, or find them by typing a few letters of their name or phone, so the sale lands on the right person's account in a couple of taps and one person never becomes two customers.
+- When I open the customer search while recording a sale on my phone and the list isn't there yet, I want to see that it is still loading, or that it failed with a way to try again, so I can choose between waiting, retrying and recording the sale with no customer. I should never take a missing list to mean the customer I'm looking for doesn't exist.
 
 ## Qué es
 
@@ -12,9 +13,9 @@ La Sheet de New sale con la que se elige el Customer de la Sale in progress. Hay
 - buscar tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas;
 - salir creando un Customer nuevo con lo tipeado, o siguiendo sin Customer.
 
-Estado actual (GH-865 parte 2): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, pero ninguna ruta ni entrada de la Navigation lo monta hasta la parte flip de GH-496. Por eso no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar): la parte flip de GH-496 agrega ambos y quita su entrada de `web/scripts/docs/front-exclude.json`.
+Estado actual (GH-865 parte 2 y GH-1013): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla, pero ninguna ruta ni entrada de la Navigation lo monta hasta la parte flip de GH-496. Por eso no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar): la parte flip de GH-496 agrega ambos y quita su entrada de `web/scripts/docs/front-exclude.json`.
 
-Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers). Hasta GH-1013, una lectura de Customers pendiente o fallida no muestra ningún estado extra: ni filas, ni título, ni la línea de sin coincidencias; Create y "No customer" siguen visibles.
+Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
 ## Comportamiento
 
@@ -25,11 +26,12 @@ Título "Customer", con el botón de ícono "Close". Nombre de la Sheet: "Choose
 - Tiene el foco al abrirse. Su nombre accesible es "Search customers".
 - Es `type=search`, con `autocomplete=off`, `enterkeyhint=search`, sin `inputmode` y con letra de al menos 16 px.
 - La tecla de búsqueda solo cierra el teclado en pantalla: nunca elige a nadie, nunca llama a `onChoose` y nunca envía un formulario.
+- Está en su lugar en todos los estados: cargando, fallida y cargada.
 
 ### Búsqueda vacía
 - Muestra el título "Recent customers" y hasta `RECENT_ROWS` (3) filas, tomadas de las New sale suggestions.
 - Los ids que no corresponden a ningún Customer se descartan antes de aplicar el límite.
-- Si no se resuelve ninguno, o las sugerencias todavía cargan o fallaron, no se muestra ni título ni filas.
+- El título aparece solo cuando hay filas recientes reales: nunca sobre las filas esqueleto ni cuando no se resuelve ninguno o las sugerencias fallaron.
 
 ### Búsqueda tipeada
 - Las coincidencias no llevan título.
@@ -47,38 +49,54 @@ Título "Customer", con el botón de ícono "Close". Nombre de la Sheet: "Choose
 ### Orden de la lista
 En todos los estados, la lista desplazable va en este orden:
 
-1. Las coincidencias, o los Recent customers.
-2. "Create «query»" (nombre accesible "Create customer «query»", con lo tipeado).
+1. Las coincidencias o los Recent customers; mientras carga, las filas esqueleto; si falló la lectura de Customers, el aviso de falla.
+2. "No customer matches «query».", solo con las filas a la vista (ver Estados).
+3. "Create «query»" (nombre accesible "Create customer «query»", con lo tipeado).
    - Aparece solo cuando lo tipeado no está en blanco, aunque coincida exactamente con el nombre de un Customer existente.
    - Lanza `onCreate(query)` con lo tipeado sin espacios en los extremos y nunca cierra la Sheet.
    - Corta una búsqueda larga con puntos suspensivos.
-3. "No customer" (nombre accesible "Continue without a customer"), que lanza `onContinueWithout()`. Que una Sale without a customer no quede debiendo lo hace cumplir el formulario de la Sale, no esta Sheet.
+   - Sigue visible y funciona igual mientras la lectura de Customers está fallida, sin ningún aviso extra: el aviso de falla de arriba ya dice que falta la lista.
+4. "No customer" (nombre accesible "Continue without a customer"), que lanza `onContinueWithout()`. Está en todos los estados: cargando, fallida y cargada. Que una Sale without a customer no quede debiendo lo hace cumplir el formulario de la Sale, no esta Sheet: tener siempre la salida no habilita vender a cuenta sin Customer.
+
+Create y "No customer" quedan fuera del lugar que reemplazan las filas esqueleto o el aviso, así que nunca desaparecen; sí pueden correrse en vertical cuando ese lugar cambia de alto (menos Recientes, un reciente sin teléfono, o la cantidad de coincidencias).
 
 ### Estados
-- **Cargando** (lo entrega GH-1013): `RECENT_ROWS` filas esqueleto bajo `aria-busy` (nombre "Loading customers"), hasta que estén listas la lectura de Customers y las sugerencias, una vez por apertura.
-- **Sin coincidencias:** "No customer matches «query».", sin ícono, solo después de una lectura exitosa.
-- **Falla la lectura de Customers** (lo entrega GH-1013): el aviso "Customers did not load." con el Attention icon y "Try again". Reemplaza solo las filas.
-- **Falla la lectura de sugerencias:** simplemente no hay filas recientes.
+Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decide qué muestra el lugar de las filas: `skeleton`, `failed` o `rows`. Las filas esqueleto y el aviso reemplazan a las filas solo mientras la lectura de Customers no tiene datos; una lectura que ya tiene datos los sigue mostrando, sea cual sea su estado.
+
+- **Cargando** (GH-1013): `RECENT_ROWS` filas esqueleto grises, del tamaño de una fila de Customer (dos barras `cargando__barra--corta`: nombre y teléfono), dentro de un elemento `role="progressbar"` con `aria-busy` y nombre accesible "Loading customers", con el patrón de fila esqueleto que ya existe y sin título.
+  - Con la búsqueda vacía, siguen hasta que estén listas la lectura de Customers y las sugerencias.
+  - Con una búsqueda tipeada, siguen solo hasta que esté lista la lectura de Customers: las coincidencias se muestran aunque las sugerencias todavía carguen.
+  - Aparecen solo en la primera carga de cada apertura y en un reintento que pidió quien vende; una relectura de fondo, en curso o fallida, sobre datos ya cargados nunca las vuelve a mostrar ni muestra el aviso. Una nueva apertura muestra de nuevo las filas esqueleto, nunca la lista vieja.
+- **Sin coincidencias:** "No customer matches «query».", sin ícono, solo después de una lectura exitosa; nunca mientras carga ni con la lectura fallida.
+- **Falla la lectura de Customers** (GH-1013): el aviso ámbar que ya existe (`AvisoAmbar` con el Attention icon y `role="alert"`), con la oración "Customers did not load.", y debajo "Try again", solo texto (`Boton` de variante link). Reemplaza solo las filas. No es un Tappable notice: lo único que se toca es "Try again". Se muestra ante cualquier falla de esa lectura, la de red incluida, y no es el Offline notice, que no lo reemplaza: sin conexión, el banner global de "You're offline" sigue apareciendo igual y los dos nunca dicen lo mismo (excepción con nombre en offline-notice.md, decisión del dueño del 2026-12-08). Por la misma decisión, "Try again" conserva su rótulo también tras un fallo de red, en lugar de "You're offline · Try again".
+- **Try again** (GH-1013): primero pone el foco en el campo de búsqueda, así nunca cae al cuerpo de la página, y después vuelve a correr solo la lectura de Customers. Mientras corre, las filas esqueleto reemplazan al aviso y lo tipeado se conserva, así que un éxito cae directo en las coincidencias; una segunda falla vuelve a mostrar el mismo aviso.
+- **Falla la lectura de sugerencias:** el padre pasa `recent` con estado `failed` (lo conecta la parte flip de GH-496), que cuenta como listo y sin ids: no hay filas recientes ni aviso ni reintento; con la búsqueda vacía se ve como si no hubiera Customers recientes.
 - **Hay una Sheet abierta encima** (por ejemplo, el formulario de Create): todo el contenido queda `inert` y lo tipeado se conserva; al cerrarse, el foco vuelve al campo de búsqueda.
 
 ### Vida de la Sheet
 - El padre la monta solo mientras existe su entrada del historial.
+- Lo que recibe de las sugerencias es `recent`: `{ status: 'loading' | 'ready' | 'failed', ids }`, con los ids de los más recientes primero.
 - Lo tipeado sobrevive a Create y vuelve vacío en la próxima apertura.
 - Un Customer guardado desde Create aparece recién en la próxima apertura, así que el padre lo elige y cierra la Sheet.
 - Cerrar, volver, Create y No customer nunca pierden las líneas de la Sale in progress.
 - Escape es del padre: ni esta Sheet ni la pila de Sheets lo escuchan, así que la parte flip de GH-496 lo conecta al mismo cierre que Close.
-- Cada apertura vuelve a leer los Customers (`keys.saleFormCustomers()`, `gcTime` 0, `staleTime` Infinity, `refetchOnMount` true). No se vuelven a leer al recuperar el foco, al reconectar ni cuando se invalida 'customers'.
+- Cada apertura vuelve a leer los Customers (`keys.saleFormCustomers()`, `gcTime` 0, `staleTime` Infinity, `refetchOnMount` true). No se vuelven a leer al recuperar el foco, al reconectar ni cuando se invalida 'customers'; solo "Try again" los vuelve a pedir dentro de una apertura.
 
 ### Reglas de construcción
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
-- La coincidencia, la resolución de recientes y los rangos resaltados viven solo en `web/src/sales/customerSearch.ts`.
-- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, sin palabras de unidad ni de tipo de producto.
+- La coincidencia, la resolución de recientes, los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
+- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto; entre ellos "Loading customers", "Customers did not load." y "Try again".
 - Solo tokens: ningún texto literal ni valor hex en el componente.
+- Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.
 
 ### Fuera de esta parte
 - Cómo vuelve a la Sale un Customer guardado desde Create.
 - La nota de recálculo de precios, levantada como desvío.
 - Cualquier ruta o entrada de la Navigation.
+- Un aviso sobre Create mientras la lectura de Customers está fallida.
+
+### Estados aprobados sin dibujo
+No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo texto debajo; el campo de búsqueda, Create y "No customer" siguen en su lugar. Mientras la Sheet no esté montada, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea. Cuando la parte flip de GH-496 la monte, falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso.
 
 ### Pendiente de decidir con el dibujo
 UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet no está montada. Quedan como desvíos que decide el dueño:
@@ -92,5 +110,7 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **Elegir un reciente:** un Customer reciente se elige con un toque en su fila, sin tipear. Lo verifica el test "choosing sets the draft customer".
 - **Buscar:** unas letras del nombre, con o sin acentos, o unos dígitos del teléfono encuentran al Customer, resaltado. Lo verifica el test de coincidencia sin acentos.
 - **No perder líneas:** cerrar, volver, Create y No customer nunca pierden líneas de la Sale in progress. Lo verifican los tests de Close/back y de Create.
-- **Lectura fallida:** muestra el motivo y "Try again". Lo verificará el test de falla de GH-1013.
+- **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan, y con una búsqueda tipeada las coincidencias se muestran aunque las sugerencias sigan cargando; una nueva apertura vuelve a mostrarlas y nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
+- **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
+- **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
 - **Duplicados y tiempo:** cuando la Sheet esté montada, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada desde el teléfono en menos de un minuto.

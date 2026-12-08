@@ -3198,6 +3198,33 @@ a.ajustes-tema__opcion {
   text-underline-offset: 3px;
 }
 
+/* Loading and failure of the rows slot: a placeholder row is as tall as a customer row (touch height,
+ * the same padding and the 2px gap between its two lines). */
+.customer-search__skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.customer-search__skeleton-row {
+  min-height: var(--alto-tocable);
+  padding: var(--espacio-sm) 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.customer-search__skeleton-row .customer-search__skeleton-phone {
+  width: 30%;
+}
+
+.customer-search__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-sm);
+}
+
 .customer-search__no-match {
   margin: 0;
   padding: var(--espacio-sm) 0;
