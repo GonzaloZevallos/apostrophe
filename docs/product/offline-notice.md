@@ -7,7 +7,7 @@
 
 ## Qué es
 
-El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red. Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
+El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con una sola excepción con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
 
 - **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
 - **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale y Settings → Business → Withdrawal reasons al eliminar un motivo.
@@ -18,6 +18,10 @@ En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechaz
 
 ![Offline notice en el teléfono](../assets/screens/EstadosSinConexion.webp)
 
+## Excepciones
+
+- **Customer search (GH-1013, decisión del dueño del 2026-12-08):** cuando falla la lectura de Customers de la Sheet "Choose a customer" de New sale, la Sheet muestra en lugar de las filas su propio aviso, "Customers did not load." con el Attention icon y "Try again" (customer-search.md). Lo muestra ante cualquier falla de esa lectura, la de red incluida, y no es un Offline notice: no dice "You're offline" ni la línea de detalle. El banner global sigue apareciendo igual cuando la app pierde la red, así que sin conexión pueden verse los dos, y nunca dicen lo mismo.
+
 ## Qué dice
 
 - **Título**: "You're offline" (`common:offline`).
@@ -27,7 +31,7 @@ En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechaz
 
 La frase vieja "Offline: check your internet and try again." ya no aparece en ningún lado.
 
-El aviso de Undo cuando no hay red (`common:undoSaleOffline`) es otro mensaje y no es el Offline notice.
+El aviso de Undo cuando no hay red (`common:undoSaleOffline`) es otro mensaje y no es el Offline notice, igual que el aviso de falla de la Customer search (arriba, "Excepciones").
 
 ## Botones de reintento sin red
 
@@ -35,6 +39,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 
 - Hoy es el botón del campo Product del formulario de Stock entry cuando no se pudo leer la lista de Archived products por falta de red; tocarlo la vuelve a leer. Ante otro error, el mismo botón sigue diciendo el reintento genérico.
 - Cualquier otro lugar que use el texto sin red como rótulo de una acción sigue la misma regla; un lugar que solo muestra el estado usa el título.
+- Excepción: el "Try again" del aviso de falla de la Customer search conserva su propio rótulo ante cualquier falla, la de red incluida, porque no usa el texto sin red y la oración de su aviso ya dice qué falló (decisión del dueño del 2026-12-08, GH-1013).
 
 ## Cómo se ve
 
@@ -50,12 +55,13 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - No reintenta solo. El dibujo agrega que la app reintenta sola; esa mitad se deja afuera porque la app no reintenta sola, y prometerlo sería falso (decisión del dueño en GH-1073, Dibujo 1). Si algún día la app reintenta sola, devolver esa mitad es un trabajo aparte.
 - El aviso no tiene acción de reintentar ni botón; los botones de reintento que ya existían conservan su acción con su propio rótulo (arriba).
 - No cambia la única excepción que ya existe: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
+- No reemplaza el aviso de falla de la Customer search, que es de esa Sheet (arriba, "Excepciones").
 - No depende del service worker ni del origen (accounts.md, Sin red).
 
 ## Métricas (parte 1)
 
 - **Mismas dos líneas en todos lados**: en el banner global y en el aviso en línea se leen "You're offline" y "apostrophe needs a connection.", con 0 apariciones de la frase vieja en `web/` y `scripts/design/`.
-- **Reintento con nombre**: todo botón de reintento sin red se lee "You're offline · Try again"; ninguno se rotula solo con el título.
+- **Reintento con nombre**: todo botón de reintento sin red se lee "You're offline · Try again"; ninguno se rotula solo con el título. La excepción con nombre es el "Try again" de la Customer search.
 - **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
 - **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
 

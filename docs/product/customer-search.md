@@ -58,12 +58,12 @@ En todos los estados, la lista desplazable va en este orden:
 3. "No customer" (nombre accesible "Continue without a customer"), que lanza `onContinueWithout()`. Está en todos los estados: cargando, fallida y cargada. Que una Sale without a customer no quede debiendo lo hace cumplir el formulario de la Sale, no esta Sheet: tener siempre la salida no habilita vender a cuenta sin Customer.
 
 ### Estados
-- **Cargando** (GH-1013): `RECENT_ROWS` filas esqueleto bajo `aria-busy`, con nombre accesible "Loading customers", con el patrón de fila esqueleto que ya existe y sin título.
+- **Cargando** (GH-1013): `RECENT_ROWS` filas esqueleto grises, del tamaño de una fila de Customer, bajo `aria-busy`, con nombre accesible "Loading customers", con el patrón de fila esqueleto que ya existe y sin título.
   - Con la búsqueda vacía, siguen hasta que estén listas la lectura de Customers y las sugerencias.
   - Con una búsqueda tipeada, siguen solo hasta que esté lista la lectura de Customers: las coincidencias se muestran aunque las sugerencias todavía carguen.
   - Aparecen solo en la primera carga de cada apertura y en un reintento que pidió quien vende; una relectura de fondo nunca las vuelve a mostrar.
 - **Sin coincidencias:** "No customer matches «query».", sin ícono, solo después de una lectura exitosa; nunca mientras carga ni con la lectura fallida.
-- **Falla la lectura de Customers** (GH-1013): el aviso "Customers did not load." con el Attention icon del componente de aviso que ya existe y la acción "Try again". Reemplaza solo las filas. No es un Tappable notice: lo único que se toca es "Try again".
+- **Falla la lectura de Customers** (GH-1013): el aviso ámbar que ya existe, con el Attention icon y la oración "Customers did not load.", y debajo "Try again", solo texto. Reemplaza solo las filas. No es un Tappable notice: lo único que se toca es "Try again". Se muestra ante cualquier falla de esa lectura, la de red incluida, y no es el Offline notice, que no lo reemplaza: sin conexión, el banner global de "You're offline" sigue apareciendo igual y los dos nunca dicen lo mismo (excepción con nombre en offline-notice.md, decisión del dueño del 2026-12-08). Por la misma decisión, "Try again" conserva su rótulo también tras un fallo de red, en lugar de "You're offline · Try again".
 - **Try again** (GH-1013): vuelve a correr solo la lectura de Customers. Mientras corre, las filas esqueleto reemplazan al aviso y lo tipeado se conserva, así que un éxito cae directo en las coincidencias; una segunda falla vuelve a mostrar el mismo aviso.
 - **Falla la lectura de sugerencias:** no hay filas recientes ni aviso; con la búsqueda vacía se ve como si no hubiera Customers recientes.
 - **Hay una Sheet abierta encima** (por ejemplo, el formulario de Create): todo el contenido queda `inert` y lo tipeado se conserva; al cerrarse, el foco vuelve al campo de búsqueda.
@@ -89,13 +89,15 @@ En todos los estados, la lista desplazable va en este orden:
 - Cualquier ruta o entrada de la Navigation.
 - Un aviso sobre Create mientras la lectura de Customers está fallida.
 
+### Estados aprobados sin dibujo
+No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo texto debajo; el campo de búsqueda, Create y "No customer" siguen en su lugar. Mientras la Sheet no esté montada, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea.
+
 ### Pendiente de decidir con el dibujo
 UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet no está montada. Quedan como desvíos que decide el dueño:
 
 - qué muestra una fila: el dibujo lleva una etiqueta de tipo y un ícono de reloj que acá no están, y sus filas miden unos 60 px;
 - la primera coincidencia que el dibujo muestra ya marcada como elegida, que acá no se marca (ninguna fila lleva `aria-selected`);
-- que Create aparezca con una coincidencia exacta de nombre, caso que el dibujo no muestra;
-- los estados de carga y de falla (GH-1013): no se confirmó un dibujo aprobado para ellos. Si la Design capture del teléfono encuentra uno que difiere de lo construido de una forma que haría que quien vende lea o haga algo distinto, lo decide el dueño. Mientras la Sheet no esté montada, un estado que la captura no puede tomar se informa como "not compared" y no bloquea.
+- que Create aparezca con una coincidencia exacta de nombre, caso que el dibujo no muestra.
 
 ## Métricas
 
