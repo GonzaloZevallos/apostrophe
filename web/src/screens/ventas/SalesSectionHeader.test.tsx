@@ -27,13 +27,14 @@ function renderHeader(figures: SalesSums | null, loading = false, decimals = 0) 
 const group = () => screen.getByRole('group', { name: 'Sales summary' })
 
 /**
- * The level-2 heading whose name is `Week · <phrase>`. The accessible-name library trims the count's
- * leading no-break space (it reads "Week· 3 sales"), so the name is matched without whitespace and
- * the real characters are asserted on the heading's text.
+ * The level-2 heading whose full name is `Week · <phrase>`. Two exact assertions say it: the text
+ * carries the real characters (no-break space, middle dot, space), and the accessible name is the
+ * whole phrase as the name library computes it. That library trims each child's text
+ * (dom-accessibility-api, `accumulatedText.trim()`), so it drops the count's leading no-break
+ * space and reads "Week· 3 sales"; how a browser reads it is for the e2e of the screen to show.
  */
 function headingOf(phrase: string): HTMLElement {
-  const squeeze = (text: string) => text.replace(/\s/g, '')
-  const heading = within(group()).getByRole('heading', { level: 2, name: (name) => squeeze(name) === squeeze(`Week · ${phrase}`) })
+  const heading = within(group()).getByRole('heading', { level: 2, name: `Week· ${phrase}` })
   expect(heading.textContent).toBe(`Week${NBSP}· ${phrase}`)
   return heading
 }
