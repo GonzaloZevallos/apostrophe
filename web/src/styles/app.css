@@ -8804,6 +8804,19 @@ button:has(> .venta-en-curso) {
   align-items: center;
   min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
+  /* The global link's underline is a box-shadow under its box, which the taller box would drop
+   * 20 px below the text; draw the same 1 px line one text line below the box's centre instead. */
+  position: relative;
+  box-shadow: none;
+}
+
+.ajustes-inicio__cancelar .boton--enlace::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 0.5lh);
+  height: 1px;
+  background: var(--acento);
 }
 /* ===== end ajustes-inicio: the search field ===== */
 
