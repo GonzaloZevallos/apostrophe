@@ -107,6 +107,10 @@ describe('the projects of the e2e run', () => {
     expect(projectsRunning(config, 'catalogInsecureOrigin.spec.ts')).toEqual(['insecure-origin'])
   })
 
+  it('runs the charts spike spec in the mobile project only', () => {
+    expect(projectsRunning(config, 'chartsSpike.spec.ts')).toEqual(['mobile'])
+  })
+
   it('rejects a config that keeps a spec out of every project, or in two', () => {
     const none = { projects: [{ name: 'a', testMatch: /^nothing$/ }] }
     const twice = { projects: [{ name: 'a' }, { name: 'b' }] }
