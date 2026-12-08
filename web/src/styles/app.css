@@ -3849,6 +3849,12 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
+.analisis__monto--fila .analisis__monto-vacio {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--tinta);
+}
+
 .analisis__costos {
   display: flex;
   flex-basis: 100%;

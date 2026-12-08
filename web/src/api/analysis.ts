@@ -64,6 +64,9 @@ export interface AnalysisMonth {
   quantity_sold: number
   quantity_gifted: number
   average_margin: MarginFigure
+  average_sale: number | null
+  purchases: number
+  cash: number
   shortfall: RowCost | null
   withdrawals: ReasonCost[]
   products: VarietyRow[]

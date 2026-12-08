@@ -34,7 +34,7 @@ import Loading from '../components/Loading'
 import ExpensesCard from './analisis/ExpensesCard'
 import ErrorGenerico from '../components/ErrorGenerico'
 import SinConexion from '../components/SinConexion'
-import { amountParts } from './analisisCost'
+import { amountParts, averageSaleParts } from './analisisCost'
 import AmountRow from './analisis/AmountRow'
 import { WithdrawalLines } from './analisis/CostLines'
 import { pendingSuffix } from './analisis/pendingSuffix'
@@ -190,6 +190,13 @@ function AnalisisContenido({
             </span>
           )}
         </span>
+        <AmountRow
+          label={ANALYSIS_TEXT.ventaPromedio}
+          value={averageSaleParts(m.average_sale, money, t(EMPTY_STATE_KEYS.analysisNoSales))}
+          variant="row"
+        />
+        <AmountRow label={ANALYSIS_TEXT.compras} value={amountParts(m.purchases, 0, money)} variant="row" />
+        <AmountRow label={COMMON_TEXT.cash} value={amountParts(m.cash, 0, money)} variant="row" />
         <WithdrawalLines
           variant="row"
           shortfall={m.shortfall}

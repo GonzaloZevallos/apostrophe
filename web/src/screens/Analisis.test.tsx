@@ -32,6 +32,11 @@ import Analisis, {
 } from './Analisis'
 import { baselineText } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import type { Analysis } from '../api/analysis'
+import enEmptyStates from '../copy/locales/en/emptyStates.json'
+
+const fixture: Analysis = analysisFixture
+const emptyFixture: Analysis = analysisEmptyFixture
 
 const EMPTY_MONTH_LINE = baselineText('analysis.ts:EMPTY_MONTH_LINE')
 const NO_HISTORY_LINE = baselineText('analysis.ts:NO_HISTORY_LINE')
@@ -854,4 +859,86 @@ describe('while the API is held', () => {
     await screen.findAllByText(/^(Flor A|Flor B|Flor Gift)$/)
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
+})
+
+describe.each(['phone', 'computer'] as const)('the month summary lines at %s width', (viewport) => {
+  const NO_SALES = enEmptyStates.analysisNoSales
+  const AVERAGE = ANALYSIS_TEXT.ventaPromedio
+  const PURCHASES = ANALYSIS_TEXT.compras
+  const CASH = 'Cash'
+
+  /** A month with no sales, its first record still set, a negative cash and purchases. */
+  function noSalesMonth(purchases = 30000): Analysis {
+    return {
+      ...fixture,
+      month: {
+        ...fixture.month,
+        sales: 0,
+        sales_without_shipping: 0,
+        quantity_sold: 0,
+        quantity_gifted: 0,
+        products: [],
+        average_sale: null,
+        purchases,
+        cash: -12500,
+      },
+    }
+  }
+
+  test('Average sale, Purchases and Cash follow the margin line in that order, before the withdrawal lines', async () => {
+    renderAnalisis(async () => jsonResponse(200, fixture), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const summary = strip()
+    const names = within(summary)
+      .getAllByRole('group')
+      .map((group) => group.getAttribute('aria-labelledby'))
+      .map((id) => document.getElementById(id ?? '')?.textContent)
+    expect(names.slice(0, 4)).toEqual([ANALYSIS_TEXT.vendisteEnElMes, AVERAGE, PURCHASES, CASH])
+    expect(names.at(3)).toBe(CASH)
+
+    const margin = within(summary).getByText(/average margin/)
+    const average = rowOf(summary, AVERAGE)
+    const cash = rowOf(summary, CASH)
+    expect(margin.compareDocumentPosition(average) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(rowOf(summary, PURCHASES).compareDocumentPosition(cash) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const withdrawal of fixture.month.withdrawals) {
+      const line = rowOf(summary, withdrawal.name)
+      expect(cash.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(partsOf(average)).toEqual([AVERAGE, '$ 8.382'])
+    expect(partsOf(rowOf(summary, PURCHASES))).toEqual([PURCHASES, '$ 30.000'])
+    expect(partsOf(cash)).toEqual([CASH, '$ 40.000'])
+    expect(screen.queryByText(/what you have left/i)).not.toBeInTheDocument()
+  })
+
+  test('a month with no sales says "No sales" in its own element and never $ 0', async () => {
+    renderAnalisis(async () => jsonResponse(200, noSalesMonth()), viewport)
+    await screen.findByText(EMPTY_MONTH_LINE)
+
+    const summary = strip()
+    const average = rowOf(summary, AVERAGE)
+    expect(average).toHaveTextContent(`${AVERAGE} ${NO_SALES}`)
+    expect(average).not.toHaveTextContent('$')
+    const words = within(average).getByText(NO_SALES)
+    expect(words).not.toHaveClass('analisis__monto-marca')
+    expect(words).not.toHaveClass('cifra-n')
+    expect(partsOf(rowOf(summary, PURCHASES))).toEqual([PURCHASES, '$ 30.000'])
+    expect(partsOf(rowOf(summary, CASH))).toEqual([CASH, '$ -12.500'])
+  })
+
+  test('Purchases of 0 shows "$ 0"', async () => {
+    renderAnalisis(async () => jsonResponse(200, noSalesMonth(0)), viewport)
+    await screen.findByText(EMPTY_MONTH_LINE)
+
+    expect(partsOf(rowOf(strip(), PURCHASES))).toEqual([PURCHASES, '$ 0'])
+  })
+})
+
+test('a business with no records shows no month summary lines and no "What you have left"', async () => {
+  renderAnalisis(async () => jsonResponse(200, emptyFixture))
+  await screen.findByText(NO_HISTORY_LINE)
+
+  expect(screen.queryByRole('group', { name: ANALYSIS_TEXT.ventaPromedio })).not.toBeInTheDocument()
+  expect(screen.queryByText(/what you have left/i)).not.toBeInTheDocument()
 })

@@ -11,22 +11,32 @@ import { ANALYSIS_TEXT } from '../copy/analysis'
 
 /** A figure split for the screen: the amount (absent when all of it is pending, never a
  * "$ 0") and its marker, kept apart so each sits in its own element. The marker keeps its
- * copy exactly, leading space included, so label + ' ' + amount + marker reads as before. */
-export type AmountParts = { amount: string | null; marker: string }
+ * copy exactly, leading space included, so label + ' ' + amount + marker reads as before.
+ * `none` is the words shown in place of a figure the API did not send ("No sales"); it is
+ * never a pending marker and is `null` for every figure that has an amount or a marker. */
+export type AmountParts = { amount: string | null; marker: string; none: string | null }
 
 /** A plain amount with its own "and N g without cost", only when grams are pending. */
 export function amountParts(amount: number, pendingGrams: number, money: MoneyFormatter): AmountParts {
   return {
     amount: money.money(amount),
     marker: pendingGrams > 0 ? ANALYSIS_TEXT.pendingSuffix(formatGrams(pendingGrams)) : '',
+    none: null,
   }
+}
+
+/** The month's Average sale as the API answered it: the figure, or `noSales` when it is `null`
+ * (never a "$ 0"). It only formats; it computes nothing. */
+export function averageSaleParts(value: number | null, money: MoneyFormatter, noSales: string): AmountParts {
+  if (value === null) return { amount: null, marker: '', none: noSales }
+  return { amount: money.money(value), marker: '', none: null }
 }
 
 /** "4 g without cost" alone when everything behind the figure is pending (never "$ 0"),
  * "$ 9.000" + " and 2,5 g without cost" when part of it is, "$ 9.000" when none is. */
 export function rowCostParts(cost: RowCost, money: MoneyFormatter): AmountParts {
   if (cost.all_pending) {
-    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)) }
+    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)), none: null }
   }
   return amountParts(cost.amount, cost.pending_quantity, money)
 }
@@ -35,7 +45,7 @@ export function rowCostParts(cost: RowCost, money: MoneyFormatter): AmountParts 
  * as the grams alone, never "$ 0"; otherwise the amount and its own pending grams. */
 export function reasonCostParts(cost: ReasonCost, money: MoneyFormatter): AmountParts {
   if (cost.amount === null) {
-    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)) }
+    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)), none: null }
   }
   return amountParts(cost.amount, cost.pending_quantity, money)
 }
