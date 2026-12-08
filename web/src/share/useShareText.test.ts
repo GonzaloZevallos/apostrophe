@@ -50,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(window, 'isSecureContext')
   Reflect.deleteProperty(navigator, 'share')
+  Reflect.deleteProperty(navigator, 'clipboard')
   Reflect.deleteProperty(document, 'execCommand')
   vi.restoreAllMocks()
 })
@@ -186,6 +187,21 @@ test('a share while a copy is pending is ignored, and a second copy is ignored t
 
   expect(share).not.toHaveBeenCalled()
   expect(execCommand).toHaveBeenCalledTimes(1)
+})
+
+test('a copy that never settles is released when the page is visible again, and then a tap is accepted', () => {
+  const writeText = vi.fn().mockReturnValue(new Promise(() => undefined))
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const { result } = setup()
+
+  act(() => result.current.copy(TEXT))
+  act(() => result.current.copy(TEXT))
+  expect(writeText).toHaveBeenCalledTimes(1)
+
+  act(pageVisibleAgain)
+  act(() => result.current.copy(TEXT))
+  expect(writeText).toHaveBeenCalledTimes(2)
+
 })
 
 test('a copy supersedes a pending share, and that share answering later changes nothing', async () => {
