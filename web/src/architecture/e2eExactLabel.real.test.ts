@@ -11,11 +11,14 @@ const E2E_DIR = path.join(process.cwd(), 'e2e')
 
 // `e2e/.tmp` is the running suite's own git-ignored scratch (throwaway databases), not source.
 const SCRATCH = '.tmp'
+// `e2e/charts-spike` is the charts spike's page (`.html`, `.tsx`): app-shaped source built by Vite,
+// with no Playwright locators, so the walk over the specs and their helpers leaves it out.
+const HARNESS = 'charts-spike'
 
 function filesUnder(directory: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.isDirectory() && entry.name === SCRATCH) continue
+    if (entry.isDirectory() && (entry.name === SCRATCH || entry.name === HARNESS)) continue
     const full = path.join(directory, entry.name)
     if (entry.isDirectory()) found.push(...filesUnder(full))
     else found.push(full)
