@@ -8790,6 +8790,20 @@ button:has(> .venta-en-curso) {
   flex: none;
   align-items: center;
 }
+
+/* The two controls of the field answer to the phone's touch rules: a tap never waits for a
+ * double-tap and Cancel's box is the 44 px touch target (the field beside it is 44 px tall, so
+ * the row does not move). */
+.ajustes-inicio__borrar .boton--enlace,
+.ajustes-inicio__cancelar .boton--enlace {
+  touch-action: manipulation;
+}
+
+.ajustes-inicio__cancelar .boton--enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alto-tocable);
+}
 /* ===== end ajustes-inicio: the search field ===== */
 
 /* ===== ajustes-inicio: the search results (`SettingsSearch`) ===== */
