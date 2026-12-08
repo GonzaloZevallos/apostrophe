@@ -109,6 +109,7 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "owing_since": "string",
     },
     "debtors": {
+        "debtors[].customer.phone": "string",
         "debtors[].owing_since": "string",
         "debtors[].customer_type_id": "integer",
         "debtors[].still_owing": ShapeOf("debtors", "debtors[].still_owing"),

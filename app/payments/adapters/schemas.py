@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal, assert_never
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.money_schema import MoneyAmount, MoneyOut
 from app.payments.application.record_payment import CandidateOutcome, RecordedPayment
@@ -257,6 +257,8 @@ class AccountOut(BaseModel):
 class DebtorCustomerOut(BaseModel):
     id: int
     name: str
+    # The stored international + form, exactly as stored; null with no number.
+    phone: str | None = Field(repr=False)
 
 
 class DebtorOut(BaseModel):
@@ -272,7 +274,7 @@ class DebtorOut(BaseModel):
     @classmethod
     def of(cls, debtor: Debtor, with_lines: bool) -> DebtorOut:
         return cls(
-            customer=DebtorCustomerOut(id=debtor.customer_id, name=debtor.name),
+            customer=DebtorCustomerOut(id=debtor.customer_id, name=debtor.name, phone=debtor.phone),
             balance=Decimal(debtor.balance),
             owing_since=debtor.owing_since,
             standing=debtor.standing,

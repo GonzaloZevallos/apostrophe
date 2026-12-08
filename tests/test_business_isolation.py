@@ -322,9 +322,28 @@ def seed_payments(client: TestClient) -> dict[str, int]:
         },
     )
     assert older_sale.status_code == 201, older_sale.text
+    # A debtor with a phone and an unpaid Sale: the debtors read now carries the number.
+    phone_debtor = client.post(
+        "/customers",
+        json={
+            "name": f"{MARKER} phone debtor",
+            "phone": "11 4444-3335",
+            "phone_country": "AR",
+        },
+    ).json()
+    phone_sale = client.post(
+        "/sales",
+        json={
+            "payment": {"kind": "owing"},
+            "customer_id": phone_debtor["id"],
+            "lines": [{"product_id": variety["id"], "quantity": "1"}],
+        },
+    )
+    assert phone_sale.status_code == 201, phone_sale.text
     return {
         "customer_id": customer_id,
         "empty_month_customer_id": empty_month["id"],
+        "phone_debtor_customer_id": phone_debtor["id"],
         "payment_id": payment.json()["payment"]["id"],
         "money_in_method_id": method_id,
     }
@@ -1496,7 +1515,7 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
         [debtor] = client.get("/payments/debtors").json()["debtors"]
         assert "phone" not in teaser
         assert "phone" not in debtor
-        assert "phone" not in debtor["customer"]
+        assert debtor["customer"]["phone"] is not None
 
 
 def test_another_business_reads_none_of_the_low_or_best_selling_products(
