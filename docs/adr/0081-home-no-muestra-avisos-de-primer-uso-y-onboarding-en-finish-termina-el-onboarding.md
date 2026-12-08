@@ -20,6 +20,8 @@ terminarlo. Sin el aviso, esa forma tiene que vivir en la propia dirección `/on
    Shell (la línea de precio faltante de "+ New sale") y Products ("Send catalog" deshabilitado con su
    motivo). `POST /first-run/import-notice/dismissal` y el indicador `import_notice` no tienen lector;
    quitarlos, o adelgazar `/first-run`, es una decisión aparte y este ADR no la toma.
+   El paréntesis de Products queda reemplazado por docs/adr/20261208-publish-catalog-en-products-nunca-se-deshabilita-y-first-run-es-solo-best-effort.md:
+   Publish catalog nunca se deshabilita.
 2. **Home no lee `/first-run` ni `/onboarding-progress`.** `OnboardingLayout` es el único que llama
    `useQuery(onboardingProgressQuery)`, con `gcTime: 0`, así que cada visita al Onboarding lee el
    servidor.
