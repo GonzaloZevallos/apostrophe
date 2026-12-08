@@ -32,7 +32,7 @@ el código, los docs y los tests hablen de lo mismo.
    pendiente pasado `FIRST_RUN_WAIT_MS`, o que no devuelve la checklist, cuenta como que algo califica. Solo
    la lectura de disponibilidad o un `nothing_qualifies` de la checklist detienen el POST.
 6. **Fuera de la checklist, un toque publica lo que tenga el Catalog**, incluida la línea vacía "Nothing to
-   offer for now." cuando no hay nada. Dentro de la checklist, Products nunca publica un Catalog vacío.
+   offer for now." cuando no hay nada. Con la checklist en pantalla, un `nothing_qualifies` detiene el toque antes del POST; si `/first-run` falla o tarda más de `FIRST_RUN_WAIT_MS`, cuenta como que algo califica y el toque publica igual.
 7. **El POST, el mapeo de sus fallas y el toast "Catalog published" viven solo en `usePublishCatalog`.**
    `usePublishFromProducts` decide *si* llamarlo, no cómo.
 
