@@ -31,7 +31,7 @@ const ACCOUNT = {
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
-  debtors: [{ customer: { id: 1, name: 'Ana Pérez' }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', still_owing: null }],
+  debtors: [{ customer: { id: 1, name: 'Ana Pérez', phone: null }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null }],
 })
 const PREVIEW = {
   payment: { id: 5, paid_on: '2026-10-03', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },

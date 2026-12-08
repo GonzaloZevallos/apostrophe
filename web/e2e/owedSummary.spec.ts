@@ -29,7 +29,7 @@ const NORMAL: Buckets = { this_week: 12800, days_8_30: 20100, over_30: 24900 }
 const NINE_DIGITS: Buckets = { this_week: 999999999, days_8_30: 888888888, over_30: 777777777 }
 
 function body(total: number, buckets: Buckets) {
-  return { total_owed: total, sales_owing_count: 0, customer_count: 0, debtor_count: 1, buckets, debtors: [{ customer: { id: 1, name: 'Ana' }, balance: total, owing_since: '2026-09-14', standing: 'owes', age_days: 1, bucket: 'this_week', customer_type_id: null, still_owing: null }] }
+  return { total_owed: total, sales_owing_count: 0, customer_count: 0, debtor_count: 1, buckets, debtors: [{ customer: { id: 1, name: 'Ana', phone: null }, balance: total, owing_since: '2026-09-14', standing: 'owes', age_days: 1, bucket: 'this_week', customer_type_id: null, still_owing: null }] }
 }
 
 /** Matches the debtors read by its pathname, whatever its query string. */
@@ -43,6 +43,10 @@ async function stubDebtors(page: Page, answer: unknown, released?: Promise<void>
   await page.unroute(isDebtorsRead)
   fulfilled = 0
   await page.route(isDebtorsRead, async (route) => {
+    if (new URL(route.request().url()).searchParams.get('with_lines') !== 'true') {
+      await route.abort()
+      return
+    }
     if (released !== undefined) await released
     fulfilled += 1
     await route.fulfill({ json: answer })

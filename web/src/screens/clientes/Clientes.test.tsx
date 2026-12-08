@@ -396,8 +396,8 @@ test("Te deben shows the API's order and total as answered, never a client sort 
             total_owed: 99000,
             sales_owing_count: 1,
             debtors: [
-              { customer: { id: 5, name: 'Zoe' }, balance: 1000, owing_since: '2026-10-01', standing: 'owes', still_owing: null },
-              { customer: { id: 4, name: 'Abel' }, balance: 9000, owing_since: '2026-08-01', standing: 'owes', still_owing: null },
+              { customer: { id: 5, name: 'Zoe', phone: null }, balance: 1000, owing_since: '2026-10-01', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null },
+              { customer: { id: 4, name: 'Abel', phone: null }, balance: 9000, owing_since: '2026-08-01', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null },
             ],
           }),
         ),

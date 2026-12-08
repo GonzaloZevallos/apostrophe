@@ -19,3 +19,9 @@ export function isDebtorsRead(url: string): boolean {
 export function withoutDebtorsQuery(url: string): string {
   return isDebtorsRead(url) ? DEBTORS_PATH : url
 }
+
+/** True when `url` is the debtors read and it asks for each debtor's `still_owing` lines. */
+export function debtorsReadAskedForLines(url: string): boolean {
+  const read = new URL(url, 'http://t')
+  return read.pathname === DEBTORS_PATH && read.searchParams.get('with_lines') === 'true'
+}
