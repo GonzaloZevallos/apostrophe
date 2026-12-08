@@ -5,8 +5,15 @@
  * (`onClickCapture`, `onChange`), never on focus. The tap handler is the capture form because the
  * control scan (`controlScan.ts`) reads an `onClick` on an `<input>` as a tap on something that is
  * not a control. While search is open "Cancel" closes it (the same as back); the × clears only the
- * text and puts focus back in the field, found from the click, because no ref is added (plan
- * invariant 1). Every text is a copy key; Cancel is the shared one.
+ * text and puts focus back in the field through `inputRef`. Every text is a copy key; Cancel is the
+ * shared one.
+ *
+ * Two refs and a counter bring focus back. `inputRef` is the field; `titleRef` is the page's `h1`
+ * (the home owns it). `search.focusReturn` counts the closes of a search opened here. The one effect
+ * acts only when the counter differs from `lastHandled`, which starts at the value the field mounts
+ * with, so a mount, a reload or a remount never moves focus. It blurs the field and focuses it again
+ * (the close left focus on Cancel or nowhere); if the field did not take focus, it focuses the title,
+ * so focus is never lost. It never opens search and never writes the history entry.
  *
  * While the text is searching, the results are the rows `searchSettingsRows` finds in
  * `shownRowsByGroup(ctx)`, so a hidden or pending row is never listed. A result replaces the search
@@ -21,6 +28,7 @@
  * all come from the one `results` array. A failed read ends the wait; it adds no text of its own.
  */
 
+import { useEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
@@ -35,13 +43,28 @@ interface SettingsSearchProps {
   readonly ctx: SettingsRowContext
   /** Both reads behind `ctx` have answered or failed. */
   readonly isSettled: boolean
+  /** The page's `h1`, where focus lands when the field cannot take it. */
+  readonly titleRef: RefObject<HTMLHeadingElement | null>
 }
 
 const ENTERED_FROM_SETTINGS = { enteredFrom: 'settings' }
 
-export default function SettingsSearch({ search, ctx, isSettled }: SettingsSearchProps) {
+export default function SettingsSearch({ search, ctx, isSettled, titleRef }: SettingsSearchProps) {
   const { t } = useTranslation()
-  const { isOpen, text, setText, open, close, isSearching } = search
+  const { isOpen, text, setText, open, close, isSearching, focusReturn } = search
+  const inputRef = useRef<HTMLInputElement>(null)
+  const lastHandled = useRef(focusReturn)
+
+  useEffect(() => {
+    if (focusReturn === lastHandled.current) return
+    lastHandled.current = focusReturn
+    const input = inputRef.current
+    if (input === null) return
+    input.blur()
+    input.focus()
+    if (document.activeElement !== input) titleRef.current?.focus()
+  }, [focusReturn, titleRef])
+
   const results = isSearching ? searchSettingsRows(shownRowsByGroup(ctx), t, text) : []
   const heading = !isSearching || !isSettled
     ? ''
@@ -54,6 +77,7 @@ export default function SettingsSearch({ search, ctx, isSettled }: SettingsSearc
       <div className="ajustes-inicio__busqueda">
         <div className="ajustes-inicio__campo">
           <input
+            ref={inputRef}
             className="ajustes-inicio__entrada"
             type="search"
             autoComplete="off"
@@ -79,8 +103,8 @@ export default function SettingsSearch({ search, ctx, isSettled }: SettingsSearc
                 onMouseDown={(event) => {
                   event.preventDefault()
                 }}
-                onClick={(event) => {
-                  event.currentTarget.closest('div')?.querySelector('input')?.focus()
+                onClick={() => {
+                  inputRef.current?.focus()
                   setText('')
                 }}
               />

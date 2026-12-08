@@ -8612,6 +8612,12 @@ button:has(> .venta-en-curso) {
   letter-spacing: -0.03em;
 }
 
+/* The title takes focus only by program, as the fallback of the search's focus return: no ring. */
+.ajustes-inicio__encabezado:focus,
+.ajustes-inicio__encabezado:focus-visible {
+  outline: none;
+}
+
 .ajustes-inicio-tarjeta__tarjeta {
   display: flex;
   align-items: center;

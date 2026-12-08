@@ -166,7 +166,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío.
 - Una × con el nombre "Clear", que aparece solo cuando hay texto y mide al menos 44 px, borra solo el texto, devuelve el foco al campo y deja la búsqueda abierta.
 - Recargar sobre una entrada de búsqueda muestra los grupos con la búsqueda cerrada.
-- Después de Cancel o de volver, el foco no vuelve al campo, así que tipear de nuevo cuesta un toque más; devolver el foco es de #1044.
+- Después de Cancel o de volver desde una búsqueda abierta en esta visita, la búsqueda queda cerrada, el campo vacío y el foco en el campo Search settings; si el campo no puede tomar el foco, el foco va al título de la página (`h1`, que lo recibe solo por programa y no dibuja contorno). No pasa al abrir Settings ni al recargar, y volver de la pantalla de un resultado queda como estaba.
 
 **Qué se busca**
 - Solo las etiquetas de fila, plegadas sin acentos ni mayúsculas, en el orden del registro; nunca el título de un grupo ni la segunda línea.
@@ -203,7 +203,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 **Qué no cambia**
 - No se agrega ninguna dirección, redirección ni ruta del front, ni ningún pedido a la API: el conteo sale de las dos lecturas que ya hace `SettingsHome`.
 - No se amplía ninguna lista de infractores, tolerancia ni control.
-- Quedan para #1044: devolver el foco después de Cancel o de volver, las filas de Design capture de la búsqueda en `screens.json` (con la ruta y el path `/settings`), los estados de la búsqueda en el recorrido del Mobile check, la limpieza de `web/scripts/docs/front-exclude.json` y la corrida del Mobile check (decisión 2 del humano).
+- De #1044: el foco vuelve al campo, las filas de Design capture `ConfiguracionBusqueda` y `ConfiguracionBusquedaOscuro` de `screens.json` (ruta y path `/settings`), los estados `settings/search-matches` y `ConfiguracionBusquedaNada` del recorrido del Mobile check, y la limpieza de `web/scripts/docs/front-exclude.json`. El estado de varias coincidencias se llama `settings/search-matches` y no `ConfiguracionBusqueda` porque una fila del registro no puede repetir el nombre de un estado.
 
 ### Tarjeta del Business
 
@@ -315,7 +315,7 @@ El estado de búsqueda sí está dibujado, en `ConfiguracionBuscar` y `Configura
 - el radio del campo (16 px) y el espacio alrededor son algo mayores que en el dibujo;
 - el conteo, que el dibujo pone como un `h2` de peso 600, se construye como un `<p>` de leyenda de peso normal (decisión del PRD de #1307); la navegación por encabezados de un lector de pantalla no cae en él.
 
-De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda todavía no tiene Design capture; llega con #1044.
+De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda tiene Design capture en las filas `ConfiguracionBusqueda` y `ConfiguracionBusquedaOscuro` (#1044).
 
 ## Métricas
 

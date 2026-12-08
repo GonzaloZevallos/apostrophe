@@ -157,6 +157,8 @@ export const STATE_NAMES: readonly string[] = [
   'ConfiguracionContrasena',
   'ConfiguracionTarjeta',
   'ConfiguracionTarjetaSinConteo',
+  'settings/search-matches',
+  'ConfiguracionBusquedaNada',
   'ConfiguracionMonedaSimboloInvalido',
   'ConfiguracionMonedaNoBajar',
   'ConfiguracionMotivos',
