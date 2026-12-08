@@ -151,7 +151,7 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 
 - **De dónde salen**: de `month.average_sale`, `month.purchases` y `month.cash` de `GET /analysis` (ver "Lo que sumó el Dibujo 9"). La pantalla muestra cada cifra tal como la responde la API: ningún módulo de `web/src/screens/` suma, resta, cuenta ni vuelve a calcular ninguna, y ninguno lee la cantidad de una fila.
 - **Siempre las tres**: cada mes muestra las tres líneas, también uno sin ventas ni Gifts. La cabecera tiene la misma forma todos los meses.
-- **Average sale**: la etiqueta "Average sale" seguida de la cifra. Cuando la API responde `null` (un mes sin Sales), la etiqueta seguida de "No sales" (clave `analysisNoSales` de `emptyStates.ts`). Nunca muestra $0 y la línea nunca se oculta.
+- **Average sale**: la etiqueta "Average sale" seguida de la cifra. Cuando la API responde `null` (un mes sin Sales), la etiqueta seguida de "No sales" (clave `analysisNoSales` de `emptyStates.ts`). Nunca muestra $0 y la línea nunca se oculta. "No sales" va en su propio elemento (`analisis__monto-vacio`), en texto común del mismo tamaño y la misma tinta que la etiqueta, solo con tokens: nunca como la marca de pendiente ni con el estilo de una cifra.
 - **Purchases**: la etiqueta "Purchases" seguida de la cifra. Un mes sin Purchases muestra "$ 0". Es una línea distinta de la línea de Purchases "Kept apart, added in Stock" de la columna lateral, que no cambia. Nunca reutiliza `COMMON_TEXT.flowerPurchases`, que fija el nombre de un producto concreto (Assume nothing).
 - **Cash**: la etiqueta simple "Cash" (`COMMON_TEXT.cash`), sin calificativo y sin clave nueva, seguida de la cifra. Es la última de las tres. Un Cash negativo conserva su signo menos. Es plata movida en el mes, nunca plata en mano.
 - **Sin Profit**: la cabecera no lleva una línea de Profit. La API no tiene un Profit del mes, y mostrarlo es una tarea posterior. El ítem Profit (Ganancia) del dibujo queda afuera a propósito, por esta definición escrita.
@@ -333,7 +333,7 @@ Lo que lleva la API:
   - Un período vacío: Average sale ausente (nunca 0), cantidades y Purchases en 0 real, Cash con su signo.
 - **El mes de un vistazo (criterio 17, parte 1 de GH-879)**: 100% de aprobación en `Analisis.test.tsx` (Testing Library, con `fetch` simulado).
   - En ancho de teléfono y en ancho de computadora, las líneas "Average sale", "Purchases" y "Cash" aparecen después de la línea del Average margin y antes de las de `WithdrawalLines`, en ese orden, con el Cash al final.
-  - Con `average_sale: null`, la línea dice "No sales" y no hay ningún "$ 0" como promedio.
+  - Con `average_sale: null`, la línea dice "No sales" en un elemento que no es la marca de pendiente ni lleva estilo de cifra, y no hay ningún "$ 0" como promedio.
   - Con `purchases: 0`, la línea muestra "$ 0".
   - Con un `cash` negativo, la cifra muestra su signo menos.
   - Un mes sin ventas ni Gifts muestra igual las tres líneas.
