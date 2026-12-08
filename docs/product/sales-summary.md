@@ -24,7 +24,7 @@ Cómo se mide:
 - los tests unitarios de `salesSums` (`salesSums.test.ts`) y los del componente (`SalesSectionHeader.test.tsx`, por rol y nombre);
 - los tests de pantalla de `Ventas.test.tsx`, por rol y nombre, nunca por una clase ni por un gancho `data-*`, que cubren:
   - encabezado = lista;
-  - una tabla de estados (cargando, cargado, vacío, sin conexión, error del servidor);
+  - una tabla de estados (cargando, cargado, vacío, sin conexión, error del servidor y rango de Dates inutilizable);
   - la secuencia retenida Today → Dates → Week sin nada del período anterior;
   - la etiqueta de cada pestaña;
 - el e2e de Sales, que lee el `heading` de nivel 2 "<período> · <N sales>" y el total dentro del grupo "Sales summary";
@@ -54,7 +54,11 @@ Cómo se mide:
   - **Cargado**: nombre, "· N sales" y total.
   - **Vacío**: el encabezado completo ("0 sales" y un cero en el Money format) y una sola línea, el texto vacío `EMPTY_STATE_KEYS.salesList`, igual para todo caso vacío.
   - **Falla**: solo el nombre, y después el Offline notice (SinConexion) o el error genérico (ErrorGenerico).
-  - **Rango de Dates inutilizable** (una fecha en blanco, o el inicio después del fin): solo el nombre "Dates", sin cifras ni marcador, diga lo que diga la consulta. No es ni carga ni falla, y la lista y los campos de Dates siguen como estaban.
+  - **Rango de Dates inutilizable** (una fecha en blanco, o el inicio después del fin):
+    - el encabezado muestra solo el nombre "Dates", sin cifras ni marcador;
+    - debajo de los campos de Dates no se muestra nada: ni tarjetas (tampoco las del último rango válido), ni la línea de vacío, ni el estado de carga, ni el Offline notice o el error genérico;
+    - los campos de Dates siguen como están, para que la vendedora corrija el rango;
+    - no es ni carga, ni falla, ni vacío: se decide antes de la consulta, que no se manda mientras el rango no sirve, y cuando el rango vuelve a servir rigen los estados de siempre.
   - **Actualización**:
     - el encabezado y las tarjetas salen siempre de la misma lista cargada, así que después de guardar, borrar o hacer Undo nunca difieren;
     - una relectura del mismo período conserva lo que está en pantalla hasta que llega la lista nueva;
@@ -65,4 +69,4 @@ Cómo se mide:
 
 - Referencia: el encabezado de sección de `docs/product/design-system/pantallas/Pedidos.dc.html`, en claro y oscuro. No se dibujan la etiqueta `Vista`, el chevron, el selector de vista ni el indicador de pasos: las pestañas de período siguen siendo la forma de cambiar.
 - Diferencias aceptadas por el dueño (Drawing 1, aceptada en #1039; decisión del dueño sobre #500 del 2026-11-19, punto 1; regla del 2026-11-19 de texto de dibujo en inglés hasta #317): el total va en el lugar de la derecha, al 15px/600 del título, en lugar de los metadatos atenuados de 13px del dibujo, y la cantidad se lee como frase ("· 12 sales").
-- Los estados vacío, de carga y de falla no tienen dibujo aprobado. La Design capture de `/sales`, en claro y oscuro, se los lleva al dueño en el PR de #1312 y nunca bloquea el merge. Lo que el dueño leería o haría distinto al verlos es un hallazgo nuevo y una tarea aparte (Drawing as guide).
+- Los estados vacío, de carga, de falla y de rango de Dates inutilizable no tienen dibujo aprobado. La Design capture de `/sales`, en claro y oscuro, se los lleva al dueño en el PR de #1312 y nunca bloquea el merge. Lo que el dueño leería o haría distinto al verlos es un hallazgo nuevo y una tarea aparte (Drawing as guide).
