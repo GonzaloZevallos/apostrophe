@@ -32,11 +32,19 @@ function body(total: number, buckets: Buckets) {
   return { total_owed: total, sales_owing_count: 0, customer_count: 0, debtor_count: 1, buckets, debtors: [{ customer: { id: 1, name: 'Ana' }, balance: total, owing_since: '2026-09-14', standing: 'owes', age_days: 1, bucket: 'this_week', customer_type_id: null, still_owing: null }] }
 }
 
+/** Matches the debtors read by its pathname, whatever its query string. */
+const isDebtorsRead = (url: URL): boolean => url.pathname.endsWith('/payments/debtors')
+
+/** Debtors reads the stub has fulfilled since the last `stubDebtors`. */
+let fulfilled = 0
+
 /** Answers the debtors read with `answer`, after `released` when given. */
 async function stubDebtors(page: Page, answer: unknown, released?: Promise<void>): Promise<void> {
-  await page.unroute('**/payments/debtors')
-  await page.route('**/payments/debtors', async (route) => {
+  await page.unroute(isDebtorsRead)
+  fulfilled = 0
+  await page.route(isDebtorsRead, async (route) => {
     if (released !== undefined) await released
+    fulfilled += 1
     await route.fulfill({ json: answer })
   })
 }
@@ -79,6 +87,7 @@ test.describe.serial('Owed summary card', () => {
     await stubDebtors(page, body(total, buckets))
     await page.goto(CUSTOMERS)
     await expect(page.getByRole('region', { name: SUMMARY })).toBeVisible()
+    expect(fulfilled).toBeGreaterThanOrEqual(1)
   }
 
   test('a $0 part is 0 px wide and the parts fill the bar', async () => {
@@ -121,6 +130,7 @@ test.describe.serial('Owed summary card', () => {
         release()
         const region = page.getByRole('region', { name: SUMMARY })
         await expect(region).toBeVisible()
+        expect(fulfilled).toBeGreaterThanOrEqual(1)
         const shown = { card: await box(region), legend: await box(region.locator('ul')) }
         expect(Math.abs(held.legend.height - shown.legend.height)).toBeLessThanOrEqual(1)
         expect(Math.abs(held.card.height - shown.card.height)).toBeLessThanOrEqual(LINE_PX)

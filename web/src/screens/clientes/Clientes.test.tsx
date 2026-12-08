@@ -48,6 +48,7 @@ const noMatchLine = (q: string): string => `No customer matches «${q}».`
 const SAVED_TOAST_TEXT = baselineText('common.ts:COMMON_TEXT.customerSaved')
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
+import { isDebtorsRead } from '../../test/debtorsRead'
 
 const DEBTORS_FIXTURE = debtorsOf()
 
@@ -70,7 +71,7 @@ function fetchStub(
 ): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
   return (input) => {
     const url = typeof input === 'string' ? input : input.toString()
-    if (url === '/payments/debtors') return Promise.resolve(debtors())
+    if (isDebtorsRead(url)) return Promise.resolve(debtors())
     const match = /^\/customers(?:\?q=(.*))?$/.exec(url)
     const query = match?.[1] !== undefined ? decodeURIComponent(match[1]) : ''
     return Promise.resolve(customers(query))
@@ -572,7 +573,7 @@ const ANA_PAYMENT = pathTo(CUSTOMER_PAYMENT, { id: customerFixture.id })
 
 function fetchApp(input: RequestInfo | URL): Promise<Response> {
   const url = typeof input === 'string' ? input : input.toString()
-  if (url === '/payments/debtors') return Promise.resolve(jsonResponse(200, DEBTORS_FIXTURE))
+  if (isDebtorsRead(url)) return Promise.resolve(jsonResponse(200, DEBTORS_FIXTURE))
   if (url.includes('/preview')) return Promise.resolve(jsonResponse(200, paymentPreviewFixture))
   if (url === `/customers/${customerFixture.id}`) return Promise.resolve(jsonResponse(200, customerFixture))
   if (url === `/customers/${customerFixture.id}/account`) {
@@ -695,7 +696,7 @@ const LU_CUSTOMER = { ...customerFixture, id: 2, name: 'Lu Gómez', phone: '+549
 
 function fetchTwoCustomers(input: RequestInfo | URL): Promise<Response> {
   const url = typeof input === 'string' ? input : input.toString()
-  if (url === '/payments/debtors') return Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))
+  if (isDebtorsRead(url)) return Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))
   if (url === `/customers/${LU_CUSTOMER.id}`) return Promise.resolve(jsonResponse(200, LU_CUSTOMER))
   if (url === `/customers/${LU_CUSTOMER.id}/account`) {
     return Promise.resolve(jsonResponse(200, { balance: 0, owing_since: null, standing: 'even', rows: [] }))
@@ -939,7 +940,7 @@ test('when the customer owes nothing any more the list focuses the "Owed to you"
   let paid = false
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
-    if (paid && url === '/payments/debtors') return Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))
+    if (paid && isDebtorsRead(url)) return Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))
     if (paid && url === '/customers') return Promise.resolve(jsonResponse(200, [{ ...customerFixture, balance: 0, owing_since: null, standing: 'settled' }]))
     return fetchApp(input)
   })
@@ -1253,6 +1254,11 @@ function requestsTo(path: string): number {
   return vi.mocked(fetch).mock.calls.filter(([input]) => (typeof input === 'string' ? input : String(input)) === path).length
 }
 
+/** Debtors reads so far, whatever their query string. */
+function debtorsRequests(): number {
+  return vi.mocked(fetch).mock.calls.filter(([input]) => isDebtorsRead(typeof input === 'string' ? input : String(input))).length
+}
+
 function customerListRequests(): number {
   const url = '/customers'
   return requestsTo(url)
@@ -1293,7 +1299,7 @@ test('tapping the notice re-reads only the debtors, and on success the segments 
   vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture, LU_SETTLED]), debtors.respond))
   renderClientes()
   await userEvent.click(await screen.findByRole('button', { name: DEBTORS_NOTICE }))
-  await waitFor(() => expect(requestsTo('/payments/debtors')).toBe(2))
+  await waitFor(() => expect(debtorsRequests()).toBe(2))
   expect(customerListRequests()).toBe(1)
 
   debtors.answer(DEBTORS_FIXTURE)
@@ -1302,7 +1308,7 @@ test('tapping the notice re-reads only the debtors, and on success the segments 
   const owed = await screen.findByRole('radio', { name: /Owed to you/ })
   expect(owed).toBeChecked()
   expect(owed).toHaveTextContent(/\d/)
-  expect(requestsTo('/payments/debtors')).toBe(3)
+  expect(debtorsRequests()).toBe(3)
   expect(customerListRequests()).toBe(1)
   expect(screen.queryByRole('button', { name: DEBTORS_NOTICE })).not.toBeInTheDocument()
 })
@@ -1332,7 +1338,7 @@ test('while a first-read retry is in flight the list stays, there is no skeleton
   expect(document.querySelector('main')).not.toHaveAttribute('aria-busy', 'true')
   await userEvent.click(notice)
 
-  expect(requestsTo('/payments/debtors')).toBe(2)
+  expect(debtorsRequests()).toBe(2)
   release?.(jsonResponse(200, DEBTORS_FIXTURE))
   expect(await screen.findByRole('radio', { name: /Owed to you/ })).toBeChecked()
 })
@@ -1350,7 +1356,7 @@ test('a retry that fails keeps the same button, replaces only its text and can b
   expect(notice).not.toHaveAttribute('aria-busy')
   expect(notice).not.toHaveAttribute('aria-disabled')
   await userEvent.click(notice)
-  await waitFor(() => expect(requestsTo('/payments/debtors')).toBe(3))
+  await waitFor(() => expect(debtorsRequests()).toBe(3))
 })
 
 test('from the keyboard: focus, Enter, a 500 and focus is still on the same notice', async () => {
@@ -1364,7 +1370,7 @@ test('from the keyboard: focus, Enter, a 500 and focus is still on the same noti
   await waitFor(() => expect(screen.getByText(DEBTORS_NOTICE)).not.toBe(text))
 
   expect(document.activeElement).toBe(notice)
-  expect(requestsTo('/payments/debtors')).toBe(2)
+  expect(debtorsRequests()).toBe(2)
 })
 
 test('a typed query hides the notice, and a success arriving meanwhile leaves the chosen segment alone', async () => {
@@ -1380,10 +1386,10 @@ test('a typed query hides the notice, and a success arriving meanwhile leaves th
   const input = screen.getByLabelText('Search customer')
   await userEvent.type(input, 'lu')
   await waitFor(() => expect(screen.queryByRole('button', { name: DEBTORS_NOTICE })).not.toBeInTheDocument())
-  const before = requestsTo('/payments/debtors')
+  const before = debtorsRequests()
   debtors.answer(DEBTORS_FIXTURE)
   await act(() => queryClient.invalidateQueries({ queryKey: keys.debtors() }))
-  await waitFor(() => expect(requestsTo('/payments/debtors')).toBeGreaterThan(before))
+  await waitFor(() => expect(debtorsRequests()).toBeGreaterThan(before))
   await userEvent.clear(input)
 
   expect(await screen.findByRole('radio', { name: /All/ })).toBeChecked()
@@ -1448,7 +1454,7 @@ test('after a save and a failed debtors read focus lands on the notice when the 
   let paid = false
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
-    if (paid && url === '/payments/debtors') return Promise.resolve(new Response('boom', { status: 500 }))
+    if (paid && isDebtorsRead(url)) return Promise.resolve(new Response('boom', { status: 500 }))
     if (paid && url === '/customers') return Promise.resolve(jsonResponse(200, [{ ...customerFixture, balance: 0, owing_since: null, standing: 'settled' }]))
     return fetchApp(input)
   })
@@ -1469,7 +1475,7 @@ test('after a save and a failed debtors read focus lands on the customer\'s Coll
   let paid = false
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
-    if (paid && url === '/payments/debtors') return Promise.resolve(new Response('boom', { status: 500 }))
+    if (paid && isDebtorsRead(url)) return Promise.resolve(new Response('boom', { status: 500 }))
     return fetchApp(input)
   })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
@@ -1495,7 +1501,7 @@ const SETTLED_ANA = { ...customerFixture, balance: 0, owing_since: null, standin
 function fetchAfterPayment(state: { paid: boolean }, debtors: () => Promise<Response> = () => Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))) {
   return (input: RequestInfo | URL): Promise<Response> => {
     const url = typeof input === 'string' ? input : input.toString()
-    if (state.paid && url === '/payments/debtors') return debtors()
+    if (state.paid && isDebtorsRead(url)) return debtors()
     if (state.paid && url.startsWith('/customers') && !url.includes('/preview') && !/^\/customers\/\d/.test(url)) {
       return Promise.resolve(jsonResponse(200, [SETTLED_ANA]))
     }
@@ -1567,7 +1573,7 @@ test('after a save the return waits for the debtors refetch the save triggers: f
           saved = true
           return Promise.resolve(jsonResponse(201, paymentPreviewFixture))
         }
-        if (saved && url === '/payments/debtors') return held
+        if (saved && isDebtorsRead(url)) return held
         return fetchApp(url)
       }),
     ),
@@ -1598,7 +1604,7 @@ test('with the debtors read failing and a query typed the return lands on the se
   const state = { paid: false }
   vi.mocked(fetch).mockImplementation((input) => {
     const url = typeof input === 'string' ? input : input.toString()
-    if (url === '/payments/debtors') return Promise.resolve(jsonResponse(500, {}))
+    if (isDebtorsRead(url)) return Promise.resolve(jsonResponse(500, {}))
     return fetchAfterPayment(state)(input)
   })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
@@ -1623,7 +1629,7 @@ test('while the debtors read is held, Owed to you shows the card skeleton and no
   vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture]), () => new Promise<Response>(() => {}) as never))
   renderClientes()
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/payments/debtors', expect.anything()))
+  await waitFor(() => expect(debtorsRequests()).toBeGreaterThan(0))
   await waitFor(() => expect(document.querySelector(SKELETON)).not.toBeNull())
   expect(screen.queryByRole('region', { name: SUMMARY_NAME })).not.toBeInTheDocument()
   expect(screen.queryByText(/^\$ /)).not.toBeInTheDocument()
@@ -1643,7 +1649,7 @@ test('released, the card replaces the skeleton and shows the API total_owed', as
 test('with All held while the debtors read is held, there is no skeleton and no summary region', async () => {
   vi.mocked(fetch).mockImplementation(fetchStub(() => jsonResponse(200, [customerFixture]), () => new Promise<Response>(() => {}) as never))
   renderClientes()
-  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/payments/debtors', expect.anything()))
+  await waitFor(() => expect(debtorsRequests()).toBeGreaterThan(0))
   await waitFor(() => expect(document.querySelector(SKELETON)).not.toBeNull())
 
   await showAll()

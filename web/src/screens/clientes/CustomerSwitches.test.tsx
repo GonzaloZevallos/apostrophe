@@ -21,6 +21,7 @@ import ClientesLayout from './ClientesLayout'
 import ClienteForm from './ClienteForm'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { NO_DEBTORS } from '../../test/debtors'
+import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
 
 const ME: Me = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
@@ -38,7 +39,7 @@ function stub(vip: boolean, extra: Record<string, unknown>): void {
     'fetch',
     vi.fn((path: string) =>
       Promise.resolve(
-        `GET ${path}` in answers ? json(answers[`GET ${path}`]) : new Response('{}', { status: 404 }),
+        `GET ${withoutDebtorsQuery(path)}` in answers ? json(answers[`GET ${withoutDebtorsQuery(path)}`]) : new Response('{}', { status: 404 }),
       ),
     ),
   )
@@ -151,7 +152,7 @@ test('the customer form has no Customer type field while Customer types is off',
 })
 
 const LIST_FER = { ...FER, id: 3, name: 'Fer', owing_since: null }
-const LIST_ANSWERS = { 'GET /customers': [LIST_FER], 'GET /payments/debtors': NO_DEBTORS }
+const LIST_ANSWERS = { 'GET /customers': [LIST_FER], [`GET ${DEBTORS_PATH}`]: NO_DEBTORS }
 
 test('the Clientes list shows a VIP customer\'s mark only while Clientes VIP is on', async () => {
   stub(true, LIST_ANSWERS)

@@ -11,6 +11,7 @@ import { SheetRouterProvider } from '../../components/useSheetStack'
 import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import { debtorsOf } from '../../test/debtors'
+import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: 'US$', decimals: 2 } }
 const OWING = { id: 1, name: 'Ana Pérez', phone: '+5491122334455', phone_display: '+54 9 11 2233-4455', vip: false, balance: 11000, owing_since: '2026-09-14', standing: 'owes' }
@@ -45,7 +46,7 @@ function renderApp(entries: { pathname: string; state?: unknown }[], viewport: V
     'GET /customers': () => jsonResponse(200, [OWING]),
     'GET /customers/1': () => jsonResponse(200, OWING),
     'GET /customers/1/account': () => jsonResponse(200, ACCOUNT),
-    'GET /payments/debtors': () => jsonResponse(200, DEBTORS),
+    [`GET ${DEBTORS_PATH}`]: () => jsonResponse(200, DEBTORS),
     'POST /customers/1/payments/preview': () => jsonResponse(200, RECORDED),
     'POST /customers/1/payments': () => jsonResponse(201, RECORDED),
     'GET /api/payment-methods': () => jsonResponse(200, METHODS_ANSWER),
@@ -58,7 +59,7 @@ function renderApp(entries: { pathname: string; state?: unknown }[], viewport: V
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      const answer = table[`${init?.method ?? 'GET'} ${url}`]
+      const answer = table[`${init?.method ?? 'GET'} ${withoutDebtorsQuery(url)}`]
       return answer === undefined ? Promise.resolve(jsonResponse(404, {})) : Promise.resolve(answer())
     }),
   )
