@@ -29,7 +29,18 @@
     "shipping": "Shipping charged",
     "assignCustomer": "Assign customer",
     "share": "Share",
-    "title": "Sale #"
+    "title": "Sale #",
+    "payment": {
+      "unpaid": "owed · nothing covered yet",
+      "partPaid": "still owed · {{paid}} covered",
+      "partPaidMethod": "still owed · {{paid}} covered with {{method}}",
+      "paidMethod": "Paid · {{method}}",
+      "paid": "Paid",
+      "unknown": "Payment can't be shown"
+    },
+    "customer": {
+      "none": "No customer"
+    }
   },
   "bill": {
     "actionsName": "Sharing the bill",
