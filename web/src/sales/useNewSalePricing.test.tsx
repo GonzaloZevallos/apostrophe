@@ -134,7 +134,7 @@ describe('names', () => {
 })
 
 describe('with every read already cached', () => {
-  test('an empty shipping is not ready on the first render, and shipping 0 reaches ready', async () => {
+  test('an unreadable shipping is not ready on the first render, and shipping 0 reaches ready', async () => {
     fakeFetch({ [TODAY]: TODAY_PRODUCTS }, null)
     const client = newClient()
     client.setQueryData(keys.saleFormVarieties(TODAY), TODAY_PRODUCTS)
@@ -153,7 +153,7 @@ describe('with every read already cached', () => {
         states.push(collect.kind)
         return { ...source, collect }
       },
-      { initialProps: { state: stateOf({ shipping: '' }) }, wrapper: wrapperOf(client) },
+      { initialProps: { state: stateOf({ shipping: 'abc' }) }, wrapper: wrapperOf(client) },
     )
     expect(states[0]).not.toBe('ready')
     expect(result.current.collect.kind).toBe('shippingInvalid')
