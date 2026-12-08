@@ -20,7 +20,7 @@ En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechaz
 
 ## Excepciones
 
-- **Customer search (GH-1013, decisión del dueño del 2026-12-08):** cuando falla la lectura de Customers de la Sheet "Choose a customer" de New sale, la Sheet muestra en lugar de las filas su propio aviso, "Customers did not load." con el Attention icon y "Try again" (customer-search.md). Lo muestra ante cualquier falla de esa lectura, la de red incluida, y no es un Offline notice: no dice "You're offline" ni la línea de detalle. El banner global sigue apareciendo igual cuando la app pierde la red, así que sin conexión pueden verse los dos, y nunca dicen lo mismo.
+- **Customer search (GH-1013, decisión del dueño del 2026-12-08):** cuando falla la lectura de Customers de la Sheet "Choose a customer" de New sale, la Sheet muestra en lugar de las filas su propio aviso, "Customers did not load." con el Attention icon y "Try again" (customer-search.md). Lo muestra ante cualquier falla de esa lectura, la de red incluida, y no es un Offline notice: no dice "You're offline" ni la línea de detalle. El banner global sigue apareciendo igual cuando la app pierde la red, así que sin conexión pueden verse los dos, y nunca dicen lo mismo. Cómo se apilan en el teléfono se mira cuando la parte flip de GH-496 monte la Sheet.
 
 ## Qué dice
 
