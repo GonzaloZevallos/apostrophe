@@ -97,7 +97,7 @@ width, no notes in `index.json`).
   label).
 - **E2, ClientesCompu and ClientesCompuOscuro: CSS part fixed; the JSX part filed (#315).**
   The left pane's Te deben total drew at the phone's large size (`.cifra-xl`); it now draws at a
-  row's size through `.clientes-paneles__lista .ventas__resumen .cifra-xl` in
+  row's size through el selector de la cifra vieja del Total owed dentro del panel de lista de la computadora, in
   `web/src/styles/app.css`, the only production file changed. Both sides retaken. The same rule
   reaches the list behind the computer's Record payment modal (`.cobro-paneles__lista`), so both
   draw the total alike. Needs more than CSS, so filed as

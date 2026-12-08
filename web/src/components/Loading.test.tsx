@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import Loading, { LoadingAnuncio } from './Loading'
+import ContentArea from './ContentArea'
+import Loading, { LoadingAnuncio, LoadingLista } from './Loading'
 
 test('is a progressbar named Cargando, busy, with no value', () => {
   render(<Loading />)
@@ -63,5 +64,37 @@ test('compact markers beside a LoadingAnuncio leave a single progressbar and no 
   )
 
   expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+  expect(container.textContent).not.toMatch(/\d|\$/)
+})
+
+test('LoadingLista is a progressbar named by its label, busy, with no value', () => {
+  render(<LoadingLista label="Loading sales" />)
+
+  const bar = screen.getByRole('progressbar', { name: 'Loading sales' })
+  expect(bar).toHaveAttribute('aria-busy', 'true')
+  expect(bar).not.toHaveAttribute('aria-valuenow')
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+})
+
+test('LoadingLista marks the surrounding content area busy only while it is drawn', () => {
+  const { rerender } = render(
+    <ContentArea as="main">
+      <LoadingLista label="Loading sales" />
+    </ContentArea>,
+  )
+  expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true')
+
+  rerender(
+    <ContentArea as="main">
+      <p>Loaded</p>
+    </ContentArea>,
+  )
+  expect(screen.getByRole('main')).not.toHaveAttribute('aria-busy')
+})
+
+test('LoadingLista shows no text, digit or currency symbol', () => {
+  const { container } = render(<LoadingLista label="Loading sales" />)
+
+  expect(container.textContent).toBe('')
   expect(container.textContent).not.toMatch(/\d|\$/)
 })

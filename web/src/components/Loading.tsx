@@ -16,6 +16,10 @@ import { useLoading } from './useLoading'
  * The full shape and `LoadingAnuncio` also mark the nearest content area busy while they are drawn
  * (`useLoading`); `compacto` stands for one figure, not for the area, so it does not. A
  * `LoadingAnuncio refresco` announces a refresh of content already shown and does not mark it.
+ *
+ * `LoadingLista` is a second full-area state of the same family, next to `Loading` and
+ * `LoadingAnuncio`, not a variant of `Loading`: three card-shaped rows where a list of cards will
+ * stand, named by the caller (`label`), with the same shapes-only rule and the same busy marking.
  */
 
 /** The marker both components below render while something is loading: the one selector the
@@ -46,6 +50,22 @@ export function LoadingAnuncio({ refresco = false }: LoadingAnuncioProps = {}) {
 export function LoadingWhile({ active }: { active: boolean }) {
   useLoading(active)
   return null
+}
+
+/**
+ * The list-shaped loading state: three card-shaped rows, a progressbar named by `label`, busy, with
+ * no value and no text. It marks the nearest content area busy while drawn, like `Loading`, and its
+ * element matches `LOADING_MARKER`, so the scroll owner waits on it.
+ */
+export function LoadingLista({ label }: { label: string }) {
+  useLoading(true)
+  return (
+    <div className="cargando cargando--lista" role="progressbar" aria-label={label} aria-busy="true">
+      <span className="cargando__fila" />
+      <span className="cargando__fila" />
+      <span className="cargando__fila" />
+    </div>
+  )
 }
 
 export default function Loading({ compacto = false }: LoadingProps) {

@@ -4476,6 +4476,19 @@ a.ajustes-tema__opcion {
   border-radius: var(--radio-panel);
   background: var(--superficie);
 }
+
+/* `LoadingLista`: card-shaped rows, laid out like `.sale-card-list` (a column, no gap), each as tall
+ * as a one-line `SaleCard` (`--tarjeta-venta-min`). */
+.cargando--lista {
+  gap: 0;
+}
+
+.cargando__fila {
+  display: block;
+  height: var(--tarjeta-venta-min);
+  border-bottom: 1px solid var(--papel);
+  background: var(--superficie);
+}
 /* ===== end Loading ===== */
 
 /* ===== auth-layout ===== */
@@ -8361,7 +8374,7 @@ button:has(> .venta-en-curso) {
   align-items: center;
   column-gap: var(--espacio-md);
   row-gap: 2px;
-  min-height: var(--alto-tocable);
+  min-height: var(--tarjeta-venta-min);
   padding: var(--espacio-sm) 0;
   border-bottom: 1px solid var(--linea);
   color: var(--tinta);
