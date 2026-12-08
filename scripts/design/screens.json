@@ -223,7 +223,7 @@
     { "screen": "InicioHoyCompu960Texto130", "account": "inicio", "design": "InicioCompu", "route": "/", "path": "/", "viewport": [960, 920], "text_scale": 1.3 },
     { "screen": "InicioHoyCompuTexto130", "account": "inicio", "design": "InicioCompu", "route": "/", "path": "/", "viewport": [1280, 920], "text_scale": 1.3 },
     { "screen": "ConfiguracionOscuro", "route": "/settings", "path": "/settings", "tema": "oscuro" },
-    { "screen": "ConfiguracionBusqueda", "design": "Configuracion", "route": "/settings", "path": "/settings", "steps": [{"fill": {"label": "Search settings", "value": "and"}}, {"wait": "2 results"}] },
+    { "screen": "ConfiguracionBusqueda", "design": "Configuracion", "route": "/settings", "path": "/settings", "walked_as": "settings/search-matches", "steps": [{"fill": {"label": "Search settings", "value": "and"}}, {"wait": "2 results"}] },
     { "screen": "ConfiguracionBusquedaOscuro", "design": "ConfiguracionOscuro", "route": "/settings", "path": "/settings", "tema": "oscuro", "steps": [{"fill": {"label": "Search settings", "value": "and"}}, {"wait": "2 results"}] },
     { "screen": "ConfiguracionCompuOscuro", "route": "/settings", "path": "/settings", "tema": "oscuro", "viewport": [1280, 920] },
     { "screen": "GastoNuevoOscuro", "route": "/expenses/new", "path": "/expenses/new", "tema": "oscuro" },

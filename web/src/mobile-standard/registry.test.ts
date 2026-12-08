@@ -291,6 +291,7 @@ describe('walked_as: a row whose screen a walked state proves', () => {
       'ClientesAvisoDeudores',
       'ClientesTeDebenOscuro',
       'ClientesTodosOscuro',
+      'ConfiguracionBusqueda',
       'VentaVuelve',
       'ProductosStock',
       'ProductosStockOscuro',
