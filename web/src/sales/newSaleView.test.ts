@@ -38,7 +38,7 @@ function pricing(lines: DraftLine[], shipping: string, reads: NewSaleInputs = RE
 }
 
 const COMPLETE = pricing(PRICED_LINES, '0')
-const NO_COMPLETE = pricing(PRICED_LINES, '')
+const NO_COMPLETE = pricing(PRICED_LINES, 'abc')
 const UNPRICED_LINE = pricing(WITH_UNPRICED, '0')
 const NOT_READY = pricing(PRICED_LINES, '0', { ...READY, status: 'loading' })
 

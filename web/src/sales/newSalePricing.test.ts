@@ -14,8 +14,11 @@ import {
   pricedSaleOf,
   type NewSaleInputs,
 } from './newSalePricing'
+import { tooManyDecimalsMessage } from '../api/amountRefusal'
+import { SALES_TEXT } from '../copy/sales'
 import * as pricing from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
+import { shippingRefusalOf } from './shipping'
 
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
@@ -33,8 +36,8 @@ const READY: NewSaleInputs = {
 const PRICED_LINES: DraftLine[] = [draftLineOf(1, 200)]
 const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2, 100)]
 
-function pricedOf(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY) {
-  const result = pricedSaleOf({ ...reads, lines, shipping, format: FORMAT })
+function pricedOf(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY, format = FORMAT) {
+  const result = pricedSaleOf({ ...reads, lines, shipping, format })
   if (result.kind !== 'priced') throw new Error('expected a priced sale')
   return result
 }
@@ -44,10 +47,11 @@ afterEach(() => {
 })
 
 describe('complete', () => {
-  test('blank shipping gives a priced sale and no complete', () => {
+  test('blank shipping gives a priced sale and a complete one, with shipping 0', () => {
     const result = pricedOf(PRICED_LINES, '')
     expect(result.sale.lines).toHaveLength(1)
-    expect(result.complete).toBeNull()
+    expect(result.complete).toBe(result.sale)
+    expect(result.complete?.totals.shippingCharged).toBe(0)
   })
 
   test("'0' gives complete, the same object, whose total is the sum of the lines", () => {
@@ -161,7 +165,37 @@ describe('collectStateOf', () => {
 
   test('an unreadable shipping with every line priced is shippingInvalid', () => {
     expect(collectStateOf(pricedOf(PRICED_LINES, 'abc'), nameOf)).toEqual({ kind: 'shippingInvalid' })
-    expect(collectStateOf(pricedOf(PRICED_LINES, ''), nameOf)).toEqual({ kind: 'shippingInvalid' })
+  })
+
+  test('a blank shipping with every line priced is ready', () => {
+    expect(collectStateOf(pricedOf(PRICED_LINES, ''), nameOf).kind).toBe('ready')
+  })
+
+  describe('shipping text: the refusal helper and the pricing give one answer', () => {
+    const TEXTS = ['', '  ', '0', '-5', '1,234', '12,345', '1,2345', 'abc']
+    const BLANK_OR_ZERO = new Set(['', '  ', '0'])
+    const rows = [0, 2].flatMap((decimals) => TEXTS.map((text) => ({ decimals, text })))
+    const sumOfLines = (lines: DraftLine[], format: { symbol: string; decimals: number }) =>
+      pricedOf(lines, '0', READY, format).sale.lines.reduce((total, line) => total + (line.pricing?.lineTotal ?? 0), 0)
+
+    test.each(rows)('$text at $decimals decimals', ({ decimals, text }) => {
+      const format = { symbol: '$', decimals }
+      const refusal = shippingRefusalOf(text, format)
+      const state = collectStateOf(pricedOf(PRICED_LINES, text, READY, format), nameOf)
+
+      expect(state.kind === 'shippingInvalid').toBe(refusal !== null)
+      if (BLANK_OR_ZERO.has(text)) {
+        expect(refusal).toBeNull()
+        expect(state.kind).toBe('ready')
+        if (state.kind !== 'ready') return
+        expect(state.sale.totals.shippingCharged).toBe(0)
+        expect(state.sale.totals.total).toBe(sumOfLines(PRICED_LINES, format))
+      } else if (text === '-5' || text === 'abc' || decimals === 0) {
+        expect(refusal).toBe(SALES_TEXT.shippingNotNegative)
+      } else {
+        expect(refusal).toBe(tooManyDecimalsMessage(format))
+      }
+    })
   })
 
   test('an unpriced line and an unreadable shipping give unpriced', () => {

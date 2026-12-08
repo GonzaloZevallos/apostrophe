@@ -45,6 +45,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Selector](product/selector.md)
 - [Customer search](product/customer-search.md)
 - [Settings](product/settings.md)
+- [Shipping charged](product/shipping-charged.md)
 - [Stock](product/stock.md)
 - [Stored language](product/stored-language.md)
 - [Elección de tema y paleta](product/theme-choice.md)
