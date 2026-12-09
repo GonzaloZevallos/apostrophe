@@ -157,6 +157,95 @@ export const UNKNOWN_PAYMENT_SALES = [
   UNKNOWN_PAYMENT_ROW,
 ] satisfies readonly StubSale[]
 
+/** The payment facts of one stubbed Sale detail, every figure a literal as the API would answer it: `paid` is typed, never worked out from the total and `still_owed`. */
+interface DetailPayment {
+  payment_state: StubSale['payment_state']
+  still_owed: StubSale['still_owed']
+  paid: StubSale['paid']
+  total: StubSale['total']
+  payment_method: StubSale['payment_method']
+}
+
+/** The body of `GET /sales/{id}` as these stubs write it. This browserless core cannot import `api/sales.ts` (its imports carry no extensions), so `states.test.ts` checks the stubs against `SaleDetail` with `satisfies`. */
+interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
+  customer: { id: number; name: string; vip: boolean }
+  lines: (StubSale['lines'][number] & { cost: { costed: number | null; pending_quantity: number } })[]
+  total_quantity: number
+  bill: null
+}
+
+const METHOD_60 = 'Transferencia bancaria a la cuenta del comercio titular 0123456789'.slice(0, 60)
+
+/** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. */
+function detailWith(payment: DetailPayment): DetailStub {
+  return {
+    id: 9100,
+    number: 100,
+    date: '2026-09-16',
+    customer: { id: 9100, name: 'Dora Vega', vip: false },
+    shipping_charged: 0,
+    note: null,
+    payment: payment.payment_state === 'paid' ? 'paid' : 'owing',
+    total: payment.total,
+    lines: [{ ...ORDINARY_LINE, cost: { costed: null, pending_quantity: 0 } }],
+    still_owing: payment.payment_state !== 'paid',
+    payment_state: payment.payment_state,
+    still_owed: payment.still_owed,
+    paid: payment.paid,
+    payment_method: payment.payment_method,
+    total_quantity: 1000,
+    bill: null,
+  }
+}
+
+const SALE_DETAIL_PATH = /^\/sales\/\d+$/
+const ME_PATH = /^\/auth\/me$/
+
+export const DETAIL_UNPAID = detailWith({ payment_state: 'unpaid', still_owed: 999_999_999, paid: null, total: 999_999_999, payment_method: null })
+export const DETAIL_PAID_METHOD = detailWith({
+  payment_state: 'paid',
+  still_owed: 0,
+  paid: null,
+  total: 999_999_999,
+  payment_method: { id: 1, name: 'Cash', icon: 'banknote' },
+})
+export const DETAIL_PART_PAID_METHOD_60 = detailWith({
+  payment_state: 'part_paid',
+  still_owed: 600_000_000,
+  paid: 399_999_999,
+  total: 999_999_999,
+  payment_method: { id: 2, name: METHOD_60, icon: 'banknote' },
+})
+export const DETAIL_PAID_NO_METHOD = detailWith({ payment_state: 'paid', still_owed: 0, paid: null, total: 999_999_999, payment_method: null })
+export const DETAIL_UNKNOWN = detailWith({ payment_state: null, still_owed: null, paid: null, total: 999_999_999, payment_method: null })
+/** Amounts in currency units with two decimals: .25 and .5 are exact in a double, so the three figures add up as written. */
+export const DETAIL_PART_PAID_ABCD = detailWith({
+  payment_state: 'part_paid',
+  still_owed: 600_000_000.5,
+  paid: 399_999_999.25,
+  total: 999_999_999.75,
+  payment_method: null,
+})
+
+/** Every stubbed Sale detail; `states.test.ts` checks them against the API's own type. */
+export const SALE_DETAIL_STUBS = [
+  DETAIL_UNPAID,
+  DETAIL_PAID_METHOD,
+  DETAIL_PART_PAID_METHOD_60,
+  DETAIL_PAID_NO_METHOD,
+  DETAIL_UNKNOWN,
+  DETAIL_PART_PAID_ABCD,
+] as const
+
+/** The `GET /auth/me` answer that sets the Money format to `ABCD` with two decimals. */
+export const ME_ABCD = {
+  email: 'owner@example.com',
+  business_name: 'Cookies',
+  today: '2026-09-16',
+  shown_language: 'en',
+  money: { symbol: 'ABCD', decimals: 2 },
+}
+
 export const SALES_STATES: readonly WalkState[] = [
   {
     screen: 'NuevaVentaConLinea',
@@ -443,5 +532,74 @@ export const SALES_STATES: readonly WalkState[] = [
     visible: UNKNOWN_PAYMENT_ROW.customer.name,
     reads: [{ path: /^\/sales$/, status: 200, body: UNKNOWN_PAYMENT_SALES }],
     offendersAs: 'Ventas',
+  },
+  {
+    // The detail's payment block, unpaid, with a nine-digit owed figure; nothing covered yet.
+    screen: 'sale/payment-unpaid',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: sales('sales:detail.payment.unpaid'),
+    offendersAs: 'VentaDetalle',
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_UNPAID }],
+  },
+  {
+    screen: 'sale/payment-paid-method',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: sales('sales:detail.payment.paidMethod', { method: 'Cash' }),
+    offendersAs: 'VentaDetalle',
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PAID_METHOD }],
+  },
+  {
+    // Part-paid with nine-digit figures and a 60-character method name the sentence does not carry.
+    screen: 'sale/payment-part-paid-nine-digits',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: sales('sales:detail.payment.partPaid', { paid: '$ 399.999.999' }),
+    offendersAs: 'VentaDetalle',
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PART_PAID_METHOD_60 }],
+  },
+  {
+    screen: 'sale/payment-paid-no-method',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: sales('sales:detail.payment.paid'),
+    offendersAs: 'VentaDetalle',
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PAID_NO_METHOD }],
+  },
+  {
+    screen: 'sale/payment-unknown',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: sales('sales:detail.payment.unknown'),
+    offendersAs: 'VentaDetalle',
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_UNKNOWN }],
+  },
+  {
+    // The Money format answered as ABCD with two decimals: the widest figure the block draws.
+    screen: 'sale/payment-part-paid-abcd',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: sales('sales:detail.payment.partPaid', { paid: 'ABCD 399.999.999,25' }),
+    offendersAs: 'VentaDetalle',
+    reads: [
+      { path: ME_PATH, status: 200, body: ME_ABCD },
+      { path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PART_PAID_ABCD },
+    ],
+  },
+  {
+    screen: 'sale/payment-part-paid',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    // The seeded part-paid sale: its own figures come from the API, so the wait is its customer.
+    visible: 'Nico Parra',
+    offendersAs: 'VentaDetalle',
+  },
+  {
+    screen: 'sale/payment-no-customer',
+    route: SALES,
+    steps: [{ click: SALES_TEXT.noCustomer }],
+    visible: SALES_TEXT.assignCustomer,
+    offendersAs: 'VentaDetalle',
   },
 ]
