@@ -698,7 +698,7 @@ El encabezado de sección de la pestaña Sales: el nombre del período elegido (
 _Avoid_: period total line, dashboard, resumen, totals bar, section header
 
 **Reminder**:
-El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Todavía ninguna pantalla lo muestra (GH-832); _In the app_: Remind {name}, Reminder copied.
+El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Lo ofrece el botón redondo de la fila de deudor de Customers en el celular: abre WhatsApp cuando el Customer tiene un número con dígitos y, si no, comparte o copia el texto; la app nunca lo envía ni registra que se envió. _In the app_: Remind {name}, Reminder copied.
 _Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
 
 **Bulk basis**:
