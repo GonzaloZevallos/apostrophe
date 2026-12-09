@@ -167,5 +167,9 @@ export const COLOR_CENSUS: readonly CensusEntry[] = [
   { selector: '.payment-chip--part-paid', component: 'SalePaymentChip', carries: 'the word "Part-paid" and the half-filled circle', tests: at('screens/ventas/SalePaymentChip.test.tsx') },
   { selector: '.payment-chip--unknown', component: 'SalePaymentChip', carries: `the Attention icon and the sentence "Payment can't be shown"`, tests: at('screens/ventas/SalePaymentChip.test.tsx') },
   { selector: '.venta-detalle__botones .boton', component: 'VentaDetalle (the Void button)', carries: 'the word "Void" and, in its confirmation, "Yes, void"', tests: at('screens/ventas/VentaDetalle.test.tsx') },
+  { selector: '.gastos__segmento--0', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (first rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
+  { selector: '.gastos__segmento--1', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (second rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
+  { selector: '.gastos__segmento--2', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (third rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
+  { selector: '.gastos__segmento--otros', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (remaining rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
   { selector: '.payment-chip__half', component: 'SalePaymentChip', carries: 'the half-filled circle beside the word "Part-paid"', tests: at('screens/ventas/SalePaymentChip.test.tsx') },
 ]
