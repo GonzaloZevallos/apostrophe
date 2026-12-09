@@ -413,6 +413,7 @@ function NuevaVentaForm() {
         settings,
         quote,
         gramsHundredths: toHundredths(grams.value),
+        bulkBasisHundredths: toHundredths(grams.value),
       })
       return {
         ...priced,
