@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
+from app.payments.adapters.schemas import AccountOut
 from tests.contract_nullable import NULLABLE, JsonType, ShapeOf
 from tests.contract_shapes import (
     FIXTURES_DIR,
@@ -99,6 +100,58 @@ def test_a_bare_object_in_place_of_an_array_fails_the_checker() -> None:
 
     with pytest.raises(AssertionError, match="debtors"):
         assert_matches_fixture(broken, "debtors")
+
+
+def test_the_deposit_account_fixture_is_what_the_real_schema_answers() -> None:
+    fixture = _load("account-deposit")
+
+    answered = AccountOut.model_validate(fixture).model_dump(mode="json")
+
+    assert answered == fixture
+    assert_matches_fixture(fixture, "account-deposit")
+
+
+def _running_balance_violations(account: Mapping[str, Any]) -> list[str]:
+    """Each row's `running_balance` must be the previous one plus a Sale's own figure (0
+    for a fully paid Sale) or minus a Deposit's or Payment's amount, and the last must be
+    the account's `balance`."""
+    violations: list[str] = []
+    previous = 0
+    for index, row in enumerate(account["rows"]):
+        if row["kind"] == "sale":
+            expected = previous + (0 if row["sale"]["how_paid"] == "paid" else row["sale"]["total"])
+        else:
+            expected = previous - row[row["kind"]]["amount"]
+        if row["running_balance"] != expected:
+            violations.append(
+                f"row {index}: running_balance {row['running_balance']}, expected {expected}"
+            )
+        previous = row["running_balance"]
+    if previous != account["balance"]:
+        violations.append(f"last running_balance {previous} is not balance {account['balance']}")
+    return violations
+
+
+def test_the_deposit_account_fixture_ledger_adds_up_to_its_balance() -> None:
+    assert _running_balance_violations(_load("account-deposit")) == []
+
+
+def test_a_deposit_subtracted_twice_fails_the_running_balance_guard() -> None:
+    broken = _load("account-deposit")
+    rows = broken["rows"]
+    assert isinstance(rows, list)
+    rows[2] = {**rows[2], "running_balance": 2000}
+
+    assert _running_balance_violations(broken) == [
+        "row 2: running_balance 2000, expected 6000",
+        "row 3: running_balance -2000, expected -6000",
+    ]
+
+
+def test_a_last_row_that_is_not_the_balance_fails_the_running_balance_guard() -> None:
+    broken = _load("account-deposit") | {"balance": 0}
+
+    assert _running_balance_violations(broken) == ["last running_balance -2000 is not balance 0"]
 
 
 def test_account_rows_are_matched_by_their_own_kind_not_by_position() -> None:
@@ -265,6 +318,7 @@ class RouteShape:
 
 FIXTURE_ROUTES: Mapping[str, tuple[RouteShape, ...]] = {
     "account": (RouteShape("GET", "/customers/{customer_id}/account"),),
+    "account-deposit": (RouteShape("GET", "/customers/{customer_id}/account"),),
     "analysis": (RouteShape("GET", "/analysis"),),
     "analysis-empty": (RouteShape("GET", "/analysis"),),
     "customer": (

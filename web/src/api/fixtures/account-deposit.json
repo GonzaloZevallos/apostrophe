@@ -1,0 +1,45 @@
+{
+  "balance": -2000,
+  "owing_since": null,
+  "standing": "credit",
+  "rows": [
+    {
+      "kind": "sale",
+      "date": "2026-10-01",
+      "running_balance": 0,
+      "standing": "settled",
+      "number": 1,
+      "sale": { "id": 20, "total": 4000, "how_paid": "paid", "payment_method": { "id": 1, "name": "Cash", "icon": "banknote" } }
+    },
+    {
+      "kind": "sale",
+      "date": "2026-10-05",
+      "running_balance": 10000,
+      "standing": "owes",
+      "number": 2,
+      "sale": { "id": 21, "total": 10000, "how_paid": "deposit", "payment_method": { "id": 2, "name": "Transfer", "icon": "bank" } }
+    },
+    {
+      "kind": "deposit",
+      "date": "2026-10-05",
+      "running_balance": 6000,
+      "standing": "owes",
+      "is_partial": true,
+      "deposit": { "sale_id": 21, "amount": 4000, "payment_method": { "id": 2, "name": "Transfer", "icon": "bank" } }
+    },
+    {
+      "kind": "payment",
+      "date": "2026-10-10",
+      "running_balance": -2000,
+      "standing": "credit",
+      "is_partial": false,
+      "payment": { "id": 7, "paid_on": "2026-10-10", "amount": 8000, "payment_method": { "id": 1, "name": "Cash", "icon": "banknote" } }
+    }
+  ],
+  "age_days": null,
+  "still_owing": [],
+  "sales_by_month": [
+    { "month": "2026-10", "total": 14000 }
+  ],
+  "average_sale": 7000
+}

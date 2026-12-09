@@ -18,7 +18,7 @@ import { keys } from './keys.ts'
 /** A payment method of the business, by id (ADR-20261111-payment-methods-by-id). */
 export type PaymentMethod = number
 export type Standing = 'owes' | 'credit' | 'settled'
-export type HowPaid = 'paid' | 'owing' | 'none'
+export type HowPaid = 'paid' | 'deposit' | 'owing' | 'none'
 
 export interface AppliedTo {
   sale_id: number
@@ -83,7 +83,15 @@ export interface PaymentAccountRow extends AccountRowBase {
   payment: Payment
 }
 
-export type AccountRow = SaleAccountRow | PaymentAccountRow
+/** A Deposit's own row, directly after its Sale: `deposit` nests the amount and the method, and
+ * carries no `payment_id` (a Deposit is deleted only with its Sale). */
+export interface DepositAccountRow extends AccountRowBase {
+  kind: 'deposit'
+  is_partial: boolean
+  deposit: { sale_id: number; amount: number; payment_method: PaymentMethodLabel }
+}
+
+export type AccountRow = SaleAccountRow | PaymentAccountRow | DepositAccountRow
 
 export interface Account {
   balance: number

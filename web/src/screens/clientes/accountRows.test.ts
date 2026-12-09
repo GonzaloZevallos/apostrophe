@@ -1,10 +1,11 @@
-/** `deleteRowIndices` and `ledgerRowView`: one row per later payment, deletable once. */
+/** `ledgerRowView` and `rowKey`: what each kind of account row says, and its key. */
 
 import { expect, test } from 'vitest'
 import type { HowPaid, Standing } from '../../api/payments'
-import type { AccountRow, Payment } from '../../api/payments'
+import type { AccountRow, DepositAccountRow, Payment } from '../../api/payments'
 import { moneyFormatter } from '../../format/money'
-import { deleteRowIndices, ledgerRowView as ledgerRowViewWith, rowKey } from './accountRows'
+import depositFixture from '../../api/fixtures/account-deposit.json'
+import { ledgerRowView as ledgerRowViewWith, rowKey } from './accountRows'
 
 const MONEY = moneyFormatter({ symbol: '$', decimals: 0 })
 
@@ -38,21 +39,74 @@ function paymentRow(paymentId: number, standing: Standing = 'settled', running =
   }
 }
 
-test('each payment row gets its own index, once', () => {
-  expect([...deleteRowIndices([sale(1), sale(2), paymentRow(8), paymentRow(9)])]).toEqual([2, 3])
-})
+const DEPOSIT_ROWS = depositFixture.rows as AccountRow[]
 
-test('a lone payment row gets one index', () => {
-  expect([...deleteRowIndices([paymentRow(7, 'credit', -3000)])]).toEqual([0])
-})
+function fixtureRow(index: number): AccountRow {
+  const row = DEPOSIT_ROWS[index]
+  if (row === undefined) throw new Error(`the fixture has no row ${index}`)
+  return row
+}
 
-test('sale rows never get an index', () => {
-  expect(deleteRowIndices([sale(1), sale(2)]).size).toBe(0)
-})
+function fixtureDeposit(): DepositAccountRow {
+  const row = fixtureRow(2)
+  if (row.kind !== 'deposit') throw new Error('expected a deposit row')
+  return row
+}
+
+const PAID_SALE = fixtureRow(0)
+const DEPOSIT_SALE = fixtureRow(1)
+const DEPOSIT = fixtureDeposit()
+const LATER_PAYMENT = fixtureRow(3)
 
 test('row keys come from the ids of each kind', () => {
   expect(rowKey(sale(4))).toBe('sale-4')
   expect(rowKey(paymentRow(8))).toBe('payment-8')
+  expect(rowKey(DEPOSIT)).toBe('deposit-21')
+})
+
+test('a deposit row and its sale never share a key', () => {
+  expect(rowKey(DEPOSIT_SALE)).toBe('sale-21')
+  expect(new Set(DEPOSIT_ROWS.map(rowKey)).size).toBe(DEPOSIT_ROWS.length)
+})
+
+test('a deposit sale reads "With deposit" at its full total, naming no method and no amount', () => {
+  const view = ledgerRowView(DEPOSIT_SALE)
+  expect(view.title).toBe('Sale #2')
+  expect(view.sub).toBe('With deposit')
+  expect(view.own).toBe('$ 10.000')
+  expect(view.balance).toBe('balance $ 10.000')
+  expect(view.balanceTone).toBe('debt')
+})
+
+test('a deposit row reads "Deposit · method" with its full amount and no sub-line', () => {
+  const view = ledgerRowView(DEPOSIT)
+  expect(view.title).toBe('Deposit · Transfer')
+  expect(view.sub).toBe('')
+  expect(view.own).toBe('$ 4.000')
+  expect(view.balance).toBe('balance $ 6.000')
+  expect(view.balanceTone).toBe('debt')
+})
+
+test('a deposit row names its method as the account holds it now, untransformed', () => {
+  const renamed = { ...DEPOSIT, deposit: { ...DEPOSIT.deposit, payment_method: { id: 2, name: 'mercado PAGO', icon: 'bank' } } }
+  expect(ledgerRowView(renamed).title).toBe('Deposit · mercado PAGO')
+})
+
+test.each([
+  ['credit', -2000, 'In your favor $ 2.000', 'credit'],
+  ['settled', 0, 'balance $ 0', 'neutral'],
+] as const)('a deposit row with a %s standing gives the same balance line a payment row gives', (standing, running, balance, tone) => {
+  const view = ledgerRowView({ ...DEPOSIT, standing, running_balance: running })
+  expect(view.balance).toBe(balance)
+  expect(view.balanceTone).toBe(tone)
+})
+
+test('the fixture rows around the deposit read as before', () => {
+  expect(ledgerRowView(PAID_SALE).sub).toBe('Paid · Cash')
+  const later = ledgerRowView(LATER_PAYMENT)
+  expect(later.title).toBe('Payment · Cash')
+  expect(later.own).toBe('$ 8.000')
+  expect(later.balance).toBe('In your favor $ 2.000')
 })
 
 function saleWith(howPaid: HowPaid, standing: Standing, running: number, methodName = 'Cash'): AccountRow {

@@ -31,6 +31,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router'
 import FlashProvider from '../../flash/FlashProvider'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import accountFixture from '../../api/fixtures/account.json'
+import depositFixture from '../../api/fixtures/account-deposit.json'
 import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import type { Me } from '../../api/me'
@@ -549,6 +550,61 @@ test('a payment covering a sale and more is one row with one Delete payment', as
   expect(screen.getByText('$ 8.000')).toBeInTheDocument()
   expect(screen.getByText('In your favor $ 3.000')).toBeInTheDocument()
   expect(screen.queryByText(/On account of/)).not.toBeInTheDocument()
+})
+
+/** The line of an account row: the title's block sits inside it, beside the date and the figures. */
+function accountLine(title: string): HTMLElement {
+  const line = screen.getByText(title).parentElement?.parentElement
+  if (line === null || line === undefined) throw new Error(`no account row titled ${title}`)
+  return line
+}
+
+test('a deposit sale reads "With deposit" and its Deposit row follows it, with no Delete payment', async () => {
+  // `account-deposit.json` is the shared fixture: a paid sale, a deposit sale at its full
+  // total, its Deposit row, and a later payment that takes the balance below zero.
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
+      'GET /customers/2/account': () => jsonResponse(200, depositFixture),
+    }),
+  )
+  renderFicha('2')
+
+  expect(await screen.findByText('With deposit')).toBeInTheDocument()
+  const saleRow = accountLine('Sale #2')
+  const depositRow = accountLine('Deposit · Transfer')
+  expect(saleRow.nextElementSibling).toBe(depositRow)
+
+  // The sale at its full total, the Deposit with its full amount; every figure as answered.
+  expect(within(saleRow).getByText('$ 10.000')).toBeInTheDocument()
+  expect(within(saleRow).getByText('balance $ 10.000')).toBeInTheDocument()
+  expect(within(depositRow).getByText('$ 4.000')).toBeInTheDocument()
+  expect(within(depositRow).getByText('balance $ 6.000')).toHaveClass('monto-deuda')
+
+  // No sub-line and no delete control on the Deposit row.
+  expect(within(depositRow).queryByText('With deposit')).not.toBeInTheDocument()
+  expect(within(depositRow).queryByRole('button')).not.toBeInTheDocument()
+
+  // The later payment is below zero: "In your favor" from its standing.
+  expect(screen.getByText('In your favor $ 2.000')).toHaveClass('monto-credito')
+})
+
+test('beside a deposit, the paid sale and the payment read as before and only the payment is deletable', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
+      'GET /customers/2/account': () => jsonResponse(200, depositFixture),
+    }),
+  )
+  renderFicha('2')
+
+  expect(await screen.findByText('Paid · Cash')).toBeInTheDocument()
+  expect(screen.getByText('Sale #1')).toBeInTheDocument()
+  expect(screen.getByText('Payment · Cash')).toBeInTheDocument()
+  expect(screen.getByText('$ 8.000')).toBeInTheDocument()
+  const paymentRows = depositFixture.rows.filter((row) => row.kind === 'payment')
+  expect(screen.getAllByRole('button', { name: 'Delete payment' })).toHaveLength(paymentRows.length)
+  expect(within(accountLine('Payment · Cash')).getAllByRole('button', { name: 'Delete payment' })).toHaveLength(1)
 })
 
 test('a sale paid on the spot offers no Delete payment', async () => {

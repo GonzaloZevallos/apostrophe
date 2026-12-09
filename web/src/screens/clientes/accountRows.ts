@@ -1,7 +1,7 @@
 /**
- * Which of a customer's account rows carries "Delete payment" (`payments.md`, "En
- * pantalla": it exists on every later payment, once). A later payment is exactly one
- * `payment` row; a sale row is never a later payment.
+ * What each kind of account row says, and its key (`payments.md`, "La cuenta"). Whether a
+ * row carries "Delete payment" is not decided here: `ClienteFicha` offers it only inside its
+ * `row.kind === 'payment'` branch.
  */
 
 import type { AccountRow, HowPaid, SaleAccountRow } from '../../api/payments'
@@ -12,6 +12,7 @@ import type { MoneyFormatter } from '../../format/money'
 /** What a sale row says under "Sale": total, so a new `HowPaid` fails to compile here. A paid
  * sale names its method instead (`saleSub`), from the row's `payment_method`. */
 const HOW_PAID_SUB: Record<Exclude<HowPaid, 'paid'>, string> = {
+  deposit: CUSTOMERS_TEXT.withDeposit,
   owing: CUSTOMERS_TEXT.leftOwing,
   none: CUSTOMERS_TEXT.nothingToPay,
 }
@@ -66,23 +67,26 @@ export function ledgerRowView(row: AccountRow, money: MoneyFormatter): LedgerRow
         own: money.money(row.payment.amount),
         ...balance,
       }
+    case 'deposit':
+      return {
+        title: CUSTOMERS_TEXT.depositWith(row.deposit.payment_method.name),
+        sub: '',
+        own: money.money(row.deposit.amount),
+        ...balance,
+      }
   }
   return assertNever(row)
 }
 
-/**
- * The index of each later payment's row: every `payment` row, never a `sale` row's.
- * The API gives one row per payment, so each is deletable exactly once.
- */
-export function deleteRowIndices(rows: readonly AccountRow[]): ReadonlySet<number> {
-  const indices = new Set<number>()
-  rows.forEach((row, index) => {
-    if (row.kind === 'payment') indices.add(index)
-  })
-  return indices
-}
-
 /** A row's React key, from the id its own kind carries (never its index). */
 export function rowKey(row: AccountRow): string {
-  return row.kind === 'sale' ? `sale-${row.sale.id}` : `payment-${row.payment.id}`
+  switch (row.kind) {
+    case 'sale':
+      return `sale-${row.sale.id}`
+    case 'payment':
+      return `payment-${row.payment.id}`
+    case 'deposit':
+      return `deposit-${row.deposit.sale_id}`
+  }
+  return assertNever(row)
 }
