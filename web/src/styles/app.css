@@ -2002,6 +2002,135 @@ a.ajustes-tema__opcion {
   background: var(--tinta);
 }
 
+/* The phone's summary card (`MonthPhone`): the month's total, a stacked bar and a two-column legend.
+ * The colour of a segment and of its legend dot is the rank's, from the same four classes. Every
+ * height is in the below-900px rule at the end of this block. */
+.gastos__tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding-top: var(--espacio-xs);
+}
+
+.gastos__segmentos {
+  display: flex;
+  width: 100%;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie);
+}
+
+.gastos__segmento {
+  min-width: 0;
+}
+
+.gastos__segmento--0 {
+  background: var(--gasto1);
+}
+
+.gastos__segmento--1 {
+  background: var(--gasto2);
+}
+
+.gastos__segmento--2 {
+  background: var(--gasto3);
+}
+
+.gastos__segmento--otros {
+  background: var(--gasto-otros);
+}
+
+.gastos__leyenda {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-sm) var(--espacio-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gastos__leyenda-entrada {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-sm);
+  min-width: 0;
+  font-size: 14px;
+}
+
+.gastos__punto {
+  flex: none;
+  border-radius: var(--radio-pildora);
+}
+
+.gastos__leyenda-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gastos__leyenda-monto {
+  flex: none;
+  white-space: nowrap;
+  color: var(--tinta2);
+}
+
+/* The phone's loading state: shapes in the surface colour, no content. */
+.gastos__esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.gastos__esqueleto-tarjeta,
+.gastos__esqueleto-fila {
+  display: block;
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+}
+
+@media (max-width: 899.98px) {
+  /* The two heights the skeleton and the real card and row share, so the swap moves nothing the
+   * rows' own content does not move: the card is a heading, a one-line total, the bar and two
+   * one-line legend rows; the row is a date, a category line and padding. */
+  .gastos {
+    --tarjeta-resumen-alto: 168px;
+    --fila-gasto-alto: 52px;
+  }
+
+  .gastos__tarjeta {
+    container-type: inline-size;
+    min-height: var(--tarjeta-resumen-alto);
+  }
+
+  .gastos__tarjeta .cifra-xl {
+    font-size: min(54px, 13cqw);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .gastos__segmentos {
+    height: 12px;
+  }
+
+  .gastos__punto {
+    width: 10px;
+    height: 10px;
+  }
+
+  .fila-gasto {
+    min-height: var(--fila-gasto-alto);
+  }
+
+  .gastos__esqueleto-tarjeta {
+    height: var(--tarjeta-resumen-alto);
+  }
+
+  .gastos__esqueleto-fila {
+    height: var(--fila-gasto-alto);
+  }
+}
+
 .fila-gasto {
   display: flex;
   align-items: center;
@@ -7584,23 +7713,6 @@ a.ajustes-tema__opcion {
   .gastos__total .cifra-xl {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .gastos__categoria .gastos__categoria-cabecera {
-    min-width: 0;
-  }
-
-  .gastos__categoria .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .gastos__categoria .gastos__categoria-subtotal {
-    flex-shrink: 0;
-    white-space: nowrap;
   }
 
   .ajustes-grupo__cuerpo .fila > .campo__input {
