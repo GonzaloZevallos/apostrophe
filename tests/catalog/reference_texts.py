@@ -13,6 +13,7 @@ from app.catalog.domain.product import CatalogPrice
 from app.catalog.domain.text import CatalogEntry
 from app.shared.money import Money
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 def entry(
@@ -24,6 +25,7 @@ def entry(
     list_price: int,
     bulk_price: int | None = None,
     bulk_minimum: str | None = None,
+    unit: Unit = Unit.GRAM,
 ) -> CatalogEntry:
     attributes = CatalogAttributes.of(
         shown=True, emoji=emoji, indica_share=indica_share, aroma=aroma
@@ -33,7 +35,7 @@ def entry(
         bulk_price=Money.of_units(bulk_price) if bulk_price is not None else None,
         bulk_minimum=Quantity.of(bulk_minimum) if bulk_minimum is not None else None,
     )
-    return CatalogEntry(name=name, attributes=attributes, price=price)
+    return CatalogEntry(name=name, attributes=attributes, price=price, unit=unit)
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ NOTHING = "Nothing to offer for now."
 # The English defaults a new business is opened with, written out: the bytes of the baseline.
 DEFAULT_HEADER = "\U0001f33f **CATALOG** \U0001f33f"
 DEFAULT_FOOTER = "\U0001f4e9 Questions and orders by private message."
-BLANK_BLOCK = "**A**\n• Price per gram: $1.000"
+BLANK_BLOCK = "**A**\n• Price: $1.000/g"
 
 CASES = [
     Case(
@@ -102,8 +104,8 @@ CASES = [
         "\U0001f947 **24K Gold**\n"
         "• 60% indica / 40% sativa\n"
         "• Aroma/flavor: cítrico, mandarina dulce con fondo terroso y kush\n"
-        "• Price per gram: $11.000\n"
-        "• From 10 g: $10.000 each\n\n"
+        "• Price: $11.000/g\n"
+        "• From 10 g: $10.000/g\n\n"
         "\U0001f4e9 Questions and orders by private message.",
     ),
     Case(
@@ -111,77 +113,77 @@ CASES = [
         "",
         "",
         [entry("Blue Dream", list_price=9000)],
-        "**Blue Dream**\n• Price per gram: $9.000",
+        "**Blue Dream**\n• Price: $9.000/g",
     ),
     Case(
         "share at 0",
         "",
         "",
         [entry("A", indica_share=0, list_price=1000)],
-        "**A**\n• 0% indica / 100% sativa\n• Price per gram: $1.000",
+        "**A**\n• 0% indica / 100% sativa\n• Price: $1.000/g",
     ),
     Case(
         "share at 50",
         "",
         "",
         [entry("A", indica_share=50, list_price=1000)],
-        "**A**\n• 50% indica / 50% sativa\n• Price per gram: $1.000",
+        "**A**\n• 50% indica / 50% sativa\n• Price: $1.000/g",
     ),
     Case(
         "share at 100",
         "",
         "",
         [entry("A", indica_share=100, list_price=1000)],
-        "**A**\n• 100% indica / 0% sativa\n• Price per gram: $1.000",
+        "**A**\n• 100% indica / 0% sativa\n• Price: $1.000/g",
     ),
     Case(
         "an aroma",
         "",
         "",
         [entry("Blue Dream", aroma="dulce y terroso", list_price=9000)],
-        "**Blue Dream**\n• Aroma/flavor: dulce y terroso\n• Price per gram: $9.000",
+        "**Blue Dream**\n• Aroma/flavor: dulce y terroso\n• Price: $9.000/g",
     ),
     Case(
         "a whole bulk minimum",
         "",
         "",
         [entry("A", list_price=11000, bulk_price=10000, bulk_minimum="10")],
-        "**A**\n• Price per gram: $11.000\n• From 10 g: $10.000 each",
+        "**A**\n• Price: $11.000/g\n• From 10 g: $10.000/g",
     ),
     Case(
         "a half gram bulk minimum",
         "",
         "",
         [entry("A", list_price=11000, bulk_price=10000, bulk_minimum="2.5")],
-        "**A**\n• Price per gram: $11.000\n• From 2,5 g: $10.000 each",
+        "**A**\n• Price: $11.000/g\n• From 2,5 g: $10.000/g",
     ),
     Case(
         "a two decimal bulk minimum",
         "",
         "",
         [entry("A", list_price=11000, bulk_price=10000, bulk_minimum="2.25")],
-        "**A**\n• Price per gram: $11.000\n• From 2,25 g: $10.000 each",
+        "**A**\n• Price: $11.000/g\n• From 2,25 g: $10.000/g",
     ),
     Case(
         "money under a thousand",
         "",
         "",
         [entry("A", list_price=900)],
-        "**A**\n• Price per gram: $900",
+        "**A**\n• Price: $900/g",
     ),
     Case(
         "money in the thousands",
         "",
         "",
         [entry("A", list_price=11000)],
-        "**A**\n• Price per gram: $11.000",
+        "**A**\n• Price: $11.000/g",
     ),
     Case(
         "money in the millions",
         "",
         "",
         [entry("A", list_price=1000000)],
-        "**A**\n• Price per gram: $1.000.000",
+        "**A**\n• Price: $1.000.000/g",
     ),
     Case("a blank header", "", "footer", [entry("A", list_price=1000)], BLANK_BLOCK + "\n\nfooter"),
     Case("a blank footer", "header", "", [entry("A", list_price=1000)], "header\n\n" + BLANK_BLOCK),
@@ -197,14 +199,14 @@ CASES = [
         "",
         "",
         [entry("A", list_price=1000, aroma="**very** strong")],
-        "**A**\n• Aroma/flavor: **very** strong\n• Price per gram: $1.000",
+        "**A**\n• Aroma/flavor: **very** strong\n• Price: $1.000/g",
     ),
     Case(
         "seller markers in the name",
         "",
         "",
         [entry("**a **b** c**", list_price=1000)],
-        "****a **b** c****\n• Price per gram: $1.000",
+        "****a **b** c****\n• Price: $1.000/g",
     ),
     Case(
         "an unpaired marker in the header",
@@ -223,10 +225,10 @@ CASES = [
         ],
         "\U0001f33f **CATALOG** \U0001f33f\n\n"
         "\U0001f947 **24K Gold**\n"
-        "• Price per gram: $11.000\n\n"
+        "• Price: $11.000/g\n\n"
         "**Blue Dream**\n"
         "• 40% indica / 60% sativa\n"
-        "• Price per gram: $9.000\n\n"
+        "• Price: $9.000/g\n\n"
         "\U0001f4e9 Questions and orders by private message.",
     ),
     Case(
@@ -234,6 +236,6 @@ CASES = [
         "",
         "",
         [entry("B", list_price=2000), entry("A", list_price=1000)],
-        "**B**\n• Price per gram: $2.000\n\n**A**\n• Price per gram: $1.000",
+        "**B**\n• Price: $2.000/g\n\n**A**\n• Price: $1.000/g",
     ),
 ]

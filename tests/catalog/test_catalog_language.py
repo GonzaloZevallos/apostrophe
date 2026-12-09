@@ -88,7 +88,7 @@ def test_a_german_business_reads_german_lines_while_an_english_one_stays_english
 
     assert f"{MARK}• 60% indica / 40% sativa" in german
     assert f"{MARK}• Aroma/flavor: Citrus" in german
-    assert f"{MARK}• Price per gram: $11.000" in german
+    assert f"{MARK}• Price: $11.000/{MARK}g" in german
     assert "• 60% indica / 40% sativa" in english
     assert MARK not in english
 
@@ -148,7 +148,7 @@ def test_a_language_change_edits_the_pin_once_with_no_post_pin_or_new_test(
     _change_language(client, "de")
 
     assert [call[0] for call in telegram.calls] == ["edit"]
-    assert f"{MARK}• Price per gram: $11.000" in telegram.calls[0][3]
+    assert f"{MARK}• Price: $11.000/{MARK}g" in telegram.calls[0][3]
     status = client.get("/pinned-catalog/status").json()["status"]
     assert status["state"] == "up_to_date"
     assert client.post("/pinned-catalog/publish").status_code == 200

@@ -17,8 +17,15 @@ class SqlCatalogVarieties:
         self._varieties = SqlProducts(session, business_id)
 
     def on(self, day: date) -> list[CatalogProduct]:
+        # The unit is the one `SqlProducts` already parsed into each listed Product.
+        units = {product.id: product.unit for product in self._varieties.listed()}
         return [
-            CatalogProduct(id=listed.product_id, name=listed.name, price=_catalog_price(listed))
+            CatalogProduct(
+                id=listed.product_id,
+                name=listed.name,
+                price=_catalog_price(listed),
+                unit=units[listed.product_id],
+            )
             for listed in self._varieties.listed_current_prices(day)
         ]
 

@@ -19,8 +19,8 @@ from tests.fakes.telegram import FakeTelegram
 
 TOKEN = "123456789:top-secret-bot-token"
 FOOTER = "📩 Questions and orders by private message."
-STOCKED_TEXT = f"🌿 **CATALOG** 🌿\n\n**Lemon Haze**\n• Price per gram: $9.000\n\n{FOOTER}"
-STOCKED_SENT = f"🌿 CATALOG 🌿\n\nLemon Haze\n• Price per gram: $9.000\n\n{FOOTER}"
+STOCKED_TEXT = f"🌿 **CATALOG** 🌿\n\n**Lemon Haze**\n• Price: $9.000/g\n\n{FOOTER}"
+STOCKED_SENT = f"🌿 CATALOG 🌿\n\nLemon Haze\n• Price: $9.000/g\n\n{FOOTER}"
 EMPTY_SENT = f"🌿 CATALOG 🌿\n\nNothing to offer for now.\n\n{FOOTER}"
 
 

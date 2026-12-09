@@ -83,6 +83,7 @@ def _qualify(
                     name=variety.name,
                     attributes=attributes,
                     price=_shown_price(variety.price, is_bulk_pricing),
+                    unit=variety.unit,
                 )
             )
     return views, entries

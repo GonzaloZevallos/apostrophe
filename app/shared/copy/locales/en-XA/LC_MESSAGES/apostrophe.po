@@ -195,10 +195,31 @@ msgid "catalog.aroma_line"
 msgstr "⟦• Åřöṁå/ḟłåṽöř: {aroma}·~·~·~⟧"
 
 msgid "catalog.price_per_gram_line"
-msgstr "⟦• Ṗřìçè ṗèř ĝřåṁ: {price}·~·~·~·⟧"
+msgstr "⟦• Ṗřìçè: {price}/{unit}·~·~⟧"
 
 msgid "catalog.bulk_line"
-msgstr "⟦• Ḟřöṁ {grams}: {price} èåçĥ·~·~·⟧"
+msgstr "⟦• Ḟřöṁ {grams}: {price}/{unit}·~·~⟧"
+
+msgid "catalog.unit_abbr.unit"
+msgstr "⟦û·⟧"
+
+msgid "catalog.unit_abbr.gram"
+msgstr "⟦ĝ·⟧"
+
+msgid "catalog.unit_abbr.kilogram"
+msgstr "⟦ķĝ·⟧"
+
+msgid "catalog.unit_abbr.liter"
+msgstr "⟦ł·⟧"
+
+msgid "catalog.unit_abbr.milliliter"
+msgstr "⟦ṁł·⟧"
+
+msgid "catalog.unit_abbr.meter"
+msgstr "⟦ṁ·⟧"
+
+msgid "catalog.unit_abbr.centimeter"
+msgstr "⟦çṁ·⟧"
 
 msgid "catalog.default_header"
 msgstr "⟦🌿 **ÇÅŤÅĿÖĜ** 🌿·~·~·~⟧"

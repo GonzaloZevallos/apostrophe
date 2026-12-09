@@ -161,7 +161,7 @@ def test_turning_bulk_off_edits_the_pin_to_a_text_without_the_bulk_line(
     edits = _edits(telegram)
     assert len(edits) == 1
     assert "From 10 g" not in edits[0][3]
-    assert "Price per gram: $9.000" in edits[0][3]
+    assert "Price: $9.000/g" in edits[0][3]
 
 
 def test_a_pin_published_while_bulk_is_off_has_no_bulk_line(
