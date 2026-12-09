@@ -249,11 +249,39 @@
   },
   "catalog.price_per_gram_line": {
     "area": "catalog",
-    "text": "• Price per gram: {price}"
+    "text": "• Price: {price}/{unit}"
   },
   "catalog.bulk_line": {
     "area": "catalog",
-    "text": "• From {grams}: {price} each"
+    "text": "• From {grams}: {price}/{unit}"
+  },
+  "catalog.unit_abbr.unit": {
+    "area": "catalog",
+    "text": "u"
+  },
+  "catalog.unit_abbr.gram": {
+    "area": "catalog",
+    "text": "g"
+  },
+  "catalog.unit_abbr.kilogram": {
+    "area": "catalog",
+    "text": "kg"
+  },
+  "catalog.unit_abbr.liter": {
+    "area": "catalog",
+    "text": "l"
+  },
+  "catalog.unit_abbr.milliliter": {
+    "area": "catalog",
+    "text": "ml"
+  },
+  "catalog.unit_abbr.meter": {
+    "area": "catalog",
+    "text": "m"
+  },
+  "catalog.unit_abbr.centimeter": {
+    "area": "catalog",
+    "text": "cm"
   },
   "catalog.default_header": {
     "area": "catalog",

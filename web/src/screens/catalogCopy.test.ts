@@ -11,14 +11,14 @@ import { plainCopy } from './catalogCopy'
 test('a catalog-shaped text loses its paired markers and keeps every line break', () => {
   const apiText =
     '🌿 Catálogo de **La Huerta** 🌿\n\n' +
-    '👑 **Sir Jack**\n• 30% indica / 70% sativa\n• Aroma/flavor: incienso, madera y limón\n• Price per gram: $14.000\n• From 10 g: $13.000 each\n\n' +
-    '🥇 **24K Gold**\n• Price per gram: $11.000\n\n' +
+    '👑 **Sir Jack**\n• 30% indica / 70% sativa\n• Aroma/flavor: incienso, madera y limón\n• Price: $14.000/g\n• From 10 g: $13.000/g\n\n' +
+    '🥇 **24K Gold**\n• Price: $11.000/g\n\n' +
     '📩 Pedidos por privado.'
 
   expect(plainCopy(apiText)).toBe(
     '🌿 Catálogo de La Huerta 🌿\n\n' +
-      '👑 Sir Jack\n• 30% indica / 70% sativa\n• Aroma/flavor: incienso, madera y limón\n• Price per gram: $14.000\n• From 10 g: $13.000 each\n\n' +
-      '🥇 24K Gold\n• Price per gram: $11.000\n\n' +
+      '👑 Sir Jack\n• 30% indica / 70% sativa\n• Aroma/flavor: incienso, madera y limón\n• Price: $14.000/g\n• From 10 g: $13.000/g\n\n' +
+      '🥇 24K Gold\n• Price: $11.000/g\n\n' +
       '📩 Pedidos por privado.',
   )
 })

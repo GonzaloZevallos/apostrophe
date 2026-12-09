@@ -10,12 +10,14 @@ from babel.support import Translations
 from app.catalog.domain.words import CatalogWords
 from app.shared.copy import CopyCatalog, required_text
 from app.shared.language import ENGLISH, Language
+from app.shared.unit import Unit
 
 NOTHING_TO_OFFER = "catalog.nothing_to_offer"
 INDICA = "catalog.indica_line"
 AROMA = "catalog.aroma_line"
 PRICE_PER_GRAM = "catalog.price_per_gram_line"
 BULK = "catalog.bulk_line"
+UNIT_ABBR_PREFIX = "catalog.unit_abbr."
 
 
 def _words(translations: Translations) -> CatalogWords:
@@ -23,12 +25,23 @@ def _words(translations: Translations) -> CatalogWords:
     aroma = required_text(translations, AROMA)
     price_per_gram = required_text(translations, PRICE_PER_GRAM)
     bulk = required_text(translations, BULK)
+    abbreviations = {
+        unit: required_text(translations, f"{UNIT_ABBR_PREFIX}{unit.value}") for unit in Unit
+    }
+
+    def price_line(*, price: str, abbr: str) -> str:
+        return price_per_gram.format(price=price, unit=abbr)
+
+    def bulk_line(*, grams: str, price: str, abbr: str) -> str:
+        return bulk.format(grams=grams, price=price, unit=abbr)
+
     return CatalogWords(
         nothing_to_offer=required_text(translations, NOTHING_TO_OFFER),
         indica=lambda share, other: indica.format(indica=share, sativa=other),
         aroma=lambda text: aroma.format(aroma=text),
-        price_per_gram=lambda price: price_per_gram.format(price=price),
-        bulk=lambda quantity, price: bulk.format(grams=quantity, price=price),
+        price_per_unit=price_line,
+        bulk=bulk_line,
+        unit_abbr=lambda unit: abbreviations[unit],
     )
 
 
