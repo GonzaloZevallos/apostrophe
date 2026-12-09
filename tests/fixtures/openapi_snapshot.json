@@ -4210,11 +4210,15 @@
               }
             ],
             "title": "Removal"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "id",
           "name",
+          "unit",
           "current_price",
           "archived",
           "removal",
@@ -4282,11 +4286,15 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "id",
           "name",
+          "unit",
           "current_price",
           "archived"
         ],
@@ -6034,6 +6042,19 @@
         ],
         "title": "TypePriceOut",
         "type": "object"
+      },
+      "Unit": {
+        "enum": [
+          "unit",
+          "gram",
+          "kilogram",
+          "liter",
+          "milliliter",
+          "meter",
+          "centimeter"
+        ],
+        "title": "Unit",
+        "type": "string"
       },
       "UserOut": {
         "properties": {
