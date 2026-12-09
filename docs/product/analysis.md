@@ -207,19 +207,24 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 - **De dónde salen**: de `average_sale`, `quantity_sold`, `quantity_gifted` y `purchases` de cada fila de semana (`WeekOut`) y de mes (`MonthRowOut`) de `GET /analysis`. En el front, `AnalysisWeek` y `AnalysisMonthRow` llevan esos cuatro campos y no llevan `quantity`. La pantalla muestra cada cifra tal como la responde la API: ningún módulo de `web/src/screens/` suma, resta, cuenta ni vuelve a calcular ninguna, y ninguno lee la cantidad de una fila.
 - **Un solo modelo de presentación**: `periodFigures(period, money)` de `web/src/screens/analisisCards.ts` da las partes de cada cifra de una fila en el orden de la fila. Las tarjetas del teléfono (`periodRows`) y las tablas de la computadora (`TablaSemanas` y `TablaMeses` de `web/src/screens/AnalisisTablas.tsx`) se dibujan desde ahí; las tablas solo ubican las celdas. El Cost of goods sold, el Stock shortfall y las líneas de los Withdrawal reasons salen de `rowCostParts` y `reasonCostParts`, que no cambian.
 - **Average sale**: la etiqueta "Average sale" seguida de la cifra. Cuando la API responde `null` (un período sin Sales), dice "No sales" (`analysisNoSales` de `emptyStates.ts`), igual que en la cabecera del mes: nunca $0, y la línea o la celda nunca se ocultan.
-- **Sold**: `formatGrams(quantity_sold)` con el sufijo `COMMON_TEXT.soldSuffix`.
-- **You gave away**: la etiqueta "You gave away" (`ANALYSIS_TEXT.regalaste`) con `formatGrams(quantity_gifted)`.
+- **Sold**: `formatGrams(quantity_sold)` con el sufijo `COMMON_TEXT.soldSuffix` ("12 g sold") en la tarjeta del teléfono y en la celda. El encabezado de esa columna en la computadora es "Sold" (`ANALYSIS_TEXT.vendido`), una clave propia: nunca se arma recortando ni pasando a mayúscula `COMMON_TEXT.soldSuffix`, ni se toma de `inicio.ts`.
+- **You gave away**: la etiqueta "You gave away" (`ANALYSIS_TEXT.regalaste`) con `formatGrams(quantity_gifted)`; la misma clave rotula la columna de la computadora.
 - **Cantidades en cero**: un período sin cantidad vendida o regalada muestra un cero real con el mismo formato ("0 g").
 - **Purchases**: la etiqueta "Purchases" seguida de la cifra; un período sin Purchases muestra "$ 0", porque es un monto real.
 - **Cash**: sigue siendo la última cifra de la fila, con su signo menos cuando es negativo.
 - **Dos redacciones a propósito**: las filas de semana y de mes dicen "You gave away"; las tarjetas de producto y la cabecera del mes conservan "given away" (`ANALYSIS_TEXT.regalados`).
 - **Columnas de la computadora**: Period · Sales · Average sale · Sold · You gave away · Expenses · Purchases · Profit · Cash. La columna única de gramos se reemplaza por Sold y You gave away; ninguna cifra se saca ni se junta. El Cost of goods sold, el Stock shortfall y las líneas de los Withdrawal reasons siguen en su propia subfila `.analisis__fila-costos`, con su texto, así que una persona lee la misma secuencia en las dos disposiciones.
-- **Ventana angosta en la computadora**: la tabla se desplaza de costado (CSS, solo tokens). Solo la columna Period (la etiqueta de la semana o del mes) queda fija, con un borde fino de los tokens que la separa, nunca solo con color. La marca de Best week y la de la semana actual siguen en esa celda.
+- **Ventana angosta en la computadora**: la tabla se desplaza de costado (CSS, solo tokens). Solo la columna Period (la etiqueta de la semana o del mes) queda fija, con un borde fino de los tokens que la separa, nunca solo con color.
+- **Las marcas, donde están hoy**: esta parte no mueve ninguna marca ni agrega ninguna palabra.
+  - La marca de Best week sigue en la celda del Profit, con sus palabras de siempre.
+  - La semana actual se sigue distinguiendo en la computadora como hoy, por el sombreado de su fila. La celda fija de Period lleva el mismo fondo de su fila, con el mismo token, en la semana actual y en las demás, así que ninguna cifra se ve pasar por debajo al desplazarse y la semana actual conserva su sombreado en la columna que queda a la vista.
+  - En el teléfono, la tarjeta de la semana actual sigue con su borde en el lado inicial.
 - **Un período vacío**: ninguna celda queda en blanco, y ninguna columna ni fila desaparece.
 - **Formato**: plata con el componente de dinero existente, en Tabular figures, con el Money format del negocio. Lo pendiente y lo negativo se dicen con palabras o con el signo menos, nunca solo con el color. Color, tipografía y espacios salen solo de los tokens de diseño.
-- **Textos permitidos**: reusa "Average sale", "Purchases" y "No sales" de la parte 1; agrega solo "You gave away" (`ANALYSIS_TEXT.regalaste`, con sus JSON en y en-XA y su baseline). Ninguna clave existente se mueve, `web/src/copy/inicio.ts` no cambia y ninguna pantalla de Home cambia.
+- **Textos permitidos**: reusa "Average sale", "Purchases" y "No sales" de la parte 1, y agrega exactamente dos claves: "You gave away" (`ANALYSIS_TEXT.regalaste`) y el encabezado de columna "Sold" (`ANALYSIS_TEXT.vendido`). Cada una va en `web/src/copy/analysis.ts` y en `web/src/copy/en.baseline.json`, la única copia de máquina de `ANALYSIS_TEXT`; no se crea ningún namespace de idioma nuevo, y el en-XA sale del inglés por el camino existente. Ninguna clave existente se mueve, `web/src/copy/inicio.ts` no cambia y ninguna pantalla de Home cambia.
 - **Supuesto conocido**: la etiqueta "g" de `formatGrams` y las cifras de cantidad suponen gramos. Se barre en #330 y se vuelve configurable en #318 (parte de unidades), no en esta parte.
-- **Ante el dueño**: el PR adjunta la Design capture (teléfono y computadora, los dos temas), informa el cambio de las tablas de `AnalisisCompu` como buscado y lista que dos líneas de cantidad reemplazan a una. No se comparó con el Dibujo 9: si la captura difiere en algo que el dueño leería o haría distinto (el orden de las columnas, la columna fija, la redacción), lo decide el dueño, nunca quien implementa. La definición escrita y los ADRs ganan sobre el dibujo.
+- **Hallazgo conocido**: en la computadora, la semana actual se distingue solo por el color (el sombreado de su fila), desde antes de esta parte. Esta parte no lo cambia; darle una forma, como en el teléfono, es una tarea posterior.
+- **Ante el dueño**: el PR adjunta la Design capture (teléfono y computadora, los dos temas), informa el cambio de las tablas de `AnalisisCompu` como buscado, lista que dos líneas de cantidad reemplazan a una, nombra las dos claves nuevas y nombra el hallazgo de la semana actual. No se comparó con el Dibujo 9: si la captura difiere en algo que el dueño leería o haría distinto (el orden de las columnas, la columna fija, la redacción), lo decide el dueño, nunca quien implementa. La definición escrita y los ADRs ganan sobre el dibujo.
 
 ### Lo que sumó el Dibujo 9 (parte 5 de GH-497)
 
@@ -373,10 +378,11 @@ Lo que lleva la API:
 - **Cada fila, completa (criterio 18, parte 2 de GH-879)**: 100% de aprobación.
   - `analisisCards.test.ts` cubre `periodFigures`: el orden de las cifras; un Average sale `null` que da "No sales" y nunca "$ 0"; unas Purchases de 0 que dan "$ 0"; una cifra de costo toda pendiente (solo "N g without cost") y una con parte pendiente (monto más "and N g without cost"); y cifras negativas con su signo menos.
   - `Analisis.test.tsx`, en ancho de teléfono: el orden de las cifras en las tarjetas de semana y de mes, las dos líneas de cantidad (Sold y You gave away) sin ninguna línea única de gramos, y "No sales" en un período sin ventas.
-  - `Analisis.test.tsx`, en ancho de computadora: los encabezados de columna Period, Sales, Average sale, Sold, You gave away, Expenses, Purchases, Profit y Cash, encontrados por rol y no por posición.
+  - `Analisis.test.tsx`, en ancho de computadora: los encabezados de columna Period, Sales, Average sale, Sold, You gave away, Expenses, Purchases, Profit y Cash, encontrados por rol y no por posición; la marca de Best week sigue en la celda del Profit.
   - Una prueba dibuja una tarjeta de semana al lado de una tarjeta de producto y encuentra "You gave away" en la primera y "given away" en la segunda.
   - Cada afirmación sobre la línea o la columna única de gramos se reescribe, y el elemento viejo nunca vuelve (D-69509906). Nada en `web/e2e/` lo ubica.
   - En `web/e2e/analysis.spec.ts`, la prueba de ajuste a 320 px y a 246 px sube el costo de la Purchase a un valor de nueve dígitos, que da unas Purchases de nueve dígitos y un Cash negativo de nueve dígitos. El Profit y el Cash quedan en nueve dígitos o menos, las afirmaciones de pendiente existentes se siguen cumpliendo, y las líneas Average sale, Purchases y Cash no se parten, conservan su "$" y su signo menos y no causan desplazamiento de costado.
+  - Las únicas claves nuevas del Copy module son `ANALYSIS_TEXT.regalaste` y `ANALYSIS_TEXT.vendido`, en `analysis.ts` y en `en.baseline.json`; ningún archivo de idioma nuevo.
   - Ningún módulo de `web/src/screens/` calcula una de estas cifras ni lee `quantity`: cada una es la de la respuesta simulada.
   - vitest y e2e en verde; el Mobile check no tiene ningún infractor nuevo, y `web/src/mobile-standard/offenders/*.json` y el fixture fijado no cambian.
 - **Nada cambia para un negocio existente (criterio 11)**: sobre una historia sembrada, antes y después de la migración de los Withdrawal reasons, cada fila, la cabecera del mes y las líneas desde el First record son idénticas; la única etiqueta que difiere es "Promotion" → "Marketing".
@@ -487,7 +493,7 @@ Lo que lleva la API:
   - abre Analysis con el segmento Home | Analysis de Home en el teléfono, y con la opción de la barra lateral en la computadora;
   - retrocede un mes;
   - lee cada sección, incluidos el Cost of goods sold, el Stock shortfall y la línea de cada Withdrawal reason en las filas (tarjetas en el teléfono), un Withdrawal reason agregado por el dueño incluido.
-- **Diseño**: `scripts/design/compare.sh` corre antes y después para Analysis, en teléfono y computadora y en los dos temas. Al PR se adjuntan las capturas, el resultado del e2e `mobile` y la cantidad de entradas en las listas de excepciones. Una pantalla que la herramienta no puede capturar se informa como "not compared". En la parte 1 de GH-879, el PR dice que la cabecera deja afuera a propósito el ítem Profit (Ganancia) del dibujo, por la definición escrita. En la parte 2 de GH-879, el PR informa como buscado el cambio de las tablas de `AnalisisCompu` y lista para el dueño que dos líneas de cantidad reemplazan a una.
+- **Diseño**: `scripts/design/compare.sh` corre antes y después para Analysis, en teléfono y computadora y en los dos temas. Al PR se adjuntan las capturas, el resultado del e2e `mobile` y la cantidad de entradas en las listas de excepciones. Una pantalla que la herramienta no puede capturar se informa como "not compared". En la parte 1 de GH-879, el PR dice que la cabecera deja afuera a propósito el ítem Profit (Ganancia) del dibujo, por la definición escrita. En la parte 2 de GH-879, el PR informa como buscado el cambio de las tablas de `AnalisisCompu`, lista para el dueño que dos líneas de cantidad reemplazan a una, nombra las dos claves nuevas (`regalaste` y `vendido`) y nombra el hallazgo de la semana actual distinguida solo por color en la computadora.
 
 ## Fuera de alcance
 
@@ -515,6 +521,8 @@ Lo que lleva la API:
 - Sacar `quantity` de la API: se sigue mandando, aunque ninguna pantalla la lea.
 - Barrer el supuesto de gramos de `formatGrams` y de las etiquetas de cantidad: #330, y volverlo configurable: #318.
 - Una segunda columna fija en las tablas de la computadora.
+- Mover la marca de Best week de la celda del Profit, o darle a la semana actual de la computadora una palabra o una forma: hoy se distingue solo por el sombreado, y eso queda para una tarea posterior.
+- Un archivo o namespace de idioma nuevo para `ANALYSIS_TEXT`.
 - Mostrar What you have left en Analysis: por decisión del dueño queda fuera de la pantalla, aunque la API la siga mandando.
 - Sacar Week o Month de Home (la parte 5 de GH-497 no saca nada de Home), o cambiar cualquier pantalla de Home o `web/src/copy/inicio.ts`.
 - Una lista de Stock por fila de semana o de mes, o un Stock histórico.
@@ -530,7 +538,7 @@ Cada pasaje nombra el ADR que lo decide, la parte que lo va a entregar y la orac
 Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades.
 
 - Nunca se van a sumar cantidades de unidades distintas. Una cantidad pendiente se va a contar por unidad, así que una cifra va a decir "and N <label> without cost" una vez por cada unidad que tenga pendiente.
-- Los gramos de una semana, de un mes y de un producto van a pasar a ser un monto por unidad, cada uno con su etiqueta, la cantidad vendida y la cantidad regalada del Dibujo 9 incluidas (las líneas Sold y You gave away de las filas).
+- Los gramos de una semana, de un mes y de un producto van a pasar a ser un monto por unidad, cada uno con su etiqueta, la cantidad vendida y la cantidad regalada del Dibujo 9 incluidas (las líneas y columnas Sold y You gave away de las filas).
 - Va a reemplazar: "Lleva "and N g without cost", donde N suma cada gramo pendiente que tiene detrás" y "**Gramos**: gramos vendidos y gramos regalados, como dos cifras."
 
 ### Plata
