@@ -13,6 +13,7 @@ from typing import ClassVar
 
 from app.shared.names import NameProblem, collapse_spaces, name_key, name_problem
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 NAME_MAX_LENGTH = 60
 
@@ -145,6 +146,7 @@ class NameHolder(Enum):
 @dataclass
 class Product:
     name: ProductName
+    unit: Unit
     price_entries: tuple[PriceEntry, ...] = ()
     id: int | None = None
     archived_at: datetime | None = None

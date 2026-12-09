@@ -12,6 +12,7 @@ from app.products.domain.cost_and_margins import (
 from app.products.domain.product import BulkTerms, PriceEntry, Product, ProductName
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 TODAY = date(2026, 5, 10)
 BOTH = PricingSettings(is_bulk_pricing=True, is_vip_customers=True)
@@ -33,7 +34,7 @@ def costed(total_cost: int = 50, units: int = 1) -> CostedPurchase:
 
 
 def product(*entries: PriceEntry) -> Product:
-    return Product(name=ProductName.of("Gold"), price_entries=entries, id=7)
+    return Product(name=ProductName.of("Gold"), unit=Unit.GRAM, price_entries=entries, id=7)
 
 
 def full_entry(effective_from: date = date(2026, 1, 1)) -> PriceEntry:
