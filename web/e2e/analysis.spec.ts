@@ -328,7 +328,7 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   // The first record is two weeks old, so there is more than the current week. 10 g are costed; the 500 g sold leave 490 g without a cost: a partly pending figure.
   await page.goto(STOCK_ENTRY_NEW)
   const today = await page.getByLabel('Date', { exact: true }).inputValue()
-  await recordEntry(page, { date: daysFrom(today, -14), grams: '10', variety: longName, origin: 'Purchase', cost: '10000' })
+  await recordEntry(page, { date: daysFrom(today, -14), grams: '10', variety: longName, origin: 'Purchase', cost: '100000000' })
   await page.goto(SALE_NEW)
   await fillSaleLine(page, 1, { variety: longName, grams: '500' })
   await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
@@ -401,6 +401,32 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
       return range.getClientRects().length
     })).toBe(1)
 
+    // Average sale, Purchases and Cash of the week and month cards stay whole: one line, their
+    // "$" or minus sign kept, no sideways scroll (checked above). Purchases of nine digits and a
+    // nine-digit negative Cash are on the week two back; the month cards are checked for fit only.
+    const lines = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.analisis__semanas > .analisis__tarjeta, .analisis__meses > .analisis__tarjeta'))
+        .flatMap((card) => Array.from(card.querySelectorAll('.analisis__tarjeta-fila')).map((row) => ({
+          weekly: card.parentElement?.classList.contains('analisis__semanas') === true,
+          row: (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          pieces: Array.from(row.querySelectorAll('.analisis__tarjeta-cifra')).map((figure) => {
+            const range = document.createRange()
+            range.selectNodeContents(figure)
+            return { text: figure.textContent ?? '', rects: range.getClientRects().length }
+          }),
+        }))),
+    )
+    const whole = lines.filter((line) => /^(Average sale|Purchases) |cash $/.test(line.row) && line.pieces.length > 0)
+    expect(whole.length).toBeGreaterThan(0)
+    for (const line of whole) {
+      for (const piece of line.pieces) {
+        expect(piece.rects, `${line.row} at ${width} px`).toBe(1)
+        expect(piece.text, `${line.row} at ${width} px`).toMatch(/^[-\u2212]?\$ |^[-\u2212]\$|^\$/)
+      }
+    }
+    expect(lines.some((line) => line.weekly && line.row === 'Purchases $ 100.000.000'), 'nine-digit Purchases').toBe(true)
+    expect(lines.some((line) => line.weekly && /^[-\u2212]\$ 100\.000\.000 cash$/.test(line.row)), 'nine-digit negative Cash').toBe(true)
+
     // Every pending line sits below the figure it belongs to, whole.
     const pendings = page.locator('.analisis__tarjeta-pendiente')
     expect(await pendings.count()).toBeGreaterThan(0)
@@ -425,6 +451,27 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
     )
     expect(edges.at(-1)).not.toBe(edges[0])
   }
+
+  // At 900 px the weeks table scrolls sideways inside its container with the Period cell and the
+  // first cost line kept in view, and the page itself does not scroll sideways.
+  await page.setViewportSize({ width: 900, height: 900 })
+  await page.goto(ANALYSIS)
+  await expect(page.getByText('You sold in the month')).toBeVisible()
+  const container = page.locator('.analisis__tabla-contenedor--semanas')
+  await container.evaluate((node) => { node.scrollLeft = node.scrollWidth })
+  const inside = await container.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    const period = node.querySelector('.analisis__tabla--periodos tbody .analisis__celda-periodo')?.getBoundingClientRect()
+    const costs = node.querySelectorAll('.analisis__fila-costos .analisis__costos')
+    const cost = costs[costs.length - 1]?.getBoundingClientRect()
+    return {
+      scrolls: node.scrollWidth > node.clientWidth,
+      period: period !== undefined && period.left >= box.left - 0.5 && period.left <= box.right,
+      cost: cost !== undefined && cost.left >= box.left - 0.5 && cost.right <= box.right + 0.5,
+      page: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    }
+  })
+  expect(inside).toEqual({ scrolls: true, period: true, cost: true, page: true })
 
   // Growing only the height moves nothing: the month arrows keep their tops, the floating
   // "Nueva venta" button keeps its distance from the viewport's bottom edge, and the document does
