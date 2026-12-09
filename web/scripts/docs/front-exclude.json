@@ -57,5 +57,6 @@
   "^src/components/SearchField\\.tsx$",
   "^src/components/charts/load\\.ts$",
   "^src/components/charts/ChartsImpl\\.tsx$",
-  "^src/components/charts/ChartBox\\.tsx$"
+  "^src/components/charts/ChartBox\\.tsx$",
+  "^src/domain/units\\.ts$"
 ]
