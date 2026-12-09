@@ -64,6 +64,19 @@ def test_a_gift_and_a_special_price_line_are_checked_too(
     assert gift.json()["code"] == TOO_PRECISE
     assert special.status_code == 422
     assert special.json()["code"] == TOO_PRECISE
+    assert client.get("/sales").json() == []
+
+
+def _customer(client: TestClient) -> int:
+    response = client.post(
+        "/customers", json={"name": "Juana", "phone": "11 5555-0000", "phone_country": "AR"}
+    )
+    assert response.status_code == 201, response.text
+    return int(response.json()["id"])
+
+
+def _balance(client: TestClient, customer_id: int) -> Any:
+    return client.get(f"/customers/{customer_id}").json()["balance"]
 
 
 def test_one_bad_line_refuses_the_whole_sale_and_the_next_number_is_not_skipped(
@@ -71,16 +84,30 @@ def test_one_bad_line_refuses_the_whole_sale_and_the_next_number_is_not_skipped(
 ) -> None:
     grams = _gram_product(client)
     pieces = _priced(client, add_product(engine, CLIENT_EMAIL, "Maceta", Unit.UNIT))
-    first = _sell(client, [_line(grams, "1")])
-    assert first.status_code == 201
+    customer = _customer(client)
+    owing = {"kind": "owing"}
+    first = client.post(
+        "/sales",
+        json={"payment": owing, "customer_id": customer, "lines": [_line(grams, "1")]},
+    )
+    assert first.status_code == 201, first.text
     stock_before = client.get("/stock").json()
+    balance_before = _balance(client, customer)
 
-    refused = _sell(client, [_line(grams, "1"), _line(pieces, "2.5")])
+    refused = client.post(
+        "/sales",
+        json={
+            "payment": owing,
+            "customer_id": customer,
+            "lines": [_line(grams, "1"), _line(pieces, "2.5")],
+        },
+    )
 
     assert refused.status_code == 422
     assert refused.json()["code"] == TOO_PRECISE
     assert client.get("/stock").json() == stock_before
     assert len(client.get("/sales").json()) == 1
+    assert _balance(client, customer) == balance_before
     next_sale = _sell(client, [_line(grams, "1")])
     assert next_sale.json()["number"] == first.json()["number"] + 1
 
