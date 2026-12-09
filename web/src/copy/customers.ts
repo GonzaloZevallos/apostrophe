@@ -5,7 +5,8 @@
  * (docs/product/icon-and-text-rule.md).
  */
 
-import { baselineArgs, FIXTURE } from './baselineArgs.ts'
+import { baselineArgs, counted, FIXTURE } from './baselineArgs.ts'
+import { COMMON_TEXT } from './common.ts'
 import type * as Self from './customers.ts'
 import { SAMPLES, type LimitedCopy } from './limits.ts'
 import { SHELL_TEXT } from './shell.ts'
@@ -89,6 +90,18 @@ export const CUSTOMERS_TEXT = {
   typeIconCrown: 'Crown',
   typeIconBell: 'Bell',
   balanceAmount: (running_balance: string | number) => `balance ${running_balance}`,
+  /** The accessible name of a debtor row's Reminder button. */
+  remindName: (name: string | number) => `Remind ${name}`,
+  /** How long ago a debt began: today, one day or `n` days. */
+  debtorAge: (days: number) => (days === 0 ? COMMON_TEXT.today : days === 1 ? '1 day ago' : `${days} days ago`),
+  /** The parts of the message the seller sends: never on-screen text. */
+  reminderGreeting: (customerName: string | number, businessName: string | number, balance: string | number) =>
+    `Hi ${customerName}, this is ${businessName}. Your balance is ${balance}.`,
+  reminderLinesHeading: 'Sales with an amount still to pay:',
+  reminderLine: (number: string | number, date: string | number, remainder: string | number) => `Sale #${number} · ${date} · ${remainder}`,
+  reminderThanks: 'Thank you.',
+  reminderCopied: 'Reminder copied',
+  reminderNotPrepared: 'The reminder could not be prepared. Try again.',
 } as const
 
 /** Each listed Phone country's name and adjective, keyed by its ISO code. A code with no entry
@@ -143,6 +156,10 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
   { kind: 'help', text: CUSTOMERS_TEXT.accountHeading },
   { kind: 'help', text: CUSTOMERS_TEXT.paymentTitle(SAMPLES.name) },
   { kind: 'help', text: CUSTOMERS_TEXT.paidWith(SAMPLES.name) },
+  { kind: 'notice', text: CUSTOMERS_TEXT.reminderCopied },
+  { kind: 'notice', text: CUSTOMERS_TEXT.reminderNotPrepared },
+  { kind: 'help', text: CUSTOMERS_TEXT.remindName(SAMPLES.name) },
+  { kind: 'help', text: CUSTOMERS_TEXT.debtorAge(99) },
 ]
 
 
@@ -155,6 +172,10 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'CUSTOMERS_TEXT.paidWith': [['cash']],
   'CUSTOMERS_TEXT.creditAmount': [[M]],
   'CUSTOMERS_TEXT.balanceAmount': [[M]],
+  'CUSTOMERS_TEXT.remindName': [['Ana']],
+  'CUSTOMERS_TEXT.debtorAge': counted((n) => [n]),
+  'CUSTOMERS_TEXT.reminderGreeting': [['Ana', 'Green Shop', M]],
+  'CUSTOMERS_TEXT.reminderLine': [[12, D, M]],
   'CUSTOMERS_TEXT.phoneCountryOption': [['Uruguay', '598']],
   'CUSTOMERS_TEXT.phoneInvalidFor': [['an Argentine', '10']],
   phoneCountryName: [['AR'], ['xx']],
