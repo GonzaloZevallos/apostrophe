@@ -696,3 +696,7 @@ _Avoid_: Global search, Products search, filter, lookup, finder, settings finder
 **Sales summary**:
 El encabezado de sección de la pestaña Sales: el nombre del período elegido (Today, Week, Month o Dates, nunca las fechas), la cantidad de Sales de la lista como frase y, a la derecha, el total de esas Sales, pagadas o no y con envío incluido, que salen siempre de la misma lista que las tarjetas. Nunca es Profit ni Cash, y no muestra lo que se debe. _In the app_: Sales summary (el nombre accesible de su grupo).
 _Avoid_: period total line, dashboard, resumen, totals bar, section header
+
+**Reminder**:
+El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Todavía ninguna pantalla lo muestra (GH-832); _In the app_: Remind {name}, Reminder copied.
+_Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
