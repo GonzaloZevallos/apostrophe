@@ -9,9 +9,9 @@ import css from '../../styles/app.css?raw'
 
 const PHONE = '@media (max-width: 899.98px) {'
 
-/** The phone block that holds the card's heights: the one that defines `--gastos-tarjeta-alto`. */
+/** The phone block that holds the card's heights: the one that defines `--tarjeta-resumen-alto`. */
 export function phoneBlock(source: string): string {
-  const defined = source.indexOf('--gastos-tarjeta-alto:')
+  const defined = source.indexOf('--tarjeta-resumen-alto:')
   if (defined < 0) return ''
   const start = source.lastIndexOf(PHONE, defined)
   if (start < 0) return ''
@@ -37,14 +37,14 @@ function declared(block: string, property: string): Record<string, string> {
 /** One line per problem; empty when the card, the row and the skeleton share their heights. */
 export function heightProblems(source: string): string[] {
   const block = phoneBlock(source)
-  if (block === '') return ['no below-900px rule defines --gastos-tarjeta-alto']
+  if (block === '') return ['no below-900px rule defines --tarjeta-resumen-alto']
   const problems: string[] = []
   const min = declared(block, 'min-height')
   const height = declared(block, 'height')
   const expected: Array<[Record<string, string>, string, string]> = [
-    [min, '.gastos__tarjeta', 'var(--gastos-tarjeta-alto)'],
+    [min, '.gastos__tarjeta', 'var(--tarjeta-resumen-alto)'],
     [min, '.fila-gasto', 'var(--fila-gasto-alto)'],
-    [height, '.gastos__esqueleto-tarjeta', 'var(--gastos-tarjeta-alto)'],
+    [height, '.gastos__esqueleto-tarjeta', 'var(--tarjeta-resumen-alto)'],
     [height, '.gastos__esqueleto-fila', 'var(--fila-gasto-alto)'],
   ]
   for (const [rules, selector, value] of expected) {
@@ -65,11 +65,11 @@ test('the card, the row and the skeleton share two custom properties, inside the
 })
 
 test('rejects a skeleton with its own height, a row height outside the phone rule and a missing definition', () => {
-  const own = css.replace('.gastos__esqueleto-tarjeta {\n    height: var(--gastos-tarjeta-alto);', '.gastos__esqueleto-tarjeta {\n    height: 168px;')
-  expect(heightProblems(own)).toContain('.gastos__esqueleto-tarjeta is 168px, expected var(--gastos-tarjeta-alto)')
+  const own = css.replace('.gastos__esqueleto-tarjeta {\n    height: var(--tarjeta-resumen-alto);', '.gastos__esqueleto-tarjeta {\n    height: 168px;')
+  expect(heightProblems(own)).toContain('.gastos__esqueleto-tarjeta is 168px, expected var(--tarjeta-resumen-alto)')
 
   const outside = `${css}\n.fila-gasto {\n  min-height: 40px;\n}\n`
   expect(heightProblems(outside)).toContain('.fila-gasto sets a min-height outside the below-900px rule')
 
-  expect(heightProblems('.gastos__tarjeta { display: flex; }')).toEqual(['no below-900px rule defines --gastos-tarjeta-alto'])
+  expect(heightProblems('.gastos__tarjeta { display: flex; }')).toEqual(['no below-900px rule defines --tarjeta-resumen-alto'])
 })

@@ -2094,13 +2094,13 @@ a.ajustes-tema__opcion {
    * rows' own content does not move: the card is a heading, a one-line total, the bar and two
    * one-line legend rows; the row is a date, a category line and padding. */
   .gastos {
-    --gastos-tarjeta-alto: 168px;
+    --tarjeta-resumen-alto: 168px;
     --fila-gasto-alto: 52px;
   }
 
   .gastos__tarjeta {
     container-type: inline-size;
-    min-height: var(--gastos-tarjeta-alto);
+    min-height: var(--tarjeta-resumen-alto);
   }
 
   .gastos__tarjeta .cifra-xl {
@@ -2123,7 +2123,7 @@ a.ajustes-tema__opcion {
   }
 
   .gastos__esqueleto-tarjeta {
-    height: var(--gastos-tarjeta-alto);
+    height: var(--tarjeta-resumen-alto);
   }
 
   .gastos__esqueleto-fila {
