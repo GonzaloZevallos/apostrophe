@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest'
 import { matchesQuery } from '../components/selectorSearch'
 import {
   highlightRanges,
+  isPhoneLike,
   matchCustomers,
+  prefillOf,
   RECENT_ROWS,
   resolveRecent,
   type SearchableCustomer,
@@ -17,6 +19,21 @@ function customer(id: number, name: string, phone: string | null = null): Search
 function ids(found: readonly SearchableCustomer[]): number[] {
   return found.map((entry) => entry.id)
 }
+
+describe('isPhoneLike and prefillOf', () => {
+  const NAME_ROWS = ['Ana', 'Ana 11', 'Local 3', '  ', '()', '+', '', '11a55']
+  const PHONE_ROWS = ['1155551234', '+598 99 123 456', '11-5555-1234', ' 11 ', '11+55', '1155551234 ', '(11) 5555.1234']
+
+  test.each(NAME_ROWS)('%j is not phone-like and prefills the name as typed', (query) => {
+    expect(isPhoneLike(query)).toBe(false)
+    expect(prefillOf(query)).toEqual({ name: query, phone: '' })
+  })
+
+  test.each(PHONE_ROWS)('%j is phone-like and prefills the phone as typed', (query) => {
+    expect(isPhoneLike(query)).toBe(true)
+    expect(prefillOf(query)).toEqual({ name: '', phone: query })
+  })
+})
 
 describe('matchCustomers', () => {
   const perez = customer(1, 'Pérez, Luis')
