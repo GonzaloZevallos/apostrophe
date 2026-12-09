@@ -113,7 +113,13 @@ function stubFetch(reply: 'accepted' | 'rejected' = 'accepted'): void {
 }
 
 const received = () => screen.getByRole('textbox', { name: 'Received' })
-const change = () => screen.getByRole('status')
+/** Two status regions are mounted while the Received helper shows: the Date, shipping and note row's note
+ * place (always mounted, first) and Change (last). */
+const change = () => {
+  const regions = screen.getAllByRole('status')
+  expect(regions).toHaveLength(2)
+  return regions[1] as HTMLElement
+}
 const collect = (label: string | RegExp = /^Collect/) => screen.getByRole('button', { name: label })
 
 async function ready(): Promise<void> {
@@ -212,7 +218,7 @@ describe('the Received/Change helper', () => {
     expect(received()).toBeInTheDocument()
     act(() => held.draft?.setChoice({ kind: 'owing' }))
     expect(screen.queryByRole('textbox', { name: 'Received' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('status')).toHaveLength(1)
     expect(screen.queryByText(/Type what they hand over/)).not.toBeInTheDocument()
   })
 
