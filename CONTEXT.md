@@ -211,7 +211,7 @@ _Avoid_: cash flow, balance, profit
 ## Telegram
 
 **Catalog**:
-El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
+El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
 _Avoid_: menu, price list, flyer
 _In the app_: Catalog
 
@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna pantalla la muestra ni la deja elegir, y dos cantidades de Units distintas nunca se suman. En el código: `Unit` y `Product.unit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm). Todo Product tiene una, obligatoria; hoy todos están en gram y ninguna pantalla la deja elegir; el Catalog muestra su abreviatura en cada precio y en el Bulk minimum, y dos cantidades de Units distintas nunca se suman. En el código: `Unit` y `Product.unit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)

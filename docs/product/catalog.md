@@ -22,11 +22,14 @@ Configurar los Catalog attributes y el Catalog header and footer es el paso de c
 
 **Cuando** estoy en Products y el Pinned catalog de mi chat de Telegram todavía no está bien (lo publico por primera vez, dice Out of date, o acabo de poner un bot o un canal nuevos), **quiero** publicarlo desde ahí mismo, **para que** los clientes vean los precios y el Stock de hoy sin que yo busque otra pantalla. (Parte 7 de GH-499: solo docs; se define en pinned-catalog.md. Acá lo sirve que este archivo cuente los dos caminos a Publish igual que pinned-catalog.md y navigation.md, y que la pantalla del Catalog ya no reclame el presupuesto de 2 toques, que es de "Publish catalog" de Products.)
 
+**Cuando** un cliente lee mi Catalog fijado en Telegram, **quiero** que cada precio y la línea de Bulk price digan la Unit en que se vende ese Product, **para que** cualquier Business ofrezca lo que vende en sus propias Units y ningún cliente lea mal un precio. (GH-390, parte 8: el job del Catalog de BRIEF.md visto con el criterio 4, Assume nothing. Acá lo sirven la abreviatura de la Unit en cada precio y el Bulk minimum en la Unit del Product.)
+
 # Catalog
 
 El texto que les ofrece a los Customers de un negocio los Products que se pueden vender hoy. Lo ve solo su **Business** (ADR-0004). Se arma a partir de:
 - los **Catalog attributes** de cada **Product**;
 - su **Current price** hoy (varieties.md);
+- su **Unit**, para la abreviatura de sus precios y de su Bulk minimum (quantity.md);
 - su **Stock status** en este momento (stock.md);
 - las **Pricing settings** del Business (pricing-settings.md), para la línea de Bulk price;
 - el **Shown language** del Business, para las líneas fijas (stored-language.md);
@@ -41,9 +44,9 @@ Dónde viven sus partes (navigation.md):
 
 Criterios de éxito:
 
-1. **Texto exacto**: el texto del Catalog sigue exactamente el formato de la planilla.
+1. **Texto exacto**: el texto del Catalog sigue exactamente el formato de la planilla, con la Unit de cada Product en sus precios.
    - El header, después un bloque por Product, después el footer.
-   - Cada bloque tiene su emoji y su nombre en negrita, el Indica share, el Aroma, el List price por gramo y la línea de Bulk price.
+   - Cada bloque tiene su emoji y su nombre en negrita, el Indica share, el Aroma, el List price con la abreviatura de su Unit y la línea de Bulk price.
    - Los marcadores `**bold**` quedan en el texto (`catalog.text` y lo que envía el Pinned catalog; Copy y Share sacan la versión plana, ver más abajo).
    - La plata se escribe con el símbolo del Business pegado a la cifra y los decimales del Business: `$11.000` con los valores por defecto, `US$11.000,50` con "US$" y 2 decimales.
    - Una línea se deja afuera cuando le falta su dato (Indica share, Aroma, Bulk price), y la línea de Bulk price también mientras Bulk price está desactivado.
@@ -56,9 +59,10 @@ Criterios de éxito:
 5. **Los Businesses nunca se mezclan** (ADR-0004): los atributos, el header, el footer y el Money format pertenecen a un solo Business. El texto y la lista nunca incluyen datos de otro Business.
 6. **Los clientes nunca ven el VIP price**: el texto nunca lo lleva, sean cuales sean los interruptores.
 7. **Un solo idioma de punta a punta**: para un Business cuyo Shown language no es el inglés, cada línea fija del texto (y la línea vacía del Pinned catalog) está en ese idioma, en la pantalla del Catalog, Test it, Publish y la Upkeep por igual. Un Business en inglés en la misma corrida sigue en inglés.
-8. **El inglés sin cambios**: para un Business en inglés con el Money format por defecto, el texto y el header y el footer de un Business nuevo son idénticos byte a byte a la línea de base congelada (`en.baseline.json`). Los formatos de gramos son los mismos en todos los idiomas, y la plata sigue el Money format del Business, nunca el idioma.
+8. **El inglés sin cambios**: para un Business en inglés con el Money format por defecto, el texto y el header y el footer de un Business nuevo son idénticos byte a byte a la línea de base congelada (`en.baseline.json`). La parte 8 de GH-390 actualizó esa línea de base una sola vez, solo en la línea de precio y la línea de Bulk price (por la decisión del dueño del 2026-12-09); el resto de las líneas fijas y los valores por defecto del header y el footer no cambiaron. Los formatos de cantidad son los mismos en todos los idiomas, y la plata sigue el Money format del Business, nunca el idioma.
 9. **Se pega como se ve, en cualquier lado**: copiado con Copy y pegado en la caja de mensaje de Telegram en iPhone, el Catalog conserva cada salto de línea y cada línea en blanco que muestra la pantalla (una línea por viñeta, bloques separados como en pantalla) y no muestra ningún `**` literal. La misma copia se sigue leyendo bien en WhatsApp y en un destino de texto plano, sin regresión, y el vendedor envía lo pegado sin editarlo. Telegram, WhatsApp y el texto plano son todos destinos de primera; arreglar uno nunca justifica romper otro.
 10. **La plata del negocio**: después de que el vendedor cambia el símbolo o los decimales, el Catalog de la pantalla y el Pinned catalog muestran la plata con el formato nuevo, sin que ningún precio cambie de valor.
+11. **Cada precio dice su Unit** (GH-390, parte 8): cada precio del Catalog, el List price y el Bulk price, termina con la abreviatura de la Unit de su Product (`/u`, `/g`, `/kg`, `/l`, `/ml`, `/m`, `/cm`), también para los Products en gram. El Bulk minimum se escribe en la Unit del Product, y no queda ninguna "g" ni "grams" escrita en el código. Cada Unit tiene su abreviatura, que sale de las palabras del Catalog y nunca de un literal. Después del cambio, la próxima Upkeep edita el Pinned catalog en el lugar con el texto nuevo, sin enviarlo ni fijarlo de nuevo; los precios, qué Products salen y su orden no cambian.
 
 ## Comportamiento
 
@@ -99,22 +103,28 @@ Criterios de éxito:
   - `<emoji> **<name>**`, o `**<name>**` sin emoji;
   - `• N% indica / M% sativa`, solo con Indica share;
   - `• Aroma/flavor: <aroma>`, solo con Aroma;
-  - `• Price per gram: <money>`, el List price por gramo;
-  - `• From <grams>: <money> each`, el Bulk minimum en gramos y el Bulk price de cada gramo. Se muestra solo cuando el Current price tiene Bulk price y Bulk price está activado. Los gramos enteros se muestran sin decimales; si no, se usa coma decimal (`2,5 g`).
+  - `• Price: <money>/<abbr>`, el List price con la abreviatura de la Unit del Product: `• Price: $14.000/g` para un Product en gram, `• Price: $2.000/u` para uno en unit. La etiqueta no nombra ninguna Unit;
+  - `• From <quantity>: <money>/<abbr>`, el Bulk minimum en la Unit del Product y el Bulk price con la misma abreviatura: `• From 100 g: $12.000/g`, `• From 10 u: $1.800/u`. Ya no lleva "each". Se muestra solo cuando el Current price tiene Bulk price y Bulk price está activado.
+- **Abreviaturas de Unit**: una por Unit, como palabra del Catalog en el Copy module: unit → `u`, gram → `g`, kilogram → `kg`, liter → `l`, milliliter → `ml`, meter → `m`, centimeter → `cm`. Nunca se escriben como literal en el código, y cada Unit tiene la suya.
+- **Precio y cantidad**:
+  - Un precio no lleva espacio antes de su abreviatura (`$14.000/g`): se lee como una sola pieza.
+  - Una cantidad es el número, un espacio y la abreviatura (`100 g`, `2,5 kg`, `10 u`), con a lo sumo los decimales de la Unit, sin ceros finales y con coma decimal.
+  - En el backend, la única que arma una cantidad es `_quantity(quantity, unit, words)` del dominio del Catalog.
 - **Líneas fijas e idioma**:
-  - Las líneas fijas son la línea del Indica share, la línea de Aroma/flavor, la línea de precio por gramo, la línea de Bulk price y la línea vacía del Pinned catalog "Nothing to offer for now." (pinned-catalog.md). Esa línea vacía va solo dentro del Pinned catalog; no es la línea de nada para ofrecer que muestra "Publish catalog" en Products ("Add a product with a price and its stock", pinned-catalog.md).
+  - Las líneas fijas son la línea del Indica share, la línea de Aroma/flavor, la línea de precio, la línea de Bulk price, las abreviaturas de Unit y la línea vacía del Pinned catalog "Nothing to offer for now." (pinned-catalog.md). Esa línea vacía va solo dentro del Pinned catalog; no es la línea de nada para ofrecer que muestra "Publish catalog" en Products ("Add a product with a price and its stock", pinned-catalog.md).
   - Salen del Copy module en el Shown language del Business: la Forced language del Operator cuando hay una, si no el Stored language (stored-language.md). El idioma se calcula al armar el texto, en cada apertura de la pantalla del Catalog y en cada corrida de Test it, Publish y la Upkeep.
   - Cuándo se muestra una línea, y el dato que lleva, no dependen del idioma.
   - Los datos propios del vendedor nunca se traducen: los nombres, los emoji, el Aroma, el header y el footer quedan como se guardaron.
-  - Los formatos de gramos son los mismos en todos los idiomas, y la plata sigue el Money format del Business, nunca el idioma.
+  - Los formatos de cantidad son los mismos en todos los idiomas, y la plata sigue el Money format del Business, nunca el idioma.
   - En inglés, cada línea fija es idéntica byte a byte a la línea de base `en.baseline.json`.
 - **VIP price**: nunca está en el texto, sean cuales sean los interruptores (pricing-settings.md).
 - **Plata**: el estilo propio del Catalog, con el símbolo y los decimales del Money format del Business (money.md). Lleva el símbolo pegado a la cifra, sin espacio, punto para los miles y, con decimales, coma decimal y exactamente los decimales del Business: `$11.000` con los valores por defecto, `US$11.000,50` con "US$" y 2 decimales. No es el `$ 11.000` de la app.
-- **Stock en el texto**: ninguno. Nunca menciona gramos, Stock ni Stock bajo.
+- **Stock en el texto**: ninguno. Nunca menciona el Stock ni el Stock bajo; la única cantidad del texto es el Bulk minimum.
 - **Frescura**: el texto se calcula en cada apertura a partir de los datos, las Pricing settings, el Shown language y el Money format tal como están. No se guarda nada, y la pantalla no se actualiza sola mientras está abierta. Disparan la Upkeep del Pinned catalog (pinned-catalog.md, stored-language.md, money.md):
   - un guardado de Prices que cambia cualquiera de los dos interruptores;
   - un cambio del Stored language;
   - un cambio guardado del símbolo o de los decimales en Settings → Currency and decimals.
+- **El cambio de redacción de la parte 8 de GH-390**: no se fuerza nada al hacer el deploy, no hay migración y no se le avisa nada al vendedor. Cada Pinned catalog toma el texto nuevo con la Upkeep normal, en el lugar, en el próximo cambio que pueda afectar su texto o al comenzar el próximo día en hora de Argentina; un vendedor que lo quiere antes tiene Publish.
 - **Cuando nada califica**: no hay texto, y la pantalla dice que hoy no hay nada en el Catalog. El Pinned catalog envía en cambio su propio mensaje vacío (pinned-catalog.md).
 
 ### Marcadores de negrita
@@ -180,6 +190,10 @@ Criterios de éxito:
 - Ningún header, footer, Aroma ni texto del Catalog va a los logs, la consola ni el almacenamiento del navegador.
 - Las versiones plana y enriquecida de Copy se arman en el front a partir del texto de la API con la misma regla de emparejamiento que usa la vista previa; el `catalog.text` del servidor no cambia por ellas.
 - El Money format le llega al Catalog por su propio puerto de lectura, que nunca lee la Money scale (money.md). Los precios llegan al texto como `Money`, armados de los centésimos que lee el adaptador, así que los centavos se conservan; la plata se escribe con aritmética entera, sin float ni redondeo.
+- **Unit**:
+  - La lectura del Catalog (`sql_catalog_varieties`) lee `variety.unit`, y `CatalogEntry` lleva `unit`. La tabla y la columna conservan `variety` (ADR-0061).
+  - `CatalogWords` lleva `unit_abbr(unit)`, una clave por Unit en la fuente de palabras del Catalog; `price_per_unit(price, abbr)` arma la línea de precio y la plantilla de Bulk price tiene el lugar `{quantity}`.
+  - `_quantity(quantity, unit, words)` del dominio del Catalog es el único formateador de cantidades del backend; en el front es `formatQuantity`. Ninguna abreviatura sale de un literal.
 - **Idioma**:
   - El dominio del Catalog no importa ninguna biblioteca de traducción. Las líneas fijas le llegan como un valor `CatalogWords` simple a través de `CatalogWordsSource`, un puerto en la capa de aplicación del Catalog.
   - El idioma del Business le llega al Catalog solo a través de `CatalogLanguage`, implementado en el adaptador propio del Catalog sobre accounts. Ese adaptador es el único lugar donde se aplica el reemplazo forzado.
@@ -197,9 +211,15 @@ Criterios de éxito:
   - montos con miles;
   - un header en blanco y un footer en blanco;
   - `**` propios del vendedor en el header, el Aroma y un nombre, incluido uno sin pareja;
-  - el Money format por defecto, uno con "US$" y 2 decimales (con un precio con centavos y uno entero, que se lee con `,00`) y uno con un símbolo de 1 carácter y 1 decimal.
+  - el Money format por defecto, uno con "US$" y 2 decimales (con un precio con centavos y uno entero, que se lee con `,00`) y uno con un símbolo de 1 carácter y 1 decimal;
+  - un Product en gram, uno en unit y uno en kilogram con un Bulk minimum fraccionario (`2,5 kg`), con su precio y su Bulk price terminados en la abreviatura de su Unit.
 
   0 diferencias.
+- **Cada precio dice su Unit (criterio 11)**:
+  - un test de pytest recorre todas las Units y comprueba que cada una tiene su abreviatura en las palabras del Catalog: 7 de 7;
+  - en todo el conjunto de referencia, cada línea de precio y de Bulk price termina en la abreviatura de la Unit de su Product, y ninguna lleva "per gram" ni "each": 100% de aprobación;
+  - una búsqueda en el dominio del Catalog no encuentra ninguna abreviatura de Unit escrita como literal: 0 resultados;
+  - el test de la Upkeep con Telegram simulado edita el Pinned catalog en el lugar con el texto nuevo, sin enviar ni fijar otro mensaje. El mensaje real de Telegram no se prueba.
 - **La plata del negocio (criterio 10)**: un cambio guardado de símbolo o de decimales dispara la Upkeep, y el texto siguiente de la pantalla, Test it, Publish y la Upkeep lleva el formato nuevo, sin que cambie el valor de ningún precio. 100% de aprobación.
 - **Sin VIP price (criterio 6)**: en todo el conjunto de referencia, con Price entries que llevan VIP price y cada combinación de interruptores, el VIP price nunca aparece en el texto. 100% de aprobación.
 - **Emparejamiento de negrita**: la vista previa, con los marcadores quitados, es igual a la versión plana de Copy. La negrita cae entre pares leídos de izquierda a derecha, y un `**` final sin pareja se muestra como se tipeó. 100% de aprobación.
@@ -230,9 +250,9 @@ Criterios de éxito:
 - **Aislamiento (criterio 5)**: cada ruta del Catalog está en el barrido y responde 404 o vacío desde otro Business. Los interruptores, el idioma o el Money format de un Business nunca cambian el texto de otro.
 - **Sin eco**: ninguna negativa ni línea de log contiene el header, el footer, el Aroma ni el emoji tipeados; después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ningún texto del Catalog.
 - **Diseño**: `scripts/design/compare.sh` corre antes y después para la pantalla del Catalog, en teléfono y computadora, adjunto al PR.
-- **El inglés sin cambios (criterio 8)**: cada línea fija movida y los valores por defecto del header y el footer se muestran en inglés exactamente como en `en.baseline.json`; el conjunto de referencia con el Money format por defecto, más el caso vacío, muestra 0 diferencias con lo de antes de la mudanza.
+- **El inglés sin cambios (criterio 8)**: cada línea fija y los valores por defecto del header y el footer se muestran en inglés exactamente como en `en.baseline.json`. La actualización de esa línea de base en la parte 8 de GH-390 toca solo la línea de precio, la línea de Bulk price y las abreviaturas nuevas; el diff no cambia ninguna otra línea. El conjunto de referencia con el Money format por defecto, más el caso vacío, muestra 0 diferencias con la línea de base.
 - **Sigue al idioma (criterio 7)**: con un `de` de prueba (`selectable_languages=("en","de")`), un Business guardado como `de` recibe las líneas fijas de `de` desde `GET /catalog`, Test it, Publish y la corrida de comienzo del día del Ticker, mientras que un Business en `en` en la misma corrida sigue idéntico byte a byte a la línea de base. Las pruebas unitarias del dominio arman `CatalogWords` a mano. 100% de aprobación.
-- **Sin inglés sobrante**: con el `en-XA` forzado, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto que muestra la fuente de valores por defecto contienen, después de quitar los segmentos `⟦…⟧`, los datos guardados y los tokens de plata y gramos, 0 letras; un literal plantado hace fallar el control.
+- **Sin inglés sobrante**: con el `en-XA` forzado, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto que muestra la fuente de valores por defecto contienen, después de quitar los segmentos `⟦…⟧`, los datos guardados y los tokens de plata y de número de cantidad, 0 letras; las abreviaturas de Unit son palabras del Catalog y pasan por `en-XA` como las demás. Un literal plantado hace fallar el control.
 - **Los docs dicen lo que hace el código (parte 3 del plan de GH-1285)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre las líneas que esa parte escribe o cambia en este archivo da 0 resultados, y ninguna regla de link desactivado queda en él.
 - **Los docs de Publish concuerdan (parte 7 de GH-499)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre este archivo da 0 resultados; ninguna línea de este archivo le da a la pantalla del Catalog un presupuesto de 2 toques ni le da a "Publish catalog" de Products un estado desactivado; y este archivo cuenta los dos caminos a Publish igual que pinned-catalog.md, navigation.md y la entrada **Publish** de CONTEXT.md (pinned-catalog.md, criterio 17).
 
@@ -261,6 +281,9 @@ Criterios de éxito:
 - Listar Archived products en la pantalla del Catalog.
 - La posición del símbolo (siempre antes de la cifra) y un formato de plata propio del Catalog distinto del Money format del Business.
 - Un presupuesto de toques propio para la pantalla del Catalog, o volver a poner en Products un link a ella.
+- Elegir la Unit de un Product en alguna pantalla, o cambiar la redacción "Price per gram" de las pantallas de la app (#330, #318).
+- Reenviar o forzar la edición de los Pinned catalogs existentes al hacer el deploy de la parte 8 de GH-390.
+- Renombrar los campos con grams de los schemas del Catalog y de Telegram.
 
 ## Planificado en GH-318
 
@@ -273,7 +296,7 @@ Cada pasaje nombra el ADR que lo decide, la parte que lo va a entregar y la orac
 Decidido en docs/adr/0055-configuration-is-stored-per-business-in-hexagons-split-by-reason-to-change-with-frozen-shared-values-read-through-each-reader-s-own-protocol.md; lo entrega la parte de plantilla del Catalog.
 
 - Los bloques, las líneas y su orden entre el header y el footer van a ser propios del Business, guardados por Business. Un Business nuevo va a arrancar con nombre y precio, y el header "**CATALOG**".
-- Va a reemplazar: "**Disposición**: el header, después un bloque por cada Product que califica, ordenados por nombre, después el footer." y las líneas fijas "`• Price per gram: <money>`" y "`• From <grams>: <money> each`".
+- Va a reemplazar: "**Disposición**: el header, después un bloque por cada Product que califica, ordenados por nombre, después el footer." y las líneas fijas "`• Price: <money>/<abbr>`" y "`• From <quantity>: <money>/<abbr>`".
 
 ### Atributos que se muestran en el Catalog
 
@@ -281,13 +304,6 @@ Decidido en docs/adr/0055-configuration-is-stored-per-business-in-hexagons-split
 
 - Los atributos que define una subcategoría, con, para cada campo, si se muestra en el Catalog, van a ocupar el lugar de los tres fijos. El emoji, el Indica share y el Aroma van a pasar a ser atributos de la única subcategoría del Business migrado, con el texto del Catalog de hoy sin cambios para él. La línea de un atributo archivado va a salir del Catalog y sus valores se van a conservar. Si un Product está oculto va a seguir siendo una marca del Product.
 - Va a reemplazar: "### Catalog attributes, por Product" (**Emoji**, **Indica share**, **Aroma/flavor**) y "**Se muestra**: sí o no."
-
-### La Unit
-
-Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades.
-
-- El Catalog, el bot y los reportes van a usar la etiqueta de la Unit de cada Product en lugar de "g".
-- Va a reemplazar: "Los gramos enteros se muestran sin decimales; si no, se usa coma decimal (`2,5 g`)." y, en Fuera de alcance, "Un orden propio de Products."
 
 ### El día del negocio
 
