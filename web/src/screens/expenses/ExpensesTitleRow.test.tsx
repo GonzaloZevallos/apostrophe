@@ -107,3 +107,24 @@ test('behind the Sheet, a failed GET leaves the pane empty', async () => {
   await new Promise((resolve) => setTimeout(resolve, 30))
   expectBehindPaneEmpty(behindPane())
 })
+
+test('behind the Sheet, a resolved month is the phone card and no row in it can be focused', async () => {
+  stubViewport('phone')
+  const view = {
+    month: '2026-10',
+    total: 600,
+    categories: [
+      { id: 1, name: 'Rent', subtotal: 600, expenses: [{ id: 1, spent_on: '2026-10-01', category_id: 1, amount: 600, detail: 'Local', payment_method: null }] },
+    ],
+  }
+  renderExpenses([EXPENSE_NEW], api(async () => jsonResponse(200, view)))
+  const pane = behindPane()
+  await waitFor(() => expect(pane).toHaveTextContent('You spent in October 2026'))
+  expectBehindPane(pane)
+
+  expect(within(pane).getByRole('img', { name: 'Spending by category: Rent 100%', hidden: true })).toBeInTheDocument()
+  expect(within(pane).queryByRole('progressbar', { hidden: true })).toBeNull()
+  const rows = Array.from(pane.querySelectorAll('button')).filter((button) => button.textContent?.includes('Local'))
+  expect(rows).toHaveLength(1)
+  for (const row of rows) expect(row).toHaveAttribute('tabindex', '-1')
+})
