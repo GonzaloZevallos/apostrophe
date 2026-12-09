@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -164,9 +164,7 @@ def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> No
     expect = case["expect"]
     assert [
         (line.pricing_rule.value, line.price_per_gram, line.line_total) for line in sale.lines
-    ] == [
-        (_stored_rule(e["rule"]), e["pricePerGram"], e["lineTotal"]) for e in expect["lines"]
-    ]
+    ] == [(_stored_rule(e["rule"]), e["pricePerGram"], e["lineTotal"]) for e in expect["lines"]]
     assert sale.total == expect["total"]
 
 
