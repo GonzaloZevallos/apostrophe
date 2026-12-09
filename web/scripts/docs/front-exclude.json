@@ -58,5 +58,6 @@
   "^src/components/charts/load\\.ts$",
   "^src/components/charts/ChartsImpl\\.tsx$",
   "^src/components/charts/ChartBox\\.tsx$",
-  "^src/domain/units\\.ts$"
+  "^src/domain/units\\.ts$",
+  "^src/format/quantity\\.ts$"
 ]
