@@ -55,6 +55,8 @@ export const ANALYSIS_TEXT = {
   compras: 'Purchases',
   vendidos: ' sold · ',
   regalados: ' given away',
+  regalaste: 'You gave away',
+  vendido: 'Sold',
   margenPromedio: ' · average margin',
   porcentaje: (percent: number | string) => `${percent}%`,
   porVariedad: 'By product',

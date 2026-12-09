@@ -26,6 +26,8 @@ export type CardRow = {
   figure: string | null
   after: string
   pending: string | null
+  /** The "No sales" words in place of the figure; absent on every other row. */
+  none?: string
 }
 
 export type CardProps = {
@@ -42,6 +44,7 @@ function row(before: string, parts: AmountParts, after = ''): CardRow {
     figure: parts.amount,
     after,
     pending: parts.marker === '' ? null : parts.marker,
+    ...(parts.none !== null ? { none: parts.none } : {}),
   }
 }
 
@@ -76,36 +79,108 @@ export function varietyCard(variety: VarietyRow, money: MoneyFormatter): CardPro
 
 type Period = AnalysisWeek | AnalysisMonthRow
 
-function periodRows(period: Period, money: MoneyFormatter): CardRow[] {
-  const optional = (label: string, cost: RowCost | null): CardRow[] =>
-    cost === null ? [] : [row(`${label} `, rowCostParts(cost, money))]
+export type PeriodFigureKind =
+  | 'averageSale'
+  | 'sold'
+  | 'gifted'
+  | 'costOfGoods'
+  | 'shortfall'
+  | 'withdrawal'
+  | 'expenses'
+  | 'purchases'
+  | 'profit'
+  | 'cash'
+
+/** One figure of a week or month row as the phone card and the computer table both draw it:
+ * the words before it, its parts (amount, pending marker, or the "No sales" words) and the
+ * words after it. Copy keys keep their own spaces. */
+export type PeriodFigure = {
+  kind: PeriodFigureKind
+  before: string
+  after: string
+  parts: AmountParts
+}
+
+const figure = (
+  kind: PeriodFigureKind,
+  before: string,
+  parts: AmountParts,
+  after = '',
+): PeriodFigure => ({ kind, before, after, parts })
+
+const gramsParts = (grams: number): AmountParts => ({ amount: formatGrams(grams), marker: '', none: null })
+
+/** The one display model of a week or month row, after the Sales headline: Average sale, Sold,
+ * You gave away, the cost lines, Expenses, Purchases, Profit, Cash. A null Average sale has no
+ * amount; `withNoSales` fills in its words. Every figure is the API's; nothing is computed. */
+export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigure[] {
+  const optional = (kind: 'shortfall', label: string, cost: RowCost | null): PeriodFigure[] =>
+    cost === null ? [] : [figure(kind, `${label} `, rowCostParts(cost, money))]
   return [
-    plain(formatGrams(period.quantity), `${COMMON_TEXT.grams} `),
-    row(`${COST_OF_GOODS_LABEL} `, rowCostParts(period.cost_of_goods, money)),
-    ...optional(SHORTFALL_LABEL, period.shortfall),
-    ...period.withdrawals.map((line) => row(`${line.name} `, reasonCostParts(line, money))),
-    plain(money.money(period.expenses), ANALYSIS_TEXT.gastos),
-    row(ANALYSIS_TEXT.ganancia, amountParts(period.profit.amount, period.profit.pending_quantity, money)),
-    plain(money.money(period.cash), ANALYSIS_TEXT.caja),
+    figure(
+      'averageSale',
+      `${ANALYSIS_TEXT.ventaPromedio} `,
+      period.average_sale === null
+        ? { amount: null, marker: '', none: null }
+        : amountParts(period.average_sale, 0, money),
+    ),
+    figure('sold', '', gramsParts(period.quantity_sold), COMMON_TEXT.soldSuffix),
+    figure('gifted', `${ANALYSIS_TEXT.regalaste} `, gramsParts(period.quantity_gifted)),
+    figure('costOfGoods', `${COST_OF_GOODS_LABEL} `, rowCostParts(period.cost_of_goods, money)),
+    ...optional('shortfall', SHORTFALL_LABEL, period.shortfall),
+    ...period.withdrawals.map((line) =>
+      figure('withdrawal', `${line.name} `, reasonCostParts(line, money)),
+    ),
+    figure('expenses', '', amountParts(period.expenses, 0, money), ANALYSIS_TEXT.gastos),
+    figure('purchases', `${ANALYSIS_TEXT.compras} `, amountParts(period.purchases, 0, money)),
+    figure(
+      'profit',
+      ANALYSIS_TEXT.ganancia,
+      amountParts(period.profit.amount, period.profit.pending_quantity, money),
+    ),
+    figure('cash', '', amountParts(period.cash, 0, money), ANALYSIS_TEXT.caja),
   ]
+}
+
+/** The only place the "No sales" words are put on a figure: the Average sale entry the API
+ * left empty (null amount) gets `noSales`; every other entry is returned as it came. */
+export function withNoSales(figures: PeriodFigure[], noSales: string): PeriodFigure[] {
+  return figures.map((entry) =>
+    entry.kind === 'averageSale' && entry.parts.amount === null
+      ? { ...entry, parts: { ...entry.parts, none: noSales } }
+      : entry,
+  )
+}
+
+function periodRows(figures: PeriodFigure[]): CardRow[] {
+  return figures.map((entry) => row(entry.before, entry.parts, entry.after))
 }
 
 /** `current` is the position of the week in the list (the last one), which the screen
  * knows; `best` is the backend's answer. */
-export function weekCard(week: AnalysisWeek, current: boolean, money: MoneyFormatter): CardProps {
+export function weekCard(
+  week: AnalysisWeek,
+  figures: PeriodFigure[],
+  current: boolean,
+  money: MoneyFormatter,
+): CardProps {
   return {
     title: formatDateShort(week.first_day),
     headline: money.money(week.sales),
-    rows: periodRows(week, money),
+    rows: periodRows(figures),
     current,
     ...(week.best ? { mark: BEST_WEEK_MARK } : {}),
   }
 }
 
-export function monthCard(month: AnalysisMonthRow, money: MoneyFormatter): CardProps {
+export function monthCard(
+  month: AnalysisMonthRow,
+  figures: PeriodFigure[],
+  money: MoneyFormatter,
+): CardProps {
   return {
     title: formatMonthLong(month.month),
     headline: money.money(month.sales),
-    rows: periodRows(month, money),
+    rows: periodRows(figures),
   }
 }

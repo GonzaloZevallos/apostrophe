@@ -718,10 +718,13 @@ describe('the phone renders cards, one per row, month selector first', () => {
         .map((cost) => money.money(cost.amount))
       expect(figuresOf(card)).toEqual([
         money.money(week.sales),
-        formatGrams(week.quantity),
+        ...(week.average_sale === null ? [] : [money.money(week.average_sale)]),
+        formatGrams(week.quantity_sold),
+        formatGrams(week.quantity_gifted),
         money.money(week.cost_of_goods.amount),
         ...withdrawals,
         money.money(week.expenses),
+        money.money(week.purchases),
         money.money(week.profit.amount),
         money.money(week.cash),
       ])
@@ -730,17 +733,23 @@ describe('the phone renders cards, one per row, month selector first', () => {
       )
       expect(within(card).queryByText(BEST_WEEK_MARK) !== null).toBe(week.best)
     })
-    const labels = rowsOf(cards[0]!).map((text) => text.replace(/ \$.*$| [\d,.]+ g( without cost)?$/, ''))
+    const labels = rowsOf(cards[0]!).map((text) =>
+      text.replace(/\$ [\d.]+/g, '').replace(/[\d,.]+ g( sold| without cost)?/g, '').trim(),
+    )
     expect(labels).toEqual([
-      'Grams',
+      'Average sale',
+      '',
+      'You gave away',
       'Cost of goods sold',
       'Stock shortfall',
       'Marketing',
       'Own use',
       'expenses',
+      'Purchases',
       'profit',
       'cash',
     ])
+    expect(labels).not.toContain('Grams')
   })
 
   test('each month is one card with its figures in order', async () => {
@@ -757,10 +766,13 @@ describe('the phone renders cards, one per row, month selector first', () => {
         .map((cost) => money.money(cost.amount))
       expect(figuresOf(card)).toEqual([
         money.money(row.sales),
-        formatGrams(row.quantity),
+        ...(row.average_sale === null ? [] : [money.money(row.average_sale)]),
+        formatGrams(row.quantity_sold),
+        formatGrams(row.quantity_gifted),
         money.money(row.cost_of_goods.amount),
         ...withdrawals,
         money.money(row.expenses),
+        money.money(row.purchases),
         money.money(row.profit.amount),
         money.money(row.cash),
       ])
