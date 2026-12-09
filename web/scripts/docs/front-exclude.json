@@ -54,7 +54,6 @@
   "^src/screens/expenses/shortText\\.ts$",
   "^src/screens/clientes/cobroLabels\\.ts$",
   "^src/screens/clientes/CobroPreviewLine\\.tsx$",
-  "^src/components/SearchField\\.tsx$",
   "^src/components/charts/load\\.ts$",
   "^src/components/charts/ChartsImpl\\.tsx$",
   "^src/components/charts/ChartBox\\.tsx$",
