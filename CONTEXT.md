@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna pantalla la muestra ni la deja elegir, y dos cantidades de Units distintas nunca se suman. En el código: `Unit` y `Product.unit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo chequeo de una cantidad contra una Unit pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`, y `QuantityByUnit` agrupa cantidades por Unit sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna ruta chequea todavía la Unit del Product y ninguna pantalla la muestra ni la deja elegir. En el código: `Unit`, `Product.unit` y `QuantityByUnit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
