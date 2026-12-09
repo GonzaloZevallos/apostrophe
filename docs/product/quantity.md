@@ -28,8 +28,9 @@ Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`
 ## Rechazo por decimales de más
 
 - Hay un solo rechazo por decimales de más: `QuantityTooManyDecimals`, una subclase de `InvalidQuantity` en `app/shared/quantity.py`, con el código `quantity.too_many_decimals` y un mensaje fijo que nunca lleva el valor mandado.
-- El chequeo de 2 decimales de `Quantity.of` lo lanza. Un valor que no es un número sigue respondiendo `grams.invalid`.
-- Toda cantidad leída con `Quantity.of` lo responde: el Bulk minimum de una Price entry (`products/adapters/router.py`), la Sale line (`sales/adapters/router.py`), y la Stock entry, su edición y la cantidad opcional de `stock/adapters/router.py`.
+- El chequeo de 2 decimales de `Quantity.of` lo lanza.
+- Un valor que no es un número (`x`, `NaN`) sigue rechazado por `Quantity.of` con `grams.invalid`. En la API, la validación del pedido lo rechaza antes de llegar a `Quantity.of`, y esa respuesta queda exactamente igual que antes de este cambio.
+- Toda cantidad leída con `Quantity.of` responde `quantity.too_many_decimals` ante decimales de más: el Bulk minimum de una Price entry (`products/adapters/router.py`), la Sale line (`sales/adapters/router.py`), y la Stock entry, su edición y la cantidad opcional de `stock/adapters/router.py`.
 - El cambio de código es inmediato, sin un período en que la API responda los dos: el único cliente es el front propio, que sale en el mismo cambio.
 - Los Stock withdrawals conservan `stock.withdrawal_grams_too_precise` hasta que #1340 lo retire. El código propio de `sales/domain/pricing.py` no cambia.
 - El Spreadsheet import no cambia: el rechazo nuevo sigue siendo un `InvalidQuantity`, y a lo sumo el informe del Operator imprime el mensaje fijo nuevo, que nunca aparece en pantalla.
@@ -74,14 +75,14 @@ Cada caso queda para la parte que lo posee. El plan del Tech Lead completa la li
 | Rechazo del mínimo mayorista | `app/products/domain/product.py` | La misma |
 | Campos con grams | Schemas de onboarding | La parte de onboarding que los toque, junto con unidades |
 | Campos con grams | Schemas de catálogo / Telegram | La parte de unidades, junto con el catálogo |
-| Código `grams.invalid` (solo un valor que no es un número; los decimales de más ya responden `quantity.too_many_decimals`) | Rutas que reciben una cantidad | Una parte posterior de GH-390 |
+| Código `grams.invalid` (solo un valor que no es un número, en `Quantity.of`; los decimales de más ya responden `quantity.too_many_decimals`) | `app/shared/quantity.py` | Una parte posterior de GH-390 |
 | `stock.withdrawal_grams_too_precise` | Stock withdrawals | #1340 |
 
 `variety_id` y todo campo de producto en el contrato quedan para la parte Product rename on the wire (ADR-0061).
 
 ## Fuera de esta parte
 
-Elegir una Unit, mostrarla en una pantalla, chequear en las rutas una cantidad contra la Unit de su Product, sumas por Unit en alguna lectura, cambios en el Catalog, el rechazo de los Stock withdrawals (#1340) y una mejor redacción de los decimales para cada Unit. Todo eso es de partes posteriores de GH-390.
+Elegir una Unit, mostrarla en una pantalla, chequear en las rutas una cantidad contra la Unit de su Product, sumas por Unit en alguna lectura, cambios en el Catalog, la respuesta de la API a una cantidad que no es un número, el rechazo de los Stock withdrawals (#1340) y una mejor redacción de los decimales para cada Unit. Todo eso es de partes posteriores de GH-390.
 
 ## Métricas
 
@@ -92,6 +93,7 @@ Elegir una Unit, mostrarla en una pantalla, chequear en las rutas una cantidad c
 - Filas de tablas hijas perdidas o movidas a otro Product (conteos y multisets de `variety_id`, antes y después): 0.
 - Creadores de Product que no pasan la Unit de forma explícita: 0 (mypy).
 - Rutas que leen una cantidad con `Quantity.of` y responden `grams.invalid` ante decimales de más: 0 (tests de TestClient en Price entry, Stock entry y Sale line).
+- Respuestas de la API a una cantidad que no es un número (`x`, `NaN`) en Price entry, Stock entry y Sale line distintas de las de antes del cambio: 0.
 - Códigos de rechazo por decimales de más fuera de los Stock withdrawals: 1 (`quantity.too_many_decimals`).
 - Imports de `quantity.py` a `unit.py`: 0 (test de arquitectura).
 - Chequeos de decimales contra una Unit fuera de `admits` / `check`: 0.
