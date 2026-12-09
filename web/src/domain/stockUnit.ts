@@ -17,7 +17,7 @@ export const STOCK_UNIT: { readonly labelKey: keyof typeof SALE_BILL_TEXT; reado
 }
 
 const HUNDREDTHS_PER_UNIT = 10 ** STOCK_UNIT.decimals
-const QUANTITY_RE =/^(-?)(\d+)(?:[.,](\d{1,2}))?$/
+const QUANTITY_RE = /^(-?)(\d+)(?:[.,](\d{1,2}))?$/
 const MAX_SAFE_DIGITS = String(Number.MAX_SAFE_INTEGER)
 
 /** The one place a number becomes `Hundredths`. */
