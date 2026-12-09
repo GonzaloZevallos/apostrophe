@@ -3,7 +3,7 @@ import { STATES } from './allStates.ts'
 import { MissingKeyError } from '../i18n/resolve.ts'
 import { GONE_NOTICE } from '../api/refusals.ts'
 import { recordExpense } from '../api/expenses.ts'
-import { HOME, SALE_NEW } from '../routes.ts'
+import { HOME, SALE, SALE_NEW } from '../routes.ts'
 import { STATE_NAMES, WALKABLE } from './registry.ts'
 import { common, emptyState, expenses, products, refusal } from './copy.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
@@ -502,6 +502,6 @@ describe('the stubbed Sale details of the payment block', () => {
     const state = STATES.find((candidate) => candidate.screen === 'sale/payment-part-paid-abcd')
     const me = state?.reads?.find((stub) => stub.path.test('/auth/me'))
     expect(me?.body).toMatchObject({ money: { symbol: 'ABCD', decimals: 2 } })
-    expect(state?.reads?.find((stub) => stub.path.test('/sales/5'))?.body).toBe(DETAIL_PART_PAID_ABCD)
+    expect(state?.reads?.find((stub) => stub.path.test(SALE.replace(':id', '5')))?.body).toBe(DETAIL_PART_PAID_ABCD)
   })
 })
