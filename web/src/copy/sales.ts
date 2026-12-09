@@ -70,9 +70,6 @@ export const SALE_BILL_TEXT = {
   unit: 'g',
 }
 
-/** No screen shows this any more (the Collect Sheet's date and shipping are editable). It stays exported only
- * because `en.baseline.json` keeps an entry for it and the baseline script never deletes one. */
-const DATE_SHIPPING_LOCKED = 'The price is set when you tap Collect, so the date and shipping stay.'
 /** The Collect Sheet's Received field: a help line, never a refusal. */
 const RECEIVED_HELP = "Type what they hand over to see the change. It isn't saved."
 
@@ -329,7 +326,6 @@ export const SALES_TEXT = {
   /** `amount` is the shipping in the business's Money format (`useMoney().money`). */
   dateShippingNoteSummaryShipping: (amount: string) => `Shipping ${amount}`,
   dateShippingNoteSummaryNote: COMMON_TEXT.note,
-  dateShippingLocked: DATE_SHIPPING_LOCKED,
   /** The Collect Sheet's note when a date change moved the goods total; `date` is dd/mm. No amounts. */
   repriceNote: repriceNoteText,
   /** A Product with no price on the chosen date; `date` is dd/mm. Not placed on a screen yet. */
