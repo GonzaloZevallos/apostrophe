@@ -16,13 +16,23 @@ import { gzipSync } from 'node:zlib'
 
 export const CHARTS_VENDOR_CHUNK = 'charts-vendor'
 
-/** The modules only the charts chunk may pull in: Recharts, its `d3-*` packages and Redux Toolkit. */
-export const CHARTS_VENDOR_TEST = /node_modules[\\/](recharts|d3-[^\\/]+|@reduxjs[\\/]toolkit)[\\/]/
+/**
+ * The modules only the charts chunk may pull in: Recharts, its `d3-*` packages and Redux Toolkit, and
+ * the rest of Recharts' own runtime dependencies (`npm ls recharts`, React excluded: the entry shares it).
+ * Those must sit in the same chunk: with `includeDependenciesRecursively: false` a dependency left outside
+ * ends up in the `ChartsImpl` chunk, and then the two chunks import each other.
+ * `use-sync-external-store` is matched only through its `with-selector` files (`react-redux`'s): its shim is
+ * `react-i18next`'s too (the entry), and in the vendor chunk it would make the entry import Recharts. The
+ * harness entry uses the shim as the app's does, so the shim sits in the entry chunk in both builds.
+ */
+export const CHARTS_VENDOR_TEST =
+  /node_modules[\\/](recharts|d3-[^\\/]+|internmap|victory-vendor|@reduxjs[\\/]toolkit|@standard-schema[\\/][^\\/]+|immer|redux|redux-thunk|react-redux|reselect|decimal\.js-light|es-toolkit|eventemitter3|tiny-invariant|react-is)[\\/]|node_modules[\\/]use-sync-external-store[\\/](?:[^\\/]+[\\/])*[^\\/]*with-selector/
 
 /**
- * The one rolldown code-splitting group, spread into `build.rolldownOptions.output.codeSplitting.groups`.
- * `includeDependenciesRecursively: false` is load-bearing: left on (rolldown's default) the group also
- * captures React and React DOM, which the entry shares, and the entry then imports the whole vendor chunk.
+ * The rolldown code-splitting group for the charts vendor code, spread
+ * into `build.rolldownOptions.output.codeSplitting.groups`. `includeDependenciesRecursively: false` is
+ * load-bearing: left on (rolldown's default) the group also captures React and React DOM, which the
+ * entry shares, and the entry then imports the whole vendor chunk.
  */
 export const CHARTS_VENDOR_GROUP = {
   name: CHARTS_VENDOR_CHUNK,
@@ -54,10 +64,10 @@ export function ceilingFor(measured: number): number {
  * The spike's measurement (`e2e/chartsSpike.spec.ts`): gzip bytes of the charts chunk and every
  * non-entry chunk it reaches, shared chunks in full. A lower bound: the harness draws a bar only.
  */
-export const CHARTS_SPIKE_MEASURED_GZIP_BYTES = 101_313
+export const CHARTS_SPIKE_MEASURED_GZIP_BYTES = 100_968
 
 /** `ceilingFor(CHARTS_SPIKE_MEASURED_GZIP_BYTES)`, written out; a test keeps the two equal. */
-export const CHARTS_CHUNK_GZIP_CEILING_BYTES = 111_445
+export const CHARTS_CHUNK_GZIP_CEILING_BYTES = 111_065
 
 /** The one place a file's bytes become a gzip size: level 9. */
 export function gzipBytes(bytes: Uint8Array): number {

@@ -39,7 +39,7 @@ y se limita su costo en bytes.
    - **El techo** es `CHARTS_CHUNK_GZIP_CEILING_BYTES`: lo medido + 10 %, con tope de 120 kB gzip; si lo
      medido ya supera 120 kB, lo medido + 10 %, por la razón "lazy, phone-only, outside the initial load".
      `ceilingFor` lo calcula y un test lo mantiene igual a la constante.
-   - **Medido en el spike**: 101 313 bytes gzip (`CHARTS_SPIKE_MEASURED_GZIP_BYTES`), techo 111 445. Es una
+   - **Medido en el spike**: 100 968 bytes gzip (`CHARTS_SPIKE_MEASURED_GZIP_BYTES`), techo 111 065. Es una
      cota inferior: la medición es solo de barra. La parte que agregue el gráfico de línea vuelve a medir.
    - **Las cinco reglas**, con la prueba de `web/scripts/bundleBudget.test.ts`: sin alcanzar pasa; alcanzado
      y dentro pasa; alcanzado y excedido falla; alcanzado sin chunk falla; cada módulo prohibido en el grafo
@@ -53,8 +53,17 @@ y se limita su costo en bytes.
 - Build de la app antes y después de agregar el grupo `charts-vendor` con `build.manifest: true`: las claves,
   `file`, `imports` y `dynamicImports` de las 70 entradas son idénticas (la app aún no conecta el gráfico).
 - El grupo lleva `includeDependenciesRecursively: false`. Con el valor por defecto rolldown mete React y
-  React DOM en `charts-vendor` y el entry lo importa entero. Con `false` el entry queda limpio, pero el
-  harness queda con chunks circulares (`ChartsImpl` y `charts-vendor` se importan entre sí) y el gráfico no
-  se dibuja en el navegador: es una regla que ningún test confirma todavía, y queda abierta.
+  React DOM en `charts-vendor` y el entry lo importa entero. Con `false`, toda dependencia de Recharts que
+  quede fuera del patrón cae en el chunk de `ChartsImpl` y los dos chunks se importan entre sí (chunks
+  circulares: el gráfico no se dibuja). Por eso `CHARTS_VENDOR_TEST` lista también las dependencias propias
+  de Recharts (React excluido). `use-sync-external-store` entra solo por sus archivos `with-selector`: su
+  `shim` lo usa también `react-i18next` (el entry), y dentro de `charts-vendor` haría que el entry importe
+  Recharts. El entry del harness usa el `shim` como el de la app (`EntryStoreUser` en `harness.tsx`), así
+  que el `shim` queda en el chunk del entry en las dos builds. Esa equivalencia entre harness y app la
+  confirma la primera build con el gráfico conectado; ningún test la cubre todavía.
+- Resultado del spike con ese ajuste: las ocho pruebas de `chartsSpike.spec.ts` pasan (las dos celdas
+  Mobile, claro y oscuro, el presupuesto `within` y un solo chunk `charts-vendor`), sin importaciones
+  circulares. La build de la app con el grupo es idéntica a la de antes (70 entradas: `file`, `imports` y
+  `dynamicImports` iguales).
 - `dist/.vite/manifest.json` lo sirve `SpaStatic` a quien llegue a la instalación, con o sin sesión; contiene
   nombres de chunks y rutas de fuentes del front, sin datos ni secretos.

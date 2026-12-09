@@ -169,6 +169,13 @@ describe('the group, the ceiling and the readers', () => {
     expect(isChartsVendorChunk({ file: 'assets/charts-vendor-AbC.js', name: 'index' })).toBe(false)
     expect(CHARTS_VENDOR_GROUP).toMatchObject({ name: CHARTS_VENDOR_CHUNK, test: CHARTS_VENDOR_TEST })
     expect(CHARTS_VENDOR_TEST.test('node_modules/react/index.js')).toBe(false)
+    expect(CHARTS_VENDOR_TEST.test('node_modules/use-sync-external-store/shim/index.js')).toBe(false)
+    expect(CHARTS_VENDOR_TEST.test('node_modules/use-sync-external-store/cjs/use-sync-external-store-with-selector.production.js')).toBe(true)
+    expect(CHARTS_VENDOR_TEST.test('node_modules/react-dom/client.js')).toBe(false)
+    expect(CHARTS_VENDOR_TEST.test('node_modules/react-router/dist/index.js')).toBe(false)
+    for (const dependency of ['redux', 'immer', 'reselect', 'react-redux', 'es-toolkit', 'react-is', 'victory-vendor']) {
+      expect(CHARTS_VENDOR_TEST.test(`node_modules/${dependency}/index.js`)).toBe(true)
+    }
   })
 
   it('takes measured + 10%, capped at 120 kB, unless the measurement alone is over it', () => {
