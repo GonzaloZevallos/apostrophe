@@ -686,7 +686,7 @@ El User que registró un Payment, guardado como sus iniciales copiadas al regist
 _Avoid_: author, creator, cashier, collector, owner, recorded by user
 
 **Products search**:
-La búsqueda por nombre dentro de la pestaña Products del celular: quien vende tipea una parte del nombre de un Product y ve solo los que coinciden. Su texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo. Todavía ninguna pantalla la muestra (GH-1219); su campo es `SearchField` y en la app se rotula "Search products".
+La búsqueda por nombre dentro de la pestaña Products del celular. Quien vende tipea una parte del nombre de un Product y ve solo los Products que coinciden, en la vista Catalog o Stock en la que está; los Archived products nunca aparecen. La línea de resumen, Archived (N) y Publish catalog siempre leen la lista completa. El texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo; sigue ahí al cambiar de vista o al ir a un Product y volver, y se borra al ir a otra pestaña, al tocar Products o al recargar. No hay búsqueda en la computadora (#1216). Su campo es `SearchField`. _In the app_: Search products; sin coincidencias, "No Products match your search.".
 _Avoid_: Global search, filter, lookup, finder, Ctrl K
 
 **Settings search**:

@@ -1,38 +1,57 @@
 ## Jobs
 
-**Cuando** mi lista de Products creció y necesito uno (para ver su Stock, cambiarle el precio, registrar una Stock entry o editar cómo se muestra en el Catalog), **quiero** tipear una parte de su nombre y ver solo los Products que coinciden, **para** llegar a él en pocos toques desde el celular sin bajar por toda la lista. (GH-1219. La parte 1 preparó el estado de la búsqueda y la parte 2 construye el campo `SearchField`. El job lo entrega la parte que conecta el campo a la pestaña Products del celular, y se juzga contra él.)
+**Cuando** mi lista de Products creció y necesito uno (para ver su Stock, cambiarle el precio, registrar una Stock entry o editar cómo se muestra en el Catalog), **quiero** tipear una parte de su nombre y ver solo los Products que coinciden, **para** llegar a él en pocos toques desde el celular sin bajar por toda la lista. (GH-1219. La parte 1 preparó el estado de la búsqueda y la parte 2 construyó el campo `SearchField`. El job lo entrega la parte 2 de GH-1047, que conecta el campo a la pestaña Products del celular.)
+
+**Cuando** necesito un Product de una lista larga en el celular, ya sea con un cliente esperando o a punto de registrar una Stock entry o un Stock withdrawal, **quiero** tipear unas letras de su nombre y ver solo los Products que coinciden en la vista en la que estoy (Catalog o Stock), **para** abrirlo sin desplazarme.
+
+Este job afina el de arriba para las dos vistas de la pestaña Products del celular (parte 2 de GH-1047). No es un job nuevo. Sirve a cualquier Business, venda lo que venda y en las Units que sea (**Assume nothing**), y está pensado para quien vende desde el celular con poco tiempo (**Phone first**). Antes, quien vendía bajaba por la lista y reconocía el Product a ojo.
 
 # Products search
 
-La **Products search** es la búsqueda por nombre dentro de la pestaña Products del celular (el dibujo `Productos.dc.html`). Es distinta de la **Global search** de la computadora (search.md): esta busca solo Products, en la lista que ya está en pantalla, y no llama a ninguna API.
+La **Products search** es la búsqueda por nombre dentro de la pestaña Products del celular (los dibujos `Productos.dc.html` y `ProductosOscuro.dc.html`). Es distinta de la **Global search** de la computadora (search.md): busca solo Products, en la lista que ya está en pantalla, y no llama a ninguna API.
 
-Hoy quien vende baja por la lista de Products y lee los nombres, y eso es más lento cuanto más larga es la lista. El selector de Product de New sale no la reemplaza: elige un Product para una Sale line y nunca abre la página del Product, que es donde están su Stock, sus precios y sus Catalog attributes (varieties.md).
+El selector de Product de New sale no la reemplaza. Ese selector elige un Product para una Sale line y nunca abre la página del Product, que es donde están su Stock, sus precios y sus Catalog attributes (varieties.md).
 
-**Estado actual: todavía no se ve.** Las partes 1 y 2 de GH-1219 construyen las piezas, pero ninguna pantalla muestra el campo ni filtra la lista. Hasta que salga la parte que lo conecta, la lista de Products sigue sin búsqueda, como dice varieties.md.
+**Estado actual: se ve en el celular.** Desde la parte 2 de GH-1047, el campo está en `/varieties` con un ancho menor que 900 px y filtra las filas de la vista Catalog y de la vista Stock. A 900 px y más no hay campo (#1216).
 
 Criterios de éxito:
 
-1. **Llega con unas letras.** En el celular, quien vende abre un Product por su nombre tipeando unas letras y tocando una vez, en menos de 10 segundos. Se juzga en la parte que conecta el campo.
-2. **Cómodo en el teléfono.**
-   - El texto y el placeholder miden 16 px, para que el navegador no haga zoom. Es un apartamiento del dibujo (15 px) que el dueño ya aceptó.
+1. **Llegar a un Product sin desplazarse.** En el celular, desde `/varieties`, quien vende toca el campo, tipea 3 letras del nombre de un Product, toca su fila y se abre la página de ese Product. Son un toque en el campo, 3 letras, un toque en la fila y nada de desplazamiento. Este conteo reemplaza la medida de "menos de 10 segundos" de GH-1219.
+2. **El resto de la pantalla no se mueve.** Tipear nunca mueve ni oculta:
+   - el bloque de título ni el segmento Catalog · Stock;
+   - "Publish catalog" en la vista Catalog;
+   - la línea de resumen, "+ Stock entry", "Take from stock", "All entries" y "Archived (N)" en la vista Stock.
+
+   La línea de resumen, la cantidad de Archived y si "Publish catalog" está disponible reflejan siempre todos los Products, nunca solo los que coinciden.
+3. **Una lista corta o vacía siempre se explica.**
+   - Un texto que no coincide con nada muestra "No Products match your search.".
+   - Un Business sin Products muestra su estado vacío de siempre, tipee lo que tipee.
+   - Loading y la falla conservan sus propios estados y nunca muestran la línea de sin coincidencias.
+   - La lista nunca queda en blanco sin explicación.
+4. **La búsqueda dura lo mismo que la visita a Products.** El texto sigue ahí después de cambiar entre Catalog y Stock y de ir a la página de un Product y volver. Se borra al ir a otra pestaña, al tocar la pestaña Products y al recargar.
+5. **Cómodo en el teléfono.**
+   - El texto y el placeholder miden 16 px para que el navegador no haga zoom. Es un apartamiento del dibujo (15 px) que el dueño ya aceptó.
    - El campo mide 44 px de alto y el objetivo de Clear, al menos 44×44.
    - El texto tipeado y el placeholder tienen un contraste de al menos 4,5:1, en claro y en oscuro.
-3. **Clear deja seguir buscando.** Tocar Clear vacía el campo y deja el cursor adentro. Volver a mostrar la lista completa es de la parte que conecta el campo.
-4. **Se oye bien.** Un lector de pantalla anuncia el campo como "Search products" y el botón como "Clear", y nunca anuncia la lupa.
+6. **Clear deja seguir buscando.** Tocar Clear vacía el campo, deja el cursor adentro y vuelve a mostrar la lista completa.
+7. **Se oye bien.** Un lector de pantalla anuncia el campo como "Search products" y el botón como "Clear", y nunca anuncia la lupa.
 
 ## Comportamiento
 
-### El texto buscado (parte 1)
+### El texto buscado (parte 1 de GH-1219)
 
 - El texto buscado vive solo en memoria, en `ProductsSearchProvider`. Nunca se escribe en el estado del historial, el path, la consulta ni el almacenamiento del dispositivo.
-- La clave del historial `productsTab` se escribe solo en `web/src/screens/varieties/productsSearch.ts` y en `productsSearch.test.ts`. Todo otro código, test, fixture o comentario la lee solo con `readNonce`, que acepta únicamente un string no vacío.
-- Ninguna pantalla lee `useProductsSearch` todavía.
+- Lo único que la búsqueda escribe en el estado del historial es el nonce `productsTab` de la pestaña Products: un string de hora y conteo, sin ningún dato de quien vende ni del Business, que solo se compara por desigualdad.
+- La clave `productsTab` se escribe solo en `web/src/screens/varieties/productsSearch.ts` y en `productsSearch.test.ts`. Todo otro código, test, fixture o comentario la lee solo con `readNonce`, que acepta únicamente un string no vacío.
+- Si el texto se conserva o se borra lo decide solo `clearsSearch`, en `productsSearch.ts`, ante un cambio de ubicación confirmado o al montarse el Shell. Ningún manejador de clic ni ninguna pantalla lo borra.
+- `isInsideProducts(id)` es `placeOf(id, 'phone').bar === 'varieties'`, comprobado sobre cada id de pantalla del registro. Moverse entre pantallas para las que da verdadero (la lista, la página de un Product, All entries, Archived, los formularios de Products) conserva el texto.
+- Al ir a otra pestaña, al tocar la pestaña Products (nonce nuevo) o al recargar, el texto se borra.
 
-### El campo `SearchField` (parte 2)
+### El campo `SearchField` (parte 2 de GH-1219)
 
 - Es un componente reutilizable, `web/src/components/SearchField.tsx`, con las props `label`, `placeholder`, `clearLabel`, `value` y `onChange`. No guarda ningún texto propio: todo lo que muestra le llega por props.
 - Tiene una etiqueta oculta a la vista, atada a un input con `type=search`, `autoComplete=off`, `enterKeyHint=search` e `inputMode=search`. Como no hay etiqueta visible, el placeholder es el único texto que nombra el campo en pantalla.
-- Una lupa decorativa con `aria-hidden`.
+- Lleva una lupa decorativa con `aria-hidden`.
 - El botón "Clear" × (`type=button`, nombre accesible `clearLabel`) se muestra solo cuando el valor no está vacío. Al tocarlo llama a `onChange('')` y devuelve el foco al input.
 - **Aspecto**, solo con tokens de diseño, en claro y en oscuro:
   - el texto y el placeholder miden 16 px;
@@ -46,28 +65,48 @@ Criterios de éxito:
 
   Sirven para cualquier Business (**Assume nothing**).
 
+### En la pestaña Products del celular (parte 2 de GH-1047)
+
+- **Dónde**: `ProductsPhone.tsx` dibuja `SearchField` entre el bloque de título (`productos-cabecera`) y el segmento Catalog · Stock, atado a `useProductsSearch()`. Lo dibuja en todo estado de la lista: Loading, vacía, con Products, solo archivados y falla. Así nada salta cuando llegan los datos.
+- **Una búsqueda para las dos vistas**: el mismo texto filtra la vista Catalog y la vista Stock. `ProductsPhone` le pasa el texto a `CatalogBody` y a `StockBody`.
+- **Cómo filtra** (`ProductsPhoneBodies.tsx`): se queda con las filas de `view.rows`, sin tocar, para las que `matchesQuery(variety.name, text)` de `components/selectorSearch.ts` da verdadero. Es el único matcher: no hay un segundo. Ignora mayúsculas y acentos, acepta partes de palabras y espacios internos, recorta los espacios de las puntas, y un texto vacío o hecho solo de espacios muestra todas las filas. Se conserva el orden de la lista (por nombre).
+- **Solo por nombre**: no hay filtros por precio, Stock status ni Unit. Los Hidden products aparecen, porque siguen en Products. Los Archived products nunca aparecen, porque no están en la lista: se siguen encontrando desde "Archived (N)".
+- **Qué muestra el cuerpo**, siempre después de `showsData(view)`:
+  - sin ningún Product (`view.rows` vacío): el estado vacío de siempre (`ProductsEmpty`), tipee lo que tipee;
+  - con Products, pero ninguno coincide: una sola línea, "No Products match your search." (`EMPTY_STATE_KEYS.productsSearchNoMatch`, tipo `emptyLine`, en inglés y en-XA);
+  - si no: las filas que coinciden.
+  - Mientras carga o con una falla, nunca se muestra la línea de sin coincidencias.
+- **Lo demás lee la lista completa**: la línea de resumen (`ProductsSummary`), la cantidad de `archivedCount` y `catalogDisabled` leen la vista sin filtrar. "Publish catalog", "+ Stock entry", "Take from stock", "All entries" y "Archived (N)" quedan en su lugar y en su vista.
+- **Tocar una fila** abre la página del Product como siempre. Al volver, el texto y la vista siguen como estaban.
+
 ### Restricciones
 
-- `src/components/SearchField.tsx` está en `web/scripts/docs/front-exclude.json` mientras ninguna pantalla lo muestre (D-62e6dc23). La parte que lo conecta saca esa entrada.
-- `ProductsComputer`, `ProductsBody` y `Variedades` nunca importan `productsSearch` ni `SearchField`.
+- `ProductsComputer`, `ProductsBody` y `Variedades` nunca importan `productsSearch` ni `SearchField`. A 900 px y más, Products es la de antes y no tiene campo (#1216).
 - `useLeaveGuard` y todo uso de `useBlocker` quedan sin tocar.
-- Ninguna lista de infractores de `web/src/mobile-standard/offenders` cambia. No hay ningún WalkState ni fila de `scripts/design/screens.json` para el campo, porque nada lo muestra.
+- Desde la parte 2 de GH-1047, `productsSearch.ts` y `SearchField.tsx` ya no están en `web/scripts/docs/front-exclude.json` (D-62e6dc23).
+- El **Mobile check** recorre `/varieties` con el campo lleno con un prefijo de un Product de muestra y con un texto que no coincide con nada, en la vista Catalog y en la vista Stock, y `scripts/design/screens.json` tiene sus filas de Design capture, en claro y en oscuro. Ninguna lista de infractores de `web/src/mobile-standard/offenders` crece: una falla real se arregla, nunca se lista.
+- Los tests e2e ubican el segmento Catalog · Stock por rol y nombre, nunca por posición (`web/e2e/helpers/stockSegment.ts`, D-69509906).
+- Apartamientos que el dueño ya aceptó: no hay campo en la computadora (#1216), el texto mide 16 px y la redacción es "Search products".
 
 ## Métricas
 
-- **Nombre accesible (criterio 4)**: un test con Testing Library encuentra el input por el nombre "Search products" y el botón por "Clear", y comprueba que la lupa lleva `aria-hidden`. 100% en verde.
-- **Atributos del teclado del teléfono (criterio 2)**: un test comprueba `type=search`, `autocomplete=off`, `enterkeyhint=search` e `inputmode=search`.
-- **Clear (criterio 3)**: un test muestra que Clear llama a `onChange('')` y que el input conserva el foco, y que con el valor vacío no hay ningún botón Clear.
-- **Tamaño y contraste (criterio 2)**: el CSS fija 16 px, 44 px de alto y un objetivo de Clear de al menos 44×44, solo con tokens. El guard de contraste (ADR-0029) pasa sin cambiar ningún token, y el texto tipeado y el placeholder alcanzan 4,5:1 en los dos temas.
-- **Copy**: los controles de paridad de copy existentes pasan con las tres claves nuevas, su en-XA y sus tipos generados.
-- **Sin pantalla todavía**: ninguna pantalla muestra SearchField ni lee las claves nuevas, y la entrada de `front-exclude.json` está presente.
-- **Llegar en menos de 10 segundos (criterio 1)**: lo mide la parte que conecta el campo.
+- **Llegar sin desplazarse (criterio 1)**: un spec e2e con viewport de teléfono va desde `/varieties` a la página del Product con un toque en el campo, 3 letras de un Product de muestra y un toque en su fila, sin desplazarse.
+- **El resto no se mueve (criterio 2)**: tests con Testing Library (con la API simulada en fetch), en las dos vistas, con un texto que coincide con algunos Products y con uno que no coincide con ninguno. Cada bloque del criterio 2 sigue presente, y la línea de resumen y Archived (N) muestran las cifras sin filtrar. El content-shift del Mobile check pasa con el campo dibujado en Loading.
+- **Una lista que se explica (criterio 3)**: tests de sin coincidencias en las dos vistas, de un Business sin Products con texto tipeado (estado vacío, nunca la línea de sin coincidencias) y de Loading y falla (sin línea de sin coincidencias).
+- **Cuánto dura (criterio 4)**: tests de cambio de vista, de ida y vuelta a la página de un Product, de otra pestaña, de un toque en la pestaña Products y de una recarga.
+- **Coincidencias**: tests de mayúsculas, acentos, partes de palabras, espacios internos, espacios en las puntas y texto hecho solo de espacios. Otro test comprueba que los Archived products nunca se muestran.
+- **Clear (criterio 6)**: un test comprueba que Clear llama a `onChange('')`, que el input conserva el foco, que vuelve la lista completa y que con el valor vacío no hay ningún botón Clear.
+- **Nombre accesible (criterio 7)**: un test encuentra el input por el nombre "Search products" y el botón por "Clear", y comprueba que la lupa lleva `aria-hidden`.
+- **Atributos del teclado del teléfono (criterio 5)**: un test comprueba `type=search`, `autocomplete=off`, `enterkeyhint=search` e `inputmode=search`.
+- **Tamaño y contraste (criterio 5)**: el CSS fija 16 px, 44 px de alto y un objetivo de Clear de al menos 44×44, solo con tokens. El guard de contraste (ADR-0029) pasa sin cambiar ningún token.
+- **Copy**: los controles de paridad de copy pasan con `searchLabel`, `searchPlaceholder`, `searchClear` y `productsSearchNoMatch`, cada uno con su en-XA.
+- **Evidencia**: el PR adjunta las Design captures de `/varieties` a 320, 375 y 430 px, en claro y oscuro, con el campo vacío y lleno; la captura a 900 px, sin cambios; y los conteos de infractores, sin ninguno de más.
 
 ## Fuera de alcance
 
-- Mostrar el campo en cualquier pantalla y filtrar la lista de Products: es de la parte que conecta el campo, que además saca la entrada de `front-exclude.json` y actualiza varieties.md.
-- Buscar por algo que no sea el nombre del Product.
-- Una búsqueda de Products en la computadora; la computadora tiene la Global search (search.md).
+- Buscar por algo que no sea el nombre del Product: precio, Stock status o Unit.
+- Una búsqueda de Products en la computadora (#1216). La computadora tiene la Global search (search.md).
+- Mostrar Archived products en los resultados.
 - Guardar el texto buscado en el historial, el path, la consulta o el dispositivo.
 - Un token nuevo, o un cambio en el valor de un token.
-- Pulido para la computadora (Phone first).
+- Pulido para la computadora (**Phone first**).
