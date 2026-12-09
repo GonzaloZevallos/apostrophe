@@ -29,7 +29,7 @@ export default function ChartBox({ busy = false, kind = 'bar', children }: Chart
   return (
     <div
       aria-busy={busy ? 'true' : undefined}
-      style={{ blockSize: KIND_HEIGHT[kind],background: 'var(--fondo-grafico)' }}
+      style={{ blockSize: KIND_HEIGHT[kind], background: 'var(--fondo-grafico)' }}
     >
       {busy ? null : children}
     </div>
