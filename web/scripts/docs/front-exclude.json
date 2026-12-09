@@ -57,5 +57,8 @@
   "^src/components/SearchField\\.tsx$",
   "^src/components/charts/load\\.ts$",
   "^src/components/charts/ChartsImpl\\.tsx$",
-  "^src/components/charts/ChartBox\\.tsx$"
+  "^src/components/charts/ChartBox\\.tsx$",
+  "^src/screens/ventas/salesViews\\.ts$",
+  "^src/screens/ventas/SalesViewSelector\\.tsx$",
+  "^src/screens/ventas/SalesDatesFields\\.tsx$"
 ]
