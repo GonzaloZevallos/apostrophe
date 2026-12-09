@@ -222,7 +222,7 @@ def test_total_grams_sums_every_line_gifts_included() -> None:
     assert sale.total_quantity == Quantity.of("3.5")
 
 
-def test_bulk_minimum_is_measured_per_line_never_summed() -> None:
+def test_two_lines_below_the_minimum_reach_it_together_through_the_bulk_basis() -> None:
     # Two lines of the same variety, each below the minimum on its own, together above it.
     sale = _record(
         lines=[
@@ -232,7 +232,7 @@ def test_bulk_minimum_is_measured_per_line_never_summed() -> None:
         method=PaymentMethodId(1),
     )
 
-    assert [line.pricing_rule for line in sale.lines] == [PricingRule.LIST, PricingRule.LIST]
+    assert [line.pricing_rule for line in sale.lines] == [PricingRule.BULK, PricingRule.BULK]
 
 
 def test_vip_prices_every_line_at_its_vip_price_even_without_reaching_the_minimum() -> None:
