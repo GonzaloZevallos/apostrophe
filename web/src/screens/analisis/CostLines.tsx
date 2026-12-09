@@ -1,7 +1,8 @@
 /**
- * The cost lines Analysis draws through `AmountRow`: the computer's tables (under each
- * week and month row), the hero and the aside. Pure rendering of what `GET /analysis`
- * answers; the phone cards do not use these (they build their rows from `rowCostParts`).
+ * The cost lines Analysis draws through `AmountRow` for the month hero and the "since the
+ * first record" aside only. The week and month rows, on the phone and on the computer, draw
+ * theirs from `periodFigures` (`analisisCards.ts`), never from here. Pure rendering of what
+ * `GET /analysis` answers.
  */
 
 import type { ReasonCost, RowCost } from '../../api/analysis'
