@@ -42,6 +42,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Sale in progress](product/sale-in-progress.md)
 - [Screen images](product/screen-images.md)
 - [Ventas](product/sales.md)
+- [Sales view](product/sales-view.md)
 - [Selector](product/selector.md)
 - [Customer search](product/customer-search.md)
 - [Settings](product/settings.md)
