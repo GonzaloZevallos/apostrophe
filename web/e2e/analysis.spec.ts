@@ -422,11 +422,11 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
     for (const line of whole) {
       for (const piece of line.pieces) {
         expect(piece.rects, `${line.row} at ${width} px`).toBe(1)
-        expect(piece.text, `${line.row} at ${width} px`).toMatch(/^[-\u2212]?\$ |^[-\u2212]\$|^\$/)
+        expect(piece.text, `${line.row} at ${width} px`).toMatch(/^\$ -?\d/)
       }
     }
     expect(lines.some((line) => line.weekly && line.row === 'Purchases $ 100.000.000'), 'nine-digit Purchases').toBe(true)
-    expect(lines.some((line) => line.weekly && /^cash [-\u2212]\$ 100\.000\.000$/.test(line.row)), 'nine-digit negative Cash').toBe(true)
+    expect(lines.some((line) => line.weekly && /^cash \$ -\d{3}\.\d{3}\.\d{3}$/.test(line.row)), 'nine-digit negative Cash, written "$ -" as the Money format does').toBe(true)
 
     // Every pending line sits below the figure it belongs to, whole.
     const pendings = page.locator('.analisis__tarjeta-pendiente')
