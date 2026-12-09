@@ -221,7 +221,8 @@ subgraph src["src"]
     src_screens_usePublishCatalog_ts["usePublishCatalog.ts"]
   end
 end
-src_screens_AnalisisTablas_tsx-->src_screens_analisis_CostLines_tsx
+src_screens_AnalisisTablas_tsx-->src_screens_analisisCards_ts
+src_screens_AnalisisTablas_tsx-->src_screens_analisis_AmountRow_tsx
 src_screens_AnalisisTablas_tsx-->src_screens_analisis_NoBestWeekLine_tsx
 src_screens_AnalisisTablas_tsx-->src_screens_analisis_marks_ts
 src_screens_AnalisisTablas_tsx-->src_screens_analisis_pendingSuffix_ts
