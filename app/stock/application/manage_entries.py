@@ -94,7 +94,8 @@ def edit_entry(
     """Checks run in this order: the entry (404), then the variety (404, or archived), then
     the quantity against the Unit of the variety the entry ends up on (422), only when the
     variety or the quantity changed, then the domain rules (422). `recorded_at` carries
-    through from the stored entry: an edit never changes it, whatever the entry's grams were already drawn into (ADR-0009)."""
+    through from the stored entry: an edit never changes it, whatever the entry's grams were
+    already drawn into (ADR-0009)."""
     existing = get_entry(entries, entry_id)
     _check_variety(catalog, variety_id, keeps=variety_id == existing.variety_id)
     if existing.needs_unit_check(variety_id, quantity):
