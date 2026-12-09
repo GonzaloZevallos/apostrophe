@@ -5,7 +5,9 @@
  * never shares a text node with its words and never splits (`figure-split`,
  * design-system README §5). The `textContent` is `label + ' ' + amount + marker`, what the
  * single-node line read before. A value with no amount (everything pending) renders no
- * amount element and no `$`: the marker, the grams alone, sits where the figure would.
+ * amount element and no `$`: the marker, the grams alone, sits where the figure would. A value
+ * the API left empty (`none`, "No sales") sits in its own `analisis__monto-vacio` element, never
+ * in the marker slot and never as a figure.
  */
 
 import { useId } from 'react'
@@ -34,6 +36,7 @@ export default function AmountRow({
       </span>{' '}
       <span className="analisis__monto-valor">
         {value.amount !== null && <span className="analisis__monto-cifra cifra-n">{value.amount}</span>}
+        {value.none !== null && <span className="analisis__monto-vacio">{value.none}</span>}
         {value.marker !== '' && <span className="analisis__monto-marca">{value.marker}</span>}
       </span>
     </div>

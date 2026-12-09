@@ -51,6 +51,8 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
 /** Every text a person reads in this area that is not a named message above, by key. */
 export const ANALYSIS_TEXT = {
   vendisteEnElMes: 'You sold in the month',
+  ventaPromedio: 'Average sale',
+  compras: 'Purchases',
   vendidos: ' sold · ',
   regalados: ' given away',
   margenPromedio: ' · average margin',

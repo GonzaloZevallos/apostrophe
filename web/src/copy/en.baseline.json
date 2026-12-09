@@ -1,6 +1,7 @@
 [
   {"source":"analysis.ts:ANALYSIS_TEXT.bestInTable","args":null,"text":"best"},
   {"source":"analysis.ts:ANALYSIS_TEXT.caja","args":null,"text":"cash "},
+  {"source":"analysis.ts:ANALYSIS_TEXT.compras","args":null,"text":"Purchases"},
   {"source":"analysis.ts:ANALYSIS_TEXT.costLabel","args":null,"text":"Cost"},
   {"source":"analysis.ts:ANALYSIS_TEXT.costo","args":null,"text":"cost "},
   {"source":"analysis.ts:ANALYSIS_TEXT.delMes","args":null,"text":"% of the month"},
@@ -31,6 +32,7 @@
   {"source":"analysis.ts:ANALYSIS_TEXT.semanaASemanaUltimas","args":null,"text":"Week by week · last 8"},
   {"source":"analysis.ts:ANALYSIS_TEXT.vendidos","args":null,"text":" sold · "},
   {"source":"analysis.ts:ANALYSIS_TEXT.vendisteEnElMes","args":null,"text":"You sold in the month"},
+  {"source":"analysis.ts:ANALYSIS_TEXT.ventaPromedio","args":null,"text":"Average sale"},
   {"source":"analysis.ts:ANALYSIS_TEXT.ventas","args":null,"text":" sales"},
   {"source":"analysis.ts:ANALYSIS_TEXT.vie","args":null,"text":"Fri"},
   {"source":"analysis.ts:COST_OF_GOODS_LABEL","args":null,"text":"Cost of goods sold"},

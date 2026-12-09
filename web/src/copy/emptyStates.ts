@@ -8,7 +8,7 @@
 import type { CopyKind } from './limits.ts'
 
 /**
- * The sixteen wordings as keys of the `emptyStates` namespace (`locales/<tag>/emptyStates.json`).
+ * The seventeen wordings as keys of the `emptyStates` namespace (`locales/<tag>/emptyStates.json`).
  * Customers and Home share `nobodyOwes`. No words here: a screen resolves the key at render.
  */
 export const EMPTY_STATE_KEYS = {
@@ -21,6 +21,7 @@ export const EMPTY_STATE_KEYS = {
   catalogDetail: 'emptyStates:catalogDetail',
   analysisNoHistory: 'emptyStates:analysisNoHistory',
   analysisEmptyMonth: 'emptyStates:analysisEmptyMonth',
+  analysisNoSales: 'emptyStates:analysisNoSales',
   customerTypesList: 'emptyStates:customerTypesList',
   paymentMethodsArchived: 'emptyStates:paymentMethodsArchived',
   productResultsEmpty: 'emptyStates:productResultsEmpty',
@@ -41,6 +42,7 @@ export const EMPTY_STATE_LIMITS = {
   catalogDetail: 'emptyLine',
   analysisNoHistory: 'emptyLine',
   analysisEmptyMonth: 'emptyLine',
+  analysisNoSales: 'emptyLine',
   customerTypesList: 'emptyTitle',
   paymentMethodsArchived: 'emptyTitle',
   productResultsEmpty: 'emptyLine',
