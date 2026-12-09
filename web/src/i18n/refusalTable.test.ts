@@ -18,6 +18,10 @@ describe('the refusal table', () => {
     expect(REFUSAL_KEY_FROM_API).toBe(REFUSAL_KEY)
   })
 
+  it('maps the one decimals refusal to the key the decimals case of grams.invalid had', () => {
+    expect(REFUSAL_KEY['quantity.too_many_decimals']).toBe(REFUSAL_KEY['grams.invalid'])
+  })
+
   it('knows a contract code and refuses anything else', () => {
     expect(isRefusalCode(CONTRACT_CODES[0] ?? '')).toBe(true)
     expect(isRefusalCode('no.such_code')).toBe(false)

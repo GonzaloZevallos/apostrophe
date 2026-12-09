@@ -27,6 +27,8 @@ Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`
 
 ## Rechazo por decimales de más
 
+Decisión: [un solo rechazo por decimales de más y un chequeo de Unit solo por admits y check](../adr/20261209-un-solo-rechazo-por-decimales-de-mas-y-un-chequeo-de-unit-solo-por-admits-y-check.md).
+
 - Hay un solo rechazo por decimales de más: `QuantityTooManyDecimals`, una subclase de `InvalidQuantity` en `app/shared/quantity.py`, con el código `quantity.too_many_decimals` y un mensaje fijo que nunca lleva el valor mandado.
 - El chequeo de 2 decimales de `Quantity.of` lo lanza.
 - Un valor que no es un número (`x`, `NaN`) sigue rechazado por `Quantity.of` con `grams.invalid`. En la API, la validación del pedido lo rechaza antes de llegar a `Quantity.of`, y esa respuesta queda exactamente igual que antes de este cambio.
@@ -34,7 +36,7 @@ Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`
 - El cambio de código es inmediato, sin un período en que la API responda los dos: el único cliente es el front propio, que sale en el mismo cambio.
 - Los Stock withdrawals conservan `stock.withdrawal_grams_too_precise` hasta que #1340 lo retire. El código propio de `sales/domain/pricing.py` no cambia.
 - El Spreadsheet import no cambia: el rechazo nuevo sigue siendo un `InvalidQuantity`, y a lo sumo el informe del Operator imprime el mensaje fijo nuevo, que nunca aparece en pantalla.
-- En el front, `contract.json`, `refusalKeys.json`, `api/refusals.ts`, `format/parse.ts` y `priceFieldRules.ts` reconocen `quantity.too_many_decimals` y muestran exactamente el mismo texto que antes mostraban para el caso de decimales de `grams.invalid`. Ningún texto de pantalla cambia.
+- El front aprende `quantity.too_many_decimals` por `contract.json`, `refusalKeys.json` y `priceFieldRules.ts` (`api/refusals.ts` lo deriva del contrato y `format/parse.ts` nunca lee un código de la API), y muestra exactamente el mismo texto que antes mostraba para el caso de decimales de `grams.invalid`. Ningún texto de pantalla cambia.
 
 ## Units
 
