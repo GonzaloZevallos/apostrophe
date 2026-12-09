@@ -35,4 +35,11 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # A native `DROP COLUMN`, as in 0019: no table rebuild, so no foreign key is touched.
+    # The steps below this one (0036, 0023, ...) rebuild tables other tables point at, and
+    # SQLite ignores `PRAGMA foreign_keys=OFF` once a write transaction is open, which the
+    # version bump after this step opens. As 0036's downgrade does, the head's turns
+    # enforcement off before its first write and leaves it off for the rest of the chain.
+    raw = op.get_bind().connection.dbapi_connection
+    assert raw is not None
+    raw.execute("PRAGMA foreign_keys=OFF")
     op.drop_column("variety", "unit")

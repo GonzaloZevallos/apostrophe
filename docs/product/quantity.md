@@ -38,9 +38,8 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 | meter | 2 |
 | centimeter | 0 |
 
-- Una cantidad entra en una Unit cuando no tiene más decimales que los que esa Unit admite (`Unit.admits`, `Unit.check`). Toda cantidad que se ingrese para un Product se va a validar solo así, en el caso de uso, después de leer la Unit con un puerto armado para un solo Business. Esta parte construye el chequeo pero no lo conecta a ninguna ruta.
-- `app/shared/quantity.py` no importa nada de `app/shared/unit.py`, y un test de arquitectura lo prueba.
-- `QuantityByUnit` agrupa cantidades por Unit, en el orden de la lista y sin los montos en cero. Dos cantidades de Units distintas nunca se suman. Todavía ninguna lectura lo usa: toda cifra futura que sume cantidades de varios Products va a ser una lista `*_by_unit` armada con él.
+- `Unit` solo guarda la lista y los decimales de cada una. El chequeo de una cantidad contra la Unit, la agrupación por Unit y el rechazo por decimales son de una parte posterior de GH-390; todavía no existen en el código y ninguna ruta valida una cantidad contra una Unit.
+- `app/shared/unit.py` importa solo la biblioteca estándar. Dos cantidades de Units distintas nunca se suman.
 
 ## Unit de un Product
 
@@ -50,13 +49,6 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 - Cada forma en que nace un Product le pasa `gram` de forma explícita: New product, el Onboarding, el Spreadsheet import y las factories de test. Es un paso transitorio que mantiene el comportamiento de hoy, no un valor por defecto permanente: una parte posterior de GH-390 hace que la Unit sea elección del vendedor.
 - `GET /api/products` y `GET /api/products/{id}` devuelven `unit`, y OpenAPI lista las siete claves. Ninguna otra lectura la lleva todavía: las Sale lines, las Stock entries, los Stock withdrawals, el Catalog, el Pinned catalog y la lista de Archived no cambian.
 - La creación no acepta `unit`. Si un cliente lo manda, la ruta lo trata como a cualquier otro campo que no conoce, y el Product nuevo queda en `gram`.
-
-## Rechazo por decimales
-
-- Una cantidad con más decimales de los permitidos se rechaza solo con `QuantityTooManyDecimals`, de código `quantity.too_many_decimals`, definido en `app/shared/quantity.py`. Su mensaje es fijo y nunca lleva el valor ingresado. Pasa en todas las rutas que reciben una cantidad (Products, Stock y Sales).
-- Un valor que no es un número sigue respondiendo `grams.invalid`.
-- `money.too_many_decimals` es la regla del Money format y no cambia.
-- El front (`web/src/api/refusals.ts`, `web/src/format/parse.ts`) lee `quantity.too_many_decimals` donde antes leía el caso de decimales de `grams.invalid`, y cada campo muestra el mismo texto que hoy ("Check the details and try again." en los campos actuales).
 
 ## Lo que todavía dice grams en el contrato
 
@@ -68,13 +60,13 @@ Cada caso queda para la parte que lo posee. El plan del Tech Lead completa la li
 | Rechazo del mínimo mayorista | `app/products/domain/product.py` | La misma |
 | Campos con grams | Schemas de onboarding | La parte de onboarding que los toque, junto con unidades |
 | Campos con grams | Schemas de catálogo / Telegram | La parte de unidades, junto con el catálogo |
-| Código `grams.invalid` (valor que no es un número) | Rutas que reciben una cantidad | Una parte posterior de GH-390 |
+| Código `grams.invalid` (decimales de más y valor que no es un número) | Rutas que reciben una cantidad | Una parte posterior de GH-390 |
 
 `variety_id` y todo campo de producto en el contrato quedan para la parte Product rename on the wire (ADR-0061).
 
 ## Fuera de esta parte
 
-Elegir una Unit, mostrarla en una pantalla, validar una cantidad según la Unit del Product en las rutas, sumas por Unit en alguna lectura, cambios en el Catalog y una mejor redacción de los decimales para cada Unit. Todo eso es de partes posteriores de GH-390.
+Elegir una Unit, mostrarla en una pantalla, validar una cantidad según la Unit del Product en las rutas, el rechazo `quantity.too_many_decimals`, sumas por Unit en alguna lectura, cambios en el Catalog y una mejor redacción de los decimales para cada Unit. Todo eso es de partes posteriores de GH-390.
 
 ## Métricas
 
@@ -83,7 +75,6 @@ Elegir una Unit, mostrarla en una pantalla, validar una cantidad según la Unit 
 - Importación de la planilla: mismos registros y mismos valores que antes del cambio.
 - Products con una Unit distinta de `gram` después de la migración: 0.
 - Filas de tablas hijas perdidas o movidas a otro Product (conteos y multisets de `variety_id`, antes y después): 0.
-- Rutas que reciben una cantidad y todavía responden `grams.invalid` por exceso de decimales: 0.
 - Creadores de Product que no pasan la Unit de forma explícita: 0 (mypy).
-- Gate (pytest, vitest, e2e), comparador de migraciones M3, test_naming y test de arquitectura: pasan.
+- Gate (pytest, vitest, e2e), test_naming y el test de la migración con los valores del comparador M3: pasan.
 - Cambios visibles para el vendedor (texto de pantalla, catálogo, cifras): 0.
