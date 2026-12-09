@@ -260,7 +260,7 @@ function held() {
   const waiting = new Map<string, (sales: unknown[]) => void>()
   api.mockImplementation((input) => {
     const url = String(input)
-    if (!url.startsWith('/sales?')) return Promise.resolve(jsonResponse(200, []))
+    if (!url.startsWith(`${SALES}?`)) return Promise.resolve(jsonResponse(200, []))
     return new Promise<Response>((resolve) => {
       waiting.set(url, (sales) => resolve(jsonResponse(200, sales)))
     })
@@ -275,9 +275,9 @@ function held() {
   }
 }
 
-const TODAY_URL = '/sales?date_from=2026-10-03&date_to=2026-10-03'
-const WEEK_URL = '/sales?date_from=2026-09-28&date_to=2026-10-04'
-const CUSTOM_URL = '/sales?date_from=2026-10-02&date_to=2026-10-31'
+const TODAY_URL = `${SALES}?date_from=2026-10-03&date_to=2026-10-03`
+const WEEK_URL = `${SALES}?date_from=2026-09-28&date_to=2026-10-04`
+const CUSTOM_URL = `${SALES}?date_from=2026-10-02&date_to=2026-10-31`
 
 function expectNoFigures(view: string) {
   expect(heading(view)).toBeInTheDocument()
