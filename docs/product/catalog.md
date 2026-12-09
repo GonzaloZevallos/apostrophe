@@ -8,9 +8,9 @@ Configurar los Catalog attributes y el Catalog header and footer es el paso de c
 
 **Cuando** configuro cómo cobra mi negocio, registro el precio de un producto o entrego un pedido, **quiero** que la app use solo las Pricing rules que tiene mi negocio, **para** cobrarle a cada cliente exactamente lo que quiero cobrar sin ver campos que no me corresponden. (Se define en pricing-settings.md: acá lo sirven la línea de Bulk price, que sigue a Bulk price, y que el VIP price nunca llega a los clientes.)
 
-**Cuando** llevo mi negocio desde el teléfono entre pedidos o en medio de un chat con un cliente, varias veces por día, **quiero** que la app esté ordenada según lo que hago de verdad y con qué frecuencia, **para** volver al cliente en vez de buscar entre menús. (Es el job de navegación, navigation.md: acá lo sirve la pantalla del Catalog, a 2 toques como máximo desde cualquier Tab root.)
+**Cuando** llevo mi negocio desde el teléfono entre pedidos o en medio de un chat con un cliente, varias veces por día, **quiero** que la app esté ordenada según lo que hago de verdad y con qué frecuencia, **para** volver al cliente en vez de buscar entre menús. (Es el job de navegación, navigation.md: acá lo sirve publicar el Catalog con "Publish catalog" de Products, a 2 toques como máximo desde cualquier Tab root (navigation.md, criterio 1; pinned-catalog.md). La pantalla del Catalog ya no tiene un presupuesto propio de 2 toques: se abre desde Settings → Integrations, desde el aviso de Out of date de Home y por su dirección.)
 
-**Cuando** un cliente me pregunta qué tengo o cuánto sale algo, o entra Stock, se termina o cambia de precio, **quiero** abrir un producto y encontrar todo sobre él en su propia página, que la lista me diga de un vistazo qué tengo, qué se está por terminar y qué no puedo vender, y tener el Catalog de hoy a un toque de esa lista, listo para compartir desde el teléfono, **para** contestarle al cliente, registrar lo que entró y mandar un Catalog al día sin moverme entre pantallas, y que mis clientes nunca reciban un precio desactualizado ni un producto que no puedo vender. (El job de navegación aplicado a los Products, el stock y el Catalog, varieties.md: acá lo sirven la pantalla del Catalog y Share.)
+**Cuando** un cliente me pregunta qué tengo o cuánto sale algo, o entra Stock, se termina o cambia de precio, **quiero** abrir un producto y encontrar todo sobre él en su propia página, que la lista me diga de un vistazo qué tengo, qué se está por terminar y qué no puedo vender, y tener el Catalog de hoy a un toque de esa lista, listo para compartir desde el teléfono, **para** contestarle al cliente, registrar lo que entró y mandar un Catalog al día sin moverme entre pantallas, y que mis clientes nunca reciban un precio desactualizado ni un producto que no puedo vender. (El job de navegación aplicado a los Products, el stock y el Catalog, varieties.md: acá lo sirven la pantalla del Catalog y Share; desde Products, el Catalog de hoy se publica con "Publish catalog", pinned-catalog.md.)
 
 **Cuando** un producto que cargué por error, o uno con el que ya no trabajo, sigue apareciendo en mis listas y selectores, **quiero** sacarlo desde el teléfono en pocos toques, eliminándolo si nunca se movió y archivándolo si tiene historial, **para que** mis listas muestren solo lo que todavía vendo, ninguna cifra pasada de ventas, stock, costo o Profit cambie, y pueda volver a tenerlo exactamente como estaba si empiezo a venderlo de nuevo. (Acá lo sirve dejar los Archived products fuera del texto y de lo que no sale; se define en varieties.md.)
 
@@ -19,6 +19,8 @@ Configurar los Catalog attributes y el Catalog header and footer es el paso de c
 **Cuando** mi negocio cuenta la plata en otra moneda o con centavos, **quiero** elegir yo mismo, desde Settings, el símbolo de la moneda y la cantidad de decimales, **para que** cada pantalla muestre y acepte la plata como la contamos mis clientes y yo, sin que ningún monto que ya registré cambie de valor. (Se define en money.md: acá lo sirve que los precios del Catalog y del Pinned catalog lleven el símbolo y los decimales del Business.)
 
 **Cuando** una parte posterior, quien revisa o el dueño abre los docs del producto para ver cómo funciona publicar el Catalog, **quiero** que cada doc describa el botón Publish catalog, la lectura al tocar y la compuerta de lectura como se comporta el código integrado, **para** construir y revisar contra los docs sin encontrarme con el link retirado ni con su regla de desactivado. (GH-1285, parte 3 del plan: se define en pinned-catalog.md; acá lo sirve que la pantalla del Catalog ya no diga que se abre desde Products ni tenga una regla de link desactivado.)
+
+**Cuando** estoy en Products y el Pinned catalog de mi chat de Telegram todavía no está bien (lo publico por primera vez, dice Out of date, o acabo de poner un bot o un canal nuevos), **quiero** publicarlo desde ahí mismo, **para que** los clientes vean los precios y el Stock de hoy sin que yo busque otra pantalla. (Parte 7 de GH-499: solo docs; se define en pinned-catalog.md. Acá lo sirve que este archivo cuente los dos caminos a Publish igual que pinned-catalog.md y navigation.md, y que la pantalla del Catalog ya no reclame el presupuesto de 2 toques, que es de "Publish catalog" de Products.)
 
 # Catalog
 
@@ -33,7 +35,7 @@ El texto que les ofrece a los Customers de un negocio los Products que se pueden
 entre el **Catalog header and footer** propios del Business. El **Pinned catalog** (pinned-catalog.md) envía exactamente este texto por el bot de Telegram propio del Business y lo mantiene al día. Share y Copy quedan para enviarlo a mano, en una forma que se pega en cualquier app de chat con sus saltos de línea (ver Copy y Share). Un **Archived product** (varieties.md) nunca forma parte de él.
 
 Dónde viven sus partes (navigation.md):
-- la pantalla del **Catalog** (`/varieties/catalog`) se abre desde Settings → Integrations y desde el aviso de Out of date de Home; Products ya no tiene un link a ella: su botón "Publish catalog" publica el Catalog en el lugar (pinned-catalog.md);
+- la pantalla del **Catalog** (`/varieties/catalog`) se abre desde Settings → Integrations y desde el aviso de Out of date de Home; Products ya no tiene un link a ella: su botón "Publish catalog" publica el Catalog en el lugar, a 2 toques como máximo desde cualquier Tab root (pinned-catalog.md; navigation.md, criterio 1);
 - los atributos de un Product se editan en su página, en "In the catalog";
 - el header y el footer se editan en Settings → Catalog message (o, hasta que exista ese grupo, en el lugar provisorio al que se llega desde la pantalla del Catalog; ver más abajo).
 
@@ -100,7 +102,7 @@ Criterios de éxito:
   - `• Price per gram: <money>`, el List price por gramo;
   - `• From <grams>: <money> each`, el Bulk minimum en gramos y el Bulk price de cada gramo. Se muestra solo cuando el Current price tiene Bulk price y Bulk price está activado. Los gramos enteros se muestran sin decimales; si no, se usa coma decimal (`2,5 g`).
 - **Líneas fijas e idioma**:
-  - Las líneas fijas son la línea del Indica share, la línea de Aroma/flavor, la línea de precio por gramo, la línea de Bulk price y la línea vacía del Pinned catalog "Nothing to offer for now." (pinned-catalog.md).
+  - Las líneas fijas son la línea del Indica share, la línea de Aroma/flavor, la línea de precio por gramo, la línea de Bulk price y la línea vacía del Pinned catalog "Nothing to offer for now." (pinned-catalog.md). Esa línea vacía va solo dentro del Pinned catalog; no es la línea de nada para ofrecer que muestra "Publish catalog" en Products ("Add a product with a price and its stock", pinned-catalog.md).
   - Salen del Copy module en el Shown language del Business: la Forced language del Operator cuando hay una, si no el Stored language (stored-language.md). El idioma se calcula al armar el texto, en cada apertura de la pantalla del Catalog y en cada corrida de Test it, Publish y la Upkeep.
   - Cuándo se muestra una línea, y el dato que lleva, no dependen del idioma.
   - Los datos propios del vendedor nunca se traducen: los nombres, los emoji, el Aroma, el header y el footer quedan como se guardaron.
@@ -152,7 +154,7 @@ Criterios de éxito:
   - Funciona desde el teléfono por el http plano de la red de la casa, con al menos la versión plana; donde no se puede escribir la versión enriquecida, la plana sola es un éxito.
   - Funciona en cualquier estado en que esté Share, incluido un compartir que no terminó.
   - Una falla muestra un "Could not copy." fijo y ningún toast. Ningún mensaje lleva texto del Catalog, y no hay ningún estado que diga qué versión se copió.
-- **El estado del Pinned catalog y Publish** (pinned-catalog.md): "Up to date" u "Out of date" con su motivo fijo, y Publish. Cuando Publish no está disponible, dice por qué en palabras y enlaza a donde están los Bot settings: Settings → Integrations, o el lugar provisorio hasta que exista.
+- **El estado del Pinned catalog y Publish** (pinned-catalog.md): "Up to date" u "Out of date" con su motivo fijo, y el Publish de esta pantalla, que siempre envía aunque el texto no haya cambiado. Cuando ese Publish no está disponible, se muestra desactivado, dice por qué en palabras y enlaza a donde están los Bot settings: Settings → Integrations, o el lugar provisorio hasta que exista. Esa regla de desactivado es solo de esta pantalla: "Publish catalog" de Products nunca está desactivado (pinned-catalog.md).
 - **Lo que no sale, y por qué**: cada Product sin archivar que queda fuera del Catalog de hoy, por nombre, cada uno con un motivo, el primero que corresponda:
   1. oculto por el vendedor ("hidden");
   2. sin precio hoy ("no price");
@@ -224,7 +226,7 @@ Criterios de éxito:
 - **Dirección**: `/varieties/catalog` abre la pantalla del Catalog, también al recargar; `/catalogo` responde como una dirección desconocida (navigation.md, Direcciones retiradas).
 - **Lugar provisorio**: mientras no existan los grupos de Settings, una prueba del front muestra que los Bot settings y el header y el footer se guardan desde ahí, que los dos enlaces lo abren, que no muestra estado del Pinned catalog ni Publish, y que ninguna pestaña, More ni Settings lleva a él.
 - **Sin curl (criterio 3)**: la corrida de punta a punta del front edita los atributos del Catalog de un Product en su propia página, edita el header y el footer desde "Edit header and footer" de la pantalla del Catalog, llega a esa pantalla por su dirección `/varieties/catalog` (la que abre "Go to the catalog" de Settings → Integrations) y toca Copy (`web/e2e/catalog.spec.ts`). La parte plana del portapapeles es igual al texto de la API con los marcadores emparejados quitados. Que "Publish catalog" está en Products lo fijan `web/e2e/tapBudget.spec.ts` (el toque termina en el toast "Catalog published") y `web/e2e/stockSegment.spec.ts` (el botón se ve en la vista Catalog y no en Stock).
-- **Velocidad (criterio 3)**: la pantalla responde en menos de 300 ms con unas decenas de Products, y se abre a 2 toques como máximo desde cualquier Tab root.
+- **Velocidad (criterio 3)**: la pantalla responde en menos de 300 ms con unas decenas de Products. El presupuesto de toques para publicar es el de navigation.md criterio 1: "Publish catalog" de Products, a 2 toques como máximo desde cualquier Tab root, que fija `web/e2e/tapBudget.spec.ts`. La pantalla del Catalog no tiene un presupuesto de toques propio.
 - **Aislamiento (criterio 5)**: cada ruta del Catalog está en el barrido y responde 404 o vacío desde otro Business. Los interruptores, el idioma o el Money format de un Business nunca cambian el texto de otro.
 - **Sin eco**: ninguna negativa ni línea de log contiene el header, el footer, el Aroma ni el emoji tipeados; después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ningún texto del Catalog.
 - **Diseño**: `scripts/design/compare.sh` corre antes y después para la pantalla del Catalog, en teléfono y computadora, adjunto al PR.
@@ -232,6 +234,7 @@ Criterios de éxito:
 - **Sigue al idioma (criterio 7)**: con un `de` de prueba (`selectable_languages=("en","de")`), un Business guardado como `de` recibe las líneas fijas de `de` desde `GET /catalog`, Test it, Publish y la corrida de comienzo del día del Ticker, mientras que un Business en `en` en la misma corrida sigue idéntico byte a byte a la línea de base. Las pruebas unitarias del dominio arman `CatalogWords` a mano. 100% de aprobación.
 - **Sin inglés sobrante**: con el `en-XA` forzado, el texto del Catalog, el texto vacío del Pinned catalog y los valores por defecto que muestra la fuente de valores por defecto contienen, después de quitar los segmentos `⟦…⟧`, los datos guardados y los tokens de plata y gramos, 0 letras; un literal plantado hace fallar el control.
 - **Los docs dicen lo que hace el código (parte 3 del plan de GH-1285)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre las líneas que esa parte escribe o cambia en este archivo da 0 resultados, y ninguna regla de link desactivado queda en él.
+- **Los docs de Publish concuerdan (parte 7 de GH-499)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre este archivo da 0 resultados; ninguna línea de este archivo le da a la pantalla del Catalog un presupuesto de 2 toques ni le da a "Publish catalog" de Products un estado desactivado; y este archivo cuenta los dos caminos a Publish igual que pinned-catalog.md, navigation.md y la entrada **Publish** de CONTEXT.md (pinned-catalog.md, criterio 17).
 
 ## Fuera de alcance
 
@@ -257,6 +260,7 @@ Criterios de éxito:
 - Un VIP price en el Catalog, o un Catalog aparte para los VIP customers.
 - Listar Archived products en la pantalla del Catalog.
 - La posición del símbolo (siempre antes de la cifra) y un formato de plata propio del Catalog distinto del Money format del Business.
+- Un presupuesto de toques propio para la pantalla del Catalog, o volver a poner en Products un link a ella.
 
 ## Planificado en GH-318
 
