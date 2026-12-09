@@ -157,7 +157,7 @@ _Avoid_: batch
 _In the app_: Lot
 
 **Stock**:
-Los gramos en existencia de un Product: todo lo que entró menos todo lo que se vendió, regaló o retiró. Puede quedar negativo, y la cifra igual se muestra, nunca se oculta. _In the app_: Stock, que se muestra en Products y en la página de un Product.
+La cantidad en existencia de un Product, en su propia Unit: todo lo que entró menos todo lo que se vendió, regaló o retiró. Puede quedar negativa, y la cifra igual se muestra, nunca se oculta, con la abreviatura de la Unit del Product; las cifras de varios Products nunca suman Units distintas. _In the app_: Stock, que se muestra en Products y en la página de un Product.
 _Avoid_: inventory, balance
 _In the app_: Stock
 
@@ -177,9 +177,9 @@ _In the app_: no word of its own.
 _Avoid_: chain, chain position, FIFO order
 
 **Low-stock threshold**:
-Gramos opcionales por debajo de los cuales el Stock de un Product cuenta como bajo.
-_In the app_: Warn below
+Una cantidad opcional, en la Unit del Product y con los decimales que esa Unit admite, por debajo de la cual el Stock de ese Product cuenta como bajo. Se muestra con la abreviatura de la Unit del Product. _In the app_: Warn below.
 _Avoid_: reorder point, alert level
+_In the app_: Warn below
 
 ## Resultados
 
@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo chequeo de una cantidad contra una Unit pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`; las Sale lines, las Stock entries (de cualquier origen) y el Low-stock threshold se chequean contra la Unit de su Product, los Stock withdrawals todavía no (#1340), y `QuantityByUnit` agrupa cantidades por Unit sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria, y ninguna pantalla la muestra ni la deja elegir todavía; en el código: `Unit`, `Product.unit` y `QuantityByUnit`, y la devuelven `GET /api/products` y `GET /api/products/{id}`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056); todo chequeo pasa solo por `Unit.admits` / `Unit.check` y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; desde la parte 9 de GH-390 las pantallas de stock (Products, la página de un Product, las Stock entries, los retiros, el umbral y la línea de Stock bajo de Home) muestran cada cantidad con la abreviatura de su Unit mediante `formatQuantity`, y todavía ninguna pantalla la deja elegir. En el código: `Unit`, `Product.unit` y `QuantityByUnit`.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
