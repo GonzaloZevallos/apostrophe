@@ -535,6 +535,10 @@ _Avoid_: invoice, receipt, statement, ticket
 El idioma en que se escribe la documentación funcional y técnica del producto, `docs/product/` y las definiciones de `CONTEXT.md` incluidas: español rioplatense, con identificadores, nombres de clases, nombres UML, términos del glosario y palabras de pantalla en inglés. No es el Product language, que sigue en inglés, y no cambia nada de lo que muestra la app. En la app: no tiene palabra propia.
 _Avoid_: Product language, locale, idioma de la app, traducción
 
+**Unit**:
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna pantalla la muestra ni la deja elegir, y dos cantidades de Units distintas nunca se suman. En el código: `Unit` y `Product.unit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
+_Avoid_: measure, UoM, unit of measure, unidad de medida
+
 ## Planned in GH-1063 (not yet in the code)
 
 Estos términos no forman parte del glosario actual. El código, los tests y las pantallas conservan los términos actuales hasta que se entregue la parte que registra un Deposit; la definición de On-the-spot payment de arriba no cambia hasta entonces. Cada línea da el término y el ADR que lo decide.
@@ -550,10 +554,6 @@ _Avoid_: reservation, preorder
 ## Planned in GH-318 (not yet in the code)
 
 Estos términos no forman parte del glosario actual. El código, los tests y las pantallas conservan los términos actuales hasta que se entregue la parte nombrada en cada línea; solo esa parte pasa su término al glosario propiamente dicho y corrige la definición que reemplaza. Cada línea da el término, el ADR que lo decide y la parte a cargo, nombrada por capacidad.
-
-**Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna pantalla la muestra ni la deja elegir, y dos cantidades de Units distintas nunca se suman. En la app: todavía no tiene palabra propia.
-_Avoid_: measure, UoM, unit of measure, unidad de medida
 
 **Quantity, in hundredths of a unit**:
 Una cantidad guardada de cualquier Unit, siempre un número entero de centésimos. Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; a cargo de la parte units.
