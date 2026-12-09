@@ -12,4 +12,9 @@ type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 test('the domain StockOrigin and the API Origin are the same union', () => {
   const same: Equal<StockOrigin, Origin> = true
   expect(same).toBe(true)
+
+  const narrower: Equal<StockOrigin, Exclude<Origin, 'adjustment'>> = false
+  const wider: Equal<StockOrigin | 'other', Origin> = false
+  expect(narrower).toBe(false)
+  expect(wider).toBe(false)
 })
