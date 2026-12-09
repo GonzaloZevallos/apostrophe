@@ -16,6 +16,8 @@
 
 **Cuando** registro una venta para un cliente que pertenece a uno de mis grupos de clientes, **quiero** que cada línea se cotice al precio que fijé para ese grupo y ese producto, **para** cobrarle a cada grupo su propio precio sin tipearlo ni sacarlo de memoria. (Parte customer-type prices de GH-318: lo sirve acá la cotización por **Customer-type price**; los precios se guardan en pricing-settings.md).
 
+**Cuando** un cliente se lleva varios Products en una sola venta y las cantidades que pueden recibir un Bulk price juntas llegan al **Bulk minimum** de un Product, **quiero** que cada una de esas líneas reciba su propio Bulk price, **para** que un pedido grande y mezclado tenga el precio que ofrezco para pedidos grandes, sin partirlo, sumar de cabeza ni volver a tipear precios. (Parte 1 de GH-1329, por la decisión del dueño del 2026-12-08: el Bulk minimum lo alcanza la venta entera, no cada línea. Afina la primera historia, "no cotizar nunca de memoria"; acá la sirven la **Bulk basis** del dominio y la vista previa de New sale).
+
 **Cuando** quiero revisar lo que vendí hoy, esta semana o este mes, **quiero** ver las ventas de ese período con su total y su cantidad, **para** saber cómo viene la cosa entre pedido y pedido y encontrar una venta puntual para corregirla.
 
 **Cuando** reviso entre pedidos lo que vendí hoy, esta semana o este mes, **quiero** cambiar de período y abrir una venta en el teléfono sin tocar mal y sin una pantalla en blanco mientras carga, **para** encontrar la venta a corregir y asignarle su cliente o anularla (Void) en pocos toques. (Afina la historia anterior y el criterio 11 para el teléfono; corregir una venta sigue siendo exactamente esas dos cosas).
@@ -85,6 +87,8 @@ Antes de la parte 3 de GH-1083, la regla del último medio de las New sale sugge
 
 Antes de la parte 2 de GH-1055, el detalle de la venta se anulaba con un tacho solo de ícono, con el nombre accesible "Delete sale", dentro de la fila de acciones junto al Sale bill y Assign customer, y se confirmaba con "Yes, delete it". En el teléfono, un ícono solo es ambiguo. La fila inferior nueva deja además el lugar para "Edit sale" (#561). No hay registro de ventas borradas por accidente, y esta definición no afirma ninguna.
 
+Antes de la parte 1 de GH-1329, el Bulk minimum se medía por línea: 5 de A más 5 de B, con un mínimo de 10 en cada uno, pagaban List price en las dos líneas. La vendedora sumaba el pedido de cabeza y tipeaba un Special price total en cada línea, o cobraba lista. Poner todo bajo un solo Product no es una opción: las líneas siguen por Product para el Stock y el Margin. Supuesto: así se arreglan hoy las vendedoras; otra respuesta no cambiaría esta definición, solo explica por qué vale la pena el cambio.
+
 Criterios de éxito, registro (API):
 
 1. **Velocidad**: desde el teléfono, una venta se registra en menos de 60 s, desde que se abre el formulario hasta que queda guardada.
@@ -112,6 +116,14 @@ Criterios de éxito, precio por Customer type (parte customer-type prices de GH-
 37. **El precio del grupo, sin tipear.** Con Customer types encendido, una línea nueva de un cliente con Customer type se cotiza al Customer-type price de ese tipo y producto cuando es el menor, sin tipear nada, y muestra el nombre del tipo.
 38. **Nunca sin precio.** Cuando el tipo no tiene precio vigente para ese producto en la fecha de la venta, el cliente no tiene tipo o la venta no tiene cliente, la línea se cotiza como antes: el menor entre el List price y el Bulk price que aplica.
 39. **Lo registrado no se mueve.** Una venta registrada conserva su precio, su regla y la copia del nombre del tipo, pase lo que pase después con el tipo, su nombre o sus precios. Las líneas guardadas antes con la regla VIP siguen diciendo "VIP".
+
+Criterios de éxito, Bulk minimum de la venta entera (parte 1 de GH-1329; la vara sigue siendo la venta en menos de un minuto del criterio 1, y el cambio no agrega ningún paso):
+
+69. **Un pedido mezclado llega al Bulk price.** Una venta de 5 A + 5 B (List price $14.000, Bulk price $13.000 y Bulk minimum 10 en cada uno) muestra $13.000 en las dos líneas y un total de $130.000, en pantalla y guardada.
+70. **Lo que ves es lo que queda, también al armar.** La vista previa y la venta guardada coinciden mientras se agregan, sacan o dejan a medio tipear líneas, o se marcan como regalo o con Special price.
+71. **Ninguna cifra que salte.** Mientras cargan los precios o las Pricing settings (por ejemplo, después de un cambio de fecha), ninguna línea muestra un List price que después pasaría a Bulk price. Pendiente de #1330: la parte 1 de GH-1329 conservó las condiciones de carga de siempre, así que mientras las Pricing settings todavía no respondieron una línea puede mostrar un momento el List price antes de pasar a Bulk price.
+72. **Lo registrado no se mueve.** Las ventas registradas conservan su regla, su precio y su total: nada se vuelve a cotizar y no hay migración.
+73. **Nunca sube un precio.** Ninguna línea paga más de lo que pagaba con el mínimo medido por línea.
 
 Criterios de éxito, en pantalla:
 
@@ -237,31 +249,44 @@ Criterios de éxito, Sale number:
 - **Línea**:
   - Tiene un producto del mismo negocio y gramos por encima de cero, con a lo sumo dos decimales, sea cual sea su regla.
   - Una línea puede marcarse opcionalmente como regalo o llevar un Special price.
-  - El mismo producto puede aparecer en varias líneas de una venta, cada una cotizada por su lado, sin unirlas ni avisar.
+  - El mismo producto puede aparecer en varias líneas de una venta, cada una cotizada por su lado, sin unirlas ni avisar; para el Bulk minimum, sus cantidades suman juntas en la **Bulk basis** de la venta (abajo).
 - **Stock**: registrar una venta o un regalo nunca se rechaza por stock (ADR-0009). Sus gramos salen del stock de su producto, que puede quedar negativo.
-- **Cotización**: se calcula cuando se registra la venta y se guarda en la línea con su Pricing rule (ADR-0003). Usa el Current price del producto en la fecha de la venta, el Customer-type price vigente en esa fecha y las Pricing settings del negocio al momento de guardar. Gana el primer paso que aplica:
+- **Cotización**: se calcula cuando se registra la venta y se guarda en la línea con su Pricing rule (ADR-0003). Usa el Current price del producto en la fecha de la venta, el Customer-type price vigente en esa fecha, la Bulk basis de la venta y las Pricing settings del negocio al momento de guardar. Gana el primer paso que aplica:
   1. **Gift**: $0.
   2. **Special price**: el total tipeado para la línea, con hasta los decimales del Money format del Business y por encima de $0.
   3. **Si no, el menor precio por gramo** entre las reglas que aplican a la línea:
      - **List price**: aplica siempre.
-     - **Bulk price**: Bulk price está encendido, el Current price tiene Bulk price y los gramos de la línea están en el **Bulk minimum** o por encima. El mínimo se mide por línea, nunca entre líneas.
+     - **Bulk price**: Bulk price está encendido, el Current price tiene Bulk price y la Bulk basis de la venta está en el **Bulk minimum** de su propio producto o por encima. El mínimo lo alcanza la venta entera, nunca cada línea por separado (decisión del dueño del 2026-12-08, parte 1 de GH-1329).
      - **Customer-type price**: Customer types está encendido, la venta tiene cliente, el cliente tiene un Customer type al momento de guardar y ese tipo tiene un Customer-type price vigente para el producto en la fecha de la venta. Cuál rige en una fecha lo dice pricing-settings.md ("Los precios por Customer type"): la fila más reciente en esa fecha o antes, y una fila guardada con una Price entry rige solo mientras esa Price entry es el Current price.
-  - **Ejemplo**: List price $12.000, Bulk price $10.000 desde 100 g y un Customer-type price de $9.000: una línea de 50 g y una de 150 g se cotizan las dos a $9.000 por gramo. Con un Customer-type price de $11.000, la de 50 g va a $11.000 y la de 150 g queda en el Bulk price de $10.000.
+  - **Bulk basis** (la suma de la venta, parte 1 de GH-1329):
+    - Suma las cantidades de las líneas de la venta que no son regalo, no tienen Special price, cuyo producto tiene un Current price con Bulk price en la fecha de la venta y cuya cantidad está por encima de 0.
+    - Las líneas del mismo producto suman juntas, y una línea cotizada por su Customer type suma.
+    - Es exacta en centésimos y nunca se redondea: 4,99 + 5,01 llega a un mínimo de 10.
+    - Se calcula una sola vez por venta, sobre las líneas tal como llegan y antes de cotizar (`bulk_basis` en `app/sales/domain/pricing.py`, llamada una vez por `Sale.record`). No lee las Pricing settings y nunca rechaza nada; `price_line` sigue siendo el único lugar que rechaza, y el orden de los rechazos no cambia.
+    - Cada línea se compara con el Bulk minimum de su propio producto y toma el Bulk price de su propio producto. El total de la línea y su Special price siguen usando su propia cantidad.
+    - Ejemplo: con A en mínimo 10 y B en mínimo 20, 6 de cada uno dan A a Bulk price y B a lista.
+  - **La Bulk basis nunca sube un precio**:
+    - La cantidad de una línea que cuenta es parte de la suma, así que una línea que llegaba sola al mínimo sigue llegando.
+    - La suma solo puede pasar una línea de lista a Bulk price, o una línea de Customer type cuyo precio está por encima del Bulk price a Bulk price. Un empate sigue guardándose como el Customer type.
+    - Con Bulk price apagado, o sin Bulk price ese día, cada línea se cotiza exactamente como con el mínimo por línea. Regalos y Special prices nunca cambian.
+  - **Ejemplo**: List price $12.000, Bulk price $10.000 desde 100 g y un Customer-type price de $9.000: una venta de una sola línea de 50 g y otra venta de una sola línea de 150 g se cotizan las dos a $9.000 por gramo. Con un Customer-type price de $11.000, la de 50 g va a $11.000 y la de 150 g queda en el Bulk price de $10.000. Si esas dos líneas van en la misma venta, la Bulk basis es 200 g y las dos van a $10.000.
+  - **Ejemplo de un pedido mezclado**: con List price $14.000, Bulk price $13.000 y mínimo 10 en A y en B, 5 de A + 5 de B van las dos a $13.000 (total $130.000); 5 de A + 4 de B van las dos a lista (total $126.000), y sumar 1 de B como regalo no cambia nada; 5 de A + 5 de C, con C sin Bulk price, van a lista.
   - **Cómo se nombra la regla**:
     - Si el Customer-type price y el Bulk price empatan, la línea se guarda con la regla del Customer type.
     - Si no, nombra la línea la regla estrictamente menor.
     - Un Bulk price siempre está por debajo de lista, y un Customer-type price se valida por debajo del List price de su propia fecha, así que lista aplica solo cuando no aplica ninguna de las otras. Si un List price posterior baja hasta un Customer-type price o por debajo, la línea toma el List price y se guarda como lista, sin aviso.
   - **Qué guarda una línea cotizada por un Customer type**: la regla del Customer type, el tipo y una copia de su nombre tal como estaba al guardar. La copia nunca sigue un renombre ni el borrado del tipo, y la línea nunca se vuelve a cotizar.
   - **Las líneas guardadas antes con la regla VIP** la conservan: `vip` sigue siendo una regla guardada válida, que se lee como el Customer type VIP de un negocio existente, y se muestra "VIP". Una línea nueva de un cliente del VIP type se guarda con la regla del Customer type y la copia de su nombre.
-  - **A un cliente con tipo se lo cotiza como a cualquiera** cuando su tipo no tiene Customer-type price vigente para ese producto en esa fecha. Un Customer-type price por encima del Bulk price, en una línea en el Bulk minimum o por encima, da el Bulk price, guardado como "bulk".
+  - **A un cliente con tipo se lo cotiza como a cualquiera** cuando su tipo no tiene Customer-type price vigente para ese producto en esa fecha. Un Customer-type price por encima del Bulk price, cuando la Bulk basis de la venta está en el Bulk minimum del producto o por encima, da el Bulk price, guardado como "bulk".
   - **Sin cliente, sin tipo o con Customer types apagado**, la línea se cotiza solo con lista y Bulk price; con Customer types apagado, los Customer-type prices se ignoran por completo y nada guardado se borra.
   - **Con las dos llaves apagadas**, toda línea que no es regalo ni Special price toma el List price.
   - **Se rechaza**:
     - una línea marcada como regalo y con Special price a la vez;
-    - una línea sin Special price cuyo producto no tiene Current price ese día.
+    - una línea sin Special price cuyo producto no tiene Current price ese día. Una línea sin precio ese día pero con Special price se cotiza como Special price y suma 0 a la Bulk basis.
   - **Llaves cambiadas con un formulario abierto**: una venta se cotiza con las llaves vigentes al guardarla, igual que con los Current prices. El guardado pasa sin rechazo y sin aviso.
+  - **La Bulk basis se calcula solo al registrar**: nada la vuelve a aplicar después, ni asignar un cliente a una venta sin cliente, ni borrar otra venta o un pago, ni cambiar precios o llaves, ni una Spreadsheet import. No hubo migración: las ventas registradas antes de la parte 1 de GH-1329 conservan su regla, su precio y su total, y una venta de planilla de una sola línea en el mínimo o debajo de él conserva los suyos.
 - **Total de la línea**:
-  - Para líneas de lista, Bulk price, Customer type y VIP: gramos × el precio por gramo guardado, redondeado al peso entero más cercano, con la mitad exacta hacia arriba. Por ejemplo, 1,55 g × $10 001 = $15 501,55 → $15 502, y $7 502,50 → $7 503.
+  - Para líneas de lista, Bulk price, Customer type y VIP: gramos de la propia línea × el precio por gramo guardado, redondeado al peso entero más cercano, con la mitad exacta hacia arriba. Por ejemplo, 1,55 g × $10 001 = $15 501,55 → $15 502, y $7 502,50 → $7 503.
   - Una línea de regalo es $0. Una línea con Special price es su total tipeado, así que no necesita redondeo.
   - El total de una línea nunca cambia una vez registrada la venta.
 - **Costo de mercadería de la línea**:
@@ -327,7 +352,7 @@ Criterios de éxito, Sale number:
     - Las líneas de regalo quedan afuera. Los Archived products quedan afuera; los Hidden products siguen adentro, porque se pueden vender.
     - Un producto sin nada vendido en la ventana queda afuera.
     - Orden: la mayor cantidad vendida primero; un empate se resuelve por el nombre sin distinguir mayúsculas, y después por el id del producto.
-    - Un producto sin Current price en `on` igual se sugiere: lo cotiza la pantalla con `priceSale`/`priceLine`, igual que si se eligiera de la lista completa. La lectura no tiene ninguna regla de precio.
+    - Un producto sin Current price en `on` igual se sugiere: lo cotiza la pantalla con `priceSale`/`priceLines`, igual que si se eligiera de la lista completa. La lectura no tiene ninguna regla de precio.
   - **Último medio** (`SqlNewSaleSuggestions.last_paid_method`):
     - Cuenta solo una venta pagada entera en el momento (parte 3 de GH-1083): una con On-the-spot payment (un pago con `sale_id`) cuyo monto es igual al total de la venta, `coalesce(sum(sale_line.line_total), 0) + sale.shipping_charged`. Las ventas que quedan debiendo y las de $0 no tienen On-the-spot payment, así que no cuentan; una venta saldada después por Record payment tampoco, porque ese pago no tiene `sale_id`. Un Deposit (el pago parcial en el momento que agrega GH-1063, y que todavía nada registra) no es igual al total, así que nunca cuenta.
     - Se toma la venta pagada entera en el momento con el Sale number más alto, sea cual sea su fecha (orden por `sale.number` descendente, un solo resultado). Si el On-the-spot payment más nuevo es un Deposit, la respuesta sale de esa venta pagada entera; si no hay ninguna, es `null`.
@@ -339,7 +364,7 @@ Criterios de éxito, Sale number:
   - **Rechazos**: solo un `on` que falta o está mal formado, con 422 `RequestInvalid`. Cualquier fecha bien formada (pasada, hoy o posterior) responde 200.
   - **Costo (§8)**: Más vendidos crece con la ventana, y Clientes recientes es una sola pasada lineal con GROUP BY. El Último medio es lineal en las líneas de venta del negocio, una vez por lectura de sugerencias (parte 3 de GH-1083), y un comentario en el adaptador lo dice. Sin índice nuevo. Lo decide el ADR de la parte 1 de GH-496, nombrado por fecha y slug.
 - **Sale bill** (los hechos detrás del texto compartido):
-  - El nombre del negocio, el Sale number, la fecha, de cada línea el producto, la cantidad, el monto y la regla (bulk, gift o ninguna: lista, VIP, Customer type y Special price se leen todas como ninguna), con el precio unitario en las líneas con Bulk price; el Shipping charged; el total; el estado de pago (paid, owed, none) con lo que todavía se debe de esta venta; y el Balance del cliente, o ninguno cuando la venta no tiene cliente.
+  - El nombre del negocio, el Sale number, la fecha, de cada línea el producto, la cantidad, el monto y la regla (bulk, gift o ninguna: lista, VIP, Customer type y Special price se leen todas como ninguna), con el precio unitario en las líneas con Bulk price; el Shipping charged; el total; el estado de pago (paid, owed, none) con lo que todavía se debe de esta venta; y el Balance del cliente, o ninguno cuando la venta no tiene cliente. Una línea que llegó al Bulk price por la Bulk basis de la venta se lee igual que cualquier otra línea con Bulk price.
   - El nombre del negocio y los nombres de los productos son datos de la vendedora, y viajan exactamente como están guardados: nunca se escapan, se recortan ni se reescriben.
   - El estado de pago, lo que todavía se debe y el Balance salen de la única pasada de Settlement detrás del "still owing" del detalle, en la misma respuesta; nada vuelve a calcular el Settlement en otro lado.
   - Desde la parte 1 de GH-500, `bill_payment` toma el estado de la misma función `payment_state` que la lista y el detalle: un total de $0 sigue dando none (su propia primera rama), pagada da paid, y sin pagar o pagada en parte dan owed con el monto. El Sale bill se lee exactamente igual que antes, y sus tests existentes pasan sin editarlos.
@@ -398,12 +423,18 @@ Criterios de éxito, Sale number:
 - **Vista previa en vivo**:
   - Cada línea muestra su precio por gramo, su insignia de regla (lista, Bulk price, el nombre del Customer type, regalo, especial) y su total. El total de la venta se actualiza mientras la vendedora escribe.
   - La insignia con el nombre de un Customer type usa el mismo tono de acento que usaba la insignia VIP, y su texto es el nombre que puso la vendedora.
-  - Aplica exactamente las reglas de cotización, redondeo y total de arriba, con las Pricing settings del negocio, el Customer type del cliente elegido y los Customer-type prices de la fecha.
+  - Aplica exactamente las reglas de cotización, redondeo y total de arriba, con las Pricing settings del negocio, el Customer type del cliente elegido, los Customer-type prices de la fecha y la Bulk basis de toda la venta.
+  - **Una sola suma, igual que el dominio** (parte 1 de GH-1329): la Bulk basis de la vista previa sale solo de `bulkBasis` (`web/src/sales/pricing.ts`), con el mismo filtro que el dominio. `priceLines` cotiza todas las líneas de una vez y devuelve, en el orden de entrada, cada línea con su cotización o sin ninguna; `priceSale` la llama y suma el envío y los totales. New sale llama a `priceLines` una vez por dibujo, armando cada línea solo con lo que tipeó la vendedora, sin interpretar nada más.
+  - **Líneas sin cotizar**: una línea sin producto, sin cantidad o con cantidad de 0 o menos, con un Special price inválido, un regalo con monto, o sin precio ese día y sin Special price, no tiene precio en la vista previa y suma 0 a la Bulk basis. Las demás líneas se siguen cotizando y nunca cambian por ella.
+  - **Una línea que llega a Bulk price solo por la suma** se ve como cualquier línea con Bulk price, en New sale, en el detalle y en el Sale bill: la misma insignia "bulk" y el mismo Bulk price por gramo. Nada dice que otra línea la ayudó ni cuánto falta para el mínimo, y no hay control, texto ni configuración nuevos.
+  - **La lista de productos dentro de New sale** (`NuevaVentaProductos`, `productRows`), que ninguna ruta monta, sigue con la base por línea (`rowPrices` pasa un paso de línea y `pricedLineOf` su propia cantidad) hasta la parte 2 de GH-1329.
   - Muestra solo reglas que pueden aplicar ahora: con una regla apagada, su insignia nunca aparece.
   - Los precios (los Customer-type prices incluidos) y las Pricing settings se cargan al abrir el formulario y otra vez al cambiar la fecha; un cambio de fecha vuelve a cotizar cada línea con los Current prices de ese día. Elegir otro cliente vuelve a cotizar cada línea con su tipo.
   - El nombre del tipo de la insignia sale de la lista de Customer types; hasta que esa lista responde, una línea cotizada por su tipo muestra ya su precio y su total, sin insignia, y el precio no salta cuando aparece la insignia.
   - Los precios nunca se vuelven a consultar en vivo mientras la vendedora escribe.
 - **Esperando precios**: mientras el formulario espera los precios al abrirse, muestra el estado de carga compartido (accounts.md, `Estados`). Al cambiar la fecha, el formulario queda en pantalla con todo lo tipeado; el precio, la regla y el total de cada línea muestran el estado de carga, nunca una cifra de relleno, hasta que llegan los precios de ese día, y entonces se vuelve a cotizar cada línea. Un cambio de fecha con la lista de productos de una línea abierta la deja abierta.
+  - **Cuándo cotiza** (parte 1 de GH-1329): New sale llama a `priceLines` una vez por dibujo con las mismas condiciones de carga de siempre: el estado de carga al abrirse, la nueva cotización después de un cambio de fecha, `aria-busy`, el total en carga y "Save sale" deshabilitado mientras tanto. Mientras rigen, el precio, la insignia y el total de cada línea siguen detrás de la barra de carga compacta. La cotización todavía no espera a que respondan las Pricing settings, así que mientras esa consulta sigue pendiente una línea puede mostrar un momento el List price antes de pasar a Bulk price. Cotizar solo cuando los productos cargaron con éxito, las Pricing settings respondieron y no hay una nueva cotización en curso, con su test de consultas retenidas, es de #1330 (criterio 71).
+  - **Si las Pricing settings no cargan**: la vista previa sigue cotizando como si las dos llaves estuvieran apagadas, como antes, sin test, por decisión del dueño. Es un hallazgo con su propio issue: "New sale: when the pricing switches fail to load, the preview silently prices with both switches off."
 - **El producto de una línea** (`NuevaVentaLinea`, desde la parte 4 de GH-581; el control está en selector.md):
   - **El campo**: es un Selector obligatorio, en el teléfono y en la computadora. Sus opciones son los productos que New sale ya carga, en el orden en que llegan; el Selector nunca las reordena. Con más de 8 opciones, la lista tiene búsqueda.
   - **Carga**: mientras esa consulta no se cargó con éxito (pendiente, fallida o reintentando), el campo queda en `loading`: deshabilitado, con su esqueleto, y la lista no se abre. Nunca parece vacío ni muestra el texto de conjunto vacío. El manejo de errores propio de New sale dice qué falló.
@@ -512,6 +543,7 @@ Solo el diseño del teléfono; `NuevaVentaCompu` mantiene el suyo, salvo el desp
   - La pista de nada para vender no se dibuja ni tiene fila propia en el registro de pantallas; sus dos estados recorridos en el chequeo `mobile` llegan con #793. Su lugar guardado tampoco se dibuja: nunca está en pantalla y conserva la disposición aprobada de New sale.
   - El dibujo del paso de cobro del teléfono (`NuevaVentaCobrar`, `NuevaVentaCobrarOscuro`) no se actualizó. Todavía muestra chips "Cómo paga" con Efectivo por defecto, "Queda debiendo" como medio y una línea "10 % pagando en efectivo" sin regla escrita. Rige el campo Selector obligatorio de arriba (decisión 21 del humano).
   - El encabezado "Prices of <type>" del dibujo sugiere un solo juego de precios para toda la venta; la cotización es por línea, y gana esta definición.
+  - La Bulk basis de la venta entera (parte 1 de GH-1329) no se comparó con ningún dibujo aprobado: no cambia ninguna disposición, control ni texto, así que nada debería apartarse de él. Las capturas de NuevaVenta, NuevaVentaOscuro y VentaEnCurso se leen como la misma pantalla de antes; el registro no tiene fila para una venta de varias líneas en Bulk price.
   - El resultado de Undo no se comparó con ningún dibujo: si un dibujo del aviso con el resultado de Undo existe y difiere, lo decide el dueño (Drawing as guide).
   - Ante una diferencia, ganan esta definición y los ADRs (Drawing as guide).
 
@@ -552,7 +584,7 @@ Solo el diseño del teléfono; `NuevaVentaCompu` mantiene el suyo, salvo el desp
 - **La fila inferior de una línea** (el precio por gramo, la insignia de regla y el total de la línea):
   - un nombre de Customer type largo se corta con puntos suspensivos dentro de la insignia, igual que en New sale, y el nombre completo sigue siendo su texto y su nombre accesible;
   - cuando no entra a lo ancho (por ejemplo a 246 px), la fila pasa a una segunda línea y la insignia baja sola debajo, en lugar de ensanchar la pantalla: el detalle nunca se desplaza en horizontal, y el precio por gramo y el total quedan cada uno entero en una línea, nunca partidos.
-- **Las insignias de regla registradas** ("VIP", "bulk", y el nombre del Customer type tal como estaba al guardar) muestran siempre lo que se registró, diga lo que diga hoy las Pricing settings, y aunque el tipo se haya renombrado o eliminado. Son historia (ADR-0003).
+- **Las insignias de regla registradas** ("VIP", "bulk", y el nombre del Customer type tal como estaba al guardar) muestran siempre lo que se registró, diga lo que diga hoy las Pricing settings, y aunque el tipo se haya renombrado o eliminado. Son historia (ADR-0003). Una línea que llegó al Bulk price por la Bulk basis de la venta muestra la misma insignia "bulk" que cualquier otra.
 - **La fila de acciones** (`.venta-detalle__acciones`): el botón del Sale bill y, cuando corresponde, Assign customer. Desde la parte 2 de GH-055 ya no tiene el tacho.
 - **Compartir el Sale bill** (Share / Copy): ver "Sale bill" abajo.
 - **Assign customer**:
@@ -587,7 +619,7 @@ Un Sale bill corto en texto plano de una venta, que la vendedora le manda al cli
 1. El nombre del negocio, y en una línea nueva `Sale #N · dd/mm` (el Sale number y la fecha, sin año). Una línea en blanco.
 2. Una línea por cada línea de la venta:
    - lista, VIP, Customer type o Special price: `{product} {quantity} {unit} · {amount}`;
-   - Bulk price: `{product} {quantity} {unit} · bulk price {unitPrice}/{unit} · {amount}`;
+   - Bulk price (también la que llegó por la Bulk basis de la venta): `{product} {quantity} {unit} · bulk price {unitPrice}/{unit} · {amount}`;
    - regalo: `{product} {quantity} {unit} · Gift · $ 0`.
 3. `Shipping · {amount}`, solo cuando el Shipping charged está por encima de $0.
 4. Una línea en blanco, después `Total · {amount}`.
@@ -628,6 +660,7 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
 ### Estado de carga compartido
 
 - En estas pantallas aplica al detalle de la venta, a la lista de Sales antes de su primera respuesta, a New sale mientras espera precios (al abrirse y al cambiar la fecha), a los resultados de Pick a customer antes de su primera respuesta, y al botón del Sale bill mientras carga el detalle.
+- En New sale, la parte 1 de GH-1329 no cambió cuándo se ve este estado: rige con las mismas condiciones de siempre (al abrirse y mientras se vuelve a cotizar después de un cambio de fecha). Que ninguna línea tenga precio mientras los productos no cargaron con éxito o las Pricing settings no respondieron es de #1330 (criterio 71).
 - El campo de producto de cada línea y el campo del medio muestran mientras cargan sus listas el estado de carga propio del Selector (selector.md), nunca el texto de conjunto vacío. La lista de medios viene del servidor desde la parte 24 de GH-318 (payment-methods.md).
 - Mientras cargan los productos de la fecha, la pista de nada para vender no se muestra (parte 1 de GH-727). Mientras la página se abre, tampoco se guarda su lugar; solo se guarda al volver a pedir los productos después de un cambio de fecha que siguió a una pista (parte 2 de GH-793).
 - No lleva ningún dígito, símbolo de moneda ni cifra de relleno (accounts.md, criterio 7).
@@ -652,10 +685,11 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
 - **Payment state por venta** (parte 1 de GH-500): no agrega ningún estado recorrido, pantalla, fila del registro ni elemento; las listas de infractores no cambian.
 - **El resultado de Undo** (GH-869): no agrega ningún estado recorrido (`WalkState`) ni fila del registro; `TOAST_ELEMENTS` de `e2eToastRule.test.ts` sigue con sus tres entradas, y las listas de infractores no cambian.
 - **El último medio sin Deposits** (parte 3 de GH-1083): no agrega ningún estado recorrido, pantalla, fila del registro ni texto; las listas de infractores no cambian.
+- **La Bulk basis de la venta entera** (parte 1 de GH-1329): no agrega ningún estado recorrido, pantalla, fila del registro, control ni texto; las listas de infractores no cambian.
 
 ## Métricas
 
-- **Matriz de cotización**: 100 % pasando. (Criterios 3, 17, 18, 37, 38) Cubre:
+- **Matriz de cotización**: 100 % pasando. (Criterios 3, 17, 18, 37, 38, 69, 72, 73) Cubre:
   - las dos llaves apagadas, solo Bulk price encendida, solo Customer types encendida y las dos encendidas;
   - regalo y Special price primero, y el orden de los pasos;
   - la regla del menor precio por debajo, en y por encima del Bulk minimum;
@@ -665,15 +699,37 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
   - un tipo sin precio vigente para el producto, un cliente sin tipo y una venta sin cliente, cotizados como antes;
   - el Customer-type price vigente en la fecha de la venta, para una venta con fecha anterior;
   - un Customer-type price atado a una Price entry que deja de regir desde una Price entry posterior sin precio para ese tipo;
-  - Bulk price medido por línea;
+  - los casos por línea (`lines`) corren con una Bulk basis igual a la propia cantidad de cada línea, que pasan los runners: la matriz no guarda ninguna;
+  - los casos de totales (`totals`) calculan su Bulk basis con `bulk_basis` (pytest) o `bulkBasis` (vitest) sobre sus propias líneas. Las tres entradas que la regla nueva cambia se recalcularon y se renombraron para decirlo: dos líneas debajo del mínimo que ahora suman y van a bulk, el cambio de fecha "after" que pasa a $8.400 con las dos líneas en bulk, y la de VIP con 9,99 + 10, cuyas dos líneas pasan a bulk;
   - sin precio ese día, con y sin Special price;
   - regalo más Special price rechazado;
   - redondeo por debajo de ,50, exactamente ,50 y por encima de ,50;
   - una venta de varias líneas cuyo total es la suma de las líneas redondeadas.
+- **Bulk minimum de la venta entera (criterios 69, 70, 72, 73)**: 100 % pasando. La sección `sales` de `web/src/sales/pricing-matrix.json` corre por `Sale.record` en pytest y por `priceLines` y `priceSale` en vitest. Cada caso da precios por producto, llaves, Customer type y líneas, y espera la regla, el precio y el total de cada línea y el total de la venta. Con List price $14.000, Bulk price $13.000 y mínimo 10 en A y en B, los casos de la parte 1 de GH-1329 son:
+  - 5A+5B: $13.000 cada una, total $130.000;
+  - 5A+4B: lista, total $126.000;
+  - 5A+4B más 1B de regalo: lista, total $126.000;
+  - 10A+1B: las dos a Bulk price;
+  - 5A+5C, con C sin Bulk price: lista;
+  - A con mínimo 10 y B con mínimo 20, 6 de cada uno: A a Bulk price, B a lista;
+  - llave de Bulk price apagada: lista;
+  - 4,99 + 5,01 contra un mínimo de 10: las dos a Bulk price, total $130.000;
+  - una línea de Customer type que suma: A a su Customer-type price y B a Bulk price.
+  - Pasaron a #1330: una línea sacada que deja la suma debajo del mínimo, un Customer-type price por encima del Bulk price que pasa a "bulk" por la suma, un empate Customer type–bulk, dos líneas del mismo producto, sin precio ese día con y sin Special price, y los casos solo de la vista previa (líneas a medio tipear y un Special price inválido).
+- **La Bulk basis en el dominio (criterios 72, 73)**: 100 % pasando. Tests unitarios de `bulk_basis` (`tests/sales/test_pricing.py`) muestran que un regalo, un Special price, una línea sin precio, un precio sin Bulk price y una cantidad de 0 o menos no suman y nada rechaza; que una línea con Bulk price suma aunque la llave esté apagada, y `price_line` igual da lista; que 4,99 + 5,01 dan exactamente 10; y que una línea debajo del mínimo toma Bulk price cuando la venta lo alcanza.
+- **Bulk basis en pantalla (criterio 70)**: 100 % pasando. Tests del front de New sale con Testing Library (`NuevaVenta.bulkBasis.test.tsx`, `fetch` simulado) muestran:
+  - agregar una segunda línea de 5 a otra de 5 pasa las dos a Bulk price;
+  - sacarla devuelve la otra a lista;
+  - una tercera línea a medio tipear no suma y deja a las otras en Bulk price.
+  - Pasaron a #1330: que las líneas de regalo y con Special price no suman ni cambian, y el cambio de fecha con las dos consultas (productos y Pricing settings) retenidas que nunca muestra un List price antes de que respondan (criterio 71).
+- **Bulk basis de punta a punta (criterios 69, 70)**: una corrida e2e (`web/e2e/bulkBasis.spec.ts`) con 5A+5B muestra $13.000 en cada línea y un total de $130.000, afirmados después de que se va `aria-busy`, y la venta guardada coincide: 0 diferencias.
+- **Lo registrado con la base por línea no se mueve (criterio 72)**: no hay migración, y nada vuelve a cotizar una venta registrada. El test existente del puerto de import pasa la propia cantidad de cada venta de planilla como Bulk basis. El pin que muestra que una venta de planilla de una sola línea en el mínimo y otra debajo conservan su regla y su total es de #1330.
+- **Pedidos mezclados a Bulk price (uso, criterio 69)**: entre las líneas nuevas guardadas como "bulk", la proporción cuya propia cantidad está por debajo del Bulk minimum de su producto (llegaron por la suma), por negocio y período, leída de lo guardado.
+- **El atajo que se saca (uso, criterio 69)**: entre las ventas nuevas de varias líneas, la proporción de líneas con Special price; tiene que bajar en los negocios con Bulk price encendido.
 - **Líneas cotizadas por un Customer type (criterio 37)**: la cantidad y la proporción de líneas nuevas con la regla del Customer type, entre las líneas de clientes con tipo, por negocio y período, leídas de lo guardado en cada línea.
 - **Special price en clientes con tipo (criterio 37, el atajo que se saca)**: la proporción de líneas de clientes con tipo cotizadas con Special price; tiene que bajar cuando los tipos tienen precio. En esta parte solo se mueve por el VIP type.
 - **Clientes con tipo cotizados como antes (criterio 38)**: las líneas de clientes con tipo guardadas como lista o bulk porque el tipo no tiene precio vigente; muestra lo que falta cargar.
-- **Precio guardado inmutable**: 100 % pasando. (Criterios 3, 39) El precio, la regla, la copia del nombre del tipo y el total de las líneas existentes no cambian después de:
+- **Precio guardado inmutable**: 100 % pasando. (Criterios 3, 39, 72) El precio, la regla, la copia del nombre del tipo y el total de las líneas existentes no cambian después de:
   - agregar o borrar una Price entry, un VIP price incluido;
   - agregar o borrar un Customer-type price;
   - renombrar o eliminar un Customer type, o cambiar el tipo de un cliente;
@@ -681,7 +737,8 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
   - prender o apagar Customer types;
   - asignar un cliente;
   - agregar, editar o borrar una Stock entry;
-  - registrar o borrar un pago.
+  - registrar o borrar un pago;
+  - borrar otra venta del mismo cliente.
 - **Sin sorpresa para los VIP existentes (criterio 19)**: después de la migración, para cada cliente del VIP type, el precio por gramo, el total y la insignia mostrada de una venta son iguales a los de antes, para el mismo producto, día y gramos: 0 diferencias. Un test cubre también una Price entry con VIP price seguida de otra sin VIP price: desde la segunda, el cliente paga lista o bulk, como antes. Las líneas viejas con la regla `vip` siguen diciendo "VIP".
 - **Una venta por pedido**: una venta de varios productos es una venta, con total = líneas redondeadas + envío una vez, por la API y por el formulario. (Criterios 2, 8)
 - **Todo o nada**: una venta rechazada deja 0 filas nuevas en ventas, líneas y pagos, y no consume Sale number; también cuando el rechazo es un medio que ya no se ofrece. (Criterio 4)
@@ -691,9 +748,9 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
 - **Sin eco**: (Criterio 5)
   - ningún cuerpo de rechazo ni línea de log contiene la nota, el nombre de un cliente ni un monto enviado;
   - después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ninguno.
-- **Tiempo de registro**: la corrida del front registra una venta desde un viewport de teléfono con un cliente existente, uno nuevo (con o sin Phone number) o ninguno (`web/e2e/sales.spec.ts`, `web/e2e/ventasTelefono.spec.ts`), y el presupuesto de toques se cumple (`web/e2e/tapBudget.spec.ts`); ningún test mide su duración. Registrar responde en menos de 300 ms con unas pocas docenas de productos y clientes. (Criterios 1, 14, 33, 47) Desde la parte 4 de GH-581, esas corridas eligen el producto de cada línea con el Selector (`web/e2e/helpers/sale.ts`), en el teléfono y en la computadora; desde la parte 5, eligen el medio con Paid, después el campo y después la opción (`web/e2e/helpers/paymentMethod.ts`), y el presupuesto de toques crece como máximo en ese paso. Los controles del estado de guardado en curso siguen como estaban.
-- **Vista previa = guardado**: (Criterio 6)
-  - la vista previa del front pasa la misma matriz de cotización que el dominio, para cada combinación de llaves, con y sin Customer type con precio;
+- **Tiempo de registro**: la corrida del front registra una venta desde un viewport de teléfono con un cliente existente, uno nuevo (con o sin Phone number) o ninguno (`web/e2e/sales.spec.ts`, `web/e2e/ventasTelefono.spec.ts`), y el presupuesto de toques se cumple (`web/e2e/tapBudget.spec.ts`); ningún test mide su duración. Registrar responde en menos de 300 ms con unas pocas docenas de productos y clientes. (Criterios 1, 14, 33, 47) Desde la parte 4 de GH-581, esas corridas eligen el producto de cada línea con el Selector (`web/e2e/helpers/sale.ts`), en el teléfono y en la computadora; desde la parte 5, eligen el medio con Paid, después el campo y después la opción (`web/e2e/helpers/paymentMethod.ts`), y el presupuesto de toques crece como máximo en ese paso. Los controles del estado de guardado en curso siguen como estaban. La Bulk basis de la venta entera no agrega ningún toque.
+- **Vista previa = guardado**: (Criterios 6, 70)
+  - la vista previa del front pasa la misma matriz de cotización que el dominio, la sección `sales` incluida, para cada combinación de llaves, con y sin Customer type con precio;
   - la corrida de punta a punta compara la vista previa con el detalle guardado: 0 diferencias.
 - **Llaves en pantalla (criterio 17)**: tests del front muestran, para cada llave apagada, ninguna insignia ni campo de esa regla en New sale, ninguna insignia VIP en Sales y ninguna marca VIP en Pick a customer, mientras el detalle de una venta conserva sus insignias registradas.
 - **Insignia del tipo (criterios 37, 39)**: tests del front muestran el nombre del Customer type en la insignia de la vista previa y en el detalle; después de renombrar o eliminar el tipo, el detalle sigue mostrando el nombre guardado; una insignia con un nombre largo no desborda a 320 px ni con el texto al 130 %, y en el navegador, a 320 y a 246 px, ni la vista previa ni el detalle se desplazan en horizontal ni parten una cifra.
@@ -720,7 +777,7 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
 - **Nunca en blanco (criterio 14)**: tests del front muestran el estado de carga compartido en el detalle, la lista de Sales, la espera de precios de New sale (al abrir y al cambiar la fecha) y los resultados de Pick a customer, sin ningún dígito, símbolo de moneda ni cifra de relleno.
 - **Cambio de fecha**: un test del front muestra que todo lo tipeado se conserva, las líneas muestran carga, y después cada línea se vuelve a cotizar; con la lista de productos de una línea abierta, la lista sigue abierta.
 - **Guarda del volver (criterio 15)**: tests del front usan el gesto de volver del sistema: pregunta "Discard the sale?" con la condición de Close; "No, keep entering" conserva el formulario y el siguiente volver vuelve a preguntar; un formulario sin tocar se cierra en el acto; con Pick a customer, New customer o Assign customer abiertos, volver cierra solo la hoja de arriba como su propio "Close", la venta o el detalle de abajo quedan intactos y "Discard the sale?" nunca aparece.
-- **Sin regresiones (criterio 16)**: los tests existentes de ventas y de navegación pasan sin editarlos; la matriz de cotización y "vista previa = guardado" siguen en 0 diferencias; `NuevaVentaCompu` y `VentasCompu` no cambian, salvo el desplegable del Selector en el producto de cada línea (parte 4 de GH-581) y en el medio de pago (parte 5), únicos pasos de elección que esos tests actualizan. Los tests que elegían Cash o Transfer por radio cambian solo sus pasos (Paid, el campo, la opción); sus aserciones quedan, también los `toBeDisabled()`/`toBeEnabled()` de Owing.
+- **Sin regresiones (criterio 16)**: los tests existentes de ventas y de navegación pasan sin editarlos; la matriz de cotización y "vista previa = guardado" siguen en 0 diferencias; `NuevaVentaCompu` y `VentasCompu` no cambian, salvo el desplegable del Selector en el producto de cada línea (parte 4 de GH-581) y en el medio de pago (parte 5), únicos pasos de elección que esos tests actualizan. Los tests que elegían Cash o Transfer por radio cambian solo sus pasos (Paid, el campo, la opción); sus aserciones quedan, también los `toBeDisabled()`/`toBeEnabled()` de Owing. Los tests de cotización del dominio pasan a la `bulk_basis` obligatoria de `price_line` (parte 1 de GH-1329) sin cambiar lo que afirman; las únicas expectativas que cambian son las de las tres entradas `totals` de la matriz que la regla nueva recotiza, renombradas para decirlo.
 - **Producto de una línea, buscar y tocar (criterio 28)**: un test del front con 12 productos o más (`NuevaVenta.lineSelector.test.tsx`) elige el producto de una línea con la búsqueda y un toque, y no encuentra ningún `<select>` ni `role="radio"` para el producto.
 - **Producto de una línea, el precio sigue (criterio 29)**: después de elegir, el precio por gramo, la insignia de regla y el total de la línea coinciden con el Current price del producto elegido.
 - **Producto de una línea, volver (criterio 30)**: desde el + de la barra, desde el "+ New sale" de la barra lateral y desde New sale en la ficha de un cliente, volver o "Close" con la lista abierta cierran solo la lista (el historial sube una entrada al abrir y la baja al cerrar), la venta queda intacta y "Discard the sale?" no aparece; elegir en un formulario sin tocar tampoco lo hace aparecer; volver desde el formulario con datos sin guardar sí. Con la lista abierta no aparece Pick a customer, y abrirlo después muestra solo esa hoja.
@@ -790,6 +847,7 @@ El Balance es la cuenta entera del cliente al momento de compartir, no en la fec
 - Otras reglas VIP (un porcentaje sobre lista); promociones de precio por fecha.
 - Rechazar o avisar en una venta porque las Pricing settings cambiaron en medio de la venta.
 - Para los precios por Customer type: una pantalla para fijarlos o gestionarlos fuera del campo "VIP price" de una Price entry (la parte de la pantalla de precios por tipo); un aviso cuando un List price baja hasta un Customer-type price; volver a cotizar líneas registradas.
+- Para la Bulk basis de la venta entera (parte 1 de GH-1329): la lista de productos dentro de New sale (`NuevaVentaProductos`, `productRows`), que es de la parte 2 de GH-1329; cualquier pista o texto sobre por qué una línea está en Bulk price o cuánto falta para el mínimo; cambiar el respaldo de las Pricing settings cuando su consulta falla (un hallazgo con su propio issue); volver a cotizar ventas registradas o migrarlas; descuentos, controles, configuraciones o textos nuevos. Por la decisión Narrow del dueño pasaron a #1330: cotizar en New sale solo cuando las Pricing settings respondieron (`pricingReady`) y su test del cambio de fecha con las consultas retenidas (criterio 71), la guarda de arquitectura de la suma única (`bulkBasisGuard.test.ts`), el test de pantalla de las líneas de regalo y con Special price, los casos restantes de la sección `sales` de la matriz, los casos solo de la vista previa y el pin del puerto de import. El ADR de la regla es de #1332.
 - Para el Sale bill: un año en la fecha; un paso de vista previa; un estado de "ya compartido"; un recibo de pago; el nombre del medio de pago; elegir un canal o enviar desde la app; una factura; escapar o reescribir los nombres que tipeó la vendedora para el formato de alguna app de chat; hacer configurable la unidad (#318); cualquier otro idioma (#317).
 - Para el Sale number: buscar o filtrar ventas por número; mostrarlo en Sales, en la historia del cliente, en Home o en Analysis; el resto del rediseño del detalle de la venta (#530) y la línea "por Telegram" del dibujo (un hallazgo aparte, y un canal choca con Assume nothing); el `sale.id` global que ya lleva el camino del detalle (`/sales/{sale_id}`), un hallazgo aparte con su propio issue.
 - Para Void (parte 2 de GH-1055): cambiar el texto del resultado y del aviso después de anular ("Sale deleted", y el resultado `deleted` de Undo que lo comparte), un seguimiento conocido porque el botón dice "Void" y el resultado "deleted"; pasar a "void" las confirmaciones de otras pantallas, que conservan "Yes, delete it" (`COMMON_TEXT.yesDelete`); renombrar Undo; una variante nueva de `Boton` o un cambio global de `Boton` o `ConfirmDialog`; mostrar u ocultar Void según el estado de la venta; mencionar deuda o Credit en la confirmación; volver a dibujar `Estados.dc.html` o `VentaDetalleCompu.dc.html`.

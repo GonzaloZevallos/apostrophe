@@ -34,7 +34,7 @@ Criterios de éxito:
    - Con las dos desactivadas, una Sale recibe precio solo por **List price**. **Gift** y Special price siguen funcionando.
 2. **El precio de mi grupo, nunca peor que el normal.** A un Customer con un Customer type se le cobra el menor de los precios de las reglas que se aplican a la línea:
    - el List price;
-   - el Bulk price, cuando Bulk está activado y la línea llega al **Bulk minimum**;
+   - el Bulk price, cuando Bulk está activado y la **Bulk basis** de la Sale (la suma de sus líneas que pueden recibir un Bulk price, sales.md) llega al **Bulk minimum** del Product de la línea; desde la parte 1 de GH-1329 el mínimo lo alcanza la Sale entera, nunca cada línea sola;
    - el Customer-type price de su tipo para ese Product en la fecha de la Sale, cuando Customer types está activado y el tipo tiene uno vigente.
 
    Un tipo sin precio vigente para un Product le cobra a su Customer como a cualquier otro, y lo mismo un Customer sin tipo o una Sale sin Customer. La vista previa en vivo muestra el mismo precio antes de guardar.

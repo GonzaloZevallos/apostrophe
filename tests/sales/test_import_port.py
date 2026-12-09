@@ -422,6 +422,7 @@ def test_planned_price_book_matches_what_write_sale_stores_for_bulk_list_vip_and
                 settings=BOTH_ON,
                 quote=quote,
                 quantity=sale.quantity,
+                bulk_basis=sale.quantity,
             )
         )
 

@@ -49,14 +49,14 @@ _In the app_: Price per gram
 _Avoid_: base price, regular price
 
 **Bulk price**:
-Un precio por gramo más bajo que se aplica desde el Bulk minimum en adelante. Opcional: una Price entry tiene tanto Bulk price como Bulk minimum, o ninguno de los dos. Solo en un Business con la opción Bulk price activada. _In the app_: Bulk price.
+Un precio por gramo más bajo que se aplica a una Sale line cuando la Bulk basis de su Sale llega al Bulk minimum del Product de esa línea. Opcional: una Price entry tiene tanto Bulk price como Bulk minimum, o ninguno de los dos. Solo en un Business con la opción Bulk price activada.
 _Avoid_: discount, wholesale price
 _In the app_: Bulk price
 
 **Bulk minimum**:
-Los gramos desde los cuales se aplica el Bulk price.
-_In the app_: Minimum in grams
+Los gramos de un Product desde los cuales se aplica su Bulk price. Lo alcanza la Bulk basis de la Sale entera, nunca una Sale line sola.
 _Avoid_: threshold, minimum order
+_In the app_: Minimum in grams
 
 ## Customers y lo que se debe
 
@@ -91,9 +91,9 @@ _In the app_: No customer
 _Avoid_: anonymous sale, walk-in, guest, consumidor final
 
 **Sale line**:
-Un Product y sus gramos dentro de una Sale, con el precio por gramo al que se vendió. El Bulk minimum se mide por Sale line, nunca en el conjunto de la Sale.
-_In the app_: Line
+Un Product y sus gramos dentro de una Sale, con el precio por gramo al que se vendió. Para el Bulk minimum cuenta junto con las demás líneas de su Sale en la Bulk basis, nunca sola; su total y su Special price siguen usando su propia cantidad.
 _Avoid_: item, row, product
+_In the app_: Line
 
 **Gift**:
 Gramos entregados gratis dentro de una Sale: se cobra $0 y igual se descuentan del Stock. Los gramos que se reparten para promocionar el Business son una Promotion, nunca un Gift. _In the app_: Gift.
@@ -696,3 +696,7 @@ _Avoid_: Global search, Products search, filter, lookup, finder, settings finder
 **Sales summary**:
 El encabezado de sección de la pestaña Sales: el nombre del período elegido (Today, Week, Month o Dates, nunca las fechas), la cantidad de Sales de la lista como frase y, a la derecha, el total de esas Sales, pagadas o no y con envío incluido, que salen siempre de la misma lista que las tarjetas. Nunca es Profit ni Cash, y no muestra lo que se debe. _In the app_: Sales summary (el nombre accesible de su grupo).
 _Avoid_: period total line, dashboard, resumen, totals bar, section header
+
+**Bulk basis**:
+La suma exacta en centésimos, sin redondear, de las cantidades de las Sale lines de una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0; las del mismo Product y las cotizadas por un Customer type suman. Se calcula una sola vez al registrar, se compara con el Bulk minimum del Product de cada línea y nunca se vuelve a calcular. En la app no tiene palabra propia.
+_Avoid_: bulk total, order quantity, cart total, volume, per-line minimum
