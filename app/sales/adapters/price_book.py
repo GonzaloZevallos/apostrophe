@@ -19,6 +19,7 @@ from app.customer_types.adapters.sql_customer_type_prices import SqlCustomerType
 from app.products.adapters.sql_products import SqlProducts
 from app.products.domain.product import PriceEntry, Product, ProductName, ProductRuleBroken
 from app.sales.domain.pricing import BulkQuote, PriceQuote, VarietyPricing
+from app.shared.unit import Unit
 from app.spreadsheet_import.domain.rows import PriceHistoryRow
 
 
@@ -100,7 +101,7 @@ def _planned_pricing(
 
 
 def _build_variety(name_source: str, rows: Sequence[PriceHistoryRow]) -> Product:
-    variety = Product(ProductName.of(name_source))
+    variety = Product(ProductName.of(name_source), unit=Unit.GRAM)
     for row in rows:
         try:
             entry = PriceEntry.of(row.effective, row.list_price, row.bulk_price, row.bulk_minimum)

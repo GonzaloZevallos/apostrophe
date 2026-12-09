@@ -134,6 +134,10 @@ classDiagram
     commit() None
     rollback() None
   }
+  class Unit {
+    decimals : int
+    name
+  }
   class UnknownLanguage {
   }
   class UnknownPhoneCountry {

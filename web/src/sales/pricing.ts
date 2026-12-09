@@ -3,9 +3,11 @@
  * computed only here, in integer hundredths of a gram, with no `Math.round`,
  * `toFixed` or float multiplication on grams anywhere in this module. It mirrors
  * `app/sales/domain/pricing.py` exactly (gift, then special price, then the lowest of
- * list, bulk — measured per line, never summed across a sale — and the Customer's type
- * price; a type-bulk tie is stored as the type, a tie with list cannot arise), so a rule change there is caught here too, through the one matrix both sides run
- * (`pricing-matrix.json`, read by this module's tests and by `tests/sales/test_pricing_matrix.py`).
+ * list, bulk — reached when the whole Sale's Bulk basis (`bulkBasis`, the only sum of quantities
+ * on the front) reaches the line's own minimum — and the Customer's type price; a type-bulk tie is
+ * stored as the type, a tie with list cannot arise), so a rule change there is caught here too,
+ * through the one matrix both sides run (`pricing-matrix.json`, read by this module's tests and by
+ * `tests/sales/test_pricing_matrix.py`).
  *
  * The matrix's `repricing` pairs (before/after `totals` entries) pin `priceSale` and
  * `linesRepriced` on both sides. The matrix has no date key, so a date change is a different
@@ -89,6 +91,31 @@ export interface LineInput {
   settings: PricingSettings
   quote: PriceQuote | null
   gramsHundredths: number
+  /** The whole Sale's Bulk basis in hundredths (`bulkBasis`); it only decides the bulk rule, the
+   * line's total and special rate keep `gramsHundredths`. */
+  bulkBasisHundredths: number
+}
+
+/** The part of a line `bulkBasis` reads. */
+export interface BulkBasisLine {
+  gift: boolean
+  specialPrice: number | null
+  quote: PriceQuote | null
+  gramsHundredths: number
+}
+
+/** The Bulk basis of a Sale, in hundredths: the quantities of its lines that are not a Gift, have no
+ * Special price, whose quote has a bulk price and whose quantity is above 0. Exact integers, never
+ * rounded; it ignores the switches (`priceLine` applies them) and never throws. The only sum of
+ * quantities for a Bulk minimum on the front; the domain's twin is `bulk_basis`. */
+export function bulkBasis(lines: readonly BulkBasisLine[]): number {
+  let total = 0
+  for (const line of lines) {
+    if (!line.gift && line.specialPrice === null && line.quote !== null && line.quote.bulk !== null && line.gramsHundredths > 0) {
+      total += line.gramsHundredths
+    }
+  }
+  return total
 }
 
 /** `pricePerGram x grams`, rounded to the whole peso, half up: `(price*h + 50) / 100`
@@ -109,7 +136,7 @@ export function specialRate(total: number, gramsHundredths: number): number {
  * exactly. Refuses grams <= 0, a gift combined with a special price, a special price
  * <= 0, and a missing quote with no special price to replace it. */
 export function priceLine(input: LineInput): LinePricing {
-  const { gift, specialPrice, customerIsVip, settings, quote, gramsHundredths } = input
+  const { gift, specialPrice, customerIsVip, settings, quote, gramsHundredths, bulkBasisHundredths } = input
   if (gramsHundredths <= 0) throw new NonPositiveGrams()
   if (gift && specialPrice !== null) throw new GiftWithSpecialPrice()
   if (gift) return { rule: 'gift', pricePerGram: 0, lineTotal: 0 }
@@ -125,7 +152,7 @@ export function priceLine(input: LineInput): LinePricing {
   // Start from list; bulk replaces it only when strictly lower; the type's price replaces
   // whatever is best when not higher, so a type-bulk tie is stored as the type.
   let best: { rule: PricingRule; price: number } = { rule: 'list', price: quote.listPrice }
-  if (settings.bulk && quote.bulk !== null && gramsHundredths >= quote.bulk.minimumHundredths) {
+  if (settings.bulk && quote.bulk !== null && bulkBasisHundredths >= quote.bulk.minimumHundredths) {
     if (quote.bulk.price < best.price) best = { rule: 'bulk', price: quote.bulk.price }
   }
   if (settings.vip && customerIsVip && quote.vipPrice !== null) {
@@ -293,7 +320,7 @@ function priceOne(
   product: Variety | undefined,
   customerTypeId: number | null,
   settings: PricingSettings,
-  line: { gift: boolean; specialPrice: number | null; gramsHundredths: number },
+  line: { gift: boolean; specialPrice: number | null; gramsHundredths: number; bulkBasisHundredths: number },
 ): LinePricing | null {
   const quote = product === undefined ? null : quoteOf(product, customerTypeId)
   try {
@@ -321,17 +348,74 @@ export function rowPrices(input: {
         products.find((candidate) => candidate.id === id),
         customerTypeId,
         pricingSettings,
-        { gift: false, specialPrice: null, gramsHundredths: LINE_STEP_HUNDREDTHS },
+        {
+          gift: false,
+          specialPrice: null,
+          gramsHundredths: LINE_STEP_HUNDREDTHS,
+          bulkBasisHundredths: LINE_STEP_HUNDREDTHS,
+        },
       ),
     ]),
   )
 }
 
-/** Prices every line of a sale against `products` (the day's list, so no date here) and adds
- * the totals. A line that breaks a sale rule (no price that day, grams not above zero, ...)
- * is left unpriced (`pricing: null`) and adds 0 grams and $0 to the totals, as the screen does;
- * any other error (e.g. a malformed bulk minimum from `quoteOf`) is a data fault and propagates.
- * A missing product only means no quote: a Gift or a Special price is still priced. */
+/** One line as `priceLines` reads it. `productId` and `gramsHundredths` are `null` while a line is
+ * half-typed; `special` says whether a Special price is absent, an amount, or typed but invalid. */
+export interface PriceLinesInput {
+  id: string
+  productId: number | null
+  gramsHundredths: number | null
+  gift: boolean
+  special: { kind: 'none' } | { kind: 'amount'; value: number } | { kind: 'invalid' }
+}
+
+/** Prices every line of a sale against `products` (the day's list, so no date here), in input order,
+ * with the Sale's one Bulk basis. A line with no product, no quantity above 0, an invalid Special
+ * price, a Gift with an amount, or no quote and no Gift or Special price is left unpriced
+ * (`pricing: null`) and adds 0 to the basis; the others are still priced. A product `products` does
+ * not hold only means no quote. Any error that is not a broken sale rule is a data fault and
+ * propagates. */
+export function priceLines(input: {
+  lines: readonly PriceLinesInput[]
+  products: readonly Variety[]
+  customerTypeId: number | null
+  pricingSettings: PricingSettings
+}): { id: string; pricing: LinePricing | null }[] {
+  const { lines, products, customerTypeId, pricingSettings } = input
+  const candidates = lines.map((line) => {
+    const { productId, gramsHundredths, gift, special } = line
+    if (productId === null || gramsHundredths === null || gramsHundredths <= 0) return null
+    if (special.kind === 'invalid' || (gift && special.kind === 'amount')) return null
+    const product = products.find((candidate) => candidate.id === productId)
+    const quote = product === undefined ? null : quoteOf(product, customerTypeId)
+    const specialPrice = special.kind === 'amount' ? special.value : null
+    if (!gift && specialPrice === null && quote === null) return null
+    return { gift, specialPrice, quote, gramsHundredths }
+  })
+  const basis = bulkBasis(candidates.filter((candidate) => candidate !== null))
+  return lines.map((line, index) => {
+    const candidate = candidates[index]
+    if (candidate === undefined || candidate === null) return { id: line.id, pricing: null }
+    const { quote, ...rest } = candidate
+    try {
+      const pricing = priceLine({
+        ...rest,
+        quote,
+        customerIsVip: customerTypeId !== null,
+        settings: pricingSettings,
+        bulkBasisHundredths: basis,
+      })
+      return { id: line.id, pricing }
+    } catch (error) {
+      if (error instanceof SaleRuleBroken) return { id: line.id, pricing: null }
+      throw error
+    }
+  })
+}
+
+/** Prices every line of a sale with `priceLines` and adds the totals. A line that breaks a sale rule
+ * is left unpriced (`pricing: null`) and adds 0 grams and $0 to the totals, as the screen does. A
+ * missing product only means no quote: a Gift or a Special price is still priced. */
 export function priceSale(input: {
   lines: readonly SaleLineInput[]
   customerTypeId: number | null
@@ -340,14 +424,24 @@ export function priceSale(input: {
   shippingCharged: number
 }): PricedSale {
   const { lines, customerTypeId, pricingSettings, products, shippingCharged } = input
-  const priced: PricedSaleLine[] = lines.map((line) => {
-    const { id, gift, specialPrice, gramsHundredths } = line
-    const product = products.find((candidate) => candidate.id === line.productId)
-    const pricing = priceOne(product, customerTypeId, pricingSettings, { gift, specialPrice, gramsHundredths })
+  const results = priceLines({
+    lines: lines.map((line) => ({
+      id: line.id,
+      productId: line.productId,
+      gramsHundredths: line.gramsHundredths,
+      gift: line.gift,
+      special: line.specialPrice === null ? { kind: 'none' } : { kind: 'amount', value: line.specialPrice },
+    })),
+    products,
+    customerTypeId,
+    pricingSettings,
+  })
+  const priced: PricedSaleLine[] = lines.map((line, index) => {
+    const pricing = results[index]?.pricing ?? null
     return {
-      id,
-      gift,
-      gramsHundredths,
+      id: line.id,
+      gift: line.gift,
+      gramsHundredths: line.gramsHundredths,
       pricing:
         pricing === null
           ? null

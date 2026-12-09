@@ -32,6 +32,7 @@ from app.products.domain.product import (
 )
 from app.shared.money import MoneyFormat, TooManyDecimals, domain_amount_within
 from app.shared.transaction import Transaction
+from app.shared.unit import Unit
 from app.spreadsheet_import.application.ports import Refusal, VarietyKey
 from app.spreadsheet_import.domain.rows import PriceHistoryRow
 
@@ -76,7 +77,7 @@ class ProductsImport:
             key = keys[row.variety]
             variety = varieties.get(key)
             if variety is None:
-                variety = Product(ProductName.of(row.variety))
+                variety = Product(ProductName.of(row.variety), unit=Unit.GRAM)
                 varieties[key] = variety
             try:
                 bulk_price = None if row.bulk_price is None else _whole(row.bulk_price, shown)

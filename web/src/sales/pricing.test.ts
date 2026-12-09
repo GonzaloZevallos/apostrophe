@@ -18,11 +18,13 @@ import {
   NonPositiveGrams,
   NoPriceThatDay,
   type LineInput,
+  type PriceLinesInput,
   type PaymentChoice,
   type PricedSale,
   type PricedSaleLine,
   type PricingRule,
   type SaleLineInput,
+  bulkBasis,
   changeFor,
   fromHundredths,
   hundredthsOfApiGrams,
@@ -32,6 +34,7 @@ import {
   payStateOfEffective,
   paymentChoiceOf,
   priceLine,
+  priceLines,
   priceSale,
   quantityOfHundredths,
   quoteOf,
@@ -58,7 +61,9 @@ const storedRule = (rule: string): string => (rule === 'vip' ? 'type' : rule)
 describe('priceLine, against the shared pricing matrix', () => {
   for (const line of matrix.lines) {
     test(line.name, () => {
-      const input = line.input as LineInput
+      // A `lines` case is one line: its basis is its own quantity.
+      const raw = line.input as Omit<LineInput, 'bulkBasisHundredths'>
+      const input: LineInput = { ...raw, bulkBasisHundredths: raw.gramsHundredths }
       if ('error' in line.expect) {
         const ErrorClass = ERRORS[line.expect.error as keyof typeof ERRORS]
         expect(() => priceLine(input)).toThrow(ErrorClass)
@@ -75,18 +80,154 @@ describe('priceLine, against the shared pricing matrix', () => {
 describe('saleTotals, against the shared pricing matrix', () => {
   for (const entry of matrix.totals) {
     test(entry.name, () => {
-      const results = entry.lines.map((line) => priceLine(line as LineInput))
+      const basis = bulkBasis(entry.lines)
+      const results = entry.lines.map((line) =>
+        priceLine({ ...(line as Omit<LineInput, 'bulkBasisHundredths'>), bulkBasisHundredths: basis }),
+      )
       if ('expectRules' in entry) {
         expect(results.map((r) => r.rule)).toEqual((entry.expectRules ?? []).map(storedRule))
       }
       const priced = results.map((result, i) => {
-        const input = entry.lines[i] as LineInput
+        const input = entry.lines[i] as Omit<LineInput, 'bulkBasisHundredths'>
         return { gift: input.gift, gramsHundredths: input.gramsHundredths, lineTotal: result.lineTotal }
       })
       const totals = saleTotals(priced, entry.shippingCharged)
       expect(totals.total).toBe(entry.expectTotal)
     })
   }
+})
+
+type SalesCase = {
+  name: string
+  quotes: Record<string, { listPrice: number; bulk: { price: number; minimumHundredths: number } | null; vipPrice: number | null } | undefined>
+  settings: { bulk: boolean; vip: boolean }
+  customerIsVip: boolean
+  lines: { product: string; gramsHundredths: number; gift: boolean; specialPrice: number | null }[]
+  expect: { lines: { rule: string; pricePerGram: number; lineTotal: number }[]; total: number }
+}
+
+describe('priceLines and priceSale, against the shared sales matrix', () => {
+  for (const sales of matrix.sales as SalesCase[]) {
+    test(sales.name, () => {
+      const quoted = Object.entries(sales.quotes).flatMap(([name, quote]) => (quote === undefined ? [] : [[name, quote] as const]))
+      const names = quoted.map(([name]) => name)
+      const products = quoted.map(([, quote], index) =>
+        variety(
+          index + 1,
+          entry({
+            list_price: quote.listPrice,
+            bulk_price: quote.bulk === null ? null : quote.bulk.price,
+            bulk_minimum: quote.bulk === null ? null : quote.bulk.minimumHundredths / 100,
+            type_prices: quote.vipPrice === null ? [] : [{ customer_type_id: 1, price: quote.vipPrice }],
+          }),
+        ),
+      )
+      const saleLines = sales.lines.map((line, index) => ({
+        id: String(index),
+        productId: names.indexOf(line.product) + 1,
+        gramsHundredths: line.gramsHundredths,
+        gift: line.gift,
+        specialPrice: line.specialPrice,
+      }))
+      const common = { customerTypeId: sales.customerIsVip ? 1 : null, pricingSettings: sales.settings, products }
+      const priced = priceLines({
+        ...common,
+        lines: saleLines.map((line) => ({
+          id: line.id,
+          productId: line.productId,
+          gramsHundredths: line.gramsHundredths,
+          gift: line.gift,
+          special: line.specialPrice === null ? { kind: 'none' } : { kind: 'amount', value: line.specialPrice },
+        })),
+      })
+      expect(priced.map((line) => line.pricing)).toEqual(
+        sales.expect.lines.map((line) => ({
+          rule: storedRule(line.rule),
+          pricePerGram: line.pricePerGram,
+          lineTotal: line.lineTotal,
+        })),
+      )
+      expect(priceSale({ ...common, lines: saleLines, shippingCharged: 0 }).totals.total).toBe(sales.expect.total)
+    })
+  }
+})
+
+describe('bulkBasis', () => {
+  const quote = (bulk: boolean) => ({
+    listPrice: 1000,
+    bulk: bulk ? { price: 700, minimumHundredths: 1000 } : null,
+    vipPrice: null,
+  })
+  const line = (over: Partial<Parameters<typeof bulkBasis>[0][number]> = {}) => ({
+    gift: false,
+    specialPrice: null,
+    quote: quote(true),
+    gramsHundredths: 500,
+    ...over,
+  })
+
+  test('adds the lines that can reach a bulk price, exactly', () => {
+    expect(bulkBasis([line({ gramsHundredths: 499 }), line({ gramsHundredths: 501 })])).toBe(1000)
+  })
+
+  test('a gift, a special price, no quote, no bulk and a quantity of 0 or less add nothing', () => {
+    expect(
+      bulkBasis([
+        line(),
+        line({ gift: true }),
+        line({ specialPrice: 100 }),
+        line({ quote: null }),
+        line({ quote: quote(false) }),
+        line({ gramsHundredths: 0 }),
+        line({ gramsHundredths: -5 }),
+      ]),
+    ).toBe(500)
+    expect(bulkBasis([])).toBe(0)
+  })
+})
+
+describe('priceLines, the lines that stay unpriced', () => {
+  const PRODUCTS = [
+    variety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })),
+    variety(2, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })),
+    variety(3, null),
+  ]
+  const run = (lines: PriceLinesInput[]) =>
+    priceLines({ lines, products: PRODUCTS, customerTypeId: null, pricingSettings: { bulk: true, vip: true } })
+  const typed = (id: string, over: Partial<PriceLinesInput> = {}): PriceLinesInput => ({
+    id,
+    productId: 1,
+    gramsHundredths: 500,
+    gift: false,
+    special: { kind: 'none' },
+    ...over,
+  })
+
+  test('half-typed lines, an invalid special and a gift with an amount are null and the rest keep bulk', () => {
+    const result = run([
+      typed('a'),
+      typed('b', { productId: 2 }),
+      typed('no product', { productId: null }),
+      typed('no grams', { gramsHundredths: null }),
+      typed('zero grams', { gramsHundredths: 0 }),
+      typed('invalid', { special: { kind: 'invalid' } }),
+      typed('gift amount', { gift: true, special: { kind: 'amount', value: 5 } }),
+      typed('no price that day', { productId: 3 }),
+    ])
+    expect(result.map((line) => line.id)).toEqual(['a', 'b', 'no product', 'no grams', 'zero grams', 'invalid', 'gift amount', 'no price that day'])
+    expect(result.map((line) => line.pricing?.rule ?? null)).toEqual(['bulk', 'bulk', null, null, null, null, null, null])
+  })
+
+  test('a special price on a product with no price that day is priced special and adds 0', () => {
+    const result = run([typed('a', { productId: 3, special: { kind: 'amount', value: 900 } }), typed('b', { productId: 2 })])
+    expect(result[0]?.pricing).toMatchObject({ rule: 'special', lineTotal: 900 })
+    expect(result[1]?.pricing?.rule).toBe('list')
+  })
+
+  test('removing a line takes its quantity out of the basis', () => {
+    expect(run([typed('a'), typed('b', { productId: 2 })]).map((line) => line.pricing?.rule)).toEqual(['bulk', 'bulk'])
+    expect(run([typed('a')]).map((line) => line.pricing?.rule)).toEqual(['list'])
+  })
 })
 
 describe('saleTotals', () => {
@@ -237,8 +378,8 @@ describe('priceLine, the Customer type candidate', () => {
     bulk: { price: 10000, minimumHundredths: 10000 },
     vipPrice: typePrice,
   })
-  const price = (over: Partial<LineInput>) =>
-    priceLine({
+  const price = (over: Partial<LineInput>) => {
+    const input = {
       gift: false,
       specialPrice: null,
       customerIsVip: true,
@@ -246,7 +387,9 @@ describe('priceLine, the Customer type candidate', () => {
       quote: quote(9000),
       gramsHundredths: 5000,
       ...over,
-    })
+    }
+    return priceLine({ ...input, bulkBasisHundredths: input.bulkBasisHundredths ?? input.gramsHundredths })
+  }
 
   test('the type price is lowest: the line is the type', () => {
     expect(price({})).toMatchObject({ rule: 'type', pricePerGram: 9000 })
@@ -416,6 +559,7 @@ describe('priceSale', () => {
       settings,
       quote: quoteOf(product, typeId),
       gramsHundredths: grams,
+      bulkBasisHundredths: grams,
     })
     const result = sale([line({ gramsHundredths: grams })], { customerTypeId: typeId, pricingSettings: settings })
     expect(result.lines[0]?.pricing).toEqual({

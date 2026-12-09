@@ -65,7 +65,7 @@ import {
   paymentChoiceOf,
   type PricingSettings,
   fromHundredths,
-  priceLine,
+  priceLines,
   quoteOf,
   saleTotals,
   toHundredths,
@@ -395,36 +395,38 @@ function NuevaVentaForm() {
     return null
   }
 
-  function previewOf(line: LineState): LinePreview | null {
-    if (line.varietyId === '') return null
-    const variety = varietyOf(line.varietyId)
-    if (variety === undefined) return null
-    if (specialPriceErrorFor(line) !== null) return null
-    const grams = parseGrams(line.grams)
-    if (!grams.ok) return null
-    const quote = quoteOf(variety, customerTypeId)
-    const specialPrice = specialPriceOf(line)
-    if (!line.gift && specialPrice === null && quote === null) return null
-    try {
-      const priced = priceLine({
-        gift: line.gift,
-        specialPrice,
-        customerIsVip: customerTypeId !== null,
-        settings,
-        quote,
-        gramsHundredths: toHundredths(grams.value),
-      })
+  const priced = priceLines({
+    lines: lines.map((line) => {
+      const grams = parseGrams(line.grams)
+      const special = specialPriceOf(line)
       return {
-        ...priced,
-        gramsHundredths: toHundredths(grams.value),
-        typeName: priced.rule === 'type' ? customerTypeName : null,
+        id: line.key,
+        // A Product the day's list does not hold prices nothing, as before.
+        productId: varietyOf(line.varietyId)?.id ?? null,
+        gramsHundredths: grams.ok ? toHundredths(grams.value) : null,
+        gift: line.gift,
+        special:
+          specialPriceErrorFor(line) !== null
+            ? { kind: 'invalid' as const }
+            : special === null
+              ? { kind: 'none' as const }
+              : { kind: 'amount' as const, value: special },
       }
-    } catch {
-      return null
+    }),
+    products: varieties,
+    customerTypeId,
+    pricingSettings: settings,
+  })
+  const previews: (LinePreview | null)[] = lines.map((line, index) => {
+    const pricing = priced[index]?.pricing ?? null
+    const grams = parseGrams(line.grams)
+    if (pricing === null || !grams.ok) return null
+    return {
+      ...pricing,
+      gramsHundredths: toHundredths(grams.value),
+      typeName: pricing.rule === 'type' ? customerTypeName : null,
     }
-  }
-
-  const previews = lines.map((line) => previewOf(line))
+  })
   const totals = saleTotals(
     lines.map((line, index) => {
       const preview = previews[index]

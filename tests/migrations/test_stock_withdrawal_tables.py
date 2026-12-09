@@ -66,7 +66,10 @@ def test_two_lines_of_one_withdrawal_cannot_share_a_position() -> None:
     _insert_header(engine, "promotion")
     with engine.begin() as connection:
         connection.execute(
-            text("INSERT INTO variety (id, business_id, name, name_key) VALUES (1, 1, 'v', 'v')")
+            text(
+                "INSERT INTO variety (id, business_id, name, name_key, unit) "
+                "VALUES (1, 1, 'v', 'v', 'gram')"
+            )
         )
     line = (
         "INSERT INTO stock_withdrawal_line "

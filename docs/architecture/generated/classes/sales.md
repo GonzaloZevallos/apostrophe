@@ -107,6 +107,12 @@ classDiagram
     state : Literal
     still_owed : int #124; None
   }
+  class BulkBasisLine {
+    gift : bool
+    quantity : Quantity
+    quote : PriceQuote #124; None
+    special_price : int #124; None
+  }
   class BulkQuote {
     minimum : Quantity
     price : int

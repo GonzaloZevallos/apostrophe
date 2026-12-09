@@ -49,14 +49,14 @@ _In the app_: Price per gram
 _Avoid_: base price, regular price
 
 **Bulk price**:
-Un precio por gramo más bajo que se aplica desde el Bulk minimum en adelante. Opcional: una Price entry tiene tanto Bulk price como Bulk minimum, o ninguno de los dos. Solo en un Business con la opción Bulk price activada. _In the app_: Bulk price.
+Un precio por gramo más bajo que se aplica a una Sale line cuando la Bulk basis de su Sale llega al Bulk minimum del Product de esa línea. Opcional: una Price entry tiene tanto Bulk price como Bulk minimum, o ninguno de los dos. Solo en un Business con la opción Bulk price activada.
 _Avoid_: discount, wholesale price
 _In the app_: Bulk price
 
 **Bulk minimum**:
-Los gramos desde los cuales se aplica el Bulk price.
-_In the app_: Minimum in grams
+Los gramos de un Product desde los cuales se aplica su Bulk price. Lo alcanza la Bulk basis de la Sale entera, nunca una Sale line sola.
 _Avoid_: threshold, minimum order
+_In the app_: Minimum in grams
 
 ## Customers y lo que se debe
 
@@ -91,9 +91,9 @@ _In the app_: No customer
 _Avoid_: anonymous sale, walk-in, guest, consumidor final
 
 **Sale line**:
-Un Product y sus gramos dentro de una Sale, con el precio por gramo al que se vendió. El Bulk minimum se mide por Sale line, nunca en el conjunto de la Sale.
-_In the app_: Line
+Un Product y sus gramos dentro de una Sale, con el precio por gramo al que se vendió. Para el Bulk minimum cuenta junto con las demás líneas de su Sale en la Bulk basis, nunca sola; su total y su Special price siguen usando su propia cantidad.
 _Avoid_: item, row, product
+_In the app_: Line
 
 **Gift**:
 Gramos entregados gratis dentro de una Sale: se cobra $0 y igual se descuentan del Stock. Los gramos que se reparten para promocionar el Business son una Promotion, nunca un Gift. _In the app_: Gift.
@@ -535,6 +535,10 @@ _Avoid_: invoice, receipt, statement, ticket
 El idioma en que se escribe la documentación funcional y técnica del producto, `docs/product/` y las definiciones de `CONTEXT.md` incluidas: español rioplatense, con identificadores, nombres de clases, nombres UML, términos del glosario y palabras de pantalla en inglés. No es el Product language, que sigue en inglés, y no cambia nada de lo que muestra la app. En la app: no tiene palabra propia.
 _Avoid_: Product language, locale, idioma de la app, traducción
 
+**Unit**:
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna pantalla la muestra ni la deja elegir, y dos cantidades de Units distintas nunca se suman. En el código: `Unit` y `Product.unit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
+_Avoid_: measure, UoM, unit of measure, unidad de medida
+
 ## Planned in GH-1063 (not yet in the code)
 
 Estos términos no forman parte del glosario actual. El código, los tests y las pantallas conservan los términos actuales hasta que se entregue la parte que registra un Deposit; la definición de On-the-spot payment de arriba no cambia hasta entonces. Cada línea da el término y el ADR que lo decide.
@@ -550,10 +554,6 @@ _Avoid_: reservation, preorder
 ## Planned in GH-318 (not yet in the code)
 
 Estos términos no forman parte del glosario actual. El código, los tests y las pantallas conservan los términos actuales hasta que se entregue la parte nombrada en cada línea; solo esa parte pasa su término al glosario propiamente dicho y corrige la definición que reemplaza. Cada línea da el término, el ADR que lo decide y la parte a cargo, nombrada por capacidad.
-
-**Unit**:
-Cómo mide un Business un Product: una etiqueta y de 0 a 2 decimales que solo validan lo que se ingresa y deciden cómo se muestra. Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; a cargo de la parte units.
-_Avoid_: measure, UoM
 
 **Quantity, in hundredths of a unit**:
 Una cantidad guardada de cualquier Unit, siempre un número entero de centésimos. Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; a cargo de la parte units.
@@ -700,3 +700,7 @@ _Avoid_: period total line, dashboard, resumen, totals bar, section header
 **Reminder**:
 El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Todavía ninguna pantalla lo muestra (GH-832); _In the app_: Remind {name}, Reminder copied.
 _Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
+
+**Bulk basis**:
+La suma exacta en centésimos, sin redondear, de las cantidades de las Sale lines de una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0; las del mismo Product y las cotizadas por un Customer type suman. Se calcula una sola vez al registrar, se compara con el Bulk minimum del Product de cada línea y nunca se vuelve a calcular. En la app no tiene palabra propia.
+_Avoid_: bulk total, order quantity, cart total, volume, per-line minimum

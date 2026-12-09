@@ -20,6 +20,7 @@ from app.sales.adapters.tables import SaleLineRow
 from app.shared.money import Money
 from app.shared.quantity import Quantity
 from app.shared.reference import ReferenceRefused
+from app.shared.unit import Unit
 from app.stock.adapters.tables import StockEntryRow, StockWithdrawalLineRow
 
 
@@ -47,7 +48,10 @@ class SqlProducts:
 
     def add(self, product: Product) -> Product:
         row = ProductRow(
-            business_id=self._business_id, name=product.name.value, name_key=product.name.key
+            business_id=self._business_id,
+            name=product.name.value,
+            name_key=product.name.key,
+            unit=product.unit.value,
         )
         row.price_entries = [self._entry_row(e) for e in product.price_entries]
         self._session.add(row)
@@ -258,6 +262,7 @@ class SqlProducts:
 def _product(row: ProductRow, entries: tuple[PriceEntry, ...]) -> Product:
     return Product(
         name=ProductName(row.name),
+        unit=Unit(row.unit),
         price_entries=entries,
         id=row.id,
         archived_at=row.archived_at,

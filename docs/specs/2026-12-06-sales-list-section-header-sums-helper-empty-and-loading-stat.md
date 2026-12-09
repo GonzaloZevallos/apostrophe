@@ -23,7 +23,7 @@ On the Sales tab, the seller checking a day, a week, a month or chosen dates on 
 - A Dates range with a blank date, or with "from" after "to", shows the name "Dates" only, with no figures and no placeholders.
 - With fetch held across Today, then Dates, then Week, no previous view's figures or cards ever show.
 - The sales query uses neither placeholderData nor keepPreviousData, and a comment in Ventas.tsx says so.
-- .ventas__resumen, .ventas__rango and .ventas__total have 0 grep hits in web/, scripts/ and docs/, and .ventas__cabecera remains.
+- the three old period-line classes have 0 grep hits in web/, scripts/ and docs/, and .ventas__cabecera remains.
 - web/e2e/sales.spec.ts reads the header by role and name (the level-2 heading and the "Sales summary" group), and the Ventas, VentasOscuro, VentasCompu and VentasCompuOscuro steps in scripts/design/screens.json use press: 'Week'.
 - The mobile project of e2e and scripts/design/compare.sh with COMPARE_MOBILE=1 report 0 new offenders and 0 entries that now pass.
 - Light and dark Design captures of /sales are attached to the PR.

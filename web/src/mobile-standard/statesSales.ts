@@ -426,6 +426,15 @@ export const SALES_STATES: readonly WalkState[] = [
     visible: SALES_TEXT.to,
   },
   {
+    // The Sales list of a period with no sales: the full header ("0 sales", a zero) and the one empty line.
+    screen: 'sales/empty',
+    route: SALES,
+    steps: [],
+    visible: emptyState('emptyStates:salesList'),
+    reads: [{ path: /^\/sales$/, status: 200, body: [] }],
+    offendersAs: 'Ventas',
+  },
+  {
     // The Sales list with a sale whose payment cannot be shown, so the walk visits the degraded chip line beside the other three.
     // The stub answers `/sales` for any date range. The wait is the sale's own customer: the degraded sentence lives in the `sales:` namespace the browserless core cannot load.
     screen: 'sales/unknown-payment',

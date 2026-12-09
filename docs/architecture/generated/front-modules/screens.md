@@ -177,11 +177,14 @@ subgraph src["src"]
       src_screens_ventas_SaleExpenseSheet_tsx["SaleExpenseSheet.tsx"]
       src_screens_ventas_SaleInProgressStrip_tsx["SaleInProgressStrip.tsx"]
       src_screens_ventas_SalePaymentChip_tsx["SalePaymentChip.tsx"]
+      src_screens_ventas_SalesSectionHeader_tsx["SalesSectionHeader.tsx"]
       src_screens_ventas_VentaDetalle_tsx["VentaDetalle.tsx"]
       src_screens_ventas_Ventas_tsx["Ventas.tsx"]
       src_screens_ventas_leaveQuestion_ts["leaveQuestion.ts"]
       src_screens_ventas_saleLineCount_ts["saleLineCount.ts"]
       src_screens_ventas_salePayment_ts["salePayment.ts"]
+      src_screens_ventas_salesSums_ts["salesSums.ts"]
+      src_screens_ventas_salesView_ts["salesView.ts"]
     end
     subgraph src_screens_withdrawals["withdrawals"]
       src_screens_withdrawals_WithdrawalDetailBehind_tsx["WithdrawalDetailBehind.tsx"]
@@ -517,10 +520,14 @@ src_screens_ventas_SaleCard_tsx-->src_screens_ventas_salePayment_ts
 src_screens_ventas_SaleExpenseSheet_tsx-->src_screens_expenses_ExpenseNewSheet_tsx
 src_screens_ventas_SaleExpenseSheet_tsx-->src_screens_ventas_SaleInProgressStrip_tsx
 src_screens_ventas_SalePaymentChip_tsx-->src_screens_ventas_salePayment_ts
+src_screens_ventas_SalesSectionHeader_tsx-->src_screens_ventas_salesSums_ts
 src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_NuevaVentaCliente_tsx
 src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_NuevaVenta_tsx
 src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_SaleBillButton_tsx
 src_screens_ventas_Ventas_tsx-->src_screens_ventas_SaleCard_tsx
+src_screens_ventas_Ventas_tsx-->src_screens_ventas_SalesSectionHeader_tsx
+src_screens_ventas_Ventas_tsx-->src_screens_ventas_salesSums_ts
+src_screens_ventas_Ventas_tsx-->src_screens_ventas_salesView_ts
 src_screens_ventas_saleLineCount_ts-->src_screens_ventas_NuevaVentaLinea_tsx
 src_screens_withdrawals_WithdrawalDetailBehind_tsx-->src_screens_withdrawals_WithdrawalFacts_tsx
 src_screens_withdrawals_WithdrawalDetail_tsx-->src_screens_withdrawals_WithdrawalFacts_tsx

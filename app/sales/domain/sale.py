@@ -18,6 +18,7 @@ from app.sales.domain.pricing import (
     PriceQuote,
     PricingRule,
     SaleRuleBroken,
+    bulk_basis,
     price_line,
 )
 from app.shared.payment_method import PaymentMethodId, PaymentMethodLabel
@@ -245,8 +246,12 @@ class Sale:
             raise NoteTooLong()
 
         customer_type = customer.customer_type if customer is not None else None
+        # The Bulk basis is the whole Sale's, taken once over the lines as received and
+        # before any is priced; `price_line` is still the only place that refuses.
+        basis = bulk_basis(lines)
         priced_lines = tuple(
-            cls._price(request, customer_type=customer_type, settings=settings) for request in lines
+            cls._price(request, customer_type=customer_type, settings=settings, basis=basis)
+            for request in lines
         )
         total = sum((line.line_total for line in priced_lines), 0) + shipping_charged
 
@@ -270,7 +275,11 @@ class Sale:
 
     @staticmethod
     def _price(
-        request: LineRequest, *, customer_type: CustomerTypeFact | None, settings: PricingSettings
+        request: LineRequest,
+        *,
+        customer_type: CustomerTypeFact | None,
+        settings: PricingSettings,
+        basis: Quantity,
     ) -> SaleLine:
         priced = price_line(
             gift=request.gift,
@@ -279,6 +288,7 @@ class Sale:
             settings=settings,
             quote=request.quote,
             quantity=request.quantity,
+            bulk_basis=basis,
         )
         return SaleLine(
             variety_id=request.variety_id,

@@ -1,12 +1,13 @@
 """The pricing matrix of a sale line (CONTEXT.md: Pricing rule; docs/adr/0003), with no
-infrastructure. The first rule that applies wins: gift, special, VIP, bulk (per line),
-list. `line_total` and `special_rate` are the only roundings in sales, half up, in
-integer arithmetic.
+infrastructure. The first rule that applies wins: gift, special, VIP, bulk (the Sale's
+Bulk basis against the line's own minimum), list. `line_total` and `special_rate` are
+the only roundings in sales, half up, in integer arithmetic.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import pytest
 
@@ -22,6 +23,7 @@ from app.sales.domain.pricing import (
     PriceQuote,
     PricingRule,
     SaleRuleBroken,
+    bulk_basis,
     line_total,
     price_line,
     special_rate,
@@ -48,6 +50,7 @@ def _price(
     settings: PricingSettings = BOTH_ON,
     quote: PriceQuote | None = WITH_BULK,
     quantity: Quantity = ONE_GRAM,
+    basis: Quantity | None = None,
 ) -> LinePricing:
     return price_line(
         gift=gift,
@@ -56,6 +59,7 @@ def _price(
         settings=settings,
         quote=quote,
         quantity=quantity,
+        bulk_basis=quantity if basis is None else basis,
     )
 
 
@@ -189,7 +193,7 @@ def test_list_price_applies_when_nothing_else_does() -> None:
     assert priced.price_per_gram == 1_000
 
 
-def test_bulk_price_applies_at_the_minimum_grams_measured_per_line() -> None:
+def test_bulk_price_applies_when_the_basis_reaches_the_minimum() -> None:
     priced = _price(quote=WITH_BULK, quantity=Quantity.of(10))
 
     assert priced.rule == PricingRule.BULK
@@ -370,3 +374,67 @@ def test_the_type_switch_off_ignores_the_type_price() -> None:
 
     assert priced.rule == PricingRule.LIST
     assert priced.customer_type is None
+
+
+# -- bulk_basis: the whole Sale's quantity that can reach a bulk price -------------------
+
+
+@dataclass(frozen=True)
+class _BasisLine:
+    """A frozen line that satisfies `BulkBasisLine`, as `LineRequest` does."""
+
+    quantity: Quantity
+    quote: PriceQuote | None = WITH_BULK
+    gift: bool = False
+    special_price: int | None = None
+
+
+def test_the_basis_adds_the_lines_that_can_reach_a_bulk_price() -> None:
+    lines = [_BasisLine(Quantity.of(5)), _BasisLine(Quantity.of(4))]
+
+    assert bulk_basis(lines) == Quantity.of(9)
+
+
+def test_a_gift_a_special_price_and_a_quote_without_bulk_add_nothing() -> None:
+    lines = [
+        _BasisLine(Quantity.of(5)),
+        _BasisLine(Quantity.of(7), gift=True),
+        _BasisLine(Quantity.of(7), special_price=500),
+        _BasisLine(Quantity.of(7), quote=LIST_ONLY),
+    ]
+
+    assert bulk_basis(lines) == Quantity.of(5)
+
+
+def test_a_line_with_no_quote_or_no_positive_quantity_adds_nothing_and_raises_nothing() -> None:
+    lines = [
+        _BasisLine(Quantity.of(3)),
+        _BasisLine(Quantity.of(7), quote=None),
+        _BasisLine(Quantity(0)),
+        _BasisLine(Quantity(-100)),
+    ]
+
+    assert bulk_basis(lines) == Quantity.of(3)
+    assert bulk_basis([]) == Quantity(0)
+
+
+def test_the_basis_is_exact_in_hundredths() -> None:
+    lines = [_BasisLine(Quantity(499)), _BasisLine(Quantity(501))]
+
+    assert bulk_basis(lines) == Quantity(1000)
+
+
+def test_the_basis_counts_with_the_switch_off_and_price_line_still_gives_list() -> None:
+    basis = bulk_basis([_BasisLine(Quantity.of(10))])
+
+    priced = _price(settings=BOTH_OFF, quantity=Quantity.of(5), basis=basis)
+
+    assert basis == Quantity.of(10)
+    assert priced.rule == PricingRule.LIST
+
+
+def test_a_line_below_the_minimum_takes_bulk_when_the_sale_reaches_it() -> None:
+    priced = _price(quantity=Quantity.of(5), basis=Quantity.of(10))
+
+    assert priced.rule == PricingRule.BULK
+    assert priced.line_total == 3_500

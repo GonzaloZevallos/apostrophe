@@ -31,6 +31,7 @@ from app.sales.domain.pricing import VarietyPricing
 from app.sales.domain.sale import UnknownVariety
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 from app.stock.adapters.leaving import SqlStockLeaving
 from app.stock.adapters.sql_stock_entries import SqlStockEntries
 from app.stock.adapters.sql_thresholds import SqlThresholds
@@ -77,7 +78,9 @@ class BothRulesOn:
 def _seed_variety(engine: Engine) -> int:
     """A variety with a price entry, a threshold and catalog attributes, and no history."""
     with Session(engine) as session:
-        variety = SqlProducts(session, BUSINESS).add(Product(ProductName.of("Gold")))
+        variety = SqlProducts(session, BUSINESS).add(
+            Product(ProductName.of("Gold"), unit=Unit.GRAM)
+        )
         assert variety.id is not None
         variety.record_price(PriceEntry.of(date(2026, 1, 1), 10_000))
         SqlProducts(session, BUSINESS).save(variety)

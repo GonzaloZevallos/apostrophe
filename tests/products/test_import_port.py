@@ -203,3 +203,13 @@ def test_write_variety_then_write_price_entry_round_trips_through_a_real_session
         assert entry.bulk.price == 700
         assert entry.bulk.minimum == Quantity.of(5)
         assert entry.vip_price == 700  # the import writes VIP price = bulk price
+
+
+def test_a_variety_the_import_writes_reads_gram(client: TestClient, engine: Engine) -> None:
+    business_id = _business_id(engine, "uno@example.com")
+    with Session(engine) as session:
+        imports = ProductsImport(session, business_id, SqlMoneyFormat(session, business_id))
+        imports.write_variety("Blue Dream", NoCommit())
+        session.commit()
+
+    assert [p["unit"] for p in client.get("/api/products").json()] == ["gram"]
