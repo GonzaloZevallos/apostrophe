@@ -22,13 +22,15 @@ Antes del encabezado, la vendedora leía el rango de fechas para saber en qué p
 
 Cómo se mide:
 - los tests unitarios de `salesSums` (`salesSums.test.ts`) y los del componente (`SalesSectionHeader.test.tsx`, por rol y nombre);
+- los tests unitarios de `salesView` y `usableRange` (`salesView.test.ts`), con una tabla de cada estado, el rango inutilizable con una consulta pendiente o fallida incluido;
+- los tests de `LoadingLista` (`Loading.test.tsx`): una barra de progreso con el nombre recibido y `aria-busy="true"`, el área de contenido marcada como ocupada y ningún dígito ni `$`;
 - los tests de pantalla de `Ventas.test.tsx`, por rol y nombre, nunca por una clase ni por un gancho `data-*`, que cubren:
   - encabezado = lista;
-  - una tabla de estados (cargando, cargado, vacío, sin conexión, error del servidor y rango de Dates inutilizable);
-  - la secuencia retenida Today → Dates → Week sin nada del período anterior;
+  - una tabla de estados (cargando, cargado, vacío, sin conexión, error del servidor y rango de Dates inutilizable, este último sin ningún pedido a `/sales`);
+  - la secuencia retenida Today → Dates → Week sin nada del período anterior, y la vuelta a Today con su relectura retenida mostrando los datos guardados de Today;
   - la etiqueta de cada pestaña;
 - el e2e de Sales, que lee el `heading` de nivel 2 "<período> · <N sales>" y el total dentro del grupo "Sales summary";
-- el **Mobile check**, con 0 infractores nuevos y 0 entradas que ahora pasan.
+- el **Mobile check**, con 0 infractores nuevos y 0 entradas que ahora pasan. Recorre la pestaña cargando (la fila `Ventas`, con la API retenida), cargada, en Dates (`VentasFechas`) y vacía (el estado `sales/empty`, con los infractores de `Ventas`).
 
 ## Comportamiento
 
@@ -47,21 +49,33 @@ Cómo se mide:
   - es una fila flex alineada por la línea de base, con el mismo alto mínimo en todos los estados. En una fila angosta se corta primero el nombre y después la cantidad; el total nunca se encoge ni se parte;
   - no hay indicador de pasos, y nunca muestra lo que se debe, lo recibido, **Profit** ni **Cash**;
   - **Assume nothing**: no nombra ningún producto, unidad ni canal, y todo su texto sale del **Copy module**.
+- **El estado de la lista** (`salesView(usable, consulta)` y `usableRange(range)`, en `web/src/screens/ventas/salesView.ts`, puros y sin React) se decide en un solo lugar, así que el encabezado y la lista nunca difieren. Devuelve, en este orden, el primero que corresponda:
+  - `unusable` cuando el rango no sirve (una fecha en blanco, o el inicio después del fin), diga lo que diga la consulta;
+  - `failed` cuando la consulta falló, con `offline` si el error es de red;
+  - `loading` mientras la consulta está pendiente o todavía no tiene datos;
+  - `empty` con una lista vacía;
+  - `loaded` con las Sales.
+- **El estado de carga con forma de lista** (`LoadingLista({ label })`, en `web/src/components/Loading.tsx`) es un segundo estado de área completa de la misma familia que `Loading` y `LoadingAnuncio`, no una variante de `Loading`:
+  - tres filas con forma de tarjeta, del alto de una `SaleCard` de una línea en el teléfono (el token `--tarjeta-venta-min`, que también fija el alto mínimo de `SaleCard`);
+  - una barra de progreso (`role="progressbar"`, `aria-busy="true"`) con el nombre que recibe, que coincide con `LOADING_MARKER`;
+  - marca como ocupada el área de contenido más cercana mientras se dibuja, igual que `Loading`;
+  - no muestra texto, dígitos ni símbolo de moneda. `Loading` y sus usos no cambian.
 - **En la pestaña Sales** (`Ventas.tsx`):
+  - **Dónde va**: inmediatamente después de la fila de las pestañas de período (`.ventas__cabecera`, fuera de ella), arriba del aviso de resultado y de los campos de Dates, y antes de la lista.
   - **El nombre del período** es la etiqueta (`label()`) de la pestaña elegida de `SALES_PERIODS`: Today, Week, Month o Dates, nunca las fechas. Las fechas de Today, Week y Month ya no están en pantalla; en Dates, el rango se sigue viendo en sus campos, que quedan como estaban.
-  - **Las cifras** son `isSuccess ? salesSums(data) : null`.
-  - **Cargando**: el encabezado con el nombre y el marcador de carga. La lista muestra el estado de carga compartido con forma de lista, con `aria-busy="true"` y el nombre accesible `sales:loading.label`, sin dígitos, sin símbolo de moneda y sin texto de vacío.
-  - **Cargado**: nombre, "· N sales" y total.
+  - **Las cifras** son `salesSums` de la lista cargada solo en los estados `loaded` y `empty`, y `null` en cualquier otro. Debajo del encabezado se dibuja solo según el estado de la lista, nunca leyendo un indicador de la consulta por separado.
+  - **Cargando**: el encabezado con el nombre y el marcador de carga. La lista muestra `LoadingLista` con el nombre accesible `sales:loading.label` ("Loading sales"), sin dígitos, sin símbolo de moneda y sin texto de vacío.
+  - **Cargado**: nombre, "· N sales" y total, y debajo las tarjetas (`SaleCard`).
   - **Vacío**: el encabezado completo ("0 sales" y un cero en el Money format) y una sola línea, el texto vacío `EMPTY_STATE_KEYS.salesList`, igual para todo caso vacío.
-  - **Falla**: solo el nombre, y después el Offline notice (SinConexion) o el error genérico (ErrorGenerico).
+  - **Falla**: solo el nombre, y después el Offline notice (SinConexion) o el error genérico (ErrorGenerico), sin ningún control para reintentar. Para recuperarse, la vendedora cambia de pestaña y vuelve. También cuando falla una relectura del mismo período que ya tenía tarjetas: el error reemplaza las tarjetas y las cifras.
   - **Rango de Dates inutilizable** (una fecha en blanco, o el inicio después del fin):
     - el encabezado muestra solo el nombre "Dates", sin cifras ni marcador;
     - debajo de los campos de Dates no se muestra nada: ni tarjetas (tampoco las del último rango válido), ni la línea de vacío, ni el estado de carga, ni el Offline notice o el error genérico;
     - los campos de Dates siguen como están, para que la vendedora corrija el rango;
-    - no es ni carga, ni falla, ni vacío: se decide antes de la consulta, que no se manda mientras el rango no sirve, y cuando el rango vuelve a servir rigen los estados de siempre.
+    - no es ni carga, ni falla, ni vacío: se decide antes de la consulta, que no se manda mientras el rango no sirve (`enabled` falso), y cuando el rango vuelve a servir rigen los estados de siempre.
   - **Actualización**:
     - el encabezado y las tarjetas salen siempre de la misma lista cargada, así que después de guardar, borrar o hacer Undo nunca difieren;
-    - una relectura del mismo período conserva lo que está en pantalla hasta que llega la lista nueva;
+    - una relectura del mismo período que termina bien conserva lo que está en pantalla hasta que llega la lista nueva;
     - cambiar de pestaña o de rango nunca muestra nada del anterior: la consulta nunca usa `placeholderData` ni `keepPreviousData`, y un comentario en el código lo dice.
 - **Localizadores** (D-69509906): el e2e lee el encabezado por rol y nombre, con el `heading` de nivel 2 "<período> · <N sales>" y el total dentro del grupo "Sales summary". Los pasos Ventas, VentasOscuro, VentasCompu y VentasCompuOscuro de `scripts/design/screens.json` tocan la pestaña Week con `press`. Las clases de la línea vieja dan 0 resultados en `web/`, `scripts/` y `docs/`, y `.ventas__cabecera` queda.
 
@@ -69,4 +83,5 @@ Cómo se mide:
 
 - Referencia: el encabezado de sección de `docs/product/design-system/pantallas/Pedidos.dc.html`, en claro y oscuro. No se dibujan la etiqueta `Vista`, el chevron, el selector de vista ni el indicador de pasos: las pestañas de período siguen siendo la forma de cambiar.
 - Diferencias aceptadas por el dueño (Drawing 1, aceptada en #1039; decisión del dueño sobre #500 del 2026-11-19, punto 1; regla del 2026-11-19 de texto de dibujo en inglés hasta #317): el total va en el lugar de la derecha, al 15px/600 del título, en lugar de los metadatos atenuados de 13px del dibujo, y la cantidad se lee como frase ("· 12 sales").
-- Los estados vacío, de carga, de falla y de rango de Dates inutilizable no tienen dibujo aprobado. La Design capture de `/sales`, en claro y oscuro, se los lleva al dueño en el PR de #1312 y nunca bloquea el merge. Lo que el dueño leería o haría distinto al verlos es un hallazgo nuevo y una tarea aparte (Drawing as guide).
+- En la computadora, `VentasCompu.dc.html` pone las fechas, la cantidad y un total grande junto al título "Ventas". El encabezado reemplaza esa línea del período, por decisión del dueño (#500, punto 1), y se dibuja chico debajo del título. Esta capacidad no pule la computadora (Phone first).
+- Los estados vacío, de carga, de falla y de rango de Dates inutilizable no tienen dibujo aprobado. La Design capture de `/sales`, en claro y oscuro, se los lleva al dueño en el PR de #1312 y nunca bloquea el merge. Lo que el dueño leería o haría distinto al verlos es un hallazgo nuevo y una tarea aparte (Drawing as guide). El dueño también juzga así que el encabezado quede arriba de los campos de Dates y que una relectura fallida reemplace las tarjetas que ya estaban en pantalla.
