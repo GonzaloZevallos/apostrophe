@@ -8,7 +8,7 @@ Bring the product docs in line with "Publish catalog" on Products, so that anyon
 ## Acceptance criteria
 
 - `docs/product/navigation.md` criterion 1 says Publish is reachable within 2 taps of any Tab root through Products → "Publish catalog". No 2-tap budget to the Catalog screen remains in it.
-- `docs/product/navigation.md` Primer uso describes "Publish catalog" as never disabled. When tapped with nothing to offer, it shows "Add a product with a price and its stock" and sends nothing.
+- `docs/product/navigation.md` Primer uso describes "Publish catalog" as never disabled. When tapped with nothing to offer, it shows "Add a product with a price and its stock" and sends nothing, only when `/first-run` answers `nothing_qualifies` while the first-run side rules apply.
 - `docs/product/navigation.md` §Settings (Integrations, computer) no longer says Publish lives only on the Catalog screen.
 - `docs/product/pinned-catalog.md` says Publish is also on Products, and that its not-ready line opens Settings → Integrations.
 - `docs/product/pinned-catalog.md` tells the two routes apart:
