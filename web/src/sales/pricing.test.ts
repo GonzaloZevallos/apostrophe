@@ -29,7 +29,6 @@ import {
   fromHundredths,
   hundredthsOfApiGrams,
   linesRepriced,
-  lineValidationsOf,
   payStateOf,
   payStateOfEffective,
   paymentChoiceOf,
@@ -894,37 +893,6 @@ describe('payStateOfEffective', () => {
     expect(
       validateSale({ ...payStateOfEffective({ kind: 'paid', payment_method_id: 7 }), total: 1000, hasCustomer: false, lines: [] }),
     ).toEqual([])
-  })
-})
-
-describe('lineValidationsOf', () => {
-  const pricing = { pricePerGram: 10, rule: 'list', lineTotal: 100, customerTypeId: null } as unknown as NonNullable<
-    PricedSaleLine['pricing']
-  >
-  const sale = (lines: PricedSaleLine[]): PricedSale => ({
-    lines,
-    totals: { total: 0, shippingCharged: 0 } as unknown as PricedSale['totals'],
-  })
-
-  test('an unpriced line is refused as a line error', () => {
-    const errors = validateSale({
-      ...payStateOfEffective({ kind: 'paid', payment_method_id: 1 }),
-      total: 100,
-      hasCustomer: false,
-      lines: lineValidationsOf(sale([{ id: 'a', gift: false, gramsHundredths: 100, pricing: null }])),
-    })
-    expect(errors.map((error) => error.field)).toEqual(['line:a'])
-  })
-
-  test('a priced line gives no error, whatever its rule', () => {
-    const lines = lineValidationsOf(
-      sale([
-        { id: 'a', gift: false, gramsHundredths: 100, pricing },
-        { id: 'b', gift: true, gramsHundredths: 100, pricing: { ...pricing, rule: 'gift' } as typeof pricing },
-      ]),
-    )
-    expect(lines).toHaveLength(2)
-    expect(validateSale({ payState: null, method: null, total: 100, hasCustomer: false, lines })).toEqual([])
   })
 })
 

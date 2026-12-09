@@ -70,7 +70,8 @@ export const SALE_BILL_TEXT = {
   unit: 'g',
 }
 
-/** Why the date and the shipping cannot be changed on the Collect Sheet (its price is fixed at the tap). */
+/** No screen shows this any more (the Collect Sheet's date and shipping are editable). It stays exported only
+ * because `en.baseline.json` keeps an entry for it and the baseline script never deletes one. */
 const DATE_SHIPPING_LOCKED = 'The price is set when you tap Collect, so the date and shipping stay.'
 /** The Collect Sheet's Received field: a help line, never a refusal. */
 const RECEIVED_HELP = "Type what they hand over to see the change. It isn't saved."
@@ -168,7 +169,6 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: NEW_SALE_TEXT.productSearchPlaceholder },
   { kind: 'help', text: NEW_SALE_TEXT.addProductToCollect },
   { kind: 'help', text: RECEIVED_HELP },
-  { kind: 'help', text: DATE_SHIPPING_LOCKED },
   { kind: 'notice', text: repriceNoteText(SAMPLES.date) },
   { kind: 'notice', text: noPriceOnDateText(SAMPLES.name, SAMPLES.date) },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.hint },
