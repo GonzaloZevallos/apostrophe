@@ -10,6 +10,9 @@ import type { KeyedCopy } from './limits.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 
+/** Both exports are keys and getters over keys, never texts of this file: the baseline walk leaves them out. */
+export const MOVED_TO_KEYS = ['UNIT_KEYS', 'UNIT_TEXT'] as const
+
 /** The closed set of unit keys, the same as the backend's `Unit`; the `UNITS` Fixed set and the `Unit` type derive from it. */
 export const UNIT_KEYS = ['unit', 'gram', 'kilogram', 'liter', 'milliliter', 'meter', 'centimeter'] as const
 
