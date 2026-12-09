@@ -24,7 +24,7 @@
   width: 100%;
   min-width: 0;
   min-height: var(--alto-tocable);
-  font-size: 16px;
+  font-size: var(--tamano-fila);
 }
 
 @media (min-width: 900px) {
