@@ -682,7 +682,7 @@ El aviso de atención que muestra la app cuando una solicitud falla porque se ca
 _Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
-El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; todavía ningún router lo usa ni ninguna pantalla lo muestra (partes posteriores de GH-1057). En la app: todavía no tiene palabra propia.
+El User que registró un Payment, guardado como sus iniciales copiadas al registrarlo (la marca de quien registró, docs/product/initials.md) junto con una referencia al User que se anula cuando el User se va, mientras que las iniciales quedan. En el código es el valor `Recorder` (`app_user_id`, `initials`) que da `CurrentRecorder` a partir de la Session; desde la parte 2 de GH-1057 lo guarda cada Payment nuevo, posterior u On-the-spot, y nunca cambia después. Los Payments anteriores y los del Spreadsheet import no tienen ninguno, y todavía ninguna pantalla ni respuesta lo muestra (parte 3 de GH-1057); en la app todavía no tiene palabra propia.
 _Avoid_: author, creator, cashier, collector, owner, recorded by user
 
 **Products search**:

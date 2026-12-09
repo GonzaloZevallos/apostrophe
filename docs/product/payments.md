@@ -30,7 +30,9 @@ Es el mismo job de "manejar mi negocio desde el celular" que el de cualquier otr
 
 **Cuando** un cliente me deja un Deposit en un Order y después abro su cuenta, **quiero** ver esa Sale con su total completo seguida de una fila de Deposit con la misma fecha, con el saldo corrido bajando en lo que dejó, **para** saber exactamente cuánto me sigue debiendo de ella y cuándo me pagó una parte. (GH-1094, que refina el job de arriba; no es un job nuevo. Acá lo sirven la fila `DepositRow` de `account_of()`, el valor `deposit` de `how_paid` y el esquema `DepositAccountRowOut` de `GET /api/customers/{id}/account`. Todavía nada registra un Deposit y ninguna pantalla lee la fila, así que hoy lo usan solo las partes posteriores de GH-1083 que registran y muestran un Deposit; la parte que registra un Deposit no puede salir antes que esta.)
 
-**Cuando** somos más de uno trabajando en el Business y aparece un Payment en la cuenta de un Customer, **quiero** saber cuál de nosotros lo registró, **para** saber quién recibió la plata y preguntarle a esa persona. (GH-1057; la parte 1 de GH-1106 pone la base: dos lugares en el Payment para guardar quién lo registró, que todavía nada escribe ni muestra. Solo les sirve a los Businesses con varios Users; uno con un solo User no pierde nada. Antes, un Payment guardaba solo su fecha, su monto y su medio, sin Note, así que la app no tenía dónde guardar quién lo registró.)
+**Cuando** somos más de uno trabajando en el Business y aparece un Payment en la cuenta de un Customer, **quiero** saber cuál de nosotros lo registró, **para** saber quién recibió la plata y preguntarle a esa persona. (GH-1057; la parte 1 de GH-1106 pone la base: dos lugares en el Payment para guardar quién lo registró. Solo les sirve a los Businesses con varios Users; uno con un solo User no pierde nada. Antes, un Payment guardaba solo su fecha, su monto y su medio, sin Note, así que la app no tenía dónde guardar quién lo registró.)
+
+**Cuando** alguien de mi Business cobra un Payment, sea un Payment posterior con Record payment o uno pagado en el momento con su Sale, **quiero** que la app recuerde quién lo registró en ese momento, **para** poder saber después cuál de nosotros cobró cada Payment, y que la respuesta siga siendo correcta aunque esa persona se vaya del Business. (Parte 2 de GH-1057, que refina el job de arriba: acá lo sirve que cada Payment nuevo guarda al User de la Session como quien lo registró, con sus iniciales y su `recorded_at`; ninguna pantalla ni respuesta lo muestra todavía, lo hace la parte 3. Cada Payment registrado sin quién lo registró se pierde para siempre: no se puede reconstruir después.)
 
 # Pagos
 
@@ -84,15 +86,21 @@ Criterios de éxito:
 28. **Las Sales de $0 se leen bien** (parte 1 de GH-1083), tanto pagadas en el momento como debiendo.
 29. **Un lugar para quién registró un Payment, sin tocar nada de lo que hay** (parte 1 de GH-1106, base de GH-1057):
     - Después de la actualización cada Payment existente queda exactamente como estaba: mismas filas, fechas, montos, Payment methods, Sales y Customers, ningún Payment perdido ni con una referencia rota.
-    - Un Payment puede guardar después quién lo registró de dos formas: unas iniciales que quedan tal como se guardaron y un vínculo al User mientras ese User exista. Quitar al User borra el vínculo, conserva las iniciales y nunca elimina ni bloquea el Payment.
-    - Nada cambia en pantalla para ningún User. Lo único observable son dos claves nulas por Payment en el **Business export** de un Business existente, y los conteos exportados y borrados de una **Business removal** siguen siendo iguales.
+    - Un Payment puede guardar quién lo registró de dos formas: unas iniciales que quedan tal como se guardaron y un vínculo al User mientras ese User exista. Quitar al User borra el vínculo, conserva las iniciales y nunca elimina ni bloquea el Payment.
+    - Nada cambia en pantalla para ningún User. Lo único observable son dos claves por Payment en el **Business export** de un Business existente, nulas para los Payments sin quién registró, y los conteos exportados y borrados de una **Business removal** siguen siendo iguales.
 30. **El esquema anuncia el Deposit antes de que un dato lo produzca** (GH-1094): el esquema de `GET /api/customers/{id}/account` declara la fila `DepositAccountRowOut` y el valor `deposit` de `how_paid`, y el PR declara el quiebre con una línea `Breaking-API:` al comienzo de una línea de su cuerpo, como pide ADR-0066, junto con los hechos que muestran que todavía ningún dato los produce ni ningún tipo del front los lee.
+31. **Cada Payment nuevo guarda quién lo registró** (parte 2 de GH-1057):
+    - Todo Payment nuevo, un Payment posterior de Record payment o un On-the-spot payment guardado con su Sale, guarda al User de la Session como quien lo registró (el User y sus iniciales) junto con su `recorded_at`; el de un On-the-spot payment es el `recorded_at` de su propia Sale.
+    - Quien registró un Payment nunca cambia después: nada que actualice un Payment toca quién lo registró ni `recorded_at`, tampoco que otro User del mismo Business le asigne un Customer a una Sale sin Customer.
+    - Nada de lo que el vendedor ve o recibe cambia: ninguna pantalla y ninguna respuesta. El **Spreadsheet import** deja quién registró vacío (null): nunca inventa uno ni pone al **Operator**.
+    - Registrar nunca falla por el email del User: todo email que la app acepta da un registrador, y las iniciales guardadas tienen como máximo 32 caracteres.
+    - Quién registró sale solo de la Session del propio User en su propio Business; nada de los Users de un Business termina en los registros de otro.
 
 ## Comportamiento
 
 ### Payment
 
-- **Campos**: un Customer del mismo Business, una fecha, un monto en pesos enteros mayor que $0 y un Payment method ofrecido del mismo Business (`payment_method_id`, payment-methods.md). No hay **Note**. Desde la parte 1 de GH-1106 tiene además dos campos opcionales de quién lo registró, que todavía nada escribe (ver "Quién registró un Payment", abajo).
+- **Campos**: un Customer del mismo Business, una fecha, un monto en pesos enteros mayor que $0 y un Payment method ofrecido del mismo Business (`payment_method_id`, payment-methods.md). No hay **Note**. Desde la parte 1 de GH-1106 tiene además dos campos de quién lo registró, que desde la parte 2 de GH-1057 escribe cada Payment nuevo (ver "Quién registró un Payment", abajo).
 - **Medio**: un Payment apunta a su medio por id, nunca por su texto, así que muestra siempre el nombre actual del medio, archivado o no. La columna vieja `payment.method` queda congelada con su valor y ya no se lee ni se escribe (ADR-20261111-payment-methods-by-id). Un medio archivado, eliminado, inexistente o de otro Business se rechaza para un Payment nuevo con el mismo 404 `payment_method.unavailable`.
 - **Fecha**: por defecto es hoy, el día del Business en hora argentina. Se permiten días anteriores; una fecha futura se rechaza.
 - **Customer**: obligatorio. El Customer de otro Business no existe (404).
@@ -100,23 +108,29 @@ Criterios de éxito:
   - El Balance actual cuenta todas las Sales del Customer, sea cual sea la fecha del Payment.
   - A un Customer cuyo Balance es $0 o un Credit no se le puede cargar un Payment.
   - El chequeo de `insert_later` es una segunda suma deliberada, separada del Settlement: con una Sale con Deposit acepta exactamente lo que queda (el total menos el Deposit) y rechaza una unidad mínima más, en las dos Money scales (ADR [20261125-an-on-the-spot-payment-may-be-partial-only-as-an-orders-deposit-and-settlement-starts-its-sale-at-total-minus-it](../adr/20261125-an-on-the-spot-payment-may-be-partial-only-as-an-orders-deposit-and-settlement-starts-its-sale-at-total-minus-it.md)).
-- **Sin edición**: un Payment no se puede editar, su medio incluido. Uno equivocado se elimina y se vuelve a registrar; el que se vuelve a registrar es un Payment nuevo, con su propio `recorded_at`.
+- **Sin edición**: un Payment no se puede editar, su medio incluido. Uno equivocado se elimina y se vuelve a registrar; el que se vuelve a registrar es un Payment nuevo, con su propio `recorded_at` y con el User que lo registra.
 - **Eliminación**: una eliminación definitiva, con confirmación previa. Solo se puede eliminar así un Payment posterior.
 
-### Quién registró un Payment (parte 1 de GH-1106, base de GH-1057)
+### Quién registró un Payment (parte 1 de GH-1106 y parte 2 de GH-1057)
 
-La base para que un Payment guarde quién lo registró. Esta parte solo agrega los dos lugares; cómo se captura y cómo se muestra lo deciden partes posteriores de GH-1057, juzgadas contra el job de arriba. No es un rol ni un permiso (BRIEF, fuera de alcance): es el registro de un hecho, no control de acceso.
+La parte 1 de GH-1106 agregó los dos lugares; la parte 2 de GH-1057 los escribe en cada Payment nuevo; cómo se muestra lo decide la parte 3 de GH-1057, juzgada contra el job de arriba. No es un rol ni un permiso (BRIEF, fuera de alcance): es el registro de un hecho, no control de acceso. La regla de las iniciales y el `Recorder` están en initials.md.
 
-- **Dos campos opcionales** en `payment`:
+- **Dos campos** en `payment`:
   - `recorded_by_initials`: unas iniciales de hasta 32 caracteres, que quedan exactamente como se guardaron, aunque el User después cambie o se quite.
   - `recorded_by_app_user_id`: un vínculo al User que lo registró, mientras ese User exista. Al quitar al User el vínculo pasa a vacío (ON DELETE SET NULL), las iniciales se conservan y el Payment nunca se elimina ni se bloquea.
-- **Sin quién registró**: los Payments registrados antes de este cambio quedan con los dos campos vacíos para siempre, sin completarlos a partir de nada. Ningún registro dice quién los hizo y suponerlo metería un hecho falso en la cuenta de un Customer. "Sin quién registró" es un estado normal que las partes posteriores manejan sin tratarlo como error ni como faltante.
-- **El mismo Business**: el User vinculado tiene que ser del mismo Business que el Payment, porque los Businesses nunca se mezclan. En esta parte el esquema no lo controla (el vínculo es una referencia simple al User, sin clave compuesta) y nada lo escribe; cada parte posterior que lo escriba controla esa regla al escribir, igual que el medio se controla dentro del `INSERT … SELECT` que guarda el Payment.
+- **Se escriben al registrar** (parte 2 de GH-1057): el router de payments y el router de sales toman `CurrentRecorder`, que arma el `Recorder` del User de la Session. Ningún router calcula iniciales y ningún pedido lleva quién registró ni un id de User.
+  - Un Payment posterior: `record_payment` recibe el `Recorder`, el puerto `Payments.insert_later` lo pasa y `sql_payments.insert_later` escribe las dos columnas junto con `recorded_at` en la misma sentencia que escribe el Payment.
+  - Un On-the-spot payment: `record_sale` recibe el `Recorder`, el puerto `Sales.add` lo pasa y el `INSERT … SELECT` de `sql_sales._insert_payment` suma `recorded_by_app_user_id` y `recorded_by_initials`, con el `recorded_at` de su Sale.
+- **Las iniciales salen solo de la regla única** de `app/accounts/domain/recorder.py` (initials.md): esta parte no agrega ningún fallback, marcador ni caso especial propio, y el `?` que esa regla da para una parte local hecha solo de U+FEFF sigue igual. Se copian una sola vez al registrar y nunca se vuelven a calcular, ni cuando el User cambia su email ni cuando se va.
+- **Nunca cambia**: ninguna UPDATE sobre `payment` toca `recorded_by_app_user_id`, `recorded_by_initials` ni `recorded_at`. Asignarle un Customer a una Sale sin Customer no es registrar un Payment, así que su On-the-spot payment conserva quién lo registró y su `recorded_at`, aunque lo asigne otro User.
+- **Eliminar y volver a registrar** una Sale con su On-the-spot payment, o un Payment posterior, es un registro nuevo: el Payment nuevo lleva al User que lo registra.
+- **Sin quién registró**: los Payments registrados antes de la parte 2 de GH-1057 y los que carga el **Spreadsheet import** quedan con los dos campos vacíos para siempre, sin completarlos a partir de nada, ni siquiera con el único User de un Business con un solo User ni con el Operator. Ningún registro dice quién los hizo y suponerlo metería un hecho falso en la cuenta de un Customer. "Sin quién registró" es un estado normal que las partes posteriores manejan sin tratarlo como error ni como faltante.
+- **El mismo Business**: el User vinculado tiene que ser del mismo Business que el Payment, porque los Businesses nunca se mezclan. El esquema no lo controla (el vínculo es una referencia simple al User, sin clave compuesta); la garantía es el camino de escritura: quién registró sale siempre de la Session por `CurrentRecorder`, nunca de un dato del pedido.
 - **El momento del registro** sigue siendo el `recorded_at` existente, fijado una sola vez; no se agrega un segundo.
-- **Nada cambia en pantalla ni en la API**: ninguna respuesta de la API ni ninguna pantalla lleva estos campos en esta parte.
+- **Nada cambia en pantalla ni en la API**: ninguna respuesta de la API ni ninguna pantalla lleva estos campos todavía; los muestra la parte 3 de GH-1057.
 - **Volver atrás la actualización** se rechaza mientras algún Payment tenga cualquiera de los dos campos cargado, para no perder en silencio un hecho registrado; sin ninguno cargado, se hace.
 - **Business export**: cada Payment suma dos claves. `recorded_by_initials` va tal como está guardada; `recorded_by_app_user_id` va como `{id, name}` con el email del User como nombre, la misma forma en que el export ya escribe sus referencias. Un Payment sin quién registró escribe las dos como null. Es el único cambio observable: el Business export es un archivo que solo maneja el Operator, escrito como primer paso de la Business removal.
-- **Business removal**: borra los Payments antes que los Users, así que el vínculo nuevo nunca la frena, y sus conteos exportados siguen siendo iguales a los borrados. El export sigue sin columnas secretas ni de tipo inesperado.
+- **Business removal**: borra los Payments antes que los Users, así que el vínculo nunca la frena, y sus conteos exportados siguen siendo iguales a los borrados. El export sigue sin columnas secretas ni de tipo inesperado.
 
 ### Settlement
 
@@ -145,7 +159,7 @@ La base para que un Payment guarde quién lo registró. Esta parte solo agrega l
 - **Dónde se ve**: qué Sales salda un Payment se muestra solo en Record payment y su vista previa ("On account of the sale of dd/mm"), donde el vendedor decide qué cubre la plata. La cuenta del Customer no lo muestra (ver "La cuenta", más abajo).
 - **Eliminar una Sale**: los Payments posteriores que la habían saldado se aplican a la siguiente deuda más vieja del Customer, o pasan a ser un Credit.
 - **Eliminar un Payment**: lo que saldaba vuelve a deberse.
-- **Lo que nunca se mueve**: los precios, las reglas y los totales de línea guardados de una Sale (ADR-0003, ADR-0007), y la fecha, el monto y el medio de un Payment. Solo puede cambiar qué Sale salda un Payment, y el nombre con que se muestra su medio si la vendedora lo renombra.
+- **Lo que nunca se mueve**: los precios, las reglas y los totales de línea guardados de una Sale (ADR-0003, ADR-0007), y la fecha, el monto, el medio y quién registró un Payment. Solo puede cambiar qué Sale salda un Payment, y el nombre con que se muestra su medio si la vendedora lo renombra.
 
 ### Credit
 
@@ -276,7 +290,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
   - Después, el toast "Payment deleted", sin datos, y la cuenta y el Balance se refrescan desde la API.
   - Un Payment que ya no existe sigue la regla "That is gone." de accounts.md.
 - `age_days`, `still_owing`, `sales_by_month` y `average_sale` (parte 3 de GH-498) todavía no se muestran: los mostrarán partes posteriores de GH-498, con su propio chequeo contra el dibujo.
-- Quién registró un Payment (parte 1 de GH-1106) todavía no se muestra: lo mostrará una parte posterior de GH-1057, con su propio chequeo contra el dibujo.
+- Quién registró un Payment (guardado desde la parte 2 de GH-1057) todavía no se muestra: lo mostrará la parte 3 de GH-1057, con su propio chequeo contra el dibujo.
 
 ### En pantalla: Record payment (`Payment`)
 
@@ -308,7 +322,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
   - **La lista no carga** (decisión 21 del humano): sin conexión se muestra el aviso "Sin conexión"; con un error del servidor la lista dice "Could not load the payment methods. Tap to try again." y tocar el campo de nuevo vuelve a leerla. Nada de lo escrito se pierde.
   - Record payment abre siempre con el medio vacío. Nada se recuerda entre Payments, ni para el mismo Customer ni entre Customers.
   - Elegir un medio cuenta como algo elegido: después, "Close" o volver piden confirmación igual que con un monto o una fecha que escribió el vendedor. Un valor que la pantalla completa sola al abrir (la fecha de hoy) no cuenta.
-  - Lo que se guarda es el Payment con su `payment_method_id`.
+  - Lo que se guarda es el Payment con su `payment_method_id`, y quién lo registró sale de la Session, nunca del formulario.
   - **Un medio que dejó de ofrecerse** antes de guardar (una socia lo archivó o lo eliminó): la API responde 404 `payment_method.unavailable`, el guardado se rechaza, el campo lo muestra con la marca "no longer available" y "That payment method is no longer available. Choose another one.", la lista se vuelve a leer y todo lo escrito se conserva.
   - **En el celular**: tocar el campo abre la lista en una Sheet, su propia entrada del historial en el nivel de arriba de Record payment. Hay un `SheetStackProvider` en la raíz de `CobroRoute`. Volver o "Close" con la lista abierta cierran solo la lista, nunca Record payment, desde cualquiera de sus tres accesos, y nunca abren la confirmación de cambios sin guardar.
   - **En la computadora**: el desplegable del Selector con teclado. El primer Escape cierra solo el desplegable y no cierra el modal. El segundo sale si el formulario está sin tocar, o pide confirmación si tiene algo escrito o elegido.
@@ -335,16 +349,17 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 - Los campos nuevos de la cuenta (parte 3 de GH-498) no cambian WalkState ni `screens.json`: ninguna pantalla los muestra todavía.
 - La lectura del Deposit (parte 1 de GH-1083) no cambia WalkState ni `screens.json`: no toca `web/**`.
 - La fila de Deposit de la cuenta (GH-1094) no cambia WalkState ni `screens.json`: no toca `web/**` y ninguna pantalla la muestra.
-- Los campos de quién registró un Payment (parte 1 de GH-1106) no cambian WalkState ni `screens.json`: ninguna pantalla los muestra todavía.
+- Los campos de quién registró un Payment (parte 1 de GH-1106) y su escritura al registrar (parte 2 de GH-1057) no cambian WalkState ni `screens.json`: ninguna pantalla los muestra todavía.
 
 ### Restricciones
 
 - `payment` es la tabla de ADR-0007 y lleva `business_id`. El Business sale de la **Session**.
 - `payment.payment_method_id` apunta a `payment_method` con una FK compuesta `(business_id, payment_method_id)` ON DELETE RESTRICT; `payment.method` queda congelada, ahora admite nulo y las filas nuevas la dejan vacía (ADR-20261111-payment-methods-by-id). Solo el adaptador de tablas y las migraciones la nombran, y un test de arquitectura lo controla. La migración solo agregó y llenó la columna nueva, y el comparador M3 lo prueba.
-- `payment.recorded_by_initials` (`String(32)`, nulo) y `payment.recorded_by_app_user_id` (FK simple a `app_user.id` ON DELETE SET NULL, con índice, nulo) se agregan en la migración `0036_payment_recorder` (parte 1 de GH-1106), que reconstruye `payment` como `0033_payment_payment_method_id`: cada nombre por `op.f`, sin argumentos `name=` (CODING_STANDARDS sección 11), las columnas existentes en su orden y las dos nuevas al final, copia por INSERT SELECT con `RebuildLostRows` si los conteos difieren, `PRAGMA foreign_key_check` con `RebuildLeftBrokenReferences` (cuyo mensaje nombra solo la revisión), las FKs apagadas durante el cambio y restauradas en `finally`, y los índices `ix_payment_sale_id`, `ix_payment_payment_method_id_business_id` y el nuevo `ix_payment_recorded_by_app_user_id`. Ninguna tabla apunta a `payment`, por eso borrar y renombrar es seguro. El downgrade se rechaza mientras alguna fila tenga cargada cualquiera de las dos columnas. Hay una sola cabeza de Alembic, y las partes posteriores de GH-1057 toman su `down_revision` de esta revisión.
-- El vínculo de quién registró no lleva clave compuesta, así que el esquema no controla que el User sea del mismo Business: cada parte posterior que lo escriba lo controla al escribir. El `delete_order` de la Business removal pone `payment` antes que `app_user`.
+- `payment.recorded_by_initials` (`String(32)`, nulo) y `payment.recorded_by_app_user_id` (FK simple a `app_user.id` ON DELETE SET NULL, con índice, nulo) se agregan en la migración `0036_payment_recorder` (parte 1 de GH-1106), que reconstruye `payment` como `0033_payment_payment_method_id`: cada nombre por `op.f`, sin argumentos `name=` (CODING_STANDARDS sección 11), las columnas existentes en su orden y las dos nuevas al final, copia por INSERT SELECT con `RebuildLostRows` si los conteos difieren, `PRAGMA foreign_key_check` con `RebuildLeftBrokenReferences` (cuyo mensaje nombra solo la revisión), las FKs apagadas durante el cambio y restauradas en `finally`, y los índices `ix_payment_sale_id`, `ix_payment_payment_method_id_business_id` y el nuevo `ix_payment_recorded_by_app_user_id`. Ninguna tabla apunta a `payment`, por eso borrar y renombrar es seguro. El downgrade se rechaza mientras alguna fila tenga cargada cualquiera de las dos columnas. Hay una sola cabeza de Alembic, y las partes posteriores de GH-1057 toman su `down_revision` de esta revisión; la parte 2 de GH-1057 no agrega migración.
+- El vínculo de quién registró no lleva clave compuesta, así que el esquema no controla que el User sea del mismo Business: lo controla el camino de escritura, que toma siempre el `Recorder` de `CurrentRecorder` (la Session) y nunca un id de User del pedido. El `delete_order` de la Business removal pone `payment` antes que `app_user`.
+- Las dos sentencias que insertan un Payment nuevo (`sql_payments.insert_later` y `sql_sales._insert_payment`) escriben `recorded_by_app_user_id`, `recorded_by_initials` y `recorded_at`; ninguna UPDATE sobre `payment` toca ninguna de las tres. El Spreadsheet import no escribe ninguna de las dos columnas de quién registró. Las filas de la cuenta y `ledger_key` de `app/payments/domain/account.py` no cambian.
 - El medio de un Payment nuevo se controla dentro del mismo `INSERT … SELECT` que lo escribe: si no es un medio ofrecido del Business, no se escribe nada y se responde 404 `payment_method.unavailable`.
-- La API de Payments lleva `payment_method_id` en lugar de `method`; es un quiebre declarado con una línea `Breaking-API:` en el PR (ADR-0066). Agregar `still_owing` y `with_lines` (#899) solo suma un campo y un parámetro opcional, así que no es un quiebre. Agregar `age_days`, `still_owing`, `sales_by_month` y `average_sale` a la cuenta (parte 3 de GH-498) solo suma campos, así que tampoco lo es; el snapshot de OpenAPI se regenera.
+- La API de Payments lleva `payment_method_id` en lugar de `method`; es un quiebre declarado con una línea `Breaking-API:` en el PR (ADR-0066). Agregar `still_owing` y `with_lines` (#899) solo suma un campo y un parámetro opcional, así que no es un quiebre. Agregar `age_days`, `still_owing`, `sales_by_month` y `average_sale` a la cuenta (parte 3 de GH-498) solo suma campos, así que tampoco lo es; el snapshot de OpenAPI se regenera. Guardar quién registró (parte 2 de GH-1057) no cambia ninguna respuesta ni el snapshot de OpenAPI.
 - La cuenta como libro corrido (parte 1 de GH-829) es un quiebre declarado: "Breaking-API: GET /api/customers/{id}/account drops applied_to from payment rows and the credit row kind" (ADR-0066). Su único consumidor, la ficha del Customer, cambia en la misma parte, y el snapshot de OpenAPI se regenera.
 - La fila de Deposit (GH-1094) es un quiebre declarado: el valor `deposit` de `SaleRefOut.how_paid` y la fila `DepositAccountRowOut` (parte 1 de GH-1083) se suman al contrato sin que ningún dato los produzca ni ningún tipo del front los lea todavía, y el PR lo dice. El chequeo oasdiff del job de docs siempre reporta ERR por sumar un miembro a la unión de filas (`response-property-any-of-added`) y un valor al enum (`response-property-enum-value-added`), así que el cuerpo del PR lleva una línea que empieza con `Breaking-API:` al comienzo de una línea (sin viñeta, negrita ni comillas invertidas), junto con los hechos de alcance: `Sale._payment` escribe solo `amount=total`, ningún caso de uso vuelve a calcular el precio de una Sale y `sql_payments.py` escribe los Payments posteriores con `sale_id` nulo (ADR-0066). Editar solo el cuerpo no vuelve a correr CI: si la línea se agrega después de una corrida, hace falta un commit nuevo o volver a correr el job de docs. El ERR nunca se evita cambiando el esquema (por ejemplo con `x-extensible-enum`). El snapshot de OpenAPI se regenera con la misma llamada `create_app(...).openapi()` de `tests/test_static_spa.py` (`json.dumps(indent=2, sort_keys=True)` más un salto de línea final).
 - Los saldos corridos y `is_partial` salen solo de `account_of()`; ningún adaptador, router, esquema ni código del navegador los calcula, y nada los guarda. `applied_to` se quitó solo de las filas de la cuenta; las respuestas de registrar y de vista previa de Record payment lo conservan.
@@ -469,6 +484,13 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 - **Quitar al User (criterio 29)**: con las FKs activas, un Payment con las dos columnas cargadas y un User del mismo Business: al borrar ese `app_user` el id queda en NULL, las iniciales se conservan y el Payment sigue ahí.
 - **Volver atrás (criterio 29)**: el downgrade se rechaza con alguna de las columnas cargada y se hace con ninguna cargada.
 - **Export y removal (criterio 29)**: `tests/business_removal/test_migrated_schema.py` muestra que `delete_order` pone `payment` antes que `app_user`; que un Payment con las columnas cargadas exporta `recorded_by_app_user_id` como `{id, name: <email del User>}` y las iniciales tal como están, y uno sin ninguna exporta las dos como `None`; que los conteos exportados de una removal son iguales a los borrados; y que `secret_columns` y `other_type_columns` siguen vacíos. `test_naming` y `test_business_ownership` siguen en verde.
+- **Quién registró se guarda al registrar (criterio 31)**: tests por la API HTTP, leyendo lo guardado con el engine:
+  - después de Record payment, las dos columnas tienen al User de la Session; Payments nuevos sin iniciales o sin User: 0;
+  - después del POST de una Sale pagada en el momento, su Payment tiene al User y el `recorded_at` de la Sale;
+  - un User que se suma con la Invitation de unirse, con un email cuya parte local es una letra y 40 marcas combinantes, registra un Payment posterior y una Sale pagada en el momento: los dos responden 2xx y las iniciales guardadas tienen como máximo 32 caracteres; registros que fallan por el email: 0;
+  - un Spreadsheet import deja las dos columnas en null; Payments importados o anteriores con un registrador inventado: 0;
+  - un segundo User del mismo Business le asigna un Customer a una Sale sin Customer, y las dos columnas y el `recorded_at` de su On-the-spot payment quedan idénticos; Payments cuyo registrador o `recorded_at` cambia por una UPDATE: 0.
+- **Nada visible cambia (criterio 31)**: el snapshot de OpenAPI y todas las respuestas existentes de Payments, Sales y la cuenta quedan iguales; respuestas o pantallas que cambian: 0. Payments guardados con un User de otro Business: 0.
 
 ## Fuera de alcance
 
@@ -498,7 +520,8 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 - Registrar un Deposit o un Order, y cómo se ven la fila y el chip de un Deposit en pantalla: partes posteriores de GH-1063 y GH-1083, contra sus dibujos.
 - Un tipo del front (`web/**`, `contract.json`, `payments.ts`) que lea la fila de Deposit o el valor `deposit`: partes posteriores de GH-1083.
 - Que `last_paid_method` saltee los Deposits en el código (`method_usage.py`): queda registrado en el ADR para una parte posterior.
-- Capturar quién registró un Payment al registrarlo, mostrarlo en pantalla o en una respuesta de la API: partes posteriores de GH-1057.
-- Completar quién registró los Payments anteriores a la parte 1 de GH-1106, o suponerlo.
+- Mostrar quién registró un Payment en pantalla o en una respuesta de la API: la parte 3 de GH-1057.
+- Completar quién registró los Payments anteriores a la parte 2 de GH-1057 o los del Spreadsheet import, o suponerlo.
+- Un fallback, un marcador o un caso especial propio para las iniciales de quien registró, aparte de la regla única de initials.md.
 - Un campo de texto libre en un Payment para cubrir quién lo registró.
 - Roles o permisos dentro de un Business: saber quién registró un Payment no es control de acceso (BRIEF).
