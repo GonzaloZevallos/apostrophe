@@ -67,7 +67,7 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 - Se guarda en la columna `variety.unit`. La migración dejó todos los Products existentes, los archivados incluidos, en `gram`, sin perder ni mover ninguna Sale line, Price entry, Stock entry, línea de Stock withdrawal, Customer-type price, Low-stock threshold ni Catalog attribute. Los nombres de las restricciones y de los índices de `variety` no cambiaron.
 - Si sacar el valor por defecto de la columna rompía una foreign key, la columna puede conservarlo como último recurso, y el PR lo dice.
 - Cada forma en que nace un Product le pasa `gram` de forma explícita: New product, el Onboarding, el Spreadsheet import y las factories de test. Es un paso transitorio que mantiene el comportamiento de hoy, no un valor por defecto permanente: una parte posterior de GH-390 hace que la Unit sea elección del vendedor.
-- `GET /api/products` y `GET /api/products/{id}` devuelven `unit`, y OpenAPI lista las siete claves. Ninguna otra lectura la lleva todavía: las Sale lines, las Stock entries, los Stock withdrawals, el Catalog, el Pinned catalog y la lista de Archived no cambian.
+- `GET /api/products` y `GET /api/products/{id}` devuelven `unit`, y OpenAPI lista las siete claves. Ninguna otra lectura la lleva todavía: las Sale lines, las Stock entries, los Stock withdrawals, el Catalog, el Pinned catalog y la lista de Archived no cambian. El tipo de Product del front todavía no la lee.
 - La creación no acepta `unit`. Si un cliente lo manda, la ruta lo trata como a cualquier otro campo que no conoce, y el Product nuevo queda en `gram`.
 - Todavía no hay una ruta que fije una Unit distinta de `gram` ni un bloqueo de la Unit. Los tests de las partes 4 y 5 crean Products en `unit` y en `kilogram` con un helper que existe solo en los tests, que usa el alta propia del adaptador de products para un solo Business y pasa la Unit de forma explícita. La parte posterior de GH-390 que agrega la ruta de la Unit y su bloqueo reemplaza ese helper por la ruta, lo borra y prueba el bloqueo.
 
@@ -89,7 +89,7 @@ Desde la parte 4 de GH-390, toda cantidad que entra para un Product se chequea c
 - **Sin cambios**: un Product en `gram` admite hasta dos decimales como antes, y nada de lo ya registrado se vuelve a chequear ni cambia. Un valor que no es un número responde igual que antes.
 - **Pantalla**: no cambia nada que se vea mientras todo Product esté en `gram`. El rechazo se ve como el front ya muestra `quantity.too_many_decimals` ("Check the details and try again."); no se agrega ninguna clave de copy. La redacción por Unit llega con la parte que muestra la Unit en pantalla.
   - En el formulario de retiro ("Take from stock") el rechazo es un solo mensaje del formulario, sin marcar ninguna línea, y el formulario queda abierto con todo lo tipeado, igual que en una Sale o una Stock entry. El texto "Grams allow up to two decimals" ya no aparece nunca.
-  - El campo de cantidad de cada línea de retiro toma su modo de teclado de `inputModeFor(unit)` según la Unit del Product de la línea; una línea sin Product elegido conserva el teclado de antes. No se muestra ninguna Unit ni cambia la disposición de la línea.
+  - El campo de cantidad de cada línea de retiro conserva `inputMode="decimal"`, el teclado que ya corresponde a `gram`. Tomar el teclado de la Unit del Product (`inputModeFor(unit)`) llega con la parte de GH-390 que muestra la Unit en pantalla, que crea ese helper, suma `unit` al tipo de Product del front y lo aplica a todos los campos de cantidad a la vez.
 
 ## Lo que todavía dice grams en el contrato
 
@@ -107,7 +107,7 @@ Cada caso queda para la parte que lo posee. El plan del Tech Lead completa la li
 
 ## Fuera de esta parte
 
-Elegir una Unit por una ruta y bloquearla, mostrar la Unit en una pantalla y la redacción de los decimales para cada Unit (también en el formulario de retiro), marcar la línea rechazada de un retiro, volver a chequear retiros ya guardados que no se editan, sumas por Unit en alguna lectura, cambios en el Catalog y la respuesta de la API a una cantidad que no es un número. Todo eso es de partes posteriores de GH-390.
+Elegir una Unit por una ruta y bloquearla, mostrar la Unit en una pantalla y la redacción de los decimales para cada Unit (también en el formulario de retiro), el teclado por Unit de los campos de cantidad (`inputModeFor(unit)`, el campo de la línea de retiro incluido) y la `unit` en el tipo de Product del front, marcar la línea rechazada de un retiro, volver a chequear retiros ya guardados que no se editan, sumas por Unit en alguna lectura, cambios en el Catalog y la respuesta de la API a una cantidad que no es un número. Todo eso es de partes posteriores de GH-390.
 
 ## Métricas
 
@@ -129,4 +129,4 @@ Elegir una Unit por una ruta y bloquearla, mostrar la Unit en una pantalla y la 
 - Formulario de retiro ante `quantity.too_many_decimals` (vitest): un solo mensaje del formulario, 0 líneas marcadas y 0 campos tipeados perdidos.
 - Rutas o schemas fuera de los tests que dejan fijar `unit`: 0.
 - Gate (pytest, vitest, e2e), test_naming y el test de la migración con los valores del comparador M3: pasan.
-- Cambios visibles para el vendedor (texto de pantalla, catálogo, cifras) mientras todo Product está en `gram`: 0.
+- Cambios visibles para el vendedor (texto de pantalla, teclado, catálogo, cifras) mientras todo Product está en `gram`: 0.
