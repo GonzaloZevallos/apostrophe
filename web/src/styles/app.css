@@ -4029,7 +4029,7 @@ a.ajustes-tema__opcion {
 
 .analisis__tabla--periodos .analisis__celda-periodo {
   position: sticky;
-  left: 0;
+  left: var(--inset-izquierda);
   z-index: 1;
   padding-right: var(--espacio-md);
   background: var(--papel);
@@ -4042,7 +4042,7 @@ a.ajustes-tema__opcion {
 
 .analisis__tabla--periodos .analisis__fila-costos .analisis__costos {
   position: sticky;
-  left: 0;
+  left: var(--inset-izquierda);
   max-inline-size: 100cqi;
 }
 

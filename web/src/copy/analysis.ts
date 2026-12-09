@@ -5,6 +5,7 @@
 
 import { baselineArgs, FIXTURE } from './baselineArgs.ts'
 import type * as Self from './analysis.ts'
+import { INICIO_TEXT } from './inicio.ts'
 import { SAMPLES, type LimitedCopy } from './limits.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
@@ -55,7 +56,8 @@ export const ANALYSIS_TEXT = {
   compras: 'Purchases',
   vendidos: ' sold · ',
   regalados: ' given away',
-  regalaste: 'You gave away',
+  /** The same words as Home's (`copyOwnership`: one home per value); read, never edited here. */
+  regalaste: INICIO_TEXT.regalaste,
   vendido: 'Sold',
   margenPromedio: ' · average margin',
   porcentaje: (percent: number | string) => `${percent}%`,
