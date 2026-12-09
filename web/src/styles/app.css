@@ -4014,7 +4014,12 @@ a.ajustes-tema__opcion {
    Period cell and the cost-lines block inside the sub-row stick; the sub-row's own cell never
    does. A sticky cell needs an opaque fill, so it takes the page's own and, on the current
    week's rows, the shading, and its edge is an inset line, never a border (the table collapses
-   no borders here). Tables render only at computer width. */
+   no borders here). The variety table's container scrolls too, so nine-digit figures in it never
+   widen the page. Tables render only at computer width. */
+.analisis__tabla-contenedor--variedades {
+  overflow-x: auto;
+}
+
 .analisis__tabla-contenedor--semanas,
 .analisis__tabla-contenedor--meses {
   overflow-x: auto;
