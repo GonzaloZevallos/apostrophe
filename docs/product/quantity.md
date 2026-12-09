@@ -11,7 +11,7 @@
 
 En el contrato JSON de stock, ventas y resultados, la cantidad de un producto se llama `quantity`, igual que en el código detrás. El valor sigue siendo el de siempre: gramos, como Decimal con hasta dos decimales. El paso a centésimos de una unidad (ADR-0056) todavía no está hecho.
 
-Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`. Desde la continuación de #1336 existe el rechazo único por decimales de más y el chequeo de una cantidad contra una Unit (`admits` / `check`). Desde la parte 3 de GH-390 la API deja cambiar la Unit de un Product sin Product history y chequea contra la Unit el Bulk minimum de una Price entry nueva. Ninguna pantalla manda ni muestra la Unit todavía, así que en pantalla todo Product sigue en `gram`.
+Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`. Desde la continuación de #1336 existe el rechazo único por decimales de más y el chequeo de una cantidad contra una Unit (`admits` / `check`). Desde la parte 3 de GH-390 la API deja cambiar la Unit de un Product sin Product history que no esté archivado, y chequea contra la Unit el Bulk minimum de una Price entry nueva. Ninguna pantalla manda ni muestra la Unit todavía, así que en pantalla todo Product sigue en `gram`.
 
 ## Reglas
 
@@ -73,16 +73,17 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 Solo en la API: ninguna pantalla manda `unit` hasta la parte del campo Unit, así que en pantalla todo Product sigue en `gram`.
 
 - La ruta de edición del Product que ya existe acepta `unit`, solo para el Business de la Session. Para otro Business responde el mismo 404 que para un Product desconocido, y no revela que el Product existe.
-- **La misma Unit no es un cambio.** Mandar la Unit que el Product ya tiene se acepta sin chequear el bloqueo ni el encaje, tenga o no Product history. Las ediciones comunes (nombre, Catalog attributes) de un Product con historial siguen funcionando.
-- **Primero el bloqueo.** Un Product con Product history (alguna Sale line, Stock entry o línea de Stock withdrawal) al que se le manda otra Unit responde 409 `product.unit_locked`, aunque la Unit nueva tampoco encaje.
-- **Encaje.** Solo para un Product cuya Unit todavía puede cambiar: la Unit nueva tiene que admitir, con `Unit.check`, el Bulk minimum de cada Price entry del Product y su Low-stock threshold. Si uno no encaja, responde 422 `quantity.too_many_decimals` con `field` igual a `bulk_minimum` o `low_stock_threshold`, sin el valor en el `detail`. El caso de uso lee el Low-stock threshold a través de un puerto de products que implementa el adaptador de stock, respetando la dirección products-stock de los tests de arquitectura.
+- **Unit bloqueada.** La Unit de un Product está bloqueada cuando tiene Product history (alguna Sale line, Stock entry o línea de Stock withdrawal) o cuando está archivado.
+- **La misma Unit no es un cambio.** Mandar la Unit que el Product ya tiene se acepta sin chequear el bloqueo ni el encaje, esté o no bloqueada. Las ediciones comunes (nombre, Catalog attributes) de un Product con historial siguen funcionando.
+- **Primero el bloqueo.** Un Product con la Unit bloqueada al que se le manda otra Unit responde 409 `product.unit_locked`, aunque la Unit nueva tampoco encaje.
+- **Encaje.** Solo para un Product cuya Unit no está bloqueada: la Unit nueva tiene que admitir, con `Unit.check`, el Bulk minimum de cada Price entry del Product y su Low-stock threshold. Si uno no encaja, responde 422 `quantity.too_many_decimals` con `field` igual a `bulk_minimum` o `low_stock_threshold`, sin el valor en el `detail`. El caso de uso lee el Low-stock threshold a través de un puerto de products que implementa el adaptador de stock, respetando la dirección products-stock de los tests de arquitectura.
 - **Cambio con guarda.** El `UPDATE variety SET unit` cambia la fila solo si el Product es del Business y todavía no tiene Sale line, Stock entry ni línea de Stock withdrawal. Cero filas cambiadas en un Product que existe responde 409 `product.unit_locked`: cubre el historial que llega entre el chequeo y el cambio.
 - Todo el cambio es un solo commit, a través de Transaction.
-- **Respuestas.** `GET /api/products`, `GET /api/products/{id}` y la respuesta de la edición llevan un booleano que dice si la Unit está bloqueada, es decir, si el Product tiene Product history. Está en el snapshot de OpenAPI; ninguna pantalla lo lee todavía.
+- **Respuestas.** `GET /api/products`, `GET /api/products/{id}` y la respuesta de la edición llevan un booleano que dice si la Unit está bloqueada (Product history o archivado). Está en el snapshot de OpenAPI; ninguna pantalla lo lee todavía.
 - Las Price entries y el Low-stock threshold no son Product history y nunca bloquean la Unit.
-- **Archived products.** Solo se archiva un Product con historial, así que uno archivado siempre tiene la Unit bloqueada y vuelve de Archived con la misma Unit que tenía.
+- **Archived products.** Un Product archivado tiene la Unit bloqueada, tenga o no Product history, así que vuelve de Archived con la misma Unit que tenía. Al restaurarlo, su Unit queda bloqueada solo si tiene Product history.
 - **Price entry nueva.** `manage_prices` chequea con `Unit.check` el Bulk minimum de una Price entry nueva contra la Unit del Product: 2,5 se rechaza con `quantity.too_many_decimals` en un Product en `unit` y se acepta en uno en `kilogram`.
-- **Límite conocido (carrera aceptada).** Un cambio de Unit puede confirmarse entre que una primera Sale lee la Unit y la inserta. Lo peor que pasa es que una cantidad válida en centésimos se muestre con más decimales que los que muestra la Unit nueva; no se pierde ningún dato ni cambia ninguna cifra.
+- **Límite conocido (carreras aceptadas).** Un cambio de Unit puede confirmarse entre que una primera Sale lee la Unit y la inserta, o en el mismo instante en que otro dispositivo guarda una Price entry o un Low-stock threshold chequeados contra la Unit anterior, o que se guardan entre el chequeo de encaje y el cambio. Lo peor que pasa es que una cantidad válida en centésimos se muestre con más decimales que los que muestra su Unit; no se pierde ningún dato ni cambia ninguna cifra.
 
 ## Lo que todavía dice grams en el contrato
 
@@ -116,9 +117,9 @@ Elegir o mostrar una Unit en una pantalla (el campo Unit, la marca de Unit bloqu
 - Códigos de rechazo por decimales de más fuera de los Stock withdrawals: 1 (`quantity.too_many_decimals`).
 - Imports de `quantity.py` a `unit.py`: 0 (test de arquitectura).
 - Chequeos de decimales contra una Unit fuera de `admits` / `check`: 0.
-- Cambios de Unit aceptados en un Product con Product history (Sale line, Stock entry o línea de Stock withdrawal): 0 (TestClient).
-- Products que quedan con un Bulk minimum o un Low-stock threshold que su Unit no admite, después de un cambio de Unit o de una Price entry nueva: 0 (TestClient).
-- Ediciones con la Unit actual rechazadas en un Product con historial: 0.
+- Cambios de Unit aceptados en un Product con la Unit bloqueada (Product history o archivado): 0 (TestClient).
+- Products que quedan con un Bulk minimum o un Low-stock threshold que su Unit no admite, después de un cambio de Unit o de una Price entry nueva hechos uno tras otro: 0 (TestClient; fuera de las carreras aceptadas del límite conocido).
+- Ediciones con la Unit actual rechazadas en un Product con la Unit bloqueada: 0.
 - Respuestas a otro Business distintas del 404 de un Product desconocido en la edición con `unit`: 0 (barrido de aislamiento).
 - Gate (pytest, vitest, e2e), test_naming y el test de la migración con los valores del comparador M3: pasan.
 - Cambios visibles para el vendedor (texto de pantalla, catálogo, cifras): 0.
