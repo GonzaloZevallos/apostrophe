@@ -23,6 +23,7 @@ from app.payments.adapters.tables import PaymentRow
 from app.payments.domain.payment import PaymentAboveBalance
 from app.shared.money import Money, MoneyNotRepresentable
 from app.shared.payment_method import PaymentMethodId
+from app.shared.recorder import Recorder
 from tests.conftest import NOW
 from tests.money_wire import assert_money_is_int
 
@@ -123,8 +124,12 @@ def test_the_balance_guard_compares_in_hundredths_at_both_scales(
     with Session(engine) as session:
         payments = SqlPayments(session, business_id)
         with pytest.raises(PaymentAboveBalance):
-            payments.insert_later(customer_id, NOW.date(), 10_501, PaymentMethodId(1), NOW)
-        payments.insert_later(customer_id, NOW.date(), 10_500, PaymentMethodId(1), NOW)
+            payments.insert_later(
+                customer_id, NOW.date(), 10_501, PaymentMethodId(1), NOW, recorder=Recorder(1, "TS")
+            )
+        payments.insert_later(
+            customer_id, NOW.date(), 10_500, PaymentMethodId(1), NOW, recorder=Recorder(1, "TS")
+        )
         session.commit()
 
     assert _raw(engine, "SELECT amount FROM payment") == [(_stored(10_500, money_scale),)]

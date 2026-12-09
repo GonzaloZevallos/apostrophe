@@ -25,6 +25,7 @@ from app.payments.adapters.sql_payments import SqlPayments
 from app.payments.adapters.tables import PaymentRow
 from app.payments.domain.payment import PaymentAboveBalance
 from app.shared.payment_method import PaymentMethodId
+from app.shared.recorder import Recorder
 
 RECORDED_AT = datetime(2026, 9, 28, 12, 0, tzinfo=UTC)
 
@@ -129,7 +130,12 @@ def test_insert_later_refuses_one_above_the_balance_and_adds_no_row(
         payments = SqlPayments(session, business_id)
         try:
             payments.insert_later(
-                customer_id, RECORDED_AT.date(), balance + 1, PaymentMethodId(1), RECORDED_AT
+                customer_id,
+                RECORDED_AT.date(),
+                balance + 1,
+                PaymentMethodId(1),
+                RECORDED_AT,
+                recorder=Recorder(1, "TS"),
             )
             raised = False
         except PaymentAboveBalance:
@@ -151,7 +157,12 @@ def test_insert_later_accepts_exactly_the_balance(client: TestClient, engine: En
     with Session(engine) as session:
         payments = SqlPayments(session, business_id)
         payments.insert_later(
-            customer_id, RECORDED_AT.date(), balance, PaymentMethodId(1), RECORDED_AT
+            customer_id,
+            RECORDED_AT.date(),
+            balance,
+            PaymentMethodId(1),
+            RECORDED_AT,
+            recorder=Recorder(1, "TS"),
         )
         session.commit()
 
@@ -172,7 +183,12 @@ def test_a_stale_read_is_refused_by_the_second_insert(client: TestClient, engine
     with Session(engine) as session:
         payments = SqlPayments(session, business_id)
         payments.insert_later(
-            customer_id, RECORDED_AT.date(), stale_balance, PaymentMethodId(1), RECORDED_AT
+            customer_id,
+            RECORDED_AT.date(),
+            stale_balance,
+            PaymentMethodId(1),
+            RECORDED_AT,
+            recorder=Recorder(1, "TS"),
         )
         session.commit()
 
@@ -185,6 +201,7 @@ def test_a_stale_read_is_refused_by_the_second_insert(client: TestClient, engine
                 stale_balance,
                 PaymentMethodId(1),
                 RECORDED_AT,
+                recorder=Recorder(1, "TS"),
             )
             refused = False
         except PaymentAboveBalance:
@@ -231,14 +248,24 @@ def test_insert_later_accepts_exactly_the_remainder_of_a_hand_lowered_deposit(
         payments = SqlPayments(session, business_id)
         with pytest.raises(PaymentAboveBalance):
             payments.insert_later(
-                customer_id, RECORDED_AT.date(), remainder + 1, PaymentMethodId(1), RECORDED_AT
+                customer_id,
+                RECORDED_AT.date(),
+                remainder + 1,
+                PaymentMethodId(1),
+                RECORDED_AT,
+                recorder=Recorder(1, "TS"),
             )
         session.rollback()
     assert _payment_count(engine, business_id) == 1
 
     with Session(engine) as session:
         SqlPayments(session, business_id).insert_later(
-            customer_id, RECORDED_AT.date(), remainder, PaymentMethodId(1), RECORDED_AT
+            customer_id,
+            RECORDED_AT.date(),
+            remainder,
+            PaymentMethodId(1),
+            RECORDED_AT,
+            recorder=Recorder(1, "TS"),
         )
         session.commit()
     assert _payment_count(engine, business_id) == 2

@@ -13,7 +13,7 @@ from typing import Annotated, cast
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.accounts.adapters.deps import CurrentBusinessId
+from app.accounts.adapters.deps import CurrentBusinessId, CurrentRecorder
 from app.clock import Clock, get_clock, get_today
 from app.db import get_session
 from app.http_errors import TranslateErrors
@@ -135,6 +135,7 @@ def record_payment(
     session: SessionDep,
     today: TodayDep,
     clock: ClockDep,
+    recorder: CurrentRecorder,
 ) -> RecordPaymentOut:
     with as_http:
         recorded = record_payment_use_case(
@@ -148,6 +149,7 @@ def record_payment(
             None if body.payment_method_id is None else PaymentMethodId(body.payment_method_id),
             today,
             clock(),
+            recorder=recorder,
         )
         return RecordPaymentOut.of(recorded)
 

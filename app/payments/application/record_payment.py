@@ -15,6 +15,7 @@ from app.payments.domain.payment import settle_candidate as domain_settle_candid
 from app.payments.domain.settlement import Split, Standing
 from app.shared.money import domain_amount_within
 from app.shared.payment_method import PaymentMethodId
+from app.shared.recorder import Recorder
 from app.shared.transaction import Transaction
 
 
@@ -86,6 +87,8 @@ def record_payment(
     method: PaymentMethodId | None,
     today: date,
     recorded_at: datetime,
+    *,
+    recorder: Recorder,
 ) -> RecordedPayment:
     """`settle_candidate`, then the method check, then `insert_later`, then one
     commit (the plan's own order): the future date and above-the-balance refusals
@@ -95,7 +98,9 @@ def record_payment(
     outcome = settle_candidate(ledgers, customer_id, PaymentCandidate(paid_on, whole), today)
     if method is None:
         raise PaymentMethodRequired()
-    payment_id = payments.insert_later(customer_id, paid_on, whole, method, recorded_at)
+    payment_id = payments.insert_later(
+        customer_id, paid_on, whole, method, recorded_at, recorder=recorder
+    )
     transaction.commit()
     return RecordedPayment(
         id=payment_id, paid_on=paid_on, amount=whole, method=method, outcome=outcome

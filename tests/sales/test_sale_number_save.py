@@ -27,6 +27,7 @@ from app.sales.domain.sale import CustomerFact, Sale, SaleLine
 from app.shared.payment_method import PaymentMethodId
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 from app.shared.reference import ReferenceRefused
 from tests.conftest import TODAY
 from tests.fakes.money_format import WholeAmounts
@@ -85,6 +86,7 @@ def _record(session: Session, variety_id: int, commit_fails: bool) -> Sale:
         method=PaymentMethodId(1),
         left_owing=False,
         recorded_at=NOW,
+        recorder=Recorder(1, "TS"),
     )
 
 
@@ -179,16 +181,16 @@ def test_two_writers_of_one_business_never_share_a_number(tmp_path: Path) -> Non
     second_engine = create_engine(url, connect_args={"timeout": 0})
 
     with Session(first_engine) as first, Session(second_engine) as second:
-        held = SqlSales(first, 1).add(_sale())
+        held = SqlSales(first, 1).add(_sale(), recorder=Recorder(1, "TS"))
         assert held.number == 1
 
         # The first writer holds the uncommitted increment: the second finds it locked.
         with pytest.raises(OperationalError):
-            SqlSales(second, 1).add(_sale())
+            SqlSales(second, 1).add(_sale(), recorder=Recorder(1, "TS"))
         second.rollback()
         first.commit()
 
-        retried = SqlSales(second, 1).add(_sale())
+        retried = SqlSales(second, 1).add(_sale(), recorder=Recorder(1, "TS"))
         second.commit()
 
     assert retried.number == 2

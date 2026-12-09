@@ -20,6 +20,7 @@ from app.sales.domain.sale import LineRequest, Sale, UnknownCustomer, UnknownVar
 from app.shared.money import MoneyFormat, domain_amount_within
 from app.shared.payment_method import PaymentMethodId
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 from app.shared.reference import ReferenceRefused
 from app.shared.transaction import Transaction
 
@@ -52,6 +53,7 @@ def record_sale(
     method: PaymentMethodId | None,
     left_owing: bool,
     recorded_at: datetime,
+    recorder: Recorder | None,
 ) -> Sale:
     # Amounts arrive as typed and become domain amounts only here, checked by value against
     # the business's decimals (docs/adr/0058): a refusal precedes every other read.
@@ -83,7 +85,7 @@ def record_sale(
         recorded_at=recorded_at,
     )
     try:
-        stored = sales.add(sale)
+        stored = sales.add(sale, recorder=recorder)
     except ReferenceRefused:
         # A variety deleted since it was priced: undo, then ask again. Gone is the
         # sale's own refusal; any other cause is re-raised as it came.

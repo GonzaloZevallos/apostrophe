@@ -14,6 +14,7 @@ from app.payments.domain.settlement import Ledger
 from app.shared.money import MoneyFormat
 from app.shared.payment_method import PaymentMethodId
 from app.shared.pricing_settings import PricingSettings
+from app.shared.recorder import Recorder
 
 
 @dataclass(frozen=True)
@@ -89,11 +90,13 @@ class Payments(Protocol):
         amount: int,
         method: PaymentMethodId,
         recorded_at: datetime,
+        *,
+        recorder: Recorder,
     ) -> int:
-        """One guarded `INSERT … SELECT`: raises `PaymentAboveBalance` and inserts no
-        row when `amount` exceeds the customer's current balance, and
-        `PaymentMethodUnavailable` when the method is not an offered one of this business,
-        never a read followed by an unconditional insert. Answers the new row's id."""
+        """One guarded `INSERT … SELECT` that stores `recorder` with the row: raises
+        `PaymentAboveBalance` and inserts no row when `amount` exceeds the customer's current
+        balance, and `PaymentMethodUnavailable` when the method is not an offered one of this
+        business, never a read followed by an unconditional insert. Answers the new row's id."""
         ...
 
     def delete_later(self, payment_id: int) -> int:

@@ -35,6 +35,7 @@ from app.sales.domain.sale import Sale
 from app.shared.money import MoneyFormat
 from app.shared.payment_method import PaymentMethodId
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 from tests.business_removal.adapters.seed import PINNED, build_app
 from tests.conftest import MovableClock
 from tests.money_format.rescale_world import World, apply, dump, money_format_of
@@ -66,9 +67,9 @@ class _SalesWriting(SqlSales):
         super().__init__(session, business_id)
         self._before_write = before_write
 
-    def add(self, sale: Sale) -> Sale:
+    def add(self, sale: Sale, *, recorder: Recorder | None) -> Sale:
         self._before_write()
-        return super().add(sale)
+        return super().add(sale, recorder=recorder)
 
 
 def _nothing() -> None:
@@ -101,6 +102,7 @@ def _sell(session: Session, business_id: int, before_write: Callable[[], None] =
         method=PaymentMethodId(method),
         left_owing=False,
         recorded_at=PINNED,
+        recorder=Recorder(1, "TS"),
     )
 
 

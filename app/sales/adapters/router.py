@@ -5,7 +5,7 @@ from typing import Annotated, cast
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.accounts.adapters.deps import CurrentBusinessId
+from app.accounts.adapters.deps import CurrentBusinessId, CurrentRecorder
 from app.clock import Clock, get_clock, get_today
 from app.db import get_session
 from app.http_errors import TranslateErrors
@@ -170,6 +170,7 @@ def record_sale(
     today: TodayDep,
     clock: ClockDep,
     business_id: CurrentBusinessId,
+    recorder: CurrentRecorder,
 ) -> SaleOut:
     with as_http:
         method = (
@@ -193,6 +194,7 @@ def record_sale(
             method=method,
             left_owing=isinstance(body.payment, OwingIn),
             recorded_at=clock(),
+            recorder=recorder,
         )
         return _sale_out(sales, owing_sales, pricing_settings, sale.id, business_id)
 

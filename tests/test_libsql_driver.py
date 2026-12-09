@@ -30,6 +30,7 @@ from app.payments.adapters.sql_payments import SqlPayments
 from app.payments.domain.payment import PaymentAboveBalance
 from app.settings import Settings
 from app.shared.payment_method import PaymentMethodId
+from app.shared.recorder import Recorder
 from app.tables import metadata
 from tests.conftest import NOW, TEST_HASHER, MovableClock, open_business, signed_in
 from tests.fakes.telegram import FakeTelegram
@@ -155,7 +156,9 @@ def test_the_guarded_payment_insert_accepts_exactly_the_balance_on_libsql(
         row = session.get(CustomerRow, customer_id)
         assert row is not None
         payments = SqlPayments(session, row.business_id)
-        payments.insert_later(customer_id, NOW.date(), balance, PaymentMethodId(1), NOW)
+        payments.insert_later(
+            customer_id, NOW.date(), balance, PaymentMethodId(1), NOW, recorder=Recorder(1, "TS")
+        )
         session.commit()
 
     assert client.get(f"/customers/{customer_id}/account").json()["balance"] == 0
@@ -173,7 +176,14 @@ def test_the_guarded_payment_insert_refuses_one_above_the_balance_on_libsql(
         assert row is not None
         payments = SqlPayments(session, row.business_id)
         with pytest.raises(PaymentAboveBalance):
-            payments.insert_later(customer_id, NOW.date(), balance + 1, PaymentMethodId(1), NOW)
+            payments.insert_later(
+                customer_id,
+                NOW.date(),
+                balance + 1,
+                PaymentMethodId(1),
+                NOW,
+                recorder=Recorder(1, "TS"),
+            )
         session.rollback()
 
     assert client.get(f"/customers/{customer_id}/account").json()["balance"] == balance

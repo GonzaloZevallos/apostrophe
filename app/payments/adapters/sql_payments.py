@@ -12,6 +12,7 @@ from sqlalchemy import CursorResult, exists, func, insert, literal, null, select
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.orm import Session
 
+from app.accounts.adapters.tables import UserRow
 from app.db import (
     money_of_domain,
     money_scale_factor,
@@ -24,6 +25,7 @@ from app.payments.application.ports import StoredPayment
 from app.payments.domain.payment import PaymentAboveBalance
 from app.sales.adapters.tables import SaleLineRow, SaleRow
 from app.shared.payment_method import PaymentMethodId, PaymentMethodUnavailable
+from app.shared.recorder import Recorder
 
 
 class SqlPayments:
@@ -46,6 +48,8 @@ class SqlPayments:
         amount: int,
         method: PaymentMethodId,
         recorded_at: datetime,
+        *,
+        recorder: Recorder,
     ) -> int:
         """One `INSERT … SELECT … WHERE :amount <= bought - paid` (ADR-0012): bought
         is shipping summed over `sale` plus line totals summed over `sale_line`, in
@@ -102,6 +106,13 @@ class SqlPayments:
             literal(stored),
             literal(method.value),
             literal(recorded_at),
+            select(UserRow.id)
+            .where(
+                UserRow.id == recorder.app_user_id,
+                UserRow.business_id == self._business_id,
+            )
+            .scalar_subquery(),
+            literal(recorder.initials),
         ).where(
             literal(money.hundredths) <= (shipping + line_totals) - paid,
             exists().where(
@@ -122,6 +133,8 @@ class SqlPayments:
                     "amount",
                     "payment_method_id",
                     "recorded_at",
+                    "recorded_by_app_user_id",
+                    "recorded_by_initials",
                 ],
                 guarded_select,
             )

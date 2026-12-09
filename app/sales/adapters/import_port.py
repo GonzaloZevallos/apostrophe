@@ -196,6 +196,7 @@ class SalesImport:
             method=self._method_for(sale.method),
             left_owing=sale.left_owing,
             recorded_at=recorded_at,
+            recorder=None,
         )
         return stored.total
 

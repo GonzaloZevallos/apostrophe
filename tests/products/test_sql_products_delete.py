@@ -31,6 +31,7 @@ from app.sales.domain.pricing import VarietyPricing
 from app.sales.domain.sale import UnknownVariety
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 from app.shared.unit import Unit
 from app.stock.adapters.leaving import SqlStockLeaving
 from app.stock.adapters.sql_stock_entries import SqlStockEntries
@@ -364,6 +365,7 @@ def _record_sale(session: Session, price_book: SqlPriceBook, variety_id: int) ->
         method=None,
         left_owing=False,
         recorded_at=NOW,
+        recorder=Recorder(1, "TS"),
     )
 
 

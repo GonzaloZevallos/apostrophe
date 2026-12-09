@@ -22,6 +22,7 @@ from app.sales.domain.pricing import PriceQuote, VarietyPricing
 from app.sales.domain.sale import Sale, UnknownVariety
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 from app.shared.reference import ReferenceRefused
 from app.shared.unit import Unit
 from app.stock.application import manage_entries
@@ -55,7 +56,7 @@ class CountingTransaction:
 
 
 class RefusingSales:
-    def add(self, sale: Sale) -> Sale:
+    def add(self, sale: Sale, *, recorder: Recorder | None) -> Sale:
         raise ReferenceRefused
 
     def get(self, sale_id: int) -> Sale | None:
@@ -110,6 +111,7 @@ def _record_sale(present: bool, transaction: CountingTransaction) -> Sale:
         method=None,
         left_owing=False,
         recorded_at=NOW,
+        recorder=Recorder(1, "TS"),
     )
 
 

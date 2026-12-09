@@ -22,6 +22,7 @@ from app.sales.domain.sale import CustomerAlreadyAssigned, LineRequest, Sale
 from app.shared.payment_method import PaymentMethodId
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 
 BOTH_ON = PricingSettings(is_bulk_pricing=True, is_vip_customers=True)
 TODAY = date(2026, 6, 15)
@@ -92,7 +93,7 @@ def test_add_then_get_round_trips_a_sale_with_its_lines_and_payment(
     sales = SqlSales(Session(engine), business_id)
     sale = _sale(variety_id=variety_id, customer_id=customer_id)
 
-    stored = sales.add(sale)
+    stored = sales.add(sale, recorder=Recorder(1, "TS"))
 
     assert stored.id is not None
     fetched = sales.get(stored.id)
@@ -122,7 +123,7 @@ def test_a_sale_without_a_customer_stores_none_and_has_no_payment_customer(
     sales = SqlSales(Session(engine), business_id)
     sale = _sale(variety_id=variety_id, customer_id=None)
 
-    stored = sales.add(sale)
+    stored = sales.add(sale, recorder=Recorder(1, "TS"))
     fetched = sales.get(stored.id) if stored.id is not None else None
 
     assert fetched is not None
@@ -135,9 +136,15 @@ def test_list_orders_by_sale_date_desc_then_id_desc(client: TestClient, engine: 
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    first = sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 6, 1)))
-    second = sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 6, 10)))
-    third = sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 6, 10)))
+    first = sales.add(
+        _sale(variety_id=variety_id, sale_date=date(2026, 6, 1)), recorder=Recorder(1, "TS")
+    )
+    second = sales.add(
+        _sale(variety_id=variety_id, sale_date=date(2026, 6, 10)), recorder=Recorder(1, "TS")
+    )
+    third = sales.add(
+        _sale(variety_id=variety_id, sale_date=date(2026, 6, 10)), recorder=Recorder(1, "TS")
+    )
 
     ids = [s.id for s in sales.list(None, None)]
 
@@ -150,9 +157,11 @@ def test_list_filters_by_an_inclusive_date_range_and_an_inverted_range_is_empty(
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 5, 1)))
-    middle = sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 5, 10)))
-    sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 5, 20)))
+    sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 5, 1)), recorder=Recorder(1, "TS"))
+    middle = sales.add(
+        _sale(variety_id=variety_id, sale_date=date(2026, 5, 10)), recorder=Recorder(1, "TS")
+    )
+    sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 5, 20)), recorder=Recorder(1, "TS"))
 
     in_range = sales.list(date(2026, 5, 5), date(2026, 5, 15))
     inverted = sales.list(date(2026, 5, 15), date(2026, 5, 5))
@@ -170,7 +179,7 @@ def test_a_sale_of_another_business_is_not_returned_by_get_or_list(
     other_business_id = _business_id_of_variety(engine, other_variety_id)
     sales = SqlSales(Session(engine), business_id)
     other_sales = SqlSales(Session(engine), other_business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id)).id
+    sale_id = sales.add(_sale(variety_id=variety_id), recorder=Recorder(1, "TS")).id
     assert sale_id is not None
 
     assert other_sales.get(sale_id) is None
@@ -184,7 +193,9 @@ def test_assign_customer_sets_it_on_the_sale_and_its_payment(
     customer_id = _customer_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id, customer_id=None)).id
+    sale_id = sales.add(
+        _sale(variety_id=variety_id, customer_id=None), recorder=Recorder(1, "TS")
+    ).id
     assert sale_id is not None
 
     sales.assign_customer(sale_id, customer_id)
@@ -204,7 +215,9 @@ def test_assign_customer_a_second_time_is_refused_and_never_replaces_the_first(
     second_customer_id = _customer_id(client, "11 9876-5432")
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id, customer_id=None)).id
+    sale_id = sales.add(
+        _sale(variety_id=variety_id, customer_id=None), recorder=Recorder(1, "TS")
+    ).id
     assert sale_id is not None
     sales.assign_customer(sale_id, first_customer_id)
 
@@ -226,7 +239,9 @@ def test_assign_customer_from_another_business_does_not_touch_the_sale(
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id, customer_id=None)).id
+    sale_id = sales.add(
+        _sale(variety_id=variety_id, customer_id=None), recorder=Recorder(1, "TS")
+    ).id
     assert sale_id is not None
 
     other_variety_id = _variety_id(other_client)
@@ -254,7 +269,7 @@ def test_delete_from_another_business_does_not_remove_the_sale(
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id)).id
+    sale_id = sales.add(_sale(variety_id=variety_id), recorder=Recorder(1, "TS")).id
     assert sale_id is not None
 
     other_variety_id = _variety_id(other_client)
@@ -274,7 +289,7 @@ def test_delete_removes_the_sale_its_lines_and_its_payment(
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id)).id
+    sale_id = sales.add(_sale(variety_id=variety_id), recorder=Recorder(1, "TS")).id
     assert sale_id is not None
 
     sales.delete(sale_id)
@@ -293,7 +308,9 @@ def test_get_view_labels_the_sale_with_the_customer_s_name_vip_and_variety_name(
     customer_id = _customer_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id, customer_id=customer_id)).id
+    sale_id = sales.add(
+        _sale(variety_id=variety_id, customer_id=customer_id), recorder=Recorder(1, "TS")
+    ).id
     assert sale_id is not None
 
     view = sales.get_view(sale_id)
@@ -314,7 +331,9 @@ def test_get_view_of_a_sale_with_no_customer_has_no_customer(
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id, customer_id=None)).id
+    sale_id = sales.add(
+        _sale(variety_id=variety_id, customer_id=None), recorder=Recorder(1, "TS")
+    ).id
     assert sale_id is not None
 
     view = sales.get_view(sale_id)
@@ -337,8 +356,12 @@ def test_list_views_orders_the_same_way_as_list_and_carries_every_line(
     variety_id = _variety_id(client)
     business_id = _business_id_of_variety(engine, variety_id)
     sales = SqlSales(Session(engine), business_id)
-    first = sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 6, 1))).id
-    second = sales.add(_sale(variety_id=variety_id, sale_date=date(2026, 6, 10))).id
+    first = sales.add(
+        _sale(variety_id=variety_id, sale_date=date(2026, 6, 1)), recorder=Recorder(1, "TS")
+    ).id
+    second = sales.add(
+        _sale(variety_id=variety_id, sale_date=date(2026, 6, 10)), recorder=Recorder(1, "TS")
+    ).id
 
     views = sales.list_views(None, None)
 
@@ -354,7 +377,9 @@ def test_a_view_of_another_business_s_sale_is_not_reachable_and_never_leaks_thro
     business_id = _business_id_of_variety(engine, variety_id)
     customer_id = _customer_id(client)
     sales = SqlSales(Session(engine), business_id)
-    sale_id = sales.add(_sale(variety_id=variety_id, customer_id=customer_id)).id
+    sale_id = sales.add(
+        _sale(variety_id=variety_id, customer_id=customer_id), recorder=Recorder(1, "TS")
+    ).id
     assert sale_id is not None
 
     other_variety_id = _variety_id(other_client)
@@ -392,7 +417,8 @@ def test_list_views_reads_exactly_three_statements_whatever_the_number_of_sales(
                 method=PaymentMethodId(1),
                 left_owing=False,
                 recorded_at=RECORDED_AT,
-            )
+            ),
+            recorder=Recorder(1, "TS"),
         )
 
     statements: list[str] = []

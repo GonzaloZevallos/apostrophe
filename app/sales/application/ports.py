@@ -16,6 +16,7 @@ from app.sales.domain.sale import CustomerFact, Sale, SaleLine
 from app.shared.money import MoneyFormat
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 
 
 class PriceBook(Protocol):
@@ -61,8 +62,9 @@ class Sales(Protocol):
     on-the-spot payment are fixed once recorded, so the only writes are `add`,
     `assign_customer` and `delete`."""
 
-    def add(self, sale: Sale) -> Sale:
-        """Insert the sale with its lines and payment; return it with ids."""
+    def add(self, sale: Sale, *, recorder: Recorder | None) -> Sale:
+        """Insert the sale with its lines and payment; return it with ids. The payment
+        row stores `recorder`; `None` is the Spreadsheet import's, which records nobody."""
         ...
 
     def get(self, sale_id: int) -> Sale | None: ...

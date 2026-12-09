@@ -30,6 +30,7 @@ from app.sales.domain.sale import Sale
 from app.shared.money import Money, TooManyDecimals
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 from app.shared.unit import Unit
 from tests.conftest import NOW
 from tests.fakes.money_format import WholeAmounts
@@ -272,6 +273,7 @@ def _record_with(line: LineInput, shipping: Decimal) -> Sale:
         method=None,
         left_owing=False,
         recorded_at=NOW,
+        recorder=Recorder(1, "TS"),
     )
 
 

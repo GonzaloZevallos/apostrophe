@@ -19,7 +19,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import InstrumentedAttribute, Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.accounts.adapters.tables import BusinessRow
+from app.accounts.adapters.tables import BusinessRow, UserRow
 from app.customer_types.adapters.tables import CustomerTypeRow
 from app.customer_types.adapters.vip_type import SqlVipType
 from app.customers.adapters.tables import CustomerRow
@@ -49,6 +49,7 @@ from app.shared.payment_method import (
     PaymentMethodUnavailable,
 )
 from app.shared.quantity import Quantity
+from app.shared.recorder import Recorder
 
 
 class SqlSales:
@@ -56,7 +57,7 @@ class SqlSales:
         self._session = session
         self._business_id = business_id
 
-    def add(self, sale: Sale) -> Sale:
+    def add(self, sale: Sale, *, recorder: Recorder | None) -> Sale:
         # The only place a Sale number is given (docs/adr/0073): one UPDATE ... RETURNING
         # on the business's counter, before anything else is written, inside the use
         # case's single commit. A save that fails rolls the increment back with it.
@@ -83,7 +84,7 @@ class SqlSales:
         flush_or_refuse(self._session)
 
         if sale.payment is not None:
-            self._insert_payment(row.id, sale.payment, sale.recorded_at)
+            self._insert_payment(row.id, sale.payment, sale.recorded_at, recorder)
 
         flush_or_refuse(self._session)
         stored = self._assemble(row.id)
@@ -338,13 +339,19 @@ class SqlSales:
         ]
 
     def _insert_payment(
-        self, sale_id: int, payment: OnTheSpotPayment, recorded_at: datetime
+        self,
+        sale_id: int,
+        payment: OnTheSpotPayment,
+        recorded_at: datetime,
+        recorder: Recorder | None,
     ) -> None:
         """The On-the-spot payment row, one guarded `INSERT … SELECT … RETURNING id`: it
         is written only when the method is an offered one of this business
         (docs/adr/20261111-payment-methods-by-id).
         No row means `PaymentMethodUnavailable`, and the use case's single transaction
-        leaves the whole sale unwritten."""
+        leaves the whole sale unwritten. The row stores who recorded it: the User's id
+        only through a subquery on this business's own users (a foreign id stores NULL),
+        the initials as given; a `None` recorder (the Spreadsheet import) stores neither."""
         guarded = select(
             literal(self._business_id),
             literal(payment.paid_on),
@@ -353,6 +360,12 @@ class SqlSales:
             null() if payment.customer_id is None else literal(payment.customer_id),
             literal(sale_id),
             literal(recorded_at),
+            null()
+            if recorder is None
+            else select(UserRow.id)
+            .where(UserRow.id == recorder.app_user_id, UserRow.business_id == self._business_id)
+            .scalar_subquery(),
+            null() if recorder is None else literal(recorder.initials),
         ).where(
             exists().where(
                 PaymentMethodRow.id == payment.method.value,
@@ -371,6 +384,8 @@ class SqlSales:
                     "customer_id",
                     "sale_id",
                     "recorded_at",
+                    "recorded_by_app_user_id",
+                    "recorded_by_initials",
                 ],
                 guarded,
             )
