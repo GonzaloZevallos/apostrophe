@@ -20,6 +20,8 @@ class ProductRow(Base):
     name_key: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH))
     # The instant the variety left the lists; null while it is live (docs/adr/0032).
     archived_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # The key of the Unit the product is measured in (docs/adr/0056); read back with `Unit(...)`.
+    unit: Mapped[str] = mapped_column(String(20))
     price_entries: Mapped[list[PriceEntryRow]] = relationship(
         back_populates="variety", cascade="all, delete-orphan"
     )

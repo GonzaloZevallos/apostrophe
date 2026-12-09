@@ -171,7 +171,10 @@ def test_two_writers_of_one_business_never_share_a_number(tmp_path: Path) -> Non
             )
         )
         connection.execute(
-            text("INSERT INTO variety (id, business_id, name, name_key) VALUES (1, 1, 'V', 'v')")
+            text(
+                "INSERT INTO variety (id, business_id, name, name_key, unit) "
+                "VALUES (1, 1, 'V', 'v', 'gram')"
+            )
         )
     second_engine = create_engine(url, connect_args={"timeout": 0})
 

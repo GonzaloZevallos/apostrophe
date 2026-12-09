@@ -7,6 +7,7 @@ from pydantic import BaseModel, PlainSerializer
 from app.money_schema import MoneyAmount, MoneyOut
 from app.products.domain.cost_and_margins import CostAndMargins
 from app.products.domain.product import PriceEntry, Product
+from app.shared.unit import Unit
 
 # Quantity go out as a JSON number; they never carry more than two decimals.
 QuantityOut = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
@@ -70,6 +71,7 @@ class CurrentPriceOut(PriceEntryOut):
 class ProductOut(BaseModel):
     id: int
     name: str
+    unit: Unit
     # The price in force on the day asked for (today, unless the caller asked for
     # another day, docs/adr/0011); `null` when the product has none that day.
     current_price: CurrentPriceOut | None
@@ -82,6 +84,7 @@ class ProductOut(BaseModel):
         return cls(
             id=product.id,
             name=product.name.value,
+            unit=product.unit,
             current_price=None if price is None else CurrentPriceOut.with_types(price, vip_type_id),
             archived=product.is_archived,
         )
