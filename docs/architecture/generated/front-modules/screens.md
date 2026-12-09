@@ -112,7 +112,9 @@ subgraph src["src"]
       src_screens_settings_WithdrawalReasons_tsx["WithdrawalReasons.tsx"]
       src_screens_settings_customerTypeIcons_ts["customerTypeIcons.ts"]
       src_screens_settings_settingsRows_ts["settingsRows.ts"]
+      src_screens_settings_settingsSearch_ts["settingsSearch.ts"]
       src_screens_settings_useSettingsRowContext_ts["useSettingsRowContext.ts"]
+      src_screens_settings_useSettingsSearchEntry_ts["useSettingsSearchEntry.ts"]
       src_screens_settings_useSettingsSearch_ts["useSettingsSearch.ts"]
     end
     subgraph src_screens_varieties["varieties"]
@@ -397,12 +399,15 @@ src_screens_settings_SettingsLayout_tsx-->src_screens_settings_settingsRows_ts
 src_screens_settings_SettingsLayout_tsx-->src_screens_settings_useSettingsRowContext_ts
 src_screens_settings_SettingsNav_tsx-->src_screens_settings_settingsRows_ts
 src_screens_settings_SettingsSearch_tsx-->src_screens_settings_settingsRows_ts
+src_screens_settings_SettingsSearch_tsx-->src_screens_settings_settingsSearch_ts
 src_screens_settings_SettingsSearch_tsx-->src_screens_settings_useSettingsSearch_ts
 src_screens_settings_Settings_tsx-->src_screens_settings_SettingsHome_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_InvitePartner_tsx
 src_screens_settings_UsersGroup_tsx-->src_screens_settings_SettingsGroup_tsx
 src_screens_settings_WithdrawalReasons_tsx-->src_screens_settings_SettingsGroup_tsx
+src_screens_settings_settingsSearch_ts-->src_screens_settings_settingsRows_ts
 src_screens_settings_useSettingsRowContext_ts-->src_screens_settings_settingsRows_ts
+src_screens_settings_useSettingsSearch_ts-->src_screens_settings_useSettingsSearchEntry_ts
 src_screens_stockEntryChoice_ts-->src_screens_Variedades_tsx
 src_screens_stockEntryChoice_ts-->src_screens_varieties_varietiesByName_ts
 src_screens_varieties_ArchivedIndex_tsx-->src_screens_varieties_ArchivedVarieties_tsx
