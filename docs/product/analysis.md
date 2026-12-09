@@ -460,6 +460,7 @@ Lo que lleva la API:
 - Una línea de Profit en la cabecera del mes: la API no tiene un Profit del mes, y es una tarea posterior.
 - Una nota o texto explicativo junto al Average sale, las Purchases o el Cash del mes.
 - Gráficos, variaciones o comparaciones entre períodos.
+  - Cuando lleguen los gráficos se van a dibujar con Recharts 3 detrás de un solo módulo cargado bajo demanda y bajo un presupuesto de bundle (ADR [20261127-charts-are-drawn-with-recharts-3-behind-one-lazy-loaded-module-under-a-bundle-budget](../adr/20261127-charts-are-drawn-with-recharts-3-behind-one-lazy-loaded-module-under-a-bundle-budget.md)).
 - Cambiar la nota fija de Home "includes pending cost".
 - Cargar la historia de la planilla con el Spreadsheet import: #11.
 - Exportar, imprimir o compartir lo que muestra Analysis.
