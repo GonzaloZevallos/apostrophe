@@ -14,23 +14,23 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useOutletContext } from 'react-router'
 import SettingsAvatar from '../../components/SettingsAvatar'
-import { NetworkError } from '../../api/client'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { listSales } from '../../api/sales'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import { readFeedback } from '../../components/feedback'
-import Loading from '../../components/Loading'
 import Notice from '../../components/Notice'
 import { type FixedValue, SALES_PERIODS } from '../../components/fixedSets'
 import Pestanas from '../../components/Pestanas'
 import SinConexion from '../../components/SinConexion'
-import { salesCount } from '../../format/counts'
-import { type DateRange, formatDate, monthRange, todayRange, weekRange } from '../../format/dates'
-import { useMoney } from '../../format/moneyContext'
+import { type DateRange, monthRange, todayRange, weekRange } from '../../format/dates'
 import { SALES_TEXT } from '../../copy/sales'
 import { useTranslation } from 'react-i18next'
+import { LoadingLista } from '../../components/Loading'
 import SaleCard from './SaleCard'
+import SalesSectionHeader from './SalesSectionHeader'
+import { salesSums } from './salesSums'
+import { salesView, usableRange } from './salesView'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import { useViewport } from '../../shell/useViewport'
 import { COMMON_TEXT } from '../../copy/common'
@@ -45,18 +45,7 @@ function rangeFor(period: Period, today: string, custom: DateRange): DateRange {
   return custom
 }
 
-/** `"28/09 – 04/10"`, or the single date when the range is one day (Hoy): the
- * design's own example (`Ventas.dc.html`) only draws a multi-day range, so a
- * same-day range collapsing to one date, rather than repeating it, is this
- * subtask's own call (see "Decisions and assumptions"). */
-function rangeLabel(range: DateRange, today: string): string {
-  const start = formatDate(range.start, today)
-  if (range.start === range.end) return start
-  return `${start} – ${formatDate(range.end, today)}`
-}
-
 export default function Ventas() {
-  const money = useMoney()
   const { t } = useTranslation()
   const me = useOutletContext<Me>()
   const location = useLocation()
@@ -68,13 +57,19 @@ export default function Ventas() {
 
   const range = rangeFor(period, me.today, custom)
 
-  const { data, isPending, isError, error } = useQuery({
+  const usable = usableRange(range)
+  // Deliberately no `placeholderData` and no `keepPreviousData`: a new key must never show the
+  // previous view's cards or figures. A re-read of the same key keeps what is on screen.
+  const query = useQuery({
     queryKey: keys.sales(range.start, range.end),
     queryFn: () => listSales(range.start, range.end),
+    enabled: usable,
   })
 
-  const sales = data ?? []
-  const total = sales.reduce((sum, sale) => sum + sale.total, 0)
+  const view = salesView(usable, query)
+  const figures =
+    view.kind === 'loaded' ? salesSums(view.sales) : view.kind === 'empty' ? salesSums([]) : null
+  const viewName = SALES_PERIODS.find((entry) => entry.value === period)?.label() ?? ''
 
   return (
     <ContentArea as="main" className="pantalla">
@@ -92,14 +87,9 @@ export default function Ventas() {
             ariaLabel={COMMON_TEXT.period}
             ajuste={computer ? undefined : 'celdas'}
           />
-
-          {!isError && !isPending && (
-            <div className="ventas__resumen">
-              <span className="ventas__rango">{`${rangeLabel(range, me.today)} · ${salesCount(t, sales.length)}`}</span>
-              <span className="ventas__total cifra-s">{money.money(total)}</span>
-            </div>
-          )}
         </div>
+
+        <SalesSectionHeader viewName={viewName} figures={figures} loading={view.kind === 'loading'} />
 
         {feedback !== null && <Notice {...feedback} />}
 
@@ -134,23 +124,22 @@ export default function Ventas() {
           </div>
         )}
 
-        {isError && error instanceof NetworkError && <SinConexion />}
-        {isError && !(error instanceof NetworkError) && <ErrorGenerico />}
+        {view.kind === 'failed' && (view.offline ? <SinConexion /> : <ErrorGenerico />)}
 
-        {isPending && <Loading />}
+        {view.kind === 'loading' && <LoadingLista label={t('sales:loading.label')} />}
 
-        {!isError && !isPending && (
-          <>
-            {sales.length === 0 && <span className="campo__rotulo" data-copy="emptyLine">
-                {t(EMPTY_STATE_KEYS.salesList)}
-              </span>}
+        {view.kind === 'empty' && (
+          <span className="campo__rotulo" data-copy="emptyLine">
+            {t(EMPTY_STATE_KEYS.salesList)}
+          </span>
+        )}
 
-            <div className="sale-card-list">
-              {sales.map((sale) => (
-                <SaleCard key={sale.id} sale={sale} />
-              ))}
-            </div>
-          </>
+        {view.kind === 'loaded' && (
+          <div className="sale-card-list">
+            {view.sales.map((sale) => (
+              <SaleCard key={sale.id} sale={sale} />
+            ))}
+          </div>
         )}
       </div>
     </ContentArea>

@@ -343,30 +343,28 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
     return { count: included.length, total: included.reduce((sum, sale) => sum + sale.total, 0) }
   }
 
-  // The header's range text carries the count next to it now ("28/09 – 04/10 ·
-  // N ventas", `Ventas.tsx`'s `ventas__rango`), not a standalone node — checked by
-  // substring (`toContainText`), and the total through its own `ventas__total`
-  // class, which replaced the oversized shared `.cifra-xl`.
+  // The Sales summary header names the view and carries the count in its level-2 heading ("Week ·
+  // 3 sales"), and the period total sits in the same group; both are read by role and name.
+  const summary = page.getByRole('group', { name: 'Sales summary' })
+  async function expectHeader(view: string, figures: { count: number; total: number }) {
+    await expect(page.getByRole('heading', { level: 2, name: `${view} · ${countLabel(figures.count)}` })).toBeVisible()
+    await expect(summary.getByText(pesos(figures.total), { exact: true })).toBeVisible()
+  }
+
   await page.goto(SALES)
-  const hoy = expectedFor(todayIso, todayIso)
-  await expect(page.locator('.ventas__rango')).toContainText(countLabel(hoy.count))
-  await expect(page.locator('.ventas__total')).toHaveText(pesos(hoy.total))
+  await expectHeader('Today', expectedFor(todayIso, todayIso))
 
   await page.getByRole('button', { name: 'Week' }).click()
-  const semana = expectedFor(mondayIso, sundayEndIso)
-  await expect(page.locator('.ventas__rango')).toContainText(countLabel(semana.count))
-  await expect(page.locator('.ventas__total')).toHaveText(pesos(semana.total))
+  await expectHeader('Week', expectedFor(mondayIso, sundayEndIso))
 
   await page.getByRole('button', { name: 'Month' }).click()
   const mes = expectedFor(monthStartIso, monthEndIso)
-  await expect(page.locator('.ventas__rango')).toContainText(countLabel(mes.count))
-  await expect(page.locator('.ventas__total')).toHaveText(pesos(mes.total))
+  await expectHeader('Month', mes)
 
   await page.getByRole('button', { name: 'Dates' }).click()
   // Fechas opens on the current month's own range too (Ventas.tsx: its `custom`
   // state starts as `monthRange(me.today)`), so it answers exactly like Mes here.
-  await expect(page.locator('.ventas__rango')).toContainText(countLabel(mes.count))
-  await expect(page.locator('.ventas__total')).toHaveText(pesos(mes.total))
+  await expectHeader('Dates', mes)
 
   // --- Isolation: a second business can never reach the first one's sale. ---
   const otherContext = await withToastRecorder(browser.newContext({ baseURL: workerServer.url }))

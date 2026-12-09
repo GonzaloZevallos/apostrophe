@@ -99,6 +99,8 @@
   --opacidad-fondo-hoja: 0.35;
   --alto-tocable: 44px;
   --alto-boton: 56px;
+  /* Alto de una tarjeta de venta de una línea en el teléfono: la tarjeta (`SaleCard`) y las filas de `LoadingLista` */
+  --tarjeta-venta-min: 72px;
   /* Alto fijo del recuadro del gráfico de barra apilada (ChartBox) */
   --alto-grafico-barra: 3.5rem;
 
