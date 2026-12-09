@@ -101,10 +101,12 @@ interface Case {
   route: string
   path: string
   dataRouter?: true
+  /** The accessible name of its skeleton, when it is not the shared `Loading`. */
+  loadingName?: string
 }
 
 const SCREENS: Case[] = [
-  { name: 'Sales', element: () => <Ventas />, route: SALES, path: SALES },
+  { name: 'Sales', element: () => <Ventas />, route: SALES, path: SALES, loadingName: 'Loading sales' },
   { name: 'ClienteFicha', element: () => <ClienteFicha />, route: pathTo(CUSTOMER, { id: 7 }), path: CUSTOMER },
   {
     name: 'ClienteForm editing',
@@ -132,7 +134,7 @@ test.each(SCREENS)('$name shows the skeleton while its query is pending', async 
     renderPending(screenCase.element(), screenCase.route, screenCase.path)
   }
 
-  expect(await screen.findByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+  expect(await screen.findByRole('progressbar', { name: screenCase.loadingName ?? 'Loading' })).toBeInTheDocument()
 })
 
 const SETTINGS_GROUPS: { name: string; element: () => ReactElement; path: string }[] = [
@@ -161,7 +163,7 @@ test('a screen opened offline shows the skeleton under the offline banner, witho
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   renderPending(<Ventas />, SALES, SALES)
 
-  expect(await screen.findByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+  expect(await screen.findByRole('progressbar', { name: 'Loading sales' })).toBeInTheDocument()
   expect(screen.getByText(SIN_CONEXION_MENSAJE)).toBeInTheDocument()
 })
 
