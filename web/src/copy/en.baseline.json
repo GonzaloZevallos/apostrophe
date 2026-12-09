@@ -895,6 +895,8 @@
   {"source":"stock.ts:STOCK_TEXT.noGramsSince","args":["28/09"],"text":"No grams since 28/09"},
   {"source":"stock.ts:STOCK_TEXT.noSeguirEditando","args":null,"text":"No, keep editing"},
   {"source":"stock.ts:STOCK_TEXT.nuevaEntrada","args":null,"text":"New entry"},
+  {"source":"stock.ts:STOCK_TEXT.oneLess","args":null,"text":"One less"},
+  {"source":"stock.ts:STOCK_TEXT.oneMore","args":null,"text":"One more"},
   {"source":"stock.ts:STOCK_TEXT.origen","args":null,"text":"Origin"},
   {"source":"stock.ts:STOCK_TEXT.quitarVariedad0","args":["2"],"text":"Remove product 2"},
   {"source":"stock.ts:STOCK_TEXT.retiroEliminado","args":null,"text":"Withdrawal deleted"},
