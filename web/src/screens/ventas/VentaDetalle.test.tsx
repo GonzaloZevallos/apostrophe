@@ -104,15 +104,16 @@ test('shows each line with its quantity and price and no unit, shipping, the not
   expect(screen.getAllByText('$ 11.000')).toHaveLength(1)
 })
 
-test('reads in order: Sale #N, the customer, the payment chip, the lines, the Total', async () => {
+test('reads in order: Sale #N, what is owed, its sentence, the customer, the lines, the Total', async () => {
   vi.mocked(fetch).mockResolvedValue(jsonResponse(200, SALE))
   renderDetalle()
 
   const title = await screen.findByRole('heading', { level: 1, name: 'Sale #2' })
   const nodes = [
     title,
+    screen.getAllByText('$ 11.000')[0] as HTMLElement,
+    screen.getByText('owed · nothing covered yet'),
     screen.getByText('Ana Pérez'),
-    screen.getByText('Unpaid'),
     screen.getByText('Flor A'),
     screen.getByText('Total'),
   ]
@@ -197,8 +198,8 @@ test('a sale with no customer shows "No customer" and an Assign customer button'
 
 test.each([
   ['paid', 0, 'Paid'],
-  ['unpaid', 11000, 'Unpaid'],
-] as const)('the payment chip reads %s as "%s"', async (paymentState, stillOwed, words) => {
+  ['unpaid', 11000, 'owed · nothing covered yet'],
+] as const)('the payment block reads %s as "%s"', async (paymentState, stillOwed, words) => {
   vi.mocked(fetch).mockResolvedValue(
     jsonResponse(200, { ...SALE, payment_state: paymentState, still_owed: stillOwed }),
   )

@@ -173,9 +173,4 @@ export const COLOR_CENSUS: readonly CensusEntry[] = [
   { selector: '.gastos__segmento--otros', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (remaining rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
   { selector: '.payment-chip__half', component: 'SalePaymentChip', carries: 'the half-filled circle beside the word "Part-paid"', tests: at('screens/ventas/SalePaymentChip.test.tsx') },
   { selector: '.sale-payment-block__figure', component: 'SaleCustomerCard payment block', carries: 'the sentence beside the owed figure ("owed · nothing covered yet" or "still owed · … covered")', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
-  { selector: '.sale-payment-block__sentence', component: 'SaleCustomerCard payment block', carries: 'the sentence itself: "owed · nothing covered yet" or "still owed · … covered"', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
-  { selector: '.sale-payment-bar', component: 'SaleCustomerCard payment bar', carries: 'decorative: the aria-hidden track, named by the sentence "still owed · … covered"', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
-  { selector: '.sale-payment-bar__fill', component: 'SaleCustomerCard payment bar', carries: 'decorative: the aria-hidden fill, named by the sentence "still owed · … covered"', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
-  { selector: '.sale-payment-line__icon', component: 'SaleCustomerCard paid line', carries: 'decorative: the aria-hidden check, named by the sentence "Paid"', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
-  { selector: '.sale-payment-line__sentence', component: 'SaleCustomerCard paid and unknown line', carries: 'the sentence itself: "Paid" or "Payment can\'t be shown"', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
 ]
