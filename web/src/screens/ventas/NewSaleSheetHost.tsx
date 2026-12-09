@@ -85,7 +85,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   useEffect(() => setShipping('0'), [setShipping])
   const dirty = isDirty(draft.state)
   const { blocker, disarm } = useLeaveGuard(dirty, { sheetFloor: SALE_SHEET_FLOOR, sheetDirty: dirty })
-  const words = useLeaveQuestion(blocker, { touched: dirty, strip: false })
+  const words = useLeaveQuestion(blocker, { touched: dirty, strip: false, onTop: 'expense' })
 
   // What is stacked over the Sheet, and the edge that clears it: only a true-to-false edge of level 1.
   const sheet = useSheet(1)
