@@ -121,6 +121,13 @@ classDiagram
     as_decimal() Decimal
     of(value: Decimal #124; int #124; str) Quantity
   }
+  class QuantityByUnit {
+    items() Iterator~tuple~Unit, Quantity~~
+  }
+  class QuantityTooManyDecimals {
+    MESSAGE : ClassVar~str~
+    code : ClassVar~str~
+  }
   class Recorder {
     app_user_id : int
     initials : str
@@ -133,6 +140,13 @@ classDiagram
   class Transaction {
     commit() None
     rollback() None
+  }
+  class Unit {
+    decimals : int
+    name
+    step_hundredths : int
+    admits(quantity: Quantity) bool
+    check(quantity: Quantity) Quantity
   }
   class UnknownLanguage {
   }
@@ -150,4 +164,5 @@ classDiagram
   BusinessLanguage --> Language : language
   InvalidMoneyDecimals --|> InvalidMoneyFormat
   InvalidMoneySymbol --|> InvalidMoneyFormat
+  QuantityTooManyDecimals --|> InvalidQuantity
 ```

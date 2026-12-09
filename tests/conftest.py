@@ -13,17 +13,23 @@ from sqlalchemy.orm import Session
 
 from app.accounts.adapters.sql_accounts import SqlAccounts
 from app.accounts.application.invitations import invite_new_business
+from app.accounts.domain.account import Email
 from app.accounts.domain.password import PasswordHasher, ScryptParams
 from app.db import make_engine
 from app.main import create_app
+from app.products.adapters.sql_products import SqlProducts
+from app.products.domain.product import Product, ProductName
 from app.settings import Settings
 from app.shared.copy import OperatorText
+from app.shared.unit import Unit
 from scripts.check_share import auto_workers
 from tests.fakes.telegram import FakeTelegram
 
 # 2026-10-02 15:00 in Buenos Aires (UTC-3). Tests reason about "today" from here.
 NOW = datetime(2026, 10, 2, 18, 0, tzinfo=UTC)
 TODAY = date(2026, 10, 2)
+CLIENT_EMAIL = "uno@example.com"
+OTHER_EMAIL = "otro@example.com"
 PASSWORD = "correct horse battery staple"
 SETTINGS = Settings(secret_key="test-secret-key", database_url="sqlite://")
 # Cheap enough for a suite that opens two businesses per test; never used outside tests.
@@ -73,6 +79,22 @@ def signed_in(client: TestClient, token: str) -> TestClient:
     client.cookies.clear()
     client.headers["Authorization"] = f"Bearer {token}"
     return client
+
+
+def add_product(engine: Engine, email: str, name: str, unit: Unit) -> int:
+    """Test-only: a Product of the business `email` belongs to, measured in `unit`, made
+    through the products adapter's own `add`. The API creates every Product in grams, so
+    this is the only way a test gets another Unit. The GH-390 part that adds the route to
+    set a Product's Unit replaces it and deletes it."""
+    with Session(engine) as session:
+        user = SqlAccounts(session).user_by_email(Email.of(email))
+        assert user is not None, f"no user {email}"
+        product = SqlProducts(session, user.business_id).add(
+            Product(ProductName.of(name), unit=unit)
+        )
+        session.commit()
+        assert product.id is not None
+        return product.id
 
 
 def reason_id(client: TestClient, name: str) -> int:
@@ -147,7 +169,7 @@ def anonymous_client(app: FastAPI) -> Iterator[TestClient]:
 def client(app: FastAPI, engine: Engine, clock: MovableClock) -> Iterator[TestClient]:
     """Signed in to a business of its own, carrying the token as a bearer header."""
     with TestClient(app) as test_client:
-        token = open_business(test_client, engine, clock, "Primer Negocio", "uno@example.com")
+        token = open_business(test_client, engine, clock, "Primer Negocio", CLIENT_EMAIL)
         yield signed_in(test_client, token)
 
 
@@ -157,7 +179,7 @@ def other_client(
 ) -> Iterator[TestClient]:
     """Signed in to a second business, on the same database as `client`."""
     with TestClient(app) as test_client:
-        token = open_business(test_client, engine, clock, "Otro Negocio", "otro@example.com")
+        token = open_business(test_client, engine, clock, "Otro Negocio", OTHER_EMAIL)
         yield signed_in(test_client, token)
 
 

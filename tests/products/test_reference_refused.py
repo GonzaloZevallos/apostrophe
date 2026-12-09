@@ -85,7 +85,9 @@ class AskedAgainPriceBook:
         self._asked += 1
         if self._asked > 1 and not self._present:
             return None
-        return VarietyPricing(variety_id=variety_id, current=PriceQuote(10_000, None))
+        return VarietyPricing(
+            variety_id=variety_id, current=PriceQuote(10_000, None), unit=Unit.GRAM
+        )
 
 
 class NoCustomers:
@@ -168,6 +170,9 @@ class AskedAgainCatalog:
         usable = not self._asked or self._then == "usable"
         self._asked = True
         return usable
+
+    def units(self, variety_ids: Collection[int]) -> dict[int, Unit]:
+        return {variety_id: Unit.GRAM for variety_id in variety_ids}
 
     def archived_ids(self) -> list[int]:
         return []

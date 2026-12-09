@@ -299,6 +299,7 @@ class _PricesAnyProduct:
         return VarietyPricing(
             variety_id=variety_id,
             current=PriceQuote(list_price=11_000, bulk=None, type_price=None),
+            unit=Unit.GRAM,
         )
 
 

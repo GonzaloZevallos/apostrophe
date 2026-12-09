@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo Product tiene una, obligatoria; hoy todos están en gram, ninguna pantalla la muestra ni la deja elegir, y dos cantidades de Units distintas nunca se suman. En el código: `Unit` y `Product.unit`; lo devuelven `GET /api/products` y `GET /api/products/{id}`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056). Todo chequeo de una cantidad contra una Unit pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`; las Sale lines, las Stock entries (de cualquier origen) y el Low-stock threshold se chequean contra la Unit de su Product, los Stock withdrawals todavía no (#1340), y `QuantityByUnit` agrupa cantidades por Unit sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria, y ninguna pantalla la muestra ni la deja elegir todavía; en el código: `Unit`, `Product.unit` y `QuantityByUnit`, y la devuelven `GET /api/products` y `GET /api/products/{id}`.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
@@ -696,6 +696,10 @@ _Avoid_: Global search, Products search, filter, lookup, finder, settings finder
 **Sales summary**:
 El encabezado de sección de la pestaña Sales: el nombre del período elegido (Today, Week, Month o Dates, nunca las fechas), la cantidad de Sales de la lista como frase y, a la derecha, el total de esas Sales, pagadas o no y con envío incluido, que salen siempre de la misma lista que las tarjetas. Nunca es Profit ni Cash, y no muestra lo que se debe. _In the app_: Sales summary (el nombre accesible de su grupo).
 _Avoid_: period total line, dashboard, resumen, totals bar, section header
+
+**Reminder**:
+El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Todavía ninguna pantalla lo muestra (GH-832); _In the app_: Remind {name}, Reminder copied.
+_Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
 
 **Bulk basis**:
 La suma exacta en centésimos, sin redondear, de las cantidades de las Sale lines de una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0; las del mismo Product y las cotizadas por un Customer type suman. Se calcula una sola vez al registrar, se compara con el Bulk minimum del Product de cada línea y nunca se vuelve a calcular. En la app no tiene palabra propia.

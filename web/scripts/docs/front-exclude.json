@@ -58,6 +58,11 @@
   "^src/components/charts/load\\.ts$",
   "^src/components/charts/ChartsImpl\\.tsx$",
   "^src/components/charts/ChartBox\\.tsx$",
+  "^src/reminder/renderReminder\\.ts$",
+  "^src/reminder/whatsappLink\\.ts$",
+  "^src/domain/stepQuantity\\.ts$",
+  "^src/domain/recentProducts\\.ts$",
+  "^src/components/QuantityStepper\\.tsx$",
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$"
 ]

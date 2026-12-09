@@ -28,7 +28,6 @@ import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
-import type { CompleteSale } from '../../sales/newSalePricing'
 import { type ChosenCustomer, customerViewOf } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
@@ -51,7 +50,8 @@ const SALE_SHEET_FLOOR = 0
 type Over =
   | { kind: 'none' }
   | { kind: 'customer' }
-  | { kind: 'collect'; priced: CompleteSale }
+  /** `opened.total` is the goods total (`sale.totals.goods`, no shipping) at the tap that opened Collect. */
+  | { kind: 'collect'; opened: { date: string; total: number } }
   | { kind: 'line'; productId: number }
 
 export interface NewSaleSheetHostProps {
@@ -85,7 +85,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   useEffect(() => setShipping('0'), [setShipping])
   const dirty = isDirty(draft.state)
   const { blocker, disarm } = useLeaveGuard(dirty, { sheetFloor: SALE_SHEET_FLOOR, sheetDirty: dirty })
-  const words = useLeaveQuestion(blocker, { touched: dirty, strip: false })
+  const words = useLeaveQuestion(blocker, { touched: dirty, strip: false, onTop: 'expense' })
 
   // What is stacked over the Sheet, and the edge that clears it: only a true-to-false edge of level 1.
   const sheet = useSheet(1)
@@ -106,7 +106,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
       ? null
       : { ...chosen, typeName: types.data?.find((type) => type.id === chosen.typeId)?.name ?? null }
   const customer = customerViewOf(draft.state.customerId, chosenView)
-  const { reads, pricing } = useNewSalePricing({ state: draft.state, customer })
+  const { reads, pricing, nameOf } = useNewSalePricing({ state: draft.state, customer })
 
   function onChosen(picked: Customer | null): void {
     if (picked === null) {
@@ -192,7 +192,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         pricing={pricing}
         onClose={close}
         onChangeCustomer={() => ask({ kind: 'customer' })}
-        onCollect={(sale) => ask({ kind: 'collect', priced: sale })}
+        onCollect={(sale) => ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })}
         onOpenLine={(productId) => ask({ kind: 'line', productId })}
         {...frame}
       />
@@ -222,7 +222,9 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         <SheetLevel.Provider value={1}>
         <CollectSheet
           draft={draft}
-          priced={over.priced}
+          pricing={pricing}
+          nameOf={nameOf}
+          opened={over.opened}
           customerName={customer.kind === 'known' ? customer.name : null}
           onClose={sheet.close}
           onSaved={(sale) => {

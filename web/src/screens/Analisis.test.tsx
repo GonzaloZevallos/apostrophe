@@ -718,10 +718,13 @@ describe('the phone renders cards, one per row, month selector first', () => {
         .map((cost) => money.money(cost.amount))
       expect(figuresOf(card)).toEqual([
         money.money(week.sales),
-        formatGrams(week.quantity),
+        ...(week.average_sale === null ? [] : [money.money(week.average_sale)]),
+        formatGrams(week.quantity_sold),
+        formatGrams(week.quantity_gifted),
         money.money(week.cost_of_goods.amount),
         ...withdrawals,
         money.money(week.expenses),
+        money.money(week.purchases),
         money.money(week.profit.amount),
         money.money(week.cash),
       ])
@@ -730,17 +733,31 @@ describe('the phone renders cards, one per row, month selector first', () => {
       )
       expect(within(card).queryByText(BEST_WEEK_MARK) !== null).toBe(week.best)
     })
-    const labels = rowsOf(cards[0]!).map((text) => text.replace(/ \$.*$| [\d,.]+ g( without cost)?$/, ''))
+    const labels = rowsOf(cards[0]!).map((text) =>
+      text.replace(/\$ [\d.]+/g, '').replace(/[\d,.]+ g( sold| without cost)?/g, '').trim(),
+    )
     expect(labels).toEqual([
-      'Grams',
+      'Average sale',
+      '',
+      'You gave away',
       'Cost of goods sold',
       'Stock shortfall',
       'Marketing',
       'Own use',
       'expenses',
+      'Purchases',
       'profit',
       'cash',
     ])
+    expect(labels).not.toContain('Grams')
+    // The label comes before its figure, as it always did.
+    analysisFixture.weeks.forEach((week, index) => {
+      const rows = rowsOf(cards[index]!)
+      expect(rows).toContain(`expenses ${money.money(week.expenses)}`)
+      expect(rows).toContain(`cash ${money.money(week.cash)}`)
+      expect(rows).toContain(`Purchases ${money.money(week.purchases)}`)
+      expect(rows.some((text) => text.startsWith(`profit ${money.money(week.profit.amount)}`))).toBe(true)
+    })
   })
 
   test('each month is one card with its figures in order', async () => {
@@ -757,10 +774,13 @@ describe('the phone renders cards, one per row, month selector first', () => {
         .map((cost) => money.money(cost.amount))
       expect(figuresOf(card)).toEqual([
         money.money(row.sales),
-        formatGrams(row.quantity),
+        ...(row.average_sale === null ? [] : [money.money(row.average_sale)]),
+        formatGrams(row.quantity_sold),
+        formatGrams(row.quantity_gifted),
         money.money(row.cost_of_goods.amount),
         ...withdrawals,
         money.money(row.expenses),
+        money.money(row.purchases),
         money.money(row.profit.amount),
         money.money(row.cash),
       ])
@@ -941,4 +961,128 @@ test('a business with no records shows no month summary lines and no "What you h
 
   expect(screen.queryByRole('group', { name: ANALYSIS_TEXT.ventaPromedio })).not.toBeInTheDocument()
   expect(screen.queryByText(/what you have left/i)).not.toBeInTheDocument()
+})
+
+describe('a week or month row shows Average sale, Sold, You gave away and Purchases', () => {
+  const quiet = {
+    ...analysisFixture,
+    weeks: analysisFixture.weeks.map((week, index) =>
+      index === 0 ? { ...week, sales: 0, average_sale: null, quantity_sold: 0, quantity_gifted: 0, purchases: 0 } : week,
+    ),
+  }
+
+  test('phone: Average sale first, two quantity lines and no single grams line, No sales for null', async () => {
+    renderAnalisis(async () => jsonResponse(200, quiet), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const [empty, busy] = cardsIn('.analisis__semanas')
+    const emptyRows = rowsOf(empty!)
+    expect(emptyRows[0]).toBe('Average sale No sales')
+    expect(emptyRows[0]).not.toContain('$')
+    expect(emptyRows[1]).toBe('0 g sold')
+    expect(emptyRows[2]).toBe('You gave away 0 g')
+    expect(emptyRows).toContain('Purchases $ 0')
+    expect(emptyRows.some((text) => text.startsWith('Grams'))).toBe(false)
+
+    const busyRows = rowsOf(busy!)
+    const week = analysisFixture.weeks[1]!
+    expect(busyRows[0]).toBe(`Average sale ${money.money(week.average_sale!)}`)
+    expect(busyRows[1]).toBe(`${formatGrams(week.quantity_sold)} sold`)
+    expect(busyRows[2]).toBe(`You gave away ${formatGrams(week.quantity_gifted)}`)
+    expect(busyRows.some((text) => text.startsWith('Grams'))).toBe(false)
+  })
+
+  test('a week card says "You gave away" where a Product card says "given away"', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const [weekCard] = cardsIn('.analisis__semanas')
+    const [productCard] = cardsIn('.analisis__variedades')
+    expect(rowsOf(weekCard!).some((text) => text.startsWith('You gave away '))).toBe(true)
+    expect(rowsOf(weekCard!).some((text) => text.endsWith(' given away'))).toBe(false)
+    expect(rowsOf(productCard!).some((text) => text.endsWith(' given away'))).toBe(true)
+    expect(rowsOf(productCard!).some((text) => text.includes('You gave away'))).toBe(false)
+  })
+
+  test('computer: every column header is found by name, and Grams is gone', async () => {
+    renderAnalisis(async () => jsonResponse(200, quiet), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    for (const [period, label] of [['Week', 'weeks'], ['Month', 'months']] as const) {
+      const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
+      for (const name of ['Sales', 'Average sale', 'Sold', 'You gave away', 'Expenses', 'Purchases', 'Profit', 'Cash']) {
+        expect(within(table).getByRole('columnheader', { name }), `${label}: ${name}`).toBeInTheDocument()
+      }
+      expect(within(table).queryByRole('columnheader', { name: 'Grams' })).toBeNull()
+      expect(within(table).getAllByRole('columnheader')).toHaveLength(9)
+    }
+  })
+
+  test('computer: a null Average sale reads No sales in its cell, never $ 0', async () => {
+    renderAnalisis(async () => jsonResponse(200, quiet), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const table = screen.getByRole('columnheader', { name: 'Week' }).closest('table') as HTMLElement
+    const headers = within(table).getAllByRole('columnheader')
+    const column = headers.findIndex((header) => header.textContent === 'Average sale')
+    const [, firstRow, , secondRow] = within(table).getAllByRole('row')
+    expect(within(firstRow!).getAllByRole('cell')[column]).toHaveTextContent(/^No sales$/)
+    expect(within(secondRow!).getAllByRole('cell')[column]).toHaveTextContent(/^\$ [\d.]+$/)
+  })
+
+  test('computer: only the Period cell of each figure row is sticky, the sub-row cell never; Best week stays in Profit', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const table = screen.getByRole('columnheader', { name: 'Week' }).closest('table') as HTMLElement
+    const headers = within(table).getAllByRole('columnheader')
+    expect(headers[0]!.classList.contains('analisis__celda-periodo')).toBe(true)
+    headers.slice(1).forEach((header) => expect(header.classList.contains('analisis__celda-periodo')).toBe(false))
+
+    const rows = within(table).getAllByRole('row').slice(1)
+    const costRows = rows.filter((row) => row.classList.contains('analisis__fila-costos'))
+    const figureRows = rows.filter((row) => !row.classList.contains('analisis__fila-costos'))
+    expect(figureRows).toHaveLength(analysisFixture.weeks.length)
+    for (const row of figureRows) {
+      const [period, ...rest] = within(row).getAllByRole('cell')
+      expect(period!.classList.contains('analisis__celda-periodo')).toBe(true)
+      rest.forEach((cell) => expect(cell.classList.contains('analisis__celda-periodo')).toBe(false))
+    }
+    for (const row of costRows) {
+      const cells = within(row).getAllByRole('cell')
+      expect(cells).toHaveLength(1)
+      expect(cells[0]!.classList.contains('analisis__celda-periodo')).toBe(false)
+      expect(cells[0]).toHaveAttribute('colspan', String(headers.length))
+    }
+
+    const profit = headers.findIndex((header) => header.textContent === 'Profit')
+    analysisFixture.weeks.forEach((week, index) => {
+      const cells = within(figureRows[index]!).getAllByRole('cell')
+      expect(within(cells[profit]!).queryByText(BEST_WEEK_TABLE_MARK) !== null).toBe(week.best)
+      cells.forEach((cell, at) => {
+        if (at !== profit) expect(within(cell).queryByText(BEST_WEEK_TABLE_MARK)).toBeNull()
+      })
+    })
+  })
+
+  test.each([0, 1])('the cost text of week %i is the same on the phone card and in the computer sub-row', async (at) => {
+    const week = pendingRowFixture().weeks[at]!
+    const name = formatDateShort(week.first_day)
+    renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const onPhone = rowsOf(screen.getByRole('group', { name })).filter((text) =>
+      /^(Cost of goods sold|Stock shortfall|Marketing|Own use)/.test(text),
+    )
+    cleanup()
+
+    renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const sub = screen.getByRole('group', { name })
+    const onComputer = within(sub)
+      .getAllByRole('group')
+      .map((line) => (line.textContent ?? '').replace(/\s+/g, ' ').trim())
+    expect(onPhone.length).toBeGreaterThanOrEqual(1)
+    expect(onComputer).toEqual(onPhone)
+    if (at === 1) expect(onComputer[0]).toContain('and 1,5 g without cost')
+  })
 })

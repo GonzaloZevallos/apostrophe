@@ -37,6 +37,24 @@ function phoneRange(display: string | null, query: string): [number, number] | n
   return [start, last + 1]
 }
 
+/** What Create customer opens with. It lives only in memory: it never goes into a URL, history state,
+ * storage or log. */
+export type CustomerPrefill = { name: string; phone: string }
+
+const PHONE_CHARACTERS = /^[0-9+\-. ()]*$/
+
+/** Whether the query holds nothing but digits, `+`, spaces, dashes, dots and parentheses, with at
+ * least one digit. */
+export function isPhoneLike(query: string): boolean {
+  return PHONE_CHARACTERS.test(query) && DIGIT.test(query)
+}
+
+/** The prefill for the text typed in the search: a phone-like query goes to `phone`, anything else to
+ * `name`, exactly as typed (never trimmed or split). */
+export function prefillOf(query: string): CustomerPrefill {
+  return isPhoneLike(query) ? { name: '', phone: query } : { name: query, phone: '' }
+}
+
 /** The customers whose name holds the trimmed `query` or whose phone digits hold the query's digits.
  * A blank query matches nothing. Names that start with the query come first, the rest (phone-only
  * matches included) after; each group is alphabetical ignoring accents and capitals. */
