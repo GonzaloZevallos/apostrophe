@@ -8,7 +8,7 @@
 import type { CopyKind } from './limits.ts'
 
 /**
- * The seventeen wordings as keys of the `emptyStates` namespace (`locales/<tag>/emptyStates.json`).
+ * The eighteen wordings as keys of the `emptyStates` namespace (`locales/<tag>/emptyStates.json`).
  * Customers and Home share `nobodyOwes`. No words here: a screen resolves the key at render.
  */
 export const EMPTY_STATE_KEYS = {
@@ -29,6 +29,7 @@ export const EMPTY_STATE_KEYS = {
   customersNoMatch: 'emptyStates:customersNoMatch',
   salesUnpaid: 'emptyStates:salesUnpaid',
   settingsNoMatch: 'emptyStates:settingsNoMatch',
+  productsSearchNoMatch: 'emptyStates:productsSearchNoMatch',
 } as const
 
 /** The limit kind of each empty state, measured in `en` by `copyLimits.real.test.ts`. */
@@ -50,4 +51,5 @@ export const EMPTY_STATE_LIMITS = {
   customersNoMatch: 'emptyLine',
   salesUnpaid: 'emptyLine',
   settingsNoMatch: 'emptyLine',
+  productsSearchNoMatch: 'emptyLine',
 } as const satisfies Record<keyof typeof EMPTY_STATE_KEYS, CopyKind>
