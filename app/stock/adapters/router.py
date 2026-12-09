@@ -13,6 +13,7 @@ from app.money_route import MoneyJsonRoute
 from app.products.application.errors import ProductArchived, ProductNotFound
 from app.shared.money import TooManyDecimals
 from app.shared.quantity import InvalidQuantity, Quantity
+from app.shared.unit import Unit
 from app.stock.adapters.schemas import (
     EntryIn,
     EntryOut,
@@ -39,6 +40,8 @@ from app.stock.application import set_threshold as set_threshold_uc
 from app.stock.application.errors import VarietyArchived as _ArchivedVariety
 from app.stock.application.errors import VarietyNotFound as _UnknownVariety
 from app.stock.application.ports import MoneyFormatReader
+from app.stock.application.variety_use import require_units
+from app.stock.domain.entry import StockEntry
 from app.stock.domain.errors import (
     EntryCostInvalid,
     EntryCostOnNegativeAdjustment,
@@ -177,6 +180,10 @@ def _or_variety_not_found(
     return ProductNotFound(variety_id)
 
 
+def _line_units(catalog: CatalogDep, view: manage_withdrawals.WithdrawalView) -> dict[int, Unit]:
+    return require_units(catalog, {line.variety_id for line in view.withdrawal.lines})
+
+
 @entries_router.post("", status_code=201)
 def record_entry(
     body: EntryIn,
@@ -205,13 +212,14 @@ def record_entry(
             )
         except (_UnknownVariety, _ArchivedVariety) as exc:
             raise _or_variety_not_found(exc, body.product_id) from exc
-        return EntryOut.of(entry)
+        return EntryOut.of(entry, require_units(catalog, [entry.variety_id])[entry.variety_id])
 
 
 @entries_router.get("/{stock_entry_id}")
-def get_entry(stock_entry_id: int, entries: EntriesDep) -> EntryOut:
+def get_entry(stock_entry_id: int, entries: EntriesDep, catalog: CatalogDep) -> EntryOut:
     with as_http:
-        return EntryOut.of(manage_entries.get_entry(entries, stock_entry_id))
+        entry = manage_entries.get_entry(entries, stock_entry_id)
+        return EntryOut.of(entry, require_units(catalog, [entry.variety_id])[entry.variety_id])
 
 
 @entries_router.put("/{stock_entry_id}")
@@ -242,7 +250,7 @@ def edit_entry(
             )
         except (_UnknownVariety, _ArchivedVariety) as exc:
             raise _or_variety_not_found(exc, body.product_id) from exc
-        return EntryOut.of(entry)
+        return EntryOut.of(entry, require_units(catalog, [entry.variety_id])[entry.variety_id])
 
 
 @entries_router.delete("/{stock_entry_id}", status_code=204)
@@ -277,7 +285,7 @@ def record_withdrawal(
             )
         except _ArchivedVariety as exc:
             raise ProductArchived(exc.variety_id) from exc
-        return WithdrawalOut.of(view)
+        return WithdrawalOut.of(view, _line_units(catalog, view))
 
 
 @withdrawals_router.get("/{withdrawal_id}")
@@ -285,9 +293,8 @@ def get_withdrawal(
     withdrawal_id: int, withdrawals: WithdrawalsDep, catalog: CatalogDep, reasons: ReasonsDep
 ) -> WithdrawalOut:
     with as_http:
-        return WithdrawalOut.of(
-            manage_withdrawals.read_withdrawal(withdrawals, catalog, reasons, withdrawal_id)
-        )
+        view = manage_withdrawals.read_withdrawal(withdrawals, catalog, reasons, withdrawal_id)
+        return WithdrawalOut.of(view, _line_units(catalog, view))
 
 
 @withdrawals_router.put("/{withdrawal_id}")
@@ -316,7 +323,7 @@ def edit_withdrawal(
             )
         except _ArchivedVariety as exc:
             raise ProductArchived(exc.variety_id) from exc
-        return WithdrawalOut.of(view)
+        return WithdrawalOut.of(view, _line_units(catalog, view))
 
 
 @withdrawals_router.delete("/{withdrawal_id}", status_code=204)
@@ -405,7 +412,7 @@ def set_threshold(
             )
         except (_UnknownVariety, _ArchivedVariety) as exc:
             raise _or_variety_not_found(exc, product_id) from exc
-        return ProductStockOut.of(view)
+        return ProductStockOut.of(view, require_units(catalog, [product_id])[product_id])
 
 
 @products_router.get("/{product_id}/movements")
@@ -420,7 +427,10 @@ def get_movements(
             movements = manage_withdrawals.read_movements(entries, withdrawals, catalog, product_id)
         except _UnknownVariety as exc:
             raise _or_variety_not_found(exc, product_id) from exc
-        return [movement_out(movement) for movement in movements]
+        units = require_units(
+            catalog, {m.variety_id for m in movements if isinstance(m, StockEntry)}
+        )
+        return [movement_out(movement, units) for movement in movements]
 
 
 router.include_router(entries_router)

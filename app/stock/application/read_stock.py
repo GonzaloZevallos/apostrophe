@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit, Unit
 from app.stock.application.history import business_history, history
 from app.stock.application.ports import (
     Draws,
@@ -20,6 +21,7 @@ from app.stock.application.ports import (
     VarietyCatalog,
     WithdrawalDraws,
 )
+from app.stock.application.variety_use import require_units
 from app.stock.domain.entry import StockEntry
 from app.stock.domain.movement_order import ENTRY_RANK, MovementKey
 from app.stock.domain.stock_level import StockLevel, stock_level
@@ -38,6 +40,8 @@ class StockView:
     total: Quantity
     varieties: list[VarietyStock]
     entries: list[StockEntry]
+    units: dict[int, Unit]
+    total_by_unit: QuantityByUnit
 
 
 def read_stock(
@@ -63,17 +67,22 @@ def read_stock(
     # asked; rows and total stop sharing a filter.
     levels = {variety_id: level_of(variety_id) for variety_id in grouped}
     total = sum(level.quantity.hundredths for level in levels.values())
+    row_ids = sorted(catalog.archived_ids() if archived else catalog.listed_ids())
     varieties = [
         VarietyStock(
             variety_id,
             levels[variety_id] if variety_id in levels else level_of(variety_id),
             threshold_map.get(variety_id),
         )
-        for variety_id in sorted(catalog.archived_ids() if archived else catalog.listed_ids())
+        for variety_id in row_ids
     ]
+    units = require_units(catalog, {*levels, *row_ids})
+    total_by_unit = QuantityByUnit(
+        (units[variety_id], level.quantity) for variety_id, level in levels.items()
+    )
 
     sorted_entries = sorted(business.entries, key=_newest_first)
-    return StockView(Quantity(total), varieties, sorted_entries)
+    return StockView(Quantity(total), varieties, sorted_entries, units, total_by_unit)
 
 
 def _newest_first(entry: StockEntry) -> tuple[int, int, int, int]:

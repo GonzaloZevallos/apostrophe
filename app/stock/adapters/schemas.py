@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.money_schema import MoneyAmount, MoneyOut
 from app.products.adapters.schemas import QuantityOut
+from app.shared.unit import Unit
 from app.stock.application.manage_withdrawals import Movement, WithdrawalView
 from app.stock.application.ports import WithdrawalMovement
 from app.stock.application.read_stock import StockView, VarietyStock
@@ -42,13 +43,14 @@ class EntryOut(BaseModel):
     date: EntryDate
     product_id: int
     origin: Origin
+    unit: Unit
     quantity: QuantityOut
     total_cost: MoneyOut | None
     cost_per_gram: MoneyOut | None
     note: str | None
 
     @classmethod
-    def of(cls, entry: StockEntry) -> "EntryOut":
+    def of(cls, entry: StockEntry, unit: Unit) -> "EntryOut":
         assert entry.id is not None, "only stored entries go out"
         total_cost = entry.total_cost
         per_gram = (
@@ -61,6 +63,7 @@ class EntryOut(BaseModel):
             date=entry.entry_date,
             product_id=entry.variety_id,
             origin=entry.origin,
+            unit=unit,
             quantity=entry.quantity.as_decimal(),
             total_cost=None if entry.total_cost is None else Decimal(entry.total_cost),
             cost_per_gram=None if per_gram is None else Decimal(per_gram),
@@ -82,6 +85,7 @@ class ProductStockOut(BaseModel):
     SQL aggregate or front code."""
 
     product_id: int
+    unit: Unit
     quantity: QuantityOut
     status: Status
     sold_out_since: date | None
@@ -89,10 +93,11 @@ class ProductStockOut(BaseModel):
     days_left: int | None
 
     @classmethod
-    def of(cls, view: VarietyStock) -> "ProductStockOut":
+    def of(cls, view: VarietyStock, unit: Unit) -> "ProductStockOut":
         level = view.level
         return cls(
             product_id=view.variety_id,
+            unit=unit,
             quantity=level.quantity.as_decimal(),
             status=level.status,
             sold_out_since=level.sold_out_since,
@@ -101,11 +106,18 @@ class ProductStockOut(BaseModel):
         )
 
 
+class QuantityByUnitItemOut(BaseModel):
+    unit: Unit
+    quantity: QuantityOut
+
+
 class StockOut(BaseModel):
-    """`GET /stock`'s own shape: the business's total grams, every product's own row,
+    """`GET /stock`'s own shape: the business's total, `total_by_unit` (one figure per
+    Unit, in `QuantityByUnit` order, never adding two Units), every product's own row,
     and its entries, newest date first then most recently recorded first."""
 
     total: QuantityOut
+    total_by_unit: list[QuantityByUnitItemOut]
     products: list[ProductStockOut]
     entries: list[EntryOut]
 
@@ -113,8 +125,15 @@ class StockOut(BaseModel):
     def of(cls, view: StockView) -> "StockOut":
         return cls(
             total=view.total.as_decimal(),
-            products=[ProductStockOut.of(variety) for variety in view.varieties],
-            entries=[EntryOut.of(entry) for entry in view.entries],
+            total_by_unit=[
+                QuantityByUnitItemOut(unit=unit, quantity=quantity.as_decimal())
+                for unit, quantity in view.total_by_unit.items()
+            ],
+            products=[
+                ProductStockOut.of(variety, view.units[variety.variety_id])
+                for variety in view.varieties
+            ],
+            entries=[EntryOut.of(entry, view.units[entry.variety_id]) for entry in view.entries],
         )
 
 
@@ -136,6 +155,7 @@ class WithdrawalIn(BaseModel):
 class WithdrawalLineOut(BaseModel):
     product_id: int
     product_name: str
+    unit: Unit
     quantity: QuantityOut
 
 
@@ -149,7 +169,7 @@ class WithdrawalOut(BaseModel):
     lines: list[WithdrawalLineOut]
 
     @classmethod
-    def of(cls, view: WithdrawalView) -> "WithdrawalOut":
+    def of(cls, view: WithdrawalView, units: dict[int, Unit]) -> "WithdrawalOut":
         withdrawal = view.withdrawal
         assert withdrawal.id is not None, "only stored withdrawals go out"
         return cls(
@@ -163,6 +183,7 @@ class WithdrawalOut(BaseModel):
                 WithdrawalLineOut(
                     product_id=line.variety_id,
                     product_name=view.variety_names[line.variety_id],
+                    unit=units[line.variety_id],
                     quantity=line.quantity.as_decimal(),
                 )
                 for line in withdrawal.lines
@@ -186,7 +207,7 @@ class WithdrawalMovementOut(BaseModel):
 MovementOut = EntryMovementOut | WithdrawalMovementOut
 
 
-def movement_out(movement: Movement) -> MovementOut:
+def movement_out(movement: Movement, units: dict[int, Unit]) -> MovementOut:
     if isinstance(movement, WithdrawalMovement):
         return WithdrawalMovementOut(
             id=movement.withdrawal_id,
@@ -195,7 +216,7 @@ def movement_out(movement: Movement) -> MovementOut:
             reason_name=movement.reason_name,
             quantity=movement.quantity.as_decimal(),
         )
-    return EntryMovementOut(**EntryOut.of(movement).model_dump())
+    return EntryMovementOut(**EntryOut.of(movement, units[movement.variety_id]).model_dump())
 
 
 class ReasonIn(BaseModel):
