@@ -134,6 +134,11 @@ export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => (
  * The Products search the walk types into the phone Products screen (`products:searchLabel`): the first three
  * letters of one sample Product (Sir Jack, `scripts/design/sample_app.py`), and a text no sample Product holds.
  */
+/*
+ * Not walked: the search typed while the products read is held. `states.ts` lets a `holds` read through before the
+ * steps run, and a `refetch` judges only its release over a cached list, which never draws Loading. The field drawn in
+ * Loading is judged by the held walk of the `Productos` row.
+ */
 export const SAMPLE_PRODUCT = 'Sir Jack'
 export const SAMPLE_PRODUCT_NAMES: readonly string[] = ['24K Gold', 'Golden Cookies', 'Mango Bomb', SAMPLE_PRODUCT]
 export const PRODUCTS_SEARCH_NO_MATCH = { label: products('products:searchLabel'), value: 'Zzz' }
