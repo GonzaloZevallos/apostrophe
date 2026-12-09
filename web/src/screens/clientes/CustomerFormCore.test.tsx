@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest'
 import type { Customer } from '../../api/customers'
+import { CUSTOMER_NEW } from '../../routes'
 import { SheetRouterProvider, SheetStackProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { testT } from '../../i18n/testing'
@@ -68,16 +69,19 @@ function mount(initial: CustomerFormInitial = { name: '', phone: '', typeId: '' 
     onClose: vi.fn(),
     onSavingChange: vi.fn(),
   }
-  const router = createMemoryRouter([
-    {
-      path: '/',
-      element: (
-        <SheetStackProvider>
-          <Harness initial={initial} callbacks={callbacks} />
-        </SheetStackProvider>
-      ),
-    },
-  ])
+  const router = createMemoryRouter(
+    [
+      {
+        path: CUSTOMER_NEW,
+        element: (
+          <SheetStackProvider>
+            <Harness initial={initial} callbacks={callbacks} />
+          </SheetStackProvider>
+        ),
+      },
+    ],
+    { initialEntries: [CUSTOMER_NEW] },
+  )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
