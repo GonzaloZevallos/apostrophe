@@ -8,7 +8,8 @@ itself.
 
 from __future__ import annotations
 
-from app.stock.application.errors import VarietyArchived
+from app.shared.quantity import Quantity
+from app.stock.application.errors import VarietyArchived, VarietyNotFound
 from app.stock.application.ports import VarietyCatalog
 
 
@@ -17,3 +18,13 @@ def require_usable(catalog: VarietyCatalog, variety_id: int, *, keeps: bool) -> 
     record does not already keep it. The caller has checked that the variety exists."""
     if not keeps and not catalog.usable(variety_id):
         raise VarietyArchived(variety_id)
+
+
+def check_quantity(catalog: VarietyCatalog, variety_id: int, quantity: Quantity) -> None:
+    """Judges the quantity as received (signed, never rounded) against the Unit of the
+    variety it is entered for. The variety is missing (404) when the catalog has no Unit
+    for it, so a foreign id never answers a decimals 422."""
+    unit = catalog.units([variety_id]).get(variety_id)
+    if unit is None:
+        raise VarietyNotFound()
+    unit.check(quantity)

@@ -7,7 +7,7 @@ from app.shared.reference import ReferenceRefused
 from app.shared.transaction import Transaction
 from app.stock.application.errors import VarietyNotFound
 from app.stock.application.ports import MoneyFormatReader, StockEntries, VarietyCatalog
-from app.stock.application.variety_use import require_usable
+from app.stock.application.variety_use import check_quantity, require_usable
 from app.stock.domain.entry import Origin, StockEntry
 from app.stock.domain.errors import EntryNotFound
 
@@ -51,9 +51,11 @@ def record_entry(
     today: date,
     recorded_at: datetime,
 ) -> StockEntry:
-    """Checks run in this order: the variety (404), then the domain rules (422), so a
-    foreign or unknown variety never reaches the grams, cost or date rules."""
+    """Checks run in this order: the variety (404), then the quantity against the variety's
+    Unit (422), then the domain rules (422), so a foreign or unknown variety never reaches
+    the decimals, cost or date rules."""
     _check_variety(catalog, variety_id)
+    check_quantity(catalog, variety_id, quantity)
     entry = StockEntry.of(
         entry_date,
         variety_id,
@@ -89,11 +91,14 @@ def edit_entry(
     note: str | None,
     today: date,
 ) -> StockEntry:
-    """Checks run in this order: the entry (404), then the variety (404, or archived),
-    then the domain rules (422). `recorded_at` carries through from the stored entry: an edit
+    """Checks run in this order: the entry (404), then the variety (404, or archived), then
+    the quantity against the Unit of the variety the entry ends up on (422), only when the
+    variety or the quantity changed, then the domain rules (422). `recorded_at` carries through from the stored entry: an edit
     never changes it, whatever the entry's grams were already drawn into (ADR-0009)."""
     existing = get_entry(entries, entry_id)
     _check_variety(catalog, variety_id, keeps=variety_id == existing.variety_id)
+    if existing.needs_unit_check(variety_id, quantity):
+        check_quantity(catalog, variety_id, quantity)
     updated = StockEntry.of(
         entry_date,
         variety_id,

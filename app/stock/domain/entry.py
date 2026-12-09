@@ -45,6 +45,11 @@ class StockEntry:
     recorded_at: datetime
     id: int | None = None
 
+    def needs_unit_check(self, variety_id: int, quantity: Quantity) -> bool:
+        """Whether an edit to this variety and quantity must be judged against the Unit
+        again: a stored quantity is never judged anew, only a changed one or a new Product."""
+        return variety_id != self.variety_id or quantity != self.quantity
+
     @classmethod
     def of(
         cls,

@@ -6,6 +6,7 @@ from typing import Protocol
 from app.shared.language import Language
 from app.shared.money import MoneyFormat
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 from app.stock.domain.entry import StockEntry
 from app.stock.domain.lot_order import SaleLineDraw, WithdrawalLineDraw
 from app.stock.domain.movement_order import MovementKey
@@ -127,6 +128,12 @@ class VarietyCatalog(Protocol):
 
     def archived_ids(self) -> list[int]:
         """The ids of this business's archived varieties, for the archived page's rows."""
+        ...
+
+    def units(self, variety_ids: Collection[int]) -> dict[int, Unit]:
+        """The Unit of each of this business's varieties among `variety_ids`, archived
+        included, in one query. An unknown or another business's id is left out of the
+        answer; the method never raises."""
         ...
 
     def listed_ids(self) -> list[int]:
