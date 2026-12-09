@@ -132,10 +132,10 @@ export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => (
 
 /**
  * The Products search the walk types into the phone Products screen (`products:searchLabel`): the first three
- * letters of one sample Product (Mango Bomb, `scripts/design/sample_app.py`), and a text no sample Product holds.
+ * letters of one sample Product (Sir Jack, `scripts/design/sample_app.py`), and a text no sample Product holds.
  */
-export const SAMPLE_PRODUCT = 'Mango Bomb'
-export const SAMPLE_PRODUCT_NAMES: readonly string[] = ['24K Gold', 'Golden Cookies', 'Sir Jack', SAMPLE_PRODUCT]
+export const SAMPLE_PRODUCT = 'Sir Jack'
+export const SAMPLE_PRODUCT_NAMES: readonly string[] = ['24K Gold', 'Golden Cookies', 'Mango Bomb', SAMPLE_PRODUCT]
 export const PRODUCTS_SEARCH_NO_MATCH = { label: products('products:searchLabel'), value: 'Zzz' }
 const PRODUCTS_SEARCH_PREFIX = { label: products('products:searchLabel'), value: SAMPLE_PRODUCT.slice(0, 3) }
 
@@ -594,7 +594,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     visible: common('common:stockEntry'),
   },
   {
-    // Catalog with the field filled: three letters of a sample Product (Mango Bomb), the one row left under the field.
+    // Catalog with the field filled: three letters of a sample Product (Sir Jack), the one row left under the field.
     screen: 'products/search-filled',
     route: VARIETIES,
     steps: [{ fill: PRODUCTS_SEARCH_PREFIX }],
