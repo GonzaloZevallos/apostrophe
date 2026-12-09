@@ -632,7 +632,6 @@
   {"source":"sales.ts:SALES_TEXT.customerSearch.searchLabel","args":null,"text":"Search customers"},
   {"source":"sales.ts:SALES_TEXT.customerSearch.sheetName","args":null,"text":"Choose a customer"},
   {"source":"sales.ts:SALES_TEXT.customerSearch.title","args":null,"text":"Customer"},
-  {"source":"sales.ts:SALES_TEXT.dateShippingLocked","args":null,"text":"The price is set when you tap Collect, so the date and shipping stay."},
   {"source":"sales.ts:SALES_TEXT.dateShippingNoteSummaryNote","args":null,"text":"Note"},
   {"source":"sales.ts:SALES_TEXT.dateShippingNoteSummaryShipping","args":["$ 11.000"],"text":"Shipping $ 11.000"},
   {"source":"sales.ts:SALES_TEXT.dateShippingNoteTitle","args":null,"text":"Date, shipping and note"},

@@ -7256,6 +7256,23 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
+.cobro__avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* Empty, the status region stays in the accessibility tree but leaves the Sheet's flow. */
+.cobro__avisos:empty {
+  position: absolute;
+}
+
+/* A no-price line wraps and is never cut: the product's name can be long. */
+.cobro__aviso {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .cobro__bloque {
   display: flex;
   flex-direction: column;

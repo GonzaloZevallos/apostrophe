@@ -7,14 +7,13 @@
  * "Note" when the Note is not blank (never its text). Expanded: the date, Shipping charged, Note.
  *
  * The date's `max` is `draft.today`, the very value `setDate` guards with; a refused value snaps
- * back because the input stays controlled and `dateSet` refuses it in the reducer. While
- * `datesAndShippingLocked` the date and the shipping are disabled and say why; the Note never is.
+ * back because the input stays controlled and `dateSet` refuses it in the reducer.
  *
  * Optional props, all driven by the caller: `repriceNote` (the sentence only, no amounts) and
  * `noteLoading` fill one `role="status"` container that is always mounted, so it is the same node when
  * the row opens or closes and is empty with neither; it sits under the summary collapsed and under the
  * date control open. `shippingRefusal` is a `FieldRefusal`: under the shipping field when open (the
- * field's `aria-describedby` lists exactly the visible lines: the locked reason, the refusal, or both),
+ * field's `aria-describedby` lists the refusal when it shows),
  * under the title and summary when collapsed. The body wrapper is always mounted so `aria-controls`
  * always resolves. Nothing here adds or multiplies money: the shipping amount shown is the one `parseShipping` read.
  */
@@ -34,8 +33,6 @@ import type { SaleDraftApi } from '../../sales/useSaleDraft'
 
 export interface DateShippingNoteRowProps {
   draft: SaleDraftApi
-  /** True while the Sheet's price is fixed: the date and the shipping are shown, not editable. */
-  datesAndShippingLocked: boolean
   /** The sentence that prices were updated for the chosen date; `null` or absent shows nothing. */
   repriceNote?: string | null
   /** True while the prices reload: the compact loading mark takes the note's place. */
@@ -46,7 +43,6 @@ export interface DateShippingNoteRowProps {
 
 export default function DateShippingNoteRow({
   draft,
-  datesAndShippingLocked,
   repriceNote = null,
   noteLoading = false,
   shippingRefusal = null,
@@ -58,7 +54,6 @@ export default function DateShippingNoteRow({
   const dateId = useId()
   const shippingId = useId()
   const noteId = useId()
-  const lockedId = useId()
   const refusalOpenId = useId()
   const refusalCollapsedId = useId()
   const { state } = draft
@@ -69,10 +64,7 @@ export default function DateShippingNoteRow({
   if (shipping !== null && shipping > 0) parts.push(SALES_TEXT.dateShippingNoteSummaryShipping(money.money(shipping)))
   if (state.note.trim() !== '') parts.push(SALES_TEXT.dateShippingNoteSummaryNote)
   const summary = parts.join(' · ')
-  const lockedDescription = datesAndShippingLocked ? lockedId : undefined
-  const shippingDescription =
-    [datesAndShippingLocked ? lockedId : undefined, shippingRefusal !== null ? refusalOpenId : undefined].filter(Boolean).join(' ') ||
-    undefined
+  const shippingDescription = shippingRefusal !== null ? refusalOpenId : undefined
 
   return (
     <div>
@@ -94,8 +86,6 @@ export default function DateShippingNoteRow({
               autoComplete="off"
               max={draft.today}
               value={state.date}
-              disabled={datesAndShippingLocked}
-              aria-describedby={lockedDescription}
               onChange={(event) => draft.setDate(event.target.value)}
             />
           </div>
@@ -115,16 +105,10 @@ export default function DateShippingNoteRow({
                 className="campo__input"
                 autoComplete="off"
                 value={state.shipping}
-                disabled={datesAndShippingLocked}
                 aria-describedby={shippingDescription}
                 onChange={draft.setShipping}
               />
             </div>
-            {datesAndShippingLocked && (
-              <span id={lockedId} className="campo__ayuda" data-copy="help">
-                {SALES_TEXT.dateShippingLocked}
-              </span>
-            )}
             {shippingRefusal !== null && <FieldRefusal id={refusalOpenId}>{shippingRefusal}</FieldRefusal>}
             <div className="campo">
               <label htmlFor={noteId} className="campo__rotulo">
