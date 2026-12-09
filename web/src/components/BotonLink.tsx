@@ -14,7 +14,7 @@ import InAppLink from './InAppLink'
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
 export type BotonLinkProps = DistributiveOmit<BotonVisualProps, 'disabled' | 'type'> &
-  Pick<LinkProps, 'to' | 'replace' | 'state'> & {
+  Pick<LinkProps, 'to' | 'replace' | 'state' | 'target' | 'rel'> & {
     /** Placement only (a margin, a fixed position), with one named exception: the bar's + (`.bar-inferior__mas`)
      * draws its own round look from tokens in app.css. Any other class gives the button no look of its own. */
     className?: string
@@ -29,6 +29,8 @@ export default function BotonLink(props: BotonLinkProps) {
       to={props.to}
       replace={props.replace}
       state={props.state}
+      target={props.target}
+      rel={props.rel}
       className={props.className === undefined ? className : `${className} ${props.className}`}
       onClick={props.onClick}
       aria-label={ariaLabel}

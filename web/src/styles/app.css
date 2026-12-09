@@ -6271,6 +6271,7 @@ a.ajustes-tema__opcion {
 :is(
     .boton,
     .boton-icono,
+    .debtor-row__reminder,
     .pildora,
     .gastos__cargar,
     .aviso-ambar,
@@ -6317,6 +6318,7 @@ a.ajustes-tema__opcion {
     .fila-entrada,
     .fila-entrada__enlace,
     .lista-clientes__fila,
+    .debtor-row__card,
     .bloque-deben__titulo,
     .bloque-deben__fila,
     .bloque-deben__datos,
@@ -6390,6 +6392,8 @@ a.ajustes-tema__opcion {
 :is(
     .boton,
     .boton-icono,
+    .debtor-row__reminder,
+    .debtor-row__card,
     .pildora,
     .gastos__cargar,
     .aviso-ambar,

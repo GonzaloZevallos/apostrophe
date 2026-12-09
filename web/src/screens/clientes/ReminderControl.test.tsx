@@ -6,6 +6,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import type { MoneyFormat } from '../../format/money'
 import { debtorOf, debtorWithoutPhone, typedDebtorWithPhone, unbuiltDebtor } from '../../test/debtors'
@@ -23,15 +24,17 @@ function setup(debtor: Debtor, over: { fetching?: boolean; businessName?: string
   const share = vi.fn()
   const onUnbuilt = vi.fn()
   render(
-    <ReminderControl
-      debtor={debtor}
-      name={debtor.customer.name}
-      businessName={'businessName' in over ? over.businessName : 'Green Shop'}
-      moneyFormat={'moneyFormat' in over ? over.moneyFormat : FORMAT}
-      fetching={over.fetching ?? false}
-      share={share}
-      onUnbuilt={onUnbuilt}
-    />,
+    <MemoryRouter>
+      <ReminderControl
+        debtor={debtor}
+        name={debtor.customer.name}
+        businessName={'businessName' in over ? over.businessName : 'Green Shop'}
+        moneyFormat={'moneyFormat' in over ? over.moneyFormat : FORMAT}
+        fetching={over.fetching ?? false}
+        share={share}
+        onUnbuilt={onUnbuilt}
+      />
+    </MemoryRouter>,
   )
   return { share, onUnbuilt }
 }

@@ -9,7 +9,8 @@
  * text go nowhere but into the `href` or the `share` call.
  */
 
-import Icono from '../../components/Icono'
+import Boton from '../../components/Boton'
+import BotonLink from '../../components/BotonLink'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import { renderReminder } from '../../reminder/renderReminder'
 import { whatsappLink } from '../../reminder/whatsappLink'
@@ -21,14 +22,9 @@ const SLOT = 'debtor-row__reminder'
 
 export default function ReminderControl({ debtor, name, businessName, moneyFormat, fetching, share, onUnbuilt }: Props) {
   const label = CUSTOMERS_TEXT.remindName(name)
-  const icon = <Icono nombre="mensaje" />
 
   if (fetching || businessName === undefined || moneyFormat === undefined) {
-    return (
-      <button type="button" className={SLOT} aria-label={label} aria-busy="true" disabled>
-        {icon}
-      </button>
-    )
+    return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} ariaBusy disabled />
   }
 
   const textOf = () =>
@@ -36,20 +32,12 @@ export default function ReminderControl({ debtor, name, businessName, moneyForma
   const text = textOf()
 
   if (text === null) {
-    return (
-      <button type="button" className={SLOT} aria-label={label} onClick={onUnbuilt}>
-        {icon}
-      </button>
-    )
+    return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} onClick={onUnbuilt} />
   }
 
   const href = whatsappLink(debtor.customer.phone, text)
   if (href !== null) {
-    return (
-      <a className={SLOT} aria-label={label} href={href} target="_blank" rel="noopener noreferrer">
-        {icon}
-      </a>
-    )
+    return <BotonLink variant="icon" action="share" ariaLabel={label} className={SLOT} to={href} target="_blank" rel="noopener noreferrer" />
   }
 
   const onShare = () => {
@@ -57,9 +45,5 @@ export default function ReminderControl({ debtor, name, businessName, moneyForma
     if (built === null) onUnbuilt()
     else share(built)
   }
-  return (
-    <button type="button" className={SLOT} aria-label={label} onClick={onShare}>
-      {icon}
-    </button>
-  )
+  return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} onClick={onShare} />
 }
