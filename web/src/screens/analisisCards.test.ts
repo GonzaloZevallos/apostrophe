@@ -150,10 +150,10 @@ describe('periodFigures', () => {
       ['', formatGrams(38), COMMON_TEXT.soldSuffix],
       [`${ANALYSIS_TEXT.regalaste} `, formatGrams(2), ''],
       [`${COST_OF_GOODS_LABEL} `, money.money(30000), ''],
-      ['', money.money(5000), ANALYSIS_TEXT.gastos],
+      [ANALYSIS_TEXT.gastos, money.money(5000), ''],
       [`${ANALYSIS_TEXT.compras} `, money.money(15000), ''],
       [ANALYSIS_TEXT.ganancia, money.money(85000), ''],
-      ['', money.money(70000), ANALYSIS_TEXT.caja],
+      [ANALYSIS_TEXT.caja, money.money(70000), ''],
     ])
   })
 
@@ -233,10 +233,10 @@ describe('weekCard', () => {
       ['', formatGrams(38)],
       [`${ANALYSIS_TEXT.regalaste} `, formatGrams(2)],
       [`${COST_OF_GOODS_LABEL} `, money.money(30000)],
-      ['', money.money(5000)],
+      [ANALYSIS_TEXT.gastos, money.money(5000)],
       [`${ANALYSIS_TEXT.compras} `, money.money(15000)],
       [ANALYSIS_TEXT.ganancia, money.money(85000)],
-      ['', money.money(70000)],
+      [ANALYSIS_TEXT.caja, money.money(70000)],
     ])
     expect(card.rows.map((row) => row.before)).not.toContain(`${COMMON_TEXT.grams} `)
     expect(card.current).toBe(false)

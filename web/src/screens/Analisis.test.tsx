@@ -750,6 +750,14 @@ describe('the phone renders cards, one per row, month selector first', () => {
       'cash',
     ])
     expect(labels).not.toContain('Grams')
+    // The label comes before its figure, as it always did.
+    analysisFixture.weeks.forEach((week, index) => {
+      const rows = rowsOf(cards[index]!)
+      expect(rows).toContain(`expenses ${money.money(week.expenses)}`)
+      expect(rows).toContain(`cash ${money.money(week.cash)}`)
+      expect(rows).toContain(`Purchases ${money.money(week.purchases)}`)
+      expect(rows.some((text) => text.startsWith(`profit ${money.money(week.profit.amount)}`))).toBe(true)
+    })
   })
 
   test('each month is one card with its figures in order', async () => {

@@ -131,14 +131,14 @@ export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigu
     ...period.withdrawals.map((line) =>
       figure('withdrawal', `${line.name} `, reasonCostParts(line, money)),
     ),
-    figure('expenses', '', amountParts(period.expenses, 0, money), ANALYSIS_TEXT.gastos),
+    figure('expenses', ANALYSIS_TEXT.gastos, amountParts(period.expenses, 0, money)),
     figure('purchases', `${ANALYSIS_TEXT.compras} `, amountParts(period.purchases, 0, money)),
     figure(
       'profit',
       ANALYSIS_TEXT.ganancia,
       amountParts(period.profit.amount, period.profit.pending_quantity, money),
     ),
-    figure('cash', '', amountParts(period.cash, 0, money), ANALYSIS_TEXT.caja),
+    figure('cash', ANALYSIS_TEXT.caja, amountParts(period.cash, 0, money)),
   ]
 }
 

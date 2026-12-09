@@ -416,8 +416,9 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
           }),
         }))),
     )
-    const whole = lines.filter((line) => /^(Average sale|Purchases) |cash $/.test(line.row) && line.pieces.length > 0)
+    const whole = lines.filter((line) => /^(Average sale|Purchases|cash) /.test(line.row) && line.pieces.length > 0)
     expect(whole.length).toBeGreaterThan(0)
+    expect(whole.some((line) => line.row.startsWith('cash ')), `a Cash line is checked at ${width} px`).toBe(true)
     for (const line of whole) {
       for (const piece of line.pieces) {
         expect(piece.rects, `${line.row} at ${width} px`).toBe(1)
@@ -425,7 +426,7 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
       }
     }
     expect(lines.some((line) => line.weekly && line.row === 'Purchases $ 100.000.000'), 'nine-digit Purchases').toBe(true)
-    expect(lines.some((line) => line.weekly && /^[-\u2212]\$ 100\.000\.000 cash$/.test(line.row)), 'nine-digit negative Cash').toBe(true)
+    expect(lines.some((line) => line.weekly && /^cash [-\u2212]\$ 100\.000\.000$/.test(line.row)), 'nine-digit negative Cash').toBe(true)
 
     // Every pending line sits below the figure it belongs to, whole.
     const pendings = page.locator('.analisis__tarjeta-pendiente')
