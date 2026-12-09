@@ -14,6 +14,8 @@ Esto afina el paso de configuración del primer job (el Test send antes de que l
 
 **Cuando** una parte posterior, quien revisa o el dueño abre los docs del producto para ver cómo funciona publicar el Catalog, **quiero** que cada doc describa el botón Publish catalog, la lectura al tocar y la compuerta de lectura como se comporta el código integrado, **para** construir y revisar contra los docs sin encontrarme con el link retirado ni con su regla de desactivado. (GH-1285, parte 3 del plan: solo docs. Los docs son la definición escrita y, bajo Drawing as guide, ganan sobre el dibujo, así que un doc que describe un link que el código ya no tiene es una especificación equivocada.)
 
+**Cuando** estoy en Products y el Pinned catalog de mi chat de Telegram todavía no está bien (lo publico por primera vez, dice Out of date, o acabo de poner un bot o un canal nuevos), **quiero** publicarlo desde ahí mismo, **para que** los clientes vean los precios y el Stock de hoy sin que yo busque otra pantalla. (Parte 7 de GH-499: solo docs. Afina el job de GH-848; la Upkeep ya cubre los cambios comunes de precio y de Stock, así que este es el Publish a mano. Para este cambio, el job es que quien lee `docs/product/` (el dueño, un rol o un agente) reciba la misma explicación de Publish que dan el glosario y la app: dos caminos que no se mezclan, Publish catalog a 2 toques como máximo desde cualquier Tab root, nunca desactivado, y su línea de no disponible que abre Settings → Integrations.)
+
 **Cuando** llevo mi negocio desde el teléfono entre pedidos o en medio de un chat con un cliente, varias veces por día, **quiero** cada configuración del negocio en un solo lugar, **para** nunca preguntarme cuál de varias pantallas tiene lo que necesito. (Es el job de navegación, navigation.md: acá lo sirven los Bot settings en Settings → Integrations.)
 
 **Cuando** necesito cambiar cómo está configurado mi negocio (cambiarle el nombre, sumar a un socio, conectar o cambiar el bot de Telegram, editar el Catalog header and footer, manejar mis Expense categories, pasar a oscuro, cambiar mi contraseña o cerrar sesión), **quiero** cada configuración de todo el negocio en un solo lugar, cada una en su propia pantalla corta, **para** cambiarla en pocos toques desde el teléfono y volver al cliente, sin preguntarme qué pantalla la tiene. (Acá lo sirve Integrations: el token del bot, los chats, Find my chat y Test it, y un camino para seguir a publicar.)
@@ -30,9 +32,11 @@ El bot de Telegram propio de cada **Business** entrega el texto del **Catalog** 
 
 Dónde viven sus partes (navigation.md):
 - los **Bot settings**, Find my chat y Test it están en Settings → Integrations, con un enlace simple a la pantalla del Catalog; el paso 4 del Onboarding usa el mismo formulario (onboarding.md);
-- el estado del **Pinned catalog** y **Publish** están en la pantalla del Catalog (catalog.md), a la que se llega por `/varieties/catalog` y desde Settings → Integrations;
-- el botón "Publish catalog" está en Products: en el celular solo en la vista Catalog, nunca en Stock; en la computadora, en el lugar del viejo link de Products (GH-848, parte 3);
+- el estado del **Pinned catalog** está solo en la pantalla del Catalog (catalog.md), junto al **Publish** de esa pantalla; a ella se llega por `/varieties/catalog`, desde Settings → Integrations y desde el aviso de Out of date de Home;
+- el botón "Publish catalog" está en Products: en el celular solo en la vista Catalog, nunca en Stock; en la computadora, en el lugar del viejo link de Products (GH-848, parte 3). Es el camino a Publish a 2 toques como máximo desde cualquier Tab root (navigation.md, criterio 1);
 - Home lleva el aviso de **Out of date**.
+
+Son dos caminos a Publish que no se mezclan: el de la pantalla del Catalog y Publish catalog de Products (En qué se diferencia, más abajo).
 
 Criterios de éxito:
 
@@ -58,8 +62,9 @@ Criterios de éxito:
 14. **Publish catalog desde Products: nunca trabado** (GH-848): quien todavía no puede publicar ve el motivo antes de tocar, y ese mismo toque lo lleva a Settings → Integrations; el botón nunca está desactivado. Arreglar la configuración ahí queda fuera del presupuesto de toques.
 15. **Publish catalog desde Products: nunca dos veces** (GH-848): tocar dos veces, o tocar mientras trabaja, nunca envía el Catalog dos veces; mientras trabaja dice "Publishing…" con `aria-busy`. Ningún estado muestra un token, un número de chat ni el nombre del bot.
 16. **Publish catalog desde Products: nada salta** (GH-848; el botón llegó en la parte 3, la compuerta de lectura llegó con la parte 2 de #1285 y la medición de los WalkStates llegó con #1291): el botón se dibuja y se puede tocar desde el primer pintado. En una vista que dibuja el botón (la vista Catalog del celular y siempre la computadora), la línea y las filas llegan juntas en el lugar del esqueleto: el área de contenido queda `aria-busy` hasta que la lectura de disponibilidad responde, con éxito o con falla, o hasta que pasa `READINESS_WAIT_MS`, así que Products nunca queda trabado. Solo cuando la lectura queda colgada, las filas salen sin línea y una línea de no disponible que llega después puede correrlas; se acepta solo para ese caso. Una vista sin el botón (Stock) nunca espera esa lectura, y una falla de products o de stock se muestra en el acto. El corrimiento de contenido queda dentro de `CONTENT_SHIFT_PX` 48 en cada celda de `Productos` y `ProductosOscuro`, en los dos temas, 320 px y 130 % / 246 px incluidos donde se listan. Una celda que falla va al dueño; ninguna lista de infractores, tolerancia ni control se amplía.
+17. **Los docs cuentan una sola historia de Publish** (parte 7 de GH-499): navigation.md, pinned-catalog.md y catalog.md describen los dos caminos a Publish igual que el glosario (**Publish**, **Pinned catalog**, **Bot settings**) y que el código: Publish catalog de Products, a 2 toques como máximo desde cualquier Tab root, nunca desactivado, con su línea de no disponible que abre Settings → Integrations y su línea de nada para ofrecer; y el Publish de la pantalla del Catalog, que se muestra desactivado mientras no está disponible y siempre envía.
 
-La configuración (token, chats, Find my chat, primer Test it y Publish) se juzga con los criterios 3, 5, 6, 7, 8, 9, 10 y 12. La Upkeep se juzga con los criterios 1, 2, 4 y 8. La Upkeep empieza solo después del primer Publish exitoso. Un rediseño de Integrations se juzga con el criterio 11. Publish catalog desde Products se juzga con los criterios 13, 14, 15 y 16.
+La configuración (token, chats, Find my chat, primer Test it y Publish) se juzga con los criterios 3, 5, 6, 7, 8, 9, 10 y 12. La Upkeep se juzga con los criterios 1, 2, 4 y 8. La Upkeep empieza solo después del primer Publish exitoso. Un rediseño de Integrations se juzga con el criterio 11. Publish catalog desde Products se juzga con los criterios 13, 14, 15 y 16. Los docs de Publish se juzgan con el criterio 17.
 
 ## Comportamiento
 
@@ -86,7 +91,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 - **Se guardan solo con Test it**: la configuración se guarda solo cuando una prueba de los valores tipeados tiene éxito, así que la configuración guardada siempre fue probada.
 - **Cambiar cualquiera de los tres** vuelve a exigir un Test send antes de Publish. El Test it exitoso que guarda el cambio vuelve a cumplir ese requisito.
 - **Cambiar solo el chat propio** deja el canal y su Pinned catalog como estaban: la Upkeep sigue y el estado no cambia.
-- **Enlace para publicar**: un enlace simple a la pantalla del Catalog, donde viven Publish y el estado del Pinned catalog. No lleva estado y siempre abre la pantalla del Catalog. Es el inverso del enlace de la pantalla del Catalog a Integrations que se muestra cuando Publish no está disponible.
+- **Enlace para publicar**: un enlace simple a la pantalla del Catalog, donde viven su Publish y el estado del Pinned catalog. No lleva estado y siempre abre la pantalla del Catalog. Es el inverso del enlace de la pantalla del Catalog a Integrations que se muestra cuando Publish no está disponible.
 - **Acá no hay estado**: Integrations no muestra estado del Pinned catalog ni Publish; un dato, un lugar.
 
 ### Find my chat (en Integrations)
@@ -138,7 +143,7 @@ La configuración (token, chats, Find my chat, primer Test it y Publish) se juzg
 
 ### Publish (enviar y fijar, en la pantalla del Catalog)
 
-- **Qué necesita**: un chat del canal guardado, y un Test it exitoso desde la última vez que cambió el token o cualquiera de los chats. Hasta entonces se muestra desactivado, con su motivo en palabras ("Test it first to see how it looks", o que falta el canal) y un enlace a Settings → Integrations.
+- **Qué necesita**: un chat del canal guardado, y un Test it exitoso desde la última vez que cambió el token o cualquiera de los chats. Hasta entonces se muestra desactivado, con su motivo en palabras ("Test it first to see how it looks", o que falta el canal) y un enlace a Settings → Integrations. Esta regla de desactivado es solo de la pantalla del Catalog: Publish catalog de Products nunca está desactivado.
 - **Enviar y editar**:
   - El primer Publish a un chat del canal envía el mensaje y lo fija.
   - Un Publish posterior edita ese mismo mensaje y lo vuelve a fijar, así que un mensaje que se desfijó a mano vuelve a quedar fijado.
@@ -156,6 +161,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - **Dónde**:
   - en el celular, solo en la vista Catalog del segmento Catalog · Stock de Products, nunca en Stock (varieties.md);
   - en la computadora, en el lugar del viejo link, primero en la columna de acciones, antes de las acciones de Stock y de "New product", sin pulido dedicado (**Phone first**); una línea bajo el botón queda entre él y las acciones de Stock;
+  - a 2 toques como máximo desde cualquier Tab root (Products → "Publish catalog"; navigation.md, criterio 1);
   - no se agrega ni se redirige ninguna dirección del front. La pantalla del Catalog sigue en `/varieties/catalog` y se llega a ella desde Settings → Integrations; Products ya no tiene un link a ella.
 - **Desvío del dibujo aceptado** (dueño, 2026-12-03): `Productos.dc.html` y `ProductosOscuro` dibujan el link retirado sin línea debajo; lo que se ve es el botón "Publish catalog" en su lugar, con como máximo una línea debajo. Actualizar el dibujo es otro trabajo. A 900 px, la captura difiere solo en el botón.
 - **Un toque**:
@@ -168,7 +174,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
   - un toque mientras hay una lectura o un Publish pendiente devuelve la misma promesa en curso y no inicia ningún pedido nuevo.
 - **La línea bajo el botón**: como máximo una, y sale solo de `lineFor({ readiness, tapOutcome })`, con esta precedencia:
   1. no disponible: hay disponibilidad leída y `can_publish` es falso. Se ve antes de tocar y gana sobre un resultado de toque anterior. Se mapea con un `Record<PublishBlockedBy, key>` exhaustivo: `not_tested` → "No bot is set up for the catalog: add it in Integrations.", `channel_missing` → "The catalog channel is not set up: add it in Integrations.";
-  2. nada para ofrecer: "Add a product with a price and its stock" (fuente única `products:publish.nothingToOffer`, cuyo texto en inglés no cambia);
+  2. nada para ofrecer: "Add a product with a price and its stock" (fuente única `products:publish.nothingToOffer`, cuyo texto en inglés no cambia). No es la línea vacía "Nothing to offer for now.", que solo va dentro del Pinned catalog;
   3. el último resultado de toque: negativa (su texto), sin conexión o falla (su texto);
   4. si no, ninguna línea.
 
@@ -185,7 +191,9 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
   - quedan pendientes del dueño, sin revisar contra el dibujo aprobado, el aspecto de carga en este estado y el estado de error junto a una lectura de disponibilidad pendiente.
 - **El toast** "Catalog published" (`AvisoExito`) lo dibuja `Variedades` una sola vez, arriba de las dos disposiciones, o sea arriba del título "Products", como un bloque en el flujo que empuja la pantalla hacia abajo. Un cambio de vista (una navegación `replace` en la misma ruta) no lo desmonta, así que sigue en pantalla también en la vista Stock.
 - **El Onboarding** desde #1285 parte 1 apunta a "Products → Publish catalog" (`publishItFromVarieties`, onboarding.md), y el copy que ninguna pantalla leía ya no existe.
-- **En qué se diferencia de Publish en la pantalla del Catalog**: aquel se muestra desactivado cuando no está disponible y envía el Catalog vacío cuando nada califica; este nunca está desactivado (lleva a Integrations) y con nada para ofrecer no envía nada.
+- **En qué se diferencia de Publish en la pantalla del Catalog**:
+  - aquel se muestra desactivado cuando no está disponible, con su motivo y un enlace a Integrations; siempre envía, haya cambiado o no el texto, y envía el Catalog vacío cuando nada califica;
+  - este nunca está desactivado: cuando no está disponible, su línea se ve antes de tocar y el toque lleva a Settings → Integrations; mientras rigen las reglas laterales de primer uso y `/first-run` dice `nothing_qualifies`, muestra la línea de nada para ofrecer y no envía nada; fuera de eso publica lo que tenga el Catalog, la línea vacía incluida.
 
 ### Upkeep (edición automática del Pinned catalog)
 
@@ -225,9 +233,9 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - **Qué refleja**: el resultado del último intento, o el cambio de token o de canal sin publicar. No hay estado pendiente: mientras corre una Upkeep, sigue el estado anterior.
 - **No lo afectan Test it ni Find my chat**: sus fallas nunca cambian el estado.
 - **Antes del primer Publish de todos**: no se muestra ningún estado.
-- **Reintentos**: una Upkeep fallida se reintenta automáticamente con el próximo disparador, o con Publish. No hay control de reintento.
+- **Reintentos**: una Upkeep fallida se reintenta automáticamente con el próximo disparador, o con Publish (de cualquiera de los dos caminos). No hay control de reintento.
 - **Dónde se muestra**:
-  - en la pantalla del Catalog, junto a Publish (catalog.md);
+  - en la pantalla del Catalog, junto a su Publish (catalog.md);
   - en Home: mientras el estado es "Out of date", la línea fija "Your Telegram catalog is out of date", que abre la pantalla del Catalog. Es un aviso, no una cifra (results.md);
   - nunca en Integrations ni junto a Publish catalog en Products.
 
@@ -237,7 +245,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - Esto cuenta como "Up to date".
 - El estado vacío propio de la pantalla del Catalog y Copy no cambian: no hay nada para copiar (catalog.md).
 - Cuando un Product vuelve a calificar, la Upkeep restaura el Catalog completo.
-- Publish catalog desde Products no publica en este caso: muestra "Add a product with a price and its stock" y no envía nada.
+- Publish catalog desde Products no publica en este caso mientras rigen las reglas laterales de primer uso y `/first-run` dice `nothing_qualifies`: muestra "Add a product with a price and its stock" y no envía nada. Fuera de ellas (o si `/first-run` falla o tarda), publica este mensaje vacío como cualquier Publish.
 
 ### Cambiar el canal o el token
 
@@ -283,7 +291,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - El POST de Publish, su mapeo de fallas y el toast "Catalog published" viven solo en `usePublishCatalog`; ningún otro código copia el try/catch de `PinPublish`.
 - Todo texto de pantalla de Publish catalog vive en `web/src/copy/` en inglés (namespace `products`, con en-XA y tipos generados); ningún texto en español de un dibujo se publica.
 - La espera de la lectura de disponibilidad se nombra siempre `READINESS_WAIT_MS`: una prueba o un doc que la mencione importa la constante o la cita por nombre, y las pruebas avanzan los temporizadores falsos en `READINESS_WAIT_MS`, nunca en un número tipeado. Solo este archivo dice su valor, una vez.
-- Ninguna línea que escribe o cambia una parte de #1285 contiene el texto del link retirado (D-69509906) en ninguna combinación de mayúsculas, salvo el historial fechado y los ADRs.
+- Ninguna línea que escribe o cambia una parte de #1285 o la parte 7 de GH-499 contiene el texto del link retirado (D-69509906) en ninguna combinación de mayúsculas, salvo el historial fechado y los ADRs.
 
 ## Métricas
 
@@ -307,7 +315,7 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - **Cambios de configuración (criterios 2, 4)**:
   - cambiar solo el chat propio mantiene la Upkeep andando y el estado sin cambios;
   - un cambio de token o de canal probado dice "It still has to be published with the new bot or channel", sin "The last one was", hasta Publish.
-- **Publish no disponible**: sin un canal guardado o sin un Test it exitoso desde el último cambio, la pantalla del Catalog muestra Publish desactivado con su motivo en palabras y un enlace que abre Integrations.
+- **Publish no disponible en la pantalla del Catalog**: sin un canal guardado o sin un Test it exitoso desde el último cambio, la pantalla del Catalog muestra su Publish desactivado con su motivo en palabras y un enlace que abre Integrations.
 - **Integrations**: una prueba del front muestra:
   - el enlace a la pantalla del Catalog, ningún estado del Pinned catalog y ningún Publish;
   - campos vacíos y ninguna línea "Saved" sin nada guardado;
@@ -363,6 +371,15 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
   - llegó con #1291: tres WalkStates de la vista Catalog, en `web/src/mobile-standard/statesRecords.ts` (con `offendersAs: 'Productos'` y en `STATE_NAMES`), medidos en cada celda de `Productos` y `ProductosOscuro`, en los dos temas. `products/publish-not-ready` junta los cuadros `loading` (la lectura de disponibilidad retenida) y `loaded` (la línea y las filas juntas). `products/publish-pending` junta `loaded` (antes del toque) y `released` (después de la relectura retenida del toque), este último solo para corrimiento (en una corrida con traza, a 375x812 en los dos temas, ese cuadro lleva el aviso 'Catalog published', porque el aviso vive 3000 ms). `products/publish-nothing-to-offer` junta `loaded`, con la línea de nada para ofrecer. Los seis controles (corrimiento de contenido dentro de `CONTENT_SHIFT_PX` 48, contraste, tamaño de texto, objetivo táctil, `user-select` y `touch-action`) se cubren entre los tres estados juntos, no en cada uno; el corrimiento de la primera carga queda con el recorrido retenido de las propias filas `Productos` y `ProductosOscuro`. 'Publishing…' no se mide: el recorrido solo juzga la pantalla ya liberada (decisión del dueño). 0 infractores agregados, 0 listas, tolerancias o controles ampliados; el PR adjunta el resultado del proyecto mobile y los conteos de infractores de `compare.sh`, y lista la diferencia de captura a 900 px (solo el botón).
 - **El link se fue del todo (D-69509906)**: 0 archivos o imports de `SendCatalog` y 0 links con el texto del link retirado dibujados; la vista Stock muestra 0 botones "Publish catalog" y la vista Catalog muestra uno (`stockSegment.spec.ts`). Desde la parte 1 de #1285 ya no existen `mandarCatalogo`, `CATALOG_DISABLED_REASON` ni la línea vieja del Onboarding, y una búsqueda sin distinción de mayúsculas del texto del link retirado sobre `web/src` y `web/e2e` da 0 resultados.
 - **Los docs dicen lo que hace el código (parte 3 del plan de GH-1285)**: una búsqueda sin distinción de mayúsculas del texto del link retirado sobre las líneas que esa parte escribe o cambia en `docs/product/` da 0 resultados; onboarding.md, pinned-catalog.md, catalog.md, navigation.md y results.md no se contradicen sobre la lectura al tocar ni la compuerta de lectura; solo este archivo dice el valor de `READINESS_WAIT_MS`; y el job docs pasa sin ningún doc generado en el commit.
+- **Los docs de Publish concuerdan (criterio 17, parte 7 de GH-499)**, leído del diff, sin telemetría:
+  - una búsqueda sin distinción de mayúsculas del texto del link retirado sobre navigation.md, pinned-catalog.md y catalog.md da 0 resultados;
+  - ninguno de los tres le da un estado desactivado a Publish catalog de Products; el único Publish que se describe desactivado es el de la pantalla del Catalog;
+  - navigation.md criterio 1 pone Publish a 2 toques como máximo desde cualquier Tab root por Products → "Publish catalog", y ningún doc le da a la pantalla del Catalog un presupuesto propio de 2 toques;
+  - la línea de nada para ofrecer de Products es "Add a product with a price and its stock" en los tres, y "Nothing to offer for now." aparece solo como la línea vacía del Pinned catalog;
+  - ninguno contradice las entradas **Publish**, **Pinned catalog** y **Bot settings** de CONTEXT.md;
+  - el diff toca solo docs (los tres y CONTEXT.md): 0 archivos de código, copy o pruebas, y el job docs pasa.
+
+  100% de aprobación.
 
 ## Fuera de alcance
 
@@ -387,3 +404,4 @@ El botón "Publish catalog" reemplazó al link anterior de Products (parte 3 de 
 - En Publish catalog desde Products (GH-848): cambiar la Upkeep, el Publish de la pantalla del Catalog o el de Integrations; actualizar el dibujo `Productos` / `ProductosOscuro`; arreglar desde Products la configuración que frena un Publish (eso pasa en Integrations); agregar o redirigir una dirección del front.
 - En la compuerta de lectura de Products (parte 2 de #1285): una regla nueva sobre la línea de no disponible junto a un error; cambiar lo que hace el botón; un dibujo, un texto o un aspecto de carga nuevos; hacer esperar a la vista Stock.
 - En los docs de la parte 3 del plan de GH-1285: cambiar el código, el comportamiento o algún texto de pantalla; editar el historial fechado, las decisiones del dueño o los ADRs; la medición de los WalkStates, que es de la parte 3 de #1285.
+- En los docs de la parte 7 de GH-499: cambiar código, copy, e2e o vitest; quitarle el estado desactivado al Publish de la pantalla del Catalog; editar otros archivos de `docs/product/` que todavía lleven el texto del link retirado (se listan como seguimiento en el PR); editar el historial fechado, las decisiones del dueño o los ADRs.

@@ -330,7 +330,7 @@ Un registro con fecha de gramos de uno o más Products sacados del Stock por un 
 _Avoid_: gift (a gift is a sale line at $0 price), shrinkage, write-off
 
 **Publish**:
-Enviar y fijar el Catalog en el chat del canal del Business, o editar ahí el Pinned catalog que ya existe. Se dispara desde la pantalla del Catalog, donde siempre envía aunque el texto no haya cambiado, o con el botón "Publish catalog" de Products, que con nada para ofrecer no envía nada y, si falta configuración, lleva a Settings → Integrations. _In the app_: Publish; en Products, Publish catalog.
+Enviar y fijar el Catalog en el chat del canal del Business, o editar ahí el Pinned catalog que ya existe. Tiene dos caminos que no se mezclan: la pantalla del Catalog, donde se muestra desactivado mientras falte el canal o un Test send y, disponible, siempre envía aunque el texto no haya cambiado; y el botón "Publish catalog" de Products, a 2 toques como máximo desde cualquier Tab root, que nunca está desactivado: si falta configuración lleva a Settings → Integrations y, mientras rigen las reglas laterales de primer uso y nada califica (`nothing_qualifies`), muestra la línea de nada para ofrecer y no envía nada. _In the app_: Publish; en Products, Publish catalog.
 _Avoid_: broadcast, push, sync, Send catalog
 
 **Bot settings**:
