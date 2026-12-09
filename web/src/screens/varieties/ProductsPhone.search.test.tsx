@@ -146,7 +146,7 @@ afterEach(() => {
 const field = () => screen.getByRole('searchbox', { name: 'Search products' })
 const type = (text: string) => userEvent.type(field(), text)
 const noMatch = () => screen.queryByText(NO_MATCH)
-const productsTab = () =>
+const tapTarget = () =>
   within(screen.getAllByRole('navigation', { name: 'Navigation' }).at(-1) as HTMLElement).getByRole('link', { name: 'Products' })
 const summaryLine = () => screen.getByRole('main').querySelector('.variedades__resumen')
 
@@ -323,7 +323,7 @@ describe('how long the text lasts', () => {
     await screen.findByText('Sir Jack')
     await type('mango')
 
-    await userEvent.click(productsTab())
+    await userEvent.click(tapTarget())
 
     await waitFor(() => expect(field()).toHaveValue(''))
     expect(screen.getByRole('link', { name: /Sir Jack/ })).toBeInTheDocument()
