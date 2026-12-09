@@ -7,7 +7,7 @@
 
 import { pathTo, SALE, SALES } from '../../routes'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -134,37 +134,201 @@ test('Fechas opens on the current month and never lets the start run past the en
   expect(end).not.toHaveAttribute('max')
 })
 
-test("the period's total and count are the sum and the number of sales shown", async () => {
-  api.mockResolvedValue(
-    jsonResponse(200, [
-      saleWith('paid', { id: 1, total: 6000, customer: { id: 5, name: 'Nico', vip: true, type_name: null }, lines: [line('Blue Dream', 5)] }),
-      saleWith('unpaid', { id: 2, total: 4000, customer: null, lines: [line('OG Kush', 2)] }),
-    ]),
-  )
+/** The level-2 heading's accessible name: the view, then the count phrase (the separator's
+ * no-break space does not survive the accessible-name computation, as in `SalesSectionHeader.test`). */
+function headingName(view: string, phrase?: string): string {
+  return phrase === undefined ? view : `${view}· ${phrase}`
+}
+
+function heading(view: string, phrase?: string): HTMLElement {
+  return screen.getByRole('heading', { level: 2, name: headingName(view, phrase) })
+}
+
+const NICO = { id: 5, name: 'Nico', vip: true, type_name: null }
+
+test("the header's count and total are the number of cards and the sum of their totals", async () => {
+  const sales = [
+    saleWith('paid', { id: 1, total: 6000, customer: NICO, lines: [line('Blue Dream', 5)] }),
+    saleWith('unpaid', { id: 2, total: 4000, customer: null, lines: [line('OG Kush', 2)] }),
+    saleWith('part_paid', { id: 3, total: 2500, customer: { id: 6, name: 'Ana Pérez', vip: false, type_name: null } }),
+  ]
+  api.mockResolvedValue(jsonResponse(200, sales))
   renderVentas()
 
-  expect(await screen.findByText('$ 10.000')).toBeInTheDocument()
-  expect(screen.getByText('03/10 · 2 sales')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Nico/ })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /No customer/ })).toBeInTheDocument()
+  await screen.findByRole('link', { name: /Nico/ })
+  const group = screen.getByRole('group', { name: 'Sales summary' })
+  const cards = screen.getAllByRole('link', { name: /(Nico|No customer|Ana Pérez)/ })
+  expect(cards).toHaveLength(sales.length)
+  expect(within(group).getByRole('heading', { level: 2, name: headingName('Today', `${cards.length} sales`) })).toBeInTheDocument()
+  expect(within(group).getByText('$ 12.500')).toBeInTheDocument()
+  expect(sales.reduce((sum, sale) => sum + sale.total, 0)).toBe(12500)
 })
 
-test('the header shows the range next to the total, dd/mm, collapsed to one date for Hoy', async () => {
+test('each tab gives the heading its own label, never the dates', async () => {
   api.mockImplementation(() => Promise.resolve(jsonResponse(200, [])))
   renderVentas()
+  await screen.findByRole('heading', { level: 2, name: headingName('Today', '0 sales') })
 
-  expect(await screen.findByText('03/10 · 0 sales')).toBeInTheDocument()
+  for (const view of ['Week', 'Month', 'Dates', 'Today']) {
+    await userEvent.click(screen.getByRole('button', { name: view }))
+    expect(await screen.findByRole('heading', { level: 2, name: headingName(view, '0 sales') })).toBeInTheDocument()
+  }
+  expect(screen.queryByText(/\d\d\/\d\d/)).not.toBeInTheDocument()
+})
 
-  await userEvent.click(screen.getByRole('button', { name: 'Week' }))
-  expect(await screen.findByText('28/09 – 04/10 · 0 sales')).toBeInTheDocument()
+const OFFLINE_NAME = SIN_CONEXION_MENSAJE
+const ONE_SALE = [saleWith('paid', { id: 1, total: 6000, customer: NICO, lines: [line('Blue Dream', 5)] })]
 
-  await userEvent.click(screen.getByRole('button', { name: 'Month' }))
-  expect(await screen.findByText('01/10 – 31/10 · 0 sales')).toBeInTheDocument()
+type StateRow = {
+  state: string
+  answer: () => Promise<Response>
+  before?: () => Promise<void>
+  heading: [string, string?]
+  total: string | null
+  cards: boolean
+  busy: boolean
+  empty: boolean
+  failure: 'offline' | 'generic' | null
+}
+
+const STATES: StateRow[] = [
+  { state: 'loading', answer: () => new Promise<Response>(() => undefined), heading: ['Today'], total: null, cards: false, busy: true, empty: false, failure: null },
+  { state: 'loaded', answer: () => Promise.resolve(jsonResponse(200, ONE_SALE)), heading: ['Today', '1 sale'], total: '$ 6.000', cards: true, busy: false, empty: false, failure: null },
+  { state: 'empty', answer: () => Promise.resolve(jsonResponse(200, [])), heading: ['Today', '0 sales'], total: '$ 0', cards: false, busy: false, empty: true, failure: null },
+  { state: 'offline', answer: () => Promise.reject(new TypeError('network error')), heading: ['Today'], total: null, cards: false, busy: false, empty: false, failure: 'offline' },
+  { state: 'server error', answer: () => Promise.resolve(jsonResponse(500, { detail: 'boom' })), heading: ['Today'], total: null, cards: false, busy: false, empty: false, failure: 'generic' },
+]
+
+test.each(STATES)('the list in its $state state: header, list and notices agree', async (row) => {
+  api.mockImplementation(row.answer)
+  renderVentas()
+
+  if (row.busy) {
+    expect(await screen.findByRole('progressbar', { name: 'Loading sales' })).toHaveAttribute('aria-busy', 'true')
+  } else if (row.failure === 'offline') {
+    expect(await screen.findByText(OFFLINE_NAME)).toBeInTheDocument()
+  } else if (row.failure === 'generic') {
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument())
+    expect(screen.queryByText(OFFLINE_NAME)).not.toBeInTheDocument()
+    expect(screen.queryByText(baselineText('sales.ts:EMPTY_LIST'))).not.toBeInTheDocument()
+  } else {
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument())
+  }
+
+  expect(heading(...row.heading)).toBeInTheDocument()
+  const group = screen.getByRole('group', { name: 'Sales summary' })
+  if (row.total === null) expect(within(group).queryByText(/\d|\$/)).not.toBeInTheDocument()
+  else expect(within(group).getByText(row.total)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Nico/ }) !== null).toBe(row.cards)
+  expect(screen.queryByText(baselineText('sales.ts:EMPTY_LIST')) !== null).toBe(row.empty)
+  expect(screen.queryByText(OFFLINE_NAME) !== null).toBe(row.failure === 'offline')
+  expect(screen.queryByRole('progressbar') !== null).toBe(row.busy)
+})
+
+test('a Dates range that cannot be used is neither loading, empty nor failed, and asks for nothing', async () => {
+  api.mockImplementation(() => Promise.resolve(jsonResponse(200, ONE_SALE)))
+  renderVentas()
+  await screen.findByRole('link', { name: /Nico/ })
 
   await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
-  // Fechas opens on the current month's own range too (`custom` starts as
-  // `monthRange(me.today)`), so it reads exactly like Mes here.
-  expect(await screen.findByText('01/10 – 31/10 · 0 sales')).toBeInTheDocument()
+  await screen.findByRole('link', { name: /Nico/ })
+
+  for (const field of ['From', 'To']) {
+    const calls = api.mock.calls.length
+    const input = screen.getByLabelText(field)
+    const before = (input as HTMLInputElement).value
+    fireEvent.change(input, { target: { value: '' } })
+
+    expect(heading('Dates')).toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'Sales summary' })
+    expect(within(group).queryByText(/\d|\$/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByText(baselineText('sales.ts:EMPTY_LIST'))).not.toBeInTheDocument()
+    expect(screen.queryByText(SIN_CONEXION_MENSAJE)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Nico/ })).not.toBeInTheDocument()
+    expect(api.mock.calls).toHaveLength(calls)
+
+    // Fixing the range brings the normal states back.
+    fireEvent.change(input, { target: { value: before } })
+    expect(await screen.findByRole('link', { name: /Nico/ })).toBeInTheDocument()
+    expect(heading('Dates', '1 sale')).toBeInTheDocument()
+  }
+})
+
+/** A fetch whose answers the test releases itself, one per request URL. */
+function held() {
+  const waiting = new Map<string, (sales: unknown[]) => void>()
+  api.mockImplementation((input) => {
+    const url = String(input)
+    if (!url.startsWith('/sales?')) return Promise.resolve(jsonResponse(200, []))
+    return new Promise<Response>((resolve) => {
+      waiting.set(url, (sales) => resolve(jsonResponse(200, sales)))
+    })
+  })
+  return {
+    release(url: string, sales: unknown[]) {
+      const resolve = waiting.get(url)
+      if (resolve === undefined) throw new Error(`no request held for ${url}`)
+      waiting.delete(url)
+      resolve(sales)
+    },
+  }
+}
+
+const TODAY_URL = '/sales?date_from=2026-10-03&date_to=2026-10-03'
+const WEEK_URL = '/sales?date_from=2026-09-28&date_to=2026-10-04'
+const CUSTOM_URL = '/sales?date_from=2026-10-02&date_to=2026-10-31'
+
+function expectNoFigures(view: string) {
+  expect(heading(view)).toBeInTheDocument()
+  const group = screen.getByRole('group', { name: 'Sales summary' })
+  expect(within(group).queryByText(/\d|\$/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Nico/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: 'Loading sales' })).toBeInTheDocument()
+}
+
+test('Today resolved, then Dates (edited, held), then Week (held): nothing of a previous view shows', async () => {
+  const requests = held()
+  renderVentas()
+  await waitFor(() => expect(api).toHaveBeenCalledWith(TODAY_URL, expect.anything()))
+  requests.release(TODAY_URL, ONE_SALE)
+  expect(await screen.findByRole('link', { name: /Nico/ })).toBeInTheDocument()
+  expect(heading('Today', '1 sale')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-02' } })
+  await waitFor(() => expect(api).toHaveBeenCalledWith(CUSTOM_URL, expect.anything()))
+  expectNoFigures('Dates')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Week' }))
+  await waitFor(() => expect(api).toHaveBeenCalledWith(WEEK_URL, expect.anything()))
+  expectNoFigures('Week')
+
+  requests.release(WEEK_URL, [saleWith('unpaid', { id: 9, total: 4000, customer: null })])
+  expect(await screen.findByRole('link', { name: /No customer/ })).toBeInTheDocument()
+  expect(heading('Week', '1 sale')).toBeInTheDocument()
+  expect(within(screen.getByRole('group', { name: 'Sales summary' })).getByText('$ 4.000')).toBeInTheDocument()
+})
+
+test('back to a cached view with its re-read held: the header and the cards are the cached ones, and agree', async () => {
+  const requests = held()
+  renderVentas()
+  await waitFor(() => expect(api).toHaveBeenCalledWith(TODAY_URL, expect.anything()))
+  requests.release(TODAY_URL, ONE_SALE)
+  await screen.findByRole('link', { name: /Nico/ })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Week' }))
+  await waitFor(() => expect(api).toHaveBeenCalledWith(WEEK_URL, expect.anything()))
+  requests.release(WEEK_URL, [saleWith('unpaid', { id: 9, total: 4000, customer: null })])
+  await screen.findByRole('link', { name: /No customer/ })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Today' }))
+  expect(await screen.findByRole('link', { name: /Nico/ })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /No customer/ })).not.toBeInTheDocument()
+  expect(heading('Today', '1 sale')).toBeInTheDocument()
+  const group = screen.getByRole('group', { name: 'Sales summary' })
+  expect(within(group).getByText('$ 6.000')).toBeInTheDocument()
+  expect(screen.queryByText('$ 4.000')).not.toBeInTheDocument()
 })
 
 test('one card per sale, each a link to its sale', async () => {

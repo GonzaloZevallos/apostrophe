@@ -2459,24 +2459,6 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
-.ventas__resumen {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--espacio-md);
-}
-
-.ventas__rango {
-  font-size: 15px;
-  color: var(--tinta2);
-}
-
-.ventas__total {
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-}
-
 /* `VentaDetalle` (`VentaDetalle.dc.html`): the total's own label and the summary
  * line of grams · customer · payment underneath it. */
 .venta-detalle__resumen {
@@ -4407,7 +4389,7 @@ a.ajustes-tema__opcion {
     font-size: max(17px, min(25px, 13.98cqi));
   }
 
-  /* `VentasCompu`: title, range and total sit together on one row, the tabs
+  /* `VentasCompu`: title and tabs sit together on one row, the tabs
    * pushed to its far end (plan, subtask "sales-list" — "Header"). */
   .ventas__cabecera {
     flex-direction: row;
@@ -4421,20 +4403,10 @@ a.ajustes-tema__opcion {
     order: 1;
   }
 
-  .ventas__cabecera .ventas__resumen {
-    order: 2;
-    gap: var(--espacio-lg);
-  }
-
   .ventas__cabecera .pestanas {
     order: 3;
     gap: var(--espacio-lg);
     margin-left: auto;
-  }
-
-  .ventas__total {
-    font-size: 26px;
-    letter-spacing: -0.035em;
   }
 
 }
@@ -5123,14 +5095,6 @@ a.ajustes-tema__opcion {
 .clientes-paneles__detalle {
   flex: 1;
   min-width: 0;
-}
-
-/* Te deben in the computer's left pane: the total at a row's size, as the compact block of
- * `ClientesCompu.dc.html` has it, and the same list behind the computer's Record payment modal.
- * The phone keeps the large figure. */
-.clientes-paneles__lista .ventas__resumen .cifra-xl,
-.cobro-paneles:not(.cobro-paneles--solo) > .cobro-paneles__lista .ventas__resumen .cifra-xl {
-  font-size: 17px;
 }
 
 .variedades-paneles__lista .variedad-fila {
@@ -7418,23 +7382,13 @@ a.ajustes-tema__opcion {
  * has (a container query, so it also follows a larger text size), and "$" never alone. */
 @media (max-width: 899.98px) {
   .panel-ventas,
-  .bloque-deben,
-  .ventas__cabecera .ventas__resumen {
+  .bloque-deben {
     container-type: inline-size;
   }
 
   .panel-ventas .cifra-xl,
   .bloque-deben .cifra-xl {
     font-size: min(54px, 13cqw);
-    white-space: nowrap;
-  }
-
-  .ventas__cabecera .ventas__resumen {
-    flex-wrap: wrap;
-  }
-
-  .ventas__cabecera .ventas__total {
-    font-size: min(30px, 12cqw);
     white-space: nowrap;
   }
 
