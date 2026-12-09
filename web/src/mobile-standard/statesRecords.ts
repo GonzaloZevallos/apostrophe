@@ -123,12 +123,21 @@ export const SAMPLE_TYPED_CUSTOMER = {
  * Twelve listed Varieties, one with a 60-character name, so the Variety Selector's list shows
  * its search and its longest row. Seeded for this state's reads only, never the pinned fixture.
  */
-const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => ({
+export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: index === 11 ? 'Una variedad con un nombre larguísimo de sesenta caracteres!!' : `Variedad ${index + 1}`,
   archived: false,
   current_price: null,
 }))
+
+/**
+ * The Products search the walk types into the phone Products screen (`products:searchLabel`): the first three
+ * letters of one sample Product (Mango Bomb, `scripts/design/sample_app.py`), and a text no sample Product holds.
+ */
+export const SAMPLE_PRODUCT = 'Mango Bomb'
+export const SAMPLE_PRODUCT_NAMES: readonly string[] = ['24K Gold', 'Golden Cookies', 'Sir Jack', SAMPLE_PRODUCT]
+export const PRODUCTS_SEARCH_NO_MATCH = { label: products('products:searchLabel'), value: 'Zzz' }
+const PRODUCTS_SEARCH_PREFIX = { label: products('products:searchLabel'), value: SAMPLE_PRODUCT.slice(0, 3) }
 
 const LONG_NAME = 'Una variedad con un nombre larguísimo de sesenta caracteres!!'
 
@@ -583,6 +592,38 @@ export const RECORDS_STATES: readonly WalkState[] = [
     route: VARIETIES,
     steps: [{ click: products('products:segment.stock') }],
     visible: common('common:stockEntry'),
+  },
+  {
+    // Catalog with the field filled: three letters of a sample Product (Mango Bomb), the one row left under the field.
+    screen: 'products/search-filled',
+    route: VARIETIES,
+    steps: [{ fill: PRODUCTS_SEARCH_PREFIX }],
+    visible: SAMPLE_PRODUCT,
+    offendersAs: 'Productos',
+  },
+  {
+    // Catalog with text that matches no Product: the one no-match line, Publish catalog still drawn.
+    screen: 'products/search-no-match',
+    route: VARIETIES,
+    steps: [{ fill: PRODUCTS_SEARCH_NO_MATCH }],
+    visible: emptyState('emptyStates:productsSearchNoMatch'),
+    offendersAs: 'Productos',
+  },
+  {
+    // Stock with the field filled: the summary, the actions and the foot links stay, one row left.
+    screen: 'products/stock-search-filled',
+    route: VARIETIES,
+    steps: [{ click: products('products:segment.stock') }, { fill: PRODUCTS_SEARCH_PREFIX }],
+    visible: SAMPLE_PRODUCT,
+    offendersAs: 'Productos',
+  },
+  {
+    // Stock with text that matches no Product: the one no-match line between the actions and All entries.
+    screen: 'products/stock-search-no-match',
+    route: VARIETIES,
+    steps: [{ click: products('products:segment.stock') }, { fill: PRODUCTS_SEARCH_NO_MATCH }],
+    visible: emptyState('emptyStates:productsSearchNoMatch'),
+    offendersAs: 'Productos',
   },
   {
     // The screen opens on 'Owed to you': the segment control is on it and the owed block draws.
