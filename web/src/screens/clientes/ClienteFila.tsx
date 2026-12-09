@@ -24,7 +24,7 @@ import { CUSTOMERS_TEXT } from '../../copy/customers'
 interface Props {
   id: number
   name: string
-  /** The number as the API grouped it (`phone_display`). `GET /payments/debtors` carries no number or VIP mark, so a Te deben row has neither. */
+  /** The number as the API grouped it (`phone_display`). A Te deben row passes none: it shows no number or VIP mark, although `GET /payments/debtors` now carries `customer.phone` and `customer_type_id`. */
   phoneDisplay?: string | null
   /** Whether to show the VIP mark: the customer is VIP and Clientes VIP is on. */
   vip?: boolean

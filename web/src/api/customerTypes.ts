@@ -43,8 +43,13 @@ export function customerTypesQueryOptions() {
   })
 }
 
-export function useCustomerTypes() {
-  return useQuery(customerTypesQueryOptions())
+/**
+ * The business's customer types. `enabled: false` makes no request: the read stays
+ * `fetchStatus: 'idle'` with `data: undefined`, which never means loading. Part 5 of GH-498 passes
+ * the Customer types switch, since a debtor's type is neither shown nor applied while it is off.
+ */
+export function useCustomerTypes({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ ...customerTypesQueryOptions(), enabled })
 }
 
 export function createCustomerType(body: CustomerTypeIn): Promise<CustomerType> {

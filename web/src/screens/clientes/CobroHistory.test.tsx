@@ -18,6 +18,7 @@ import type { Viewport } from '../../routes'
 import { renderWithViewport } from '../../test-viewport'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { debtorsOf } from '../../test/debtors'
+import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
 const OWING = { id: 1, name: 'Ana Pérez', phone: '+5491122334455', phone_display: '+54 9 11 2233-4455', vip: false, balance: 11000, owing_since: '2026-09-14', standing: 'owes' }
@@ -30,7 +31,7 @@ const ACCOUNT = {
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
-  debtors: [{ customer: { id: 1, name: 'Ana Pérez' }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', still_owing: null }],
+  debtors: [{ customer: { id: 1, name: 'Ana Pérez', phone: null }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null }],
 })
 const PREVIEW = {
   payment: { id: 5, paid_on: '2026-10-03', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
@@ -52,7 +53,7 @@ function renderApp(pathname: string, viewport: Viewport) {
     'GET /customers': () => json(200, [OWING]),
     'GET /customers/1': () => json(200, OWING),
     'GET /customers/1/account': () => json(200, ACCOUNT),
-    'GET /payments/debtors': () => json(200, DEBTORS),
+    [`GET ${DEBTORS_PATH}`]: () => json(200, DEBTORS),
     'GET /panel': () => json(200, panelFixture),
     'POST /customers/1/payments/preview': () => json(200, PREVIEW),
     'GET /first-run': () => json(200, { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false }),
@@ -63,7 +64,7 @@ function renderApp(pathname: string, viewport: Viewport) {
   vi.stubGlobal(
     'fetch',
     vi.fn(withPaymentMethods((url: string, init?: RequestInit) => {
-      const answer = table[`${init?.method ?? 'GET'} ${url}`]
+      const answer = table[`${init?.method ?? 'GET'} ${withoutDebtorsQuery(url)}`]
       return Promise.resolve(answer === undefined ? json(404, {}) : answer())
     })),
   )

@@ -23,6 +23,7 @@ import { renderWithViewport } from '../../test-viewport'
 import type { Viewport } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { debtorsOf } from '../../test/debtors'
+import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
 const OWING = { id: 1, name: 'Ana Pérez', phone: '+5491122334455', phone_display: '+54 9 11 2233-4455', vip: false, balance: 11000, owing_since: '2026-09-14', standing: 'owes' }
@@ -35,7 +36,7 @@ const ACCOUNT = {
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
-  debtors: [{ customer: { id: 1, name: 'Ana Pérez' }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', still_owing: null }],
+  debtors: [{ customer: { id: 1, name: 'Ana Pérez', phone: null }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null }],
 })
 const RECORDED = {
   payment: { id: 5, paid_on: '2026-10-03', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
@@ -54,7 +55,7 @@ const ANSWERS: Record<string, () => Response> = {
   'GET /customers': () => jsonResponse(200, [OWING]),
   'GET /customers/1': () => jsonResponse(200, OWING),
   'GET /customers/1/account': () => jsonResponse(200, ACCOUNT),
-  'GET /payments/debtors': () => jsonResponse(200, DEBTORS),
+  [`GET ${DEBTORS_PATH}`]: () => jsonResponse(200, DEBTORS),
   'GET /panel': () => jsonResponse(200, panelFixture),
   'POST /customers/1/payments/preview': () => jsonResponse(200, RECORDED),
   'POST /customers/1/payments': () => jsonResponse(201, RECORDED),
@@ -69,7 +70,7 @@ function renderFrom(origin: string, viewport: Viewport) {
   vi.stubGlobal(
     'fetch',
     vi.fn(withPaymentMethods((url: string, init?: RequestInit) => {
-      const answer = ANSWERS[`${init?.method ?? 'GET'} ${url}`]
+      const answer = ANSWERS[`${init?.method ?? 'GET'} ${withoutDebtorsQuery(url)}`]
       return Promise.resolve(answer === undefined ? jsonResponse(404, {}) : answer())
     })),
   )

@@ -37,6 +37,7 @@ import { SHOWN_EN } from '../test/shownLanguage'
 import { withPaymentMethods } from '../test-payment-methods'
 import { stubViewport } from '../test-viewport'
 import { judgeLabel, rowLabels, rowsWithoutEntry } from './screenImagesLabels'
+import { isDebtorsRead } from '../test/debtorsRead'
 
 const ROWS = parseRegistry(registryJson, STATE_NAMES)
 const LABELS = rowLabels(ROWS, loadBundle('en'))
@@ -170,7 +171,7 @@ async function renderClientesSearch(): Promise<void> {
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
-      if (url === '/payments/debtors') return Promise.resolve(json(NO_DEBTORS))
+      if (isDebtorsRead(url)) return Promise.resolve(json(NO_DEBTORS))
       return Promise.resolve(json(url.startsWith('/customers') ? [] : {}))
     }),
   )

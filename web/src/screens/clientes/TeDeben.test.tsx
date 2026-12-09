@@ -40,7 +40,7 @@ test("heads with the total owed and lists debtors in the API's own order", () =>
     debtorsOf({
       debtors: [
         ...DEBTORS_FIXTURE.debtors,
-        { customer: { id: 2, name: 'Beto' }, balance: 22000, owing_since: '2026-09-20', standing: 'owes', still_owing: null },
+        { customer: { id: 2, name: 'Beto', phone: null }, balance: 22000, owing_since: '2026-09-20', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null },
       ],
     }),
   )

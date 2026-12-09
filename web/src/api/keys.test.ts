@@ -33,6 +33,27 @@ describe('keys', () => {
   test('a customer\'s account and the debtors list key under "payments"', () => {
     expect(keys.customerAccount('1')).toEqual(['payments', 'account', '1'])
     expect(keys.debtors()).toEqual(['payments', 'debtors'])
+    expect(keys.debtors({ withLines: true })).toEqual(['payments', 'debtors', { withLines: true }])
+  })
+
+  test.each(['payments', 'sales'] as const)('a %s write invalidates the debtors read under both keys', (resource) => {
+    const queryClient = clientWithData()
+    queryClient.setQueryData(keys.debtors(), {})
+    queryClient.setQueryData(keys.debtors({ withLines: true }), {})
+
+    invalidateResource(queryClient, resource)
+
+    expect(isInvalidated(queryClient, keys.debtors())).toBe(true)
+    expect(isInvalidated(queryClient, keys.debtors({ withLines: true }))).toBe(true)
+  })
+
+  test('a catalog write leaves the debtors read alone', () => {
+    const queryClient = clientWithData()
+    queryClient.setQueryData(keys.debtors({ withLines: true }), {})
+
+    invalidateResource(queryClient, 'catalog')
+
+    expect(isInvalidated(queryClient, keys.debtors({ withLines: true }))).toBe(false)
   })
 
   test('the customer search Sheet\'s list keys outside every resource prefix', () => {

@@ -21,6 +21,7 @@ import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../../test/
 import { flipViewport, renderWithViewport } from '../../test-viewport'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
+import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
 
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
@@ -35,7 +36,7 @@ const ACCOUNT = {
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
-  debtors: [{ customer: { id: 1, name: 'Ana Pérez' }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', still_owing: null }],
+  debtors: [{ customer: { id: 1, name: 'Ana Pérez', phone: null }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null }],
 })
 const EDIT = pathTo(CUSTOMER_EDIT, { id: 1 })
 
@@ -52,7 +53,7 @@ function renderApp(entries: { pathname: string; state?: unknown }[], viewport: V
     'GET /customers': () => jsonResponse(200, [ANA, BETO]),
     'GET /customers/1': () => jsonResponse(200, ANA),
     'GET /customers/1/account': () => jsonResponse(200, ACCOUNT),
-    'GET /payments/debtors': () => jsonResponse(200, DEBTORS),
+    [`GET ${DEBTORS_PATH}`]: () => jsonResponse(200, DEBTORS),
     'GET /first-run': () => jsonResponse(200, { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false }),
     'GET /api/products': () => jsonResponse(200, [{ current_price: { id: 1 } }]),
     'GET /pinned-catalog/status': () => jsonResponse(200, { status: null }),
@@ -62,7 +63,7 @@ function renderApp(entries: { pathname: string; state?: unknown }[], viewport: V
   vi.stubGlobal(
     'fetch',
     vi.fn(withPaymentMethods((url: string, init?: RequestInit) => {
-      const answer = table[`${init?.method ?? 'GET'} ${url}`]
+      const answer = table[`${init?.method ?? 'GET'} ${withoutDebtorsQuery(url)}`]
       return Promise.resolve(answer === undefined ? jsonResponse(404, {}) : answer())
     })),
   )
@@ -201,7 +202,7 @@ describe('on a phone, a direct address', () => {
 
   test('with nobody owing the pane draws no "Nobody owes you" wording', async () => {
     renderApp([{ pathname: CUSTOMER_NEW }], 'phone', {
-      'GET /payments/debtors': () => jsonResponse(200, NO_DEBTORS),
+      [`GET ${DEBTORS_PATH}`]: () => jsonResponse(200, NO_DEBTORS),
     })
 
     await screen.findByRole('dialog', { name: COMMON_TEXT.newCustomer })
