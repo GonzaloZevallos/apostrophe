@@ -78,6 +78,13 @@ Reglas de la fila:
 - **Orden:** las filas conservan el orden de la API.
 - **Cifras:** la fila nunca calcula un monto; todas las cifras salen del servidor.
 - **Lectura fallida:** si falla la lectura de deudores, se muestra el aviso `DebtorsUnavailable` que ya existía (customers.md).
+- **Cuándo se vuelve a leer:**
+  - La lectura de deudores del celular se vuelve a pedir:
+    - al abrir Customers, ya sea tocando la pestaña o volviendo desde la ficha de un Customer o desde Record payment;
+    - después de cualquier Payment o cambio en una Sale hecho desde este dispositivo.
+  - No se vuelve a pedir solo por volver a la app, por ejemplo desde WhatsApp. Así el Reminder no pasa a estar no listo en medio de una tanda de recordatorios. Es el mismo comportamiento que Home.
+  - Un Payment que otro User registra desde otro dispositivo aparece la próxima vez que se abre Customers. Hasta entonces, la fila y su Reminder pueden mostrar el Balance anterior.
+  - Es una decisión del PM, del 2026-12-09, a pedido del Tech Lead.
 
 ## El control del Reminder: `ReminderControl`
 
@@ -92,12 +99,13 @@ Es un solo lugar fijo de 44x44, redondo y solo ícono, con la misma clase en cad
 | No listo: una lectura en curso (la de deudores sin responder o volviendo a leer, o `me` sin responder) | Botón desactivado con `aria-busy=true`. Un toque no hace nada. |
 | Listo, con un teléfono del que sale un link de WhatsApp | Un enlace a `whatsappLink(phone, renderReminder(...))`, con `target=_blank` y `rel="noopener noreferrer"`. |
 | Listo, sin teléfono o con un teléfono sin dígitos | Un botón activo que comparte el texto con el único `useShareText` de la pantalla, o lo copia donde el dispositivo no puede compartir. |
-| Lecturas respondidas, pero el texto no se puede armar (líneas null o vacías) | Un toque muestra la advertencia "The reminder could not be prepared. Try again.". Nunca abre WhatsApp, ni comparte, ni copia. "Try again" es solo la redacción y no fuerza otra lectura: la próxima lectura de deudores (después de un Payment o de un cambio en una Sale) vuelve a armar el texto. Collect y el link a la ficha siguen funcionando. |
+| Lecturas respondidas, pero el texto no se puede armar (líneas null o vacías) | Un toque muestra la advertencia "The reminder could not be prepared. Try again.". Nunca abre WhatsApp, ni comparte, ni copia. "Try again" es solo la redacción y no fuerza otra lectura: la próxima lectura de deudores vuelve a armar el texto. Collect y el link a la ficha siguen funcionando. |
 
 ## Avisos
 
 Los muestra TeDeben, que tiene la única instancia de `useShareText`.
 
+- **Dónde:** flotan justo arriba de la barra de pestañas del celular, en el mismo lugar flotante que usan los otros avisos pasajeros de la app, así que se ven en cualquier punto del scroll de la lista. Reutilizan sin cambios los componentes de aviso que ya existen. Lo decidió el humano (Design 1: B, GH-832 parte 3).
 - **Uno a la vez:** hay un solo aviso en pantalla, y uno más nuevo reemplaza al anterior.
 - **"Reminder copied"** (AvisoExito, `aria-live`): se muestra solo después de una copia real y dura lo mismo que el aviso del Sale bill.
 - **La advertencia** (AvisoAmbar, `role=alert`): se muestra solo después de una falla real al compartir o al copiar. Cuando falla la copia, incluye la zona para copiar el texto a mano.
@@ -111,6 +119,7 @@ Los muestra TeDeben, que tiene la única instancia de `useShareText`.
 - La fila de deudor de la computadora, y la lista A-Z con su búsqueda.
 - Ordenar o filtrar los deudores.
 - Cambiar Collect o Record payment.
+- Volver a leer los deudores al volver a la app.
 - Decidir quién es deudor.
 - El año en la fecha.
 
@@ -133,15 +142,19 @@ Criterios de éxito, y cómo se verifica cada uno:
    - El mensaje lleva solo el nombre de este Business y las cifras de este Customer.
 5. **Deudor con teléfono, un toque.** Desde "Owed to you" en el celular, un toque abre WhatsApp con ese Customer como destinatario y el texto completo ya escrito. El vendedor no tipea nada.
 6. **Deudor sin teléfono, un toque.**
-   - Un toque comparte el texto, o lo copia y muestra "Reminder copied".
+   - Un toque comparte el texto, o lo copia y muestra "Reminder copied" arriba de la barra de pestañas.
    - Una falla real siempre se muestra, y cuando falla la copia, el texto se ofrece para copiarlo a mano.
    - Cerrar la hoja de compartir no es una falla.
    - Se verifica con `navigator.share` definido, sin definir y rechazando.
-7. **Siempre al día.** Después de registrar un Payment y después de eliminar una Sale, el Balance de la fila y el href de wa.me cambian sin recargar.
+7. **Siempre al día.**
+   - Después de registrar un Payment y después de eliminar una Sale desde este dispositivo, el Balance de la fila y el href de wa.me cambian sin recargar.
+   - Los cambios de otro dispositivo se ven al abrir Customers otra vez.
 8. **Nunca un toque muerto.**
    - Mientras carga, el Reminder se ve no listo (desactivado y ocupado) en el mismo lugar y con la misma clase.
+   - Volver a la app desde WhatsApp no lo vuelve no listo.
    - Un toque en otra fila mientras un share está pendiente se ignora.
    - Después de una falla real al compartir, otra fila copia.
 9. **Legible en todo caso.**
    - Con un nombre de 60 caracteres y cifras de nueve dígitos, el tipo se recorta primero y después el nombre, y la antigüedad y el Balance nunca pasan a otra línea.
-   - El Mobile check recorre el estado del aviso de copiado en claro y oscuro. Toda diferencia con `Clientes.dc.html` / `ClientesOscuro.dc.html` que cambie lo que el dueño lee o hace se le eleva al dueño.
+   - El Mobile check recorre el estado del aviso de copiado en claro y oscuro.
+   - Toda diferencia con `Clientes.dc.html` / `ClientesOscuro.dc.html` que cambie lo que el dueño lee o hace se le eleva al dueño.
