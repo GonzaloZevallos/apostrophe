@@ -5,12 +5,13 @@
 - Cuando construyo o cambio stock, ventas o resultados para un negocio que quizás no venda por gramo, quiero que la API, el front, los fakes de fetch, los e2e y la importación de la planilla hablen de cantidad, así puedo sumar unidades y totales por unidad sin traducir gramos a cantidad en ningún lado y sin cambiar un solo valor. (GH-318, parte 4; sirve a "Assume nothing", criterio 4 del BRIEF.)
 - Cuando vendo algo que no se mide por gramo (por pieza, por litro, por metro), quiero que cada Product lleve su propia Unit, así registro ventas, stock y precios en esa Unit y nunca veo gramos que no corresponden a mi negocio. (GH-390; la parte 1 es la base: le da una Unit a cada Product y no cambia nada de lo que el vendedor hace o ve.)
 - Cuando la app chequea una cantidad que mandó un vendedor (en una Price entry, una Stock entry o una Sale line), quiero que una cantidad con decimales de más se rechace con un solo código que no nombre gramos, y que todo chequeo de Unit se haga en un solo lugar, así las partes posteriores de Units pueden chequear los decimales de cada Unit sin fijar gramos en el código. El vendedor ve exactamente lo mismo que hoy. (GH-390, continuación de #1336; sirve a "Assume nothing".)
+- Cuando registro una Sale line, una Stock entry (de cualquier origen, Opening stock incluido y un Adjustment de cualquier signo) o un Low-stock threshold para un Product, quiero que la app rechace una cantidad con más decimales de los que admite la Unit de ese Product, así mi Stock, mis Lots y mis totales nunca guardan una cantidad que no puedo entregar ni contar. (GH-390, parte 4; sirve a "Assume nothing": la regla sigue la Unit de cada Product.)
 
 ## Qué es hoy
 
-En el contrato JSON de stock, ventas y resultados, la cantidad de un producto se llama `quantity`, igual que en el código detrás. El valor sigue siendo el de siempre: gramos, como Decimal con hasta dos decimales. El paso a centésimos de una unidad (ADR-0056) todavía no está hecho.
+En el contrato JSON de stock, ventas y resultados, la cantidad de un producto se llama `quantity`, igual que en el código detrás. El valor sigue siendo el de siempre: Decimal con hasta dos decimales. El paso a centésimos de una unidad (ADR-0056) todavía no está hecho.
 
-Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`. Desde la continuación de #1336 existe el rechazo único por decimales de más y el chequeo de una cantidad contra una Unit (`admits` / `check`), pero ninguna ruta chequea todavía una cantidad contra la Unit de su Product, y la Unit no se muestra en ninguna pantalla.
+Desde la parte 1 de GH-390 cada Product tiene una Unit; los Products existentes quedaron en `gram`. Desde la continuación de #1336 existe el rechazo único por decimales de más y el chequeo de una cantidad contra una Unit (`admits` / `check`). Desde la parte 4 de GH-390 las Sale lines, las Stock entries y el Low-stock threshold se chequean contra la Unit de su Product; los Stock withdrawals todavía no (#1340). La Unit no se muestra en ninguna pantalla.
 
 ## Reglas
 
@@ -23,7 +24,7 @@ Desde la parte 1 de GH-390 cada Product tiene una Unit, y todos están en `gram`
 - El front (tipos, fakes de fetch, e2e) usa los nombres nuevos. El snapshot de OpenAPI los sigue.
 - La importación de la planilla cambia solo donde arma o lee esos schemas o puertos, y carga los mismos registros con los mismos valores. Las columnas de la planilla y el informe del operador no cambian.
 - Las tablas y columnas guardadas conservan sus nombres. El mapeo de `quantity` a las columnas existentes queda en el adaptador, igual que `variety_id` (ADR-0061).
-- El vendedor no ve ningún cambio: el texto de pantalla, el catálogo y todas las cifras se leen igual. Una palabra de pantalla que dice gramos queda así hasta que una parte posterior de GH-390 muestre la Unit.
+- El vendedor no ve ningún cambio de texto: el texto de pantalla, el catálogo y todas las cifras se leen igual. Una palabra de pantalla que dice gramos queda así hasta que una parte posterior de GH-390 muestre la Unit.
 
 ## Rechazo por decimales de más
 
@@ -63,9 +64,22 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 - Todo Product tiene una Unit obligatoria. En el dominio, `Product.unit` no tiene valor por defecto.
 - Se guarda en la columna `variety.unit`. La migración dejó todos los Products existentes, los archivados incluidos, en `gram`, sin perder ni mover ninguna Sale line, Price entry, Stock entry, línea de Stock withdrawal, Customer-type price, Low-stock threshold ni Catalog attribute. Los nombres de las restricciones y de los índices de `variety` no cambiaron.
 - Si sacar el valor por defecto de la columna rompía una foreign key, la columna puede conservarlo como último recurso, y el PR lo dice.
-- Cada forma en que nace un Product le pasa `gram` de forma explícita: New product, el Onboarding, el Spreadsheet import y las factories de test. Es un paso transitorio que mantiene el comportamiento de hoy, no un valor por defecto permanente: una parte posterior de GH-390 hace que la Unit sea elección del vendedor.
+- Cada forma en que nace un Product le pasa su Unit de forma explícita: New product, el Onboarding, el Spreadsheet import y las factories de test. Una parte posterior de GH-390 hace que la Unit sea elección del vendedor.
 - `GET /api/products` y `GET /api/products/{id}` devuelven `unit`, y OpenAPI lista las siete claves. Ninguna otra lectura la lleva todavía: las Sale lines, las Stock entries, los Stock withdrawals, el Catalog, el Pinned catalog y la lista de Archived no cambian.
-- La creación no acepta `unit`. Si un cliente lo manda, la ruta lo trata como a cualquier otro campo que no conoce, y el Product nuevo queda en `gram`.
+- Cómo se fija una Unit distinta de `gram` y cuándo queda bloqueada lo decide la parte 3 de GH-390 (#1349); una Opening stock aceptada bloquea la Unit.
+
+## Chequeo contra la Unit del Product
+
+Desde la parte 4 de GH-390, toda cantidad que entra para un Product se chequea contra la Unit de ese Product.
+
+- **Dónde**: en el caso de uso, después de leer la Unit mediante un puerto construido para un solo Business, y siempre con `Unit.check`. En ventas, `VarietyPricing` lleva `unit`, que lee el adaptador `price_book`; en stock, `VarietyCatalog.units(variety_ids) -> dict[int, Unit]` lee las Units en una sola consulta. Un Product que no existe, o que es de otro Business, da el not-found de siempre.
+- **Rechazo**: siempre el único 422 `quantity.too_many_decimals`, aunque haya varias cantidades mal; un pedido rechazado no guarda nada.
+- **Sales**: se chequea cada Sale line antes de calcular el precio, los Gifts y las líneas con Special price incluidos (un Gift igual entrega y saca su cantidad del Stock; un Special price reemplaza solo el total de la línea). Una línea mal rechaza la Sale entera: no se guarda ninguna Sale, Sale line ni Payment, no sale nada del Stock y no se consume ningún Sale number. La comparación con el Bulk minimum no cambia (#1331, #1348).
+- **Stock entries**: se chequea cada alta y cada edición, de cualquier origen (Purchase, Harvest, Opening stock, Adjustment). En una edición cuenta la Unit del Product en el que queda la entrada. Un Adjustment negativo se juzga por su magnitud: −2,5 se rechaza para un Product en `unit` igual que 2,5.
+- **Low-stock threshold**: se chequea contra la Unit de su Product. `{"quantity": null}` sigue apagando el umbral y no se chequea.
+- **Sin cambios**: un Product en `gram` admite hasta dos decimales como antes, y nada de lo ya registrado se vuelve a chequear ni cambia. Un valor que no es un número responde igual que antes.
+- **Pantalla**: no cambia nada. El rechazo se ve como el front ya muestra `quantity.too_many_decimals`; no se agrega ninguna clave de copy. La redacción por Unit llega con la parte que muestra la Unit en pantalla.
+- **Hueco conocido**: las líneas de Stock withdrawal todavía no se chequean contra la Unit; hasta #1340, un retiro de 2,5 de un Product en `unit` se acepta.
 
 ## Lo que todavía dice grams en el contrato
 
@@ -84,7 +98,7 @@ Cada caso queda para la parte que lo posee. El plan del Tech Lead completa la li
 
 ## Fuera de esta parte
 
-Elegir una Unit, mostrarla en una pantalla, chequear en las rutas una cantidad contra la Unit de su Product, sumas por Unit en alguna lectura, cambios en el Catalog, la respuesta de la API a una cantidad que no es un número, el rechazo de los Stock withdrawals (#1340) y una mejor redacción de los decimales para cada Unit. Todo eso es de partes posteriores de GH-390.
+Mostrar la Unit en una pantalla y la redacción de los decimales para cada Unit, sumas por Unit en alguna lectura, cambios en el Catalog, la respuesta de la API a una cantidad que no es un número y el chequeo y el rechazo de los Stock withdrawals (#1340). Todo eso es de partes posteriores de GH-390.
 
 ## Métricas
 
@@ -99,5 +113,8 @@ Elegir una Unit, mostrarla en una pantalla, chequear en las rutas una cantidad c
 - Códigos de rechazo por decimales de más fuera de los Stock withdrawals: 1 (`quantity.too_many_decimals`).
 - Imports de `quantity.py` a `unit.py`: 0 (test de arquitectura).
 - Chequeos de decimales contra una Unit fuera de `admits` / `check`: 0.
+- Rutas que aceptan una cantidad con más decimales de los que admite la Unit de su Product (Sale line, alta y edición de Stock entry, Low-stock threshold, Opening stock de un Business nuevo): 0 (TestClient: 2,5 y −2,5 rechazados para `unit`, 2,5 aceptado para `kilogram`).
+- Filas escritas después de un rechazo (Sale, Sale line, Payment, Stock entry, umbral, Sale number consumido): 0.
+- Respuestas distintas de las de antes para Products en `gram`: 0.
 - Gate (pytest, vitest, e2e), test_naming y el test de la migración con los valores del comparador M3: pasan.
 - Cambios visibles para el vendedor (texto de pantalla, catálogo, cifras): 0.
