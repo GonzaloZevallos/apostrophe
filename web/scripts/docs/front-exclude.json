@@ -59,5 +59,7 @@
   "^src/components/charts/ChartsImpl\\.tsx$",
   "^src/components/charts/ChartBox\\.tsx$",
   "^src/reminder/renderReminder\\.ts$",
-  "^src/reminder/whatsappLink\\.ts$"
+  "^src/reminder/whatsappLink\\.ts$",
+  "^src/domain/stepQuantity\\.ts$",
+  "^src/domain/recentProducts\\.ts$"
 ]
