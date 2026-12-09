@@ -5,7 +5,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { SALE_NOTE_MAX_LENGTH } from '../../sales/saleBody'
 import { useSaleDraft } from '../../sales/useSaleDraft'
@@ -17,13 +17,22 @@ interface HostProps {
   today?: string
   locked?: boolean
   decimals?: number
+  repriceNote?: string | null
+  noteLoading?: boolean
+  shippingRefusal?: string | null
 }
 
-function Host({ today = TODAY, locked = false, decimals = 0 }: HostProps) {
+function Host({ today = TODAY, locked = false, decimals = 0, repriceNote, noteLoading, shippingRefusal }: HostProps) {
   const draft = useSaleDraft({ today })
   return (
     <MoneyFormatProvider format={{ symbol: '$', decimals }}>
-      <DateShippingNoteRow draft={draft} datesAndShippingLocked={locked} />
+      <DateShippingNoteRow
+        draft={draft}
+        datesAndShippingLocked={locked}
+        repriceNote={repriceNote}
+        noteLoading={noteLoading}
+        shippingRefusal={shippingRefusal}
+      />
     </MoneyFormatProvider>
   )
 }
@@ -190,4 +199,119 @@ test.each([
   expect(noteInput()).toHaveAttribute('autocomplete', 'off')
   expect(noteInput()).toHaveAttribute('maxlength', String(SALE_NOTE_MAX_LENGTH))
   expect(noteInput()).toHaveClass('campo__input')
+})
+
+const NOTE = 'Prices updated for 12/11'
+const REFUSAL = 'Shipping cannot be negative'
+const LOCKED = 'The price is set when you tap Collect, so the date and shipping stay.'
+
+describe('the note, the loading mark and the shipping refusal', () => {
+  test('the status container is mounted and empty with no note and no loading, collapsed and open', async () => {
+    render(<Host />)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    await open()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  test.each([
+    ['collapsed', false],
+    ['open', true],
+  ])('the note text shows in the status region with the row %s', async (_name, opened) => {
+    render(<Host repriceNote={NOTE} />)
+    if (opened) await open()
+    expect(screen.getByRole('status')).toHaveTextContent(NOTE)
+    expect(row()).not.toHaveTextContent(NOTE)
+  })
+
+  test.each([
+    ['collapsed', false],
+    ['open', true],
+  ])('noteLoading shows the compact loading mark in place of the text with the row %s', async (_name, opened) => {
+    render(<Host repriceNote={NOTE} noteLoading />)
+    if (opened) await open()
+    const status = screen.getByRole('status')
+    expect(status).not.toHaveTextContent(NOTE)
+    expect(status.querySelector('[aria-hidden="true"]')).not.toBeNull()
+    expect(status.textContent).toBe('')
+  })
+
+  test.each([
+    ['collapsed', false],
+    ['open', true],
+  ])('the refusal shows as an alert with its text with the row %s, once', async (_name, opened) => {
+    render(<Host shippingRefusal={REFUSAL} />)
+    if (opened) await open()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL)
+  })
+
+  test('no refusal, no alert', async () => {
+    render(<Host />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await open()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('the refusal sits under the shipping field when open and before it when collapsed', async () => {
+    render(<Host shippingRefusal={REFUSAL} />)
+    expect(row().compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await open()
+    expect(shippingInput().compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('alert').compareDocumentPosition(noteInput()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test('the note and the refusal can show together', async () => {
+    render(<Host repriceNote={NOTE} shippingRefusal={REFUSAL} />)
+    expect(screen.getByRole('status')).toHaveTextContent(NOTE)
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL)
+    await open()
+    expect(screen.getByRole('status')).toHaveTextContent(NOTE)
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL)
+  })
+
+  test('toggling the row keeps the very same status element', async () => {
+    render(<Host repriceNote={NOTE} />)
+    const before = screen.getByRole('status')
+    await open()
+    expect(screen.getByRole('status')).toBe(before)
+    await open()
+    expect(screen.getByRole('status')).toBe(before)
+    expect(before).toBeInTheDocument()
+  })
+
+  test('the row always controls an element that exists', async () => {
+    render(<Host />)
+    const id = row().getAttribute('aria-controls')
+    expect(id).not.toBeNull()
+    expect(document.getElementById(id as string)).not.toBeNull()
+    await open()
+    expect(document.getElementById(id as string)).not.toBeNull()
+  })
+
+  test('aria-describedby on the shipping field lists exactly the visible lines', async () => {
+    const none = render(<Host />)
+    await open()
+    expect(shippingInput()).not.toHaveAttribute('aria-describedby')
+    none.unmount()
+
+    const lockedOnly = render(<Host locked />)
+    await open()
+    const reason = screen.getByText(LOCKED)
+    expect(shippingInput().getAttribute('aria-describedby')).toBe(reason.id)
+    lockedOnly.unmount()
+
+    const refusalOnly = render(<Host shippingRefusal={REFUSAL} />)
+    await open()
+    const refusal = screen.getByRole('alert')
+    expect(shippingInput().getAttribute('aria-describedby')).toBe(refusal.id)
+    expect(refusal).toBeVisible()
+    refusalOnly.unmount()
+
+    render(<Host locked shippingRefusal={REFUSAL} />)
+    await open()
+    const both = (shippingInput().getAttribute('aria-describedby') ?? '').split(' ')
+    expect(both).toEqual([screen.getByText(LOCKED).id, screen.getByRole('alert').id])
+    for (const id of both) expect(document.getElementById(id)).toBeVisible()
+    expect(dateInput().getAttribute('aria-describedby')).toBe(screen.getByText(LOCKED).id)
+  })
 })

@@ -33,6 +33,17 @@ export function noPriceMessage(varietyName: string): string {
   return `${varietyName} has no price for that date`
 }
 
+/** The Collect Sheet's note when a date change moved the goods total; `date` is dd/mm. No amounts. Kept
+ * above `LIMITED_COPY`, which measures it, and reached as `SALES_TEXT.repriceNote`. */
+function repriceNoteText(date: string): string {
+  return `Prices updated for ${date}`
+}
+
+/** A Product with no price on the chosen date; `date` is dd/mm. Reached as `SALES_TEXT.noPriceOnDate`. */
+function noPriceOnDateText(name: string, date: string): string {
+  return `${name} has no price on ${date}`
+}
+
 /** The sale bill: the Share/Copy button, its outcomes and the fixed words of the text a
  * seller sends the customer. The separator is " · ". The bill adds no formatting of its
  * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. `unit`
@@ -158,6 +169,8 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: NEW_SALE_TEXT.addProductToCollect },
   { kind: 'help', text: RECEIVED_HELP },
   { kind: 'help', text: DATE_SHIPPING_LOCKED },
+  { kind: 'notice', text: repriceNoteText(SAMPLES.date) },
+  { kind: 'notice', text: noPriceOnDateText(SAMPLES.name, SAMPLES.date) },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.hint },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.searchLabel },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.recentHeading },
@@ -205,6 +218,8 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'SALES_TEXT.collectTitle': counted((n) => [n]),
   'SALES_TEXT.collect': [[M]],
   'SALES_TEXT.dateShippingNoteSummaryShipping': [[M]],
+  'SALES_TEXT.repriceNote': [[D]],
+  'SALES_TEXT.noPriceOnDate': [['Rosa', D]],
   'SALES_TEXT.saleInProgressName': [
     ['2 products', M],
     ['1 product', null],
@@ -315,6 +330,10 @@ export const SALES_TEXT = {
   dateShippingNoteSummaryShipping: (amount: string) => `Shipping ${amount}`,
   dateShippingNoteSummaryNote: COMMON_TEXT.note,
   dateShippingLocked: DATE_SHIPPING_LOCKED,
+  /** The Collect Sheet's note when a date change moved the goods total; `date` is dd/mm. No amounts. */
+  repriceNote: repriceNoteText,
+  /** A Product with no price on the chosen date; `date` is dd/mm. Not placed on a screen yet. */
+  noPriceOnDate: noPriceOnDateText,
   receivedLabel: 'Received',
   receivedHelp: RECEIVED_HELP,
   changeLabel: COMMON_TEXT.change,
