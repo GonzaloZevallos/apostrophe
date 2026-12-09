@@ -134,13 +134,16 @@ export type CollectFigure = { kind: 'loading' } | { kind: 'none' } | { kind: 'to
 export interface CollectView {
   figure: CollectFigure
   warnings: readonly { id: number; name: string }[]
-  /** Set only when the sale is ready and both the date and the total differ from the snapshot's. */
+  /** Set only when the sale is ready and both the date and the goods total differ from the snapshot's.
+   * It carries goods figures (the lines only, no shipping), never `figure.total`. The loading mark is the
+   * caller's, read as `view.figure.kind === 'loading'`. */
   note: { date: string; oldTotal: number; newTotal: number } | null
   canSend: boolean
 }
 
 /** What Collect shows and whether it can send, all read from the one `collectState`. `snapshot` is the
- * date and total Collect opened with. */
+ * date and the goods total Collect opened with: `snapshot.total` is the lines only, no shipping. The figure
+ * is the full `totals.total`; the note compares `totals.goods`, so a shipping edit never adds or removes it. */
 export function collectViewOf(input: {
   collectState: CollectState
   snapshot: { date: string; total: number }
@@ -155,12 +158,12 @@ export function collectViewOf(input: {
     case 'shippingInvalid':
       return { figure: { kind: 'none' }, warnings: [], note: null, canSend: false }
     case 'ready': {
-      const total = collectState.sale.totals.total
-      const changed = date !== snapshot.date && total !== snapshot.total
+      const { goods, total } = collectState.sale.totals
+      const changed = date !== snapshot.date && goods !== snapshot.total
       return {
         figure: { kind: 'total', total },
         warnings: [],
-        note: changed ? { date, oldTotal: snapshot.total, newTotal: total } : null,
+        note: changed ? { date, oldTotal: snapshot.total, newTotal: goods } : null,
         canSend: true,
       }
     }

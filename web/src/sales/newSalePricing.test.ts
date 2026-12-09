@@ -218,13 +218,13 @@ describe('collectStateOf', () => {
 })
 
 describe('collectViewOf', () => {
-  /** A real complete sale of `hundredths` of Rosa at 1000 a unit, so its total is 10 * hundredths. */
-  const sale = (hundredths: number): CompleteSale => {
-    const { complete } = pricedOf([draftLineOf(1, hundredths)], '0')
+  /** A real complete sale of `hundredths` of Rosa at 1000 a unit, so its goods total is 10 * hundredths. */
+  const sale = (hundredths: number, shipping = '0'): CompleteSale => {
+    const { complete } = pricedOf([draftLineOf(1, hundredths)], shipping)
     if (complete === null) throw new Error('expected a complete sale')
     return complete
   }
-  const SNAPSHOT = { date: '2026-10-01', total: sale(100).totals.total }
+  const SNAPSHOT = { date: '2026-10-01', total: sale(100).totals.goods }
   const view = (collectState: CollectState, date = SNAPSHOT.date) => collectViewOf({ collectState, snapshot: SNAPSHOT, date })
   const READY_STATE: CollectState = { kind: 'ready', sale: sale(100) }
   const UNPRICED = [{ id: 2, name: 'Sin precio' }]
@@ -237,7 +237,7 @@ describe('collectViewOf', () => {
       { figure: { kind: 'none' }, warnings: UNPRICED, note: null, canSend: false },
     ],
     ['shippingInvalid', { kind: 'shippingInvalid' }, { figure: { kind: 'none' }, warnings: [], note: null, canSend: false }],
-    ['ready', READY_STATE, { figure: { kind: 'total', total: SNAPSHOT.total }, warnings: [], note: null, canSend: true }],
+    ['ready', READY_STATE, { figure: { kind: 'total', total: sale(100).totals.total }, warnings: [], note: null, canSend: true }],
   ])('%s', (_name, collectState, expected) => {
     expect(view(collectState)).toEqual(expected)
   })
@@ -264,13 +264,40 @@ describe('collectViewOf', () => {
     expect(view({ kind: 'ready', sale: sale(150) }, '2026-09-20').note).toEqual({
       date: '2026-09-20',
       oldTotal: SNAPSHOT.total,
-      newTotal: sale(150).totals.total,
+      newTotal: sale(150).totals.goods,
+    })
+  })
+
+  test('with shipping above 0 the figure is the full total and the note compares goods', () => {
+    const shipped = sale(150, '500')
+    expect(shipped.totals.total).not.toBe(shipped.totals.goods)
+    const shown = view({ kind: 'ready', sale: shipped }, '2026-09-20')
+    expect(shown.figure).toEqual({ kind: 'total', total: shipped.totals.total })
+    expect(shown.note).toEqual({ date: '2026-09-20', oldTotal: SNAPSHOT.total, newTotal: shipped.totals.goods })
+  })
+
+  test('a date and shipping change at the same prices gives no note', () => {
+    const shipped = sale(100, '500')
+    expect(shipped.totals.total).not.toBe(SNAPSHOT.total)
+    expect(view({ kind: 'ready', sale: shipped }, '2026-09-20').note).toBeNull()
+  })
+
+  test('a price rise exactly cancelled by a shipping drop still gives the note', () => {
+    const before = sale(100, '500')
+    const after = sale(150)
+    expect(after.totals.total).toBe(before.totals.total)
+    expect(after.totals.goods).not.toBe(before.totals.goods)
+    expect(view({ kind: 'ready', sale: after }, '2026-09-20').note).toEqual({
+      date: '2026-09-20',
+      oldTotal: SNAPSHOT.total,
+      newTotal: after.totals.goods,
     })
   })
 
   test('loading shows no figure and cannot send', () => {
     const loading = view({ kind: 'loading' }, '2026-09-20')
     expect(loading.figure).toEqual({ kind: 'loading' })
+    expect(loading.note).toBeNull()
     expect(loading.canSend).toBe(false)
   })
 })
