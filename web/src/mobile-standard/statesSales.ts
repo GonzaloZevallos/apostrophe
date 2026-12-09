@@ -174,7 +174,8 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
   bill: null
 }
 
-const METHOD_60 = 'Transferencia bancaria a la cuenta del comercio titular 0123456789'.slice(0, 60)
+/** A payment method name of exactly 60 characters (the test in `states.test.ts` counts them). */
+const METHOD_60 = 'Transferencia bancaria a la cuenta del comercio titular 0123'
 
 /** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. */
 function detailWith(payment: DetailPayment): DetailStub {
