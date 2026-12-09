@@ -115,4 +115,6 @@ export const STOCK_TEXT = {
   retiroEliminado: 'Withdrawal deleted',
   borrasElRetiroDel: (reason: string | number, date: string | number, total_grams: string | number) => `Delete the ${reason} withdrawal from ${date}? ${total_grams} go back to stock.`,
   retiroGuardado: 'Withdrawal saved',
+  oneLess: 'One less',
+  oneMore: 'One more',
 } as const

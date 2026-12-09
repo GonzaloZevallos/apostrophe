@@ -254,6 +254,7 @@ classDiagram
   }
   class VarietyPricing {
     current : PriceQuote #124; None
+    unit : Unit
     variety_id : int
   }
   CustomerAlreadyAssigned --|> SaleRuleBroken

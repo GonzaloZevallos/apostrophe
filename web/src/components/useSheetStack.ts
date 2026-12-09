@@ -100,6 +100,8 @@ interface SheetStack {
   depth: number
   push: () => void
   pop: () => void
+  /** The same move as `pop`: exactly one entry, whatever the level; nothing at depth 0. */
+  closeTop: () => void
   popAll: () => void
   readDepth: () => number
 }
@@ -168,7 +170,7 @@ export function SheetStackProvider({ children }: { children: ReactNode }) {
   }, [readDepth, navigate])
 
   const value = useMemo(
-    () => ({ depth, push, pop, popAll, readDepth }),
+    () => ({ depth, push, pop, closeTop: pop, popAll, readDepth }),
     [depth, push, pop, popAll, readDepth],
   )
   return createElement(StackContext.Provider, { value }, children)
@@ -195,6 +197,13 @@ export function useSheet(level: number): Sheet {
   if (stack === null) throw new Error('useSheet needs a SheetStackProvider')
   const { depth, push, pop, popAll } = stack
   return { isOpen: depth >= level, open: push, close: pop, closeAll: popAll }
+}
+
+/** Closes the one entry on top, whatever the level (the same pop `useSheet(n).close` is). Throws outside a provider. */
+export function useCloseTop(): () => void {
+  const stack = useContext(StackContext)
+  if (stack === null) throw new Error('useCloseTop needs a SheetStackProvider')
+  return stack.closeTop
 }
 
 /** The router's current sheet depth, read when the function is called (never a captured value). */

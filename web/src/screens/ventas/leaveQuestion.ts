@@ -2,9 +2,10 @@
  * What New sale's one leave guard asks while the Expense Sheet may be over the sale (ADR-20261114:
  * one guard per screen, its dirty flag and floor pointed at the form on top).
  *
- * - `leaveQuestion`: the pure rule. Closing only the Sheet asks about the Expense; leaving the
- *   screen asks about the sale when it is touched, else about the Expense. The detail under an
- *   Expense question says the sale stays as it is while the strip shows.
+ * - `leaveQuestion`: the pure rule. Leaving the screen with the sale touched asks about the sale,
+ *   whatever is on top. Otherwise the form on top (`onTop`) decides: the Create customer form asks
+ *   about the Customer, with no word of the sale; the Expense asks about the Expense, and its detail
+ *   says the sale stays as it is while the strip shows.
  * - `useLeaveQuestion`: freezes the question on the edge from unblocked to blocked, so a re-render
  *   (the Expense still reporting its state, a second back) never changes the words on screen.
  *   Only Escape (as "No") and the confirmation's own buttons answer it; only "Yes" proceeds.
@@ -14,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type Blocker, useLocation } from 'react-router'
 import { onlySheetChanges } from '../../components/useLeaveGuard'
 import { COMMON_TEXT } from '../../copy/common'
+import { CUSTOMERS_TEXT } from '../../copy/customers'
 import { EXPENSES_TEXT } from '../../copy/expenses'
 import { SALES_TEXT } from '../../copy/sales'
 
@@ -24,6 +26,8 @@ export interface LeaveQuestionInput {
   strip: boolean
   /** The blocked navigation only closes the Sheet. */
   onlySheet: boolean
+  /** The form on top of the screen: the Expense Sheet or the Create customer form. */
+  onTop: 'expense' | 'customer'
 }
 
 export interface LeaveQuestionWords {
@@ -31,8 +35,11 @@ export interface LeaveQuestionWords {
   detail: string
 }
 
-export function leaveQuestion({ touched, strip, onlySheet }: LeaveQuestionInput): LeaveQuestionWords {
+export function leaveQuestion({ touched, strip, onlySheet, onTop }: LeaveQuestionInput): LeaveQuestionWords {
   if (!onlySheet && touched) return { question: SALES_TEXT.discardSale, detail: SALES_TEXT.cannotRecover }
+  if (onTop === 'customer') {
+    return { question: CUSTOMERS_TEXT.discardTheCustomer, detail: COMMON_TEXT.losesWhatYouEntered }
+  }
   return {
     question: EXPENSES_TEXT.discardTheExpense,
     detail: strip ? EXPENSES_TEXT.saleStaysAsItIs : COMMON_TEXT.losesWhatYouEntered,
@@ -47,10 +54,11 @@ interface Frozen {
 interface LeaveQuestionContext {
   touched: boolean
   strip: boolean
+  onTop: 'expense' | 'customer'
 }
 
 /** The frozen question while the guard is blocked, or `null`. */
-export function useLeaveQuestion(blocker: Blocker, { touched, strip }: LeaveQuestionContext): LeaveQuestionWords | null {
+export function useLeaveQuestion(blocker: Blocker, { touched, strip, onTop }: LeaveQuestionContext): LeaveQuestionWords | null {
   const location = useLocation()
   const [frozen, setFrozen] = useState<Frozen | null>(null)
 
@@ -58,7 +66,7 @@ export function useLeaveQuestion(blocker: Blocker, { touched, strip }: LeaveQues
   // unblocked. A different blocker object while frozen keeps the words (the effect below resets it).
   if (blocker.state === 'blocked' && frozen === null) {
     const onlySheet = onlySheetChanges(location, blocker.location)
-    setFrozen({ blocker, words: leaveQuestion({ touched, strip, onlySheet }) })
+    setFrozen({ blocker, words: leaveQuestion({ touched, strip, onlySheet, onTop }) })
   } else if (blocker.state === 'unblocked' && frozen !== null) {
     setFrozen(null)
   }

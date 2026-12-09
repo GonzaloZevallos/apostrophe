@@ -3991,6 +3991,48 @@ a.ajustes-tema__opcion {
   background: var(--superficie);
 }
 
+/* The week and month tables (`analisis__tabla--periodos`): nine columns that scroll sideways in
+   their container instead of squashing, with the Period column fixed at the left edge. Only the
+   Period cell and the cost-lines block inside the sub-row stick; the sub-row's own cell never
+   does. A sticky cell needs an opaque fill, so it takes the page's own and, on the current
+   week's rows, the shading, and its edge is an inset line, never a border (the table collapses
+   no borders here). The variety table's container scrolls too, so nine-digit figures in it never
+   widen the page. Tables render only at computer width. */
+.analisis__tabla-contenedor--variedades {
+  overflow-x: auto;
+}
+
+.analisis__tabla-contenedor--semanas,
+.analisis__tabla-contenedor--meses {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.analisis__tabla--periodos {
+  min-width: 960px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.analisis__tabla--periodos .analisis__celda-periodo {
+  position: sticky;
+  left: var(--inset-izquierda);
+  z-index: 1;
+  padding-right: var(--espacio-md);
+  background: var(--papel);
+  box-shadow: inset -1px 0 0 var(--linea);
+}
+
+.analisis__tabla--periodos .analisis__fila-actual .analisis__celda-periodo {
+  background: var(--superficie);
+}
+
+.analisis__tabla--periodos .analisis__fila-costos .analisis__costos {
+  position: sticky;
+  left: var(--inset-izquierda);
+  max-inline-size: 100cqi;
+}
+
 .analisis__celda-margen {
   display: flex;
   flex-direction: column;
@@ -7214,6 +7256,23 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
+.cobro__avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* Empty, the status region stays in the accessibility tree but leaves the Sheet's flow. */
+.cobro__avisos:empty {
+  position: absolute;
+}
+
+/* A no-price line wraps and is never cut: the product's name can be long. */
+.cobro__aviso {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .cobro__bloque {
   display: flex;
   flex-direction: column;
@@ -8931,3 +8990,28 @@ button:has(> .venta-en-curso) {
   block-size: 0;
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
+
+/* The stock quantity stepper (`QuantityStepper`): "- N +" on one row, the figure large and centred,
+ * the unit beside it. Not mounted in a screen yet. */
+.cantidad-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-md);
+}
+
+.cantidad-stepper .boton--enlace {
+  font-size: var(--cifra-m-tamano);
+}
+
+.cantidad-stepper__input {
+  flex: 0 1 8ch;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--cifra-l-tamano);
+  line-height: var(--cifra-l-interlineado);
+}
+
+.cantidad-stepper__unidad {
+  color: var(--tinta2);
+}

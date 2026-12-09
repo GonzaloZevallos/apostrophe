@@ -4,7 +4,7 @@ from fractions import Fraction
 
 import pytest
 
-from app.shared.quantity import InvalidQuantity, Quantity
+from app.shared.quantity import InvalidQuantity, Quantity, QuantityTooManyDecimals
 
 
 def test_grams_keep_up_to_two_decimals() -> None:
@@ -55,3 +55,21 @@ def test_grams_may_be_negative_and_add_up_exactly() -> None:
 def test_units_is_the_exact_fraction_of_a_unit() -> None:
     assert Quantity(350).units == Fraction(7, 2)
     assert Quantity(-5).units == Fraction(-1, 20)
+
+
+def test_too_many_decimals_is_its_own_refusal_with_a_fixed_message() -> None:
+    with pytest.raises(QuantityTooManyDecimals) as exc_info:
+        Quantity.of("1.234")
+
+    assert exc_info.value.code == "quantity.too_many_decimals"
+    assert "1.234" not in str(exc_info.value)
+    assert isinstance(exc_info.value, InvalidQuantity)
+
+
+@pytest.mark.parametrize("value", ["x", "NaN", "Infinity"])
+def test_a_non_number_keeps_the_grams_invalid_code(value: str) -> None:
+    with pytest.raises(InvalidQuantity) as exc_info:
+        Quantity.of(value)
+
+    assert not isinstance(exc_info.value, QuantityTooManyDecimals)
+    assert exc_info.value.code == "grams.invalid"

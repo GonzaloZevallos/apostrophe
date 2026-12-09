@@ -4,7 +4,15 @@
  */
 
 import { expect, test } from 'vitest'
-import { formatQuantityInput, gramsToHundredths, parseQuantityInput, STOCK_UNIT, type Hundredths } from './stockUnit'
+import {
+  formatQuantityInput,
+  gramsToHundredths,
+  ONE_UNIT,
+  parseQuantityInput,
+  quantityFromHundredths,
+  STOCK_UNIT,
+  type Hundredths,
+} from './stockUnit'
 
 test.each([
   ['-3,5', -350],
@@ -20,6 +28,19 @@ test.each([
 
 test('the stock unit is the gram label, kept to two decimals', () => {
   expect(STOCK_UNIT).toEqual({ labelKey: 'unit', decimals: 2 })
+})
+
+test('one unit is a whole unit typed as 1', () => {
+  expect(formatQuantityInput(ONE_UNIT)).toBe('1')
+})
+
+test('quantityFromHundredths refuses zero, NaN, fractions and anything past the safe range', () => {
+  expect(quantityFromHundredths(0)).toBeNull()
+  expect(quantityFromHundredths(Number.NaN)).toBeNull()
+  expect(quantityFromHundredths(Number.MAX_SAFE_INTEGER + 1)).toBeNull()
+  expect(quantityFromHundredths(-Number.MAX_SAFE_INTEGER - 1)).toBeNull()
+  expect(quantityFromHundredths(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER)
+  expect(quantityFromHundredths(-ONE_UNIT)).toBe(-ONE_UNIT)
 })
 
 test.each([

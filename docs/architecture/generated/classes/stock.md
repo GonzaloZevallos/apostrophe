@@ -291,6 +291,7 @@ classDiagram
     recorded_at : datetime
     total_cost : int #124; None
     variety_id : int
+    needs_unit_check(variety_id: int, quantity: Quantity) bool
     of(entry_date: date, variety_id: int, origin: Origin, quantity: Quantity, total_cost: int #124; None, note: str #124; None, today: date, recorded_at: datetime, id: int #124; None) StockEntry
   }
   class StockLevel {
@@ -432,6 +433,7 @@ classDiagram
     exists(variety_id: int) bool
     listed_ids() list~int~
     names() dict~int, str~
+    units(variety_ids: Collection~int~) dict~int, Unit~
     usable(variety_id: int) bool
   }
   class VarietyNotFound {
@@ -584,6 +586,7 @@ classDiagram
     exists(variety_id: int) bool
     listed_ids() list~int~
     names() dict~int, str~
+    units(variety_ids: Collection~int~) dict~int, Unit~
     usable(variety_id: int) bool
   }
   class SqlWithdrawalReasons {
