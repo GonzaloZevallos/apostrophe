@@ -52,8 +52,13 @@ subgraph src["src"]
       src_screens_expenses_ExpenseNewRoute_tsx["ExpenseNewRoute.tsx"]
       src_screens_expenses_ExpenseNewSheet_tsx["ExpenseNewSheet.tsx"]
       src_screens_expenses_ExpensesBehind_tsx["ExpensesBehind.tsx"]
+      src_screens_expenses_ExpensesMonth_tsx["ExpensesMonth.tsx"]
       src_screens_expenses_ExpensesTitleRow_tsx["ExpensesTitleRow.tsx"]
       src_screens_expenses_MonthBody_tsx["MonthBody.tsx"]
+      src_screens_expenses_MonthPhoneSkeleton_tsx["MonthPhoneSkeleton.tsx"]
+      src_screens_expenses_MonthPhone_tsx["MonthPhone.tsx"]
+      src_screens_expenses_expensesSummary_ts["expensesSummary.ts"]
+      src_screens_expenses_shortText_ts["shortText.ts"]
     end
     subgraph src_screens_inicio["inicio"]
       src_screens_inicio_HomeLayout_tsx["HomeLayout.tsx"]
@@ -251,8 +256,8 @@ src_screens_Entrar_tsx-->src_screens_ForgotSheet_tsx
 src_screens_EntriesList_tsx-->src_screens_Variedades_tsx
 src_screens_EntriesList_tsx-->src_screens_originLabel_ts
 src_screens_Gastos_tsx-->src_screens_expenses_ExpenseEditSheet_tsx
+src_screens_Gastos_tsx-->src_screens_expenses_ExpensesMonth_tsx
 src_screens_Gastos_tsx-->src_screens_expenses_ExpensesTitleRow_tsx
-src_screens_Gastos_tsx-->src_screens_expenses_MonthBody_tsx
 src_screens_Inicio_tsx-->src_screens_inicio_InicioPanel_tsx
 src_screens_PinPublish_tsx-->src_screens_usePublishCatalog_ts
 src_screens_StockEntryForm_tsx-->src_screens_Variedades_tsx
@@ -315,8 +320,16 @@ src_screens_expenses_ExpenseEditSheet_tsx-->src_screens_expenses_ExpenseForm_tsx
 src_screens_expenses_ExpenseNewRoute_tsx-->src_screens_expenses_ExpenseNewSheet_tsx
 src_screens_expenses_ExpenseNewRoute_tsx-->src_screens_expenses_ExpensesBehind_tsx
 src_screens_expenses_ExpenseNewSheet_tsx-->src_screens_expenses_ExpenseForm_tsx
+src_screens_expenses_ExpensesBehind_tsx-->src_screens_expenses_ExpensesMonth_tsx
 src_screens_expenses_ExpensesBehind_tsx-->src_screens_expenses_ExpensesTitleRow_tsx
-src_screens_expenses_ExpensesBehind_tsx-->src_screens_expenses_MonthBody_tsx
+src_screens_expenses_ExpensesMonth_tsx-->src_screens_expenses_MonthBody_tsx
+src_screens_expenses_ExpensesMonth_tsx-->src_screens_expenses_MonthPhoneSkeleton_tsx
+src_screens_expenses_ExpensesMonth_tsx-->src_screens_expenses_MonthPhone_tsx
+src_screens_expenses_MonthBody_tsx-->src_screens_expenses_expensesSummary_ts
+src_screens_expenses_MonthPhone_tsx-->src_screens_expenses_MonthBody_tsx
+src_screens_expenses_MonthPhone_tsx-->src_screens_expenses_expensesSummary_ts
+src_screens_expenses_MonthPhone_tsx-->src_screens_expenses_shortText_ts
+src_screens_expenses_shortText_ts-->src_screens_expenses_expensesSummary_ts
 src_screens_inicio_InicioFondo_tsx-->src_screens_inicio_InicioPanel_tsx
 src_screens_inicio_InicioPanel_tsx-->src_screens_inicio_PeriodFigures_tsx
 src_screens_inicio_PeriodFigures_tsx-->src_screens_analisisCost_ts
