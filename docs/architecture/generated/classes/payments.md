@@ -362,6 +362,7 @@ classDiagram
   class DebtorCustomerOut {
     id : int
     name : str
+    phone : str #124; None
   }
   class DebtorOut {
     age_days : int

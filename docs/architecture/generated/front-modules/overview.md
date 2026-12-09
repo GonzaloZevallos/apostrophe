@@ -28,6 +28,7 @@ subgraph src["src"]
   src_sales["sales"]
   src_screens["screens"]
   src_session_ts["session.ts"]
+  src_share["share"]
   src_share_ts["share.ts"]
   src_shell["shell"]
   src_stock["stock"]
@@ -79,11 +80,10 @@ src_router_tsx-->src_routes_ts
 src_router_tsx-->src_screens
 src_router_tsx-->src_shell
 src_sales-->src_api
-src_sales-->src_clipboard_ts
 src_sales-->src_copy
 src_sales-->src_format
 src_sales-->src_screens
-src_sales-->src_share_ts
+src_sales-->src_share
 src_screens-->src_api
 src_screens-->src_clipboard_ts
 src_screens-->src_components
@@ -105,6 +105,8 @@ src_screens-->src_theme_ts
 src_session_ts-->src_api
 src_session_ts-->src_i18n
 src_session_ts-->src_routes_ts
+src_share-->src_clipboard_ts
+src_share-->src_share_ts
 src_shell-->src_api
 src_shell-->src_components
 src_shell-->src_copy

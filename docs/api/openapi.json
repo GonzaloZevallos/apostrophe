@@ -1524,11 +1524,23 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "phone"
         ],
         "title": "DebtorCustomerOut",
         "type": "object"
