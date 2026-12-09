@@ -59,5 +59,7 @@
   "^src/components/charts/ChartsImpl\\.tsx$",
   "^src/components/charts/ChartBox\\.tsx$",
   "^src/screens/ventas/salesSums\\.ts$",
-  "^src/screens/ventas/SalesSectionHeader\\.tsx$"
+  "^src/screens/ventas/SalesSectionHeader\\.tsx$",
+  "^src/reminder/renderReminder\\.ts$",
+  "^src/reminder/whatsappLink\\.ts$"
 ]
