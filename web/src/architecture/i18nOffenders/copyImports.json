@@ -1,5 +1,7 @@
 [
   {"file":"src/components/MarcaEstado.tsx","imports":["stock.ts"],"issue":352},
+  {"file":"src/components/QuantityStepper.tsx","imports":["sales.ts"],"issue":351},
+  {"file":"src/components/QuantityStepper.tsx","imports":["stock.ts"],"issue":352},
   {"file":"src/components/ReglaInsignia.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/components/fixedSets.ts","imports":["sales.ts"],"issue":351},
   {"file":"src/components/fixedSets.ts","imports":["settings.ts"],"issue":353},
