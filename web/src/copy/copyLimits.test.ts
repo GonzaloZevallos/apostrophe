@@ -49,6 +49,7 @@ const KNOWN_MODULES = [
   '/src/copy/settings.ts',
   '/src/copy/shell.ts',
   '/src/copy/stock.ts',
+  '/src/copy/units.ts',
   '/src/copy/varieties.ts',
 ]
 
