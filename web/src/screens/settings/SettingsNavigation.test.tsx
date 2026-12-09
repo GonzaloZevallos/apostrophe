@@ -5,6 +5,7 @@
  */
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createRef } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import App from '../../App'
@@ -23,6 +24,8 @@ import {
 } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { SETTINGS_ROWS, type SettingsRow } from './settingsRows'
+import SettingsSearch from './SettingsSearch'
+import type { SettingsSearchState } from './useSettingsSearch'
 
 function rowByKey(key: SettingsRow['key']): SettingsRow {
   const found = SETTINGS_ROWS.find((candidate) => candidate.key === key)
@@ -194,5 +197,103 @@ describe('Settings search on the phone home', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument())
     expect(isOpen()).toBe(false)
     expect((await screen.findAllByRole('heading', { level: 2 })).length).toBeGreaterThan(0)
+  })
+
+  describe('focus return', () => {
+    const FIELD = testT('settings:search.label')
+
+    test('after Cancel from a search opened here, search is closed, the field is empty and focus is on the field', async () => {
+      await open(SETTINGS)
+      const field = await screen.findByRole('searchbox', { name: FIELD })
+      await userEvent.type(field, 'bus')
+
+      await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+
+      await waitFor(() => expect(field).toHaveFocus())
+      expect(isOpen()).toBe(false)
+      expect(field).toHaveValue('')
+      expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0)
+    })
+
+    test('after back from a search opened here, focus is on the field and search stays closed', async () => {
+      await open(SETTINGS)
+      const field = await screen.findByRole('searchbox', { name: FIELD })
+      await userEvent.type(field, 'bus')
+      await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+      await waitFor(() => expect(field).toHaveFocus())
+      field.blur()
+      await userEvent.type(field, 'x')
+      expect(isOpen()).toBe(true)
+
+      await act(() => router.navigate(-1))
+
+      await waitFor(() => expect(field).toHaveFocus())
+      expect(isOpen()).toBe(false)
+      expect(field).toHaveValue('')
+      expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument()
+    })
+
+    test('when the field cannot take focus, focus lands on the page title', async () => {
+      await open(SETTINGS)
+      const field = await screen.findByRole('searchbox', { name: FIELD })
+      await userEvent.type(field, 'bus')
+      vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(() => undefined)
+
+      try {
+        await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+        const title = screen.getByRole('heading', { level: 1, name: testT('settings:home.title') })
+
+        await waitFor(() => expect(title).toHaveFocus())
+        expect(isOpen()).toBe(false)
+        expect(title).toHaveAttribute('tabindex', '-1')
+      } finally {
+        vi.restoreAllMocks()
+      }
+    })
+
+    test('a reload on a search entry moves focus to neither the field nor the title', async () => {
+      await act(() => router.navigate(SETTINGS, { state: { settingsSearch: true } }))
+      serve()
+      stubViewport('phone')
+      render(<App />)
+      await screen.findByRole('main')
+      await waitFor(() => expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument())
+      expect(isOpen()).toBe(false)
+
+      expect(screen.getByRole('searchbox', { name: FIELD })).not.toHaveFocus()
+      expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus()
+    })
+
+    test('a remount of the field after a close does not move focus', async () => {
+      const titleRef = createRef<HTMLHeadingElement>()
+      const closed = (focusReturn: number): SettingsSearchState => ({
+        isOpen: false,
+        text: '',
+        setText: () => undefined,
+        open: () => undefined,
+        close: () => undefined,
+        isSearching: false,
+        focusReturn,
+      })
+      const ctx = { selectableLanguages: undefined, isCustomerTypesOn: undefined }
+      const harness = (key: string) => (
+        <div>
+          <h1 ref={titleRef} tabIndex={-1}>
+            Title
+          </h1>
+          <button type="button">Elsewhere</button>
+          <SettingsSearch key={key} search={closed(1)} ctx={ctx} isSettled titleRef={titleRef} />
+        </div>
+      )
+      const { rerender } = render(harness('first'))
+      const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+      expect(screen.getByRole('searchbox', { name: FIELD })).not.toHaveFocus()
+
+      elsewhere.focus()
+      rerender(harness('second'))
+
+      expect(elsewhere).toHaveFocus()
+    })
   })
 })

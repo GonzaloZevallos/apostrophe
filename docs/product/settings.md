@@ -36,6 +36,12 @@
 - Antes: desde #1029, un texto que no encontraba nada dejaba vacío el espacio debajo del campo, igual que una lectura lenta o fallida, así que quien vendía volvía a tipear o se rendía y recorría los grupos. No hay observaciones de vendedores reales más allá de esto.
 - No cambia qué se busca (solo las etiquetas de fila), cómo coincide ni su entrada del historial.
 
+**Cuando** necesito cambiar una configuración y no me acuerdo en cuál de los cinco grupos está, **quiero** tipear parte de su nombre y abrirla con un toque, **para poder** hacer el cambio y volver a vender. **Cuando** cancelo la búsqueda o vuelvo de ella, **quiero** caer donde estaba, en el campo de búsqueda con la pantalla de inicio de Settings como siempre, **para** no perder mi lugar y poder probar otra palabra.
+
+- Termina la búsqueda de arriba (#1044, continuación de #1029 y #1307); no es un job nuevo de producto. Lo sirve la vuelta del foco al campo después de Cancel o de volver.
+- Antes: después de Cancel o de volver, el foco no volvía al campo, así que tipear de nuevo costaba un toque más y un lector de pantalla perdía el lugar.
+- La vuelta del foco sirve sobre todo a quien usa teclado o lector de pantalla, pero sirve a todos. Que el teclado del teléfono vuelva a aparecer lo decide el teléfono: solo se garantiza dónde cae el foco.
+
 # Settings
 
 **Settings** es el único lugar que reúne cada configuración de todo el **Business**. Cada configuración vive en su propia pantalla, y sus filas, sus atajos y sus direcciones salen de un solo registro tipado, `web/src/screens/settings/settingsRows.ts`. Ninguna pantalla declara una etiqueta, una segunda línea, un ícono ni una dirección propia (ADR [20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search](../adr/20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search.md)). Desde dónde se llega a Settings y el marco de cada pantalla se definen en navigation.md. Lo que hace cada grupo se define en el archivo de su capacidad: pricing-settings.md, payment-methods.md, catalog.md, accounts.md, theme-choice.md, money.md y stored-language.md.
@@ -72,6 +78,13 @@
 3. **Nada se corre y se anuncia sin interrumpir.** Mientras se busca, el lugar tiene una altura fija, así que nada de abajo se mueve cuando se llena, en claro y en oscuro. Un lector de pantalla anuncia cada resultado de forma cortés, sin interrumpir.
 4. **Sirve para cualquier Business.** El texto dice "result(s)" y nunca nombra un tipo de configuración ni nada del Business (**Assume nothing**).
 
+### Criterios de éxito de la vuelta del foco (#1044)
+
+1. **No se pierde el lugar.** Después de Cancel o de volver, la búsqueda queda cerrada, la tarjeta del Business, los atajos y los grupos se ven otra vez, el campo queda vacío y el foco está en el campo Search settings. Si el campo no puede tomar el foco, el foco va al título de la página, así que nunca se pierde.
+2. **Nada nuevo a la vista.** La vuelta del foco no reabre la búsqueda y no agrega ningún anillo ni resaltado más allá del estilo de foco normal del campo; el título que recibe el foco no dibuja ningún contorno.
+3. **Nada más cambia.** No se agrega ninguna dirección, redirección ni ruta del front, y no se amplía ninguna lista de infractores ni de inalcanzables, tolerancia ni control. Una celda que falle vuelve al dueño.
+4. **Los dos estados, medidos.** El estado de varias coincidencias tiene Design captures en claro y en oscuro a 320, 375 y 430 px, y el Mobile check recorre limpios los dos estados: varias coincidencias con su conteo y 'Nothing found'.
+
 ## Un solo registro
 
 Las filas de Settings, sus tres shortcuts y la búsqueda salen de un único registro tipado, `web/src/screens/settings/settingsRows.ts` (ADR [20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search](../adr/20261119-settings-rows-live-in-one-registry-read-by-the-list-the-shortcuts-and-the-search.md)):
@@ -82,7 +95,7 @@ Las filas de Settings, sus tres shortcuts y la búsqueda salen de un único regi
 - Los grupos son cinco, en el orden de `SETTINGS_GROUPS`; el título de cada uno sale de `SETTINGS_GROUP_LABEL_KEYS` (`settings:groups.<grupo>`, cada clave escrita literal).
 - `shownRowsByGroup(ctx, rows)` es la función pura que da los grupos en el orden de `SETTINGS_GROUPS`, cada uno con sus filas que `isShown(ctx)` deja pasar, en el orden del registro; un grupo sin ninguna fila a la vista queda afuera.
 - No se agrega, mueve ni redirige ninguna dirección del front.
-- La búsqueda por etiqueta de fila tiene su función pura, `searchSettingsRows`, y su estado en una marca del historial, `settingsSearch`, no en un Sheet (ADR [20261123-settings-search-is-a-history-entry-flag-not-a-sheet](../adr/20261123-settings-search-is-a-history-entry-flag-not-a-sheet.md)). Desde #1029 las usa la pantalla de inicio de Settings del celular, por medio de `useSettingsSearch.ts` y `SettingsSearch.tsx`; sus firmas no cambian.
+- La búsqueda por etiqueta de fila tiene su función pura, `searchSettingsRows`, y su estado en una marca del historial, `settingsSearch`, no en un Sheet (ADR [20261123-settings-search-is-a-history-entry-flag-not-a-sheet](../adr/20261123-settings-search-is-a-history-entry-flag-not-a-sheet.md)). Desde #1029 las usa la pantalla de inicio de Settings del celular, por medio de `useSettingsSearch.ts` y `SettingsSearch.tsx`; sus firmas no cambian. Desde #1044, `settingsSearch.ts` y `useSettingsSearchEntry.ts` ya no figuran en `web/scripts/docs/front-exclude.json` (D-62e6dc23); `settingsRows.ts` sigue ahí.
 - **Un solo camino a cada pantalla (GH-1068).** La pantalla de una fila se abre solo desde esa fila (o desde su atajo, o desde su resultado de búsqueda). La página de un grupo no repite como link otra fila del registro: la página Business no lleva links a Currency and decimals ni a Withdrawal reasons, y la página Prices no lleva link a Customer types. Así no queda ninguna pantalla inalcanzable, porque cada una tiene su fila: `currency` (grupo Business), `withdrawalReasons` (grupo Payments and stock) y `customerTypes` (con la misma condición de antes, Customer types guardado como activado).
 
 ## La lista de inicio (celular)
@@ -137,7 +150,7 @@ Métrica: la cumplen los tests de Testing Library de los criterios 1 a 3: orden 
 
 Solo por debajo de 900 px. `SettingsHome` (`web/src/screens/settings/SettingsHome.tsx`) va dentro de `ContentArea`, con el marco de Tab root que define navigation.md. De arriba abajo:
 
-1. el título "Settings" (`settings:home.title`), un `h1` de 26 px y peso 600;
+1. el título "Settings" (`settings:home.title`), un `h1` de 26 px y peso 600 (`ajustes-inicio__encabezado`). Desde #1044 lleva `tabIndex={-1}`: puede recibir el foco solo por programa, como respaldo de la vuelta del foco de la búsqueda, nunca entra en el orden de tabulación y no dibuja contorno ni con `:focus` ni con `:focus-visible`;
 2. el campo de búsqueda "Search settings" y, debajo, el lugar del encabezado de la búsqueda, que no ocupa espacio mientras no se busca (abajo, **Búsqueda de Settings**);
 3. la tarjeta del Business;
 4. los tres atajos;
@@ -145,7 +158,7 @@ Solo por debajo de 900 px. `SettingsHome` (`web/src/screens/settings/SettingsHom
 
 Mientras el campo tiene texto que no es solo espacios, la tarjeta, los atajos y los grupos (`SettingsNav`) no se dibujan, y en su lugar van el lugar del encabezado y los resultados de la búsqueda (abajo).
 
-La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsNav` como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo. El contenido queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente. A `SettingsSearch` le pasa además `isSettled={!isPending}`, que es verdadero cuando las dos lecturas respondieron o fallaron.
+La pantalla hace las dos lecturas de las que dependen las filas condicionales, `/business` y `/pricing-settings`, y se las pasa a `SettingsNav` como contexto: `selectableLanguages` sale de `/business` e `isCustomerTypesOn` del interruptor de Customer types. Cada valor queda sin definir mientras su lectura está pendiente o si falló, así que una fila condicional nunca aparece antes de tiempo. El contenido queda marcado ocupado (`aria-busy`) mientras cualquiera de las dos lecturas está pendiente. A `SettingsSearch` le pasa además `isSettled={!isPending}`, que es verdadero cuando las dos lecturas respondieron o fallaron, y `titleRef`, la referencia al `h1`.
 
 Los estilos de la pantalla usan sus propias raíces de clases, `ajustes-inicio__*` para el marco, el título y la búsqueda, y `ajustes-inicio-tarjeta__*` para la tarjeta, y solo tokens de diseño.
 
@@ -163,10 +176,16 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 **Abrir y cerrar**
 - La búsqueda se abre con un toque en el campo o al tipear, nunca con solo recibir el foco.
 - Abrirla empuja una sola entrada del historial con la marca `settingsSearch`. Un toque y después tipear siguen siendo una sola entrada.
-- Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío.
-- Una × con el nombre "Clear", que aparece solo cuando hay texto y mide al menos 44 px, borra solo el texto, devuelve el foco al campo y deja la búsqueda abierta.
+- Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío. Desde #1044 (decisión 1 del humano) su área de toque mide al menos 44×44 px (`--alto-tocable`), mientras su texto, su tamaño, su lugar y su subrayado en `--acento` quedan como estaban.
+- Una × con el nombre "Clear", que aparece solo cuando hay texto y mide al menos 44 px, borra solo el texto, devuelve el foco al campo y deja la búsqueda abierta. No es una salida de la búsqueda.
 - Recargar sobre una entrada de búsqueda muestra los grupos con la búsqueda cerrada.
-- Después de Cancel o de volver, el foco no vuelve al campo, así que tipear de nuevo cuesta un toque más; devolver el foco es de #1044.
+
+**La vuelta del foco (#1044)**
+- Después de Cancel o de volver desde una búsqueda abierta en esta visita, la búsqueda queda cerrada, el campo vacío y el foco en el campo Search settings; si el campo no puede tomar el foco, el foco va al título de la página (`h1`, que lo recibe solo por programa y no dibuja contorno). La búsqueda no se vuelve a abrir, porque recibir el foco nunca la abre.
+- Solo cuenta un cierre de una búsqueda que se abrió desde el campo en esta visita: `useSettingsSearch` guarda `openedHere`, que escribe solo el `open` que devuelve (un envoltorio del de la entrada), y al pasar de abierta a cerrada suma uno a `focusReturn`, un contador que es parte de `SettingsSearchState`. Abierta o cerrada sigue saliendo solo de la marca del historial.
+- `SettingsSearch` actúa solo cuando `focusReturn` cambia respecto del último valor atendido, que arranca en el valor con que se monta: le saca el foco al campo, se lo vuelve a dar y, si `document.activeElement` no es el campo, enfoca `titleRef`. La × también enfoca el campo por la misma referencia.
+- No pasa al abrir Settings, al recargar sobre una entrada de búsqueda ni al volver a montar la pantalla, y volver de la pantalla de un resultado queda como estaba.
+- No agrega nada a la vista: ningún anillo ni resaltado más allá del estilo de foco normal del campo. Que el teclado del teléfono vuelva a aparecer lo decide el teléfono.
 
 **Qué se busca**
 - Solo las etiquetas de fila, plegadas sin acentos ni mayúsculas, en el orden del registro; nunca el título de un grupo ni la segunda línea.
@@ -197,13 +216,19 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - **Cómo se construye.** Un solo nodo; el modificador de reposo (`ajustes-inicio__encabezado--reposo`) sigue a `!isSearching` y nunca a si ya respondieron las lecturas. La base de la clase es `ajustes-inicio__ranura`, porque `ajustes-inicio__encabezado` ya es el título `<h1>` de la pantalla: altura y alto de línea `--espacio-xxl`, sin margen y con un relleno horizontal `--espacio-lg` que lo alinea con las filas de resultados.
 
 **Estilos y texto**
-- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel y la × llevan `touch-action: manipulation` y `user-select: none`.
-- Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.clear` ("Clear"), y desde #1307 `search.results_one` ("1 result") y `search.results_other` ("{{count}} results"). 'Nothing found' vive en `web/src/copy/emptyStates.ts` (`emptyStates:settingsNoMatch`), con su gemelo `en-XA`. "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**).
+- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel y la × llevan `touch-action: manipulation` y `user-select: none` (desde #1044 la regla alcanza a la clase que dibuja la ×, `.ajustes-inicio__borrar .boton-icono`). El área de toque de Cancel mide al menos `--alto-tocable` de ancho y de alto, y su subrayado de 1 px en `--acento` se dibuja justo debajo del texto, no debajo de la caja más alta. El `h1` no dibuja contorno con `:focus` ni con `:focus-visible`.
+- Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.clear` ("Clear"), y desde #1307 `search.results_one` ("1 result") y `search.results_other` ("{{count}} results"). 'Nothing found' vive en `web/src/copy/emptyStates.ts` (`emptyStates:settingsNoMatch`), con su gemelo `en-XA`. "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**). #1044 no agrega ningún texto.
+
+**Design capture y Mobile check (#1044)**
+- `scripts/design/screens.json` tiene dos filas de la búsqueda, con ruta y path `/settings`: `ConfiguracionBusqueda` (diseño `Configuracion`, recorrida como `settings/search-matches`) y `ConfiguracionBusquedaOscuro` (diseño `ConfiguracionOscuro`, tema oscuro, gemela solo de captura que el recorrido salta). Las dos tipean en Search settings la misma palabra, `SETTINGS_SEARCH_WORD`, y esperan el conteo, `SETTINGS_SEARCH_COUNT`.
+- Hoy la palabra es "and", que coincide con "Currency and decimals" (grupo Business) y "Users and Invitations" (grupo Team and app): "2 results", de dos grupos. No coincide con ninguna de las dos filas condicionales (Language, Customer types), así que el conteo no depende de los datos ni de los interruptores. Es una palabra neutra del inglés que depende de las etiquetas actuales: un cambio de etiqueta o un segundo idioma (#317) pide elegir otra, con la misma regla (conteo mayor que 1, filas de dos grupos o más, sin nada propio de un Business).
+- El recorrido del Mobile check (`web/src/mobile-standard/registry.ts` y `statesRecords.ts`) tiene dos estados de la búsqueda: `settings/search-matches` (tipea la palabra; lo visible es el conteo; retiene `/business`) y `ConfiguracionBusquedaNada` (tipea un texto que no coincide con ninguna etiqueta; lo visible es 'Nothing found', leído del Copy module). El estado de varias coincidencias se llama `settings/search-matches` y no `ConfiguracionBusqueda` porque una fila del registro no puede repetir el nombre de un estado.
+- 'Nothing found' no tiene fila de Design capture: lo cubre solo el recorrido del Mobile check.
 
 **Qué no cambia**
 - No se agrega ninguna dirección, redirección ni ruta del front, ni ningún pedido a la API: el conteo sale de las dos lecturas que ya hace `SettingsHome`.
 - No se amplía ninguna lista de infractores, tolerancia ni control.
-- Quedan para #1044: devolver el foco después de Cancel o de volver, las filas de Design capture de la búsqueda en `screens.json` (con la ruta y el path `/settings`), los estados de la búsqueda en el recorrido del Mobile check, la limpieza de `web/scripts/docs/front-exclude.json` y la corrida del Mobile check (decisión 2 del humano).
+- De #1044: el foco vuelve al campo, las filas de Design capture `ConfiguracionBusqueda` y `ConfiguracionBusquedaOscuro` de `screens.json` (ruta y path `/settings`), los estados `settings/search-matches` y `ConfiguracionBusquedaNada` del recorrido del Mobile check, y la limpieza de `web/scripts/docs/front-exclude.json`.
 
 ### Tarjeta del Business
 
@@ -313,9 +338,10 @@ El estado de búsqueda sí está dibujado, en `ConfiguracionBuscar` y `Configura
 - no está la línea de ayuda debajo de los resultados, porque cada fila ya muestra su grupo;
 - el campo no tiene el borde de foco de 2 px en el color principal: se ve el contorno del navegador;
 - el radio del campo (16 px) y el espacio alrededor son algo mayores que en el dibujo;
-- el conteo, que el dibujo pone como un `h2` de peso 600, se construye como un `<p>` de leyenda de peso normal (decisión del PRD de #1307); la navegación por encabezados de un lector de pantalla no cae en él.
+- el conteo, que el dibujo pone como un `h2` de peso 600, se construye como un `<p>` de leyenda de peso normal (decisión del PRD de #1307); la navegación por encabezados de un lector de pantalla no cae en él;
+- la caja redonda de 44 px de la × (Clear) corta el borde derecho del campo, donde el dibujo muestra un borde continuo (señalado en #1044; viene de un trabajo anterior y no cambia lo que quien vende lee o hace).
 
-De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda todavía no tiene Design capture; llega con #1044.
+De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda tiene Design capture en las filas `ConfiguracionBusqueda` y `ConfiguracionBusquedaOscuro` (#1044). Esas filas comparan contra el dibujo en reposo (`Configuracion`, `ConfiguracionOscuro`), como fijó el pedido, así que su estructura difiere por construcción; se juzgan a ojo contra `ConfiguracionBuscar` y `ConfiguracionBuscarOscuro`, que son la mejor referencia del estado de búsqueda.
 
 ## Métricas
 
@@ -343,3 +369,9 @@ De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unver
 - Conteos de resultados o 'Nothing found' mostrados mientras una lectura está pendiente: 0, según el test con `/business` retenido (#1307).
 - Conteos distintos de la cantidad de resultados listados: 0, según el test con Customer types desactivado y el de varias coincidencias de `SettingsHome.test.tsx` (#1307).
 - Veces que el lugar del encabezado se vuelve a montar entre vacío y lleno: 0, según el test del mismo nodo (#1307).
+- Salidas con Cancel o con atrás de una búsqueda abierta en esta visita que dejan el foco en el campo, con la búsqueda cerrada y el campo vacío: 100 %, según `SettingsNavigation.test.tsx` (#1044).
+- Salidas en las que el campo no puede tomar el foco y el foco no cae en el `h1`: 0, según el test con `HTMLInputElement.prototype.focus` reemplazado (#1044).
+- Movimientos del foco al abrir Settings, al recargar sobre una entrada de búsqueda o al volver a montar la pantalla: 0, según `SettingsNavigation.test.tsx` (#1044).
+- Infracciones del Mobile check en los estados `settings/search-matches` y `ConfiguracionBusquedaNada`: 0, sin ampliar ninguna lista de infractores ni de inalcanzables, tolerancia ni control (#1044).
+- Conteo de la palabra de captura con las filas condicionales apagadas y encendidas: el mismo, mayor que 1 y de dos grupos o más; texto sin coincidencia: 0 resultados, según `registry.test.ts` (#1044).
+- Design captures adjuntas de las dos filas nuevas: 6 de 6 (2 temas × 3 anchos) (#1044).

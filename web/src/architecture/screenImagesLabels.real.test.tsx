@@ -25,7 +25,7 @@ import { parseRegistry, STATE_NAMES } from '../mobile-standard/registry'
 import registryJson from '../../../scripts/design/screens.json' with { type: 'json' }
 import { queryClient } from '../queryClient'
 import { router } from '../router'
-import { CUSTOMERS, HOME, LOGIN, ONBOARDING_STOCK, ONBOARDING_VARIETY, SALE_NEW } from '../routes'
+import { CUSTOMERS, HOME, LOGIN, ONBOARDING_STOCK, ONBOARDING_VARIETY, SALE_NEW, SETTINGS } from '../routes'
 import { NO_DEBTORS } from '../test/debtors'
 import ClientesLayout from '../screens/clientes/ClientesLayout'
 import Clientes from '../screens/clientes/Clientes'
@@ -192,6 +192,26 @@ async function renderClientesSearch(): Promise<void> {
   await screen.findByLabelText('Search customer')
 }
 
+// ---- Settings home on the phone: the search rows ----
+
+async function renderConfiguracionBusqueda(): Promise<void> {
+  const business = { name: 'La Huerta', language: 'en', selectable_languages: ['en'], users: [] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.includes('/auth/me')) return Promise.resolve(json(ME))
+      if (path.endsWith('/business')) return Promise.resolve(json(business))
+      return Promise.resolve(json([]))
+    }),
+  )
+  stubViewport('phone')
+  await act(() => router.navigate(SETTINGS))
+  render(<App />)
+  await screen.findByRole('main')
+  await screen.findByRole('searchbox', { name: 'Search settings' })
+}
+
 /** One entry per row with a `fill` or `select`, keyed by the row's `screen`: how that row's screen is rendered. */
 const ENTRIES: Record<string, () => Promise<void>> = {
   Entrar: renderEntrar,
@@ -205,6 +225,8 @@ const ENTRIES: Record<string, () => Promise<void>> = {
   ClientesBusquedaResultado: renderClientesSearch,
   ClientesBusquedaSinResultado: renderClientesSearch,
   ClientesBusquedaLimpiada: renderClientesSearch,
+  ConfiguracionBusqueda: renderConfiguracionBusqueda,
+  ConfiguracionBusquedaOscuro: renderConfiguracionBusqueda,
   OnboardingVariedad: () => renderOnboarding(ONBOARDING_STOCK, true),
   OnboardingPrecio: () => renderOnboarding(ONBOARDING_VARIETY, false),
 }

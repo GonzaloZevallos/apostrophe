@@ -6,12 +6,16 @@
  * values as plain context; each is `undefined` until it has answered, so a conditional row never
  * shows early. The screen owns the `ContentArea`, so it is the one that calls `useLoading`.
  *
+ * The title takes focus only by program (`tabIndex={-1}`): it is where focus lands when the search
+ * field cannot take it after a close.
+ *
  * The card is read-only: no role, link, button or chevron. Its count slot has a fixed height and
  * stays empty while the read is pending and after it fails, so a wrong count never shows and
  * nothing moves when it fills. Every text is a copy key; every row, icon and address is the
  * registry's, read by the list.
  */
 
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOutletContext } from 'react-router'
 import type { Me } from '../../api/me'
@@ -37,11 +41,12 @@ function HomeBody() {
   const { ctx, userCount, isPending } = useSettingsRowContext()
   useLoading(isPending)
   const search = useSettingsSearch()
+  const titleRef = useRef<HTMLHeadingElement>(null)
 
   return (
     <div className="cuerpo ajustes-inicio__marco">
-      <h1 className="ajustes-inicio__encabezado">{t('settings:home.title')}</h1>
-      <SettingsSearch search={search} ctx={ctx} isSettled={!isPending} />
+      <h1 ref={titleRef} tabIndex={-1} className="ajustes-inicio__encabezado">{t('settings:home.title')}</h1>
+      <SettingsSearch search={search} ctx={ctx} isSettled={!isPending} titleRef={titleRef} />
       {search.isSearching ? null : <SettingsNav ctx={ctx} card={{ businessName: me.business_name, userCount }} />}
     </div>
   )

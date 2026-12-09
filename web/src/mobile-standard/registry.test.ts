@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import registryJson from '../../../scripts/design/screens.json' with { type: 'json' }
+import { testT } from '../i18n/testing.ts'
 import { HOME } from '../routes.ts'
+import { SETTINGS_ROWS, shownRowsByGroup, type SettingsRowContext } from '../screens/settings/settingsRows.ts'
+import { searchSettingsRows } from '../screens/settings/settingsSearch.ts'
 import { STATES } from './allStates.ts'
 import type { ReadStub } from './states.ts'
+import { SETTINGS_SEARCH_COUNT, SETTINGS_SEARCH_NO_MATCH_WORD, SETTINGS_SEARCH_WORD } from './statesRecords.ts'
 import {
   parseFacts,
   parseRegistry,
@@ -287,6 +291,7 @@ describe('walked_as: a row whose screen a walked state proves', () => {
       'ClientesAvisoDeudores',
       'ClientesTeDebenOscuro',
       'ClientesTodosOscuro',
+      'ConfiguracionBusqueda',
       'VentaVuelve',
       'ProductosStock',
       'ProductosStockOscuro',
@@ -355,5 +360,51 @@ describe('same_walk_as: a row that repeats an earlier row at another width', () 
       expect(walkableScreens(REGISTRY).map((s) => s.screen), screen.screen).toContain(String(screen.sameWalkAs))
       expect(skippedScreens(REGISTRY)).toContainEqual({ screen: screen.screen, reason: skipSameWalkAs(String(screen.sameWalkAs)) })
     }
+  })
+})
+
+describe('the Settings search word of the walk states and the capture rows', () => {
+  const conditionalOff: SettingsRowContext = { selectableLanguages: undefined, isCustomerTypesOn: undefined }
+  const conditionalOn: SettingsRowContext = { selectableLanguages: ['en', 'es'], isCustomerTypesOn: true }
+  const found = (ctx: SettingsRowContext, word: string) => searchSettingsRows(shownRowsByGroup(ctx), testT, word)
+
+  test.each([
+    ['off', conditionalOff],
+    ['on', conditionalOn],
+  ])('finds the same rows, in two or more groups, with the conditional rows %s', (_name, ctx) => {
+    const results = found(ctx, SETTINGS_SEARCH_WORD)
+    const keys = results.map((result) => result.row['key'])
+    expect(results).toHaveLength(SETTINGS_SEARCH_COUNT)
+    expect(SETTINGS_SEARCH_COUNT).toBeGreaterThan(1)
+    expect(new Set(results.map((result) => result.row.group)).size).toBeGreaterThan(1)
+    expect(keys).not.toContain('language')
+    expect(keys).not.toContain('customerTypes')
+  })
+
+  test('the no-match word finds no row, even with every row shown', () => {
+    expect(SETTINGS_ROWS.length).toBeGreaterThan(0)
+    expect(found(conditionalOn, SETTINGS_SEARCH_NO_MATCH_WORD)).toEqual([])
+    expect(found(conditionalOff, SETTINGS_SEARCH_NO_MATCH_WORD)).toEqual([])
+  })
+
+  test('the two walk states carry the shared word, the count text and the shared empty text', () => {
+    expect(STATE_NAMES).toEqual(expect.arrayContaining(['settings/search-matches', 'ConfiguracionBusquedaNada']))
+    const matches = STATES.find((state) => state.screen === 'settings/search-matches')
+    const nothing = STATES.find((state) => state.screen === 'ConfiguracionBusquedaNada')
+    expect(matches?.visible).toBe(testT('settings:search.results', { count: SETTINGS_SEARCH_COUNT }))
+    expect(matches?.steps).toEqual([{ fill: { label: testT('settings:search.label'), value: SETTINGS_SEARCH_WORD } }])
+    expect(nothing?.visible).toBe(testT('emptyStates:settingsNoMatch'))
+    expect(nothing?.steps).toEqual([{ fill: { label: testT('settings:search.label'), value: SETTINGS_SEARCH_NO_MATCH_WORD } }])
+  })
+
+  test('the capture rows type the shared word and wait for the shared count; the dark twin repeats the light steps', () => {
+    const light = REGISTRY.find((screen) => screen.screen === 'ConfiguracionBusqueda')
+    const dark = REGISTRY.find((screen) => screen.screen === 'ConfiguracionBusquedaOscuro')
+    expect(light?.steps).toEqual([
+      { fill: { label: testT('settings:search.label'), value: SETTINGS_SEARCH_WORD } },
+      { wait: testT('settings:search.results', { count: SETTINGS_SEARCH_COUNT }) },
+    ])
+    expect(dark?.steps).toEqual(light?.steps)
+    expect(skippedScreens(REGISTRY)).toContainEqual({ screen: 'ConfiguracionBusquedaOscuro', reason: SKIP_THEME_TWIN })
   })
 })

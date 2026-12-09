@@ -186,6 +186,20 @@ const SEARCH_NICO = { label: CUSTOMERS_TEXT.searchCustomer, value: 'Nico' }
 const SAMPLE_USER_COUNT = 1
 
 /**
+ * The word the Settings search states and capture rows type. It is a substring of the labels of two
+ * always-shown rows in two groups ('Currency and decimals', 'Users and Invitations') and of no label
+ * of the two conditional rows (Language, Customer types), so the count does not depend on the data.
+ */
+export const SETTINGS_SEARCH_WORD = 'and'
+/** How many rows `SETTINGS_SEARCH_WORD` finds. */
+export const SETTINGS_SEARCH_COUNT = 2
+/** A word that no Settings row label holds. */
+export const SETTINGS_SEARCH_NO_MATCH_WORD = 'qqq'
+
+const SETTINGS_SEARCH_COUNT_TEXT = settings('settings:search.results', { count: SETTINGS_SEARCH_COUNT })
+const SEARCH_FILL_MATCHES = { fill: { label: settings('settings:search.label'), value: SETTINGS_SEARCH_WORD } }
+
+/**
  * The Settings home with `GET /business` failing: the card's count slot stays empty and the page still draws.
  * It waits for the first row's label, not the page title: the walk takes the first element with the
  * text, and "Settings" is also the text of one that is never visible.
@@ -845,4 +859,17 @@ export const RECORDS_STATES: readonly WalkState[] = [
     visible: settings('settings:card.users', { count: SAMPLE_USER_COUNT }),
   },
   CARD_WITHOUT_COUNT_STATE,
+  {
+    screen: 'settings/search-matches',
+    route: SETTINGS,
+    holds: /^\/business$/,
+    steps: [SEARCH_FILL_MATCHES],
+    visible: SETTINGS_SEARCH_COUNT_TEXT,
+  },
+  {
+    screen: 'ConfiguracionBusquedaNada',
+    route: SETTINGS,
+    steps: [{ fill: { label: settings('settings:search.label'), value: SETTINGS_SEARCH_NO_MATCH_WORD } }],
+    visible: emptyState('emptyStates:settingsNoMatch'),
+  },
 ]
