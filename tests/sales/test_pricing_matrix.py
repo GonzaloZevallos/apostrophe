@@ -1,5 +1,5 @@
-"""`price_line` (app/sales/domain/pricing.py) against the pricing matrix the front's
-preview shares with it (`web/src/sales/pricing-matrix.json`, read by this test and by
+"""`price_line` and `Sale.record` (app/sales/domain) against the pricing matrix the front's
+preview shares with them (`web/src/sales/pricing-matrix.json`, read by this test and by
 `web/src/sales/pricing.test.ts`), so a rule change on either side that the other
 doesn't mirror fails here.
 """
@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import copy
 import json
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -24,8 +26,10 @@ from app.sales.domain.pricing import (
     NoPriceThatDay,
     PriceQuote,
     SaleRuleBroken,
+    bulk_basis,
     price_line,
 )
+from app.sales.domain.sale import CustomerFact, LineRequest, Sale
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
 
@@ -59,7 +63,10 @@ def _quote(raw: dict[str, Any] | None) -> PriceQuote | None:
     return PriceQuote(list_price=raw["listPrice"], bulk=bulk, type_price=raw["vipPrice"])
 
 
-def _price(raw: dict[str, Any]) -> LinePricing:
+def _price(raw: dict[str, Any], *, basis: Quantity | None = None) -> LinePricing:
+    """Prices one matrix line. A `lines` case is a single line, so its basis is its own
+    quantity; a `totals` entry passes the basis `bulk_basis` gives over its lines."""
+    quantity = Quantity(raw["gramsHundredths"])
     return price_line(
         gift=raw["gift"],
         special_price=raw["specialPrice"],
@@ -68,7 +75,30 @@ def _price(raw: dict[str, Any]) -> LinePricing:
             is_bulk_pricing=raw["settings"]["bulk"], is_vip_customers=raw["settings"]["vip"]
         ),
         quote=_quote(raw["quote"]),
-        quantity=Quantity(raw["gramsHundredths"]),
+        quantity=quantity,
+        bulk_basis=quantity if basis is None else basis,
+    )
+
+
+@dataclass(frozen=True)
+class _MatrixLine:
+    """A matrix line as `bulk_basis` reads it, frozen like `LineRequest`."""
+
+    gift: bool
+    special_price: int | None
+    quote: PriceQuote | None
+    quantity: Quantity
+
+
+def _totals_basis(lines: list[dict[str, Any]]) -> Quantity:
+    return bulk_basis(
+        _MatrixLine(
+            gift=line["gift"],
+            special_price=line["specialPrice"],
+            quote=_quote(line["quote"]),
+            quantity=Quantity(line["gramsHundredths"]),
+        )
+        for line in lines
     )
 
 
@@ -95,14 +125,52 @@ def test_price_line_matches_the_shared_matrix(case: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("case", MATRIX["totals"], ids=lambda c: c["name"])
 def test_totals_match_the_shared_matrix(case: dict[str, Any]) -> None:
-    priced = [_price(line) for line in case["lines"]]
+    basis = _totals_basis(case["lines"])
+    priced = [_price(line, basis=basis) for line in case["lines"]]
     if "expectRules" in case:
         assert [p.rule.value for p in priced] == [_stored_rule(r) for r in case["expectRules"]]
     total = sum((p.line_total for p in priced), 0) + case["shippingCharged"]
     assert total == case["expectTotal"]
 
 
-KNOWN_KEYS = {"lines", "totals", "repricing"}
+@pytest.mark.parametrize("case", MATRIX["sales"], ids=lambda c: c["name"])
+def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> None:
+    customer_type = CUSTOMER_TYPE if case["customerIsVip"] else None
+    ids = {name: index for index, name in enumerate(case["quotes"], start=1)}
+    sale = Sale.record(
+        sale_date=date(2026, 12, 9),
+        today=date(2026, 12, 9),
+        customer_id=1,
+        customer=CustomerFact(1, customer_type),
+        settings=PricingSettings(
+            is_bulk_pricing=case["settings"]["bulk"], is_vip_customers=case["settings"]["vip"]
+        ),
+        shipping_charged=0,
+        note=None,
+        lines=[
+            LineRequest(
+                variety_id=ids[line["product"]],
+                quantity=Quantity(line["gramsHundredths"]),
+                quote=_quote(case["quotes"][line["product"]]),
+                gift=line["gift"],
+                special_price=line["specialPrice"],
+            )
+            for line in case["lines"]
+        ],
+        method=None,
+        left_owing=True,
+        recorded_at=datetime(2026, 12, 9, tzinfo=UTC),
+    )
+    expect = case["expect"]
+    assert [
+        (line.pricing_rule.value, line.price_per_gram, line.line_total) for line in sale.lines
+    ] == [
+        (_stored_rule(e["rule"]), e["pricePerGram"], e["lineTotal"]) for e in expect["lines"]
+    ]
+    assert sale.total == expect["total"]
+
+
+KNOWN_KEYS = {"lines", "totals", "repricing", "sales"}
 PAIR_FIELDS = ("gramsHundredths", "gift", "specialPrice")
 
 

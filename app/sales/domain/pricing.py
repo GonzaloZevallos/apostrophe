@@ -1,10 +1,16 @@
 """How a sale line is priced (CONTEXT.md: Pricing rule, Bulk price, Bulk minimum; ADR-0003).
 
 Gift wins, then special price; otherwise the lowest of the rules that apply: list,
-bulk (Precio por cantidad on and the line reaches the bulk minimum, measured per line,
-never summed across a sale) and the customer type's price (Customer types on, a customer
-with a type and a price for it) — always from the variety's current price on the sale's
-date (docs/adr/0034, docs/adr/0059).
+bulk (Precio por cantidad on and the Sale's Bulk basis reaches the line's own bulk
+minimum) and the customer type's price (Customer types on, a customer with a type and a
+price for it) — always from the variety's current price on the sale's date
+(docs/adr/0034, docs/adr/0059).
+
+The Bulk basis is the quantity of the whole Sale that can reach a bulk price: `bulk_basis`
+adds, in exact hundredths and never rounded, the lines that are not a Gift, have no
+Special price, whose quote has a bulk price and whose quantity is above 0. Each line is
+then compared with its own variety's bulk minimum; its total and special rate still use
+its own quantity.
 
 `line_total` and `special_rate` are the only two roundings anywhere in sales, both half
 up and both through `round_half_up_to_units`: no `round()`, `float` or `Decimal.quantize`
@@ -13,10 +19,11 @@ in a sales money path.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
 from app.shared.money import round_half_up_to_units
 from app.shared.pricing_settings import PricingSettings
@@ -150,6 +157,42 @@ class LinePricing:
     customer_type: CustomerTypeFact | None = None
 
 
+class BulkBasisLine(Protocol):
+    """What `bulk_basis` reads of a line. Read-only members, so a frozen dataclass such
+    as `LineRequest` satisfies it."""
+
+    @property
+    def gift(self) -> bool: ...
+
+    @property
+    def special_price(self) -> int | None: ...
+
+    @property
+    def quote(self) -> PriceQuote | None: ...
+
+    @property
+    def quantity(self) -> Quantity: ...
+
+
+def bulk_basis(lines: Iterable[BulkBasisLine]) -> Quantity:
+    """The Bulk basis of a Sale: the quantities of its lines that are not a Gift, have no
+    Special price, whose quote has a bulk price and whose quantity is above 0, added in
+    exact hundredths. It ignores the pricing switches on purpose (`price_line` applies
+    them) and never raises: a line that cannot count adds nothing."""
+    total = 0
+    for line in lines:
+        quote = line.quote
+        if (
+            not line.gift
+            and line.special_price is None
+            and quote is not None
+            and quote.bulk is not None
+            and line.quantity.hundredths > 0
+        ):
+            total += line.quantity.hundredths
+    return Quantity(total)
+
+
 def price_line(
     *,
     gift: bool,
@@ -158,9 +201,11 @@ def price_line(
     settings: PricingSettings,
     quote: PriceQuote | None,
     quantity: Quantity,
+    bulk_basis: Quantity,
 ) -> LinePricing:
     """Price one sale line. Refuses grams <= 0, a gift combined with a special price,
     a special price <= 0, and a missing quote with no special price to replace it.
+    `bulk_basis` is the whole Sale's (see `bulk_basis`); it only decides the bulk rule.
 
     Otherwise the lowest applicable rule names the line; a type price that ties with the
     bulk price is stored as the customer type, and any other strictly lowest rule keeps
@@ -186,7 +231,7 @@ def price_line(
     if (
         settings.is_bulk_pricing
         and quote.bulk is not None
-        and quantity.hundredths >= quote.bulk.minimum.hundredths
+        and bulk_basis.hundredths >= quote.bulk.minimum.hundredths
     ):
         candidates.append((PricingRule.BULK, quote.bulk.price))
     candidates.append((PricingRule.LIST, quote.list_price))
