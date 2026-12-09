@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Debtor } from '../../api/payments'
+import { CUSTOMER, CUSTOMER_PAYMENT, CUSTOMERS, pathTo } from '../../routes'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { debtorOf, longNameDebtor, typedDebtorWithPhone } from '../../test/debtors'
 import DebtorRow, { type DebtorRowProps } from './DebtorRow'
@@ -49,7 +50,7 @@ function renderRow(debtor: Debtor, switchOn = true) {
   return render(
     <QueryClientProvider client={queryClient}>
       <MoneyFormatProvider format={FORMAT}>
-        <MemoryRouter initialEntries={['/customers']}>
+        <MemoryRouter initialEntries={[CUSTOMERS]}>
           <Routes>
             <Route
               path="*"
@@ -132,7 +133,7 @@ test('the card link goes to the Customer card', async () => {
   renderRow(typedDebtorWithPhone, false)
 
   await userEvent.click(screen.getByRole('link', { name: /^Ana Pérez/ }))
-  expect(screen.getByTestId('where')).toHaveTextContent('/customers/11')
+  expect(screen.getByTestId('where')).toHaveTextContent(pathTo(CUSTOMER, { id: 11 }))
 })
 
 test('Collect goes to Record payment for that Customer, and no amount is in the URL', async () => {
@@ -141,7 +142,7 @@ test('Collect goes to Record payment for that Customer, and no amount is in the 
   const collect = screen.getByRole('link', { name: 'Collect from Ana Pérez' })
   expect(collect).toHaveTextContent('Collect')
   await userEvent.click(collect)
-  expect(screen.getByTestId('where')).toHaveTextContent('/customers/11/payment')
+  expect(screen.getByTestId('where')).toHaveTextContent(pathTo(CUSTOMER_PAYMENT, { id: 11 }))
   expect(screen.getByTestId('where').textContent).not.toMatch(/15000|15\.000/)
 })
 
