@@ -1468,30 +1468,6 @@
     "issue": 78
   },
   {
-    "screen": "sales/dates-unusable",
-    "rule": "touch-action",
-    "target": "button:Dates",
-    "issue": 78
-  },
-  {
-    "screen": "sales/dates-unusable",
-    "rule": "touch-action",
-    "target": "button:Month",
-    "issue": 78
-  },
-  {
-    "screen": "sales/dates-unusable",
-    "rule": "touch-action",
-    "target": "button:Today",
-    "issue": 78
-  },
-  {
-    "screen": "sales/dates-unusable",
-    "rule": "touch-action",
-    "target": "button:Week",
-    "issue": 78
-  },
-  {
     "screen": "VerTodas",
     "rule": "touch-action",
     "target": "button:Delete this price",

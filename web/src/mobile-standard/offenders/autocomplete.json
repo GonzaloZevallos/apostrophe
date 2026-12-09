@@ -350,18 +350,6 @@
     "issue": 78
   },
   {
-    "screen": "sales/dates-unusable",
-    "rule": "autocomplete",
-    "target": "textbox:From",
-    "issue": 78
-  },
-  {
-    "screen": "sales/dates-unusable",
-    "rule": "autocomplete",
-    "target": "textbox:To",
-    "issue": 78
-  },
-  {
     "screen": "new-sale/method-selector-offline",
     "rule": "autocomplete",
     "target": "textbox:Shipping",

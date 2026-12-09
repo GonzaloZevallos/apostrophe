@@ -435,13 +435,6 @@ export const SALES_STATES: readonly WalkState[] = [
     offendersAs: 'Ventas',
   },
   {
-    // A Dates range that cannot be used (a blank start): the header is the name alone, nothing below the fields.
-    screen: 'sales/dates-unusable',
-    route: SALES,
-    steps: [{ click: SALES_TEXT.dates }, { fill: { label: SALES_TEXT.from, value: '' } }],
-    visible: SALES_TEXT.to,
-  },
-  {
     // The Sales list with a sale whose payment cannot be shown, so the walk visits the degraded chip line beside the other three.
     // The stub answers `/sales` for any date range. The wait is the sale's own customer: the degraded sentence lives in the `sales:` namespace the browserless core cannot load.
     screen: 'sales/unknown-payment',

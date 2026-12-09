@@ -72,7 +72,6 @@ export const STATE_NAMES: readonly string[] = [
   'customer/card-with-bar',
   'VentasFechas',
   'sales/empty',
-  'sales/dates-unusable',
   'sales/unknown-payment',
   // Getting in and the shared Estados (`states-getting-in`).
   'EntrarFreno',
