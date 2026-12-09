@@ -12,6 +12,7 @@
   "web/src/screens/clientes/CustomerCardTopRow.tsx",
   "web/src/screens/clientes/DebtorRow.tsx",
   "web/src/screens/clientes/CustomerFields.tsx",
+  "web/src/screens/clientes/CustomerFormCore.tsx",
   "web/src/screens/clientes/CustomersTitleRow.tsx",
   "web/src/screens/clientes/TeDeben.tsx"
 ]

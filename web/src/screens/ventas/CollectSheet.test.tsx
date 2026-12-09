@@ -5,20 +5,15 @@
  * `useSaleDraft`, the way the flip part's host will.
  */
 
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useEffect } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { SheetRouterProvider, SheetStackProvider } from '../../components/useSheetStack'
-import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
-import { HOME } from '../../routes'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { PricedSale } from '../../sales/pricing'
 import type { DraftChoice } from '../../sales/saleDraft'
-import { type SaleDraftApi, useSaleDraft } from '../../sales/useSaleDraft'
+import type { SaleDraftApi } from '../../sales/useSaleDraft'
+import { type CollectSpec, casePricing, productOf, type RenderedCollect, renderCollect, TODAY } from '../../test/collectHarness'
 import { METHODS_ANSWER } from '../../test-payment-methods'
-import CollectSheet from './CollectSheet'
 
 const PRICING = { rule: 'list' as const, pricePerGram: 1000, lineTotal: 2500, customerTypeId: null }
 
@@ -40,80 +35,23 @@ interface HostProps {
   customerName?: string | null
   proposal?: number | null
   initialChoice?: DraftChoice
-  shipping?: string
   note?: string
+  offlineOnOpen?: boolean
   onClose?: () => void
   onSaved?: (sale: unknown) => void
   onSavingChange?: (saving: boolean) => void
 }
 
-/** The draft the host drives, the way the flip part's host will (the Sheet's Customer row is read-only). */
-let driven: SaleDraftApi | null = null
+/** The harness's draft, which a test drives where the Sheet has no control for it. */
+let rendered: RenderedCollect | null = null
 
-function Host({
-  priced,
-  customerId = null,
-  customerName = null,
-  proposal = null,
-  initialChoice,
-  shipping = '',
-  note = '',
-  onClose = () => undefined,
-  onSaved = () => undefined,
-  onSavingChange = () => undefined,
-}: HostProps) {
-  const draft = useSaleDraft({ today: '2026-10-02', customerId })
-  useEffect(() => {
-    driven = draft
-  }, [draft])
-  const { proposeMethod, setChoice, addProduct, typeQuantity, setShipping, setNote } = draft
-  useEffect(() => {
-    proposeMethod(proposal)
-    if (initialChoice !== undefined) setChoice(initialChoice)
-    addProduct(7)
-    typeQuantity(7, '2,5')
-    addProduct(8)
-    setShipping(shipping)
-    setNote(note)
-  }, [proposeMethod, setChoice, addProduct, typeQuantity, setShipping, setNote, proposal, initialChoice, shipping, note])
-  return (
-    <CollectSheet
-      draft={draft}
-      priced={priced}
-      customerName={customerName}
-      onClose={onClose}
-      onSaved={onSaved}
-      onSavingChange={onSavingChange}
-      computer={false}
-      computerClass="pantalla cobro-modal"
-      computerDialog
-    />
-  )
-}
+/** The requests of the test (payment methods, `POST /sales`); the harness answers the reads. */
+let handler: (path: string, init?: RequestInit) => Response | Promise<Response> | undefined = () => undefined
 
-function mount(props: HostProps) {
-  const router = createMemoryRouter(
-    [
-      {
-        path: HOME,
-        element: (
-          <SheetStackProvider>
-            <Host {...props} />
-          </SheetStackProvider>
-        ),
-      },
-    ],
-    { initialEntries: [HOME] },
-  )
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
-        <SheetRouterProvider router={router}>
-          <RouterProvider router={router} />
-        </SheetRouterProvider>
-      </MoneyFormatProvider>
-    </QueryClientProvider>,
-  )
+function mount(props: HostProps): RenderedCollect {
+  const { priced, ...rest } = props
+  rendered = renderCollect({ ...casePricing(priced), ...rest, fetch: (path, init) => handler(path, init) })
+  return rendered
 }
 
 interface Sent {
@@ -147,30 +85,27 @@ function stubFetch({
   methodReads = 0
   answerSave = null
   const queue = [...replies]
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string, init?: RequestInit) => {
-      if (path === '/api/payment-methods') {
-        methodReads += 1
-        if (methods === 'pending') return new Promise<Response>(() => undefined)
-        if (methods === 'error' || (methods === 'then-error' && methodReads > 1)) {
-          return Promise.resolve(json(500, { detail: 'secret server words' }))
-        }
-        if (methods === 'rejected') return Promise.reject(new TypeError('network down'))
-        return Promise.resolve(json(200, METHODS_ANSWER))
+  handler = (path, init) => {
+    if (path === '/api/payment-methods') {
+      methodReads += 1
+      if (methods === 'pending') return new Promise<Response>(() => undefined)
+      if (methods === 'error' || (methods === 'then-error' && methodReads > 1)) {
+        return Promise.resolve(json(500, { detail: 'secret server words' }))
       }
-      if ((init?.method ?? 'GET') !== 'POST' || path !== '/sales') return Promise.reject(new Error(`unexpected request: ${path}`))
-      sent.push({ body: JSON.parse(String(init?.body)) })
-      const next = queue.shift() ?? reply
-      if (next === 'held') {
-        return new Promise<Response>((resolve) => {
-          answerSave = resolve
-        })
-      }
-      if (next === 'rejected') return Promise.reject(new TypeError('network down'))
-      return Promise.resolve(typeof next === 'function' ? next() : next)
-    }),
-  )
+      if (methods === 'rejected') return Promise.reject(new TypeError('network down'))
+      return Promise.resolve(json(200, METHODS_ANSWER))
+    }
+    if ((init?.method ?? 'GET') !== 'POST' || path !== '/sales') return undefined
+    sent.push({ body: JSON.parse(String(init?.body)) })
+    const next = queue.shift() ?? reply
+    if (next === 'held') {
+      return new Promise<Response>((resolve) => {
+        answerSave = resolve
+      })
+    }
+    if (next === 'rejected') return Promise.reject(new TypeError('network down'))
+    return Promise.resolve(typeof next === 'function' ? next() : next)
+  }
 }
 
 const field = () => screen.getByRole('button', { name: /^How they pay/ })
@@ -197,7 +132,8 @@ async function ready(): Promise<void> {
 
 beforeEach(() => stubFetch())
 afterEach(() => {
-  driven = null
+  rendered = null
+  handler = () => undefined
   vi.unstubAllGlobals()
   onlineManager.setOnline(true)
 })
@@ -295,7 +231,7 @@ test('while the methods list is pending, Collect is disabled and keeps its label
 
 test('the payload: shipping from priced, a blank note null, the lines as quantities', async () => {
   const user = userEvent.setup()
-  mount({ priced: pricedOf(3000, 2, 500), customerId: 4, proposal: 1, shipping: '300', note: '   ' })
+  mount({ priced: pricedOf(3000, 2, 500), customerId: 4, proposal: 1, note: '   ' })
   await ready()
   await user.click(collect())
   await waitFor(() => expect(sent).toHaveLength(1))
@@ -316,7 +252,7 @@ test('the payload: shipping from priced, a blank note null, the lines as quantit
 
 test('the payload sends the typed note as typed and shipping from priced when the draft has none', async () => {
   const user = userEvent.setup()
-  mount({ priced: pricedOf(3000, 2, 500), proposal: 1, shipping: '', note: 'Leave at the door' })
+  mount({ priced: pricedOf(3000, 2, 500), proposal: 1, note: 'Leave at the door' })
   await ready()
   await user.click(collect())
   await waitFor(() => expect(sent).toHaveLength(1))
@@ -402,9 +338,8 @@ test.each([
   ['a read paused while offline', { methods: 'arrived' as const }, true],
 ])('methods list failed (%s): Collect stays enabled, $0 saves with payment null', async (_name, stub, offline) => {
   stubFetch(stub)
-  if (offline) onlineManager.setOnline(false)
   const user = userEvent.setup()
-  mount({ priced: pricedOf(0) })
+  mount({ priced: pricedOf(0), offlineOnOpen: offline })
   expect(await screen.findByRole('button', { name: 'Collect $ 0' })).toBeEnabled()
   await user.click(collect())
   await waitFor(() => expect(sent).toHaveLength(1))
@@ -418,9 +353,8 @@ test.each([
   ['a read paused while offline', { methods: 'arrived' as const }, true],
 ])('methods list failed (%s): above $0 the no-method text shows, nothing is sent, focus goes to the Selector', async (_name, stub, offline) => {
   stubFetch(stub)
-  if (offline) onlineManager.setOnline(false)
   const user = userEvent.setup()
-  mount({ priced: pricedOf(3000) })
+  mount({ priced: pricedOf(3000), offlineOnOpen: offline })
   await waitFor(() => expect(collect()).toBeEnabled())
   await user.click(collect())
   const refusal = await screen.findByRole('alert')
@@ -642,8 +576,8 @@ const OWING_REFUSAL = 'Owing needs a customer. Pick one, or choose how they pay.
 
 function drive(action: (draft: SaleDraftApi) => void): void {
   act(() => {
-    if (driven === null) throw new Error('the host is not mounted')
-    action(driven)
+    if (rendered === null) throw new Error('the host is not mounted')
+    action(rendered.draft())
   })
 }
 
@@ -771,17 +705,12 @@ test('methods list failed with a Customer: Owes it is offered, the failure line 
 
 test('methods request held: neither empty wording shows; answered with [] the no-methods text is help, not a refusal', async () => {
   let release: ((response: Response) => void) | null = null
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string) => {
-      if (path === '/api/payment-methods') {
-        return new Promise<Response>((resolve) => {
-          release = resolve
-        })
-      }
-      return Promise.reject(new Error(`unexpected request: ${path}`))
-    }),
-  )
+  handler = (path) => {
+    if (path !== '/api/payment-methods') return undefined
+    return new Promise<Response>((resolve) => {
+      release = resolve
+    })
+  }
   mount({ priced: pricedOf(3000), customerId: 4, customerName: 'Ana' })
   await screen.findByRole('button', { name: /^How they pay/ })
   expect(screen.queryByText(/No payment methods yet/)).not.toBeInTheDocument()
@@ -792,31 +721,21 @@ test('methods request held: neither empty wording shows; answered with [] the no
 })
 
 test('with no Customer and an empty list the Sheet adds no empty-list line of its own', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string) =>
-      path === '/api/payment-methods' ? Promise.resolve(json(200, [])) : Promise.reject(new Error(path)),
-    ),
-  )
+  handler = (path) => (path === '/api/payment-methods' ? Promise.resolve(json(200, [])) : undefined)
   mount({ priced: pricedOf(3000) })
   await waitFor(() => expect(collect()).toBeEnabled())
   expect(screen.queryByText(/No payment methods yet/)).not.toBeInTheDocument()
 })
 
 test('only method A, refused by the server, the list read again still holding A: the unavailable line shows with no empty-list text, and Owes it clears it', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string, init?: RequestInit) => {
-      if (path === '/api/payment-methods') return Promise.resolve(json(200, [METHODS_ANSWER[0]]))
-      if (init?.method === 'POST' && path === '/sales') {
-        sent.push({ body: JSON.parse(String(init.body)) })
-        return Promise.resolve(
-          sent.length === 1 ? json(404, { code: 'payment_method.unavailable' }) : json(201, { id: 55 }),
-        )
-      }
-      return Promise.reject(new Error(path))
-    }),
-  )
+  handler = (path, init) => {
+    if (path === '/api/payment-methods') return Promise.resolve(json(200, [METHODS_ANSWER[0]]))
+    if (init?.method === 'POST' && path === '/sales') {
+      sent.push({ body: JSON.parse(String(init.body)) })
+      return Promise.resolve(sent.length === 1 ? json(404, { code: 'payment_method.unavailable' }) : json(201, { id: 55 }))
+    }
+    return undefined
+  }
   sent = []
   const user = userEvent.setup()
   mount({ priced: pricedOf(3000), customerId: 4, customerName: 'Ana', proposal: 1 })
@@ -836,7 +755,7 @@ test('only method A, refused by the server, the list read again still holding A:
 
 const ROW_TITLE = /^Date, shipping and note/
 
-test('the row sits first in the block that locks while saving, collapsed, with date and shipping locked and the reason told', async () => {
+test('the row sits first in the block that locks while saving, collapsed, with date, shipping and note all editable', async () => {
   const user = userEvent.setup()
   mount({ priced: pricedOf(3000), proposal: 1 })
   await ready()
@@ -844,13 +763,8 @@ test('the row sits first in the block that locks while saving, collapsed, with d
   expect(row).toHaveAttribute('aria-expanded', 'false')
   expect(row.closest('[inert]')).toBeNull()
   await user.click(row)
-  const reason = screen.getByText('The price is set when you tap Collect, so the date and shipping stay.')
-  for (const name of ['Date', 'Shipping charged']) {
-    const input = screen.getByLabelText(name)
-    expect(input).toBeDisabled()
-    expect(input).toHaveAttribute('aria-describedby', reason.id)
-  }
-  expect(screen.getByLabelText('Note')).toBeEnabled()
+  for (const name of ['Date', 'Shipping charged', 'Note']) expect(screen.getByLabelText(name)).toBeEnabled()
+  expect(screen.queryByText(/The price is set when you tap Collect/)).not.toBeInTheDocument()
 })
 
 test('a note typed in the row reaches the body, and the body still carries the total and shipping of priced', async () => {
@@ -884,4 +798,359 @@ test('during a held save the whole row is inert, and Total stays outside the ine
   expect(screen.getByRole('button', { name: ROW_TITLE }).closest('[inert]')).not.toBeNull()
   expect(screen.getByText('Total').closest('[inert]')).toBeNull()
   await act(async () => answerSave?.(json(201, { id: 55 })))
+})
+
+const PAST = '2026-09-28'
+
+/** A Sale of one Product (quantity 1) whose price on `PAST` is `onPast` (`null`: no price that day). */
+function mountReprice(onPast: number | null, shipping = ''): RenderedCollect {
+  rendered = renderCollect({
+    lines: [{ productId: 7, quantity: '1' }],
+    products: (date) => [productOf(7, 'Rosa', date === PAST ? onPast : 1000)],
+    shipping,
+    fetch: (path, init) => handler(path, init),
+  })
+  return rendered
+}
+
+async function changeDate(user: ReturnType<typeof userEvent.setup>, date: string): Promise<void> {
+  await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } })
+}
+
+test('a date with other prices re-prices the Sale: the Total follows and one note says so', async () => {
+  const user = userEvent.setup()
+  mountReprice(2000)
+  await ready()
+  const before = screen.getByRole('button', { name: /^Collect/ }).textContent
+  await changeDate(user, PAST)
+  await waitFor(() => expect(screen.getByText('Prices updated for 28/09')).toBeInTheDocument())
+  expect(screen.getByRole('button', { name: /^Collect/ }).textContent).not.toBe(before)
+})
+
+test('a Product with no price on the date shows its warning and Collect sends nothing', async () => {
+  const user = userEvent.setup()
+  mountReprice(null)
+  await ready()
+  await changeDate(user, PAST)
+  await waitFor(() => expect(screen.getByText(/Rosa/, { selector: '[role="status"] *' })).toBeInTheDocument())
+  expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Collect' }))
+  await expectPosts(0)
+})
+
+test('a negative shipping shows its refusal in the row and Collect sends nothing', async () => {
+  const user = userEvent.setup()
+  mountReprice(2000, '-5')
+  await ready()
+  await user.click(screen.getByRole('button', { name: /^Collect/ }))
+  await expectPosts(0)
+  expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
+})
+
+// The re-pricing on a date change, through the harness: `products` answers per date and call.
+const OTHER = '2026-09-27'
+const rosa = (price: number | null) => [productOf(7, 'Rosa', price)]
+
+function mountOn(spec: Pick<CollectSpec, 'products'> & Partial<CollectSpec>): RenderedCollect {
+  rendered = renderCollect({ lines: [{ productId: 7, quantity: '1' }], ...spec, fetch: (path, init) => handler(path, init) })
+  return rendered
+}
+
+/** Opens the row if it is closed, then types `date` in the Date field. */
+async function setDate(user: ReturnType<typeof userEvent.setup>, date: string): Promise<void> {
+  const row = screen.getByRole('button', { name: ROW_TITLE })
+  if (row.getAttribute('aria-expanded') !== 'true') await user.click(row)
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } })
+}
+
+const totalRow = () => {
+  const row = screen.getByText('Total').parentElement
+  if (row === null) throw new Error('the Total row is not drawn')
+  return row
+}
+const NOTE_PAST = 'Prices updated for 28/09'
+const noPriceLine = (name: string) => `${name} has no price on 28/09`
+
+function expectNoFigure(): void {
+  expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument()
+  expect(totalRow().textContent).toMatch(/^Total\s*$/)
+}
+
+test.each<[string, 'held' | 'broken']>([
+  ['held', 'held'],
+  ['failed with a 500', 'broken'],
+])('a price read %s shows no figure, sends nothing and lets Close work', async (_name, answer) => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  mountOn({ products: (date) => (date === PAST ? answer : rosa(1000)), onClose })
+  await ready()
+  await setDate(user, PAST)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument())
+  expectNoFigure()
+  if (answer === 'held') expect(totalRow().querySelector('[aria-hidden="true"]')).not.toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Collect' }))
+  await expectPosts(0)
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+test.each<[string, () => RenderedCollect, string | null]>([
+  ['held', () => mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) }), PAST],
+  ['failed', () => mountOn({ products: (date) => (date === PAST ? 'broken' : rosa(1000)) }), PAST],
+  ['unpriced', () => mountOn({ products: (date) => rosa(date === PAST ? null : 1000) }), PAST],
+  ['refused', () => mountOn({ products: rosa(1000), shipping: '-5' }), null],
+])('a tap with no figure (%s) changes nothing: focus stays, no refusal, no request', async (_name, mountIt, date) => {
+  const user = userEvent.setup()
+  mountIt()
+  if (date === null) await screen.findByRole('button', { name: ROW_TITLE })
+  else {
+    await ready()
+    await setDate(user, date)
+  }
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Collect' })).toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'Collect' }))
+  await expectPosts(0)
+  expect(screen.getByRole('button', { name: 'Collect' })).toHaveFocus()
+  expect(field()).not.toHaveFocus()
+  expect(screen.queryByText('Choose how they pay to collect.')).not.toBeInTheDocument()
+})
+
+test('a failed read for date A, then B, then A again refetches each date and prices again', async () => {
+  const user = userEvent.setup()
+  const view = mountOn({
+    products: (date, call) => (date === PAST && call === 1 ? 'broken' : rosa(date === PAST ? 2000 : 1000)),
+  })
+  await ready()
+  await setDate(user, PAST)
+  await waitFor(() => expect(view.requests).toContain(`GET /api/products?on=${PAST}`))
+  await waitFor(() => expectNoFigure())
+  await setDate(user, OTHER)
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Collect \$/ })).toBeInTheDocument())
+  await setDate(user, PAST)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Collect $ 2.000' })).toBeInTheDocument())
+  expect(view.requests.filter((request) => request === `GET /api/products?on=${PAST}`)).toHaveLength(2)
+  expect(view.requests.filter((request) => request === `GET /api/products?on=${OTHER}`)).toHaveLength(1)
+})
+
+test('with the stock and suggestions reads both failing, a date change still re-prices and Collect sends', async () => {
+  const user = userEvent.setup()
+  mountOn({ products: (date) => rosa(date === PAST ? 2000 : 1000), broken: ['stock', 'suggestions'], proposal: 1 })
+  await ready()
+  await setDate(user, PAST)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Collect $ 2.000' })).toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'Collect $ 2.000' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]?.body).toMatchObject({ date: PAST, shipping_charged: 0 })
+})
+
+test('clearing the date keeps the date, makes no request and keeps the total', async () => {
+  const user = userEvent.setup()
+  const view = mountOn({ products: (date) => rosa(date === PAST ? 2000 : 1000) })
+  await ready()
+  await setDate(user, PAST)
+  await screen.findByRole('button', { name: 'Collect $ 2.000' })
+  const asked = view.requests.length
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } })
+  expect(screen.getByLabelText('Date')).toHaveValue(PAST)
+  expect(screen.getByRole('button', { name: 'Collect $ 2.000' })).toBeInTheDocument()
+  expect(totalRow()).toHaveTextContent('$ 2.000')
+  await expectPosts(0)
+  expect(view.requests).toHaveLength(asked)
+})
+
+describe('the reprice note', () => {
+  test('a shipping-only change never shows it, and the Total follows the shipping', async () => {
+    const user = userEvent.setup()
+    mountOn({ products: rosa(1000) })
+    await ready()
+    await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    await user.type(screen.getByLabelText('Shipping charged'), '300')
+    await screen.findByRole('button', { name: 'Collect $ 1.300' })
+    expect(screen.queryByText(/Prices updated/)).not.toBeInTheDocument()
+  })
+
+  test('a date whose refetch gives the same goods total shows none', async () => {
+    const user = userEvent.setup()
+    const view = mountOn({ products: rosa(1000) })
+    await ready()
+    await setDate(user, PAST)
+    await waitFor(() => expect(view.requests).toContain(`GET /api/products?on=${PAST}`))
+    await screen.findByRole('button', { name: 'Collect $ 1.000' })
+    expect(screen.queryByText(/Prices updated/)).not.toBeInTheDocument()
+  })
+
+  test('it shows in a status region, and goes when the date goes back', async () => {
+    const user = userEvent.setup()
+    mountOn({ products: (date) => rosa(date === PAST ? 2000 : 1000) })
+    await ready()
+    await setDate(user, PAST)
+    const note = await screen.findByText(NOTE_PAST)
+    expect(note.closest('[role="status"]')).not.toBeNull()
+    await setDate(user, TODAY)
+    await waitFor(() => expect(screen.queryByText(NOTE_PAST)).not.toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: 'Collect $ 1.000' })).toBeInTheDocument()
+  })
+
+  test('it is absent after Close and reopening, whose snapshot is the new date and goods', async () => {
+    const user = userEvent.setup()
+    const view = mountOn({ products: (date) => rosa(date === PAST ? 2000 : 1000) })
+    await ready()
+    await setDate(user, PAST)
+    await screen.findByText(NOTE_PAST)
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    view.reopen()
+    await screen.findByRole('button', { name: 'Collect $ 2.000' })
+    expect(screen.queryByText(/Prices updated/)).not.toBeInTheDocument()
+  })
+})
+
+test('with shipping above $0 at opening the Total row, the label and Change read the total with shipping', async () => {
+  const user = userEvent.setup()
+  mountOn({ products: rosa(1000), shipping: '500' })
+  await ready()
+  expect(screen.getByRole('button', { name: 'Collect $ 1.500' })).toBeInTheDocument()
+  expect(totalRow()).toHaveTextContent('$ 1.500')
+  await user.type(screen.getByRole('textbox', { name: 'Received' }), '2000')
+  expect(screen.getAllByRole('status').some((region) => /Change\s*\$ 500/.test(region.textContent ?? ''))).toBe(true)
+})
+
+describe('lines without a price on the date', () => {
+  test('the warning shows with the row collapsed, names the Product, and goes when the date goes back', async () => {
+    const user = userEvent.setup()
+    mountOn({
+      lines: [
+        { productId: 7, quantity: '1' },
+        { productId: 8, quantity: '1' },
+      ],
+      products: (date) => (date === PAST ? rosa(1000) : [productOf(7, 'Rosa', 1000), productOf(8, 'Lirio', 500)]),
+    })
+    await ready()
+    await setDate(user, PAST)
+    await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    expect(screen.getByRole('button', { name: ROW_TITLE })).toHaveAttribute('aria-expanded', 'false')
+    const warning = await screen.findByText(noPriceLine('Lirio'))
+    expect(warning.closest('[role="status"]')).not.toBeNull()
+    expect(warning.closest('[inert]')).toBeNull()
+    expectNoFigure()
+    await setDate(user, TODAY)
+    await waitFor(() => expect(screen.queryByText(noPriceLine('Lirio'))).not.toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: /^Collect \$/ })).toBeInTheDocument()
+  })
+
+  test.each<[string, Pick<CollectSpec, 'lines'>]>([
+    ['a Gift', { lines: [{ productId: 7, quantity: '1', gift: true }] }],
+    ['a Special price', { lines: [{ productId: 7, quantity: '1', special: '500' }] }],
+  ])('%s line never warns, and the Sheet still collects', async (_name, lines) => {
+    const user = userEvent.setup()
+    mountOn({ ...lines, products: (date) => rosa(date === PAST ? null : 1000), proposal: 1 })
+    await ready()
+    await setDate(user, PAST)
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Collect \$/ })).toBeEnabled())
+    expect(screen.queryByText(/has no price on/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Collect \$/ }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.body).toMatchObject({ date: PAST })
+  })
+})
+
+describe('a save held in flight', () => {
+  test('sends the body of the tap whatever the form does after, ignores Close, Escape and a history pop, and releases on a failure', async () => {
+    stubFetch({ reply: 'held' })
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const onSavingChange = vi.fn()
+    const view = mountOn({
+      lines: [
+        { productId: 8, quantity: '1' },
+        { productId: 7, quantity: '1' },
+      ],
+      products: [productOf(7, 'Rosa', 1000), productOf(8, 'Lirio', 500)],
+      proposal: 1,
+      shipping: '300',
+      note: 'first',
+      onClose,
+      onSavingChange,
+    })
+    await ready()
+    await act(async () => {
+      collect().click()
+    })
+    await screen.findByRole('button', { name: 'Saving…' })
+    act(() => {
+      view.draft().setNote('second')
+      view.draft().setShipping('900')
+    })
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.keyboard('{Escape}')
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.body).toEqual({
+      date: '2026-10-02',
+      customer_id: null,
+      shipping_charged: 300,
+      note: 'first',
+      payment: { kind: 'paid', payment_method_id: 1 },
+      lines: [
+        { product_id: 8, quantity: '1', gift: false, special_price: null },
+        { product_id: 7, quantity: '1', gift: false, special_price: null },
+      ],
+    })
+    await act(async () => answerSave?.(json(500, { detail: 'no' })))
+    await waitFor(() => expect(onSavingChange.mock.calls).toEqual([[true], [false]]))
+    expect(await screen.findByRole('button', { name: /^Collect \$/ })).toBeInTheDocument()
+  })
+})
+
+describe('the shipping amount', () => {
+  test('a blank shipping saves 0', async () => {
+    const user = userEvent.setup()
+    mountOn({ products: rosa(1000), proposal: 1, shipping: '' })
+    await ready()
+    await user.click(collect())
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.body).toMatchObject({ shipping_charged: 0 })
+  })
+
+  test.each([
+    ['collapsed', false],
+    ['open', true],
+  ])('-5 shows the refusal once with the row %s and no figure, and fixing it brings the total back', async (_name, opened) => {
+    const user = userEvent.setup()
+    mountOn({ products: rosa(1000), shipping: '-5' })
+    await screen.findByRole('button', { name: ROW_TITLE })
+    if (opened) await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
+    expectNoFigure()
+    if (!opened) await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+    const shipping = screen.getByLabelText('Shipping charged')
+    await user.clear(shipping)
+    await user.type(shipping, '200')
+    await screen.findByRole('button', { name: 'Collect $ 1.200' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('-5 with a failed read keeps the loading mark and shows the refusal', async () => {
+    const user = userEvent.setup()
+    mountOn({ products: (date) => (date === PAST ? 'broken' : rosa(1000)), shipping: '-5' })
+    await screen.findByRole('button', { name: ROW_TITLE })
+    await setDate(user, PAST)
+    await waitFor(() => expect(totalRow().querySelector('[aria-hidden="true"]')).not.toBeNull())
+    expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
+    expectNoFigure()
+  })
+
+  test('-5 with an unpriced line shows the refusal and the warning together', async () => {
+    const user = userEvent.setup()
+    mountOn({ products: (date) => rosa(date === PAST ? null : 1000), shipping: '-5' })
+    await screen.findByRole('button', { name: ROW_TITLE })
+    await setDate(user, PAST)
+    expect(await screen.findByText(noPriceLine('Rosa'))).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
+  })
 })

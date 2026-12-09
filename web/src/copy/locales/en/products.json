@@ -26,5 +26,14 @@
       "noChannel": "The catalog channel is not set up: add it in Integrations."
     },
     "nothingToOffer": "Add a product with a price and its stock"
+  },
+  "unit": {
+    "unit": { "name": "Unit", "plural": "units", "abbr": "u" },
+    "gram": { "name": "Gram", "plural": "grams", "abbr": "g" },
+    "kilogram": { "name": "Kilo", "plural": "kilos", "abbr": "kg" },
+    "liter": { "name": "Liter", "plural": "liters", "abbr": "l" },
+    "milliliter": { "name": "Milliliter", "plural": "milliliters", "abbr": "ml" },
+    "meter": { "name": "Meter", "plural": "meters", "abbr": "m" },
+    "centimeter": { "name": "Centimeter", "plural": "centimeters", "abbr": "cm" }
   }
 }

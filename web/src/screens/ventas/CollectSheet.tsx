@@ -4,27 +4,39 @@
  * Sheet" is a code name for an instance of the glossary's Sheet, not a new kind of surface.
  *
  * It is not routed and nothing reaches it until the flip part of GH-496. Its host:
- * - opens it only when every line is priced, and keeps it mounted while it saves;
- * - owns Escape, the system back and any cache work after a success: this Sheet adds no Escape or
- *   popstate listener, and its own Close does nothing while a save is in flight;
- * - hands it the one `PricedSale`: every figure here comes from `priced`, never from a price call.
+ * - opens it and keeps it mounted while it saves; it owns Escape, the system back and any cache work after
+ *   a success: this Sheet adds no Escape or popstate listener, and its own Close does nothing while a save
+ *   is in flight;
+ * - hands it its one `pricing` (the host's single `useNewSalePricing` result) and `nameOf`, and `opened`,
+ *   the `{date, total}` of the moment it opened (`total` is the goods total). The Sheet keeps `opened` as
+ *   its snapshot and never prices anything: it calls `collectStateOf`, `collectViewOf` and
+ *   `shippingRefusalOf` once per render, and every figure, warning, note, Change and the shipping refusal
+ *   is drawn from those results.
  *
- * The order on a tap on Collect: an unpriced line is a silent no-op, then the method error (no
- * request, the refusal at the field, focus on it), then save. The payment is decided only through
- * `collectableChoice(effectiveChoice(...))` and refused only through `validateSale`; the body is
- * built only by `saleBodyOf`.
+ * The date, the shipping and the note are editable here. A date change re-prices the Sale in progress from
+ * that day's prices (the host's pricing reads them), so the Total row, the Collect label and Change show
+ * `totals.total` (with shipping) only for a total figure; while it loads, or its read failed, the Total row
+ * shows the loading mark and the label is the short "Collect". The warnings (one per unpriced Product,
+ * under Total and outside the inert block, in an always-mounted status container) and the note and the
+ * shipping refusal (in the row) come from the same view. A blank shipping is $0.
+ *
+ * A tap on Collect with no figure to stand behind (loading, failed, an unpriced line, a refused shipping)
+ * is a silent no-op: `collect()` returns before `validateSale`, any state change or any request unless
+ * `view.canSend` and the state is `ready`, so focus does not move and no refusal appears. With a figure the
+ * order is: the method error (no request, the refusal at the field, focus on it), then save. The payment is
+ * decided only through `collectableChoice(effectiveChoice(...))` and refused only through `validateSale`
+ * (its lines are `[]`: an unpriced line is `view.canSend`'s); the body is built once, at the tap, only by
+ * `saleBodyOf`, and `send` takes that finished body, so a form change while the save is in flight cannot
+ * reach it.
  *
  * Received and Change are a helper only: Received is text in this Sheet's own state, Change is what
  * `changeFor` says of it, and neither reaches the body. The helper is hidden by one predicate, the
  * effective choice being owing; what was typed outlives that, a method change and a failed save.
- * The Collect label always holds the full "Collect {total}"; when it overflows, the short word is
+ * The Collect label is "Collect {total}" only for a total figure; when it overflows, the short word is
  * drawn over it, and the button's name stays the full text.
  *
  * Under the Total, first in the `inert={saving}` block, sits `DateShippingNoteRow` (date, shipping,
- * note). The price is frozen at the tap on Collect (`priced`), so the date and the shipping are shown
- * locked, with their reason, until the live re-pricing that follows this part unlocks them: changing either here
- * would save a date or a shipping the figures were not computed for. The Note writes the draft,
- * which the body already reads.
+ * note). The Note writes the draft, which the body already reads.
  *
  * "Owes it" arrives with GH-944. A save that fails always releases the Sheet (`onSavingChange(false)`,
  * Close works again) and keeps the method and the lines. A 401 is left to the session boundary and
@@ -50,6 +62,7 @@ import {
 } from 'react'
 import { ApiError, post } from '../../api/client'
 import { keys } from '../../api/keys'
+import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
 import FieldRefusal from '../../components/FieldRefusal'
 import Loading from '../../components/Loading'
@@ -59,6 +72,7 @@ import Sheet, { SheetActions } from '../../components/Sheet'
 import { useTranslation } from 'react-i18next'
 import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
+import { formatDateShort } from '../../format/dates'
 import { useMoney } from '../../format/moneyContext'
 import {
   choiceOfValue,
@@ -67,17 +81,12 @@ import {
   paymentMethodName,
   usePaymentMethodOptions,
 } from '../../sales/paymentMethods'
-import {
-  lineValidationsOf,
-  changeFor,
-  paymentChoiceOf,
-  payStateOfEffective,
-  type PricedSale,
-  validateSale,
-} from '../../sales/pricing'
+import { changeFor, paymentChoiceOf, payStateOfEffective, validateSale } from '../../sales/pricing'
+import { collectStateOf, collectViewOf, type NewSalePricing } from '../../sales/newSalePricing'
 import { bodyLinesOf, type SaleBody, saleBodyOf } from '../../sales/saleBody'
 import { effectiveChoice } from '../../sales/saleDraft'
 import { isMethodUnavailable } from '../../sales/saleRefusal'
+import { shippingRefusalOf } from '../../sales/shipping'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import DateShippingNoteRow from './DateShippingNoteRow'
 
@@ -88,8 +97,12 @@ export interface SavedSale {
 
 export interface CollectSheetProps {
   draft: SaleDraftApi
-  /** The host's single price source: never recomputed here. */
-  priced: PricedSale
+  /** The host's single price result: read through `collectStateOf`, never priced here. */
+  pricing: NewSalePricing
+  /** The last-known name of a product, for the warnings. */
+  nameOf: (id: number) => string
+  /** The date and the goods total (`sale.totals.goods`) of the moment Collect opened: kept as the snapshot. */
+  opened: { date: string; total: number }
   customerName: string | null
   onClose: () => void
   onSaved: (sale: SavedSale) => void
@@ -103,7 +116,9 @@ export interface CollectSheetProps {
 
 export default function CollectSheet({
   draft,
-  priced,
+  pricing,
+  nameOf,
+  opened,
   customerName,
   onClose,
   onSaved,
@@ -149,22 +164,33 @@ export default function CollectSheet({
   const save = useMutation({ mutationFn: (body: SaleBody) => post<SavedSale>('/sales', body), networkMode: 'always' })
 
   const { state } = draft
-  const totalText = money.money(priced.totals.total)
+  // The snapshot is the opening's, kept for the Sheet's whole life.
+  const [snapshot] = useState(() => opened)
+  const collectState = collectStateOf(pricing, nameOf)
+  const view = collectViewOf({ collectState, snapshot, date: state.date })
+  const shippingRefusal = shippingRefusalOf(state.shipping, money.format)
+  const total = view.figure.kind === 'total' ? view.figure.total : null
+  const label = total === null ? SALES_TEXT.collectShort : SALES_TEXT.collect(money.money(total))
   const owing = effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds)?.kind === 'owing'
-  const change = changeFor(received, priced.totals.total, money.format)
+  const showShort = short && total !== null
+  const change = total === null ? null : changeFor(received, total, money.format)
 
-  // The label is measured on mount, when the total or the saving state changes, and on every resize.
-  // The full text is always in it, so the label can come back to it.
+  // The label is measured on mount, when its text or the saving state changes, and on every resize.
+  // The full text is always in it, so the label can come back to it. With no figure the label is the short
+  // word already: nothing is drawn over it.
+  const hasFigure = total !== null
   useLayoutEffect(() => {
-    const label = labelRef.current
-    if (saving || label === null) return undefined
-    const measure = () => setShort(label.scrollWidth > label.clientWidth)
+    const element = labelRef.current
+    if (saving || element === null) return undefined
+    // `showShort` needs a figure, so a stale `short` is never drawn without one.
+    if (!hasFigure) return undefined
+    const measure = () => setShort(element.scrollWidth > element.clientWidth)
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(measure)
-    observer.observe(label)
+    observer.observe(element)
     return () => observer.disconnect()
-  }, [totalText, saving])
+  }, [label, hasFigure, saving])
 
   // A refusal never outlives a change of Customer or of choice kind: reset while rendering, with no effect.
   const [seen, setSeen] = useState({ customerId: state.customerId, kind: state.choice.kind })
@@ -219,7 +245,10 @@ export default function CollectSheet({
 
   function collect(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    // No figure to stand behind: nothing is validated, set or sent, and focus stays where it is.
+    if (!view.canSend || collectState.kind !== 'ready') return
     if (savingRef.current) return
+    const { totals } = collectState.sale
     const chosen = collectableChoice(effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds))
     // A method the server refused as no longer available counts as no method, whether or not the list was read again.
     const effective =
@@ -227,36 +256,33 @@ export default function CollectSheet({
     const pay = payStateOfEffective(effective)
     const errors = validateSale({
       ...pay,
-      total: priced.totals.total,
+      total: totals.total,
       hasCustomer: state.customerId !== null,
-      lines: lineValidationsOf(priced),
+      lines: [],
     })
-    if (errors.some((error) => error.field.startsWith('line:'))) return
     const stopping = errors.find((error) => error.field === 'method' || error.field === 'customer')
     if (stopping !== undefined) {
       setRefusal(stopping.field === 'customer' ? 'customer' : 'method')
       focusMethodField()
       return
     }
+    const body = saleBodyOf({
+      date: state.date,
+      customerId: state.customerId,
+      shippingCharged: totals.shippingCharged,
+      note: state.note,
+      payment: paymentChoiceOf(pay.payState, pay.method, totals.total),
+      lines: bodyLinesOf(state.lines),
+    })
     savingRef.current = true
     setSaving(true)
     setRefusal(null)
     setNotSaved(false)
     onSavingChange(true)
-    void send(
-      saleBodyOf({
-        date: state.date,
-        customerId: state.customerId,
-        shippingCharged: priced.totals.shippingCharged,
-        note: state.note,
-        payment: paymentChoiceOf(pay.payState, pay.method, priced.totals.total),
-        lines: bodyLinesOf(state.lines),
-      }),
-      effective?.kind === 'paid' ? effective.payment_method_id : null,
-    )
+    void send(body, effective?.kind === 'paid' ? effective.payment_method_id : null)
   }
 
-  const view = howTheyPayView({
+  const payView = howTheyPayView({
     choice: state.choice,
     customerId: state.customerId,
     proposedMethodId: state.proposedMethodId,
@@ -312,7 +338,7 @@ export default function CollectSheet({
     >
       <div className="encabezado-fila">
         <span id={titleId} className="panel__titulo">
-          {SALES_TEXT.collectTitle(priced.lines.length)}
+          {SALES_TEXT.collectTitle(state.lines.length)}
         </span>
         <Boton
           variant="icon"
@@ -328,20 +354,38 @@ export default function CollectSheet({
       </span>
       <form className="formulario cobro__formulario" onSubmit={collect}>
         <div className="cobro__total">
-          <span>{SALES_TEXT.totalLabel}</span> <span className="cifra-n cobro__importe">{totalText}</span>
+          <span>{SALES_TEXT.totalLabel}</span>{' '}
+          {total !== null ? (
+            <span className="cifra-n cobro__importe">{money.money(total)}</span>
+          ) : view.figure.kind === 'loading' ? (
+            <Loading compacto />
+          ) : null}
+        </div>
+        {/* Always mounted, outside the inert block: a warning stays visible and announced with the row collapsed. */}
+        <div role="status" className="cobro__avisos">
+          {view.warnings.map((warning) => (
+            <AvisoAmbar key={warning.id} attention className="cobro__aviso">
+              {SALES_TEXT.noPriceOnDate(warning.name, formatDateShort(state.date))}
+            </AvisoAmbar>
+          ))}
         </div>
         <div className="cobro__bloque" inert={saving}>
-          <DateShippingNoteRow draft={draft} datesAndShippingLocked />
+          <DateShippingNoteRow
+            draft={draft}
+            repriceNote={view.note === null ? null : SALES_TEXT.repriceNote(formatDateShort(view.note.date))}
+            noteLoading={view.figure.kind === 'loading'}
+            shippingRefusal={shippingRefusal}
+          />
           {/* A tap on a field whose list failed reads the list again; the Selector shows its own failure line. */}
           <div onClickCapture={methodOptions.failure === null ? undefined : methodOptions.reload}>
             <Selector
               {...methodOptions.selector}
               required
-              options={view.options}
+              options={payView.options}
               placeholder={SALES_TEXT.chooseMethod}
               label={SALES_TEXT.howTheyPay}
-              value={view.value}
-              selected={view.selected}
+              value={payView.value}
+              selected={payView.selected}
               onChange={(value) => {
                 draft.setChoice(choiceOfValue(value))
                 setRefusal(null)
@@ -388,18 +432,18 @@ export default function CollectSheet({
           <Boton
             textOnly="submit"
             type="submit"
-            disabled={methodOptions.selector.loading && online && priced.totals.total > 0}
+            disabled={methodOptions.selector.loading && online && total !== null && total > 0}
             ariaBusy={saving}
-            ariaLabel={saving ? undefined : SALES_TEXT.collect(totalText)}
+            ariaLabel={saving ? undefined : label}
           >
             {saving ? (
               SALES_TEXT.saving
             ) : (
               <span className="cobro__etiqueta" ref={labelRef}>
-                <span className={short ? 'cobro__etiqueta-completa cobro__etiqueta-completa--oculta' : 'cobro__etiqueta-completa'} aria-hidden={short ? true : undefined}>
-                  {SALES_TEXT.collect(totalText)}
+                <span className={showShort ? 'cobro__etiqueta-completa cobro__etiqueta-completa--oculta' : 'cobro__etiqueta-completa'} aria-hidden={showShort ? true : undefined}>
+                  {label}
                 </span>
-                {short && <span className="cobro__etiqueta-corta">{SALES_TEXT.collectShort}</span>}
+                {showShort && <span className="cobro__etiqueta-corta">{SALES_TEXT.collectShort}</span>}
               </span>
             )}
           </Boton>

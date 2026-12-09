@@ -537,17 +537,6 @@ export function payStateOfEffective(choice: PaymentChoice | null): {
   return payStateOf(choice)
 }
 
-/** What `validateSale` reads of a sale already priced by the host: an unpriced line (`pricing: null`)
- * is a line with no quote and no gift or special price, so it is refused; every other line passes.
- * It computes no price. */
-export function lineValidationsOf(priced: PricedSale): LineValidation[] {
-  return priced.lines.map((line) =>
-    line.pricing === null
-      ? { id: line.id, varietyName: '', gift: line.gift, specialPrice: null, quote: null }
-      : { id: line.id, varietyName: '', gift: true, specialPrice: null, quote: null },
-  )
-}
-
 /** A typed zero (`0`, or `0,00` at the format's decimals): `parseMoneyInput` refuses it as an amount, but
  * for a $0 sale it is exactly what was handed over. */
 function isZeroAmount(text: string, format: MoneyFormat): boolean {

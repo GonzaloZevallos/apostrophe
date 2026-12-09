@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -58,6 +58,8 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** What `GET /api/products?on=` answers for a date; every date answers `PRODUCTS` unless a test replaces this. */
+let productsOn: (date: string) => typeof PRODUCTS = () => PRODUCTS
 let posts: unknown[]
 let answerSave: ((response: Response) => void) | null
 
@@ -81,7 +83,9 @@ function stubFetch(holdSave: boolean): void {
       if (url.startsWith('/api/sales/suggestions')) {
         return Promise.resolve(json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
-      if (url.startsWith('/api/products')) return Promise.resolve(json(200, PRODUCTS))
+      if (url.startsWith('/api/products')) {
+        return Promise.resolve(json(200, productsOn(decodeURIComponent(url.slice(url.indexOf('=') + 1)))))
+      }
       if (url === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
       if (url === '/api/customer-types') return Promise.resolve(json(200, []))
       if (url.startsWith('/customers')) return Promise.resolve(json(200, [ANA]))
@@ -141,6 +145,7 @@ function mount({
 }
 
 afterEach(() => {
+  productsOn = () => PRODUCTS
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -536,5 +541,46 @@ describe('the line detail', () => {
     await m.user.click(closeButton())
     await waitFor(() => expect(path(m)).toBe(SALES))
     expect(question()).toBeNull()
+  })
+})
+
+describe('a date change in Collect', () => {
+  const dialog = () => screen.getByRole('dialog', { name: /^The sale/ })
+  const noRosaOnOtherDay = () => {
+    productsOn = (date) => (date === OTHER_DAY ? PRODUCTS.map((product) => (product.id === 1 ? { ...product, current_price: null } : product)) : PRODUCTS)
+  }
+  const setDate = async (m: Mounted, date: string) => {
+    await m.user.click(within(dialog()).getByRole('button', { name: /^Date, shipping and note/ }))
+    fireEvent.change(within(dialog()).getByLabelText('Date'), { target: { value: date } })
+  }
+
+  test('a date that leaves a line unpriced keeps Collect open, says which Product and sends no request', async () => {
+    noRosaOnOtherDay()
+    const m = mount()
+    await addLine(m)
+    await openCollect(m)
+    await setDate(m, OTHER_DAY)
+    expect(await within(dialog()).findByText(/^Rosa has no price on /)).toBeInTheDocument()
+    await m.user.click(within(dialog()).getByRole('button', { name: 'Collect' }))
+    expect(dialog()).toBeInTheDocument()
+    expect(path(m)).toBe(SALE_NEW)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(posts).toHaveLength(0)
+  })
+
+  test('the new date is the Sale in progress behind it: it stays after Collect closes and a reopened Collect starts from it', async () => {
+    const m = mount()
+    await addLine(m)
+    await openCollect(m)
+    await setDate(m, OTHER_DAY)
+    await waitFor(() => expect(currentDraft().state.date).toBe(OTHER_DAY))
+    await m.user.click(within(dialog()).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^The sale/ })).toBeNull())
+    expect(currentDraft().state.date).toBe(OTHER_DAY)
+    await openCollect(m)
+    await m.user.click(within(dialog()).getByRole('button', { name: /^Date, shipping and note/ }))
+    expect(within(dialog()).getByLabelText('Date')).toHaveValue(OTHER_DAY)
   })
 })

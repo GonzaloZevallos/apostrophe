@@ -39,11 +39,13 @@ subgraph src["src"]
     src_copy_settings_ts["settings.ts"]
     src_copy_shell_ts["shell.ts"]
     src_copy_stock_ts["stock.ts"]
+    src_copy_units_ts["units.ts"]
     src_copy_varieties_ts["varieties.ts"]
   end
 end
 src_copy_analysis_ts-->src_copy_analysis_ts
 src_copy_analysis_ts-->src_copy_baselineArgs_ts
+src_copy_analysis_ts-->src_copy_inicio_ts
 src_copy_analysis_ts-->src_copy_limits_ts
 src_copy_auth_ts-->src_copy_auth_ts
 src_copy_auth_ts-->src_copy_baselineArgs_ts
@@ -97,6 +99,7 @@ src_copy_stock_ts-->src_copy_baselineArgs_ts
 src_copy_stock_ts-->src_copy_common_ts
 src_copy_stock_ts-->src_copy_limits_ts
 src_copy_stock_ts-->src_copy_stock_ts
+src_copy_units_ts-->src_copy_limits_ts
 src_copy_varieties_ts-->src_copy_baselineArgs_ts
 src_copy_varieties_ts-->src_copy_common_ts
 src_copy_varieties_ts-->src_copy_limits_ts

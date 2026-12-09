@@ -28,6 +28,7 @@ from app.shared.payment_method import PaymentMethodId
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
 from app.shared.reference import ReferenceRefused
+from app.shared.unit import Unit
 from tests.conftest import TODAY
 from tests.fakes.money_format import WholeAmounts
 
@@ -41,7 +42,7 @@ class _QuotesAnyVariety:
     def for_variety(
         self, variety_id: int, day: date, customer_type_id: int | None = None
     ) -> VarietyPricing | None:
-        return VarietyPricing(variety_id, PriceQuote(list_price=10_000))
+        return VarietyPricing(variety_id, PriceQuote(list_price=10_000), Unit.GRAM)
 
 
 class _NoCustomers:

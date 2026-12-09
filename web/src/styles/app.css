@@ -2002,6 +2002,135 @@ a.ajustes-tema__opcion {
   background: var(--tinta);
 }
 
+/* The phone's summary card (`MonthPhone`): the month's total, a stacked bar and a two-column legend.
+ * The colour of a segment and of its legend dot is the rank's, from the same four classes. Every
+ * height is in the below-900px rule at the end of this block. */
+.gastos__tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding-top: var(--espacio-xs);
+}
+
+.gastos__segmentos {
+  display: flex;
+  width: 100%;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie);
+}
+
+.gastos__segmento {
+  min-width: 0;
+}
+
+.gastos__segmento--0 {
+  background: var(--gasto1);
+}
+
+.gastos__segmento--1 {
+  background: var(--gasto2);
+}
+
+.gastos__segmento--2 {
+  background: var(--gasto3);
+}
+
+.gastos__segmento--otros {
+  background: var(--gasto-otros);
+}
+
+.gastos__leyenda {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-sm) var(--espacio-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gastos__leyenda-entrada {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-sm);
+  min-width: 0;
+  font-size: 14px;
+}
+
+.gastos__punto {
+  flex: none;
+  border-radius: var(--radio-pildora);
+}
+
+.gastos__leyenda-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gastos__leyenda-monto {
+  flex: none;
+  white-space: nowrap;
+  color: var(--tinta2);
+}
+
+/* The phone's loading state: shapes in the surface colour, no content. */
+.gastos__esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.gastos__esqueleto-tarjeta,
+.gastos__esqueleto-fila {
+  display: block;
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+}
+
+@media (max-width: 899.98px) {
+  /* The two heights the skeleton and the real card and row share, so the swap moves nothing the
+   * rows' own content does not move: the card is a heading, a one-line total, the bar and two
+   * one-line legend rows; the row is a date, a category line and padding. */
+  .gastos {
+    --tarjeta-resumen-alto: 168px;
+    --fila-gasto-alto: 52px;
+  }
+
+  .gastos__tarjeta {
+    container-type: inline-size;
+    min-height: var(--tarjeta-resumen-alto);
+  }
+
+  .gastos__tarjeta .cifra-xl {
+    font-size: min(54px, 13cqw);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .gastos__segmentos {
+    height: 12px;
+  }
+
+  .gastos__punto {
+    width: 10px;
+    height: 10px;
+  }
+
+  .fila-gasto {
+    min-height: var(--fila-gasto-alto);
+  }
+
+  .gastos__esqueleto-tarjeta {
+    height: var(--tarjeta-resumen-alto);
+  }
+
+  .gastos__esqueleto-fila {
+    height: var(--fila-gasto-alto);
+  }
+}
+
 .fila-gasto {
   display: flex;
   align-items: center;
@@ -3989,6 +4118,48 @@ a.ajustes-tema__opcion {
    "mejor" tag at once. */
 .analisis__fila-actual {
   background: var(--superficie);
+}
+
+/* The week and month tables (`analisis__tabla--periodos`): nine columns that scroll sideways in
+   their container instead of squashing, with the Period column fixed at the left edge. Only the
+   Period cell and the cost-lines block inside the sub-row stick; the sub-row's own cell never
+   does. A sticky cell needs an opaque fill, so it takes the page's own and, on the current
+   week's rows, the shading, and its edge is an inset line, never a border (the table collapses
+   no borders here). The variety table's container scrolls too, so nine-digit figures in it never
+   widen the page. Tables render only at computer width. */
+.analisis__tabla-contenedor--variedades {
+  overflow-x: auto;
+}
+
+.analisis__tabla-contenedor--semanas,
+.analisis__tabla-contenedor--meses {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.analisis__tabla--periodos {
+  min-width: 960px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.analisis__tabla--periodos .analisis__celda-periodo {
+  position: sticky;
+  left: var(--inset-izquierda);
+  z-index: 1;
+  padding-right: var(--espacio-md);
+  background: var(--papel);
+  box-shadow: inset -1px 0 0 var(--linea);
+}
+
+.analisis__tabla--periodos .analisis__fila-actual .analisis__celda-periodo {
+  background: var(--superficie);
+}
+
+.analisis__tabla--periodos .analisis__fila-costos .analisis__costos {
+  position: sticky;
+  left: var(--inset-izquierda);
+  max-inline-size: 100cqi;
 }
 
 .analisis__celda-margen {
@@ -7331,6 +7502,23 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
+.cobro__avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* Empty, the status region stays in the accessibility tree but leaves the Sheet's flow. */
+.cobro__avisos:empty {
+  position: absolute;
+}
+
+/* A no-price line wraps and is never cut: the product's name can be long. */
+.cobro__aviso {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .cobro__bloque {
   display: flex;
   flex-direction: column;
@@ -7642,23 +7830,6 @@ a.ajustes-tema__opcion {
   .gastos__total .cifra-xl {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .gastos__categoria .gastos__categoria-cabecera {
-    min-width: 0;
-  }
-
-  .gastos__categoria .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .gastos__categoria .gastos__categoria-subtotal {
-    flex-shrink: 0;
-    white-space: nowrap;
   }
 
   .ajustes-grupo__cuerpo .fila > .campo__input {
@@ -9048,3 +9219,28 @@ button:has(> .venta-en-curso) {
   block-size: 0;
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
+
+/* The stock quantity stepper (`QuantityStepper`): "- N +" on one row, the figure large and centred,
+ * the unit beside it. Not mounted in a screen yet. */
+.cantidad-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-md);
+}
+
+.cantidad-stepper .boton--enlace {
+  font-size: var(--cifra-m-tamano);
+}
+
+.cantidad-stepper__input {
+  flex: 0 1 8ch;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--cifra-l-tamano);
+  line-height: var(--cifra-l-interlineado);
+}
+
+.cantidad-stepper__unidad {
+  color: var(--tinta2);
+}

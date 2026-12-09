@@ -42,6 +42,7 @@ subgraph src["src"]
     src_components_PaymentMethodGlyph_tsx["PaymentMethodGlyph.tsx"]
     src_components_Pestanas_tsx["Pestanas.tsx"]
     src_components_ReglaInsignia_tsx["ReglaInsignia.tsx"]
+    src_components_SearchField_tsx["SearchField.tsx"]
     src_components_SegmentedChoice_tsx["SegmentedChoice.tsx"]
     src_components_SelectorPago_tsx["SelectorPago.tsx"]
     src_components_SettingsAvatar_tsx["SettingsAvatar.tsx"]
@@ -96,6 +97,7 @@ src_components_PaymentMethodGlyph_tsx-->src_components_paymentMethodIcons_ts
 src_components_Pestanas_tsx-->src_components_botonVisual_tsx
 src_components_Pestanas_tsx-->src_components_fixedSets_ts
 src_components_ReglaInsignia_tsx-->src_components_Insignia_tsx
+src_components_SearchField_tsx-->src_components_Icono_tsx
 src_components_SegmentedChoice_tsx-->src_components_fixedSets_ts
 src_components_SelectorPago_tsx-->src_components_FieldRefusal_tsx
 src_components_SelectorPago_tsx-->src_components_SegmentedChoice_tsx

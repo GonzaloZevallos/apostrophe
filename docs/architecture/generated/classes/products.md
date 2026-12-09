@@ -304,6 +304,7 @@ classDiagram
     remove_price_entries(product_id: int) None
     remove_unused(product_id: int) bool
     save(product: Product) Product
+    units_of(product_ids: Collection~int~) dict~int, Unit~
   }
   class SqlVipTypePrices {
     prices_of(entry_ids: Sequence~int~) Mapping~int, int~

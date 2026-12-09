@@ -156,6 +156,7 @@ function AnalisisContenido({
   const ids = useId()
   const heroId = `${ids}-hero`
   const historyLabelId = `${ids}-history`
+  const noSales = t(EMPTY_STATE_KEYS.analysisNoSales)
   const maxWeekdaySales = Math.max(0, ...data.weekdays.map((day) => day.sales))
 
   return (
@@ -192,7 +193,7 @@ function AnalisisContenido({
         </span>
         <AmountRow
           label={ANALYSIS_TEXT.ventaPromedio}
-          value={averageSaleParts(m.average_sale, money, t(EMPTY_STATE_KEYS.analysisNoSales))}
+          value={averageSaleParts(m.average_sale, money, noSales)}
           variant="row"
         />
         <AmountRow label={ANALYSIS_TEXT.compras} value={amountParts(m.purchases, 0, money)} variant="row" />
@@ -224,16 +225,16 @@ function AnalisisContenido({
 
           <span className="pie">{ANALYSIS_TEXT.semanaASemanaUltimas}</span>
           {phone ? (
-            <TarjetasSemanas weeks={data.weeks} />
+            <TarjetasSemanas weeks={data.weeks} noSales={noSales} />
           ) : (
-            <TablaSemanas weeks={data.weeks} ids={ids} />
+            <TablaSemanas weeks={data.weeks} ids={ids} noSales={noSales} />
           )}
 
           <span className="pie">{ANALYSIS_TEXT.mesAMesUltimos}</span>
           {phone ? (
-            <TarjetasMeses months={data.months} />
+            <TarjetasMeses months={data.months} noSales={noSales} />
           ) : (
-            <TablaMeses months={data.months} ids={ids} />
+            <TablaMeses months={data.months} ids={ids} noSales={noSales} />
           )}
         </div>
 
