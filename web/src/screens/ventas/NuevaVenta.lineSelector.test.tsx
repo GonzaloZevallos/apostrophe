@@ -18,6 +18,7 @@ import { HOME, SALES, SALE_NEW } from '../../routes'
 import { router } from '../../router'
 import { pickProduct, productField } from './lineProduct'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const ANA = { id: 7, name: 'Ana', phone: '+5491100000001', phone_display: '+54 9 11 0000-0001', vip: false }
@@ -26,9 +27,10 @@ function price(list: number) {
   return { id: 9, effective_from: '2026-09-01', list_price: list, bulk_price: null, bulk_minimum: null, vip_price: null }
 }
 
-const ROSA = { id: 1, name: 'Rosa', archived: false, current_price: price(1000) }
-const TULIPAN = { id: 2, name: 'Tulipán', archived: false, current_price: price(1500) }
+const ROSA = aProduct({ id: 1, name: 'Rosa', archived: false, current_price: price(1000) })
+const TULIPAN = aProduct({ id: 2, name: 'Tulipán', archived: false, current_price: price(1500) })
 const TWELVE = Array.from({ length: 12 }, (_unused, index) => ({
+  ...aProduct(),
   id: 100 + index,
   name: `Item ${String(index + 1).padStart(2, '0')}`,
   archived: false,

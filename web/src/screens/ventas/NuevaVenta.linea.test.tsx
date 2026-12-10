@@ -14,9 +14,11 @@ import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import { HOME, pathTo, SALES, SALE_NEW } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },

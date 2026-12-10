@@ -38,6 +38,7 @@ import { withPaymentMethods } from '../test-payment-methods'
 import { stubViewport } from '../test-viewport'
 import { judgeLabel, rowLabels, rowsWithoutEntry } from './screenImagesLabels'
 import { isDebtorsRead } from '../test/debtorsRead'
+import { aProduct } from '../test/products'
 
 const ROWS = parseRegistry(registryJson, STATE_NAMES)
 const LABELS = rowLabels(ROWS, loadBundle('en'))
@@ -65,6 +66,7 @@ async function renderEntrar(): Promise<void> {
 
 async function renderNuevaVenta(): Promise<void> {
   const rosa = {
+    ...aProduct(),
     id: 1,
     name: 'Sir Jack',
     current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
@@ -118,7 +120,7 @@ async function renderOnboarding(path: string, stockTarget: boolean): Promise<voi
     'GET /onboarding-progress': progress(stockTarget),
     // Bulk price on: the capture's row types into it.
     'GET /pricing-settings': { is_bulk_pricing: true, is_vip_customers: false },
-    'GET /api/products': [{ id: 7, name: 'Mango Bomb', current_price: null }],
+    'GET /api/products': [aProduct({ id: 7, name: 'Mango Bomb', current_price: null })],
     'GET /stock': { total: 0, products: [], entries: [] },
   }
   vi.stubGlobal(

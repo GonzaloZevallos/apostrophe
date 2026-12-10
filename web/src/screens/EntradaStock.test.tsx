@@ -29,6 +29,8 @@ import emptyStates from '../copy/locales/en/emptyStates.json'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import { withProductsSearch } from './varieties/renderVarieties'
+import { aProduct } from '../test/products'
+import type { Variety } from './Variedades'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
@@ -130,7 +132,7 @@ function renderGone(entries: HistoryEntry[], index = entries.length - 1) {
   return { router, view, app }
 }
 
-const VARIETIES = [{ id: 3, name: 'Sir Jack', current_price: null }]
+const VARIETIES = [aProduct({ id: 3, name: 'Sir Jack', current_price: null })]
 const STOCK_VIEW = {
   total: 18.5,
   products: [
@@ -760,8 +762,8 @@ test('editing an entry of an archived variety shows it as the chosen one, and of
       }),
     'GET /api/products?archived=true': () =>
       jsonResponse(200, [
-        { id: 8, name: 'Vieja', archived: true, current_price: null },
-        { id: 9, name: 'Otra archivada', archived: true, current_price: null },
+        aProduct({ id: 8, name: 'Vieja', archived: true, current_price: null }),
+        aProduct({ id: 9, name: 'Otra archivada', archived: true, current_price: null }),
       ]),
   })
   renderForm(pathTo(STOCK_ENTRY, { id: 10 }))
@@ -816,7 +818,8 @@ test('the origin chips: four buttons in order, one pressed, with the pill classe
   expect(chips.map((chip) => chip.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false'])
 })
 
-const MANY = Array.from({ length: 12 }, (_unused, index) => ({
+const MANY: Variety[] = Array.from({ length: 12 }, (_unused, index) => ({
+  ...aProduct(),
   id: 20 + index,
   name: `Cepa ${String(index + 1).padStart(2, '0')}`,
   archived: false,
@@ -989,7 +992,7 @@ function entryOf(productId: number, extra: Record<string, unknown> = {}) {
   }
 }
 
-const VIEJA = { id: 8, name: 'Vieja', archived: true, current_price: null }
+const VIEJA = aProduct({ id: 8, name: 'Vieja', archived: true, current_price: null })
 
 function storedBody(): string {
   const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')
@@ -1149,7 +1152,7 @@ test('EntradaStock edit, dirty: back asks to discard the changes and keeping the
 })
 
 test('EntradaStock edit with the list open: back closes only the list, the next back asks to discard', async () => {
-  fakeVarieties(MANY.concat([{ id: 3, name: 'Sir Jack', archived: false, current_price: null }]), {
+  fakeVarieties(MANY.concat([aProduct({ id: 3, name: 'Sir Jack', archived: false, current_price: null })]), {
     'GET /stock/entries/10': () => jsonResponse(200, entryOf(3)),
   })
   const { router } = renderApp(EDIT_PATH_STATE())

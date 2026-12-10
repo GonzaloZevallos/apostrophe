@@ -16,11 +16,12 @@ import { SALE_NEW } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { pickProduct, productField } from './lineProduct'
 import NuevaVenta from './NuevaVenta'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const PRICE = { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null }
-const PRICED = [{ id: 1, name: 'Rosa', archived: false, current_price: PRICE }]
-const UNPRICED = [{ id: 1, name: 'Rosa', archived: false, current_price: null }]
+const PRICED = [{ ...aProduct(), id: 1, name: 'Rosa', archived: false, current_price: PRICE }]
+const UNPRICED = [{ ...aProduct(), id: 1, name: 'Rosa', archived: false, current_price: null }]
 
 const NO_PRICE = 'Add a price to a product so you can sell'
 const NO_PRODUCTS = 'No products yet. Add them in the Products tab.'

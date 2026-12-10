@@ -12,9 +12,11 @@ import { STOCK_TEXT } from '../../copy/stock'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import ProductResultsTable from './ProductResultsTable'
+import { aProduct } from '../../test/products'
 
 const price = (list: number) => ({ id: 1, effective_from: '2026-09-01', list_price: list, bulk_price: null, bulk_minimum: null })
 const product = (id: number, name: string, list: number | null) => ({
+  ...aProduct(),
   id,
   name,
   archived: false,

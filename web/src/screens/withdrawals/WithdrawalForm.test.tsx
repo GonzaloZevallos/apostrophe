@@ -16,6 +16,7 @@ import { REASONS, jsonResponse, pickReason, pickVariety, reasonField, renderWith
 import { LIMITS } from '../../copy/limits'
 import emptyStates from '../../copy/locales/en/emptyStates.json'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
+import { aProduct } from '../../test/products'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -401,6 +402,7 @@ test('with two lines the form keeps the icon and text rule: Quitar is icon-only,
 })
 
 const MANY_VARIETIES = Array.from({ length: 12 }, (_unused, index) => ({
+  ...aProduct(),
   id: 100 + index,
   name: `Cepa ${String(index + 1).padStart(2, '0')}`,
   current_price: null,
@@ -472,7 +474,7 @@ test.each([
   renderWithdrawals(
     [WITHDRAWAL_NEW],
     async () => jsonResponse(404, {}),
-    async () => jsonResponse(200, which === 'Varieties' ? [] : [{ id: 1, name: 'Zkittlez', current_price: null }]),
+    async () => jsonResponse(200, which === 'Varieties' ? [] : [aProduct({ id: 1, name: 'Zkittlez', current_price: null })]),
     undefined,
     async () => jsonResponse(200, which === 'reasons' ? [] : REASONS),
   )
