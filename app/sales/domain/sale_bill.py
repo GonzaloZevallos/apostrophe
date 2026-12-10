@@ -14,6 +14,7 @@ from typing import Literal, assert_never
 
 from app.sales.domain.pricing import PricingRule
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 BillState = Literal["paid", "owed", "none"]
 BillRule = Literal["bulk", "gift"]
@@ -179,6 +180,7 @@ def bill_rule(rule: PricingRule) -> BillRule | None:
 class SaleBillLine:
     product: str
     quantity: Quantity
+    unit: Unit
     amount: int
     rule: BillRule | None
     unit_price: int | None
