@@ -5,6 +5,7 @@
     "date": "2026-10-02",
     "product_id": 1,
     "origin": "purchase",
+    "unit": "gram",
     "quantity": 20.0,
     "total_cost": 170000,
     "cost_per_gram": 8500,
@@ -16,6 +17,7 @@
     "date": "2026-10-01",
     "reason_id": 1,
     "reason_name": "Marketing",
+    "unit": "gram",
     "quantity": 5.5
   }
 ]

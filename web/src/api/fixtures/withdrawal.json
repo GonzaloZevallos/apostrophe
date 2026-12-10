@@ -6,6 +6,6 @@
   "note": "Para la fiesta",
   "total_quantity": 5.5,
   "lines": [
-    { "product_id": 1, "product_name": "Zkittlez", "quantity": 5.5 }
+    { "product_id": 1, "product_name": "Zkittlez", "unit": "gram", "quantity": 5.5 }
   ]
 }
