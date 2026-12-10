@@ -39,6 +39,7 @@ function product(id: number, over: Partial<Variety> = {}, price: Partial<NonNull
     id,
     name: `Product ${id}`,
     archived: false,
+    unit: 'gram',
     current_price: {
       id: id * 10,
       effective_from: '2026-01-01',

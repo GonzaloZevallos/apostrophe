@@ -22,6 +22,7 @@ import { router } from '../../router'
 import type { SaleLine } from '../../api/sales'
 import type { Variety } from '../Variedades'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
@@ -221,8 +222,8 @@ test('saving posts each line\'s amount as `quantity`, never `grams`', async () =
 test('the posted line\'s product_id is the id of the product picked from the products list', async () => {
   const user = userEvent.setup()
   const price = { ...ROSA.current_price, vip_price: null } satisfies NonNullable<Variety['current_price']>
-  const menta = { id: 7, name: 'Menta', archived: false, current_price: price } satisfies Variety
-  const salvia = { id: 9, name: 'Salvia', archived: false, current_price: price } satisfies Variety
+  const menta = aProduct({ id: 7, name: 'Menta', archived: false, current_price: price })
+  const salvia = aProduct({ id: 9, name: 'Salvia', archived: false, current_price: price })
   const savedLine = {
     product_id: salvia.id,
     product_name: salvia.name,

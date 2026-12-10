@@ -29,6 +29,7 @@ import type { Me } from '../api/me'
 import { readStock } from '../api/stock'
 import AvisoExito from '../components/AvisoExito'
 import { useGoneNotice } from '../components/goneExit'
+import type { Unit } from '../domain/units'
 import { readFeedback } from '../components/feedback'
 import { useViewport } from '../shell/useViewport'
 import { summaryLine } from '../stock/summaryLine'
@@ -68,6 +69,7 @@ export interface Variety {
   name: string
   archived: boolean
   current_price: PriceEntry | null
+  unit: Unit
 }
 
 export default function Variedades() {

@@ -34,6 +34,7 @@ import { flipViewport } from '../test-viewport'
 import { EMPTY_DETAIL, EMPTY_TITLE } from '../copy/varieties'
 import { LIMITS, SAMPLES } from '../copy/limits'
 import { chooseTheme } from '../theme'
+import { aProduct } from '../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
@@ -42,10 +43,10 @@ function price(list: number) {
 }
 
 const VARIETIES = [
-  { id: 4, name: 'Sir Jack', archived: false, current_price: price(11000) },
-  { id: 2, name: 'Golden Cookies', archived: false, current_price: price(14000) },
-  { id: 3, name: 'Mango Bomb', archived: false, current_price: null },
-  { id: 1, name: '24K Gold', archived: false, current_price: price(12000) },
+  aProduct({ id: 4, name: 'Sir Jack', archived: false, current_price: price(11000) }),
+  aProduct({ id: 2, name: 'Golden Cookies', archived: false, current_price: price(14000) }),
+  aProduct({ id: 3, name: 'Mango Bomb', archived: false, current_price: null }),
+  aProduct({ id: 1, name: '24K Gold', archived: false, current_price: price(12000) }),
 ] satisfies Variety[]
 
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {
@@ -881,7 +882,7 @@ describe.each([
       {
         'GET /api/products': () => json(200, []),
         'GET /stock': () => json(200, { total: 0, products: [], entries: [] }),
-        'GET /api/products?archived=true': () => json(200, [{ id: 9, name: 'Old Blend', archived: true, current_price: null }]),
+        'GET /api/products?archived=true': () => json(200, [aProduct({ id: 9, name: 'Old Blend', archived: true, current_price: null })]),
       },
     ],
   ])('on the phone the title block shows its New product link with %s, and the list body has none', async (_state, answers) => {
