@@ -19,12 +19,13 @@ import { SALES_TEXT } from '../copy/sales'
 import * as pricing from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
 import { shippingRefusalOf } from './shipping'
+import { aProduct } from '../test/products'
 
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const PRODUCTS: Variety[] = [
-  { id: 1, name: 'Rosa', archived: false, current_price: price },
-  { id: 2, name: 'Sin precio', archived: false, current_price: null },
+  aProduct({ id: 1, name: 'Rosa', archived: false, current_price: price }),
+  aProduct({ id: 2, name: 'Sin precio', archived: false, current_price: null }),
 ]
 const READY: NewSaleInputs = {
   status: 'ready',
@@ -139,7 +140,7 @@ function nameOf(id: number): string {
   return name
 }
 const NOT_READY_PRICING = pricedSaleOf({ ...READY, status: 'loading', lines: [], shipping: '0', format: FORMAT })
-const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, { id: 3, name: 'Otra sin precio', archived: false, current_price: null }]
+const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, aProduct({ id: 3, name: 'Otra sin precio', archived: false, current_price: null })]
 const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIRD }
 
 describe('collectStateOf', () => {

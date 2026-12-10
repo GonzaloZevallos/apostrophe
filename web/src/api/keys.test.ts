@@ -2,6 +2,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { invalidateResource, keys } from './keys'
+import type { Variety } from '../screens/Variedades'
 
 function clientWithData(): QueryClient {
   const queryClient = new QueryClient()
@@ -103,7 +104,7 @@ describe('invalidateResource and the catalog', () => {
   test('a catalog write does not invalidate stock or varieties', () => {
     const queryClient = clientWithData()
     queryClient.setQueryData(keys.stock(), {})
-    queryClient.setQueryData(keys.varieties(), [])
+    queryClient.setQueryData<Variety[]>(keys.varieties(), [])
 
     invalidateResource(queryClient, 'catalog')
 

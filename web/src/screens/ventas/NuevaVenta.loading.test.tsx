@@ -18,6 +18,7 @@ import { CUSTOMERS, pathTo, SALE_NEW } from '../../routes'
 import NuevaVenta from './NuevaVenta'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const price = (list: number) => ({
@@ -27,8 +28,8 @@ const price = (list: number) => ({
   bulk_price: null,
   bulk_minimum: null,
 })
-const ROSA_TODAY = { id: 1, name: 'Rosa', current_price: price(1000) }
-const ROSA_YESTERDAY = { id: 1, name: 'Rosa', current_price: price(1500) }
+const ROSA_TODAY = { ...aProduct(), id: 1, name: 'Rosa', current_price: price(1000) }
+const ROSA_YESTERDAY = { ...aProduct(), id: 1, name: 'Rosa', current_price: price(1500) }
 const ANA = { id: 5, name: 'Ana', phone: '+5491100000000', phone_display: '+54 9 11 0000-0000', vip: false }
 
 function jsonResponse(body: unknown): Response {

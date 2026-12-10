@@ -21,11 +21,12 @@ import { VARIETIES as VARIETIES_PATH, VARIETY, VARIETY_NEW, pathTo } from '../..
 import type { Viewport } from '../../routes'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../../test/behindPane'
 import { flipViewport, renderWithViewport } from '../../test-viewport'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
 const VARIETIES = [
-  { id: 1, name: '24K Gold', archived: false, current_price: null },
-  { id: 2, name: 'Sir Jack', archived: false, current_price: null },
+  aProduct({ id: 1, name: '24K Gold', archived: false, current_price: null }),
+  aProduct({ id: 2, name: 'Sir Jack', archived: false, current_price: null }),
 ]
 const STOCK_ROW = { product_id: 1, quantity: 30, status: 'ok', sold_out_since: null, threshold: 20, days_left: 40 }
 const STOCK = {

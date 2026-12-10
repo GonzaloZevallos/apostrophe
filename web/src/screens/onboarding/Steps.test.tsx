@@ -25,6 +25,7 @@ import { HOME, ONBOARDING_BOT, ONBOARDING_CATALOG_MESSAGE, ONBOARDING_CATEGORIES
 import { CHECKLIST_DONE } from '../../copy/inicio'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
@@ -143,7 +144,7 @@ afterEach(() => {
 })
 
 const STOCK_FORM_READS = {
-  'GET /api/products': () => json([{ id: 7, name: 'Mango Bomb', current_price: null }]),
+  'GET /api/products': () => json([aProduct({ id: 7, name: 'Mango Bomb', current_price: null })]),
   'GET /stock': () => json({ total: 0, products: [], entries: [] }),
 }
 

@@ -22,15 +22,17 @@ import { router } from '../../router'
 import type { SaleLine } from '../../api/sales'
 import type { Variety } from '../Variedades'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
 }
-const TULIPAN = { id: 2, name: 'Tulipán', current_price: null }
+const TULIPAN = aProduct({ id: 2, name: 'Tulipán', current_price: null })
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -221,8 +223,8 @@ test('saving posts each line\'s amount as `quantity`, never `grams`', async () =
 test('the posted line\'s product_id is the id of the product picked from the products list', async () => {
   const user = userEvent.setup()
   const price = { ...ROSA.current_price, vip_price: null } satisfies NonNullable<Variety['current_price']>
-  const menta = { id: 7, name: 'Menta', archived: false, current_price: price } satisfies Variety
-  const salvia = { id: 9, name: 'Salvia', archived: false, current_price: price } satisfies Variety
+  const menta = aProduct({ id: 7, name: 'Menta', archived: false, current_price: price })
+  const salvia = aProduct({ id: 9, name: 'Salvia', archived: false, current_price: price })
   const savedLine = {
     product_id: salvia.id,
     product_name: salvia.name,
@@ -431,6 +433,7 @@ test('sale.no_price_that_day opens the flagged line even when it was closed', as
   const user = userEvent.setup()
   let varietiesCalls = 0
   const CLAVEL = {
+    ...aProduct(),
     id: 3,
     name: 'Clavel',
     current_price: { id: 10, effective_from: '2026-09-01', list_price: 500, bulk_price: null, bulk_minimum: null },
@@ -573,6 +576,7 @@ test('"Nueva venta a <name>" prices a customer of a type at its price below the 
   const user = userEvent.setup()
   const VIP_ANA = { id: 7, name: 'Ana VIP', phone: '+5491100000001', phone_display: '+54 9 11 0000-0001', vip: true, customer_type_id: 5 }
   const WITH_BULK = {
+    ...aProduct(),
     id: 3,
     name: 'Jazmín',
     current_price: { id: 11, effective_from: '2026-09-01', list_price: 1000, bulk_price: 800, bulk_minimum: 10, vip_price: 700, type_prices: [{ customer_type_id: 5, price: 700 }] },

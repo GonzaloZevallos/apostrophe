@@ -14,9 +14,10 @@ import { SALES_TEXT } from '../copy/sales.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
-import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
+import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
+import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE, TWELVE_PRODUCTS, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
 import type { Sale } from '../api/sales.ts'
+import type { Variety } from '../screens/Variedades.tsx'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
 import type { PinnedCatalog } from '../api/pinnedCatalog.ts'
 import { moneyFormatter } from '../format/money.ts'
@@ -284,6 +285,13 @@ describe('the walked states of an expense over a sale in progress', () => {
     for (const name of ['sale/expense-strip', 'sale/expense-returned']) {
       expect(state(name).visible, name).not.toMatch(/loading|saving|…/i)
     }
+  })
+})
+
+describe('the Products rows the walked states serve', () => {
+  it('hold rows the real Variety type accepts, so a stub cannot drop its Unit', () => {
+    const served = [TWELVE_VARIETIES, TWELVE_PRODUCTS, [ANCIENT_VARIETY]] satisfies readonly (readonly Variety[])[]
+    expect(served.flat().every((row) => row.unit === 'gram')).toBe(true)
   })
 })
 

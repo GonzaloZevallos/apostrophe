@@ -44,6 +44,7 @@ import {
   toHundredths,
   validateSale,
 } from './pricing'
+import { aProduct } from '../test/products'
 
 const ERRORS = {
   NonPositiveGrams,
@@ -464,12 +465,8 @@ const entry = (over: Partial<PriceEntry> = {}): PriceEntry => ({
   vip_price: null,
   ...over,
 })
-const variety = (id: number, price: PriceEntry | null): Variety => ({
-  id,
-  name: `Variety ${id}`,
-  archived: false,
-  current_price: price,
-})
+const variety = (id: number, price: PriceEntry | null): Variety =>
+  aProduct({ id, name: `Variety ${id}`, archived: false, current_price: price })
 
 describe('quoteOf', () => {
   test('no current price gives null', () => {

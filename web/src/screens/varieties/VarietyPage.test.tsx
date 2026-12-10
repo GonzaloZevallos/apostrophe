@@ -34,17 +34,18 @@ import VarietyRoute from './VarietyRoute'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
 
 const VARIETY_ONE = pathTo(VARIETY, { id: 1 })
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
-const VARIETY_ROW = {
+const VARIETY_ROW = aProduct({
   id: 1,
   name: '24K Gold',
   current_price: { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 10, vip_price: 9000 },
-}
-const NO_PRICE_ROW = { id: 1, name: '24K Gold', current_price: null }
+})
+const NO_PRICE_ROW = aProduct({ id: 1, name: '24K Gold', current_price: null })
 
 const PRICES = [
   { id: 4, effective_from: '2026-10-01', list_price: 12000, bulk_price: null, bulk_minimum: null, vip_price: null },
@@ -358,7 +359,7 @@ describe('the removal action and the catalog anchor', () => {
 
 describe("the page's product id against the catalog's product_id", () => {
   const TWO = pathTo(VARIETY, { id: 2 })
-  const TWO_ROW = { id: 2, name: 'Otra', current_price: null }
+  const TWO_ROW = aProduct({ id: 2, name: 'Otra', current_price: null })
 
   function answersFor(two: Answers): Answers {
     return {

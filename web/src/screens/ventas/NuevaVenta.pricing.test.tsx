@@ -13,6 +13,7 @@ import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import { HOME, SALE_NEW } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const VIP_ANA = { id: 7, name: 'Ana VIP', phone: '+5491100000001', phone_display: '+54 9 11 0000-0001', vip: true, customer_type_id: 5 }
@@ -20,6 +21,7 @@ const TYPES = [{ id: 5, name: 'Mayoristas', icon: 'star', is_vip: true }]
 
 function variety(vipPrice: number | null) {
   return {
+    ...aProduct(),
     id: 3,
     name: 'Jazmín',
     current_price: {

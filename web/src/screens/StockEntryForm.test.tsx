@@ -19,6 +19,7 @@ import { testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import StockEntryForm, { type StockEntryFormProps } from './StockEntryForm'
 import type { Variety } from './Variedades'
+import { aProduct } from '../test/products'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -28,8 +29,8 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 const VARIETIES = [
-  { id: 3, name: 'Sir Jack', archived: false, current_price: null },
-  { id: 4, name: 'Gelato', archived: false, current_price: null },
+  aProduct({ id: 3, name: 'Sir Jack', archived: false, current_price: null }),
+  aProduct({ id: 4, name: 'Gelato', archived: false, current_price: null }),
 ] satisfies Variety[]
 const STOCK_VIEW = { total: 0, products: [], entries: [] }
 
@@ -274,7 +275,7 @@ test('when the archived list cannot be reached, the product button is named by t
         archivedReads()
         return archivedReads.mock.calls.length === 1
           ? Promise.reject(new TypeError('offline'))
-          : Promise.resolve(jsonResponse(200, [{ id: 99, name: 'Old Gelato', archived: true, current_price: null }]))
+          : Promise.resolve(jsonResponse(200, [aProduct({ id: 99, name: 'Old Gelato', archived: true, current_price: null })]))
       }
       if (url === '/stock') return Promise.resolve(jsonResponse(200, { ...STOCK_VIEW, entries: [entry] }))
       return Promise.resolve(jsonResponse(500, {}))

@@ -119,6 +119,10 @@ export const SAMPLE_TYPED_CUSTOMER = {
   standing: 'settled',
 }
 
+/** The Unit every stubbed Product is measured in; typed so a row built from it stays `'gram'` for `Variety`. */
+type GramUnit = 'gram'
+export const GRAM_UNIT: GramUnit = 'gram'
+
 /**
  * Twelve listed Varieties, one with a 60-character name, so the Variety Selector's list shows
  * its search and its longest row. Seeded for this state's reads only, never the pinned fixture.
@@ -128,6 +132,7 @@ export const TWELVE_VARIETIES = Array.from({ length: 12 }, (_unused, index) => (
   name: index === 11 ? 'Una variedad con un nombre larguísimo de sesenta caracteres!!' : `Variedad ${index + 1}`,
   archived: false,
   current_price: null,
+  unit: GRAM_UNIT,
 }))
 
 /**
@@ -159,6 +164,9 @@ const TWELVE_TYPES = Array.from({ length: 12 }, (_unused, index) => ({
   icon: 'star',
   is_vip: false,
 }))
+
+/** The one archived Variety `GET /api/products?archived=true` answers on the stock entry sheet. */
+export const ANCIENT_VARIETY = { id: 9999, name: 'Variedad antigua', archived: true, current_price: null, unit: GRAM_UNIT }
 
 /** Entry 1 pointed at a Variety that is archived: no listed Variety has this id. */
 const ARCHIVED_ENTRY = {
@@ -352,7 +360,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
         path: /^\/api\/products$/,
         query: ARCHIVED_ONLY,
         status: 200,
-        body: [{ id: 9999, name: 'Variedad antigua', archived: true, current_price: null }],
+        body: [ANCIENT_VARIETY],
       },
     ],
   },

@@ -27,6 +27,7 @@ import { stubFetchWithSettings } from '../stubFetchWithSettings'
 import { baselineText } from '../../i18n/testing'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
 
 const PANEL: PanelAnswer = panelFixture as PanelAnswer
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
@@ -161,7 +162,7 @@ beforeEach(() => {
     const method = init?.method ?? 'GET'
     if (url === '/api/payment-methods') return Promise.resolve(jsonResponse(200, METHODS_ANSWER))
     if (url === '/panel') return Promise.resolve(jsonResponse(200, panelNow))
-    if (url === '/api/products') return Promise.resolve(jsonResponse(200, [{ current_price: { id: 1 } }]))
+    if (url === '/api/products') return Promise.resolve(jsonResponse(200, [{ ...aProduct(), current_price: { id: 1 } }]))
     if (url === '/pinned-catalog/status') return Promise.resolve(jsonResponse(200, { status: null }))
     if (url === '/onboarding-progress') return Promise.resolve(jsonResponse(200, { offered: false }))
     if (url === '/customers/1') return Promise.resolve(jsonResponse(200, OWING_CUSTOMER))

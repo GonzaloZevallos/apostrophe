@@ -10,13 +10,14 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { EMPTY_TITLE, VARIETIES_TEXT } from '../../copy/varieties'
+import { aProduct } from '../../test/products'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
 import { publishGated, showsData } from './showsData'
 import { withProductsSearch } from './renderVarieties'
 
 const ROW = {
-  variety: { id: 1, name: '24K Gold', archived: false, current_price: null },
+  variety: aProduct({ id: 1, name: '24K Gold', archived: false, current_price: null }),
   row: { status: 'ok' as const, sold_out_since: null, threshold: null, days_left: 30, quantity: 135 },
 }
 
