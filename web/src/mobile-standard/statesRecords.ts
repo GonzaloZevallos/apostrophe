@@ -119,7 +119,13 @@ export const SAMPLE_TYPED_CUSTOMER = {
   standing: 'settled',
 }
 
-/** The Unit every stubbed Product is measured in; typed so a row built from it stays `'gram'` for `Variety`. */
+/**
+ * The Unit every stubbed Product is measured in; typed so a row built from it stays `'gram'` for `Variety`.
+ * The rows below are not declared `satisfies Variety` here: this core is compiled under `tsconfig.node.json`,
+ * which refuses `Variety`'s `.tsx` home (`error TS6142 ... '--jsx' is not set`) and, with `Variety` in a `.ts`,
+ * the `Unit` chain (`src/domain/units.ts(7,40): error TS2835 ... Did you mean '../components/fixedSets.js'?`).
+ * The real check is the `satisfies readonly (readonly Variety[])[]` in `states.test.ts`, which tsconfig.app compiles.
+ */
 type GramUnit = 'gram'
 export const GRAM_UNIT: GramUnit = 'gram'
 
