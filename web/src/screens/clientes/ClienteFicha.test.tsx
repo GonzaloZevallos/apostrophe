@@ -201,6 +201,8 @@ test('a customer with no phone shows no phone element, no dash, no empty label',
   expect(screen.queryByText('Phone')).not.toBeInTheDocument()
   expect(screen.queryByText('-')).not.toBeInTheDocument()
   expect(screen.queryByText('Sin teléfono')).not.toBeInTheDocument()
+  expect(screen.queryByText('No phone')).not.toBeInTheDocument()
+  expect(nameRow()).toHaveTextContent(/^CACaro$/)
 })
 
 test('"New sale to <name>" sits in the card\'s pinned footer, the last thing in the card, and the card has no "+ New sale"', async () => {
@@ -1160,7 +1162,8 @@ function nameRow(): HTMLElement {
 
 function expectEmptyCardFrame(): void {
   expect(topRow()).toBeEmptyDOMElement()
-  expect(nameRow()).toHaveTextContent('')
+  expect(nameRow()).toBeEmptyDOMElement()
+  expect(document.querySelector('[data-place]')).toBeNull()
   expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
 }
 
@@ -1227,4 +1230,124 @@ test('the card draws no back link of its own', async () => {
 
   await screen.findByRole('link', { name: 'Edit' })
   expect(screen.queryByRole('link', { name: /Customers/ })).not.toBeInTheDocument()
+})
+
+// The header (`CustomerCardHeader`): the name, the Customer type's name as plain text beside it,
+// the phone under them. It reads only the Customer record, never the account.
+
+const TYPES = [{ id: 7, name: 'Wholesale', icon: 'star', is_vip: false }]
+const TYPED_CUSTOMER = { ...SETTLED_CUSTOMER, customer_type_id: 7 }
+
+type TypesAnswer = 'held' | 'fail' | readonly unknown[]
+
+/** Fakes the settings and the Customer types read (held, failing or answered), and records
+ * what was asked of both. `account` is held when `holdAccount` is set. */
+function stubHeader(customer: unknown, switchOn: boolean, types: TypesAnswer, holdAccount = false): string[] {
+  const asked: string[] = []
+  api = stubFetchWithSettings(switchOn, true, Array.isArray(types) ? types : [])
+  api.mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url === '/customers/3/account') {
+      return holdAccount ? new Promise<Response>(() => undefined) : Promise.resolve(jsonResponse(200, EMPTY_ACCOUNT))
+    }
+    return Promise.resolve(url === '/customers/3' ? jsonResponse(200, customer) : jsonResponse(404, {}))
+  })
+  const inner = fetch
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input === '/pricing-settings' || input === '/api/customer-types') asked.push(input)
+    if (input === '/api/customer-types' && types === 'held') return new Promise<Response>(() => undefined)
+    if (input === '/api/customer-types' && types === 'fail') return Promise.resolve(jsonResponse(500, { detail: 'boom' }))
+    return inner(input, init)
+  })
+  return asked
+}
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 50))
+}
+
+test('the header shows the name, then the type name beside it as plain text, and the phone', async () => {
+  stubHeader(TYPED_CUSTOMER, true, TYPES)
+  renderFicha('3')
+
+  const type = await screen.findByText('Wholesale')
+  expect(type.textContent).toBe('Wholesale')
+  expect(type.children).toHaveLength(0)
+  expect(screen.getAllByText('Wholesale')).toHaveLength(1)
+  expect(nameRow()).toHaveTextContent(/^FEFerWholesale\+54 9 11 5842-3310$/)
+})
+
+test('with Customer types off the header shows no type and asks for no Customer types', async () => {
+  const asked = stubHeader(TYPED_CUSTOMER, false, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/pricing-settings'))
+  await settle()
+  expect(screen.queryByText('Wholesale')).not.toBeInTheDocument()
+  expect(asked).not.toContain('/api/customer-types')
+})
+
+test('a Customer with no type asks for no Customer types even with the switch on', async () => {
+  const asked = stubHeader({ ...TYPED_CUSTOMER, customer_type_id: null }, true, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/pricing-settings'))
+  await settle()
+  expect(screen.queryByText('Wholesale')).not.toBeInTheDocument()
+  expect(asked).not.toContain('/api/customer-types')
+})
+
+test('while the types are still loading the header shows no type and no placeholder', async () => {
+  const asked = stubHeader(TYPED_CUSTOMER, true, 'held')
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/api/customer-types'))
+  expect(nameRow()).toHaveTextContent(/^FEFer\+54 9 11 5842-3310$/)
+})
+
+test('when the types read fails the header shows no type and no error text', async () => {
+  const asked = stubHeader(TYPED_CUSTOMER, true, 'fail')
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/api/customer-types'))
+  await settle()
+  expect(nameRow()).toHaveTextContent(/^FEFer\+54 9 11 5842-3310$/)
+  expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
+})
+
+test('a type id that matches no type shows no type', async () => {
+  const asked = stubHeader({ ...TYPED_CUSTOMER, customer_type_id: 99 }, true, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/api/customer-types'))
+  await settle()
+  expect(screen.queryByText('Wholesale')).not.toBeInTheDocument()
+  expect(nameRow()).toHaveTextContent(/^FEFer\+54 9 11 5842-3310$/)
+})
+
+test('the name and the phone show while the account read is still held', async () => {
+  stubHeader(TYPED_CUSTOMER, true, TYPES, true)
+  renderFicha('3')
+
+  expect(await screen.findByText('+54 9 11 5842-3310')).toBeInTheDocument()
+  expect(nameRow()).toHaveTextContent('Fer')
+  expect(screen.queryByRole('link', { name: 'Record payment' })).not.toBeInTheDocument()
+})
+
+test('a loaded header is not a link or a button, hides its avatar, and holds the one return-to-place target', async () => {
+  stubHeader(TYPED_CUSTOMER, true, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('Wholesale')
+  const target = nameRow().querySelectorAll('[data-place="card-heading"]')
+  expect(target).toHaveLength(1)
+  expect(target[0]).toHaveTextContent(/^Fer$/)
+  expect(target[0]).toHaveAttribute('tabindex', '-1')
+  expect(nameRow().querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
+  expect(nameRow().querySelector('[aria-hidden="true"]')).toHaveTextContent('FE')
 })
