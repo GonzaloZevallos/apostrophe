@@ -41,3 +41,8 @@
 .sale-customer-card__date {
   color: var(--tinta2);
 }
+
+/* No tap delay on Assign customer. Scoped to the card, not on `.boton`, so no other screen's listed touch-action offender changes. */
+.sale-customer-card > .boton {
+  touch-action: manipulation;
+}

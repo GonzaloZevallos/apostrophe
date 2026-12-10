@@ -207,7 +207,7 @@ export const DETAIL_PAID_METHOD = detailWith({
   payment_state: 'paid',
   still_owed: 0,
   paid: null,
-  total: 999_999_999,
+  total: 11_000,
   payment_method: { id: 1, name: 'Cash', icon: 'banknote' },
 })
 export const DETAIL_PART_PAID_METHOD_60 = detailWith({
@@ -217,8 +217,8 @@ export const DETAIL_PART_PAID_METHOD_60 = detailWith({
   total: 999_999_999,
   payment_method: { id: 2, name: METHOD_60, icon: 'banknote' },
 })
-export const DETAIL_PAID_NO_METHOD = detailWith({ payment_state: 'paid', still_owed: 0, paid: null, total: 999_999_999, payment_method: null })
-export const DETAIL_UNKNOWN = detailWith({ payment_state: null, still_owed: null, paid: null, total: 999_999_999, payment_method: null })
+export const DETAIL_PAID_NO_METHOD = detailWith({ payment_state: 'paid', still_owed: 0, paid: null, total: 11_000, payment_method: null })
+export const DETAIL_UNKNOWN = detailWith({ payment_state: null, still_owed: null, paid: null, total: 11_000, payment_method: null })
 /** Amounts in currency units with two decimals: .25 and .5 are exact in a double, so the three figures add up as written. */
 export const DETAIL_PART_PAID_ABCD = detailWith({
   payment_state: 'part_paid',
