@@ -34,6 +34,7 @@ import accountFixture from '../../api/fixtures/account.json'
 import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import type { Me } from '../../api/me'
+import type { Account } from '../../api/payments'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { readNewSaleState } from '../../components/feedback'
@@ -109,7 +110,7 @@ const SETTLED_CUSTOMER = {
   standing: 'settled',
 }
 
-const EMPTY_ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', rows: [] }
+const EMPTY_ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
 
 function dispatchFetch(
   responses: Record<string, () => Response>,
@@ -298,6 +299,8 @@ const OWING_ACCOUNT = {
   balance: 11000,
   owing_since: '2026-09-14',
   standing: 'owes',
+  age_days: 10,
+  still_owing: [],
   rows: [
     {
       kind: 'sale',
@@ -308,7 +311,7 @@ const OWING_ACCOUNT = {
       sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null },
     },
   ],
-}
+} satisfies Account
 
 test('a customer who owes shows "Te debe" since the oldest debt, Registrar cobro, and the account row', async () => {
   api.mockImplementation(
@@ -346,7 +349,7 @@ test('a customer in credit shows "Credit", never "Te debe", and no Registrar cob
   api.mockImplementation(
     dispatchFetch({
       'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
-      'GET /customers/2/account': () => jsonResponse(200, { ...EMPTY_ACCOUNT, balance: -2000, standing: 'credit' }),
+      'GET /customers/2/account': () => jsonResponse(200, { ...EMPTY_ACCOUNT, balance: -2000, standing: 'credit' } satisfies Account),
     }),
   )
   renderFicha('2')
@@ -404,6 +407,8 @@ test('Delete payment asks before deleting, then shows "Payment deleted" and refr
                 balance: 6000,
                 owing_since: '2026-09-14',
                 standing: 'owes',
+                age_days: 10,
+                still_owing: [],
                 rows: [
                   {
                     kind: 'payment',
@@ -414,7 +419,7 @@ test('Delete payment asks before deleting, then shows "Payment deleted" and refr
                     payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
                   },
                 ],
-              },
+              } satisfies Account,
         ),
       'DELETE /payments/5': () => {
         deleted = true
@@ -451,6 +456,8 @@ const CREDIT_ONLY_ACCOUNT = {
   balance: -44000,
   owing_since: null,
   standing: 'credit',
+  age_days: null,
+  still_owing: [],
   rows: [
     {
       kind: 'payment',
@@ -461,7 +468,7 @@ const CREDIT_ONLY_ACCOUNT = {
       payment: { id: 7, paid_on: '2026-10-06', amount: 44000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
     },
   ],
-}
+} satisfies Account
 
 test('a payment that takes the balance below zero offers Delete payment, and deleting it brings the balance back to nothing', async () => {
   let deleted = false
@@ -520,6 +527,8 @@ test('a payment covering a sale and more is one row with one Delete payment', as
           balance: -3000,
           owing_since: null,
           standing: 'credit',
+          age_days: null,
+          still_owing: [],
           rows: [
             {
               kind: 'sale',
@@ -538,7 +547,7 @@ test('a payment covering a sale and more is one row with one Delete payment', as
               payment: { id: 8, paid_on: '2026-10-05', amount: 8000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
     }),
   )
   renderFicha('1')
@@ -560,16 +569,19 @@ test('a sale paid on the spot offers no Delete payment', async () => {
           balance: 0,
           owing_since: null,
           standing: 'settled',
+          age_days: null,
+          still_owing: [],
           rows: [
             {
               kind: 'sale',
               date: '2026-10-01',
               running_balance: 0,
               standing: 'settled',
+              number: 1,
               sale: { id: 10, total: 5000, how_paid: 'paid', payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
     }),
   )
   renderFicha('1')
@@ -687,6 +699,8 @@ test('a payment deleted by a partner meanwhile shows the gone notice, never the 
           balance: 6000,
           owing_since: '2026-09-14',
           standing: 'owes',
+          age_days: 10,
+          still_owing: [],
           rows: [
             {
               kind: 'payment',
@@ -697,7 +711,7 @@ test('a payment deleted by a partner meanwhile shows the gone notice, never the 
               payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
       'DELETE /payments/5': () => jsonResponse(404, { code: 'payment.not_found' }),
     }),
   )
@@ -715,6 +729,8 @@ const ACCOUNT_WITH_ONE_PAYMENT = {
   balance: 6000,
   owing_since: '2026-09-14',
   standing: 'owes',
+  age_days: 10,
+  still_owing: [],
   rows: [
     {
       kind: 'payment',
@@ -725,7 +741,7 @@ const ACCOUNT_WITH_ONE_PAYMENT = {
       payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
     },
   ],
-}
+} satisfies Account
 
 test('Delete payment when the connection drops shows "Sin conexión", never the generic retry or the gone notice', async () => {
   const base = dispatchFetch({
@@ -1027,6 +1043,8 @@ test('the card and its form follow the icon and text rule: Delete payment is ico
           balance: 6000,
           owing_since: '2026-09-14',
           standing: 'owes',
+          age_days: 10,
+          still_owing: [],
           rows: [
             {
               kind: 'payment',
@@ -1037,7 +1055,7 @@ test('the card and its form follow the icon and text rule: Delete payment is ico
               payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
     }),
   )
   renderFicha('1')
