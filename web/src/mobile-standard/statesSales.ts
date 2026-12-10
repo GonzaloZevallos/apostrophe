@@ -63,6 +63,7 @@ interface StubSale {
     product_id: number
     product_name: string
     quantity: number
+    unit: 'gram'
     pricing_rule: 'list'
     customer_type_name: string | null
     price_per_gram: number
@@ -80,6 +81,7 @@ const ORDINARY_LINE: StubSale['lines'][number] = {
   product_id: 1,
   product_name: 'Golden Cookies',
   quantity: 1000,
+  unit: 'gram',
   pricing_rule: 'list',
   customer_type_name: null,
   price_per_gram: 10,
@@ -171,6 +173,7 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
   customer: { id: number; name: string; vip: boolean }
   lines: (StubSale['lines'][number] & { cost: { costed: number | null; pending_quantity: number } })[]
   total_quantity: number
+  total_quantity_by_unit: { unit: 'gram'; quantity: number }[]
   bill: null
 }
 
@@ -195,6 +198,7 @@ function detailWith(payment: DetailPayment, withLine = true): DetailStub {
     paid: payment.paid,
     payment_method: payment.payment_method,
     total_quantity: 1000,
+    total_quantity_by_unit: [{ unit: 'gram', quantity: 1000 }],
     bill: null,
   }
 }
