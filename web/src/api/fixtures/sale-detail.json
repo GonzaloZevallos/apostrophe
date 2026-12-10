@@ -13,6 +13,7 @@
       "product_id": 2,
       "product_name": "Flor A",
       "quantity": 3.5,
+      "unit": "gram",
       "pricing_rule": "list",
       "customer_type_name": null,
       "price_per_gram": 3000,
@@ -25,6 +26,7 @@
   "still_owed": 11000,
   "paid": null,
   "total_quantity": 3.5,
+  "total_quantity_by_unit": [{ "unit": "gram", "quantity": 3.5 }],
   "bill": {
     "business_name": "Flores del Sur",
     "number": 2,
@@ -32,7 +34,7 @@
     "shipping_charged": 500,
     "total": 11000,
     "lines": [
-      { "product": "Flor A", "quantity": 3.5, "amount": 10500, "rule": null, "unit_price": null }
+      { "product": "Flor A", "quantity": 3.5, "unit": "gram", "amount": 10500, "rule": null, "unit_price": null }
     ],
     "payment": { "state": "owed", "still_owed": 11000 },
     "balance": 11000

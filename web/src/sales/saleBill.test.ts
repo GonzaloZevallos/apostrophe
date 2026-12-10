@@ -24,7 +24,7 @@ const bulkBill: SaleBill = {
   date: '2026-09-18',
   shipping_charged: 0,
   total: 31500,
-  lines: [{ product: 'Luna', quantity: 3.5, amount: 31500, rule: 'bulk', unit_price: 9000 }],
+  lines: [{ product: 'Luna', quantity: 3.5, unit: 'gram', amount: 31500, rule: 'bulk', unit_price: 9000 }],
   payment: { state: 'paid', still_owed: null },
   balance: null,
 }
@@ -44,8 +44,8 @@ describe('what the text never holds', () => {
     total: 54000,
     lines: [
       bulkBill.lines[0] as SaleBillLine,
-      { product: 'Aurora', quantity: 2, amount: 18000, rule: null, unit_price: null },
-      { product: 'Mora', quantity: 1, amount: 0, rule: 'gift', unit_price: null },
+      { product: 'Aurora', quantity: 2, unit: 'gram', amount: 18000, rule: null, unit_price: null },
+      { product: 'Mora', quantity: 1, unit: 'gram', amount: 0, rule: 'gift', unit_price: null },
     ],
     payment: { state: 'owed', still_owed: 4000 },
     balance: -2500,

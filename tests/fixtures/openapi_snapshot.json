@@ -4531,6 +4531,23 @@
         "title": "ProgressOut",
         "type": "object"
       },
+      "QuantityOfUnitOut": {
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "unit",
+          "quantity"
+        ],
+        "title": "QuantityOfUnitOut",
+        "type": "object"
+      },
       "ReasonCostOut": {
         "description": "One withdrawal reason's cost line, in the list order `period_figures` answered\nit: Home's Week, Month and Today and every An\u00e1lisis row serialise it through here\nand nowhere else. `amount` is `null` when every gram is pending, never 0.",
         "properties": {
@@ -4797,6 +4814,9 @@
             ],
             "title": "Rule"
           },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
           "unit_price": {
             "anyOf": [
               {
@@ -4815,6 +4835,7 @@
         "required": [
           "product",
           "quantity",
+          "unit",
           "amount",
           "rule",
           "unit_price"
@@ -5062,6 +5083,13 @@
           "total_quantity": {
             "title": "Total Quantity",
             "type": "number"
+          },
+          "total_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityOfUnitOut"
+            },
+            "title": "Total Quantity By Unit",
+            "type": "array"
           }
         },
         "required": [
@@ -5076,6 +5104,7 @@
           "total",
           "lines",
           "total_quantity",
+          "total_quantity_by_unit",
           "still_owing",
           "payment_state",
           "still_owed",
@@ -5226,12 +5255,16 @@
           "quantity": {
             "title": "Quantity",
             "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
           "product_name",
           "quantity",
+          "unit",
           "pricing_rule",
           "customer_type_name",
           "price_per_gram",
@@ -5290,12 +5323,16 @@
           "quantity": {
             "title": "Quantity",
             "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
           "product_name",
           "quantity",
+          "unit",
           "pricing_rule",
           "customer_type_name",
           "price_per_gram",

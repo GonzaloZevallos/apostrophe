@@ -119,6 +119,7 @@ def test_record_sale_without_a_customer_paid_cash(client: TestClient) -> None:
             "product_id": variety_id,
             "product_name": "Lavanda",
             "quantity": 10.0,
+            "unit": "gram",
             "pricing_rule": "list",
             "customer_type_name": None,
             "price_per_gram": 10_000,

@@ -25,6 +25,7 @@ from app.sales.domain.sale_bill import (
 )
 from app.shared.payment_method import PaymentMethodId
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 SALE_ID = 7
 CUSTOMER = SaleViewCustomer(id=3, name="Juana", vip=True)
@@ -66,8 +67,13 @@ def _view(
         sale=sale,
         customer=CUSTOMER if customer else None,
         lines=tuple(
-            SaleViewLine(line, name)
-            for line, name in zip(lines, ("Lavanda", "Romero", "Menta"), strict=True)
+            SaleViewLine(line, name, unit)
+            for line, name, unit in zip(
+                lines,
+                ("Lavanda", "Romero", "Menta"),
+                (Unit.GRAM, Unit.KILOGRAM, Unit.UNIT),
+                strict=True,
+            )
         ),
         customer_type_name=None,
     )
@@ -85,9 +91,9 @@ def test_a_consistent_owed_sale_gives_the_whole_bill() -> None:
         shipping_charged=500,
         total=10_000,
         lines=(
-            SaleBillLine("Lavanda", Quantity.of("2.5"), 7_500, "bulk", 3_000),
-            SaleBillLine("Romero", Quantity.of(1), 0, "gift", None),
-            SaleBillLine("Menta", Quantity.of("0.5"), 2_000, None, None),
+            SaleBillLine("Lavanda", Quantity.of("2.5"), Unit.GRAM, 7_500, "bulk", 3_000),
+            SaleBillLine("Romero", Quantity.of(1), Unit.KILOGRAM, 0, "gift", None),
+            SaleBillLine("Menta", Quantity.of("0.5"), Unit.UNIT, 2_000, None, None),
         ),
         payment=BillPayment("owed", 10_000),
         balance=12_000,

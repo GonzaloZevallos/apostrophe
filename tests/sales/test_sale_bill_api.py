@@ -34,7 +34,7 @@ BILL_KEYS = {
     "payment",
     "balance",
 }
-LINE_KEYS = {"product", "quantity", "amount", "rule", "unit_price"}
+LINE_KEYS = {"product", "quantity", "unit", "amount", "rule", "unit_price"}
 PAYMENT_KEYS = {"state", "still_owed"}
 
 
@@ -223,15 +223,30 @@ def test_a_bulk_line_carries_its_rule_and_unit_price_and_a_gift_its_rule_and_no_
     assert bill["shipping_charged"] == 700
     assert bill["total"] == 12_500 + 480_000 + 700
     assert bill["lines"] == [
-        {"product": "Romero", "quantity": 1.25, "amount": 12_500, "rule": None, "unit_price": None},
+        {
+            "product": "Romero",
+            "quantity": 1.25,
+            "unit": "gram",
+            "amount": 12_500,
+            "rule": None,
+            "unit_price": None,
+        },
         {
             "product": "Lavanda",
             "quantity": 60.0,
+            "unit": "gram",
             "amount": 480_000,
             "rule": "bulk",
             "unit_price": 8_000,
         },
-        {"product": "Romero", "quantity": 2.0, "amount": 0, "rule": "gift", "unit_price": None},
+        {
+            "product": "Romero",
+            "quantity": 2.0,
+            "unit": "gram",
+            "amount": 0,
+            "rule": "gift",
+            "unit_price": None,
+        },
     ]
 
 
