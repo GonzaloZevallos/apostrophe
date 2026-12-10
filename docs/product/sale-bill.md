@@ -8,7 +8,7 @@
 
 **Cuando** mi negocio cuenta la plata en otra moneda o con centavos, **quiero** elegir yo mismo, desde Settings, el símbolo de la moneda y la cantidad de decimales, **para que** cada pantalla muestre y acepte la plata como la contamos mis clientes y yo, sin que ningún monto que ya registré cambie de valor. (Se define en `money.md`: acá lo sirve que el Sale bill escriba la plata con el símbolo y los decimales del negocio.)
 
-**Cuando** miro una venta ya registrada o le comparto su Sale bill a un cliente, **quiero** que cada cantidad de línea lleve la **Unit** de su producto, escrita igual que en el detalle ("1,25 kg", "2 L", "3 u"), **para que** ni yo ni mi cliente tengamos que adivinar qué se entregó. (GH-390, parte 10; se define en `quantity.md`.)
+**Cuando** miro una venta ya registrada o le comparto su Sale bill a un cliente, **quiero** que cada cantidad de línea lleve la **Unit** de su producto, escrita igual que en el detalle ("1,25 kg", "2 L", "3 u"), **para que** ni yo ni mi cliente tengamos que adivinar qué se entregó. (GH-390; se define en `quantity.md`. La parte 10 solo hace que la API lleve el `unit` de cada línea del `bill`; el texto lo cambia #1395.)
 
 El avance principal es que el cliente vea exactamente las cifras que ve la vendedora, para que nadie discuta el monto. La velocidad viene después. Recordarles a los deudores no es un trabajo propio: un Sale bill puede llevar un Balance debido, pero el producto no manda recordatorios, no programa nada y no escribe ningún texto que presione para pagar. Antes de esto la vendedora copiaba las cifras a mano en Telegram o WhatsApp, sobre todo para deudores y pedidos entregados. Los clientes también piden una confirmación de una venta pagada en el momento, así que toda venta tiene Sale bill. El Sale number le da a la venta compartida un nombre que los dos pueden citar, porque "la venta del 12/10 a Ana" falla cuando hay dos ventas ese día o la venta no tiene cliente.
 
@@ -23,7 +23,7 @@ Historia:
 - La parte 20 de GH-318 hizo que la plata siga el **Money format** del negocio.
 - Con la parte 24 de GH-318, los **Payment methods** son la lista propia de cada negocio (payment-methods.md), y el Sale bill deja de nombrar el medio.
 - GH-1201 (parte 2 de GH-1116) separó las dos acciones: Share es el botón redondo de la fila del título del detalle, y Copy es la única acción del bloque del Sale bill (`sale-detail.md`).
-- La parte 10 de GH-390 hizo que la cantidad de cada línea lleve la Unit de su producto (`quantity.md`).
+- La parte 10 de GH-390 hizo que cada línea del `bill` de la API lleve el `unit` de su producto (`quantity.md`); el texto del Sale bill todavía no la escribe, eso es de #1395.
 
 El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill (en el detalle de la venta)". Las acciones son las de esta definición y de `sale-detail.md`, que ganan sobre el "El botón" de `sales.md`. La cantidad de cada línea sigue `quantity.md`, que gana sobre cualquier "g" fijo de `sales.md`.
 
@@ -160,4 +160,4 @@ Recordatorios o textos que presionen para pagar, tomar pedidos o mandar mensajes
 7. **El mismo número**: el Sale number del Sale bill es igual al del título del detalle de la misma venta (criterio 25 de `sales.md`). El juego de referencia incluye Sale #1 y un número de cuatro cifras sin separador de miles en la línea `Sale #N · dd/mm`. En el test de aislamiento con dos negocios, el Sale bill de cada uno lleva su propia numeración desde 1 y nada que dependa del otro (criterio 26 de `sales.md`).
 8. **La plata del negocio**: el juego de referencia incluye el Money format por defecto, con 0 diferencias contra los textos de antes de la parte 20 salvo el espacio duro de la cantidad, y uno con "US$" y 2 decimales, con un monto con centavos y uno entero (`US$ 11.000,00`), en 0 diferencias contra textos escritos a mano.
 9. **Nunca sin salida**: después de un Share fallido, el Share de la fila del título desaparece y el Copy del bloque copia en un toque; si la copia falla, aparece el bloque seleccionable "Sale bill". Evidencia: `VentaDetalle.bill.test.tsx` y `useSaleBillShare.test.ts`.
-10. **Ninguna otra palabra**: fuera del texto de la cantidad de cada línea, el texto del Sale bill tiene 0 diferencias con el de antes de la parte 10 de GH-390.
+10. **Ninguna otra palabra**: el texto del Sale bill tiene 0 diferencias con el de antes de la parte 10 de GH-390, que no cambia ningún texto (la cantidad con su Unit es de #1395).
