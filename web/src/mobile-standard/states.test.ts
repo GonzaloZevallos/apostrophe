@@ -15,8 +15,8 @@ import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
 import { checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
-import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
-import type { Sale } from '../api/sales.ts'
+import { EXPENSE_RECORDED, LONG_TYPE_NAME, RULE_WORDS_SALE, SALE_IN_PROGRESS_LINE, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
+import type { Sale, SaleDetail } from '../api/sales.ts'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
 import type { PinnedCatalog } from '../api/pinnedCatalog.ts'
 import { moneyFormatter } from '../format/money.ts'
@@ -95,7 +95,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail rule-words state, as VentaDetalle, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
@@ -103,6 +103,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['sale/expense-returned', 'NuevaVenta'],
       ['sales/empty', 'Ventas'],
       ['sales/unknown-payment', 'Ventas'],
+      ['sale-detail/rule-words', 'VentaDetalle'],
       ['customer/search-cleared-to-all', 'Clientes'],
       ['customer/owed-summary', 'Clientes'],
       ['customer/owed-summary-zero-bucket', 'Clientes'],
@@ -284,6 +285,29 @@ describe('the walked states of an expense over a sale in progress', () => {
     for (const name of ['sale/expense-strip', 'sale/expense-returned']) {
       expect(state(name).visible, name).not.toMatch(/loading|saving|…/i)
     }
+  })
+})
+
+describe('the walked state sale-detail/rule-words', () => {
+  it('holds a sale the real SaleDetail type accepts, so the stub cannot drift from the API', () => {
+    const sale = RULE_WORDS_SALE satisfies SaleDetail
+    expect(sale.lines).toHaveLength(6)
+  })
+
+  it('carries one line per rule, with a 60-character name and the long type name on the type line', () => {
+    expect(RULE_WORDS_SALE.lines.map((line) => line.pricing_rule)).toEqual(['bulk', 'gift', 'special', 'vip', 'type', 'list'])
+    for (const line of RULE_WORDS_SALE.lines) expect(line.product_name).toHaveLength(60)
+    const typed = RULE_WORDS_SALE.lines.find((line) => line.pricing_rule === 'type')
+    expect(typed?.customer_type_name).toBe(LONG_TYPE_NAME)
+    expect(LONG_TYPE_NAME.length).toBeGreaterThan(40)
+    expect(LONG_TYPE_NAME).not.toMatch(/\s/)
+  })
+
+  it('stores a gift total of 0 and a special total that is not quantity times price', () => {
+    const gift = RULE_WORDS_SALE.lines.find((line) => line.pricing_rule === 'gift')
+    const special = RULE_WORDS_SALE.lines.find((line) => line.pricing_rule === 'special')
+    expect(gift?.line_total).toBe(0)
+    expect(special?.line_total).not.toBe((special?.quantity ?? 0) * (special?.price_per_gram ?? 0))
   })
 })
 

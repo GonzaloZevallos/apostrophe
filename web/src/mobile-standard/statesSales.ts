@@ -157,6 +157,66 @@ export const UNKNOWN_PAYMENT_SALES = [
   UNKNOWN_PAYMENT_ROW,
 ] satisfies readonly StubSale[]
 
+/** The name of the Customer type the long-type line carries: one word of over 40 characters with no spaces, so the line proves it breaks at the edge. */
+export const LONG_TYPE_NAME = 'Distribuidoresmayoristasregionalesdelnortegrande'
+
+/** One detail line as `SaleDetailLine` (`api/sales.ts`) spells it, with every Pricing rule. The real type check is `RULE_WORDS_SALE satisfies SaleDetail` in `states.test.ts`. */
+interface StubDetailLine {
+  product_id: number
+  product_name: string
+  quantity: number
+  pricing_rule: 'list' | 'bulk' | 'vip' | 'type' | 'gift' | 'special'
+  customer_type_name: string | null
+  price_per_gram: number
+  line_total: number
+  cost: { costed: number | null; pending_quantity: number }
+}
+
+/** A 60-character Product name, made distinct per line so a name finds one line. */
+function sixtyCharacters(tag: string): string {
+  return `${tag} ${'Hierbas del valle '.repeat(4)}`.slice(0, 60).trimEnd().padEnd(60, 'x')
+}
+
+function ruleLine(tag: string, rule: StubDetailLine['pricing_rule'], line_total: number, typeName: string | null = null): StubDetailLine {
+  return {
+    product_id: 1,
+    product_name: sixtyCharacters(tag),
+    quantity: 5,
+    pricing_rule: rule,
+    customer_type_name: typeName,
+    price_per_gram: 123456789,
+    line_total,
+    cost: { costed: null, pending_quantity: 0 },
+  }
+}
+
+/** `GET /sales/<id>` for `sale-detail/rule-words`: one sale of six lines, one per Pricing rule word and a list line, each with a 60-character name and nine-digit figures (the gift's stored total is 0, the special's is typed, not quantity times price). */
+export const RULE_WORDS_SALE = {
+  id: 9101,
+  number: 1,
+  date: '2026-09-16',
+  customer: { id: 9101, name: 'Ana Ruiz', vip: false },
+  shipping_charged: 0,
+  note: null,
+  payment: 'owing',
+  total: 999999999,
+  lines: [
+    ruleLine('Bulk', 'bulk', 987654321),
+    ruleLine('Gift', 'gift', 0),
+    ruleLine('Special', 'special', 876543210),
+    ruleLine('Vip', 'vip', 765432109),
+    ruleLine('Type', 'type', 654321098, LONG_TYPE_NAME),
+    ruleLine('List', 'list', 543210987),
+  ],
+  still_owing: true,
+  payment_state: 'unpaid',
+  still_owed: 999999999,
+  paid: null,
+  payment_method: null,
+  total_quantity: 30,
+  bill: null,
+}
+
 export const SALES_STATES: readonly WalkState[] = [
   {
     screen: 'NuevaVentaConLinea',
@@ -443,5 +503,14 @@ export const SALES_STATES: readonly WalkState[] = [
     visible: UNKNOWN_PAYMENT_ROW.customer.name,
     reads: [{ path: /^\/sales$/, status: 200, body: UNKNOWN_PAYMENT_SALES }],
     offendersAs: 'Ventas',
+  },
+  {
+    // The Sale detail with one line per Pricing rule word and a list line, each with a 60-character name and nine-digit figures, so the two rows read in full.
+    screen: 'sale-detail/rule-words',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: LONG_TYPE_NAME,
+    reads: [{ path: /^\/sales\/\d+$/, status: 200, body: RULE_WORDS_SALE }],
+    offendersAs: 'VentaDetalle',
   },
 ]

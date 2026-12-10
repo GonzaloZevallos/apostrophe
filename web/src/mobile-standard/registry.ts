@@ -73,6 +73,7 @@ export const STATE_NAMES: readonly string[] = [
   'VentasFechas',
   'sales/empty',
   'sales/unknown-payment',
+  'sale-detail/rule-words',
   // Getting in and the shared Estados (`states-getting-in`).
   'EntrarFreno',
   'EntrarOlvido',
