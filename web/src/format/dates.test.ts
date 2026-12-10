@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   chipDate,
   formatDate,
+  formatDateLine,
   formatDateLong,
   formatDateShort,
   formatMonthLong,
@@ -271,5 +272,63 @@ describe('relativeDay', () => {
 
   test('rejects a string that is not an API date', () => {
     expect(() => relativeDay('23/11/2026', TODAY)).toThrow('not an API date: 23/11/2026')
+  })
+})
+
+describe('formatDateLine', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  test.each([
+    ['2026-11-23', 'Monday 23 November'],
+    ['2026-11-24', 'Tuesday 24 November'],
+    ['2026-11-25', 'Wednesday 25 November'],
+    ['2026-11-26', 'Thursday 26 November'],
+    ['2026-11-27', 'Friday 27 November'],
+    ['2026-11-28', 'Saturday 28 November'],
+    ['2026-11-29', 'Sunday 29 November'],
+  ])('names the weekday of %s', (iso, line) => {
+    expect(formatDateLine(iso)).toBe(line)
+  })
+
+  test.each([
+    ['2026-01-01', 'Thursday 1 January'],
+    ['2026-02-01', 'Sunday 1 February'],
+    ['2026-03-01', 'Sunday 1 March'],
+    ['2026-04-01', 'Wednesday 1 April'],
+    ['2026-05-01', 'Friday 1 May'],
+    ['2026-06-01', 'Monday 1 June'],
+    ['2026-07-01', 'Wednesday 1 July'],
+    ['2026-08-01', 'Saturday 1 August'],
+    ['2026-09-01', 'Tuesday 1 September'],
+    ['2026-10-01', 'Thursday 1 October'],
+    ['2026-11-01', 'Sunday 1 November'],
+    ['2026-12-01', 'Tuesday 1 December'],
+  ])('names the month of %s', (iso, line) => {
+    expect(formatDateLine(iso)).toBe(line)
+  })
+
+  test('writes a single-digit day with no leading zero and a double-digit day as it is', () => {
+    expect(formatDateLine('2026-10-09')).toBe('Friday 9 October')
+    expect(formatDateLine('2026-10-29')).toBe('Thursday 29 October')
+  })
+
+  test.each([
+    ['2026-12-31', 'Thursday 31 December'],
+    ['2027-01-01', 'Friday 1 January'],
+    ['2028-02-29', 'Tuesday 29 February'],
+  ])('crosses the year and the leap day: %s', (iso, line) => {
+    expect(formatDateLine(iso)).toBe(line)
+  })
+
+  test.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('does not move with the device zone (%s)', (zone) => {
+    vi.stubEnv('TZ', zone)
+    expect(formatDateLine('2026-10-29')).toBe('Thursday 29 October')
+    expect(formatDateLine('2026-11-23')).toBe('Monday 23 November')
+  })
+
+  test.each(['2026-13-01', '2026-00-10', '2026-02-30', '2026-10-00', '29/10/2026', '', '2026-10-9'])('throws for %j', (iso) => {
+    expect(() => formatDateLine(iso)).toThrow()
   })
 })

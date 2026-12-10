@@ -300,6 +300,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
     4. El único h1 de la pantalla, "Home", oculto a la vista.
   - **Grilla**: debajo del encabezado, una grilla de 2 columnas con un modificador que deja que una tarjeta ancha ocupe las dos. En esta parte está vacía, sin marcador ni texto de vacío. Las tarjetas no llevan código de disposición, así que el motor de widgets (#327) las puede reemplazar.
   - Su CSS usa solo tokens. Los módulos nuevos están en `web/scripts/docs/front-exclude.json` hasta que la parte que los conecte a una pantalla los saque (D-62e6dc23).
+  - **Todavía no está en el árbol nuevo** (lo traen partes posteriores de GH-497): el aviso del Pinned catalog desactualizado; los avisos de sin conexión y de error genérico; la forma de carga y el regreso de un pago guardado; las pestañas Today · Week · Month con `PeriodPanel`; el bloque "Owed to you" con Collect; y "What you have left" con sus filas de Stock. El Onboarding no pone nada en Home.
 - **De arriba abajo, encima de las cifras**:
   1. "Your Telegram catalog is out of date", mientras el Pinned catalog está Out of date (pinned-catalog.md). Abre la pantalla del Catalog (catalog.md);
   2. las cifras de la pestaña, como se listan arriba.
