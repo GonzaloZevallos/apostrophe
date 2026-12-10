@@ -68,6 +68,7 @@
   "^src/components/QuantityStepper\\.tsx$",
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$",
+  "^src/i18n/receiptWords\\.ts$",
   "^src/sales/receiptLayout\\.ts$",
   "^src/sales/receiptPalette\\.ts$"
 ]
