@@ -35,7 +35,10 @@ const TO_THE_STRIP = [
   { click: SALES_TEXT.expense },
 ] as const
 
-/** Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only. */
+/**
+ * Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only.
+ * Not declared `satisfies Variety` here for the reason `GRAM_UNIT` gives (`statesRecords.ts`): `states.test.ts` pins it.
+ */
 export const TWELVE_PRODUCTS = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: `Variedad ${index + 1}`,
