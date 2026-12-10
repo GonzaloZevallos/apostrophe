@@ -50,7 +50,7 @@ type Answers = Record<string, () => Response>
 function fakeApi(hidden: readonly number[] = [], overrides: Answers = {}): Answers {
   const live = new Set<number>()
   const archivedIds = () => [5, 4].filter((id) => !live.has(id))
-  const rowOf = (id: number) => ({ id, name: NAMES[id], archived: !live.has(id), current_price: null })
+  const rowOf = (id: number) => ({ ...aProduct(), id, name: NAMES[id], archived: !live.has(id), current_price: null })
   const answers: Answers = {
     'GET /api/products': () => json(200, [4, 5].filter((id) => live.has(id)).map(rowOf)),
     'GET /api/products?archived=true': () => json(200, archivedIds().map(rowOf)),

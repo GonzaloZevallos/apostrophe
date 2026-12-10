@@ -384,10 +384,10 @@ describe('removing the selected variety on a computer', () => {
 
   // Ids do not follow name order, and Spanish order (Ácido, bubba, Critical, Zkittlez) differs
   // from code-unit order, so a sort or id-order bug shows.
-  const ACIDO = { id: 3, name: 'Ácido', current_price: null }
-  const BUBBA = { id: 1, name: 'bubba', current_price: null }
-  const CRITICAL = { id: 4, name: 'Critical', current_price: null }
-  const ZKITTLEZ = { id: 2, name: 'Zkittlez', current_price: null }
+  const ACIDO = aProduct({ id: 3, name: 'Ácido', current_price: null })
+  const BUBBA = aProduct({ id: 1, name: 'bubba', current_price: null })
+  const CRITICAL = aProduct({ id: 4, name: 'Critical', current_price: null })
+  const ZKITTLEZ = aProduct({ id: 2, name: 'Zkittlez', current_price: null })
   const BY_NAME = [ACIDO, BUBBA, CRITICAL, ZKITTLEZ]
 
   const WORDS = {
