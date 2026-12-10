@@ -11,8 +11,8 @@ On the sale detail, each line of `SaleDetailCard` reads in full on the phone, in
 - Row 2 is "{quantity} × {price}" in muted text, followed by the pricing-rule word. "{quantity} × {price}" is never split.
 - Row 2 shows the price per unit stored on the Sale line, exactly as saved, with no unit word, no "per gram" and no currency symbol other than the Business's Money format.
 - No line total is recalculated. A gift line shows its stored $0 total and Gift. A Special price line shows its typed total and Special.
-- The pricing-rule word is one reusable mark class in `app.css`, upper case through CSS, in the accent colour, with no background and no pill shape. It has a `colorCensus.ts` entry naming the word.
-- A list-price line shows no word. Bulk, Gift, Special and VIP show their own words, stored in sentence case in the Copy module. VIP appears only on lines stored with the VIP rule.
+- The pricing-rule word is one reusable mark class in `app.css`, upper case through CSS, in the accent colour, with no background and no pill shape. It uses no state colour, so it has no `colorCensus.ts` entry (PM, round 1).
+- A list-price line shows no word. Bulk, Gift, Special and VIP show their own words, kept as the Copy module already stores them (`bulk`, `gift`, `special`, `VIP`); CSS sets them upper case. VIP appears only on lines stored with the VIP rule.
 - A Customer-type line shows the type name stored on the line, in upper case. It wraps under row 2, aligned left, and a long word with no spaces breaks at the edge. Nothing reads the Customer's current type.
 - The payment chip and New sale's `ReglaInsignia` are unchanged.
 - WalkStates in the same diff: lines with a 60-character name and nine-digit totals, one each for bulk, gift, special, VIP and a long Customer-type name, plus a list-price line.
