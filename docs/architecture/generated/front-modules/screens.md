@@ -61,6 +61,7 @@ subgraph src["src"]
       src_screens_expenses_shortText_ts["shortText.ts"]
     end
     subgraph src_screens_inicio["inicio"]
+      src_screens_inicio_HomeLayoutView_tsx["HomeLayoutView.tsx"]
       src_screens_inicio_HomeLayout_tsx["HomeLayout.tsx"]
       src_screens_inicio_InicioFondo_tsx["InicioFondo.tsx"]
       src_screens_inicio_InicioPanel_tsx["InicioPanel.tsx"]
@@ -331,6 +332,7 @@ src_screens_expenses_MonthPhone_tsx-->src_screens_expenses_MonthBody_tsx
 src_screens_expenses_MonthPhone_tsx-->src_screens_expenses_expensesSummary_ts
 src_screens_expenses_MonthPhone_tsx-->src_screens_expenses_shortText_ts
 src_screens_expenses_shortText_ts-->src_screens_expenses_expensesSummary_ts
+src_screens_inicio_HomeLayout_tsx-->src_screens_inicio_HomeLayoutView_tsx
 src_screens_inicio_InicioFondo_tsx-->src_screens_inicio_InicioPanel_tsx
 src_screens_inicio_InicioPanel_tsx-->src_screens_inicio_PeriodFigures_tsx
 src_screens_inicio_PeriodFigures_tsx-->src_screens_analisisCost_ts
