@@ -300,6 +300,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
     4. El único h1 de la pantalla, "Home", oculto a la vista.
   - **Grilla**: debajo del encabezado, una grilla de 2 columnas con un modificador que deja que una tarjeta ancha ocupe las dos. En esta parte está vacía, sin marcador ni texto de vacío. Las tarjetas no llevan código de disposición, así que el motor de widgets (#327) las puede reemplazar.
   - Su CSS usa solo tokens. Los módulos nuevos están en `web/scripts/docs/front-exclude.json` hasta que la parte que los conecte a una pantalla los saque (D-62e6dc23).
+  - **Diferencias con el dibujo, pendientes para la parte 10 de GH-497**: la línea de fecha repite el estilo de la línea de fecha actual (`--tamano-fila`, el peso `--fecha-peso` 600, el tracking `--fecha-tracking` −0,02em y el color de la tinta), no el del dibujo (unos 13 px, color apagado, peso 400); y los espacios del encabezado y de la grilla salen de los tokens de espaciado que ya existen (`--espacio-lg`, `--margen-pantalla`, `--espacio-xl` y `--espacio-md`), no de los 10 y 16 px del dibujo. El dueño decide antes de que se dé vuelta la bandera; mientras sale en `false`, nadie lo ve.
   - **Todavía no está en el árbol nuevo** (lo traen partes posteriores de GH-497): el aviso del Pinned catalog desactualizado; los avisos de sin conexión y de error genérico; la forma de carga y el regreso de un pago guardado; las pestañas Today · Week · Month con `PeriodPanel`; el bloque "Owed to you" con Collect; y "What you have left" con sus filas de Stock. El Onboarding no pone nada en Home.
 - **De arriba abajo, encima de las cifras**:
   1. "Your Telegram catalog is out of date", mientras el Pinned catalog está Out of date (pinned-catalog.md). Abre la pantalla del Catalog (catalog.md);
@@ -420,7 +421,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 - Una nota de versión o un anuncio del cambio de nombre de la opción "Today" a "Home" (#733).
 - Una función detrás del lugar vacío del encabezado ("Editar" en el dibujo), el día de la semana en la línea de fecha del encabezado actual (el árbol detrás de `NEW_TODAY_PHONE` ya lo tiene, parte 3 de GH-880), y un temporizador o una regla nueva para la medianoche (parte 2 de GH-723).
 - Letras, un marcador o "?" en el avatar mientras carga el nombre del Business; una ruta de API nueva para las iniciales (parte 3 de GH-495).
-- En la parte 3 de GH-880: las tarjetas del Today nuevo; un marcador o texto de vacío en la grilla; cómo se llega a Week y Month desde el árbol nuevo; cómo se ve Analysis bajo él; una función para "Editar" (#327); conectar los módulos nuevos a una pantalla, dar vuelta la bandera y borrar `formatTodayLong` (parte 10 de GH-497); y la corrida e2e `mobile` del árbol nuevo.
+- En la parte 3 de GH-880: las tarjetas del Today nuevo; un marcador o texto de vacío en la grilla; cómo se llega a Week y Month desde el árbol nuevo; cómo se ve Analysis bajo él; una función para "Editar" (#327); conectar los módulos nuevos a una pantalla, dar vuelta la bandera y borrar `formatTodayLong` (parte 10 de GH-497); la corrida e2e `mobile` del árbol nuevo; y decidir el estilo de la línea de fecha y los espacios del árbol nuevo contra el dibujo.
 
 ## Planificado en GH-318
 
