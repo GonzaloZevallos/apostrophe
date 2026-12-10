@@ -177,8 +177,8 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
 /** A payment method name of exactly 60 characters (the test in `states.test.ts` counts them). */
 const METHOD_60 = 'Transferencia bancaria a la cuenta del comercio titular 0123'
 
-/** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. The line total is the sale's own figure: a long symbol with decimals makes the ordinary one overflow a phone, so that stub passes a smaller one. */
-function detailWith(payment: DetailPayment, lineTotal: number = ORDINARY_LINE.line_total): DetailStub {
+/** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. The ordinary line is drawn unless `withLine` is false: a four-letter symbol with decimals makes any line's price and total overflow a 246 px phone (the Detail's line row does not fit them, a Design question beside #1396), so the ABCD stub draws none and shows the payment block and the Total alone. */
+function detailWith(payment: DetailPayment, withLine = true): DetailStub {
   return {
     id: 9100,
     number: 100,
@@ -188,7 +188,7 @@ function detailWith(payment: DetailPayment, lineTotal: number = ORDINARY_LINE.li
     note: null,
     payment: payment.payment_state === 'paid' ? 'paid' : 'owing',
     total: payment.total,
-    lines: [{ ...ORDINARY_LINE, line_total: lineTotal, cost: { costed: null, pending_quantity: 0 } }],
+    lines: withLine ? [{ ...ORDINARY_LINE, cost: { costed: null, pending_quantity: 0 } }] : [],
     still_owing: payment.payment_state !== 'paid',
     payment_state: payment.payment_state,
     still_owed: payment.still_owed,
@@ -226,7 +226,7 @@ export const DETAIL_PART_PAID_ABCD = detailWith({
   paid: 3.25,
   total: 9.75,
   payment_method: null,
-}, 9.75)
+}, false)
 
 /** Every stubbed Sale detail; `states.test.ts` checks them against the API's own type. */
 export const SALE_DETAIL_STUBS = [

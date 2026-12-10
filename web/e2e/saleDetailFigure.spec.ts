@@ -1,8 +1,11 @@
 /**
- * The Sale detail's figures in a real phone browser (GH-1305): the widest owed figure and the
+ * The Sale detail's figures in a real phone browser (GH-1305): the owed figure and the
  * covered figure fit their block on one line at 320, 375 and 430 px and at 246 px (320 px at
  * 130 %), light and dark. The shared `figure-split` and `tabular-figures` checks only match `$`, so
- * this spec is what proves an `ABCD 999.999.999,99` figure fits. The states are the walk's own
+ * this spec is what proves a figure under the `ABCD` symbol with decimals fits (`ABCD 6,50` owed,
+ * `ABCD 3,25` covered). It does not reach `ABCD 999.999.999,99`: the Detail's own Total is a fixed
+ * 54 px that does not fit nine digits at 320 px (#1396), so the walk's stubs stay at seven digits
+ * and the nine-digit width is only derived (`figureChOf`), never measured. The states are the walk's own
  * (`statesSales.ts`), their reads installed only through `stubReads`; the mobile project's own
  * server, pinned clock and signed-in business serve them.
  */
