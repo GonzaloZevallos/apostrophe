@@ -1,7 +1,8 @@
 /**
- * `SaleDetailCard` at its props seam, under the Business's Money format: the rows and their one
- * shape, the badge per rule, Shipping and the Note, the price without a unit, and the figures and
- * the truncating name under a 60-character name and nine-digit amounts.
+ * `SaleDetailCard` at its props seam, under the Business's Money format, read through the visible
+ * text: each line's two rows (full name with the total, then "quantity × price" and the pricing-rule
+ * word), the word per rule, Shipping and the Note, and the figures under a 60-character name and
+ * nine-digit amounts. Layout is proved by the mobile walk, not here.
  */
 
 import { render, screen, within } from '@testing-library/react'
@@ -42,45 +43,82 @@ describe('the rows', () => {
     expect(within(section).getAllByRole('listitem')).toHaveLength(2)
   })
 
-  test('a row reads quantity, name, price and total in that order, the price with no unit', () => {
+  test('a line reads the name, the total, then quantity × price with no unit', () => {
     renderCard()
     const row = screen.getByRole('listitem')
-    const parts = Array.from(row.children).map((child) => child.textContent)
-    expect(parts).toEqual(['5 ×', 'Blue Dream', `· ${money.money(2000)}`, money.money(10000)])
+    expect(row.textContent).toBe(`Blue Dream${money.money(10000)}5 × ${money.money(2000)}`)
     expect(row.textContent).not.toMatch(/per gram|\/ ?g\b|por gramo/i)
   })
 
-  test('the quantity, price and total are figures; the total is the small figure', () => {
+  test('a line with a rule reads the word after quantity × price', () => {
+    renderCard({ lines: [lineWith({ pricing_rule: 'bulk' })] })
+    expect(screen.getByRole('listitem').textContent).toBe(
+      `Blue Dream${money.money(10000)}5 × ${money.money(2000)}bulk`,
+    )
+  })
+
+  test('the name is whole and the figures are their own elements', () => {
     renderCard()
-    expect(screen.getByText('5 ×')).toHaveClass('cifra-n')
-    expect(screen.getByText(`· ${money.money(2000)}`)).toHaveClass('cifra-n')
-    expect(screen.getByText(money.money(10000), { selector: 'li span' })).toHaveClass('cifra-s')
+    expect(screen.getByText('Blue Dream')).toBeInTheDocument()
+    expect(screen.getByText(`5 × ${money.money(2000)}`)).toBeInTheDocument()
+    expect(screen.getByText(money.money(10000), { selector: 'li span' })).toBeInTheDocument()
   })
 })
 
-describe('the badge', () => {
+describe('the pricing-rule word', () => {
   test.each([
-    ['list', null, null],
     ['bulk', null, 'bulk'],
     ['gift', null, 'gift'],
     ['special', null, 'special'],
     ['type', 'Mayoristas', 'Mayoristas'],
     ['vip', null, 'VIP'],
-  ] as const)('a %s line shows %s', (rule, typeName, word) => {
+  ] as const)('a %s line shows its word', (rule, typeName, word) => {
     renderCard({ lines: [lineWith({ pricing_rule: rule, customer_type_name: typeName })] })
-    const row = screen.getByRole('listitem')
-    expect(row.children).toHaveLength(word === null ? 4 : 5)
-    if (word !== null) {
-      expect(within(row).getByText(word)).toBeInTheDocument()
-    }
-    expect(within(row).queryByText('list')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('listitem')).getByText(word)).toBeInTheDocument()
   })
 
-  test('every row has the same shape, the badge sits before the total', () => {
+  test('a list line shows no word', () => {
+    renderCard()
+    const row = screen.getByRole('listitem')
+    expect(within(row).queryByText('list')).not.toBeInTheDocument()
+    expect(row.textContent).toBe(`Blue Dream${money.money(10000)}5 × ${money.money(2000)}`)
+  })
+
+  test('a gift line shows its stored zero total and gift', () => {
     renderCard({ lines: [lineWith({ pricing_rule: 'gift', line_total: 0 })] })
     const row = screen.getByRole('listitem')
-    const parts = Array.from(row.children).map((child) => child.textContent)
-    expect(parts).toEqual(['5 ×', 'Blue Dream', `· ${money.money(2000)}`, 'gift', money.money(0)])
+    expect(within(row).getByText(money.money(0))).toBeInTheDocument()
+    expect(within(row).getByText('gift')).toBeInTheDocument()
+  })
+
+  test('a special line shows its typed total, not quantity times price, and special', () => {
+    renderCard({ lines: [lineWith({ pricing_rule: 'special', line_total: 7777 })] })
+    const row = screen.getByRole('listitem')
+    expect(within(row).getByText(money.money(7777))).toBeInTheDocument()
+    expect(within(row).queryByText(money.money(10000))).not.toBeInTheDocument()
+    expect(within(row).getByText('special')).toBeInTheDocument()
+  })
+
+  test('VIP shows only on the line stored with the vip rule', () => {
+    renderCard({
+      lines: [
+        lineWith({ product_name: 'Plain' }),
+        lineWith({ product_name: 'Cheaper', pricing_rule: 'vip' }),
+        lineWith({ product_name: 'Typed', pricing_rule: 'type', customer_type_name: 'Mayoristas' }),
+      ],
+    })
+    const [plain, vip, typed] = screen.getAllByRole('listitem')
+    expect(within(plain!).queryByText('VIP')).not.toBeInTheDocument()
+    expect(within(vip!).getByText('VIP')).toBeInTheDocument()
+    expect(within(typed!).queryByText('VIP')).not.toBeInTheDocument()
+  })
+
+  test('a type line shows the name stored on the line, whatever the Customer is now', () => {
+    renderCard({
+      lines: [lineWith({ pricing_rule: 'type', customer_type_name: 'Mayoristas' })],
+    })
+    expect(screen.getByRole('listitem').textContent).toContain('Mayoristas')
+    expect(screen.queryByText('Minoristas')).not.toBeInTheDocument()
   })
 })
 
@@ -117,22 +155,21 @@ describe('shipping, total and note', () => {
 })
 
 describe('a long name and big figures', () => {
-  test('the name carries the truncating class and each figure is one node', () => {
+  test('the whole name and each figure read in full', () => {
     const name = 'N'.repeat(60)
     renderCard({
       lines: [lineWith({ product_name: name, price_per_gram: 123456789, line_total: 987654321 })],
       shipping_charged: 111222333,
       total: 444555666,
     })
-    expect(screen.getByText(name)).toHaveClass('sale-detail-card__name')
+    expect(screen.getByText(name)).toBeInTheDocument()
     for (const text of [
-      `· ${money.money(123456789)}`,
+      `5 × ${money.money(123456789)}`,
       money.money(987654321),
       money.money(111222333),
       money.money(444555666),
     ]) {
-      expect(screen.getByText(text)).toHaveClass('sale-detail-card__figure')
+      expect(screen.getByText(text)).toBeInTheDocument()
     }
-    expect(screen.getByText(name)).not.toHaveClass('sale-detail-card__figure')
   })
 })

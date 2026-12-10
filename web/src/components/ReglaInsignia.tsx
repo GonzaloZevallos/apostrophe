@@ -9,20 +9,20 @@
 
 import { useTranslation } from 'react-i18next'
 import type { PricingRule } from '../sales/pricing'
+import { pricingRuleWord } from '../sales/pricingRuleWord'
 import Insignia from './Insignia'
 import { SALES_TEXT } from '../copy/sales'
 
 type Tone = 'neutro' | 'acento'
 
-/** The word is plain copy of the sales area or a `common:` key resolved in render. */
-const RULE_BADGE: Record<PricingRule, { word: string | { common: 'common:vip' }; tone: Tone }> = {
-  list: { word: SALES_TEXT.ruleList, tone: 'neutro' },
-  bulk: { word: SALES_TEXT.ruleBulk, tone: 'acento' },
-  vip: { word: { common: 'common:vip' }, tone: 'acento' },
-  // The word of a type line is the line's own copy of the type's name, not copy of ours.
-  type: { word: '', tone: 'acento' },
-  gift: { word: SALES_TEXT.ruleGift, tone: 'acento' },
-  special: { word: SALES_TEXT.ruleSpecial, tone: 'acento' },
+/** The pill's tone per rule; the word comes from `pricingRuleWord`, the list pill's own word excepted. */
+const RULE_TONE: Record<PricingRule, Tone> = {
+  list: 'neutro',
+  bulk: 'acento',
+  vip: 'acento',
+  type: 'acento',
+  gift: 'acento',
+  special: 'acento',
 }
 
 interface ReglaInsigniaProps {
@@ -33,14 +33,12 @@ interface ReglaInsigniaProps {
 
 export default function ReglaInsignia({ rule, typeName = null }: ReglaInsigniaProps) {
   const { t } = useTranslation()
-  const badge = RULE_BADGE[rule]
-  if (rule === 'type') {
-    // The full name is the DOM text, so it is also the accessible name; CSS ends it in an ellipsis.
-    return typeName === null ? null : (
-      <Insignia tono={badge.tone} truncable>
-        {typeName}
-      </Insignia>
-    )
-  }
-  return <Insignia tono={badge.tone}>{typeof badge.word === 'string' ? badge.word : t(badge.word.common)}</Insignia>
+  const word = rule === 'list' ? SALES_TEXT.ruleList : pricingRuleWord(rule, typeName, t)
+  if (word === null) return null
+  // A type line's full name is the DOM text, so it is also the accessible name; CSS ends it in an ellipsis.
+  return (
+    <Insignia tono={RULE_TONE[rule]} truncable={rule === 'type'}>
+      {word}
+    </Insignia>
+  )
 }

@@ -1772,6 +1772,16 @@ a.ajustes-tema__opcion {
   border-radius: var(--radio-pildora);
 }
 
+/* The pricing-rule word on a sale detail line (`ReglaMarca`): plain accent text, upper case by CSS
+   (the Copy keeps its own case), no background, border or pill. It wraps, a long word breaks. */
+.marca-regla {
+  color: var(--acento);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
 .aviso-toast {
   background: var(--boton);
   color: var(--boton-texto);

@@ -1,15 +1,16 @@
 /**
- * `SaleDetailCard`: what the Sale held. One row per line in a single shape (quantity, Product
- * name, price, the rule's badge when it is not list, line total), then Shipping charged when there
- * is any, the Total and the Note. It fetches nothing and recomputes nothing: every figure is the
- * recorded one, in the Business's Money format, in its own nowrap element; only the name truncates.
- * Not on any screen yet.
+ * `SaleDetailCard`: what the Sale held, mounted by `VentaDetalle`. Each line has two rows and nothing
+ * is shortened: the full Product name (it wraps) with the line total, then "quantity × price" in
+ * muted text followed by the Pricing rule's word (`ReglaMarca`; a list line has none, a Customer-type
+ * line shows the name stored on the line and may wrap). Then Shipping charged when there is any, the
+ * Total and the Note. It fetches nothing and recomputes nothing: every figure is the recorded one, in
+ * the Business's Money format.
  */
 
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SaleLine } from '../../api/sales'
-import ReglaInsignia from '../../components/ReglaInsignia'
+import ReglaMarca from '../../components/ReglaMarca'
 import { formatQuantity } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import './SaleDetailCard.css'
@@ -40,15 +41,16 @@ export default function SaleDetailCard({ lines, shipping_charged, total, note }:
         {lines.map((line, index) => (
           // Two lines can share a product (a gift line beside a paid one): the position is unique.
           <li key={index} className="sale-detail-card__line">
-            <span className="sale-detail-card__figure cifra-n">{formatQuantity(Math.round(Number(line.quantity) * 100))} ×</span>
             <span className="sale-detail-card__name">{line.product_name}</span>
-            <span className="sale-detail-card__figure cifra-n">· {money.money(line.price_per_gram)}</span>
-            {line.pricing_rule !== 'list' && (
-              <ReglaInsignia rule={line.pricing_rule} typeName={line.customer_type_name} />
-            )}
             <span className="sale-detail-card__figure sale-detail-card__line-total cifra-s">
               {money.money(line.line_total)}
             </span>
+            <div className="sale-detail-card__rule-row">
+              <span className="sale-detail-card__figure sale-detail-card__price cifra-n">
+                {`${formatQuantity(Math.round(Number(line.quantity) * 100))} × ${money.money(line.price_per_gram)}`}
+              </span>
+              <ReglaMarca rule={line.pricing_rule} typeName={line.customer_type_name} />
+            </div>
           </li>
         ))}
       </ul>

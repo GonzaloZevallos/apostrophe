@@ -1,4 +1,4 @@
-/* The Sale detail's lines, shipping, total and note. Only the Product name truncates. Tokens only. */
+/* The Sale detail's lines, shipping, total and note. Nothing is shortened: the name and the rule word wrap, a figure never splits. Tokens only. */
 
 .sale-detail-card {
   display: flex;
@@ -17,9 +17,10 @@
 }
 
 .sale-detail-card__line {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-sm);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--espacio-xs) var(--espacio-sm);
   min-width: 0;
   padding: var(--espacio-md) 0;
   border-bottom: 1px solid var(--linea);
@@ -30,20 +31,28 @@
 }
 
 .sale-detail-card__name {
-  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .sale-detail-card__figure {
-  flex: none;
   white-space: nowrap;
 }
 
 .sale-detail-card__line-total {
-  margin-left: auto;
+  justify-self: end;
+}
+
+/* Row 2 spans both columns, aligned left: the price figure stays whole, the rule word wraps under it. */
+.sale-detail-card__rule-row {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  color: var(--tinta2);
+}
+
+.sale-detail-card__rule-row .marca-regla {
+  margin-inline-start: var(--espacio-xs);
 }
 
 .sale-detail-card__summary {
