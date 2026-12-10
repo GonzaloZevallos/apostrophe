@@ -6477,6 +6477,10 @@ a.ajustes-tema__opcion {
 .sale-payment-line__sentence {
   color: var(--tinta2);
   font-size: 14px;
+}
+
+/* The Payment method's name is seller data of any length: the only text that may break anywhere. */
+.sale-payment-line__method {
   overflow-wrap: anywhere;
 }
 

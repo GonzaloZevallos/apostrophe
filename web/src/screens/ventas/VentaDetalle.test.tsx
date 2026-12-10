@@ -134,7 +134,9 @@ test('a paid sale with a method shows "Paid · <method>" on the detail', async (
   )
   renderDetalle()
 
-  expect(await screen.findByText('Paid · Transferencia')).toBeInTheDocument()
+  expect(
+    await screen.findByText((_, element) => element?.textContent === 'Paid · Transferencia' && element.children.length === 1),
+  ).toBeInTheDocument()
 })
 
 test('shows the skeleton while the sale is pending, then the sale in its place', async () => {

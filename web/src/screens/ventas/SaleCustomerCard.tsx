@@ -43,6 +43,17 @@ function Sentence({ text, covered }: { text: string; covered: string | null }) {
   )
 }
 
+/** The Paid sentence ends with the Payment method's name, seller data of any length: it is its own element, the only one allowed to break anywhere. */
+function PaidSentence({ text, method }: { text: string; method: string | null }) {
+  if (method === null || !text.endsWith(method)) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, text.length - method.length)}
+      <span className="sale-payment-line__method">{method}</span>
+    </>
+  )
+}
+
 export default function SaleCustomerCard({
   customerName,
   date,
@@ -96,7 +107,9 @@ export default function SaleCustomerCard({
           <span className="sale-payment-line__icon" aria-hidden="true">
             <Icono nombre="hecho" />
           </span>
-          <span className="sale-payment-line__sentence">{text}</span>
+          <span className="sale-payment-line__sentence">
+            <PaidSentence text={text} method={view.method} />
+          </span>
         </div>
       )}
       {view.variant === 'unknown' && (

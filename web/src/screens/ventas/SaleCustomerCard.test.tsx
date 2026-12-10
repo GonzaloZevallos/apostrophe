@@ -4,7 +4,7 @@
  * values, the no-customer name and the Assign button.
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { formatWeekdayDay } from '../../format/dates'
@@ -90,7 +90,9 @@ describe('part-paid', () => {
 describe('paid', () => {
   test('reads the name first, then the paid sentence with its method, with no figure and no bar', () => {
     const { container } = renderCard({ payment: { ...PAID, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } } })
-    const sentence = screen.getByText('Paid · Cash')
+    // The method is its own element inside the sentence, so the sentence is read whole.
+    const sentence = screen.getByText((_, element) => element?.textContent === 'Paid · Cash' && element.children.length === 1)
+    expect(within(sentence).getByText('Cash')).toBeInTheDocument()
     expect(before(screen.getByText('Ana Pérez'), sentence)).toBe(true)
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
     expect(barOf(container)).toBeUndefined()

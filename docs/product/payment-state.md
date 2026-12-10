@@ -56,7 +56,6 @@ Devuelve la oración del bloque con las claves de `web/src/copy/sales.ts`, regis
 |---|---|
 | `detail.payment.unpaid` | owed · nothing covered yet |
 | `detail.payment.partPaid` | still owed · {paid} covered |
-| `detail.payment.partPaidMethod` | still owed · {paid} covered with {method} |
 | `detail.payment.paidMethod` | Paid · {method} |
 | `detail.payment.paid` | Paid |
 | `detail.payment.unknown` | Payment can't be shown |
