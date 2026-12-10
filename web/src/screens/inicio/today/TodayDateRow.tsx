@@ -1,7 +1,7 @@
 /**
  * The first slot of the new phone Today's header (GH-497, behind `NEW_TODAY_PHONE`): the Business
  * day as a date line, the empty inert slot where the drawing keeps "Editar" until the widget
- * engine (#327) fills it, and the avatar. The day comes in as a prop from `HomeLayoutView`: this
+ * engine (issue 327) fills it, and the avatar. The day comes in as a prop from `HomeLayoutView`: this
  * module reads no session, no route and no clock. The Home | Analysis switch is not here: the
  * layout draws it after this slot so it keeps its place when the tree changes.
  */
