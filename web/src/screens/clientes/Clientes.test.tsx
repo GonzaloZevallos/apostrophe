@@ -49,6 +49,7 @@ const SAVED_TOAST_TEXT = baselineText('common.ts:COMMON_TEXT.customerSaved')
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
 import { isDebtorsRead } from '../../test/debtorsRead'
+import type { Account } from '../../api/payments'
 
 const DEBTORS_FIXTURE = debtorsOf()
 
@@ -578,7 +579,7 @@ function fetchApp(input: RequestInfo | URL): Promise<Response> {
   if (url === `/customers/${customerFixture.id}`) return Promise.resolve(jsonResponse(200, customerFixture))
   if (url === `/customers/${customerFixture.id}/account`) {
     return Promise.resolve(
-      jsonResponse(200, { balance: 15000, owing_since: '2026-09-14', standing: 'owes', rows: [] }),
+      jsonResponse(200, { balance: 15000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, still_owing: [], rows: [] } satisfies Account),
     )
   }
   if (url.startsWith('/customers')) return Promise.resolve(jsonResponse(200, [customerFixture]))
@@ -699,11 +700,11 @@ function fetchTwoCustomers(input: RequestInfo | URL): Promise<Response> {
   if (isDebtorsRead(url)) return Promise.resolve(jsonResponse(200, EMPTY_DEBTORS))
   if (url === `/customers/${LU_CUSTOMER.id}`) return Promise.resolve(jsonResponse(200, LU_CUSTOMER))
   if (url === `/customers/${LU_CUSTOMER.id}/account`) {
-    return Promise.resolve(jsonResponse(200, { balance: 0, owing_since: null, standing: 'even', rows: [] }))
+    return Promise.resolve(jsonResponse(200, { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account))
   }
   if (url === `/customers/${customerFixture.id}`) return Promise.resolve(jsonResponse(200, customerFixture))
   if (url === `/customers/${customerFixture.id}/account`) {
-    return Promise.resolve(jsonResponse(200, { balance: 15000, owing_since: '2026-09-14', standing: 'owes', rows: [] }))
+    return Promise.resolve(jsonResponse(200, { balance: 15000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, still_owing: [], rows: [] } satisfies Account))
   }
   if (url.startsWith('/customers')) return Promise.resolve(jsonResponse(200, [customerFixture, LU_CUSTOMER]))
   return Promise.resolve(jsonResponse(404, {}))
