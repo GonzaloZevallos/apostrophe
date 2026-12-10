@@ -193,6 +193,7 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "bill.lines[].rule": "string",
         "bill.lines[].unit_price": "integer",
         "bill.payment.still_owed": "integer",
+        "bill.payment.paid": "integer",
         "bill.balance": "integer",
     },
     "sale-detail-gift": {
@@ -210,6 +211,7 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "bill.lines[].rule": "string",
         "bill.lines[].unit_price": "integer",
         "bill.payment.still_owed": "integer",
+        "bill.payment.paid": "integer",
         "bill.balance": "integer",
     },
     "withdrawal": {

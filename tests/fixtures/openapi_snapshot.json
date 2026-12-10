@@ -597,6 +597,20 @@
       "BillPaymentOut": {
         "additionalProperties": false,
         "properties": {
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "state": {
             "enum": [
               "paid",
@@ -623,7 +637,8 @@
         },
         "required": [
           "state",
-          "still_owed"
+          "still_owed",
+          "paid"
         ],
         "title": "BillPaymentOut",
         "type": "object"

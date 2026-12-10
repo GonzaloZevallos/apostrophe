@@ -12,7 +12,6 @@ from app.sales.domain.sale_bill import (
     PaymentState,
     SaleBillInconsistent,
     SalePayment,
-    bill_payment,
     bill_payment_of,
     payment_state,
     sale_payment,
@@ -177,19 +176,21 @@ def test_paid_is_none_when_paid_and_when_unpaid() -> None:
 
 
 def test_the_bill_payment_of_each_state() -> None:
-    assert bill_payment_of(SalePayment(PaymentState.PAID, 0, 10_000)) == BillPayment("paid", None)
+    assert bill_payment_of(SalePayment(PaymentState.PAID, 0, 10_000)) == BillPayment(
+        "paid", None, None
+    )
     assert bill_payment_of(SalePayment(PaymentState.UNPAID, 10_000, 10_000)) == BillPayment(
-        "owed", 10_000
+        "owed", 10_000, None
     )
     assert bill_payment_of(SalePayment(PaymentState.PART_PAID, 4_000, 10_000)) == BillPayment(
-        "owed", 4_000
+        "owed", 4_000, 6_000
     )
 
 
 def test_bill_payment_keeps_none_for_a_zero_total_and_refuses_an_out_of_range_amount() -> None:
-    assert bill_payment(0, 0, True, 5_000) == BillPayment("none", None)
+    assert bill_payment_of(sale_payment(0, 0, True, 5_000)) == BillPayment("none", None, None)
     with pytest.raises(SaleBillInconsistent):
-        bill_payment(10_000, 0, True, 10_001)
+        bill_payment_of(sale_payment(10_000, 0, True, 10_001))
 
 
 def test_a_deposit_later_paid_off_is_paid() -> None:
@@ -267,18 +268,18 @@ def test_the_deposit_and_amount_contradictions_raise_their_fixed_message(
     with pytest.raises(SaleBillInconsistent):
         sale_payment(TOTAL, amount, has_customer, owed)
     with pytest.raises(SaleBillInconsistent):
-        bill_payment(TOTAL, amount, has_customer, owed)
+        bill_payment_of(sale_payment(TOTAL, amount, has_customer, owed))
 
 
 def test_a_zero_total_with_an_amount_raises_in_both_entry_points() -> None:
     with pytest.raises(SaleBillInconsistent):
         payment_state(0, 1, True, None)
     with pytest.raises(SaleBillInconsistent):
-        bill_payment(0, 1, True, None)
+        bill_payment_of(sale_payment(0, 1, True, None))
 
 
 def test_bill_payment_of_a_zero_total_with_no_amount_is_none() -> None:
-    assert bill_payment(0, 0, False, None) == BillPayment("none", None)
+    assert bill_payment_of(sale_payment(0, 0, False, None)) == BillPayment("none", None, None)
 
 
 @pytest.mark.parametrize(
