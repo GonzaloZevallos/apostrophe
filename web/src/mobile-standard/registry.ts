@@ -75,7 +75,7 @@ export const STATE_NAMES: readonly string[] = [
   'sales/unknown-payment',
   'sale/payment-unpaid',
   'sale/payment-paid-method',
-  'sale/payment-part-paid-nine-digits',
+  'sale/payment-part-paid-long-method',
   'sale/payment-paid-no-method',
   'sale/payment-unknown',
   'sale/payment-part-paid-abcd',

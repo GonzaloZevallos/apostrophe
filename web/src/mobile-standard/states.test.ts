@@ -116,7 +116,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['sales/unknown-payment', 'Ventas'],
       ['sale/payment-unpaid', 'VentaDetalle'],
       ['sale/payment-paid-method', 'VentaDetalle'],
-      ['sale/payment-part-paid-nine-digits', 'VentaDetalle'],
+      ['sale/payment-part-paid-long-method', 'VentaDetalle'],
       ['sale/payment-paid-no-method', 'VentaDetalle'],
       ['sale/payment-unknown', 'VentaDetalle'],
       ['sale/payment-part-paid-abcd', 'VentaDetalle'],

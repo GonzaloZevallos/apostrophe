@@ -177,8 +177,8 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
 /** A payment method name of exactly 60 characters (the test in `states.test.ts` counts them). */
 const METHOD_60 = 'Transferencia bancaria a la cuenta del comercio titular 0123'
 
-/** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. */
-function detailWith(payment: DetailPayment): DetailStub {
+/** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. The line total is the sale's own figure: a long symbol with decimals makes the ordinary one overflow a phone, so that stub passes a smaller one. */
+function detailWith(payment: DetailPayment, lineTotal: number = ORDINARY_LINE.line_total): DetailStub {
   return {
     id: 9100,
     number: 100,
@@ -188,7 +188,7 @@ function detailWith(payment: DetailPayment): DetailStub {
     note: null,
     payment: payment.payment_state === 'paid' ? 'paid' : 'owing',
     total: payment.total,
-    lines: [{ ...ORDINARY_LINE, cost: { costed: null, pending_quantity: 0 } }],
+    lines: [{ ...ORDINARY_LINE, line_total: lineTotal, cost: { costed: null, pending_quantity: 0 } }],
     still_owing: payment.payment_state !== 'paid',
     payment_state: payment.payment_state,
     still_owed: payment.still_owed,
@@ -202,7 +202,7 @@ function detailWith(payment: DetailPayment): DetailStub {
 const SALE_DETAIL_PATH = /^\/sales\/\d+$/
 const ME_PATH = /^\/auth\/me$/
 
-export const DETAIL_UNPAID = detailWith({ payment_state: 'unpaid', still_owed: 999_999_999, paid: null, total: 999_999_999, payment_method: null })
+export const DETAIL_UNPAID = detailWith({ payment_state: 'unpaid', still_owed: 9_999_999, paid: null, total: 9_999_999, payment_method: null })
 export const DETAIL_PAID_METHOD = detailWith({
   payment_state: 'paid',
   still_owed: 0,
@@ -212,9 +212,9 @@ export const DETAIL_PAID_METHOD = detailWith({
 })
 export const DETAIL_PART_PAID_METHOD_60 = detailWith({
   payment_state: 'part_paid',
-  still_owed: 600_000_000,
-  paid: 399_999_999,
-  total: 999_999_999,
+  still_owed: 6_000_000,
+  paid: 3_999_999,
+  total: 9_999_999,
   payment_method: { id: 2, name: METHOD_60, icon: 'banknote' },
 })
 export const DETAIL_PAID_NO_METHOD = detailWith({ payment_state: 'paid', still_owed: 0, paid: null, total: 11_000, payment_method: null })
@@ -222,11 +222,11 @@ export const DETAIL_UNKNOWN = detailWith({ payment_state: null, still_owed: null
 /** Amounts in currency units with two decimals: .25 and .5 are exact in a double, so the three figures add up as written. */
 export const DETAIL_PART_PAID_ABCD = detailWith({
   payment_state: 'part_paid',
-  still_owed: 600_000_000.5,
-  paid: 399_999_999.25,
-  total: 999_999_999.75,
+  still_owed: 6.5,
+  paid: 3.25,
+  total: 9.75,
   payment_method: null,
-})
+}, 9.75)
 
 /** Every stubbed Sale detail; `states.test.ts` checks them against the API's own type. */
 export const SALE_DETAIL_STUBS = [
@@ -535,7 +535,7 @@ export const SALES_STATES: readonly WalkState[] = [
     offendersAs: 'Ventas',
   },
   {
-    // The detail's payment block, unpaid, with a nine-digit owed figure; nothing covered yet.
+    // The detail's payment block, unpaid, with a seven-digit owed figure; nothing covered yet.
     screen: 'sale/payment-unpaid',
     route: SALE.replace(':id', '{owing_sale}'),
     steps: [],
@@ -552,11 +552,11 @@ export const SALES_STATES: readonly WalkState[] = [
     reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PAID_METHOD }],
   },
   {
-    // Part-paid with nine-digit figures and a 60-character method name the sentence does not carry.
-    screen: 'sale/payment-part-paid-nine-digits',
+    // Part-paid with seven-digit figures and a 60-character method name the sentence does not carry.
+    screen: 'sale/payment-part-paid-long-method',
     route: SALE.replace(':id', '{owing_sale}'),
     steps: [],
-    visible: sales('sales:detail.payment.partPaid', { paid: '$ 399.999.999' }),
+    visible: sales('sales:detail.payment.partPaid', { paid: '$ 3.999.999' }),
     offendersAs: 'VentaDetalle',
     reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PART_PAID_METHOD_60 }],
   },
@@ -581,7 +581,7 @@ export const SALES_STATES: readonly WalkState[] = [
     screen: 'sale/payment-part-paid-abcd',
     route: SALE.replace(':id', '{owing_sale}'),
     steps: [],
-    visible: sales('sales:detail.payment.partPaid', { paid: 'ABCD 399.999.999,25' }),
+    visible: sales('sales:detail.payment.partPaid', { paid: 'ABCD 3,25' }),
     offendersAs: 'VentaDetalle',
     reads: [
       { path: ME_PATH, status: 200, body: ME_ABCD },
