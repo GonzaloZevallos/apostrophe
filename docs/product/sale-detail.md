@@ -41,7 +41,7 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - La cantidad sale de centésimos enteros con `formatQuantity`, sin palabra de unidad.
    - El precio es el precio por unidad guardado en la Sale line, tal como se guardó, en el Money format del Business, sin unidad ni "per gram". No hay dato de Unit hasta GH-318 (ADR-0056), así que se aplica la regla del dueño de ocultar lo que no tiene dato. No es una diferencia con el dibujo, que tampoco muestra unidad.
    - Nada se vuelve a calcular. Un Gift muestra su total guardado de $0 y la palabra Gift. Un Special price muestra el total tipeado y la palabra Special, aunque el precio del renglón 2 multiplicado por la cantidad no dé ese total: la palabra explica por qué.
-   - **La palabra de la Pricing rule** es una marca reutilizable, una sola clase en `app.css` con su entrada en `colorCensus.ts` que nombra la palabra. Va en mayúsculas, en el color de acento, sin fondo y sin forma de pastilla.
+   - **La palabra de la Pricing rule** es una marca reutilizable, una sola clase en `app.css`. Va en mayúsculas, en el color de acento común (`--acento`), sin fondo y sin forma de pastilla. No usa ningún color de estado, así que no tiene entrada en `colorCensus.ts`, que solo lista reglas con colores de estado: el significado lo lleva la palabra misma, nunca el color.
      - Una línea con List price no muestra ninguna palabra.
      - Bulk, Gift, Special y VIP muestran su propia palabra. El Copy module la guarda con mayúscula solo inicial y el CSS la pasa a mayúsculas.
      - VIP aparece solo en las líneas guardadas con esa regla.
