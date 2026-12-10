@@ -1,0 +1,46 @@
+/* The new phone Today (GH-497, behind the flag in `HomeLayout`): tokens only. The header restates
+ * the old one's declarations under English names, value for value, so the old date row's fit at
+ * the narrowest phone carries over. */
+
+.today-header {
+  display: flex;
+  flex-direction: column;
+  padding: var(--espacio-lg) var(--margen-pantalla) 0;
+  /* The tree is only mounted on the phone, so no media query. */
+  gap: var(--espacio-xl);
+}
+
+/* The date takes the free width and never wraps, the Editar slot is a zero-width inert box and
+ * the avatar closes the row. The row has no gap of its own: the date keeps one `--espacio-md`. */
+.today-header__row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.today-header__date {
+  flex: 1;
+  margin-inline-end: var(--espacio-md);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--tamano-fila);
+  font-weight: var(--fecha-peso);
+  letter-spacing: var(--fecha-tracking);
+}
+
+.today-header__slot {
+  flex: 0 0 0;
+}
+
+/* Two equal columns; a wide card spans both. */
+.today-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-md);
+}
+
+.today-grid__item--wide {
+  grid-column: 1 / -1;
+}
