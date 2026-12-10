@@ -1,13 +1,15 @@
 ## Jobs
 
 - Cuando miro la lista de Sales, quiero ver en cada tarjeta si la Sale está pagada, pagada en parte o sin pagar y cuánto se debe todavía, para saber a quién cobrarle sin abrir cada una.
-- Cuando tengo abierta en el teléfono una Sale que registré, quiero leer de un vistazo si está pagada, pagada en parte o sin pagar, cuánto se debe todavía, cuánto ya está cubierto y, cuando lo hay, el Payment method con que se pagó, para decirle al Customer el monto correcto sin hacer ninguna cuenta. (GH-1279; la pantalla la conecta una parte posterior)
+- Cuando tengo abierta en el teléfono una Sale que registré, quiero leer de un vistazo si está pagada, pagada en parte o sin pagar, cuánto se debe todavía, cuánto ya está cubierto y, si está pagada, el Payment method con que se pagó, para decirle al Customer el monto correcto sin hacer ninguna cuenta. (GH-1279; el detalle lo muestra desde la parte 2, sale-detail.md)
 
 ## Qué es
 
 El Payment state dice cómo está pagada una Sale: pagada (`paid`), pagada en parte (`part_paid`) o sin pagar (`unpaid`), junto con lo que todavía se debe de ella (`still_owed`) y, solo si está pagada en parte, lo que el Settlement ya cubrió de ella (`paid`, el total menos `still_owed`). `paid` nunca es lo que el Customer entregó por esa Sale. Lo calcula una sola regla de dominio, `payment_state`, a partir del Settlement, y nunca se guarda. Una Sale cuyos hechos de pago no se pueden conciliar no tiene Payment state, y entonces `paid` es null, nunca $0.
 
 El front nunca vuelve a calcular el Payment state ni resta: muestra las cifras de la API tal como llegan. `web/src/screens/ventas/salePayment.ts` es la única fuente de una oración sobre el Payment state.
+
+Se muestra de dos formas, sin volver a calcularse nunca: el chip de la tarjeta de la lista de Sales y el bloque de pago del detalle de una Sale.
 
 ## El chip de la lista de Sales
 
@@ -18,11 +20,11 @@ Cada tarjeta de la lista de Sales muestra un chip de pago desde #1020, armado co
 - Part-paid · {amount} owed
 - Payment can't be shown, cuando falta el Payment state o cuando una pagada en parte no tiene un monto adeudado mayor que 0.
 
-`paymentView` es estricto solo con `part_paid`: `paid` y `unpaid` pasan sin mirar `total` ni `still_owed`. El chip no muestra `paid`.
+`paymentView` es estricto solo con `part_paid`: `paid` y `unpaid` pasan sin mirar `total` ni `still_owed`. El chip no muestra `paid`. Desde GH-1279 parte 2 el chip está solo en la lista: el detalle de la Sale muestra el bloque de pago y el chip nunca vuelve ahí.
 
-## El bloque de pago del detalle de la Sale (GH-1279, todavía sin pantalla)
+## El bloque de pago del detalle de la Sale (GH-1279)
 
-La parte 1 de GH-1279 agrega en `salePayment.ts`, junto a las funciones del chip y sin tocarlas, tres funciones que todavía ninguna pantalla importa. Están listadas en `web/scripts/docs/front-exclude.json` (D-62e6dc23) hasta que la parte que conecta el detalle las use.
+La parte 1 de GH-1279 agregó en `salePayment.ts`, junto a las funciones del chip y sin tocarlas, tres funciones. Desde la parte 2 las usa `SaleCustomerCard` en `/sales/:id` (sale-detail.md, "El bloque de pago"), y ya no están en `web/scripts/docs/front-exclude.json`.
 
 ### `paymentBlockView(payment, money)`
 
@@ -63,14 +65,16 @@ Devuelve la oración del bloque con las claves de `web/src/copy/sales.ts`, regis
 
 - La oración nunca lleva la cifra adeudada; esa cifra la lleva la vista para el número grande del bloque.
 - El medio es el `payment_method` de la Sale tal como lo da la API, recortado; el front nunca deduce qué Payment cubrió qué.
-- `paid` y `part_paid` usan la clave con medio cuando hay uno, y la clave sin medio cuando está en blanco, sin separador colgando.
+- Solo `paid` nombra el medio: usa la clave con medio cuando hay uno, y la clave sin medio cuando está en blanco, sin separador colgando.
+- `part_paid` siempre usa `detail.payment.partPaid` y nunca nombra el medio, porque `paid` es lo que cubrió el Settlement (primero la deuda más antigua) y puede no haber llegado por ese medio. La clave `detail.payment.partPaidMethod` ya no existe (decisión del dueño en GH-1279 parte 2).
 - `unpaid` y `unknown` nunca muestran un medio.
-- `detail.customer.none` solo queda registrada: la usa la parte que conecta el detalle para una Sale without a customer.
+- `detail.payment.unknown` dice lo mismo que el chip de la lista; los dos cambian juntos en el barrido de contracciones.
+- `detail.customer.none` es el nombre de una Sale without a customer en el detalle.
 - Las funciones nuevas nunca llaman a `paymentView` ni a `paymentText` y no usan ninguna clave `sales:card.payment.*`.
 
 ### `paymentBarStyle(view)`
 
-Devuelve `{ '--paid': n, '--total': n }` con el `paid` y el `total` crudos de la vista, sin inventar ninguno: no hay `paid = total` para una pagada ni `paid = 0` para una sin pagar. Un valor null o no finito pasa a 0, así que la barra se dibuja vacía y nunca recibe `NaN`. No calcula ninguna proporción, porcentaje ni resta. `--paid` y `--total` se declaran una sola vez con un aumento `declare module 'react'` de `CSSProperties`, como en `OwedSummary.tsx`, sin cast. La barra es `aria-hidden` y sin texto. Como la API da `paid` solo para la pagada en parte, la barra solo tiene un relleno con sentido en esa variante; si se muestra en las demás lo decide la parte que conecta la pantalla, contra el dibujo.
+Devuelve `{ '--paid': n, '--total': n }` con el `paid` y el `total` crudos de la vista, sin inventar ninguno: no hay `paid = total` para una pagada ni `paid = 0` para una sin pagar. Un valor null o no finito pasa a 0, así que la barra se dibuja vacía y nunca recibe `NaN`. No calcula ninguna proporción, porcentaje ni resta. `--paid` y `--total` se declaran una sola vez con un aumento `declare module 'react'` de `CSSProperties`, como en `OwedSummary.tsx`, sin cast. La barra es `aria-hidden` y sin texto. Como la API da `paid` solo para la pagada en parte, el detalle dibuja la barra solo en esa variante.
 
 ### Reglas para las partes que dibujan el bloque
 
@@ -84,4 +88,4 @@ Devuelve `{ '--paid': n, '--total': n }` con el `paid` y el `total` crudos de la
 - Fidelidad al Settlement: en los tests, cada variante del bloque muestra exactamente `still_owed` y `paid` de la API, y `paid + still_owed === total` se cumple en las fixtures de pagada en parte con Money scale 0 y 2. Meta: 100 %.
 - Nada inventado: ninguna Sale que no se puede conciliar muestra $0, una cifra inventada ni una oración de pagada en parte con deuda cero; todos los bordes de `unknown` tienen su test. Meta: 0 casos.
 - Chip intacto: las funciones, los textos, el CSS, las entradas de colorCensus, los tests y los locators e2e del chip no cambian. Meta: 0 diferencias.
-- Lectura de un vistazo en el teléfono: se juzga cuando la parte que conecta el detalle muestra el bloque; el vendedor dice el monto correcto de una Sale sin abrir la cuenta del Customer.
+- Lectura de un vistazo en el teléfono: en el detalle de una Sale sin pagar o pagada en parte, la cifra de lo que falta es lo primero de la tarjeta del Customer, y la vendedora dice el monto correcto sin abrir la cuenta del Customer (sale-detail.md, Métricas).

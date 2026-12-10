@@ -37,18 +37,18 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - Es el único Share de la pantalla.
    - El detalle no tiene un control de volver propio (ADR-0049): su camino de vuelta es la flecha del marco.
 2. **El aviso "Sale saved" con Undo**: igual que antes, justo debajo de la fila del título.
-3. **`SaleCustomerCard`**. Recibe una sola prop `payment`, `Pick<Sale,'payment_state'|'still_owed'|'paid'|'total'|'payment_method'>`, que le pasa `VentaDetalle.tsx`. Ya no muestra el chip de pago (`SalePaymentChip`), que sigue solo en la tarjeta de la lista de Sales y nunca vuelve al detalle. La tarjeta tiene:
-   - el avatar con las iniciales del Customer, o el ícono de persona sin Customer, los dos decorativos;
+3. **`SaleCustomerCard`**. Recibe una sola prop `payment`, `Pick<Sale,'payment_state'|'still_owed'|'paid'|'total'|'payment_method'>`, que le pasa `VentaDetalle.tsx`. Ya no muestra el chip de pago (`SalePaymentChip`), que sigue solo en la tarjeta de la lista de Sales y nunca vuelve al detalle. La tarjeta es una columna (`SaleCustomerCard.css`) y tiene:
+   - la fila del Customer (`.sale-customer-card__who`), con el avatar con las iniciales del Customer, o el ícono de persona sin Customer, los dos decorativos;
    - el nombre como texto plano, nunca un link, o "No customer" (`sales:detail.customer.none`);
    - la fecha en el idioma que se muestra (`formatWeekdayDay`), con el día de la semana y el día, sin hora, sin canal y sin año;
    - el bloque de pago, descrito en "El bloque de pago";
-   - "Assign customer", solo cuando la Sale no tiene Customer, debajo del texto de pago. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir, mientras corre una asignación o mientras se espera el Customer asignado. Es un cambio aceptado por el dueño: un estado que el dibujo no muestra. No lleva texto de motivo, y nunca hay Collect.
+   - "Assign customer", solo cuando la Sale no tiene Customer, debajo del texto de pago. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir, mientras corre una asignación o mientras se espera el Customer asignado. Es un cambio aceptado por el dueño: un estado que el dibujo no muestra. No lleva texto de motivo, responde al toque sin demora (`touch-action: manipulation`, solo dentro de la tarjeta) y nunca hay Collect.
 4. **`SaleDetailCard`**, una región con nombre "Detail":
    - una fila (`listitem`) por Sale line, como "N × Product · precio", con la insignia de la Pricing rule cuando no es list y el total de la línea a la derecha;
    - la cantidad sale de centésimos enteros con `formatQuantity`, sin palabra de unidad;
    - el precio va en el Money format del Business, sin unidad ni "per gram". Hasta GH-318 no hay dato de Unit (ADR-0056), así que se aplica la regla del dueño de ocultar lo que no tiene dato. No es una diferencia con el dibujo, que tampoco muestra unidad;
    - "Shipping charged", solo cuando es mayor que 0;
-   - "Total" en `cifra-xl`. Hasta 340 px de ancho toma el tamaño de `cifra-l`, y por debajo de 300 px el de `cifra-m`, para que a 320 px con el texto al 130 % no ensanche la página;
+   - "Total" en `cifra-xl`. Hasta 340 px de ancho toma el tamaño de `cifra-l`, y por debajo de 300 px el de `cifra-m`, para que a 320 px con el texto al 130 % no ensanche la página. Un Total de nueve dígitos todavía no entra a 320 px: es #1396, una pregunta de diseño para el dueño;
    - la Note como párrafo sin etiqueta, solo cuando no está en blanco.
 5. **Los avisos y los errores**: "Customer assigned", "Bill copied", sin conexión y el error de asignar, como antes.
 6. **El bloque del Sale bill** (`SaleBillButton`, presentacional, con las props `share` y `hasBill`): un grupo con el nombre "Sharing the bill" (`sales:bill.actionsName`), nunca "Sale bill". Su única acción es Copy, con ícono y texto, y nunca ofrece Share. Detalle en `sale-bill.md`.
@@ -63,31 +63,35 @@ Ya no existen en el detalle:
 
 ## El bloque de pago
 
-El bloque muestra el mismo Payment state y las mismas cifras que el chip de la tarjeta en la lista de Sales, de otra forma, y nunca los vuelve a calcular. Todo sale de `paymentBlockView`, `paymentBlockText` y `paymentBarStyle` en `salePayment.ts`, la única fuente de las oraciones de Payment state del bloque. Esas funciones nunca llaman a `paymentView` ni a `paymentText` y no usan las claves `sales:card.payment.*`.
+El bloque muestra el mismo Payment state y las mismas cifras que el chip de la tarjeta en la lista de Sales, de otra forma, y nunca los vuelve a calcular. Todo sale de `paymentBlockView`, `paymentBlockText` y `paymentBarStyle` en `salePayment.ts`, la única fuente de las oraciones de Payment state del bloque (payment-state.md). Esas funciones nunca llaman a `paymentView` ni a `paymentText` y no usan las claves `sales:card.payment.*`.
 
 La cifra cubierta es el `paid` de la API, tal como llega: lo que el Settlement ya cubrió de esta Sale, primero la deuda más antigua. Nunca es lo que el Customer entregó por esta Sale. El front nunca la calcula ni resta `still_owed` del total.
 
 El orden de lectura de cada variante sale del orden del DOM, nunca de `order` de CSS:
 
-- **Sin pagar**: primero el bloque `.sale-payment-block`, con la cifra de lo que falta en su propio elemento sin cortes de línea (`--deuda`) y después la oración (`--tinta2`). Después, la fila del avatar con el nombre y la fecha.
-- **Pagada en parte**: el mismo bloque, con la cifra cubierta de la oración en su propio elemento sin cortes de línea. La oración nunca nombra el medio de pago, porque `paid` es lo que cubrió el Settlement y puede no haber llegado por ese medio. Después, la barra y, al final, la fila del avatar. La barra es una pista fina, `aria-hidden` y sin texto. Su relleno, en `--acento`, es `min(100%, calc(var(--paid) / var(--total) * 100%))`. `--paid` y `--total` se declaran y se fijan solo en `paymentBarStyle`, así que el front no calcula ninguna proporción.
-- **Pagada**: primero la fila del avatar. Después, un check decorativo `aria-hidden` y la oración de pagada, con su Payment method cuando lo hay (en su propio elemento, el único con `overflow-wrap: anywhere`), en `--tinta2`, sin fondo ni pastilla. El check no es el Attention icon, porque una Sale pagada no pide ninguna acción ni informa ninguna falla.
-- **Desconocido**: primero la fila del avatar. Después, el Attention icon y la oración de que el pago no se puede mostrar. No hay cifra ni barra, y nunca un $0.
+- **Sin pagar**: primero el bloque `.sale-payment-block`, con la cifra de lo que falta en su propio elemento sin cortes de línea (`--deuda`) y después la oración "owed · nothing covered yet" (`--tinta2`). No hay barra. Después, la fila del avatar con el nombre y la fecha.
+- **Pagada en parte**: el mismo bloque, con la oración "still owed · {paid} covered" y la cifra cubierta en su propio elemento sin cortes de línea. La oración nunca nombra el medio de pago, porque `paid` es lo que cubrió el Settlement y puede no haber llegado por ese medio (decisión del dueño en GH-1279 parte 2). Después, la barra y, al final, la fila del avatar. La barra es una pista fina de 6 px en `--linea`, `aria-hidden` y sin texto. Su relleno, en `--acento`, es `min(100%, calc(var(--paid) / var(--total) * 100%))`. `--paid` y `--total` se declaran y se fijan solo en `paymentBarStyle`, así que el front no calcula ninguna proporción.
+- **Pagada**: primero la fila del avatar. Después, un check decorativo `aria-hidden` en `--tinta2` y la oración "Paid · {method}", o "Paid" cuando no hay Payment method, en `--tinta2`, sin fondo ni pastilla. El nombre del medio va en su propio elemento, el único con `overflow-wrap: anywhere`. El check no es el Attention icon, porque una Sale pagada no pide ninguna acción ni informa ninguna falla.
+- **Desconocido**: primero la fila del avatar. Después, el Attention icon y "Payment can't be shown", la misma oración que el chip de la lista (las dos cambian juntas en el barrido de contracciones). No hay cifra ni barra, y nunca un $0. Para revisar la cuenta, la vendedora vuelve atrás, abre Customers y abre la cuenta del Customer: el detalle no tiene un link a la cuenta.
 - **Sin Customer**: siempre es el caso de pagada. Muestra "No customer", la línea de pagada y, debajo, "Assign customer". No hay Collect.
 
 En pantalla:
 - `.sale-payment-block` es `container-type: inline-size` y recibe `--figure-ch` de `figureChOf(format)` (`screens/clientes/figureCh.ts`). Después de dibujarla, nada mide la cifra.
 - La cifra usa `font-size: clamp(12px, calc(100cqi / (var(--figure-ch) * 0.6)), 38px)`, `white-space: nowrap`, Tabular figures y peso 600.
-- Nunca se parte, nunca lleva puntos suspensivos y nunca baja de 12 px. El peor caso, `ABCD 999.999.999,99` (18 caracteres), entra en una línea en la tarjeta más angosta. Si no entrara, el trabajo se detiene, se informa el ancho y el coeficiente medidos, y decide el dueño. No hay un plan alternativo escrito de antemano.
+- Nunca se parte, nunca lleva puntos suspensivos y nunca baja de 12 px. El peor caso, `ABCD 999.999.999,99` (18 caracteres), ocupa 129,6 px a 12 px. Medido en la build a 246 px CSS (320 px al 130 %): el ancho interno del bloque es 164 px, y en Geist 600 con Tabular figures la cifra más ancha ocupa alrededor de 0,58 de 18 × el tamaño, así que el coeficiente 0,6 se mantiene. Si no entrara, el trabajo se detiene, se informa el ancho y el coeficiente medidos, y decide el dueño. No hay un plan alternativo escrito de antemano.
+- Las oraciones del bloque y de la línea de pago van a 14 px, el tamaño del rótulo: a ese tamaño la cifra cubierta `ABCD 999.999.999,99` ocupa unos 146 px y entra en los 164 px del bloque, mientras que a 16 px se saldría.
 - Ningún texto lleva fondo ni forma de pastilla.
-- Cada regla nueva tiene su entrada en `colorCensus.ts`, que nombra la palabra que lleva su significado.
+- Cada regla nueva tiene su entrada en `colorCensus.ts`, que nombra la palabra que lleva su significado. Las entradas del chip siguen.
 - Contraste sobre `--superficie`: `--deuda` 5,35 en claro y 7,79 en oscuro, `--tinta2` 6,23 y 6,79, `--acento` 6,46 y 7,75.
 
 La computadora muestra el mismo bloque en el mismo orden, sin pulido dedicado. Solo se comprueba que no se rompa, y el tope de 38 px mantiene la cifra razonable en una columna ancha.
 
-Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, con `offendersAs: 'VentaDetalle'`:
+Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, con `offendersAs: 'VentaDetalle'` y sin entradas de infractores nuevas:
 - desde el seed: pagada en parte y la Sale without a customer;
-- desde los cuerpos de `ReadStub` de un solo builder tipado: sin pagar, pagada con medio, pagada en parte con cifras de nueve dígitos y medio de 60 caracteres, pagada sin medio, desconocida, y pagada en parte con el Money format `ABCD` con 2 decimales.
+- desde los cuerpos de `ReadStub` de un solo builder tipado (`detailWith`, verificado con `satisfies readonly SaleDetail[]` en `states.test.ts`): sin pagar, pagada con medio, pagada en parte con un medio de 60 caracteres, pagada sin medio, desconocida, y pagada en parte con el Money format `ABCD` con 2 decimales.
+- Por decisión del dueño, el Total, lo que falta y lo cubierto de esos cuerpos tienen como máximo siete dígitos, para que el Total de 54 px del detalle entre a 320 px (#1396). El cuerpo `ABCD` no dibuja ninguna Sale line, porque la fila de línea no entra con un símbolo de cuatro letras y decimales a 246 px.
+
+`web/e2e/saleDetailFigure.spec.ts`, en el proyecto `mobile`, comprueba a 320, 375, 430 y 246 px, en claro y en oscuro, que cada cifra sin cortes del bloque queda en una sola línea dentro del bloque, con Geist cargada, y que la cifra de lo que falta no baja de 12 px.
 
 ### Estados
 
@@ -104,17 +108,26 @@ Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, co
 
 También aceptado: Assign customer deshabilitado mientras se vuelve a leer el Sale bill. Share aparece una sola vez.
 
-GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque de pago. No se confirmó si hay un dibujo aprobado. Si una Design capture muestra un dibujo que difiere en algo que el dueño leería o haría distinto, se registra como una diferencia para que la decida el dueño.
+GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque de pago. Una diferencia con un dibujo aprobado que el dueño leería o haría distinto se registra para que la decida el dueño; ningún rol la absorbe.
+
+### Diferencias con el dibujo que decide el dueño (GH-1279 parte 2)
+
+1. **Orden de la Sale sin pagar**: el dibujo aprobado `VentaDetalleImpagaOscuro` (#1276) pone primero la fila del nombre y la fecha, y la cifra después. La pantalla pone primero la cifra de lo que falta.
+2. **Color del check de pagada**: el dibujo aprobado `VentaDetallePagaOscuro` traza el check en `--acento`, y la pantalla lo dibuja en `--tinta2`. El significado lo lleva la oración, no el color.
+3. **Sin dibujo**: la pagada en parte y la desconocida no tienen dibujo aprobado. Se construyeron con el mismo estilo más una línea.
+4. **Pastilla del dibujo viejo**: el dibujo `VentaDetalle` de master muestra una pastilla para la pagada sin Customer. La pantalla usa una oración, según la regla del dueño de no usar pastillas, igual que el `VentaDetalle` aprobado de #1276.
 
 ## Pendiente
 
-- Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share.
+- Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264:
   - borrar las reglas `.venta-detalle__*` muertas de `app.css`;
   - borrar los textos viejos `SALES_TEXT.paid`, `leftOwing`, `perGram` y `lines` y, si quedan sin lector, `SALE_BILL_TEXT.share` y `copy`;
   - sacar las dos entradas de las tarjetas de `web/scripts/docs/front-exclude.json` (ya están conectadas);
   - alinear `sales.md` con esta definición.
+- #1396: que el Total del detalle entre a 320 px con un monto de nueve dígitos, y que la fila de una Sale line entre con un símbolo de cuatro letras y decimales. Va primero al dueño como pregunta de diseño.
+- Las diferencias con el dibujo de GH-1279 parte 2, que decide el dueño.
 - Volver a tomar `VentaDetalle.webp` con el bloque de pago.
 - GH-1279 parte 3.
 
@@ -126,9 +139,9 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
   - pagada o desconocida: Sale #N, Customer, línea de pago, líneas, Total.
 - **Lo que falta, primero**: en una Sale sin pagar o pagada en parte, la cifra de lo que falta es lo primero que se lee de la tarjeta del Customer. No hace falta ninguna cuenta ni abrir la cuenta del Customer.
 - **Cubierto y adeudado juntos**: una Sale pagada en parte muestra juntos lo cubierto (el `paid` de la API, tal como llega) y lo que falta. Una Sale pagada no muestra ninguna cifra a cobrar, y una desconocida dice que no se puede mostrar, sin cifra ni barra. Ninguna cifra se inventa, se calcula en el front ni aparece como $0 en lugar de un desconocido.
-- **La cifra entra entera**: la cifra de lo que falta se lee completa en una línea, a 12 px o más, a 320, 375 y 430 px, con el texto al 130 %, en claro y en oscuro, con un nombre de Customer de 60 caracteres y con el Money format más ancho (`ABCD` con 2 decimales, montos de nueve dígitos).
+- **La cifra entra entera**: la cifra de lo que falta se lee completa en una línea, a 12 px o más, a 320, 375 y 430 px, con el texto al 130 %, en claro y en oscuro, con un nombre de Customer de 60 caracteres y con el tamaño que da el Money format más ancho (`ABCD` con 2 decimales, 18 caracteres).
 - **Nunca sin salida**: después de un Share fallido, el Share del título desaparece y Copy sigue a un toque. Si Copy falla, aparece el bloque seleccionable "Sale bill".
-- Desde el teléfono, el detalle de una Sale se lee completo (Customer, fecha, Payment state, líneas, envío y total) sin scroll horizontal, con nombres de Product de 60 caracteres y montos de nueve dígitos. Solo se acorta el nombre, y ninguna cifra se corta.
+- Desde el teléfono, el detalle de una Sale se lee completo (Customer, fecha, Payment state, líneas, envío y total) sin scroll horizontal, con nombres de Product de 60 caracteres y montos de hasta siete dígitos en el Total (nueve dígitos, con #1396). Solo se acorta el nombre, y ninguna cifra se corta.
 - El Payment state y las cifras que muestra el detalle coinciden siempre con los del Settlement y con los de la tarjeta en la lista de Sales, mostrados de otra forma y nunca recalculados. Cuando no se puede calcular, el detalle lo dice y nunca adivina.
 - Toda Sale without a customer muestra "No customer" y la acción "Assign customer", debajo del texto de pago. Ninguna Sale con Customer muestra un link en el nombre ni la acción de asignar.
 - Ningún precio ni cantidad del detalle muestra una unidad, "per gram" ni un símbolo de moneda que no sea el del Money format del Business.
