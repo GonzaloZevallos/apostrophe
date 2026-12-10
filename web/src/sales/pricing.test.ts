@@ -8,6 +8,7 @@
  * keep their old shape (lines without ids).
  */
 import { describe, expect, test } from 'vitest'
+import { UNITS } from '../components/fixedSets'
 import type { Variety } from '../screens/Variedades'
 import matrix from './pricing-matrix.json'
 import { MAX_QUANTITY_HUNDREDTHS } from './saleDraft'
@@ -55,6 +56,44 @@ const ERRORS = {
  * (the same mapping `tests/sales/test_pricing_matrix.py` makes). */
 const storedRule = (rule: string): string => (rule === 'vip' ? 'type' : rule)
 
+/** The seven Unit keys, read from the production `UNITS` set: no list of them is written here. */
+const UNIT_KEYS: readonly string[] = UNITS.map((option) => option.value)
+
+/** What `checkedUnits` reads of a summing row: a totals entry's lines carry a `unit`, a sales case
+ * names a `units` map keyed like its `quotes` and covering every product its lines use. */
+interface UnitCarrier {
+  lines: readonly { unit?: unknown; product?: string }[]
+  quotes?: Record<string, unknown>
+  units?: Record<string, unknown>
+}
+
+function checkedUnit(caseName: string, where: string, holder: object, name: string): void {
+  const found = Object.entries(holder).find(([entryName]) => entryName === name)
+  if (found === undefined) throw new Error(`${caseName}: ${where} is missing`)
+  const value = found[1]
+  if (value === null) throw new Error(`${caseName}: ${where} is null`)
+  if (typeof value !== 'string' || !UNIT_KEYS.includes(value)) {
+    throw new Error(`${caseName}: ${where} is not a Unit: ${JSON.stringify(value)}`)
+  }
+}
+
+/** The unit a summing row carries, refused naming the case when it is missing, null or not a Unit
+ * (the same messages as `_check_units` in `tests/sales/test_pricing_matrix.py`). Nothing prices
+ * with it yet. */
+function checkedUnits(caseName: string, entry: UnitCarrier): void {
+  const { quotes, units } = entry
+  if (quotes === undefined) {
+    entry.lines.forEach((line, index) => checkedUnit(caseName, `line ${index} unit`, line, 'unit'))
+    return
+  }
+  if (units === undefined) throw new Error(`${caseName}: units is missing`)
+  const products = [...Object.keys(quotes), ...entry.lines.map((line) => line.product ?? '')]
+  for (const product of new Set(products)) checkedUnit(caseName, `units[${product}]`, units, product)
+  for (const product of Object.keys(units)) {
+    if (!(product in quotes)) throw new Error(`${caseName}: units[${product}] names no quote`)
+  }
+}
+
 // The pricing matrix (`pricing-matrix.json`) is shared with `tests/sales/test_pricing_matrix.py`:
 // a rule change in the domain that isn't mirrored here breaks one side or the other.
 describe('priceLine, against the shared pricing matrix', () => {
@@ -79,10 +118,13 @@ describe('priceLine, against the shared pricing matrix', () => {
 describe('saleTotals, against the shared pricing matrix', () => {
   for (const entry of matrix.totals) {
     test(entry.name, () => {
+      checkedUnits(entry.name, entry)
       const basis = bulkBasis(entry.lines)
-      const results = entry.lines.map((line) =>
-        priceLine({ ...(line as Omit<LineInput, 'bulkBasisHundredths'>), bulkBasisHundredths: basis }),
-      )
+      const results = entry.lines.map((line) => {
+        const { unit, ...rest } = line
+        expect(UNIT_KEYS).toContain(unit)
+        return priceLine({ ...(rest as Omit<LineInput, 'bulkBasisHundredths'>), bulkBasisHundredths: basis })
+      })
       if ('expectRules' in entry) {
         expect(results.map((r) => r.rule)).toEqual((entry.expectRules ?? []).map(storedRule))
       }
@@ -101,6 +143,7 @@ type SalesCase = {
   quotes: Record<string, { listPrice: number; bulk: { price: number; minimumHundredths: number } | null; vipPrice: number | null } | undefined>
   settings: { bulk: boolean; vip: boolean }
   customerIsVip: boolean
+  units: Record<string, string | undefined>
   lines: { product: string; gramsHundredths: number; gift: boolean; specialPrice: number | null }[]
   expect: { lines: { rule: string; pricePerGram: number; lineTotal: number }[]; total: number }
 }
@@ -108,6 +151,7 @@ type SalesCase = {
 describe('priceLines and priceSale, against the shared sales matrix', () => {
   for (const sales of matrix.sales as SalesCase[]) {
     test(sales.name, () => {
+      checkedUnits(sales.name, sales)
       const quoted = Object.entries(sales.quotes).flatMap(([name, quote]) => (quote === undefined ? [] : [[name, quote] as const]))
       const names = quoted.map(([name]) => name)
       const products = quoted.map(([, quote], index) =>
@@ -670,6 +714,7 @@ const idOf = (line: MatrixLine): unknown => (line as { id?: unknown }).id
 /** The structure rules, checked before any pricing: they fail naming the case. */
 function checkedEntry(caseName: string, side: string, entry: MatrixEntry): MatrixLine[] {
   const lines: MatrixLine[] = entry.lines
+  checkedUnits(caseName, entry)
   const ids = lines.map(idOf)
   if (!ids.every((id) => typeof id === 'string' && id !== '')) {
     throw new Error(`${caseName}: ${side} has a line without a non-empty id`)
@@ -685,7 +730,7 @@ function checkedEntry(caseName: string, side: string, entry: MatrixEntry): Matri
   return lines
 }
 
-const PAIR_FIELDS = ['gramsHundredths', 'gift', 'specialPrice'] as const
+const PAIR_FIELDS = ['gramsHundredths', 'gift', 'specialPrice', 'unit'] as const
 
 /** Both entries of a re-pricing case, once the pair is known to differ only in what may differ. */
 function checkedPair(repricing: RepricingCase, resolve: typeof entryNamed = entryNamed) {
@@ -798,9 +843,30 @@ describe('the re-pricing structure rules', () => {
     ['grams', (c: MatrixEntry) => { lineOf(c, 0).gramsHundredths = 999 }, 'before and after differ in gramsHundredths'],
     ['gift', (c: MatrixEntry) => { lineOf(c, 0).gift = true }, 'before and after differ in gift'],
     ['specialPrice', (c: MatrixEntry) => { lineOf(c, 0).specialPrice = 5 }, 'before and after differ in specialPrice'],
+    ['unit', (c: MatrixEntry) => { lineOf(c, 0).unit = 'kilogram' }, 'before and after differ in unit'],
     ['shipping', (c: MatrixEntry) => { c.shippingCharged += 7 }, 'before and after differ in shippingCharged'],
   ])('%s is refused, naming the case', (_label, edit, message) => {
     expect(broken(edit)).toThrow(`date change: ${message}`)
+  })
+
+  test.each<[string, UnitCarrier, string]>([
+    ['a totals line with no unit', { lines: [{ unit: 'gram' }, {}] }, 'line 1 unit is missing'],
+    ['a totals line with a null unit', { lines: [{ unit: 'gram' }, { unit: null }] }, 'line 1 unit is null'],
+    ['a totals line with a unit that is not one', { lines: [{ unit: 'grams' }] }, 'line 0 unit is not a Unit: "grams"'],
+    ['a totals line with a unit that is not a string', { lines: [{ unit: 5 }] }, 'line 0 unit is not a Unit: 5'],
+    ['a sales case with no units map', { quotes: { A: {} }, lines: [{ product: 'A' }] }, 'units is missing'],
+    ['a product with no unit', { quotes: { A: {}, B: {} }, units: { A: 'gram' }, lines: [{ product: 'A' }] }, 'units[B] is missing'],
+    ['a product with a null unit', { quotes: { A: {} }, units: { A: null }, lines: [{ product: 'A' }] }, 'units[A] is null'],
+    ['a product with a unit that is not one', { quotes: { A: {} }, units: { A: 'grams' }, lines: [{ product: 'A' }] }, 'units[A] is not a Unit: "grams"'],
+    ['a unit for a product with no quote', { quotes: { A: {} }, units: { A: 'gram', Z: 'gram' }, lines: [{ product: 'A' }] }, 'units[Z] names no quote'],
+    ['a line for a product with no unit', { quotes: { A: {} }, units: { A: 'gram' }, lines: [{ product: 'A' }, { product: 'Z' }] }, 'units[Z] is missing'],
+  ])('%s is refused, naming the case', (_label, carrier, message) => {
+    expect(() => checkedUnits('a case', carrier)).toThrow(new Error(`a case: ${message}`))
+  })
+
+  test('a well-formed unit row is accepted', () => {
+    expect(() => checkedUnits('a case', { lines: [{ unit: 'gram' }] })).not.toThrow()
+    expect(() => checkedUnits('a case', { quotes: { A: {} }, units: { A: 'liter' }, lines: [{ product: 'A' }] })).not.toThrow()
   })
 
   test('a case naming no totals entry is refused', () => {
