@@ -97,7 +97,13 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 
 - **Props:** `recentIds`, `onChosen(customer | null)` y `onCreate(prefill)`. No guarda ninguna parte de la Sale in progress.
 - **Textos:** su etiqueta es la única clave nueva, `SALES_TEXT.newSaleRegister.customerLabel` ("Customer"), agregada con el script de baseline. Todos los demás textos reusan las claves de `SALES_TEXT.customerSearch`.
-- **Lectura:** lee la lista de Customers una sola vez, y solo cuando el campo tiene el foco o tiene texto. Filtra en memoria con `customerRows` y `recentLimit` 8. Los `recentIds` cuentan como listos: sin ids no hay filas recientes ni título.
+- **Lectura:** el registro queda en pantalla toda una jornada, así que el typeahead vuelve a leer la lista de Customers cada vez que el campo recibe el foco: es el equivalente de la apertura de la Sheet, que lee en cada apertura.
+  - Nada se lee antes del primer foco o de que el campo tenga texto.
+  - Es una sola lectura por foco, nunca una por tecla. Lo tipeado se filtra en memoria con `customerRows` y `recentLimit` 8.
+  - No se vuelve a leer al recuperar el foco la ventana ni al reconectar. Dentro de un mismo foco, solo "Try again" vuelve a pedir la lista.
+  - Una relectura sobre datos ya cargados conserva las filas en pantalla mientras corre, y lo tipeado sigue filtrándolas. Si falla, las filas quedan y no aparece ningún aviso (la regla de `searchView`).
+  - Así, un Customer que agregó otro User del Business u otro dispositivo aparece al volver al campo, y quien vende no crea un duplicado por no encontrarlo (decisión de PM, ronda 2 de Tech Lead en GH-871 parte 2).
+  - Los `recentIds` cuentan como listos: sin ids no hay filas recientes ni título.
 - **Resaltado:** marca solo la opción activa del teclado y nunca marca a un Customer como elegido.
   - Al abrirse la lista o cambiar el texto, no hay nada resaltado.
   - ArrowDown y ArrowUp mueven el resaltado y se detienen en los extremos, sin dar la vuelta.
@@ -109,8 +115,8 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 - **Escape:** cierra la lista, conserva lo tipeado y llama a `preventDefault`, así ni un diálogo ni un formulario que lo contengan reaccionan a la misma tecla. Tipear o ArrowDown la vuelven a abrir.
 - **Después de elegir** (un Customer o "No customer"): la lista se cierra y el typeahead borra su propio texto. Qué muestra el campo después lo decide la parte del registro.
 - **Estados**, decididos por `searchView`:
-  - Mientras la lectura no tiene datos, se ven `RECENT_ROWS` filas esqueleto "Loading customers".
-  - Una lectura fallida muestra "Customers did not load." con "Try again". Try again devuelve el foco al campo y vuelve a correr la lectura. Es la misma excepción con nombre al Offline notice (GH-1013).
+  - Mientras la lectura no tiene datos, se ven `RECENT_ROWS` filas esqueleto "Loading customers". Una relectura con datos ya cargados nunca las muestra.
+  - Una lectura fallida sin datos muestra "Customers did not load." con "Try again". Try again devuelve el foco al campo y vuelve a correr la lectura. Es la misma excepción con nombre al Offline notice (GH-1013).
   - Con texto tipeado y sin coincidencias, se ve la línea de sin coincidencias de la Sheet, y las salidas siguen ofrecidas.
 
 ### Reglas de construcción
@@ -151,5 +157,6 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
   - una búsqueda con acentos y mayúsculas coincide;
   - con texto tipeado se ofrecen las dos salidas;
   - nada se elige sin un clic o un Enter sobre una fila resaltada;
-  - la lista no se lee hasta el foco.
-- **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora.
+  - la lista no se lee hasta el foco;
+  - sacar el foco del campo y volver a dárselo vuelve a leer la lista, y las filas anteriores siguen a la vista mientras esa lectura está pendiente.
+- **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces (el typeahead relee al recibir el foco para eso), y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora.
