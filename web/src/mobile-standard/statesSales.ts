@@ -198,7 +198,7 @@ export const RULE_WORDS_SALE = {
   customer: { id: 9101, name: 'Ana Ruiz', vip: false },
   shipping_charged: 0,
   note: null,
-  payment: 'owing',
+  payment: 'owing' as const,
   total: 999999999,
   lines: [
     ruleLine('Bulk', 'bulk', 987654321),
@@ -209,7 +209,7 @@ export const RULE_WORDS_SALE = {
     ruleLine('List', 'list', 543210987),
   ],
   still_owing: true,
-  payment_state: 'unpaid',
+  payment_state: 'unpaid' as const,
   still_owed: 999999999,
   paid: null,
   payment_method: null,
