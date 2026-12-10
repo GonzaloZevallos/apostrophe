@@ -57,7 +57,7 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 - Cada Unit da su `step_hundredths`, el paso en centésimos que admiten sus decimales.
 - Todo chequeo de una cantidad contra una Unit pasa solo por `Unit.admits(q)` (si la Unit la admite) y `Unit.check(q) -> Quantity`, que devuelve la cantidad o lanza el mismo `QuantityTooManyDecimals`. No hay otro lugar que compare decimales contra una Unit.
 - La dirección de los imports es una sola: `app/shared/quantity.py` no importa nada de `app/shared/unit.py`. `unit.py` puede importar de `quantity.py` y, fuera de eso, solo la biblioteca estándar. Lo comprueba un test de arquitectura.
-- `QuantityByUnit` agrupa cantidades por Unit: los ítems salen en el orden del enum, los montos en cero se descartan, dos montos de la misma Unit se suman y los de Units distintas nunca se mezclan. Todavía ninguna lectura ni pantalla lo muestra.
+- `QuantityByUnit` agrupa cantidades por Unit: los ítems salen en el orden del enum, los montos en cero se descartan, dos montos de la misma Unit se suman y los de Units distintas nunca se mezclan. Desde la parte 10 de GH-390 lo usa una sola lectura, `total_quantity_by_unit` del detalle de una Sale (más abajo); ninguna pantalla lo muestra todavía.
 - Lo decide un ADR corto: un solo rechazo por decimales, la dirección de los imports y el chequeo de Unit solo con `admits` / `check`, con una línea que deja `stock.withdrawal_grams_too_precise` para #1340.
 
 ## Unit de un Product
@@ -88,12 +88,12 @@ Desde la parte 4 de GH-390, toda cantidad que entra para un Product se chequea c
 
 Desde la parte 10 de GH-390, las lecturas de Sales llevan la Unit de cada Sale line. Esta parte es solo backend: ninguna pantalla ni texto cambia, y todas siguen escribiendo la cantidad de una línea como gramos, lo que es correcto mientras ningún Product pueda tener otra Unit.
 
-- **Backend**: las lecturas de Sales que devuelven Sale lines (la lista, el detalle y el `bill` del detalle) llevan el `unit` de cada línea, que es la Unit actual de su Product, leída del mismo join con el Product que ya trae su nombre, filtrado por Business y sin consulta nueva. El campo de la API dice `unit`; las columnas siguen siendo `variety_id`. La Unit no se guarda en la Sale line y es obligatoria, sin valor por defecto, en todo schema de Sale line; la lista y el detalle comparten el mismo fragmento de línea.
-- **Total por Unit**: el detalle agrega `total_quantity_by_unit`, una lista `[{unit, quantity}]` armada con `QuantityByUnit` en el caso de uso (ítems en el orden del enum, totales en cero descartados); nunca se suman Units distintas. `total_quantity` no se toca: lo lee la confirmación de borrado hasta que #1394 lo retire.
+- **Backend**: las lecturas de Sales que devuelven Sale lines (la lista, el detalle y el `bill` del detalle) llevan el `unit` de cada línea, que es la Unit actual de su Product, leída del mismo join con el Product que ya trae su nombre, filtrado por Business y sin consulta nueva. El campo de la API dice `unit`; las columnas siguen siendo `variety_id`. La Unit no se guarda en la Sale line y es obligatoria, sin valor por defecto, en todo schema de Sale line; la lista y el detalle comparten el mismo fragmento de línea (`SaleLineDetailOut` es `SaleLineOut` más `cost`).
+- **Total por Unit**: el detalle agrega `total_quantity_by_unit`, una lista `[{unit, quantity}]` armada con `QuantityByUnit` en el caso de uso (ítems en el orden del enum, totales en cero descartados); nunca se suman Units distintas. `total_quantity` no se toca: lo lee la confirmación de borrado hasta que #1394 lo retire. Hasta entonces la API conserva ese campo, que suma cantidades de Products distintos.
 - **Archived products**: sus líneas llevan su Unit como cualquier otra.
 - **La cuenta del Customer no cambia**: no devuelve líneas ni cantidades.
-- **Front**: solo los tipos de la API y las fixtures tipadas reciben los campos nuevos; ningún código de render cambia. El helper `formatApiQuantity(apiQuantity, unit)` de `web/src/format/quantity.ts` lo construye #1395, la primera parte de pantalla.
-- **Para las partes de pantalla**: la cantidad y su Unit se escriben solo con `formatQuantity` (espacio duro entre cifra y abreviatura, abreviatura de la única clave de copy por Unit), una sola pieza que nunca se parte en el teléfono. El sufijo "/g" del precio mayorista del Sale bill sigue en la entrada única `saleBill` hasta la parte de precios por Unit.
+- **Front**: solo los tipos de la API (`web/src/api/sales.ts`) y las fixtures tipadas reciben los campos nuevos; ningún código de render cambia. El helper `formatApiQuantity(apiQuantity, unit)` de `web/src/format/quantity.ts` lo construye #1395, la primera parte de pantalla, y #1394 y #1391 lo usan sin escribir su propia conversión.
+- **Para las partes de pantalla**: la cantidad y su Unit se escriben solo con `formatQuantity` (espacio duro entre cifra y abreviatura, abreviatura de la única clave de copy por Unit), una sola pieza que nunca se parte en el teléfono; cuando no entra junto al nombre del Product, el nombre pasa completo a una segunda línea y nunca se corta (decisión del dueño, Design 1: A). El sufijo "/g" del precio mayorista del Sale bill sigue en la entrada única `saleBill` hasta la parte de precios por Unit.
 
 ## Lo que todavía dice grams en el contrato
 
@@ -113,7 +113,7 @@ Cada caso queda para la parte que lo posee. El plan del Tech Lead completa la li
 
 ## Fuera de esta parte
 
-Elegir una Unit por una ruta y bloquearla, mostrar la Unit al ingresar una cantidad y en las pantallas de Stock, Products, Panel, Analysis y Catalog, mostrar la Unit en el detalle de la Sale, las tarjetas de Sales y el Sale bill (#1394, #1391, #1395), mostrar las líneas de una Sale en la cuenta del Customer, la redacción de los decimales para cada Unit, sumas por Unit en alguna lectura, el sufijo del precio unitario mayorista del Sale bill, la respuesta de la API a una cantidad que no es un número y el chequeo y el rechazo de los Stock withdrawals (#1340). Todo eso es de partes posteriores de GH-390 o queda fuera.
+Elegir una Unit por una ruta y bloquearla, mostrar la Unit al ingresar una cantidad y en las pantallas de Stock, Products, Panel, Analysis y Catalog, mostrar la Unit en el detalle de la Sale, las tarjetas de Sales y el Sale bill (#1394, #1391, #1395), retirar `total_quantity` del detalle (#1394), mostrar las líneas de una Sale en la cuenta del Customer, la redacción de los decimales para cada Unit, sumas por Unit en otras lecturas que no sean el detalle de una Sale, el sufijo del precio unitario mayorista del Sale bill, la respuesta de la API a una cantidad que no es un número y el chequeo y el rechazo de los Stock withdrawals (#1340). Todo eso es de partes posteriores de GH-390 o queda fuera.
 
 ## Métricas
 
@@ -130,8 +130,9 @@ Elegir una Unit por una ruta y bloquearla, mostrar la Unit al ingresar una canti
 - Chequeos de decimales contra una Unit fuera de `admits` / `check`: 0.
 - Rutas que aceptan una cantidad con más decimales de los que admite la Unit de su Product (Sale line, alta y edición de Stock entry, Low-stock threshold, Opening stock de un Business nuevo): 0 (TestClient: 2,5 y −2,5 rechazados para `unit`, 2,5 aceptado para `kilogram`, 3 aceptado como Opening stock de `unit`).
 - Filas escritas después de un rechazo (Sale, Sale line, Payment, Stock entry, umbral, Sale number consumido): 0.
-- Respuestas distintas de las de antes para Products en `gram`, salvo el campo `unit` nuevo de las Sale lines de las lecturas de Sales: 0.
+- Respuestas distintas de las de antes para Products en `gram`, salvo los campos nuevos de las lecturas de Sales (`unit` en cada Sale line y `total_quantity_by_unit` en el detalle): 0.
 - Rutas o schemas fuera de los tests que dejan fijar `unit`: 0.
-- Lecturas de Sales que devuelven Sale lines (detalle y lista) cuyas líneas no llevan `unit`: 0 (TestClient).
+- Lecturas de Sales que devuelven Sale lines (detalle y lista) cuyas líneas no llevan `unit`: 0 (TestClient, con líneas en `gram`, `kilogram` y `unit`, y una de un Archived product).
 - Lecturas de Sales cuyas líneas del `bill` no llevan `unit`: 0 (TestClient). Superficies de pantalla que muestran la Unit: 0 hasta #1394, #1395 y #1391, que definen sus propias métricas.
+- Ítems de `total_quantity_by_unit` que suman cantidades de Units distintas: 0 (una Sale con tres Units da tres ítems).
 - Gate (pytest, vitest, e2e), test_naming y el test de la migración con los valores del comparador M3: pasan.
