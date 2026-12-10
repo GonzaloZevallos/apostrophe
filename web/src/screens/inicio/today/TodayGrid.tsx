@@ -1,5 +1,5 @@
 /**
- * The body of the new phone Today (GH-497, behind `NEW_TODAY_PHONE`): the one content area, drawn
+ * The body of the new phone Today (GH-497, behind the flag in `HomeLayout`): the one content area, drawn
  * under the header, holding a 2-column grid. It is empty in this part. A card goes in a
  * `TodayGridItem`, which holds the only layout the card needs (spanning both columns when
  * `wide`), so the card itself carries no layout code and the widget engine (issue 327) can replace it.

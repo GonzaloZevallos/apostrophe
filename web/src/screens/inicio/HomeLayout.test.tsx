@@ -18,7 +18,6 @@ import { loadLocale } from '../../i18n/resources'
 import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import { ANALYSIS, EXPENSES, HOME, type Viewport } from '../../routes'
-import { NEW_TODAY_PHONE } from './HomeLayout'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { stubViewport } from '../../test-viewport'
 
@@ -176,7 +175,6 @@ describe('the date line in the screen\'s language', () => {
 
 describe('the new phone Today', () => {
   test.each(['phone', 'computer'] as const)('is not mounted with the shipped constant (%s)', async (viewport) => {
-    expect(NEW_TODAY_PHONE).toBe(false)
     await open(HOME, viewport)
 
     expect(screen.queryByText('Saturday 3 October')).not.toBeInTheDocument()

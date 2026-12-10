@@ -1,17 +1,13 @@
-/* The new phone Today (GH-497, behind `NEW_TODAY_PHONE`): tokens only. The header restates the
- * old one's declarations under English names, value for value, so the 320 px measurement of the
- * old date row carries over. */
+/* The new phone Today (GH-497, behind the flag in `HomeLayout`): tokens only. The header restates
+ * the old one's declarations under English names, value for value, so the old date row's fit at
+ * the narrowest phone carries over. */
 
 .today-header {
   display: flex;
   flex-direction: column;
   padding: var(--espacio-lg) var(--margen-pantalla) 0;
-}
-
-@media (max-width: 899.98px) {
-  .today-header {
-    gap: var(--espacio-xl);
-  }
+  /* The tree is only mounted on the phone, so no media query. */
+  gap: var(--espacio-xl);
 }
 
 /* The date takes the free width and never wraps, the Editar slot is a zero-width inert box and
