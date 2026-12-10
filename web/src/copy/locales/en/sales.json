@@ -50,6 +50,16 @@
     "copyFailed": "Couldn't copy. Select the text below and copy it by hand.",
     "blockName": "Sale bill"
   },
+  "receipt": {
+    "image": {
+      "gift": "Gift",
+      "shipping": "Shipping charged",
+      "total": "Total",
+      "paid": "Paid",
+      "paidWith": "Paid · {{method}}",
+      "stillOwed": "Still owed"
+    }
+  },
   "view": {
     "label": "View",
     "today": "Today",
