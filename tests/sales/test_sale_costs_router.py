@@ -50,12 +50,12 @@ def test_a_fully_costed_line_answers_its_cost_and_no_pending_grams(
     response = client.get(f"/sales/{sale_id}")
 
     assert response.status_code == 200, response.text
-            "quantity": 10.0,
-            "unit": "gram",
+    assert response.json()["lines"] == [
         {
             "product_id": variety_id,
             "product_name": "Lavanda",
             "quantity": 10.0,
+            "unit": "gram",
             "pricing_rule": "list",
             "customer_type_name": None,
             "price_per_gram": 10_000,
