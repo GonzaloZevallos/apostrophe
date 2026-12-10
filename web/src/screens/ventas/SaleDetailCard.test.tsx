@@ -124,7 +124,7 @@ describe('the pricing-rule word', () => {
     expect(within(first!).getByText('Mayoristas')).toBeInTheDocument()
     expect(within(first!).queryByText('Minoristas')).not.toBeInTheDocument()
     expect(within(second!).getByText('Minoristas')).toBeInTheDocument()
-    expect(screen.queryByText('Minoristas')).not.toBeInTheDocument()
+    expect(within(second!).queryByText('Mayoristas')).not.toBeInTheDocument()
   })
 })
 
