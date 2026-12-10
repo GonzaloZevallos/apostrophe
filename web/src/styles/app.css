@@ -6423,8 +6423,10 @@ a.ajustes-tema__opcion {
  * 100cqi / (--figure-ch * 0.6), where --figure-ch is figureChOf(format), the characters of the
  * widest amount. `ABCD 999.999.999,99` is 4 + 11 + 3 = 18 characters, so at the 12 px floor it takes
  * 18 x 0.6 x 12 px = 129.6 px, which fits the card's inner width at 246 CSS px (320 px at 130 %).
- * The 0.6 coefficient and the inner width are measured in the build (see the commit message). The
- * floor is 12 px and the ceiling 38 px; nothing measures the figure after it renders. */
+ * The 0.6 coefficient and the inner width are measured in the build (see the commit message): in
+ * Geist 600 with tabular figures the widest figure takes about 0.58 of 18 x the font size, so 0.6
+ * holds, and the block's inner width at 246 CSS px is 164 px. The floor is 12 px and the ceiling
+ * 38 px; nothing measures the figure after it renders. */
 .sale-payment-block__figure {
   color: var(--deuda);
   font-size: clamp(12px, calc(100cqi / (var(--figure-ch) * 0.6)), 38px);
@@ -6435,6 +6437,10 @@ a.ajustes-tema__opcion {
 
 .sale-payment-block__sentence {
   color: var(--tinta2);
+  /* The caption size (`.rotulo`, 14 px) like the date line: in Geist 600 the covered figure
+   * "ABCD 999.999.999,99" takes about 146 px at it, inside the 164 px block at 246 CSS px; at 16 px
+   * it took 167 px and would overflow. The figure is never wrapped, ellipsized or shrunk apart. */
+  font-size: 14px;
 }
 
 .sale-payment-block__covered {
@@ -6470,6 +6476,7 @@ a.ajustes-tema__opcion {
 
 .sale-payment-line__sentence {
   color: var(--tinta2);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
