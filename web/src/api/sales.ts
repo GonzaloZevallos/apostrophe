@@ -93,6 +93,7 @@ export type BillRule = 'bulk' | 'gift'
 export interface SaleBillPayment {
   state: BillState
   still_owed: number | null
+  paid: number | null
 }
 
 export interface SaleBillLine {
@@ -139,6 +140,7 @@ export const SALE_BILL_LINE_KEYS = [
 export const SALE_BILL_PAYMENT_KEYS = [
   'state',
   'still_owed',
+  'paid',
 ] as const satisfies readonly (keyof SaleBillPayment)[]
 export const BILL_STATES = [
   'paid',

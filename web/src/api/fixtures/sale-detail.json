@@ -34,7 +34,7 @@
     "lines": [
       { "product": "Flor A", "quantity": 3.5, "amount": 10500, "rule": null, "unit_price": null }
     ],
-    "payment": { "state": "owed", "still_owed": 11000 },
+    "payment": { "state": "owed", "still_owed": 11000, "paid": null },
     "balance": 11000
   }
 }

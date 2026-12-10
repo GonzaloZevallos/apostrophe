@@ -157,7 +157,7 @@ _Avoid_: batch
 _In the app_: Lot
 
 **Stock**:
-Los gramos en existencia de un Product: todo lo que entró menos todo lo que se vendió, regaló o retiró. Puede quedar negativo, y la cifra igual se muestra, nunca se oculta. _In the app_: Stock, que se muestra en Products y en la página de un Product.
+La cantidad en existencia de un Product, en su propia Unit: todo lo que entró menos todo lo que se vendió, regaló o retiró. Puede quedar negativa, y la cifra igual se muestra, nunca se oculta, con la abreviatura de la Unit del Product; las cifras de varios Products nunca suman Units distintas. _In the app_: Stock, que se muestra en Products y en la página de un Product.
 _Avoid_: inventory, balance
 _In the app_: Stock
 
@@ -177,9 +177,9 @@ _In the app_: no word of its own.
 _Avoid_: chain, chain position, FIFO order
 
 **Low-stock threshold**:
-Gramos opcionales por debajo de los cuales el Stock de un Product cuenta como bajo.
-_In the app_: Warn below
+Una cantidad opcional, en la Unit del Product y con los decimales que esa Unit admite, por debajo de la cual el Stock de ese Product cuenta como bajo. Se muestra con la abreviatura de la Unit del Product. _In the app_: Warn below.
 _Avoid_: reorder point, alert level
+_In the app_: Warn below
 
 ## Resultados
 
@@ -528,7 +528,7 @@ El cuarto criterio del dueño: la app nunca fija en el código la forma de traba
 _Avoid_: business-neutral, white label, vertical, preset, template, multi-tenant
 
 **Sale bill**:
-Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
+Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment (con lo que todavía se debe y, solo en una Sale pagada en parte, lo que el Settlement ya cubrió de ella, `paid`) y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; `paid` todavía no lo muestra el texto ni ninguna pantalla (lo usa el recibo de GH-1056). Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
 _Avoid_: invoice, receipt, statement, ticket
 
 **Documentation language**:
@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm). Todo chequeo de una cantidad contra una Unit pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`; las Sale lines, las Stock entries (de cualquier origen) y el Low-stock threshold se chequean contra la Unit de su Product, los Stock withdrawals todavía no (#1340), y `QuantityByUnit` agrupa cantidades por Unit sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria, y ninguna pantalla la deja elegir todavía: el Catalog muestra su abreviatura al final de cada precio y ninguna otra pantalla la muestra; en el código: `Unit`, `Product.unit` y `QuantityByUnit`, y la devuelven `GET /api/products` y `GET /api/products/{id}`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm); todo chequeo pasa solo por `Unit.admits` / `Unit.check` y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; desde la parte 9 de GH-390 las pantallas de stock (Products, la página de un Product, las Stock entries, los retiros, el umbral y la línea de Stock bajo de Home) muestran cada cantidad con la abreviatura de su Unit mediante `formatQuantity`, y el Catalog la muestra al final de cada precio; todavía ninguna pantalla la deja elegir. En el código: `Unit`, `Product.unit` y `QuantityByUnit`.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
@@ -686,7 +686,7 @@ El User que registró un Payment, guardado como sus iniciales copiadas al regist
 _Avoid_: author, creator, cashier, collector, owner, recorded by user
 
 **Products search**:
-La búsqueda por nombre dentro de la pestaña Products del celular: quien vende tipea una parte del nombre de un Product y ve solo los que coinciden. Su texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo. Todavía ninguna pantalla la muestra (GH-1219); su campo es `SearchField` y en la app se rotula "Search products".
+La búsqueda por nombre dentro de la pestaña Products del celular. Quien vende tipea una parte del nombre de un Product y ve solo los Products que coinciden, en la vista Catalog o Stock en la que está; los Archived products nunca aparecen. La línea de resumen, Archived (N) y Publish catalog siempre leen la lista completa. El texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo; sigue ahí al cambiar de vista o al ir a un Product y volver, y se borra al ir a otra pestaña, al tocar Products o al recargar. No hay búsqueda en la computadora (#1216). Su campo es `SearchField`. _In the app_: Search products; sin coincidencias, "No Products match your search.".
 _Avoid_: Global search, filter, lookup, finder, Ctrl K
 
 **Settings search**:
@@ -698,9 +698,13 @@ El encabezado de sección de la pestaña Sales: el nombre del período elegido (
 _Avoid_: period total line, dashboard, resumen, totals bar, section header
 
 **Reminder**:
-El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Todavía ninguna pantalla lo muestra (GH-832); _In the app_: Remind {name}, Reminder copied.
+El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Lo ofrece el botón redondo de la fila de deudor de Customers en el celular: abre WhatsApp cuando el Customer tiene un número con dígitos y, si no, comparte o copia el texto; la app nunca lo envía ni registra que se envió. _In the app_: Remind {name}, Reminder copied.
 _Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
 
 **Bulk basis**:
 La suma exacta en centésimos, sin redondear, de las cantidades de las Sale lines de una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0; las del mismo Product y las cotizadas por un Customer type suman. Se calcula una sola vez al registrar, se compara con el Bulk minimum del Product de cada línea y nunca se vuelve a calcular. En la app no tiene palabra propia.
 _Avoid_: bulk total, order quantity, cart total, volume, per-line minimum
+
+**Sales view**:
+Qué ventas mira la pestaña Sales: Today (por defecto), Week de lunes a domingo, Month calendario, Dates con un rango propio o Unpaid con el rango de hoy, cada una con su `date_from` y su `date_to` calculados solo desde `me.today`. Es un Growable set que se elige con el Selector "View", nunca un Fixed set. Unpaid nunca decide por sí misma el estado de pago, que es de `payment_state`. En la app: View (la etiqueta del selector), y cada vista por su nombre.
+_Avoid_: period tab, filter, tab, range, period, vista de período

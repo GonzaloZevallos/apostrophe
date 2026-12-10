@@ -173,7 +173,7 @@ BILL = {
             "unit_price": 9_000,
         }
     ],
-    "payment": {"state": "paid", "still_owed": None},
+    "payment": {"state": "paid", "still_owed": None, "paid": None},
     "balance": None,
 }
 
@@ -235,7 +235,7 @@ def test_a_sale_paid_on_the_spot_reads_paid_on_the_list_the_detail_and_the_bill(
 
     assert [sale["payment_state"] for sale in listed] == ["paid"]
     assert detail["payment_state"] == "paid"
-    assert detail["bill"]["payment"] == {"state": "paid", "still_owed": None}
+    assert detail["bill"]["payment"] == {"state": "paid", "still_owed": None, "paid": None}
 
 
 @pytest.mark.parametrize("field", ["shipping_charged", "special_price"])

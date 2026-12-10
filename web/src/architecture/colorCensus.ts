@@ -154,6 +154,8 @@ export const COLOR_CENSUS: readonly CensusEntry[] = [
   { selector: '.owed-summary__part--middle', component: 'OwedSummary bar', carries: 'decorative: the aria-hidden bar part, named by its legend line "8–30 days" with its amount', tests: at('screens/clientes/OwedSummary.test.tsx') },
   { selector: '.owed-summary__part--old', component: 'OwedSummary bar', carries: 'decorative: the aria-hidden bar part, named by its legend line "Over 30 days" with its amount', tests: at('screens/clientes/OwedSummary.test.tsx') },
   { selector: '.owed-summary__amount--old', component: 'OwedSummary legend', carries: 'the word "Over 30 days" naming the line that holds the amount', tests: at('screens/clientes/OwedSummary.test.tsx') },
+  { selector: '.debtor-row__age--amber', component: 'DebtorRow', carries: 'the age wording itself ("12 days ago")', tests: at('screens/clientes/DebtorRow.test.tsx') },
+  { selector: '.debtor-row__age--red', component: 'DebtorRow', carries: 'the age wording itself ("34 days ago")', tests: at('screens/clientes/DebtorRow.test.tsx') },
   { selector: '.cuenta-cliente__fila', component: 'AccountRowLine', carries: 'decorative: the line between account rows, each row names what happened', tests: at('screens/clientes/ClienteFicha.test.tsx') },
   { selector: '.cuenta-cliente__saldo.monto-deuda', component: 'AccountRowLine', carries: 'the word "balance" before the figure (below zero the row reads "In your favor")', tests: at('screens/clientes/ClienteFicha.test.tsx') },
   { selector: '.marca-estado--sold_out .marca-estado__forma', component: 'MarcaEstado', carries: 'a square and the word "sold out"', tests: at('components/MarcaEstado.test.tsx') },
@@ -167,5 +169,9 @@ export const COLOR_CENSUS: readonly CensusEntry[] = [
   { selector: '.payment-chip--part-paid', component: 'SalePaymentChip', carries: 'the word "Part-paid" and the half-filled circle', tests: at('screens/ventas/SalePaymentChip.test.tsx') },
   { selector: '.payment-chip--unknown', component: 'SalePaymentChip', carries: `the Attention icon and the sentence "Payment can't be shown"`, tests: at('screens/ventas/SalePaymentChip.test.tsx') },
   { selector: '.venta-detalle__botones .boton', component: 'VentaDetalle (the Void button)', carries: 'the word "Void" and, in its confirmation, "Yes, void"', tests: at('screens/ventas/VentaDetalle.test.tsx') },
+  { selector: '.gastos__segmento--0', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (first rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
+  { selector: '.gastos__segmento--1', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (second rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
+  { selector: '.gastos__segmento--2', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (third rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
+  { selector: '.gastos__segmento--otros', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (remaining rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
   { selector: '.payment-chip__half', component: 'SalePaymentChip', carries: 'the half-filled circle beside the word "Part-paid"', tests: at('screens/ventas/SalePaymentChip.test.tsx') },
 ]

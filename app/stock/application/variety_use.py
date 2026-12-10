@@ -8,8 +8,11 @@ itself.
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from app.shared.quantity import Quantity
-from app.stock.application.errors import VarietyArchived, VarietyNotFound
+from app.shared.unit import Unit
+from app.stock.application.errors import UnitMissing, VarietyArchived, VarietyNotFound
 from app.stock.application.ports import VarietyCatalog
 
 
@@ -28,3 +31,12 @@ def check_quantity(catalog: VarietyCatalog, variety_id: int, quantity: Quantity)
     if unit is None:
         raise VarietyNotFound()
     unit.check(quantity)
+
+
+def require_units(catalog: VarietyCatalog, ids: Collection[int]) -> dict[int, Unit]:
+    """The Unit of every id in `ids`, in one call through the port built for one business.
+    Raises `UnitMissing` for an id the port leaves out: a Unit is never defaulted."""
+    units = catalog.units(ids)
+    if any(variety_id not in units for variety_id in ids):
+        raise UnitMissing
+    return units

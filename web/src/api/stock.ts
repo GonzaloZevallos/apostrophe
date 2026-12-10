@@ -10,6 +10,7 @@
  * decimal string `parseGrams` returns: it never travels as a JS number either way.
  */
 
+import type { Unit } from '../domain/units'
 import { del, get, post, put } from './client'
 
 /**
@@ -17,6 +18,12 @@ import { del, get, post, put } from './client'
  * (plan, API contract) — the one quantity value in this hexagon that travels as a plain
  * number rather than `Grams.of`'s decimal string, since a threshold is never summed
  * or allocated, only compared. `null` turns the threshold off.
+ */
+
+/*
+ * `unit` on `StockEntry`, `VarietyStock`, `WithdrawalLine` and `WithdrawalMovement`, and `StockView.total_by_unit`,
+ * are optional only until the parts that show them (#1378, #1376, #1377) wire them and drop
+ * the `?` in their own diff. No code reads a missing `unit` as gram.
  */
 
 export type Origin = 'purchase' | 'harvest' | 'opening_stock' | 'adjustment'
@@ -27,6 +34,7 @@ export interface StockEntry {
   date: string
   product_id: number
   origin: Origin
+  unit?: Unit
   quantity: number
   total_cost: number | null
   cost_per_gram: number | null
@@ -35,6 +43,7 @@ export interface StockEntry {
 
 export interface VarietyStock {
   product_id: number
+  unit?: Unit
   quantity: number
   status: Status
   sold_out_since: string | null
@@ -44,6 +53,7 @@ export interface VarietyStock {
 
 export interface StockView {
   total: number
+  total_by_unit?: { unit: Unit; quantity: number }[]
   products: VarietyStock[]
   entries: StockEntry[]
 }
@@ -67,6 +77,7 @@ export interface WithdrawalReasonItem {
 export interface WithdrawalLine {
   product_id: number
   product_name: string
+  unit?: Unit
   quantity: number
 }
 
@@ -105,6 +116,7 @@ export interface WithdrawalMovement {
   date: string
   reason_id: number
   reason_name: string
+  unit?: Unit
   quantity: number
 }
 
