@@ -8,17 +8,16 @@
  * `still_owed`. The rows never carry the Sale number, the customer, the Balance or a Credit.
  *
  * Two things differ on purpose from the text bill (`saleBill.ts`): the words follow the Shown
- * language (the Forced language included), read from the i18next instance at call time; and
- * the money follows the business Money format, where `renderSaleBill` keeps its fixed
+ * language (the Forced language included), read at call time through `i18n/receiptWords.ts`;
+ * and the money follows the business Money format, where `renderSaleBill` keeps its fixed
  * whole-peso writer (a known finding for #330). A product, business or method name goes out
  * exactly as stored.
  */
 
-import i18n from 'i18next'
 import type { BillRule, BillState, SaleBill, SaleBillLine } from '../api/sales'
 import { formatDateShort } from '../format/dates'
 import { formatQuantity, moneyFormatter, type MoneyFormat, type MoneyFormatter } from '../format/money'
-import type { CopyKey } from '../i18n/resources.generated.ts'
+import { receiptWord as word } from '../i18n/receiptWords.ts'
 import { hundredthsOfApiGrams } from './pricing'
 
 /** The colour a row is drawn in, by role; `receiptPalette.ts` turns it into a token. */
@@ -51,13 +50,6 @@ export type ReceiptRow = RowStyle &
     | { kind: 'paid'; label: string; amount: string | null }
     | { kind: 'stillOwed'; label: string; amount: string }
   )
-
-type ReceiptWord = Extract<CopyKey, `sales:receipt.image.${string}`>
-
-/** A receipt word from the instance, in whatever language it shows now. */
-function word(key: ReceiptWord, method?: string): string {
-  return method === undefined ? i18n.t(key) : i18n.t(key, { method })
-}
 
 const REGULAR_TEXT: RowStyle = { role: 'text', size: 'regular' }
 const REGULAR_MUTED: RowStyle = { role: 'muted', size: 'regular' }
