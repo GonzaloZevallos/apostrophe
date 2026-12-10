@@ -43,7 +43,7 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - Nada se vuelve a calcular. Un Gift muestra su total guardado de $0 y la palabra Gift. Un Special price muestra el total tipeado y la palabra Special, aunque el precio del renglón 2 multiplicado por la cantidad no dé ese total: la palabra explica por qué.
    - **La palabra de la Pricing rule** es una marca reutilizable, una sola clase en `app.css`. Va en mayúsculas, en el color de acento común (`--acento`), sin fondo y sin forma de pastilla. No usa ningún color de estado, así que no tiene entrada en `colorCensus.ts`, que solo lista reglas con colores de estado: el significado lo lleva la palabra misma, nunca el color.
      - Una línea con List price no muestra ninguna palabra.
-     - Bulk, Gift, Special y VIP muestran su propia palabra. El Copy module la guarda con mayúscula solo inicial y el CSS la pasa a mayúsculas.
+     - Bulk, Gift, Special y VIP muestran su propia palabra. El Copy module guarda las palabras como las usa New sale (`bulk`, `gift`, `special`, `VIP`) y el CSS las pasa a mayúsculas en el detalle.
      - VIP aparece solo en las líneas guardadas con esa regla.
      - Una línea de Customer type muestra el nombre del tipo copiado en la línea al guardar la Sale, en mayúsculas. Nunca se lee el tipo actual del Customer, así que un renombre o un borrado del tipo no cambia la línea.
      - Un nombre de tipo largo sigue a "{cantidad} × {precio}" en el renglón 2 y pasa a renglones siguientes debajo, alineado a la izquierda. "{cantidad} × {precio}" nunca se parte, el total del renglón 1 nunca se mueve, y una palabra larga sin espacios se corta en el borde, nunca con scroll horizontal.

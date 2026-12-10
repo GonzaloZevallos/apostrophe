@@ -113,10 +113,19 @@ describe('the pricing-rule word', () => {
     expect(within(typed!).queryByText('VIP')).not.toBeInTheDocument()
   })
 
-  test('a type line shows the name stored on the line, whatever the Customer is now', () => {
+  test('each type line shows only the name stored on that line; the card reads no Customer', () => {
     renderCard({
-      lines: [lineWith({ pricing_rule: 'type', customer_type_name: 'Mayoristas' })],
+      lines: [
+        lineWith({ product_name: 'Uno', pricing_rule: 'type', customer_type_name: 'Mayoristas' }),
+        lineWith({ product_name: 'Dos', pricing_rule: 'type', customer_type_name: 'Minoristas' }),
+      ],
     })
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(within(first!).getByText('Mayoristas')).toBeInTheDocument()
+    expect(within(first!).queryByText('Minoristas')).not.toBeInTheDocument()
+    expect(within(second!).getByText('Minoristas')).toBeInTheDocument()
+    expect(within(second!).queryByText('Mayoristas')).not.toBeInTheDocument()
+  })
     expect(screen.getByRole('listitem').textContent).toContain('Mayoristas')
     expect(screen.queryByText('Minoristas')).not.toBeInTheDocument()
   })
