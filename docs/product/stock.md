@@ -2,6 +2,8 @@
 
 **Cuando** compro, cosecho o cuento Stock, **quiero** registrarlo desde el teléfono en pocos toques (fecha, Product, gramos, de dónde vino y cuánto costó), **para** saber cuánto tengo de cada Product, ver que uno se está por terminar antes de que un Customer me lo pida y saber cuánto me costaron los gramos que vendo o regalo.
 
+**Cuando** entra Stock de un Product (lo compré, lo coseché, lo conté o lo ajusté), **quiero** registrar qué entró, cuánto, de dónde vino y, en una Purchase, cuánto pagué, y ver enseguida cuánto me costó cada unidad, **para** confiar en mi Stock y en mi Profit sin rehacer las cuentas a mano. Corregir una Stock entry mal registrada, su fecha incluida, es parte del mismo job: los Lots y costos posteriores se vuelven a calcular (ADR-0009). (GH-1049, el nuevo formulario "Stock came in". Afina el job de stock de BRIEF.md; no es un job nuevo. Hoy el vendedor saca el costo por unidad a mano o en la planilla, y el formulario actual no da ninguna devolución mientras tipea.)
+
 **Cuando** saco gramos de mi propio stock sin venderlos (para convidar en una fiesta y que la gente conozca el negocio, o para consumo propio), **quiero** registrarlo desde el teléfono en pocos toques (fecha, Products y gramos, motivo), **para** mantener bien el stock y ver en el Profit lo que me costó promocionar el negocio y lo que consumí, sin registrar una venta que nadie hizo ni un ajuste que se lee como Stock perdido.
 
 Este job afina el job de stock y el de resultados de BRIEF.md; no es un job nuevo. Antes, el vendedor registraba esos gramos como una Sale without a customer hecha de líneas de Gift (una venta que nadie hizo), como un Adjustment negativo (Stock perdido, contado como faltante) o directamente no los registraba (el stock se iba corriendo hasta que el próximo conteo lo corregía como faltante).
@@ -41,6 +43,9 @@ Criterios de éxito:
 16. **Volver cierra solo la lista**: en el teléfono, abrir una lista y volver cierra solo la lista; el formulario y lo tipeado quedan, y el formulario pide confirmación al salir solo cuando tiene algo tipeado.
 17. **No se pierde nada de lo que hacían las pantallas**: la línea de gramos en existencia, el Product fijo del Onboarding, conservar en una edición un Product archivado después, la negativa sobre una línea que ya no está, el aviso de motivo eliminado, las opciones de origen y el signo de un Adjustment tipeado en los gramos.
 18. **Los formularios no engañan**: mientras una lista carga, el campo muestra que carga y nunca un texto de conjunto vacío; con un conjunto vacío, dice dónde se crean las opciones.
+19. **El costo por unidad, de una sola fuente** (GH-1049, juzga el formulario terminado): "That is $X each" es siempre el costo pagado dividido por la cantidad, redondeado la mitad hacia arriba a los decimales del Money format, y sale solo de `unitCost`. Nunca es $0, nunca se muestra cuando `unitCost` no da monto, y no se dibuja antes de que la cantidad sea válida, sin un costo mayor que 0 ni mientras carga la lectura del stock o del Product.
+20. **Ninguna fecha futura en una edición** (GH-1049): al editar una Stock entry, una fecha posterior al día de hoy del Business nunca se guarda; se rechaza con el mensaje en línea.
+21. **Neutral en unidades** (GH-1049): cada palabra del formulario nuevo sale del Copy module (`copy/stock.ts`), sin una "g", flor ni peso escritos como literal (criterio 4, "Assume nothing").
 
 # Stock
 
@@ -250,6 +255,8 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - **M7, nada se pierde (criterio 17)**: siguen en verde las pruebas de la línea "It has N g today", el Product fijo del Onboarding mostrado como texto, las opciones de origen (mismo aspecto y comportamiento, "Initial stock" preseleccionado incluido), un Adjustment negativo tipeado con signo menos en los gramos (sin costo, nunca cero), la negativa sobre una línea que ya no está y el motivo eliminado mientras el formulario está abierto.
 - **M8, los formularios no engañan (criterio 18)**: mientras una consulta carga o después de una carga fallida, el campo tiene `aria-busy` y no hay texto de conjunto vacío; después de una carga exitosa sin opciones, la lista muestra el texto que nombra su lugar. Una recarga en segundo plano con la lista abierta la deja abierta con su búsqueda. 100% de aprobación.
 - **M9, Mobile check**: los estados `stock-entry/variety-selector-open`, `stock-entry/edit-archived-variety`, `stock-entry/edit-archived-variety-failed`, `withdrawal/reason-selector-open` y `withdrawal/line-archived-variety` pasan sin infractores nuevos, y no queda ninguna entrada obsoleta.
+- **M10, la línea de resumen (criterios 19, 20, 21; GH-1049 parte 2)**: pruebas de Testing Library de `EntrySummary`, 100% de aprobación: el monto redondeado la mitad hacia arriba a los decimales del Money format, tal como lo da `unitCost`; "date: today" sola sin costo; nada antes de una cantidad válida; y, en una edición, una fecha posterior al día de hoy del Business rechazada con el mensaje en línea y el Attention icon, mientras la fecha propia sigue siendo el valor válido. Ninguna prueba ni el componente escriben una "g", una unidad ni un símbolo de moneda como literal.
+- **M11, el formulario nuevo (criterios 6, 19, 20; GH-1049 parte 4)**: una Stock entry, una Purchase incluida, se registra desde el teléfono en menos de 60 s con el formulario nuevo; "That is $X each" no se dibuja mientras carga la lectura del stock o del Product; una edición con fecha futura nunca se guarda.
 - **Aislamiento (criterio 10)**: cada ruta de stock, de retiro y de motivos está en el barrido y responde 404 o vacío desde otro Business, incluida una referencia a un Product o a un motivo de otro Business.
 - **Sin eco**: ninguna negativa ni log contiene la nota, los gramos, los montos ni el nombre de un motivo. Después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ninguno de ellos.
 - **Velocidad (criterios 6, 7)**: una Stock entry y un retiro se registran cada uno desde el teléfono en menos de 60 s por el front, y cada formulario abre a 3 toques como máximo desde cualquier Tab root del teléfono (Products, Stock, después "+ Stock entry" o "Take from stock") y a 2 en la computadora, que no tiene segmentos: nunca con más toques en la computadora. Leer el stock y los costos responde en menos de 300 ms con unas decenas de Products.
@@ -275,6 +282,33 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - Renombrar los términos del glosario Promotion y Own use: queda para las partes dueñas de Promotion y de Applied promotion.
 - Excluir en una línea de retiro los Products ya elegidos en otras líneas; un motivo por defecto; un texto vacío propio para el caso de todos los Products archivados; crear un Product desde los formularios de Stock entry o de retiro; cambiar las opciones de origen más allá de declararlas como Fixed set; agregar un control para el signo de un Adjustment, que se sigue tipeando en los gramos; pulido dedicado para la computadora.
 - El botón central "Vender" de los dibujos rediseñados, que también abriría retiros: lo construye su propio issue de rediseño.
+- En GH-1049 parte 2: el costo por unidad en una edición, poner una fecha anterior en una Stock entry nueva del formulario nuevo (queda para la reescritura y su dibujo) y cómo se comporta "Save changes" ante una fecha inválida (parte 4).
+
+## Planificado en GH-1049
+
+Todavía no se ve en ninguna pantalla. Hasta que la reescritura del formulario (parte 4 de GH-1049) lo conecte, la sección "Stock entry nueva" de arriba es lo que hace la app. La parte 4 pasa este bloque a Comportamiento y a En pantalla, saca de ahí "It has N g today" y "It comes to $ 8.500 per gram", y borra este bloque en el mismo diff.
+
+### Línea de resumen y fila de fecha (`EntrySummary`, parte 2)
+
+- `web/src/screens/stockEntry/EntrySummary.tsx` es un componente de presentación que todavía no monta ninguna pantalla; figura en `web/scripts/docs/front-exclude.json` hasta que la parte que lo conecta saque la entrada (D-62e6dc23).
+- **Stock entry nueva**:
+  - con una cantidad válida y un costo mayor que 0: "That is $X each · date: today";
+  - sin costo, un Adjustment negativo incluido: "date: today" sola;
+  - antes de que la cantidad sea válida: nada;
+  - `$X` sale solo de `unitCost` (entero, la mitad hacia arriba a los decimales del Money format, null en lugar de 0) y se formatea con el Money format del Business, nunca con un "$" literal; ningún componente lo vuelve a calcular;
+  - cuando `unitCost` da null (redondearía a 0, o las cifras son demasiado grandes), no se muestra monto, ni $0, ni error: solo "date: today";
+  - la fecha es texto fijo.
+- **Edición**: la fila compacta de fecha con la fecha propia de la Stock entry, que se puede cambiar. No muestra "That is $X each".
+  - Una fecha posterior al día de hoy del Business se rechaza apenas se elige, con el mensaje en línea de `copy/stock.ts` debajo de la fila y el Attention icon al lado de su oración (icon-and-text-rule.md). Hoy se permite.
+  - La fecha propia sigue siendo el valor válido hasta que el vendedor elige una que no sea posterior a hoy.
+  - El día de hoy es el que la app ya da para el Business; `EntrySummary` no calcula su propio día. Solo informa que la fecha es inválida.
+- `EntrySummary` no tiene un estado de carga propio: dibuja solo a partir de lo que recibe. Quien lo usa cumple que "That is $X each" nunca se dibuje mientras carga la lectura del stock o del Product, sin pasarle una cantidad válida o sin montarlo.
+
+### Textos del formulario nuevo (`copy/stock.ts`, parte 2)
+
+- El título y el título de edición; las etiquetas "What came in", "How much", "Where from", "How much you paid" y "(required for a purchase)"; "Has {quantity} {unit} today"; los textos del resumen; "Record · {quantity} {product} in", "Save changes" y "Delete entry"; y los errores en línea.
+- Los textos viejos quedan hasta que la reescritura los saque.
+- "Has {quantity} {unit} today", cuando el formulario lo use, muestra el Stock tal cual, negativo incluido y en formato argentino (por ejemplo "Has -2,50 kg today"), con la abreviatura de la Unit del Product mediante `formatQuantity`; nunca se oculta ni se reemplaza por 0, y no se dibuja mientras carga la lectura del stock o del Product.
 
 ## Planificado en GH-318
 
