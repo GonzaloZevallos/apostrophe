@@ -40,6 +40,7 @@ describe('reminderAction', () => {
     expect(reminderAction({ ...BASE, lines: [], phone: null })).toEqual({ kind: 'unbuilt' })
   })
 
+  // The only place under src/reminder/ that names the console: it proves the code never calls it.
   test('logs nothing in any case', () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
       vi.spyOn(console, method).mockImplementation(() => undefined),
