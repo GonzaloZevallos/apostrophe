@@ -363,6 +363,9 @@ def test_agreement_with_sales_debts_and_stock_at_2026_12_31(
         reference = dict(stock_by_id[row["product_id"]])
         own = dict(row)
         del own["name"]
+        # `GET /stock` rows carry the Product's `unit` since GH-390 part 9; the Panel's own
+        # rows get theirs in #1377, so only the shared keys are compared until then.
+        del reference["unit"]
         assert own == reference
 
 
