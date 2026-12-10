@@ -16,6 +16,7 @@ from app.sales.domain.sale import CustomerFact, Sale, SaleLine
 from app.shared.money import MoneyFormat
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 class PriceBook(Protocol):
@@ -99,6 +100,7 @@ class SaleViewLine:
 
     line: SaleLine
     variety_name: str
+    unit: Unit
 
 
 @dataclass(frozen=True)

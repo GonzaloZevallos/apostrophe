@@ -68,5 +68,6 @@
   "^src/domain/recentProducts\\.ts$",
   "^src/components/QuantityStepper\\.tsx$",
   "^src/domain/units\\.ts$",
-  "^src/format/quantity\\.ts$"
+  "^src/format/quantity\\.ts$",
+  "^src/screens/inicio/today/"
 ]

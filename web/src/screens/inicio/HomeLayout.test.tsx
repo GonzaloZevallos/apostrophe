@@ -173,6 +173,16 @@ describe('the date line in the screen\'s language', () => {
   })
 })
 
+describe('the new phone Today', () => {
+  test.each(['phone', 'computer'] as const)('is not mounted with the shipped constant (%s)', async (viewport) => {
+    await open(HOME, viewport)
+
+    expect(screen.queryByText('Saturday 3 October')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    if (viewport === 'phone') expect(screen.getByText('Saturday, October 3')).toBeInTheDocument()
+  })
+})
+
 describe('on the computer', () => {
   test('Home shows the business name above the visible title, and nothing else', async () => {
     const h1 = await open(HOME, 'computer')

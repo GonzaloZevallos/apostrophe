@@ -10,6 +10,8 @@
 
 **Cuando** le comparto una venta a un cliente que la pagó solo en parte, **quiero** que el recibo muestre cuánto de esa venta ya está pagado y cuánto todavía se debe, **para** que el cliente vea cómo está esa venta sin preguntarme y yo nunca saque a mano la parte pagada. (GH-1056: la parte 1 agrega la cifra al Sale bill desde el servidor; el recibo que la muestra llega en partes posteriores de GH-1056.)
 
+**Cuando** miro una venta ya registrada o le comparto su Sale bill a un cliente, **quiero** que cada cantidad de línea lleve la **Unit** de su producto, escrita igual que en el detalle ("1,25 kg", "2 L", "3 u"), **para que** ni yo ni mi cliente tengamos que adivinar qué se entregó. (GH-390; se define en `quantity.md`. La parte 10 solo hace que la API lleve el `unit` de cada línea del `bill`; el texto lo cambia #1395.)
+
 El avance principal es que el cliente vea exactamente las cifras que ve la vendedora, para que nadie discuta el monto. La velocidad viene después. Recordarles a los deudores no es un trabajo propio: un Sale bill puede llevar un Balance debido, pero el producto no manda recordatorios, no programa nada y no escribe ningún texto que presione para pagar. Antes de esto la vendedora copiaba las cifras a mano en Telegram o WhatsApp, sobre todo para deudores y pedidos entregados. Los clientes también piden una confirmación de una venta pagada en el momento, así que toda venta tiene Sale bill. El Sale number le da a la venta compartida un nombre que los dos pueden citar, porque "la venta del 12/10 a Ana" falla cuando hay dos ventas ese día o la venta no tiene cliente. Hasta GH-1056 una venta pagada en parte se leía igual que una sin pagar, y la vendedora restaba la parte pagada de cabeza o la explicaba en un mensaje aparte.
 
 # Sale bill
@@ -24,6 +26,7 @@ Historia:
 - Con la parte 24 de GH-318, los **Payment methods** son la lista propia de cada negocio (payment-methods.md), y el Sale bill deja de nombrar el medio.
 - GH-1201 (parte 2 de GH-1116) separó las dos acciones: Share es el botón redondo de la fila del título del detalle, y Copy es la única acción del bloque del Sale bill (`sale-detail.md`).
 - La parte 1 de GH-1056 agregó lo pagado de una venta pagada en parte (`paid`), solo en los hechos, para el recibo en imagen; el texto y las pantallas no cambiaron.
+- La parte 10 de GH-390 hizo que cada línea del `bill` de la API lleve el `unit` de su producto (`quantity.md`). El texto del Sale bill todavía no lo lee: eso es de #1395.
 
 El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill (en el detalle de la venta)". Las acciones son las de esta definición y de `sale-detail.md`, que ganan sobre el "El botón" de `sales.md`.
 
@@ -45,11 +48,11 @@ El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill
 - **Fecha**: la fecha propia de la venta.
 - **Shipping charged**: aparte de las líneas.
 - **Total**: el total de la venta, envío incluido.
-- **Líneas**: en el orden en que se registraron. Cada línea tiene el nombre del producto, su cantidad (al centésimo, como se registró) y su monto.
+- **Líneas**: en el orden en que se registraron. Cada línea tiene el nombre del producto, su cantidad (al centésimo, como se registró), la Unit actual de su producto (`unit`, leída al leer la venta y nunca guardada en la línea) y su monto.
   - Una línea con **Bulk price** agrega su precio unitario y la regla "bulk".
-  - Una línea de regalo lleva la regla "gift" y un monto de $0.
+  - Una línea de regalo lleva la regla "gift" y un monto de $0, y su `unit` igual que una línea paga.
   - Las líneas de lista, VIP y **Special price** llevan solo el monto, sin regla ni precio unitario.
-  - Un producto archivado conserva su nombre tal cual.
+  - Un producto archivado conserva su nombre tal cual y lleva su `unit` como cualquier otro.
 - **Estado de pago**: gana el primer chequeo que encaja.
   1. Total $0 (solo regalos): none.
   2. Pagada en el momento, con cualquier Payment method: paid, sin nombrar el medio. Si el Settlement igual informa algo debido para ella, la venta es inconsistente.
@@ -67,7 +70,7 @@ El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill
   - Ninguno cuando la venta no tiene cliente o el Balance es exactamente $0.
   - Si no, con signo. Un Credit es negativo ("In your favor").
   - También aparece en ventas pagadas en el momento y de $0 cuando el cliente debe por otro lado o tiene un Credit.
-- **Forma cerrada**: nombre del negocio, Sale number, fecha, Shipping charged, total, líneas (producto, cantidad, monto, regla, precio unitario), pago (estado, lo que todavía se debe, lo pagado) y Balance. Nada más puede aparecer: tampoco el nombre ni el id de un Payment method.
+- **Forma cerrada**: nombre del negocio, Sale number, fecha, Shipping charged, total, líneas (producto, cantidad, Unit, monto, regla, precio unitario), pago (estado, lo que todavía se debe, lo pagado) y Balance. Nada más puede aparecer: tampoco el nombre ni el id de un Payment method.
 
 ### Alcance
 
@@ -75,7 +78,7 @@ El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill
 - Una venta sin cliente lo tiene cuando se pagó en el momento o es una venta de $0 solo de regalos, y nunca lleva Balance.
 - Un cliente asignado después la convierte en una venta común de cliente, Balance incluido. Después de asignar, el detalle se vuelve a leer del servidor para traer ese Balance. El Sale number no cambia.
 - La venta de otro negocio sigue respondiendo 404.
-- No hay configuración propia del Sale bill ni fecha de corte. La plata sigue el Money format del negocio (`money.md`). Nada depende de las unidades, la moneda o los Payment methods de un negocio: el Sale bill dice que la venta está pagada, nunca con qué medio. Informar el medio es un job aparte, de informes por medio.
+- No hay configuración propia del Sale bill ni fecha de corte. La plata sigue el Money format del negocio (`money.md`). Los hechos llevan la Unit de cada producto (`quantity.md`), aunque el texto todavía escribe la cantidad con la entrada única de unidad (ver "Hueco conocido"). El Sale bill dice que la venta está pagada, nunca con qué medio. Informar el medio es un job aparte, de informes por medio.
 
 ### Cuando los hechos no coinciden
 
@@ -97,9 +100,9 @@ El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill
 
   El detalle está en `sales.md`.
 - **El Sale number** se lee "Sale #N", sin ceros a la izquierda, sin prefijo y sin separador de miles, y es el mismo que el título del detalle.
-- **Las cantidades** se formatean a partir de centésimos enteros con `formatQuantity`, nunca de un float.
+- **Las cantidades** se formatean a partir de centésimos enteros con `formatQuantity`, nunca de un float. Todavía no leen el `unit` de la línea: #1395 las pasa a `formatQuantity(h, unit)` ("1,25 kg", "3 u"), con el mismo texto que el detalle de la venta.
 - **La plata** se escribe con el formato de la app y el Money format del negocio: el símbolo, un espacio y el monto con exactamente los decimales del negocio, coma decimal y punto para los miles (`$ 11.000` con los valores por defecto, `US$ 11.000,50` con "US$" y 2 decimales). Nunca usa el formato del **Catalog**. Como el texto se arma al compartir, un cambio del símbolo o de los decimales se ve la próxima vez que se comparte.
-- **Las palabras fijas y la unidad** del texto viven en el **Copy module**, en el grupo `saleBill`, "Sale #N" incluido. La unidad es una sola entrada, "g", hasta #318. Los textos de las acciones en pantalla viven en `sales:detail.share` y en `sales:bill.*`.
+- **Las palabras fijas y la unidad** del texto viven en el **Copy module**, en el grupo `saleBill`, "Sale #N" incluido. La unidad es una sola entrada, "g", que escriben la cantidad de cada línea y el sufijo del precio unitario de una línea con Bulk price, hasta #1395 (la cantidad) y la parte que posee los precios por Unit (el sufijo). Los textos de las acciones en pantalla viven en `sales:detail.share` y en `sales:bill.*`.
 - **Los nombres que tipeó la vendedora** (el del negocio y los de los productos) salen exactamente como están guardados; el Sale bill no agrega formato propio.
 - **La lógica de los toques** vive en un solo hook, `useSaleBillShare` (`web/src/sales/useSaleBillShare.ts`), que el detalle llama una sola vez. Devuelve:
   - `sharing`: el dispositivo puede compartir y ningún Share falló;
@@ -123,9 +126,13 @@ El texto exacto y sus líneas que pueden faltar están en `sales.md`, "Sale bill
 - **Toques repetidos**: un Copy mientras un Share sigue pendiente lo reemplaza, y la respuesta tardía de ese Share ya no cambia nada. Un segundo Copy mientras el primero sigue pendiente no hace nada, igual que un Share con otro toque pendiente. Cuando la página vuelve a estar visible, el toque se libera aunque la hoja de compartir nunca haya respondido. Cada toque borra primero el aviso de falla anterior.
 - **Teléfono**: al menos 44 px, solo tokens, y funciona por http plano en la red de casa (ADR-0002). Pasa el **Mobile check** sin ningún infractor nuevo.
 
+### Hueco conocido
+
+El texto del Sale bill escribe la cantidad de cada línea y el sufijo del precio unitario de una línea con Bulk price con la entrada única "g", sea cual sea la Unit del producto, aunque los hechos ya llevan el `unit` de cada línea. Mientras todo producto esté en `gram`, nadie lo ve. La cantidad la resuelve #1395, y el sufijo, la parte que posee los precios por Unit; los dos se cierran antes de que un producto pueda tener otra Unit.
+
 ### Lo que el Sale bill nunca lleva
 
-La nota, el nombre o el id del cliente, el id de la venta (`sale.id`) o de cualquier línea, la marca VIP, ninguna **Pricing rule** que no sea bulk o gift, el costo, el **Pending cost**, el margen, el Payment method, ningún link, ni nada de otro cliente u otro negocio. El Sale number no revela nada de otro negocio.
+La nota, el nombre o el id del cliente, el id de la venta (`sale.id`) o de cualquier línea, la marca VIP, ninguna **Pricing rule** que no sea bulk o gift, el costo, el **Pending cost**, el margen, el Payment method, ningún link, ni nada de otro cliente u otro negocio. El Sale number no revela nada de otro negocio. Tampoco una suma de cantidades: si algún día llevara una, se lista por Unit y nunca suma Units distintas.
 
 ### Invariantes
 
@@ -140,10 +147,11 @@ La nota, el nombre o el id del cliente, el id de la venta (`sale.id`) o de cualq
 9. Ningún módulo del Sale bill tiene un literal `$` ni una cantidad fija de decimales: el símbolo y los decimales salen del Money format del negocio.
 10. En el detalle, Share aparece una sola vez, en la fila del título, y el bloque nunca ofrece Share. `useSaleBillShare` se llama una sola vez por pantalla.
 11. `bill.payment.paid` no es null exactamente cuando la venta está pagada en parte, y entonces es igual al `paid` del detalle; ningún módulo del front lo calcula.
+12. El `unit` de cada línea del `bill` es la Unit actual de su producto, la misma que lleva esa línea en el detalle de la venta, y nunca se guarda.
 
 ### Fuera de alcance
 
-Recordatorios o textos que presionen para pagar, tomar pedidos o mandar mensajes por un bot, facturas, impuestos y exportaciones contables, nombrar el Payment method, un año en la fecha, una vista previa, un estado de "ya compartido", un recibo de pago, botones por canal, enviar desde la app, hacer configurable la unidad (#318), cualquier otro idioma (#317), la posición del símbolo de moneda y buscar una venta por su Sale number. El recibo en imagen y compartirlo son de las partes posteriores de GH-1056; mientras tanto ninguna pantalla ni el texto muestran lo pagado.
+Recordatorios o textos que presionen para pagar, tomar pedidos o mandar mensajes por un bot, facturas, impuestos y exportaciones contables, nombrar el Payment method, un año en la fecha, una vista previa, un estado de "ya compartido", un recibo de pago, botones por canal, enviar desde la app, escribir la Unit en el texto (#1395), el sufijo del precio unitario mayorista por Unit (parte de precios por Unit), hacer configurable la unidad (#318), cualquier otro idioma (#317), la posición del símbolo de moneda y buscar una venta por su Sale number. El recibo en imagen y compartirlo son de las partes posteriores de GH-1056; mientras tanto ninguna pantalla ni el texto muestran lo pagado.
 
 ## Criterios de éxito y métricas
 
@@ -156,8 +164,8 @@ Recordatorios o textos que presionen para pagar, tomar pedidos o mandar mensajes
    Si los hechos no coinciden, no hay Sale bill.
 3. **Nada interno**: el test de filtraciones (una venta con nota, un cliente VIP, líneas especiales y VIP, Pending cost y un Payment method propio) encuentra exactamente la forma cerrada y ni la nota, ni el nombre o id del cliente, ni el id de la venta, ni el nombre del medio, ni "vip", "special" o "list". En el texto tampoco aparecen "http", `*`, `_` ni comillas invertidas propias. La venta de otro negocio sigue en 404.
 4. **Nada guardado**: nada del Sale bill se guarda ni se loguea. Una inconsistencia forzada responde 200 con `bill` null y todos los demás campos sin cambios.
-5. **Contrato cumplido**: un vitest lee los esquemas `SaleBillOut` de `tests/fixtures/openapi_snapshot.json` y verifica que sus nombres de propiedad y sus enums son iguales a las listas de claves del front, el Sale number y `paid` incluidos.
-6. **Assume nothing**: con la entrada de unidad puesta en "u", el texto dice "3,5 u" y "/u".
+5. **Contrato cumplido**: un vitest lee los esquemas `SaleBillOut` de `tests/fixtures/openapi_snapshot.json` y verifica que sus nombres de propiedad y sus enums son iguales a las listas de claves del front, el Sale number, el `unit` de cada línea y `paid` incluidos.
+6. **Assume nothing**: con la entrada de unidad puesta en "u", el texto dice "3,5 u" y "/u". En los hechos, una venta con una línea en `gram`, una en `kilogram` y una en `unit` lleva el `unit` propio de cada línea en `bill.lines`, también para un producto archivado (TestClient).
 7. **El mismo número**: el Sale number del Sale bill es igual al del título del detalle de la misma venta (criterio 25 de `sales.md`). El juego de referencia incluye Sale #1 y un número de cuatro cifras sin separador de miles en la línea `Sale #N · dd/mm`. En el test de aislamiento con dos negocios, el Sale bill de cada uno lleva su propia numeración desde 1 y nada que dependa del otro (criterio 26 de `sales.md`).
 8. **La plata del negocio**: el juego de referencia incluye el Money format por defecto, con 0 diferencias contra los textos de antes de la parte 20, y uno con "US$" y 2 decimales, con un monto con centavos y uno entero (`US$ 11.000,00`), en 0 diferencias contra textos escritos a mano.
 9. **Nunca sin salida**: después de un Share fallido, el Share de la fila del título desaparece y el Copy del bloque copia en un toque; si la copia falla, aparece el bloque seleccionable "Sale bill". Evidencia: `VentaDetalle.bill.test.tsx` y `useSaleBillShare.test.ts`.
@@ -165,3 +173,4 @@ Recordatorios o textos que presionen para pagar, tomar pedidos o mandar mensajes
     - los tests de dominio del invariante de `BillPayment` (paid, pagada en parte, sin pagar, none), que rechazan `paid` en cualquier otro estado;
     - los tests HTTP con `TestClient`: una venta con un Payment posterior menor que el total tiene `bill.payment.paid` igual al `paid` del detalle, y las ventas pagada, sin pagar y solo de regalos lo tienen en null;
     - el juego de referencia `saleBill.cases.json` en 0 diferencias, sin ningún texto nuevo.
+11. **Ninguna otra palabra**: el texto del Sale bill tiene 0 diferencias con el de antes de la parte 10 de GH-390, que no cambia ningún texto (la cantidad con su Unit es de #1395).
