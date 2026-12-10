@@ -227,6 +227,7 @@ Criterios de éxito:
   - **`zoneCountries.json`** lo genera `scripts/phone/zone_countries.py` a partir del `zone1970.tab` de `tzdata` (o `zone.tab` si falta): cada zona va al primer país de la lista de su línea. El script lleva una lista fija de alias: `America/Buenos_Aires`, `America/Cordoba`, `America/Catamarca`, `America/Jujuy`, `America/Mendoza`, `America/Rosario`, `US/*`, `Brazil/*`, `Mexico/*`, `Chile/Continental`, `Chile/EasterIsland`, `America/Fort_Wayne`, `America/Indianapolis`, `America/Louisville` y `Navajo`.
   - **Caso conocido**: un vendedor argentino con el teléfono en `en-US` recibe United States por defecto. Lo ve en el formulario antes de guardar (criterio 29) y lo cambia con una elección (criterio 28). Se supone que los vendedores con el idioma del teléfono en una región distinta de donde venden son minoría.
   - **El formulario nunca recuerda una elección**: cada formulario nuevo parte del Detected country.
+  - **Reinicio y re-siembra del formulario**: el estado del lado del formulario (`reset` y `reseed`) está en `docs/product/phone-country.md`.
 - **El país que muestra el formulario** (`shownCountry(text, picked, listed)`):
   - un texto que empieza con `+` se compara con los códigos de país servidos: un código de la lista da ese país, bloqueado; un código fuera de la lista o incompleto da Other, bloqueado;
   - si no, es el país elegido (`picked`), sin bloquear.
