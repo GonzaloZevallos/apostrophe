@@ -31,37 +31,49 @@
     "unit": {
       "name": "⟦Ûňìť·~⟧",
       "plural": "⟦ûňìťš·~⟧",
+      "pluralCapitalized": "⟦Ûňìťš·~⟧",
       "abbr": "⟦û·⟧"
     },
     "gram": {
       "name": "⟦Ĝřåṁ·~⟧",
       "plural": "⟦ĝřåṁš·~⟧",
+      "pluralCapitalized": "⟦Ĝřåṁš·~⟧",
       "abbr": "⟦ĝ·⟧"
     },
     "kilogram": {
       "name": "⟦Ķìłö·~⟧",
       "plural": "⟦ķìłöš·~⟧",
+      "pluralCapitalized": "⟦Ķìłöš·~⟧",
       "abbr": "⟦ķĝ·⟧"
     },
     "liter": {
       "name": "⟦Ŀìťèř·~⟧",
       "plural": "⟦łìťèřš·~·⟧",
+      "pluralCapitalized": "⟦Ŀìťèřš·~·⟧",
       "abbr": "⟦ł·⟧"
     },
     "milliliter": {
       "name": "⟦Ṁìłłìłìťèř·~·~⟧",
       "plural": "⟦ṁìłłìłìťèřš·~·~⟧",
+      "pluralCapitalized": "⟦Ṁìłłìłìťèřš·~·~⟧",
       "abbr": "⟦ṁł·⟧"
     },
     "meter": {
       "name": "⟦Ṁèťèř·~⟧",
       "plural": "⟦ṁèťèřš·~·⟧",
+      "pluralCapitalized": "⟦Ṁèťèřš·~·⟧",
       "abbr": "⟦ṁ·⟧"
     },
     "centimeter": {
       "name": "⟦Çèňťìṁèťèř·~·~⟧",
       "plural": "⟦çèňťìṁèťèřš·~·~⟧",
+      "pluralCapitalized": "⟦Çèňťìṁèťèřš·~·~⟧",
       "abbr": "⟦çṁ·⟧"
     }
+  },
+  "unitRefusal": {
+    "wholeNumbers": "⟦{{name}} ťåķè ŵĥöłè ňûṁƀèřš öňłý.·~·~·~·~·⟧",
+    "decimals_one": "⟦{{name}} åłłöŵ ûṗ ťö {{count}} đèçìṁåł.·~·~·~·~⟧",
+    "decimals_other": "⟦{{name}} åłłöŵ ûṗ ťö {{count}} đèçìṁåłš.·~·~·~·~·⟧"
   }
 }

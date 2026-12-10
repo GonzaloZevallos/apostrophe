@@ -2,21 +2,27 @@
 
 import { expect, test } from 'vitest'
 import { UNITS } from '../components/fixedSets'
-import { UNIT_TEXT } from './units'
+import { UNIT_TEXT, unitRefusal, unitRefusalFor } from './units'
 
 test('name, plural and abbreviation of all seven units in English', () => {
   const words = {
-    unit: ['Unit', 'units', 'u'],
-    gram: ['Gram', 'grams', 'g'],
-    kilogram: ['Kilo', 'kilos', 'kg'],
-    liter: ['Liter', 'liters', 'l'],
-    milliliter: ['Milliliter', 'milliliters', 'ml'],
-    meter: ['Meter', 'meters', 'm'],
-    centimeter: ['Centimeter', 'centimeters', 'cm'],
+    unit: ['Unit', 'units', 'Units', 'u'],
+    gram: ['Gram', 'grams', 'Grams', 'g'],
+    kilogram: ['Kilo', 'kilos', 'Kilos', 'kg'],
+    liter: ['Liter', 'liters', 'Liters', 'l'],
+    milliliter: ['Milliliter', 'milliliters', 'Milliliters', 'ml'],
+    meter: ['Meter', 'meters', 'Meters', 'm'],
+    centimeter: ['Centimeter', 'centimeters', 'Centimeters', 'cm'],
   } as const
-  for (const [unit, [name, plural, abbr]] of Object.entries(words)) {
+  for (const [unit, [name, plural, pluralCapitalized, abbr]] of Object.entries(words)) {
     const text = UNIT_TEXT[unit as keyof typeof words]
-    expect([unit, text.name(), text.plural(), text.abbr()]).toEqual([unit, name, plural, abbr])
+    expect([unit, text.name(), text.plural(), text.pluralCapitalized(), text.abbr()]).toEqual([
+      unit,
+      name,
+      plural,
+      pluralCapitalized,
+      abbr,
+    ])
   }
 })
 
@@ -30,4 +36,17 @@ test('the Fixed set labels each option with its unit name', () => {
     'Meter',
     'Centimeter',
   ])
+})
+
+test('a Unit with no decimals is refused with whole numbers only', () => {
+  expect(unitRefusal('unit')).toBe('Units take whole numbers only.')
+})
+
+test('a Unit with two decimals is refused with the two it allows', () => {
+  expect(unitRefusal('gram')).toBe('Grams allow up to 2 decimals.')
+})
+
+// The only test that reaches the `_one` form: no real Unit has 1 decimal (ADR-0056 admits it).
+test('the template says "1 decimal" for one decimal', () => {
+  expect(unitRefusalFor('Grams', 1)).toBe('Grams allow up to 1 decimal.')
 })

@@ -57,6 +57,16 @@ export function gramsToHundredths(text: string): Hundredths {
   return hundredthsOf(parsed === null ? Number.NaN : parsed.value)
 }
 
+/** A quantity the API sent as a JSON number, as hundredths: its shortest decimal text is read as
+ * digits, never multiplied, so no float error can enter. `null` for a value that is not finite, is
+ * written in exponent form, has more than two decimals or is past the safe range. */
+export function hundredthsOfWire(quantity: number): Hundredths | null {
+  if (!Number.isFinite(quantity)) return null
+  const parsed = hundredthsDigits(String(quantity))
+  if (parsed === null || !parsed.inRange) return null
+  return hundredthsOf(parsed.value)
+}
+
 export type QuantityParse = { kind: 'empty' } | { kind: 'value'; value: Hundredths } | { kind: 'invalid' }
 
 /** What a person typed for a quantity: blank is `empty`; an optional minus, digits and at most

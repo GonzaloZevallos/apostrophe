@@ -6,7 +6,7 @@
  */
 
 import { UNIT_TEXT } from '../copy/units'
-import type { Hundredths } from '../domain/stockUnit'
+import { hundredthsOfWire, type Hundredths } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
 
 const NO_BREAK_SPACE = ' '
@@ -44,6 +44,23 @@ export function formatQuantity(hundredths: Hundredths, unit: Unit): string {
   const sign = hundredths < 0 ? '-' : ''
   const figure = fraction === '' || fraction === '0' ? whole : `${whole},${fraction}`
   return `${sign}${figure}${NO_BREAK_SPACE}${UNIT_TEXT[unit].abbr()}`
+}
+
+/**
+ * A list of `{ unit, quantity }` as API numbers (`total_by_unit`) → `"1,5 kg · 3 u"`: each entry
+ * through `hundredthsOfWire` and `formatQuantity`, in the caller's order, never merged or sorted.
+ * Only an exact zero is left out. `""` is nothing to show; `null` is a figure the API sent that
+ * cannot be read as a quantity, so the whole line is refused rather than shown without it.
+ */
+export function formatQuantityByUnit(list: readonly { unit: Unit; quantity: number }[]): string | null {
+  const parts: string[] = []
+  for (const entry of list) {
+    if (entry.quantity === 0) continue
+    const hundredths = hundredthsOfWire(entry.quantity)
+    if (hundredths === null) return null
+    parts.push(formatQuantity(hundredths, entry.unit))
+  }
+  return parts.join(' · ')
 }
 
 /**
