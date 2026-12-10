@@ -223,6 +223,7 @@ classDiagram
     product : str
     quantity : Quantity
     rule : BillRule #124; None
+    unit : Unit
     unit_price : int #124; None
   }
   class SaleDateInFuture {
@@ -346,6 +347,7 @@ classDiagram
     costs : list~LineCost~
     payment : SalePayment #124; None
     still_owing : bool
+    total_quantity_by_unit : QuantityByUnit
     view
   }
   class SaleNotFound {
@@ -365,6 +367,7 @@ classDiagram
   }
   class SaleViewLine {
     line : SaleLine
+    unit : Unit
     variety_name : str
   }
   class SaleViews {
@@ -421,6 +424,10 @@ classDiagram
   class PlannedPriceBook {
     for_variety(variety_id: int, day: date, customer_type_id: int #124; None) VarietyPricing #124; None
   }
+  class QuantityOfUnitOut {
+    quantity
+    unit : Unit
+  }
   class ReturnedQuantityOut {
     product_id : int
     quantity
@@ -431,6 +438,7 @@ classDiagram
     product : str
     quantity
     rule : BillRule #124; None
+    unit : Unit
     unit_price : MoneyOut #124; None
     of(line: SaleBillLine) 'SaleBillLineOut'
   }
@@ -469,6 +477,7 @@ classDiagram
     still_owing : bool
     total
     total_quantity
+    total_quantity_by_unit : list~QuantityOfUnitOut~
     of(detail: SaleDetail) 'SaleDetailOut'
   }
   class SaleIn {
@@ -481,14 +490,7 @@ classDiagram
   }
   class SaleLineDetailOut {
     cost
-    customer_type_name : str #124; None
-    line_total
-    price_per_gram
-    pricing_rule : PricingRule
-    product_id : int
-    product_name : str
-    quantity
-    of(view_line: SaleViewLine, cost: LineCost) 'SaleLineDetailOut'
+    detailed(view_line: SaleViewLine, cost: LineCost) 'SaleLineDetailOut'
   }
   class SaleLineOut {
     customer_type_name : str #124; None
@@ -498,6 +500,7 @@ classDiagram
     product_id : int
     product_name : str
     quantity
+    unit : Unit
     of(view_line: SaleViewLine) 'SaleLineOut'
   }
   class SaleLineRow {
@@ -594,5 +597,6 @@ classDiagram
   }
   SaleBillOut --> BillPaymentOut : payment
   SaleLineDetailOut --> LineCostOut : cost
+  SaleLineDetailOut --|> SaleLineOut
   SaleListCustomerOut --|> SaleCustomerOut
 ```
