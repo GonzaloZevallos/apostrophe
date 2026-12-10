@@ -243,6 +243,7 @@ erDiagram
     VARCHAR(60) name
     VARCHAR(60) name_key
     DATETIME archived_at "nullable"
+    VARCHAR(20) unit
   }
   withdrawal_reason {
     INTEGER id PK

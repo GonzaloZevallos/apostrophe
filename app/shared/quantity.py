@@ -23,6 +23,18 @@ class InvalidQuantity(ValueError):
     code: ClassVar[str] = "grams.invalid"
 
 
+class QuantityTooManyDecimals(InvalidQuantity):
+    """A quantity had more decimals than it may. The one decimals refusal: `Quantity.of` and
+    `Unit.check` both raise it. Its message is a class-level literal and the constructor
+    takes no argument, so it never carries the submitted value."""
+
+    code: ClassVar[str] = "quantity.too_many_decimals"
+    MESSAGE: ClassVar[str] = "the quantity has more decimals than allowed"
+
+    def __init__(self) -> None:
+        super().__init__(self.MESSAGE)
+
+
 @dataclass(frozen=True, order=True)
 class Quantity:
     hundredths: int
@@ -37,7 +49,7 @@ class Quantity:
             raise InvalidQuantity("the quantity must be a number")
         scaled = amount * HUNDREDTHS_PER_UNIT
         if scaled != scaled.to_integral_value():
-            raise InvalidQuantity("a quantity allows at most two decimals")
+            raise QuantityTooManyDecimals
         return cls(int(scaled))
 
     @property

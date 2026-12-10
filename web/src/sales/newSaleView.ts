@@ -4,8 +4,9 @@
  * this module before then.
  */
 
-import type { PricingSettings } from './pricing'
+import { linesRepriced, type PricedSale, type PricingSettings } from './pricing'
 import type { CompleteSale, NewSalePricing } from './newSalePricing'
+import type { DraftState } from './saleDraft'
 import type { NewSaleStatus } from './useNewSaleReads'
 
 /** The sale's Customer as the Customer row and the price need it. `typeId` and `typeName` are both set or
@@ -141,6 +142,52 @@ export function saleBarState(input: {
         : { kind: 'total', n: lineCount, sale: pricing.complete }
     default: {
       const unreachable: never = pricing
+      return unreachable
+    }
+  }
+}
+
+/**
+ * What the sale's lines are priced from: the sale's date and, for each line in draft order, its product,
+ * quantity in hundredths, Gift and Special price. Callers compare two keys with `===`. The Customer,
+ * shipping, note and method are not in it, so changing the Customer keeps the key; reordering the lines
+ * changes it.
+ */
+export function pricingKeyOf(state: Pick<DraftState, 'date' | 'lines'>): string {
+  return JSON.stringify([
+    state.date,
+    state.lines.map((line) => [line.productId, line.quantityHundredths, line.gift, line.specialPrice]),
+  ])
+}
+
+/** The note shown after a Customer change re-prices the sale: by the Customer's type, or back to the list. */
+export type RepricingNote = { kind: 'type'; name: string } | { kind: 'list' }
+
+/**
+ * The re-pricing note, or `null`. It needs a price before, the same lines on both sides, Customer types on
+ * and `linesRepriced(before, after)`; the wording then follows the Customer's price line. A Customer read
+ * still pending or failed gives `null`.
+ */
+export function repricingNoteOf(input: {
+  before: PricedSale | null
+  after: PricedSale
+  sameLines: boolean
+  customer: CustomerView
+  customerTypesOn: boolean
+}): RepricingNote | null {
+  const { before, after, sameLines, customer, customerTypesOn } = input
+  if (before === null || !sameLines || !customerTypesOn || !linesRepriced(before, after)) return null
+  const line = priceLineOf(customer, true)
+  switch (line.kind) {
+    case 'type':
+      return { kind: 'type', name: line.name }
+    case 'list':
+      return { kind: 'list' }
+    case 'loading':
+    case 'none':
+      return null
+    default: {
+      const unreachable: never = line
       return unreachable
     }
   }

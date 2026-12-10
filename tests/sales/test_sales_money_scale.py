@@ -30,6 +30,7 @@ from app.sales.domain.sale import Sale
 from app.shared.money import Money, TooManyDecimals
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 from tests.conftest import NOW
 from tests.fakes.money_format import WholeAmounts
 from tests.money_wire import assert_money_is_int
@@ -107,7 +108,7 @@ def test_a_price_entry_added_by_the_repository_is_stored_at_the_business_scale(
 ) -> None:
     with Session(engine) as session:
         products = SqlProducts(session, _business_id(engine))
-        added = products.add(Product(ProductName.of("Rosa")))
+        added = products.add(Product(ProductName.of("Rosa"), unit=Unit.GRAM))
         assert added.id is not None
         added.record_price(PriceEntry.of(date(2026, 1, 1), 12_500))
         stored = products.save(added)
@@ -298,6 +299,7 @@ class _PricesAnyProduct:
         return VarietyPricing(
             variety_id=variety_id,
             current=PriceQuote(list_price=11_000, bulk=None, type_price=None),
+            unit=Unit.GRAM,
         )
 
 
@@ -308,7 +310,7 @@ def test_a_price_with_a_decimal_is_refused_and_nothing_is_saved(
     make_type(engine, is_vip=True)
     with Session(engine) as session:
         products = SqlProducts(session, _business_id(engine))
-        product = products.add(Product(ProductName.of("Lavanda")))
+        product = products.add(Product(ProductName.of("Lavanda"), unit=Unit.GRAM))
         session.commit()
 
     with Session(engine) as session, pytest.raises(TooManyDecimals) as refused:

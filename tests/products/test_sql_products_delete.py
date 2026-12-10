@@ -3,7 +3,7 @@ two connections, on both file drivers (docs/adr/0016): plain `sqlite:///` and
 `sqlite+libsql:///`. An in-memory database cannot hold two connections, so these are the
 only tests where the foreign keys and the guarded statement meet a real concurrent writer."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -31,6 +31,7 @@ from app.sales.domain.pricing import VarietyPricing
 from app.sales.domain.sale import UnknownVariety
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 from app.stock.adapters.leaving import SqlStockLeaving
 from app.stock.adapters.sql_stock_entries import SqlStockEntries
 from app.stock.adapters.sql_thresholds import SqlThresholds
@@ -77,7 +78,9 @@ class BothRulesOn:
 def _seed_variety(engine: Engine) -> int:
     """A variety with a price entry, a threshold and catalog attributes, and no history."""
     with Session(engine) as session:
-        variety = SqlProducts(session, BUSINESS).add(Product(ProductName.of("Gold")))
+        variety = SqlProducts(session, BUSINESS).add(
+            Product(ProductName.of("Gold"), unit=Unit.GRAM)
+        )
         assert variety.id is not None
         variety.record_price(PriceEntry.of(date(2026, 1, 1), 10_000))
         SqlProducts(session, BUSINESS).save(variety)
@@ -268,6 +271,9 @@ class _StaleCatalog:
             self._stale_usable = False
             return True
         return self._real.usable(variety_id)
+
+    def units(self, variety_ids: Collection[int]) -> dict[int, Unit]:
+        return self._real.units(variety_ids)
 
     def archived_ids(self) -> list[int]:
         return self._real.archived_ids()

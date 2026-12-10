@@ -14,7 +14,7 @@ import { SALES_TEXT } from '../copy/sales.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { checklistOf, pinnedCatalogOf } from './statesRecords.ts'
+import { checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
 import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
 import type { Sale } from '../api/sales.ts'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
@@ -95,7 +95,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, and the Products publish states, as Productos', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
@@ -110,6 +110,10 @@ describe('a state that lists its offenders as a registry row', () => {
       ['products/publish-not-ready', 'Productos'],
       ['products/publish-pending', 'Productos'],
       ['products/publish-nothing-to-offer', 'Productos'],
+      ['products/search-filled', 'Productos'],
+      ['products/search-no-match', 'Productos'],
+      ['products/stock-search-filled', 'Productos'],
+      ['products/stock-search-no-match', 'Productos'],
       ['ClientesSinCifras', 'Clientes'],
     ])
   })
@@ -413,5 +417,29 @@ describe('the Products publish states', () => {
       ['priced_variety', 'stock_entry', 'published', 'second_user'],
       ['priced_variety', 'stock_entry', 'published', 'second_user'],
     ])
+  })
+})
+
+describe('the walked states of the Products search', () => {
+  it('types a text that no sample Product name holds, and a prefix of one that one holds', () => {
+    const typed = (screen: string): string => {
+      const fill = STATES.find((state) => state.screen === screen)?.steps.at(-1)
+      if (fill === undefined || !('fill' in fill)) throw new Error(`${screen} does not end on a fill`)
+      return fill.fill.value
+    }
+    const noMatch = typed('products/search-no-match').toLowerCase()
+    expect(typed('products/stock-search-no-match').toLowerCase()).toBe(noMatch)
+    for (const name of [...SAMPLE_PRODUCT_NAMES, ...TWELVE_VARIETIES.map((variety) => variety.name)]) expect(name.toLowerCase()).not.toContain(noMatch)
+    const prefix = typed('products/search-filled')
+    expect(typed('products/stock-search-filled')).toBe(prefix)
+    expect(SAMPLE_PRODUCT_NAMES.filter((name) => name.toLowerCase().startsWith(prefix.toLowerCase()))).toEqual([SAMPLE_PRODUCT])
+  })
+
+  it('reaches Stock first in the Stock states, and ends the no-match states on the no-match line', () => {
+    const state = (screen: string): WalkState | undefined => STATES.find((candidate) => candidate.screen === screen)
+    expect(state('products/stock-search-filled')?.steps[0]).toEqual({ click: products('products:segment.stock') })
+    expect(state('products/stock-search-no-match')?.steps[0]).toEqual({ click: products('products:segment.stock') })
+    expect(state('products/search-no-match')?.visible).toBe('No Products match your search.')
+    expect(state('products/stock-search-no-match')?.visible).toBe('No Products match your search.')
   })
 })

@@ -232,7 +232,7 @@ def test_refusal_bodies_carry_the_rule_s_code(client: TestClient) -> None:
         },
     )
     assert bad_quantity.status_code == 422
-    assert bad_quantity.json()["code"] == "grams.invalid"
+    assert bad_quantity.json()["code"] == "quantity.too_many_decimals"
 
 
 GOLD_WITH_VIP = {**GOLD_JANUARY, "vip_price": 9_000}
@@ -555,3 +555,33 @@ def test_a_vip_price_with_cents_is_stored_in_hundredths_and_answered_in_currency
     )
     assert refused.status_code == 422
     assert refused.json()["code"] == "variety.vip_price_not_below_list"
+
+
+def test_a_registered_product_reads_gram_on_the_list_and_on_the_detail(client: TestClient) -> None:
+    product = _register(client, "Lavanda")
+
+    assert product["unit"] == "gram"
+    assert [p["unit"] for p in client.get("/api/products").json()] == ["gram"]
+    assert client.get(f"/api/products/{product['id']}").json()["unit"] == "gram"
+
+
+def test_a_unit_sent_on_create_is_ignored_like_any_unknown_field(client: TestClient) -> None:
+    response = client.post("/api/products", json={"name": "Aceite", "unit": "liter"})
+
+    assert response.status_code == 201
+    assert response.json()["unit"] == "gram"
+    assert client.get(f"/api/products/{response.json()['id']}").json()["unit"] == "gram"
+
+
+def test_openapi_lists_the_seven_unit_keys(client: TestClient) -> None:
+    schema = client.get("/openapi.json").json()["components"]["schemas"]["Unit"]
+
+    assert schema["enum"] == [
+        "unit",
+        "gram",
+        "kilogram",
+        "liter",
+        "milliliter",
+        "meter",
+        "centimeter",
+    ]

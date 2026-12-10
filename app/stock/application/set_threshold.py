@@ -18,7 +18,7 @@ from app.stock.application.ports import (
     WithdrawalDraws,
 )
 from app.stock.application.read_stock import VarietyStock, read_variety_stock
-from app.stock.application.variety_use import require_usable
+from app.stock.application.variety_use import check_quantity, require_usable
 from app.stock.domain.threshold import Threshold
 
 
@@ -39,6 +39,7 @@ def set_threshold(
     if quantity is None:
         thresholds.clear(variety_id)
     else:
+        check_quantity(catalog, variety_id, quantity)
         thresholds.set(variety_id, Threshold.of(quantity))
     transaction.commit()
     return read_variety_stock(entries, draws, withdrawals, thresholds, variety_id, today)

@@ -11,9 +11,12 @@ import {
   customerTypeIdOf,
   customerViewOf,
   priceLineOf,
+  pricingKeyOf,
+  repricingNoteOf,
   saleBarState,
   type CustomerView,
 } from './newSaleView'
+import { saleTotals, type PricedSale, type PricedSaleLine } from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
 import type { NewSaleStatus } from './useNewSaleReads'
 
@@ -176,5 +179,111 @@ describe('customerViewOf', () => {
 
   test('a record of another id is name pending, never shown for this id', () => {
     expect(customerViewOf(8, CHOSEN)).toEqual({ kind: 'namePending' })
+  })
+})
+
+describe('pricingKeyOf', () => {
+  const lines = (...over: Partial<DraftLine>[]): DraftLine[] =>
+    over.map((change, index) => ({ ...draftLineOf(index + 1, 100), ...change }))
+  const keyOf = (rows: DraftLine[], date = '2026-09-10') => pricingKeyOf({ date, lines: rows })
+  const BASE = lines({}, {})
+
+  test('the same lines give equal keys, whatever the customer', () => {
+    const ana = { date: '2026-09-10', lines: BASE, customerId: 3 }
+    const luis = { date: '2026-09-10', lines: BASE, customerId: 9 }
+    expect(pricingKeyOf(ana)).toBe(pricingKeyOf(luis))
+    expect(keyOf(BASE)).toBe(keyOf(lines({}, {})))
+  })
+
+  test.each([
+    ['a Special price edited', lines({}, { specialPrice: 500 })],
+    ['a Gift toggled', lines({}, { gift: true })],
+    ['a quantity changed', lines({}, { quantityHundredths: 250 })],
+    ['two lines swapped', [...BASE].reverse().map((line) => ({ ...line }))],
+    ['a line removed', lines({})],
+  ])('%s gives a different key', (_name, changed) => {
+    expect(keyOf(changed)).not.toBe(keyOf(BASE))
+  })
+
+  test('a date changed gives a different key', () => {
+    expect(keyOf(BASE, '2026-09-11')).not.toBe(keyOf(BASE))
+  })
+
+  test('Special price 1.5 and 15 give different keys', () => {
+    expect(keyOf(lines({ specialPrice: 1.5 }))).not.toBe(keyOf(lines({ specialPrice: 15 })))
+  })
+})
+
+describe('repricingNoteOf', () => {
+  type Pricing = NonNullable<PricedSaleLine['pricing']>
+  const pricing = (over: Partial<Pricing> = {}): Pricing => ({
+    rule: 'list',
+    pricePerGram: 1000,
+    lineTotal: 1000,
+    customerTypeId: null,
+    ...over,
+  })
+  const priced = (id: string, p: Pricing | null): PricedSaleLine => ({
+    id,
+    gift: p?.rule === 'gift',
+    gramsHundredths: 100,
+    pricing: p,
+  })
+  const result = (...rows: PricedSaleLine[]): PricedSale => ({ lines: rows, totals: saleTotals([], 0) })
+
+  const BEFORE = result(priced('a', pricing()))
+  const AFTER = result(priced('a', pricing({ rule: 'type', pricePerGram: 800, customerTypeId: 7 })))
+  const input = (over: Partial<Parameters<typeof repricingNoteOf>[0]> = {}): Parameters<typeof repricingNoteOf>[0] => ({
+    before: BEFORE,
+    after: AFTER,
+    sameLines: true,
+    customer: KNOWN,
+    customerTypesOn: true,
+    ...over,
+  })
+
+  test('there is nothing to compare with before the first price', () => {
+    expect(repricingNoteOf(input({ before: null }))).toBeNull()
+  })
+
+  test('no note when the lines are not the same', () => {
+    expect(repricingNoteOf(input({ sameLines: false }))).toBeNull()
+  })
+
+  test('no note when Customer types are off', () => {
+    expect(repricingNoteOf(input({ customerTypesOn: false }))).toBeNull()
+  })
+
+  test('no note when nothing was repriced', () => {
+    expect(repricingNoteOf(input({ after: BEFORE }))).toBeNull()
+  })
+
+  test('a known Customer with a type gives that type', () => {
+    expect(repricingNoteOf(input())).toEqual({ kind: 'type', name: 'Mayorista' })
+  })
+
+  test('a known Customer without a type gives the list', () => {
+    expect(repricingNoteOf(input({ customer: KNOWN_NO_TYPE }))).toEqual({ kind: 'list' })
+  })
+
+  test('no Customer gives the list', () => {
+    expect(repricingNoteOf(input({ customer: NONE }))).toEqual({ kind: 'list' })
+  })
+
+  test.each([
+    ['a name still pending', NAME_PENDING],
+    ['a type still pending', TYPE_PENDING],
+    ['a failed read', FAILED],
+  ])('%s gives no note', (_name, customer) => {
+    expect(repricingNoteOf(input({ customer }))).toBeNull()
+  })
+
+  test('a change touching only Special price and Gift lines gives no note', () => {
+    const gift = pricing({ rule: 'gift', pricePerGram: 0, lineTotal: 0 })
+    const special = pricing({ rule: 'special', pricePerGram: 500, lineTotal: 500 })
+    const other = pricing({ rule: 'special', pricePerGram: 600, lineTotal: 600 })
+    const before = result(priced('a', gift), priced('b', special))
+    const after = result(priced('a', gift), priced('b', other))
+    expect(repricingNoteOf(input({ before, after }))).toBeNull()
   })
 })

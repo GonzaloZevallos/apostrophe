@@ -1,8 +1,11 @@
 """`require_usable`, the one archived-variety check of stock's use cases, with a fake
 catalog and no infrastructure (docs/adr/0032)."""
 
+from collections.abc import Collection
+
 import pytest
 
+from app.shared.unit import Unit
 from app.stock.application.errors import VarietyArchived
 from app.stock.application.variety_use import require_usable
 
@@ -15,6 +18,9 @@ class _Catalog:
 
     def usable(self, variety_id: int) -> bool:
         return variety_id == 1
+
+    def units(self, variety_ids: Collection[int]) -> dict[int, Unit]:
+        return {variety_id: Unit.GRAM for variety_id in variety_ids if variety_id in {1, 2}}
 
     def archived_ids(self) -> list[int]:
         return [2]

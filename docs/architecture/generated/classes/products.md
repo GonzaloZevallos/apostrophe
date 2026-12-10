@@ -127,6 +127,7 @@ classDiagram
     is_archived : bool
     name
     price_entries : tuple~PriceEntry, ...~
+    unit : Unit
     archive(at: datetime) None
     current_price(on: date) PriceEntry #124; None
     delete_price(entry_id: int) None
@@ -270,6 +271,7 @@ classDiagram
     current_price : CurrentPriceOut #124; None
     id : int
     name : str
+    unit : Unit
     of(product: Product, day: date, vip_type_id: int #124; None) 'ProductOut'
   }
   class ProductRow {
@@ -279,6 +281,7 @@ classDiagram
     name : Mapped~str~
     name_key : Mapped~str~
     price_entries : Mapped~list~PriceEntryRow~~
+    unit : Mapped~str~
   }
   class ProductsImport {
     check_name(raw: str) VarietyKey #124; Refusal
@@ -301,6 +304,7 @@ classDiagram
     remove_price_entries(product_id: int) None
     remove_unused(product_id: int) bool
     save(product: Product) Product
+    units_of(product_ids: Collection~int~) dict~int, Unit~
   }
   class SqlVipTypePrices {
     prices_of(entry_ids: Sequence~int~) Mapping~int, int~

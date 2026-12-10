@@ -35,6 +35,7 @@ function fieldsOfCodes(format: MoneyFormat): Partial<Record<RefusalCode, FieldOf
     'variety.duplicate_effective_date': { field: 'effectiveFrom', message: DUPLICATE_DATE_MESSAGE },
     'variety.price_entry_invalid': { field: 'listPrice', message: PRICE_INVALID_MESSAGE },
     'grams.invalid': { field: 'bulkMinimum', message: GRAMS_INVALID },
+    'quantity.too_many_decimals': { field: 'bulkMinimum', message: GRAMS_INVALID },
     'money.too_many_decimals': { field: 'listPrice', message: tooManyDecimalsMessage(format) },
     'variety.vip_price_not_below_list': {
       field: 'vipPrice',

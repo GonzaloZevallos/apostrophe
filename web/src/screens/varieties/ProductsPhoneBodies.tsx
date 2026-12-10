@@ -14,12 +14,14 @@ import InAppLink from '../../components/InAppLink'
 import Loading from '../../components/Loading'
 import Notice from '../../components/Notice'
 import SinConexion from '../../components/SinConexion'
+import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import { ARCHIVED_VARIETIES, STOCK } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import ProductsEmpty from './ProductsEmpty'
 import ProductsSummary from './ProductsSummary'
 import PublishCatalog from './PublishCatalog'
 import StockActions from './StockActions'
+import { productsSearchOutcome } from './productsSearchOutcome'
 import { showsData } from './showsData'
 import { VarietyRows } from './VarietyRows'
 
@@ -35,26 +37,40 @@ export function ProductsNotices({ view }: { view: ProductsView }) {
   )
 }
 
-function Rows({ view }: { view: ProductsView }) {
-  if (!showsData(view)) return null
-  if (view.rows.length === 0) return <ProductsEmpty />
-  return <VarietyRows rows={view.rows} hidden={view.hidden} today={view.today} computer={view.computer} />
+/** Turns `productsSearchOutcome` into elements; it filters nothing itself. */
+function Rows({ view, text }: { view: ProductsView; text: string }) {
+  const { t } = useTranslation()
+  const outcome = productsSearchOutcome(view, text)
+  switch (outcome.kind) {
+    case 'hidden':
+      return null
+    case 'empty':
+      return <ProductsEmpty />
+    case 'noMatch':
+      return (
+        <p className="pie" data-copy="emptyLine">
+          {t(EMPTY_STATE_KEYS.productsSearchNoMatch)}
+        </p>
+      )
+    case 'rows':
+      return <VarietyRows rows={outcome.rows} hidden={view.hidden} today={view.today} computer={view.computer} />
+  }
 }
 
 /** Publish catalog, drawn at once whatever the data does, then the rows or the empty state. */
-export function CatalogBody({ view }: { view: ProductsView }) {
+export function CatalogBody({ view, text = '' }: { view: ProductsView; text?: string }) {
   return (
     <>
       <div className="variedades__acciones">
         <PublishCatalog {...view.publish} />
       </div>
-      <Rows view={view} />
+      <Rows view={view} text={text} />
     </>
   )
 }
 
 /** The summary line (a reserved line while loading), the stock actions, the rows, All entries, Archived (N). */
-export function StockBody({ view }: { view: ProductsView }) {
+export function StockBody({ view, text = '' }: { view: ProductsView; text?: string }) {
   const { t } = useTranslation()
   const loading = view.failure === null && !view.ready
   return (
@@ -64,7 +80,7 @@ export function StockBody({ view }: { view: ProductsView }) {
       <div className="variedades__acciones">
         <StockActions />
       </div>
-      <Rows view={view} />
+      <Rows view={view} text={text} />
       <InAppLink to={STOCK} className="variedades__todas">
         <span>{t('common:allEntries')}</span>
         <span aria-hidden="true">›</span>

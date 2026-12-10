@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -20,6 +20,7 @@ from app.sales.adapters.tables import SaleLineRow
 from app.shared.money import Money
 from app.shared.quantity import Quantity
 from app.shared.reference import ReferenceRefused
+from app.shared.unit import Unit
 from app.stock.adapters.tables import StockEntryRow, StockWithdrawalLineRow
 
 
@@ -47,7 +48,10 @@ class SqlProducts:
 
     def add(self, product: Product) -> Product:
         row = ProductRow(
-            business_id=self._business_id, name=product.name.value, name_key=product.name.key
+            business_id=self._business_id,
+            name=product.name.value,
+            name_key=product.name.key,
+            unit=product.unit.value,
         )
         row.price_entries = [self._entry_row(e) for e in product.price_entries]
         self._session.add(row)
@@ -57,6 +61,18 @@ class SqlProducts:
     def get(self, product_id: int) -> Product | None:
         row = self._row(product_id)
         return None if row is None else self._product(row)
+
+    def units_of(self, product_ids: Collection[int]) -> dict[int, Unit]:
+        """The Unit of each of this business's products among `product_ids`, archived ones
+        included, in one query. An id that is unknown or another business's is left out."""
+        if not product_ids:
+            return {}
+        rows = self._session.execute(
+            select(ProductRow.id, ProductRow.unit).where(
+                ProductRow.business_id == self._business_id, ProductRow.id.in_(product_ids)
+            )
+        ).all()
+        return {row.id: Unit(row.unit) for row in rows}
 
     def listed(self) -> list[Product]:
         return self._by_name(ProductRow.archived_at.is_(None))
@@ -258,6 +274,7 @@ class SqlProducts:
 def _product(row: ProductRow, entries: tuple[PriceEntry, ...]) -> Product:
     return Product(
         name=ProductName(row.name),
+        unit=Unit(row.unit),
         price_entries=entries,
         id=row.id,
         archived_at=row.archived_at,

@@ -19,6 +19,7 @@ from app.customer_types.adapters.sql_customer_type_prices import SqlCustomerType
 from app.products.adapters.sql_products import SqlProducts
 from app.products.domain.product import PriceEntry, Product, ProductName, ProductRuleBroken
 from app.sales.domain.pricing import BulkQuote, PriceQuote, VarietyPricing
+from app.shared.unit import Unit
 from app.spreadsheet_import.domain.rows import PriceHistoryRow
 
 
@@ -41,6 +42,7 @@ class SqlPriceBook:
         return VarietyPricing(
             variety_id=variety_id,
             current=_quote(entry, self._type_price_of(entry, customer_type_id)),
+            unit=variety.unit,
         )
 
     def _type_price_of(self, entry: PriceEntry | None, customer_type_id: int | None) -> int | None:
@@ -96,11 +98,13 @@ def _planned_pricing(
     # The import writes the VIP type's price of every entry with a bulk price as that bulk
     # price (docs/adr/0034), so the plan prices a type the same way.
     type_price = None if not type_asked or entry is None or entry.bulk is None else entry.bulk.price
-    return VarietyPricing(variety_id=variety_id, current=_quote(entry, type_price))
+    return VarietyPricing(
+        variety_id=variety_id, current=_quote(entry, type_price), unit=variety.unit
+    )
 
 
 def _build_variety(name_source: str, rows: Sequence[PriceHistoryRow]) -> Product:
-    variety = Product(ProductName.of(name_source))
+    variety = Product(ProductName.of(name_source), unit=Unit.GRAM)
     for row in rows:
         try:
             entry = PriceEntry.of(row.effective, row.list_price, row.bulk_price, row.bulk_minimum)

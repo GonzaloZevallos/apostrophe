@@ -11,12 +11,13 @@ from app.products.application.errors import (
 from app.products.application.ports import ProductLeaving, Products, VipTypePrices
 from app.products.domain.product import NameHolder, Product, ProductName
 from app.shared.transaction import Transaction
+from app.shared.unit import Unit
 
 
 def register_product(products: Products, transaction: Transaction, raw_name: str) -> Product:
     name = ProductName.of(raw_name)
     _require_name_free(products, name, other_than=None)
-    product = products.add(Product(name))
+    product = products.add(Product(name, unit=Unit.GRAM))
     transaction.commit()
     return product
 

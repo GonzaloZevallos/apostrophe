@@ -174,6 +174,9 @@ def test_the_downgrade_refuses_while_a_recorder_is_set_and_changes_nothing(
     upgrade_to_head(engine)
     with engine.begin() as connection:
         connection.execute(text(f"UPDATE payment SET {assignment} WHERE id = 2"))
+    # Step back to 0036 first, so the refusal below is 0036's own and a later head's
+    # downgrade does not roll back with it.
+    downgrade_to(engine, "0036")
     before = snapshot(engine)
     shape = _shape(engine)
 
