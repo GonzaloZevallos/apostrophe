@@ -2,12 +2,13 @@
 
 - Cuando acabo de registrar una Sale, o un Customer me pregunta por una, quiero ver de un vistazo para quién fue, qué se llevó, cuánto dio y si está paga, y mandarle el Sale bill en un toque, para cerrar la conversación sin volver a tipear montos ni sacar de memoria lo que todavía debe. (GH-1116: es el paso de confirmación y entrega del trabajo del Brief "When I hand over an order…"; el Payment state y el Balance del Sale bill lo atan al trabajo de la deuda, pero el detalle no se juzga por ese trabajo).
 - Cuando abro una Sale que registré, quiero ver de un vistazo quién la compró, cuándo, si está paga y qué se debe todavía, y exactamente qué Products, cantidades, precios y total tuvo, para poder contestarle al Customer, compartirle la Sale o asignarle el Customer que le faltaba, sin abrir nada más.
+  - Recorte de este trabajo (parte 3 de GH-1276): cuando un Customer me pregunta qué tenía su Sale, o reviso mi propio registro, quiero leer cada línea completa en el teléfono (el nombre entero del Product, su total, la cantidad × el precio y la palabra de la regla que fijó el precio), para contestar sin abrir nada más y ver por qué un precio no es el de lista.
 
 # Detalle de una Sale
 
 ![VentaDetalle](../assets/screens/VentaDetalle.webp)
 
-(La imagen se vuelve a tomar después del merge de GH-1201. Hasta entonces puede mostrar el detalle de antes, y gana el texto).
+(La imagen se vuelve a tomar después del merge de GH-1201 y de la parte 3 de GH-1276. Hasta entonces puede mostrar el detalle de antes, y gana el texto).
 
 El detalle de una Sale (`/sales/:id`, `web/src/screens/ventas/VentaDetalle.tsx`) muestra a quién se le vendió, la fecha, el Payment state, cada Sale line, el Shipping charged cuando lo hay, el total y la Note. Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez.
 
@@ -32,25 +33,35 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - el avatar con las iniciales del Customer, o el ícono de persona sin Customer, los dos decorativos;
    - el nombre como texto plano, nunca un link, o "No customer";
    - la fecha en el idioma que se muestra (`formatWeekdayDay`), con el día de la semana y el día, sin hora, sin canal y sin año;
-   - el chip de pago (`SalePaymentChip`), que recibe `methodName` = `payment_method?.name ?? null`. Una Sale paga con medio se lee "Paid · <medio>", y el resto de los estados se leen como en `payment-state.md`, "Payment can't be shown" incluido;
+   - el chip de pago (`SalePaymentChip`), que recibe `methodName` = `payment_method?.name ?? null`. Una Sale paga con medio se lee "Paid · <medio>", y el resto de los estados se leen como en `payment-state.md`, "Payment can't be shown" incluido. La parte 3 de GH-1276 no lo toca;
    - "Assign customer", solo cuando la Sale no tiene Customer. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir mientras corre una asignación o mientras se espera el Customer asignado (cambio aceptado por el dueño: un estado que el dibujo no muestra). No lleva texto de motivo.
-4. **`SaleDetailCard`**, una región con nombre "Detail":
-   - una fila (`listitem`) por Sale line, como "N × Product · precio", con la insignia de la Pricing rule cuando no es list y el total de la línea a la derecha;
-   - la cantidad sale de centésimos enteros con `formatQuantity`, sin palabra de unidad;
-   - el precio va en el Money format del Business, sin unidad ni "per gram". No hay dato de Unit hasta GH-318 (ADR-0056), así que se aplica la regla del dueño de ocultar lo que no tiene dato. No es una diferencia con el dibujo, que tampoco muestra unidad;
-   - "Shipping charged" solo cuando es mayor que 0;
-   - "Total" en `cifra-xl`. Hasta 340 px de ancho toma el tamaño de `cifra-l`, y por debajo de 300 px el de `cifra-m`, para que a 320 px con el texto al 130 % no ensanche la página;
-   - la Note como párrafo sin etiqueta, solo cuando no está en blanco.
+4. **`SaleDetailCard`**, una región con nombre "Detail", con un `listitem` por Sale line. Desde la parte 3 de GH-1276 cada línea tiene dos renglones y no se acorta nada:
+   - **Renglón 1**: el nombre completo del Product, que pasa a otro renglón las veces que haga falta, y a la derecha el total guardado de la línea. El total nunca se parte en dos renglones ni se corta.
+   - **Renglón 2**: "{cantidad} × {precio}" en texto atenuado, seguido de la palabra de la Pricing rule.
+   - La cantidad sale de centésimos enteros con `formatQuantity`, sin palabra de unidad.
+   - El precio es el precio por unidad guardado en la Sale line, tal como se guardó, en el Money format del Business, sin unidad ni "per gram". No hay dato de Unit hasta GH-318 (ADR-0056), así que se aplica la regla del dueño de ocultar lo que no tiene dato. No es una diferencia con el dibujo, que tampoco muestra unidad.
+   - Nada se vuelve a calcular. Un Gift muestra su total guardado de $0 y la palabra Gift. Un Special price muestra el total tipeado y la palabra Special, aunque el precio del renglón 2 multiplicado por la cantidad no dé ese total: la palabra explica por qué.
+   - **La palabra de la Pricing rule** es una marca reutilizable, una sola clase en `app.css` con su entrada en `colorCensus.ts` que nombra la palabra. Va en mayúsculas, en el color de acento, sin fondo y sin forma de pastilla.
+     - Una línea con List price no muestra ninguna palabra.
+     - Bulk, Gift, Special y VIP muestran su propia palabra. El Copy module la guarda con mayúscula solo inicial y el CSS la pasa a mayúsculas.
+     - VIP aparece solo en las líneas guardadas con esa regla.
+     - Una línea de Customer type muestra el nombre del tipo copiado en la línea al guardar la Sale, en mayúsculas. Nunca se lee el tipo actual del Customer, así que un renombre o un borrado del tipo no cambia la línea.
+     - Un nombre de tipo largo sigue a "{cantidad} × {precio}" en el renglón 2 y pasa a renglones siguientes debajo, alineado a la izquierda. "{cantidad} × {precio}" nunca se parte, el total del renglón 1 nunca se mueve, y una palabra larga sin espacios se corta en el borde, nunca con scroll horizontal.
+   - La insignia `ReglaInsignia` ya no se usa en el detalle. New sale la sigue usando sin cambios.
+   - "Shipping charged" solo cuando es mayor que 0.
+   - "Total" en `cifra-xl`. Hasta 340 px de ancho toma el tamaño de `cifra-l`, y por debajo de 300 px el de `cifra-m`, para que a 320 px con el texto al 130 % no ensanche la página.
+   - La Note como párrafo sin etiqueta, solo cuando no está en blanco.
 5. **Los avisos y los errores**: "Customer assigned", "Bill copied", sin conexión y el error de asignar, como antes.
 6. **El bloque del Sale bill** (`SaleBillButton`, presentacional, con las props `share` y `hasBill`): un grupo con el nombre "Sharing the bill" (`sales:bill.actionsName`), nunca "Sale bill". Su única acción es Copy, con ícono y texto, que nunca ofrece Share. Detalle en `sale-bill.md`.
 7. **La fila de Void**: igual que antes, última en la pantalla (ver `sales.md`, Void).
 
-Ya no existen la línea de resumen (gramos · Customer · cómo se pagó), `summaryLine`, `paymentSummary`, la línea de gramos, el precio "per gram", la fecha dd/mm bajo el título ni el bloque del total arriba de las líneas.
+Ya no existen la línea de resumen (gramos · Customer · cómo se pagó), `summaryLine`, `paymentSummary`, la línea de gramos, el precio "per gram", la fecha dd/mm bajo el título, el bloque del total arriba de las líneas ni la línea de un solo renglón "N × Product · precio" con el nombre acortado.
 
 ### Estados
 
 - **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
 - **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md).
+- **Las líneas** (WalkStates de la parte 3 de GH-1276): líneas con nombres de Product de 60 caracteres y totales de nueve dígitos, una por cada palabra (bulk, gift, special, VIP y un nombre de Customer type largo) y una línea con List price.
 
 ### Diferencias con el dibujo aceptadas por el dueño (de #1116, publicadas el 2026-11-27)
 
@@ -65,6 +76,8 @@ También aceptado: Assign customer deshabilitado mientras se vuelve a leer el Sa
 ## Pendiente
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share.
+- Parte 3 de GH-1276: no se comparó con `VentaDetalle.dc.html` ni `VentaDetalleOscuro.dc.html` el nuevo orden de lectura ni la línea en dos renglones. Si alguno se aparta del dibujo, lo decide el dueño.
+- El bloque de lo que se debe (o Paid) arriba del Customer, con la barra de lo pagado contra lo adeudado, lo entregan las otras partes de GH-1276. Hasta que esté en pantalla, el orden de lectura de Métricas es la métrica de GH-1276, no lo que se ve hoy.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264: borrar las reglas `.venta-detalle__*` muertas de `app.css` y los textos viejos (`SALES_TEXT.paid`, `leftOwing`, `perGram`, `lines` y, si quedan sin lector, `SALE_BILL_TEXT.share` y `copy`), sacar las dos entradas de las tarjetas de `web/scripts/docs/front-exclude.json` (ya están conectadas) y alinear `sales.md` con esta definición.
 - Volver a tomar `VentaDetalle.webp`.
@@ -72,9 +85,12 @@ También aceptado: Assign customer deshabilitado mientras se vuelve a leer el Sa
 ## Métricas
 
 - **En un toque**: con un teléfono que puede compartir, desde una Sale abierta, el Sale bill sale hacia el Customer con un toque en el Share de la fila del título, sin desplazarse, desde 320 px de ancho.
-- **Orden de lectura**: Sale #N, Customer, chip de pago, líneas, Total.
+- **Orden de lectura**: Sale #N, lo que se debe (o Paid), Customer, fecha, líneas, Total. Lo que se debe (o Paid) es el bloque del Payment state que entregan las otras partes de GH-1276, no el chip renombrado.
 - **Nunca sin salida**: después de un Share fallido, el Share del título desaparece y Copy sigue a un toque. Si Copy falla, aparece el bloque seleccionable "Sale bill".
-- Desde el teléfono, el detalle de una Sale se lee completo (Customer, fecha, Payment state, líneas, envío y total) sin scroll horizontal, con nombres de Product de 60 caracteres y montos de nueve dígitos. Solo el nombre se acorta y ninguna cifra se corta.
+- Desde el teléfono, a 320, 375 y 430 px, con el texto al 130 %, en claro y en oscuro, el detalle de una Sale se lee completo (Customer, fecha, Payment state, líneas, envío y total) sin scroll horizontal, con nombres de Product de 60 caracteres y montos de nueve dígitos. No se acorta nada: ningún nombre se corta y ninguna cifra se parte.
+- En toda línea que no usó el List price se lee, solo con la línea, qué regla fijó el precio: Bulk, Gift, Special, VIP o el nombre del Customer type. Una línea con List price no muestra ninguna palabra.
+- Una línea de Customer type muestra siempre el nombre copiado en la línea al guardar la Sale, nunca el tipo actual del Customer. VIP aparece solo en líneas guardadas con esa regla.
+- Un Gift muestra $0 y Gift, y un Special price muestra el total tipeado. Ningún total se vuelve a calcular a partir de cantidad × precio.
 - El Payment state que muestra el detalle coincide siempre con el del Settlement y con el chip de la tarjeta en la lista de Sales. Cuando no se puede calcular dice "Payment can't be shown" y nunca adivina.
 - Toda Sale without a customer muestra "No customer" y la acción "Assign customer". Ninguna Sale con Customer muestra un link en el nombre ni la acción de asignar.
 - Ningún precio ni cantidad del detalle muestra una unidad, "per gram" ni un símbolo de moneda que no sea el del Money format del Business.
