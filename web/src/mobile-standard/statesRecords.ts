@@ -120,7 +120,7 @@ export const SAMPLE_TYPED_CUSTOMER = {
 }
 
 /** The Unit every stubbed Product is measured in; typed so a row built from it stays `'gram'` for `Variety`. */
-export const GRAM_UNIT: 'gram' = 'gram'
+export const GRAM_UNIT = 'gram' as const
 
 /**
  * Twelve listed Varieties, one with a 60-character name, so the Variety Selector's list shows
