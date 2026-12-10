@@ -49,6 +49,10 @@ export interface SelectorOption {
   glyph?: string
   /** The trailing part of `label` that is a figure (a calling code): drawn as one unbreakable run of tabular digits. */
   figure?: string
+  /** A second line under the name, drawn in the list rows only: part of the row's name, never searched, never in the field. */
+  detail?: string
+  /** A figure at the row's right end, one unbreakable run apart from `label` and `detail`; never searched. */
+  detailFigure?: string
 }
 
 type SelectorBase = {
@@ -71,6 +75,10 @@ type SelectorBase = {
    * the open list covered (`inert`) draws the list outside that part and says where here.
    */
   listHost?: HTMLElement | null
+  /** The field's value text for the current option, in place of its `label`; the list keeps showing `label`. */
+  valueLabel?: string
+  /** The trailing part of the field's text that is a figure: it must be a suffix of the text shown. */
+  valueFigure?: string
 }
 
 /** A list read from the business's data: it can be empty and it can be loading. */
@@ -123,6 +131,8 @@ interface Item {
   label: string
   glyph?: string
   figure?: string
+  detail?: string
+  detailFigure?: string
 }
 
 /** `label` with its trailing `figure` kept in one unbreakable run. The label stays whole for search and names. */
@@ -134,6 +144,13 @@ function LabelText({ label, figure }: { label: string; figure?: string }) {
       <span className="cifra-s selector__cifra">{figure}</span>
     </>
   )
+}
+
+/** The row's classes: a row with a second line grows past the tappable height instead of clipping it. */
+function rowClass(item: Item, active: boolean): string {
+  return ['selector-lista__fila', item.detail !== undefined && 'selector-lista__fila--detalle', active && 'selector-lista__fila--activa']
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** Hands `element` to a caller's ref, whether it is a callback or an object. */
@@ -193,7 +210,7 @@ export default function Selector(props: SelectorProps) {
   const visible = options.filter((option) => matchesQuery(option.label, effectiveQuery))
   const items: Item[] = [
     ...(emptyWording === null || value === null ? [] : [{ key: CLEAR, value: null, label: emptyWording }]),
-    ...visible.map((option) => ({ key: option.value, value: option.value, label: option.label, glyph: option.glyph, figure: option.figure })),
+    ...visible.map((option) => ({ key: option.value, value: option.value, label: option.label, glyph: option.glyph, figure: option.figure, detail: option.detail, detailFigure: option.detailFigure })),
   ]
   const activeIndex = Math.max(0, items.findIndex((item) => item.key === activeKey))
 
@@ -432,9 +449,25 @@ export default function Selector(props: SelectorProps) {
             {item.glyph}
           </span>
         )}
-        <span className="selector-lista__nombre">
-          <LabelText label={item.label} figure={item.figure} />
-        </span>
+        {item.detail === undefined ? (
+          <span className="selector-lista__nombre">
+            <LabelText label={item.label} figure={item.figure} />
+          </span>
+        ) : (
+          <span className="selector-lista__texto">
+            <span className="selector-lista__nombre">
+              <LabelText label={item.label} figure={item.figure} />
+            </span>
+            {' '}
+            <span className="selector-lista__detalle">{item.detail}</span>
+          </span>
+        )}
+        {item.detailFigure !== undefined && (
+          <>
+            {' '}
+            <span className="cifra-s selector-lista__cifra">{item.detailFigure}</span>
+          </>
+        )}
         {isCurrent && (
           <>
             <span className="selector-lista__marca">
@@ -458,7 +491,7 @@ export default function Selector(props: SelectorProps) {
           type="button"
           role="option"
           aria-selected={isCurrent}
-          className={index === activeIndex ? 'selector-lista__fila selector-lista__fila--activa' : 'selector-lista__fila'}
+          className={rowClass(item, index === activeIndex)}
           tabIndex={-1}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => pick(item.value)}
@@ -472,7 +505,7 @@ export default function Selector(props: SelectorProps) {
         key={item.key}
         type="button"
         ref={initialKey === item.key ? initialRef : undefined}
-        className="selector-lista__fila"
+        className={rowClass(item, false)}
         onClick={() => pick(item.value)}
       >
         {rowBody(item, isCurrent)}
@@ -513,7 +546,7 @@ export default function Selector(props: SelectorProps) {
         </span>
       )}
       <span className="selector__texto">
-        <LabelText label={current.label} figure={current.figure} />
+        <LabelText label={props.valueLabel ?? current.label} figure={props.valueFigure ?? current.figure} />
       </span>
     </>
   ) : (

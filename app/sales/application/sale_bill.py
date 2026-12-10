@@ -4,7 +4,6 @@ logged and nothing is stored."""
 
 from app.sales.application.ports import BusinessNames, CustomerSettlement, SaleView, SaleViewLine
 from app.sales.domain.sale_bill import (
-    BillPayment,
     SaleBill,
     SaleBillInconsistent,
     SaleBillLine,
@@ -45,7 +44,6 @@ def sale_bill_of(
     if payment is None:
         return None
     sale = view.sale
-    bill_payment = BillPayment("none", None) if sale.total == 0 else bill_payment_of(payment)
     # The name is read only once the payment facts pass.
     business_name = business_names.current()
     if business_name is None:
@@ -57,7 +55,7 @@ def sale_bill_of(
         shipping_charged=sale.shipping_charged,
         total=sale.total,
         lines=tuple(_bill_line(line) for line in view.lines),
-        payment=bill_payment,
+        payment=bill_payment_of(payment),
         balance=bill_balance(view.customer is not None, balance),
     )
 

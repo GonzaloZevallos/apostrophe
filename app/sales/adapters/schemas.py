@@ -228,10 +228,15 @@ class BillPaymentOut(BaseModel):
 
     state: BillState
     still_owed: MoneyOut | None
+    paid: MoneyOut | None
 
     @classmethod
     def of(cls, payment: BillPayment) -> "BillPaymentOut":
-        return cls(state=payment.state, still_owed=_money_or_none(payment.still_owed))
+        return cls(
+            state=payment.state,
+            still_owed=_money_or_none(payment.still_owed),
+            paid=_money_or_none(payment.paid),
+        )
 
 
 class SaleBillLineOut(BaseModel):

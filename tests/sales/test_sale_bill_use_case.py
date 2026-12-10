@@ -95,7 +95,7 @@ def test_a_consistent_owed_sale_gives_the_whole_bill() -> None:
             SaleBillLine("Romero", Quantity.of(1), Unit.KILOGRAM, 0, "gift", None),
             SaleBillLine("Menta", Quantity.of("0.5"), Unit.UNIT, 2_000, None, None),
         ),
-        payment=BillPayment("owed", 10_000),
+        payment=BillPayment("owed", 10_000, None),
         balance=12_000,
     )
 
@@ -108,7 +108,7 @@ def test_a_sale_without_a_customer_paid_on_the_spot_has_no_balance() -> None:
     )
 
     assert bill is not None
-    assert bill.payment == BillPayment("paid", None)
+    assert bill.payment == BillPayment("paid", None, None)
     assert bill.balance is None
 
 

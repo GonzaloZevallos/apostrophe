@@ -8308,6 +8308,34 @@ a.ajustes-tema__opcion {
   white-space: nowrap;
 }
 
+.selector-lista__fila--detalle {
+  height: auto;
+  min-height: var(--alto-tocable);
+  padding-top: var(--espacio-sm);
+  padding-bottom: var(--espacio-sm);
+}
+
+.selector-lista__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.selector-lista__detalle {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tinta2);
+  font-size: var(--seccion-tamano);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-lista__cifra {
+  flex: none;
+  white-space: nowrap;
+}
+
 .selector-lista__marca {
   display: inline-flex;
   flex: none;

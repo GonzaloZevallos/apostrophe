@@ -104,6 +104,7 @@ classDiagram
 ```mermaid
 classDiagram
   class BillPayment {
+    paid : int #124; None
     state : Literal
     still_owed : int #124; None
   }
@@ -391,6 +392,7 @@ classDiagram
   }
   class BillPaymentOut {
     model_config : ConfigDict
+    paid : MoneyOut #124; None
     state : Literal
     still_owed : MoneyOut #124; None
     of(payment: BillPayment) 'BillPaymentOut'

@@ -35,7 +35,7 @@ BILL_KEYS = {
     "balance",
 }
 LINE_KEYS = {"product", "quantity", "unit", "amount", "rule", "unit_price"}
-PAYMENT_KEYS = {"state", "still_owed"}
+PAYMENT_KEYS = {"state", "still_owed", "paid"}
 
 
 def _variety(client: TestClient, name: str = "Lavanda", **prices: int | str) -> int:
@@ -164,36 +164,58 @@ def _credit_balance(client: TestClient, v: int) -> int:
     return _sale(client, v, "cash", customer)
 
 
-# (scenario, state, still_owed, balance)
+# (scenario, state, still_owed, balance, paid)
 ROWS = [
-    pytest.param(_gifts_no_customer, "none", None, None, id="gifts-no-customer"),
-    pytest.param(_gifts_customer_even, "none", None, None, id="gifts-customer-even"),
-    pytest.param(_gifts_customer_owes, "none", None, PRICE, id="gifts-customer-owes"),
-    pytest.param(_cash, "paid", None, None, id="cash"),
-    pytest.param(_transfer, "paid", None, None, id="transfer"),
-    pytest.param(_cash_owes_elsewhere, "paid", None, PRICE, id="cash-owes-elsewhere"),
-    pytest.param(_fully_owed, "owed", PRICE, PRICE, id="fully-owed"),
-    pytest.param(_partly_owed, "owed", 6_000, 6_000, id="partly-owed"),
-    pytest.param(_paid_later, "paid", None, None, id="paid-by-later-payment"),
-    pytest.param(_paid_by_credit, "paid", None, None, id="paid-by-credit"),
-    pytest.param(_credit_balance, "paid", None, -PRICE, id="credit-balance"),
+    pytest.param(_gifts_no_customer, "none", None, None, None, id="gifts-no-customer"),
+    pytest.param(_gifts_customer_even, "none", None, None, None, id="gifts-customer-even"),
+    pytest.param(_gifts_customer_owes, "none", None, PRICE, None, id="gifts-customer-owes"),
+    pytest.param(_cash, "paid", None, None, None, id="cash"),
+    pytest.param(_transfer, "paid", None, None, None, id="transfer"),
+    pytest.param(_cash_owes_elsewhere, "paid", None, PRICE, None, id="cash-owes-elsewhere"),
+    pytest.param(_fully_owed, "owed", PRICE, PRICE, None, id="fully-owed"),
+    pytest.param(_partly_owed, "owed", 6_000, 6_000, 4_000, id="partly-owed"),
+    pytest.param(_paid_later, "paid", None, None, None, id="paid-by-later-payment"),
+    pytest.param(_paid_by_credit, "paid", None, None, None, id="paid-by-credit"),
+    pytest.param(_credit_balance, "paid", None, -PRICE, None, id="credit-balance"),
 ]
 
 
-@pytest.mark.parametrize(("scenario", "state", "still_owed", "balance"), ROWS)
+@pytest.mark.parametrize(("scenario", "state", "still_owed", "balance", "paid"), ROWS)
 def test_the_state_table_through_the_api(
     client: TestClient,
     scenario: Scenario,
     state: str,
     still_owed: int | None,
     balance: int | None,
+    paid: int | None,
 ) -> None:
     sale_id = scenario(client, _variety(client))
 
     bill = _detail(client, sale_id)["bill"]
 
-    assert bill["payment"] == {"state": state, "still_owed": still_owed}
+    assert bill["payment"] == {"state": state, "still_owed": still_owed, "paid": paid}
     assert bill["balance"] == balance
+
+
+def test_a_part_paid_sale_carries_the_amount_paid_the_detail_reports(client: TestClient) -> None:
+    sale_id = _partly_owed(client, _variety(client))
+
+    detail = _detail(client, sale_id)
+    payment = detail["bill"]["payment"]
+
+    assert detail["payment_state"] == "part_paid"
+    assert payment["paid"] == detail["paid"] == 4_000
+    assert payment["paid"] + payment["still_owed"] == detail["bill"]["total"]
+
+
+@pytest.mark.parametrize("scenario", [_cash, _fully_owed, _gifts_no_customer])
+def test_a_paid_unpaid_or_gift_only_sale_has_the_paid_key_present_and_null(
+    client: TestClient, scenario: Scenario
+) -> None:
+    payment = _detail(client, scenario(client, _variety(client)))["bill"]["payment"]
+
+    assert "paid" in payment
+    assert payment["paid"] is None
 
 
 def test_a_bulk_line_carries_its_rule_and_unit_price_and_a_gift_its_rule_and_no_amount(
