@@ -30,15 +30,21 @@ class SaleBillInconsistent(Exception):
 
 @dataclass(frozen=True)
 class BillPayment:
-    """How the sale was paid; `still_owed` is set only when the state is owed."""
+    """How the sale was paid; `still_owed` is set only when the state is owed, and `paid`
+    only when that owed sale is part-paid."""
 
     state: BillState
     still_owed: int | None
+    paid: int | None
 
     def __post_init__(self) -> None:
         assert (self.state == "owed") == (self.still_owed is not None), (
             "the amount still owed is set exactly when the state is owed"
         )
+        if self.paid is not None:
+            assert self.state == "owed" and self.paid > 0 and (self.still_owed or 0) > 0, (
+                "an amount paid is set only on an owed bill, with something paid and owed"
+            )
 
 
 class PaymentState(StrEnum):
@@ -138,27 +144,14 @@ def sale_payment(
 
 
 def bill_payment_of(payment: SalePayment) -> BillPayment:
-    """How the Sale bill words a sale's payment: paid, or owed with the amount."""
+    """How the Sale bill words a sale's payment, the only builder of a `BillPayment`. A
+    total of 0 is `none`, decided first; then paid, or owed with the amount still owed
+    and, when part-paid, the amount paid."""
+    if payment.total == 0:
+        return BillPayment("none", None, None)
     if payment.state is PaymentState.PAID:
-        return BillPayment("paid", None)
-    return BillPayment("owed", payment.still_owed)
-
-
-def bill_payment(
-    total: int,
-    on_the_spot_amount: int,
-    has_customer: bool,
-    still_owed: int | None,
-) -> BillPayment:
-    """A total of 0 is `none`; otherwise the Payment state decides. The amount paid on
-    the spot is checked first, as `payment_state` does."""
-    if on_the_spot_amount < 0 or on_the_spot_amount > total:
-        raise SaleBillInconsistent(
-            "a sale's amount paid on the spot lies outside zero and its total"
-        )
-    if total == 0:
-        return BillPayment("none", None)
-    return bill_payment_of(sale_payment(total, on_the_spot_amount, has_customer, still_owed))
+        return BillPayment("paid", None, None)
+    return BillPayment("owed", payment.still_owed, payment.paid)
 
 
 def bill_balance(has_customer: bool, balance: int) -> int | None:
