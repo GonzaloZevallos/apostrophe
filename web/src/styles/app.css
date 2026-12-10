@@ -6442,6 +6442,7 @@ a.ajustes-tema__opcion {
 :is(
     .boton,
     .boton-icono,
+    .debtor-row__reminder,
     .pildora,
     .gastos__cargar,
     .aviso-ambar,
@@ -6488,6 +6489,7 @@ a.ajustes-tema__opcion {
     .fila-entrada,
     .fila-entrada__enlace,
     .lista-clientes__fila,
+    .debtor-row__card,
     .bloque-deben__titulo,
     .bloque-deben__fila,
     .bloque-deben__datos,
@@ -6561,6 +6563,8 @@ a.ajustes-tema__opcion {
 :is(
     .boton,
     .boton-icono,
+    .debtor-row__reminder,
+    .debtor-row__card,
     .pildora,
     .gastos__cargar,
     .aviso-ambar,
@@ -6714,6 +6718,119 @@ a.ajustes-tema__opcion {
 .cuenta-cliente__fila .boton-icono {
   margin-left: auto;
   flex-shrink: 0;
+}
+
+/* A phone debtor row (`DebtorRow`): three sibling targets, 8 px apart, never nested: the link to
+ * the card, the Reminder slot, and Collect. The type gives way first, then the name, each with an
+ * ellipsis; the age and the Balance never wrap. */
+.debtor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--alto-tocable) auto;
+  align-items: center;
+  gap: var(--espacio-sm);
+  border-bottom: 1px solid var(--linea);
+}
+
+.debtor-row__card {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  min-width: 0;
+  min-height: var(--alto-tocable);
+  padding: var(--espacio-sm) 0;
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.debtor-row__data {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.debtor-row__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-sm);
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.debtor-row__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.debtor-row__type {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--tinta2);
+}
+
+.debtor-row__age {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.debtor-row__age--neutral {
+  color: var(--tinta2);
+}
+
+.debtor-row__age--amber {
+  color: var(--deuda);
+}
+
+.debtor-row__age--red {
+  color: var(--negativo);
+}
+
+.debtor-row__balance {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* The Reminder slot: 44 x 44, round, icon only, the same box in every state. Only the busy one dims. */
+.debtor-row__reminder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--alto-tocable);
+  height: var(--alto-tocable);
+  padding: 0;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-pildora);
+  background: var(--superficie);
+  color: var(--tinta);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.debtor-row__reminder:disabled {
+  opacity: 0.5;
+}
+
+.debtor-row > .boton {
+  width: auto;
+  height: auto;
+  min-height: var(--alto-tocable);
+  padding: 0 var(--espacio-lg);
+  font-size: 14px;
+  text-decoration: none;
 }
 /* ===== end area-customers ===== */
 
