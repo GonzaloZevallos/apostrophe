@@ -5,14 +5,13 @@
  * keys. The decimals of a unit are not copy and live in `domain/units.ts`.
  */
 
-import { UNIT_DECIMALS, type Unit } from '../domain/units.ts'
 import { instanceText } from '../i18n/instanceText.ts'
 import type { KeyedCopy } from './limits.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 
-/** Every export here is keys, getters over keys or a function that reads them, never texts of this file: the baseline walk leaves them out. */
-export const MOVED_TO_KEYS = ['UNIT_KEYS', 'UNIT_TEXT', 'unitRefusalFor', 'unitRefusal'] as const
+/** Both exports are keys and getters over keys, never texts of this file: the baseline walk leaves them out. */
+export const MOVED_TO_KEYS = ['UNIT_KEYS', 'UNIT_TEXT'] as const
 
 /** The closed set of unit keys, the same as the backend's `Unit`; the `UNITS` Fixed set and the `Unit` type derive from it. */
 export const UNIT_KEYS = ['unit', 'gram', 'kilogram', 'liter', 'milliliter', 'meter', 'centimeter'] as const
@@ -69,23 +68,6 @@ export const UNIT_TEXT: Readonly<Record<UnitKey, UnitText>> = {
     pluralCapitalized: () => instanceText('products:unit.centimeter.pluralCapitalized'),
     abbr: () => instanceText('products:unit.centimeter.abbr'),
   },
-}
-
-/**
- * The refusal of a quantity a Unit does not admit: `pluralCapitalized` is the Unit's plural as the
- * first word of the sentence (a key of its own, never a changed letter case). With 0 decimals it
- * says whole numbers only; with 1 or 2 it says how many it allows, in the singular for 1.
- */
-export function unitRefusalFor(pluralCapitalized: string, decimals: 0 | 1 | 2): string {
-  if (decimals === 0) return instanceText('products:unitRefusal.wholeNumbers', { name: pluralCapitalized })
-  return instanceText('products:unitRefusal.decimals', { name: pluralCapitalized, count: Number(decimals) })
-}
-
-/** The refusal for `unit`, with the decimals the Unit itself carries (`UNIT_DECIMALS`). */
-export function unitRefusal(unit: Unit): string {
-  // The copy walk probes every export with a string that is no Unit; a lookup that misses reads as no word.
-  const text: UnitText | undefined = UNIT_TEXT[unit]
-  return unitRefusalFor(text === undefined ? '' : text.pluralCapitalized(), UNIT_DECIMALS[unit])
 }
 
 /**

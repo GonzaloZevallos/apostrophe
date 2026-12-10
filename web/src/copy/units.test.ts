@@ -2,7 +2,8 @@
 
 import { expect, test } from 'vitest'
 import { UNITS } from '../components/fixedSets'
-import { UNIT_TEXT, unitRefusal, unitRefusalFor } from './units'
+import { unitRefusal, unitRefusalFor } from './readers/unitRefusal'
+import { UNIT_TEXT } from './units'
 
 test('name, plural and abbreviation of all seven units in English', () => {
   const words = {

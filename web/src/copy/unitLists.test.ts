@@ -9,7 +9,7 @@ import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { UNITS } from '../components/fixedSets'
 import type { Unit } from '../domain/units'
-import { unitRefusal } from './units'
+import { unitRefusal } from './readers/unitRefusal'
 
 type ListName = 'openapi' | 'fixedSet' | 'locale'
 
