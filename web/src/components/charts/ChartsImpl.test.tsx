@@ -113,6 +113,7 @@ test.each([
   [0, 'var(--grafico1)'],
   [5, 'var(--grafico1)'],
   [2, 'var(--grafico3)'],
+  [-1, 'var(--grafico5)'],
 ])('a bare line of index %s is stroked with %s', (index, stroke) => {
   const { container } = line([1, 3, 2, 5], index)
   expect(curve(container)).toHaveAttribute('stroke', stroke)

@@ -150,7 +150,7 @@ export function BareLine({ values, index = 0, width, height }: BareLineProps) {
         activeDot={false}
         isAnimationActive={false}
         fill="none"
-        stroke={`var(--grafico${(index % FILL_COUNT) + 1})`}
+        stroke={`var(--grafico${(((index % FILL_COUNT) + FILL_COUNT) % FILL_COUNT) + 1})`}
         strokeWidth={LINE_STROKE_WIDTH}
       />
     </LineChart>
