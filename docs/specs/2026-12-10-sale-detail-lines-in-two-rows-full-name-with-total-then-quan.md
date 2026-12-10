@@ -55,7 +55,7 @@ The screens come from the design stage.
 #### Acceptance criteria
 
 - Each `SaleDetailCard` line shows row 1 (full name and stored total) and row 2 ("{quantity} × {price}" in muted text and the pricing-rule word), with nothing shortened.
-- The pricing-rule word is one reusable mark class in `app.css`, with a `colorCensus.ts` entry, in upper case and the accent colour, with no background. List-price lines show no word. VIP appears only on VIP-rule lines. Customer-type lines show the stored type name.
+- The pricing-rule word is one reusable mark class in `app.css`, with no `colorCensus.ts` entry (plain accent, no state colour), in upper case and the accent colour, with no background. List-price lines show no word. VIP appears only on VIP-rule lines. Customer-type lines show the stored type name.
 - Gift lines show $0 and Gift, and Special price lines show their typed total and Special. Nothing is recalculated.
 - WalkStates for all rule words and a list-price line, with 60-character names and nine-digit totals, land in the same diff. The `mobile` project passes at 320, 375 and 430 px, at 130 %, in light and dark, with no offender entry.
 - `docs/product/sale-detail.md` carries "nothing is shortened" and the new reading order.
