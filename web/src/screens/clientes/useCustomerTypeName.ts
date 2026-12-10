@@ -7,6 +7,8 @@
  * `listWhenUntyped` is the debtor row's one exception: it has always asked for the list while the
  * switch is on, even for a Customer with no type (DebtorRow.test.tsx, "the type shows only while
  * the switch is on and the Customer has one"), and that test is not this part's to change.
+ * Without the flag that test fails at DebtorRow.test.tsx:107 (no /customer-types request), so
+ * invariant 1 (list only with a type id) holds for the card header and not for the debtor row.
  */
 
 import { useCustomerTypes } from '../../api/customerTypes'
