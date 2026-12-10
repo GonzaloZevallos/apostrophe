@@ -201,22 +201,25 @@ class WithdrawalMovementOut(BaseModel):
     date: EntryDate
     reason_id: int
     reason_name: str
+    unit: Unit
     quantity: QuantityOut
 
 
 MovementOut = EntryMovementOut | WithdrawalMovementOut
 
 
-def movement_out(movement: Movement, units: dict[int, Unit]) -> MovementOut:
+def movement_out(movement: Movement, unit: Unit) -> MovementOut:
+    """One row of one Product's movements: every row is in that Product's `unit`."""
     if isinstance(movement, WithdrawalMovement):
         return WithdrawalMovementOut(
             id=movement.withdrawal_id,
             date=movement.withdrawn_on,
             reason_id=movement.reason_id,
             reason_name=movement.reason_name,
+            unit=unit,
             quantity=movement.quantity.as_decimal(),
         )
-    return EntryMovementOut(**EntryOut.of(movement, units[movement.variety_id]).model_dump())
+    return EntryMovementOut(**EntryOut.of(movement, unit).model_dump())
 
 
 class ReasonIn(BaseModel):

@@ -123,9 +123,8 @@ def test_the_movements_of_a_product_carry_its_unit(client: TestClient, engine: E
 
     movements = client.get(f"/stock/products/{kilos}/movements").json()
 
-    entries = [m for m in movements if m["kind"] == "entry"]
-    assert [m["unit"] for m in entries] == ["kilogram"]
-    assert len(movements) == 2
+    assert sorted(m["kind"] for m in movements) == ["entry", "withdrawal"]
+    assert [m["unit"] for m in movements] == ["kilogram", "kilogram"]
 
 
 def test_each_withdrawal_line_carries_its_own_unit_and_the_total_stays(

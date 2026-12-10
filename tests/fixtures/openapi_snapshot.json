@@ -6443,6 +6443,9 @@
           "reason_name": {
             "title": "Reason Name",
             "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -6450,6 +6453,7 @@
           "date",
           "reason_id",
           "reason_name",
+          "unit",
           "quantity"
         ],
         "title": "WithdrawalMovementOut",

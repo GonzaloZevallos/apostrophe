@@ -41,7 +41,6 @@ from app.stock.application.errors import VarietyArchived as _ArchivedVariety
 from app.stock.application.errors import VarietyNotFound as _UnknownVariety
 from app.stock.application.ports import MoneyFormatReader
 from app.stock.application.variety_use import require_units
-from app.stock.domain.entry import StockEntry
 from app.stock.domain.errors import (
     EntryCostInvalid,
     EntryCostOnNegativeAdjustment,
@@ -427,10 +426,8 @@ def get_movements(
             movements = manage_withdrawals.read_movements(entries, withdrawals, catalog, product_id)
         except _UnknownVariety as exc:
             raise _or_variety_not_found(exc, product_id) from exc
-        units = require_units(
-            catalog, {m.variety_id for m in movements if isinstance(m, StockEntry)}
-        )
-        return [movement_out(movement, units) for movement in movements]
+        unit = require_units(catalog, [product_id])[product_id]
+        return [movement_out(movement, unit) for movement in movements]
 
 
 router.include_router(entries_router)

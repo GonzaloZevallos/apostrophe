@@ -21,7 +21,7 @@ import { del, get, post, put } from './client'
  */
 
 /*
- * `unit` on `StockEntry`, `VarietyStock` and `WithdrawalLine`, and `StockView.total_by_unit`,
+ * `unit` on `StockEntry`, `VarietyStock`, `WithdrawalLine` and `WithdrawalMovement`, and `StockView.total_by_unit`,
  * are optional only until the parts that show them (#1378, #1376, #1377) wire them and drop
  * the `?` in their own diff. No code reads a missing `unit` as gram.
  */
@@ -116,6 +116,7 @@ export interface WithdrawalMovement {
   date: string
   reason_id: number
   reason_name: string
+  unit?: Unit
   quantity: number
 }
 

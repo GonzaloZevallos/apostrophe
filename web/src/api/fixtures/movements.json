@@ -17,6 +17,7 @@
     "date": "2026-10-01",
     "reason_id": 1,
     "reason_name": "Marketing",
+    "unit": "gram",
     "quantity": 5.5
   }
 ]
