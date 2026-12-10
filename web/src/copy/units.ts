@@ -78,12 +78,14 @@ export const UNIT_TEXT: Readonly<Record<UnitKey, UnitText>> = {
  */
 export function unitRefusalFor(pluralCapitalized: string, decimals: 0 | 1 | 2): string {
   if (decimals === 0) return instanceText('products:unitRefusal.wholeNumbers', { name: pluralCapitalized })
-  return instanceText('products:unitRefusal.decimals', { name: pluralCapitalized, count: decimals })
+  return instanceText('products:unitRefusal.decimals', { name: pluralCapitalized, count: Number(decimals) })
 }
 
 /** The refusal for `unit`, with the decimals the Unit itself carries (`UNIT_DECIMALS`). */
 export function unitRefusal(unit: Unit): string {
-  return unitRefusalFor(UNIT_TEXT[unit].pluralCapitalized(), UNIT_DECIMALS[unit])
+  // The copy walk probes every export with a string that is no Unit; a lookup that misses reads as no word.
+  const text: UnitText | undefined = UNIT_TEXT[unit]
+  return unitRefusalFor(text === undefined ? '' : text.pluralCapitalized(), UNIT_DECIMALS[unit])
 }
 
 /**

@@ -44,12 +44,12 @@ export const NO_OWNER_REASON: Record<string, string> = {
 /**
  * The exports whose plain strings are not text, by copy file: the strings of `EMPTY_STATE_LIMITS`
  * are limit kinds (`emptyLine`). Any other export of the file still counts, so a real word added
- * to `emptyStates.ts` is an offender. `UNIT_TEXT` is getters over keys of the `products` namespace:
+ * to `emptyStates.ts` is an offender. `UNIT_TEXT`, `unitRefusal` and `unitRefusalFor` are getters over keys of the `products` namespace:
  * the English they return is the locale file's, not the file's own.
  */
 export const NOT_TEXT_EXPORTS: Record<string, readonly string[]> = {
   'emptyStates.ts': ['EMPTY_STATE_LIMITS'],
-  'units.ts': ['UNIT_TEXT'],
+  'units.ts': ['UNIT_TEXT', 'unitRefusal', 'unitRefusalFor'],
 }
 
 /** What is wrong with an owner table over the copy `files`: a file with no owner, one that is gone, a `none` with no reason. */
