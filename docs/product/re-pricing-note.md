@@ -51,6 +51,8 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale ni la Sheet
 - Es texto simple: sin pill, chip, ícono, botón ni tarjeta, y no se puede tocar.
 - Sin aviso no hay marcador ni hueco reservado.
 - Un nombre de tipo largo (hasta 40 caracteres) pasa a una segunda línea y nunca se recorta: el aviso no es una de las líneas de la fila, así que la regla de puntos suspensivos de la fila no se le aplica.
+- La excepción del ajuste de línea cubre solo la regla de puntos suspensivos por nombre largo, nunca el scroll horizontal (`h-scroll`): el elemento del aviso envuelve con `overflow-wrap: anywhere`, así que un nombre largo sin espacios se parte donde haga falta y nunca desplaza la Sheet de costado.
+- El aviso se inserta ya con su texto dentro de una región `role="status"`, así que algunos lectores de pantalla pueden no anunciarlo; queda anotado para la revisión del flip de GH-496.
 - No tiene Design capture ni Screen image hasta el flip. El chequeo contra el dibujo aprobado (Human Design 1: A) del aviso partido en dos líneas queda `unverified`; partirlo es decisión del PM, no una desviación.
 
 ## Textos

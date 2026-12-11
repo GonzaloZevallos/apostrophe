@@ -22,6 +22,10 @@
  *   question is showing or a save (Collect's or the form's) is in flight. Close and back are never blocked.
  * - On its default exit a saved Sale is announced ("Sale to {name} saved · Undo") just before `leave()`, so the
  *   toast waits for the destination; a caller that passes `onSaved` owns its exit and gets no Undo.
+ * - The re-pricing note's latch is host state (`useState`), so it ends with this route entry and no level-1
+ *   Sheet closing resets it. A real Customer change is detected only in `onChosen`, from `committedRef` (the
+ *   last committed render's Customer id and price), never from a closure; the latch steps as a render edge,
+ *   with `setLatch` only when `repricingLatchStep` returns another value, and no effect.
  * - The Customer's id lives only in `draft.customerId`; the host keeps just the chosen record's display
  *   fields, and they count only while their id is the draft's.
  */
@@ -39,7 +43,16 @@ import { isInApp } from '../../components/useBackOr'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
 import { prefillOf } from '../../sales/customerSearch'
-import { type ChosenCustomer, customerViewOf, type TypesRead } from '../../sales/newSaleView'
+import {
+  type ChosenCustomer,
+  customerViewOf,
+  isRealCustomerChange,
+  pricingKeyOf,
+  type RepricingLatch,
+  repricingLatchStep,
+  type TypesRead,
+} from '../../sales/newSaleView'
+import type { PricedSale } from '../../sales/pricing'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
@@ -151,7 +164,33 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   const view = customerViewOf(draft.state.customerId, chosen, typesRead)
   const { reads, customer, pricing, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
 
+  // The last committed render's Customer, price and lines' key: what a Customer change is judged against.
+  const committedRef = useRef<{ customerId: number | null; before: PricedSale | null; key: string }>({
+    customerId: draft.state.customerId,
+    before: null,
+    key: pricingKeyOf(draft.state),
+  })
+  useEffect(() => {
+    committedRef.current = {
+      customerId: draft.state.customerId,
+      before: pricing.kind === 'priced' ? pricing.sale : null,
+      key: pricingKeyOf(draft.state),
+    }
+  })
+  const [latch, setLatch] = useState<RepricingLatch>({ kind: 'idle' })
+  const nextLatch = repricingLatchStep(latch, {
+    key: pricingKeyOf(draft.state),
+    customer,
+    pricing,
+    customerTypesOn: reads.settings === null ? null : reads.settings.vip,
+  })
+  if (nextLatch !== latch) setLatch(nextLatch)
+
   function onChosen(picked: Customer | null): void {
+    const committed = committedRef.current
+    if (isRealCustomerChange(committed.customerId, picked === null ? null : picked.id)) {
+      setLatch({ kind: 'waiting', before: committed.before, key: committed.key })
+    }
     if (picked === null) {
       draft.removeCustomer()
       setChosen(null)
@@ -259,6 +298,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         customer={customer}
         reads={reads}
         pricing={pricing}
+        repricingNote={latch.kind === 'shown' ? latch.note : undefined}
         onClose={close}
         onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
         onCollect={(sale) => ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })}
