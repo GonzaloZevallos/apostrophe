@@ -121,11 +121,11 @@ test('Ventas shows no VIP badge on a card while Clientes VIP is off', async () =
   expect(screen.queryByText('VIP')).not.toBeInTheDocument()
 })
 
-test('the customer card shows the type\'s icon and name only while Customer types is on', async () => {
+test('the customer card shows the type\'s name, with no icon, only while Customer types is on', async () => {
   stub(true, { 'GET /customers/3': FER, 'GET /customers/3/account': ACCOUNT })
   renderAt(pathTo(CUSTOMER, { id: 3 }))
   expect(await screen.findByText('Wholesale')).toBeInTheDocument()
-  expect(screen.getByText('★')).toBeInTheDocument()
+  expect(screen.queryByText('★')).not.toBeInTheDocument()
   expect(screen.queryByText('VIP')).not.toBeInTheDocument()
 })
 

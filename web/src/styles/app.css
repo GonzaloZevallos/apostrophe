@@ -182,11 +182,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* The Customer's number on the card and the card behind: whole, on one line, never cut. */
-.campo__valor-telefono {
-  white-space: nowrap;
-}
-
 /* The price form's "Rige desde" chip (`PrecioNuevoCompu.dc.html`): a 52 px rounded surface
  * with a calendar and the date, left-aligned, over `Boton`'s secondary look. */
 .precio-chip .boton {
@@ -1657,8 +1652,8 @@ a.ajustes-tema__opcion {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: var(--avatar-tamano);
+  height: var(--avatar-tamano);
   border-radius: var(--radio-pildora);
   background: var(--superficie);
   font-size: 13px;
@@ -1670,7 +1665,7 @@ a.ajustes-tema__opcion {
   background: var(--papel);
 }
 
-/* At 130 % zoom (246 CSS px) the avatar's 48 px would squeeze the name into a column of
+/* At 130 % zoom (246 CSS px) the avatar's 36 px would squeeze the name into a column of
  * letters and make every row taller; it is decoration, so the row drops it there. */
 @media (max-width: 299px) {
   .lista-clientes__fila > .avatar {
@@ -6709,9 +6704,49 @@ a.ajustes-tema__opcion {
   box-shadow: none;
 }
 
-/* The name row keeps one line of title height while the name is not there yet. */
-.ficha-cliente__encabezado .encabezado__titulo {
-  min-height: 1lh;
+/* The card's header (`CustomerCardHeader`): the avatar, then the name with the type beside it and
+ * the phone under them. It keeps the avatar's height while empty (loading, failures), so the card
+ * below does not jump. Name, type and phone wrap anywhere and are never cut or scrolled. */
+.ficha-cliente__encabezado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-sm);
+  min-height: var(--avatar-tamano);
+}
+
+.ficha-cliente__encabezado > .avatar {
+  flex: none;
+}
+
+.ficha-cliente__datos {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ficha-cliente__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--espacio-sm);
+  min-width: 0;
+}
+
+.ficha-cliente__encabezado .encabezado__titulo,
+.ficha-cliente__tipo,
+.ficha-cliente__telefono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ficha-cliente__tipo,
+.ficha-cliente__telefono {
+  color: var(--tinta2);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.ficha-cliente__telefono {
+  display: block;
 }
 
 /* "Borrar cobro" is the trash at the end of its account row. */
