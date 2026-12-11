@@ -2,9 +2,10 @@
  * The type-name badge of a line priced by a Customer type (`sales.md`, invariant "the type-name
  * badge truncates with an ellipsis, and its full name stays its DOM text"), in a browser: a
  * Customer in a type with a 40-character name, in New sale's preview and in the Sale detail,
- * at 320 px and 246 px wide. The page must not scroll sideways, the badge ends in an ellipsis
- * while its text is the whole name, and the figures beside it (price per gram, line total)
- * stay on one line.
+ * at 320 px and 246 px wide. The page must not scroll sideways, and the figures beside the name
+ * stay on one line. In New sale the badge ends in an ellipsis while its text is the whole name;
+ * in the Sale detail nothing is shortened: the type word is the whole name, it wraps (never an
+ * ellipsis) and stays inside the page.
  *
  * The backend cannot make a type of this shape through the built front (the VIP type is made
  * by the upgrade or the import), so the records are the real ones a seller makes (a priced
@@ -108,7 +109,40 @@ async function expectBadgeFits(page: Page): Promise<void> {
   expect(measured.figuresOnOneLine.every(Boolean)).toBe(true)
 }
 
-test('a line priced by a customer type shows its long name with an ellipsis in New sale and in the Sale detail, at 320 px and 246 px', async ({
+/** The Sale detail's type word at the page's width: the whole name as its text, no ellipsis and no
+ * clipping, inside the page with no sideways scroll, and the figure beside it on one line. */
+async function expectTypeWordWraps(page: Page): Promise<void> {
+  const word = page.getByText(TYPE_NAME, { exact: true }).first()
+  await expect(word).toBeVisible()
+  await expect(word).toHaveText(TYPE_NAME)
+
+  const measured = await word.evaluate((element) => {
+    const style = getComputedStyle(element)
+    const rect = element.getBoundingClientRect()
+    const figures = Array.from(element.parentElement?.children ?? [])
+      .filter((sibling) => sibling !== element)
+      .map((sibling) => {
+        const siblingStyle = getComputedStyle(sibling)
+        return sibling.getBoundingClientRect().height < parseFloat(siblingStyle.fontSize) * 2.2
+      })
+    return {
+      textOverflow: style.textOverflow,
+      right: rect.right,
+      left: rect.left,
+      pageWidth: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      figuresOnOneLine: figures,
+    }
+  })
+
+  expect(measured.pageWidth).toBeLessThanOrEqual(measured.viewport)
+  expect(measured.left).toBeGreaterThanOrEqual(0)
+  expect(measured.right).toBeLessThanOrEqual(measured.viewport)
+  expect(measured.textOverflow).not.toBe('ellipsis')
+  expect(measured.figuresOnOneLine.every(Boolean)).toBe(true)
+}
+
+test('a line priced by a customer type shows its long name with an ellipsis in New sale and whole, wrapping, in the Sale detail, at 320 px and 246 px', async ({
   page,
 }) => {
   await signUp(page, 'tipo')
@@ -127,6 +161,6 @@ test('a line priced by a customer type shows its long name with an ellipsis in N
   await page.goto(pathTo(SALE, { id: records.sale }))
   for (const size of SIZES) {
     await page.setViewportSize(size)
-    await expectBadgeFits(page)
+    await expectTypeWordWraps(page)
   }
 })
