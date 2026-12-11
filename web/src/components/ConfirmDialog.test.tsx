@@ -173,3 +173,18 @@ describe('ConfirmDialog under ConfirmLayer', () => {
     expect(document.querySelector('.confirm-layer')).not.toBeNull()
   })
 })
+
+test('both answers carry data-answer, with their names unchanged', () => {
+  render(
+    <ConfirmDialog
+      title="Delete the sale?"
+      detail="It cannot be undone"
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+  expect(screen.getByRole('button', { name: 'No, keep it' })).toHaveAttribute('data-answer')
+  expect(screen.getByRole('button', { name: 'Yes, delete it' })).toHaveAttribute('data-answer')
+})

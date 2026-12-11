@@ -463,6 +463,17 @@ describe('the walked states of the Products search', () => {
   })
 })
 
+describe('the states that judge the answers of a confirmation', () => {
+  it('flags exactly the Confirmar and Descartar states, plus VentaBorrar (a confirmation named Borrar)', () => {
+    const flagged = STATES.filter((state) => state.answers === true).map((state) => state.screen)
+    const expected = STATES.filter((state) => /Confirmar|Descartar/.test(state.screen) || state.screen === 'VentaBorrar').map(
+      (state) => state.screen,
+    )
+    expect(flagged.sort()).toEqual(expected.sort())
+    expect(flagged).toHaveLength(11)
+  })
+})
+
 describe('the stubbed Sale details of the payment block', () => {
   it('are bodies the API type accepts', () => {
     const typed = SALE_DETAIL_STUBS satisfies readonly SaleDetail[]

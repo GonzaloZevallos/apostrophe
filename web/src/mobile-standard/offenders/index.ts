@@ -25,6 +25,7 @@ import {
   type Theme,
   type Violation,
 } from '../violation.ts'
+import answerCovered from './answer-covered.json' with { type: 'json' }
 import ariaBusy from './aria-busy.json' with { type: 'json' }
 import autocomplete from './autocomplete.json' with { type: 'json' }
 import blankWhileLoading from './blank-while-loading.json' with { type: 'json' }
@@ -75,6 +76,7 @@ export const FILES: Record<Exclude<Rule, 'tabular-figures'>, unknown> = {
   'chrome-shift': chromeShift,
   'content-shift': contentShift,
   'pending-state': pendingState,
+  'answer-covered': answerCovered,
 }
 
 /**

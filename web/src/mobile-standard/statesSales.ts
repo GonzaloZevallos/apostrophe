@@ -373,6 +373,7 @@ export const SALES_STATES: readonly WalkState[] = [
   },
   {
     screen: 'DescartarVenta',
+    answers: true,
     route: SALE_NEW,
     steps: [
       { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
@@ -397,6 +398,7 @@ export const SALES_STATES: readonly WalkState[] = [
   {
     // The same question over a sale with a line, so the "Sale in progress" strip is on screen: the version with the strip.
     screen: 'DescartarGastoEnVenta',
+    answers: true,
     route: SALE_NEW,
     steps: [
       { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
@@ -448,6 +450,7 @@ export const SALES_STATES: readonly WalkState[] = [
   },
   {
     screen: 'VentaBorrar',
+    answers: true,
     route: SALE.replace(':id', '{owing_sale}'),
     steps: [{ click: sales('sales:detail.void') }],
     visible: sales('sales:detail.yesVoid'),

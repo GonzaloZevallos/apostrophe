@@ -671,12 +671,14 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'EntradaStockConfirmarCambios',
+    answers: true,
     route: ENTRY_ROUTE,
     steps: [{ wait: STOCK_TEXT.editarEntrada }, { click: common('common:save') }],
     visible: STOCK_TEXT.guardasLosCambios,
   },
   {
     screen: 'EntradaStockConfirmarBorrado',
+    answers: true,
     route: ENTRY_ROUTE,
     steps: [{ click: STOCK_TEXT.borrarEntrada }],
     visible: STOCK_TEXT.antesDeBorrar,
@@ -690,6 +692,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'PrecioConfirmarBorrado',
+    answers: true,
     route: LOW_VARIETY,
     steps: [{ press: VARIETIES_TEXT.borrarEstePrecio }],
     visible: common('common:yesDelete'),
@@ -724,6 +727,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'GastoConfirmarBorrado',
+    answers: true,
     route: EXPENSES,
     steps: [{ activate: 'Bolsitas zip' }, { activate: 'Delete expense' }],
     visible: 'Delete the expense?',
@@ -743,6 +747,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionCategoriaConfirmarBorrado',
+    answers: true,
     route: EXPENSE_CATEGORIES,
     steps: [{ click: 'Delete' }],
     visible: 'Delete the category?',
@@ -781,6 +786,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionMotivoConfirmarBorrado',
+    answers: true,
     route: SETTINGS_WITHDRAWAL_REASONS,
     steps: [{ click: SETTINGS_TEXT.delete }],
     visible: common('common:cancel'),
@@ -851,6 +857,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionMediosPagoConfirmarArchivar',
+    answers: true,
     route: SETTINGS_PAYMENT_METHODS,
     steps: [{ press: 'Archive Cash' }],
     visible: 'Keep it',
@@ -858,6 +865,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionMediosPagoConfirmarBorrado',
+    answers: true,
     route: SETTINGS_PAYMENT_METHODS,
     steps: [{ press: 'Delete Transfer' }],
     visible: 'Keep it',
