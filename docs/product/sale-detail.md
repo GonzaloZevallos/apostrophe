@@ -36,16 +36,16 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - el chip de pago (`SalePaymentChip`), que recibe `methodName` = `payment_method?.name ?? null`. Una Sale paga con medio se lee "Paid · <medio>", y el resto de los estados se leen como en `payment-state.md`, "Payment can't be shown" incluido. La parte 3 de GH-1276 no lo toca;
    - "Assign customer", solo cuando la Sale no tiene Customer. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir mientras corre una asignación o mientras se espera el Customer asignado (cambio aceptado por el dueño: un estado que el dibujo no muestra). No lleva texto de motivo.
 4. **`SaleDetailCard`**, una región con nombre "Detail", con un `listitem` por Sale line. Desde la parte 3 de GH-1276 cada línea tiene dos renglones y no se acorta nada:
-   - **Renglón 1**: el nombre completo del Product, que pasa a otro renglón las veces que haga falta, y a la derecha el total guardado de la línea. El total nunca se parte en dos renglones ni se corta.
-   - **Renglón 2**: "{cantidad} × {precio}" en texto atenuado, seguido de la palabra de la Pricing rule.
+   - **Renglón 1**: el nombre completo del Product, que pasa a otro renglón las veces que haga falta, y a la derecha el total guardado de la línea (`cifra-s`). El total nunca se parte en dos renglones ni se corta, y queda alineado arriba con el primer renglón del nombre.
+   - **Renglón 2**: "{cantidad} × {precio}" en texto atenuado (`cifra-n`), que nunca se parte, seguido de la palabra de la Pricing rule.
    - La cantidad sale de centésimos enteros con `formatQuantity`, sin palabra de unidad.
    - El precio es el precio por unidad guardado en la Sale line, tal como se guardó, en el Money format del Business, sin unidad ni "per gram". No hay dato de Unit hasta GH-318 (ADR-0056), así que se aplica la regla del dueño de ocultar lo que no tiene dato. No es una diferencia con el dibujo, que tampoco muestra unidad.
    - Nada se vuelve a calcular. Un Gift muestra su total guardado de $0 y la palabra Gift. Un Special price muestra el total tipeado y la palabra Special, aunque el precio del renglón 2 multiplicado por la cantidad no dé ese total: la palabra explica por qué.
-   - **La palabra de la Pricing rule** es una marca reutilizable, una sola clase en `app.css`. Va en mayúsculas, en el color de acento común (`--acento`), sin fondo y sin forma de pastilla. No usa ningún color de estado, así que no tiene entrada en `colorCensus.ts`, que solo lista reglas con colores de estado: el significado lo lleva la palabra misma, nunca el color.
+   - **La palabra de la Pricing rule** (`ReglaMarca`, con la clase `.marca-regla` de `app.css`) es una marca reutilizable. Va en mayúsculas por CSS, en el color de acento común (`--acento`), sin fondo, sin borde y sin forma de pastilla. No usa ningún color de estado, así que no tiene entrada en `colorCensus.ts`, que solo lista reglas con colores de estado: el significado lo lleva la palabra misma, nunca el color. La palabra sale de una sola función, `pricingRuleWord`, que también usa la insignia de New sale.
      - Una línea con List price no muestra ninguna palabra.
      - Bulk, Gift, Special y VIP muestran su propia palabra. El Copy module guarda las palabras como las usa New sale (`bulk`, `gift`, `special`, `VIP`) y el CSS las pasa a mayúsculas en el detalle.
      - VIP aparece solo en las líneas guardadas con esa regla.
-     - Una línea de Customer type muestra el nombre del tipo copiado en la línea al guardar la Sale, en mayúsculas. Nunca se lee el tipo actual del Customer, así que un renombre o un borrado del tipo no cambia la línea.
+     - Una línea de Customer type muestra el nombre del tipo copiado en la línea al guardar la Sale (`customer_type_name` de la línea), en mayúsculas. Nunca se lee el tipo actual del Customer, así que un renombre o un borrado del tipo no cambia la línea. Una línea de Customer type sin nombre no muestra palabra; el dominio garantiza que no se guarda ninguna así.
      - Un nombre de tipo largo sigue a "{cantidad} × {precio}" en el renglón 2 y pasa a renglones siguientes debajo, alineado a la izquierda. "{cantidad} × {precio}" nunca se parte, el total del renglón 1 nunca se mueve, y una palabra larga sin espacios se corta en el borde, nunca con scroll horizontal.
    - La insignia `ReglaInsignia` ya no se usa en el detalle. New sale la sigue usando sin cambios.
    - "Shipping charged" solo cuando es mayor que 0.
@@ -61,7 +61,7 @@ Ya no existen la línea de resumen (gramos · Customer · cómo se pagó), `summ
 
 - **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
 - **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md).
-- **Las líneas** (WalkStates de la parte 3 de GH-1276): líneas con nombres de Product de 60 caracteres y totales de nueve dígitos, una por cada palabra (bulk, gift, special, VIP y un nombre de Customer type largo) y una línea con List price.
+- **Las líneas** (WalkState `sale-detail/rule-words` de la parte 3 de GH-1276): seis líneas con nombres de Product de 60 caracteres y totales de nueve dígitos, una por cada palabra (bulk, gift con su total de $0, special con su total tipeado, VIP y un nombre de Customer type largo, con una palabra de más de 40 caracteres sin espacios) y una línea con List price.
 
 ### Diferencias con el dibujo aceptadas por el dueño (de #1116, publicadas el 2026-11-27)
 
@@ -76,8 +76,10 @@ También aceptado: Assign customer deshabilitado mientras se vuelve a leer el Sa
 ## Pendiente
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share.
-- Parte 3 de GH-1276: no se comparó con `VentaDetalle.dc.html` ni `VentaDetalleOscuro.dc.html` el nuevo orden de lectura ni la línea en dos renglones. Si alguno se aparta del dibujo, lo decide el dueño.
+- Parte 3 de GH-1276, para el dueño: la línea en dos renglones, la palabra de la Pricing rule y el nombre de Customer type que pasa de renglón no tienen dibujo aprobado; los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html` muestran la línea de un solo renglón. Son diferencias con el dibujo que decide el dueño, igual que el nuevo orden de lectura. La comparación no mostró ninguna palabra de regla, porque la Sale de muestra solo tiene una línea con List price.
 - El bloque de lo que se debe (o Paid) arriba del Customer, con la barra de lo pagado contra lo adeudado, lo entregan las otras partes de GH-1276. Hasta que esté en pantalla, el orden de lectura de Métricas es la métrica de GH-1276, no lo que se ve hoy.
+- Un Total de la Sale de nueve dígitos todavía ensancha la página a 320 px (por eso el WalkState de las líneas deja el Total en siete dígitos). Las líneas sí cumplen la métrica con nueve dígitos; el Total todavía no.
+- `.marca-regla` usa un tamaño literal de 12 px y peso 600, fuera de la escala tipográfica y de "tamaño, no peso" de la dirección. Queda para un pulido posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264: borrar las reglas `.venta-detalle__*` muertas de `app.css` y los textos viejos (`SALES_TEXT.paid`, `leftOwing`, `perGram`, `lines` y, si quedan sin lector, `SALE_BILL_TEXT.share` y `copy`), sacar las dos entradas de las tarjetas de `web/scripts/docs/front-exclude.json` (ya están conectadas) y alinear `sales.md` con esta definición.
 - Volver a tomar `VentaDetalle.webp`.
