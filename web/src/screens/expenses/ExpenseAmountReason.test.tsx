@@ -5,12 +5,12 @@
  * rule has a case that fails if a sentence covers another rule's value.
  */
 
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useTranslation } from 'react-i18next'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Me } from '../../api/me'
 import { tooManyDecimalsMessage } from '../../api/amountRefusal'
-import i18n from 'i18next'
 import { EXPENSE_NEW, EXPENSES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { type FetchImpl, ME, categoryField, chooseCategory, jsonResponse, renderExpenses } from './renderExpenses'
@@ -278,7 +278,8 @@ test('with a valid amount and no category, a tap on Save sends nothing and shows
   }
   expect(reasonNow()).toBeNull()
   // The amount's sentences are one rule each: neither stands in for the missing category.
-  const aboveZero = i18n.t('expenses:form.amountAboveZero', { amount: '@@' }).split('@@')[0] ?? ''
+  const { result } = renderHook(() => useTranslation())
+  const aboveZero = result.current.t('expenses:form.amountAboveZero', { amount: '@@' }).split('@@')[0] ?? ''
   expect(aboveZero).not.toBe('')
   expect(screen.queryByText(new RegExp(aboveZero))).not.toBeInTheDocument()
   expect(screen.queryByText(tooManyDecimalsMessage({ symbol: ME.money.symbol, decimals: 0 }))).not.toBeInTheDocument()
