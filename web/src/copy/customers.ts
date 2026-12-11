@@ -15,6 +15,13 @@ export const LANGUAGE: 'es' | 'en' = 'en'
 
 export const LONG_REFUSALS: readonly string[] = []
 
+export type DayCountForm = 'today' | 'one' | 'many'
+
+/** The one rule for how a count of days is worded: shared by a debtor row's age and the card's age line. */
+export function dayCountForm(days: number): DayCountForm {
+  return days === 0 ? 'today' : days === 1 ? 'one' : 'many'
+}
+
 /** Every text a person reads in this area that is not a named message above, by key. */
 export const CUSTOMERS_TEXT = {
   paymentDeleted: 'Payment deleted',
@@ -93,7 +100,32 @@ export const CUSTOMERS_TEXT = {
   /** The accessible name of a debtor row's Reminder button. */
   remindName: (name: string | number) => `Remind ${name}`,
   /** How long ago a debt began: today, one day or `n` days. */
-  debtorAge: (days: number) => (days === 0 ? COMMON_TEXT.today : days === 1 ? '1 day ago' : `${days} days ago`),
+  debtorAge: (days: number) => {
+    switch (dayCountForm(days)) {
+      case 'today':
+        return COMMON_TEXT.today
+      case 'one':
+        return '1 day ago'
+      case 'many':
+        return `${days} days ago`
+    }
+  },
+  /** The accessible name of the card's Balance block. */
+  balanceGroup: 'Balance',
+  /** The card's Balance when the Customer owes: the label and the amount in one text. */
+  balanceOwes: (amount: string | number) => `Owes ${amount}`,
+  balanceOwesNothing: 'Owes nothing',
+  /** The card's age line: the Owing since and how long ago, today, one day or `days`. */
+  oldestDebt: (date: string | number, days: number) => {
+    switch (dayCountForm(days)) {
+      case 'today':
+        return `Oldest debt ${date} · ${COMMON_TEXT.today}`
+      case 'one':
+        return `Oldest debt ${date} · 1 day`
+      case 'many':
+        return `Oldest debt ${date} · ${days} days`
+    }
+  },
   /** The parts of the message the seller sends: never on-screen text. */
   reminderGreeting: (customerName: string | number, businessName: string | number, balance: string | number) =>
     `Hi ${customerName}, this is ${businessName}. Your balance is ${balance}.`,
@@ -174,10 +206,13 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'CUSTOMERS_TEXT.balanceAmount': [[M]],
   'CUSTOMERS_TEXT.remindName': [['Ana']],
   'CUSTOMERS_TEXT.debtorAge': counted((n) => [n]),
+  'CUSTOMERS_TEXT.balanceOwes': [[M]],
+  'CUSTOMERS_TEXT.oldestDebt': counted((n) => [D, n]),
   'CUSTOMERS_TEXT.reminderGreeting': [['Ana', 'Green Shop', M]],
   'CUSTOMERS_TEXT.reminderLine': [[12, D, M]],
   'CUSTOMERS_TEXT.phoneCountryOption': [['Uruguay', '598']],
   'CUSTOMERS_TEXT.phoneInvalidFor': [['an Argentine', '10']],
+  dayCountForm: counted((n) => [n]),
   phoneCountryName: [['AR'], ['xx']],
   phoneAdjective: [['AR'], ['xx']],
   phoneLengthsText: [[[9]], [[8, 9]], [[8, 9, 10]], [[]]],

@@ -10,7 +10,7 @@
  * (ADR-0004).
  */
 
-import { CUSTOMERS, CUSTOMER_EDIT, SALE_NEW, paymentLink, pathTo } from '../../routes'
+import { CUSTOMERS, CUSTOMER_EDIT, SALE_NEW, pathTo } from '../../routes'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router'
@@ -46,6 +46,7 @@ import { formatDateShort } from '../../format/dates'
 import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import AccountRowLine from './AccountRowLine'
+import BalanceCard from './BalanceCard'
 import { deleteRowIndices, rowKey } from './accountRows'
 import { COMMON_TEXT } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
@@ -124,7 +125,7 @@ export default function ClienteFicha() {
   const account = useQuery({
     queryKey: keys.customerAccount(customerId),
     queryFn: () => getAccount(customerId),
-    enabled: data !== undefined,
+    enabled: customerId !== '',
   })
 
   // Back from Record payment the card returns to its place (PM option a): "Record payment" gets
@@ -227,26 +228,7 @@ export default function ClienteFicha() {
       {deletePaymentOffline && <SinConexion />}
       {deletePaymentFailed && <ErrorGenerico />}
 
-      {data.standing === 'owes' && (
-        <div className="ficha-deuda">
-          <span className="rotulo ficha-deuda__rotulo">{CUSTOMERS_TEXT.owesYou}</span>
-          <span className="cifra-l monto-deuda">{money.money(data.balance)}</span>
-          {data.owing_since !== null && (
-            <span className="rotulo">{CUSTOMERS_TEXT.since}{formatDateShort(data.owing_since)}</span>
-          )}
-          <div className="clientes__accion">
-            <BotonLink {...paymentLink(customerId, 'card')} icon="cobro">
-              {COMMON_TEXT.recordPayment}
-            </BotonLink>
-          </div>
-        </div>
-      )}
-      {data.standing === 'credit' && (
-        <div className="ficha-deuda ficha-deuda--credito">
-          <span className="rotulo ficha-deuda__rotulo">{CUSTOMERS_TEXT.creditLabel}</span>
-          <span className="cifra-l monto-credito">{money.magnitude(data.balance)}</span>
-        </div>
-      )}
+      <BalanceCard customerId={customerId} actions="live" query={account} />
 
       <div className="formulario">
         {data.phone_display !== null && (

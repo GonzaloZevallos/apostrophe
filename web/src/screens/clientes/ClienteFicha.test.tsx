@@ -14,7 +14,7 @@
  */
 
 import { choosePaymentMethod } from '../../components/selectorTestKit'
-import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_PAYMENT, CUSTOMERS, HOME, SALE_NEW, pathTo } from '../../routes'
+import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_PAYMENT, CUSTOMERS, HOME, SALE_NEW, paymentLink, pathTo } from '../../routes'
 import { consumePaymentReturn, setPaymentReturn } from '../../paymentReturn'
 import { inAppState } from '../../components/inAppState'
 import { useGoneNotice } from '../../components/goneExit'
@@ -89,14 +89,14 @@ function renderFicha(id: string, entries: string[] = [pathTo(CUSTOMER, { id })])
     ],
     { initialEntries: entries },
   )
-  render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <SheetRouterProvider router={router}>
         <RouterProvider router={router} />
       </SheetRouterProvider>
     </QueryClientProvider>,
   )
-  return router
+  return Object.assign(router, { queryClient, unmount: view.unmount })
 }
 
 const SETTLED_CUSTOMER = {
@@ -313,7 +313,7 @@ const OWING_ACCOUNT = {
   ],
 } satisfies Account
 
-test('a customer who owes shows "Te debe" since the oldest debt, Registrar cobro, and the account row', async () => {
+test('a customer who owes shows Owes {amount}, the oldest-debt line, Record payment, and the account row', async () => {
   api.mockImplementation(
     dispatchFetch({
       'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
@@ -322,16 +322,105 @@ test('a customer who owes shows "Te debe" since the oldest debt, Registrar cobro
   )
   renderFicha('1')
 
-  // The block is a small label over a large figure: two texts now, not one joined line.
-  const label = await screen.findByText('Owes you')
-  const block = label.parentElement as HTMLElement
-  const figure = within(block).getByText('$ 11.000')
-  expect(label.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const group = await screen.findByRole('group', { name: 'Balance' })
+  const figure = await within(group).findByText('Owes $ 11.000')
   expect(figure).toHaveClass('monto-deuda')
-  expect(label).not.toHaveClass('monto-deuda')
-  expect(within(block).getByText('since 14/09')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Record payment' })).toBeInTheDocument()
+  expect(within(group).getByText('Oldest debt 14/09 · 10 days')).toBeInTheDocument()
+  const record = within(group).getByRole('link', { name: 'Record payment' })
+  expect(record).toHaveAttribute('href', paymentLink('1', 'card').to)
   expect(await screen.findByText('Left owing')).toBeInTheDocument()
+})
+
+test('the age line reads Today and 1 day, and is left out when the account gives no age or no date', async () => {
+  const serve = (account: Account) =>
+    api.mockImplementation(
+      dispatchFetch({
+        'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+        'GET /customers/1/account': () => jsonResponse(200, account),
+      }),
+    )
+  serve({ ...OWING_ACCOUNT, age_days: 0 })
+  const first = renderFicha('1')
+  expect(await screen.findByText('Oldest debt 14/09 · Today')).toBeInTheDocument()
+  first.unmount()
+  serve({ ...OWING_ACCOUNT, age_days: 1 })
+  const second = renderFicha('1')
+  expect(await screen.findByText('Oldest debt 14/09 · 1 day')).toBeInTheDocument()
+  second.unmount()
+  serve({ ...OWING_ACCOUNT, age_days: null })
+  const third = renderFicha('1')
+  await screen.findByText('Owes $ 11.000')
+  expect(screen.queryByText(/Oldest debt/)).not.toBeInTheDocument()
+  third.unmount()
+  serve({ ...OWING_ACCOUNT, owing_since: null })
+  renderFicha('1')
+  await screen.findByText('Owes $ 11.000')
+  expect(screen.queryByText(/Oldest debt/)).not.toBeInTheDocument()
+})
+
+test('a customer who owes nothing shows "Owes nothing" with no age line and no control', async () => {
+  fakeCustomer({ ...OWING_CUSTOMER, balance: 0, owing_since: null, standing: 'settled' }, EMPTY_ACCOUNT)
+  renderFicha('1')
+
+  const group = await screen.findByRole('group', { name: 'Balance' })
+  expect(await within(group).findByText('Owes nothing')).toBeInTheDocument()
+  expect(within(group).queryByRole('link')).not.toBeInTheDocument()
+  expect(within(group).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(group).queryByText(/Oldest debt/)).not.toBeInTheDocument()
+})
+
+test('loading shows no digit, symbol or claim, and is marked busy', async () => {
+  const customer = dispatchFetch({ 'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER) })
+  api.mockImplementation((input, init) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    return url === '/customers/1/account' ? new Promise<Response>(() => undefined) : customer(input, init)
+  })
+  renderFicha('1')
+
+  const group = await screen.findByRole('group', { name: 'Balance' })
+  expect(group).toHaveAttribute('aria-busy', 'true')
+  expect(group.textContent).not.toMatch(/[0-9$]|Owes|In your favor/)
+  expect(within(group).queryByRole('link')).not.toBeInTheDocument()
+})
+
+test('offline and failed leave the same empty shell, with no text, no control and no notice of their own', async () => {
+  for (const failure of [() => Promise.reject(new TypeError('network down')), () => Promise.resolve(jsonResponse(500, {}))]) {
+    const customer = dispatchFetch({ 'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER) })
+    api.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      return url === '/customers/1/account' ? failure() : customer(input, init)
+    })
+    const view = renderFicha('1')
+    const group = await screen.findByRole('group', { name: 'Balance' })
+    await waitFor(() => expect(group).toHaveAttribute('aria-busy', 'false'))
+    expect(group.textContent?.trim()).toBe('')
+    expect(within(group).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(group).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByText(SIN_CONEXION_MENSAJE)).not.toBeInTheDocument()
+    view.unmount()
+  }
+})
+
+test('a failed refetch after data drops the figure, and a paid account shows the new state without a remount', async () => {
+  let account: () => Response = () => jsonResponse(200, OWING_ACCOUNT)
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => account(),
+    }),
+  )
+  const view = renderFicha('1')
+  const group = await screen.findByRole('group', { name: 'Balance' })
+  await within(group).findByText('Owes $ 11.000')
+
+  account = () => jsonResponse(200, EMPTY_ACCOUNT)
+  await act(() => view.queryClient.invalidateQueries({ queryKey: ['payments'] }))
+  expect(await within(group).findByText('Owes nothing')).toBeInTheDocument()
+
+  account = () => jsonResponse(500, {})
+  await act(() => view.queryClient.invalidateQueries({ queryKey: ['payments'] }))
+  await waitFor(() => expect(within(group).queryByText('Owes nothing')).not.toBeInTheDocument())
+  expect(group.textContent?.trim()).toBe('')
 })
 
 const CREDIT_CUSTOMER = {
@@ -345,7 +434,7 @@ const CREDIT_CUSTOMER = {
   standing: 'credit',
 }
 
-test('a customer in credit shows "Credit", never "Te debe", and no Registrar cobro', async () => {
+test('a customer in credit shows "In your favor {amount}" in the credit style, no age line and no Record payment', async () => {
   api.mockImplementation(
     dispatchFetch({
       'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
@@ -354,12 +443,11 @@ test('a customer in credit shows "Credit", never "Te debe", and no Registrar cob
   )
   renderFicha('2')
 
-  const label = await screen.findByText('Credit', { selector: '.ficha-deuda__rotulo' })
-  const figure = within(label.parentElement as HTMLElement).getByText('$ 2.000')
-  expect(label.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const group = await screen.findByRole('group', { name: 'Balance' })
+  const figure = await within(group).findByText('In your favor $ 2.000')
   expect(figure).toHaveClass('monto-credito')
   expect(figure).not.toHaveClass('monto-deuda')
-  expect(screen.queryByText(/te debe/i)).not.toBeInTheDocument()
+  expect(within(group).queryByText(/Oldest debt/)).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Record payment' })).not.toBeInTheDocument()
 })
 
@@ -386,7 +474,7 @@ test('the account is a ledger: Sale #N, one row per Payment, "In your favor" fro
   // The running balance after every row; the one below zero reads by its standing.
   expect(screen.getAllByText('balance $ 11.000')).toHaveLength(1)
   expect(screen.getByText('balance $ 6.000')).toBeInTheDocument()
-  const inFavor = screen.getByText('In your favor $ 2.000')
+  const inFavor = within(screen.getByRole('region', { name: 'Account · running balance' })).getByText('In your favor $ 2.000')
   expect(inFavor).toHaveClass('monto-credito')
   expect(inFavor).not.toHaveClass('monto-deuda')
   expect(screen.getByText('balance $ 6.000')).toHaveClass('monto-deuda')
@@ -556,7 +644,7 @@ test('a payment covering a sale and more is one row with one Delete payment', as
   expect(screen.getAllByRole('button', { name: 'Delete payment' })).toHaveLength(1)
   expect(screen.getAllByText('Payment · Cash')).toHaveLength(1)
   expect(screen.getByText('$ 8.000')).toBeInTheDocument()
-  expect(screen.getByText('In your favor $ 3.000')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Account · running balance' })).getByText('In your favor $ 3.000')).toBeInTheDocument()
   expect(screen.queryByText(/On account of/)).not.toBeInTheDocument()
 })
 
@@ -1079,11 +1167,11 @@ test('the card and its form follow the icon and text rule: Delete payment is ico
 // After a save the card focuses its control (PM option a): the hand-off the save left is
 // applied once the customer has rendered, then taken.
 
-function fakeCustomer(customer: unknown): void {
+function fakeCustomer(customer: unknown, account: Account = OWING_ACCOUNT): void {
   api.mockImplementation(
     dispatchFetch({
       'GET /customers/1': () => jsonResponse(200, customer),
-      'GET /customers/1/account': () => jsonResponse(200, OWING_ACCOUNT),
+      'GET /customers/1/account': () => jsonResponse(200, account),
     }),
   )
 }
@@ -1102,7 +1190,7 @@ test('after a save the card focuses "Record payment" and leaves the scroll to Sc
 
 test('when the balance is paid and the control is gone the card focuses its heading', async () => {
   setPaymentReturn(1)
-  fakeCustomer({ ...OWING_CUSTOMER, balance: 0, owing_since: null, standing: 'settled' })
+  fakeCustomer({ ...OWING_CUSTOMER, balance: 0, owing_since: null, standing: 'settled' }, EMPTY_ACCOUNT)
   renderFicha('1')
 
   const heading = await screen.findByText(OWING_CUSTOMER.name)
@@ -1148,13 +1236,14 @@ test('the card takes focus back only once its account has answered', async () =>
   })
   renderFicha('1')
 
-  const record = await screen.findByRole('link', { name: 'Record payment' })
+  await screen.findByText(OWING_CUSTOMER.name)
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(scrollTo).not.toHaveBeenCalled()
-  expect(record).not.toHaveFocus()
+  expect(screen.queryByRole('link', { name: 'Record payment' })).not.toBeInTheDocument()
 
   answer(jsonResponse(200, OWING_ACCOUNT))
 
+  const record = await screen.findByRole('link', { name: 'Record payment' })
   await waitFor(() => expect(record).toHaveFocus())
   expect(scrollTo).not.toHaveBeenCalled()
 })
