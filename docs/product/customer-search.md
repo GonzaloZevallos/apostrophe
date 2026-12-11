@@ -14,11 +14,11 @@ La Sheet de New sale con la que se elige el Customer de la Sale in progress. Hay
 - buscar tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas;
 - salir creando un Customer nuevo con lo tipeado, o siguiendo sin Customer.
 
-La misma elección tiene una segunda forma para la computadora, el Customer typeahead (`CustomerTypeahead`): un combobox que se queda en su lugar dentro del formulario, sin abrir una Sheet. Los dos sacan sus filas de una sola regla, `customerRows`, así que nunca difieren en quién coincide ni en qué orden (GH-871 parte 2).
+La misma elección tendrá una segunda forma para la computadora, el Customer typeahead (parte #1421): un combobox que se queda en su lugar dentro del formulario, sin abrir una Sheet. Los dos sacan sus filas de una sola regla, `customerRows`, así que nunca difieren en quién coincide ni en qué orden (GH-871 parte 2).
 
 Estado actual (GH-865 parte 2 y GH-1013): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla, pero ninguna ruta ni entrada de la Navigation lo monta hasta la parte flip de GH-496. Por eso no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar): la parte flip de GH-496 agrega ambos y quita su entrada de `web/scripts/docs/front-exclude.json`.
 
-Estado actual del typeahead (GH-871 parte 2): `web/src/screens/ventas/CustomerTypeahead.tsx` existe, pero ningún módulo lo importa y está en `web/scripts/docs/front-exclude.json` (D-62e6dc23). La parte del registro de New sale en la computadora lo monta, quita esa entrada y se compara con su dibujo. Hasta entonces nadie lo ve, y no tiene imagen de pantalla ni fila en el registro de pantallas.
+Estado del typeahead (GH-871 parte 2): en esta parte solo existen la regla compartida `customerRows`, la lectura compartida `saleFormCustomersQuery` y las reglas puras del teclado en `web/src/sales/customerTypeahead.ts` (en `web/scripts/docs/front-exclude.json`, D-62e6dc23, porque solo lo importan tests). El componente, su etiqueta, su regla de lectura y sus tests vienen en #1421.
 
 Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
@@ -92,38 +92,11 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 - Escape es del padre: ni esta Sheet ni la pila de Sheets lo escuchan, así que la parte flip de GH-496 lo conecta al mismo cierre que Close.
 - Cada apertura vuelve a leer los Customers (`keys.saleFormCustomers()`, `gcTime` 0, `staleTime` Infinity, `refetchOnMount` true). No se vuelven a leer al recuperar el foco, al reconectar ni cuando se invalida 'customers'; solo "Try again" los vuelve a pedir dentro de una apertura.
 
-### Customer typeahead (computadora, sin montar)
-`web/src/screens/ventas/CustomerTypeahead.tsx`, un combobox para el registro de New sale en la computadora.
-
-- **Props:** `recentIds`, `onChosen(customer | null)` y `onCreate(prefill)`. No guarda ninguna parte de la Sale in progress.
-- **Textos:** su etiqueta es la única clave nueva, `SALES_TEXT.newSaleRegister.customerLabel` ("Customer"), agregada con el script de baseline. Todos los demás textos reusan las claves de `SALES_TEXT.customerSearch`.
-- **Lectura:** el registro queda en pantalla toda una jornada, así que el typeahead vuelve a leer la lista de Customers cada vez que el campo recibe el foco: es el equivalente de la apertura de la Sheet, que lee en cada apertura.
-  - Nada se lee antes del primer foco o de que el campo tenga texto.
-  - Es una sola lectura por foco, nunca una por tecla. Lo tipeado se filtra en memoria con `customerRows` y `recentLimit` 8.
-  - No se vuelve a leer al recuperar el foco la ventana ni al reconectar. Dentro de un mismo foco, solo "Try again" vuelve a pedir la lista.
-  - Una relectura sobre datos ya cargados conserva las filas en pantalla mientras corre, y lo tipeado sigue filtrándolas. Si falla, las filas quedan y no aparece ningún aviso (la regla de `searchView`).
-  - Así, un Customer que agregó otro User del Business u otro dispositivo aparece al volver al campo, y quien vende no crea un duplicado por no encontrarlo (decisión de PM, ronda 2 de Tech Lead en GH-871 parte 2).
-  - Los `recentIds` cuentan como listos: sin ids no hay filas recientes ni título.
-- **Resaltado:** marca solo la opción activa del teclado y nunca marca a un Customer como elegido.
-  - Al abrirse la lista o cambiar el texto, no hay nada resaltado.
-  - ArrowDown y ArrowUp mueven el resaltado y se detienen en los extremos, sin dar la vuelta.
-  - El orden es: los Customers de `customerRows`, después "Create «query»" cuando se ofrece, y después "No customer". Así el teclado llega a las dos salidas.
-- **Elegir:** un Customer se elige solo con un clic o con Enter sobre la fila resaltada. Enter sobre una salida resaltada hace lo mismo que un clic en ella. Enter sin nada resaltado no elige a nadie y llama a `preventDefault`, así la Sale nunca se envía por accidente.
-- **Salidas:** se ofrecen en todos los estados (cargando, fallida y cargada).
-  - "No customer" está siempre y llama a `onChosen(null)`.
-  - "Create «query»" aparece solo cuando lo tipeado sin espacios en los extremos no está en blanco. Llama a `onCreate(prefillOf(query.trim()))`, el mismo texto que manda la Sheet. Cierra la lista y conserva lo tipeado.
-- **Escape:** cierra la lista, conserva lo tipeado y llama a `preventDefault`, así ni un diálogo ni un formulario que lo contengan reaccionan a la misma tecla. Tipear o ArrowDown la vuelven a abrir.
-- **Después de elegir** (un Customer o "No customer"): la lista se cierra y el typeahead borra su propio texto. Qué muestra el campo después lo decide la parte del registro.
-- **Estados**, decididos por `searchView`:
-  - Mientras la lectura no tiene datos, se ven `RECENT_ROWS` filas esqueleto "Loading customers". Una relectura con datos ya cargados nunca las muestra.
-  - Una lectura fallida sin datos muestra "Customers did not load." con "Try again". Try again devuelve el foco al campo y vuelve a correr la lectura. Es la misma excepción con nombre al Offline notice (GH-1013).
-  - Con texto tipeado y sin coincidencias, se ve la línea de sin coincidencias de la Sheet, y las salidas siguen ofrecidas.
-
 ### Reglas de construcción
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
 - La coincidencia, la resolución de recientes, la lista de filas (`customerRows`), los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
 - `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead que vendrá: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
-- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`, y `SALES_TEXT.newSaleRegister.customerLabel` para la etiqueta del typeahead), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
+- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
 - Solo tokens: ningún texto literal ni valor hex en el componente.
 - Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.
 
@@ -153,11 +126,4 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
 - **Una sola regla:** la Sheet y el typeahead muestran las mismas coincidencias en el mismo orden, porque los dos usan `customerRows`. Los tests de `CustomerSearchSheet` siguen en verde tras la extracción, y los tests unitarios de `customerRows` están en `customerSearch.test.ts`.
-- **Typeahead (tests a nivel de `fetch`):**
-  - sin texto, lista como máximo 8 Customers recientes y la única salida es "No customer";
-  - una búsqueda con acentos y mayúsculas coincide;
-  - con texto tipeado se ofrecen las dos salidas;
-  - nada se elige sin un clic o un Enter sobre una fila resaltada;
-  - la lista no se lee hasta el foco;
-  - sacar el foco del campo y volver a dárselo vuelve a leer la lista, y las filas anteriores siguen a la vista mientras esa lectura está pendiente.
 - **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces (el typeahead relee al recibir el foco para eso), y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora.
