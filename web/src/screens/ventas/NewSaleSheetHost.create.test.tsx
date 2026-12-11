@@ -4,6 +4,7 @@
  */
 
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { SALE_NEW } from '../../routes'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   addLine,
@@ -84,7 +85,7 @@ describe('saving', () => {
     expect(customerQuestion()).toBeNull()
     expect(saleQuestion()).toBeNull()
     expect(h.creates).toHaveLength(1)
-    expect(h.router.state.location.pathname).toBe('/sales/new')
+    expect(h.router.state.location.pathname).toBe(SALE_NEW)
   })
 
   test.each([

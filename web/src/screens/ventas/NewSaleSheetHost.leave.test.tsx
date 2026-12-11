@@ -5,6 +5,7 @@
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { SALE_NEW } from '../../routes'
 import { flipViewport, stubViewport } from '../../test-viewport'
 import {
   addLine,
@@ -100,7 +101,7 @@ describe('Escape', () => {
     await waitFor(() => expect(depthOf(h)).toBe(0))
     expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull()
     expect(saleQuestion()).toBeNull()
-    expect(h.router.state.location.pathname).toBe('/sales/new')
+    expect(h.router.state.location.pathname).toBe(SALE_NEW)
     expect(rosa()).toBeInTheDocument()
   })
 
