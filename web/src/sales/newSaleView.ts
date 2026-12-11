@@ -249,3 +249,44 @@ export function repricingNoteOf(input: {
     }
   }
 }
+
+/** True when the sale's Customer really changed: another id, none to a Customer, or a Customer to none. */
+export function isRealCustomerChange(prevId: number | null, nextId: number | null): boolean {
+  return prevId !== nextId
+}
+
+/**
+ * The re-pricing note's latch, kept by the host. A real Customer change starts `waiting` with the price from
+ * before it (`null` when that price was not there) and the lines' key; `shown` holds the decided note and `none`
+ * is a decision of no note.
+ */
+export type RepricingLatch =
+  | { kind: 'idle' }
+  | { kind: 'waiting'; before: PricedSale | null; key: string }
+  | { kind: 'shown'; note: RepricingNote }
+  | { kind: 'none' }
+
+/**
+ * One step of the latch. Only `waiting` moves: another key cancels it (a line edit); once the Customer is
+ * `known` or none, the price is `priced` and the Customer types switch is known, it decides once with
+ * `repricingNoteOf` against the price from before the change. Every other case returns `latch` itself, so the
+ * host sets state only when the result is not identical.
+ */
+export function repricingLatchStep(
+  latch: RepricingLatch,
+  input: { key: string; customer: CustomerView; pricing: NewSalePricing; customerTypesOn: boolean | null },
+): RepricingLatch {
+  if (latch.kind !== 'waiting') return latch
+  const { key, customer, pricing, customerTypesOn } = input
+  if (key !== latch.key) return { kind: 'none' }
+  if (
+    (customer.kind !== 'known' && customer.kind !== 'none') ||
+    pricing.kind !== 'priced' ||
+    customerTypesOn === null
+  ) {
+    return latch
+  }
+  if (latch.before === null) return { kind: 'none' }
+  const note = repricingNoteOf({ before: latch.before, after: pricing.sale, sameLines: true, customer, customerTypesOn })
+  return note === null ? { kind: 'none' } : { kind: 'shown', note }
+}

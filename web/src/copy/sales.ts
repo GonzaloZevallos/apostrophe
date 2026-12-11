@@ -99,6 +99,8 @@ const NEW_SALE_TEXT = {
   productSearchPlaceholder: 'Search by name',
   listPrices: 'List prices',
   pricesFor: (type: string) => `Prices for ${type}`,
+  pricesForApplied: (type: string) => `Prices for ${type} applied`,
+  listPricesApplied: 'List prices applied',
   itemsCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
   itemsTotal: (n: number, total: string) => (n === 1 ? `1 item · ${total}` : `${n} items · ${total}`),
   addProductToCollect: 'Add a product to collect',
@@ -232,6 +234,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   // A new key's en.baseline.json entry is inserted in sorted order: `i18n:baseline --update` never adds one.
   'SALES_TEXT.newSale.productsResults': [[2]],
   'SALES_TEXT.newSale.pricesFor': [['Regulars']],
+  'SALES_TEXT.newSale.pricesForApplied': [['Regulars']],
   'SALES_TEXT.newSale.itemsCount': counted((n) => [n]),
   'SALES_TEXT.newSale.itemsTotal': counted((n) => [n, M]),
   'SALES_TEXT.customerSearch.create': [['Lucía']],
