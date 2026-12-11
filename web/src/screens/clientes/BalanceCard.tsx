@@ -36,7 +36,7 @@ export default function BalanceCard({
     case 'owes':
       return (
         <div role="group" aria-label={name} className="ficha-deuda">
-          <span className="cifra-l monto-deuda">{CUSTOMERS_TEXT.balanceOwes(money.money(state.balance))}</span>
+          <span className="cifra-l monto-deuda">{money.keepTogether(CUSTOMERS_TEXT.balanceOwes(money.money(state.balance)))}</span>
           {state.age_days !== null && state.owing_since !== null && (
             <span className="rotulo">{CUSTOMERS_TEXT.oldestDebt(formatDateShort(state.owing_since), state.age_days)}</span>
           )}
@@ -56,7 +56,7 @@ export default function BalanceCard({
     case 'credit':
       return (
         <div role="group" aria-label={name} className="ficha-deuda ficha-deuda--credito">
-          <span className="cifra-l monto-credito">{CUSTOMERS_TEXT.creditAmount(money.magnitude(state.balance))}</span>
+          <span className="cifra-l monto-credito">{money.keepTogether(CUSTOMERS_TEXT.creditAmount(money.magnitude(state.balance)))}</span>
         </div>
       )
     case 'loading':
