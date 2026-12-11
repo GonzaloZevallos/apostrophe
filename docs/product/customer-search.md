@@ -26,7 +26,7 @@ Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 %
 
 ### Regla compartida de filas
 - `customerRows({ customers, recent, query, recentLimit })` en `web/src/sales/customerSearch.ts` devuelve las filas de Customers. Con una búsqueda tipeada, devuelve las coincidencias. Si no, devuelve los Customers recientes resueltos, hasta `recentLimit`. Sigue a `searchView`.
-- La Sheet la llama con `RECENT_ROWS` (3) y el typeahead con 8. Ninguno de los dos componentes filtra ni ordena Customers por su cuenta.
+- La Sheet la llama con `RECENT_ROWS` (3). Ningún componente filtra ni ordena Customers por su cuenta; el typeahead que vendrá (#1421) usará la misma regla.
 - Extraerla no cambió nada de lo que hace la Sheet.
 
 ### Encabezado
@@ -126,4 +126,4 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
 - **Una sola regla:** la Sheet y el typeahead muestran las mismas coincidencias en el mismo orden, porque los dos usan `customerRows`. Los tests de `CustomerSearchSheet` siguen en verde tras la extracción, y los tests unitarios de `customerRows` están en `customerSearch.test.ts`.
-- **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces (el typeahead relee al recibir el foco para eso), y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora.
+- **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora.
