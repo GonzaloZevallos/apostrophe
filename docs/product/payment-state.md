@@ -52,7 +52,7 @@ Nunca resta.
 
 ### `paymentBlockText(t, view)`
 
-Devuelve la oración del bloque con las claves de `web/src/copy/sales.ts`, registradas en `web/src/copy/limits.ts`:
+Devuelve la oración del bloque con las claves de `BLOCK_KEYS`, que están en `web/src/copy/sales.ts` y registradas en `web/src/copy/limits.ts`:
 
 | Clave | Texto |
 |---|---|
@@ -66,7 +66,7 @@ Devuelve la oración del bloque con las claves de `web/src/copy/sales.ts`, regis
 - La oración nunca lleva la cifra adeudada; esa cifra la lleva la vista para el número grande del bloque.
 - El medio es el `payment_method` de la Sale tal como lo da la API, recortado; el front nunca deduce qué Payment cubrió qué.
 - Solo `paid` nombra el medio: usa la clave con medio cuando hay uno, y la clave sin medio cuando está en blanco, sin separador colgando.
-- `part_paid` siempre usa `detail.payment.partPaid` y nunca nombra el medio, porque `paid` es lo que cubrió el Settlement (primero la deuda más antigua) y puede no haber llegado por ese medio. La clave `detail.payment.partPaidMethod` ya no existe (decisión del dueño en GH-1279 parte 2).
+- `part_paid` siempre usa `detail.payment.partPaid` y nunca nombra el medio, porque `paid` es lo que cubrió el Settlement (primero la deuda más antigua) y puede no haber llegado por ese medio (decisión del dueño en GH-1279 parte 2). La clave `detail.payment.partPaidMethod` ya no está en `BLOCK_KEYS` y `paymentBlockText` nunca la lee, aunque su texto ("still owed · {paid} covered with {method}") sigue en `web/src/copy/sales.ts` y en los catálogos `en` y `en-XA` sin ningún lector.
 - `unpaid` y `unknown` nunca muestran un medio.
 - `detail.payment.unknown` dice lo mismo que el chip de la lista; los dos cambian juntos en el barrido de contracciones.
 - `detail.customer.none` es el nombre de una Sale without a customer en el detalle.
@@ -82,6 +82,11 @@ Devuelve `{ '--paid': n, '--total': n }` con el `paid` y el `total` crudos de la
 - El `clamp()` de la cifra adeudada grande toma su cantidad de caracteres solo de `figureChOf(format)` mediante `--figure-ch`; nada la mide después de dibujarla.
 - Ningún selector nuevo usa un nombre `.payment-chip` ni le da a un estado fondo o forma de píldora.
 - Cada estado nuevo del detalle tiene su WalkState en el mismo diff, con un único builder tipado verificado con `satisfies readonly SaleDetail[]`, sin entradas de infractores para VentaDetalle ni Ventas.
+
+## Pendiente
+
+- Borrar el texto sin lector `sales:detail.payment.partPaidMethod` de `web/src/copy/sales.ts`, de `limits.ts` si está registrado, y de los catálogos `en` y `en-XA`.
+- El barrido de contracciones, que cambia juntos `detail.payment.unknown` y el "Payment can't be shown" del chip.
 
 ## Métricas
 
