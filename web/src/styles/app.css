@@ -6428,6 +6428,83 @@ a.ajustes-tema__opcion {
   opacity: 0;
 }
 
+/* The Sale detail's payment block (`SaleCustomerCard`): what is still owed as one large figure, then
+ * the sentence that says what it is; a part-paid sale adds a thin bar. Tokens only, on the card's
+ * `--superficie` (the README's pairs: --deuda 5,35 light and 7,79 dark, --tinta2 6,23 and 6,79,
+ * --acento 6,46 and 7,75). The figure sits in its own nowrap element and is never wrapped,
+ * ellipsized or clipped. No text has a background or a pill. */
+.sale-payment-block {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* The size is the one that makes the widest figure of the Money format fit the block's width:
+ * 100cqi / (--figure-ch * 0.6), where --figure-ch is figureChOf(format), the characters of the
+ * widest amount. `ABCD 999.999.999,99` is 4 + 11 + 3 = 18 characters, so at the 12 px floor it takes
+ * 18 x 0.6 x 12 px = 129.6 px, which fits the card's inner width at 246 CSS px (320 px at 130 %).
+ * The 0.6 coefficient and the inner width are measured in the build (see the commit message): in
+ * Geist 600 with tabular figures the widest figure takes about 0.58 of 18 x the font size, so 0.6
+ * holds, and the block's inner width at 246 CSS px is 164 px. The floor is 12 px and the ceiling
+ * 38 px; nothing measures the figure after it renders. */
+.sale-payment-block__figure {
+  color: var(--deuda);
+  font-size: clamp(12px, calc(100cqi / (var(--figure-ch) * 0.6)), 38px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sale-payment-block__sentence {
+  color: var(--tinta2);
+  /* The caption size (`.rotulo`, 14 px) like the date line: in Geist 600 the covered figure
+   * "ABCD 999.999.999,99" takes about 146 px at it, inside the 164 px block at 246 CSS px; at 16 px
+   * it took 167 px and would overflow. The figure is never wrapped, ellipsized or shrunk apart. */
+  font-size: 14px;
+}
+
+.sale-payment-block__covered {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sale-payment-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--linea);
+}
+
+.sale-payment-bar__fill {
+  display: block;
+  height: 100%;
+  width: min(100%, calc(var(--paid) / var(--total) * 100%));
+  border-radius: 3px;
+  background: var(--acento);
+}
+
+.sale-payment-line {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.sale-payment-line__icon {
+  display: inline-flex;
+  color: var(--tinta2);
+}
+
+.sale-payment-line__sentence {
+  color: var(--tinta2);
+  font-size: 14px;
+}
+
+/* The Payment method's name is seller data of any length: the only text that may break anywhere. */
+.sale-payment-line__method {
+  overflow-wrap: anywhere;
+}
+
 /* pressed */
 /* The pressed state (GH-77, GH-102): of every control a finger can tap, from tokens only.
  * Two cues, neither colour alone: the control shrinks a little (`transform`), and its

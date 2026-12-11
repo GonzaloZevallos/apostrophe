@@ -3,7 +3,7 @@ import { STATES } from './allStates.ts'
 import { MissingKeyError } from '../i18n/resolve.ts'
 import { GONE_NOTICE } from '../api/refusals.ts'
 import { recordExpense } from '../api/expenses.ts'
-import { HOME, SALE_NEW } from '../routes.ts'
+import { HOME, SALE, SALE_NEW } from '../routes.ts'
 import { STATE_NAMES, WALKABLE } from './registry.ts'
 import { common, emptyState, expenses, products, refusal } from './copy.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
@@ -15,12 +15,23 @@ import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
 import { checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
-import { EXPENSE_RECORDED, SALE_IN_PROGRESS_LINE, UNKNOWN_PAYMENT_SALES } from './statesSales.ts'
-import type { Sale } from '../api/sales.ts'
+import {
+  DETAIL_PAID_METHOD,
+  DETAIL_PAID_NO_METHOD,
+  DETAIL_PART_PAID_ABCD,
+  DETAIL_PART_PAID_METHOD_60,
+  DETAIL_UNKNOWN,
+  DETAIL_UNPAID,
+  EXPENSE_RECORDED,
+  SALE_DETAIL_STUBS,
+  SALE_IN_PROGRESS_LINE,
+  UNKNOWN_PAYMENT_SALES,
+} from './statesSales.ts'
+import type { Sale, SaleDetail } from '../api/sales.ts'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
 import type { PinnedCatalog } from '../api/pinnedCatalog.ts'
 import { moneyFormatter } from '../format/money.ts'
-import { paymentView } from '../screens/ventas/salePayment.ts'
+import { paymentBlockView, paymentView } from '../screens/ventas/salePayment.ts'
 
 describe('the walked states name no key yet', () => {
   it('has no key-shaped click, press, wait or fill.label in any state', () => {
@@ -95,7 +106,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(offendersAsProblems(STATES, rows)).toEqual([])
   })
 
-  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
+  it('is only the New sale states whose page the walk ends on, as NuevaVenta, the Sales list states (empty and unknown-payment), as Ventas, the Sale detail payment states, as VentaDetalle, the cleared Customers search, the owed summary states and the Customers notice state, as Clientes, the Products publish and search states, as Productos', () => {
     const borrowing = STATES.filter((state) => state.offendersAs !== undefined)
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
@@ -103,6 +114,14 @@ describe('a state that lists its offenders as a registry row', () => {
       ['sale/expense-returned', 'NuevaVenta'],
       ['sales/empty', 'Ventas'],
       ['sales/unknown-payment', 'Ventas'],
+      ['sale/payment-unpaid', 'VentaDetalle'],
+      ['sale/payment-paid-method', 'VentaDetalle'],
+      ['sale/payment-part-paid-long-method', 'VentaDetalle'],
+      ['sale/payment-paid-no-method', 'VentaDetalle'],
+      ['sale/payment-unknown', 'VentaDetalle'],
+      ['sale/payment-part-paid-abcd', 'VentaDetalle'],
+      ['sale/payment-part-paid', 'VentaDetalle'],
+      ['sale/payment-no-customer', 'VentaDetalle'],
       ['customer/search-cleared-to-all', 'Clientes'],
       ['customer/owed-summary', 'Clientes'],
       ['customer/owed-summary-zero-bucket', 'Clientes'],
@@ -441,5 +460,48 @@ describe('the walked states of the Products search', () => {
     expect(state('products/stock-search-no-match')?.steps[0]).toEqual({ click: products('products:segment.stock') })
     expect(state('products/search-no-match')?.visible).toBe('No Products match your search.')
     expect(state('products/stock-search-no-match')?.visible).toBe('No Products match your search.')
+  })
+})
+
+describe('the stubbed Sale details of the payment block', () => {
+  it('are bodies the API type accepts', () => {
+    const typed = SALE_DETAIL_STUBS satisfies readonly SaleDetail[]
+    expect(typed).toHaveLength(6)
+  })
+
+  const read = (sale: (typeof SALE_DETAIL_STUBS)[number], symbol = '$', decimals = 0) =>
+    paymentBlockView(sale, moneyFormatter({ symbol, decimals }))
+
+  it('reads each stub as the variant it is meant to show', () => {
+    expect(read(DETAIL_UNPAID).variant).toBe('unpaid')
+    expect(read(DETAIL_PAID_METHOD).variant).toBe('paid')
+    expect(read(DETAIL_PART_PAID_METHOD_60).variant).toBe('part_paid')
+    expect(read(DETAIL_PAID_NO_METHOD).variant).toBe('paid')
+    expect(read(DETAIL_UNKNOWN).variant).toBe('unknown')
+    expect(read(DETAIL_PART_PAID_ABCD, 'ABCD', 2).variant).toBe('part_paid')
+  })
+
+  it('gives the paid stub a method and the other one none, and the long method sixty characters', () => {
+    expect(read(DETAIL_PAID_METHOD).method).toBe('Cash')
+    expect(read(DETAIL_PAID_NO_METHOD).method).toBeNull()
+    expect(read(DETAIL_PART_PAID_METHOD_60).method).toHaveLength(60)
+  })
+
+  it('keeps every part-paid stub whole: paid plus still_owed is the total, and both are inside it', () => {
+    const partPaid = SALE_DETAIL_STUBS.filter((sale) => sale.payment_state === 'part_paid')
+    expect(partPaid).toHaveLength(2)
+    for (const sale of partPaid) {
+      expect((sale.paid ?? 0) + (sale.still_owed ?? 0)).toBe(sale.total)
+      expect(sale.still_owed).toBeGreaterThan(0)
+      expect(sale.still_owed).toBeLessThan(sale.total)
+      expect(sale.paid).toBeGreaterThan(0)
+    }
+  })
+
+  it('answers the ABCD state with the Money format as ABCD with two decimals', () => {
+    const state = STATES.find((candidate) => candidate.screen === 'sale/payment-part-paid-abcd')
+    const me = state?.reads?.find((stub) => stub.path.test('/auth/me'))
+    expect(me?.body).toMatchObject({ money: { symbol: 'ABCD', decimals: 2 } })
+    expect(state?.reads?.find((stub) => stub.path.test(SALE.replace(':id', '5')))?.body).toBe(DETAIL_PART_PAID_ABCD)
   })
 })
