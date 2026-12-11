@@ -29,13 +29,13 @@ subgraph src["src"]
       src_screens_clientes_CobroRoute_tsx["CobroRoute.tsx"]
       src_screens_clientes_Cobro_tsx["Cobro.tsx"]
       src_screens_clientes_CustomerCardBehind_tsx["CustomerCardBehind.tsx"]
+      src_screens_clientes_CustomerCardHeader_tsx["CustomerCardHeader.tsx"]
       src_screens_clientes_CustomerCardTopRow_tsx["CustomerCardTopRow.tsx"]
       src_screens_clientes_CustomerFields_tsx["CustomerFields.tsx"]
       src_screens_clientes_CustomerFormCore_tsx["CustomerFormCore.tsx"]
       src_screens_clientes_CustomerSearch_ts["CustomerSearch.ts"]
       src_screens_clientes_CustomerSegments_tsx["CustomerSegments.tsx"]
       src_screens_clientes_CustomerTypeField_tsx["CustomerTypeField.tsx"]
-      src_screens_clientes_CustomerTypeLine_tsx["CustomerTypeLine.tsx"]
       src_screens_clientes_CustomersBehind_tsx["CustomersBehind.tsx"]
       src_screens_clientes_CustomersTitleRow_tsx["CustomersTitleRow.tsx"]
       src_screens_clientes_DebtorsUnavailable_tsx["DebtorsUnavailable.tsx"]
@@ -44,6 +44,7 @@ subgraph src["src"]
       src_screens_clientes_accountRows_ts["accountRows.ts"]
       src_screens_clientes_figureCh_ts["figureCh.ts"]
       src_screens_clientes_useCustomerFormState_ts["useCustomerFormState.ts"]
+      src_screens_clientes_useCustomerTypeName_ts["useCustomerTypeName.ts"]
       src_screens_clientes_usePhoneCountryField_ts["usePhoneCountryField.ts"]
     end
     subgraph src_screens_expenses["expenses"]
@@ -278,8 +279,8 @@ src_screens_analisis_CostLines_tsx-->src_screens_analisis_AmountRow_tsx
 src_screens_catalogCopy_ts-->src_screens_telegramPreview_ts
 src_screens_clientes_AccountRowLine_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_AccountRowLine_tsx
+src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerCardHeader_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
-src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerTypeLine_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_accountRows_ts
 src_screens_clientes_ClienteForm_tsx-->src_screens_clientes_CustomerFormCore_tsx
 src_screens_clientes_ClienteForm_tsx-->src_screens_clientes_useCustomerFormState_ts
@@ -302,9 +303,10 @@ src_screens_clientes_CobroRoute_tsx-->src_screens_clientes_CobroFrame_tsx
 src_screens_clientes_CobroRoute_tsx-->src_screens_clientes_Cobro_tsx
 src_screens_clientes_Cobro_tsx-->src_screens_clientes_ClienteForm_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_AccountRowLine_tsx
+src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerCardHeader_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
-src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_CustomerTypeLine_tsx
 src_screens_clientes_CustomerCardBehind_tsx-->src_screens_clientes_accountRows_ts
+src_screens_clientes_CustomerCardHeader_tsx-->src_screens_clientes_useCustomerTypeName_ts
 src_screens_clientes_CustomerFields_tsx-->src_screens_clientes_usePhoneCountryField_ts
 src_screens_clientes_CustomerFormCore_tsx-->src_screens_clientes_CustomerFields_tsx
 src_screens_clientes_CustomerFormCore_tsx-->src_screens_clientes_CustomerTypeField_tsx
