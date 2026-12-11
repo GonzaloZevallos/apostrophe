@@ -138,7 +138,7 @@ describe('the failed Customer types notice', () => {
     const notice = within(dialog()).getByText(text).closest('[role]')
     expect(notice).toHaveAttribute('role', role)
     expect(rowOfCustomer().nextElementSibling).toBe(notice)
-    expect(notice.nextElementSibling?.contains(within(dialog()).getByRole('searchbox', { name: 'Search products' }))).toBe(true)
+    expect(notice?.nextElementSibling?.contains(within(dialog()).getByRole('searchbox', { name: 'Search products' }))).toBe(true)
     expect(within(dialog()).getAllByText(text)).toHaveLength(1)
     expect(within(dialog()).queryByText(cause === 'network' ? 'Something went wrong. Try again.' : "You're offline")).toBeNull()
   })

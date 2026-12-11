@@ -33,7 +33,13 @@ const money = moneyFormatter(FORMAT)
 
 /** The compact Loading mark is the one `aria-hidden` element: it has no role and no text. */
 const loadingMarks = (within: HTMLElement) => within.querySelectorAll('[aria-hidden="true"]')
-const status = () => screen.getByRole('status')
+// The sale bar's region is the last status in the dialog: a failed network Customer read draws SinConexion
+// (also a status) under the Customer row, above it.
+const status = () => {
+  const found = screen.getAllByRole('status').at(-1)
+  if (found === undefined) throw new Error('no status region')
+  return found
+}
 const collect = () => screen.queryAllByRole('button', { name: /Collect/ })
 const listed = () => screen.findByRole('heading', { name: 'In the sale · 1' })
 /** Lets every pending read answer, so a state that must not change has had its chance to. */
