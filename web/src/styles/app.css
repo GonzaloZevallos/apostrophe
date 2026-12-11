@@ -4918,6 +4918,32 @@ a.ajustes-tema__opcion {
   font-size: 16px;
 }
 
+/* "Today's prices" (ProductoDetalle.dc.html): label and figure per row, a --linea rule between rows. */
+.seccion-variedad__precios-hoy {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.seccion-variedad__precios-hoy > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-md);
+  padding-block: 10px;
+  font-size: 14px;
+  border-block-end: 1px solid var(--linea);
+}
+
+.seccion-variedad__precios-hoy > div:last-child {
+  border-block-end: 0;
+}
+
+.seccion-variedad__precios-hoy dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .seccion-variedad__valor--aviso {
   color: var(--deuda);
 }
