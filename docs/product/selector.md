@@ -197,13 +197,13 @@ Cada pantalla pasada al Selector lo muestra cerrado en su propio dibujo de `pant
 - New sale: el campo de producto de la línea en `NuevaVenta` y `NuevaVentaOscuro`, y el campo "Payment method" bajo Paid en `NuevaVentaCompu`, `NuevaVentaClienteCompu` y sus versiones oscuras.
 - Registrar cobro: el campo "Payment method" en `Cobro`, `CobroOscuro` y `CobroCompu`.
 - Formulario de la Expense: el campo "Category" en `GastoNuevo`, `GastoNuevoOscuro` y `GastoNuevoCompu`.
-- Formulario del Customer: el campo "Customer type" en `ClienteNuevo`. El campo "Phone country" no está dibujado; las filas del formulario y `NuevaVentaCliente*` se juzgan a ojo contra customers.md. Las Screen images `ClienteNuevo` y `ClienteEditar` lo muestran: abierto sin bloquear al dar de alta, y bloqueado, con su línea de motivo, al editar un Customer con número.
+- Formulario del Customer: el campo "Customer type" en `ClienteNuevo`. El campo "Phone country" no está dibujado; las filas del formulario y `NuevaVentaCliente*` se juzgan a ojo contra customers.md. Las Screen images `ClienteNuevo` y `ClienteEditar` lo muestran: abierto sin bloquear al dar de alta, y, al editar un Customer, abierto sin bloquear en el país de su número cuando la API sirve su forma nacional (`phone_local`); solo el número guardado con `+` y sin forma nacional lo abre bloqueado, con su línea de motivo.
 
 Las listas abiertas las juzga el chequeo `mobile`. El dibujo del paso de cobro del teléfono (`NuevaVentaCobrar`, `NuevaVentaCobrarOscuro`) no se actualizó y todavía muestra el viejo select "Cómo paga" con chips. Ante esa diferencia ganan esta definición, sales.md y la decisión 21 del humano (Drawing as guide).
 
 ![Alta de un Customer en el teléfono, con el Selector "Phone country"](../assets/screens/ClienteNuevo.webp)
 
-![Edición de un Customer en el teléfono, con el Selector "Phone country" bloqueado](../assets/screens/ClienteEditar.webp)
+![Edición de un Customer en el teléfono, con el Selector "Phone country" en el país de su número](../assets/screens/ClienteEditar.webp)
 
 ## Métricas
 

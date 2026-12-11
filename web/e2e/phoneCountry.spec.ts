@@ -114,8 +114,15 @@ test('a Uruguayan device saves a local Uruguayan number, an Argentine one by pic
     await expect(countryField(page)).toContainText(country)
     await expect(countryField(page)).not.toHaveAttribute('aria-disabled', 'true')
     await expect(page.getByText(LOCKED_REASON)).toHaveCount(0)
-    await expect(phoneField(page)).not.toHaveValue(/^\+/)
-    await expect(phoneField(page)).not.toHaveValue('')
+    // The field holds exactly the national grouped text the API serves, grouped by the server and never by the front.
+    const id = /\/customers\/(\d+)\/edit/.exec(page.url())?.[1]
+    expect(id, 'the edit URL names the customer').toBeDefined()
+    const served = await page.request.get(`/customers/${id}`)
+    expect(served.ok()).toBe(true)
+    const local = ((await served.json()) as { phone_local: { country: string; text: string } | null }).phone_local
+    expect(local, `${name} has a national form`).not.toBeNull()
+    expect(local?.text).toMatch(/^[^+]*\d[ -]/)
+    await expect(phoneField(page)).toHaveValue(local?.text ?? '')
   }
 
   // The Business group of Settings no longer holds a Phone country.
