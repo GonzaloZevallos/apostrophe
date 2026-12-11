@@ -10,7 +10,7 @@
 El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con una sola excepción con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
 
 - **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
-- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale, la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types (parte 1 de GH-871) y Settings → Business → Withdrawal reasons al eliminar un motivo.
+- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale y Settings → Business → Withdrawal reasons al eliminar un motivo. #1420 suma la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types; la parte 1 de GH-871 todavía no lo dibuja (decisión 1 del humano en GH-1402): con esa lectura fallida, la Sheet solo deja las marcas de precio y no ofrece Collect.
 
 En todos los lugares dice exactamente lo mismo. El formulario queda abierto y conserva lo tipeado, así que se puede volver a guardar cuando vuelve la conexión; una solicitud posterior que sale bien saca el aviso, y uno que vuelve a fallar sin red muestra el mismo aviso, sin apilarse.
 
@@ -66,7 +66,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - **Reintento con nombre**: todo botón de reintento sin red se lee "You're offline · Try again"; ninguno se rotula solo con el título. La excepción con nombre es el "Try again" de la Customer search.
 - **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
 - **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
-- **Aviso en línea fuera del conteo del banner** (parte 1 de GH-871): avisos en línea dibujados dentro de `div.aviso-sin-conexion`: 0.
+- **Aviso en línea fuera del conteo del banner** (aclaración del PM en la parte 1 de GH-871): avisos en línea dibujados dentro de `div.aviso-sin-conexion`: 0.
 
 ## Dónde se muestra (parte 2 de GH-1073)
 
