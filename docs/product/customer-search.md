@@ -4,7 +4,7 @@
 
 - **Cuando** registro una venta para alguien que acaba de hacer un pedido, **quiero** elegirlo entre las personas a las que les vendí más recientemente, o encontrarlo tipeando unas letras de su nombre o de su teléfono, **para** que la venta caiga en la cuenta correcta en un par de toques y una misma persona nunca pase a ser dos Customers.
 - **Cuando** abro la búsqueda de cliente mientras registro una venta en el teléfono y la lista todavía no está, **quiero** ver que sigue cargando, o que falló con una forma de reintentar, **para** elegir entre esperar, reintentar o registrar la venta sin cliente. Nunca debería tomar una lista que falta como si el cliente que busco no existiera.
-- **Cuando** registro una venta para alguien que todavía no es un Customer, **quiero** crearlo desde la búsqueda de cliente sin salir de la venta, **para** terminarla de una sola vez sin volver a cargarla. **Cuando** elegir o cambiar el Customer cambia los precios, **quiero** una línea corta que me diga qué precios rigen ahora, **para** saber por qué se movió el total antes de cobrar. (Parte 3 de GH-866: la sirven Create customer cableado en el Anfitrión de New sale, con una sola guarda de salida, y la Re-pricing note. Afina el primer trabajo de BRIEF, una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo).
+- **Cuando** registro una venta para alguien que todavía no es un Customer, **quiero** crearlo desde la búsqueda de cliente sin salir de la venta, **para** terminarla de una sola vez sin volver a cargarla. (GH-1352, parte 3 de GH-866: la sirve Create customer cableado en el Anfitrión de New sale, con una sola guarda de salida. Afina el primer trabajo de BRIEF, una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo.)
 
 ## Qué es
 
@@ -14,9 +14,9 @@ La Sheet de New sale con la que se elige el Customer de la Sale in progress. Hay
 - buscar tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas;
 - salir creando un Customer nuevo con lo tipeado, o siguiendo sin Customer.
 
-Estado actual (GH-865 parte 2, GH-1013 y parte 3 de GH-866): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla. Desde la parte 3 de GH-866, el Anfitrión de New sale (`NewSaleSheetHost.tsx`) lo monta en lugar de `NuevaVentaCliente`, junto con Create customer y la Re-pricing note. Ninguna ruta ni entrada de la Navigation monta ese anfitrión hasta la parte flip de GH-496. Por eso la búsqueda no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar): la parte flip de GH-496 agrega ambos y quita las entradas de `web/scripts/docs/front-exclude.json`.
+Estado actual (GH-865 parte 2, GH-1013 y GH-1352): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla. Desde GH-1352 el Anfitrión de New sale (`NewSaleSheetHost.tsx`) lo monta en lugar de `NuevaVentaCliente`, junto con Create customer. `NuevaVentaCliente` sigue existiendo porque `NuevaVenta.tsx` todavía lo usa. Ninguna ruta ni entrada de la Navigation monta ese anfitrión hasta la parte flip de GH-496. Por eso la búsqueda no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar). La parte flip de GH-496 agrega ambos y quita las entradas de `web/scripts/docs/front-exclude.json` (el anfitrión, `CustomerSearchSheet.tsx` y `useNewSaleReads.ts`).
 
-Excepción del §10.4: en el celular, la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente"; no es una hoja a pantalla completa. La parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, donde lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes. Es el desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers.
+Excepción del §10.4: en el celular, la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente". No es una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a serlo. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, donde lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes. Es el desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers.
 
 ## Comportamiento
 
@@ -82,27 +82,27 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
   - Se muestra ante cualquier falla de esa lectura, la de red incluida.
   - No es el Offline notice, que no lo reemplaza: sin conexión, el banner global de "You're offline" sigue apareciendo igual, y los dos nunca dicen lo mismo (excepción con nombre en offline-notice.md, decisión del dueño del 2026-12-08). Por la misma decisión, "Try again" conserva su rótulo también tras un fallo de red, en lugar de "You're offline · Try again".
 - **Try again** (GH-1013): primero pone el foco en el campo de búsqueda, así nunca cae al cuerpo de la página, y después vuelve a correr solo la lectura de Customers. Mientras corre, las filas esqueleto reemplazan al aviso y lo tipeado se conserva, así que un éxito cae directo en las coincidencias. Una segunda falla vuelve a mostrar el mismo aviso.
-- **Falla la lectura de sugerencias:** el padre pasa `recent` con estado `failed`, que cuenta como listo y sin ids. No hay filas recientes, ni aviso, ni reintento: con la búsqueda vacía, se ve como si no hubiera Customers recientes. Desde la parte 3 de GH-866, el Anfitrión de New sale pasa solo `loading` (mientras los ids son `null`) o `ready`; `failed` lo conecta la parte flip de GH-496.
+- **Falla la lectura de sugerencias:** el padre pasa `recent` con estado `failed`, que cuenta como listo y sin ids. No hay filas recientes, ni aviso, ni reintento: con la búsqueda vacía, se ve como si no hubiera Customers recientes. Desde GH-1352, el Anfitrión de New sale pasa solo `loading` (mientras los ids son `null`) o `ready`; una lectura de sugerencias fallida le llega como `ready` sin ids, y `failed` lo conecta la parte flip de GH-496.
 - **Hay una Sheet abierta encima** (por ejemplo, el formulario de Create): todo el contenido queda `inert` y lo tipeado se conserva. Al cerrarse, el foco vuelve al campo de búsqueda.
 
 ### Vida de la Sheet
 
 - El padre la monta solo mientras existe su entrada del historial.
-- Lo que recibe de las sugerencias es `recent`: `{ status: 'loading' | 'ready' | 'failed', ids }`, con los ids de los más recientes primero. El Anfitrión de New sale los toma de `recentCustomerIds` de `useNewSaleReads`, que sale de la misma llamada a `useSaleSuggestions`.
+- Lo que recibe de las sugerencias es `recent`: `{ status: 'loading' | 'ready' | 'failed', ids }`, con los ids (`readonly number[]`) de los más recientes primero. El Anfitrión de New sale los toma de `recentCustomerIds` de `useNewSaleReads` (`null` mientras carga), que sale de la misma llamada a `useSaleSuggestions`.
 - Elegir una fila hace que el anfitrión ponga ese Customer en la Sale in progress y cierre la Sheet. "No customer" deja la venta sin Customer y cierra la Sheet.
 - Lo tipeado sobrevive a Create y vuelve vacío en la próxima apertura.
-- Un Customer guardado desde Create aparece recién en la próxima apertura, así que el anfitrión lo elige y cierra la Sheet (ver Create customer).
+- Un Customer guardado desde Create no aparece en esta lista hasta la próxima apertura: el anfitrión lo elige directamente y cierra la Sheet (ver Create customer).
 - Cerrar, volver, Create y No customer nunca pierden las líneas de la Sale in progress.
-- Escape es del padre: ni esta Sheet ni la pila de Sheets lo escuchan. Desde la parte 3 de GH-866, el Anfitrión de New sale lo conecta al mismo cierre que Close: en la búsqueda, vuelve a la Sheet de New sale.
+- Escape es del padre: ni esta Sheet ni la pila de Sheets lo escuchan. Desde GH-1352, el Anfitrión de New sale tiene un solo listener de Escape que cede ante un `defaultPrevented` (el Selector reclama el suyo) y cierra un nivel por toque: en la búsqueda, vuelve a la Sheet de New sale.
 - Cada apertura vuelve a leer los Customers (`keys.saleFormCustomers()`, `gcTime` 0, `staleTime` Infinity, `refetchOnMount` true). No se vuelven a leer al recuperar el foco, al reconectar ni cuando se invalida 'customers'. Solo "Try again" los vuelve a pedir dentro de una apertura.
 
-### Create customer (parte 3 de GH-866)
+### Create customer (GH-1352, parte 3 de GH-866)
 
-"Create «query»" abre el formulario de Customer nuevo (`CustomerFormCore` en modo 'nuevo', con el estado de `useCustomerFormState`) apilado sobre la búsqueda, en el nivel 2 de la pila de Sheets y con el marco del anfitrión. Funciona en cualquier ancho.
+"Create «query»" abre el formulario de Customer nuevo (`CustomerFormCore` en modo 'nuevo', con el estado de `useCustomerFormState`, que el anfitrión llama siempre) apilado sobre la búsqueda, en el nivel 2 de la pila de Sheets (`SheetLevel.Provider value={2}`) y con el marco del anfitrión. Funciona en cualquier ancho. Cada apertura usa un token nuevo y reinicia el formulario con `{ ...prefillOf(query), typeId: '' }`.
 
 **Precarga**
-- Lo tipeado pasa a ser el nombre.
-- Una búsqueda que empieza con `+598` completa el teléfono y bloquea Uruguay como Phone country.
+- Lo tipeado pasa a ser el nombre, sin teléfono y sin Customer type elegido.
+- Una búsqueda que empieza con `+598` completa el teléfono y bloquea Uruguay como Phone country, sin Customer type elegido.
 - Una precarga sola no cuenta como tipeado: el formulario está sin cambios mientras sus valores sean los iniciales, la precarga incluida. Esa marca se calcula solo dentro de `useCustomerFormState`, contra sus valores iniciales, y nunca llega por un callback.
 
 **Teléfono repetido**
@@ -114,63 +114,42 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 
 **Salir del formulario**
 - Sin nada tipeado más allá de la precarga, Close, Escape y el gesto de volver vuelven a la búsqueda sin preguntar, aunque la venta tenga líneas.
-- Con algo tipeado más allá de la precarga, los tres preguntan una sola vez "Discard the customer?", con las respuestas de la propia venta:
+- Con algo tipeado más allá de la precarga, los tres preguntan una sola vez "Discard the customer?" (`CUSTOMERS_TEXT.discardTheCustomer`, por `useLeaveQuestion` con `onTop: 'customer'`), con las respuestas de la propia venta:
   - "No, keep entering" deja el formulario como estaba.
   - "Yes, discard it" vuelve a la búsqueda.
   - Las dos conservan todas las líneas.
 - Nunca se pregunta "Discard the sale?" por salir del formulario.
-- New sale tiene una sola guarda de salida, la del anfitrión. El formulario no monta ninguna guarda, confirmación ni `navigate` propios.
+- New sale tiene una sola guarda de salida, la del anfitrión: mientras el formulario está abierto su piso es 2 y `sheetDirty` es `creating && form.dirty && !saved`. El formulario no monta ninguna guarda, confirmación ni `navigate` propios.
+- Escape cierra un nivel por toque: en un formulario tipeado pregunta, en uno sin tipear vuelve a la búsqueda, y con la lista del Phone country abierta cierra solo esa lista. Mientras la pregunta está en pantalla, Escape no hace nada.
 
 **Mientras guarda**
-- Escape se ignora.
-- Close y el gesto de volver siguen funcionando siempre, así que una vendedora con mala conexión nunca queda atrapada.
-- Un guardado que llega después de salir del formulario se ignora: el Customer existe pero no queda elegido, nada lo anuncia y una búsqueda lo encuentra. Volver a tipear el mismo teléfono recibe el rechazo de teléfono repetido, así que nunca se crea un duplicado.
+- Escape se ignora (una referencia que alimentan los `onSavingChange` del formulario y de Collect). Esa referencia se limpia recién cuando el pedido termina, así que si quien vende sale del formulario durante un guardado, Escape en la búsqueda no hace nada hasta que vuelva la respuesta.
+- Close y el gesto de volver siguen funcionando siempre, así que una vendedora con mala conexión nunca queda atrapada. Volver durante un guardado no pregunta ni cierra un segundo nivel.
+- Un guardado que llega después de salir del formulario se ignora (su token ya no es el actual o el nivel 2 ya no está abierto): el Customer existe pero no queda elegido, nada lo anuncia y una búsqueda lo encuentra. Volver a tipear el mismo teléfono recibe el rechazo de teléfono repetido, así que nunca se crea un duplicado.
 
 **Guardado exitoso**
-- El nuevo Customer pasa a ser el de la Sale in progress, con su Customer type.
-- Se cierran el formulario y la búsqueda, y se vuelve a la Sheet de New sale con todas sus líneas, Gifts y Special prices incluidos.
+- El nuevo Customer pasa a ser el de la Sale in progress, con su `customer_type_id`.
+- Se cierran el formulario y la búsqueda de una vez (`closeAll` del nivel 1), y se vuelve a la Sheet de New sale con todas sus líneas.
 - No pregunta nada y no muestra ningún toast.
-
-**Lectura fallida de Customer types**
-- Si la lectura de Customer types falló, no hay ningún elemento nuevo. Se mantiene lo que ya existe: sin total y sin Collect.
-- El banner global "You're offline" cubre una falla de red.
-
-### Después de elegir: precio y Re-pricing note (parte 3 de GH-866)
-
-- `customerViewOf(customerId, chosen, types)`, en `web/src/sales/newSaleView.ts`, decide la `CustomerView` del Customer elegido:
-  - `typePending`: el Customer tiene un tipo y la lectura de Customer types está pendiente.
-  - `failed`: esa lectura falló o no lista el tipo.
-  - `known`: el nombre del tipo ya se resolvió. Un Customer sin tipo es `known` en el acto.
-  Así, un Customer con tipo nunca se cotiza a List price, y mientras está pendiente o fallido no hay total ni Collect.
-- Después de un cambio real de Customer (otro id, o sacarlo cuando había uno), la Sheet de New sale muestra, bajo la fila de Customer, la Re-pricing note: una sola línea atenuada `role="status"`, "Prices for {type} applied" o "List prices applied". Sigue el dibujo Human Design 1: A.
-- Las reglas de la nota están en el glosario (Re-pricing note):
-  - Cada cambio decide de nuevo, y mientras se espera no hay nota.
-  - Un cambio que no mueve ningún precio quita la anterior.
-  - Una edición de línea durante la espera cancela la decisión.
-  - Ya mostrada, la nota ignora las ediciones de línea.
-  - No hay nota con el Customer anterior pendiente ni con Customer types desactivado.
-  - "No customer", después de un Customer con tipo, dice "List prices applied" cuando algún precio se movió.
-  - La nota vive solo mientras New sale está abierta; abrir o cerrar Collect no la cambia.
-- Si algún precio se movió lo decide solo `linesRepriced` de `web/src/sales/pricing.ts`, nunca la pantalla.
-- Un cambio de Customer conserva los Special prices y los Gifts.
 
 ### Reglas de construcción
 
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1`, y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
 - La coincidencia, la resolución de recientes, los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
 - Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
-- Los textos de la parte 3 de GH-866 son:
-  - `SALES_TEXT.newSale.pricesForApplied(type)`: "Prices for {type} applied", con BASELINE_ARGS `['Regulars']`;
-  - `SALES_TEXT.newSale.listPricesApplied`: "List prices applied";
-  - la pregunta "Discard the customer?". Sus respuestas reutilizan las de `leaveQuestion`.
-  Cada uno tiene su entrada en `en.baseline.json` y en copyLimits.
+- GH-1352 no agrega ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`.
 - Solo tokens: ningún texto literal ni valor hex en el componente.
 - Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.
 - Ninguna ruta, constante de build, parámetro, bandera de ventana ni hook `data-*` existe solo para que un test llegue a la pantalla sin terminar.
 
+### Planificado, todavía no en el código
+
+- **Re-pricing note (#1419):** después de un cambio real de Customer que mueve el precio de alguna línea, una línea atenuada `role="status"` bajo la fila de Customer de New sale dirá "Prices for {type} applied" o "List prices applied" (Human Design 1: A), con las reglas de la entrada Re-pricing note del glosario y con `linesRepriced` como único juez. Sirve al trabajo "cuando elegir o cambiar el Customer cambia los precios, quiero una línea corta que me diga qué precios rigen ahora, para saber por qué se movió el total antes de cobrar". Hasta que #1419 se entregue no hay nota, ni prop `repricingNote`, ni textos `pricesForApplied`/`listPricesApplied`.
+- **Precio de un Customer con tipo sin resolver (#1402):** que un Customer con tipo, mientras la lectura de Customer types está pendiente o fallida, no tenga total ni Collect. Hasta que #1402 se entregue, `customerViewOf` no mira el estado de esa lectura, así que ese Customer todavía no queda retenido; el anfitrión no está montado, así que ninguna vendedora lo encuentra.
+
 ### Fuera de esta parte
 
-- Cualquier ruta o entrada de la Navigation, y la verificación en el teléfono: son de la parte flip de GH-496.
+- Cualquier ruta o entrada de la Navigation, la verificación en el teléfono y la Design capture: son de la parte flip de GH-496.
 - Conectar `recent` con estado `failed`: parte flip de GH-496.
 - Un aviso sobre Create mientras la lectura de Customers está fallida.
 - Un aviso visible cuando falla la lectura de Customer types.
@@ -180,7 +159,10 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 
 No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo como texto debajo. El campo de búsqueda, Create y "No customer" siguen en su lugar. Mientras la Sheet no esté montada, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea. Cuando la parte flip de GH-496 la monte, falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso.
 
-La pregunta "Discard the customer?" tampoco tiene dibujo aprobado. Reutiliza el patrón de la pregunta de salida de la venta y no agrega ningún elemento.
+Todavía esperan la aprobación del dueño (regla del 2026-12-03), sin dibujo en ningún ancho:
+
+- el formulario de Create customer como Sheet de nivel 2 sobre la búsqueda (el único dibujo, `ClienteNuevo.dc.html`, lo pone en línea y con la paleta vieja);
+- la pregunta "Discard the customer?", que reutiliza el patrón de la pregunta de salida de la venta y no agrega ningún elemento.
 
 ### Pendiente de decidir con el dibujo
 
@@ -198,15 +180,13 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan; con una búsqueda tipeada, las coincidencias se muestran aunque las sugerencias sigan cargando. Una nueva apertura vuelve a mostrar las filas esqueleto, nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
-- **Crear sin salir de la venta (parte 3 de GH-866):** un Customer creado desde la búsqueda queda como el de la venta, que vuelve con todas sus líneas (Gifts y Special prices incluidos) sin ninguna pregunta sobre la venta. Solo un formulario tipeado más allá de la precarga pregunta, una vez, "Discard the customer?", y las dos respuestas conservan las líneas. Lo verifican los tests del anfitrión en `NewSaleSheetHost`:
+- **Crear sin salir de la venta (GH-1352):** un Customer creado desde la búsqueda queda como el de la venta, que vuelve con todas sus líneas sin ninguna pregunta sobre la venta. Solo un formulario tipeado más allá de la precarga pregunta, una vez, "Discard the customer?", y las dos respuestas conservan las líneas. Lo verifican los tests del anfitrión en `NewSaleSheetHost.create.test.tsx` y `NewSaleSheetHost.leave.test.tsx`, con el arnés `web/src/test/newSaleHost.tsx`:
   - precarga de nombre y de `+598`;
   - teléfono repetido;
   - guardado tipeado con líneas;
-  - guardado tardío ignorado;
-  - cierre sin tipear;
+  - guardado tardío ignorado, con Close y con el gesto de volver;
+  - cierre sin tipear, aun con líneas;
   - pregunta única;
-  - Escape por capa;
+  - Escape por capa, incluido el Selector abierto;
   - cruce de 900 px.
-- **Re-pricing note (parte 3 de GH-866):** la nota aparece solo después de un cambio de Customer que mueve algún precio, con tipo y con List. No aparece sin precios movidos, con Customer types apagado, con el Customer anterior pendiente ni tras una edición de línea durante la espera; cuando el tipo llega tarde, se muestra. Lo verifican los tests de nota del anfitrión.
-- **Nunca a List por error (parte 3 de GH-866):** con la lectura de Customer types pendiente o fallida, un Customer con tipo no tiene total ni Collect. Lo verifican los tests unitarios de `customerViewOf` y el test del anfitrión con la lectura retenida o fallida.
 - **Duplicados y tiempo:** cuando la Sheet esté montada, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada desde el teléfono en menos de un minuto.
