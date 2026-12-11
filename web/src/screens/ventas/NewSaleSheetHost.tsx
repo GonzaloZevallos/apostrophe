@@ -10,7 +10,16 @@
  *   On a typed address there is no entry behind the Sheet, so both replace with the parent instead.
  * - The stacked Sheets (customer search with Create customer, Collect) are mounted only while `over` names
  *   them and the router's entry for them exists. Closing one never asks and never touches the lines.
+ * - Create customer is the second entry over the sale, over the customer search. The host owns the form's
+ *   state (`useCustomerFormState`, called always) and the one guard reads its `dirty` from there: while
+ *   `creating` the guard's floor is 2 and `sheetDirty` is the form's, so going back from a typed form asks
+ *   "Discard the customer?" once (`onTop: 'customer'`) and an untyped one closes at once. The sale's own
+ *   question, about the sale, stays the one for leaving the screen. A save that lands while the form is open
+ *   chooses the new Customer and closes both Sheets with no question and no toast; one that lands after the
+ *   form was left (a stale opening `token`, or level 2 closed) is ignored.
  * - Escape is one bubble-phase listener on `document`; it yields to anything that already handled the key.
+ *   It pops one entry while any Sheet is open, closes the sale at the floor, and does nothing while the
+ *   question is showing or a save (Collect's or the form's) is in flight. Close and back are never blocked.
  * - On its default exit a saved Sale is announced ("Sale to {name} saved · Undo") just before `leave()`, so the
  *   toast waits for the destination; a caller that passes `onSaved` owns its exit and gets no Undo.
  * - The Customer's id lives only in `draft.customerId`; the host keeps just the chosen record's display
@@ -29,6 +38,7 @@ import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
+import { prefillOf } from '../../sales/customerSearch'
 import { type ChosenCustomer, customerViewOf, type TypesRead, typesReadNeedsRetry } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
@@ -36,10 +46,12 @@ import { useSaleDraft } from '../../sales/useSaleDraft'
 import { useUndoSale } from '../../sales/useUndoSale'
 import { parentOf } from '../../routes'
 import { useViewport } from '../../shell/useViewport'
+import CustomerFormCore from '../clientes/CustomerFormCore'
+import { useCustomerFormState } from '../clientes/useCustomerFormState'
 import CollectSheet from './CollectSheet'
+import CustomerSearchSheet from './CustomerSearchSheet'
 import LineDetailSheet from './LineDetailSheet'
 import { useLeaveQuestion } from './leaveQuestion'
-import NuevaVentaCliente from './NuevaVentaCliente'
 import NuevaVentaSheet from './NuevaVentaSheet'
 
 /**
@@ -48,9 +60,13 @@ import NuevaVentaSheet from './NuevaVentaSheet'
  */
 const SALE_SHEET_FLOOR = 0
 
+/** Create customer's own entry: a sheet-only back below it closes the form, so it is the guard's floor while creating. */
+const CREATE_CUSTOMER_FLOOR = 2
+
 type Over =
   | { kind: 'none' }
-  | { kind: 'customer' }
+  /** `creating`: the Create form is the sheet over the search; `token` names that opening; `saved`: it saved while open. */
+  | { kind: 'customer'; creating: boolean; saved: boolean; token: number }
   /** `opened.total` is the goods total (`sale.totals.goods`, no shipping) at the tap that opened Collect. */
   | { kind: 'collect'; opened: { date: string; total: number } }
   | { kind: 'line'; productId: number }
@@ -91,19 +107,36 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   // opens with no shipping charged, as the live screen does ('0'), so Collect can be reached.
   const { setShipping } = draft
   useEffect(() => setShipping('0'), [setShipping])
-  const dirty = isDirty(draft.state)
-  const { blocker, disarm } = useLeaveGuard(dirty, { sheetFloor: SALE_SHEET_FLOOR, sheetDirty: dirty })
-  const words = useLeaveQuestion(blocker, { touched: dirty, strip: false, onTop: 'expense' })
+  const saleDirty = isDirty(draft.state)
 
   // What is stacked over the Sheet, and the edge that clears it: only a true-to-false edge of level 1.
   const sheet = useSheet(1)
+  const formSheet = useSheet(2)
   const [over, setOver] = useState<Over>({ kind: 'none' })
+
+  // Create customer: its state lives here so the one guard reads `dirty` from it, derived against the prefill.
+  const form = useCustomerFormState({ name: '', phone: '', typeId: '' })
+  const creating = over.kind === 'customer' && over.creating
+  const saved = over.kind === 'customer' && over.saved
+  const { blocker, disarm } = useLeaveGuard(saleDirty || (creating && form.dirty), {
+    sheetFloor: creating ? CREATE_CUSTOMER_FLOOR : SALE_SHEET_FLOOR,
+    sheetDirty: creating && form.dirty && !saved,
+  })
+  const words = useLeaveQuestion(blocker, { touched: saleDirty, strip: false, onTop: 'customer' })
   const [wasOpen, setWasOpen] = useState(sheet.isOpen)
   if (sheet.isOpen && !wasOpen) {
     setWasOpen(true)
   } else if (!sheet.isOpen && wasOpen) {
     setWasOpen(false)
     setOver({ kind: 'none' })
+  }
+  // The form's own edge: only a true-to-false edge of level 2 ends `creating` (the push is not open yet).
+  const [formWasOpen, setFormWasOpen] = useState(formSheet.isOpen)
+  if (formSheet.isOpen && !formWasOpen) {
+    setFormWasOpen(true)
+  } else if (!formSheet.isOpen && formWasOpen) {
+    setFormWasOpen(false)
+    if (over.kind === 'customer' && over.creating) setOver({ ...over, creating: false })
   }
 
   // The chosen record's display fields; the id that counts is `draft.state.customerId`.
@@ -136,7 +169,33 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     }
   }
 
-  // Written by Collect's `onSavingChange`; read by the Escape listener, so it is never state.
+  // The opening of Create customer: bumped by each Create, so a save from an earlier opening is stale.
+  const tokenRef = useRef(0)
+  function onCreate(query: string): void {
+    tokenRef.current += 1
+    form.reset({ ...prefillOf(query), typeId: '' })
+    setOver({ kind: 'customer', creating: true, saved: false, token: tokenRef.current })
+    formSheet.open()
+  }
+
+  // Chooses the saved Customer only if the form that saved is still the one on screen: the opening is the
+  // current one and level 2 is open now (read from the router, since a late save runs from an old render).
+  const formToken = over.kind === 'customer' ? over.token : null
+  function onFormSaved(customer: Customer): void {
+    if (formToken === null || formToken !== tokenRef.current || readDepth() < CREATE_CUSTOMER_FLOOR) return
+    onChosen(customer)
+    setOver((current) => (current.kind === 'customer' && current.token === formToken ? { ...current, saved: true } : current))
+  }
+  // After the render where `sheetDirty` is already false, both Sheets close in one traversal.
+  const { closeAll } = sheet
+  const closedFor = useRef<number | null>(null)
+  useEffect(() => {
+    if (!saved || formToken === null || closedFor.current === formToken) return
+    closedFor.current = formToken
+    closeAll()
+  }, [saved, formToken, closeAll])
+
+  // Written by Collect's and the form's `onSavingChange`; read by the Escape listener, so it is never state.
   const savingRef = useRef(false)
 
   // Each exit takes effect once per location key it starts from.
@@ -181,13 +240,13 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
       if (event.key !== 'Escape' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
       if (event.defaultPrevented || event.isComposing) return
       if (blocker.state === 'blocked') return
-      if (over.kind === 'collect' && savingRef.current) return
+      if (savingRef.current) return
       if (readDepth() > SALE_SHEET_FLOOR) sheet.close()
       else closeRef.current()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [blocker.state, over.kind, readDepth, sheet])
+  }, [blocker.state, readDepth, sheet])
 
   function ask(next: Over): void {
     setOver(next)
@@ -209,7 +268,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         reads={reads}
         pricing={pricing}
         onClose={close}
-        onChangeCustomer={() => ask({ kind: 'customer' })}
+        onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
         onCollect={(sale) => ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })}
         onOpenLine={(productId) => ask({ kind: 'line', productId })}
         {...frame}
@@ -234,7 +293,37 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           />
         </SheetLevel.Provider>
       )}
-      {over.kind === 'customer' && sheet.isOpen && <NuevaVentaCliente allowNone onChosen={onChosen} />}
+      {over.kind === 'customer' && sheet.isOpen && (
+        <CustomerSearchSheet
+          recent={{ status: reads.recentCustomerIds === null ? 'loading' : 'ready', ids: reads.recentCustomerIds ?? [] }}
+          onChoose={(picked) => {
+            onChosen(picked)
+            sheet.close()
+          }}
+          onContinueWithout={() => {
+            onChosen(null)
+            sheet.close()
+          }}
+          onCreate={onCreate}
+        />
+      )}
+      {over.kind === 'customer' && over.creating && formSheet.isOpen && (
+        // Create customer is the second Sheet over the form: the search stays mounted beneath it.
+        <SheetLevel.Provider value={2}>
+          <CustomerFormCore
+            mode="nuevo"
+            customerId=""
+            state={form}
+            onSaved={onFormSaved}
+            onGone={() => undefined}
+            onClose={formSheet.close}
+            onSavingChange={(saving) => {
+              savingRef.current = saving
+            }}
+            {...frame}
+          />
+        </SheetLevel.Provider>
+      )}
       {over.kind === 'collect' && sheet.isOpen && (
         // Collect is the first Sheet over the form: its method Selector opens one entry over it.
         <SheetLevel.Provider value={1}>

@@ -1,0 +1,140 @@
+/**
+ * Test harness for the New sale host's Create customer tests: `NewSaleSheetHost` in a memory data
+ * router under the gated layout's providers, `fetch` faked (the reads, the customers, `POST /customers`
+ * that a test can answer or hold). Shared by `NewSaleSheetHost.create.test.tsx` and `.leave.test.tsx`.
+ */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
+import { vi } from 'vitest'
+import type { Me } from '../api/me'
+import { inAppState } from '../components/inAppState'
+import { SheetRouterProvider, sheetDepth } from '../components/useSheetStack'
+import FlashProvider from '../flash/FlashProvider'
+import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import { SALE_NEW, SALES } from '../routes'
+import { FORMAT, PRODUCTS, TODAY } from '../screens/ventas/renderNuevaVentaSheet'
+import NewSaleSheetHost from '../screens/ventas/NewSaleSheetHost'
+import { PHONE_COUNTRIES } from '../screens/stubFetchWithSettings'
+import { METHODS_ANSWER } from '../test-payment-methods'
+
+const ME: Me = { email: 'a@b.c', business_name: 'Shop', today: TODAY, shown_language: 'en', money: FORMAT } as Me
+
+export const ANA = {
+  id: 5,
+  name: 'Ana',
+  phone: null,
+  phone_display: null,
+  vip: false,
+  customer_type_id: null,
+  balance: 0,
+  owing_since: null,
+  standing: 'ok',
+}
+export const NEW_CUSTOMER = { ...ANA, id: 77, name: 'Lucía' }
+
+export function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+export interface Harness {
+  router: ReturnType<typeof createMemoryRouter>
+  user: ReturnType<typeof userEvent.setup>
+  /** The bodies `POST /customers` received. */
+  creates: unknown[]
+  /** Answers the held `POST /customers` (when mounted with `holdCreate`). */
+  answerCreate: (response: Response) => void
+}
+
+/** The host on `/sales/new` over the list, with Ana as the one customer and a `POST /customers` that answers `create`. */
+export function mountHost({
+  holdCreate = false,
+  create = () => json(201, NEW_CUSTOMER),
+}: { holdCreate?: boolean; create?: () => Response } = {}): Harness {
+  const creates: unknown[] = []
+  let answer: (response: Response) => void = () => undefined
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/customers' && init?.method === 'POST') {
+        creates.push(JSON.parse(String(init.body)))
+        if (holdCreate) return new Promise<Response>((resolve) => (answer = resolve))
+        return Promise.resolve(create())
+      }
+      if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
+      if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
+      if (url.startsWith('/api/sales/suggestions')) {
+        return Promise.resolve(json(200, { recent_customer_ids: [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
+      }
+      if (url.startsWith('/api/products')) return Promise.resolve(json(200, PRODUCTS))
+      if (url === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
+      if (url === '/api/customer-types') return Promise.resolve(json(200, []))
+      if (url === '/phone-countries') return Promise.resolve(json(200, PHONE_COUNTRIES))
+      if (url.startsWith('/customers')) return Promise.resolve(json(200, [ANA]))
+      return Promise.resolve(json(404, {}))
+    }),
+  )
+  const router = createMemoryRouter(
+    [
+      { path: SALES, element: <h1>Sales list</h1> },
+      {
+        element: (
+          <FlashProvider>
+            <Outlet context={ME} />
+          </FlashProvider>
+        ),
+        children: [{ path: SALE_NEW, element: <NewSaleSheetHost /> }],
+      },
+    ],
+    { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }) }] as never, initialIndex: 1 },
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MoneyFormatProvider format={FORMAT}>
+        <SheetRouterProvider router={router}>
+          <RouterProvider router={router} />
+        </SheetRouterProvider>
+      </MoneyFormatProvider>
+    </QueryClientProvider>,
+  )
+  return { router, user: userEvent.setup(), creates, answerCreate: (response) => answer(response) }
+}
+
+export const depthOf = (h: Harness): number => sheetDepth(h.router.state.location.state)
+export const sale = () => screen.getByRole('dialog', { name: 'New sale' })
+
+export async function addLine(h: Harness): Promise<void> {
+  await h.user.click(await screen.findByRole('button', { name: 'Add Rosa' }))
+}
+
+/** Opens the customer search from the sale's Customer row. */
+export async function openSearch(h: Harness): Promise<HTMLElement> {
+  await h.user.click(await within(sale()).findByRole('button', { name: 'Change' }))
+  return screen.findByRole('dialog', { name: 'Choose a customer' })
+}
+
+/** Types `query` in the search and taps its Create button; the form is the second Sheet. */
+export async function createFrom(h: Harness, query: string): Promise<void> {
+  const search = await openSearchIfClosed(h)
+  await h.user.type(within(search).getByRole('searchbox', { name: 'Search customers' }), query)
+  await h.user.click(within(search).getByRole('button', { name: `Create customer ${query}` }))
+  await waitFor(() => expect(depthOf(h)).toBe(2))
+  await screen.findByRole('dialog', { name: 'New customer' })
+}
+
+async function openSearchIfClosed(h: Harness): Promise<HTMLElement> {
+  const open = screen.queryByRole('dialog', { name: 'Choose a customer' })
+  return open ?? openSearch(h)
+}
+
+export const formDialog = () => screen.getByRole('dialog', { name: 'New customer' })
+export const nameField = () => within(formDialog()).getByLabelText('Name')
+export const phoneField = () => within(formDialog()).getByLabelText('Phone')
+export const saveButton = () => within(formDialog()).getByRole('button', { name: 'Save' })
+export const customerQuestion = () => screen.queryByText('Discard the customer?')
+export const saleQuestion = () => screen.queryByText('Discard the sale?')
+
+/** The system back gesture. */
+export const back = (h: Harness) => act(() => h.router.navigate(-1))

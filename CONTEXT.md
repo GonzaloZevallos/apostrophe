@@ -673,6 +673,10 @@ _Avoid_: refund, Credit, vuelto, balance, difference
 La Sheet de New sale con la que se elige el Customer de la Sale in progress, entre los Customers a los que se les vendió más recientemente o tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas. Ofrece "Create «query»" y "No customer" como salidas, y nunca elige a nadie sin un toque en una fila. Hasta la parte flip de GH-496 no la monta ninguna ruta. En la app: Customer (título) y Choose a customer (nombre de la Sheet).
 _Avoid_: customer picker, customer selector, lookup, autocomplete, contact search
 
+**Re-pricing note**:
+Una sola línea atenuada bajo la fila del Customer en New sale que dice qué precios rigen después de un cambio real de Customer (otro id, o quitarlo cuando había uno) que movió el precio de alguna línea: "Prices for {type} applied" o "List prices applied". Si algún precio se movió lo decide solo `linesRepriced`, nunca la pantalla. Cada cambio decide de nuevo: mientras se espera no hay nota, un cambio que no mueve ningún precio quita la anterior, y una edición de línea durante la espera cancela la decisión; con el Customer anterior pendiente, o con Customer types desactivado, no hay nota; ya mostrada, ignora las ediciones de línea. Vive solo mientras New sale está abierta. _In the app_: Prices for {type} applied, List prices applied.
+_Avoid_: price warning, discount notice, banner, toast
+
 **Undo**:
 Eliminar con un toque, sin confirmación, la última Sale guardada desde New sale, durante los 5 segundos de su aviso "Sale to {name} saved". Es la misma eliminación que se hace desde el detalle de la Sale, y siempre muestra cómo terminó; un Home que ya está en pantalla conserva sus cifras. _In the app_: Undo.
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta

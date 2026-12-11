@@ -103,6 +103,8 @@
   --asoma-fondo-hoja: 104px;
   --opacidad-fondo-hoja: 0.35;
   --alto-tocable: 44px;
+  /* Lado del avatar de iniciales: la fila y la ficha del cliente leen este único valor */
+  --avatar-tamano: 36px;
   --alto-boton: 56px;
   /* Alto de una tarjeta de venta de una línea en el teléfono: la tarjeta (`SaleCard`) y las filas de `LoadingLista` */
   --tarjeta-venta-min: 72px;

@@ -5,11 +5,10 @@
  * and the Balance through the money component. (ii) The Reminder control. (iii) The existing
  * Collect button. Everything shown is the server's: `age_days`, `bucket` and `balance` are read,
  * never computed. The row reads no `me` and no debtors; the screen hands those in as props. Only the
- * Customer type is resolved here, like `CustomerTypeLine`, so nothing is fetched while the switch is off.
+ * Customer type is resolved here, through `useCustomerTypeName` like the card header, so nothing is
+ * fetched while the switch is off.
  */
 
-import { useCustomerTypes } from '../../api/customerTypes'
-import { useIsVipCustomers } from '../../api/pricingSettings'
 import type { Debtor } from '../../api/payments'
 import Avatar from '../../components/Avatar'
 import BotonLink from '../../components/BotonLink'
@@ -20,6 +19,7 @@ import { useMoney } from '../../format/moneyContext'
 import { CUSTOMER, paymentLink, pathTo } from '../../routes'
 import { AGE_TONE, ageWording } from './debtorAge'
 import ReminderControl from './ReminderControl'
+import { useCustomerTypeName } from './useCustomerTypeName'
 
 export interface DebtorRowProps {
   debtor: Debtor
@@ -32,10 +32,7 @@ export interface DebtorRowProps {
 
 export default function DebtorRow({ debtor, businessName, moneyFormat, fetching, share, onUnbuilt }: DebtorRowProps) {
   const money = useMoney()
-  const switchOn = useIsVipCustomers()
-  const types = useCustomerTypes({ enabled: switchOn }).data
-  const typeId = debtor.customer_type_id
-  const typeName = switchOn && typeId !== null ? types?.find((item) => item.id === typeId)?.name : undefined
+  const typeName = useCustomerTypeName(debtor.customer_type_id, { listWhenUntyped: true })
   const { id, name } = debtor.customer
 
   return (

@@ -33,6 +33,8 @@ export interface NewSaleReads {
   settings: PricingSettings | null
   /** The suggested Most sold ids, or `null` while that read is pending. */
   mostSoldIds: readonly number[] | null
+  /** The seller's recent customers' ids, newest first, or `null` while the suggestions read is pending. */
+  recentCustomerIds: readonly number[] | null
   /** The Stock rows, or `null` while that read is pending or once it failed. */
   stock: StockView['products'] | null
   /** Why `status` is `'failed'`: a `NetworkError` for the network (or an offline phone), else the
@@ -93,6 +95,7 @@ export function useNewSaleReads({ date, openedOn }: { date: string; openedOn: st
         ? null
         : pricingSettingsOf(settingsQuery.data),
     mostSoldIds,
+    recentCustomerIds: suggestions === null ? null : suggestions.recent_customer_ids,
     stock: stockQuery.data === undefined ? null : stockQuery.data.products,
     failed,
   }

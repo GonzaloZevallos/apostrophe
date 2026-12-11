@@ -43,7 +43,7 @@ export interface CustomerSearchSheetProps {
   onContinueWithout: () => void
   onCreate: (query: string) => void
   /** The seller's recent customers' ids, newest first; `loading` holds the skeletons (empty query), `failed` is `ready` with no ids. */
-  recent: { status: 'loading' | 'ready' | 'failed'; ids: number[] }
+  recent: { status: 'loading' | 'ready' | 'failed'; ids: readonly number[] }
 }
 
 /** `text` with the `[start, end)` range in a `<mark>`; the range comes from `customerSearch.ts`. */

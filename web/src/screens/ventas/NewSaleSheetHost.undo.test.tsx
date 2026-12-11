@@ -67,7 +67,7 @@ function stubFetch(): void {
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
       if (url.startsWith('/api/sales/suggestions')) {
-        return Promise.resolve(json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
+        return Promise.resolve(json(200, { recent_customer_ids: [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
       if (url.startsWith('/api/products')) return Promise.resolve(json(200, PRODUCTS))
       if (url === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
@@ -150,7 +150,8 @@ const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
 
 async function chooseAna(m: Mounted): Promise<void> {
   await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
-  await screen.findByText('Ana')
+  await screen.findByRole('dialog', { name: 'Choose a customer' })
+  await screen.findByRole('button', { name: /Ana/ })
   await m.user.click(screen.getByRole('button', { name: /Ana/ }))
   await waitFor(() => expect(within(sheet()).getByText('Ana')).toBeInTheDocument())
 }
