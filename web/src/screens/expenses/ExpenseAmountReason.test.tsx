@@ -9,9 +9,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Me } from '../../api/me'
+import { tooManyDecimalsMessage } from '../../api/amountRefusal'
+import i18n from '../../i18n'
 import { EXPENSE_NEW, EXPENSES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
-import { type FetchImpl, ME, chooseCategory, jsonResponse, renderExpenses } from './renderExpenses'
+import { type FetchImpl, ME, categoryField, chooseCategory, jsonResponse, renderExpenses } from './renderExpenses'
 
 const VIEW = {
   month: '2026-10',
@@ -257,5 +259,58 @@ test('Enter with a valid amount but no category sends nothing: the submit guard 
   // A submit that does not come through Save's click (nothing says it must) meets the same guard.
   fireEvent.submit(amountField().form ?? amountField())
   expect(saveButton()).toHaveAttribute('aria-disabled', 'true')
+  expect(calls.writes).toBe(0)
+})
+
+test('with a valid amount and no category, a tap on Save sends nothing and shows no sentence under Amount or Category', async () => {
+  const calls: Calls = { writes: 0 }
+  stubViewport('phone')
+  renderExpenses([EXPENSE_NEW], api(calls), ZERO_DECIMALS)
+  // The Category field is missing while the categories load: wait for the loaded field.
+  const category = await categoryField()
+  expect(category).toHaveTextContent('Pick a category')
+  await userEvent.type(amountField(), '1000')
+  await userEvent.click(saveButton())
+  expect(calls.writes).toBe(0)
+  for (const field of [amountField(), category]) {
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveAccessibleDescription('')
+  }
+  expect(reasonNow()).toBeNull()
+  // The amount's sentences are one rule each: neither stands in for the missing category.
+  const aboveZero = i18n.t('expenses:form.amountAboveZero', { amount: '@@' }).split('@@')[0] ?? ''
+  expect(aboveZero).not.toBe('')
+  expect(screen.queryByText(new RegExp(aboveZero))).not.toBeInTheDocument()
+  expect(screen.queryByText(tooManyDecimalsMessage({ symbol: ME.money.symbol, decimals: 0 }))).not.toBeInTheDocument()
+  expect(saveButton()).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('choosing a category from the list turns Save on', async () => {
+  const calls: Calls = { writes: 0 }
+  stubViewport('phone')
+  renderExpenses([EXPENSE_NEW], api(calls), ZERO_DECIMALS)
+  await userEvent.type(await screen.findByLabelText('Amount'), '1000')
+  expect(await categoryField()).toHaveTextContent('Pick a category')
+  expect(saveButton()).toHaveAttribute('aria-disabled', 'true')
+  await chooseCategory('Packaging')
+  expect(saveButton()).not.toHaveAttribute('aria-disabled', 'true')
+  expect(calls.writes).toBe(0)
+})
+
+test('creating a category inside the form turns Save on', async () => {
+  const calls: Calls = { writes: 0 }
+  const base = api(calls)
+  const withCreate: FetchImpl = async (url, init) =>
+    url === '/expense-categories' && init?.method === 'POST' ? jsonResponse(201, { id: 2, name: 'Insumos' }) : base(url, init)
+  stubViewport('phone')
+  renderExpenses([EXPENSE_NEW], withCreate, ZERO_DECIMALS)
+  await userEvent.type(await screen.findByLabelText('Amount'), '1000')
+  expect(await categoryField()).toHaveTextContent('Pick a category')
+  expect(saveButton()).toHaveAttribute('aria-disabled', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Create a new category' }))
+  await userEvent.type(screen.getByLabelText('New category name'), 'Insumos')
+  await userEvent.click(screen.getByRole('button', { name: 'Create category' }))
+  await waitFor(async () => expect(await categoryField()).toHaveTextContent('Insumos'))
+  expect(saveButton()).not.toHaveAttribute('aria-disabled', 'true')
   expect(calls.writes).toBe(0)
 })
