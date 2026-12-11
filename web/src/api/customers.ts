@@ -12,12 +12,20 @@
 import { get, patch, post } from './client'
 import type { Standing } from './payments'
 
+/** The number as its country writes it: the national grouped text and the ISO code of that country. */
+export interface PhoneLocal {
+  country: string
+  text: string
+}
+
 export interface Customer {
   id: number
   name: string
   phone: string | null
   /** The number grouped for reading, worked out by the API; `null` when there is no number. */
   phone_display: string | null
+  /** The national form of the number, for the edit field; `null` when there is none (an old answer without the field reads as `null`). */
+  phone_local: PhoneLocal | null
   vip: boolean
   customer_type_id: number | null
   balance: number

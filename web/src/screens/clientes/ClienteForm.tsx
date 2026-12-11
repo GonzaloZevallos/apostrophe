@@ -129,6 +129,7 @@ function ClienteFormBody({ mode, customerId, initial }: BodyProps) {
     name: initial?.name ?? '',
     phone: initial?.phone ?? '',
     typeId: initial?.customer_type_id == null ? '' : String(initial.customer_type_id),
+    phoneLocal: initial?.phone_local ?? null,
   })
   const { blocker, disarm } = useLeaveGuard(state.dirty)
   const parent = parentOf(mode === 'nuevo' ? 'customer-new' : 'customer-edit', viewport)

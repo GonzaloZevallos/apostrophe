@@ -6,14 +6,29 @@
  * and this hook stays guard-free. The baseline is seeded once from `initial`: the prop is ignored
  * after mount, and only `reset` moves the baseline.
  *
+ * The phone is seeded by `phoneSeed`, on mount and on `reset` alike: the national form the API
+ * serves (`phoneLocal`, its text and its country, unlocked), else the stored "+" number. The phone
+ * counts as touched (`phoneChanged`) in this one place: its text differs from the text first shown,
+ * or the shown country differs from the one the Selector showed once the list resolved
+ * (`country.countryTouched`). Nobody else computes a touched rule.
+ *
  * `reset` and the phone field's `reseed` change identity on every render: a caller must not put
  * them, unwrapped, in an effect's dependency array.
  */
 
 import { useState } from 'react'
-import { usePhoneCountryField, type PhoneCountryField } from './usePhoneCountryField'
+import type { PhoneLocal } from '../../api/customers'
+import { NO_CHOICE, countryChoice } from '../../phone/types'
+import { usePhoneCountryField, type PhoneCountryField, type PhoneSeed } from './usePhoneCountryField'
 
-export type CustomerFormInitial = { name: string; phone: string; typeId: string }
+export type CustomerFormInitial = { name: string; phone: string; typeId: string; phoneLocal: PhoneLocal | null }
+
+/** What the phone opens on: the national form with its country, else the stored number (a "+" decides its country). */
+function phoneSeed(initial: CustomerFormInitial): PhoneSeed {
+  return initial.phoneLocal === null
+    ? { text: initial.phone, choice: NO_CHOICE }
+    : { text: initial.phoneLocal.text, choice: countryChoice(initial.phoneLocal.country) }
+}
 
 export interface CustomerFormState {
   name: string
@@ -40,15 +55,16 @@ export interface CustomerFormState {
   reset: (next: CustomerFormInitial) => void
   /** Any value differs from the prefill. */
   dirty: boolean
-  /** The phone differs from the prefill: an edit sends it (and its country) only then. */
+  /** The phone text or its shown country differs from the prefill: an edit sends them only then. */
   phoneChanged: boolean
 }
 
 export function useCustomerFormState(initial: CustomerFormInitial): CustomerFormState {
-  const [baseline, setBaseline] = useState(initial)
+  const [seed] = useState(() => phoneSeed(initial))
+  const [baseline, setBaseline] = useState({ name: initial.name, phone: seed.text, typeId: initial.typeId })
   const [name, setName] = useState(initial.name)
-  const [phone, setPhone] = useState(initial.phone)
-  const country = usePhoneCountryField(initial.phone === '' ? null : initial.phone)
+  const [phone, setPhone] = useState(seed.text)
+  const country = usePhoneCountryField(seed)
   const [typeId, setTypeId] = useState(initial.typeId)
   const [nameError, setNameError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
@@ -67,15 +83,16 @@ export function useCustomerFormState(initial: CustomerFormInitial): CustomerForm
   }
 
   function reset(next: CustomerFormInitial): void {
-    setBaseline(next)
+    const nextSeed = phoneSeed(next)
+    setBaseline({ name: next.name, phone: nextSeed.text, typeId: next.typeId })
     setName(next.name)
-    setPhone(next.phone)
+    setPhone(nextSeed.text)
     setTypeId(next.typeId)
     clearRefusals()
-    country.reseed(next.phone)
+    country.reseed(nextSeed)
   }
 
-  const phoneChanged = phone !== baseline.phone
+  const phoneChanged = phone !== baseline.phone || country.countryTouched
   const dirty = name !== baseline.name || phoneChanged || typeId !== baseline.typeId
 
   return {

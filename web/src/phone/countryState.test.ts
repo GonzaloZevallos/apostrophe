@@ -108,3 +108,48 @@ describe('the request country', () => {
     expect(choiceOfId('UY')).toEqual(countryChoice('UY'))
   })
 })
+
+describe('the country the form opened on (seededRequest)', () => {
+  const seededAr = (text: string): CountryAction => ({ type: 'seeded', text, choice: countryChoice('AR') })
+
+  it('stays undefined until the list resolves, and after a seed', () => {
+    expect(INITIAL_COUNTRY_STATE.seededRequest).toBeUndefined()
+    expect(run(seededAr('11 5555-0101')).seededRequest).toBeUndefined()
+    expect(run(resolved('UY'), { type: 'seeded', text: '' }).seededRequest).toBeUndefined()
+  })
+
+  it('(a) a national seed keeps its country over a detected one and captures it', () => {
+    const state = run(seededAr('11 5555-0101'), resolved('UY'))
+
+    expect(state.choice).toEqual(countryChoice('AR'))
+    expect(state.seededRequest).toBe('AR')
+  })
+
+  it('(b) a "+" number without the mobile nine captures its country', () => {
+    expect(run({ type: 'seeded', text: '+541155550101' }, resolved('UY')).seededRequest).toBe('AR')
+  })
+
+  it('(c) an unlisted "+" number captures null, not undefined', () => {
+    const state = run({ type: 'seeded', text: '+4915112345678' }, resolved('UY'))
+
+    expect(state.seededRequest).toBeNull()
+  })
+
+  it('captures the detected country for a blank seed, and Other as null', () => {
+    expect(run({ type: 'seeded', text: '' }, resolved('UY')).seededRequest).toBe('UY')
+    expect(run({ type: 'seeded', text: '' }, resolved(null)).seededRequest).toBeNull()
+  })
+
+  it('captures the "+" typed before the list, read against the list', () => {
+    expect(run(typed('+598 99 123 456'), resolved('AR')).seededRequest).toBe('UY')
+  })
+
+  it('never recomputes it: typing, picking or a second resolve leave it', () => {
+    const state = run(seededAr('11 5555-0101'), resolved('UY'))
+
+    expect(countryReducer(state, typed('11 5555-0101'))).toEqual(state)
+    expect(countryReducer(state, typed('11 5555-0101')).seededRequest).toBe('AR')
+    expect(countryReducer(state, { type: 'picked', choice: countryChoice('UY') }).seededRequest).toBe('AR')
+    expect(countryReducer(state, resolved('CL')).seededRequest).toBe('AR')
+  })
+})

@@ -62,7 +62,7 @@ function Harness({ initial, callbacks }: { initial: CustomerFormInitial; callbac
   )
 }
 
-function mount(initial: CustomerFormInitial = { name: '', phone: '', typeId: '' }): Callbacks {
+function mount(initial: CustomerFormInitial = { name: '', phone: '', typeId: '', phoneLocal: null }): Callbacks {
   const callbacks: Callbacks = {
     onSaved: vi.fn(),
     onGone: vi.fn(),
@@ -122,7 +122,7 @@ test('a save calls onSaved with the customer, and onSavingChange goes true then 
 
 test('a type deleted meanwhile clears the type and shows its notice, without calling onSaved', async () => {
   api.mockResolvedValue(jsonResponse(404, { detail: 'gone', code: 'customer_type.not_found' }))
-  const callbacks = mount({ name: 'Ana', phone: '', typeId: '2' })
+  const callbacks = mount({ name: 'Ana', phone: '', typeId: '2', phoneLocal: null })
 
   const field = await screen.findByRole('button', { name: /^Customer type/ })
   await waitFor(() => expect(field).toHaveTextContent('Wholesale'))

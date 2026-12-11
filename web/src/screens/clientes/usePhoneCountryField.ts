@@ -27,21 +27,29 @@ export interface PhoneCountryField {
   /** The text of the Phone field changed. */
   type: (text: string) => void
   pick: (choice: PhoneCountryChoice) => void
-  /** The form starts over from this phone: no pick survives, a "+" decides and locks, else detection runs again. */
-  reseed: (text: string) => void
+  /** The form starts over from this phone: only its choice survives, a "+" decides and locks, else detection fills an empty choice. */
+  reseed: (seed: PhoneSeed) => void
   /** The code the request sends: the shown country, or null for Other. */
   requestCountry: string | null
+  /** The shown country differs from the one the Selector showed once the list resolved; false until then. */
+  countryTouched: boolean
 }
 
-function initialState(storedPhone: string | null): CountryState {
-  return countryReducer(INITIAL_COUNTRY_STATE, { type: 'seeded', text: storedPhone ?? '' })
+/** What a form opens its phone on: the text, and the country it was stored with (none for a "+" number). */
+export interface PhoneSeed {
+  text: string
+  choice: PhoneCountryChoice
 }
 
-/** `storedPhone` is the number the form opens with (Edit); null for a new customer or one without a number. */
-export function usePhoneCountryField(storedPhone: string | null): PhoneCountryField {
+function initialState(seed: PhoneSeed | null): CountryState {
+  return countryReducer(INITIAL_COUNTRY_STATE, { type: 'seeded', text: seed?.text ?? '', choice: seed?.choice })
+}
+
+/** `seed` is what the form opens with (Edit); null for a new customer or one without a number. */
+export function usePhoneCountryField(seed: PhoneSeed | null): PhoneCountryField {
   const query = usePhoneCountries()
   const countries = query.data
-  const [state, dispatch] = useReducer(countryReducer, storedPhone, initialState)
+  const [state, dispatch] = useReducer(countryReducer, seed, initialState)
 
   // Detection runs once, when the list resolves, and only fills a choice nobody made. Adjusted
   // while rendering so no frame shows an empty Selector next to a loaded list.
@@ -54,6 +62,7 @@ export function usePhoneCountryField(storedPhone: string | null): PhoneCountryFi
   }
 
   const shown = shownCountry(state.text, state.choice, countries ?? [])
+  const requestCountry = toRequestCountry(shown.choice)
   return {
     countries,
     failure: query.isError ? query.error : null,
@@ -62,7 +71,8 @@ export function usePhoneCountryField(storedPhone: string | null): PhoneCountryFi
     ready: countries !== undefined && state.detectionDone,
     type: (text) => dispatch({ type: 'typed', text, listed: countries ?? [] }),
     pick: (choice) => dispatch({ type: 'picked', choice }),
-    reseed: (text) => dispatch({ type: 'seeded', text }),
-    requestCountry: toRequestCountry(shown.choice),
+    reseed: (next) => dispatch({ type: 'seeded', text: next.text, choice: next.choice }),
+    requestCountry,
+    countryTouched: state.seededRequest !== undefined && requestCountry !== state.seededRequest,
   }
 }

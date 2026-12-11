@@ -9,6 +9,7 @@ const customer = (standing: Customer['standing'], balance: number): Customer => 
   name: 'Ana',
   phone: null,
   phone_display: null,
+  phone_local: null,
   vip: false,
   customer_type_id: null,
   balance,

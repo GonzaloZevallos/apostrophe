@@ -21,9 +21,20 @@ export interface CountryState {
   readonly choice: PhoneCountryChoice
   /** Whether detection has run (or no longer applies); it never runs twice. */
   readonly detectionDone: boolean
+  /**
+   * The request country the Selector showed once the list resolved: captured by the `listResolved`
+   * branches that set `detectionDone`, cleared only by `seeded`, never recomputed. `undefined` is
+   * "not captured yet"; `null` is Other. Compare it only by strict equality.
+   */
+  readonly seededRequest: string | null | undefined
 }
 
-export const INITIAL_COUNTRY_STATE: CountryState = { text: '', choice: NO_CHOICE, detectionDone: false }
+export const INITIAL_COUNTRY_STATE: CountryState = {
+  text: '',
+  choice: NO_CHOICE,
+  detectionDone: false,
+  seededRequest: undefined,
+}
 
 export type CountryAction =
   | { readonly type: 'typed'; readonly text: string; readonly listed: readonly ListedCountry[] }
@@ -33,8 +44,11 @@ export type CountryAction =
       readonly detected: string | null
       readonly listed: readonly ListedCountry[]
     }
-  /** The form starts over from this text: no choice survives, and the country is worked out again. */
-  | { readonly type: 'seeded'; readonly text: string }
+  /**
+   * The form starts over from this text: the given choice (none by default) is all that survives,
+   * and the country is worked out again.
+   */
+  | { readonly type: 'seeded'; readonly text: string; readonly choice?: PhoneCountryChoice }
 
 function hasPlus(text: string): boolean {
   return plusDigits(text) !== null
@@ -52,14 +66,24 @@ export function countryReducer(state: CountryState, action: CountryAction): Coun
       if (state.detectionDone) return state
       if (hasPlus(state.text)) {
         // A "+" typed before the list arrived was read against no codes: read it again.
-        return { ...state, choice: shownCountry(state.text, state.choice, action.listed).choice, detectionDone: true }
+        const choice = shownCountry(state.text, state.choice, action.listed).choice
+        return { ...state, choice, detectionDone: true, seededRequest: toRequestCountry(choice) }
       }
-      if (state.choice.kind !== 'none') return { ...state, detectionDone: true }
+      if (state.choice.kind !== 'none') {
+        const shown = shownCountry(state.text, state.choice, action.listed).choice
+        return { ...state, detectionDone: true, seededRequest: toRequestCountry(shown) }
+      }
       const choice = action.detected === null ? OTHER_CHOICE : countryChoice(action.detected)
-      return { ...state, choice, detectionDone: true }
+      const shown = shownCountry(state.text, choice, action.listed).choice
+      return { ...state, choice, detectionDone: true, seededRequest: toRequestCountry(shown) }
     }
     case 'seeded':
-      return { text: action.text, choice: NO_CHOICE, detectionDone: false }
+      return {
+        text: action.text,
+        choice: action.choice ?? NO_CHOICE,
+        detectionDone: false,
+        seededRequest: undefined,
+      }
   }
 }
 

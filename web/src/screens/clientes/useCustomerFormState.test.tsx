@@ -8,10 +8,11 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { countryChoice } from '../../phone/types'
+import { deviceLanguages, deviceTimeZone } from '../../phone/device'
 import { stubFetchWithSettings } from '../stubFetchWithSettings'
 import { useCustomerFormState } from './useCustomerFormState'
 
-const PREFILL = { name: 'Nico', phone: '+5491131785094', typeId: '3' }
+const PREFILL = { name: 'Nico', phone: '+5491131785094', typeId: '3', phoneLocal: null }
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
@@ -27,6 +28,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.mocked(deviceLanguages).mockReturnValue(['es-AR'])
+  vi.mocked(deviceTimeZone).mockReturnValue('America/Argentina/Buenos_Aires')
 })
 
 test('prefilled values are not dirty and the phone has not changed', () => {
@@ -71,7 +74,7 @@ test('phoneChanged is true only when the phone differs from the prefill', () => 
 })
 
 test('a new customer opens empty and clean', () => {
-  const { result } = renderHook(() => useCustomerFormState({ name: '', phone: '', typeId: '' }), { wrapper })
+  const { result } = renderHook(() => useCustomerFormState({ name: '', phone: '', typeId: '', phoneLocal: null }), { wrapper })
 
   expect(result.current.dirty).toBe(false)
   act(() => result.current.setPhone('1'))
@@ -100,7 +103,7 @@ test('clearRefusals empties every refusal', () => {
   expect(result.current.offline).toBe(false)
 })
 
-const NEXT = { name: 'Lucia', phone: '+59899123456', typeId: '5' }
+const NEXT = { name: 'Lucia', phone: '+59899123456', typeId: '5', phoneLocal: null }
 
 function editedForm() {
   const hook = renderHook(
@@ -167,11 +170,11 @@ test('reset with a "+" phone locks its country, and with a blank phone detects o
 })
 
 test('a country picked by hand does not survive a reset', async () => {
-  const { result } = renderHook(() => useCustomerFormState({ name: '', phone: '', typeId: '' }), { wrapper })
+  const { result } = renderHook(() => useCustomerFormState({ name: '', phone: '', typeId: '', phoneLocal: null }), { wrapper })
   await waitFor(() => expect(result.current.country.ready).toBe(true))
   act(() => result.current.country.pick(countryChoice('CL')))
 
-  act(() => result.current.reset({ name: '', phone: '099 123 456', typeId: '' }))
+  act(() => result.current.reset({ name: '', phone: '099 123 456', typeId: '', phoneLocal: null }))
 
   expect(result.current.country.choice).toEqual(countryChoice('AR'))
 })
@@ -220,4 +223,80 @@ test('a different initial prop without a reset changes nothing', () => {
   })
   expect(result.current.dirty).toBe(false)
   expect(result.current.phoneChanged).toBe(false)
+})
+
+const NATIONAL = {
+  name: 'Nico',
+  phone: '+5491155550101',
+  typeId: '3',
+  phoneLocal: { country: 'AR', text: '11 5555-0101' },
+}
+
+test('a national form seeds the field with its text, not the stored "+" number', async () => {
+  const { result } = renderHook(() => useCustomerFormState(NATIONAL), { wrapper })
+  await waitFor(() => expect(result.current.country.ready).toBe(true))
+
+  expect(result.current.phone).toBe('11 5555-0101')
+  expect(result.current.country.choice).toEqual(countryChoice('AR'))
+  expect(result.current.country.locked).toBe(false)
+  expect(result.current.phoneChanged).toBe(false)
+  expect(result.current.dirty).toBe(false)
+})
+
+test('a national form keeps its country over a device that detects Uruguay', async () => {
+  vi.mocked(deviceLanguages).mockReturnValue(['es-UY'])
+  vi.mocked(deviceTimeZone).mockReturnValue('America/Montevideo')
+  const { result } = renderHook(() => useCustomerFormState(NATIONAL), { wrapper })
+  await waitFor(() => expect(result.current.country.ready).toBe(true))
+
+  expect(result.current.country.choice).toEqual(countryChoice('AR'))
+  expect(result.current.phoneChanged).toBe(false)
+})
+
+test('a country pick alone is a phone change and dirty; restoring text and country is clean', async () => {
+  const { result } = renderHook(() => useCustomerFormState(NATIONAL), { wrapper })
+  await waitFor(() => expect(result.current.country.ready).toBe(true))
+
+  act(() => result.current.country.pick(countryChoice('UY')))
+  expect(result.current.phone).toBe('11 5555-0101')
+  expect(result.current.phoneChanged).toBe(true)
+  expect(result.current.dirty).toBe(true)
+
+  act(() => result.current.country.pick(countryChoice('AR')))
+  expect(result.current.phoneChanged).toBe(false)
+  expect(result.current.dirty).toBe(false)
+
+  act(() => result.current.setPhone('11 5555-0102'))
+  expect(result.current.phoneChanged).toBe(true)
+  act(() => result.current.setPhone('11 5555-0101'))
+  expect(result.current.phoneChanged).toBe(false)
+})
+
+test.each([
+  ['a "+" number the list knows', '+5491155550101'],
+  ['an unlisted "+" number', '+4915112345678'],
+])('%s without a national form is not changed once the list resolved', async (_name, phone) => {
+  const { result } = renderHook(() => useCustomerFormState({ ...PREFILL, phone }), { wrapper })
+  expect(result.current.phoneChanged).toBe(false)
+  await waitFor(() => expect(result.current.country.ready).toBe(true))
+
+  expect(result.current.phone).toBe(phone)
+  expect(result.current.phoneChanged).toBe(false)
+  expect(result.current.dirty).toBe(false)
+})
+
+test('reset with a national form seeds its text and country, unlocked, and keeps it when Uruguay is detected', async () => {
+  vi.mocked(deviceLanguages).mockReturnValue(['es-UY'])
+  vi.mocked(deviceTimeZone).mockReturnValue('America/Montevideo')
+  const { result } = editedForm()
+  await waitFor(() => expect(result.current.country.ready).toBe(true))
+
+  act(() => result.current.reset(NATIONAL))
+  await waitFor(() => expect(result.current.country.ready).toBe(true))
+
+  expect(result.current.phone).toBe('11 5555-0101')
+  expect(result.current.country.choice).toEqual(countryChoice('AR'))
+  expect(result.current.country.locked).toBe(false)
+  expect(result.current.phoneChanged).toBe(false)
+  expect(result.current.dirty).toBe(false)
 })

@@ -1166,3 +1166,205 @@ describe('history', () => {
     })
   })
 })
+
+describe('Edit customer shows the national phone and sends it only when touched', () => {
+  const CARD7 = pathTo(CUSTOMER, { id: 7 })
+  const EDIT7 = pathTo(CUSTOMER_EDIT, { id: 7 })
+
+  /** The stored customer: its '+' number, and the national form the API serves beside it. */
+  function withLocal(phone: string | null, phoneLocal: { country: string; text: string } | null) {
+    return { ...storedCustomer(phone), phone_local: phoneLocal }
+  }
+
+  /** Opens Edit with the Phone country list held; the customer is in before the list is released. */
+  async function openHeld(customer: Record<string, unknown>) {
+    let release: (response: Response) => void = () => undefined
+    const held = new Promise<Response>((resolve) => {
+      release = resolve
+    })
+    api.mockResolvedValueOnce(jsonResponse(200, customer))
+    api.mockResolvedValue(jsonResponse(200, customer))
+    const base = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      input === '/phone-countries' ? held : base(input, init),
+    )
+    const router = renderForm(EDIT7, CARD7)
+    await screen.findByDisplayValue('Tincho')
+    const user = userEvent.setup()
+    return {
+      router,
+      user,
+      release: () => release(jsonResponse(200, PHONE_COUNTRIES)),
+    }
+  }
+
+  async function openEdit(customer: Record<string, unknown>) {
+    const opened = await openHeld(customer)
+    opened.release()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
+    return opened
+  }
+
+  const NATIONAL = withLocal('+5491155550101', { country: 'AR', text: '11 5555-0101' })
+
+  test('the field shows the national grouped number and the Selector its own country, over a device detecting Uruguay', async () => {
+    vi.mocked(deviceLanguages).mockReturnValue(['es-UY'])
+    vi.mocked(deviceTimeZone).mockReturnValue('America/Montevideo')
+    try {
+      await openEdit(NATIONAL)
+
+      expect(screen.getByLabelText('Phone')).toHaveValue('11 5555-0101')
+      expect(await countryField()).toHaveTextContent('Argentina (+54)')
+      expect(await countryField()).not.toHaveAttribute('aria-disabled')
+    } finally {
+      vi.mocked(deviceLanguages).mockReturnValue(['es-AR'])
+      vi.mocked(deviceTimeZone).mockReturnValue('America/Argentina/Buenos_Aires')
+    }
+  })
+
+  test('the country is not touched by the list arriving after the customer, with Uruguay detected', async () => {
+    vi.mocked(deviceLanguages).mockReturnValue(['es-UY'])
+    vi.mocked(deviceTimeZone).mockReturnValue('America/Montevideo')
+    try {
+      const { release } = await openHeld(NATIONAL)
+      expect(screen.getByLabelText('Phone')).toHaveValue('11 5555-0101')
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+      release()
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
+      expect(await countryField()).toHaveTextContent('Argentina (+54)')
+      await clickSave()
+      await screen.findByText('la ficha')
+      expect(sentBody('PATCH')).toEqual({ name: 'Tincho', customer_type_id: null })
+    } finally {
+      vi.mocked(deviceLanguages).mockReturnValue(['es-AR'])
+      vi.mocked(deviceTimeZone).mockReturnValue('America/Argentina/Buenos_Aires')
+    }
+  })
+
+  test.each([
+    ['(a) a national form', NATIONAL],
+    ['(b) a "+" AR number without its mobile nine and no national form', withLocal('+541155550101', null)],
+    ['(c) an unlisted "+" number', withLocal('+4915112345678', null)],
+    ['a customer with no phone', withLocal(null, null)],
+  ])('%s: an untouched Save sends no phone and no country', async (_name, customer) => {
+    await openEdit(customer)
+
+    await clickSave()
+
+    await screen.findByText('la ficha')
+    const body = sentBody('PATCH')
+    expect(body).not.toHaveProperty('phone')
+    expect(body).not.toHaveProperty('phone_country')
+  })
+
+  test.each([
+    ['(a) a national form', NATIONAL],
+    ['(b) a "+" AR number without its mobile nine and no national form', withLocal('+541155550101', null)],
+    ['(c) an unlisted "+" number', withLocal('+4915112345678', null)],
+  ])('%s: back leaves with no discard confirmation', async (_name, customer) => {
+    stubViewport('phone')
+    const { router } = await openEdit(customer)
+
+    await act(() => router.navigate(-1))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(CARD7)
+  })
+
+  test('a "+" number without a national form shows the number and locks its country', async () => {
+    await openEdit(withLocal('+541155550101', null))
+
+    expect(screen.getByLabelText('Phone')).toHaveValue('+541155550101')
+    expect(await countryField()).toHaveTextContent('Argentina (+54)')
+    expect(await countryField()).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('editing a digit sends the new text with its country', async () => {
+    const { user } = await openEdit(NATIONAL)
+
+    await user.clear(screen.getByLabelText('Phone'))
+    await user.type(screen.getByLabelText('Phone'), '11 5555-0102')
+    await clickSave()
+
+    await screen.findByText('la ficha')
+    expect(sentBody('PATCH')).toMatchObject({ phone: '11 5555-0102', phone_country: 'AR' })
+  })
+
+  test('picking Uruguay alone sends the same text with UY, and is not discarded silently', async () => {
+    stubViewport('phone')
+    const { user, router } = await openEdit(NATIONAL)
+
+    await pickCountry(user, 'Uruguay')
+
+    expect(screen.getByLabelText('Phone')).toHaveValue('11 5555-0101')
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Discard the customer?')
+    await user.click(screen.getByRole('button', { name: 'No, keep entering' }))
+    await clickSave()
+    await screen.findByText('la ficha')
+    expect(sentBody('PATCH')).toMatchObject({ phone: '11 5555-0101', phone_country: 'UY' })
+  })
+
+  test('picking Uruguay then Argentina again is untouched: nothing is sent', async () => {
+    const { user } = await openEdit(NATIONAL)
+
+    await pickCountry(user, 'Uruguay')
+    await pickCountry(user, 'Argentina')
+    await clickSave()
+
+    await screen.findByText('la ficha')
+    expect(sentBody('PATCH')).not.toHaveProperty('phone')
+    expect(sentBody('PATCH')).not.toHaveProperty('phone_country')
+  })
+
+  test('a customer.phone_invalid answer shows on the Phone field after a country-only change', async () => {
+    const { user } = await openEdit(NATIONAL)
+    await pickCountry(user, 'Uruguay')
+    api.mockResolvedValue(jsonResponse(422, { detail: 'refused', code: 'customer.phone_invalid' }))
+
+    await clickSave()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Uruguayan')
+    expect(alert).not.toHaveTextContent('5555')
+    expect(screen.getByLabelText('Phone')).toHaveValue('11 5555-0101')
+  })
+
+  test('clearing the field sends a blank phone, with the seeded country still unlocked', async () => {
+    const { user } = await openEdit(NATIONAL)
+
+    await user.clear(screen.getByLabelText('Phone'))
+
+    expect(await countryField()).toHaveTextContent('Argentina (+54)')
+    expect(await countryField()).not.toHaveAttribute('aria-disabled')
+    await clickSave()
+    await screen.findByText('la ficha')
+    expect(sentBody('PATCH')).toMatchObject({ phone: '', phone_country: 'AR' })
+  })
+
+  test('restoring the text and the country makes the form clean again', async () => {
+    stubViewport('phone')
+    const { user, router } = await openEdit(NATIONAL)
+
+    await pickCountry(user, 'Chile')
+    await user.type(screen.getByLabelText('Phone'), '9')
+    await user.type(screen.getByLabelText('Phone'), '{Backspace}')
+    await pickCountry(user, 'Argentina')
+    await act(() => router.navigate(-1))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(CARD7)
+  })
+
+  test('a national country missing from the served list shows the Selector mark and does not crash', async () => {
+    await openEdit(withLocal('+5491155550101', { country: 'ZZ', text: '11 5555-0101' }))
+
+    expect(screen.getByLabelText('Phone')).toHaveValue('11 5555-0101')
+    expect(await countryField()).toHaveTextContent('no longer available')
+    await clickSave()
+    await screen.findByText('la ficha')
+    expect(sentBody('PATCH')).not.toHaveProperty('phone')
+  })
+})
