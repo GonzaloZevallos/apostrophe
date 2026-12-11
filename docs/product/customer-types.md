@@ -25,11 +25,18 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
 
 ### Aviso de falla
 
-- Toda forma `failed` de la Sheet de New sale (`NuevaVentaSheet.tsx`) dibuja un solo aviso justo debajo de la fila de Customer, arriba de la búsqueda y del filtro de categoría.
+- Toda forma `failed` de la Sheet de New sale (`NuevaVentaSheet.tsx`) dibuja un solo aviso justo debajo de la fila de Customer, arriba de la búsqueda y del filtro de categoría, siempre que la lectura de la lista de Products haya cargado (ver "Cuando también falla la lista").
 - Para la causa `'network'` es SinConexion (el Offline notice); para cualquier otra, ErrorGenerico. Los dos se usan tal como ya existen, con su Attention icon y su estilo, sin botón y sin texto nuevo.
 - SinConexion no va envuelto en `div.aviso-sin-conexion`, así que la pantalla sigue teniendo un solo banner global.
-- Nunca hay más de un aviso a la vez.
+- Nunca hay más de un aviso de falla a la vez en toda la Sheet de New sale.
 - Elegir un Customer sin tipo, o No customer, saca el aviso.
+
+### Cuando también falla la lista
+
+- Si la lectura de la lista de Products falló (o todavía no cargó) al mismo tiempo que la de Customer types, se muestra solo el aviso que la lista ya tiene, tal como está hoy, y el aviso de la fila de Customer no se dibuja. Sin Products no se puede cotizar ni agregar nada, así que arreglar la lista es lo primero, y una misma causa (por ejemplo, sin conexión) nunca se dice dos veces.
+- Lo decide un solo lugar puro en `web/src/sales/newSaleView.ts`, junto a `customerViewOf` y `saleBarState`, nunca una condición suelta en el componente.
+- Solo cambia dónde se dibuja el aviso: la forma sigue siendo `failed`, los precios muestran la marca, no hay total ni Collect, y `typesReadNeedsRetry` sigue rigiendo (volver a elegir el Customer reintenta aunque la lista esté fallida).
+- Cuando la lista se recupera (reconexión o vuelta del foco, como ya hace), si la lectura de Customer types sigue fallida aparece el aviso debajo de la fila de Customer.
 
 ### Tabla de resultados de Products de la computadora con el tipo desconocido
 
@@ -49,11 +56,12 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
 
 ## Diseño
 
-- La posición del aviso, la marca de carga en las celdas de precio y el Add atenuado no se compararon con ningún dibujo aprobado. Quedan sin verificar hasta el flip, y cualquier diferencia que la dueña leería o haría distinto en el teléfono la decide el dueño, nunca un rol.
+- La posición del aviso, la prioridad del aviso de la lista cuando fallan las dos lecturas, la marca de carga en las celdas de precio y el Add atenuado no se compararon con ningún dibujo aprobado. Quedan sin verificar hasta el flip, y cualquier diferencia que la dueña leería o haría distinto en el teléfono la decide el dueño, nunca un rol.
 
 ## Fuera de esta capacidad
 
 - Texto nuevo, un botón de reintento y cualquier aspecto nuevo para la celda de precio.
+- Cambiar el aviso de falla de la lista de Products.
 - Montar estas pantallas (el flip de GH-496).
 - Las filas de la vista del teléfono de New sale (#1402, parte 1 de GH-871).
 
@@ -66,8 +74,9 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
   - una lectura de Customer types fallida por red, y después por el servidor, muestra SinConexion o ErrorGenerico debajo de la fila de Customer, sin Collect;
   - una lectura fallida, después Change y el mismo Customer: sale un segundo pedido de Customer types y después aparecen el precio del tipo y Collect;
   - una respuesta asentada sin el tipo muestra el aviso; volver a elegir el mismo Customer manda un segundo pedido, y una respuesta con el tipo trae el precio del tipo y Collect;
-  - elegir un Customer con tipo mientras el primer pedido está en curso manda exactamente un pedido de Customer types.
+  - elegir un Customer con tipo mientras el primer pedido está en curso manda exactamente un pedido de Customer types;
+  - Products y Customer types fallando juntos sin conexión: exactamente un SinConexion, el de la lista; al recuperarse la lista, aparece el aviso debajo de la fila de Customer.
 - `offlineBannerSlot.test.tsx` sigue encontrando exactamente un `div.aviso-sin-conexion`.
-- Filas de la tabla de la computadora con una cifra o "No price" con el tipo desconocido: 0. Líneas agregadas desde la tabla con el tipo desconocido: 0. Avisos de falla fuera de la forma `failed`: 0. Avisos a la vez: como máximo 1. Botones de reintento: 0. Efectos atados al id que vuelven a pedir la lectura: 0. Pedidos extra de Customer types para un Customer cuya primera lectura está en curso: 0. Cambios en la Sale in progress por un reintento: 0. Claves del Copy module agregadas: 0. Cambios a `front-exclude.json`: 0.
+- Filas de la tabla de la computadora con una cifra o "No price" con el tipo desconocido: 0. Líneas agregadas desde la tabla con el tipo desconocido: 0. Avisos de falla fuera de la forma `failed`: 0. Avisos de falla a la vez en la Sheet de New sale: como máximo 1. Botones de reintento: 0. Efectos atados al id que vuelven a pedir la lectura: 0. Pedidos extra de Customer types para un Customer cuya primera lectura está en curso: 0. Cambios en la Sale in progress por un reintento: 0. Cambios al aviso de falla de la lista: 0. Claves del Copy module agregadas: 0. Cambios a `front-exclude.json`: 0.
 - Gate: tsc strict, oxlint y vitest pasan.
-- Vara, que se juzga cuando el flip la monte: ninguna venta de un Customer con tipo se registra a un precio que no es el de su tipo; una lectura fallida siempre se explica con un aviso y se recupera con un solo cambio de Customer, sin perder la Sale in progress; una venta normal no suma ningún toque ni ninguna lectura, y la venta entera sigue por debajo del minuto de sales.md, criterio 1. No hay medición de uso en la app hasta el flip de GH-496.
+- Vara, que se juzga cuando el flip la monte: ninguna venta de un Customer con tipo se registra a un precio que no es el de su tipo; una lectura fallida siempre se explica con un solo aviso y se recupera con un solo cambio de Customer, sin perder la Sale in progress; una venta normal no suma ningún toque ni ninguna lectura, y la venta entera sigue por debajo del minuto de sales.md, criterio 1. No hay medición de uso en la app hasta el flip de GH-496.
