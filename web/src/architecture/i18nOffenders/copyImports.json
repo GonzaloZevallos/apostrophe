@@ -117,6 +117,7 @@
   {"file":"src/screens/varieties/useRestore.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/ventas/CollectSheet.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/CustomerSearchSheet.tsx","imports":["sales.ts"],"issue":351},
+  {"file":"src/screens/ventas/CustomerTypeahead.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/DateShippingNoteRow.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/LineDetailSheet.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/NuevaVenta.tsx","imports":["sales.ts"],"issue":351},

@@ -123,6 +123,11 @@ const CUSTOMER_SEARCH_TEXT = {
   retry: 'Try again',
 }
 
+/** The computer register's own words (`CustomerTypeahead.tsx`); `customerLabel` is the visible label of its field. */
+const NEW_SALE_REGISTER_TEXT = {
+  customerLabel: 'Customer',
+}
+
 /** The computer register's Product results table (`ProductResultsTable.tsx`). The Add header
  * is visually hidden; the Add buttons and the Stock, failure and empty lines come with GH-1034. */
 export const SALE_PRODUCT_TABLE_TEXT = {
@@ -336,4 +341,5 @@ export const SALES_TEXT = {
   saving: 'Saving…',
   newSale: NEW_SALE_TEXT,
   customerSearch: CUSTOMER_SEARCH_TEXT,
+  newSaleRegister: NEW_SALE_REGISTER_TEXT,
 } as const
