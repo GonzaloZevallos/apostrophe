@@ -691,4 +691,19 @@ describe('the Customer type', () => {
     expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
     expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
   })
+
+  test('choosing No customer after a typed Customer clears the mark and offers Collect', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(collect()).toBeNull()
+    await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+    await m.user.click(await screen.findByRole('button', { name: 'No customer' }))
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
+  })
 })

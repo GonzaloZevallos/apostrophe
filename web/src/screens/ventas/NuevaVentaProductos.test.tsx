@@ -277,7 +277,11 @@ test('a pending Customer type shows no "No price", digit or symbol in the most s
   await waitFor(() => expect(screen.getByRole('heading', { name: /results/i })).toBeInTheDocument())
   const matches = screen.getByRole('region', { name: /results/i })
   expect(within(matches).getAllByRole('listitem').length).toBeGreaterThan(1)
-  expect(matches.textContent ?? '').not.toMatch(/\$|No price/)
+  for (const item of within(matches).getAllByRole('listitem')) {
+    // The stock text is the row's own figure; the price cell is everything else.
+    const priceText = (item.textContent ?? '').replace(/-?[\d.,]+ in stock/, '')
+    expect(priceText).not.toMatch(/\$|\d|No price/)
+  }
   expect(within(matches).queryByRole('button', { name: /^Add / })).toBeNull()
 })
 
