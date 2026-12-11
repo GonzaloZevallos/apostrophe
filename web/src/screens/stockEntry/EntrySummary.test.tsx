@@ -86,6 +86,16 @@ describe('an edit', () => {
     expect(input).toHaveValue('2026-11-03')
   })
 
+  test('the date input is described by the refusal while it shows, and by nothing after', () => {
+    const { input } = editing(vi.fn())
+    expect(input).not.toHaveAttribute('aria-describedby')
+    fireEvent.change(input, { target: { value: '2026-11-26' } })
+    expect(input).toHaveAccessibleDescription(FUTURE)
+    expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+    fireEvent.change(input, { target: { value: TODAY } })
+    expect(input).not.toHaveAttribute('aria-describedby')
+  })
+
   test('a valid pick clears the message and reports the day', () => {
     const onDate = vi.fn()
     const { input } = editing(onDate)

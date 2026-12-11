@@ -7,7 +7,7 @@
  * has no loading state: its caller passes no quantity while the stock or product read loads.
  */
 
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import DateRow from '../../components/DateRow'
 import FieldRefusal from '../../components/FieldRefusal'
 import { STOCK_TEXT } from '../../copy/stock'
@@ -40,8 +40,19 @@ function NewSummary({ quantity, cost }: { quantity: Hundredths | null; cost: Min
 
 function EditDate({ date, today, onDate }: { date: string; today: string; onDate: (pick: DatePick) => void }) {
   const [refusedFor, setRefusedFor] = useState<string | null>(null)
+  const refusalId = useId()
+  const row = useRef<HTMLDivElement>(null)
+  const refused = refusedFor === date
+  // `DateRow` takes no description prop (it gains only `onRefused`), so the row's own input is
+  // pointed at the refusal here, for as long as the refusal shows.
+  useEffect(() => {
+    const input = row.current?.querySelector('input')
+    if (!input) return
+    if (refused) input.setAttribute('aria-describedby', refusalId)
+    else input.removeAttribute('aria-describedby')
+  }, [refused, refusalId])
   return (
-    <div>
+    <div ref={row}>
       <DateRow
         value={date}
         today={today}
@@ -55,7 +66,7 @@ function EditDate({ date, today, onDate }: { date: string; today: string; onDate
           onDate({ kind: 'future' })
         }}
       />
-      {refusedFor === date ? <FieldRefusal id="stock-entry-date-refusal">{STOCK_TEXT.errorDateFuture}</FieldRefusal> : null}
+      {refused ? <FieldRefusal id={refusalId}>{STOCK_TEXT.errorDateFuture}</FieldRefusal> : null}
     </div>
   )
 }
