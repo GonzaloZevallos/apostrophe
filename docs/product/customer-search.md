@@ -2,9 +2,9 @@
 
 ## Jobs
 
-- When I am recording a sale for someone who just ordered, I want to pick them from the people I sold to most recently, or find them by typing a few letters of their name or phone, so the sale lands on the right person's account in a couple of taps and one person never becomes two customers.
-- When I open the customer search while recording a sale on my phone and the list isn't there yet, I want to see that it is still loading, or that it failed with a way to try again, so I can choose between waiting, retrying and recording the sale with no customer. I should never take a missing list to mean the customer I'm looking for doesn't exist.
-- When I hand over an order and record it at the computer, I want to find the Customer by typing part of their name or phone number, or pick one of the people I sold to most recently, without leaving the sale, so the sale goes to the right person and I still record it in under a minute.
+- **Cuando** registro una venta para alguien que acaba de hacer un pedido, **quiero** elegirlo entre las personas a las que les vendí más recientemente, o encontrarlo tipeando unas letras de su nombre o de su teléfono, **para** que la venta caiga en la cuenta correcta en un par de toques y una misma persona nunca pase a ser dos Customers.
+- **Cuando** abro la búsqueda de cliente mientras registro una venta en el teléfono y la lista todavía no está, **quiero** ver que sigue cargando, o que falló con una forma de reintentar, **para** elegir entre esperar, reintentar o registrar la venta sin cliente. Nunca debería tomar una lista que falta como si el cliente que busco no existiera.
+- **Cuando** entrego un pedido y lo registro en la computadora, **quiero** encontrar al Customer tipeando parte de su nombre o de su Phone number, o elegir a una de las personas a las que les vendí más recientemente, sin salir de la venta, **para** que la venta vaya a la persona correcta y la siga registrando en menos de un minuto.
 - **Cuando** registro una venta para alguien que todavía no es un Customer, **quiero** crearlo desde la búsqueda de cliente sin salir de la venta, **para** terminarla de una sola vez sin volver a cargarla. (GH-1352, parte 3 de GH-866: la sirve Create customer cableado en el Anfitrión de New sale, con una sola guarda de salida. Afina el primer trabajo de BRIEF, una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo.)
 
 ## Qué es
