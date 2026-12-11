@@ -8,6 +8,7 @@
 
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import type { TodayPriceRow } from './todayPriceRows'
 
 export default function TodayPricesCard({ rows }: { rows: TodayPriceRow[] | null }) {
@@ -19,7 +20,7 @@ export default function TodayPricesCard({ rows }: { rows: TodayPriceRow[] | null
         {t('products:todayPrices.title')}
       </h2>
       {rows === null ? (
-        <p className="seccion-variedad__valor">{t('emptyStates:todayPricesNone')}</p>
+        <p className="seccion-variedad__valor">{t(EMPTY_STATE_KEYS.todayPricesNone)}</p>
       ) : (
         <dl className="seccion-variedad__precios-hoy">
           {rows.map((row) => (
