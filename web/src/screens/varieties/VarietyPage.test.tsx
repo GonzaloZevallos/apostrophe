@@ -487,7 +487,7 @@ describe("an archived variety's summary line and its one action", () => {
       'GET /stock?archived=true': () => json(200, stockOf({ ...STOCK_ROW, quantity: -4, status: 'sold_out' })),
     })
 
-    await screen.findByText(/No price/)
+    await screen.findByText(/No price: cannot be sold/)
     const rows = await stateRows()
     expect(rows[0]).toHaveTextContent('-4 g')
     expect(rows[1]).toHaveTextContent('No price: cannot be sold')
