@@ -67,6 +67,7 @@
   "^src/domain/stepQuantity\\.ts$",
   "^src/domain/recentProducts\\.ts$",
   "^src/components/QuantityStepper\\.tsx$",
+  "^src/copy/readers/unitRefusal\\.ts$",
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$",
   "^src/screens/inicio/today/"

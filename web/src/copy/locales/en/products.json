@@ -28,12 +28,17 @@
     "nothingToOffer": "Add a product with a price and its stock"
   },
   "unit": {
-    "unit": { "name": "Unit", "plural": "units", "abbr": "u" },
-    "gram": { "name": "Gram", "plural": "grams", "abbr": "g" },
-    "kilogram": { "name": "Kilo", "plural": "kilos", "abbr": "kg" },
-    "liter": { "name": "Liter", "plural": "liters", "abbr": "l" },
-    "milliliter": { "name": "Milliliter", "plural": "milliliters", "abbr": "ml" },
-    "meter": { "name": "Meter", "plural": "meters", "abbr": "m" },
-    "centimeter": { "name": "Centimeter", "plural": "centimeters", "abbr": "cm" }
+    "unit": { "name": "Unit", "plural": "units", "pluralCapitalized": "Units", "abbr": "u" },
+    "gram": { "name": "Gram", "plural": "grams", "pluralCapitalized": "Grams", "abbr": "g" },
+    "kilogram": { "name": "Kilo", "plural": "kilos", "pluralCapitalized": "Kilos", "abbr": "kg" },
+    "liter": { "name": "Liter", "plural": "liters", "pluralCapitalized": "Liters", "abbr": "l" },
+    "milliliter": { "name": "Milliliter", "plural": "milliliters", "pluralCapitalized": "Milliliters", "abbr": "ml" },
+    "meter": { "name": "Meter", "plural": "meters", "pluralCapitalized": "Meters", "abbr": "m" },
+    "centimeter": { "name": "Centimeter", "plural": "centimeters", "pluralCapitalized": "Centimeters", "abbr": "cm" }
+  },
+  "unitRefusal": {
+    "wholeNumbers": "{{name}} take whole numbers only.",
+    "decimals_one": "{{name}} allow up to {{count}} decimal.",
+    "decimals_other": "{{name}} allow up to {{count}} decimals."
   }
 }
