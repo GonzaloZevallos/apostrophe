@@ -17,6 +17,7 @@ import { VARIETIES, VARIETY, pathTo } from '../../routes'
 import { renderWithViewport } from '../../test-viewport'
 import type { Variety } from '../Variedades'
 import { tapStock } from './renderVarieties'
+import { aProduct } from '../../test/products'
 
 const ME = {
   email: 'ana@x.com',
@@ -36,10 +37,10 @@ const PRICE = {
 }
 
 const PRODUCTS = [
-  { id: 4, name: 'Sir Jack', archived: false, current_price: PRICE },
-  { id: 2, name: 'Golden Cookies', archived: false, current_price: PRICE },
-  { id: 3, name: 'Mango Bomb', archived: false, current_price: null },
-  { id: 1, name: 'Café Gold', archived: false, current_price: PRICE },
+  aProduct({ id: 4, name: 'Sir Jack', archived: false, current_price: PRICE }),
+  aProduct({ id: 2, name: 'Golden Cookies', archived: false, current_price: PRICE }),
+  aProduct({ id: 3, name: 'Mango Bomb', archived: false, current_price: null }),
+  aProduct({ id: 1, name: 'Café Gold', archived: false, current_price: PRICE }),
 ] satisfies Variety[]
 
 const ARCHIVED = {
@@ -47,6 +48,7 @@ const ARCHIVED = {
   name: 'Zebra Haze',
   archived: true,
   current_price: null,
+  unit: 'gram',
 } satisfies Variety
 
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {

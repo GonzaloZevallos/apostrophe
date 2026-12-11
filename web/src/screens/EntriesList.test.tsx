@@ -30,6 +30,7 @@ import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import Shell from '../shell/Shell'
 import { baselineText } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import { aProduct } from '../test/products'
 
 const STOCK_EMPTY_TITLE = baselineText('stock.ts:EMPTY_STATE_TITLE')
 const STOCK_EMPTY_DETAIL = baselineText('stock.ts:EMPTY_STATE_DETAIL')
@@ -44,8 +45,8 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 const VARIETIES = [
-  { id: 3, name: '24K Gold', current_price: null },
-  { id: 4, name: 'Sir Jack', current_price: null },
+  aProduct({ id: 3, name: '24K Gold', current_price: null }),
+  aProduct({ id: 4, name: 'Sir Jack', current_price: null }),
 ]
 
 function entry(id: number, date: string, varietyId: number, grams: number, total: number | null) {

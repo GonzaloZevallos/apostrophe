@@ -37,6 +37,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { ProductsSearchProvider } from './productsSearch'
+import type { Variety } from '../Variedades'
 
 /**
  * `ui` under the Products search store, for a test router that renders a Products or Variedades
@@ -51,8 +52,10 @@ export const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '
 export const VARIETY_ROW = {
   id: 1,
   name: '24K Gold',
+  archived: false,
   current_price: { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 10, vip_price: 9000 },
-}
+  unit: 'gram',
+} satisfies Variety
 
 export const HISTORY = [
   { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 10, vip_price: 9000 },

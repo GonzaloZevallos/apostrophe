@@ -24,6 +24,7 @@ import type { Viewport } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { debtorsOf } from '../../test/debtors'
 import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
+import { aProduct } from '../../test/products'
 import type { Account } from '../../api/payments'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
@@ -63,7 +64,7 @@ const ANSWERS: Record<string, () => Response> = {
   'POST /customers/1/payments/preview': () => jsonResponse(200, RECORDED),
   'POST /customers/1/payments': () => jsonResponse(201, RECORDED),
   'GET /first-run': () => jsonResponse(200, { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false }),
-  'GET /varieties': () => jsonResponse(200, [{ current_price: { id: 1 } }]),
+  'GET /varieties': () => jsonResponse(200, [{ ...aProduct(), current_price: { id: 1 } }]),
   'GET /pinned-catalog/status': () => jsonResponse(200, { status: null }),
   'GET /onboarding-progress': () => jsonResponse(200, { offered: false }),
 }

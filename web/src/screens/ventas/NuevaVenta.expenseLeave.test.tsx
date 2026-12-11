@@ -17,9 +17,11 @@ import { SALES, SALE_NEW } from '../../routes'
 import { flipViewport, stubViewport } from '../../test-viewport'
 import { withPaymentMethods } from '../../test-payment-methods'
 import NuevaVenta from './NuevaVenta'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },

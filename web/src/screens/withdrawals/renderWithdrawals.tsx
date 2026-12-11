@@ -19,6 +19,7 @@ import Variedades from '../Variedades'
 import WithdrawalDetail from './WithdrawalDetail'
 import WithdrawalFormRoute from './WithdrawalFormRoute'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import type { Variety } from '../Variedades'
 
 export const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-06', shown_language: 'en' as ShownLanguage, money: { symbol: '$', decimals: 0 } }
 
@@ -32,9 +33,9 @@ export function jsonResponse(status: number, body: unknown): Response {
 export type FetchImpl = (url: string, init?: RequestInit) => Promise<Response>
 
 export const VARIETIES = [
-  { id: 1, name: 'Zkittlez', current_price: null },
-  { id: 2, name: 'Gelato', current_price: null },
-]
+  { id: 1, name: 'Zkittlez', archived: false, current_price: null, unit: 'gram' },
+  { id: 2, name: 'Gelato', archived: false, current_price: null, unit: 'gram' },
+] satisfies Variety[]
 
 /** The business's reasons as `GET /api/withdrawal-reasons` answers them, in its order. */
 export const REASONS = [

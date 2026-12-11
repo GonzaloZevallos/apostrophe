@@ -7,7 +7,7 @@ import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { SAMPLE_TYPED_CUSTOMER, SAMPLE_TYPES } from './statesRecords.ts'
+import { GRAM_UNIT, SAMPLE_TYPED_CUSTOMER, SAMPLE_TYPES } from './statesRecords.ts'
 import type { Expense } from '../api/expenses.ts'
 import type { WalkState } from './states.ts'
 import type { Account } from '../api/payments.ts'
@@ -36,12 +36,16 @@ const TO_THE_STRIP = [
   { click: SALES_TEXT.expense },
 ] as const
 
-/** Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only. */
-const TWELVE_PRODUCTS = Array.from({ length: 12 }, (_unused, index) => ({
+/**
+ * Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only.
+ * Not declared `satisfies Variety` here for the reason `GRAM_UNIT` gives (`statesRecords.ts`): `states.test.ts` pins it.
+ */
+export const TWELVE_PRODUCTS = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: `Variedad ${index + 1}`,
   archived: false,
   current_price: null,
+  unit: GRAM_UNIT,
 }))
 
 /**
