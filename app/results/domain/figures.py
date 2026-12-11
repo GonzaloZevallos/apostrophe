@@ -191,7 +191,7 @@ class PeriodTotals:
     sales: int
     sales_count: int
     quantity_sold: Quantity
-    quantity_gifted: Quantity
+    quantity_gifted_all_units: Quantity
     cost_of_goods: CostFigure
     cost_of_goods_row: RowCost
     shortfall: RowCost | None

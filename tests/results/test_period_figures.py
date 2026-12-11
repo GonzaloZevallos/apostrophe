@@ -518,7 +518,7 @@ def test_totals_between_splits_sold_and_gifted_grams_and_counts_sales() -> None:
     assert totals.sales == 10_000
     assert totals.sales_count == 2
     assert totals.quantity_sold == Quantity.of("10")
-    assert totals.quantity_gifted == Quantity.of("2")
+    assert totals.quantity_gifted_all_units == Quantity.of("2")
     assert totals.cost_of_goods.costed == 3_600
     assert totals.shortfall is None
     assert totals.profit.amount == 10_000 - 3_600
@@ -705,7 +705,7 @@ def test_a_withdrawal_leaves_cost_of_goods_shortfall_sales_and_grams_sold_untouc
     assert after.sales == before.sales
     assert after.sales_count == before.sales_count
     assert after.quantity_sold == before.quantity_sold
-    assert after.quantity_gifted == before.quantity_gifted
+    assert after.quantity_gifted_all_units == before.quantity_gifted_all_units
     assert with_them.variety_day_totals == without.variety_day_totals
     assert with_them.day_totals == without.day_totals
     assert with_them.sales_by_day == without.sales_by_day
@@ -1044,7 +1044,7 @@ def test_average_sale_of_a_past_week_is_that_week_s_own() -> None:
         assert week.average_sale == average_sale(totals.sales, totals.sales_count)
         assert week.purchases == totals.purchases
         assert week.quantity_sold == totals.quantity_sold
-        assert week.quantity_gifted == totals.quantity_gifted
+        assert week.quantity_gifted == totals.quantity_gifted_all_units
     past = [w for w in figures.weeks if w.first_day <= last_week <= w.last_day][0]
     assert past.average_sale == 900
     assert figures.weeks[-1].average_sale == 300

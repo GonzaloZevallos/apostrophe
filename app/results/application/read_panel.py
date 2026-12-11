@@ -166,7 +166,7 @@ def read_panel(
             sales_count=totals.sales_count,
             average_sale=average_sale(totals.sales, totals.sales_count),
             quantity_sold=totals.quantity_sold,
-            quantity_gifted=totals.quantity_gifted,
+            quantity_gifted=totals.quantity_gifted_all_units,
             cost_of_goods=totals.cost_of_goods.costed,
             pending_cost=totals.cost_of_goods.pending_quantity.hundredths > 0,
             shortfall=_cost_line(totals.shortfall),

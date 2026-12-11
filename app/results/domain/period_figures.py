@@ -11,7 +11,7 @@ or `Decimal.quantize` anywhere here.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal, assert_never
@@ -55,6 +55,7 @@ from app.shared.average import average_sale
 from app.shared.calendar import Month, Week
 from app.shared.quantity import Quantity
 from app.shared.rounding import percent
+from app.shared.unit import QuantityByUnit, Unit
 
 
 @dataclass
@@ -84,6 +85,9 @@ class Buckets:
         default_factory=dict
     )
     purchases_by_day: dict[date, int] = field(default_factory=dict)
+    # Gifted quantity per day, per Product: the only place a gift is accumulated across
+    # Products. Every cross-Product gifted figure is derived from it at read time.
+    gifted_by_day: dict[date, dict[int, Quantity]] = field(default_factory=dict)
 
     def sales(self, start: date, end: date) -> int:
         return sum(self.sales_by_day.get(d, 0) for d in _days(start, end))
@@ -124,13 +128,11 @@ class Buckets:
                 total = total + totals.quantity_sold
         return total
 
-    def quantity_gifted(self, start: date, end: date) -> Quantity:
-        total = ZERO
-        for d in _days(start, end):
-            totals = self.day_totals.get(d)
-            if totals is not None:
-                total = total + totals.quantity_gifted
-        return total
+    def gifted_product_ids(self) -> frozenset[int]:
+        """Every Product with a Gift in any day, archived ones included."""
+        return frozenset(
+            product_id for gifted in self.gifted_by_day.values() for product_id in gifted
+        )
 
     def costed_cost(self, start: date, end: date) -> int:
         total = 0
@@ -253,7 +255,8 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
         case "sold":
             day.quantity_sold = day.quantity_sold + row.quantity
         case "gifted":
-            day.quantity_gifted = day.quantity_gifted + row.quantity
+            gifted_today = buckets.gifted_by_day.setdefault(row.day, {})
+            gifted_today[row.variety_id] = gifted_today.get(row.variety_id, ZERO) + row.quantity
         case _:
             assert_never(kind)
     day.costed_cost += row.costed or 0
@@ -358,6 +361,29 @@ def scan(
     return buckets, first_record
 
 
+def gifted_by_unit(
+    buckets: Buckets, start: date, end: date, units: Mapping[int, Unit]
+) -> QuantityByUnit:
+    """The Gifts in `[start, end]` grouped by the Unit of their Product, never adding two
+    Units, zeros dropped, in enum order. `units` is indexed strictly: a gifted Product
+    with no Unit is a broken read and raises, never a default Unit."""
+    return QuantityByUnit(
+        (units[product_id], quantity)
+        for day in _days(start, end)
+        for product_id, quantity in buckets.gifted_by_day.get(day, {}).items()
+    )
+
+
+def gifted_all_units(buckets: Buckets, start: date, end: date) -> Quantity:
+    """The Gifts in `[start, end]` summed across Products whatever their Unit: the scalar
+    the wire still carries, derived from `gifted_by_day`."""
+    total = ZERO
+    for day in _days(start, end):
+        for quantity in buckets.gifted_by_day.get(day, {}).values():
+            total = total + quantity
+    return total
+
+
 def totals_between(buckets: Buckets, start: date, end: date) -> PeriodTotals:
     """One `[start, end]` window's figures, read off an already-`scan`ned `Buckets`
     (ADR-0013 amendment GH-70): sales, sales count, grams sold and gifted, cost of
@@ -369,7 +395,7 @@ def totals_between(buckets: Buckets, start: date, end: date) -> PeriodTotals:
         sales=buckets.sales(start, end),
         sales_count=buckets.sales_count(start, end),
         quantity_sold=buckets.quantity_sold(start, end),
-        quantity_gifted=buckets.quantity_gifted(start, end),
+        quantity_gifted_all_units=gifted_all_units(buckets, start, end),
         cost_of_goods=CostFigure(
             costed=buckets.costed_cost(start, end),
             pending_quantity=buckets.pending_quantity(start, end),
@@ -448,7 +474,7 @@ def _month_figures(
         sales=buckets.sales(month.first_day, month.last_day),
         sales_without_shipping=sum(v.sales_without_shipping for v in varieties),
         quantity_sold=sum((v.quantity_sold for v in varieties), ZERO),
-        quantity_gifted=sum((v.quantity_gifted for v in varieties), ZERO),
+        quantity_gifted=totals.quantity_gifted_all_units,
         average_sale=average_sale(totals.sales, totals.sales_count),
         purchases=totals.purchases,
         cash=totals.cash,
@@ -484,10 +510,10 @@ def _weeks(buckets: Buckets, today: date, first_record: date | None) -> tuple[We
                 first_day=w.first_day,
                 last_day=w.last_day,
                 sales=totals.sales,
-                quantity=totals.quantity_sold + totals.quantity_gifted,
+                quantity=totals.quantity_sold + totals.quantity_gifted_all_units,
                 average_sale=average_sale(totals.sales, totals.sales_count),
                 quantity_sold=totals.quantity_sold,
-                quantity_gifted=totals.quantity_gifted,
+                quantity_gifted=totals.quantity_gifted_all_units,
                 purchases=totals.purchases,
                 expenses=totals.expenses,
                 cost_of_goods=totals.cost_of_goods_row,
@@ -540,10 +566,10 @@ def _months(
                 first_day=m.first_day,
                 last_day=m.last_day,
                 sales=totals.sales,
-                quantity=totals.quantity_sold + totals.quantity_gifted,
+                quantity=totals.quantity_sold + totals.quantity_gifted_all_units,
                 average_sale=average_sale(totals.sales, totals.sales_count),
                 quantity_sold=totals.quantity_sold,
-                quantity_gifted=totals.quantity_gifted,
+                quantity_gifted=totals.quantity_gifted_all_units,
                 purchases=totals.purchases,
                 expenses=totals.expenses,
                 cost_of_goods=totals.cost_of_goods_row,
