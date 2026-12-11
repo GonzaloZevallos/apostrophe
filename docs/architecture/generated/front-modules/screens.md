@@ -186,6 +186,8 @@ subgraph src["src"]
       src_screens_ventas_NuevaVenta_tsx["NuevaVenta.tsx"]
       src_screens_ventas_SaleBillButton_tsx["SaleBillButton.tsx"]
       src_screens_ventas_SaleCard_tsx["SaleCard.tsx"]
+      src_screens_ventas_SaleCustomerCard_css["SaleCustomerCard.css"]
+      src_screens_ventas_SaleCustomerCard_tsx["SaleCustomerCard.tsx"]
       src_screens_ventas_SaleExpenseSheet_tsx["SaleExpenseSheet.tsx"]
       src_screens_ventas_SaleInProgressStrip_tsx["SaleInProgressStrip.tsx"]
       src_screens_ventas_SalePaymentChip_tsx["SalePaymentChip.tsx"]
@@ -551,6 +553,9 @@ src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_leaveQuestion_ts
 src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_saleLineCount_ts
 src_screens_ventas_SaleCard_tsx-->src_screens_ventas_SalePaymentChip_tsx
 src_screens_ventas_SaleCard_tsx-->src_screens_ventas_salePayment_ts
+src_screens_ventas_SaleCustomerCard_tsx-->src_screens_clientes_figureCh_ts
+src_screens_ventas_SaleCustomerCard_tsx-->src_screens_ventas_SaleCustomerCard_css
+src_screens_ventas_SaleCustomerCard_tsx-->src_screens_ventas_salePayment_ts
 src_screens_ventas_SaleExpenseSheet_tsx-->src_screens_expenses_ExpenseNewSheet_tsx
 src_screens_ventas_SaleExpenseSheet_tsx-->src_screens_ventas_SaleInProgressStrip_tsx
 src_screens_ventas_SalePaymentChip_tsx-->src_screens_ventas_salePayment_ts
@@ -558,6 +563,7 @@ src_screens_ventas_SalesSectionHeader_tsx-->src_screens_ventas_salesSums_ts
 src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_NuevaVentaCliente_tsx
 src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_NuevaVenta_tsx
 src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_SaleBillButton_tsx
+src_screens_ventas_VentaDetalle_tsx-->src_screens_ventas_SaleCustomerCard_tsx
 src_screens_ventas_Ventas_tsx-->src_screens_ventas_SaleCard_tsx
 src_screens_ventas_Ventas_tsx-->src_screens_ventas_SalesSectionHeader_tsx
 src_screens_ventas_Ventas_tsx-->src_screens_ventas_salesSums_ts
