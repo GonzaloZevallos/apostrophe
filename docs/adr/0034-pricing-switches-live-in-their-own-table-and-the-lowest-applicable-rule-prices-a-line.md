@@ -91,3 +91,12 @@ customer type VIP and copies its VIP marks and prices into rows. `pricing_settin
 switches stay as they are, and `is_vip_customers` is the switch for customer-type prices.
 
 2026-11: the stored names became `catalog_attribute`/`is_shown` and `customer.is_vip` in migration 0027 (GH-75 part 3, CODING_STANDARDS §11); the decision is unchanged.
+
+## Amendment (GH-1327)
+
+The clause "the line reaches the bulk minimum" is replaced: the bulk minimum is reached by the whole Sale's bulk
+basis, not by each line, by the owner's decision of 2026-12-08 (GH-1329). Each line still takes its own product's
+bulk price when the basis reaches its own product's bulk minimum; the precedence (gift, special price, then the
+lowest of type, bulk and list) and the two switches are unchanged. Recorded sales are never re-quoted and there is
+no migration. This ADR is amended, not superseded; the rule is in
+docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md.

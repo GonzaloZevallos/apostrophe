@@ -58,6 +58,7 @@
   "^src/screens/ventas/salesViews\\.ts$",
   "^src/screens/ventas/SalesViewSelector\\.tsx$",
   "^src/screens/ventas/SalesDatesFields\\.tsx$",
+  "^src/reminder/reminderAction\\.ts$",
   "^src/reminder/renderReminder\\.ts$",
   "^src/reminder/whatsappLink\\.ts$",
   "^src/screens/clientes/DebtorRow\\.tsx$",
