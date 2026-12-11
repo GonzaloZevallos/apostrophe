@@ -18,6 +18,7 @@ import { SALE_NEW, SALES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import NewSaleSheetHost, { type NewSaleSheetHostProps } from './NewSaleSheetHost'
+import { lineEditOf } from '../../sales/saleDraft'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import { FORMAT, OTHER_DAY, PRODUCTS, TODAY } from './renderNuevaVentaSheet'
 
@@ -54,12 +55,18 @@ const ANA = {
   standing: 'ok',
 }
 
+const BETO = { ...ANA, id: 6, name: 'Beto', customer_type_id: 3 }
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
 /** What `GET /api/products?on=` answers for a date; every date answers `PRODUCTS` unless a test replaces this. */
 let productsOn: (date: string) => typeof PRODUCTS = () => PRODUCTS
+/** The Customer types switch, how the types read answers, and whether Beto (a Customer with a type) is listed. */
+let typesSwitch = false
+let typesRead: 'ok' | 'held' | 'failed' = 'ok'
+let withBeto = false
 let posts: unknown[]
 let answerSave: ((response: Response) => void) | null
 
@@ -78,7 +85,7 @@ function stubFetch(holdSave: boolean): void {
         }
         return Promise.resolve(json(201, { id: 55 }))
       }
-      if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
+      if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: typesSwitch }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
       if (url.startsWith('/api/sales/suggestions')) {
         return Promise.resolve(json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
@@ -87,8 +94,12 @@ function stubFetch(holdSave: boolean): void {
         return Promise.resolve(json(200, productsOn(decodeURIComponent(url.slice(url.indexOf('=') + 1)))))
       }
       if (url === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
-      if (url === '/api/customer-types') return Promise.resolve(json(200, []))
-      if (url.startsWith('/customers')) return Promise.resolve(json(200, [ANA]))
+      if (url === '/api/customer-types') {
+        if (typesRead === 'held') return new Promise<Response>(() => undefined)
+        if (typesRead === 'failed') return Promise.resolve(json(500, {}))
+        return Promise.resolve(json(200, [{ id: 3, name: 'Mayorista', icon: 'tag', is_vip: false }]))
+      }
+      if (url.startsWith('/customers')) return Promise.resolve(json(200, withBeto ? [ANA, BETO] : [ANA]))
       return Promise.resolve(json(404, {}))
     }),
   )
@@ -145,6 +156,9 @@ function mount({
 }
 
 afterEach(() => {
+  typesSwitch = false
+  typesRead = 'ok'
+  withBeto = false
   productsOn = () => PRODUCTS
   cleanup()
   vi.unstubAllGlobals()
@@ -582,5 +596,114 @@ describe('a date change in Collect', () => {
     await openCollect(m)
     await m.user.click(within(dialog()).getByRole('button', { name: /^Date, shipping and note/ }))
     expect(within(dialog()).getByLabelText('Date')).toHaveValue(OTHER_DAY)
+  })
+})
+
+describe('the Customer type', () => {
+  const collect = () => screen.queryByRole('button', { name: 'Collect' })
+  const rowOf = (name: string): HTMLElement => {
+    const found = screen.getAllByRole('listitem').find((item) => (item.textContent ?? '').startsWith(name))
+    if (found === undefined) throw new Error(`no row for ${name}`)
+    return found
+  }
+  async function pick(m: Mounted, name: string): Promise<void> {
+    await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+    await m.user.click(await screen.findByRole('button', { name: new RegExp(name) }))
+    await waitFor(() => expect(within(sheet()).getByText(name)).toBeInTheDocument())
+  }
+  async function addLines(m: Mounted, ids: number[]): Promise<void> {
+    await screen.findByRole('heading', { name: 'Most sold' })
+    act(() => ids.forEach((id) => currentDraft().addProduct(id)))
+    await waitFor(() => expect(currentDraft().state.lines).toHaveLength(ids.length))
+    void m
+  }
+
+  test('with the types read held there is no Collect and the lines show the mark, not a price', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1, 2])
+    await pick(m, 'Beto')
+    await waitFor(() => expect(within(rowOf('Rosa')).queryByText(/\$/)).toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rowOf('Rosa').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(rowOf('Árbol').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(collect()).toBeNull()
+  })
+
+  test('a failed types read keeps the marks and offers no Collect', async () => {
+    typesSwitch = true
+    typesRead = 'failed'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/customer-types')).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rowOf('Rosa').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(collect()).toBeNull()
+  })
+
+  test('a Gift line and a Special price line keep their price while the others show the mark', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1, 2, 3])
+    const gift = lineEditOf({ quantityText: '1', gift: true, specialText: '' }, FORMAT)
+    const special = lineEditOf({ quantityText: '1', gift: false, specialText: '700' }, FORMAT)
+    if (!gift.ok || !special.ok) throw new Error('the edits are valid')
+    act(() => {
+      currentDraft().editLine(1, gift.edit)
+      currentDraft().editLine(2, special.edit)
+    })
+    await pick(m, 'Beto')
+    await waitFor(() => expect(within(rowOf('Rosa')).getByText(/\$/)).toBeInTheDocument())
+    expect(within(rowOf('Árbol')).getByText(/700/)).toBeInTheDocument()
+    expect(rowOf('Sin precio').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(collect()).toBeNull()
+  })
+
+  test.each<['held' | 'failed']>([['held'], ['failed']])(
+    'with Customer types switched off a typed Customer gets list prices and Collect, the read %s',
+    async (read) => {
+      typesRead = read
+      withBeto = true
+      const m = mount()
+      await addLines(m, [1])
+      await pick(m, 'Beto')
+      await waitFor(() => expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument())
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    },
+  )
+
+  test('choosing a Customer with no type clears the mark and offers Collect', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(collect()).toBeNull()
+    await pick(m, 'Ana')
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
+  })
+
+  test('choosing No customer after a typed Customer clears the mark and offers Collect', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(collect()).toBeNull()
+    await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+    await m.user.click(await screen.findByRole('button', { name: 'No customer' }))
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
   })
 })
