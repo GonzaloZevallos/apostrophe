@@ -11,14 +11,13 @@ from app.results.domain.period_figures import (
     Buckets,
     gifted_all_units,
     gifted_by_unit,
-    period_figures,
     scan,
     totals_between,
 )
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
 from app.shared.unit import QuantityByUnit, Unit
-from tests.results.factories import sale_record
+from tests.results.factories import period_figures, sale_record
 
 TODAY = date(2026, 10, 4)
 YESTERDAY = TODAY - timedelta(days=1)
@@ -197,6 +196,6 @@ def test_the_month_header_reads_the_months_totals_not_the_rows() -> None:
 
     assert (
         figures.month.quantity_gifted
-        == totals_between(buckets, month.first_day, month.last_day).quantity_gifted_all_units
+        == totals_between(buckets, month.first_day, month.last_day, UNITS).quantity_gifted_all_units
         == Quantity.of("3")
     )

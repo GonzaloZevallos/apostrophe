@@ -10,6 +10,7 @@ from datetime import date
 
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,7 @@ class MonthFigures:
     sales_without_shipping: int
     quantity_sold: Quantity
     quantity_gifted: Quantity
+    quantity_gifted_by_unit: QuantityByUnit
     average_sale: int | None
     purchases: int
     cash: int
@@ -119,6 +121,7 @@ class WeekFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
+    quantity_gifted_by_unit: QuantityByUnit
     purchases: int
     expenses: int
     cost_of_goods: RowCost
@@ -139,6 +142,7 @@ class MonthRowFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
+    quantity_gifted_by_unit: QuantityByUnit
     purchases: int
     expenses: int
     cost_of_goods: RowCost
@@ -191,6 +195,7 @@ class PeriodTotals:
     sales: int
     sales_count: int
     quantity_sold: Quantity
+    quantity_gifted_by_unit: QuantityByUnit
     quantity_gifted_all_units: Quantity
     cost_of_goods: CostFigure
     cost_of_goods_row: RowCost

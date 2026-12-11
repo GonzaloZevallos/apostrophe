@@ -12,12 +12,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
+from app.results.application.gifted_units import gifted_units
 from app.results.application.ports import (
     DebtorRow,
     DebtSummary,
     ExpensesLedger,
     PaymentMethods,
     PaymentsLedger,
+    ProductUnits,
     Purchases,
     SalesLedger,
     StockFigures,
@@ -49,6 +51,7 @@ from app.results.domain.today_series import (
 from app.shared.average import average_sale
 from app.shared.calendar import local_day
 from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,7 @@ class PeriodFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
+    quantity_gifted_by_unit: QuantityByUnit
     cost_of_goods: int
     pending_cost: bool
     shortfall: CostLineFigures | None
@@ -140,6 +144,7 @@ def read_panel(
     debts: DebtSummary,
     reasons: WithdrawalReasons,
     methods: PaymentMethods,
+    product_units: ProductUnits,
 ) -> Panel:
     now_local = now.astimezone(tz)
     today = local_day(now, tz)
@@ -158,6 +163,7 @@ def read_panel(
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
     )
+    units = gifted_units(buckets, product_units)
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
         return PeriodFigures(
@@ -167,6 +173,7 @@ def read_panel(
             average_sale=average_sale(totals.sales, totals.sales_count),
             quantity_sold=totals.quantity_sold,
             quantity_gifted=totals.quantity_gifted_all_units,
+            quantity_gifted_by_unit=totals.quantity_gifted_by_unit,
             cost_of_goods=totals.cost_of_goods.costed,
             pending_cost=totals.cost_of_goods.pending_quantity.hundredths > 0,
             shortfall=_cost_line(totals.shortfall),
@@ -179,7 +186,7 @@ def read_panel(
         )
 
     def figures_for(period: Period) -> PeriodFigures:
-        return figures_of(period, totals_between(buckets, period.start, period.end))
+        return figures_of(period, totals_between(buckets, period.start, period.end, units))
 
     debts_answer = debts.read(today)
     debts_summary = DebtsSummary(
@@ -191,7 +198,7 @@ def read_panel(
 
     today_figures = figures_for(the_periods.today)
     # One `totals_between` for the month: its Profit and the Month figures are one result.
-    month_totals = totals_between(buckets, the_periods.month.start, the_periods.month.end)
+    month_totals = totals_between(buckets, the_periods.month.start, the_periods.month.end, units)
     compared = [sale for sale in all_sales if sale.day in (today, last_week_day)]
     today_so_far = so_far(compared, today, cut, tz)
     last_week_so_far = so_far(compared, last_week_day, cut, tz)

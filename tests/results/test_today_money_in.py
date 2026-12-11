@@ -109,7 +109,7 @@ def test_money_in_total_is_the_cash_payments_received_for_today() -> None:
 
     received = buckets.payments(TODAY, TODAY)
     assert money_in(buckets, METHODS, TODAY).total == received == 401
-    assert totals_between(buckets, TODAY, TODAY).cash == received
+    assert totals_between(buckets, TODAY, TODAY, {}).cash == received
 
 
 def test_money_in_raises_a_named_error_for_an_unknown_method_without_leaking_data() -> None:
@@ -174,5 +174,5 @@ def test_each_day_of_last_7_days_is_the_total_between_reads_for_that_day() -> No
     assert result is not None
     assert len(result) == 7
     for item in result:
-        assert item.sales == totals_between(buckets, item.day, item.day).sales
+        assert item.sales == totals_between(buckets, item.day, item.day, {}).sales
     assert [item.sales for item in result] == [250, 0, 0, 0, 700, 500, 1_000]
