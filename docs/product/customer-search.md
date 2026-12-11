@@ -122,6 +122,7 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 ### Reglas de construcción
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
 - La coincidencia, la resolución de recientes, la lista de filas (`customerRows`), los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
+- `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead que vendrá: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
 - Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`, y `SALES_TEXT.newSaleRegister.customerLabel` para la etiqueta del typeahead), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
 - Solo tokens: ningún texto literal ni valor hex en el componente.
 - Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.

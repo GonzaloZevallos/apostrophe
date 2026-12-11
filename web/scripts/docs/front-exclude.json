@@ -33,6 +33,7 @@
   "^src/sales/productRows\\.ts$",
   "^src/sales/productList\\.ts$",
   "^src/sales/customerSearch\\.ts$",
+  "^src/sales/customerTypeahead\\.ts$",
   "^src/api/saleSuggestions\\.ts$",
   "^src/api/search\\.ts$",
   "^src/sales/useNewSaleReads\\.ts$",
