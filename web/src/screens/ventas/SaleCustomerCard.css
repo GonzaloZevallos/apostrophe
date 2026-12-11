@@ -1,14 +1,29 @@
-/* The Sale detail's customer card: avatar, name and date, the payment chip and Assign. Tokens only. */
+/* The Sale detail's customer card: the payment block, the avatar row (name and date) and Assign, one under the other. The block's own rules live in app.css. Tokens only. */
 
 .sale-customer-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: var(--espacio-md);
   padding: var(--espacio-lg);
   border: 1px solid var(--linea);
   border-radius: var(--radio-campo);
   background: var(--superficie);
+}
+
+.sale-customer-card__who {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+}
+
+.sale-customer-card > .sale-payment-block,
+.sale-customer-card > .sale-payment-bar {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.sale-customer-card > .boton {
+  align-self: flex-start;
 }
 
 .sale-customer-card__text {
@@ -25,4 +40,9 @@
 
 .sale-customer-card__date {
   color: var(--tinta2);
+}
+
+/* No tap delay on Assign customer. Scoped to the card, not on `.boton`, so no other screen's listed touch-action offender changes. */
+.sale-customer-card > .boton {
+  touch-action: manipulation;
 }

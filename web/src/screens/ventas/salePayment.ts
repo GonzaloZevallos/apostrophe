@@ -95,7 +95,6 @@ export interface PaymentBlockView {
 export const BLOCK_KEYS = {
   unpaid: 'sales:detail.payment.unpaid',
   partPaid: 'sales:detail.payment.partPaid',
-  partPaidMethod: 'sales:detail.payment.partPaidMethod',
   paidMethod: 'sales:detail.payment.paidMethod',
   paid: 'sales:detail.payment.paid',
   unknown: 'sales:detail.payment.unknown',
@@ -136,15 +135,14 @@ export function paymentBlockView(payment: BlockPayment, money: MoneyFormatter): 
 }
 
 /** The block's sentence for a view. It holds no owed figure (the large figure is drawn apart); the
- * method is read only for `paid` and `part_paid`, and only when there is one. */
+ * method is read only for `paid`, and only when there is one: a part-paid sentence never names it,
+ * because `paid` is what the Settlement covered, which may not have come through that method. */
 export function paymentBlockText(t: TFunction, view: PaymentBlockView): string {
   switch (view.variant) {
     case 'paid':
       return view.method === null ? t(BLOCK_KEYS.paid) : t(BLOCK_KEYS.paidMethod, { method: view.method })
     case 'part_paid':
-      return view.method === null
-        ? t(BLOCK_KEYS.partPaid, { paid: view.covered })
-        : t(BLOCK_KEYS.partPaidMethod, { paid: view.covered, method: view.method })
+      return t(BLOCK_KEYS.partPaid, { paid: view.covered })
     case 'unpaid':
       return t(BLOCK_KEYS.unpaid)
     case 'unknown':
