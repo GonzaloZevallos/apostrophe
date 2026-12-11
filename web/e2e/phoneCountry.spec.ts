@@ -101,7 +101,7 @@ test('a Uruguayan device saves a local Uruguayan number, an Argentine one by pic
   await save(page)
   await expect(page.getByText(`+${chile.callingCode}`)).toBeVisible()
 
-  // Each edit opens on its own number's country, locked.
+  // Each edit opens on its own number's country, unlocked, with the number in its national form (D-69509906: no lock, no raw '+').
   for (const [name, country] of [
     ['Noe Montevideo', uruguay.label],
     ['Carla Buenos Aires', argentina.label],
@@ -112,8 +112,10 @@ test('a Uruguayan device saves a local Uruguayan number, an Argentine one by pic
     await page.getByRole('link', { name: new RegExp(name) }).first().click()
     await page.getByRole('link', { name: 'Edit' }).click()
     await expect(countryField(page)).toContainText(country)
-    await expect(countryField(page)).toHaveAttribute('aria-disabled', 'true')
-    await expect(page.getByText(LOCKED_REASON)).toBeVisible()
+    await expect(countryField(page)).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByText(LOCKED_REASON)).toHaveCount(0)
+    await expect(phoneField(page)).not.toHaveValue(/^\+/)
+    await expect(phoneField(page)).not.toHaveValue('')
   }
 
   // The Business group of Settings no longer holds a Phone country.
