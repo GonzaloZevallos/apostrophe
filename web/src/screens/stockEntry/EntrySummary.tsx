@@ -1,7 +1,7 @@
 /**
  * The summary line of the stock entry form, not wired into a screen yet. A new entry reads
  * "That is {amount} each · date: today" when the quantity is valid and the cost is above 0, and
- * "date: today" alone otherwise; before a valid quantity it draws nothing. The amount comes only
+ * "Date: today" alone otherwise; before a valid quantity it draws nothing. The amount comes only
  * from `unitCost` and is written by the Business's Money format. An edit shows the compact date
  * row with the entry's own date, and a day after `today` is refused under the row. The component
  * has no loading state: its caller passes no quantity while the stock or product read loads.

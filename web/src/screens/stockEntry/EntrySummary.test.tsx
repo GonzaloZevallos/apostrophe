@@ -40,7 +40,7 @@ describe('a new entry', () => {
 
   test('shows no amount and no error when the unit cost rounds to nothing', () => {
     newEntry(0, 10_000_000, 1)
-    expect(screen.getByText('date: today')).toBeInTheDocument()
+    expect(screen.getByText('Date: today')).toBeInTheDocument()
     expect(screen.queryByText(/That is/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -48,15 +48,15 @@ describe('a new entry', () => {
   test.each([
     ['no cost', null],
     ['a cost of 0', 0],
-  ])('shows "date: today" alone with %s', (_name, cost) => {
+  ])('shows "Date: today" alone with %s', (_name, cost) => {
     newEntry(0, 2, cost)
-    expect(screen.getByText('date: today')).toBeInTheDocument()
+    expect(screen.getByText('Date: today')).toBeInTheDocument()
     expect(screen.queryByText(/That is/)).not.toBeInTheDocument()
   })
 
   test('shows nothing before the quantity is valid', () => {
     newEntry(0, null, 500)
-    expect(screen.queryByText(/date: today/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/date: today/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/That is/)).not.toBeInTheDocument()
   })
 })

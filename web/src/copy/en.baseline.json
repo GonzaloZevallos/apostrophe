@@ -908,7 +908,7 @@
   {"source":"stock.ts:STOCK_TEXT.recordButton","args":["2,50","Rosa"],"text":"Record · 2,50 Rosa in"},
   {"source":"stock.ts:STOCK_TEXT.recordEntry","args":null,"text":"Record entry"},
   {"source":"stock.ts:STOCK_TEXT.saveChanges","args":null,"text":"Save changes"},
-  {"source":"stock.ts:STOCK_TEXT.summaryDateToday","args":null,"text":"date: today"},
+  {"source":"stock.ts:STOCK_TEXT.summaryDateToday","args":null,"text":"Date: today"},
   {"source":"stock.ts:STOCK_TEXT.summaryUnitCostWithDate","args":["$ 11.000"],"text":"That is $ 11.000 each · date: today"},
   {"source":"stock.ts:openingCostHint","args":["$ 0"],"text":"Optional · if you leave it out, the lot costs $ 0"},
   {"source":"stock.ts:STOCK_TEXT.allOkSuffix","args":null,"text":" · all ok"},

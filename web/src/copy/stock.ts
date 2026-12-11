@@ -121,7 +121,7 @@ export const STOCK_TEXT = {
   costRequiredTag: '(required for a purchase)',
   onHandToday: (quantity: string, unit: string) => `Has ${quantity} ${unit} today`,
   summaryUnitCostWithDate: (amount: string) => `That is ${amount} each · date: today`,
-  summaryDateToday: 'date: today',
+  summaryDateToday: 'Date: today',
   dateRowLabel: COMMON_TEXT.date,
   dateRowName: 'Entry date',
   errorDateFuture: 'That date is after today. Pick today or an earlier day.',
