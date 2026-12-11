@@ -40,9 +40,9 @@ function shortDate(iso: string): string {
 }
 
 /** The customer's card, never the list beside it on a computer (the list holds the search box):
- * its "Te debe" and "Credit" are what these specs read. */
-function cardOf(page: Page) {
-  return page.locator('main').filter({ hasNot: page.getByLabel('Search customer', { exact: true }) })
+ * its Balance group is what these specs read. */
+function accountOf(page: Page) {
+  return page.getByRole('region', { name: 'Account · running balance' })
 }
 
 test('a seller records, settles, undoes and traces payments, from the front alone', async ({
@@ -91,7 +91,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
-  await expect(page.locator('.ficha-deuda', { hasText: /Owes you\s*\$ 5\.000/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes $ 5.000')).toBeVisible()
   await expect(page.getByText(`since ${today}`, { exact: true })).toBeVisible()
   // Clientes' own header already counts her (checked again, with the figure, below).
 
@@ -107,7 +107,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   // Settled: no more "Te debe", no more "Record payment", and the account names
   // how it was paid and the sale as "Left owing" no more — it reads the cash
   // cobro reaching that sale instead.
-  await expect(cardOf(page).getByText('Owes you', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes nothing')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Record payment' })).toHaveCount(0)
   // One row for the payment: its full amount (the sale's total shows the same figure),
   // the balance it leaves, and no sub-line about the sale it reached.
@@ -128,7 +128,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
-  await expect(page.locator('.ficha-deuda', { hasText: /Owes you\s*\$ 8\.000/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes $ 8.000')).toBeVisible()
 
   // --- A partial payment, by transfer: the preview names what is left before
   // saving, and the toast after saving carries the same figure (PRD metric 2). ---
@@ -140,7 +140,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await expectToast(page, 'Payment saved · still owing $ 5.000', () =>
     page.getByRole('button', { name: 'Save' }).click(),
   )
-  await expect(page.locator('.ficha-deuda', { hasText: /Owes you\s*\$ 5\.000/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes $ 5.000')).toBeVisible()
 
   // --- Delete payment: confirmed first, then the debt it had settled returns. ---
   const transferRow = page.locator('.cuenta-cliente__fila').filter({ hasText: 'transfer' })
@@ -150,7 +150,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
     page.getByText(`Delete the payment of $ 3.000 (transfer) from ${today}?`),
   ).toBeVisible()
   await expectToast(page, 'Payment deleted', () => page.getByRole('button', { name: 'Yes, delete it' }).click())
-  await expect(page.locator('.ficha-deuda', { hasText: /Owes you\s*\$ 8\.000/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes $ 8.000')).toBeVisible()
 
   // --- Te deben: opened from the Clientes header, lists her with the same figure,
   // and the total/count head the view. ---
@@ -159,7 +159,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await expect(owing.getByRole('group', { name: 'Total owed' }).getByText('$ 8.000', { exact: true })).toBeVisible()
   await owing.getByRole('link', { name: 'Carla Pérez' }).first().click()
   await expectPath(page, CUSTOMER)
-  await expect(page.locator('.ficha-deuda', { hasText: /Owes you\s*\$ 8\.000/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes $ 8.000')).toBeVisible()
 
   // --- Deleting a sale names the grams returning to stock (sales.md, left over
   // from #20), never the debt or the credit it leaves. ---
@@ -186,9 +186,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
-  await expect(cardOf(page).getByText('Owes you', { exact: false })).toHaveCount(0)
-  await expect(cardOf(page).getByText('Credit', { exact: false })).toHaveCount(0)
-  await expect(cardOf(page).getByText('In your favor', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes nothing')).toBeVisible()
+  await expect(accountOf(page).getByText('In your favor', { exact: false })).toHaveCount(0)
 
   // --- A payment that is only "Credit" can still be deleted: sell on credit,
   // collect it later, delete the sale (the cobro becomes a credit), then delete
@@ -232,9 +231,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
     page.getByText(`Delete the payment of $ 5.000 (cash) from ${today}?`),
   ).toBeVisible()
   await expectToast(page, 'Payment deleted', () => page.getByRole('button', { name: 'Yes, delete it' }).click())
-  await expect(cardOf(page).getByText('Owes you', { exact: false })).toHaveCount(0)
-  await expect(cardOf(page).getByText('Credit', { exact: false })).toHaveCount(0)
-  await expect(cardOf(page).getByText('In your favor', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes nothing')).toBeVisible()
+  await expect(accountOf(page).getByText('In your favor', { exact: false })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Delete payment' })).toHaveCount(1)
 
   // Nothing personal or technical reaches the console or the browser's own storage.

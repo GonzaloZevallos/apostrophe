@@ -29,12 +29,6 @@ import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
 import { bottomBar, bottomChromeTop } from './helpers/chrome.js'
 
-/** The customer's card, never the list beside it on a computer (the list holds the search box):
- * its "Te debe" and "Credit" are what these specs read. */
-function cardOf(page: Page) {
-  return page.locator('main').filter({ hasNot: page.getByLabel('Search customer', { exact: true }) })
-}
-
 test('a customer with no phone number is registered, edited, sold to, paid and shown in Te deben', async ({
   page,
 }) => {
@@ -98,24 +92,23 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
 
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: 'Noe Sinnumero' }).first().click()
-  await expect(page.locator('.ficha-deuda', { hasText: /Owes you\s*\$ 4\.000/ })).toBeVisible()
+  const balance = page.getByRole('group', { name: 'Balance' })
+  await expect(balance.getByText('Owes $ 4.000')).toBeVisible()
 
-  // The block is a small label over a large figure: the figure is set in `cifra-l` (38px on a
+  // The block is a large figure over a small age line: the figure is set in `cifra-l` (38px on a
   // 1.05 line, tracked at -0.04em), and larger than its label.
-  const type = await page.locator('.ficha-deuda').evaluate((block) => {
-    const read = (selector: string): CSSStyleDeclaration => {
-      const node = block.querySelector(selector)
-      if (node === null) throw new Error(`no ${selector}`)
-      return getComputedStyle(node)
-    }
-    const figure = read('.monto-deuda')
-    return {
-      label: parseFloat(read('.ficha-deuda__rotulo').fontSize),
-      fontSize: parseFloat(figure.fontSize),
-      lineHeight: parseFloat(figure.lineHeight),
-      letterSpacing: parseFloat(figure.letterSpacing),
-    }
-  })
+  const readType = (text: string | RegExp) =>
+    balance.getByText(text).evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        fontSize: parseFloat(style.fontSize),
+        lineHeight: parseFloat(style.lineHeight),
+        letterSpacing: parseFloat(style.letterSpacing),
+      }
+    })
+  const figureType = await readType('Owes $ 4.000')
+  const labelType = await readType(/^Oldest debt /)
+  const type = { ...figureType, label: labelType.fontSize }
   expect(Math.abs(type.fontSize - 38)).toBeLessThan(0.01)
   expect(Math.abs(type.lineHeight - 39.9)).toBeLessThan(0.01)
   expect(Math.abs(type.letterSpacing - -1.52)).toBeLessThan(0.01)
@@ -126,7 +119,7 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await page.getByRole('button', { name: 'All: $ 4.000' }).click()
   await choosePaymentMethod(page, 'Cash')
   await expectToast(page, 'Payment saved', () => page.getByRole('button', { name: 'Save' }).click())
-  await expect(cardOf(page).getByText('Owes you', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes nothing')).toBeVisible()
 
   // A second customer, also without a phone number, created straight from Elegir
   // cliente inside a new sale, chosen and sold to in one run.

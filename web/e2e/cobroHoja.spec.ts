@@ -123,7 +123,7 @@ for (const viewport of VIEWPORTS) {
 
         await expectPath(page, ORIGIN_PATH[origin])
         await expect(page.getByText('Payment saved · still owing $ 3.000')).toBeVisible()
-        await expect(page.getByText(/^(Owes you )?\$ 3\.000/).first()).toBeVisible()
+        await expect(page.getByText(/^(Owes )?\$ 3\.000/).first()).toBeVisible()
       })
 
       test(`opened from ${origin}: paying the whole debt with "All" saves and returns to that screen`, async ({ page }) => {
