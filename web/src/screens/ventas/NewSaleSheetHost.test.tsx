@@ -98,7 +98,7 @@ function stubFetch(holdSave: boolean): void {
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: typesSwitch }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
       if (url.startsWith('/api/sales/suggestions')) {
-        return Promise.resolve(json(200, { recent_customer_ids: withBeto ? [5, BETO.id] : [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
+        return Promise.resolve(json(200, { recent_customer_ids: withBeto ? [5, BETO.id, CELIA.id] : [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
       if (url.startsWith('/api/products')) {
         return Promise.resolve(json(200, productsOn(decodeURIComponent(url.slice(url.indexOf('=') + 1)))))
@@ -805,7 +805,7 @@ describe('the Customer type', () => {
       await pick(m, 'Beto')
       await screen.findByText(GENERIC)
       await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
-      await m.user.click(await screen.findByRole('button', { name: 'No customer' }))
+      await m.user.click(await screen.findByRole('button', { name: 'Continue without a customer' }))
       await waitFor(() => expect(screen.queryByText(GENERIC)).toBeNull())
       expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
       await pick(m, 'Celia')
@@ -879,7 +879,7 @@ describe('the Customer type', () => {
       if (choice === 'Ana') await pick(m, 'Ana')
       else {
         await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
-        await m.user.click(await screen.findByRole('button', { name: 'No customer' }))
+        await m.user.click(await screen.findByRole('button', { name: 'Continue without a customer' }))
       }
       await waitFor(() => expect(screen.queryByText(GENERIC)).toBeNull())
     })
