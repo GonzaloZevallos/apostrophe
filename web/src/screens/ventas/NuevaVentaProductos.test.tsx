@@ -268,6 +268,19 @@ test('a pending Customer keeps the names, stock and steppers, marks the prices a
   expect(isBusy()).toBe(false)
 })
 
+test('a pending Customer type shows no "No price", digit or symbol in the most sold or the matches, and offers no add', async () => {
+  renderList({ initialCustomer: 'pending' })
+  const sinPrecio = await row('Sin precio')
+  expect(within(sinPrecio).queryByText(/\$|\d|No price/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Add / })).toBeNull()
+  await userEvent.type(screen.getByRole('searchbox'), 'i')
+  await waitFor(() => expect(screen.getByRole('heading', { name: /results/i })).toBeInTheDocument())
+  const matches = screen.getByRole('region', { name: /results/i })
+  expect(within(matches).getAllByRole('listitem').length).toBeGreaterThan(1)
+  expect(matches.textContent ?? '').not.toMatch(/\$|No price/)
+  expect(within(matches).queryByRole('button', { name: /^Add / })).toBeNull()
+})
+
 test('a date change re-prices without asking for suggestions again; a line that loses its price stays', async () => {
   productsByDate.set(OTHER_DAY, [product(1, 'Rosa', null), product(2, 'Árbol', price(700)), product(4, 'Tulipán', price(300))])
   renderList()
