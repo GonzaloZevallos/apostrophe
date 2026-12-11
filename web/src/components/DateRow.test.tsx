@@ -4,7 +4,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import DateRow from './DateRow'
 
 const TODAY = '2026-11-25'
@@ -57,4 +57,36 @@ test.each([
   expect(onChange).not.toHaveBeenCalled()
   expect(screen.getByText('03/11')).toBeInTheDocument()
   expect(input).toHaveValue('2026-11-03')
+})
+
+describe('onRefused', () => {
+  function withRefusal(onChange: (iso: string) => void, onRefused: (reason: 'future') => void) {
+    render(<DateRow value="2026-11-03" today={TODAY} onChange={onChange} onRefused={onRefused} label="Date" />)
+    return screen.getByLabelText('Date')
+  }
+
+  test('reports a future day as refused and never as a change', () => {
+    const onChange = vi.fn()
+    const onRefused = vi.fn()
+    fireEvent.change(withRefusal(onChange, onRefused), { target: { value: '2026-11-26' } })
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith('future')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['cleared', ''],
+    ['not a real day', '2026-02-30'],
+  ])('is not called for %s', (_name, typed) => {
+    const onRefused = vi.fn()
+    fireEvent.change(withRefusal(vi.fn(), onRefused), { target: { value: typed } })
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+
+  test('is not called for today, which is reported as a change', () => {
+    const onChange = vi.fn()
+    const onRefused = vi.fn()
+    fireEvent.change(withRefusal(onChange, onRefused), { target: { value: TODAY } })
+    expect(onRefused).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(TODAY)
+  })
 })

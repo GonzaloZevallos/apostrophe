@@ -9,6 +9,7 @@ import {
   formatMonthLong,
   formatTodayLong,
   formatWeekdayDay,
+  isAfterToday,
   isIsoDate,
   maxSaleDate,
   monthRange,
@@ -226,6 +227,18 @@ describe('isIsoDate', () => {
 
   test.each(['2024-02-29', '0001-01-01', '2026-02-28', '2026-12-31', '2000-02-29'])('accepts %j', (text) => {
     expect(isIsoDate(text)).toBe(true)
+  })
+})
+
+describe('isAfterToday', () => {
+  test.each([
+    ['today', '2026-11-25', false],
+    ['yesterday', '2026-11-24', false],
+    ['tomorrow', '2026-11-26', true],
+    ['next year', '2027-01-01', true],
+    ['an earlier month', '2026-10-31', false],
+  ])('%s is %s against 2026-11-25', (_name, iso, expected) => {
+    expect(isAfterToday(iso, '2026-11-25')).toBe(expected)
   })
 })
 

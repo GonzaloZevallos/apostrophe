@@ -22,6 +22,7 @@ import ClienteForm from './ClienteForm'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { NO_DEBTORS } from '../../test/debtors'
 import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
+import type { Account } from '../../api/payments'
 
 const ME: Me = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
@@ -100,7 +101,7 @@ const SALE = {
     { product_id: 1, product_name: 'Blue Dream', quantity: 5, pricing_rule: 'vip', price_per_gram: 1200, line_total: 6000 },
   ],
 }
-const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', rows: [] }
+const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
 
 afterEach(() => {
   vi.unstubAllGlobals()

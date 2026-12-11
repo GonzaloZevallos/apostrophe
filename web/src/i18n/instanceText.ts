@@ -14,6 +14,7 @@ export type InstanceTextKey =
   | Extract<CopyKey, `paymentMethods:icon.${string}`>
   | Extract<CopyKey, `products:segment.${string}`>
   | Extract<CopyKey, `products:unit.${string}`>
+  | Extract<CopyKey, `products:unitRefusal.${string}`>
   | 'common:paid'
   | 'common:owing'
   | 'common:homeSegmentHome'
@@ -24,7 +25,12 @@ export type InstanceTextKey =
   | 'payments:savePayment'
   | 'payments:savePaymentNoAmount'
 
-/** `args` fills a key's placeholders (`payments:savePayment` takes the formatted `amount`). */
-export function instanceText(key: InstanceTextKey, args?: { amount: string }): string {
-  return args === undefined ? i18n.t(key) : i18n.t(key, { amount: args.amount })
+/** `args` fills a key's placeholders (`payments:savePayment` takes the formatted `amount`; a unit
+ * refusal takes the Unit's `name` in the plural and, for the one that counts, the `count` that picks its form). */
+export function instanceText(
+  key: InstanceTextKey,
+  args?: { amount: string } | { name: string; count?: number },
+): string {
+  if (args === undefined) return i18n.t(key)
+  return 'amount' in args ? i18n.t(key, { amount: args.amount }) : i18n.t(key, args)
 }

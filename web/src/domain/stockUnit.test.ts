@@ -7,6 +7,7 @@ import { expect, test } from 'vitest'
 import {
   formatQuantityInput,
   gramsToHundredths,
+  hundredthsOfWire,
   ONE_UNIT,
   parseQuantityInput,
   quantityFromHundredths,
@@ -126,4 +127,24 @@ test.each([
   ['1.5', 150],
 ])('%j parses to %d', (text, expected) => {
   expect(parseQuantityInput(text)).toEqual({ kind: 'value', value: expected })
+})
+
+test.each([
+  [1.5, 150],
+  [-0.5, -50],
+  [3, 300],
+  [0.05, 5],
+] as const)('hundredthsOfWire reads the API number %s as %s hundredths', (quantity, expected) => {
+  expect(hundredthsOfWire(quantity)).toBe(expected)
+})
+
+test.each([
+  ['an exponent small', 1e-7],
+  ['an exponent large', 1e21],
+  ['three decimals', 0.001],
+  ['NaN', Number.NaN],
+  ['Infinity', Number.POSITIVE_INFINITY],
+  ['past the safe range', 9007199254740991],
+] as const)('hundredthsOfWire refuses %s with null', (_label, quantity) => {
+  expect(hundredthsOfWire(quantity)).toBeNull()
 })

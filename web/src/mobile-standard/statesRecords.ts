@@ -40,6 +40,7 @@ import { SETTINGS_TEXT } from '../copy/settings.ts'
 import { STOCK_TEXT } from '../copy/stock.ts'
 import { VARIETIES_TEXT } from '../copy/varieties.ts'
 import type { WalkState } from './states.ts'
+import type { Account } from '../api/payments.ts'
 
 /*
  * Configuración's other inner states are not walked, each for a reason: Usuarios' invite
@@ -425,7 +426,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     reads: [
       { path: /^\/api\/customer-types$/, status: 200, body: SAMPLE_TYPES },
       { path: /^\/customers\/\d+$/, status: 200, body: SAMPLE_TYPED_CUSTOMER },
-      { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', rows: [] } },
+      { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account },
     ],
   },
   {

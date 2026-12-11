@@ -22,6 +22,7 @@ import { flipViewport, renderWithViewport } from '../../test-viewport'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
 import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
+import type { Account } from '../../api/payments'
 
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
@@ -31,8 +32,10 @@ const ACCOUNT = {
   balance: 11000,
   owing_since: '2026-09-14',
   standing: 'owes',
-  rows: [{ kind: 'sale', date: '2026-09-14', running_balance: 11000, standing: 'owes', sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null } }],
-}
+  age_days: 10,
+  still_owing: [],
+  rows: [{ kind: 'sale', date: '2026-09-14', running_balance: 11000, standing: 'owes', number: 1, sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null } }],
+} satisfies Account
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
