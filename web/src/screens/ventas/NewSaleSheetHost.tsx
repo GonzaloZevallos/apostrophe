@@ -29,7 +29,7 @@ import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
-import { type ChosenCustomer, customerViewOf, type TypesRead } from '../../sales/newSaleView'
+import { type ChosenCustomer, customerViewOf, type TypesRead, typesReadNeedsRetry } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
@@ -126,6 +126,14 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     }
     draft.chooseCustomer(picked.id)
     setChosen({ id: picked.id, name: picked.name, typeId: picked.customer_type_id })
+    // Choosing the Customer again retries a read that failed or settled without its type, even when the id
+    // is already the draft's. Only a query that is already enabled is called: a first typed pick is left to
+    // the observer, and with the Customer types switch off nothing is read. Never an effect, and never
+    // while a read is on its way (`typesReadNeedsRetry`), so no request is sent twice.
+    const enabled = chosen !== null && chosen.typeId !== null
+    if (enabled && reads.settings?.vip !== false && typesReadNeedsRetry(picked.customer_type_id, typesRead)) {
+      void types.refetch({ cancelRefetch: false })
+    }
   }
 
   // Written by Collect's `onSavingChange`; read by the Escape listener, so it is never state.
