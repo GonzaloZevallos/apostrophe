@@ -88,7 +88,7 @@ function stubFetch(holdSave: boolean): void {
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: typesSwitch }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
       if (url.startsWith('/api/sales/suggestions')) {
-        return Promise.resolve(json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
+        return Promise.resolve(json(200, { recent_customer_ids: withBeto ? [5, BETO.id] : [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
       if (url.startsWith('/api/products')) {
         return Promise.resolve(json(200, productsOn(decodeURIComponent(url.slice(url.indexOf('=') + 1)))))
@@ -180,7 +180,8 @@ async function openCollect(m: Mounted): Promise<void> {
 
 async function openChooser(m: Mounted): Promise<void> {
   await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
-  await screen.findByText('Ana')
+  await screen.findByRole('dialog', { name: 'Choose a customer' })
+  await screen.findByRole('button', { name: /Ana/ })
 }
 
 const EXITS = [
@@ -273,7 +274,7 @@ describe('stacked Sheets', () => {
     await addLine(m)
     await openChooser(m)
     await m.user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement)
-    await waitFor(() => expect(screen.queryByText('Pick a customer')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull())
     expect(question()).toBeNull()
     expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
   })
@@ -282,7 +283,8 @@ describe('stacked Sheets', () => {
     const m = mount()
     await addLine(m)
     await openChooser(m)
-    await m.user.click(screen.getByRole('button', { name: 'New customer' }))
+    await m.user.type(screen.getByRole('searchbox', { name: 'Search customers' }), 'Lucía')
+    await m.user.click(screen.getByRole('button', { name: 'Create customer Lucía' }))
     await waitFor(() => expect(sheetDepth(m.router.state.location.state)).toBe(2))
     await act(() => m.router.navigate(-1))
     await waitFor(() => expect(sheetDepth(m.router.state.location.state)).toBe(1))
@@ -316,9 +318,9 @@ describe('stacked Sheets', () => {
     const change = await within(sheet()).findByRole('button', { name: 'Change' })
     await act(async () => {
       change.click()
-      expect(screen.queryByText('Pick a customer')).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull()
     })
-    expect(await screen.findByText('Pick a customer')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Choose a customer' })).toBeInTheDocument()
     expect(path(m)).toBe(SALE_NEW)
   })
 
@@ -702,7 +704,7 @@ describe('the Customer type', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(collect()).toBeNull()
     await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
-    await m.user.click(await screen.findByRole('button', { name: 'No customer' }))
+    await m.user.click(await screen.findByRole('button', { name: 'Continue without a customer' }))
     expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
     expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
   })
