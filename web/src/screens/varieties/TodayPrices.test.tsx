@@ -26,7 +26,15 @@ const CATALOG = {
 }
 const ARCHIVED_ATTRIBUTES = [{ product_id: 1, name: '24K Gold', shown: true, emoji: null, indica_share: null, aroma: null }]
 
-const PRICE = { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 777, vip_price: 9000 }
+interface PriceFixture {
+  id: number
+  effective_from: string
+  list_price: number
+  bulk_price: number | null
+  bulk_minimum: number | null
+  vip_price: number | null
+}
+const PRICE: PriceFixture = { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 777, vip_price: 9000 }
 const LIVE = {
   'GET /stock': () => jsonResponse(200, STOCK),
   'GET /catalog': () => jsonResponse(200, CATALOG),
@@ -38,7 +46,7 @@ const ARCHIVED = {
   'GET /stock/products/1/movements': () => jsonResponse(200, []),
 }
 
-function product(price: typeof PRICE | null, archived = false) {
+function product(price: PriceFixture | null, archived = false) {
   return () => jsonResponse(200, { id: 1, name: '24K Gold', current_price: price, archived, removal: null })
 }
 
