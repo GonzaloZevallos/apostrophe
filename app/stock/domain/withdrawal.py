@@ -13,14 +13,13 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from app.shared.quantity import HUNDREDTHS_PER_UNIT, Quantity
+from app.shared.quantity import Quantity
 from app.stock.domain.entry import NOTE_MAX_LENGTH
 from app.stock.domain.errors import (
     WithdrawalDateInFuture,
     WithdrawalNoLines,
     WithdrawalNoteTooLong,
     WithdrawalQuantityNotPositive,
-    WithdrawalQuantityTooPrecise,
     WithdrawalReasonRequired,
 )
 
@@ -36,6 +35,8 @@ class WithdrawalLine:
 
     @classmethod
     def of(cls, variety_id: int, quantity: Decimal | int | str) -> WithdrawalLine:
+        """More than two decimals raises `QuantityTooManyDecimals` (never truncated); the
+        Product's own Unit is judged later, in the use case (`Unit.check`)."""
         try:
             amount = Decimal(quantity)
         except InvalidOperation as exc:
@@ -44,10 +45,7 @@ class WithdrawalLine:
             ) from exc
         if not amount.is_finite():
             raise WithdrawalQuantityNotPositive("a withdrawal line takes a quantity above zero")
-        scaled = amount * HUNDREDTHS_PER_UNIT
-        if scaled != scaled.to_integral_value():
-            raise WithdrawalQuantityTooPrecise("a withdrawal line allows at most two decimals")
-        return cls(variety_id, Quantity(int(scaled)))
+        return cls(variety_id, Quantity.of(amount))
 
 
 @dataclass
