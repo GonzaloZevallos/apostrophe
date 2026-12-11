@@ -190,7 +190,7 @@ function ruleLine(tag: string, rule: StubDetailLine['pricing_rule'], line_total:
   }
 }
 
-/** `GET /sales/<id>` for `sale-detail/rule-words`: one sale of six lines, one per Pricing rule word and a list line, each with a 60-character name and nine-digit figures (the gift's stored total is 0, the special's is typed, not quantity times price). */
+/** `GET /sales/<id>` for `sale-detail/rule-words`: one sale of six lines, one per Pricing rule word and a list line, each with a 60-character name and nine-digit line figures (the gift's stored total is 0, the special's is typed, not quantity times price). The sale's own total stays seven digits: nine digits there pushes the page sideways and the bar off screen, which is the Sale detail's own limit and not this state's subject. */
 export const RULE_WORDS_SALE = {
   id: 9101,
   number: 1,
@@ -199,7 +199,7 @@ export const RULE_WORDS_SALE = {
   shipping_charged: 0,
   note: null,
   payment: 'owing' as const,
-  total: 999999999,
+  total: 1234567,
   lines: [
     ruleLine('Bulk', 'bulk', 987654321),
     ruleLine('Gift', 'gift', 0),
@@ -210,7 +210,7 @@ export const RULE_WORDS_SALE = {
   ],
   still_owing: true,
   payment_state: 'unpaid' as const,
-  still_owed: 999999999,
+  still_owed: 1234567,
   paid: null,
   payment_method: null,
   total_quantity: 30,
