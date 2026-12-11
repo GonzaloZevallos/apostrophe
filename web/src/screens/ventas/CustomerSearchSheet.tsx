@@ -22,19 +22,19 @@
  *   only the customers read, and puts focus on the search field first, so it never falls to the body.
  * - The level comes from `SheetLevel` only: Close is the entry at `level + 1`, and while the entry
  *   over this one is open everything here is `inert`; when it closes, focus returns to the field.
- * - Matching, recent resolution and highlight come only from `sales/customerSearch.ts`.
+ * - Matching, recent resolution, the rows (`customerRows`) and highlight come only from `sales/customerSearch.ts`.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
-import { type Customer, listCustomers } from '../../api/customers'
-import { keys } from '../../api/keys'
+import type { Customer } from '../../api/customers'
 import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
 import Icono from '../../components/Icono'
 import { SheetLevel, useSheet } from '../../components/useSheetStack'
 import { SALES_TEXT } from '../../copy/sales'
-import { highlightRanges, matchCustomers, RECENT_ROWS, resolveRecent, searchView } from '../../sales/customerSearch'
+import { customerRows, highlightRanges, RECENT_ROWS, searchView } from '../../sales/customerSearch'
+import { saleFormCustomersQuery } from '../../sales/saleFormQueries'
 
 const TEXT = SALES_TEXT.customerSearch
 
@@ -93,9 +93,7 @@ export default function CustomerSearchSheet({ onChoose, onContinueWithout, onCre
   const hintId = useId()
 
   const read = useQuery({
-    queryKey: keys.saleFormCustomers(),
-    queryFn: () => listCustomers(''),
-    gcTime: 0,
+    ...saleFormCustomersQuery(),
     staleTime: Infinity,
     refetchOnMount: true,
     refetchOnWindowFocus: false,
@@ -119,11 +117,12 @@ export default function CustomerSearchSheet({ onChoose, onContinueWithout, onCre
     recent: recent.status,
     typed,
   })
-  let rows: Customer[] = []
-  if (customers !== null) {
-    if (typed) rows = matchCustomers(customers, query)
-    else if (recent.status === 'ready') rows = resolveRecent(customers, recent.ids, RECENT_ROWS)
-  }
+  const rows = customerRows({
+    customers,
+    recent: recent.status === 'ready' ? recent.ids : null,
+    query,
+    recentLimit: RECENT_ROWS,
+  })
   const noMatch = view === 'rows' && typed && customers !== null && rows.length === 0
   const trimmed = query.trim()
 

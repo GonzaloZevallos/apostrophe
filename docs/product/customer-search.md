@@ -4,6 +4,7 @@
 
 - When I am recording a sale for someone who just ordered, I want to pick them from the people I sold to most recently, or find them by typing a few letters of their name or phone, so the sale lands on the right person's account in a couple of taps and one person never becomes two customers.
 - When I open the customer search while recording a sale on my phone and the list isn't there yet, I want to see that it is still loading, or that it failed with a way to try again, so I can choose between waiting, retrying and recording the sale with no customer. I should never take a missing list to mean the customer I'm looking for doesn't exist.
+- When I hand over an order and record it at the computer, I want to find the Customer by typing part of their name or phone number, or pick one of the people I sold to most recently, without leaving the sale, so the sale goes to the right person and I still record it in under a minute.
 
 ## Qué es
 
@@ -13,11 +14,20 @@ La Sheet de New sale con la que se elige el Customer de la Sale in progress. Hay
 - buscar tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas;
 - salir creando un Customer nuevo con lo tipeado, o siguiendo sin Customer.
 
+La misma elección tendrá una segunda forma para la computadora, el Customer typeahead (parte #1421): un combobox que se queda en su lugar dentro del formulario, sin abrir una Sheet. Los dos sacan sus filas de una sola regla, `customerRows`, así que nunca difieren en quién coincide ni en qué orden (GH-871 parte 2).
+
 Estado actual (GH-865 parte 2 y GH-1013): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla, pero ninguna ruta ni entrada de la Navigation lo monta hasta la parte flip de GH-496. Por eso no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar): la parte flip de GH-496 agrega ambos y quita su entrada de `web/scripts/docs/front-exclude.json`.
+
+Estado del typeahead (GH-871 parte 2): en esta parte solo existen la regla compartida `customerRows`, la lectura compartida `saleFormCustomersQuery` y las reglas puras del teclado en `web/src/sales/customerTypeahead.ts` (en `web/scripts/docs/front-exclude.json`, D-62e6dc23, porque solo lo importan tests). El componente, su etiqueta, su regla de lectura y sus tests vienen en #1421.
 
 Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
 ## Comportamiento
+
+### Regla compartida de filas
+- `customerRows({ customers, recent, query, recentLimit })` en `web/src/sales/customerSearch.ts` devuelve las filas de Customers. Con una búsqueda tipeada, devuelve las coincidencias. Si no, devuelve los Customers recientes resueltos, hasta `recentLimit`. Sigue a `searchView`.
+- La Sheet la llama con `RECENT_ROWS` (3). Ningún componente filtra ni ordena Customers por su cuenta; el typeahead que vendrá (#1421) usará la misma regla.
+- Extraerla no cambió nada de lo que hace la Sheet.
 
 ### Encabezado
 Título "Customer", con el botón de ícono "Close". Nombre de la Sheet: "Choose a customer". Ayuda: "Search by name or phone, with or without accents.", debajo del campo y asociada a él.
@@ -84,8 +94,9 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 
 ### Reglas de construcción
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
-- La coincidencia, la resolución de recientes, los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
-- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto; entre ellos "Loading customers", "Customers did not load." y "Try again".
+- La coincidencia, la resolución de recientes, la lista de filas (`customerRows`), los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
+- `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead que vendrá: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
+- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
 - Solo tokens: ningún texto literal ni valor hex en el componente.
 - Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.
 
@@ -94,6 +105,7 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 - La nota de recálculo de precios, levantada como desvío.
 - Cualquier ruta o entrada de la Navigation.
 - Un aviso sobre Create mientras la lectura de Customers está fallida.
+- Montar el typeahead, el diseño del registro de New sale en la computadora y qué muestra el campo después de elegir. Todo eso es de la parte del registro de GH-871.
 
 ### Estados aprobados sin dibujo
 No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo texto debajo; el campo de búsqueda, Create y "No customer" siguen en su lugar. Mientras la Sheet no esté montada, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea. Cuando la parte flip de GH-496 la monte, falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso.
@@ -113,4 +125,5 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan, y con una búsqueda tipeada las coincidencias se muestran aunque las sugerencias sigan cargando; una nueva apertura vuelve a mostrarlas y nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
-- **Duplicados y tiempo:** cuando la Sheet esté montada, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada desde el teléfono en menos de un minuto.
+- **Una sola regla:** la Sheet y el typeahead muestran las mismas coincidencias en el mismo orden, porque los dos usan `customerRows`. Los tests de `CustomerSearchSheet` siguen en verde tras la extracción, y los tests unitarios de `customerRows` están en `customerSearch.test.ts`.
+- **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora.

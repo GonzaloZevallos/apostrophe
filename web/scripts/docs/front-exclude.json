@@ -21,6 +21,7 @@
   "^src/screens/ventas/SaleDetailCard\\.tsx$",
   "^src/screens/ventas/NewSaleSheetHost\\.tsx$",
   "^src/screens/ventas/DateShippingNoteRow\\.tsx$",
+  "^src/screens/stockEntry/EntrySummary\\.tsx$",
   "^src/i18n/switchFixture\\.ts$",
   "^src/components/selectorTestKit\\.tsx$",
   "^src/components/SelectorTestHost\\.tsx$",
@@ -33,6 +34,7 @@
   "^src/sales/productRows\\.ts$",
   "^src/sales/productList\\.ts$",
   "^src/sales/customerSearch\\.ts$",
+  "^src/sales/customerTypeahead\\.ts$",
   "^src/api/saleSuggestions\\.ts$",
   "^src/api/search\\.ts$",
   "^src/sales/useNewSaleReads\\.ts$",
@@ -67,6 +69,7 @@
   "^src/domain/stepQuantity\\.ts$",
   "^src/domain/recentProducts\\.ts$",
   "^src/components/QuantityStepper\\.tsx$",
+  "^src/copy/readers/unitRefusal\\.ts$",
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$",
   "^src/screens/inicio/today/"
