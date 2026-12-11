@@ -282,7 +282,7 @@ Qué Sales cubre un Payment posterior: primero la deuda más antigua del Custome
 _Avoid_: allocation, application, imputación
 
 **Credit**:
-Un Balance menor que cero, que queda solo cuando se elimina una Sale que unos Payments habían saldado; registrar nunca crea uno. Se aplica automáticamente a las próximas Sales del Customer que queden con deuda y no cuenta en ninguna cifra de deuda. En la cuenta del Customer no es una fila propia: "In your favor" en una fila solo marca que el saldo corrido después de esa fila es menor que cero, un punto del libro que no es por sí mismo un Credit. _In the app_: Credit (cabecera de la ficha y Customers); In your favor (saldo corrido de una fila de la cuenta).
+Un Balance menor que cero, que queda solo cuando se elimina una Sale que unos Payments habían saldado; registrar nunca crea uno. Se aplica automáticamente a las próximas Sales del Customer que queden con deuda y no cuenta en ninguna cifra de deuda. En la cuenta del Customer no es una fila propia: "In your favor" en una fila solo marca que el saldo corrido después de esa fila es menor que cero, un punto del libro que no es por sí mismo un Credit. _In the app_: In your favor (el bloque Balance de la ficha, "In your favor {amount}", desde GH-833 parte 3); Credit (Customers); In your favor (saldo corrido de una fila de la cuenta).
 _Avoid_: refund, saldo a favor, overpayment
 
 **Sales still owing**:
