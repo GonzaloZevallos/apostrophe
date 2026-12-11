@@ -18,7 +18,6 @@
   "^src/screens/ventas/lineProduct\\.ts$",
   "^src/screens/ventas/saleWith\\.ts$",
   "^src/screens/ventas/SaleCustomerCard\\.tsx$",
-  "^src/screens/ventas/SaleDetailCard\\.tsx$",
   "^src/screens/ventas/NewSaleSheetHost\\.tsx$",
   "^src/screens/ventas/DateShippingNoteRow\\.tsx$",
   "^src/i18n/switchFixture\\.ts$",
