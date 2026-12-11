@@ -4213,6 +4213,10 @@
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
+          },
+          "unit_locked": {
+            "title": "Unit Locked",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4221,10 +4225,35 @@
           "unit",
           "current_price",
           "archived",
+          "unit_locked",
           "removal",
           "cost"
         ],
         "title": "ProductDetailOut",
+        "type": "object"
+      },
+      "ProductEditIn": {
+        "description": "`unit` is optional: leaving it out, or sending the current one, changes nothing.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProductEditIn",
         "type": "object"
       },
       "ProductHitOut": {
@@ -4289,6 +4318,10 @@
           },
           "unit": {
             "$ref": "#/components/schemas/Unit"
+          },
+          "unit_locked": {
+            "title": "Unit Locked",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4296,7 +4329,8 @@
           "name",
           "unit",
           "current_price",
-          "archived"
+          "archived",
+          "unit_locked"
         ],
         "title": "ProductOut",
         "type": "object"
@@ -7439,7 +7473,7 @@
         ]
       },
       "patch": {
-        "operationId": "rename_product_api_products__product_id__patch",
+        "operationId": "edit_product_api_products__product_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -7455,7 +7489,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProductIn"
+                "$ref": "#/components/schemas/ProductEditIn"
               }
             }
           },
@@ -7488,7 +7522,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Rename Product",
+        "summary": "Edit Product",
         "tags": [
           "products"
         ]

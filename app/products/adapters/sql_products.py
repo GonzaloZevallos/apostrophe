@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import ColumnElement, delete, exists, select
+from sqlalchemy import ColumnElement, SQLColumnExpression, delete, exists, select, update
 from sqlalchemy.orm import Session
 
 from app.db import (
@@ -150,6 +150,34 @@ class SqlProducts:
     def has_history(self, product_id: int) -> bool:
         return bool(self._session.scalar(select(self._history_exists(product_id))))
 
+    def with_history(self, product_ids: Sequence[int]) -> set[int]:
+        if not product_ids:
+            return set()
+        statement = select(ProductRow.id).where(
+            ProductRow.business_id == self._business_id,
+            ProductRow.id.in_(product_ids),
+            self._history_exists(ProductRow.id),
+        )
+        return set(self._session.scalars(statement))
+
+    def change_unit(self, product_id: int, unit: Unit) -> bool:
+        """One statement: the history check and the write cannot be pulled apart by a
+        sale, an entry or a withdrawal recorded in between."""
+        statement = (
+            update(ProductRow)
+            .where(
+                ProductRow.id == product_id,
+                ProductRow.business_id == self._business_id,
+                ProductRow.archived_at.is_(None),
+                ~self._history_exists(ProductRow.id),
+            )
+            .values(unit=unit.value)
+            .returning(ProductRow.id)
+        )
+        changed = self._session.execute(statement).first()
+        self._session.expire_all()
+        return changed is not None
+
     def remove_price_entries(self, product_id: int) -> None:
         self._session.execute(
             delete(PriceEntryRow).where(
@@ -175,7 +203,7 @@ class SqlProducts:
         self._session.expire_all()
         return removed is not None
 
-    def _history_exists(self, product_id: int) -> ColumnElement[bool]:
+    def _history_exists(self, product_id: SQLColumnExpression[int] | int) -> ColumnElement[bool]:
         lines = exists().where(
             SaleLineRow.variety_id == product_id, SaleLineRow.business_id == self._business_id
         )

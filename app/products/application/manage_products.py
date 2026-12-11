@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal
 
@@ -7,6 +8,7 @@ from app.products.application.errors import (
     ProductArchived,
     ProductHasHistory,
     ProductNotFound,
+    ProductUnitLocked,
 )
 from app.products.application.ports import ProductLeaving, Products, VipTypePrices
 from app.products.domain.product import NameHolder, Product, ProductName
@@ -22,16 +24,37 @@ def register_product(products: Products, transaction: Transaction, raw_name: str
     return product
 
 
-def rename_product(
-    products: Products, transaction: Transaction, product_id: int, raw_name: str
+def edit_product(
+    products: Products,
+    transaction: Transaction,
+    product_id: int,
+    raw_name: str,
+    unit: Unit | None,
 ) -> Product:
+    """Rename and, when `unit` differs from the current one, change the unit. The lock is
+    read first; the guarded `change_unit` is the last word against a record that lands in
+    between, and its refusal rolls back whatever this edit wrote."""
     product = get_product(products, product_id)
     name = ProductName.of(raw_name)
+    changing = unit is not None and unit != product.unit
+    if changing and (product.is_archived or product_id in products.with_history([product_id])):
+        raise ProductUnitLocked
     product.rename(name)
     _require_name_free(products, name, other_than=product_id)
+    if unit is not None and changing and not products.change_unit(product_id, unit):
+        transaction.rollback()
+        raise ProductUnitLocked
     stored = products.save(product)
     transaction.commit()
     return stored
+
+
+def unit_locked_ids(products: Products, listed: Sequence[Product]) -> set[int]:
+    """The ids of `listed` whose unit is locked: archived ones with no query, the rest in
+    one read of the history."""
+    locked = {p.id for p in listed if p.is_archived and p.id is not None}
+    open_ids = [p.id for p in listed if not p.is_archived and p.id is not None]
+    return locked | products.with_history(open_ids)
 
 
 def _require_name_free(products: Products, name: ProductName, other_than: int | None) -> None:

@@ -6,6 +6,7 @@ from app.products.domain.cost_and_margins import CostedPurchase
 from app.products.domain.product import NameHolder, Product, ProductName
 from app.shared.money import MoneyFormat
 from app.shared.pricing_settings import PricingSettings
+from app.shared.unit import Unit
 
 
 class Products(Protocol):
@@ -38,6 +39,15 @@ class Products(Protocol):
 
     def has_history(self, product_id: int) -> bool:
         """Any sale line or any stock entry of the variety, worked out live."""
+        ...
+
+    def with_history(self, product_ids: Sequence[int]) -> set[int]:
+        """The ids among `product_ids` that have history, in one read."""
+        ...
+
+    def change_unit(self, product_id: int, unit: Unit) -> bool:
+        """The one guarded write of the unit: it changes nothing while the product is
+        archived or has history, `False` says it did not. Never commits."""
         ...
 
     def remove_price_entries(self, product_id: int) -> None: ...

@@ -276,6 +276,12 @@ class RefusingVarieties:
     def has_history(self, variety_id: int) -> bool:
         return False
 
+    def with_history(self, variety_ids: Sequence[int]) -> set[int]:
+        raise AssertionError("not used")
+
+    def change_unit(self, variety_id: int, unit: Unit) -> bool:
+        raise AssertionError("not used")
+
     def remove_price_entries(self, variety_id: int) -> None:
         raise AssertionError("not used")
 

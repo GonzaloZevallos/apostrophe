@@ -15,6 +15,7 @@ from app.products.adapters.schemas import (
     PriceEntryOut,
     ProductCostOut,
     ProductDetailOut,
+    ProductEditIn,
     ProductIn,
     ProductOut,
 )
@@ -27,6 +28,7 @@ from app.products.application.errors import (
     NameTaken,
     ProductHasHistory,
     ProductNotFound,
+    ProductUnitLocked,
 )
 from app.products.application.ports import (
     LatestCostedPurchase,
@@ -38,6 +40,7 @@ from app.products.application.ports import (
 from app.products.domain.product import (
     CustomerTypePriceNotBelowList,
     DuplicateEffectiveDate,
+    Product,
     ProductArchived,
     ProductRuleBroken,
     UnknownPriceEntry,
@@ -124,10 +127,23 @@ ClockDep = Annotated[Clock, Depends(get_clock)]
 as_http = TranslateErrors(
     [
         (404, (ProductNotFound, ProductArchived, UnknownPriceEntry)),
-        (409, (NameTaken, NameHeldByArchived, ProductHasHistory, DuplicateEffectiveDate)),
+        (
+            409,
+            (
+                NameTaken,
+                NameHeldByArchived,
+                ProductHasHistory,
+                ProductUnitLocked,
+                DuplicateEffectiveDate,
+            ),
+        ),
         (422, (ProductRuleBroken, CustomerTypePriceNotBelowList, InvalidQuantity, TooManyDecimals)),
     ]
 )
+
+
+def _unit_locked(products: SqlProducts, product: Product) -> bool:
+    return product.id in manage_products.unit_locked_ids(products, [product])
 
 
 @router.get("")
@@ -142,7 +158,8 @@ def list_all_products(
     inside the session's own business. Archived products only with `archived=true`."""
     day = on or today
     listed = manage_products.list_products(products, archived=archived)
-    return [ProductOut.of(v, day, vip_type_id) for v in listed]
+    locked = manage_products.unit_locked_ids(products, listed)
+    return [ProductOut.of(v, day, vip_type_id, unit_locked=v.id in locked) for v in listed]
 
 
 @router.post("", status_code=201)
@@ -155,7 +172,7 @@ def register_product(
 ) -> ProductOut:
     with as_http:
         product = manage_products.register_product(products, session, body.name)
-        return ProductOut.of(product, today, vip_type_id)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=False)
 
 
 @router.get("/{product_id}")
@@ -171,8 +188,9 @@ def get_product(
         product = manage_products.get_product(products, product_id=product_id)
         removal = manage_products.removal_offered(products, product)
         cost = cost_and_margins_of(product, settings.current(), purchases, today)
+        unit_locked = _unit_locked(products, product)
         return ProductDetailOut(
-            **ProductOut.of(product, today, vip_type_id).model_dump(),
+            **ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked).model_dump(),
             removal=removal,
             cost=ProductCostOut.of(cost),
         )
@@ -193,19 +211,20 @@ def delete_product(
 
 
 @router.patch("/{product_id}")
-def rename_product(
+def edit_product(
     product_id: int,
-    body: ProductIn,
+    body: ProductEditIn,
     products: ProductsDep,
     session: SessionDep,
     today: TodayDep,
     vip_type_id: VipTypeIdDep,
 ) -> ProductOut:
     with as_http:
-        product = manage_products.rename_product(
-            products, session, product_id=product_id, raw_name=body.name
+        product = manage_products.edit_product(
+            products, session, product_id=product_id, raw_name=body.name, unit=body.unit
         )
-        return ProductOut.of(product, today, vip_type_id)
+        unit_locked = _unit_locked(products, product)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
 
 
 @router.post("/{product_id}/archive")
@@ -221,7 +240,8 @@ def archive_product(
         product = manage_products.archive_product(
             products, session, product_id=product_id, at=clock()
         )
-        return ProductOut.of(product, today, vip_type_id)
+        unit_locked = _unit_locked(products, product)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
 
 
 @router.post("/{product_id}/restore")
@@ -234,7 +254,8 @@ def restore_product(
 ) -> ProductOut:
     with as_http:
         product = manage_products.restore_product(products, session, product_id=product_id)
-        return ProductOut.of(product, today, vip_type_id)
+        unit_locked = _unit_locked(products, product)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
 
 
 @router.get("/{product_id}/prices")
