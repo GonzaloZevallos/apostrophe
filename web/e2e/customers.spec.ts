@@ -35,17 +35,6 @@ function cardOf(page: Page) {
   return page.locator('main').filter({ hasNot: page.getByLabel('Search customer', { exact: true }) })
 }
 
-/** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
- * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
-async function expectNoPhoneLine(page: Page) {
-  const header = page.locator('.ficha-cliente__encabezado')
-  await expect(header).toBeVisible()
-  await expect(header.locator('.ficha-cliente__telefono')).toHaveCount(0)
-  await expect(header).not.toContainText('-')
-  await expect(header).not.toContainText('No phone')
-  await expect(header).not.toContainText('Phone')
-}
-
 test('a customer with no phone number is registered, edited, sold to, paid and shown in Te deben', async ({
   page,
 }) => {
@@ -301,3 +290,14 @@ test.describe('the card\'s pinned "New sale to <name>" on a computer', () => {
   })
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+
+/** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
+ * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
+async function expectNoPhoneLine(page: Page) {
+  const header = page.locator('.ficha-cliente__encabezado')
+  await expect(header).toBeVisible()
+  await expect(header.locator('.ficha-cliente__telefono')).toHaveCount(0)
+  await expect(header).not.toContainText('-')
+  await expect(header).not.toContainText('No phone')
+  await expect(header).not.toContainText('Phone')
+}
