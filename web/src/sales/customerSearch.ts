@@ -89,6 +89,27 @@ export function resolveRecent<C extends SearchableCustomer>(
   return resolved.slice(0, limit)
 }
 
+/** The one rule for the rows of the customer choice, for the Sheet and the typeahead. A typed query
+ * (`query.trim() !== ''`, the test `searchView` uses) returns every match, with no limit; otherwise the
+ * recent customers resolved from `recent` (unknown ids dropped, then the first `recentLimit` kept).
+ * No customers read, or no recent ids with an empty query, return nothing. */
+export function customerRows<C extends SearchableCustomer>({
+  customers,
+  recent,
+  query,
+  recentLimit,
+}: {
+  customers: readonly C[] | null
+  recent: readonly number[] | null
+  query: string
+  recentLimit: number
+}): C[] {
+  if (customers === null) return []
+  if (query.trim() !== '') return matchCustomers(customers, query)
+  if (recent === null) return []
+  return resolveRecent(customers, recent, recentLimit)
+}
+
 /** The `[start, end)` indices into `shown` to highlight for `query`, or `null`. A name goes through
  * `matchRange`; a phone is `phone_display` as the API sent it, matched on the query's digits. */
 export function highlightRanges(
