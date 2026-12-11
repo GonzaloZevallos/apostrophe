@@ -92,7 +92,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await openAllCustomers(page)
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
   await expect(page.getByRole('group', { name: 'Balance' }).getByText('Owes $ 5.000')).toBeVisible()
-  await expect(page.getByText(`since ${today}`, { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Balance' }).getByText(`Oldest debt ${today} · Today`, { exact: true })).toBeVisible()
   // Clientes' own header already counts her (checked again, with the figure, below).
 
   // --- Registrar cobro: "All" fills and settles the whole balance. ---

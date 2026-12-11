@@ -1,5 +1,6 @@
 [
   "web/src/copy/customers.ts",
+  "web/src/screens/clientes/BalanceCard.tsx",
   "web/src/screens/clientes/ClienteFicha.test.tsx",
   "web/src/screens/clientes/ClienteFicha.tsx",
   "web/src/screens/clientes/ClienteFila.tsx",

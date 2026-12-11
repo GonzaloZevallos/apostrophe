@@ -1,13 +1,12 @@
 /**
- * `ClienteFicha`: a customer's card — phone, VIP, the balance and
- * "Registrar cobro" (`payments.md`, "En pantalla"). Every figure here —
- * `balance`, `owing_since`, `standing`, the account's rows and their own
- * `running_balance`/`standing` — is the payments domain's own answer
- * (`settle()`), never computed here (plan, invariants): this screen only reads
- * `standing` (or a row's `kind`) to choose a label, never a sign on `balance` or
- * `running_balance`. A `gone` answer (another business's id, or an old link)
- * shows `GoneScreen`, never a 403 or a hint that a record exists somewhere else
- * (ADR-0004).
+ * `ClienteFicha`: a customer's card — phone, VIP, the Balance block (`BalanceCard`) and the
+ * account (`payments.md`, "En pantalla"). The Balance, its age and "Record payment" come from the
+ * account read through `BalanceCard`, never from the customer record; the account's rows and
+ * their own `running_balance`/`standing` are the payments domain's own answer (`settle()`),
+ * never computed here (plan, invariants): this screen only reads a row's `kind` or `standing`
+ * to choose a label, never a sign on `balance` or `running_balance`. A `gone` answer (another
+ * business's id, or an old link) shows `GoneScreen`, never a 403 or a hint that a record exists
+ * somewhere else (ADR-0004).
  */
 
 import { CUSTOMERS, CUSTOMER_EDIT, SALE_NEW, pathTo } from '../../routes'

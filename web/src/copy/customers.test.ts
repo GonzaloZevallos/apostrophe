@@ -5,10 +5,10 @@ import { CUSTOMERS_TEXT, dayCountForm } from './customers'
 
 describe('dayCountForm', () => {
   test('is today at 0, one at 1 and many from 2', () => {
-    expect(dayCountForm(0)).toBe('today')
-    expect(dayCountForm(1)).toBe('one')
-    expect(dayCountForm(2)).toBe('many')
-    expect(dayCountForm(40)).toBe('many')
+    expect(dayCountForm(0)).toBe('same-day')
+    expect(dayCountForm(1)).toBe('one-day')
+    expect(dayCountForm(2)).toBe('n-days')
+    expect(dayCountForm(40)).toBe('n-days')
   })
 })
 

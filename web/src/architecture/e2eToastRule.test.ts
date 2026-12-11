@@ -455,8 +455,8 @@ const CATEGORY_TOAST = '.aviso-toast: the recorder does not watch the category t
  */
 export const KEPT: readonly string[] = [
   `clientesCobrar.spec.ts:41 — ${ONE_MATCH}`,
-  `customers.spec.ts:65 — ${ONE_MATCH}`,
-  `customers.spec.ts:87 — ${ONE_MATCH}`,
+  `customers.spec.ts:59 — ${ONE_MATCH}`,
+  `customers.spec.ts:81 — ${ONE_MATCH}`,
   `flow.spec.ts:49 — ${NO_TIMER}`,
   `flow.spec.ts:174 — ${CATEGORY_TOAST}`,
   `flow.spec.ts:178 — ${CATEGORY_TOAST}`,

@@ -15,11 +15,11 @@ export const LANGUAGE: 'es' | 'en' = 'en'
 
 export const LONG_REFUSALS: readonly string[] = []
 
-export type DayCountForm = 'today' | 'one' | 'many'
+export type DayCountForm = 'same-day' | 'one-day' | 'n-days'
 
 /** The one rule for how a count of days is worded: shared by a debtor row's age and the card's age line. */
 export function dayCountForm(days: number): DayCountForm {
-  return days === 0 ? 'today' : days === 1 ? 'one' : 'many'
+  return days === 0 ? 'same-day' : days === 1 ? 'one-day' : 'n-days'
 }
 
 /** Every text a person reads in this area that is not a named message above, by key. */
@@ -102,11 +102,11 @@ export const CUSTOMERS_TEXT = {
   /** How long ago a debt began: today, one day or `n` days. */
   debtorAge: (days: number) => {
     switch (dayCountForm(days)) {
-      case 'today':
+      case 'same-day':
         return COMMON_TEXT.today
-      case 'one':
+      case 'one-day':
         return '1 day ago'
-      case 'many':
+      case 'n-days':
         return `${days} days ago`
     }
   },
@@ -118,11 +118,11 @@ export const CUSTOMERS_TEXT = {
   /** The card's age line: the Owing since and how long ago, today, one day or `days`. */
   oldestDebt: (date: string | number, days: number) => {
     switch (dayCountForm(days)) {
-      case 'today':
+      case 'same-day':
         return `Oldest debt ${date} · ${COMMON_TEXT.today}`
-      case 'one':
+      case 'one-day':
         return `Oldest debt ${date} · 1 day`
-      case 'many':
+      case 'n-days':
         return `Oldest debt ${date} · ${days} days`
     }
   },
