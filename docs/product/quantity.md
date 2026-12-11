@@ -36,8 +36,8 @@ Decisión: [un solo rechazo por decimales de más y un chequeo de Unit solo por 
 - Un valor que no es un número (`x`, `NaN`) sigue rechazado por `Quantity.of` con `grams.invalid`. En la API, la validación del pedido lo rechaza antes de llegar a `Quantity.of`, y esa respuesta queda exactamente igual que antes de este cambio.
 - Toda cantidad leída con `Quantity.of` responde `quantity.too_many_decimals` ante decimales de más: el Bulk minimum de una Price entry (`products/adapters/router.py`), la Sale line (`sales/adapters/router.py`), y la Stock entry, su edición y la cantidad opcional de `stock/adapters/router.py`.
 - El cambio de código es inmediato, sin un período en que la API responda los dos: el único cliente es el front propio, que sale en el mismo cambio.
-- Desde #1340 los Stock withdrawals también responden `quantity.too_many_decimals`. `WithdrawalQuantityTooPrecise` y `stock.withdrawal_grams_too_precise` ya no existen: se borraron de `app/stock/domain/errors.py`, de la tupla de 422 del router, del contrato y de los lectores del front (`web/src/api/refusals.ts` y el formulario de retiro), junto con su texto "Grams allow up to two decimals". El código propio de `sales/domain/pricing.py` no cambia.
-- Un test de arquitectura falla si alguna clase bajo `app/`, salvo `QuantityTooManyDecimals` en `app/shared/quantity.py`, declara un código que empieza con `quantity.` o que contiene `too_precise`. `money.too_many_decimals` es la regla del Money format y sigue.
+- Desde #1340 los Stock withdrawals también responden `quantity.too_many_decimals`: `WithdrawalLine.of` arma la cantidad con `Quantity.of` y la Unit del Product la juzga en el caso de uso. `WithdrawalQuantityTooPrecise` y `stock.withdrawal_grams_too_precise` siguen declaradas (en `app/stock/domain/errors.py`, en la tupla de 422 del router, en el contrato y en el front), pero nada las lanza; #1451 las borra, junto con el texto "Grams allow up to two decimals". El código propio de `sales/domain/pricing.py` no cambia.
+- Planificado en #1451: un test de arquitectura que falle si alguna clase bajo `app/`, salvo `QuantityTooManyDecimals` en `app/shared/quantity.py`, declara un código que empieza con `quantity.` o que contiene `too_precise`. `money.too_many_decimals` es la regla del Money format y sigue.
 - El Spreadsheet import no cambia: el rechazo nuevo sigue siendo un `InvalidQuantity`, y a lo sumo el informe del Operator imprime el mensaje fijo nuevo, que nunca aparece en pantalla.
 - El front aprende `quantity.too_many_decimals` por `contract.json`, `refusalKeys.json` y `priceFieldRules.ts` (`api/refusals.ts` lo deriva del contrato y `format/parse.ts` nunca lee un código de la API), y muestra exactamente el mismo texto que antes mostraba para el caso de decimales de `grams.invalid` ("Check the details and try again.").
 
@@ -59,7 +59,7 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 - Todo chequeo de una cantidad contra una Unit pasa solo por `Unit.admits(q)` (si la Unit la admite) y `Unit.check(q) -> Quantity`, que devuelve la cantidad o lanza el mismo `QuantityTooManyDecimals`. No hay otro lugar que compare decimales contra una Unit.
 - La dirección de los imports es una sola: `app/shared/quantity.py` no importa nada de `app/shared/unit.py`. `unit.py` puede importar de `quantity.py` y, fuera de eso, solo la biblioteca estándar. Lo comprueba un test de arquitectura.
 - `QuantityByUnit` agrupa cantidades por Unit: los ítems salen en el orden del enum, los montos en cero se descartan, dos montos de la misma Unit se suman y los de Units distintas nunca se mezclan. Todavía ninguna lectura ni pantalla lo muestra.
-- Lo decide un ADR corto: un solo rechazo por decimales, la dirección de los imports y el chequeo de Unit solo con `admits` / `check`. Su línea que dejaba `stock.withdrawal_grams_too_precise` para #1340 quedó cumplida con esa parte.
+- Lo decide un ADR corto: un solo rechazo por decimales, la dirección de los imports y el chequeo de Unit solo con `admits` / `check`. Su línea que dejaba `stock.withdrawal_grams_too_precise` para #1340 se cumple del todo con #1451, que borra el código.
 
 ## Unit de un Product
 
@@ -103,7 +103,7 @@ Cada caso queda para la parte que lo posee. El plan del Tech Lead completa la li
 | Campos con grams | Schemas de catálogo / Telegram | La parte de unidades, junto con el catálogo |
 | Código `grams.invalid` (solo un valor que no es un número, en `Quantity.of`; los decimales de más ya responden `quantity.too_many_decimals`) | `app/shared/quantity.py` | Una parte posterior de GH-390 |
 
-`stock.withdrawal_grams_too_precise` salió de esta lista con #1340. `variety_id` y todo campo de producto en el contrato quedan para la parte Product rename on the wire (ADR-0061).
+`stock.withdrawal_grams_too_precise` sale de esta lista con #1451 (desde #1340 nada lo lanza). `variety_id` y todo campo de producto en el contrato quedan para la parte Product rename on the wire (ADR-0061).
 
 ## Fuera de esta parte
 
@@ -119,8 +119,8 @@ Elegir una Unit por una ruta y bloquearla, mostrar la Unit en una pantalla y la 
 - Creadores de Product que no pasan la Unit de forma explícita: 0 (mypy).
 - Rutas que leen una cantidad con `Quantity.of` y responden `grams.invalid` ante decimales de más: 0 (tests de TestClient en Price entry, Stock entry y Sale line).
 - Respuestas de la API a una cantidad que no es un número (`x`, `NaN`) en Price entry, Stock entry y Sale line distintas de las de antes del cambio: 0.
-- Códigos de rechazo por decimales de cantidad en todo `app/`: 1 (`quantity.too_many_decimals`), comprobado por el test de arquitectura: 0 clases fuera de `QuantityTooManyDecimals` con un código que empieza con `quantity.` o contiene `too_precise`.
-- Referencias a `stock.withdrawal_grams_too_precise`, `WithdrawalQuantityTooPrecise` o al texto "Grams allow up to two decimals" en `app/`, `web/`, el contrato y el Copy module: 0 (búsqueda en el repositorio).
+- Códigos de rechazo por decimales de cantidad en todo `app/`: 1 (`quantity.too_many_decimals`) una vez que #1451 borre `WithdrawalQuantityTooPrecise` y agregue el test de arquitectura (0 clases fuera de `QuantityTooManyDecimals` con un código que empieza con `quantity.` o contiene `too_precise`).
+- Referencias a `stock.withdrawal_grams_too_precise`, `WithdrawalQuantityTooPrecise` o al texto "Grams allow up to two decimals" en `app/`, `web/`, el contrato y el Copy module: 0 una vez que #1451 las borre (búsqueda en el repositorio); hasta entonces nada las lanza.
 - Imports de `quantity.py` a `unit.py`: 0 (test de arquitectura).
 - Chequeos de decimales contra una Unit fuera de `admits` / `check`: 0.
 - Rutas que aceptan una cantidad con más decimales de los que admite la Unit de su Product (Sale line, alta y edición de Stock entry, Low-stock threshold, Opening stock de un Business nuevo, alta y edición de Stock withdrawal): 0 (TestClient: 2,5 y −2,5 rechazados para `unit`, 2,5 aceptado para `kilogram`, 3 aceptado como Opening stock de `unit`; en retiros, 2,5 rechazado para `unit` al registrar y al editar, 2,5 aceptado para `kilogram`, y un retiro mixto juzgado línea por línea).
