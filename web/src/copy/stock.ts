@@ -34,14 +34,6 @@ export function perGramPreview(perGram: string): string {
   return `It comes to ${perGram} per gram`
 }
 
-/** Checked by `copy/copyLimits.test.ts`: placeholders filled from `SAMPLES`. */
-export const LIMITED_COPY: readonly LimitedCopy[] = [
-  { kind: 'help', text: COST_REQUIRED_HELP },
-  { kind: 'help', text: openingCostHint(SAMPLES.amount) },
-  { kind: 'help', text: GRAMS_INVALID },
-  { kind: 'help', text: onHandHelp(SAMPLES.grams) },
-  { kind: 'help', text: perGramPreview(SAMPLES.amount) },
-]
 export const LONG_REFUSALS: readonly string[] = []
 
 
@@ -63,6 +55,9 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'STOCK_TEXT.gramos0': [['2']],
   'STOCK_TEXT.quitarVariedad0': [['2']],
   'STOCK_TEXT.borrasElRetiroDel': [['Marketing', D, G]],
+  'STOCK_TEXT.onHandToday': [['2,50', 'kg']],
+  'STOCK_TEXT.summaryUnitCostWithDate': [[M]],
+  'STOCK_TEXT.recordButton': [['2,50', 'Rosa']],
 })
 
 /** Every text a person reads in this area that is not a named message above, by key. */
@@ -117,4 +112,61 @@ export const STOCK_TEXT = {
   retiroGuardado: 'Withdrawal saved',
   oneLess: 'One less',
   oneMore: 'One more',
+  entryTitle: 'Stock came in',
+  entryTitleEditing: 'Edit stock entry',
+  labelWhatCame: 'What came in',
+  labelHowMuch: 'How much',
+  labelWhereFrom: 'Where from',
+  labelHowMuchPaid: 'How much you paid',
+  costRequiredTag: '(required for a purchase)',
+  onHandToday: (quantity: string, unit: string) => `Has ${quantity} ${unit} today`,
+  summaryUnitCostWithDate: (amount: string) => `That is ${amount} each · date: today`,
+  summaryDateToday: 'date: today',
+  dateRowLabel: COMMON_TEXT.date,
+  dateRowName: 'Entry date',
+  errorDateFuture: 'That date is after today. Pick today or an earlier day.',
+  errorQuantity: 'Enter a quantity above 0.',
+  errorQuantityZero: 'The quantity cannot be 0.',
+  errorCostRequired: 'A purchase needs the amount you paid.',
+  errorCostNotAllowed: 'A negative adjustment carries no cost.',
+  errorCost: 'Enter an amount of 0 or more.',
+  errorProduct: 'Choose what came in.',
+  recordButton: (quantity: string, product: string) => `Record · ${quantity} ${product} in`,
+  recordEntry: 'Record entry',
+  saveChanges: 'Save changes',
+  deleteEntry: 'Delete entry',
 } as const
+
+/** Checked by `copy/copyLimits.test.ts`: placeholders filled from `SAMPLES`. */
+export const LIMITED_COPY: readonly LimitedCopy[] = [
+  { kind: 'help', text: COST_REQUIRED_HELP },
+  { kind: 'help', text: openingCostHint(SAMPLES.amount) },
+  { kind: 'help', text: GRAMS_INVALID },
+  { kind: 'help', text: onHandHelp(SAMPLES.grams) },
+  { kind: 'help', text: perGramPreview(SAMPLES.amount) },
+  { kind: 'help', text: STOCK_TEXT.entryTitle },
+  { kind: 'help', text: STOCK_TEXT.entryTitleEditing },
+  { kind: 'help', text: STOCK_TEXT.labelWhatCame },
+  { kind: 'help', text: STOCK_TEXT.labelHowMuch },
+  { kind: 'help', text: STOCK_TEXT.labelWhereFrom },
+  { kind: 'help', text: STOCK_TEXT.labelHowMuchPaid },
+  { kind: 'help', text: STOCK_TEXT.costRequiredTag },
+  { kind: 'help', text: STOCK_TEXT.onHandToday(SAMPLES.quantity, SAMPLES.name) },
+  { kind: 'help', text: STOCK_TEXT.summaryUnitCostWithDate(SAMPLES.amount) },
+  { kind: 'help', text: STOCK_TEXT.summaryDateToday },
+  { kind: 'help', text: STOCK_TEXT.dateRowLabel },
+  { kind: 'help', text: STOCK_TEXT.dateRowName },
+  { kind: 'notice', text: STOCK_TEXT.errorDateFuture },
+  { kind: 'notice', text: STOCK_TEXT.errorQuantity },
+  { kind: 'notice', text: STOCK_TEXT.errorQuantityZero },
+  { kind: 'notice', text: STOCK_TEXT.errorCostRequired },
+  { kind: 'notice', text: STOCK_TEXT.errorCostNotAllowed },
+  { kind: 'notice', text: STOCK_TEXT.errorCost },
+  { kind: 'notice', text: STOCK_TEXT.errorProduct },
+  // The one button that carries data: the owner allowed it as a named exception to the button
+  // limit (GH-1049); no limit kind covers a button, so it is measured as the nearest, `help`.
+  { kind: 'help', text: STOCK_TEXT.recordButton(SAMPLES.quantity, SAMPLES.name) },
+  { kind: 'help', text: STOCK_TEXT.recordEntry },
+  { kind: 'help', text: STOCK_TEXT.saveChanges },
+  { kind: 'help', text: STOCK_TEXT.deleteEntry },
+]

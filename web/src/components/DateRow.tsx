@@ -2,13 +2,13 @@
  * One row that shows a day and lets the person change it: the label, then "Today" when the day is today
  * or its dd/mm. A transparent native date input covers the whole row, so a tap anywhere opens the
  * device's own picker; the label stays its accessible name. The row never reports an empty, malformed or
- * future date: `onChange` is called only with a real ISO day on or before `today`, and anything else is
- * ignored, so the row keeps the day it shows.
+ * future date: `onChange` is called only with a real ISO day on or before `today`, so the row keeps the day
+ * it shows. A real day after `today` goes to `onRefused` when the caller gave one; anything else is ignored.
  */
 
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDateShort, isIsoDate } from '../format/dates'
+import { formatDateShort, isAfterToday, isIsoDate } from '../format/dates'
 
 interface Props {
   /** The day shown, as an ISO date. */
@@ -17,9 +17,11 @@ interface Props {
   today: string
   onChange: (iso: string) => void
   label: string
+  /** Called, instead of `onChange`, with a real ISO day after `today`. Callers without it ignore that pick. */
+  onRefused?: (reason: 'future') => void
 }
 
-export default function DateRow({ value, today, onChange, label }: Props) {
+export default function DateRow({ value, today, onChange, label, onRefused }: Props) {
   const { t } = useTranslation()
   const id = useId()
   return (
@@ -37,7 +39,9 @@ export default function DateRow({ value, today, onChange, label }: Props) {
         value={value}
         onChange={(event) => {
           const next = event.target.value
-          if (isIsoDate(next) && next <= today) onChange(next)
+          if (!isIsoDate(next)) return
+          if (isAfterToday(next, today)) onRefused?.('future')
+          else onChange(next)
         }}
       />
     </div>
