@@ -45,7 +45,7 @@ Criterios de éxito:
 18. **Los formularios no engañan**: mientras una lista carga, el campo muestra que carga y nunca un texto de conjunto vacío; con un conjunto vacío, dice dónde se crean las opciones.
 19. **El costo por unidad, de una sola fuente** (GH-1049, juzga el formulario terminado): "That is $X each" es siempre el costo pagado dividido por la cantidad, redondeado la mitad hacia arriba a los decimales del Money format, y sale solo de `unitCost`. Nunca es $0, nunca se muestra cuando `unitCost` no da monto, y no se dibuja antes de que la cantidad sea válida, sin un costo mayor que 0 ni mientras carga la lectura del stock o del Product.
 20. **Ninguna fecha futura en una edición** (GH-1049): al editar una Stock entry, una fecha posterior al día de hoy del Business nunca se guarda; se rechaza con el mensaje en línea.
-21. **Neutral en unidades** (GH-1049): cada palabra del formulario nuevo sale del Copy module (`copy/stock.ts`), sin una "g", flor ni peso escritos como literal (criterio 4, "Assume nothing").
+21. **Neutral en unidades** (GH-1049): cada palabra del formulario nuevo sale del Copy module (`copy/stock.ts`), sin una "g", un tipo de producto ni una moneda escritos como literal (criterio 4, "Assume nothing").
 
 # Stock
 
