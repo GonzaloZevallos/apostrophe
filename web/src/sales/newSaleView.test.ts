@@ -11,9 +11,12 @@ import {
   customerTypeIdOf,
   customerViewOf,
   effectiveCustomerOf,
+  isRealCustomerChange,
   priceLineOf,
   pricingKeyOf,
+  repricingLatchStep,
   repricingNoteOf,
+  type RepricingLatch,
   saleBarState,
   type CustomerView,
   type TypesRead,
@@ -370,5 +373,98 @@ describe('repricingNoteOf', () => {
     const before = result(priced('a', gift), priced('b', special))
     const after = result(priced('a', gift), priced('b', other))
     expect(repricingNoteOf(input({ before, after }))).toBeNull()
+  })
+})
+
+describe('isRealCustomerChange', () => {
+  test.each<[string, number | null, number | null, boolean]>([
+    ['the same id again', 5, 5, false],
+    ['no Customer to no Customer', null, null, false],
+    ['a Customer to none', 5, null, true],
+    ['a Customer to another one', 5, 6, true],
+    ['none to a Customer', null, 5, true],
+  ])('%s', (_name, prev, next, expected) => {
+    expect(isRealCustomerChange(prev, next)).toBe(expected)
+  })
+})
+
+describe('repricingLatchStep', () => {
+  type Line = NonNullable<PricedSaleLine['pricing']>
+  const line = (over: Partial<Line> = {}): Line => ({ rule: 'list', pricePerGram: 1000, lineTotal: 1000, customerTypeId: null, ...over })
+  const sale = (p: Line): PricedSale => ({
+    lines: [{ id: 'a', gift: false, gramsHundredths: 100, pricing: p }],
+    totals: saleTotals([], 0),
+  })
+  const LIST_SALE = sale(line())
+  const TYPE_SALE = sale(line({ rule: 'type', pricePerGram: 800, customerTypeId: 7 }))
+  const priced = (s: PricedSale): NewSalePricing => ({ kind: 'priced', sale: s, complete: null })
+  const KEY = 'k1'
+  const waiting = (before: PricedSale | null = LIST_SALE): RepricingLatch => ({ kind: 'waiting', before, key: KEY })
+  const step = (latch: RepricingLatch, over: Partial<Parameters<typeof repricingLatchStep>[1]> = {}) =>
+    repricingLatchStep(latch, { key: KEY, customer: KNOWN, pricing: priced(TYPE_SALE), customerTypesOn: true, ...over })
+
+  test('a null before gives none, even with the type known and a price', () => {
+    expect(step(waiting(null))).toEqual({ kind: 'none' })
+  })
+
+  test.each<[string, Partial<Parameters<typeof repricingLatchStep>[1]>]>([
+    ['a type still pending', { customer: TYPE_PENDING }],
+    ['a failed read', { customer: FAILED }],
+    ['a name still pending', { customer: NAME_PENDING }],
+    ['a pricing not priced', { pricing: { kind: 'notReady' } }],
+    ['the settings not in', { customerTypesOn: null }],
+  ])('%s keeps waiting, as the same reference', (_name, over) => {
+    const latch = waiting()
+    expect(step(latch, over)).toBe(latch)
+  })
+
+  test('a pending after waits, then decides once with the type', () => {
+    const latch = waiting()
+    expect(step(latch, { customer: TYPE_PENDING })).toBe(latch)
+    expect(step(latch)).toEqual({ kind: 'shown', note: { kind: 'type', name: 'Mayorista' } })
+  })
+
+  test('a failed read stays waiting and decides on recovery with the same key', () => {
+    const latch = waiting()
+    expect(step(latch, { customer: FAILED })).toBe(latch)
+    expect(step(latch)).toEqual({ kind: 'shown', note: { kind: 'type', name: 'Mayorista' } })
+  })
+
+  test('a Customer with no type, or none, gives the list note', () => {
+    const list = priced(LIST_SALE)
+    const before = sale(line({ rule: 'type', pricePerGram: 800, customerTypeId: 7 }))
+    expect(step(waiting(before), { customer: KNOWN_NO_TYPE, pricing: list })).toEqual({ kind: 'shown', note: { kind: 'list' } })
+    expect(step(waiting(before), { customer: NONE, pricing: list })).toEqual({ kind: 'shown', note: { kind: 'list' } })
+  })
+
+  test('a key other than the waiting key cancels', () => {
+    expect(step(waiting(), { key: 'k2', customer: TYPE_PENDING })).toEqual({ kind: 'none' })
+  })
+
+  test.each<[string, RepricingLatch]>([
+    ['idle', { kind: 'idle' }],
+    ['shown', { kind: 'shown', note: { kind: 'list' } }],
+    ['none', { kind: 'none' }],
+  ])('%s ignores a key change and returns the same reference', (_name, latch) => {
+    expect(step(latch, { key: 'k2' })).toBe(latch)
+    expect(step(latch)).toBe(latch)
+  })
+
+  test('a new waiting replaces shown: the step then decides afresh', () => {
+    const shown: RepricingLatch = { kind: 'shown', note: { kind: 'list' } }
+    expect(step(shown)).toBe(shown)
+    expect(step(waiting())).toEqual({ kind: 'shown', note: { kind: 'type', name: 'Mayorista' } })
+  })
+
+  test('Customer types off gives none', () => {
+    expect(step(waiting(), { customerTypesOn: false })).toEqual({ kind: 'none' })
+  })
+
+  test('no price moved gives none', () => {
+    expect(step(waiting(), { pricing: priced(LIST_SALE) })).toEqual({ kind: 'none' })
+  })
+
+  test('A to a pending B to C: the before captured at the second change is null, so none', () => {
+    expect(step(waiting(null), { customer: KNOWN_NO_TYPE })).toEqual({ kind: 'none' })
   })
 })

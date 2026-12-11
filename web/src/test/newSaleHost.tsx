@@ -52,12 +52,20 @@ export interface Harness {
 export function mountHost({
   holdCreate = false,
   create = () => json(201, NEW_CUSTOMER),
-}: { holdCreate?: boolean; create?: () => Response } = {}): Harness {
+  serve,
+}: {
+  holdCreate?: boolean
+  create?: () => Response
+  /** Answers first: a request it returns nothing for falls through to the defaults below. */
+  serve?: (url: string, init?: RequestInit) => Response | Promise<Response> | undefined
+} = {}): Harness {
   const creates: unknown[] = []
   let answer: (response: Response) => void = () => undefined
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
+      const served = serve?.(url, init)
+      if (served !== undefined) return Promise.resolve(served)
       if (url === '/customers' && init?.method === 'POST') {
         creates.push(JSON.parse(String(init.body)))
         if (holdCreate) return new Promise<Response>((resolve) => (answer = resolve))

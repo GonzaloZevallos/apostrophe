@@ -8912,6 +8912,15 @@ button:has(> .venta-en-curso) {
   color: var(--tinta2);
 }
 
+/* The re-pricing note: plain muted text under the row, wrapped (never cut) and broken anywhere, so a long
+ * unbroken type name never scrolls the Sheet sideways. */
+.nv-cliente__aviso {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tinta2);
+  overflow-wrap: anywhere;
+}
+
 .nv-cliente > .boton--enlace {
   display: inline-flex;
   align-items: center;

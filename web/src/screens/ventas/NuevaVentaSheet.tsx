@@ -13,6 +13,8 @@
  * - The sale bar's one state is `saleBarState`: Collect exists only in the `total` state and is never
  *   drawn disabled; in every other state there is no Collect button at all. It is a sibling of the
  *   `role="status"` region, never inside it.
+ * - The re-pricing note is the host's `repricingNote` prop: one muted `role="status"` line right under the
+ *   row, never in place of its price line and absent (no gap) when there is none.
  * - The Customer row's price line is `customerPriceLineOf` alone: a failed read never shows a label.
  * - The Sheet is touched exactly when the draft has a line (`isDirty`), and its Close leaves at once.
  */
@@ -30,6 +32,7 @@ import {
   customerPriceLineOf,
   customerTypeIdOf,
   type PriceLine,
+  type RepricingNote,
   saleBarState,
   type SaleBarState,
 } from '../../sales/newSaleView'
@@ -46,6 +49,8 @@ export interface NuevaVentaSheetProps {
   /** The reads and the one price result, from the host's `useNewSalePricing`. */
   reads: NewSaleReads
   pricing: NewSalePricing
+  /** The host's re-pricing note, drawn as one muted line under the Customer row; absent draws nothing. */
+  repricingNote?: RepricingNote
   onClose: () => void
   onChangeCustomer: () => void
   onCollect: (sale: CompleteSale) => void
@@ -131,6 +136,7 @@ export default function NuevaVentaSheet({
   customer,
   reads,
   pricing,
+  repricingNote,
   onClose,
   onChangeCustomer,
   onCollect,
@@ -174,6 +180,11 @@ export default function NuevaVentaSheet({
           {t('common:change')}
         </Boton>
       </div>
+      {repricingNote !== undefined && (
+        <p className="nv-cliente__aviso" role="status">
+          {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
+        </p>
+      )}
       <NuevaVentaProductos
         {...reads}
         customerTypeId={customerTypeId}
