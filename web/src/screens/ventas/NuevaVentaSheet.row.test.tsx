@@ -80,8 +80,8 @@ test('while the type is pending the name shows and the price line is the Loading
 })
 
 test.each<[string, SheetCase]>([
-  ['a failed Customer read that has a name', { customer: { kind: 'failed', name: 'Ana' } }],
-  ['a failed Customer read with no name', { customer: { kind: 'failed', name: null } }],
+  ['a failed Customer read that has a name', { customer: { kind: 'failed', name: 'Ana', cause: 'server' } }],
+  ['a network failed Customer read', { customer: { kind: 'failed', name: 'Ana', cause: 'network' } }],
   ['a failed Products read', { customer: KNOWN_TYPED, broken: ['products'] }],
   ['a failed Pricing settings read', { customer: KNOWN_TYPED, broken: ['settings'] }],
 ])('%s shows no price line and no figure', async (_name, spec) => {
@@ -96,7 +96,7 @@ test.each<[string, SheetCase]>([
 })
 
 test('a failed Customer read shows the name it has and Change', async () => {
-  renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana' } })
+  renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana', cause: 'server' } })
   expect(within(dialog()).getByText('Ana')).toBeInTheDocument()
   expect(within(dialog()).getByRole('button', { name: 'Change' })).toBeInTheDocument()
 })

@@ -22,13 +22,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Customer } from '../../api/customers'
+import { NetworkError } from '../../api/client'
 import { customerTypesQueryOptions } from '../../api/customerTypes'
 import type { Me } from '../../api/me'
 import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
-import { type ChosenCustomer, customerViewOf } from '../../sales/newSaleView'
+import { type ChosenCustomer, customerViewOf, type TypesRead } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
@@ -53,6 +54,13 @@ type Over =
   /** `opened.total` is the goods total (`sale.totals.goods`, no shipping) at the tap that opened Collect. */
   | { kind: 'collect'; opened: { date: string; total: number } }
   | { kind: 'line'; productId: number }
+
+/** Why the types read failed, by the test `useNewSaleReads` uses: the network (a `NetworkError`, or a paused
+ * fetch) or the server for any other error; `null` when it did not fail. */
+function typesCauseOf(error: Error | null, fetchStatus: 'fetching' | 'paused' | 'idle'): TypesRead['cause'] {
+  if (error instanceof NetworkError || fetchStatus === 'paused') return 'network'
+  return error === null ? null : 'server'
+}
 
 export interface NewSaleSheetHostProps {
   /** Called when Collect's save succeeds; by default the host leaves. */
@@ -99,14 +107,16 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   }
 
   // The chosen record's display fields; the id that counts is `draft.state.customerId`.
-  const [chosen, setChosen] = useState<Omit<ChosenCustomer, 'typeName'> | null>(null)
+  const [chosen, setChosen] = useState<ChosenCustomer | null>(null)
   const types = useQuery({ ...customerTypesQueryOptions(), enabled: chosen !== null && chosen.typeId !== null })
-  const chosenView: ChosenCustomer | null =
-    chosen === null
-      ? null
-      : { ...chosen, typeName: types.data?.find((type) => type.id === chosen.typeId)?.name ?? null }
-  const customer = customerViewOf(draft.state.customerId, chosenView)
-  const { reads, pricing, nameOf } = useNewSalePricing({ state: draft.state, customer })
+  const typesRead: TypesRead = {
+    data: types.data,
+    status: types.status,
+    fetching: types.fetchStatus === 'fetching',
+    cause: typesCauseOf(types.error, types.fetchStatus),
+  }
+  const view = customerViewOf(draft.state.customerId, chosen, typesRead)
+  const { reads, customer, pricing, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
 
   function onChosen(picked: Customer | null): void {
     if (picked === null) {
