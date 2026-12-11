@@ -55,7 +55,7 @@ export function stubCustomers(customers: readonly Customer[] = ALL): CustomersAp
   vi.stubGlobal(
     'fetch',
     vi.fn((path: string) => {
-      if (!path.includes('/customers')) return Promise.resolve(json(404, {}))
+      if (!path.includes('customers')) return Promise.resolve(json(404, {}))
       requests += 1
       if (!holding) return Promise.resolve(json(200, customers))
       return new Promise<Response>((resolve) => waiting.push(resolve))
