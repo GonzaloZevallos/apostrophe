@@ -114,10 +114,6 @@ function isBlank(line: LineState): boolean {
   return line.varietyId === '' && line.grams.trim() === '' && !line.gift && line.specialPrice.trim() === ''
 }
 
-/** Both rules off: what prices a line while the switches have not come, or could not be read.
- * A rule that is off never shows, so the safe side is no rule (`pricing-settings.md`). */
-const NO_RULES: PricingSettings = { bulk: false, vip: false }
-
 interface SavedSale {
   id: number
 }
@@ -256,23 +252,38 @@ function NuevaVentaForm() {
   const varieties = varietiesQuery.data ?? []
   // Until the first prices arrive the body is the shared loading state; after a date change
   // the form stays and every figure that depends on a price waits behind a compact bar.
-  const opening = varietiesQuery.isPending || settingsQuery.isPending
+  // A read that failed or is paused is named by `readFailure` below: the form body and its notice
+  // slot then render, with no figure on it.
+  const readFailure: Error | null =
+    (varietiesQuery.isError && !varietiesQuery.isFetching ? varietiesQuery.error : null) ??
+    (settingsQuery.isError && !settingsQuery.isFetching ? settingsQuery.error : null) ??
+    (varietiesQuery.fetchStatus === 'paused' || settingsQuery.fetchStatus === 'paused' ? new NetworkError() : null)
+  const opening = (varietiesQuery.isPending || settingsQuery.isPending) && readFailure === null
   // The hint is worked out only from a successful answer for the date shown: `isSuccess` stays
   // true while a date change keeps the previous day's list (`isPlaceholderData`), so both count.
-  const sellable =
-    varietiesQuery.isSuccess && !varietiesQuery.isPlaceholderData ? nothingSellable(varietiesQuery.data) : null
+  // Both answers for the date shown, or nothing: every reader of a price goes through `known`.
+  const known =
+    varietiesQuery.isSuccess &&
+    settingsQuery.isSuccess &&
+    !varietiesQuery.isPlaceholderData &&
+    !settingsQuery.isPlaceholderData
+      ? { products: varietiesQuery.data, settings: pricingSettingsOf(settingsQuery.data) }
+      : null
+  const pricesKnown = known !== null
+  // While no read has failed, the figures that wait for a price show the loading look.
+  const loadingFigures = !pricesKnown && readFailure === null
+  const sellable = known === null ? null : nothingSellable(known.products)
   // While the next date's answer is awaited, the previous one decides only how much room the open
   // line keeps for the hint: it is drawn hidden and never read (a failed answer keeps none).
   const reservedHint = varietiesQuery.isPlaceholderData ? nothingSellable(varietiesQuery.data) : null
-  const repricing = varietiesQuery.isPlaceholderData || settingsQuery.isPlaceholderData
-  const settings: PricingSettings =
-    settingsQuery.data === undefined ? NO_RULES : pricingSettingsOf(settingsQuery.data)
+  const settings: PricingSettings | null =
+    settingsQuery.data === undefined ? null : pricingSettingsOf(settingsQuery.data)
 
   const customerTypeId = customer?.customer_type_id ?? null
   // The name for the badge: the list of types is asked only while it can matter.
   const customerTypesQuery = useQuery({
     ...customerTypesQueryOptions(),
-    enabled: settings.vip && customerTypeId !== null,
+    enabled: settings?.vip === true && customerTypeId !== null,
   })
   const customerTypeName = customerTypesQuery.data?.find((type) => type.id === customerTypeId)?.name ?? null
 
@@ -386,7 +397,7 @@ function NuevaVentaForm() {
   function combinedLineError(line: LineState): string | null {
     const special = specialPriceErrorFor(line)
     if (special !== null) return special
-    const noPrice = repricing ? null : noPriceErrorFor(line.key)
+    const noPrice = pricesKnown ? noPriceErrorFor(line.key) : null
     if (noPrice !== null) return noPrice
     const gramsTyped = line.grams.trim() !== ''
     const somethingTyped = line.varietyId !== '' || gramsTyped || line.gift || line.specialPrice.trim() !== ''
@@ -395,28 +406,31 @@ function NuevaVentaForm() {
     return null
   }
 
-  const priced = priceLines({
-    lines: lines.map((line) => {
-      const grams = parseGrams(line.grams)
-      const special = specialPriceOf(line)
-      return {
-        id: line.key,
-        // A Product the day's list does not hold prices nothing, as before.
-        productId: varietyOf(line.varietyId)?.id ?? null,
-        gramsHundredths: grams.ok ? toHundredths(grams.value) : null,
-        gift: line.gift,
-        special:
-          specialPriceErrorFor(line) !== null
-            ? { kind: 'invalid' as const }
-            : special === null
-              ? { kind: 'none' as const }
-              : { kind: 'amount' as const, value: special },
-      }
-    }),
-    products: varieties,
-    customerTypeId,
-    pricingSettings: settings,
-  })
+  const priced =
+    known === null
+      ? []
+      : priceLines({
+          lines: lines.map((line) => {
+            const grams = parseGrams(line.grams)
+            const special = specialPriceOf(line)
+            return {
+              id: line.key,
+              // A Product the day's list does not hold prices nothing, as before.
+              productId: varietyOf(line.varietyId)?.id ?? null,
+              gramsHundredths: grams.ok ? toHundredths(grams.value) : null,
+              gift: line.gift,
+              special:
+                specialPriceErrorFor(line) !== null
+                  ? { kind: 'invalid' as const }
+                  : special === null
+                    ? { kind: 'none' as const }
+                    : { kind: 'amount' as const, value: special },
+            }
+          }),
+          products: known.products,
+          customerTypeId,
+          pricingSettings: known.settings,
+        })
   const previews: (LinePreview | null)[] = lines.map((line, index) => {
     const pricing = priced[index]?.pricing ?? null
     const grams = parseGrams(line.grams)
@@ -430,22 +444,27 @@ function NuevaVentaForm() {
   const totals = saleTotals(
     lines.map((line, index) => {
       const preview = previews[index]
+      // The grams are what was typed, not a price: they stay while the prices are unknown.
+      const typed = parseGrams(line.grams)
+      const typedHundredths = line.varietyId !== '' && typed.ok ? toHundredths(typed.value) : 0
       return {
         gift: line.gift,
-        gramsHundredths: preview?.gramsHundredths ?? 0,
+        gramsHundredths: preview?.gramsHundredths ?? (pricesKnown ? 0 : typedHundredths),
         lineTotal: preview?.lineTotal ?? 0,
       }
     }),
     parseShipping(shipping, money.format) ?? 0,
   )
 
+  // Without both answers the total is unknown: no line is judged for a price and the method rule,
+  // which reads the total, is dropped instead of being judged against 0.
   const errors = validateSale({
     payState,
     method,
     total: totals.total,
     hasCustomer: customer !== null,
-    lines: lineValidations,
-  })
+    lines: pricesKnown ? lineValidations : [],
+  }).filter((error) => pricesKnown || error.field !== 'method')
 
   const touched =
     customer !== null ||
@@ -528,6 +547,11 @@ function NuevaVentaForm() {
   }
 
   const close = useBackOr(SALES)
+
+  // The one message in the alert span: a refused save's, else the generic one for a read that
+  // failed with anything but a lost connection (that one is the Offline notice).
+  const noticeError =
+    formError ?? (readFailure !== null && !(readFailure instanceof NetworkError) ? ERROR_GENERICO_MENSAJE : null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -651,7 +675,7 @@ function NuevaVentaForm() {
     <ContentArea as="main" className="pantalla">
       <form ref={formRef} className="nueva-venta" inert={pickerListOpen || countryListOpen || expenseActive} onSubmit={onSubmit}>
         <div className="nueva-venta__disposicion">
-        <div className="nueva-venta__cuerpo" aria-busy={repricing || opening || undefined}>
+        <div className="nueva-venta__cuerpo" aria-busy={loadingFigures || opening || undefined}>
           <div className="encabezado-fila nueva-venta__cabecera">
             <span className="encabezado__titulo">{COMMON_TEXT.newSale}</span>
             <span className="fecha-pildora">
@@ -683,7 +707,7 @@ function NuevaVentaForm() {
             <Loading />
           ) : (
             <>
-              {repricing && !customerShown && <LoadingAnuncio refresco />}
+              {loadingFigures && !customerShown && <LoadingAnuncio refresco />}
               {customer === null ? (
                 <Boton variant="secondary" icon="clientes" onClick={askCustomer}>
                   {SALES_TEXT.pickCustomer}
@@ -694,7 +718,7 @@ function NuevaVentaForm() {
                     <div className="nueva-venta__cliente-texto">
                       <span className="lista-clientes__nombre">
                         <span className="lista-clientes__nombre-texto">{customer.name}</span>
-                        {settings.vip && customer.vip && <span className="vip-insignia">{COMMON_TEXT.vip}</span>}
+                        {settings?.vip === true && customer.vip && <span className="vip-insignia">{COMMON_TEXT.vip}</span>}
                       </span>
                       {customer.phone_display !== null && (
                         <span className="nueva-venta__cliente-telefono">{customer.phone_display}</span>
@@ -714,7 +738,7 @@ function NuevaVentaForm() {
                     isOpen={line.key === openKey}
                     preview={previews[index] ?? null}
                     error={combinedLineError(line)}
-                    figuresLoading={repricing && line.varietyId !== '' && parseGrams(line.grams).ok}
+                    figuresLoading={loadingFigures && line.varietyId !== '' && parseGrams(line.grams).ok}
                     variety={varietyOf(line.varietyId)}
                     varieties={varieties}
                     varietiesLoading={!varietiesQuery.isSuccess}
@@ -768,12 +792,12 @@ function NuevaVentaForm() {
                 </span>
               )}
 
-              {formError !== null && (
+              {noticeError !== null && (
                 <span className="campo__error" role="alert">
-                  {formError}
+                  {noticeError}
                 </span>
               )}
-              {offline && <SinConexion />}
+              {(offline || readFailure instanceof NetworkError) && <SinConexion />}
             </>
           )}
         </div>
@@ -807,7 +831,13 @@ function NuevaVentaForm() {
             <div className="nueva-venta__pie">
               <span className="rotulo">{SALES_TEXT.total}</span>
               <span className="cifra-xl">
-                {repricing ? <Loading compacto /> : money.money(totals.total)}
+                {pricesKnown ? (
+                  money.money(totals.total)
+                ) : loadingFigures ? (
+                  <Loading compacto />
+                ) : (
+                  <span aria-hidden="true">&nbsp;</span>
+                )}
               </span>
               <span className="rotulo nueva-venta__gramos">
                 {formatGrams(fromHundredths(totals.gramsSoldHundredths))}{COMMON_TEXT.soldSuffix}
@@ -848,7 +878,7 @@ function NuevaVentaForm() {
           }}
           n={n}
           total={totals.total}
-          repricing={repricing}
+          repricing={!pricesKnown}
           onClosed={() => {
             setExpenseOpen(false)
             setExpenseDirty(false)

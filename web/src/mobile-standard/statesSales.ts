@@ -349,6 +349,18 @@ export const SALES_STATES: readonly WalkState[] = [
     offendersAs: 'NuevaVenta',
   },
   {
+    // The Pricing settings read lost the connection: the Offline notice stands in place of the figures.
+    screen: 'new-sale/pricing-read-offline',
+    route: SALE_NEW,
+    steps: [],
+    visible: common('common:offline'),
+    reads: [
+      { path: /^\/api\/products$/, status: 200, body: TWELVE_PRODUCTS },
+      { path: /^\/api\/pricing-settings$/, status: 0, offline: true },
+    ],
+    offendersAs: 'NuevaVenta',
+  },
+  {
     screen: 'ElegirCliente',
     route: SALE_NEW,
     steps: [{ click: SALES_TEXT.pickCustomer }, { fill: { label: SALES_TEXT.search, value: 'Nico' } }],

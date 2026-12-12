@@ -111,6 +111,7 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
       ['new-sale/date-change-refetching', 'NuevaVenta'],
+      ['new-sale/pricing-read-offline', 'NuevaVenta'],
       ['sale/expense-returned', 'NuevaVenta'],
       ['sales/empty', 'Ventas'],
       ['sales/unknown-payment', 'Ventas'],
