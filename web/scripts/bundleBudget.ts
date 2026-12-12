@@ -62,12 +62,13 @@ export function ceilingFor(measured: number): number {
 
 /**
  * The spike's measurement (`e2e/chartsSpike.spec.ts`): gzip bytes of the charts chunk and every
- * non-entry chunk it reaches, shared chunks in full. A lower bound: the harness draws a bar only.
+ * non-entry chunk it reaches, shared chunks in full. Re-measured when `ChartsImpl` gained the bare
+ * line (GH-1260): the first figure, 100 968, was a bar-only lower bound.
  */
-export const CHARTS_SPIKE_MEASURED_GZIP_BYTES = 100_968
+export const CHARTS_SPIKE_MEASURED_GZIP_BYTES = 111_099
 
 /** `ceilingFor(CHARTS_SPIKE_MEASURED_GZIP_BYTES)`, written out; a test keeps the two equal. */
-export const CHARTS_CHUNK_GZIP_CEILING_BYTES = 111_065
+export const CHARTS_CHUNK_GZIP_CEILING_BYTES = 120_000
 
 /** The one place a file's bytes become a gzip size: level 9. */
 export function gzipBytes(bytes: Uint8Array): number {

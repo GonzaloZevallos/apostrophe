@@ -39,8 +39,10 @@ y se limita su costo en bytes.
    - **El techo** es `CHARTS_CHUNK_GZIP_CEILING_BYTES`: lo medido + 10 %, con tope de 120 kB gzip; si lo
      medido ya supera 120 kB, lo medido + 10 %, por la razón "lazy, phone-only, outside the initial load".
      `ceilingFor` lo calcula y un test lo mantiene igual a la constante.
-   - **Medido en el spike**: 100 968 bytes gzip (`CHARTS_SPIKE_MEASURED_GZIP_BYTES`), techo 111 065. Es una
-     cota inferior: la medición es solo de barra. La parte que agregue el gráfico de línea vuelve a medir.
+   - **Medido en el spike**: 111 099 bytes gzip (`CHARTS_SPIKE_MEASURED_GZIP_BYTES`), techo 120 000 (lo
+     medido + 10 % pasa el tope, así que rige el tope). La primera medición, 100 968 con techo 111 065, era una
+     cota inferior solo de barra; la parte que agregó la línea desnuda (GH-1260) volvió a medir, y la línea
+     sumó unos 10 kB al chunk `charts-vendor`. El gráfico de tira, si añade código de Recharts, vuelve a medir.
    - **Las cinco reglas**, con la prueba de `web/scripts/bundleBudget.test.ts`: sin alcanzar pasa; alcanzado
      y dentro pasa; alcanzado y excedido falla; alcanzado sin chunk falla; cada módulo prohibido en el grafo
      del entry falla.
