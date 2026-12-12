@@ -19,6 +19,7 @@ from app.sales.application.ports import (
 from app.sales.application.sale_bill import sale_bill_of, view_payment
 from app.sales.domain.sale_bill import SaleBill, SalePayment
 from app.shared.pricing_settings import PricingSettings
+from app.shared.unit import QuantityByUnit
 
 
 def get_sale(views: SaleViews, sale_id: int) -> SaleView:
@@ -39,6 +40,7 @@ class SaleDetail:
     still_owing: bool
     payment: SalePayment | None
     bill: SaleBill | None
+    total_quantity_by_unit: QuantityByUnit
 
 
 def get_sale_detail(
@@ -60,7 +62,8 @@ def get_sale_detail(
         settlement = owing_sales.settlement_of(view.customer.id)
     still_owing, payment = _payment_facts(view, settlement.still_owed)
     bill = sale_bill_of(view, payment, settlement.balance, business_names)
-    return SaleDetail(view, costs, still_owing, payment, bill)
+    by_unit = QuantityByUnit((line.unit, line.line.quantity) for line in view.lines)
+    return SaleDetail(view, costs, still_owing, payment, bill, by_unit)
 
 
 @dataclass(frozen=True)

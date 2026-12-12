@@ -14,7 +14,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useMoney } from '../format/moneyContext'
 import type { Variety } from '../screens/Variedades'
 import { type NewSalePricing, pricedSaleOf } from './newSalePricing'
-import { type CustomerView, customerTypeIdOf } from './newSaleView'
+import { type CustomerView, customerTypeIdOf, effectiveCustomerOf } from './newSaleView'
 import type { DraftState } from './saleDraft'
 import { type NewSaleReads, useNewSaleReads } from './useNewSaleReads'
 
@@ -31,6 +31,8 @@ function mergedNames(names: Names, products: readonly Variety[]): Names {
 
 export interface NewSalePriceSource {
   reads: NewSaleReads
+  /** The Customer as pricing saw it, after the Customer types switch: what the Sheet and Collect must show. */
+  customer: CustomerView
   pricing: NewSalePricing
   /** The last-known name of a product; throws for an id no answer has listed (a data fault). */
   nameOf: (id: number) => string
@@ -38,7 +40,7 @@ export interface NewSalePriceSource {
 
 export function useNewSalePricing({
   state,
-  customer,
+  customer: view,
 }: {
   state: Pick<DraftState, 'date' | 'openedOn' | 'lines' | 'shipping'>
   customer: CustomerView
@@ -46,6 +48,7 @@ export function useNewSalePricing({
   const reads = useNewSaleReads({ date: state.date, openedOn: state.openedOn })
   const { format } = useMoney()
   const { status, products, settings, mostSoldIds } = reads
+  const customer = effectiveCustomerOf(view, settings === null ? null : settings.vip)
   const customerTypeId = customerTypeIdOf(customer)
   const { lines, shipping } = state
   const pricing = useMemo(
@@ -71,5 +74,5 @@ export function useNewSalePricing({
     [names],
   )
 
-  return { reads, pricing, nameOf }
+  return { reads, customer, pricing, nameOf }
 }

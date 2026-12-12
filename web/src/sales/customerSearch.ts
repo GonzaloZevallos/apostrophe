@@ -37,6 +37,24 @@ function phoneRange(display: string | null, query: string): [number, number] | n
   return [start, last + 1]
 }
 
+/** What Create customer opens with. It lives only in memory: it never goes into a URL, history state,
+ * storage or log. */
+export type CustomerPrefill = { name: string; phone: string }
+
+const PHONE_CHARACTERS = /^[0-9+\-. ()]*$/
+
+/** Whether the query holds nothing but digits, `+`, spaces, dashes, dots and parentheses, with at
+ * least one digit. */
+export function isPhoneLike(query: string): boolean {
+  return PHONE_CHARACTERS.test(query) && DIGIT.test(query)
+}
+
+/** The prefill for the text typed in the search: a phone-like query goes to `phone`, anything else to
+ * `name`, exactly as typed (never trimmed or split). */
+export function prefillOf(query: string): CustomerPrefill {
+  return isPhoneLike(query) ? { name: '', phone: query } : { name: query, phone: '' }
+}
+
 /** The customers whose name holds the trimmed `query` or whose phone digits hold the query's digits.
  * A blank query matches nothing. Names that start with the query come first, the rest (phone-only
  * matches included) after; each group is alphabetical ignoring accents and capitals. */
@@ -69,6 +87,27 @@ export function resolveRecent<C extends SearchableCustomer>(
     if (customer !== undefined) resolved.push(customer)
   }
   return resolved.slice(0, limit)
+}
+
+/** The one rule for the rows of the customer choice, for the Sheet and the typeahead. A typed query
+ * (`query.trim() !== ''`, the test `searchView` uses) returns every match, with no limit; otherwise the
+ * recent customers resolved from `recent` (unknown ids dropped, then the first `recentLimit` kept).
+ * No customers read, or no recent ids with an empty query, return nothing. */
+export function customerRows<C extends SearchableCustomer>({
+  customers,
+  recent,
+  query,
+  recentLimit,
+}: {
+  customers: readonly C[] | null
+  recent: readonly number[] | null
+  query: string
+  recentLimit: number
+}): C[] {
+  if (customers === null) return []
+  if (query.trim() !== '') return matchCustomers(customers, query)
+  if (recent === null) return []
+  return resolveRecent(customers, recent, recentLimit)
 }
 
 /** The `[start, end)` indices into `shown` to highlight for `query`, or `null`. A name goes through

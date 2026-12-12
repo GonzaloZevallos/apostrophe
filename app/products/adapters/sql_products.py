@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -61,6 +61,18 @@ class SqlProducts:
     def get(self, product_id: int) -> Product | None:
         row = self._row(product_id)
         return None if row is None else self._product(row)
+
+    def units_of(self, product_ids: Collection[int]) -> dict[int, Unit]:
+        """The Unit of each of this business's products among `product_ids`, archived ones
+        included, in one query. An id that is unknown or another business's is left out."""
+        if not product_ids:
+            return {}
+        rows = self._session.execute(
+            select(ProductRow.id, ProductRow.unit).where(
+                ProductRow.business_id == self._business_id, ProductRow.id.in_(product_ids)
+            )
+        ).all()
+        return {row.id: Unit(row.unit) for row in rows}
 
     def listed(self) -> list[Product]:
         return self._by_name(ProductRow.archived_at.is_(None))

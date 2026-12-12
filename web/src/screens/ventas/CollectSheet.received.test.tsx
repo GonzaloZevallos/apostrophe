@@ -5,21 +5,15 @@
  * the draft, since the "Owes it" option arrives with GH-944.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useEffect } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { SheetRouterProvider, SheetStackProvider } from '../../components/useSheetStack'
-import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
-import { HOME } from '../../routes'
 import type { PricedSale } from '../../sales/pricing'
 import { bodyLinesOf, saleBodyOf } from '../../sales/saleBody'
 import type { DraftChoice } from '../../sales/saleDraft'
-import { type SaleDraftApi, useSaleDraft } from '../../sales/useSaleDraft'
+import type { SaleDraftApi } from '../../sales/useSaleDraft'
+import { casePricing, renderCollect } from '../../test/collectHarness'
 import { METHODS_ANSWER } from '../../test-payment-methods'
-import CollectSheet from './CollectSheet'
 
 const PRICING = { rule: 'list' as const, pricePerGram: 1000, lineTotal: 2500, customerTypeId: null }
 
@@ -38,87 +32,46 @@ interface HostProps {
   onDraft?: (draft: SaleDraftApi) => void
 }
 
-function Host({ priced, proposal = null, initialChoice, onDraft }: Omit<HostProps, 'decimals'>) {
-  const draft = useSaleDraft({ today: '2026-10-02', customerId: 4 })
-  const { proposeMethod, setChoice, addProduct, typeQuantity, setShipping, setNote } = draft
-  useEffect(() => {
-    proposeMethod(proposal)
-    if (initialChoice !== undefined) setChoice(initialChoice)
-    addProduct(7)
-    typeQuantity(7, '2,5')
-    setShipping('')
-    setNote('')
-  }, [proposeMethod, setChoice, addProduct, typeQuantity, setShipping, setNote, proposal, initialChoice])
-  useEffect(() => {
-    onDraft?.(draft)
-  }, [onDraft, draft])
-  return (
-    <CollectSheet
-      draft={draft}
-      priced={priced}
-      customerName="Ana Paz"
-      onClose={() => undefined}
-      onSaved={() => undefined}
-      onSavingChange={() => undefined}
-      computer={false}
-      computerClass="pantalla cobro-modal"
-      computerDialog
-    />
-  )
-}
-
-function mount({ decimals = 0, ...props }: HostProps) {
-  const router = createMemoryRouter(
-    [
-      {
-        path: HOME,
-        element: (
-          <SheetStackProvider>
-            <Host {...props} />
-          </SheetStackProvider>
-        ),
-      },
-    ],
-    { initialEntries: [HOME] },
-  )
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MoneyFormatProvider format={{ symbol: '$', decimals }}>
-        <SheetRouterProvider router={router}>
-          <RouterProvider router={router} />
-        </SheetRouterProvider>
-      </MoneyFormatProvider>
-    </QueryClientProvider>,
-  )
-}
-
 let sent: unknown[] = []
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** The requests of the test (payment methods, `POST /sales`); the harness answers the reads. */
+let handler: (path: string, init?: RequestInit) => Response | Promise<Response> | undefined = () => undefined
+
+function mount({ priced, decimals = 0, proposal = null, initialChoice, onDraft }: HostProps) {
+  return renderCollect({
+    ...casePricing(priced),
+    decimals,
+    customerId: 4,
+    customerName: 'Ana Paz',
+    proposal,
+    initialChoice,
+    onDraft,
+    fetch: (path, init) => handler(path, init),
+  })
+}
+
 function stubFetch(reply: 'accepted' | 'rejected' = 'accepted'): void {
   sent = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string, init?: RequestInit) => {
-      if (path === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
-      if ((init?.method ?? 'GET') !== 'POST' || path !== '/sales') return Promise.reject(new Error(`unexpected request: ${path}`))
-      sent.push(JSON.parse(String(init?.body)))
-      if (reply === 'rejected') return Promise.reject(new TypeError('network down'))
-      return Promise.resolve(json(201, { id: 55 }))
-    }),
-  )
+  handler = (path, init) => {
+    if (path === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
+    if ((init?.method ?? 'GET') !== 'POST' || path !== '/sales') return undefined
+    sent.push(JSON.parse(String(init?.body)))
+    if (reply === 'rejected') return Promise.reject(new TypeError('network down'))
+    return Promise.resolve(json(201, { id: 55 }))
+  }
 }
 
 const received = () => screen.getByRole('textbox', { name: 'Received' })
-/** Two status regions are mounted while the Received helper shows: the Date, shipping and note row's note
- * place (always mounted, first) and Change (last). */
+/** Three status regions are mounted while the Received helper shows: the Sheet's warnings (under Total), the
+ * Date, shipping and note row's note place (both always mounted, first) and Change (last). */
 const change = () => {
   const regions = screen.getAllByRole('status')
-  expect(regions).toHaveLength(2)
-  return regions[1] as HTMLElement
+  expect(regions).toHaveLength(3)
+  return regions[2] as HTMLElement
 }
 const collect = (label: string | RegExp = /^Collect/) => screen.getByRole('button', { name: label })
 
@@ -134,7 +87,10 @@ async function pickMethod(user: ReturnType<typeof userEvent.setup>, name: string
 }
 
 beforeEach(() => stubFetch())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  handler = () => undefined
+  vi.unstubAllGlobals()
+})
 
 describe('the Received/Change helper', () => {
   test('Received starts empty, is labelled, has its help line and shows no Change', async () => {
@@ -218,7 +174,7 @@ describe('the Received/Change helper', () => {
     expect(received()).toBeInTheDocument()
     act(() => held.draft?.setChoice({ kind: 'owing' }))
     expect(screen.queryByRole('textbox', { name: 'Received' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getAllByRole('status')).toHaveLength(2)
     expect(screen.queryByText(/Type what they hand over/)).not.toBeInTheDocument()
   })
 

@@ -4,8 +4,9 @@
  * this module before then.
  */
 
-import type { PricingSettings } from './pricing'
+import { linesRepriced, type PricedSale, type PricingSettings } from './pricing'
 import type { CompleteSale, NewSalePricing } from './newSalePricing'
+import type { DraftState } from './saleDraft'
 import type { NewSaleStatus } from './useNewSaleReads'
 
 /** The sale's Customer as the Customer row and the price need it. `typeId` and `typeName` are both set or
@@ -15,24 +16,95 @@ export type CustomerView =
   | { kind: 'known'; name: string; typeId: number | null; typeName: string | null }
   | { kind: 'namePending' }
   | { kind: 'typePending'; name: string }
-  | { kind: 'failed'; name: string | null }
+  | { kind: 'failed'; name: string; cause: 'network' | 'server' }
 
-/** The Customer the seller chose in this opening, kept by the host only for what it draws. */
+/** The Customer the seller chose in this opening, kept by the host only for what it draws. The type's name
+ * is never held here: it is read from the Customer types read. */
 export interface ChosenCustomer {
   id: number
   name: string
   typeId: number | null
-  typeName: string | null
+}
+
+/** The Customer types read as a plain value. `cause` is why a failed read failed, `null` when it did not. */
+export interface TypesRead {
+  data: readonly { id: number; name: string }[] | undefined
+  status: 'pending' | 'error' | 'success'
+  fetching: boolean
+  cause: 'network' | 'server' | null
+}
+
+/**
+ * The single place that decides the types read has failed for `typeId`, and why. No data and a cause: that
+ * cause. Data without the type that is not being refetched: its cause, or `'server'` when it has none, never
+ * "no type". Otherwise `null`: the type was found (stale data included), or the answer is still on its way.
+ * Both the `failed` view and `typesReadNeedsRetry` read it, so they cannot disagree.
+ */
+function typesReadFailure(typeId: number, read: TypesRead): 'network' | 'server' | null {
+  const { data, cause, fetching } = read
+  if (data === undefined) return cause
+  if (!fetching && !data.some((type) => type.id === typeId)) return cause ?? 'server'
+  return null
+}
+
+/** Whether choosing the Customer should send the types read again: it has a type and the read failed or
+ * settled without it. A read still on its way, stale data included, needs none. */
+export function typesReadNeedsRetry(typeId: number | null, read: TypesRead): boolean {
+  return typeId !== null && typesReadFailure(typeId, read) !== null
 }
 
 /**
  * The Customer row's view from the one id in the draft: a held record counts only while its id is the
- * draft's, so a record of another Customer is never drawn for this one.
+ * draft's, so a record of another Customer is never drawn for this one. A Customer with a type is known
+ * only once the types read holds that type.
  */
-export function customerViewOf(customerId: number | null, chosen: ChosenCustomer | null): CustomerView {
+export function customerViewOf(
+  customerId: number | null,
+  chosen: ChosenCustomer | null,
+  typesRead: TypesRead,
+): CustomerView {
   if (customerId === null) return { kind: 'none' }
   if (chosen === null || chosen.id !== customerId) return { kind: 'namePending' }
-  return { kind: 'known', name: chosen.name, typeId: chosen.typeId, typeName: chosen.typeName }
+  const { name, typeId } = chosen
+  if (typeId === null) return { kind: 'known', name, typeId: null, typeName: null }
+  const type = typesRead.data?.find((candidate) => candidate.id === typeId)
+  if (type !== undefined) return { kind: 'known', name, typeId, typeName: type.name }
+  const cause = typesReadFailure(typeId, typesRead)
+  if (cause !== null) return { kind: 'failed', name, cause }
+  return { kind: 'typePending', name }
+}
+
+/**
+ * The one place that decides whether the Customer row's notice is drawn, and which: the cause of a `failed`
+ * view, only while the Products list's own read has loaded (`ready`, or `refreshing` so a date change does
+ * not blink it). While the list loads there is no notice, and when it failed its own notice is the only one.
+ */
+export function typesNoticeOf(customer: CustomerView, status: NewSaleStatus): 'network' | 'server' | null {
+  if (customer.kind !== 'failed') return null
+  return status === 'ready' || status === 'refreshing' ? customer.cause : null
+}
+
+/**
+ * The Customer as pricing sees it, given the Customer types switch (`settings.vip`, `null` while the settings
+ * are not in). Switched off, a typed Customer counts as having no type, whatever its read is doing: no mark,
+ * no wait. Otherwise the view is returned as it came.
+ */
+export function effectiveCustomerOf(view: CustomerView, customerTypesOn: boolean | null): CustomerView {
+  if (customerTypesOn !== false) return view
+  switch (view.kind) {
+    case 'typePending':
+    case 'failed':
+      return { kind: 'known', name: view.name, typeId: null, typeName: null }
+    case 'known':
+      return view.typeId === null ? view : { kind: 'known', name: view.name, typeId: null, typeName: null }
+    case 'none':
+    case 'namePending':
+      return view
+    default: {
+      const unreachable: never = view
+      return unreachable
+    }
+  }
 }
 
 /** The one place the Customer's type is read: only a `known` Customer with both its id and its name has one. */
@@ -108,7 +180,8 @@ export type SaleBarState =
 /**
  * The sale bar, the first of these that holds:
  * 1. `empty` when there are no lines;
- * 2. `counting` when the status is `loading` or `refreshing`, or the Customer is `namePending` or `typePending`;
+ * 2. `counting` when the status is `loading` or `refreshing`, or the Customer is `namePending` or `typePending`
+ *    (a `typePending` price result gives `counting` too, never a total);
  * 3. `count` when the status is `failed`, the Customer read `failed`, the pricing is `notReady` or its `complete` is null;
  * 4. otherwise `total`, with the line count and the very `CompleteSale` of the price result.
  *
@@ -135,12 +208,60 @@ export function saleBarState(input: {
   switch (pricing.kind) {
     case 'notReady':
       return { kind: 'count' }
+    case 'typePending':
+      return { kind: 'counting' }
     case 'priced':
       return pricing.complete === null
         ? { kind: 'count' }
         : { kind: 'total', n: lineCount, sale: pricing.complete }
     default: {
       const unreachable: never = pricing
+      return unreachable
+    }
+  }
+}
+
+/**
+ * What the sale's lines are priced from: the sale's date and, for each line in draft order, its product,
+ * quantity in hundredths, Gift and Special price. Callers compare two keys with `===`. The Customer,
+ * shipping, note and method are not in it, so changing the Customer keeps the key; reordering the lines
+ * changes it.
+ */
+export function pricingKeyOf(state: Pick<DraftState, 'date' | 'lines'>): string {
+  return JSON.stringify([
+    state.date,
+    state.lines.map((line) => [line.productId, line.quantityHundredths, line.gift, line.specialPrice]),
+  ])
+}
+
+/** The note shown after a Customer change re-prices the sale: by the Customer's type, or back to the list. */
+export type RepricingNote = { kind: 'type'; name: string } | { kind: 'list' }
+
+/**
+ * The re-pricing note, or `null`. It needs a price before, the same lines on both sides, Customer types on
+ * and `linesRepriced(before, after)`; the wording then follows the Customer's price line. A Customer read
+ * still pending or failed gives `null`.
+ */
+export function repricingNoteOf(input: {
+  before: PricedSale | null
+  after: PricedSale
+  sameLines: boolean
+  customer: CustomerView
+  customerTypesOn: boolean
+}): RepricingNote | null {
+  const { before, after, sameLines, customer, customerTypesOn } = input
+  if (before === null || !sameLines || !customerTypesOn || !linesRepriced(before, after)) return null
+  const line = priceLineOf(customer, true)
+  switch (line.kind) {
+    case 'type':
+      return { kind: 'type', name: line.name }
+    case 'list':
+      return { kind: 'list' }
+    case 'loading':
+    case 'none':
+      return null
+    default: {
+      const unreachable: never = line
       return unreachable
     }
   }

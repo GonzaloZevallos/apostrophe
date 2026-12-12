@@ -10,7 +10,7 @@
       "lines": [
         { "product": "Aurora", "quantity": 3.5, "amount": 35000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Flores Test\nSale #1 · 18/09\n\nAurora 3,5 g · $ 35.000\n\nTotal · $ 35.000\nPaid"
@@ -28,7 +28,7 @@
         { "product": "Luna", "quantity": 10, "amount": 90000, "rule": "bulk", "unit_price": 9000 },
         { "product": "Mora", "quantity": 1, "amount": 0, "rule": "gift", "unit_price": null }
       ],
-      "payment": { "state": "owed", "still_owed": 27000 },
+      "payment": { "state": "owed", "still_owed": 27000, "paid": null },
       "balance": 41000
     },
     "expected": "Flores Test\nSale #2 · 18/09\n\nAurora 3,5 g · $ 35.000\nLuna 10 g · bulk price $ 9.000/g · $ 90.000\nMora 1 g · Gift · $ 0\nShipping · $ 2.000\n\nTotal · $ 127.000\nStill owed on this sale: $ 27.000\nYour balance: $ 41.000"
@@ -44,7 +44,7 @@
       "lines": [
         { "product": "Aurora", "quantity": 2, "amount": 18000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Vivero Sur\nSale #3 · 05/12\n\nAurora 2 g · $ 18.000\n\nTotal · $ 18.000\nPaid"
@@ -60,7 +60,7 @@
       "lines": [
         { "product": "Aurora", "quantity": 5, "amount": 45000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": 0
     },
     "expected": "Flores Test\nSale #4 · 01/10\n\nAurora 5 g · $ 45.000\n\nTotal · $ 45.000\nPaid"
@@ -76,7 +76,7 @@
       "lines": [
         { "product": "Luna", "quantity": 5, "amount": 50000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "owed", "still_owed": 50000 },
+      "payment": { "state": "owed", "still_owed": 50000, "paid": null },
       "balance": 50000
     },
     "expected": "Flores Test\nSale #5 · 02/10\n\nLuna 5 g · $ 50.000\n\nTotal · $ 50.000\nStill owed on this sale: $ 50.000\nYour balance: $ 50.000"
@@ -92,7 +92,7 @@
       "lines": [
         { "product": "Mora", "quantity": 2, "amount": 0, "rule": "gift", "unit_price": null }
       ],
-      "payment": { "state": "none", "still_owed": null },
+      "payment": { "state": "none", "still_owed": null, "paid": null },
       "balance": 12000
     },
     "expected": "Flores Test\nSale #6 · 03/10\n\nMora 2 g · Gift · $ 0\n\nTotal · $ 0\nYour balance: $ 12.000"
@@ -108,7 +108,7 @@
       "lines": [
         { "product": "Luna", "quantity": 1, "amount": 9500, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": -3000
     },
     "expected": "Flores Test\nSale #7 · 04/10\n\nLuna 1 g · $ 9.500\n\nTotal · $ 9.500\nPaid\nIn your favor: $ 3.000"
@@ -125,7 +125,7 @@
         { "product": "Aurora", "quantity": 2, "amount": 18000, "rule": null, "unit_price": null },
         { "product": "Luna", "quantity": 1, "amount": 9500, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Flores Test\nSale #8 · 05/10\n\nAurora 2 g · $ 18.000\nLuna 1 g · $ 9.500\n\nTotal · $ 27.500\nPaid"
@@ -141,7 +141,7 @@
       "lines": [
         { "product": "Luna", "quantity": 10, "amount": 90000, "rule": "bulk", "unit_price": 9000 }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Flores Test\nSale #9 · 06/10\n\nLuna 10 g · bulk price $ 9.000/g · $ 90.000\n\nTotal · $ 90.000\nPaid"
@@ -160,7 +160,7 @@
         { "product": "Mora", "quantity": 1.05, "amount": 2100, "rule": null, "unit_price": null },
         { "product": "Rosa", "quantity": 1000, "amount": 2000000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Flores Test\nSale #10 · 07/10\n\nAurora 0,01 g · $ 20\nLuna 0,1 g · $ 200\nMora 1,05 g · $ 2.100\nRosa 1.000 g · $ 2.000.000\n\nTotal · $ 2.002.320\nPaid"
@@ -176,7 +176,7 @@
       "lines": [
         { "product": "OG*Kush_`x`", "quantity": 2, "amount": 20000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Flores Test\nSale #11 · 08/10\n\nOG*Kush_`x` 2 g · $ 20.000\n\nTotal · $ 20.000\nPaid"
@@ -192,7 +192,7 @@
       "lines": [
         { "product": "Aurora", "quantity": 1, "amount": 10000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": 4000
     },
     "expected": "Flores Test\nSale #12 · 09/10\n\nAurora 1 g · $ 10.000\nShipping · $ 1.500\n\nTotal · $ 11.500\nPaid\nYour balance: $ 4.000"
@@ -208,7 +208,7 @@
       "lines": [
         { "product": "Aurora", "quantity": 3.5, "amount": 35000, "rule": null, "unit_price": null }
       ],
-      "payment": { "state": "paid", "still_owed": null },
+      "payment": { "state": "paid", "still_owed": null, "paid": null },
       "balance": null
     },
     "expected": "Flores Test\nSale #1284 · 10/10\n\nAurora 3,5 g · $ 35.000\n\nTotal · $ 35.000\nPaid"

@@ -70,6 +70,9 @@
   /* La fila del bloque de estado de un Product: su alto mínimo, y el de su barra mientras carga */
   --interlineado-fila: 1.5;
   --tamano-fila: 16px; /* el paso del cuerpo de la escala */
+  /* La línea de fecha de Home en teléfono: su peso y su tracking */
+  --fecha-peso: 600;
+  --fecha-tracking: -0.02em;
   /* La marca (BrandMark): su tamaño y el de la palabra "apostrophe" junto a ella */
   --marca-lockup-tamano: 40px;
   --marca-palabra-tamano: 34px;
@@ -98,6 +101,8 @@
   --asoma-fondo-hoja: 104px;
   --opacidad-fondo-hoja: 0.35;
   --alto-tocable: 44px;
+  /* Lado del avatar de iniciales: la fila y la ficha del cliente leen este único valor */
+  --avatar-tamano: 36px;
   --alto-boton: 56px;
   /* Alto de una tarjeta de venta de una línea en el teléfono: la tarjeta (`SaleCard`) y las filas de `LoadingLista` */
   --tarjeta-venta-min: 72px;

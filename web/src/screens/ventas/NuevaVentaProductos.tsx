@@ -203,7 +203,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   function priceCell(figure: LinePricing | null | undefined) {
     return (
       <span className="nv-productos__precio cifra-n">
-        {pricing.kind === 'notReady' ? (
+        {pricing.kind !== 'priced' ? (
           <Loading compacto />
         ) : figure === null || figure === undefined ? (
           TEXT.productNoPrice
@@ -247,7 +247,9 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     const line = lines.find((candidate) => candidate.productId === productId)
     if (line === undefined) return null
     const name = product === undefined ? t('common:noLongerAvailable') : product.name
-    const linePricing = pricedLines.get(String(productId))
+    // While the Customer's type is pending only the lines it cannot change have a price (`fixed`); the
+    // rest are `undefined`, which draws the Loading mark.
+    const linePricing = pricing.kind === 'typePending' ? pricing.fixed.get(productId)?.pricing : pricedLines.get(String(productId))
     // "No price" exactly when the sale is priced and this line's result is `null`. While the figures come
     // (`notReady`, or no result for the line yet) the price is the Loading mark and the "+" stays.
     const unpriced = pricing.kind === 'priced' && linePricing === null
@@ -266,6 +268,11 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             ) : linePricing === undefined ? (
               <span className="nv-productos__precio cifra-n">
                 <Loading compacto />
+              </span>
+            ) : pricing.kind === 'typePending' ? (
+              // A fixed line's price is settled even while the type is not: shown as it is, never "No price".
+              <span className="nv-productos__precio cifra-n">
+                {linePricing === null ? <Loading compacto /> : money.money(linePricing.pricePerGram)}
               </span>
             ) : (
               priceCell(linePricing)

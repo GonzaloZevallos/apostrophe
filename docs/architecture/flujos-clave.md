@@ -116,7 +116,7 @@ sequenceDiagram
 | 11 | [app/sales/adapters/router.py](../../app/sales/adapters/router.py) | `record_sale` |
 | 12 | [app/pinned_catalog/adapters/safe_upkeep.py](../../app/pinned_catalog/adapters/safe_upkeep.py) | `run_upkeep_safely` |
 
-El paso 5 solo ocurre si la venta nombra un Customer. Si el repositorio rechaza una referencia borrada entre tanto, el caso de uso hace `rollback` y vuelve a preguntar antes de rechazar, y esa rama no está dibujada. [app/sales/adapters/sql_sales.py](../../app/sales/adapters/sql_sales.py) `SqlSales` guarda en el paso 8 la venta, sus líneas y el pago en el acto, todos con el id del Business de la sesión (el pago en el acto se inserta con un solo `INSERT … SELECT` guardado que exige un Payment method ofrecido de ese Business; si no hay, el caso de uso responde 404 `payment_method.unavailable`); antes de insertar la venta, y dentro del mismo commit, sube con un solo `UPDATE ... RETURNING` el contador last_sale_number de la fila del Business (una tabla del hexágono de accounts) y el valor devuelto es el número de la venta (docs/adr/0073). La flecha del paso 3 no es una llamada del handler: es una dependencia del router que FastAPI resuelve antes de entrar a él. La tarea del paso 3 la agrega [app/main.py](../../app/main.py) `upkeep_gated`, la lista de dependencias de los routers de ventas, stock, productos y catálogo; si el pedido es rechazado, la tarea se descarta. El paso 12 corre dentro de la tarea que agrega [app/pinned_catalog/adapters/upkeep_trigger.py](../../app/pinned_catalog/adapters/upkeep_trigger.py) `schedule_upkeep`, que antes cierra la sesión de la petición (la que `schedule_upkeep` recibe de [app/db.py](../../app/db.py) `get_session`) para que el upkeep no corra con su conexión tomada.
+El paso 5 solo ocurre si la venta nombra un Customer. Si el repositorio rechaza una referencia borrada entre tanto, el caso de uso hace `rollback` y vuelve a preguntar antes de rechazar, y esa rama no está dibujada. [app/sales/adapters/sql_sales.py](../../app/sales/adapters/sql_sales.py) `SqlSales` guarda en el paso 8 la venta, sus líneas y el pago en el acto, todos con el id del Business de la sesión (el pago en el acto se inserta con un solo `INSERT … SELECT` guardado que exige un Payment method ofrecido de ese Business; si no hay, el caso de uso responde 404 `payment_method.unavailable`); antes de insertar la venta, y dentro del mismo commit, sube con un solo `UPDATE ... RETURNING` el contador last_sale_number de la fila del Business (una tabla del hexágono de accounts) y el valor devuelto es el número de la venta (docs/adr/0073). La flecha del paso 3 no es una llamada del handler: es una dependencia del router que FastAPI resuelve antes de entrar a él. La tarea del paso 3 la agrega [app/main.py](../../app/main.py) `upkeep_gated`, la lista de dependencias de los routers de ventas, stock, productos y catálogo; si el pedido es rechazado, la tarea se descarta. El paso 12 corre dentro de la tarea que agrega [app/pinned_catalog/adapters/upkeep_trigger.py](../../app/pinned_catalog/adapters/upkeep_trigger.py) `schedule_upkeep`, que antes cierra la sesión de la petición (la que `schedule_upkeep` recibe de [app/db.py](../../app/db.py) `get_session`) para que el upkeep no corra con su conexión tomada. Entre los pasos 6 y 7, el caso de uso resuelve primero todas las líneas (404 si falta una Variety) y aplica a cada línea `Unit.check` con el `VarietyPricing.unit` de su Variety ([app/sales/application/record_sale.py](../../app/sales/application/record_sale.py) `record_sale`, [app/sales/domain/pricing.py](../../app/sales/domain/pricing.py) `VarietyPricing`) antes de `Sale.record`: una línea con más decimales que la Unit rechaza la venta entera con 422 `quantity.too_many_decimals`, sin guardar nada ni gastar un número de venta.
 
 ## Un movimiento de stock
 
@@ -141,9 +141,11 @@ sequenceDiagram
   Browser->>Router: POST /stock/entries
   Router->>Entry: record_entry
   Entry->>Catalog: exists
+  Entry->>Catalog: units
   Entry->>Entries: add
   Entry->>Tx: commit
   Entry-->>Router: the StockEntry
+  Router->>Catalog: units
   Router-->>Browser: 201
   Browser->>Router: POST /stock/withdrawals
   Router->>Withdrawal: record_withdrawal
@@ -152,12 +154,14 @@ sequenceDiagram
   Withdrawal->>Withdrawals: add
   Withdrawal->>Tx: commit
   Withdrawal-->>Router: the WithdrawalView
+  Router->>Catalog: units
   Router-->>Browser: 201
   Browser->>Router: GET /stock
   Router->>Read: read_stock
   Read->>History: business_history
   History->>Order: lots_and_draws
   Read->>Level: stock_level
+  Read->>Catalog: units
   Read-->>Router: the StockView
   Router-->>Browser: 200
 ```
@@ -169,27 +173,31 @@ sequenceDiagram
 | 1 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_entry` |
 | 2 | [app/stock/application/manage_entries.py](../../app/stock/application/manage_entries.py) | `record_entry` |
 | 3 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `exists` |
-| 4 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `StockEntries` |
-| 5 | [app/shared/transaction.py](../../app/shared/transaction.py) | `Transaction` |
-| 6 | [app/stock/application/manage_entries.py](../../app/stock/application/manage_entries.py) | `record_entry` |
-| 7 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_entry` |
-| 8 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_withdrawal` |
-| 9 | [app/stock/application/manage_withdrawals.py](../../app/stock/application/manage_withdrawals.py) | `record_withdrawal` |
-| 10 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `exists` |
-| 11 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `WithdrawalReasons` |
-| 12 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `Withdrawals` |
-| 13 | [app/shared/transaction.py](../../app/shared/transaction.py) | `Transaction` |
-| 14 | [app/stock/application/manage_withdrawals.py](../../app/stock/application/manage_withdrawals.py) | `WithdrawalView` |
-| 15 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_withdrawal` |
-| 16 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `get_stock` |
-| 17 | [app/stock/application/read_stock.py](../../app/stock/application/read_stock.py) | `read_stock` |
-| 18 | [app/stock/application/history.py](../../app/stock/application/history.py) | `business_history` |
-| 19 | [app/stock/domain/lot_order.py](../../app/stock/domain/lot_order.py) | `lots_and_draws` |
-| 20 | [app/stock/domain/stock_level.py](../../app/stock/domain/stock_level.py) | `stock_level` |
-| 21 | [app/stock/application/read_stock.py](../../app/stock/application/read_stock.py) | `StockView` |
-| 22 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `get_stock` |
+| 4 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `units` |
+| 5 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `StockEntries` |
+| 6 | [app/shared/transaction.py](../../app/shared/transaction.py) | `Transaction` |
+| 7 | [app/stock/application/manage_entries.py](../../app/stock/application/manage_entries.py) | `record_entry` |
+| 8 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `units` |
+| 9 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_entry` |
+| 10 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_withdrawal` |
+| 11 | [app/stock/application/manage_withdrawals.py](../../app/stock/application/manage_withdrawals.py) | `record_withdrawal` |
+| 12 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `exists` |
+| 13 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `WithdrawalReasons` |
+| 14 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `Withdrawals` |
+| 15 | [app/shared/transaction.py](../../app/shared/transaction.py) | `Transaction` |
+| 16 | [app/stock/application/manage_withdrawals.py](../../app/stock/application/manage_withdrawals.py) | `WithdrawalView` |
+| 17 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `units` |
+| 18 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `record_withdrawal` |
+| 19 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `get_stock` |
+| 20 | [app/stock/application/read_stock.py](../../app/stock/application/read_stock.py) | `read_stock` |
+| 21 | [app/stock/application/history.py](../../app/stock/application/history.py) | `business_history` |
+| 22 | [app/stock/domain/lot_order.py](../../app/stock/domain/lot_order.py) | `lots_and_draws` |
+| 23 | [app/stock/domain/stock_level.py](../../app/stock/domain/stock_level.py) | `stock_level` |
+| 24 | [app/stock/application/ports.py](../../app/stock/application/ports.py) | `units` |
+| 25 | [app/stock/application/read_stock.py](../../app/stock/application/read_stock.py) | `StockView` |
+| 26 | [app/stock/adapters/router.py](../../app/stock/adapters/router.py) | `get_stock` |
 
-En el paso 3, y en el 10 para el retiro, se revisa primero la Variety (404), en el 11 el motivo del retiro (404 `stock.withdrawal_reason_not_found`, también si es de otro Business) y recién después las reglas del dominio (422). El paso 19 arma, por Variety, los lotes y los retiros del Stock: fecha primero y después orden de registro, con `rank` para desempatar entre una entrada, una línea de venta y una línea de retiro ([app/stock/domain/lot_order.py](../../app/stock/domain/lot_order.py) `LotOrder`). Los routers de stock también llevan el upkeep de la venta de arriba.
+En el paso 3, y en el 12 para el retiro, se revisa primero la Variety (404); en el 13 el motivo del retiro (404 `stock.withdrawal_reason_not_found`, también si es de otro Business) y recién después las reglas del dominio (422). El paso 22 arma, por Variety, los lotes y los retiros del Stock: fecha primero y después orden de registro, con `rank` para desempatar entre una entrada, una línea de venta y una línea de retiro ([app/stock/domain/lot_order.py](../../app/stock/domain/lot_order.py) `LotOrder`). Los routers de stock también llevan el upkeep de la venta de arriba. Los pasos 8, 17 y 24 son la lectura de la Unit que el router y read_stock hacen para que cada respuesta lleve el unit del Product: el router llama a [app/stock/application/variety_use.py](../../app/stock/application/variety_use.py) `require_units` (una sola consulta de VarietyCatalog.units por petición, sobre los ids que la respuesta nombra; un id sin Unit levanta UnitMissing, un 500, y nunca se asume gramo) y [app/stock/application/read_stock.py](../../app/stock/application/read_stock.py) `read_stock` la llama una vez para armar la Unit de cada Product y `total_by_unit`, una cifra por Unit sin sumar Units distintas ([app/shared/unit.py](../../app/shared/unit.py) `QuantityByUnit`). El paso 4 lee la Unit de la Variety (`VarietyCatalog.units`, una sola consulta del Business; un id ajeno o desconocido responde el mismo 404) y [app/stock/application/variety_use.py](../../app/stock/application/variety_use.py) `check_quantity` la aplica con `Unit.check` a la cantidad tal como llegó (con signo, sin redondear) antes de las reglas de costo y de dominio: más decimales que la Unit son 422 `quantity.too_many_decimals`. [app/stock/application/manage_entries.py](../../app/stock/application/manage_entries.py) `edit_entry` y [app/stock/application/set_threshold.py](../../app/stock/application/set_threshold.py) `set_threshold` hacen la misma lectura (la edición solo si cambió la Variety o la cantidad, según [app/stock/domain/entry.py](../../app/stock/domain/entry.py) `needs_unit_check`).
 
 ## Abrir un Business nuevo
 

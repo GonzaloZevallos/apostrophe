@@ -15,6 +15,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import panelFixture from '../../api/fixtures/panel.json'
 import paymentFixture from '../../api/fixtures/payment.json'
 import type { Me } from '../../api/me'
+import type { Account } from '../../api/payments'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { screenRoute } from '../../test/screenRoute'
 import type { PanelAnswer, PanelDebts } from '../../api/panel'
@@ -89,16 +90,19 @@ const OWING_ACCOUNT = {
   balance: 11000,
   owing_since: '2026-09-14',
   standing: 'owes',
+  age_days: 10,
+  still_owing: [],
   rows: [
     {
       kind: 'sale',
       date: '2026-09-14',
       running_balance: 11000,
       standing: 'owes',
+      number: 1,
       sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null },
     },
   ],
-}
+} satisfies Account
 
 /** What `GET /panel` answers now; a test moves it to what the API would answer after a payment. */
 let panelNow: PanelAnswer = PANEL

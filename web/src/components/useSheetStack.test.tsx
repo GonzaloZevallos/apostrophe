@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { HOME } from '../routes'
 import LeaveConfirm from './LeaveConfirm'
 import { useLeaveGuard } from './useLeaveGuard'
-import { SheetRouterProvider, SheetStackProvider, useSheet } from './useSheetStack'
+import { SheetRouterProvider, SheetStackProvider, useCloseTop, useSheet } from './useSheetStack'
 import ContentArea from './ContentArea'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
@@ -19,7 +19,7 @@ function render(ui: ReactElement) {
   return renderBare(ui, { wrapper: Business })
 }
 
-let latest: { closeAll: () => void } | null = null
+let latest: { closeAll: () => void; closeTop: () => void } | null = null
 
 function Screen({ startDirty }: { startDirty: boolean }) {
   const [dirty, setDirty] = useState(startDirty)
@@ -27,9 +27,10 @@ function Screen({ startDirty }: { startDirty: boolean }) {
   const one = useSheet(1)
   const two = useSheet(2)
   const { closeAll } = two
+  const closeTop = useCloseTop()
   useEffect(() => {
-    latest = { closeAll }
-  }, [closeAll])
+    latest = { closeAll, closeTop }
+  }, [closeAll, closeTop])
   return (
     <ContentArea as="main">
       <h1>Formulario</h1>
@@ -38,6 +39,9 @@ function Screen({ startDirty }: { startDirty: boolean }) {
       </button>
       <button type="button" onClick={one.open}>
         Abrir uno
+      </button>
+      <button type="button" onClick={closeTop}>
+        Cerrar arriba
       </button>
       {one.isOpen && (
         <section aria-label="Uno">
@@ -251,5 +255,38 @@ test('a provider without SheetRouterProvider throws', () => {
       </MemoryRouter>,
     ),
   ).toThrow('SheetRouterProvider')
+  quiet.mockRestore()
+})
+
+test('closeTop closes exactly one entry whatever the level, and nothing at depth 0', async () => {
+  const user = userEvent.setup()
+  const router = renderScreen(false)
+  const spy = vi.spyOn(router, 'navigate')
+
+  await user.click(screen.getByRole('button', { name: 'Cerrar arriba' }))
+  expect(spy).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'Abrir uno' }))
+  await user.click(screen.getByRole('button', { name: 'Abrir dos' }))
+  spy.mockClear()
+
+  await user.click(screen.getByRole('button', { name: 'Cerrar arriba' }))
+  expect(spy).toHaveBeenCalledTimes(1)
+  expect(spy).toHaveBeenCalledWith(-1)
+  expect(sheets()[0]).toBeInTheDocument()
+  expect(sheets()[1]).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Cerrar arriba' }))
+  expect(sheets()).toEqual([null, null])
+  expect(router.state.location.pathname).toBe(HOME)
+})
+
+test('useCloseTop outside a provider throws', () => {
+  function Orphan() {
+    useCloseTop()
+    return null
+  }
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  expect(() => render(<Orphan />)).toThrow('useCloseTop needs a SheetStackProvider')
   quiet.mockRestore()
 })

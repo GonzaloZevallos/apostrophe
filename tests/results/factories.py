@@ -2,9 +2,25 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time
 
-from app.results.domain.ledger import SaleRecord
+from app.results.domain.figures import AnalysisFigures
+from app.results.domain.ledger import (
+    DrawRow,
+    ExpenseRecord,
+    PaymentRecord,
+    PurchaseRecord,
+    ReasonRecord,
+    SaleRecord,
+)
+from app.results.domain.period_figures import analysis_figures, scan
+from app.shared.calendar import Month
+from app.shared.unit import Unit
+
+# Every Product sold by the gram: the Unit map of a test that does not care about Units.
+ALL_GRAM: Mapping[int, Unit] = defaultdict(lambda: Unit.GRAM)
 
 
 def sale_record(
@@ -22,4 +38,31 @@ def sale_record(
         shipping=shipping,
         total=total,
         recorded_at=recorded_at or datetime.combine(day, time(15, 0), tzinfo=UTC),
+    )
+
+
+def period_figures(
+    *,
+    today: date,
+    month: Month,
+    draws: Sequence[DrawRow],
+    sales: Sequence[SaleRecord],
+    payments: Sequence[PaymentRecord],
+    expenses: Sequence[ExpenseRecord],
+    purchases: Sequence[PurchaseRecord],
+    earliest_entry_day: date | None,
+    reasons: Sequence[ReasonRecord] = (),
+    units: Mapping[int, Unit] | None = None,
+) -> AnalysisFigures:
+    """Análisis's figures from raw ledgers: what `analyse` does with `scan` and
+    `analysis_figures`, with the Unit of each gifted Product given by the test."""
+    buckets, first_record = scan(
+        draws, sales, payments, expenses, purchases, earliest_entry_day, reasons
+    )
+    return analysis_figures(
+        buckets,
+        first_record,
+        today=today,
+        month=month,
+        units=ALL_GRAM if units is None else units,
     )

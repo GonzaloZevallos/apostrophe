@@ -10,9 +10,11 @@
 El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con una sola excepción con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
 
 - **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
-- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale y Settings → Business → Withdrawal reasons al eliminar un motivo.
+- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale y Settings → Business → Withdrawal reasons al eliminar un motivo. #1420 suma la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types; la parte 1 de GH-871 todavía no lo dibuja (decisión 1 del humano en GH-1402): con esa lectura fallida, la Sheet solo deja las marcas de precio y no ofrece Collect.
 
 En todos los lugares dice exactamente lo mismo. El formulario queda abierto y conserva lo tipeado, así que se puede volver a guardar cuando vuelve la conexión; una solicitud posterior que sale bien saca el aviso, y uno que vuelve a fallar sin red muestra el mismo aviso, sin apilarse.
+
+"Uno solo" se refiere al banner global: nunca hay dos banners en pantalla (ver "Dónde se muestra", criterio 4). Un aviso en línea es el segundo lugar del mismo aviso, no un segundo banner ni una excepción: puede verse junto al banner mientras falta la red, y se dibuja sin el envoltorio del banner (`div.aviso-sin-conexion`), así que el conteo del banner sigue siendo exactamente uno. Cómo se apilan en el teléfono el banner y los avisos en línea de New sale se mira cuando la parte flip de GH-496 monte la Sheet (aclaración del PM en la parte 1 de GH-871).
 
 En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechazo o cualquier otro error sigue mostrando su propia fila de texto con `role=alert`.
 
@@ -64,6 +66,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - **Reintento con nombre**: todo botón de reintento sin red se lee "You're offline · Try again"; ninguno se rotula solo con el título. La excepción con nombre es el "Try again" de la Customer search.
 - **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
 - **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
+- **Aviso en línea fuera del conteo del banner** (aclaración del PM en la parte 1 de GH-871): avisos en línea dibujados dentro de `div.aviso-sin-conexion`: 0.
 
 ## Dónde se muestra (parte 2 de GH-1073)
 
@@ -81,7 +84,7 @@ Criterios de éxito:
 1. **Nada queda tapado en la computadora.** Sin conexión, a 900 px o más, el título de la pantalla y la barra lateral con su "+ New sale" nunca quedan tapados por el aviso y se pueden seguir tocando.
 2. **Se nota, en los mismos momentos.** En la computadora el aviso se ve con facilidad arriba de la columna de contenido. Aparece y desaparece exactamente en los mismos momentos que antes de este cambio.
 3. **El teléfono no cambia.** Por debajo de 900 px el aviso sigue en `.aviso-flotante`, también sobre una **Sheet** abierta. Los toasts no cambian, ni en el teléfono ni en la computadora.
-4. **Uno solo, siempre.** Nunca hay más de un aviso de sin conexión en pantalla, tampoco al cambiar el tamaño de la ventana cruzando los 900 px.
+4. **Uno solo, siempre.** Nunca hay más de un aviso global de sin conexión en pantalla, tampoco al cambiar el tamaño de la ventana cruzando los 900 px. Los avisos en línea no cuentan acá (ver "Qué es").
 
 ### Comportamiento
 

@@ -28,6 +28,7 @@ import { PRODUCTS_SEGMENT_NAME } from '../copy/readers/productsSegments'
 import { SHIPPED_LANGUAGE_TAGS } from '../copy/readers/shippedLanguages'
 import { SALES_TEXT } from '../copy/sales'
 import { languageName, SETTINGS_TEXT } from '../copy/settings'
+import { UNIT_KEYS, UNIT_TEXT } from '../copy/units'
 import type { NombreIcono } from './Icono'
 
 export interface FixedOption<T extends string> {
@@ -67,6 +68,8 @@ const MONEY_DECIMALS_REASON = 'fixed set: the decimals a Business may write mone
 const PAYMENT_STATE_REASON = 'fixed set: payment state, which is not a method'
 const LANGUAGES_REASON =
   'fixed set: the languages the Copy module has texts for; adding one is a code change in the Copy module'
+
+const UNITS_REASON = "one fixed list for every business, owner's decision 2026-11-04"
 
 /** Home's period tabs. */
 export const HOME_PERIODS = fixedSet(PERIODS_REASON, [
@@ -148,6 +151,12 @@ export const LANGUAGES = fixedSet(
   SHIPPED_LANGUAGE_TAGS.map((tag) => ({ value: tag, label: () => languageName(tag) })),
 )
 
+/** The seven Units a Product can be measured in, the same closed list as the backend `Unit`. */
+export const UNITS = fixedSet(
+  UNITS_REASON,
+  UNIT_KEYS.map((key) => ({ value: key, label: () => UNIT_TEXT[key].name() })),
+)
+
 /** A screen that draws a declared set as chips itself, not through SegmentedChoice or Pestanas. */
 export interface RawChipSite {
   /** The path from `web/`. */
@@ -224,4 +233,5 @@ export const FIXED_SETS = {
   PAYMENT_STATES: PAYMENT_STATE_REASON,
   LANGUAGES: LANGUAGES_REASON,
   MONEY_DECIMALS: MONEY_DECIMALS_REASON,
+  UNITS: UNITS_REASON,
 } as const

@@ -121,3 +121,15 @@ def test_recorded_at_is_not_one_of_the_validated_fields() -> None:
     entry = _entry(recorded_at=earlier)
 
     assert entry.recorded_at == earlier
+
+
+def test_needs_unit_check_is_false_for_the_same_product_and_quantity() -> None:
+    assert not _entry().needs_unit_check(1, TEN_QUANTITY)
+
+
+def test_needs_unit_check_is_true_for_a_different_quantity() -> None:
+    assert _entry().needs_unit_check(1, Quantity.of("2.5"))
+
+
+def test_needs_unit_check_is_true_for_a_different_product() -> None:
+    assert _entry().needs_unit_check(2, TEN_QUANTITY)

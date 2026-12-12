@@ -13,6 +13,7 @@ import '../../src/styles/app.css'
 
 import { createElement, lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
+import { EntryStoreUser } from './entryStoreUser.tsx'
 import { startAutomatic } from '../../src/theme.ts'
 import { systemTheme } from '../../src/theme/systemTheme.ts'
 
@@ -21,6 +22,7 @@ function mount(target: HTMLElement): void {
   const sibling = lazy(() => import('./sibling.tsx'))
   createRoot(target).render(
     <StrictMode>
+      <EntryStoreUser />
       <Suspense fallback={null}>
         {createElement(screen)}
         {createElement(sibling)}

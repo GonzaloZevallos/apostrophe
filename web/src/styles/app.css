@@ -182,11 +182,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* The Customer's number on the card and the card behind: whole, on one line, never cut. */
-.campo__valor-telefono {
-  white-space: nowrap;
-}
-
 /* The price form's "Rige desde" chip (`PrecioNuevoCompu.dc.html`): a 52 px rounded surface
  * with a calendar and the date, left-aligned, over `Boton`'s secondary look. */
 .precio-chip .boton {
@@ -1657,8 +1652,8 @@ a.ajustes-tema__opcion {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: var(--avatar-tamano);
+  height: var(--avatar-tamano);
   border-radius: var(--radio-pildora);
   background: var(--superficie);
   font-size: 13px;
@@ -1670,7 +1665,7 @@ a.ajustes-tema__opcion {
   background: var(--papel);
 }
 
-/* At 130 % zoom (246 CSS px) the avatar's 48 px would squeeze the name into a column of
+/* At 130 % zoom (246 CSS px) the avatar's 36 px would squeeze the name into a column of
  * letters and make every row taller; it is decoration, so the row drops it there. */
 @media (max-width: 299px) {
   .lista-clientes__fila > .avatar {
@@ -2000,6 +1995,135 @@ a.ajustes-tema__opcion {
   height: 8px;
   border-radius: var(--radio-pildora);
   background: var(--tinta);
+}
+
+/* The phone's summary card (`MonthPhone`): the month's total, a stacked bar and a two-column legend.
+ * The colour of a segment and of its legend dot is the rank's, from the same four classes. Every
+ * height is in the below-900px rule at the end of this block. */
+.gastos__tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding-top: var(--espacio-xs);
+}
+
+.gastos__segmentos {
+  display: flex;
+  width: 100%;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie);
+}
+
+.gastos__segmento {
+  min-width: 0;
+}
+
+.gastos__segmento--0 {
+  background: var(--gasto1);
+}
+
+.gastos__segmento--1 {
+  background: var(--gasto2);
+}
+
+.gastos__segmento--2 {
+  background: var(--gasto3);
+}
+
+.gastos__segmento--otros {
+  background: var(--gasto-otros);
+}
+
+.gastos__leyenda {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-sm) var(--espacio-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gastos__leyenda-entrada {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-sm);
+  min-width: 0;
+  font-size: 14px;
+}
+
+.gastos__punto {
+  flex: none;
+  border-radius: var(--radio-pildora);
+}
+
+.gastos__leyenda-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gastos__leyenda-monto {
+  flex: none;
+  white-space: nowrap;
+  color: var(--tinta2);
+}
+
+/* The phone's loading state: shapes in the surface colour, no content. */
+.gastos__esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.gastos__esqueleto-tarjeta,
+.gastos__esqueleto-fila {
+  display: block;
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+}
+
+@media (max-width: 899.98px) {
+  /* The two heights the skeleton and the real card and row share, so the swap moves nothing the
+   * rows' own content does not move: the card is a heading, a one-line total, the bar and two
+   * one-line legend rows; the row is a date, a category line and padding. */
+  .gastos {
+    --tarjeta-resumen-alto: 168px;
+    --fila-gasto-alto: 52px;
+  }
+
+  .gastos__tarjeta {
+    container-type: inline-size;
+    min-height: var(--tarjeta-resumen-alto);
+  }
+
+  .gastos__tarjeta .cifra-xl {
+    font-size: min(54px, 13cqw);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .gastos__segmentos {
+    height: 12px;
+  }
+
+  .gastos__punto {
+    width: 10px;
+    height: 10px;
+  }
+
+  .fila-gasto {
+    min-height: var(--fila-gasto-alto);
+  }
+
+  .gastos__esqueleto-tarjeta {
+    height: var(--tarjeta-resumen-alto);
+  }
+
+  .gastos__esqueleto-fila {
+    height: var(--fila-gasto-alto);
+  }
 }
 
 .fila-gasto {
@@ -3991,6 +4115,48 @@ a.ajustes-tema__opcion {
   background: var(--superficie);
 }
 
+/* The week and month tables (`analisis__tabla--periodos`): nine columns that scroll sideways in
+   their container instead of squashing, with the Period column fixed at the left edge. Only the
+   Period cell and the cost-lines block inside the sub-row stick; the sub-row's own cell never
+   does. A sticky cell needs an opaque fill, so it takes the page's own and, on the current
+   week's rows, the shading, and its edge is an inset line, never a border (the table collapses
+   no borders here). The variety table's container scrolls too, so nine-digit figures in it never
+   widen the page. Tables render only at computer width. */
+.analisis__tabla-contenedor--variedades {
+  overflow-x: auto;
+}
+
+.analisis__tabla-contenedor--semanas,
+.analisis__tabla-contenedor--meses {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.analisis__tabla--periodos {
+  min-width: 960px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.analisis__tabla--periodos .analisis__celda-periodo {
+  position: sticky;
+  left: var(--inset-izquierda);
+  z-index: 1;
+  padding-right: var(--espacio-md);
+  background: var(--papel);
+  box-shadow: inset -1px 0 0 var(--linea);
+}
+
+.analisis__tabla--periodos .analisis__fila-actual .analisis__celda-periodo {
+  background: var(--superficie);
+}
+
+.analisis__tabla--periodos .analisis__fila-costos .analisis__costos {
+  position: sticky;
+  left: var(--inset-izquierda);
+  max-inline-size: 100cqi;
+}
+
 .analisis__celda-margen {
   display: flex;
   flex-direction: column;
@@ -4745,6 +4911,32 @@ a.ajustes-tema__opcion {
 
 .seccion-variedad__valor {
   font-size: 16px;
+}
+
+/* "Today's prices" (ProductoDetalle.dc.html): label and figure per row, a --linea rule between rows. */
+.seccion-variedad__precios-hoy {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.seccion-variedad__precios-hoy > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-md);
+  padding-block: 10px;
+  font-size: 14px;
+  border-block-end: 1px solid var(--linea);
+}
+
+.seccion-variedad__precios-hoy > div:last-child {
+  border-block-end: 0;
+}
+
+.seccion-variedad__precios-hoy dd {
+  margin: 0;
+  font-weight: 600;
 }
 
 .seccion-variedad__valor--aviso {
@@ -6236,6 +6428,83 @@ a.ajustes-tema__opcion {
   opacity: 0;
 }
 
+/* The Sale detail's payment block (`SaleCustomerCard`): what is still owed as one large figure, then
+ * the sentence that says what it is; a part-paid sale adds a thin bar. Tokens only, on the card's
+ * `--superficie` (the README's pairs: --deuda 5,35 light and 7,79 dark, --tinta2 6,23 and 6,79,
+ * --acento 6,46 and 7,75). The figure sits in its own nowrap element and is never wrapped,
+ * ellipsized or clipped. No text has a background or a pill. */
+.sale-payment-block {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* The size is the one that makes the widest figure of the Money format fit the block's width:
+ * 100cqi / (--figure-ch * 0.6), where --figure-ch is figureChOf(format), the characters of the
+ * widest amount. `ABCD 999.999.999,99` is 4 + 11 + 3 = 18 characters, so at the 12 px floor it takes
+ * 18 x 0.6 x 12 px = 129.6 px, which fits the card's inner width at 246 CSS px (320 px at 130 %).
+ * The 0.6 coefficient and the inner width are measured in the build (see the commit message): in
+ * Geist 600 with tabular figures the widest figure takes about 0.58 of 18 x the font size, so 0.6
+ * holds, and the block's inner width at 246 CSS px is 164 px. The floor is 12 px and the ceiling
+ * 38 px; nothing measures the figure after it renders. */
+.sale-payment-block__figure {
+  color: var(--deuda);
+  font-size: clamp(12px, calc(100cqi / (var(--figure-ch) * 0.6)), 38px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sale-payment-block__sentence {
+  color: var(--tinta2);
+  /* The caption size (`.rotulo`, 14 px) like the date line: in Geist 600 the covered figure
+   * "ABCD 999.999.999,99" takes about 146 px at it, inside the 164 px block at 246 CSS px; at 16 px
+   * it took 167 px and would overflow. The figure is never wrapped, ellipsized or shrunk apart. */
+  font-size: 14px;
+}
+
+.sale-payment-block__covered {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sale-payment-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--linea);
+}
+
+.sale-payment-bar__fill {
+  display: block;
+  height: 100%;
+  width: min(100%, calc(var(--paid) / var(--total) * 100%));
+  border-radius: 3px;
+  background: var(--acento);
+}
+
+.sale-payment-line {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.sale-payment-line__icon {
+  display: inline-flex;
+  color: var(--tinta2);
+}
+
+.sale-payment-line__sentence {
+  color: var(--tinta2);
+  font-size: 14px;
+}
+
+/* The Payment method's name is seller data of any length: the only text that may break anywhere. */
+.sale-payment-line__method {
+  overflow-wrap: anywhere;
+}
+
 /* pressed */
 /* The pressed state (GH-77, GH-102): of every control a finger can tap, from tokens only.
  * Two cues, neither colour alone: the control shrinks a little (`transform`), and its
@@ -6271,6 +6540,7 @@ a.ajustes-tema__opcion {
 :is(
     .boton,
     .boton-icono,
+    .debtor-row__reminder,
     .pildora,
     .gastos__cargar,
     .aviso-ambar,
@@ -6317,6 +6587,7 @@ a.ajustes-tema__opcion {
     .fila-entrada,
     .fila-entrada__enlace,
     .lista-clientes__fila,
+    .debtor-row__card,
     .bloque-deben__titulo,
     .bloque-deben__fila,
     .bloque-deben__datos,
@@ -6390,6 +6661,8 @@ a.ajustes-tema__opcion {
 :is(
     .boton,
     .boton-icono,
+    .debtor-row__reminder,
+    .debtor-row__card,
     .pildora,
     .gastos__cargar,
     .aviso-ambar,
@@ -6534,15 +6807,168 @@ a.ajustes-tema__opcion {
   box-shadow: none;
 }
 
-/* The name row keeps one line of title height while the name is not there yet. */
-.ficha-cliente__encabezado .encabezado__titulo {
-  min-height: 1lh;
+/* The card's header (`CustomerCardHeader`): the avatar, then the name with the type beside it and
+ * the phone under them. It keeps the avatar's height while empty (loading, failures), so the card
+ * below does not jump. Name, type and phone wrap anywhere and are never cut or scrolled. */
+.ficha-cliente__encabezado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-sm);
+  min-height: var(--avatar-tamano);
+}
+
+.ficha-cliente__encabezado > .avatar {
+  flex: none;
+}
+
+.ficha-cliente__datos {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ficha-cliente__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--espacio-sm);
+  min-width: 0;
+}
+
+.ficha-cliente__encabezado .encabezado__titulo,
+.ficha-cliente__tipo,
+.ficha-cliente__telefono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ficha-cliente__tipo,
+.ficha-cliente__telefono {
+  color: var(--tinta2);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.ficha-cliente__telefono {
+  display: block;
 }
 
 /* "Borrar cobro" is the trash at the end of its account row. */
 .cuenta-cliente__fila .boton-icono {
   margin-left: auto;
   flex-shrink: 0;
+}
+
+/* A phone debtor row (`DebtorRow`): three sibling targets, 8 px apart, never nested: the link to
+ * the card, the Reminder slot, and Collect. The type gives way first, then the name, each with an
+ * ellipsis; the age and the Balance never wrap. */
+.debtor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--alto-tocable) auto;
+  align-items: center;
+  gap: var(--espacio-sm);
+  border-bottom: 1px solid var(--linea);
+}
+
+.debtor-row__card {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  min-width: 0;
+  min-height: var(--alto-tocable);
+  padding: var(--espacio-sm) 0;
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.debtor-row__data {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.debtor-row__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espacio-sm);
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.debtor-row__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.debtor-row__type {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--tinta2);
+}
+
+.debtor-row__age {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.debtor-row__age--neutral {
+  color: var(--tinta2);
+}
+
+.debtor-row__age--amber {
+  color: var(--deuda);
+}
+
+.debtor-row__age--red {
+  color: var(--negativo);
+}
+
+.debtor-row__balance {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* The Reminder slot: 44 x 44, round, icon only, the same box in every state. Only the busy one dims. */
+.debtor-row__reminder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--alto-tocable);
+  height: var(--alto-tocable);
+  padding: 0;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-pildora);
+  background: var(--superficie);
+  color: var(--tinta);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.debtor-row__reminder:disabled {
+  opacity: 0.5;
+}
+
+.debtor-row > .boton {
+  width: auto;
+  height: auto;
+  min-height: var(--alto-tocable);
+  padding: 0 var(--espacio-lg);
+  font-size: 14px;
+  text-decoration: none;
 }
 /* ===== end area-customers ===== */
 
@@ -7214,6 +7640,23 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
+.cobro__avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* Empty, the status region stays in the accessibility tree but leaves the Sheet's flow. */
+.cobro__avisos:empty {
+  position: absolute;
+}
+
+/* A no-price line wraps and is never cut: the product's name can be long. */
+.cobro__aviso {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .cobro__bloque {
   display: flex;
   flex-direction: column;
@@ -7525,23 +7968,6 @@ a.ajustes-tema__opcion {
   .gastos__total .cifra-xl {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .gastos__categoria .gastos__categoria-cabecera {
-    min-width: 0;
-  }
-
-  .gastos__categoria .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .gastos__categoria .gastos__categoria-subtotal {
-    flex-shrink: 0;
-    white-space: nowrap;
   }
 
   .ajustes-grupo__cuerpo .fila > .campo__input {
@@ -8017,6 +8443,34 @@ a.ajustes-tema__opcion {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-lista__fila--detalle {
+  height: auto;
+  min-height: var(--alto-tocable);
+  padding-top: var(--espacio-sm);
+  padding-bottom: var(--espacio-sm);
+}
+
+.selector-lista__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.selector-lista__detalle {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tinta2);
+  font-size: var(--seccion-tamano);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-lista__cifra {
+  flex: none;
   white-space: nowrap;
 }
 
@@ -8931,3 +9385,28 @@ button:has(> .venta-en-curso) {
   block-size: 0;
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
+
+/* The stock quantity stepper (`QuantityStepper`): "- N +" on one row, the figure large and centred,
+ * the unit beside it. Not mounted in a screen yet. */
+.cantidad-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-md);
+}
+
+.cantidad-stepper .boton--enlace {
+  font-size: var(--cifra-m-tamano);
+}
+
+.cantidad-stepper__input {
+  flex: 0 1 8ch;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--cifra-l-tamano);
+  line-height: var(--cifra-l-interlineado);
+}
+
+.cantidad-stepper__unidad {
+  color: var(--tinta2);
+}

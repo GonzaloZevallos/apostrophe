@@ -76,7 +76,10 @@ export interface AnalysisWeek {
   first_day: string
   last_day: string
   sales: number
-  quantity: number
+  average_sale: number | null
+  quantity_sold: number
+  quantity_gifted: number
+  purchases: number
   expenses: number
   cost_of_goods: RowCost
   shortfall: RowCost | null
@@ -91,7 +94,10 @@ export interface AnalysisMonthRow {
   first_day: string
   last_day: string
   sales: number
-  quantity: number
+  average_sale: number | null
+  quantity_sold: number
+  quantity_gifted: number
+  purchases: number
   expenses: number
   cost_of_goods: RowCost
   shortfall: RowCost | null

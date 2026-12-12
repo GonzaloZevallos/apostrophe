@@ -126,6 +126,19 @@ test('a grams refusal is shown under "Minimum in grams"', async () => {
   expect(alert.closest('label')).toHaveTextContent('Minimum in grams')
 })
 
+test('a too-many-decimals refusal shows the same text under "Minimum in grams"', async () => {
+  const user = userEvent.setup()
+  await renderOpened(
+    api({ 'POST /api/products/1/prices': () => jsonResponse(422, { code: 'quantity.too_many_decimals' }) }),
+  )
+
+  await user.type(await screen.findByLabelText(/^List price/), '12000')
+  await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+  const alert = await screen.findByText('Check the grams entered')
+  expect(alert.closest('label')).toHaveTextContent('Minimum in grams')
+})
+
 test('an amount that is not a number is refused under its field and nothing is sent', async () => {
   const user = userEvent.setup()
   const { fetchMock } = await renderOpened(api())

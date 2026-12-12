@@ -70,8 +70,6 @@ export const SALE_BILL_TEXT = {
   unit: 'g',
 }
 
-/** Why the date and the shipping cannot be changed on the Collect Sheet (its price is fixed at the tap). */
-const DATE_SHIPPING_LOCKED = 'The price is set when you tap Collect, so the date and shipping stay.'
 /** The Collect Sheet's Received field: a help line, never a refusal. */
 const RECEIVED_HELP = "Type what they hand over to see the change. It isn't saved."
 
@@ -125,6 +123,11 @@ const CUSTOMER_SEARCH_TEXT = {
   retry: 'Try again',
 }
 
+/** The computer register's own words (`CustomerTypeahead.tsx`); `customerLabel` is the visible label of its field. */
+const NEW_SALE_REGISTER_TEXT = {
+  customerLabel: 'Customer',
+}
+
 /** The computer register's Product results table (`ProductResultsTable.tsx`). The Add header
  * is visually hidden; the Add buttons and the Stock, failure and empty lines come with GH-1034. */
 export const SALE_PRODUCT_TABLE_TEXT = {
@@ -168,7 +171,6 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: NEW_SALE_TEXT.productSearchPlaceholder },
   { kind: 'help', text: NEW_SALE_TEXT.addProductToCollect },
   { kind: 'help', text: RECEIVED_HELP },
-  { kind: 'help', text: DATE_SHIPPING_LOCKED },
   { kind: 'notice', text: repriceNoteText(SAMPLES.date) },
   { kind: 'notice', text: noPriceOnDateText(SAMPLES.name, SAMPLES.date) },
   { kind: 'help', text: CUSTOMER_SEARCH_TEXT.hint },
@@ -329,7 +331,6 @@ export const SALES_TEXT = {
   /** `amount` is the shipping in the business's Money format (`useMoney().money`). */
   dateShippingNoteSummaryShipping: (amount: string) => `Shipping ${amount}`,
   dateShippingNoteSummaryNote: COMMON_TEXT.note,
-  dateShippingLocked: DATE_SHIPPING_LOCKED,
   /** The Collect Sheet's note when a date change moved the goods total; `date` is dd/mm. No amounts. */
   repriceNote: repriceNoteText,
   /** A Product with no price on the chosen date; `date` is dd/mm. Not placed on a screen yet. */
@@ -340,4 +341,5 @@ export const SALES_TEXT = {
   saving: 'Saving…',
   newSale: NEW_SALE_TEXT,
   customerSearch: CUSTOMER_SEARCH_TEXT,
+  newSaleRegister: NEW_SALE_REGISTER_TEXT,
 } as const

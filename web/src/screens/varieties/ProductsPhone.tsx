@@ -20,15 +20,18 @@ import BotonLink from '../../components/BotonLink'
 import ContentArea from '../../components/ContentArea'
 import { PRODUCTS_SEGMENTS } from '../../components/fixedSets'
 import Pestanas from '../../components/Pestanas'
+import { SearchField } from '../../components/SearchField'
 import SettingsAvatar from '../../components/SettingsAvatar'
 import { VARIETY_NEW } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
+import { useProductsSearch } from './productsSearch'
 import { readSegment, withSegment } from './productsSegment'
 import { publishGated } from './showsData'
 
 export default function ProductsPhone({ view }: { view: ProductsView }) {
   const { t } = useTranslation()
+  const search = useProductsSearch()
   const location = useLocation()
   const navigate = useNavigate()
   const segment = readSegment(location.state)
@@ -55,6 +58,13 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
           />
           <SettingsAvatar />
         </div>
+        <SearchField
+          label={t('products:searchLabel')}
+          placeholder={t('products:searchPlaceholder')}
+          clearLabel={t('products:searchClear')}
+          value={search.text}
+          onChange={search.setText}
+        />
         <Pestanas
           items={PRODUCTS_SEGMENTS}
           value={segment}
@@ -63,7 +73,7 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
           onChange={(next) => navigate(location.pathname, { replace: true, state: withSegment(location.state, next) })}
         />
         <ProductsNotices view={segment === 'stock' ? view : catalog} />
-        {segment === 'stock' ? <StockBody view={view} /> : <CatalogBody view={catalog} />}
+        {segment === 'stock' ? <StockBody view={view} text={search.text} /> : <CatalogBody view={catalog} text={search.text} />}
       </div>
     </ContentArea>
   )

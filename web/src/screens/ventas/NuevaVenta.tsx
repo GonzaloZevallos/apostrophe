@@ -458,7 +458,7 @@ function NuevaVentaForm() {
   })
   // Lines with a Product chosen: the strip's N and the toast wording read this one count.
   const n = productCount(lines)
-  const leaveWords = useLeaveQuestion(blocker, { touched, strip: n > 0 })
+  const leaveWords = useLeaveQuestion(blocker, { touched, strip: n > 0, onTop: 'expense' })
   const leaveConfirm = leaveWords !== null && (
     <LeaveConfirm
       blocker={blocker}

@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { matchesQuery } from '../components/selectorSearch'
 import {
+  customerRows,
   highlightRanges,
+  isPhoneLike,
   matchCustomers,
+  prefillOf,
   RECENT_ROWS,
   resolveRecent,
   type SearchableCustomer,
@@ -17,6 +20,21 @@ function customer(id: number, name: string, phone: string | null = null): Search
 function ids(found: readonly SearchableCustomer[]): number[] {
   return found.map((entry) => entry.id)
 }
+
+describe('isPhoneLike and prefillOf', () => {
+  const NAME_ROWS = ['Ana', 'Ana 11', 'Local 3', '  ', '()', '+', '', '11a55']
+  const PHONE_ROWS = ['1155551234', '+598 99 123 456', '11-5555-1234', ' 11 ', '11+55', '1155551234 ', '(11) 5555.1234']
+
+  test.each(NAME_ROWS)('%j is not phone-like and prefills the name as typed', (query) => {
+    expect(isPhoneLike(query)).toBe(false)
+    expect(prefillOf(query)).toEqual({ name: query, phone: '' })
+  })
+
+  test.each(PHONE_ROWS)('%j is phone-like and prefills the phone as typed', (query) => {
+    expect(isPhoneLike(query)).toBe(true)
+    expect(prefillOf(query)).toEqual({ name: '', phone: query })
+  })
+})
 
 describe('matchCustomers', () => {
   const perez = customer(1, 'Pérez, Luis')
@@ -199,5 +217,48 @@ describe('searchView', () => {
   ]
   test.each(table)('%s', (_name, change, expected) => {
     expect(searchView({ ...base, ...change })).toBe(expected)
+  })
+})
+
+describe('customerRows', () => {
+  const people = [
+    customer(1, 'Ana Pérez', '11 5555 0001'),
+    customer(2, 'Anabel', null),
+    customer(3, 'Beto Ana', null),
+    customer(4, 'Carlos', '11 5555 0004'),
+    customer(5, 'Dora', null),
+  ]
+
+  test('a typed query returns every match, past recentLimit', () => {
+    const rows = customerRows({ customers: people, recent: [4, 5], query: 'ana', recentLimit: 1 })
+    expect(ids(rows)).toEqual([1, 2, 3])
+  })
+
+  test('an accented, capitalised query matches', () => {
+    expect(ids(customerRows({ customers: people, recent: [], query: 'PÉREZ', recentLimit: 3 }))).toEqual([1])
+    expect(ids(customerRows({ customers: people, recent: [], query: 'perez', recentLimit: 3 }))).toEqual([1])
+  })
+
+  test('with an empty query it returns the recent ones in order, unknown ids dropped before the limit', () => {
+    const rows = customerRows({ customers: people, recent: [99, 5, 4, 1], query: '', recentLimit: 2 })
+    expect(ids(rows)).toEqual([5, 4])
+  })
+
+  test('a whitespace-only query takes the recent branch', () => {
+    const rows = customerRows({ customers: people, recent: [4], query: '   ', recentLimit: 3 })
+    expect(ids(rows)).toEqual([4])
+  })
+
+  test('recent null with an empty query returns nothing', () => {
+    expect(customerRows({ customers: people, recent: null, query: '', recentLimit: 3 })).toEqual([])
+  })
+
+  test('recent null does not stop a typed query', () => {
+    expect(ids(customerRows({ customers: people, recent: null, query: 'dora', recentLimit: 3 }))).toEqual([5])
+  })
+
+  test('customers null returns nothing, typed or not', () => {
+    expect(customerRows({ customers: null, recent: [1], query: '', recentLimit: 3 })).toEqual([])
+    expect(customerRows({ customers: null, recent: [1], query: 'ana', recentLimit: 3 })).toEqual([])
   })
 })

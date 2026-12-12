@@ -16,12 +16,22 @@ export const STOCK_UNIT: { readonly labelKey: keyof typeof SALE_BILL_TEXT; reado
   decimals: 2,
 }
 
+const HUNDREDTHS_PER_UNIT = 10 ** STOCK_UNIT.decimals
 const QUANTITY_RE = /^(-?)(\d+)(?:[.,](\d{1,2}))?$/
 const MAX_SAFE_DIGITS = String(Number.MAX_SAFE_INTEGER)
 
 /** The one place a number becomes `Hundredths`. */
 function hundredthsOf(value: number): Hundredths {
   return value as Hundredths
+}
+
+/** One whole unit of stock (one gram), derived once from the unit's decimals. */
+export const ONE_UNIT: Hundredths = hundredthsOf(HUNDREDTHS_PER_UNIT)
+
+/** `value` as a quantity, or `null` when it is not a non-zero safe integer: the arithmetic of a
+ * step goes through here, so no step can produce `0`, `NaN` or a figure past the safe range. */
+export function quantityFromHundredths(value: number): Hundredths | null {
+  return Number.isSafeInteger(value) && value !== 0 ? hundredthsOf(value) : null
 }
 
 /** Digits of `text` as hundredths: the whole part joined to the fraction padded to two digits,
@@ -45,6 +55,16 @@ function hundredthsDigits(text: string): { value: number; inRange: boolean } | n
 export function gramsToHundredths(text: string): Hundredths {
   const parsed = hundredthsDigits(text)
   return hundredthsOf(parsed === null ? Number.NaN : parsed.value)
+}
+
+/** A quantity the API sent as a JSON number, as hundredths: its shortest decimal text is read as
+ * digits, never multiplied, so no float error can enter. `null` for a value that is not finite, is
+ * written in exponent form, has more than two decimals or is past the safe range. */
+export function hundredthsOfWire(quantity: number): Hundredths | null {
+  if (!Number.isFinite(quantity)) return null
+  const parsed = hundredthsDigits(String(quantity))
+  if (parsed === null || !parsed.inRange) return null
+  return hundredthsOf(parsed.value)
 }
 
 export type QuantityParse = { kind: 'empty' } | { kind: 'value'; value: Hundredths } | { kind: 'invalid' }

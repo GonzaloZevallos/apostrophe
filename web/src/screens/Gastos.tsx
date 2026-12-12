@@ -32,13 +32,12 @@ import GoneNotice from '../components/GoneNotice'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import Icono from '../components/Icono'
 import SinConexion from '../components/SinConexion'
-import Loading from '../components/Loading'
 import { useViewport } from '../shell/useViewport'
 import { useFlash } from '../flash/useFlash'
 import { EXPENSE_NEW } from '../routes'
 import ExpenseEditSheet from './expenses/ExpenseEditSheet'
 import ExpensesTitleRow from './expenses/ExpensesTitleRow'
-import MonthBody from './expenses/MonthBody'
+import ExpensesMonth from './expenses/ExpensesMonth'
 import { EXPENSES_TEXT } from '../copy/expenses'
 import { COMMON_TEXT } from '../copy/common'
 import ContentArea from '../components/ContentArea'
@@ -184,13 +183,13 @@ function GastosScreen() {
           </div>
         )}
 
-        {view.isPending && <Loading />}
         {view.isError && view.error instanceof NetworkError && <SinConexion />}
         {view.isError && !(view.error instanceof NetworkError) && <ErrorGenerico />}
 
         {view.data !== undefined && (
-          <MonthBody view={view.data} today={me.today} onEdit={setEditTarget} />
+          <ExpensesMonth state={{ kind: 'ready', view: view.data }} month={month} today={me.today} onEdit={setEditTarget} />
         )}
+        {view.isPending && <ExpensesMonth state={{ kind: 'pending' }} month={month} today={me.today} />}
       </div>
 
       {editTarget !== null && (

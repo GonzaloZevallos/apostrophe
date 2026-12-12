@@ -27,14 +27,14 @@ export interface PhoneCountryField {
   /** The text of the Phone field changed. */
   type: (text: string) => void
   pick: (choice: PhoneCountryChoice) => void
+  /** The form starts over from this phone: no pick survives, a "+" decides and locks, else detection runs again. */
+  reseed: (text: string) => void
   /** The code the request sends: the shown country, or null for Other. */
   requestCountry: string | null
 }
 
 function initialState(storedPhone: string | null): CountryState {
-  return storedPhone === null || storedPhone === ''
-    ? INITIAL_COUNTRY_STATE
-    : { ...INITIAL_COUNTRY_STATE, text: storedPhone }
+  return countryReducer(INITIAL_COUNTRY_STATE, { type: 'seeded', text: storedPhone ?? '' })
 }
 
 /** `storedPhone` is the number the form opens with (Edit); null for a new customer or one without a number. */
@@ -62,6 +62,7 @@ export function usePhoneCountryField(storedPhone: string | null): PhoneCountryFi
     ready: countries !== undefined && state.detectionDone,
     type: (text) => dispatch({ type: 'typed', text, listed: countries ?? [] }),
     pick: (choice) => dispatch({ type: 'picked', choice }),
+    reseed: (text) => dispatch({ type: 'seeded', text }),
     requestCountry: toRequestCountry(shown.choice),
   }
 }

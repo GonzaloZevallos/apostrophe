@@ -307,6 +307,12 @@ export interface PricedSale {
   totals: SaleTotals
 }
 
+/** The lines whose price the Customer's type can never change: a Gift and a Special price line. The very
+ * same line objects, in order. This is the one place that decides it. */
+export function typeIndependentLines(lines: readonly SaleLineInput[]): SaleLineInput[] {
+  return lines.filter((line) => line.gift || line.specialPrice !== null)
+}
+
 /** The quantity of one "+" tap and of the quantity a list row is priced at: one whole unit, in
  * hundredths. Other `100`s in this module (hundredths per gram, `lineTotal`'s half-up rounding) are
  * different quantities. */
@@ -535,17 +541,6 @@ export function payStateOfEffective(choice: PaymentChoice | null): {
 } {
   if (choice === null) return { payState: 'paid', method: null }
   return payStateOf(choice)
-}
-
-/** What `validateSale` reads of a sale already priced by the host: an unpriced line (`pricing: null`)
- * is a line with no quote and no gift or special price, so it is refused; every other line passes.
- * It computes no price. */
-export function lineValidationsOf(priced: PricedSale): LineValidation[] {
-  return priced.lines.map((line) =>
-    line.pricing === null
-      ? { id: line.id, varietyName: '', gift: line.gift, specialPrice: null, quote: null }
-      : { id: line.id, varietyName: '', gift: true, specialPrice: null, quote: null },
-  )
 }
 
 /** A typed zero (`0`, or `0,00` at the format's decimals): `parseMoneyInput` refuses it as an amount, but

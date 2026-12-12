@@ -16,6 +16,7 @@ from app.sales.application.ports import (
     PricingSettingsReader,
     Sales,
 )
+from app.sales.domain.pricing import VarietyPricing
 from app.sales.domain.sale import LineRequest, Sale, UnknownCustomer, UnknownVariety
 from app.shared.money import MoneyFormat, domain_amount_within
 from app.shared.payment_method import PaymentMethodId
@@ -67,7 +68,14 @@ def record_sale(
     type_id = (
         None if customer is None or customer.customer_type is None else customer.customer_type.id
     )
-    requests = [_resolve_line(price_book, sale_date, type_id, line, shown) for line in lines]
+    # Every Product 404 first, then every line's quantity against its Product's Unit, then
+    # the Special price amounts: a refusal writes nothing and uses up no Sale number.
+    pricings = [_pricing_of(price_book, sale_date, type_id, line) for line in lines]
+    for line, pricing in zip(lines, pricings, strict=True):
+        pricing.unit.check(line.quantity)
+    requests = [
+        _resolve_line(pricing, line, shown) for line, pricing in zip(lines, pricings, strict=True)
+    ]
 
     sale = Sale.record(
         sale_date=sale_date,
@@ -99,16 +107,16 @@ def _whole_amount(amount: Decimal, shown: MoneyFormat) -> int:
     return domain_amount_within(amount, shown)
 
 
-def _resolve_line(
-    price_book: PriceBook,
-    sale_date: date,
-    customer_type_id: int | None,
-    line: LineInput,
-    shown: MoneyFormat,
-) -> LineRequest:
+def _pricing_of(
+    price_book: PriceBook, sale_date: date, customer_type_id: int | None, line: LineInput
+) -> VarietyPricing:
     pricing = price_book.for_variety(line.variety_id, sale_date, customer_type_id)
     if pricing is None:
         raise UnknownVariety()
+    return pricing
+
+
+def _resolve_line(pricing: VarietyPricing, line: LineInput, shown: MoneyFormat) -> LineRequest:
     return LineRequest(
         variety_id=line.variety_id,
         quantity=line.quantity,
