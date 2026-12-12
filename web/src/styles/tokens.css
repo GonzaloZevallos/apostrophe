@@ -110,6 +110,10 @@
   --tarjeta-venta-min: 72px;
   /* Alto fijo del recuadro del gráfico de barra apilada (ChartBox) */
   --alto-grafico-barra: 3.5rem;
+  /* Alto fijo del recuadro del gráfico de línea (ChartBox): los 150 px de Análisis */
+  --alto-grafico-linea: 9.375rem;
+  /* Alto fijo del recuadro del gráfico de tira (ChartBox); provisional hasta que un diseño dibuje una tira */
+  --alto-grafico-tira: 2.5rem;
 
   /* Zonas seguras del sistema (muesca, barra de inicio): lo único que lee env() */
   --inset-arriba: env(safe-area-inset-top, 0px);
