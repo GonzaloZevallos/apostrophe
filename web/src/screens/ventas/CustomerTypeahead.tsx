@@ -19,7 +19,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { useId, useRef, useState, type ComponentPropsWithoutRef, type FocusEvent } from 'react'
+import { useId, useRef, useState, type ComponentProps, type ComponentPropsWithoutRef, type FocusEvent } from 'react'
 import type { Customer } from '../../api/customers'
 import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
@@ -61,7 +61,7 @@ function Highlighted({ text, range }: { text: string; range: [number, number] | 
 }
 
 /** The combobox field; the handlers come from the typeahead, which owns the open state. */
-function Field(props: ComponentPropsWithoutRef<'input'>) {
+function Field(props: ComponentProps<'input'>) {
   return <input className="campo__input" type="text" role="combobox" aria-autocomplete="list" autoComplete="off" {...props} />
 }
 
