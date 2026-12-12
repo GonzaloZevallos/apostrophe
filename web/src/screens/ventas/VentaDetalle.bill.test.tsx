@@ -187,14 +187,12 @@ test('a sale whose bill is null has no Share or Copy, and the rest of the detail
   expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument()
 })
 
-test('while the detail loads the button is there, disabled and busy, with no digit or $', async () => {
+test('while the detail loads there is no Copy button, and no digit or $', async () => {
   vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => undefined))
   renderDetalle()
 
-  const button = await screen.findByRole('button', { name: 'Copy' })
-  expect(button).toBeDisabled()
-  expect(button).toHaveAttribute('aria-busy', 'true')
-  const main = screen.getByRole('main')
+  const main = await screen.findByRole('main', { name: 'Loading sale' })
+  expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument()
   expect(main.textContent ?? '').not.toMatch(/[0-9$]/)
   expect(main).toHaveAttribute('aria-busy', 'true')
 })

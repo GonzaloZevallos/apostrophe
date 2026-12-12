@@ -84,3 +84,41 @@
     line-height: var(--cifra-m-interlineado);
   }
 }
+
+/* The skeleton (`SaleDetailCardSkeleton`): the card's own classes with a still block where each text goes. No animation, tokens only. */
+.sale-detail-card--skeleton .sale-detail-card__block {
+  display: block;
+  height: 1lh;
+  border-radius: var(--radio-pildora);
+  background: var(--linea);
+}
+
+.sale-detail-card--skeleton .sale-detail-card__line > .sale-detail-card__block {
+  flex: 1 1 auto;
+}
+
+.sale-detail-card--skeleton .sale-detail-card__block--heading {
+  width: 6em;
+}
+
+.sale-detail-card--skeleton .sale-detail-card__block--label {
+  width: 5em;
+}
+
+/* As tall as the Total's line: `cifra-xl` is 54 px at 1.05, then the two narrow-phone steps above. */
+.sale-detail-card--skeleton .sale-detail-card__block--total {
+  width: 6ch;
+  height: calc(54px * 1.05);
+}
+
+@media (max-width: 340px) {
+  .sale-detail-card--skeleton .sale-detail-card__block--total {
+    height: calc(var(--cifra-l-tamano) * var(--cifra-l-interlineado));
+  }
+}
+
+@media (max-width: 299px) {
+  .sale-detail-card--skeleton .sale-detail-card__block--total {
+    height: calc(var(--cifra-m-tamano) * var(--cifra-m-interlineado));
+  }
+}

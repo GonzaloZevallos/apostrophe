@@ -5,7 +5,9 @@
  * never a link. An unpaid or part-paid Sale puts what is still owed first, then who bought it; a
  * paid or unknown one reads who bought it, then the sentence. The order is the DOM's, never CSS
  * `order`. With no Customer it draws the person icon in the same circle and, only when `onAssign`
- * is given, an Assign customer button below the payment text.
+ * is given, an Assign customer button below the payment text. `SaleCustomerCardSkeleton` is the same
+ * card while the sale loads: the card's own classes with a block where each text goes, in the
+ * order of an unpaid Sale (the owed figure and its sentence first), and nothing readable.
  */
 
 import { useTranslation } from 'react-i18next'
@@ -123,6 +125,26 @@ export default function SaleCustomerCard({
           {t('sales:detail.assignCustomer')}
         </Boton>
       )}
+    </section>
+  )
+}
+
+/** The card while the sale loads: aria-hidden, no text, no figure; a block one line high where each text goes. */
+export function SaleCustomerCardSkeleton() {
+  const money = useMoney()
+  return (
+    <section className="sale-customer-card sale-customer-card--skeleton" aria-hidden="true">
+      <div className="sale-payment-block" style={{ '--figure-ch': figureChOf(money.format) }}>
+        <span className="sale-payment-block__figure sale-customer-card__block" />
+        <span className="sale-payment-block__sentence sale-customer-card__block" />
+      </div>
+      <div className="sale-customer-card__who">
+        <span className="avatar" />
+        <div className="sale-customer-card__text">
+          <span className="sale-customer-card__name sale-customer-card__block" />
+          <span className="sale-customer-card__date sale-customer-card__block" />
+        </div>
+      </div>
     </section>
   )
 }

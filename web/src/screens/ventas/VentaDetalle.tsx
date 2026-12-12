@@ -44,7 +44,7 @@ import { clearSaleJustSaved, gone, readFeedback, SALE_SAVED, toast } from '../..
 import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneScreen from '../../components/GoneScreen'
 import SinConexion from '../../components/SinConexion'
-import Loading from '../../components/Loading'
+import { LoadingWhile } from '../../components/Loading'
 import { SheetStackProvider, useSheet } from '../../components/useSheetStack'
 import { formatDateShort } from '../../format/dates'
 import { formatGrams, type MoneyFormatter } from '../../format/money'
@@ -52,8 +52,8 @@ import { useMoney } from '../../format/moneyContext'
 import { GENERIC_REFUSAL } from './NuevaVenta'
 import NuevaVentaCliente from './NuevaVentaCliente'
 import SaleBillButton from './SaleBillButton'
-import SaleCustomerCard from './SaleCustomerCard'
-import SaleDetailCard from './SaleDetailCard'
+import SaleCustomerCard, { SaleCustomerCardSkeleton } from './SaleCustomerCard'
+import SaleDetailCard, { SaleDetailCardSkeleton } from './SaleDetailCard'
 import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
@@ -254,15 +254,24 @@ function VentaDetalleScreen() {
   }
 
   if (isPending || data === undefined) {
+    // Shaped like the loaded screen, named and marked busy once (`LoadingWhile` through
+    // `ContentArea`), never `Loading` or the block (docs: sale-detail.md, "Cargando"). The title
+    // slot is hidden from assistive technology and the Share is the loaded one, disabled, drawn
+    // only where the loaded screen would draw it.
     return (
-      <ContentArea as="main" className="pantalla">
+      <ContentArea as="main" className="pantalla venta-detalle" aria-label={t('sales:detail.loading')}>
+        <LoadingWhile active />
         <div className="cuerpo">
-          <div className="encabezado__fila">
-            <span className="encabezado__titulo" />
+          <div className="encabezado-fila">
+            <span className="encabezado__titulo encabezado__titulo--skeleton" aria-hidden="true" />
+            {share.sharing && (
+              <Boton variant="icon" action="share" ariaLabel={t('sales:detail.share')} disabled />
+            )}
           </div>
-          <Loading />
+          <SaleCustomerCardSkeleton />
+          <SaleDetailCardSkeleton />
           <div className="venta-detalle__acciones">
-            <SaleBillButton share={share} hasBill />
+            <span className="venta-detalle__bloque" aria-hidden="true" />
           </div>
         </div>
       </ContentArea>

@@ -46,3 +46,34 @@
 .sale-customer-card > .boton {
   touch-action: manipulation;
 }
+
+/* The skeleton (`SaleCustomerCardSkeleton`): the card's own classes with a still block one line high where each text goes. No animation, tokens only. */
+.sale-customer-card--skeleton .sale-customer-card__block {
+  display: block;
+  height: 1lh;
+  border-radius: var(--radio-pildora);
+  background: var(--linea);
+}
+
+.sale-customer-card--skeleton .sale-payment-block__figure {
+  width: 8ch;
+}
+
+.sale-customer-card--skeleton .sale-payment-block__sentence {
+  width: 16em;
+  max-width: 100%;
+}
+
+.sale-customer-card--skeleton .avatar {
+  background: var(--linea);
+}
+
+.sale-customer-card--skeleton .sale-customer-card__name {
+  width: 10em;
+  max-width: 100%;
+}
+
+.sale-customer-card--skeleton .sale-customer-card__date {
+  width: 7em;
+  max-width: 100%;
+}

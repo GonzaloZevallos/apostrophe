@@ -29,6 +29,7 @@
     "shipping": "Shipping charged",
     "assignCustomer": "Assign customer",
     "share": "Share",
+    "loading": "Loading sale",
     "title": "Sale #",
     "payment": {
       "unpaid": "owed · nothing covered yet",

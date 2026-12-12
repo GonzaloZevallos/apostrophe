@@ -3,7 +3,8 @@
  * name, price, the rule's badge when it is not list, line total), then Shipping charged when there
  * is any, the Total and the Note. It fetches nothing and recomputes nothing: every figure is the
  * recorded one, in the Business's Money format, in its own nowrap element; only the name truncates.
- * Not on any screen yet.
+ * `SaleDetailCardSkeleton` is the same card while the sale loads: a block where the heading, each
+ * row and the Total go, three rows, and nothing readable.
  */
 
 import { useId } from 'react'
@@ -63,6 +64,26 @@ export default function SaleDetailCard({ lines, shipping_charged, total, note }:
         <dd className="sale-detail-card__figure cifra-xl">{money.money(total)}</dd>
       </dl>
       {note !== null && note.trim() !== '' && <p className="sale-detail-card__note">{note}</p>}
+    </section>
+  )
+}
+
+/** The card while the sale loads: aria-hidden, no text, no figure, one block per text and never a figure class. */
+export function SaleDetailCardSkeleton() {
+  return (
+    <section className="sale-detail-card sale-detail-card--skeleton" aria-hidden="true">
+      <span className="rotulo sale-detail-card__block sale-detail-card__block--heading" />
+      <ul className="sale-detail-card__lines">
+        {[0, 1, 2].map((row) => (
+          <li key={row} className="sale-detail-card__line">
+            <span className="sale-detail-card__block" />
+          </li>
+        ))}
+      </ul>
+      <dl className="sale-detail-card__summary">
+        <dt className="rotulo sale-detail-card__block sale-detail-card__block--label" />
+        <dd className="sale-detail-card__block sale-detail-card__block--total" />
+      </dl>
     </section>
   )
 }

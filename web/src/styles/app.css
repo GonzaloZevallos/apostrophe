@@ -1390,6 +1390,12 @@ a.ajustes-tema__opcion {
   flex: 1;
 }
 
+/* The Sale detail's loading title slot: no text, as tall as the loaded `h1` line. Aria-hidden, still, no animation. */
+.encabezado__titulo--skeleton {
+  display: block;
+  min-height: 1lh;
+}
+
 .boton-icono {
   display: flex;
   align-items: center;
@@ -2587,6 +2593,14 @@ a.ajustes-tema__opcion {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* The Sale detail's loading block: one still bar as tall as the Sale bill's Copy button, no text. */
+.venta-detalle__bloque {
+  display: block;
+  height: var(--alto-boton);
+  border-radius: var(--radio-pildora);
+  background: var(--linea);
 }
 
 /* The bottom row of the sale detail: one column per button ("Void" alone today; "Edit sale"

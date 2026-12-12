@@ -151,7 +151,7 @@ test('shows the skeleton while the sale is pending, then the sale in its place',
   vi.mocked(fetch).mockImplementation(() => Promise.resolve(jsonResponse(200, SALE)))
   renderDetalle()
 
-  expect(await screen.findByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+  expect(await screen.findByRole('main', { name: 'Loading sale' })).toBeInTheDocument()
   expect(screen.queryByText('Sale #2')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -168,7 +168,7 @@ test('while the detail loads the title is empty and nothing reads like a Sale nu
   vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => undefined))
   renderDetalle()
 
-  expect(await screen.findByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+  expect(await screen.findByRole('main', { name: 'Loading sale' })).toBeInTheDocument()
   const main = screen.getByRole('main')
   const body = main.firstElementChild as HTMLElement
   expect(main).toHaveAttribute('aria-busy', 'true')
