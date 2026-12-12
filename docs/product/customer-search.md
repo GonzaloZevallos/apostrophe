@@ -27,9 +27,9 @@ Estado del typeahead (GH-871 parte 2, #1432 y GH-1437):
   - sus lecturas al ganar el foco;
   - los estados cargando, recientes, sin coincidencias y cargado;
   - las filas y la elección con un clic.
-- GH-1437 le suma la lectura fallida con "Try again" y la guarda de foco de ventana.
+- GH-1437 le suma la lectura fallida con "Try again" y la guarda de foco de ventana, con sus dos reglas puras `armedAfterBlur` y `focusReads` en `web/src/sales/customerTypeahead.ts`.
 
-El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404).
+El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404). El teclado de la lista (flechas, Enter, Escape, `aria-activedescendant`) es una parte posterior.
 
 Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
@@ -118,19 +118,21 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 
 ### Customer typeahead: lectura fallida y foco de ventana (GH-1437)
 
-El typeahead (`CustomerTypeahead.tsx`, de #1432) lee los Customers cada vez que su campo gana el foco. Esta parte le agrega dos guardas, con la misma regla que la Sheet: una falla se muestra solo cuando no hay nada para elegir.
+El typeahead (`CustomerTypeahead.tsx`, de #1432) lee los Customers (`refetch({ cancelRefetch: false })`) cuando su campo gana el foco desde afuera del componente. Esta parte le agrega dos guardas, con la misma regla que la Sheet: una falla se muestra solo cuando no hay nada para elegir.
 
 **Lectura fallida sin datos**
 
-- Muestra el mismo aviso de la Customer search: "Customers did not load." con "Try again".
-- Reusa `SALES_TEXT.customerSearch`, sin texto nuevo, con el `AvisoAmbar` y el `Boton` de variante link que ya existen.
+- Muestra el mismo aviso de la Customer search: "Customers did not load." con "Try again", con el mismo marcado que la rama de falla de `CustomerSearchSheet.tsx` (`customer-search__failed`, `AvisoAmbar` con el Attention icon y `role="alert"`, y el `Boton` de variante link).
+- Reusa `SALES_TEXT.customerSearch`, sin texto, componente, clase ni token nuevos.
+- Va dentro de la lista desplegable, arriba de las opciones, en el lugar de las filas. Las salidas siguen debajo: "No customer" siempre y "Create «query»" cuando hay algo tipeado. Lo tipeado se conserva y el aviso sigue mientras se tipea.
 - Es la excepción con nombre del Offline notice (decisión del dueño del 2026-12-08, GH-1013).
 
 **Try again**
 
-- Primero pone el foco en el campo y después lee una sola vez (`refetch({ cancelRefetch: false })`). Poner el foco y releer suman, entre los dos, exactamente una lectura.
-- Mientras corre, el estado de carga del typeahead reemplaza al aviso y lo tipeado se conserva.
-- Un éxito muestra las filas o las coincidencias; una segunda falla vuelve a mostrar el mismo aviso.
+- Desarma la guarda, pone el foco en el campo, la vuelve a armar y lee una sola vez. Así suma exactamente una lectura con el mouse, con el teclado (Tab desde el campo y Enter) y aunque el navegador dispare o no un evento de foco al enfocar.
+- El foco queda en el campo: el `onMouseDown` de la lista evita que un clic se lo saque.
+- Mientras corre, el estado de carga del typeahead (`role="progressbar"`) reemplaza al aviso y lo tipeado se conserva.
+- Un éxito muestra las filas o las coincidencias; una segunda falla vuelve a mostrar el mismo aviso, con Try again disponible.
 - Nunca termina en un campo en blanco ni en una carga que no termina.
 
 **Relectura fallida sobre filas ya cargadas**
@@ -139,9 +141,13 @@ Conserva las filas tal cual, sin aviso y sin progressbar. Quien vende sigue elig
 
 **Foco de ventana**
 
-- Una referencia "armada" empieza en verdadero. Al perder el foco, el campo la fija en `document.hasFocus()`, y al ganarlo lee solo si está armada.
-- Salir de la ventana o de la app y volver no suma ninguna lectura ni hace parpadear la lista.
-- Mover el foco a otra parte de la app y volver al campo sí lee.
+- Una referencia "armada" empieza en verdadero.
+- Al perder el foco, el campo la fija con `armedAfterBlur({ hasDestination, pageFocused })`: queda armada si el foco va hacia otro elemento o si la página sigue con el foco (`document.hasFocus()`); solo se desarma con una salida sin destino mientras la página perdió el foco, que es salir de la ventana o de la app.
+- Al ganar el foco, el campo se vuelve a armar y lee solo si `focusReads({ wasArmed, fromInside, hasOrigin })` lo dice: nunca cuando el foco viene de adentro del componente, y si no, cuando viene de un elemento o la guarda estaba armada.
+- Así, salir de la ventana o de la app y volver no suma ninguna lectura ni hace parpadear la lista; mover el foco a otra parte de la app y volver al campo sí lee, y después de volver a la ventana la próxima llegada desde un elemento vuelve a leer.
+- Se aparta a propósito del literal "armada = `document.hasFocus()` al perder el foco": en jsdom `hasFocus()` da falso durante todo blur, y un blur hacia un elemento tiene que seguir armado.
+- Límite conocido: volver a armarse depende de que el navegador devuelva el foco al campo cuando la ventana lo recupera. Ningún job del CI corre un navegador real, así que hay que volver a verificarlo al montarlo en #1404.
+- Una ausencia larga es un intercambio aceptado: como volver no lee, las filas pueden quedar viejas hasta que el foco se mueva dentro de la app y vuelva al campo.
 
 La decisión de qué se muestra sigue siendo solo de `searchView`. El componente no tiene una regla de estado propia.
 
@@ -185,6 +191,7 @@ La decisión de qué se muestra sigue siendo solo de `searchView`. El componente
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
 - La coincidencia, la resolución de recientes, la lista de filas (`customerRows`), los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
 - `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
+- Las reglas de la guarda de foco de ventana del typeahead (`armedAfterBlur`, `focusReads`) viven solo en `web/src/sales/customerTypeahead.ts`, junto a `typeaheadOptions`.
 - Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
 - GH-1352 y GH-1437 no agregan ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`; el aviso de falla del typeahead reusa `SALES_TEXT.customerSearch`.
 - Solo tokens: ningún texto literal ni valor hex en el componente.
@@ -204,6 +211,7 @@ La decisión de qué se muestra sigue siendo solo de `searchView`. El componente
 - Un aviso visible cuando falla la lectura de Customer types.
 - Un aviso de "guardado pero no elegido" y un toast tras guardar un Customer nuevo.
 - Montar el typeahead, el diseño del registro de New sale en la computadora y qué muestra el campo después de elegir. Todo eso es de la parte del registro (#1404).
+- El teclado del typeahead (flechas, Enter, Escape) y qué hacen Enter y Escape mientras se muestra el aviso de falla: parte posterior.
 
 ### Estados aprobados sin dibujo
 
@@ -212,7 +220,8 @@ No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprob
 Todavía esperan la aprobación del dueño (regla del 2026-12-03), sin dibujo en ningún ancho:
 
 - el formulario de Create customer como Sheet de nivel 2 sobre la búsqueda (el único dibujo, `ClienteNuevo.dc.html`, lo pone en línea y con la paleta vieja);
-- la pregunta "Discard the customer?", que reutiliza el patrón de la pregunta de salida de la venta y no agrega ningún elemento.
+- la pregunta "Discard the customer?", que reutiliza el patrón de la pregunta de salida de la venta y no agrega ningún elemento;
+- el aviso de falla dentro de la lista del typeahead (GH-1437): falta que el dueño confirme que la aprobación de GH-1013 para la Sheet cubre también ese lugar, antes de que #1404 monte el typeahead.
 
 ### Pendiente de decidir con el dibujo
 
@@ -229,9 +238,9 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **No perder líneas:** cerrar, volver, Create y No customer nunca pierden líneas de la Sale in progress. Lo verifican los tests de Close/back y de Create.
 - **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan; con una búsqueda tipeada, las coincidencias se muestran aunque las sugerencias sigan cargando. Una nueva apertura vuelve a mostrar las filas esqueleto, nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
-- **Typeahead, reintento (GH-1437):** después de una primera lectura fallida, se ven "Customers did not load." y "Try again". Un toque en Try again suma exactamente una lectura, deja el foco en el campo y termina en la lista o en el mismo aviso, nunca en un campo en blanco ni en una carga que no termina. Lo verifica `CustomerTypeahead.test.tsx`.
+- **Typeahead, reintento (GH-1437):** después de una primera lectura fallida, se ven "Customers did not load." y "Try again", con "No customer" y, si hay algo tipeado, "Create «query»". Un toque en Try again, con el mouse o con el teclado, suma exactamente una lectura, deja el foco en el campo, muestra la carga mientras lee y termina en la lista o en el mismo aviso, nunca en un campo en blanco ni en una carga que no termina. Lo verifica `CustomerTypeahead.test.tsx`.
 - **Typeahead, relectura fallida (GH-1437):** una relectura fallida sobre filas cargadas deja las filas tal cual, sin aviso y sin progressbar. Lo verifica `CustomerTypeahead.test.tsx`.
-- **Typeahead, foco de ventana (GH-1437):** salir de la ventana (`document.hasFocus` en falso) y volver suma 0 lecturas. Lo verifica `CustomerTypeahead.test.tsx`.
+- **Typeahead, foco de ventana (GH-1437):** salir de la ventana (`document.hasFocus` en falso) y volver suma 0 lecturas; ir a otro elemento de la app y volver al campo suma exactamente una, aun con `document.hasFocus` en falso, y después de volver a la ventana la próxima llegada desde un elemento vuelve a leer. Lo verifican `CustomerTypeahead.test.tsx`, `CustomerTypeahead.reads.test.tsx` y la tabla de `armedAfterBlur` y `focusReads` en `customerTypeahead.test.ts`.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
 - **Crear sin salir de la venta (GH-1352):** un Customer creado desde la búsqueda queda como el de la venta, que vuelve con todas sus líneas sin ninguna pregunta sobre la venta. Solo un formulario tipeado más allá de la precarga pregunta, una vez, "Discard the customer?", y las dos respuestas conservan las líneas. Lo verifican los tests del anfitrión en `NewSaleSheetHost.create.test.tsx` y `NewSaleSheetHost.leave.test.tsx`, con el arnés `web/src/test/newSaleHost.tsx`:
   - precarga de nombre y de `+598`;
