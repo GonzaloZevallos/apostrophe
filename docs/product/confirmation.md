@@ -4,13 +4,15 @@
 
 ## Qué es
 
-La confirmación es la pregunta de sí o no que la app hace antes de una acción que no se puede deshacer o que tira trabajo: "Discard the sale?", eliminar una Sale o una Price entry, descartar un Customer tipeado, y otras. Todas usan un solo componente compartido, `web/src/components/ConfirmDialog.tsx`. No es un término del glosario: es un componente, no un concepto del negocio.
+La confirmación es la pregunta de sí o no que la app hace antes de una acción que no se puede deshacer o que tira trabajo: "Discard the sale?", eliminar una Sale o una Price entry, descartar un Customer tipeado, y otras. Casi todas usan un solo componente compartido, `web/src/components/ConfirmDialog.tsx`. Hay dos excepciones conocidas, que se dibujan como paneles superpuestos a la lista y no como diálogos: la eliminación de una Expense en Expenses y la de una Expense category en el editor de Expense categories (ver Hueco conocido). No es un término del glosario: es un componente, no un concepto del negocio.
 
-En el teléfono, toda confirmación se dibuja en una sola capa, `ConfirmLayer`, por encima de la barra, el +, las Sheets y su aviso (ADR-20261126, parte 1 de GH-1065). `ConfirmLayer` es el único dueño de `inert` y `aria-hidden` sobre la app y de la clase `html--confirmando`. En la computadora, o sin proveedor, la confirmación se dibuja en su lugar.
+En el teléfono, toda confirmación de `ConfirmDialog` se dibuja en una sola capa, `ConfirmLayer`, por encima de la barra, el +, las Sheets y su aviso (ADR-20261126, parte 1 de GH-1065). `ConfirmLayer` es el único dueño de `inert` y `aria-hidden` sobre la app y de la clase `html--confirmando`. En la computadora, o sin proveedor, la confirmación se dibuja en su lugar.
 
 Antes de GH-1158, una confirmación se contestaba solo tocando o haciendo clic, y el foco del teclado quedaba donde estaba. En la computadora, dentro de los modales de precio y de cobro (ADR-0044), Escape podía llegar al modal de atrás en vez de a la confirmación. Esto es un supuesto sobre el comportamiento anterior, no verificado; las reglas de abajo valen igual. La confirmación de salir de New sale en el teléfono tenía además su propio envoltorio, `.nueva-venta__aviso`, con otra posición y otro espaciado.
 
 ## Reglas
+
+Estas reglas valen para toda confirmación de `ConfirmDialog`.
 
 ### Escape
 
@@ -32,6 +34,11 @@ Antes de GH-1158, una confirmación se contestaba solo tocando o haciendo clic, 
 - En la computadora, el aspecto de las confirmaciones dentro de los modales de ADR-0044 (`.precio-modal/.cobro-modal > .confirmacion`) no cambia.
 - No se agrega ni se cambia ningún texto de ninguna confirmación.
 
+### Hueco conocido
+
+- Los paneles de eliminación de una Expense (Expenses) y de una Expense category (editor de Expense categories) no usan `ConfirmDialog`: se dibujan superpuestos a la lista. GH-1158 los deja como estaban. Escape sigue yendo a la pantalla de atrás y el foco no pasa a "No". GH-1158 no cambia nada de su comportamiento.
+- Una tarea posterior propia los pasa a la confirmación compartida, para que las reglas de arriba valgan para toda confirmación. Cualquier cambio de aspecto se juzga ahí con Drawing as guide.
+
 ### Diferencias con el dibujo, sin verificar
 
 El dueño decide, a partir de la Design capture del PR de la confirmación de salir de New sale en el teléfono:
@@ -43,9 +50,10 @@ El dueño decide, a partir de la Design capture del PR de la confirmación de sa
 
 - Con dos confirmaciones apiladas, Escape llama a la cancelación de la de arriba exactamente una vez y a la de abajo ninguna.
 - Con una confirmación abierta, Escape no llama ningún listener de Escape del anfitrión, ni en `window` ni en `document`, en ningún viewport.
-- Al abrirse, el elemento con foco es "No" en el 100% de las confirmaciones probadas. Al cerrarse, el foco vuelve al elemento que la abrió siempre que siga conectado.
+- Al abrirse, el elemento con foco es "No" en el 100% de las confirmaciones de `ConfirmDialog` probadas. Al cerrarse, el foco vuelve al elemento que la abrió siempre que siga conectado.
 - Al salir de una venta en curso, Escape restablece el bloqueador de salida exactamente una vez y la Sale in progress no cambia.
 - No queda ninguna regla de teléfono para `.nueva-venta__aviso`, y ningún e2e usa esa clase.
+- Cantidad de confirmaciones fuera de `ConfirmDialog`: 2 después de GH-1158, y 0 cuando se entregue la tarea posterior.
 
 ## Fuera de esta capacidad
 
@@ -53,3 +61,4 @@ El dueño decide, a partir de la Design capture del PR de la confirmación de sa
 - Destinos de foco de respaldo por pantalla.
 - Pulido solo para el teléfono o solo para la computadora.
 - Cambios de redacción de una confirmación.
+- Pasar a `ConfirmDialog` los paneles de eliminación de una Expense y de una Expense category (tarea posterior).
