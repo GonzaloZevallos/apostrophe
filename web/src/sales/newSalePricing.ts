@@ -116,28 +116,25 @@ export function pricedSaleOf(
   }
 }
 
-/** One draft line priced alone, against its own Product and with no shipping: what a row of the Product
- * list shows. The line is the draft's own (`saleLineInputsOf`), so no gift or special price reaches it.
- * `pricing` is `null` only for a rule the line breaks (No price); a data fault propagates, and a missing
- * answer is a fault too, never No price. */
-export function pricedLineOf(input: {
-  line: DraftLine
-  product: Variety
+/** Every draft line priced from one `priceSale` pass over the whole draft (shipping 0: it reaches only the
+ * totals), by line id (a line's id is its product id as text, `saleLineInputsOf`): the Bulk basis is the
+ * Sale's, so lines that reach a minimum together are all bulk. A line's `pricing` is `null` only for a
+ * rule it breaks (No price); a data fault propagates. */
+export function pricedDraftLines(input: {
+  lines: readonly DraftLine[]
+  products: readonly Variety[]
   customerTypeId: number | null
   pricingSettings: PricingSettings
-}): PricedSaleLine {
-  const { line, product, customerTypeId, pricingSettings } = input
-  const {
-    lines: [priced],
-  } = priceSale({
-    lines: saleLineInputsOf([line]),
+}): ReadonlyMap<string, PricedSaleLine> {
+  const { lines, products, customerTypeId, pricingSettings } = input
+  const sale = priceSale({
+    lines: saleLineInputsOf(lines),
     customerTypeId,
     pricingSettings,
-    products: [product],
+    products,
     shippingCharged: 0,
   })
-  if (priced === undefined) throw new Error('priceSale answered no line for the product')
-  return priced
+  return new Map(sale.lines.map((line) => [line.id, line]))
 }
 
 /** What Collect can do with the sale: the one place that decides it. Checked in this order: not ready is

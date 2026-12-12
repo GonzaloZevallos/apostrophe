@@ -11,6 +11,7 @@ import {
   collectViewOf,
   type CompleteSale,
   newSaleReady,
+  pricedDraftLines,
   pricedSaleOf,
   type NewSaleInputs,
 } from './newSalePricing'
@@ -356,5 +357,33 @@ describe('collectViewOf', () => {
     expect(loading.figure).toEqual({ kind: 'loading' })
     expect(loading.note).toBeNull()
     expect(loading.canSend).toBe(false)
+  })
+})
+
+describe('pricedDraftLines', () => {
+  const wholesale = (id: number): Variety => ({
+    id,
+    name: `Mayorista ${id}`,
+    archived: false,
+    current_price: { ...price, id, list_price: 1000, bulk_price: 800, bulk_minimum: 10 },
+  })
+  const run = (lines: DraftLine[]) =>
+    pricedDraftLines({
+      lines,
+      products: [wholesale(1), wholesale(2)],
+      customerTypeId: null,
+      pricingSettings: { bulk: true, vip: true },
+    })
+
+  test('two lines that reach the minimum together are both bulk, keyed by line id', () => {
+    const result = run([draftLineOf(1, 500), draftLineOf(2, 500)])
+    expect(result.get('1')?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 800 })
+    expect(result.get('2')?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 800 })
+  })
+
+  test('the same two lines one hundredth short are both list', () => {
+    const result = run([draftLineOf(1, 500), draftLineOf(2, 499)])
+    expect(result.get('1')?.pricing).toMatchObject({ rule: 'list' })
+    expect(result.get('2')?.pricing).toMatchObject({ rule: 'list' })
   })
 })
