@@ -11,7 +11,6 @@ import { COMMON_TEXT } from './common.ts'
 import { CUSTOMERS_TEXT } from './customers.ts'
 import { ONBOARDING_TEXT } from './onboarding.ts'
 import { STOCK_TEXT } from './stock.ts'
-import { VARIETIES_TEXT } from './varieties.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 /** The keyed sentences of the sale detail's payment block live in `locales/en/sales.json` (`detail.payment.*`). */
@@ -49,7 +48,6 @@ function noPriceOnDateText(name: string, date: string): string {
  * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. `unit`
  * is the one unit entry until #318. */
 export const SALE_BILL_TEXT = {
-  share: COMMON_TEXT.share,
   copy: COMMON_TEXT.copy,
   copied: 'Bill copied',
   shareFailed: "Couldn't share. Tap Copy and paste it into the chat.",
@@ -282,8 +280,6 @@ export const SALES_TEXT = {
   ...LINE_DETAIL_TEXT,
   saleNumber: (n: number) => `Sale #${n}`,
   undo: 'Undo',
-  lines: 'Lines',
-  perGram: VARIETIES_TEXT.elGramo,
   customerAssigned: 'Customer assigned',
   assignCustomer: 'Assign customer',
   from: 'From',
@@ -297,8 +293,6 @@ export const SALES_TEXT = {
   noteTooLong: 'The note is too long',
   noVariety: 'No product',
   saleHasCustomer: 'This sale already has a customer.',
-  leftOwing: 'left owing',
-  paid: 'paid',
   deleteSaleConfirm: (money: string | number, day: string | number, grams: string | number) =>
     `Delete the sale of ${money} from ${day}? ${grams} go back to stock.`,
   dates: 'Dates',
