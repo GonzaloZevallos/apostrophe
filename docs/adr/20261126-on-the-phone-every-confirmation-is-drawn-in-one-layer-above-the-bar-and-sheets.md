@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-26
-summary: "en el teléfono toda confirmación se dibuja en una sola capa (ConfirmLayer, z-index 40) sobre la barra, el +, las hojas y su aviso; ConfirmLayer es el único dueño del inert/aria-hidden de la app y de html--confirmando; Escape lo contesta solo la confirmación de arriba y el foco va a "No" y vuelve tras release (GH-1158)"
+summary: "en el teléfono toda confirmación se dibuja en una sola capa (ConfirmLayer, z-index 40) sobre la barra, el +, las hojas y su aviso; ConfirmLayer es el único dueño del inert/aria-hidden de la app y de html--confirmando; Escape lo contesta solo la confirmación de arriba y el foco va a No y vuelve tras release (GH-1158)"
 ---
 
 # On the phone every confirmation is drawn in one layer above the bar and sheets
