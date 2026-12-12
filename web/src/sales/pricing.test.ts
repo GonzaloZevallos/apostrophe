@@ -229,6 +229,34 @@ describe('priceLines, the lines that stay unpriced', () => {
   })
 })
 
+// The candidate filter `priceLines` applies to one line, as a table: it protects the routed
+// `NuevaVenta.tsx`, which builds its lines from typed text and calls `priceLines` directly.
+describe('priceLines, which lines are candidates (the shared filter)', () => {
+  const PRODUCTS = [variety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })), variety(3, null)]
+  const only = (over: Partial<PriceLinesInput>) =>
+    priceLines({
+      lines: [{ id: 'x', productId: 1, gramsHundredths: 500, gift: false, special: { kind: 'none' }, ...over }],
+      products: PRODUCTS,
+      customerTypeId: null,
+      pricingSettings: { bulk: true, vip: true },
+    })[0]?.pricing ?? null
+
+  test.each<[string, Partial<PriceLinesInput>, string | null]>([
+    ['a priced line', {}, 'list'],
+    ['no product', { productId: null }, null],
+    ['no quantity', { gramsHundredths: null }, null],
+    ['a quantity of 0', { gramsHundredths: 0 }, null],
+    ['a negative quantity', { gramsHundredths: -5 }, null],
+    ['an invalid special price', { special: { kind: 'invalid' } }, null],
+    ['a gift with an amount', { gift: true, special: { kind: 'amount', value: 5 } }, null],
+    ['no quote, no gift and no special price', { productId: 3 }, null],
+    ['a product the list does not hold, with a gift', { productId: 99, gift: true }, 'gift'],
+    ['a product the list does not hold, with a special price', { productId: 99, special: { kind: 'amount', value: 900 } }, 'special'],
+  ])('%s', (_name, over, rule) => {
+    expect(only(over)?.rule ?? null).toBe(rule)
+  })
+})
+
 describe('saleTotals', () => {
   test('splits grams sold from grams gifted', () => {
     const totals = saleTotals(
