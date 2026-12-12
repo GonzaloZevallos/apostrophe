@@ -57,7 +57,7 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
 ### Tabla de resultados de Products de la computadora con el tipo desconocido
 
 - `pricedRows` (`web/src/sales/productRows.ts`) y `ProductResultsTable.tsx` reciben `customerTypeId: number | null | 'pending'`. `'pending'` cubre las formas `typePending` y `failed` (`customerTypeIdOf`).
-- Con `'pending'`, cada Product sin archivar sigue dando su fila, con su nombre y su Stock, y con `pricing` en `'pending'`. No se llama a `pricedLineOf` ni a `saleDraftReducer`.
+- Con `'pending'`, cada Product sin archivar sigue dando su fila, con su nombre y su Stock, y con `pricing` en `'pending'`. No se llama a `pricedDraftLines` ni a `rowPrices`.
 - `ProductRow.pricing` es `PricedSaleLine['pricing'] | 'pending'`: `null` es No price, y `'pending'` significa que el tipo todavía no se conoce.
 - `isAddable(row)`, exportada desde `productRows.ts`, es verdadera solo para una fila con precio. Es la única guarda del agregado, de Enter y del `ariaDisabled` de Add.
 - La celda de precio es una sola función con chequeo exhaustivo:
