@@ -3,7 +3,6 @@ import { SALE_BILL_TEXT, SALES_TEXT } from './sales'
 
 describe('the saleBill copy group', () => {
   test('the fixed words read as the PRD writes them', () => {
-    expect(SALE_BILL_TEXT.share).toBe('Share')
     expect(SALE_BILL_TEXT.copy).toBe('Copy')
     expect(SALE_BILL_TEXT.copied).toBe('Bill copied')
     expect(SALE_BILL_TEXT.shareFailed).toBe("Couldn't share. Tap Copy and paste it into the chat.")

@@ -2583,122 +2583,6 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
-/* `VentaDetalle` (`VentaDetalle.dc.html`): the total's own label and the summary
- * line of grams · customer · payment underneath it. */
-.venta-detalle__resumen {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.venta-detalle__resumen > .cifra-xl {
-  /* The big total shrinks on the narrowest phone so "$ 12.345,00" stays on one line. */
-  font-size: clamp(32px, 14vw, 54px);
-  white-space: nowrap;
-}
-
-.venta-detalle__subtitulo {
-  font-size: 14px;
-  color: var(--tinta2);
-}
-
-/* The sale's date, directly under the "Sale #N" title (sales.md, "Detalle de venta"). */
-.venta-detalle__fecha {
-  display: block;
-}
-
-.venta-detalle__encabezado-lineas {
-  display: block;
-  font-size: 14px;
-  color: var(--tinta2);
-  margin-bottom: var(--espacio-xs);
-}
-
-/* `VentaDetalle`: each line's rule badge next to its variety, same pill shape as
- * `.vip-insignia`, just its own neutral tone (a rule is not a status). */
-.venta-detalle__lineas {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Each line is two rows (`VentaDetalle.dc.html`): the name and its grams as a
- * large figure, then its price per gram, `ReglaInsignia` and the line total. */
-.venta-detalle__linea {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: var(--espacio-sm) 0;
-  border-bottom: 1px solid var(--linea);
-}
-
-.venta-detalle__linea-superior {
-  display: flex;
-  align-items: baseline;
-  gap: var(--espacio-sm);
-}
-
-.venta-detalle__variedad {
-  flex: 1;
-  min-width: 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.venta-detalle__gramos {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-/* The row wraps when its figures and the badge do not fit side by side, so a narrow screen
- * never scrolls sideways; each figure stays whole on its own line. */
-.venta-detalle__linea-inferior {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-xs);
-}
-
-.venta-detalle__precio {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--tinta2);
-}
-
-/* The shipping row and the final Total row, right under the lines, same border
- * rhythm; the last row (the Total) carries no bottom border. */
-.venta-detalle__renglon {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-sm);
-  padding: 13px 0;
-  border-bottom: 1px solid var(--linea);
-  font-size: 16px;
-}
-
-.venta-detalle__renglon--total {
-  border-bottom: 0;
-}
-
-.venta-detalle__renglon-monto {
-  font-size: 17px;
-  font-weight: 600;
-  flex: none;
-  white-space: nowrap;
-}
-
-.venta-detalle__renglon--total .venta-detalle__renglon-monto {
-  font-size: 20px;
-}
-
-.venta-detalle__nota {
-  display: block;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
 .venta-detalle__acciones {
   display: flex;
   flex-direction: column;
@@ -2909,13 +2793,6 @@ a.ajustes-tema__opcion {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-xl);
-}
-
-.venta-detalle__total {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 18px;
-  font-weight: 600;
 }
 
 .regla-insignia {
