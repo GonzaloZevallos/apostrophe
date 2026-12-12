@@ -5837,24 +5837,6 @@ a.ajustes-tema__opcion {
   .nueva-venta__resumen > * {
     flex-shrink: 0;
   }
-
-  /* "¿Descartás la venta?" asks over the fixed form, which would otherwise cover it. */
-  .nueva-venta__aviso {
-    position: fixed;
-    inset: 0;
-    z-index: 3;
-    display: flex;
-    align-items: flex-end;
-    padding: calc(var(--margen-pantalla) + var(--inset-arriba))
-      calc(var(--margen-pantalla) + var(--inset-derecha))
-      calc(var(--margen-pantalla) + var(--inset-abajo))
-      calc(var(--margen-pantalla) + var(--inset-izquierda));
-    background: color-mix(in srgb, var(--tinta) 40%, transparent);
-  }
-
-  .nueva-venta__aviso > .confirmacion {
-    flex: 1 1 auto;
-  }
 }
 /* ===== end ventas-telefono-carga ===== */
 

@@ -4,8 +4,9 @@
  * renders, next to it, the host `div.confirm-layer`, which is never inert.
  *
  * It is the only owner of the app's `inert`/`aria-hidden` and of `html--confirmando`. A
- * `ConfirmDialog` calls `register(id, root)` when it mounts on the phone and `release(id)` when it
- * goes; both write the DOM synchronously, never through a render, so nothing is left behind by an
+ * `ConfirmDialog` calls `register(id, root)` whenever it mounts under the layer, on either viewport,
+ * and `release(id)` when it goes, so `isTop` means the same on both. The DOM writes apply only on
+ * the phone; they happen synchronously, never through a render, so nothing is left behind by an
  * unmount that skips an effect:
  * - while the stack is not empty on the phone: `inert` and `aria-hidden` on the wrapper,
  *   `html--confirmando` on `<html>` (and no other class) and `data-open` on the host;

@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-26
-summary: "en el teléfono toda confirmación se dibuja en una sola capa (ConfirmLayer, z-index 40) sobre la barra, el +, las hojas y su aviso; ConfirmLayer es el único dueño del inert/aria-hidden de la app y de html--confirmando; Escape y el foco los suma GH-1158"
+summary: "en el teléfono toda confirmación se dibuja en una sola capa (ConfirmLayer, z-index 40) sobre la barra, el +, las hojas y su aviso; ConfirmLayer es el único dueño del inert/aria-hidden de la app y de html--confirmando; Escape lo contesta solo la confirmación de arriba y el foco va a "No" y vuelve tras release (GH-1158)"
 ---
 
 # On the phone every confirmation is drawn in one layer above the bar and sheets
@@ -23,18 +23,23 @@ el componente compartido.
    envoltorio, `html--confirmando` y `data-open` en la capa; toda confirmación registrada
    salvo la de arriba queda inert. `release` que vacía la pila lo suelta todo. Al cruzar
    900 px la capa reaplica la pila.
-4. **`ConfirmDialog` mantiene sus props.** En el teléfono, con un `ConfirmLayer`, se
-   dibuja con `createPortal` en la capa y se registra en un `useLayoutEffect`; el cleanup
-   libera, así que todo desmontaje libera. En la computadora, o sin proveedor, se dibuja
-   en su lugar como antes.
+4. **`ConfirmDialog` mantiene sus props.** Con un `ConfirmLayer` se registra en un
+   `useLayoutEffect` en ambos viewports (así `isTop` significa lo mismo en los dos) y el
+   cleanup libera, así que todo desmontaje libera. Solo el portal y las escrituras del
+   punto 3 dependen del teléfono: en el teléfono se dibuja con `createPortal` en la capa;
+   en la computadora, o sin proveedor, se dibuja en su lugar como antes.
 5. **Solo el texto se desplaza** (`.confirmacion__texto`); las dos respuestas quedan
    dentro del viewport visible.
 6. **Sin piso nuevo en iOS**: la app ya depende de `inert`.
 7. **El scrim no es un control**: un `pointerdown` nativo sobre él se cancela y el foco
    no se mueve.
 
-## Pendiente, a construir en GH-1158
-
-Escape (lo contesta la confirmación de arriba), foco en "No" y su devolución, y el
-retiro del envoltorio `.nueva-venta__aviso`. Hasta entonces no se mueve el foco a la
-confirmación y el aviso de Nueva venta se ve con un fondo más oscuro.
+8. **Escape y foco** (GH-1158). Escape sin modificador se atrapa en `window`, en la fase de
+   captura, mientras la confirmación está montada, y lo contesta solo la de arriba
+   (`isTop(id)`) o la montada cuando no hay proveedor: `preventDefault`, `stopPropagation`
+   y `onCancel`. Un Escape con `repeat` se traga y no contesta nada. Ningún otro
+   oyente (hojas, modales de ADR-0044, el Host de Nueva venta) lo ve. "No" recibe el foco
+   al montar y, al desmontar de verdad, el foco vuelve a quien lo tenía, después de
+   `release` y solo si sigue conectado y no está bajo `[inert]`; ambos con
+   `preventScroll`. La pregunta de salir de Nueva venta ya no tiene envoltorio
+   (`.nueva-venta__aviso` se retiró) y tiene un solo dueño de Escape, `ConfirmDialog`.
