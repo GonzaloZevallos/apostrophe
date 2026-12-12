@@ -8,8 +8,8 @@
 ![React 19](https://img.shields.io/badge/react-19-blue.svg)
 [![Built by agentic-system](https://img.shields.io/badge/built%20by-agentic--system-1f6f4a.svg)](https://github.com/GonzaloZevallos/agentic-system)
 
-A phone-first back office for small businesses: sales, stock, who owes you what, expenses
-and results. I don't write most of its code. My multi-agent system,
+A phone-first sales CRM for small businesses: customers, sales, who owes you what, stock,
+expenses and results. I don't write most of its code. My multi-agent system,
 [agentic-system](https://github.com/GonzaloZevallos/agentic-system), does: it takes a GitHub
 issue and turns it into a reviewed, tested pull request.
 
@@ -34,15 +34,16 @@ is in English and doesn't look like this yet. Spanish as a second language is
 ## Why it exists
 
 It started with a friend's small shop. It sells products by unit and by weight to a few
-dozen regular customers, who order over Telegram or WhatsApp. Everything lived in a
-spreadsheet, and it broke right where it costs money:
+dozen regular customers, who order over Telegram or WhatsApp. The owner needed four things
+that are easy to get wrong and cost money when they are:
 
-- Settling a debt overwrote it. No payment date, no partial payments.
-- A customer was free text, so one person turned into two debtors.
-- An order with two products was two rows.
-- Profit dropped to zero the week new stock came in.
+- Payments that keep their date, partial ones included.
+- One record per customer, so one person never turns into two debtors.
+- One sale per order, however many products it has.
+- Profit that holds the week new stock comes in.
 
-apostrophe replaces that spreadsheet. One install runs several businesses and their data
+From there it grew into a sales CRM: each customer's history and balance, sales, stock,
+expenses and results in one place. One install runs several businesses and their data
 never mixes. I build it for the owner, on the phone, between orders. It works on a computer
 too, but when there's a trade-off, the phone wins.
 
@@ -69,8 +70,7 @@ Shipped:
   another business's data, or even that it exists. Tests check this on every route.
 - **No assumptions about the business.** Units, currency symbol, decimals and payment
   methods are settings with neutral defaults. No hard-coded business type.
-- **Onboarding and import.** A short guided setup, and a one-time import from the old
-  spreadsheet.
+- **Onboarding.** A short guided setup.
 - **Light and dark**, following the phone's setting.
 
 Planned (open issues): the full redesign above ([#494](https://github.com/GonzaloZevallos/apostrophe/issues/494)),
