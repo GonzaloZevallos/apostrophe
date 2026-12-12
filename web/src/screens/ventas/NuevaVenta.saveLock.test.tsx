@@ -43,6 +43,9 @@ async function openForm(varieties: (call: number) => unknown): Promise<void> {
         varietiesCalls += 1
         return Promise.resolve(jsonResponse(200, varieties(varietiesCalls)))
       }
+      if (method === 'GET' && path === '/pricing-settings') {
+        return Promise.resolve(jsonResponse(200, { is_bulk_pricing: true, is_vip_customers: false }))
+      }
       if (method === 'POST' && path === '/sales') {
         return new Promise<Response>((resolve) => {
           answerSave = resolve

@@ -40,7 +40,12 @@ function setupFetch(handlers: Record<string, () => Response>): ReturnType<typeof
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const key = `${method} ${path}`
-    const handler = handlers[key]
+    // The Pricing settings are a price reader's input: a form that never got them shows no price.
+    const handler =
+      handlers[key] ??
+      (key === 'GET /pricing-settings'
+        ? () => jsonResponse(200, { is_bulk_pricing: true, is_vip_customers: false })
+        : undefined)
     if (handler === undefined) {
       return Promise.reject(new Error(`unexpected request: ${key}`))
     }
