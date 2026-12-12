@@ -60,3 +60,31 @@ export function moveHighlight<C extends { id: number }>(
   const option = options[next]
   return option === undefined ? null : keyOf(option)
 }
+
+/** Whether the field stays armed after a blur: a blur toward an element (`hasDestination`) or one that
+ * leaves the focus in the page (`pageFocused`) stays armed; only a blur with no destination while the
+ * page has lost the focus (leaving the window or app) disarms. */
+export function armedAfterBlur({
+  hasDestination,
+  pageFocused,
+}: {
+  hasDestination: boolean
+  pageFocused: boolean
+}): boolean {
+  return hasDestination || pageFocused
+}
+
+/** Whether a focus gain on the field reads the Customers: never when the focus came from inside the
+ * component, and otherwise when it came from an element (`hasOrigin`) or the field was armed. No origin
+ * while disarmed is the window return, and so reads nothing. */
+export function focusReads({
+  wasArmed,
+  fromInside,
+  hasOrigin,
+}: {
+  wasArmed: boolean
+  fromInside: boolean
+  hasOrigin: boolean
+}): boolean {
+  return !fromInside && (hasOrigin || wasArmed)
+}

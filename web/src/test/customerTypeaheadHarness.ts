@@ -41,6 +41,8 @@ export interface CustomersApi {
   release(): void
   /** Fails every held read. */
   failHeld(): void
+  /** The next read answers 500 at once, one time only; it composes with `hold`, `release` and `failHeld`. */
+  failNext(): void
 }
 
 function json(status: number, body: unknown): Response {
@@ -51,12 +53,17 @@ function json(status: number, body: unknown): Response {
 export function stubCustomers(customers: readonly Customer[] = ALL): CustomersApi {
   let requests = 0
   let holding = false
+  let failing = false
   let waiting: Array<(response: Response) => void> = []
   vi.stubGlobal(
     'fetch',
     vi.fn((path: string) => {
       if (!path.includes('customers')) return Promise.resolve(json(404, {}))
       requests += 1
+      if (failing) {
+        failing = false
+        return Promise.resolve(json(500, {}))
+      }
       if (!holding) return Promise.resolve(json(200, customers))
       return new Promise<Response>((resolve) => waiting.push(resolve))
     }),
@@ -74,5 +81,8 @@ export function stubCustomers(customers: readonly Customer[] = ALL): CustomersAp
     },
     release: () => settle(() => json(200, customers)),
     failHeld: () => settle(() => json(500, {})),
+    failNext: () => {
+      failing = true
+    },
   }
 }

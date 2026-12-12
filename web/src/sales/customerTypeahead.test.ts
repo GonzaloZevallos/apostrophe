@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { SearchableCustomer } from './customerSearch'
 import {
+  armedAfterBlur,
+  focusReads,
   type HighlightKey,
   moveHighlight,
   resolveHighlight,
@@ -111,4 +113,34 @@ describe('moveHighlight', () => {
     expect(moveHighlight([], null, 'ArrowDown')).toBeNull()
     expect(moveHighlight([], { kind: 'none' }, 'ArrowUp')).toBeNull()
   })
+})
+
+describe('armedAfterBlur', () => {
+  test.each([
+    { hasDestination: true, pageFocused: true, armed: true },
+    { hasDestination: true, pageFocused: false, armed: true },
+    { hasDestination: false, pageFocused: true, armed: true },
+    { hasDestination: false, pageFocused: false, armed: false },
+  ])('destination $hasDestination, page focused $pageFocused: armed $armed', ({ armed, ...input }) => {
+    expect(armedAfterBlur(input)).toBe(armed)
+  })
+})
+
+describe('focusReads', () => {
+  test.each([
+    { wasArmed: true, fromInside: true, hasOrigin: true, reads: false },
+    { wasArmed: true, fromInside: true, hasOrigin: false, reads: false },
+    { wasArmed: true, fromInside: false, hasOrigin: true, reads: true },
+    { wasArmed: true, fromInside: false, hasOrigin: false, reads: true },
+    { wasArmed: false, fromInside: true, hasOrigin: true, reads: false },
+    { wasArmed: false, fromInside: true, hasOrigin: false, reads: false },
+    { wasArmed: false, fromInside: false, hasOrigin: true, reads: true },
+    // The window return, and Safari's button click: no origin while disarmed.
+    { wasArmed: false, fromInside: false, hasOrigin: false, reads: false },
+  ])(
+    'armed $wasArmed, from inside $fromInside, origin $hasOrigin: reads $reads',
+    ({ reads, ...input }) => {
+      expect(focusReads(input)).toBe(reads)
+    },
+  )
 })
