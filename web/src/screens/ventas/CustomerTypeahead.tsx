@@ -5,16 +5,24 @@
  *
  * - The Customers are read (`GET /api/customers`) only when the field gains focus from outside this
  *   component: mounting, typing and choosing never read. The popup keeps showing the rows a
- *   re-read is replacing.
+ *   re-read is replacing, and a failed re-read over rows changes nothing; a failed read with no rows
+ *   shows the notice with Try again.
+ * - Window-focus guard: leaving the window and coming back adds no read. `armed` starts true; a blur sets
+ *   it with `armedAfterBlur` and a focus re-arms it and reads when `focusReads` says so. This departs from
+ *   "armed = document.hasFocus() on blur" on purpose: jsdom clears the focused element before `blur`, so
+ *   `hasFocus()` is false during every blur there, and a blur toward an element must stay armed. Known
+ *   limit: re-arming relies on the browser restoring the focus to the field when the window gets it back.
  * - Matching, recent resolution, rows, view, options, prefill and highlight come only from
  *   `sales/customerSearch.ts` and `sales/customerTypeahead.ts`; this file filters and orders nothing.
  * - The options are `li role=option` clicked with the mouse. The keyboard (arrows, Enter, Escape,
- *   `aria-activedescendant`) is a later part, and so are the failed-read notice and its Try again: a failed first read shows no status, only the exits.
+ *   `aria-activedescendant`) is a later part.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState, type ComponentPropsWithoutRef, type FocusEvent } from 'react'
 import type { Customer } from '../../api/customers'
+import AvisoAmbar from '../../components/AvisoAmbar'
+import Boton from '../../components/Boton'
 import Icono from '../../components/Icono'
 import { SALES_TEXT } from '../../copy/sales'
 import {
@@ -25,7 +33,7 @@ import {
   searchView,
   type CustomerPrefill,
 } from '../../sales/customerSearch'
-import { typeaheadOptions } from '../../sales/customerTypeahead'
+import { armedAfterBlur, focusReads, typeaheadOptions } from '../../sales/customerTypeahead'
 import { saleFormCustomersQuery } from '../../sales/saleFormQueries'
 
 const TEXT = SALES_TEXT.customerSearch
@@ -81,6 +89,8 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const armed = useRef(true)
   const listId = useId()
   const labelId = useId()
   const inputId = useId()
@@ -94,6 +104,15 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
 
   const read = () => void refetch({ cancelRefetch: false })
   const isInsideRoot = (node: EventTarget | null) => node instanceof Node && root.current?.contains(node) === true
+
+  // Focusing the field is itself a read when armed, and Safari fires that focus with no origin: disarm
+  // around it and read once on our own, so it is exactly one read whether or not a focus event fires.
+  const retry = () => {
+    armed.current = false
+    field.current?.focus({ preventScroll: true })
+    armed.current = true
+    read()
+  }
 
   const trimmed = query.trim()
   const typed = trimmed !== ''
@@ -119,6 +138,7 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
         {REGISTER_TEXT.customerLabel}
       </label>
       <Field
+        ref={field}
         id={inputId}
         aria-expanded={open}
         aria-controls={listId}
@@ -128,9 +148,18 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
           setOpen(true)
         }}
         onClick={() => setOpen(true)}
+        onBlur={(event) => {
+          armed.current = armedAfterBlur({
+            hasDestination: event.relatedTarget !== null,
+            pageFocused: document.hasFocus(),
+          })
+        }}
         onFocus={(event) => {
           setOpen(true)
-          if (!isInsideRoot(event.relatedTarget)) read()
+          const wasArmed = armed.current
+          armed.current = true
+          const fromInside = isInsideRoot(event.relatedTarget)
+          if (focusReads({ wasArmed, fromInside, hasOrigin: event.relatedTarget !== null })) read()
         }}
       />
       <Popup onMouseDown={(event) => event.preventDefault()}>
@@ -139,6 +168,16 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
             {Array.from({ length: RECENT_ROWS }, (_, index) => (
               <SkeletonRow key={index} />
             ))}
+          </div>
+        )}
+        {open && view === 'failed' && (
+          <div className="customer-search__failed">
+            <AvisoAmbar attention role="alert">
+              {TEXT.failed}
+            </AvisoAmbar>
+            <Boton variant="link" onClick={retry}>
+              {TEXT.retry}
+            </Boton>
           </div>
         )}
         {open && view === 'rows' && !typed && rows.length > 0 && (

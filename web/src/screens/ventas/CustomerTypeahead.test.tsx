@@ -13,6 +13,7 @@ import CustomerTypeahead from './CustomerTypeahead'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function mount(recentIds: readonly number[], customers = [ANA, LUCIA, LUIS, ZOE]) {
@@ -21,6 +22,7 @@ function mount(recentIds: readonly number[], customers = [ANA, LUCIA, LUIS, ZOE]
   const onCreate = vi.fn()
   render(
     <QueryClientProvider client={newClient()}>
+      <button type="button">Outside</button>
       <CustomerTypeahead recentIds={recentIds} onChosen={onChosen} onCreate={onCreate} />
     </QueryClientProvider>,
   )
@@ -158,20 +160,94 @@ test('the skeleton shows right after the first focus, then the rows replace it',
   expect(screen.queryByRole('progressbar')).toBeNull()
 })
 
-test('a failed first read shows no status, only the exits', async () => {
+test('a failed first read shows the notice and Try again, with the exits still offered', async () => {
   const { api, field, options, option } = mount([ANA.id])
   api.hold()
   await userEvent.click(field)
   await screen.findByRole('progressbar')
   await act(async () => api.failHeld())
-  await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull())
-  expect(screen.queryByRole('alert')).toBeNull()
+  expect((await screen.findByRole('alert')).textContent).toBe('Customers did not load.')
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.queryByText('Recent customers')).toBeNull()
   expect(options().map(nameOf)).toEqual(['No customer'])
   await userEvent.type(field, 'ana')
+  expect(screen.getByRole('alert').textContent).toBe('Customers did not load.')
   expect(screen.queryByText(/No customer matches/)).toBeNull()
-  expect(screen.queryByRole('progressbar')).toBeNull()
-  expect(screen.queryByRole('alert')).toBeNull()
   expect(option('create')).not.toBeNull()
   expect(option('none')).not.toBeNull()
 })
+
+async function failFirstRead() {
+  const mounted = mount([ANA.id])
+  mounted.api.hold()
+  await userEvent.click(mounted.field)
+  await screen.findByRole('progressbar')
+  await act(async () => mounted.api.failHeld())
+  await screen.findByRole('alert')
+  return mounted
+}
+
+test('Try again by mouse adds exactly one read, keeps the focus on the field and ends in the rows', async () => {
+  const { api, field } = await failFirstRead()
+  expect(api.count()).toBe(1)
+  api.hold()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(document.activeElement).toBe(field)
+  await screen.findByRole('progressbar', { name: 'Loading customers' })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(api.count()).toBe(2)
+  await act(async () => api.release())
+  await screen.findByText('Ana Pérez')
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(document.activeElement).toBe(field)
+  expect(api.count()).toBe(2)
+})
+
+test('Try again by mouse that fails again shows the same notice, with one read and the focus on the field', async () => {
+  const { api, field } = await failFirstRead()
+  api.hold()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByRole('progressbar')
+  await act(async () => api.failHeld())
+  expect((await screen.findByRole('alert')).textContent).toBe('Customers did not load.')
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(document.activeElement).toBe(field)
+  expect(api.count()).toBe(2)
+})
+
+test('Try again by keyboard adds exactly one read and leaves the focus on the field', async () => {
+  const { api, field } = await failFirstRead()
+  await userEvent.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }))
+  await userEvent.keyboard('{Enter}')
+  await screen.findByText('Ana Pérez')
+  expect(api.count()).toBe(2)
+  expect(document.activeElement).toBe(field)
+})
+
+test('a failed re-read over loaded rows keeps the rows, with no notice and no progressbar', async () => {
+  const { api, field } = mount([ANA.id])
+  await userEvent.click(field)
+  await screen.findByText('Ana Pérez')
+  api.failNext()
+  await userEvent.click(screen.getByRole('button', { name: 'Outside' }))
+  await userEvent.click(field)
+  await waitFor(() => expect(api.count()).toBe(2))
+  expect(screen.getByText('Ana Pérez')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+})
+
+test('leaving the window and coming back adds no read', async () => {
+  const { api, field } = mount([ANA.id])
+  await userEvent.click(field)
+  await screen.findByText('Ana Pérez')
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+  // leaving the window: a blur with no destination
+  act(() => field.blur())
+  act(() => field.focus())
+  expect(api.count()).toBe(1)
+})
+
