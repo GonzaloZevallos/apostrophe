@@ -6,6 +6,7 @@
 - **Cuando** abro la búsqueda de cliente mientras registro una venta en el teléfono y la lista todavía no está, **quiero** ver que sigue cargando, o que falló con una forma de reintentar, **para** elegir entre esperar, reintentar o registrar la venta sin cliente. Nunca debería tomar una lista que falta como si el cliente que busco no existiera.
 - **Cuando** entrego un pedido y lo registro en la computadora, **quiero** encontrar al Customer tipeando parte de su nombre o de su Phone number, o elegir a una de las personas a las que les vendí más recientemente, sin salir de la venta, **para** que la venta vaya a la persona correcta y la siga registrando en menos de un minuto.
 - **Cuando** registro una venta para alguien que todavía no es un Customer, **quiero** crearlo desde la búsqueda de cliente sin salir de la venta, **para** terminarla de una sola vez sin volver a cargarla. (GH-1352, parte 3 de GH-866: la sirve Create customer cableado en el Anfitrión de New sale, con una sola guarda de salida. Afina el primer trabajo de BRIEF, una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo.)
+- **Cuando** estoy eligiendo el cliente de una venta y la lista no carga, o vuelvo de mirar el pedido en otra ventana o app, **quiero** un toque para reintentar y que las filas que ya veo se queden donde están, **para** elegir al Customer correcto sin empezar la búsqueda de nuevo. (GH-1437, parte del Customer typeahead: sin estas guardas, el typeahead sería un paso atrás respecto de la Sheet.)
 
 ## Qué es
 
@@ -19,7 +20,16 @@ La misma elección tendrá una segunda forma para la computadora, el Customer ty
 
 Estado actual (GH-865 parte 2, GH-1013 y GH-1352): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla. Desde GH-1352 el Anfitrión de New sale (`NewSaleSheetHost.tsx`) lo monta en lugar de `NuevaVentaCliente`, junto con Create customer. `NuevaVentaCliente` sigue existiendo porque `NuevaVenta.tsx` todavía lo usa. Ninguna ruta ni entrada de la Navigation monta ese anfitrión hasta la parte flip de GH-496. Por eso la búsqueda no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar). La parte flip de GH-496 agrega ambos y quita las entradas de `web/scripts/docs/front-exclude.json` (el anfitrión, `CustomerSearchSheet.tsx` y `useNewSaleReads.ts`).
 
-Estado del typeahead (GH-871 parte 2): en esta parte solo existen la regla compartida `customerRows`, la lectura compartida `saleFormCustomersQuery` y las reglas puras del teclado en `web/src/sales/customerTypeahead.ts` (en `web/scripts/docs/front-exclude.json`, D-62e6dc23, porque solo lo importan tests). El componente, su etiqueta, su regla de lectura y sus tests vienen en #1421.
+Estado del typeahead (GH-871 parte 2, #1432 y GH-1437):
+
+- GH-871 parte 2 entregó la regla compartida `customerRows`, la lectura compartida `saleFormCustomersQuery` y las reglas puras del teclado en `web/src/sales/customerTypeahead.ts`.
+- #1432 (parte 1 de GH-1428) crea el componente `web/src/screens/ventas/CustomerTypeahead.tsx`, con:
+  - sus lecturas al ganar el foco;
+  - los estados cargando, recientes, sin coincidencias y cargado;
+  - las filas y la elección con un clic.
+- GH-1437 le suma la lectura fallida con "Try again" y la guarda de foco de ventana.
+
+El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404).
 
 Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
@@ -27,7 +37,7 @@ Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 %
 
 ### Regla compartida de filas
 - `customerRows({ customers, recent, query, recentLimit })` en `web/src/sales/customerSearch.ts` devuelve las filas de Customers. Con una búsqueda tipeada, devuelve las coincidencias. Si no, devuelve los Customers recientes resueltos, hasta `recentLimit`. Sigue a `searchView`.
-- La Sheet la llama con `RECENT_ROWS` (3). Ningún componente filtra ni ordena Customers por su cuenta; el typeahead que vendrá (#1421) usará la misma regla.
+- La Sheet la llama con `RECENT_ROWS` (3). Ningún componente filtra ni ordena Customers por su cuenta; el typeahead usa la misma regla.
 - Extraerla no cambió nada de lo que hace la Sheet.
 
 ### Encabezado
@@ -106,6 +116,35 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 - Escape es del padre: ni esta Sheet ni la pila de Sheets lo escuchan. Desde GH-1352, el Anfitrión de New sale tiene un solo listener de Escape que cede ante un `defaultPrevented` (el Selector reclama el suyo) y cierra un nivel por toque: en la búsqueda, vuelve a la Sheet de New sale.
 - Cada apertura vuelve a leer los Customers (`keys.saleFormCustomers()`, `gcTime` 0, `staleTime` Infinity, `refetchOnMount` true). No se vuelven a leer al recuperar el foco, al reconectar ni cuando se invalida 'customers'. Solo "Try again" los vuelve a pedir dentro de una apertura.
 
+### Customer typeahead: lectura fallida y foco de ventana (GH-1437)
+
+El typeahead (`CustomerTypeahead.tsx`, de #1432) lee los Customers cada vez que su campo gana el foco. Esta parte le agrega dos guardas, con la misma regla que la Sheet: una falla se muestra solo cuando no hay nada para elegir.
+
+**Lectura fallida sin datos**
+
+- Muestra el mismo aviso de la Customer search: "Customers did not load." con "Try again".
+- Reusa `SALES_TEXT.customerSearch`, sin texto nuevo, con el `AvisoAmbar` y el `Boton` de variante link que ya existen.
+- Es la excepción con nombre del Offline notice (decisión del dueño del 2026-12-08, GH-1013).
+
+**Try again**
+
+- Primero pone el foco en el campo y después lee una sola vez (`refetch({ cancelRefetch: false })`). Poner el foco y releer suman, entre los dos, exactamente una lectura.
+- Mientras corre, el estado de carga del typeahead reemplaza al aviso y lo tipeado se conserva.
+- Un éxito muestra las filas o las coincidencias; una segunda falla vuelve a mostrar el mismo aviso.
+- Nunca termina en un campo en blanco ni en una carga que no termina.
+
+**Relectura fallida sobre filas ya cargadas**
+
+Conserva las filas tal cual, sin aviso y sin progressbar. Quien vende sigue eligiendo entre lo que ve.
+
+**Foco de ventana**
+
+- Una referencia "armada" empieza en verdadero. Al perder el foco, el campo la fija en `document.hasFocus()`, y al ganarlo lee solo si está armada.
+- Salir de la ventana o de la app y volver no suma ninguna lectura ni hace parpadear la lista.
+- Mover el foco a otra parte de la app y volver al campo sí lee.
+
+La decisión de qué se muestra sigue siendo solo de `searchView`. El componente no tiene una regla de estado propia.
+
 ### Create customer (GH-1352, parte 3 de GH-866)
 
 "Create «query»" abre el formulario de Customer nuevo (`CustomerFormCore` en modo 'nuevo', con el estado de `useCustomerFormState`, que el anfitrión llama siempre) apilado sobre la búsqueda, en el nivel 2 de la pila de Sheets (`SheetLevel.Provider value={2}`) y con el marco del anfitrión. Funciona en cualquier ancho. Cada apertura usa un token nuevo y reinicia el formulario con `{ ...prefillOf(query), typeId: '' }`.
@@ -145,9 +184,9 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 ### Reglas de construcción
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
 - La coincidencia, la resolución de recientes, la lista de filas (`customerRows`), los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
-- `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead que vendrá: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
+- `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
 - Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
-- GH-1352 no agrega ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`.
+- GH-1352 y GH-1437 no agregan ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`; el aviso de falla del typeahead reusa `SALES_TEXT.customerSearch`.
 - Solo tokens: ningún texto literal ni valor hex en el componente.
 - Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.
 - Ninguna ruta, constante de build, parámetro, bandera de ventana ni hook `data-*` existe solo para que un test llegue a la pantalla sin terminar.
@@ -164,11 +203,11 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 - Un aviso sobre Create mientras la lectura de Customers está fallida.
 - Un aviso visible cuando falla la lectura de Customer types.
 - Un aviso de "guardado pero no elegido" y un toast tras guardar un Customer nuevo.
-- Montar el typeahead, el diseño del registro de New sale en la computadora y qué muestra el campo después de elegir. Todo eso es de la parte del registro de GH-871.
+- Montar el typeahead, el diseño del registro de New sale en la computadora y qué muestra el campo después de elegir. Todo eso es de la parte del registro (#1404).
 
 ### Estados aprobados sin dibujo
 
-No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo como texto debajo. El campo de búsqueda, Create y "No customer" siguen en su lugar. Mientras la Sheet no esté montada, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea. Cuando la parte flip de GH-496 la monte, falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso.
+No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo como texto debajo. El campo de búsqueda, Create y "No customer" siguen en su lugar. El aviso de falla del typeahead (GH-1437) es el mismo aviso, sin elementos nuevos. Mientras la Sheet y el typeahead no estén montados, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea. Cuando la parte flip de GH-496 la monte, falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso.
 
 Todavía esperan la aprobación del dueño (regla del 2026-12-03), sin dibujo en ningún ancho:
 
@@ -190,6 +229,9 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **No perder líneas:** cerrar, volver, Create y No customer nunca pierden líneas de la Sale in progress. Lo verifican los tests de Close/back y de Create.
 - **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan; con una búsqueda tipeada, las coincidencias se muestran aunque las sugerencias sigan cargando. Una nueva apertura vuelve a mostrar las filas esqueleto, nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
+- **Typeahead, reintento (GH-1437):** después de una primera lectura fallida, se ven "Customers did not load." y "Try again". Un toque en Try again suma exactamente una lectura, deja el foco en el campo y termina en la lista o en el mismo aviso, nunca en un campo en blanco ni en una carga que no termina. Lo verifica `CustomerTypeahead.test.tsx`.
+- **Typeahead, relectura fallida (GH-1437):** una relectura fallida sobre filas cargadas deja las filas tal cual, sin aviso y sin progressbar. Lo verifica `CustomerTypeahead.test.tsx`.
+- **Typeahead, foco de ventana (GH-1437):** salir de la ventana (`document.hasFocus` en falso) y volver suma 0 lecturas. Lo verifica `CustomerTypeahead.test.tsx`.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
 - **Crear sin salir de la venta (GH-1352):** un Customer creado desde la búsqueda queda como el de la venta, que vuelve con todas sus líneas sin ninguna pregunta sobre la venta. Solo un formulario tipeado más allá de la precarga pregunta, una vez, "Discard the customer?", y las dos respuestas conservan las líneas. Lo verifican los tests del anfitrión en `NewSaleSheetHost.create.test.tsx` y `NewSaleSheetHost.leave.test.tsx`, con el arnés `web/src/test/newSaleHost.tsx`:
   - precarga de nombre y de `+598`;
