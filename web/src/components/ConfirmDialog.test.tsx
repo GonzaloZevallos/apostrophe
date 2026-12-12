@@ -363,14 +363,14 @@ describe('Escape', () => {
       )
       const words = useLeaveQuestion(counted, { touched: true, strip: false, onTop: 'expense' })
       return (
-        <main>
+        <div>
           <button type="button" onClick={() => void navigate('/afuera')}>
             Salir
           </button>
           {words && counted.state === 'blocked' && (
             <LeaveConfirm blocker={counted} question={words.question} detail={words.detail} keepLabel="No, stay" discardLabel="Yes, leave" />
           )}
-        </main>
+        </div>
       )
     }
     const router = createMemoryRouter(
