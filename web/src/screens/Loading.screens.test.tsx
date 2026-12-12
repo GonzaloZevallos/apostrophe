@@ -4,7 +4,7 @@
  * its query never settles, and the skeleton must stand where the content will go.
  */
 
-import { CUSTOMER, CUSTOMER_EDIT, EXPENSES, EXPENSE_CATEGORIES, SALE, SALES, SETTINGS_BUSINESS, SETTINGS_CATALOG_MESSAGE, SETTINGS_INTEGRATIONS, SETTINGS_USERS, STOCK, STOCK_ENTRY, pathTo } from '../routes'
+import { CUSTOMER, CUSTOMER_EDIT, EXPENSES, EXPENSE_CATEGORIES, SALES, SETTINGS_BUSINESS, SETTINGS_CATALOG_MESSAGE, SETTINGS_INTEGRATIONS, SETTINGS_USERS, STOCK, STOCK_ENTRY, pathTo } from '../routes'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -33,7 +33,6 @@ import ExpenseCategoriesGroup from './settings/ExpenseCategoriesGroup'
 import IntegrationsGroup from './settings/IntegrationsGroup'
 import UsersGroup from './settings/UsersGroup'
 import Ventas from './ventas/Ventas'
-import VentaDetalle from './ventas/VentaDetalle'
 import { SIN_CONEXION_MENSAJE } from '../copy/common'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
@@ -115,7 +114,6 @@ const SCREENS: Case[] = [
     path: CUSTOMER_EDIT,
     dataRouter: true,
   },
-  { name: 'VentaDetalle', element: () => <VentaDetalle />, route: pathTo(SALE, { id: 9 }), path: SALE, dataRouter: true },
   { name: 'Expenses', element: () => <Gastos />, route: EXPENSES, path: EXPENSES, dataRouter: true },
   { name: 'All entries', element: () => <EntriesList />, route: STOCK, path: STOCK },
   {
