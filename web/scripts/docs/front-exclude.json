@@ -39,6 +39,7 @@
   "^src/sales/useNewSaleReads\\.ts$",
   "^src/screens/ventas/NuevaVentaProductos\\.tsx$",
   "^src/screens/ventas/ProductResultsTable\\.tsx$",
+  "^src/screens/ventas/CustomerTypeahead\\.tsx$",
   "^src/sales/newSalePricing\\.ts$",
   "^src/sales/useNewSalePricing\\.ts$",
   "^src/sales/newSaleView\\.ts$",
