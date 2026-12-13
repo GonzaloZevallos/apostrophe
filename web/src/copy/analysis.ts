@@ -41,12 +41,14 @@ export const LONG_REFUSALS: readonly string[] = []
 
 
 const { grams: G } = FIXTURE
+/** Two Units, each with its non-breaking space, in the order the list gives them. */
+const MIXED = '1,5\u00a0kg · 3\u00a0u'
 
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */
 export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'ANALYSIS_TEXT.porcentaje': [['35']],
-  'ANALYSIS_TEXT.pendingSuffix': [[G]],
-  'ANALYSIS_TEXT.noCostAlone': [[G]],
+  'ANALYSIS_TEXT.pendingSuffix': [[G], [MIXED]],
+  'ANALYSIS_TEXT.noCostAlone': [[G], [MIXED]],
 })
 
 /** Every text a person reads in this area that is not a named message above, by key. */
@@ -87,7 +89,7 @@ export const ANALYSIS_TEXT = {
   vie: 'Fri',
   sab: 'Sat',
   dom: 'Sun',
-  pendingSuffix: (grams: string | number) => ` and ${grams} without cost`,
-  noCostAlone: (grams: string | number) => `${grams} without cost`,
+  pendingSuffix: (grams: string) => ` and ${grams} without cost`,
+  noCostAlone: (grams: string) => `${grams} without cost`,
   bestInTable: 'best',
 } as const

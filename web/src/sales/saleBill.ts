@@ -1,8 +1,9 @@
 /**
  * `renderSaleBill`: the plain text a seller sends the customer, built from the `bill` of
- * the last `GET /sales/{id}` (ADR-0053). Pure and DOM-free. Every fixed word, the unit
- * included, comes from the injectable copy group; quantities go from integer hundredths
- * to `formatQuantity`, never through a float. It never works settlement out: the payment
+ * the last `GET /sales/{id}` (ADR-0053). Pure and DOM-free. Every fixed word comes from the
+ * injectable copy group; each line quantity goes from the wire to integer hundredths and to
+ * `formatQuantity` with that line's own Unit, and the bulk suffix is that Unit's abbreviation,
+ * never a float and never one fixed unit word. It never works settlement out: the payment
  * state, the amount still owed and the balance are the server's. A product or business
  * name goes out exactly as stored.
  */
@@ -10,8 +11,10 @@
 import type { BillRule, BillState, SaleBill, SaleBillLine } from '../api/sales'
 import { SALE_BILL_TEXT, SALES_TEXT } from '../copy/sales'
 import { formatDateShort } from '../format/dates'
-import { formatQuantity, moneyFormatter } from '../format/money'
-import { hundredthsOfApiGrams } from './pricing'
+import { UNIT_TEXT } from '../copy/units'
+import { hundredthsOfWire } from '../domain/stockUnit'
+import { moneyFormatter } from '../format/money'
+import { formatQuantity } from '../format/quantity'
 
 type BillText = typeof SALE_BILL_TEXT
 
@@ -21,26 +24,37 @@ function saleBillFixedMoney(pesos: number): string {
   return moneyFormatter({ symbol: '$', decimals: 0 }).money(pesos)
 }
 
+/** A line quantity the API sent that cannot be read as a quantity. It carries no data: the bill
+ * never prints a fallback figure in its place. */
+export class UnreadableBillQuantity extends Error {
+  constructor() {
+    super('the bill holds a line quantity that cannot be read')
+    this.name = 'UnreadableBillQuantity'
+  }
+}
+
 function assertNever(value: never): never {
   throw new Error(`unhandled sale bill case: ${String(value)}`)
 }
 
 function renderLine(line: SaleBillLine, text: BillText): string {
-  const quantity = formatQuantity(hundredthsOfApiGrams(line.quantity))
+  const hundredths = hundredthsOfWire(line.quantity)
+  if (hundredths === null) throw new UnreadableBillQuantity()
+  const quantity = formatQuantity(hundredths, line.unit)
   const rule: BillRule | null = line.rule
   switch (rule) {
     case null:
-      return text.item(line.product, quantity, text.unit, saleBillFixedMoney(line.amount))
+      return text.item(line.product, quantity, saleBillFixedMoney(line.amount))
     case 'bulk':
       return text.bulk(
         line.product,
         quantity,
-        text.unit,
         saleBillFixedMoney(line.unit_price ?? 0),
+        UNIT_TEXT[line.unit].abbr(),
         saleBillFixedMoney(line.amount),
       )
     case 'gift':
-      return text.gift(line.product, quantity, text.unit)
+      return text.gift(line.product, quantity)
   }
   return assertNever(rule)
 }

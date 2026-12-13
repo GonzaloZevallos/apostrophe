@@ -6585,6 +6585,13 @@
           "total_quantity": {
             "title": "Total Quantity",
             "type": "number"
+          },
+          "total_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityByUnitItemOut"
+            },
+            "title": "Total Quantity By Unit",
+            "type": "array"
           }
         },
         "required": [
@@ -6594,6 +6601,7 @@
           "date",
           "note",
           "total_quantity",
+          "total_quantity_by_unit",
           "lines"
         ],
         "title": "WithdrawalOut",

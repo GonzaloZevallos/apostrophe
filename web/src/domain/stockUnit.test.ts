@@ -28,7 +28,7 @@ test.each([
 })
 
 test('the stock unit is the gram label, kept to two decimals', () => {
-  expect(STOCK_UNIT).toEqual({ labelKey: 'unit', decimals: 2 })
+  expect(STOCK_UNIT).toEqual({ unit: 'gram', decimals: 2 })
 })
 
 test('one unit is a whole unit typed as 1', () => {

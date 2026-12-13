@@ -7,7 +7,14 @@
 
 import { describe, expect, test } from 'vitest'
 import analysisFixture from '../api/fixtures/analysis.json'
-import type { AnalysisMonthRow, AnalysisWeek, ReasonCost, RowCost, VarietyRow } from '../api/analysis'
+import {
+  type AnalysisMonthRowView,
+  type AnalysisWeekView,
+  type ReasonCostView,
+  type RowCostView,
+  type VarietyRowView,
+  toAnalysisView,
+} from '../api/analysis'
 import {
   ANALYSIS_TEXT,
   COST_OF_GOODS_LABEL,
@@ -21,30 +28,32 @@ import { monthCard, periodFigures, varietyCard, weekCard, withNoSales } from './
 
 const money = moneyFormatter({ symbol: '$', decimals: 0 })
 const NO_SALES = 'No sales'
-const figuresOf = (period: AnalysisWeek | AnalysisMonthRow) => withNoSales(periodFigures(period, money), NO_SALES)
+const figuresOf = (period: AnalysisWeekView | AnalysisMonthRowView) => withNoSales(periodFigures(period, money), NO_SALES)
 
-const cost = (amount: number, pending = 0, all = false): RowCost => ({
+const grams = (quantity: number) => [{ unit: 'gram' as const, quantity }]
+
+const cost = (amount: number, pending = 0, all = false): RowCostView => ({
   amount,
-  pending_quantity: pending,
+  pending_by_unit: pending === 0 ? [] : grams(pending),
   all_pending: all,
 })
 
-const variety: VarietyRow = {
+const variety: VarietyRowView = {
   product_id: 1,
   name: 'Flor A',
   sales_without_shipping: 90000,
   share_percent: 40,
   quantity_sold: 30,
   quantity_gifted: 2,
-  cost: { costed: 20000, pending_quantity: 0 },
-  margin: { amount: 70000, percent: 77, pending_quantity: 0 },
+  cost: { costed: 20000, pending: { quantity: 0, unit: 'gram' } },
+  margin: { amount: 70000, percent: 77, pending: { quantity: 0, unit: 'gram' } },
 }
 
-function reason(id: number, name: string, amount: number): ReasonCost {
-  return { reason_id: id, name, amount, pending: false, pending_quantity: 0 }
+function reason(id: number, name: string, amount: number): ReasonCostView {
+  return { reason_id: id, name, amount, pending: false, pending_by_unit: [] }
 }
 
-const week: AnalysisWeek = {
+const week: AnalysisWeekView = {
   first_day: '2026-09-28',
   last_day: '2026-10-04',
   sales: 120000,
@@ -56,7 +65,7 @@ const week: AnalysisWeek = {
   cost_of_goods: cost(30000),
   shortfall: null,
   withdrawals: [],
-  profit: { amount: 85000, pending_quantity: 0 },
+  profit: { amount: 85000, pending_by_unit: [] },
   cash: 70000,
   best: false,
 }
@@ -79,7 +88,7 @@ describe('varietyCard', () => {
     const card = varietyCard({
       ...variety,
       share_percent: null,
-      margin: { amount: 70000, percent: null, pending_quantity: 0 },
+      margin: { amount: 70000, percent: null, pending: { quantity: 0, unit: 'gram' } },
     }, money)
     expect(card.rows).toHaveLength(4)
     expect(card.rows[0]?.after).toBe(COMMON_TEXT.soldSuffix)
@@ -94,8 +103,8 @@ describe('varietyCard', () => {
   test('cost and margin carry their own pending text apart from the figure', () => {
     const card = varietyCard({
       ...variety,
-      cost: { costed: 20000, pending_quantity: 2.5 },
-      margin: { amount: 70000, percent: 77, pending_quantity: 2.5 },
+      cost: { costed: 20000, pending: { quantity: 2.5, unit: 'gram' } },
+      margin: { amount: 70000, percent: 77, pending: { quantity: 2.5, unit: 'gram' } },
     }, money)
     const pending = ANALYSIS_TEXT.pendingSuffix(formatGrams(2.5))
     expect(card.rows[3]).toMatchObject({ figure: money.money(20000), pending })
@@ -104,8 +113,61 @@ describe('varietyCard', () => {
   })
 })
 
+describe('a Business that sells by more than the gram', () => {
+  const kgAndUnit = [
+    { unit: 'kilogram' as const, quantity: 1.5 },
+    { unit: 'unit' as const, quantity: 3 },
+  ]
+
+  test('a Product costs and margins carry one quantity in their own Unit', () => {
+    const card = varietyCard(
+      {
+        ...variety,
+        cost: { costed: 20000, pending: { quantity: 1.25, unit: 'kilogram' } },
+        margin: { amount: 70000, percent: 77, pending: { quantity: 3, unit: 'unit' } },
+      },
+      money,
+    )
+    expect(card.rows[3]?.pending).toBe(ANALYSIS_TEXT.pendingSuffix('1,25\u00a0kg'))
+    expect(card.rows[4]?.pending).toBe(ANALYSIS_TEXT.pendingSuffix('3\u00a0u'))
+  })
+
+  test('a week lists each Unit on its own, joined by the middle dot, never summed', () => {
+    const marker = ANALYSIS_TEXT.pendingSuffix('1,5\u00a0kg · 3\u00a0u')
+    const card = weekCard(
+      { ...week, profit: { amount: 85000, pending_by_unit: kgAndUnit } },
+      figuresOf({ ...week, profit: { amount: 85000, pending_by_unit: kgAndUnit } }),
+      false,
+      money,
+    )
+    expect(card.rows.find((row) => row.before === ANALYSIS_TEXT.ganancia)?.pending).toBe(marker)
+  })
+
+  test('a fully pending cost lists its Units without the leading "and"', () => {
+    const period = { ...week, cost_of_goods: { amount: 0, pending_by_unit: kgAndUnit, all_pending: true } }
+    const costRow = weekCard(period, figuresOf(period), false, money).rows[3]
+    expect(costRow).toMatchObject({ figure: null, pending: ANALYSIS_TEXT.noCostAlone('1,5\u00a0kg · 3\u00a0u') })
+    expect(costRow?.pending?.startsWith(' ')).toBe(false)
+  })
+
+  test('a Unit with nothing pending is left out of the mark', () => {
+    const period = {
+      ...week,
+      profit: {
+        amount: 85000,
+        pending_by_unit: [
+          { unit: 'kilogram' as const, quantity: 0 },
+          { unit: 'unit' as const, quantity: 3 },
+        ],
+      },
+    }
+    const profit = periodFigures(period, money).find((figure) => figure.kind === 'profit')
+    expect(profit?.parts.marker).toBe(ANALYSIS_TEXT.pendingSuffix('3\u00a0u'))
+  })
+})
+
 describe('periodFigures', () => {
-  const kinds = (period: AnalysisWeek) => periodFigures(period, money).map((figure) => figure.kind)
+  const kinds = (period: AnalysisWeekView) => periodFigures(period, money).map((figure) => figure.kind)
 
   test('order: average sale, sold, gifted, cost of goods, expenses, purchases, profit, cash', () => {
     expect(kinds(week)).toEqual([
@@ -186,7 +248,7 @@ describe('periodFigures', () => {
       none: null,
     })
     const part = periodFigures(
-      { ...week, cost_of_goods: cost(30000, 2.5), profit: { amount: 85000, pending_quantity: 2.5 } },
+      { ...week, cost_of_goods: cost(30000, 2.5), profit: { amount: 85000, pending_by_unit: grams(2.5) } },
       money,
     )
     const marker = ANALYSIS_TEXT.pendingSuffix(formatGrams(2.5))
@@ -201,7 +263,7 @@ describe('periodFigures', () => {
   })
 
   test('a withdrawal reason with every gram pending has only its grams', () => {
-    const line: ReasonCost = { reason_id: 1, name: 'Gifts', amount: null, pending: true, pending_quantity: 3 }
+    const line: ReasonCostView = { reason_id: 1, name: 'Gifts', amount: null, pending: true, pending_by_unit: grams(3) }
     const figure = periodFigures({ ...week, withdrawals: [line] }, money).find(
       (entry) => entry.kind === 'withdrawal',
     )
@@ -214,7 +276,7 @@ describe('periodFigures', () => {
 
   test('negative profit and cash keep their minus sign', () => {
     const figures = periodFigures(
-      { ...week, profit: { amount: -4000, pending_quantity: 0 }, cash: -15000 },
+      { ...week, profit: { amount: -4000, pending_by_unit: [] }, cash: -15000 },
       money,
     )
     expect(figures.find((figure) => figure.kind === 'profit')?.parts.amount).toBe(money.money(-4000))
@@ -274,7 +336,7 @@ describe('weekCard', () => {
 })
 
 describe('monthCard', () => {
-  const row: AnalysisMonthRow = { ...week, month: '2026-09', first_day: '2026-09-01' }
+  const row: AnalysisMonthRowView = { ...week, month: '2026-09', first_day: '2026-09-01' }
 
   test('titled by the month, same rows as a week, never current nor marked', () => {
     const card = monthCard(row, figuresOf(row), money)
@@ -286,8 +348,7 @@ describe('monthCard', () => {
   })
 
   test('maps every fixture month', () => {
-    for (const fixtureRow of analysisFixture.months) {
-      const month = fixtureRow as AnalysisMonthRow
+    for (const month of toAnalysisView(analysisFixture).months) {
       expect(monthCard(month, figuresOf(month), money).rows.length).toBeGreaterThanOrEqual(8)
     }
   })

@@ -447,6 +447,22 @@ body {
   line-height: 1.5;
 }
 
+/* The attention line after the detail: its own line, same text colour as the detail (a pair that
+   passes in both themes); the icon follows the text colour. */
+.confirmacion__atencion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-xs);
+  font-size: 14px;
+  color: var(--tinta2);
+  line-height: 1.5;
+}
+
+.confirmacion__atencion svg {
+  flex: none;
+}
+
 .confirmacion__acciones {
   display: flex;
   gap: var(--espacio-sm);
@@ -5714,24 +5730,6 @@ a.ajustes-tema__opcion {
   .nueva-venta__resumen > * {
     flex-shrink: 0;
   }
-
-  /* "¿Descartás la venta?" asks over the fixed form, which would otherwise cover it. */
-  .nueva-venta__aviso {
-    position: fixed;
-    inset: 0;
-    z-index: 3;
-    display: flex;
-    align-items: flex-end;
-    padding: calc(var(--margen-pantalla) + var(--inset-arriba))
-      calc(var(--margen-pantalla) + var(--inset-derecha))
-      calc(var(--margen-pantalla) + var(--inset-abajo))
-      calc(var(--margen-pantalla) + var(--inset-izquierda));
-    background: color-mix(in srgb, var(--tinta) 40%, transparent);
-  }
-
-  .nueva-venta__aviso > .confirmacion {
-    flex: 1 1 auto;
-  }
 }
 /* ===== end ventas-telefono-carga ===== */
 
@@ -7864,6 +7862,7 @@ a.ajustes-tema__opcion {
   .panel__detalle,
   .confirmacion__titulo,
   .confirmacion__detalle,
+  .confirmacion__atencion,
   .auth-page__titulo {
     overflow-wrap: anywhere;
   }
@@ -8688,23 +8687,21 @@ button:has(> .venta-en-curso) {
 
 .sale-card__items {
   grid-area: items;
-  display: flex;
-  gap: var(--espacio-xs);
+  display: block;
   min-width: 0;
   font-size: 13px;
   color: var(--tinta2);
 }
 
-.sale-card__item {
-  flex: 0 10 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The Product name wraps in full, never cut: no ellipsis, no hidden overflow, no nowrap. A name with
+   no break point (one long word) breaks anywhere rather than leave the row. */
+.sale-card__item-name {
+  overflow-wrap: anywhere;
 }
 
+/* The separator and the quantity with its Unit are one piece: they move to the next line together. */
+.sale-card__item-quantity,
 .sale-card__more {
-  flex: none;
   white-space: nowrap;
 }
 

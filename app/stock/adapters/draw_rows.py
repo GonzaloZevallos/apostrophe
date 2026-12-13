@@ -7,7 +7,7 @@
 `pricing_rule` is read here, so stock's own domain stays unaware of gifts (ADR-0020's
 "considered and rejected": a gift is never told by a $0 line total). A draw's kind is
 decided only from `Draw.source` (ADR-0031), never from a missing `sale_id`, pricing
-rule or line total; an adjustment and a withdrawal carry no variety or sale — never a
+rule or line total; an adjustment and a withdrawal carry their variety but no sale — never a
 join by `sale_id`, `position` or any other key.
 """
 
@@ -30,7 +30,7 @@ class WithdrawalWithoutReason(LookupError):
 
 def _row_of(variety_id: int, draw: Draw, cost: DrawCost) -> DrawRow:
     """One `(draw, cost)` pair as a `DrawRow`, its kind told by `draw.source` alone: a
-    shortfall or a withdrawal carries no variety, sale or line total."""
+    shortfall or a withdrawal carries its variety but no sale, line total or name."""
     kind: DrawKind
     reason_id: int | None = None
     match draw.source:
@@ -60,7 +60,7 @@ def _row_of(variety_id: int, draw: Draw, cost: DrawCost) -> DrawRow:
         reason_id=reason_id,
         kind=kind,
         day=draw.order.day,
-        variety_id=None,
+        variety_id=variety_id,
         variety_name=None,
         sale_id=None,
         line_total=None,

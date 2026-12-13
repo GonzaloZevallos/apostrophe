@@ -21,7 +21,6 @@ subgraph src["src"]
   end
 end
 src_sales_paymentMethods_ts-->src_sales_pricing_ts
-src_sales_saleBill_ts-->src_sales_pricing_ts
 src_sales_saleBody_ts-->src_sales_pricing_ts
 src_sales_saleFormQueries_ts-->src_sales_pricing_ts
 src_sales_useSaleBillShare_ts-->src_sales_saleBill_ts
