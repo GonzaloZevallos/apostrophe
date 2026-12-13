@@ -3556,6 +3556,18 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
+/* The quantity that can't be shown: the Attention icon and the sentence, on the origin's line. */
+.fila-entrada__aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  vertical-align: middle;
+}
+
+.fila-entrada__aviso svg {
+  flex: none;
+}
+
 .fila-entrada__costo {
   font-size: 16px;
   font-weight: 600;
