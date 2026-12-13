@@ -16,6 +16,7 @@ from app.results.domain.today_series import (
     last_7_days,
     money_in,
 )
+from tests.results.factories import ALL_GRAM
 
 TODAY = date(2026, 10, 4)
 
@@ -39,6 +40,7 @@ def _buckets(
         expenses=[],
         purchases=[],
         earliest_entry_day=None,
+        units=ALL_GRAM,
     )
     return buckets
 

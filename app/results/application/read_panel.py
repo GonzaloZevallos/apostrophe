@@ -27,6 +27,7 @@ from app.results.application.ports import (
 )
 from app.results.application.units_for import units_for
 from app.results.domain.figures import AmountWithPending, PeriodTotals, ReasonCost, RowCost
+from app.results.domain.ledger import drawn_product_ids
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
 from app.results.domain.sorting import oldest, sorted_by_name, teaser
@@ -154,6 +155,7 @@ def read_panel(
     the_periods = periods(today)
     stock_answer = stock.read(today)
     all_sales = sales.all()
+    units = units_for(drawn_product_ids(stock_answer.draws), product_units)
     buckets, first_record = scan(
         draws=stock_answer.draws,
         sales=all_sales,
@@ -162,8 +164,8 @@ def read_panel(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        units=units,
     )
-    units = units_for(buckets.gifted_product_ids(), product_units)
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
         return PeriodFigures(

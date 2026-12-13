@@ -21,12 +21,15 @@ from sqlalchemy.orm import Session
 from app.accounts.adapters.sql_accounts import SqlAccounts
 from app.accounts.domain.account import Email
 from app.clock import BUSINESS_TIMEZONE
+from app.products.adapters.results_units import SqlResultsProductUnits
 from app.results.application.analyse import analyse
 from app.results.application.read_panel import read_panel
 from app.results.application.units_for import UnitMissing, units_for
+from app.results.domain.ledger import DrawKind, DrawRow, drawn_product_ids
+from app.results.domain.period_figures import scan
 from app.shared.quantity import Quantity
 from app.shared.unit import QuantityByUnit, Unit
-from tests.conftest import CLIENT_EMAIL, MovableClock, add_product
+from tests.conftest import CLIENT_EMAIL, OTHER_EMAIL, MovableClock, add_product
 from tests.fakes.archive import archive_by_hand
 from tests.statement_log import captured_statements
 
@@ -82,6 +85,88 @@ def test_units_for_hands_the_port_each_id_once_for_a_list_with_a_duplicate() -> 
         units_for([1, 1, 7], port)
 
     assert port.calls == [[1, 7]]
+
+
+def _gift(day: date, product_id: int, quantity: str) -> DrawRow:
+    return DrawRow(
+        kind="gifted",
+        day=day,
+        variety_id=product_id,
+        variety_name=f"Product {product_id}",
+        sale_id=1,
+        line_total=0,
+        quantity=Quantity.of(quantity),
+        costed=0,
+        pending=Quantity.of("0"),
+    )
+
+
+def _draw(kind: DrawKind, product_id: int, reason_id: int | None = None) -> DrawRow:
+    return DrawRow(
+        kind=kind,
+        day=DAY,
+        variety_id=product_id,
+        variety_name=None,
+        sale_id=None,
+        line_total=None,
+        quantity=Quantity.of("1"),
+        costed=0,
+        pending=Quantity.of("0"),
+        reason_id=reason_id,
+    )
+
+
+def test_units_for_the_drawn_products_makes_one_call_over_every_kind_of_draw() -> None:
+    port = _FakePort({1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM, 4: Unit.METER, 5: Unit.LITER})
+    rows = [
+        _gift(DAY, 1, "2"),
+        _gift(date(2026, 9, 1), 1, "1"),
+        _draw("shortfall", 3),
+        _draw("withdrawal", 4, reason_id=9),
+        _sold(2),
+    ]
+
+    units = units_for(drawn_product_ids(rows), port)
+
+    assert port.calls == [frozenset({1, 2, 3, 4})]
+    assert units == {1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM, 4: Unit.METER}
+
+
+def test_a_drawn_product_the_port_leaves_out_raises_unit_missing() -> None:
+    port = _FakePort({1: Unit.GRAM})
+
+    with pytest.raises(UnitMissing, match=r"no Unit for products \[7\]"):
+        units_for(drawn_product_ids([_gift(DAY, 1, "2"), _draw("shortfall", 7)]), port)
+
+
+def test_scan_stores_the_units_it_was_handed_on_the_buckets() -> None:
+    units = {1: Unit.GRAM, 2: Unit.UNIT}
+
+    buckets, _ = scan(
+        draws=[_gift(DAY, 1, "2")],
+        sales=[],
+        payments=[],
+        expenses=[],
+        purchases=[],
+        earliest_entry_day=DAY,
+        units=units,
+    )
+
+    assert buckets.product_units == units
+
+
+def _sold(product_id: int) -> DrawRow:
+    return DrawRow(
+        kind="sold",
+        day=DAY,
+        variety_id=product_id,
+        variety_name=f"Product {product_id}",
+        sale_id=2,
+        line_total=100,
+        quantity=Quantity.of("1"),
+        costed=0,
+        pending=Quantity.of("0"),
+    )
 
 
 class _LeavesEveryIdOut:
@@ -211,6 +296,7 @@ def test_gifts_cost_exactly_one_statement_and_the_count_stays_flat(
         _gift_sale(client, product_id, "1", date.fromordinal(DAY.toordinal() - 7 * weeks_back))
     many_gifts = _count(engine, client, path)
 
+    # Draws cost the one `units_of` statement; more Products, Units and gifts add none.
     assert one_gift == without_gifts + 1
     assert many_gifts == one_gift
 
@@ -287,3 +373,19 @@ def test_the_panel_week_and_month_equal_analysis_for_a_mixed_business(
         (Unit.KILOGRAM, Quantity.of("4")),
     ]
     assert panel.week.quantity_gifted_by_unit != QuantityByUnit(())
+
+
+def test_the_port_resolves_an_archived_product_and_leaves_another_business_out(
+    client: TestClient, other_client: TestClient, engine: Engine
+) -> None:
+    mine = add_product(engine, CLIENT_EMAIL, "Mia", Unit.LITER)
+    old = add_product(engine, CLIENT_EMAIL, "Vieja", Unit.METER)
+    theirs = add_product(engine, OTHER_EMAIL, "Ajena", Unit.KILOGRAM)
+    archive_by_hand(engine, old)
+
+    with Session(engine) as session:
+        user = SqlAccounts(session).user_by_email(Email.of(CLIENT_EMAIL))
+        assert user is not None
+        units = SqlResultsProductUnits(session, user.business_id).units_of({mine, old, theirs})
+
+    assert units == {mine: Unit.LITER, old: Unit.METER}

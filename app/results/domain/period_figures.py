@@ -88,6 +88,9 @@ class Buckets:
     # Gifted quantity per day, per Product: the only place a gift is accumulated across
     # Products. Every cross-Product gifted figure is derived from it at read time.
     gifted_by_day: dict[date, dict[int, Quantity]] = field(default_factory=dict)
+    # The Unit of every Product any draw took from, as `scan` was handed it: one read per
+    # request, indexed strictly, never defaulted.
+    product_units: Mapping[int, Unit] = field(default_factory=dict)
 
     def sales(self, start: date, end: date) -> int:
         return sum(self.sales_by_day.get(d, 0) for d in _days(start, end))
@@ -242,8 +245,8 @@ class Buckets:
 
 
 def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted"]) -> None:
-    if row.variety_id is None or row.line_total is None:
-        raise ValueError("a sale-line draw row always carries its variety and line total")
+    if row.line_total is None:
+        raise ValueError("a sale-line draw row always carries its line total")
     if row.variety_name is not None:
         buckets.variety_names[row.variety_id] = row.variety_name
     sold_amount = costed_sales(row.line_total, row.quantity, row.pending)
@@ -285,13 +288,15 @@ def scan(
     purchases: Sequence[PurchaseRecord],
     earliest_entry_day: date | None,
     reasons: Sequence[ReasonRecord] = (),
+    *,
+    units: Mapping[int, Unit],
 ) -> tuple[Buckets, date | None]:
     """Scans every ledger exactly once: each loop below both fills its own buckets
     and folds its own days into `first_record` — the minimum date across sales,
     stock entries, stock withdrawals, payments and expenses (ADR-0020) — so nothing is
     scanned a second time just to find it."""
     ordered = sorted(reasons, key=lambda reason: (reason.position, reason.reason_id))
-    buckets = Buckets(reasons=tuple(ordered))
+    buckets = Buckets(reasons=tuple(ordered), product_units=units)
     first_record = earliest_entry_day
 
     for row in draws:
