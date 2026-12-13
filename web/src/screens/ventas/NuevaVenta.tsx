@@ -451,9 +451,9 @@ function NuevaVentaForm() {
     return line.varietyId !== '' && typed.ok ? toHundredths(typed.value) : 0
   }
   // Read only while the prices are known: the unknown case carries no total.
-  const saleTotal =
+  const saleTotal: number | null =
     known === null
-      ? 0
+      ? null
       : saleTotals(
           lines.map((line, index) => ({
             gift: line.gift,
@@ -469,7 +469,8 @@ function NuevaVentaForm() {
   const errors = validateSale({
     payState,
     method,
-    total: saleTotal,
+    // The method rule is the only reader of the total and is dropped below while it is unknown.
+    total: saleTotal ?? 0,
     hasCustomer: customer !== null,
     lines: pricesKnown ? lineValidations : [],
   }).filter((error) => pricesKnown || error.field !== 'method')
@@ -609,7 +610,7 @@ function NuevaVentaForm() {
       customerId: customer?.id ?? null,
       shippingCharged,
       note,
-      payment: paymentChoiceOf(payState, method, saleTotal),
+      payment: paymentChoiceOf(payState, method, saleTotal ?? 0),
       lines: filled.map((line) => {
         const grams = parseGrams(line.grams)
         return {
@@ -839,7 +840,7 @@ function NuevaVentaForm() {
             <div className="nueva-venta__pie">
               <span className="rotulo">{SALES_TEXT.total}</span>
               <span className="cifra-xl">
-                {pricesKnown ? (
+                {saleTotal !== null ? (
                   money.money(saleTotal)
                 ) : loadingFigures ? (
                   <Loading compacto />
@@ -885,7 +886,7 @@ function NuevaVentaForm() {
             products: SALES_TEXT.products,
           }}
           n={n}
-          total={saleTotal}
+          total={saleTotal ?? 0}
           repricing={!pricesKnown}
           onClosed={() => {
             setExpenseOpen(false)
