@@ -448,7 +448,7 @@ body {
 }
 
 /* The attention line after the detail: its own line, same text colour as the detail (a pair that
-   passes in both themes); only the icon takes the attention colour. */
+   passes in both themes); the icon follows the text colour. */
 .confirmacion__atencion {
   display: flex;
   flex-wrap: wrap;
@@ -461,7 +461,6 @@ body {
 
 .confirmacion__atencion svg {
   flex: none;
-  color: var(--critico);
 }
 
 .confirmacion__acciones {

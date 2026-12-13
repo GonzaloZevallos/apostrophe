@@ -58,7 +58,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'STOCK_TEXT.onHandToday': [['2,50', 'kg']],
   'STOCK_TEXT.summaryUnitCostWithDate': [[M]],
   'STOCK_TEXT.recordButton': [['2,50', 'Rosa']],
-  'STOCK_TEXT.costPerUnit': [['$ 11.000', 'g']],
+  'STOCK_TEXT.costPerUnit': [[M, 'g']],
   'STOCK_TEXT.deleteEntryWithoutQuantity': [[D, 'Rosa']],
 })
 
