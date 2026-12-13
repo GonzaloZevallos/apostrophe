@@ -62,11 +62,9 @@ export interface PanelDebts {
   teaser: PanelDebtorTeaser[]
 }
 
-/** `ProductStockOut`'s keys plus `name` (plan invariant): every other field equals
- * `GET /stock`'s own row for the same variety. */
-export interface PanelVarietyOut extends VarietyStock {
-  name: string
-}
+/** `ProductStockOut`'s keys but `unit`, plus `name` (plan invariant): the backend's panel row
+ * carries no unit; every other field equals `GET /stock`'s own row for the same variety. */
+export type PanelVarietyOut = Omit<VarietyStock, 'unit'> & { name: string }
 
 export interface PanelAnswer {
   periods: PanelPeriods

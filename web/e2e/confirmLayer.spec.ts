@@ -113,8 +113,7 @@ for (const size of SIZES) {
   }
 }
 
-// New sale's leave question still sits in its own `.nueva-venta__aviso` wrapper (#1158 removes it): the
-// dialog is drawn in the layer, and the wrapper, left empty, takes no tap and moves nothing.
+// New sale's leave question is drawn in the layer like every confirmation, with no wrapper of its own.
 for (const size of SIZES) {
   for (const theme of THEMES) {
     test(`New sale's leave question answers from the layer at ${size}, ${theme}`, async ({ browser }) => {
@@ -135,23 +134,26 @@ for (const size of SIZES) {
       await expect(page.getByRole('alertdialog', { name: 'Discard the sale?' })).toBeVisible()
       await expect(page.locator('.confirm-layer .confirmacion')).toHaveCount(1)
 
-      // The wrapper holds nothing, takes no tap, and the form behind did not move.
-      const wrapper = await page.evaluate(() => {
-        const aviso = document.querySelector('.nueva-venta__aviso')
-        const scrim = document.elementFromPoint(window.innerWidth / 2, 8)
-        return {
-          children: aviso?.childElementCount ?? -1,
-          scrimIsLayer: scrim?.classList.contains('confirm-layer') ?? false,
-          hitsWrapper: aviso !== null && scrim !== null && aviso.contains(scrim),
-        }
-      })
-      expect(wrapper).toEqual({ children: 0, scrimIsLayer: true, hitsWrapper: false })
+      // Its scrim is the layer's, and the form behind did not move.
+      const scrimIsLayer = await page.evaluate(
+        () => document.elementFromPoint(window.innerWidth / 2, 8)?.classList.contains('confirm-layer') ?? false,
+      )
+      expect(scrimIsLayer).toBe(true)
       expect(await closeBox.boundingBox()).toEqual(closeBefore)
 
       await expectAnswersReachable(page, ['No, keep entering', 'Yes, discard it'])
       await page.getByRole('button', { name: 'No, keep entering', exact: true }).tap()
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('5')
+
+      // Escape answers it as "No": the question goes, the sale stays and nothing scrolls.
+      const scrollBefore = await scrollY(page)
+      await close.tap()
+      await expect(page.getByRole('alertdialog', { name: 'Discard the sale?' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('5')
+      expect(Math.abs((await scrollY(page)) - scrollBefore)).toBeLessThanOrEqual(2)
       await context.close()
     })
   }

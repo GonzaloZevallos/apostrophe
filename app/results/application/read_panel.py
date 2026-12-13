@@ -12,7 +12,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
-from app.results.application.gifted_units import units_of_drawn
 from app.results.application.ports import (
     DebtorRow,
     DebtSummary,
@@ -26,7 +25,9 @@ from app.results.application.ports import (
     StockRow,
     WithdrawalReasons,
 )
+from app.results.application.units_for import units_for
 from app.results.domain.figures import AmountWithPending, PeriodTotals, ReasonCost, RowCost
+from app.results.domain.ledger import drawn_product_ids
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
 from app.results.domain.sorting import oldest, sorted_by_name, teaser
@@ -154,7 +155,7 @@ def read_panel(
     the_periods = periods(today)
     stock_answer = stock.read(today)
     all_sales = sales.all()
-    units = units_of_drawn(stock_answer.draws, product_units)
+    units = units_for(drawn_product_ids(stock_answer.draws), product_units)
     buckets, first_record = scan(
         draws=stock_answer.draws,
         sales=all_sales,

@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import date
 from typing import ClassVar
 
-from app.results.application.gifted_units import units_of_drawn
 from app.results.application.ports import (
     ExpensesLedger,
     PaymentsLedger,
@@ -21,7 +20,9 @@ from app.results.application.ports import (
     StockRow,
     WithdrawalReasons,
 )
+from app.results.application.units_for import units_for
 from app.results.domain.figures import AnalysisFigures
+from app.results.domain.ledger import drawn_product_ids
 from app.results.domain.period_figures import analysis_figures, scan
 from app.results.domain.sorting import sorted_by_name
 from app.shared.calendar import Month
@@ -72,7 +73,7 @@ def analyse(
         raise MonthInvalid() from None
 
     answer = stock.read(today)
-    units = units_of_drawn(answer.draws, product_units)
+    units = units_for(drawn_product_ids(answer.draws), product_units)
 
     # One read of every ledger, one pass over each inside `scan` — which works out
     # `first_record` itself, in that same pass. The month is validated against its answer

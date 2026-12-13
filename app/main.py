@@ -356,7 +356,7 @@ def create_app(
     app.state.results_payment_methods = SqlResultsPaymentMethods
     # Results reads the Unit of each drawn Product only through its own `ProductUnits`
     # port, never `app.products`: the same `(Session, business_id)` factory shape, one
-    # query per request (`units_of_drawn`), built over the request's own business.
+    # query per request (`units_for`), built over the request's own business.
     app.state.results_product_units = SqlResultsProductUnits
     app.state.sales_ledger = SqlSalesLedger
     app.state.payments_ledger = SqlPaymentsLedger
