@@ -36,12 +36,6 @@ import { fillSaleLine } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
-interface GiftCost {
-  amount: number | null
-  any_pending: boolean
-  all_pending: boolean
-}
-
 interface PeriodBase {
   start: string
   end: string
@@ -56,16 +50,6 @@ interface PeriodBase {
   profit: number
   profit_pending: boolean
   cash: number
-}
-
-/** `periods.today` keeps the gifted quantity. */
-interface TodayPeriod extends PeriodBase {
-  quantity_gifted: number
-}
-
-/** `periods.week` and `periods.month` carry the Gifts' cost instead. */
-interface ClosedPeriod extends PeriodBase {
-  gift_cost: GiftCost
 }
 
 type Status = 'no_entries' | 'sold_out' | 'low' | 'ok'
@@ -435,3 +419,19 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
 
 import { pickStockVariety } from './helpers/stockVariety.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+
+interface GiftCost {
+  amount: number | null
+  any_pending: boolean
+  all_pending: boolean
+}
+
+/** `periods.today` keeps the gifted quantity. */
+interface TodayPeriod extends PeriodBase {
+  quantity_gifted: number
+}
+
+/** `periods.week` and `periods.month` carry the Gifts' cost instead. */
+interface ClosedPeriod extends PeriodBase {
+  gift_cost: GiftCost
+}

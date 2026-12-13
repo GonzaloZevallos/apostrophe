@@ -16,6 +16,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
   PanelClosedPeriod,
+  PanelGiftCost,
   PanelPeriodBase,
   PanelTab,
   PanelTodayPeriod,
@@ -27,7 +28,6 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
 import { reasonCostParts } from '../analisisCost'
 import { INICIO_TEXT } from '../../copy/inicio'
-import { giftCostValue } from './giftCostValue'
 
 const PENDING_NOTE = INICIO_TEXT.pendingCostNote
 
@@ -110,6 +110,13 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBase }) {
       <span className="pie">{salesSubtitle(period, money, t)}</span>
     </div>
   )
+}
+
+/** The Gifts' cost as the "You gave away" figure reads it: the Money amount, or "without
+ * cost" when every gram given is still pending (`amount` is `null`), never a Money zero for
+ * an unknown. The only place that figure is turned into text. */
+function giftCostValue(gift: PanelGiftCost, money: MoneyFormatter): string {
+  return gift.amount === null ? INICIO_TEXT.giftsWithoutCost : money.money(gift.amount)
 }
 
 /** Hoy's period or one of the closed periods, told apart by `tab`. */
