@@ -182,6 +182,13 @@ export interface MarginFigureView {
   readonly pending: ProductPending
 }
 
+/** The Average margin spans Units, so its pending part is a list, not one Product's quantity. */
+export interface AverageMarginView {
+  readonly amount: number
+  readonly percent: number | null
+  readonly pending_by_unit: PendingByUnit
+}
+
 export interface CostFigureView {
   readonly costed: number
   readonly pending: ProductPending
@@ -206,7 +213,7 @@ export interface AnalysisMonthView {
   readonly sales_without_shipping: number
   readonly quantity_sold: number
   readonly quantity_gifted: number
-  readonly average_margin: MarginFigureView
+  readonly average_margin: AverageMarginView
   readonly average_sale: number | null
   readonly purchases: number
   readonly cash: number
@@ -301,8 +308,17 @@ function productPending(quantity: number): ProductPending {
   return legacyPendingByUnit(quantity, 'product')
 }
 
+/** A figure the backend calls all-pending must say what is pending: it never leaves a bare mark. */
+function assertAllPendingHasQuantity(pending: PendingByUnit): void {
+  if (pending.every((entry) => entry.quantity === 0)) {
+    throw new Error('all-pending figure has no pending quantity')
+  }
+}
+
 function toRowCostView(wire: RowCost): RowCostView {
-  return { amount: wire.amount, pending_by_unit: pendingList(wire.pending_quantity), all_pending: wire.all_pending }
+  const pending_by_unit = pendingList(wire.pending_quantity)
+  if (wire.all_pending) assertAllPendingHasQuantity(pending_by_unit)
+  return { amount: wire.amount, pending_by_unit, all_pending: wire.all_pending }
 }
 
 function toNullableRowCostView(wire: RowCost | null): RowCostView | null {
@@ -310,12 +326,14 @@ function toNullableRowCostView(wire: RowCost | null): RowCostView | null {
 }
 
 export function toReasonCostView(wire: ReasonCost): ReasonCostView {
+  const pending_by_unit = pendingList(wire.pending_quantity)
+  if (wire.amount === null) assertAllPendingHasQuantity(pending_by_unit)
   return {
     reason_id: wire.reason_id,
     name: wire.name,
     amount: wire.amount,
     pending: wire.pending,
-    pending_by_unit: pendingList(wire.pending_quantity),
+    pending_by_unit,
   }
 }
 
@@ -325,6 +343,10 @@ function toAmountWithPendingView(wire: AmountWithPending): AmountWithPendingView
 
 function toMarginFigureView(wire: MarginFigure): MarginFigureView {
   return { amount: wire.amount, percent: wire.percent, pending: productPending(wire.pending_quantity) }
+}
+
+function toAverageMarginView(wire: MarginFigure): AverageMarginView {
+  return { amount: wire.amount, percent: wire.percent, pending_by_unit: pendingList(wire.pending_quantity) }
 }
 
 function toCostFigureView(wire: CostFigure): CostFigureView {
@@ -353,7 +375,7 @@ function toAnalysisMonthView(wire: AnalysisMonth): AnalysisMonthView {
     sales_without_shipping: wire.sales_without_shipping,
     quantity_sold: wire.quantity_sold,
     quantity_gifted: wire.quantity_gifted,
-    average_margin: toMarginFigureView(wire.average_margin),
+    average_margin: toAverageMarginView(wire.average_margin),
     average_sale: wire.average_sale,
     purchases: wire.purchases,
     cash: wire.cash,
