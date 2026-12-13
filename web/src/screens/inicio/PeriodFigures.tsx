@@ -20,7 +20,7 @@ import { formatGrams, type MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
-import { legacyReasonCostParts } from '../analisisCost'
+import { legacyReasonCostParts as reasonCostParts } from '../analisisCost'
 import { INICIO_TEXT } from '../../copy/inicio'
 
 const PENDING_NOTE = INICIO_TEXT.pendingCostNote
@@ -63,7 +63,7 @@ function listFigures(period: PanelPeriod, money: MoneyFormatter): ListFigure[] {
       ? []
       : [{ key: 'shortfall', label: SHORTFALL_LABEL, value: money.money(shortfall.amount), pending: shortfall.pending }]
   const reasonLines: ListFigure[] = period.withdrawals.map((line) => {
-    const { amount, marker } = legacyReasonCostParts(line, money)
+    const { amount, marker } = reasonCostParts(line, money)
     return {
       key: `reason-${line.reason_id}`,
       label: line.name,
