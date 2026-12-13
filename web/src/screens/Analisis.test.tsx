@@ -30,13 +30,12 @@ import Analisis, {
   NO_BEST_WEEK_LINE,
   SINCE_FIRST_RECORD_LABEL,
 } from './Analisis'
-import { baselineText } from '../i18n/testing'
+import { baselineText, testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
-import type { Analysis } from '../api/analysis'
 import enEmptyStates from '../copy/locales/en/emptyStates.json'
 
-const fixture: Analysis = analysisFixture
-const emptyFixture: Analysis = analysisEmptyFixture
+const fixture = analysisFixture
+const emptyFixture = analysisEmptyFixture
 
 const EMPTY_MONTH_LINE = baselineText('analysis.ts:EMPTY_MONTH_LINE')
 const NO_HISTORY_LINE = baselineText('analysis.ts:NO_HISTORY_LINE')
@@ -97,7 +96,7 @@ function renderAnalisis(
   stubViewport(viewport)
   vi.stubGlobal('fetch', vi.fn(fetchImpl))
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider
         router={createMemoryRouter([{ element: <Provide />, children: [homeLayoutRoute([screenRoute('analysis', <Analisis />)])] }], {
           initialEntries: [ANALYSIS],
@@ -581,6 +580,46 @@ describe('the strip line of grams and average margin', () => {
   })
 })
 
+describe('a pending quantity the app cannot read', () => {
+  const BAD_QUANTITIES: [string, (clone: typeof analysisFixture) => void][] = [
+    ['below 0, on a week cost', (clone) => { clone.weeks[0]!.cost_of_goods.pending_quantity = -1 }],
+    ['not a whole count of hundredths, on a Product', (clone) => { clone.month.products[0]!.cost.pending_quantity = 0.001 }],
+    ['below 0, on the Average margin', (clone) => { clone.month.average_margin.pending_quantity = -2.5 }],
+    ['below 0, on a withdrawal reason', (clone) => { clone.month.withdrawals[0]!.pending_quantity = -0.5 }],
+  ]
+
+  test.each(BAD_QUANTITIES)('%s fails the whole read with the generic error, never offline', async (_name, spoil) => {
+    const clone = structuredClone(analysisFixture)
+    spoil(clone)
+    renderAnalisis(async () => jsonResponse(200, clone))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(testT('common:genericError'))
+    expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText(/\$ 0/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/without cost/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/-2,5|-1|0,001/)).not.toBeInTheDocument()
+  })
+
+  test('the gram fixture still shows today\'s marks and no error', async () => {
+    renderAnalisis(async () => jsonResponse(200, fixture))
+    expect(await screen.findByText(/average margin/)).toHaveTextContent('average margin 55% and 2,5 g without cost')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('an Average margin with nothing pending', () => {
+  test('percent null and every quantity 0 shows no average margin and no mark', async () => {
+    const body = {
+      ...analysisFixture,
+      month: { ...analysisFixture.month, average_margin: { amount: 0, percent: null, pending_quantity: 0 } },
+    }
+    renderAnalisis(async () => jsonResponse(200, body))
+    expect(await screen.findByText(/28 g/)).toBeInTheDocument()
+    expect(screen.queryByText(/average margin/)).not.toBeInTheDocument()
+  })
+})
+
 describe('one layout in the DOM, chosen by the viewport', () => {
   test('at phone width no table is in the page', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture), 'phone')
@@ -888,7 +927,7 @@ describe.each(['phone', 'computer'] as const)('the month summary lines at %s wid
   const CASH = 'Cash'
 
   /** A month with no sales, its first record still set, a negative cash and purchases. */
-  function noSalesMonth(purchases = 30000): Analysis {
+  function noSalesMonth(purchases = 30000): unknown {
     return {
       ...fixture,
       month: {

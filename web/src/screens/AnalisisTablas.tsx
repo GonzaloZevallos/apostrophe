@@ -5,7 +5,7 @@
  */
 
 import { Fragment, type ReactNode } from 'react'
-import type { Analysis } from '../api/analysis'
+import type { AnalysisView } from '../api/analysis'
 import { formatDateShort, formatMonthLong } from '../format/dates'
 import { formatGrams } from '../format/money'
 import { useMoney } from '../format/moneyContext'
@@ -19,7 +19,7 @@ import {
   periodFigures,
   withNoSales,
 } from './analisisCards'
-import { pendingSuffix } from './analisis/pendingSuffix'
+import { productPendingMark } from './analisis/pendingSuffix'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
 
 /** The week and month tables' figure columns after the Period one, in the order of the row
@@ -118,7 +118,7 @@ function CostSubRow({
   )
 }
 
-export function TablaVariedades({ products }: { products: Analysis['month']['products'] }) {
+export function TablaVariedades({ products }: { products: AnalysisView['month']['products'] }) {
   const money = useMoney()
   return (
     <div className="analisis__tabla-contenedor analisis__tabla-contenedor--variedades">
@@ -148,12 +148,12 @@ export function TablaVariedades({ products }: { products: Analysis['month']['pro
               <td className="analisis__num cifra-n">{formatGrams(variety.quantity_gifted)}</td>
               <td className="analisis__num cifra-n">
                 {money.money(variety.cost.costed)}
-                {pendingSuffix(variety.cost.pending_quantity)}
+                {productPendingMark(variety.cost.pending)}
               </td>
               <td className="analisis__num analisis__celda-margen cifra-n">
                 <span className="cifra-n">
                   {money.money(variety.margin.amount)}
-                  {pendingSuffix(variety.margin.pending_quantity)}
+                  {productPendingMark(variety.margin.pending)}
                 </span>
                 {variety.margin.percent !== null && (
                   <span className="cifra-n">{variety.margin.percent}%</span>
@@ -172,7 +172,7 @@ export function TablaSemanas({
   ids,
   noSales,
 }: {
-  weeks: Analysis['weeks']
+  weeks: AnalysisView['weeks']
   ids: string
   noSales: string
 }) {
@@ -215,7 +215,7 @@ export function TablaMeses({
   ids,
   noSales,
 }: {
-  months: Analysis['months']
+  months: AnalysisView['months']
   ids: string
   noSales: string
 }) {

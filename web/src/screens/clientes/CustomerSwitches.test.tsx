@@ -98,7 +98,7 @@ const SALE = {
   payment: 'paid',
   total: 6000,
   lines: [
-    { product_id: 1, product_name: 'Blue Dream', quantity: 5, pricing_rule: 'vip', price_per_gram: 1200, line_total: 6000 },
+    { product_id: 1, product_name: 'Blue Dream', unit: 'gram', quantity: 5, pricing_rule: 'vip', price_per_gram: 1200, line_total: 6000 },
   ],
 }
 const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
