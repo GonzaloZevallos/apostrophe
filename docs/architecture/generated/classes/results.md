@@ -47,6 +47,7 @@ classDiagram
   class units_for {
   }
   analyse --> figures
+  analyse --> ledger
   analyse --> period_figures
   analyse --> ports
   analyse --> sorting
@@ -61,6 +62,7 @@ classDiagram
   period_figures --> ledger
   ports --> ledger
   read_panel --> figures
+  read_panel --> ledger
   read_panel --> period_figures
   read_panel --> periods
   read_panel --> ports
@@ -114,6 +116,7 @@ classDiagram
     gifted_by_day : dict~date, dict~int, Quantity~~
     payments_by_day : dict~date, int~
     payments_by_day_method : dict~date, dict~int, int~~
+    product_units : Mapping~int, Unit~
     purchases_by_day : dict~date, int~
     reasons : tuple~ReasonRecord, ...~
     sales_by_day : dict~date, int~
@@ -160,7 +163,7 @@ classDiagram
     quantity : Quantity
     reason_id : int #124; None
     sale_id : int #124; None
-    variety_id : int #124; None
+    variety_id : int
     variety_name : str #124; None
   }
   class ExpenseBreakdown {
