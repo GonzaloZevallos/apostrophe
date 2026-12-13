@@ -471,6 +471,8 @@ classDiagram
   }
   class WithdrawalView {
     reason_name : str
+    total_quantity_by_unit : QuantityByUnit
+    units : dict~int, Unit~
     variety_names : dict~int, str~
     withdrawal : Withdrawal
   }
@@ -687,7 +689,8 @@ classDiagram
     reason_id : int
     reason_name : str
     total_quantity
-    of(view: WithdrawalView, units: dict~int, Unit~) 'WithdrawalOut'
+    total_quantity_by_unit : list~QuantityByUnitItemOut~
+    of(view: WithdrawalView) 'WithdrawalOut'
   }
   class WithdrawalReasonRow {
     business_id : Mapped~int~
