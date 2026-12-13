@@ -22,27 +22,27 @@ const EN = bundleOf('en')
 const XA = bundleOf('en-XA')
 
 describe('forbiddenWhileLoading', () => {
-  test('an en run forbids exactly the eighteen English wordings of the en bundle', () => {
+  test('an en run forbids exactly the nineteen English wordings of the en bundle', () => {
     const english = forbiddenWhileLoading(EN, EN, 'en')
     expect(english).toHaveLength(Object.values(EMPTY_STATE_KEYS).length)
-    expect(english).toHaveLength(18)
+    expect(english).toHaveLength(19)
     expect(english).toContain('Nobody owes you')
     expect(english).toContain('There is nothing to analyze yet.')
     expect(english).toContain("You haven't recorded any sales in this period yet.")
   })
 
-  test('an en-XA run forbids the English wordings and the eighteen en-XA ones, all distinct', () => {
+  test('an en-XA run forbids the English wordings and the nineteen en-XA ones, all distinct', () => {
     const english = forbiddenWhileLoading(EN, EN, 'en')
     const forbidden = forbiddenWhileLoading(EN, XA, 'en-XA')
-    expect(forbidden).toHaveLength(36)
-    expect(new Set(forbidden).size).toBe(36)
+    expect(forbidden).toHaveLength(38)
+    expect(new Set(forbidden).size).toBe(38)
     for (const wording of forbidden) expect(wording).not.toBe('')
-    expect(forbidden.slice(0, 18)).toEqual(english)
-    forbidden.slice(18).forEach((wording, index) => expect(wording).not.toBe(english[index]))
+    expect(forbidden.slice(0, 19)).toEqual(english)
+    forbidden.slice(19).forEach((wording, index) => expect(wording).not.toBe(english[index]))
   })
 
   test('the run bundle is read only for a tag that is not en', () => {
-    expect(forbiddenWhileLoading(EN, {}, 'en')).toHaveLength(18)
+    expect(forbiddenWhileLoading(EN, {}, 'en')).toHaveLength(19)
     expect(() => forbiddenWhileLoading(EN, {}, 'en-XA')).toThrow()
   })
 

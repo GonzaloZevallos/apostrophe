@@ -20,9 +20,11 @@
 
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import { ApiError, NetworkError, get } from '../../api/client'
 import { archivedCatalogQueryOptions, catalogQueryOptions } from '../../api/catalog'
+import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
@@ -39,6 +41,7 @@ import SinConexion from '../../components/SinConexion'
 import Sheet from '../../components/Sheet'
 import { type LeaveGuard, useLeaveGuard } from '../../components/useLeaveGuard'
 import { useFlash } from '../../flash/useFlash'
+import { useMoney } from '../../format/moneyContext'
 import {
   CATALOG_SECTION_ID,
   STOCK_ENTRY_NEW,
@@ -57,6 +60,8 @@ import VarietyCatalogSection from './VarietyCatalogSection'
 import { readForm, useOpenForm } from './varietyForms'
 import VarietyRemoval from './VarietyRemoval'
 import VarietyPricesSection from './VarietyPricesSection'
+import TodayPricesCard from './TodayPricesCard'
+import { todayPriceRows } from './todayPriceRows'
 import VarietyStockSection from './VarietyStockSection'
 import { useBackParent } from '../../shell/useBackParent'
 import { useViewport } from '../../shell/useViewport'
@@ -112,6 +117,8 @@ function VarietyPageView({
   const flash = useFlash()
   const computer = useViewport() === 'computer'
   const openForm = useOpenForm()
+  const money = useMoney()
+  const { t } = useTranslation()
   const [dirty, setDirty] = useState(false)
   const [gone, setGone] = useState(false)
   const { blocker, disarm } = useGuard(dirty)
@@ -122,6 +129,10 @@ function VarietyPageView({
     queryKey: keys.varietyPrices(id),
     queryFn: () => get<PriceRow[]>(`/api/products/${id}/prices`),
   })
+  // The Bulk switch the card follows; a failed read counts as off, as it does for `PriceRows`.
+  // Only the first read is waited for: a query that failed goes back to pending whenever another
+  // observer (`PriceRows`) mounts and retries it, and that must not flip the page back to Loading.
+  const settingsQuery = useQuery(pricingSettingsQueryOptions())
   const archived = varietyQuery.data?.archived === true
   useBackParent('variety', !publishRecord || varietyQuery.data === undefined ? undefined : archived ? { parent: 'varieties-archived' } : { title: COMMON_TEXT.varieties })
   const liveStockQuery = useQuery({ queryKey: keys.stock(), queryFn: readStock })
@@ -159,7 +170,8 @@ function VarietyPageView({
   if (
     varietyQuery.data === undefined ||
     pricesQuery.data === undefined ||
-    stockQuery.data === undefined
+    stockQuery.data === undefined ||
+    (settingsQuery.isPending && settingsQuery.errorUpdateCount === 0)
   ) {
     return (
       <Card>
@@ -316,6 +328,8 @@ function VarietyPageView({
             </BotonLink>
           </div>
         )}
+
+        <TodayPricesCard rows={todayPriceRows(variety.current_price, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
 
         <VarietyPricesSection
           varietyId={varietyId}

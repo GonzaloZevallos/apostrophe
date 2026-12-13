@@ -4,16 +4,15 @@
  * icon. The states differ only by element kind, `disabled` and `aria-busy`, checked in this order:
  * not ready (a read in flight, or the business name or the Money format not here yet), unbuilt
  * (the text cannot be built, so a tap tells the screen and sends nothing), WhatsApp (an `<a>` to
- * `wa.me`), and share (a button that hands the text to the screen's one `share`). The text is built
- * only by `renderReminder`, from the props it is handed; this reads no query. The phone and the
+ * `wa.me`), and share (a button that hands the text to the screen's one `share`). The text comes
+ * only from `reminderAction`, built from the props it is handed; this reads no query. The phone and the
  * text go nowhere but into the `href` or the `share` call.
  */
 
 import Boton from '../../components/Boton'
 import BotonLink from '../../components/BotonLink'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
-import { renderReminder } from '../../reminder/renderReminder'
-import { whatsappLink } from '../../reminder/whatsappLink'
+import { reminderAction } from '../../reminder/reminderAction'
 import type { DebtorRowProps } from './DebtorRow'
 
 type Props = Pick<DebtorRowProps, 'debtor' | 'businessName' | 'moneyFormat' | 'fetching' | 'share' | 'onUnbuilt'> & { name: string }
@@ -27,23 +26,21 @@ export default function ReminderControl({ debtor, name, businessName, moneyForma
     return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} ariaBusy disabled />
   }
 
-  const textOf = () =>
-    renderReminder({ customerName: name, balance: debtor.balance, lines: debtor.still_owing, businessName, moneyFormat })
-  const text = textOf()
+  const action = reminderAction({
+    customerName: name,
+    balance: debtor.balance,
+    lines: debtor.still_owing,
+    phone: debtor.customer.phone,
+    businessName,
+    moneyFormat,
+  })
 
-  if (text === null) {
-    return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} onClick={onUnbuilt} />
+  switch (action.kind) {
+    case 'unbuilt':
+      return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} onClick={onUnbuilt} />
+    case 'whatsapp':
+      return <BotonLink variant="icon" action="share" ariaLabel={label} className={SLOT} to={action.href} target="_blank" rel="noopener noreferrer" />
+    case 'share':
+      return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} onClick={() => share(action.text)} />
   }
-
-  const href = whatsappLink(debtor.customer.phone, text)
-  if (href !== null) {
-    return <BotonLink variant="icon" action="share" ariaLabel={label} className={SLOT} to={href} target="_blank" rel="noopener noreferrer" />
-  }
-
-  const onShare = () => {
-    const built = textOf()
-    if (built === null) onUnbuilt()
-    else share(built)
-  }
-  return <Boton variant="icon" action="share" ariaLabel={label} className={SLOT} onClick={onShare} />
 }

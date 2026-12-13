@@ -865,7 +865,7 @@ function NuevaVentaForm() {
 
       {customerShown && <NuevaVentaCliente allowNone onChosen={chooseCustomer} />}
 
-      {!expenseActive && leaveConfirm && <div className="nueva-venta__aviso">{leaveConfirm}</div>}
+      {!expenseActive && leaveConfirm}
     </ContentArea>
   )
 }

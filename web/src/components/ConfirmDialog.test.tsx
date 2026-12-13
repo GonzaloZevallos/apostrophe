@@ -1,10 +1,14 @@
-import { render as renderBare, screen } from '@testing-library/react'
+import { act, fireEvent, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { type ReactElement, type ReactNode, useMemo } from 'react'
+import { createMemoryRouter, RouterProvider, useBlocker, useNavigate } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { useLeaveQuestion } from '../screens/ventas/leaveQuestion'
 import { flipViewport, stubViewport } from '../test-viewport'
 import ConfirmDialog from './ConfirmDialog'
 import ConfirmLayer from './ConfirmLayer'
-import type { ReactElement, ReactNode } from 'react'
+import LeaveConfirm from './LeaveConfirm'
+import { HOME, SETTINGS } from '../routes'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
 function Business({ children }: { children: ReactNode }) {
@@ -40,6 +44,44 @@ test('shows the title and detail, and confirms or cancels through its callbacks'
 
   await user.click(screen.getByRole('button', { name: 'Yes, delete it' }))
   expect(onConfirm).toHaveBeenCalledOnce()
+})
+
+test('an attention line shows its sentence after the detail with its icon hidden from assistive tech', () => {
+  render(
+    <ConfirmDialog
+      title="Delete the entry?"
+      detail="This can't be undone."
+      attention="Quantity can't be shown"
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+
+  const sentence = screen.getByText("Quantity can't be shown")
+  const icon = sentence.querySelector('svg')
+  expect(icon).not.toBeNull()
+  expect(icon).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getByText("This can't be undone.").compareDocumentPosition(sentence)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})
+
+test('without an attention line nothing extra shows, no sentence and no icon', () => {
+  render(
+    <ConfirmDialog
+      title="Delete the entry?"
+      detail="This can't be undone."
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+
+  expect(screen.queryByText("Quantity can't be shown")).toBeNull()
+  expect(screen.getByRole('alertdialog').querySelector('svg')).toBeNull()
 })
 
 function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () => void } }) {
@@ -142,7 +184,7 @@ describe('ConfirmDialog under ConfirmLayer', () => {
     expect(locked()).toBe(false)
   })
 
-  test('crossing 900 px with it open keeps it open, registered on the phone and not on the computer', () => {
+  test('crossing 900 px with it open keeps it open and registered on both; the DOM writes follow the viewport', () => {
     stubViewport('phone')
     render(
       <ConfirmLayer>
@@ -171,5 +213,361 @@ describe('ConfirmDialog under ConfirmLayer', () => {
     const { default: App } = await import('../App')
     render(<App />)
     expect(document.querySelector('.confirm-layer')).not.toBeNull()
+  })
+})
+
+test('both answers carry data-answer, with their names unchanged', () => {
+  render(
+    <ConfirmDialog
+      title="Delete the sale?"
+      detail="It cannot be undone"
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+  expect(screen.getByRole('button', { name: 'No, keep it' })).toHaveAttribute('data-answer')
+  expect(screen.getByRole('button', { name: 'Yes, delete it' })).toHaveAttribute('data-answer')
+})
+
+function Named({ title, onCancel }: { title: string; onCancel: () => void }) {
+  return (
+    <ConfirmDialog
+      title={title}
+      detail="It cannot be undone"
+      confirmText={`Yes, ${title}`}
+      cancelText={`No, ${title}`}
+      onConfirm={() => undefined}
+      onCancel={onCancel}
+    />
+  )
+}
+
+/** From the page, as a real key press: it travels window capture, document, then window bubble. */
+const escape = (init: KeyboardEventInit = {}) => fireEvent.keyDown(document.body, { key: 'Escape', ...init })
+
+describe('Escape', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.documentElement.className = ''
+  })
+
+  test.each(['phone', 'computer'] as const)('%s: with two stacked dialogs it cancels only the top one', (viewport) => {
+    stubViewport(viewport)
+    const lower = vi.fn()
+    const upper = vi.fn()
+    render(
+      <ConfirmLayer>
+        <Named title="Lower" onCancel={lower} />
+        <Named title="Upper" onCancel={upper} />
+      </ConfirmLayer>,
+    )
+    escape()
+    expect(upper).toHaveBeenCalledOnce()
+    expect(lower).not.toHaveBeenCalled()
+  })
+
+  test('a repeat Escape on two stacked dialogs answers none and reaches no document listener; a plain one answers the top', () => {
+    stubViewport('phone')
+    const lower = vi.fn()
+    const upper = vi.fn()
+    const onDocument = vi.fn()
+    document.addEventListener('keydown', onDocument)
+    try {
+      render(
+        <ConfirmLayer>
+          <Named title="Lower" onCancel={lower} />
+          <Named title="Upper" onCancel={upper} />
+        </ConfirmLayer>,
+      )
+      escape({ repeat: true })
+      expect(upper).not.toHaveBeenCalled()
+      expect(lower).not.toHaveBeenCalled()
+      expect(onDocument).not.toHaveBeenCalled()
+
+      escape()
+      expect(upper).toHaveBeenCalledOnce()
+      expect(lower).not.toHaveBeenCalled()
+    } finally {
+      document.removeEventListener('keydown', onDocument)
+    }
+  })
+
+  test.each(['No', 'body'])(
+    'with focus on %s it cancels once and reaches no host listener on document or window',
+    async (where) => {
+      const onCancel = vi.fn()
+      const onDocument = vi.fn()
+      const onWindow = vi.fn()
+      const inCapture = vi.fn()
+      document.addEventListener('keydown', onDocument)
+      window.addEventListener('keydown', onWindow)
+      window.addEventListener('keydown', inCapture, true)
+      try {
+        render(<Named title="Delete" onCancel={onCancel} />)
+        await settle()
+        const target = where === 'No' ? screen.getByRole('button', { name: 'No, Delete' }) : document.body
+        if (where === 'body') (document.activeElement as HTMLElement).blur()
+        else expect(target).toHaveFocus()
+        fireEvent.keyDown(target, { key: 'Escape' })
+        expect(onCancel).toHaveBeenCalledOnce()
+        expect(onDocument).not.toHaveBeenCalled()
+        expect(onWindow).not.toHaveBeenCalled()
+        expect(inCapture).toHaveBeenCalledOnce()
+      } finally {
+        document.removeEventListener('keydown', onDocument)
+        window.removeEventListener('keydown', onWindow)
+        window.removeEventListener('keydown', inCapture, true)
+      }
+    },
+  )
+
+  test('Escape with a modifier, composing, or already handled answers nothing; any other key too', () => {
+    const onCancel = vi.fn()
+    let handled = false
+    const handledEarlier = (event: Event) => {
+      if (handled) event.preventDefault()
+    }
+    window.addEventListener('keydown', handledEarlier, true)
+    try {
+      render(<Named title="Delete" onCancel={onCancel} />)
+      for (const init of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }, { isComposing: true }]) {
+        escape(init)
+      }
+      fireEvent.keyDown(document.body, { key: 'Enter' })
+      expect(onCancel).not.toHaveBeenCalled()
+
+      handled = true
+      escape()
+      expect(onCancel).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('keydown', handledEarlier, true)
+    }
+  })
+
+  test('on the computer, inside a host with its own window Escape listener, only the dialog answers', () => {
+    stubViewport('computer')
+    const onCancel = vi.fn()
+    const hostEscape = vi.fn()
+    window.addEventListener('keydown', hostEscape)
+    try {
+      render(
+        <ConfirmLayer>
+          <Named title="Delete" onCancel={onCancel} />
+        </ConfirmLayer>,
+      )
+      fireEvent.keyDown(screen.getByRole('button', { name: 'No, Delete' }), { key: 'Escape' })
+      expect(onCancel).toHaveBeenCalledOnce()
+      expect(hostEscape).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('keydown', hostEscape)
+    }
+  })
+
+  test('a re-render with a new onCancel answers with the newest one only', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const { rerender } = render(<Named title="Delete" onCancel={first} />)
+    rerender(<Named title="Delete" onCancel={second} />)
+    escape()
+    expect(second).toHaveBeenCalledOnce()
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  test('after it unmounts, Escape reaches the host again', () => {
+    const onCancel = vi.fn()
+    const onDocument = vi.fn()
+    document.addEventListener('keydown', onDocument)
+    try {
+      const { unmount } = render(<Named title="Delete" onCancel={onCancel} />)
+      unmount()
+      escape()
+      expect(onCancel).not.toHaveBeenCalled()
+      expect(onDocument).toHaveBeenCalledOnce()
+    } finally {
+      document.removeEventListener('keydown', onDocument)
+    }
+  })
+
+  test('a useLeaveQuestion host with its LeaveConfirm open: Escape resets the blocker once', async () => {
+    stubViewport('phone')
+    const resets = vi.fn()
+    const onDocument = vi.fn()
+    function Host() {
+      const navigate = useNavigate()
+      const blocker = useBlocker(true)
+      const counted = useMemo(
+        () => (blocker.state === 'blocked' ? { ...blocker, reset: () => (resets(), blocker.reset()) } : blocker),
+        [blocker],
+      )
+      const words = useLeaveQuestion(counted, { touched: true, strip: false, onTop: 'expense' })
+      return (
+        <div>
+          <button type="button" onClick={() => void navigate(SETTINGS)}>
+            Salir
+          </button>
+          {words && counted.state === 'blocked' && (
+            <LeaveConfirm blocker={counted} question={words.question} detail={words.detail} keepLabel="No, stay" discardLabel="Yes, leave" />
+          )}
+        </div>
+      )
+    }
+    const router = createMemoryRouter(
+      [
+        { path: HOME, element: <Host /> },
+        { path: SETTINGS, element: <h1>Afuera</h1> },
+      ],
+      { initialEntries: [HOME] },
+    )
+    document.addEventListener('keydown', onDocument)
+    try {
+      render(
+        <ConfirmLayer>
+          <RouterProvider router={router} />
+        </ConfirmLayer>,
+      )
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Salir' }))
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+
+      escape()
+      expect(resets).toHaveBeenCalledOnce()
+      expect(onDocument).not.toHaveBeenCalled()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(HOME)
+    } finally {
+      document.removeEventListener('keydown', onDocument)
+    }
+  })
+})
+
+/** "No" takes focus in a microtask after the commit: let it run. */
+const settle = () => act(async () => undefined)
+
+describe('Focus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.documentElement.className = ''
+  })
+
+  function Screen({ shown, opener = true }: { shown: boolean; opener?: boolean }) {
+    return (
+      <ConfirmLayer>
+        {opener && <button type="button">Open</button>}
+        {shown && <Named title="Delete" onCancel={() => undefined} />}
+      </ConfirmLayer>
+    )
+  }
+
+  test('"No" has focus on mount and the opener gets it back at unmount, after the layer is released', async () => {
+    stubViewport('phone')
+    const { rerender } = render(<Screen shown={false} />)
+    const opener = screen.getByRole('button', { name: 'Open' })
+    opener.focus()
+    const seen: { inert: boolean; options: unknown }[] = []
+    const real = opener.focus.bind(opener)
+    vi.spyOn(opener, 'focus').mockImplementation((options) => {
+      seen.push({ inert: document.querySelector('.confirm-app')?.hasAttribute('inert') ?? false, options })
+      real(options)
+    })
+
+    rerender(<Screen shown />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
+
+    rerender(<Screen shown={false} />)
+    expect(opener).toHaveFocus()
+    expect(seen).toEqual([{ inert: false, options: { preventScroll: true } }])
+  })
+
+  test('with no provider: "No" has focus at mount and the opener gets it back', async () => {
+    const { rerender } = render(<button type="button">Open</button>)
+    screen.getByRole('button', { name: 'Open' }).focus()
+    rerender(
+      <>
+        <button type="button">Open</button>
+        <Named title="Delete" onCancel={() => undefined} />
+      </>,
+    )
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
+    rerender(<button type="button">Open</button>)
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
+  })
+
+  test('"No" is focused without scrolling', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    try {
+      render(<Named title="Delete" onCancel={() => undefined} />)
+      await settle()
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    } finally {
+      focus.mockRestore()
+    }
+  })
+
+  test('the host settling and the viewport crossing keep focus on "No" and never focus the opener', async () => {
+    stubViewport('phone')
+    const { rerender } = render(<Screen shown={false} />)
+    const opener = screen.getByRole('button', { name: 'Open' })
+    opener.focus()
+    const focusOpener = vi.spyOn(opener, 'focus')
+
+    rerender(<Screen shown />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
+    flipViewport('computer')
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
+    flipViewport('phone')
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
+    expect(focusOpener).not.toHaveBeenCalled()
+  })
+
+  function Two({ lower, upper }: { lower: boolean; upper: boolean }) {
+    return (
+      <ConfirmLayer>
+        <button type="button">Open</button>
+        {lower && <Named title="Lower" onCancel={() => undefined} />}
+        {upper && <Named title="Upper" onCancel={() => undefined} />}
+      </ConfirmLayer>
+    )
+  }
+
+  test('the lower one unmounting first leaves focus on the top "No"', async () => {
+    stubViewport('phone')
+    const { rerender } = render(<Two lower upper={false} />)
+    await settle()
+    rerender(<Two lower upper />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Upper' })).toHaveFocus()
+
+    rerender(<Two lower={false} upper />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Upper' })).toHaveFocus()
+  })
+
+  test('the top dialog closing hands focus to the lower "No"', async () => {
+    stubViewport('phone')
+    const { rerender } = render(<Two lower upper={false} />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Lower' })).toHaveFocus()
+    rerender(<Two lower upper />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Upper' })).toHaveFocus()
+
+    rerender(<Two lower upper={false} />)
+    expect(screen.getByRole('button', { name: 'No, Lower' })).toHaveFocus()
+  })
+
+  test('an opener that was removed moves nothing and throws nothing', async () => {
+    stubViewport('phone')
+    const { rerender } = render(<Screen shown={false} />)
+    screen.getByRole('button', { name: 'Open' }).focus()
+    rerender(<Screen shown />)
+    await settle()
+    expect(() => rerender(<Screen shown={false} opener={false} />)).not.toThrow()
+    expect(document.body).toHaveFocus()
   })
 })

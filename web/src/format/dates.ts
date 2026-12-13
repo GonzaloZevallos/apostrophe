@@ -308,3 +308,9 @@ export function isIsoDate(text: string): boolean {
   const civil = civilFromDays(daysFromCivil(year, month, day))
   return civil.year === year && civil.month === month && civil.day === day
 }
+
+/** Whether the ISO day `iso` falls after the business's `today`, both `"YYYY-MM-DD"`: the strings
+ * compare in calendar order, so no `Date` is built. The caller checks `iso` is a real day. */
+export function isAfterToday(iso: string, today: string): boolean {
+  return iso > today
+}

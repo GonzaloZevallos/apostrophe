@@ -22,6 +22,7 @@ import ClienteForm from './ClienteForm'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { NO_DEBTORS } from '../../test/debtors'
 import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
+import type { Account } from '../../api/payments'
 
 const ME: Me = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
@@ -97,10 +98,10 @@ const SALE = {
   payment: 'paid',
   total: 6000,
   lines: [
-    { product_id: 1, product_name: 'Blue Dream', quantity: 5, pricing_rule: 'vip', price_per_gram: 1200, line_total: 6000 },
+    { product_id: 1, product_name: 'Blue Dream', unit: 'gram', quantity: 5, pricing_rule: 'vip', price_per_gram: 1200, line_total: 6000 },
   ],
 }
-const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', rows: [] }
+const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -120,11 +121,11 @@ test('Ventas shows no VIP badge on a card while Clientes VIP is off', async () =
   expect(screen.queryByText('VIP')).not.toBeInTheDocument()
 })
 
-test('the customer card shows the type\'s icon and name only while Customer types is on', async () => {
+test('the customer card shows the type\'s name, with no icon, only while Customer types is on', async () => {
   stub(true, { 'GET /customers/3': FER, 'GET /customers/3/account': ACCOUNT })
   renderAt(pathTo(CUSTOMER, { id: 3 }))
   expect(await screen.findByText('Wholesale')).toBeInTheDocument()
-  expect(screen.getByText('★')).toBeInTheDocument()
+  expect(screen.queryByText('★')).not.toBeInTheDocument()
   expect(screen.queryByText('VIP')).not.toBeInTheDocument()
 })
 

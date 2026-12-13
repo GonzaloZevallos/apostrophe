@@ -240,18 +240,23 @@ test('typed quantities show on the row, a rejected one keeps the last, 1.5 − 1
 })
 
 test('a bulk Product at 10 shows the bulk price as a line and the list price once removed', async () => {
+  // Tulipán has a bulk price too, with a minimum of 5: its row reaches it only through the draft.
+  productsByDate.set(TODAY, [...PRODUCTS.slice(0, 3), product(4, 'Tulipán', price(300, 270, 5))])
   renderList()
   const listRow = await row('Rosa')
   expect(within(listRow).getByText(/1\.000/)).toBeInTheDocument()
+  expect(within(await row('Tulipán')).getByText(/300/)).toBeInTheDocument()
   await click('Add Rosa')
   await userEvent.click(screen.getByRole('button', { name: 'type 10' }))
   const line = (await row('Rosa'))
   expect(within(line).getByText(/800/)).toBeInTheDocument()
+  expect(within(await row('Tulipán')).getByText(/270/)).toBeInTheDocument()
   expect(screen.getByLabelText('totals').textContent).toContain('"quantityHundredths":1000')
   await userEvent.click(screen.getByRole('button', { name: 'type 0.35' }))
   await userEvent.click(within(screen.getByRole('group', { name: 'Rosa' })).getByRole('button', { name: 'Remove one Rosa' }))
   expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
   expect(within(await row('Rosa')).getByText(/1\.000/)).toBeInTheDocument()
+  expect(within(await row('Tulipán')).getByText(/300/)).toBeInTheDocument()
 })
 
 test('a pending Customer keeps the names, stock and steppers, marks the prices and prices them once it arrives', async () => {
@@ -266,6 +271,23 @@ test('a pending Customer keeps the names, stock and steppers, marks the prices a
   expect(await within(await row('Árbol')).findByText(/500/)).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Add Árbol' })).toBeInTheDocument()
   expect(isBusy()).toBe(false)
+})
+
+test('a pending Customer type shows no "No price", digit or symbol in the most sold or the matches, and offers no add', async () => {
+  renderList({ initialCustomer: 'pending' })
+  const sinPrecio = await row('Sin precio')
+  expect(within(sinPrecio).queryByText(/\$|\d|No price/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Add / })).toBeNull()
+  await userEvent.type(screen.getByRole('searchbox'), 'i')
+  await waitFor(() => expect(screen.getByRole('heading', { name: /results/i })).toBeInTheDocument())
+  const matches = screen.getByRole('region', { name: /results/i })
+  expect(within(matches).getAllByRole('listitem').length).toBeGreaterThan(1)
+  for (const item of within(matches).getAllByRole('listitem')) {
+    // The stock text is the row's own figure; the price cell is everything else.
+    const priceText = (item.textContent ?? '').replace(/-?[\d.,]+ in stock/, '')
+    expect(priceText).not.toMatch(/\$|\d|No price/)
+  }
+  expect(within(matches).queryByRole('button', { name: /^Add / })).toBeNull()
 })
 
 test('a date change re-prices without asking for suggestions again; a line that loses its price stays', async () => {

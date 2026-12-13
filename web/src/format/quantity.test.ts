@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { gramsToHundredths } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
-import { formatQuantity, inputModeFor, parseQuantityInput } from './quantity'
+import { formatQuantity, formatQuantityByUnit, inputModeFor, parseQuantityInput } from './quantity'
 
 const NBSP = ' '
 const at = (text: string) => gramsToHundredths(text)
@@ -82,5 +82,51 @@ describe('inputModeFor', () => {
   test('numeric for unit, milliliter and centimeter; decimal for gram, kilogram, liter and meter', () => {
     expect(['unit', 'milliliter', 'centimeter'].map((u) => inputModeFor(u as Unit))).toEqual(['numeric', 'numeric', 'numeric'])
     expect(['gram', 'kilogram', 'liter', 'meter'].map((u) => inputModeFor(u as Unit))).toEqual(['decimal', 'decimal', 'decimal', 'decimal'])
+  })
+})
+
+describe('formatQuantityByUnit', () => {
+  const kilo = { unit: 'kilogram', quantity: 1.5 } as const
+  const unit = { unit: 'unit', quantity: 3 } as const
+
+  test('joins each Unit with a middle dot', () => {
+    expect(formatQuantityByUnit([kilo, unit])).toBe(`1,5${NBSP}kg · 3${NBSP}u`)
+  })
+
+  test('drops a zero entry', () => {
+    expect(formatQuantityByUnit([kilo, { unit: 'gram', quantity: 0 }, unit])).toBe(`1,5${NBSP}kg · 3${NBSP}u`)
+  })
+
+  test('keeps the order of the caller', () => {
+    expect(formatQuantityByUnit([unit, kilo])).toBe(`3${NBSP}u · 1,5${NBSP}kg`)
+  })
+
+  test('a negative keeps its minus sign', () => {
+    expect(formatQuantityByUnit([{ unit: 'kilogram', quantity: -0.5 }, unit])).toBe(`-0,5${NBSP}kg · 3${NBSP}u`)
+  })
+
+  test('an empty list and an all-zero list give an empty string', () => {
+    expect(formatQuantityByUnit([])).toBe('')
+    expect(formatQuantityByUnit([{ unit: 'gram', quantity: 0 }, { unit: 'unit', quantity: -0 }])).toBe('')
+  })
+
+  test('never merges or sorts, and shows a digit the Unit does not admit as stored', () => {
+    expect(
+      formatQuantityByUnit([
+        { unit: 'unit', quantity: 3 },
+        { unit: 'kilogram', quantity: 1.5 },
+        { unit: 'unit', quantity: 2.5 },
+        { unit: 'gram', quantity: 0 },
+        { unit: 'gram', quantity: -0 },
+      ]),
+    ).toBe(`3${NBSP}u · 1,5${NBSP}kg · 2,5${NBSP}u`)
+  })
+
+  test.each([
+    ['an exponent small', 1e-7],
+    ['an exponent large', 1e21],
+    ['three decimals', 0.001],
+  ] as const)('%s makes the whole line null', (_label, quantity) => {
+    expect(formatQuantityByUnit([kilo, { unit: 'gram', quantity }])).toBeNull()
   })
 })

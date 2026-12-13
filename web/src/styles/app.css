@@ -182,11 +182,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* The Customer's number on the card and the card behind: whole, on one line, never cut. */
-.campo__valor-telefono {
-  white-space: nowrap;
-}
-
 /* The price form's "Rige desde" chip (`PrecioNuevoCompu.dc.html`): a 52 px rounded surface
  * with a calendar and the date, left-aligned, over `Boton`'s secondary look. */
 .precio-chip .boton {
@@ -450,6 +445,22 @@ body {
   font-size: 14px;
   color: var(--tinta2);
   line-height: 1.5;
+}
+
+/* The attention line after the detail: its own line, same text colour as the detail (a pair that
+   passes in both themes); the icon follows the text colour. */
+.confirmacion__atencion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-xs);
+  font-size: 14px;
+  color: var(--tinta2);
+  line-height: 1.5;
+}
+
+.confirmacion__atencion svg {
+  flex: none;
 }
 
 .confirmacion__acciones {
@@ -1657,8 +1668,8 @@ a.ajustes-tema__opcion {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: var(--avatar-tamano);
+  height: var(--avatar-tamano);
   border-radius: var(--radio-pildora);
   background: var(--superficie);
   font-size: 13px;
@@ -1670,7 +1681,7 @@ a.ajustes-tema__opcion {
   background: var(--papel);
 }
 
-/* At 130 % zoom (246 CSS px) the avatar's 48 px would squeeze the name into a column of
+/* At 130 % zoom (246 CSS px) the avatar's 36 px would squeeze the name into a column of
  * letters and make every row taller; it is decoration, so the row drops it there. */
 @media (max-width: 299px) {
   .lista-clientes__fila > .avatar {
@@ -2588,122 +2599,6 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
-/* `VentaDetalle` (`VentaDetalle.dc.html`): the total's own label and the summary
- * line of grams · customer · payment underneath it. */
-.venta-detalle__resumen {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.venta-detalle__resumen > .cifra-xl {
-  /* The big total shrinks on the narrowest phone so "$ 12.345,00" stays on one line. */
-  font-size: clamp(32px, 14vw, 54px);
-  white-space: nowrap;
-}
-
-.venta-detalle__subtitulo {
-  font-size: 14px;
-  color: var(--tinta2);
-}
-
-/* The sale's date, directly under the "Sale #N" title (sales.md, "Detalle de venta"). */
-.venta-detalle__fecha {
-  display: block;
-}
-
-.venta-detalle__encabezado-lineas {
-  display: block;
-  font-size: 14px;
-  color: var(--tinta2);
-  margin-bottom: var(--espacio-xs);
-}
-
-/* `VentaDetalle`: each line's rule badge next to its variety, same pill shape as
- * `.vip-insignia`, just its own neutral tone (a rule is not a status). */
-.venta-detalle__lineas {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Each line is two rows (`VentaDetalle.dc.html`): the name and its grams as a
- * large figure, then its price per gram, `ReglaInsignia` and the line total. */
-.venta-detalle__linea {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: var(--espacio-sm) 0;
-  border-bottom: 1px solid var(--linea);
-}
-
-.venta-detalle__linea-superior {
-  display: flex;
-  align-items: baseline;
-  gap: var(--espacio-sm);
-}
-
-.venta-detalle__variedad {
-  flex: 1;
-  min-width: 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.venta-detalle__gramos {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-/* The row wraps when its figures and the badge do not fit side by side, so a narrow screen
- * never scrolls sideways; each figure stays whole on its own line. */
-.venta-detalle__linea-inferior {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-xs);
-}
-
-.venta-detalle__precio {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--tinta2);
-}
-
-/* The shipping row and the final Total row, right under the lines, same border
- * rhythm; the last row (the Total) carries no bottom border. */
-.venta-detalle__renglon {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-sm);
-  padding: 13px 0;
-  border-bottom: 1px solid var(--linea);
-  font-size: 16px;
-}
-
-.venta-detalle__renglon--total {
-  border-bottom: 0;
-}
-
-.venta-detalle__renglon-monto {
-  font-size: 17px;
-  font-weight: 600;
-  flex: none;
-  white-space: nowrap;
-}
-
-.venta-detalle__renglon--total .venta-detalle__renglon-monto {
-  font-size: 20px;
-}
-
-.venta-detalle__nota {
-  display: block;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
 .venta-detalle__acciones {
   display: flex;
   flex-direction: column;
@@ -2914,13 +2809,6 @@ a.ajustes-tema__opcion {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-xl);
-}
-
-.venta-detalle__total {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 18px;
-  font-weight: 600;
 }
 
 .regla-insignia {
@@ -4918,6 +4806,32 @@ a.ajustes-tema__opcion {
   font-size: 16px;
 }
 
+/* "Today's prices" (ProductoDetalle.dc.html): label and figure per row, a --linea rule between rows. */
+.seccion-variedad__precios-hoy {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.seccion-variedad__precios-hoy > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-md);
+  padding-block: 10px;
+  font-size: 14px;
+  border-block-end: 1px solid var(--linea);
+}
+
+.seccion-variedad__precios-hoy > div:last-child {
+  border-block-end: 0;
+}
+
+.seccion-variedad__precios-hoy dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .seccion-variedad__valor--aviso {
   color: var(--deuda);
 }
@@ -5816,24 +5730,6 @@ a.ajustes-tema__opcion {
   .nueva-venta__resumen > * {
     flex-shrink: 0;
   }
-
-  /* "¿Descartás la venta?" asks over the fixed form, which would otherwise cover it. */
-  .nueva-venta__aviso {
-    position: fixed;
-    inset: 0;
-    z-index: 3;
-    display: flex;
-    align-items: flex-end;
-    padding: calc(var(--margen-pantalla) + var(--inset-arriba))
-      calc(var(--margen-pantalla) + var(--inset-derecha))
-      calc(var(--margen-pantalla) + var(--inset-abajo))
-      calc(var(--margen-pantalla) + var(--inset-izquierda));
-    background: color-mix(in srgb, var(--tinta) 40%, transparent);
-  }
-
-  .nueva-venta__aviso > .confirmacion {
-    flex: 1 1 auto;
-  }
 }
 /* ===== end ventas-telefono-carga ===== */
 
@@ -6407,6 +6303,83 @@ a.ajustes-tema__opcion {
   opacity: 0;
 }
 
+/* The Sale detail's payment block (`SaleCustomerCard`): what is still owed as one large figure, then
+ * the sentence that says what it is; a part-paid sale adds a thin bar. Tokens only, on the card's
+ * `--superficie` (the README's pairs: --deuda 5,35 light and 7,79 dark, --tinta2 6,23 and 6,79,
+ * --acento 6,46 and 7,75). The figure sits in its own nowrap element and is never wrapped,
+ * ellipsized or clipped. No text has a background or a pill. */
+.sale-payment-block {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+/* The size is the one that makes the widest figure of the Money format fit the block's width:
+ * 100cqi / (--figure-ch * 0.6), where --figure-ch is figureChOf(format), the characters of the
+ * widest amount. `ABCD 999.999.999,99` is 4 + 11 + 3 = 18 characters, so at the 12 px floor it takes
+ * 18 x 0.6 x 12 px = 129.6 px, which fits the card's inner width at 246 CSS px (320 px at 130 %).
+ * The 0.6 coefficient and the inner width are measured in the build (see the commit message): in
+ * Geist 600 with tabular figures the widest figure takes about 0.58 of 18 x the font size, so 0.6
+ * holds, and the block's inner width at 246 CSS px is 164 px. The floor is 12 px and the ceiling
+ * 38 px; nothing measures the figure after it renders. */
+.sale-payment-block__figure {
+  color: var(--deuda);
+  font-size: clamp(12px, calc(100cqi / (var(--figure-ch) * 0.6)), 38px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sale-payment-block__sentence {
+  color: var(--tinta2);
+  /* The caption size (`.rotulo`, 14 px) like the date line: in Geist 600 the covered figure
+   * "ABCD 999.999.999,99" takes about 146 px at it, inside the 164 px block at 246 CSS px; at 16 px
+   * it took 167 px and would overflow. The figure is never wrapped, ellipsized or shrunk apart. */
+  font-size: 14px;
+}
+
+.sale-payment-block__covered {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sale-payment-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--linea);
+}
+
+.sale-payment-bar__fill {
+  display: block;
+  height: 100%;
+  width: min(100%, calc(var(--paid) / var(--total) * 100%));
+  border-radius: 3px;
+  background: var(--acento);
+}
+
+.sale-payment-line {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.sale-payment-line__icon {
+  display: inline-flex;
+  color: var(--tinta2);
+}
+
+.sale-payment-line__sentence {
+  color: var(--tinta2);
+  font-size: 14px;
+}
+
+/* The Payment method's name is seller data of any length: the only text that may break anywhere. */
+.sale-payment-line__method {
+  overflow-wrap: anywhere;
+}
+
 /* pressed */
 /* The pressed state (GH-77, GH-102): of every control a finger can tap, from tokens only.
  * Two cues, neither colour alone: the control shrinks a little (`transform`), and its
@@ -6709,9 +6682,49 @@ a.ajustes-tema__opcion {
   box-shadow: none;
 }
 
-/* The name row keeps one line of title height while the name is not there yet. */
-.ficha-cliente__encabezado .encabezado__titulo {
-  min-height: 1lh;
+/* The card's header (`CustomerCardHeader`): the avatar, then the name with the type beside it and
+ * the phone under them. It keeps the avatar's height while empty (loading, failures), so the card
+ * below does not jump. Name, type and phone wrap anywhere and are never cut or scrolled. */
+.ficha-cliente__encabezado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-sm);
+  min-height: var(--avatar-tamano);
+}
+
+.ficha-cliente__encabezado > .avatar {
+  flex: none;
+}
+
+.ficha-cliente__datos {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ficha-cliente__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--espacio-sm);
+  min-width: 0;
+}
+
+.ficha-cliente__encabezado .encabezado__titulo,
+.ficha-cliente__tipo,
+.ficha-cliente__telefono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ficha-cliente__tipo,
+.ficha-cliente__telefono {
+  color: var(--tinta2);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.ficha-cliente__telefono {
+  display: block;
 }
 
 /* "Borrar cobro" is the trash at the end of its account row. */
@@ -7849,6 +7862,7 @@ a.ajustes-tema__opcion {
   .panel__detalle,
   .confirmacion__titulo,
   .confirmacion__detalle,
+  .confirmacion__atencion,
   .auth-page__titulo {
     overflow-wrap: anywhere;
   }
@@ -8673,23 +8687,21 @@ button:has(> .venta-en-curso) {
 
 .sale-card__items {
   grid-area: items;
-  display: flex;
-  gap: var(--espacio-xs);
+  display: block;
   min-width: 0;
   font-size: 13px;
   color: var(--tinta2);
 }
 
-.sale-card__item {
-  flex: 0 10 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The Product name wraps in full, never cut: no ellipsis, no hidden overflow, no nowrap. A name with
+   no break point (one long word) breaks anywhere rather than leave the row. */
+.sale-card__item-name {
+  overflow-wrap: anywhere;
 }
 
+/* The separator and the quantity with its Unit are one piece: they move to the next line together. */
+.sale-card__item-quantity,
 .sale-card__more {
-  flex: none;
   white-space: nowrap;
 }
 

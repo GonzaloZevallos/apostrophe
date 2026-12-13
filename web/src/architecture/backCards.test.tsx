@@ -21,6 +21,7 @@ import { HISTORY, SETTINGS_ON, VARIETY_ROW, jsonResponse } from '../screens/vari
 import Shell from '../shell/Shell'
 import { CARDS_EXEMPT } from './backExempt'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import type { Account } from '../api/payments'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
@@ -63,7 +64,7 @@ const CUSTOMER = {
   standing: 'settled',
 }
 
-const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', rows: [] }
+const ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
 
 /** What only a card's loaded screen shows, awaited before its backs are counted, so a card
  * left in its not-found state (`GoneScreen`) cannot pass for the real one. */

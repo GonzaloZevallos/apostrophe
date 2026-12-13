@@ -40,6 +40,7 @@ import { SETTINGS_TEXT } from '../copy/settings.ts'
 import { STOCK_TEXT } from '../copy/stock.ts'
 import { VARIETIES_TEXT } from '../copy/varieties.ts'
 import type { WalkState } from './states.ts'
+import type { Account } from '../api/payments.ts'
 
 /*
  * Configuración's other inner states are not walked, each for a reason: Usuarios' invite
@@ -166,6 +167,7 @@ const ARCHIVED_ENTRY = {
   date: '2026-09-20',
   product_id: 9999,
   origin: 'harvest',
+  unit: 'gram',
   quantity: 25,
   total_cost: null,
   cost_per_gram: null,
@@ -425,7 +427,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     reads: [
       { path: /^\/api\/customer-types$/, status: 200, body: SAMPLE_TYPES },
       { path: /^\/customers\/\d+$/, status: 200, body: SAMPLE_TYPED_CUSTOMER },
-      { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', rows: [] } },
+      { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account },
     ],
   },
   {
@@ -670,12 +672,14 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'EntradaStockConfirmarCambios',
+    answers: true,
     route: ENTRY_ROUTE,
     steps: [{ wait: STOCK_TEXT.editarEntrada }, { click: common('common:save') }],
     visible: STOCK_TEXT.guardasLosCambios,
   },
   {
     screen: 'EntradaStockConfirmarBorrado',
+    answers: true,
     route: ENTRY_ROUTE,
     steps: [{ click: STOCK_TEXT.borrarEntrada }],
     visible: STOCK_TEXT.antesDeBorrar,
@@ -689,6 +693,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'PrecioConfirmarBorrado',
+    answers: true,
     route: LOW_VARIETY,
     steps: [{ press: VARIETIES_TEXT.borrarEstePrecio }],
     visible: common('common:yesDelete'),
@@ -723,6 +728,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'GastoConfirmarBorrado',
+    answers: true,
     route: EXPENSES,
     steps: [{ activate: 'Bolsitas zip' }, { activate: 'Delete expense' }],
     visible: 'Delete the expense?',
@@ -742,6 +748,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionCategoriaConfirmarBorrado',
+    answers: true,
     route: EXPENSE_CATEGORIES,
     steps: [{ click: 'Delete' }],
     visible: 'Delete the category?',
@@ -780,6 +787,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionMotivoConfirmarBorrado',
+    answers: true,
     route: SETTINGS_WITHDRAWAL_REASONS,
     steps: [{ click: SETTINGS_TEXT.delete }],
     visible: common('common:cancel'),
@@ -850,6 +858,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionMediosPagoConfirmarArchivar',
+    answers: true,
     route: SETTINGS_PAYMENT_METHODS,
     steps: [{ press: 'Archive Cash' }],
     visible: 'Keep it',
@@ -857,6 +866,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   },
   {
     screen: 'ConfiguracionMediosPagoConfirmarBorrado',
+    answers: true,
     route: SETTINGS_PAYMENT_METHODS,
     steps: [{ press: 'Delete Transfer' }],
     visible: 'Keep it',

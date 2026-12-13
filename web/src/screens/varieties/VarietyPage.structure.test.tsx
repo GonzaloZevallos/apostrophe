@@ -66,6 +66,7 @@ describe('the structure of the Product page', () => {
       await screen.findByRole('heading', { level: 2, name: 'Prices' })
       const main = screen.getByRole('main')
       expect(within(main).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+        "Today's prices",
         'Prices',
         'In the catalog',
         'Stock and entries',

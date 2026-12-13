@@ -30,6 +30,10 @@ export interface MoneyFormatter {
   signed(amount: MoneyAmount): string
   magnitude(amount: MoneyAmount): string
   keepTogether(text: string): string
+  /** Whole minor units as the plain decimal string `money` reads, at this formatter's own
+   * decimals: `850025` at 2 is `"8500.25"`. Throws `RangeError` for a value that is not a safe
+   * integer of 0 or more. */
+  fromMinor(minor: number): string
 }
 
 const MINUS = '\u2212'
@@ -89,6 +93,16 @@ function escapedForRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** `minor` as a decimal string with exactly `decimals` digits after the point, from integers
+ * only (a string split, no division). */
+function minorToDecimalString(minor: number, decimals: number): string {
+  if (!Number.isSafeInteger(minor) || minor < 0) throw new RangeError('Minor units must be a safe integer of 0 or more')
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 2) throw new RangeError('Decimals must be a whole number from 0 to 2')
+  const digits = String(minor).padStart(decimals + 1, '0')
+  const whole = digits.slice(0, digits.length - decimals)
+  return decimals === 0 ? whole : `${whole}.${digits.slice(digits.length - decimals)}`
+}
+
 /** The money writers for one business's Money format, in integer arithmetic only: no `Intl`, no
  * `toFixed`, no `float` product. A figure that is not whole is shown at the business's decimals,
  * half up away from zero. */
@@ -106,6 +120,7 @@ export function moneyFormatter(format: MoneyFormat): MoneyFormatter {
     signed: (amount) => (figureOf(amount, format.decimals).negative ? `${MINUS}${magnitude(amount)}` : magnitude(amount)),
     magnitude,
     keepTogether: (text) => text.replace(keepPattern, () => `${format.symbol}${NO_BREAK_SPACE}`),
+    fromMinor: (minor) => minorToDecimalString(minor, format.decimals),
   }
 }
 

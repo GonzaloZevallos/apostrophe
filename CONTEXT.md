@@ -199,7 +199,7 @@ _Avoid_: type, tag, label, account, cost center
 _In the app_: Category
 
 **Profit**:
-Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período. Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
+Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período; en Analysis la marca muestra la cantidad pendiente de cada Unit en su propia Unit ("and 1,5 kg · 3 u without cost"), sin sumar nunca Units distintas, y no hay marca cuando no queda nada pendiente. Una cantidad pendiente ilegible o menor que 0 hace fallar toda la lectura de Analysis (nunca una cifra a medias). Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
 _Avoid_: margin, earnings, net
 _In the app_: Profit
 
@@ -294,7 +294,7 @@ La suma del Balance de cada Customer mayor que $0 en un Business; los Credits nu
 _Avoid_: receivables, outstanding
 
 **Margin**:
-Las Sales de gramos con costo de un Product en un período menos lo que costaron esos gramos, en pesos; los Gifts suman su costo y $0 de Sales, así que puede ser negativo. Las Sales de gramos con costo son, por línea, el total de la línea × gramos con costo ÷ gramos de la línea, redondeando la mitad hacia arriba; los gramos pendientes se dejan afuera y se marcan con "and N g without cost". _In the app_: Margin.
+Las Sales de gramos con costo de un Product en un período menos lo que costaron esos gramos, en pesos; los Gifts suman su costo y $0 de Sales, así que puede ser negativo. Las Sales de gramos con costo son, por línea, el total de la línea × gramos con costo ÷ gramos de la línea, redondeando la mitad hacia arriba; las cantidades pendientes se dejan afuera y se marcan con "and N g without cost" (en Analysis, cada Unit del Product con su propia abreviatura, nunca sumadas entre Units). _In the app_: Margin.
 _Avoid_: profit, earnings, markup, ganancia
 
 **Margin percentage**:
@@ -306,7 +306,7 @@ El costo por unidad de la última Purchase de un Product con costo mayor que 0 y
 _Avoid_: markup, ganancia, average cost, COGS
 
 **Average margin**:
-El Margin total de un mes en todos sus Products sobre las Sales de gramos con costo del mes, marcado cuando algún Product tiene gramos pendientes. _In the app_: Average margin.
+El Margin total de un mes en todos sus Products sobre las Sales de gramos con costo del mes, marcado cuando algún Product tiene una cantidad pendiente en cualquier Unit. _In the app_: Average margin.
 _Avoid_: average profit, mean margin
 
 **First record**:
@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm); todo chequeo pasa solo por `Unit.admits` / `Unit.check` y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; desde la parte 9 de GH-390 las pantallas de stock (Products, la página de un Product, las Stock entries, los retiros, el umbral y la línea de Stock bajo de Home) muestran cada cantidad con la abreviatura de su Unit mediante `formatQuantity`, y el Catalog la muestra al final de cada precio; todavía ninguna pantalla la deja elegir. Desde la parte 10 de GH-390 las lecturas de Sales llevan en cada Sale line la Unit actual de su Product; el detalle, el Sale bill y las tarjetas de Sales la mostrarán por `formatQuantity` ("1,25 kg") en partes posteriores. En el código: `Unit`, `Product.unit` y `QuantityByUnit`; la devuelven `GET /api/products`, `GET /api/products/{id}` y las Sale lines de las lecturas de Sales como `unit`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm); todo chequeo pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`; las Sale lines, las Stock entries (de cualquier origen), el Low-stock threshold y las líneas de los Stock withdrawals (al registrar y al editar) se chequean contra la Unit de su Product, y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; desde la parte 9 de GH-390 las pantallas de stock (Products, la página de un Product, las Stock entries, los retiros, el umbral y la línea de Stock bajo de Home) muestran cada cantidad con la abreviatura de su Unit mediante `formatQuantity`, y el Catalog la muestra al final de cada precio; todavía ninguna pantalla la deja elegir. Desde la parte 10 de GH-390 las lecturas de Sales llevan en cada Sale line la Unit actual de su Product; desde #1395 el texto del Sale bill escribe la cantidad de cada línea con `formatQuantity` ("1,25 kg") y el sufijo del precio mayorista con la abreviatura de esa Unit ("/kg"), y el detalle lo escribirá una parte posterior, y desde #1391 la tarjeta de la lista de Sales escribe así la cantidad de su primera línea ("1,25 kg"; "5 g" en `gram`). La cuenta del Customer no muestra cantidades. Desde la parte 1 de GH-1376 las respuestas de un Stock withdrawal llevan `total_quantity_by_unit`, armado con `QuantityByUnit` en el caso de uso de stock (una Unit faltante es `UnitMissing`, nunca gram por defecto), junto al `total_quantity` que una parte posterior retira. En el código: `Unit`, `Product.unit` y `QuantityByUnit`; la devuelven `GET /api/products`, `GET /api/products/{id}` y las Sale lines de las lecturas de Sales como `unit`.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
@@ -654,7 +654,10 @@ Los Payments con fecha de hoy de un Business, On-the-spot payments y posteriores
 _Avoid_: income, revenue, collections, takings, cobrado, Cash, cash in hand
 
 **Payment state**:
-Cómo está pagada una Sale: pagada (paid), pagada en parte (part_paid) o sin pagar (unpaid), junto con lo que todavía se debe de ella (`still_owed`) y, solo si está pagada en parte, lo que el Settlement ya cubrió de ella (`paid`, el total menos `still_owed`, que nunca es lo que el Customer entregó por esa Sale), exactamente lo que da el Settlement. Lo calcula una sola regla de dominio, `payment_state`, y nunca se guarda; una Sale cuyos hechos de pago no se pueden conciliar no tiene ninguno, y entonces `paid` es null, nunca $0. Lo muestra el chip de pago de cada tarjeta de la lista de Sales desde #1020 (payment-state.md), que nunca lo vuelve a calcular y muestra "Payment can't be shown" cuando falta o cuando una pagada en parte no tiene un monto adeudado mayor que 0; `paid` todavía no lo muestra ninguna pantalla (parte 2 de GH-1278). _In the app_: Paid, Unpaid, Part-paid · {amount} owed, Payment can't be shown.
+Cómo está pagada una Sale: pagada (paid), pagada en parte (part_paid) o sin pagar (unpaid). Va junto con lo que todavía se debe de ella (`still_owed`) y, solo si está pagada en parte, con lo que el Settlement ya cubrió de ella (`paid`, el total menos `still_owed`, que nunca es lo que el Customer entregó por esa Sale), exactamente como lo da el Settlement. Lo calcula una sola regla de dominio, `payment_state`, y nunca se guarda. Una Sale cuyos hechos de pago no se pueden conciliar no tiene ninguno, y entonces `paid` es null, nunca $0. Se muestra de dos formas, sin volver a calcularse nunca:
+- el chip de pago de cada tarjeta de la lista de Sales (desde #1020, payment-state.md), que muestra "Payment can't be shown" cuando falta o cuando una Sale pagada en parte no tiene un monto adeudado mayor que 0;
+- desde GH-1279 parte 2, el bloque de pago del detalle de una Sale (sale-detail.md), con las oraciones de `salePayment.ts`: la cifra de lo que falta primero y, si está pagada en parte, el `paid` de la API y una barra.
+_In the app_: en la lista, Paid, Unpaid, Part-paid · {amount} owed y Payment can't be shown; en el detalle, las oraciones del bloque de pago.
 _Avoid_: status, payment status, settled, paid flag, estado de cobro, owes you, amount given, amount handed over
 
 **Best sellers**:
@@ -673,12 +676,16 @@ _Avoid_: refund, Credit, vuelto, balance, difference
 La Sheet de New sale con la que se elige el Customer de la Sale in progress, entre los Customers a los que se les vendió más recientemente o tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas. Ofrece "Create «query»" y "No customer" como salidas, y nunca elige a nadie sin un toque en una fila. Hasta la parte flip de GH-496 no la monta ninguna ruta. En la app: Customer (título) y Choose a customer (nombre de la Sheet).
 _Avoid_: customer picker, customer selector, lookup, autocomplete, contact search
 
+**Re-pricing note**:
+Una sola línea atenuada bajo la fila del Customer en New sale que dice qué precios rigen después de un cambio real de Customer (otro id, o quitarlo cuando había uno) que movió el precio de alguna línea: "Prices for {type} applied" o "List prices applied". Si algún precio se movió lo decide solo `linesRepriced`, nunca la pantalla. Cada cambio decide de nuevo: mientras se espera no hay nota, un cambio que no mueve ningún precio quita la anterior, y una edición de línea durante la espera cancela la decisión; con el Customer anterior pendiente, o con Customer types desactivado, no hay nota; ya mostrada, ignora las ediciones de línea. Vive solo mientras New sale está abierta. _In the app_: Prices for {type} applied, List prices applied.
+_Avoid_: price warning, discount notice, banner, toast
+
 **Undo**:
 Eliminar con un toque, sin confirmación, la última Sale guardada desde New sale, durante los 5 segundos de su aviso "Sale to {name} saved". Es la misma eliminación que se hace desde el detalle de la Sale, y siempre muestra cómo terminó; un Home que ya está en pantalla conserva sus cifras. _In the app_: Undo.
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
 **Offline notice**:
-El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, igual en el banner global y en el aviso en línea: el título "You're offline" y el detalle "apostrophe needs a connection.". No promete ni ofrece reintentar (docs/product/offline-notice.md); en el teléfono el banner global flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell, y nunca hay más de uno en pantalla. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), que se muestra ante cualquier falla de esa lectura, la de red incluida, sin que deje de aparecer el banner global (decisión del dueño del 2026-12-08, GH-1013). _In the app_: You're offline.
+El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global y en el aviso en línea, sin prometer ni ofrecer reintentar (docs/product/offline-notice.md). Nunca hay más de un banner global en pantalla (en el teléfono flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell); un aviso en línea, en el lugar de avisos de una pantalla después de una solicitud que falló, es el mismo aviso en su segundo lugar y puede verse junto al banner. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), decisión del dueño del 2026-12-08, GH-1013; _In the app_: You're offline.
 _Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:

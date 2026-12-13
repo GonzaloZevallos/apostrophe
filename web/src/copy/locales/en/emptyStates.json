@@ -17,6 +17,7 @@
   "salesUnpaid": "No sales are waiting for payment in this period.",
   "settingsNoMatch": "Nothing found",
   "productsSearchNoMatch": "No Products match your search.",
+  "todayPricesNone": "No price for today.",
   "selectorNoVarieties": "No products yet. Add them in the Products tab.",
   "selectorNoCategories": "No categories yet. Add them in Settings → Expense categories.",
   "selectorNoReasons": "No reasons yet. Add them in Settings → Withdrawal reasons.",

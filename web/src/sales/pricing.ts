@@ -307,56 +307,37 @@ export interface PricedSale {
   totals: SaleTotals
 }
 
+/** The lines whose price the Customer's type can never change: a Gift and a Special price line. The very
+ * same line objects, in order. This is the one place that decides it. */
+export function typeIndependentLines(lines: readonly SaleLineInput[]): SaleLineInput[] {
+  return lines.filter((line) => line.gift || line.specialPrice !== null)
+}
+
 /** The quantity of one "+" tap and of the quantity a list row is priced at: one whole unit, in
  * hundredths. Other `100`s in this module (hundredths per gram, `lineTotal`'s half-up rounding) are
  * different quantities. */
 export const LINE_STEP_HUNDREDTHS = 100
 
-/** The one place a line is priced for `priceSale` and `rowPrices`: the quote of `product` (none when
- * it is missing), then `priceLine`. A broken sale rule (no price that day, grams not above zero, ...)
- * gives `null`; any other error is a data fault and propagates. A Customer with a type is
- * `customerIsVip`. */
-function priceOne(
-  product: Variety | undefined,
-  customerTypeId: number | null,
-  settings: PricingSettings,
-  line: { gift: boolean; specialPrice: number | null; gramsHundredths: number; bulkBasisHundredths: number },
-): LinePricing | null {
-  const quote = product === undefined ? null : quoteOf(product, customerTypeId)
-  try {
-    return priceLine({ ...line, customerIsVip: customerTypeId !== null, settings, quote })
-  } catch (error) {
-    if (error instanceof SaleRuleBroken) return null
-    throw error
-  }
-}
+/** A line `priceLines` prices: what `priceLine` takes apart from the Customer and the Sale's basis. */
+type Candidate = BulkBasisLine
 
-/** What a row of the Product list that is not in the sale costs: one step of `LINE_STEP_HUNDREDTHS`
- * of each product, no gift, no special price, `null` for a product with no price that day or one that
- * `products` does not hold. Computes no totals. */
-export function rowPrices(input: {
-  productIds: readonly number[]
-  products: readonly Variety[]
-  customerTypeId: number | null
-  pricingSettings: PricingSettings
-}): Map<number, LinePricing | null> {
-  const { productIds, products, customerTypeId, pricingSettings } = input
-  return new Map(
-    productIds.map((id) => [
-      id,
-      priceOne(
-        products.find((candidate) => candidate.id === id),
-        customerTypeId,
-        pricingSettings,
-        {
-          gift: false,
-          specialPrice: null,
-          gramsHundredths: LINE_STEP_HUNDREDTHS,
-          bulkBasisHundredths: LINE_STEP_HUNDREDTHS,
-        },
-      ),
-    ]),
-  )
+/** The one filter of which line is priced at all, shared by `priceLines` and `rowPrices`: a line with no
+ * product or a quantity that is not above 0, an invalid Special price, a Gift with an amount, or no quote
+ * with no Gift or Special price is `null` (no price, adds 0 to the basis). A product `productById` does
+ * not hold only means no quote. */
+function candidateOf(
+  line: PriceLinesInput,
+  productById: ReadonlyMap<number, Variety>,
+  customerTypeId: number | null,
+): Candidate | null {
+  const { productId, gramsHundredths, gift, special } = line
+  if (productId === null || gramsHundredths === null || gramsHundredths <= 0) return null
+  if (special.kind === 'invalid' || (gift && special.kind === 'amount')) return null
+  const product = productById.get(productId)
+  const quote = product === undefined ? null : quoteOf(product, customerTypeId)
+  const specialPrice = special.kind === 'amount' ? special.value : null
+  if (!gift && specialPrice === null && quote === null) return null
+  return { gift, specialPrice, quote, gramsHundredths }
 }
 
 /** One line as `priceLines` reads it. `productId` and `gramsHundredths` are `null` while a line is
@@ -369,12 +350,88 @@ export interface PriceLinesInput {
   special: { kind: 'none' } | { kind: 'amount'; value: number } | { kind: 'invalid' }
 }
 
+/** The only conversion from a `SaleLineInput` to a `PriceLinesInput`: a Special price of any amount, 0 or
+ * less included, is an amount, so `priceLine` refuses it and that line shows No price. */
+export function priceLinesInputOf(lines: readonly SaleLineInput[]): PriceLinesInput[] {
+  return lines.map((line) => ({
+    id: line.id,
+    productId: line.productId,
+    gramsHundredths: line.gramsHundredths,
+    gift: line.gift,
+    special: line.specialPrice === null ? { kind: 'none' } : { kind: 'amount', value: line.specialPrice },
+  }))
+}
+
+/** The only writer of the Customer type on a priced line: set for the `type` rule, `null` for any other. */
+export function pricedWithType(
+  pricing: LinePricing | null,
+  customerTypeId: number | null,
+): PricedSaleLine['pricing'] {
+  return pricing === null
+    ? null
+    : { ...pricing, customerTypeId: pricing.rule === 'type' ? customerTypeId : null }
+}
+
+/** Prices `line` against `quote` and the Sale's basis. A broken sale rule gives `null`; any other error is
+ * a data fault and propagates. A Customer with a type is `customerIsVip`. */
+function priceCandidate(
+  candidate: Candidate,
+  basis: number,
+  customerTypeId: number | null,
+  settings: PricingSettings,
+): LinePricing | null {
+  try {
+    return priceLine({ ...candidate, customerIsVip: customerTypeId !== null, settings, bulkBasisHundredths: basis })
+  } catch (error) {
+    if (error instanceof SaleRuleBroken) return null
+    throw error
+  }
+}
+
+const productsById = (products: readonly Variety[]): Map<number, Variety> =>
+  new Map(products.map((product) => [product.id, product]))
+
+/** What a row of the Product list costs: one step of `LINE_STEP_HUNDREDTHS` of each product in `productIds`
+ * on top of the Sale's Bulk basis (`bulkBasis` of `lines`, computed once), no gift, no special price. The step
+ * adds to the basis only when the Product has a bulk price. A product already in `lines` is skipped (absent
+ * from the map: its line has the price); `null` for a product with no price that day or one that `products`
+ * does not hold. Computes no totals. */
+export function rowPrices(input: {
+  lines: readonly PriceLinesInput[]
+  productIds: readonly number[]
+  products: readonly Variety[]
+  customerTypeId: number | null
+  pricingSettings: PricingSettings
+}): Map<number, LinePricing | null> {
+  const { lines, productIds, products, customerTypeId, pricingSettings } = input
+  const productById = productsById(products)
+  const basis = bulkBasis(
+    lines.flatMap((line) => {
+      const candidate = candidateOf(line, productById, customerTypeId)
+      return candidate === null ? [] : [candidate]
+    }),
+  )
+  const inDraft = new Set(lines.map((line) => line.productId))
+  const rows = new Map<number, LinePricing | null>()
+  for (const id of productIds) {
+    if (inDraft.has(id)) continue
+    const product = productById.get(id)
+    const quote = product === undefined ? null : quoteOf(product, customerTypeId)
+    if (quote === null) {
+      rows.set(id, null)
+      continue
+    }
+    const candidate = { gift: false, specialPrice: null, quote, gramsHundredths: LINE_STEP_HUNDREDTHS }
+    const rowBasis = quote.bulk === null ? basis : basis + LINE_STEP_HUNDREDTHS
+    rows.set(id, priceCandidate(candidate, rowBasis, customerTypeId, pricingSettings))
+  }
+  return rows
+}
+
 /** Prices every line of a sale against `products` (the day's list, so no date here), in input order,
- * with the Sale's one Bulk basis. A line with no product, no quantity above 0, an invalid Special
- * price, a Gift with an amount, or no quote and no Gift or Special price is left unpriced
- * (`pricing: null`) and adds 0 to the basis; the others are still priced. A product `products` does
- * not hold only means no quote. Any error that is not a broken sale rule is a data fault and
- * propagates. */
+ * with the Sale's one Bulk basis. A line `candidateOf` refuses is left unpriced (`pricing: null`) and adds 0
+ * to the basis; the others are still priced. A product `products` does not hold only means no quote. Any
+ * error that is not a broken sale rule is a data fault and propagates. */
 export function priceLines(input: {
   lines: readonly PriceLinesInput[]
   products: readonly Variety[]
@@ -382,34 +439,13 @@ export function priceLines(input: {
   pricingSettings: PricingSettings
 }): { id: string; pricing: LinePricing | null }[] {
   const { lines, products, customerTypeId, pricingSettings } = input
-  const candidates = lines.map((line) => {
-    const { productId, gramsHundredths, gift, special } = line
-    if (productId === null || gramsHundredths === null || gramsHundredths <= 0) return null
-    if (special.kind === 'invalid' || (gift && special.kind === 'amount')) return null
-    const product = products.find((candidate) => candidate.id === productId)
-    const quote = product === undefined ? null : quoteOf(product, customerTypeId)
-    const specialPrice = special.kind === 'amount' ? special.value : null
-    if (!gift && specialPrice === null && quote === null) return null
-    return { gift, specialPrice, quote, gramsHundredths }
-  })
+  const productById = productsById(products)
+  const candidates = lines.map((line) => candidateOf(line, productById, customerTypeId))
   const basis = bulkBasis(candidates.filter((candidate) => candidate !== null))
   return lines.map((line, index) => {
     const candidate = candidates[index]
     if (candidate === undefined || candidate === null) return { id: line.id, pricing: null }
-    const { quote, ...rest } = candidate
-    try {
-      const pricing = priceLine({
-        ...rest,
-        quote,
-        customerIsVip: customerTypeId !== null,
-        settings: pricingSettings,
-        bulkBasisHundredths: basis,
-      })
-      return { id: line.id, pricing }
-    } catch (error) {
-      if (error instanceof SaleRuleBroken) return { id: line.id, pricing: null }
-      throw error
-    }
+    return { id: line.id, pricing: priceCandidate(candidate, basis, customerTypeId, pricingSettings) }
   })
 }
 
@@ -424,30 +460,13 @@ export function priceSale(input: {
   shippingCharged: number
 }): PricedSale {
   const { lines, customerTypeId, pricingSettings, products, shippingCharged } = input
-  const results = priceLines({
-    lines: lines.map((line) => ({
-      id: line.id,
-      productId: line.productId,
-      gramsHundredths: line.gramsHundredths,
-      gift: line.gift,
-      special: line.specialPrice === null ? { kind: 'none' } : { kind: 'amount', value: line.specialPrice },
-    })),
-    products,
-    customerTypeId,
-    pricingSettings,
-  })
-  const priced: PricedSaleLine[] = lines.map((line, index) => {
-    const pricing = results[index]?.pricing ?? null
-    return {
-      id: line.id,
-      gift: line.gift,
-      gramsHundredths: line.gramsHundredths,
-      pricing:
-        pricing === null
-          ? null
-          : { ...pricing, customerTypeId: pricing.rule === 'type' ? customerTypeId : null },
-    }
-  })
+  const results = priceLines({ lines: priceLinesInputOf(lines), products, customerTypeId, pricingSettings })
+  const priced: PricedSaleLine[] = lines.map((line, index) => ({
+    id: line.id,
+    gift: line.gift,
+    gramsHundredths: line.gramsHundredths,
+    pricing: pricedWithType(results[index]?.pricing ?? null, customerTypeId),
+  }))
   const totals = saleTotals(
     priced.map((line) =>
       line.pricing === null

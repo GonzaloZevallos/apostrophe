@@ -36,6 +36,7 @@ from app.results.application.ports import (
     ExpensesLedger,
     PaymentMethods,
     PaymentsLedger,
+    ProductUnits,
     Purchases,
     SalesLedger,
     StockFigures,
@@ -110,6 +111,14 @@ def get_payment_methods(
     return factory(session, business_id)
 
 
+def get_product_units(
+    request: Request, session: SessionDep, business_id: CurrentBusinessId
+) -> ProductUnits:
+    factory = cast(Callable[[Session, int], ProductUnits], request.app.state.results_product_units)
+    return factory(session, business_id)
+
+
+ProductUnitsDep = Annotated[ProductUnits, Depends(get_product_units)]
 WithdrawalReasonsDep = Annotated[WithdrawalReasons, Depends(get_withdrawal_reasons)]
 PaymentMethodsDep = Annotated[PaymentMethods, Depends(get_payment_methods)]
 StockFiguresDep = Annotated[StockFigures, Depends(get_stock_figures)]
@@ -158,11 +167,20 @@ def get_analysis(
     expenses: ExpensesLedgerDep,
     purchases: PurchasesDep,
     reasons: WithdrawalReasonsDep,
+    product_units: ProductUnitsDep,
     today: TodayDep,
     month: str | None = None,
 ) -> AnalysisOut:
     with as_http:
         analysis = analyse(
-            stock, sales, payments, expenses, purchases, reasons, today=today, month=month
+            stock,
+            sales,
+            payments,
+            expenses,
+            purchases,
+            reasons,
+            product_units,
+            today=today,
+            month=month,
         )
         return assemble(today, analysis)

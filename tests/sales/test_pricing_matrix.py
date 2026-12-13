@@ -168,7 +168,7 @@ def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> No
     assert sale.total == expect["total"]
 
 
-KNOWN_KEYS = {"lines", "totals", "repricing", "sales"}
+KNOWN_KEYS = {"lines", "totals", "repricing", "sales", "rows"}
 PAIR_FIELDS = ("gramsHundredths", "gift", "specialPrice")
 
 
@@ -178,6 +178,21 @@ def _check_top_level_keys(matrix: dict[str, Any]) -> None:
     )
 
 
+def _check_rows(matrix: dict[str, Any]) -> None:
+    """`rows` are front-only cases (no runner reads them): each must say so and why."""
+    assert "rows" in matrix, "pricing-matrix.json has no rows key"
+    rows = matrix["rows"]
+    assert isinstance(rows, list), "rows is not a list"
+    assert rows, "rows is empty"
+    for case in rows:
+        name = case.get("name")
+        assert case.get("frontOnly") is True, f"{name}: a rows case must be frontOnly: true"
+        reason = case.get("reason")
+        assert isinstance(reason, str) and reason.strip(), (
+            f"{name}: a rows case needs a non-empty reason"
+        )
+
+
 def test_the_matrix_has_only_the_known_top_level_keys() -> None:
     _check_top_level_keys(MATRIX)
 
@@ -185,6 +200,73 @@ def test_the_matrix_has_only_the_known_top_level_keys() -> None:
 def test_a_matrix_with_an_extra_top_level_key_is_refused() -> None:
     with pytest.raises(AssertionError, match=r"unknown top-level keys.*\['extra'\]"):
         _check_top_level_keys({**MATRIX, "extra": []})
+
+
+def test_every_rows_case_is_front_only_with_a_reason() -> None:
+    _check_rows(MATRIX)
+
+
+def _without(key: str) -> Callable[[dict[str, Any]], None]:
+    def edit(matrix: dict[str, Any]) -> None:
+        del matrix[key]
+
+    return edit
+
+
+def _first_case(**changes: Any) -> Callable[[dict[str, Any]], None]:
+    def edit(matrix: dict[str, Any]) -> None:
+        matrix["rows"][0].update(changes)
+
+    return edit
+
+
+def _no_reason(matrix: dict[str, Any]) -> None:
+    del matrix["rows"][0]["reason"]
+
+
+def _no_front_only(matrix: dict[str, Any]) -> None:
+    del matrix["rows"][0]["frontOnly"]
+
+
+def _empty_rows(matrix: dict[str, Any]) -> None:
+    matrix["rows"] = []
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (_first_case(frontOnly=False), "must be frontOnly: true"),
+        (_no_front_only, "must be frontOnly: true"),
+        (_first_case(reason=""), "needs a non-empty reason"),
+        (_first_case(reason="   "), "needs a non-empty reason"),
+        (_no_reason, "needs a non-empty reason"),
+        (_without("rows"), "has no rows key"),
+        (_empty_rows, "rows is empty"),
+    ],
+    ids=[
+        "front only false",
+        "front only missing",
+        "empty reason",
+        "blank reason",
+        "missing reason",
+        "rows deleted",
+        "rows empty",
+    ],
+)
+def test_a_malformed_rows_key_is_refused(
+    edit: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    matrix = copy.deepcopy(MATRIX)
+    edit(matrix)
+    with pytest.raises(AssertionError, match=message):
+        _check_rows(matrix)
+
+
+def test_a_matrix_without_rows_is_refused_by_the_top_level_keys() -> None:
+    matrix = copy.deepcopy(MATRIX)
+    del matrix["rows"]
+    with pytest.raises(AssertionError, match="unknown top-level keys"):
+        _check_top_level_keys(matrix)
 
 
 def _check_entry(
