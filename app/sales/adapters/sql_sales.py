@@ -49,6 +49,7 @@ from app.shared.payment_method import (
     PaymentMethodUnavailable,
 )
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 class SqlSales:
@@ -282,6 +283,7 @@ class SqlSales:
                 scaled(SaleLineRow.price_per_gram, factor),
                 scaled(SaleLineRow.line_total, factor),
                 ProductRow.name,
+                ProductRow.unit,
             )
             .join(
                 ProductRow,
@@ -295,13 +297,14 @@ class SqlSales:
             .order_by(SaleLineRow.sale_id, SaleLineRow.position)
         )
         grouped: dict[int, list[SaleViewLine]] = {}
-        for line_row, price_per_gram, line_total, variety_name in self._session.execute(
+        for line_row, price_per_gram, line_total, variety_name, unit in self._session.execute(
             statement
         ).all():
             grouped.setdefault(line_row.sale_id, []).append(
                 SaleViewLine(
                     line=_sale_line(line_row, self._units(price_per_gram), self._units(line_total)),
                     variety_name=variety_name,
+                    unit=Unit(unit),
                 )
             )
         return {sale_id: tuple(lines) for sale_id, lines in grouped.items()}

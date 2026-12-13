@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next'
 import { DATES_TEXT } from '../copy/dates'
+import { INICIO_TEXT } from '../copy/inicio'
 /**
  * Formats API dates (`"YYYY-MM-DD"` strings, the business day, ADR-0001) and API
  * months (`"YYYY-MM"`). The front never reads the device's clock, zone or locale here, and
  * never passes an API date to `Date.parse` (plan, invariants): "today" always comes in as a
  * parameter, read from `GET /auth/me`. Every function works on the string's digits alone,
- * except `formatTodayLong` and `formatWeekdayDay` (`relativeDay` is digits only), the ones that build a UTC instant from those digits and formats
+ * except `formatTodayLong`, `formatWeekdayDay` and `formatDateLine` (`relativeDay` is digits only), the ones that build a UTC instant from those digits and read
  * it only in UTC, in the language the screen is shown in (ADR-0049, amendment GH-748).
  */
 
@@ -115,6 +116,19 @@ export function formatWeekdayDay(iso: string, language: string): string {
   const day = parts.find((part) => part.type === 'day')?.value ?? ''
   const text = `${weekday} ${day}`
   return spanish ? capitalise(text) : text
+}
+
+/** `"2026-10-29"` → `"Thursday 29 October"`: the weekday, the day with no leading zero and the
+ * month, no comma, no year, always in English. The weekday is read in UTC from an instant built
+ * from the date's digits, so the device's zone cannot move it; both words come from the copy module. */
+export function formatDateLine(iso: string): string {
+  const { year, month, day } = parseDate(iso)
+  if (!isIsoDate(iso)) throw new Error(`not an API date: ${iso}`)
+  const sundayFirst = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay()
+  const weekdayWord = INICIO_TEXT.weekdays[(sundayFirst + 6) % 7]
+  const monthWord = INICIO_TEXT.months[Number(month) - 1]
+  if (weekdayWord === undefined || monthWord === undefined) throw new Error(`not an API date: ${iso}`)
+  return `${weekdayWord} ${Number(day)} ${monthWord}`
 }
 
 /** `"2026-10-09"` → `"09/10"`, with no "today" to compare against: for a footer

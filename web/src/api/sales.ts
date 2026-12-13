@@ -9,6 +9,7 @@
  */
 
 import { del, get, put } from './client'
+import type { Unit } from '../domain/units'
 import type { PricingRule } from '../sales/pricing'
 
 /** The quantity the sale's lines hold, gifts included (plan, "Contract":
@@ -34,6 +35,8 @@ export interface SaleLine {
   product_id: number
   product_name: string
   quantity: number
+  /** The Unit of the line's Product, read with the line (never stored on it). */
+  unit: Unit
   pricing_rule: PricingRule
   /** The type's name as it was when the line was saved; `null` unless the rule is `'type'`. */
   customer_type_name: string | null
@@ -99,6 +102,7 @@ export interface SaleBillPayment {
 export interface SaleBillLine {
   product: string
   quantity: QuantityOut
+  unit: Unit
   amount: number
   rule: BillRule | null
   unit_price: number | null
@@ -133,6 +137,7 @@ export const SALE_BILL_KEYS = [
 export const SALE_BILL_LINE_KEYS = [
   'product',
   'quantity',
+  'unit',
   'amount',
   'rule',
   'unit_price',
@@ -155,6 +160,8 @@ export interface SaleDetail extends Omit<Sale, 'lines' | 'customer'> {
   /** Every line's quantity summed, gifts included (sales.md: named in the delete
    * confirmation, "Vuelven N g al stock" — the front never adds this up itself). */
   total_quantity: QuantityOut
+  /** Each Unit's quantity apart, in Unit order, never added across Units. */
+  total_quantity_by_unit: { unit: Unit; quantity: QuantityOut }[]
   /** The sale bill, or `null` when the server could not build one. */
   bill: SaleBill | null
 }

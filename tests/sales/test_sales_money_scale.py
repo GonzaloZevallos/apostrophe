@@ -168,6 +168,7 @@ BILL = {
         {
             "product": "Lavanda",
             "quantity": 5.0,
+            "unit": "gram",
             "amount": 45_000,
             "rule": "bulk",
             "unit_price": 9_000,

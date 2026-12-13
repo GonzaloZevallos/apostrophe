@@ -7,6 +7,7 @@ import { baselineArgs, FIXTURE } from './baselineArgs.ts'
 import type * as Self from './inicio.ts'
 import type { LimitedCopy } from './limits.ts'
 import { COMMON_TEXT } from './common.ts'
+import { DATES_TEXT } from './dates.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 
@@ -46,4 +47,11 @@ export const INICIO_TEXT = {
   regalaste: 'You gave away',
   n0Promedio12: (count: string | number, average_sale: string | number, grams: string | number) => `${count} · average ${average_sale} · ${grams}`,
   pendingCostNote: 'includes pending cost',
+  /** The weekday words of the date line, index 0 = Monday (the order `formatDateLine` reads). */
+  weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  /** The month words of the date line, index 0 = January: the bindings `formatMonthLong` reads. */
+  months: [
+    DATES_TEXT.enero, DATES_TEXT.febrero, DATES_TEXT.marzo, DATES_TEXT.abril, DATES_TEXT.mayo, DATES_TEXT.junio,
+    DATES_TEXT.julio, DATES_TEXT.agosto, DATES_TEXT.septiembre, DATES_TEXT.octubre, DATES_TEXT.noviembre, DATES_TEXT.diciembre,
+  ],
 } as const

@@ -63,6 +63,7 @@ interface StubSale {
     product_id: number
     product_name: string
     quantity: number
+    unit: 'gram'
     pricing_rule: 'list'
     customer_type_name: string | null
     price_per_gram: number
@@ -80,6 +81,7 @@ const ORDINARY_LINE: StubSale['lines'][number] = {
   product_id: 1,
   product_name: 'Golden Cookies',
   quantity: 1000,
+  unit: 'gram',
   pricing_rule: 'list',
   customer_type_name: null,
   price_per_gram: 10,

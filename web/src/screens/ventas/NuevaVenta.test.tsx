@@ -227,6 +227,7 @@ test('the posted line\'s product_id is the id of the product picked from the pro
     product_id: salvia.id,
     product_name: salvia.name,
     quantity: 1,
+    unit: 'gram',
     pricing_rule: 'list',
     customer_type_name: null,
     price_per_gram: 1000,

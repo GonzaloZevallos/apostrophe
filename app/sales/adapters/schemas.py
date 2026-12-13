@@ -26,6 +26,7 @@ from app.sales.domain.sale_bill import (
     SaleBillLine,
     SalePayment,
 )
+from app.shared.unit import Unit
 
 
 class PaidIn(BaseModel):
@@ -100,6 +101,7 @@ class SaleLineOut(BaseModel):
     product_id: int
     product_name: str
     quantity: QuantityOut
+    unit: Unit
     pricing_rule: PricingRule
     customer_type_name: str | None
     price_per_gram: MoneyOut
@@ -112,6 +114,7 @@ class SaleLineOut(BaseModel):
             product_id=line.variety_id,
             product_name=view_line.variety_name,
             quantity=line.quantity.as_decimal(),
+            unit=view_line.unit,
             pricing_rule=line.pricing_rule,
             customer_type_name=line.customer_type_name,
             price_per_gram=Decimal(line.price_per_gram),
@@ -210,31 +213,14 @@ class LineCostOut(BaseModel):
         )
 
 
-class SaleLineDetailOut(BaseModel):
+class SaleLineDetailOut(SaleLineOut):
     """`SaleLineOut`'s fields plus the line's cost of goods (ADR-0009)."""
 
-    product_id: int
-    product_name: str
-    quantity: QuantityOut
-    pricing_rule: PricingRule
-    customer_type_name: str | None
-    price_per_gram: MoneyOut
-    line_total: MoneyOut
     cost: LineCostOut
 
     @classmethod
-    def of(cls, view_line: SaleViewLine, cost: LineCost) -> "SaleLineDetailOut":
-        line = view_line.line
-        return cls(
-            product_id=line.variety_id,
-            product_name=view_line.variety_name,
-            quantity=line.quantity.as_decimal(),
-            pricing_rule=line.pricing_rule,
-            customer_type_name=line.customer_type_name,
-            price_per_gram=Decimal(line.price_per_gram),
-            line_total=Decimal(line.line_total),
-            cost=LineCostOut.of(cost),
-        )
+    def detailed(cls, view_line: SaleViewLine, cost: LineCost) -> "SaleLineDetailOut":
+        return cls(**SaleLineOut.of(view_line).model_dump(), cost=LineCostOut.of(cost))
 
 
 class BillPaymentOut(BaseModel):
@@ -258,6 +244,7 @@ class SaleBillLineOut(BaseModel):
 
     product: str
     quantity: QuantityOut
+    unit: Unit
     amount: MoneyOut
     rule: BillRule | None
     unit_price: MoneyOut | None
@@ -267,6 +254,7 @@ class SaleBillLineOut(BaseModel):
         return cls(
             product=line.product,
             quantity=line.quantity.as_decimal(),
+            unit=line.unit,
             amount=Decimal(line.amount),
             rule=line.rule,
             unit_price=_money_or_none(line.unit_price),
@@ -303,6 +291,11 @@ class SaleBillOut(BaseModel):
         )
 
 
+class QuantityOfUnitOut(BaseModel):
+    unit: Unit
+    quantity: QuantityOut
+
+
 class SaleDetailOut(BaseModel):
     """`GET /sales/{id}`'s own shape, never the list's: the same labelled read shape as
     `SaleOut` (docs/adr/0011), plus each line's cost of goods, allocated fresh on this
@@ -320,6 +313,7 @@ class SaleDetailOut(BaseModel):
     total: MoneyOut
     lines: list[SaleLineDetailOut]
     total_quantity: QuantityOut
+    total_quantity_by_unit: list[QuantityOfUnitOut]
     still_owing: bool
     payment_state: PaymentState | None
     still_owed: MoneyOut | None
@@ -343,10 +337,14 @@ class SaleDetailOut(BaseModel):
             payment_method=_method_out(sale),
             total=Decimal(sale.total),
             lines=[
-                SaleLineDetailOut.of(line, cost)
+                SaleLineDetailOut.detailed(line, cost)
                 for line, cost in zip(view.lines, costs, strict=True)
             ],
             total_quantity=sale.total_quantity.as_decimal(),
+            total_quantity_by_unit=[
+                QuantityOfUnitOut(unit=unit, quantity=quantity.as_decimal())
+                for unit, quantity in detail.total_quantity_by_unit.items()
+            ],
             still_owing=detail.still_owing,
             payment_state=_state_out(detail.payment),
             still_owed=_owed_out(detail.payment),
