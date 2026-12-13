@@ -936,6 +936,8 @@
   {"source":"stock.ts:STOCK_TEXT.oneLess","args":null,"text":"One less"},
   {"source":"stock.ts:STOCK_TEXT.oneMore","args":null,"text":"One more"},
   {"source":"stock.ts:STOCK_TEXT.origen","args":null,"text":"Origin"},
+  {"source":"stock.ts:STOCK_TEXT.out","args":null,"text":"Out"},
+  {"source":"stock.ts:STOCK_TEXT.outSince","args":["28/09"],"text":"Out since 28/09"},
   {"source":"stock.ts:STOCK_TEXT.quitarVariedad0","args":["2"],"text":"Remove product 2"},
   {"source":"stock.ts:STOCK_TEXT.retiroEliminado","args":null,"text":"Withdrawal deleted"},
   {"source":"stock.ts:STOCK_TEXT.retiroGuardado","args":null,"text":"Withdrawal saved"},

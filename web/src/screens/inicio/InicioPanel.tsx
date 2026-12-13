@@ -34,7 +34,7 @@ import { salesOwingCount } from '../../format/counts'
 import { formatDateShort } from '../../format/dates'
 import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
-import { detailFor, sideNoteFor } from '../../stock/detail'
+import { detailFor, HOME_SOLD_OUT_WORDING, sideNoteFor } from '../../stock/detail'
 import { INICIO_TEXT } from '../../copy/inicio'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
@@ -106,7 +106,7 @@ function StockRow({ variety, today }: { variety: PanelVarietyOut; today: string 
       </span>
       <span className="fila-stock__pie">
         <MarcaEstado estado={variety.status} />
-        <span className="fila-stock__detalle">{detailFor(variety, today)}</span>
+        <span className="fila-stock__detalle">{detailFor(variety, today, HOME_SOLD_OUT_WORDING)}</span>
       </span>
     </>
   )
