@@ -1,5 +1,5 @@
 /**
- * `detailFor`/`sideNoteFor`: a variety's fixed Spanish detail line and side note,
+ * `detailFor`/`sideNoteFor`: a variety's fixed detail line and side note,
  * from its stock status alone (`stock.md`, "On screen"). Shared by `Stock` and
  * `Inicio` (the panel's own "Lo que te queda", `results.md`) — moved here from
  * `Stock.tsx` so neither screen keeps its own copy of the same mapping (plan,
@@ -15,6 +15,7 @@ import type { Status } from '../api/stock'
 import { formatDate } from '../format/dates'
 import { formatGrams } from '../format/money'
 import { STOCK_TEXT } from '../copy/stock'
+import type { Unit } from '../domain/units'
 import type { Label } from '../i18n/label'
 
 export interface StockDetailSubject {
@@ -28,14 +29,34 @@ export interface StockSideNoteSubject {
   days_left: number | null
 }
 
-export function detailFor(variety: StockDetailSubject, today: string): string {
+/** The two sold-out lines of a Product: with no date, and with the date it ran out. */
+export interface SoldOutWording {
+  none: string
+  since(date: string): string
+}
+
+/** The sold-out line a Product in `unit` reads: gram names grams, every other Unit reads the neutral
+ * "Out". Only the Unit chooses it, never text from the API. */
+export function soldOutWordingFor(unit: Unit): SoldOutWording {
+  if (unit === 'gram') return { none: STOCK_TEXT.noGrams, since: STOCK_TEXT.noGramsSince }
+  return { none: STOCK_TEXT.out, since: STOCK_TEXT.outSince }
+}
+
+/** Home's reading of every sold-out Product until #1377: its stock rows carry no Unit yet, so it keeps
+ * the gram pair. Not a fallback for a missing Unit. */
+export const HOME_SOLD_OUT_WORDING: SoldOutWording = {
+  none: STOCK_TEXT.noGrams,
+  since: STOCK_TEXT.noGramsSince,
+}
+
+export function detailFor(variety: StockDetailSubject, today: string, soldOut: SoldOutWording): string {
   switch (variety.status) {
     case 'no_entries':
       return STOCK_TEXT.firstEntry
     case 'sold_out':
       return variety.sold_out_since === null
-        ? STOCK_TEXT.noGrams
-        : STOCK_TEXT.noGramsSince(formatDate(variety.sold_out_since, today))
+        ? soldOut.none
+        : soldOut.since(formatDate(variety.sold_out_since, today))
     case 'low':
       return variety.threshold === null
         ? STOCK_TEXT.warnBelowThreshold
