@@ -2,7 +2,7 @@
   "card": {
     "noCustomer": "⟦Ňö çûšťöṁèř·~·~⟧",
     "item": "⟦{{name}} × {{quantity}}·~⟧",
-    "times": "⟦×·~⟧",
+    "times": "⟦×·⟧",
     "more_one": "⟦+{{count}} ṁöřè·~·⟧",
     "more_other": "⟦+{{count}} ṁöřè·~·⟧",
     "name": "⟦{{customer}}, {{items}}, {{payment}}, ťöťåł {{total}}·~·~·⟧",
