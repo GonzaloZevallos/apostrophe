@@ -1,4 +1,4 @@
-import { fireEvent, render as renderBare, screen } from '@testing-library/react'
+import { act, fireEvent, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ReactElement, type ReactNode, useMemo } from 'react'
 import { createMemoryRouter, RouterProvider, useBlocker, useNavigate } from 'react-router'
@@ -257,7 +257,7 @@ describe('Escape', () => {
 
   test.each(['No', 'body'])(
     'with focus on %s it cancels once and reaches no host listener on document or window',
-    (where) => {
+    async (where) => {
       const onCancel = vi.fn()
       const onDocument = vi.fn()
       const onWindow = vi.fn()
@@ -267,6 +267,7 @@ describe('Escape', () => {
       window.addEventListener('keydown', inCapture, true)
       try {
         render(<Named title="Delete" onCancel={onCancel} />)
+        await settle()
         const target = where === 'No' ? screen.getByRole('button', { name: 'No, Delete' }) : document.body
         if (where === 'body') (document.activeElement as HTMLElement).blur()
         else expect(target).toHaveFocus()
@@ -401,6 +402,9 @@ describe('Escape', () => {
   })
 })
 
+/** "No" takes focus in a microtask after the commit: let it run. */
+const settle = () => act(async () => undefined)
+
 describe('Focus', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -416,7 +420,7 @@ describe('Focus', () => {
     )
   }
 
-  test('"No" has focus on mount and the opener gets it back at unmount, after the layer is released', () => {
+  test('"No" has focus on mount and the opener gets it back at unmount, after the layer is released', async () => {
     stubViewport('phone')
     const { rerender } = render(<Screen shown={false} />)
     const opener = screen.getByRole('button', { name: 'Open' })
@@ -429,6 +433,7 @@ describe('Focus', () => {
     })
 
     rerender(<Screen shown />)
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
 
     rerender(<Screen shown={false} />)
@@ -436,7 +441,7 @@ describe('Focus', () => {
     expect(seen).toEqual([{ inert: false, options: { preventScroll: true } }])
   })
 
-  test('with no provider: "No" has focus at mount and the opener gets it back', () => {
+  test('with no provider: "No" has focus at mount and the opener gets it back', async () => {
     const { rerender } = render(<button type="button">Open</button>)
     screen.getByRole('button', { name: 'Open' }).focus()
     rerender(
@@ -445,22 +450,24 @@ describe('Focus', () => {
         <Named title="Delete" onCancel={() => undefined} />
       </>,
     )
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
     rerender(<button type="button">Open</button>)
     expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
   })
 
-  test('"No" is focused without scrolling', () => {
+  test('"No" is focused without scrolling', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     try {
       render(<Named title="Delete" onCancel={() => undefined} />)
+      await settle()
       expect(focus).toHaveBeenCalledWith({ preventScroll: true })
     } finally {
       focus.mockRestore()
     }
   })
 
-  test('the host settling and the viewport crossing keep focus on "No" and never focus the opener', () => {
+  test('the host settling and the viewport crossing keep focus on "No" and never focus the opener', async () => {
     stubViewport('phone')
     const { rerender } = render(<Screen shown={false} />)
     const opener = screen.getByRole('button', { name: 'Open' })
@@ -468,10 +475,13 @@ describe('Focus', () => {
     const focusOpener = vi.spyOn(opener, 'focus')
 
     rerender(<Screen shown />)
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
     flipViewport('computer')
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
     flipViewport('phone')
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Delete' })).toHaveFocus()
     expect(focusOpener).not.toHaveBeenCalled()
   })
@@ -486,26 +496,38 @@ describe('Focus', () => {
     )
   }
 
-  test('the lower one unmounting first leaves focus on the top "No"; the top closing hands it to the lower "No"', () => {
+  test('the lower one unmounting first leaves focus on the top "No"', async () => {
     stubViewport('phone')
     const { rerender } = render(<Two lower upper={false} />)
-    expect(screen.getByRole('button', { name: 'No, Lower' })).toHaveFocus()
+    await settle()
     rerender(<Two lower upper />)
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Upper' })).toHaveFocus()
 
     rerender(<Two lower={false} upper />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Upper' })).toHaveFocus()
+  })
+
+  test('the top dialog closing hands focus to the lower "No"', async () => {
+    stubViewport('phone')
+    const { rerender } = render(<Two lower upper={false} />)
+    await settle()
+    expect(screen.getByRole('button', { name: 'No, Lower' })).toHaveFocus()
+    rerender(<Two lower upper />)
+    await settle()
     expect(screen.getByRole('button', { name: 'No, Upper' })).toHaveFocus()
 
-    rerender(<Two lower upper />)
     rerender(<Two lower upper={false} />)
     expect(screen.getByRole('button', { name: 'No, Lower' })).toHaveFocus()
   })
 
-  test('an opener that was removed moves nothing and throws nothing', () => {
+  test('an opener that was removed moves nothing and throws nothing', async () => {
     stubViewport('phone')
     const { rerender } = render(<Screen shown={false} />)
     screen.getByRole('button', { name: 'Open' }).focus()
     rerender(<Screen shown />)
+    await settle()
     expect(() => rerender(<Screen shown={false} opener={false} />)).not.toThrow()
     expect(document.body).toHaveFocus()
   })

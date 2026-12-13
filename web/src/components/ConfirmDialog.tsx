@@ -62,7 +62,12 @@ export default function ConfirmDialog({
     const node = root.current
     if (!node) return
     if (layer) layer.register(id, node)
-    if (!node.contains(document.activeElement)) no.current?.focus({ preventScroll: true })
+    // A microtask, not the commit itself: moving focus inside a commit fires blur/focus handlers
+    // (and a test harness's focus listeners) while React is still rendering.
+    queueMicrotask(() => {
+      const current = root.current
+      if (current && !current.contains(document.activeElement)) no.current?.focus({ preventScroll: true })
+    })
     return layer ? () => layer.release(id) : undefined
   }, [registered, inLayer, layer, id])
 
