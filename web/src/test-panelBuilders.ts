@@ -1,10 +1,10 @@
 /**
  * The one typed way a test varies a closed period's Gifts: it returns a `PanelClosedPeriod`
  * (never a loose object), and `GIFT_COSTS` lists the wire shapes of `gift_cost` the tests
- * draw, so `panelShape.test.ts` checks each of them is a valid flag combination.
+ * draw, so `api/panelShape.test.ts` checks each of them is a valid flag combination.
  */
 
-import type { PanelClosedPeriod, PanelGiftCost } from './panel'
+import type { PanelClosedPeriod, PanelGiftCost } from './api/panel'
 
 export const GIFT_COSTS: Record<'none' | 'known' | 'partly' | 'allPending', PanelGiftCost> = {
   none: { amount: 0, any_pending: false, all_pending: false },

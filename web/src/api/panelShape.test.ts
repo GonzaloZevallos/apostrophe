@@ -7,7 +7,7 @@
 import { expect, test } from 'vitest'
 import panelFixture from './fixtures/panel.json'
 import type { PanelGiftCost } from './panel'
-import { GIFT_COSTS } from './panelBuilders'
+import { GIFT_COSTS } from '../test-panelBuilders'
 
 function isValidGiftCost(gift: PanelGiftCost): boolean {
   if (gift.all_pending && !gift.any_pending) return false

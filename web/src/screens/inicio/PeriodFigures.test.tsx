@@ -9,7 +9,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { expect, test } from 'vitest'
 import panelFixture from '../../api/fixtures/panel.json'
 import type { PanelAnswer, PanelClosedPeriod } from '../../api/panel'
-import { GIFT_COSTS, closedPeriod } from '../../api/panelBuilders'
+import { GIFT_COSTS, closedPeriod } from '../../test-panelBuilders'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import PeriodPanel, { PeriodFigures } from './PeriodFigures'
 
