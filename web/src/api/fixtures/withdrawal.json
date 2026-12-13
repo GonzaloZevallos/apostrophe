@@ -5,6 +5,7 @@
   "date": "2026-10-02",
   "note": "Para la fiesta",
   "total_quantity": 5.5,
+  "total_quantity_by_unit": [{ "unit": "gram", "quantity": 5.5 }],
   "lines": [
     { "product_id": 1, "product_name": "Zkittlez", "unit": "gram", "quantity": 5.5 }
   ]
