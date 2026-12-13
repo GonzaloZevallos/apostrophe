@@ -10,6 +10,8 @@ Este job afina el job de stock y el de resultados de BRIEF.md; no es un job nuev
 
 **Cuando** saco stock sin venderlo, **quiero** archivarlo bajo un motivo con mis propias palabras, **para que** Home y Analysis muestren cuánto me cuesta cada tipo de retiro y cuánto baja mi Profit. (GH-318, motivos de retiro. Afina el job anterior para cualquier Business: los motivos dejan de ser fijos en el código y pasan a ser la lista propia del Business, de acuerdo con el criterio 4, "Assume nothing". Antes, un retiro que no encajaba se metía en el motivo fijo más parecido, o no se registraba, y su línea de costo mezclaba cosas distintas.)
 
+**Cuando** saco uno o más Products del stock en un mismo Stock withdrawal, y se miden en Units distintas (gramos, kilogramos, unidades), **quiero** que el total del retiro sea una cifra por Unit, **para** leer cuánto salió de verdad y nunca una suma inventada de kilogramos más unidades. (GH-1376 parte 1. Afina el job de stock de BRIEF.md bajo el criterio 4, "Assume nothing"; no es un job nuevo. Hoy el total del retiro es una sola cifra que suma entre Products; no se nota porque los primeros Businesses trabajan en gramos. En esta parte solo la API lleva la cifra por Unit; las pantallas de retiro la muestran en partes posteriores de GH-1376.)
+
 **Cuando** entra Stock o sale sin venderse (lo compré, lo coseché, lo conté o saqué un poco por un motivo propio), **quiero** elegir el Product correcto, y en un retiro el motivo correcto, desde el teléfono en pocos toques, tenga los Products y los motivos que tenga, **para que** el stock por Product quede bien y sepa qué puedo ofrecer. (GH-581, parte 3. Afina el job de stock de BRIEF.md; no es un job nuevo. Antes, el Product se elegía de una lista nativa sin búsqueda que crecía con los Products, el motivo era una fila de opciones para tocar sobre los datos del Business (lo que ADR-0074 prohíbe para un Growable set), un Product guardado que ya no está aparecía como una opción desactivada, y en el teléfono volver podía actuar sobre el formulario en lugar de la lista.)
 
 **Cuando** llevo el negocio desde el teléfono, **quiero** mantener el stock al día desde el teléfono, **para** dejar de llevarlo en la pestaña de stock de la planilla.
@@ -46,6 +48,12 @@ Criterios de éxito:
 19. **El costo por unidad, de una sola fuente** (GH-1049, juzga el formulario terminado): "That is $X each" es siempre el costo pagado dividido por la cantidad, redondeado la mitad hacia arriba a los decimales del Money format, y sale solo de `unitCost`. Nunca es $0, nunca se muestra cuando `unitCost` no da monto, y no se dibuja antes de que la cantidad sea válida, sin un costo mayor que 0 ni mientras carga la lectura del stock o del Product.
 20. **Ninguna fecha futura en una edición** (GH-1049): al editar una Stock entry, una fecha posterior al día de hoy del Business nunca se guarda; se rechaza con el mensaje en línea.
 21. **Neutral en unidades** (GH-1049): cada palabra del formulario nuevo sale del Copy module (`copy/stock.ts`), sin una "g", un tipo de producto ni una moneda escritos como literal (criterio 4, "Assume nothing").
+22. **El total de un retiro, por Unit** (GH-1376 parte 1):
+    - registrar, leer y editar un retiro responden `total_quantity_by_unit`, con una entrada por Unit presente, en el orden fijo de las Units y sin las Units en cero;
+    - dos Units distintas nunca se suman, y dos líneas en la misma Unit se suman en una entrada;
+    - un Product archivado después del retiro sigue contando en su propia Unit;
+    - una línea cuya Unit no se encuentra es un error (`UnitMissing`), nunca gram ni otra Unit por defecto;
+    - `total_quantity` sigue en la respuesta hasta una parte posterior, y nada cambia en pantalla.
 
 # Stock
 
@@ -68,6 +76,7 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
   - Obligatorio y mayor que $0 para una Purchase.
   - Opcional para Harvest, Opening stock y un Adjustment positivo; mayor que $0 cuando se da.
   - Se rechaza en un Adjustment negativo.
+- **Costo por gramo** (`cost_per_gram` en la lista de movimientos): el costo total dividido por la cantidad en Units enteras del Product, sea cual sea su Unit. Por ejemplo, una Purchase en kilogramos de costo 5000 y cantidad 1,25 responde 4000, y una en unidades de costo 900 y cantidad 3 responde 300 (fijado en GH-1376 parte 1).
 - **Nota**: opcional. Se recorta, admite hasta 200 caracteres, y vacía significa que no hay. Nunca se registra en logs, ni se busca, ni se repite en errores.
 - **Edición**: todos los campos, el Product incluido, con la misma validación que al registrar. Se confirma antes de guardar.
 - **Eliminación**: definitiva, confirmada antes.
@@ -98,6 +107,12 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - **Motivo**: uno de los Withdrawal reasons del Business. Se fija una vez para todo el retiro, nunca por línea. Es obligatorio y no tiene valor por defecto, ni siquiera cuando el Business tiene un solo motivo: se elige cada vez, y el formulario nunca preselecciona ninguno. Un motivo de otro Business responde 404, igual que uno que ya no existe. Una fiesta que mezcla dos motivos son dos retiros.
 - **Fecha**: por defecto, hoy en hora argentina. Se permiten días anteriores; una fecha futura se rechaza. Es el día en que los gramos salieron del stock; no hay retiros planificados ni borradores.
 - **Líneas**: cada una es un Product del Business (cualquier otro id responde 404) y gramos mayores que cero con dos decimales como máximo. El mismo Product puede aparecer en varias líneas, sin fusionarse. Un retiro sin líneas se rechaza.
+- **Total por Unit** (GH-1376 parte 1, solo API): la respuesta de registrar (POST), leer (GET) y editar (PUT) un retiro lleva `total_quantity_by_unit`, una lista con una entrada por Unit presente en sus líneas, en el orden fijo de las Units y sin las Units en cero.
+  - Lo arma el caso de uso de stock (`_viewed` en `manage_withdrawals.py`) con `QuantityByUnit`, leyendo la Unit actual del Product de cada línea con `require_units` a través del puerto `VarietyCatalog` del Business. Ningún código de dominio ni de esquema suma cantidades de Products distintos, y dos Units distintas nunca se suman.
+  - Dos líneas en la misma Unit se suman en una entrada; una línea cuyo Product se archivó después cuenta igual, en su propia Unit.
+  - Si no se encuentra la Unit del Product de una línea, el caso de uso lanza `UnitMissing`: nunca se toma gram ni ninguna otra Unit por defecto.
+  - `WithdrawalView` lleva `units` (la Unit de cada Product de las líneas) y `total_quantity_by_unit`; `WithdrawalOut.of(view)` los lee de la vista, así que las tres respuestas tienen la misma forma.
+  - `total_quantity`, la suma vieja entre Products, sigue en la respuesta hasta que una parte posterior de GH-1376 la retire. Ninguna pantalla muestra todavía el total por Unit.
 - **Archived products** (varieties.md, ADR-0032):
   - un retiro nuevo con alguna línea que nombra un Archived product se rechaza entero como que ya no está (`variety.archived`, 404, tipo `gone`); no se registra nada;
   - una edición se rechaza igual cuando una línea nombra un Archived product que el retiro guardado no tenía ya en alguna de sus líneas (una línea agregada sobre él, o una línea cuyo Product se cambió a él);
@@ -220,6 +235,7 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - La Business removal exporta y elimina los retiros, sus líneas y los Withdrawal reasons mediante la reflexión de esquema de ADR-0015.
 - La migración de los motivos solo agrega la tabla, la columna nueva del retiro y las filas por defecto, y llena la columna nueva a partir del valor viejo; nunca cambia el valor de una columna existente, y el comparador M3 compartido de `tests/migrations/` lo prueba.
 - Las negativas llevan códigos de `contract.json` (ADR-0008) y nunca repiten la nota, los gramos, los montos ni los nombres (ADR-0005). Un Archived product nombrado por una Stock entry o una línea de retiro nueva responde el `variety.archived` que ya existe en varieties (tipo `gone`); no hay un código propio de retiros para eso.
+- Una cifra de la API que suma cantidades de varios Products es una lista `*_by_unit` armada con `QuantityByUnit` en `app/stock/application`; ningún código de dominio ni de esquema suma cantidades de Products distintos, y dos Units distintas nunca se suman (GH-1376).
 - Ninguna nota, gramo, monto ni nombre de motivo va a los logs, la consola ni el almacenamiento del navegador.
 - Todo texto nuevo de pantalla sale del Copy module, en el Product language; los motivos por defecto no llevan ninguna palabra propia de un solo tipo de negocio.
 - El Product y el Withdrawal reason son Growable sets: se eligen solo con el Selector, nunca con chips, opciones para tocar ni un `<select>` nativo (ADR-0074). Solo el origen de una Stock entry, un Fixed set, se muestra como chips. Ningún conjunto leído de los datos del Business se declara en `fixedSets.ts`, y tampoco se declara ahí un conjunto para el signo de un Adjustment, que no tiene control propio.
@@ -257,6 +273,12 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - **M9, Mobile check**: los estados `stock-entry/variety-selector-open`, `stock-entry/edit-archived-variety`, `stock-entry/edit-archived-variety-failed`, `withdrawal/reason-selector-open` y `withdrawal/line-archived-variety` pasan sin infractores nuevos, y no queda ninguna entrada obsoleta.
 - **M10, la línea de resumen (criterios 19, 20, 21; GH-1049 parte 2)**: pruebas de Testing Library de `EntrySummary`, 100% de aprobación: el monto redondeado la mitad hacia arriba a los decimales del Money format, tal como lo da `unitCost`; "date: today" sola sin costo; nada antes de una cantidad válida; y, en una edición, una fecha posterior al día de hoy del Business rechazada con el mensaje en línea y el Attention icon, mientras la fecha propia sigue siendo el valor válido. Ninguna prueba ni el componente escriben una "g", una unidad ni un símbolo de moneda como literal.
 - **M11, el formulario nuevo (criterios 6, 19, 20; GH-1049 parte 4)**: una Stock entry, una Purchase incluida, se registra desde el teléfono en menos de 60 s con el formulario nuevo; "That is $X each" no se dibuja mientras carga la lectura del stock o del Product; una edición con fecha futura nunca se guarda.
+- **M12, el total de un retiro por Unit (criterio 22; GH-1376 parte 1)**: pruebas con TestClient, 100% de aprobación:
+  - en registrar (POST), leer (GET) y editar (PUT), `total_quantity_by_unit` da lo esperado para un retiro solo en gramos; una línea en kilogramos y otra en unidades (dos entradas en el orden del enum, nunca sumadas); una línea cuyo Product se archivó después (cuenta en su propia Unit); y dos líneas en la misma Unit (sumadas en una entrada);
+  - cada respuesta coincide con el fixture `withdrawal` mediante `assert_matches_fixture`, y `total_quantity` sigue en ella;
+  - con la Unit del Product de una línea faltante, `_viewed` lanza `UnitMissing` y nunca devuelve una Unit por defecto;
+  - la lista de movimientos que lee "All entries", con una Stock entry en kilogramos, coincide con el fixture `movements`;
+  - `cost_per_gram` responde 4000 para una Purchase en kilogramos de costo 5000 y cantidad 1,25, y 300 para una en unidades de costo 900 y cantidad 3.
 - **Aislamiento (criterio 10)**: cada ruta de stock, de retiro y de motivos está en el barrido y responde 404 o vacío desde otro Business, incluida una referencia a un Product o a un motivo de otro Business.
 - **Sin eco**: ninguna negativa ni log contiene la nota, los gramos, los montos ni el nombre de un motivo. Después de una corrida completa del front, la consola y el almacenamiento del navegador no tienen ninguno de ellos.
 - **Velocidad (criterios 6, 7)**: una Stock entry y un retiro se registran cada uno desde el teléfono en menos de 60 s por el front, y cada formulario abre a 3 toques como máximo desde cualquier Tab root del teléfono (Products, Stock, después "+ Stock entry" o "Take from stock") y a 2 en la computadora, que no tiene segmentos: nunca con más toques en la computadora. Leer el stock y los costos responde en menos de 300 ms con unas decenas de Products.
@@ -283,6 +305,7 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - Excluir en una línea de retiro los Products ya elegidos en otras líneas; un motivo por defecto; un texto vacío propio para el caso de todos los Products archivados; crear un Product desde los formularios de Stock entry o de retiro; cambiar las opciones de origen más allá de declararlas como Fixed set; agregar un control para el signo de un Adjustment, que se sigue tipeando en los gramos; pulido dedicado para la computadora.
 - El botón central "Vender" de los dibujos rediseñados, que también abriría retiros: lo construye su propio issue de rediseño.
 - En GH-1049 parte 2: el costo por unidad en una edición, poner una fecha anterior en una Stock entry nueva del formulario nuevo (queda para la reescritura y su dibujo) y cómo se comporta "Save changes" ante una fecha inválida (parte 4).
+- En GH-1376 parte 1: mostrar el total por Unit de un retiro en cualquier pantalla y retirar `total_quantity` de la respuesta del retiro (partes posteriores de GH-1376); cualquier cambio a los `total_quantity` de las Sales.
 
 ## Planificado en GH-1049
 
@@ -320,7 +343,7 @@ Cada pasaje nombra el ADR que lo decide, la parte que lo va a entregar y la orac
 
 Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades.
 
-- Las Stock entries, los retiros, el umbral y cada cifra de stock van a estar en la unidad propia del Product, guardados como un número entero de centésimos. Los totales de retiros y de Gifts van a mostrar un monto por unidad, cada uno con su etiqueta, y nunca se van a sumar entre unidades.
+- Las Stock entries, los retiros, el umbral y cada cifra de stock van a estar en la unidad propia del Product, guardados como un número entero de centésimos. Los totales de retiros y de Gifts van a mostrar un monto por unidad, cada uno con su etiqueta, y nunca se van a sumar entre unidades. Desde GH-1376 parte 1 la respuesta de un retiro ya lleva `total_quantity_by_unit` (ver "Total por Unit" en Comportamiento); falta mostrarlo en pantalla y retirar `total_quantity`.
 - Va a reemplazar: "una o más líneas de Product y gramos" y "gramos mayores que cero con dos decimales como máximo".
 
 ### El día del negocio

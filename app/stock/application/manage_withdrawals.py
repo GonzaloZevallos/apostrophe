@@ -21,6 +21,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from app.shared.transaction import Transaction
+from app.shared.unit import QuantityByUnit, Unit
 from app.stock.application.errors import VarietyNotFound
 from app.stock.application.ports import (
     StockEntries,
@@ -29,7 +30,7 @@ from app.stock.application.ports import (
     WithdrawalReasons,
     Withdrawals,
 )
-from app.stock.application.variety_use import check_quantities, require_usable
+from app.stock.application.variety_use import check_quantities, require_units, require_usable
 from app.stock.domain.entry import StockEntry
 from app.stock.domain.errors import (
     WithdrawalNotFound,
@@ -45,12 +46,14 @@ LineInput = tuple[int, Decimal]
 
 @dataclass(frozen=True)
 class WithdrawalView:
-    """A withdrawal with the name of each line's variety and its reason's current name,
-    for the answer."""
+    """A withdrawal with the name and Unit of each line's variety, its reason's current
+    name, and its quantity total by Unit (never adding two Units), for the answer."""
 
     withdrawal: Withdrawal
     variety_names: dict[int, str]
     reason_name: str
+    units: dict[int, Unit]
+    total_quantity_by_unit: QuantityByUnit
 
 
 Movement = StockEntry | WithdrawalMovement
@@ -67,9 +70,11 @@ def _built(
     recorded_at: datetime,
     withdrawal_id: int | None,
     kept: frozenset[int],
-) -> Withdrawal:
+) -> tuple[Withdrawal, dict[int, Unit]]:
     """`kept` holds the varieties the stored withdrawal already has on a line: only those
-    may be archived (ADR-0032). A missing variety is refused before any archived one."""
+    may be archived (ADR-0032). A missing variety is refused before any archived one.
+    Answers the withdrawal and the Units of its lines, read once with `require_units`
+    (`UnitMissing` when one is left out, never a default)."""
     distinct = list(dict.fromkeys(variety_id for variety_id, _ in lines))
     for variety_id in distinct:
         if not catalog.exists(variety_id):
@@ -87,14 +92,16 @@ def _built(
         recorded_at,
         withdrawal_id,
     )
-    check_quantities(
-        catalog.units(distinct), [(line.variety_id, line.quantity) for line in withdrawal.lines]
-    )
-    return withdrawal
+    units = require_units(catalog, distinct)
+    check_quantities(units, [(line.variety_id, line.quantity) for line in withdrawal.lines])
+    return withdrawal, units
 
 
 def _viewed(
-    catalog: VarietyCatalog, reasons: WithdrawalReasons, withdrawal: Withdrawal
+    catalog: VarietyCatalog,
+    reasons: WithdrawalReasons,
+    withdrawal: Withdrawal,
+    units: dict[int, Unit],
 ) -> WithdrawalView:
     names = catalog.names()
     reason = reasons.get(withdrawal.reason_id)
@@ -103,6 +110,8 @@ def _viewed(
         withdrawal,
         {line.variety_id: names[line.variety_id] for line in withdrawal.lines},
         reason.name.value,
+        units,
+        QuantityByUnit((units[line.variety_id], line.quantity) for line in withdrawal.lines),
     )
 
 
@@ -126,12 +135,12 @@ def record_withdrawal(
     today: date,
     now: datetime,
 ) -> WithdrawalView:
-    withdrawal = _built(
+    withdrawal, units = _built(
         catalog, reasons, reason_id, withdrawn_on, note, lines, today, now, None, frozenset()
     )
     stored = withdrawals.add(withdrawal)
     transaction.commit()
-    return _viewed(catalog, reasons, stored)
+    return _viewed(catalog, reasons, stored, units)
 
 
 def edit_withdrawal(
@@ -150,7 +159,7 @@ def edit_withdrawal(
     """`id` and `recorded_at` carry through from the stored withdrawal: an edit never
     changes either."""
     existing = _stored(withdrawals, withdrawal_id)
-    updated = _built(
+    updated, units = _built(
         catalog,
         reasons,
         reason_id,
@@ -164,7 +173,7 @@ def edit_withdrawal(
     )
     stored = withdrawals.replace(updated)
     transaction.commit()
-    return _viewed(catalog, reasons, stored)
+    return _viewed(catalog, reasons, stored, units)
 
 
 def delete_withdrawal(
@@ -182,7 +191,9 @@ def read_withdrawal(
     reasons: WithdrawalReasons,
     withdrawal_id: int,
 ) -> WithdrawalView:
-    return _viewed(catalog, reasons, _stored(withdrawals, withdrawal_id))
+    withdrawal = _stored(withdrawals, withdrawal_id)
+    units = require_units(catalog, {line.variety_id for line in withdrawal.lines})
+    return _viewed(catalog, reasons, withdrawal, units)
 
 
 def _newest_first(movement: Movement) -> tuple[int, int, int, int]:
