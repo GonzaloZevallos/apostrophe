@@ -1,7 +1,7 @@
-"""The Unit of gifted Products read through results' `ProductUnits` port (ADR-0056).
-Seams: `gifted_units`, `read_panel`, `analyse`, `GET /panel` and `GET /analysis`.
+"""The Unit of Products read through results' `ProductUnits` port (ADR-0056).
+Seams: `units_for`, `read_panel`, `analyse`, `GET /panel` and `GET /analysis`.
 
-Covers: one call and none without Gifts, `UnitMissing` and the 500 it ends as, a flat
+Covers: one call and none for an empty set, `UnitMissing` and the 500 it ends as, a flat
 statement count, an Archived product's Gift, and the panel agreeing with Análisis for a
 mixed business over the real adapters.
 """
@@ -22,10 +22,8 @@ from app.accounts.adapters.sql_accounts import SqlAccounts
 from app.accounts.domain.account import Email
 from app.clock import BUSINESS_TIMEZONE
 from app.results.application.analyse import analyse
-from app.results.application.gifted_units import UnitMissing, gifted_units
 from app.results.application.read_panel import read_panel
-from app.results.domain.ledger import DrawRow
-from app.results.domain.period_figures import scan
+from app.results.application.units_for import UnitMissing, units_for
 from app.shared.quantity import Quantity
 from app.shared.unit import QuantityByUnit, Unit
 from tests.conftest import CLIENT_EMAIL, MovableClock, add_product
@@ -45,55 +43,45 @@ class _FakePort:
         return {pid: unit for pid, unit in self.units.items() if pid in product_ids}
 
 
-def _gift(day: date, product_id: int, quantity: str) -> DrawRow:
-    return DrawRow(
-        kind="gifted",
-        day=day,
-        variety_id=product_id,
-        variety_name=f"Product {product_id}",
-        sale_id=1,
-        line_total=0,
-        quantity=Quantity.of(quantity),
-        costed=0,
-        pending=Quantity.of("0"),
-    )
-
-
-def _scan(draws: list[DrawRow]) -> Any:
-    buckets, _ = scan(
-        draws=draws,
-        sales=[],
-        payments=[],
-        expenses=[],
-        purchases=[],
-        earliest_entry_day=DAY,
-    )
-    return buckets
-
-
-def test_gifted_units_makes_exactly_one_call_for_every_gifted_product() -> None:
+def test_units_for_makes_exactly_one_call_for_a_non_empty_set() -> None:
     port = _FakePort({1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM})
-    buckets = _scan([_gift(DAY, 1, "2"), _gift(DAY, 2, "1"), _gift(date(2026, 9, 1), 1, "1")])
 
-    units = gifted_units(buckets, port)
+    units = units_for({1, 2}, port)
 
     assert port.calls == [frozenset({1, 2})]
     assert units == {1: Unit.GRAM, 2: Unit.UNIT}
 
 
-def test_gifted_units_does_not_call_the_port_without_gifts() -> None:
+def test_units_for_does_not_call_the_port_for_an_empty_set() -> None:
     port = _FakePort({1: Unit.GRAM})
 
-    assert gifted_units(_scan([]), port) == {}
+    assert units_for(set(), port) == {}
     assert port.calls == []
 
 
-def test_gifted_units_raises_unit_missing_for_a_product_the_port_leaves_out() -> None:
+def test_units_for_raises_unit_missing_for_a_product_the_port_leaves_out() -> None:
     port = _FakePort({1: Unit.GRAM})
-    buckets = _scan([_gift(DAY, 1, "2"), _gift(DAY, 7, "1")])
 
     with pytest.raises(UnitMissing, match=r"\[7\]"):
-        gifted_units(buckets, port)
+        units_for({1, 7}, port)
+
+
+class _RecordingPort:
+    def __init__(self) -> None:
+        self.calls: list[list[int]] = []
+
+    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]:
+        self.calls.append(sorted(product_ids))
+        return {1: Unit.GRAM}
+
+
+def test_units_for_hands_the_port_each_id_once_for_a_list_with_a_duplicate() -> None:
+    port = _RecordingPort()
+
+    with pytest.raises(UnitMissing, match=r"\[7\]"):
+        units_for([1, 1, 7], port)
+
+    assert port.calls == [[1, 7]]
 
 
 class _LeavesEveryIdOut:

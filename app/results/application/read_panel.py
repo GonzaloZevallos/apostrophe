@@ -12,7 +12,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
-from app.results.application.gifted_units import gifted_units
 from app.results.application.ports import (
     DebtorRow,
     DebtSummary,
@@ -26,6 +25,7 @@ from app.results.application.ports import (
     StockRow,
     WithdrawalReasons,
 )
+from app.results.application.units_for import units_for
 from app.results.domain.figures import AmountWithPending, PeriodTotals, ReasonCost, RowCost
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
@@ -163,7 +163,7 @@ def read_panel(
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
     )
-    units = gifted_units(buckets, product_units)
+    units = units_for(buckets.gifted_product_ids(), product_units)
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
         return PeriodFigures(

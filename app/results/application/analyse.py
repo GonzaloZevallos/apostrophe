@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import date
 from typing import ClassVar
 
-from app.results.application.gifted_units import gifted_units
 from app.results.application.ports import (
     ExpensesLedger,
     PaymentsLedger,
@@ -21,6 +20,7 @@ from app.results.application.ports import (
     StockRow,
     WithdrawalReasons,
 )
+from app.results.application.units_for import units_for
 from app.results.domain.figures import AnalysisFigures
 from app.results.domain.period_figures import analysis_figures, scan
 from app.results.domain.sorting import sorted_by_name
@@ -90,7 +90,7 @@ def analyse(
         first_record,
         today=today,
         month=requested,
-        units=gifted_units(buckets, product_units),
+        units=units_for(buckets.gifted_product_ids(), product_units),
     )
 
     current_month = Month.containing(today)
