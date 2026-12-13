@@ -837,6 +837,7 @@ def _seed_small_panel_history(client: TestClient) -> None:
     variety_id = _variety(client, "Chica")
     _entry(client, variety_id, quantity="10", total_cost=500, on=day)
     _sale(client, variety_id, quantity="1", on=day)
+    _sale(client, variety_id, quantity="1", on=day, gift=True, payment=None)
     customer_id = _customer(client, "Deudora chica")
     _sale(client, variety_id, quantity="1", on=day, customer_id=customer_id, payment="owing")
     _later_payment(client, customer_id, amount=100, on=day, method_id=1)
@@ -902,6 +903,7 @@ def _seed_bigger_panel_history(client: TestClient) -> None:
             },
         )
     _pay_today_through_many_methods(client, customer_ids[0], variety_ids[0])
+    _sale(client, variety_ids[1], quantity="1", on=TODAY.isoformat(), gift=True, payment=None)
     adjustment = client.post(
         "/stock/entries",
         json={

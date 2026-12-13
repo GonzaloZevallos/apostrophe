@@ -1,9 +1,9 @@
 """The Unit of gifted Products read through results' `ProductUnits` port (ADR-0056).
-Seams: `gifted_units`, `read_panel`, `analyse`, `GET /panel` and `GET /analysis`.
+Seams: `gifted_units`, `GET /panel` and `GET /analysis`.
 
-Covers: one call and none without Gifts, `UnitMissing` and the 500 it ends as, a flat
-statement count, an Archived product's Gift, and the panel agreeing with Análisis for a
-mixed business over the real adapters.
+Covers: one call and none without Gifts, `UnitMissing` and the 500 it ends as on
+`/analysis`, `/panel` reading no Unit at all, a flat statement count and an Archived
+product's Gift.
 """
 
 from __future__ import annotations
@@ -16,18 +16,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
 
-from app.accounts.adapters.sql_accounts import SqlAccounts
-from app.accounts.domain.account import Email
-from app.clock import BUSINESS_TIMEZONE
-from app.results.application.analyse import analyse
 from app.results.application.gifted_units import UnitMissing, gifted_units
-from app.results.application.read_panel import read_panel
 from app.results.domain.ledger import DrawRow
 from app.results.domain.period_figures import scan
 from app.shared.quantity import Quantity
-from app.shared.unit import QuantityByUnit, Unit
+from app.shared.unit import Unit
 from tests.conftest import CLIENT_EMAIL, MovableClock, add_product
 from tests.fakes.archive import archive_by_hand
 from tests.statement_log import captured_statements
@@ -147,9 +141,8 @@ def _other_unit_product(
     return product_id
 
 
-@pytest.mark.parametrize("path", ["/panel", "/analysis"])
-def test_a_gifted_product_the_port_leaves_out_ends_as_a_500(
-    app: FastAPI, client: TestClient, clock: MovableClock, path: str
+def test_a_gifted_product_the_port_leaves_out_ends_as_a_500_on_analysis_only(
+    app: FastAPI, client: TestClient, clock: MovableClock
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
     product_id = _gram_product(client, "Sal")
@@ -161,9 +154,11 @@ def test_a_gifted_product_the_port_leaves_out_ends_as_a_500(
         raise_server_exceptions=False,
         headers={"Authorization": client.headers["Authorization"]},
     ) as probe:
-        response = probe.get(path)
+        analysis = probe.get("/analysis")
+        panel = probe.get("/panel")
 
-    assert response.status_code == 500
+    assert analysis.status_code == 500
+    assert panel.status_code == 200
 
 
 @pytest.mark.parametrize("path", ["/panel", "/analysis"])
@@ -185,13 +180,14 @@ def _count(engine: Engine, client: TestClient, path: str) -> int:
     return len(statements)
 
 
-@pytest.mark.parametrize("path", ["/panel", "/analysis"])
-def test_gifts_cost_exactly_one_statement_and_the_count_stays_flat(
+@pytest.mark.parametrize(("path", "unit_reads"), [("/panel", 0), ("/analysis", 1)])
+def test_gifts_cost_the_unit_reads_of_the_route_and_the_count_stays_flat(
     client: TestClient,
     other_client: TestClient,
     engine: Engine,
     clock: MovableClock,
     path: str,
+    unit_reads: int,
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
     plain = _gram_product(other_client, "Sal")
@@ -223,79 +219,5 @@ def test_gifts_cost_exactly_one_statement_and_the_count_stays_flat(
         _gift_sale(client, product_id, "1", date.fromordinal(DAY.toordinal() - 7 * weeks_back))
     many_gifts = _count(engine, client, path)
 
-    assert one_gift == without_gifts + 1
+    assert one_gift == without_gifts + unit_reads
     assert many_gifts == one_gift
-
-
-def _ports(app: FastAPI, engine: Engine) -> Any:
-    with Session(engine) as session:
-        user = SqlAccounts(session).user_by_email(Email.of(CLIENT_EMAIL))
-        assert user is not None
-        business_id = user.business_id
-
-        def build(name: str) -> Any:
-            return getattr(app.state, name)(session, business_id)
-
-        now = datetime(2026, 10, 21, 18, 0, tzinfo=UTC)
-        panel = read_panel(
-            now,
-            BUSINESS_TIMEZONE,
-            build("stock_figures"),
-            build("sales_ledger"),
-            build("payments_ledger"),
-            build("expenses_ledger"),
-            build("purchases_ledger"),
-            build("debt_summary"),
-            build("results_withdrawal_reasons"),
-            build("results_payment_methods"),
-            build("results_product_units"),
-        )
-        analysis = analyse(
-            build("stock_figures"),
-            build("sales_ledger"),
-            build("payments_ledger"),
-            build("expenses_ledger"),
-            build("purchases_ledger"),
-            build("results_withdrawal_reasons"),
-            build("results_product_units"),
-            today=DAY,
-            month=None,
-        )
-        return panel, analysis
-
-
-def test_the_panel_week_and_month_equal_analysis_for_a_mixed_business(
-    app: FastAPI, client: TestClient, engine: Engine, clock: MovableClock
-) -> None:
-    clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
-    salt = _gram_product(client, "Sal")
-    flour = _other_unit_product(client, engine, "Harina", Unit.KILOGRAM)
-    eggs = _other_unit_product(client, engine, "Huevos", Unit.UNIT)
-    _gift_sale(client, salt, "2", DAY)
-    _gift_sale(client, flour, "3", DAY)
-    _gift_sale(client, eggs, "4", date(2026, 10, 5))
-    _gift_sale(client, flour, "1", date(2026, 10, 5))
-    _gift_sale(client, salt, "7", date(2026, 9, 20))
-    archive_by_hand(engine, eggs)
-
-    panel, analysis = _ports(app, engine)
-
-    week_row = analysis.figures.weeks[-1]
-    month_row = analysis.figures.months[-1]
-    assert (week_row.first_day, week_row.last_day) == (
-        panel.week.period.start,
-        panel.week.period.end,
-    )
-    assert panel.week.quantity_gifted_by_unit == week_row.quantity_gifted_by_unit
-    assert panel.month.quantity_gifted_by_unit == month_row.quantity_gifted_by_unit
-    assert panel.month.quantity_gifted_by_unit == analysis.figures.month.quantity_gifted_by_unit
-    assert list(panel.week.quantity_gifted_by_unit.items()) == [
-        (Unit.GRAM, Quantity.of("2")),
-        (Unit.KILOGRAM, Quantity.of("3")),
-    ]
-    assert list(panel.month.quantity_gifted_by_unit.items()) == [
-        (Unit.UNIT, Quantity.of("4")),
-        (Unit.GRAM, Quantity.of("2")),
-        (Unit.KILOGRAM, Quantity.of("4")),
-    ]
-    assert panel.week.quantity_gifted_by_unit != QuantityByUnit(())

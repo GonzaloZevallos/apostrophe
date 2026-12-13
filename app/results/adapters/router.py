@@ -140,7 +140,6 @@ def get_panel(
     debts: DebtSummaryDep,
     reasons: WithdrawalReasonsDep,
     methods: PaymentMethodsDep,
-    product_units: ProductUnitsDep,
 ) -> PanelOut:
     panel = read_panel(
         clock(),
@@ -153,7 +152,6 @@ def get_panel(
         debts,
         reasons,
         methods,
-        product_units,
     )
     return PanelOut.of(panel)
 

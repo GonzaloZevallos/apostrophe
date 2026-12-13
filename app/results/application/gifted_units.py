@@ -1,5 +1,5 @@
-"""The Unit of every Product with a Gift (ADR-0056): `read_panel` and `analyse` both
-reach it only through `gifted_units`, one read per request, never a default Unit."""
+"""The Unit of every Product with a Gift (ADR-0056): `analyse` reaches it only through
+`gifted_units`, one read per request, never a default Unit. `GET /panel` reads none."""
 
 from __future__ import annotations
 

@@ -92,7 +92,7 @@ def _scan(draws: list[DrawRow]) -> Buckets:
 
 
 def _line(reason: Reason, draws: list[DrawRow], start: date, end: date) -> RowCost | None:
-    totals = totals_between(_scan(draws), start, end, {})
+    totals = totals_between(_scan(draws), start, end)
     match reason:
         case "shortfall":
             return totals.shortfall
@@ -204,7 +204,7 @@ def test_cost_of_goods_counts_sold_and_gifted_grams_only() -> None:
 def test_cost_of_goods_row_keeps_the_panel_figure_unchanged() -> None:
     draws = [_draw("cost_of_goods", TODAY, quantity="4", costed=300, pending="1")]
 
-    totals = totals_between(_scan(draws), TODAY, TODAY, {})
+    totals = totals_between(_scan(draws), TODAY, TODAY)
 
     assert totals.cost_of_goods.costed == totals.cost_of_goods_row.amount == 300
     assert totals.cost_of_goods.pending_quantity == totals.cost_of_goods_row.pending_quantity
@@ -278,6 +278,6 @@ def test_profit_keeps_summing_the_pending_grams_of_every_line() -> None:
         _draw("promotion", TODAY, quantity="1", costed=None, pending="1"),
     ]
 
-    totals = totals_between(_scan(draws), TODAY, TODAY, {})
+    totals = totals_between(_scan(draws), TODAY, TODAY)
 
     assert totals.profit.pending_quantity == _g("7")
