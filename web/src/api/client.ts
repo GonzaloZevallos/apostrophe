@@ -26,6 +26,14 @@ export class NetworkError extends Error {
   }
 }
 
+/** A stock answer carried a quantity the front cannot read exactly. The message is a constant:
+ * no part of the answer, and so no figure, goes into an error. */
+export class UnreadableAnswer extends Error {
+  constructor() {
+    super('quantity.unreadable')
+  }
+}
+
 interface ErrorBody {
   code?: unknown
   count?: unknown
