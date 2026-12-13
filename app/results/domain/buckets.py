@@ -77,7 +77,9 @@ class _DayTotals:
     quantity_by_unit: dict[Unit, Quantity] = field(default_factory=dict)
 
     def add_draw(self, unit: Unit, quantity: Quantity, pending: Quantity) -> None:
-        """The only write of this bucket's quantity and pending, scalar and per Unit."""
+        """The only write of this bucket's quantity and pending, scalar and per Unit. The
+        scalars are the pre-existing all-Units sums the wire still carries; only the per-Unit
+        dicts keep Units apart."""
         self.quantity = self.quantity + quantity
         self.pending_quantity = self.pending_quantity + pending
         self.quantity_by_unit[unit] = self.quantity_by_unit.get(unit, ZERO) + quantity
@@ -106,7 +108,8 @@ class _CostDayTotals:
     quantity_by_unit: dict[Unit, Quantity] = field(default_factory=dict)
 
     def add_draw(self, unit: Unit, costed: int, quantity: Quantity, pending: Quantity) -> None:
-        """The only write of this bucket's costed amount, quantity and pending."""
+        """The only write of this bucket's costed amount, quantity and pending. The scalar
+        quantities are the pre-existing all-Units sums; only the dicts keep Units apart."""
         self.costed += costed
         self.quantity = self.quantity + quantity
         self.pending_quantity = self.pending_quantity + pending
