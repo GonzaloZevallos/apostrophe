@@ -105,10 +105,10 @@
   width: 5em;
 }
 
-/* As tall as the Total's line: `cifra-xl` is 54 px at 1.05, then the two narrow-phone steps above. */
+/* As tall as the Total's line: `cifra-xl`'s size and line height from the tokens, then the two narrow-phone steps above. */
 .sale-detail-card--skeleton .sale-detail-card__block--total {
   width: 6ch;
-  height: calc(54px * 1.05);
+  height: calc(var(--cifra-xl-tamano) * var(--cifra-xl-interlineado));
 }
 
 @media (max-width: 340px) {

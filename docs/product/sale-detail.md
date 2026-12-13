@@ -95,8 +95,20 @@ Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, co
 
 ### Estados
 
-- **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
-- **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md).
+- **Cargando** (#1265): mientras la Sale carga, la pantalla muestra un estado de carga propio con la forma de la pantalla cargada, siempre la misma, en este orden:
+  - la fila del título, con el h1 vacío y, solo donde el dispositivo puede compartir (la misma regla que la pantalla cargada), el Share redondo deshabilitado. Donde no puede compartir, la fila del título tampoco tiene Share mientras carga, así que nada aparece para después desaparecer;
+  - las barras de la tarjeta del Customer;
+  - el encabezado Detail, tres barras de fila y una barra de Total;
+  - una barra en el lugar del bloque del Sale bill, sin texto y sin el rótulo Copy.
+
+  La pantalla entera está marcada como ocupada (`aria-busy`) y tiene el nombre accesible "Loading sale" (`sales:detail.loading`); las barras no tienen nombre propio. No hay región viva ni de estado: un lector de pantalla lee ese nombre cuando la persona entra en la pantalla, y nada se anuncia solo. No aparece ningún dígito ni símbolo de moneda: ningún monto de relleno, ningún $0, ningún Sale number inventado, y tampoco la palabra `Loading` del estado de carga compartido. Nada se puede tocar, así que ningún Sale bill se comparte antes de que la Sale esté. Las barras están quietas, sin brillo, en claro y en oscuro; si la app ya tiene una convención de esqueleto (la de Products), se reutiliza con su comportamiento de movimiento reducido, sin agregar una nueva.
+
+  La forma nunca se adivina a partir de la tarjeta de la lista ni de datos guardados. La disposición real la reemplaza de una sola vez, sin mezclar barras con contenido real. Con la Sale de referencia `{owing_sale}` nada se mueve más de `CONTENT_SHIFT_PX` (48 px) cuando llegan los datos; una Sale without a customer o con otra cantidad de líneas puede moverse más, y eso no es un hallazgo. En la computadora se ve el mismo estado, sin pulido dedicado.
+- **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md). Una falla de red muestra el Offline notice de siempre (offline-notice.md). Una vez que el pedido falló, el estado de carga nunca queda en pantalla: la falla lo reemplaza.
+
+No hay un dibujo aprobado del estado de carga; si aparece uno y difiere de esta forma, decide el dueño.
+
+La migración del e2e que pide D-69509906 vive en `web/e2e/sales.spec.ts`: cada línea del detalle se lee como un `listitem` de la región "Detail" filtrado por Product, y ningún e2e usa las clases retiradas, que nunca se vuelven a poner, ni visibles ni ocultas. El paso "No customer" de `statesSales.ts` debe caer en la tarjeta de la lista, acotado si hace falta y sin renombrar nunca el texto; falta comprobarlo con la corrida del proyecto `mobile`.
 
 ### Diferencias con el dibujo aceptadas por el dueño (de #1116, publicadas el 2026-11-27)
 
@@ -128,6 +140,8 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
   - alinear `sales.md` con esta definición.
 - #1396: que el Total del detalle entre a 320 px con un monto de nueve dígitos, y que la fila de una Sale line entre con un símbolo de cuatro letras y decimales. Va primero al dueño como pregunta de diseño.
 - Las diferencias con el dibujo de GH-1279 parte 2, que decide el dueño.
+- #1265: comprobar con la corrida del proyecto `mobile` que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
+- Un dibujo aprobado del estado de carga, si el dueño lo quiere; hasta entonces el control de dibujo es `unverified`.
 - Volver a tomar `VentaDetalle.webp` con el bloque de pago.
 - GH-1279 parte 3.
 
