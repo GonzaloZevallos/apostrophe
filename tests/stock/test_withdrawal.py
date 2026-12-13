@@ -15,7 +15,6 @@ from app.stock.domain.errors import (
     WithdrawalNoteTooLong,
     WithdrawalNotFound,
     WithdrawalQuantityNotPositive,
-    WithdrawalQuantityTooPrecise,
     WithdrawalReasonRequired,
     WithdrawalVarietyNotFound,
 )
@@ -26,7 +25,6 @@ type Refusal = (
     | WithdrawalDateInFuture
     | WithdrawalNoLines
     | WithdrawalQuantityNotPositive
-    | WithdrawalQuantityTooPrecise
     | WithdrawalNoteTooLong
     | WithdrawalNotFound
     | WithdrawalVarietyNotFound
@@ -194,7 +192,6 @@ def test_every_refusal_carries_its_code() -> None:
         WithdrawalDateInFuture: "stock.withdrawal_date_in_future",
         WithdrawalNoLines: "stock.withdrawal_no_lines",
         WithdrawalQuantityNotPositive: "stock.withdrawal_grams_not_positive",
-        WithdrawalQuantityTooPrecise: "stock.withdrawal_grams_too_precise",
         WithdrawalNoteTooLong: "stock.withdrawal_note_too_long",
         WithdrawalNotFound: "stock.withdrawal_not_found",
         WithdrawalVarietyNotFound: "stock.withdrawal_variety_not_found",
