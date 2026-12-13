@@ -30,13 +30,15 @@ Este job afina el primero para cada fila de semana y de mes; no es un job nuevo.
 
 **Cuando** miro un mes, o todo lo que pasó desde mi First record, en Analysis, **quiero** saber qué parte de mis Expenses se lleva cada Expense category, **para** ver adónde se va mi plata y qué recortar, sin hacer la división de cabeza. (Parte 1 de GH-1233: afina el primer job en la parte de "adónde se va la plata de las Expenses"; no es un job nuevo. Antes, Analysis daba solo el total de cada Expense category y el vendedor sacaba la proporción a ojo o a mano. Esta parte pone la cifra solo en la respuesta de `/analysis`; la muestra en pantalla una parte posterior de GH-1233.)
 
+**Cuando** leo el Profit o el Average margin de un período, o el Margin de un Product, y parte de lo que salió de mi Stock todavía no tiene costo registrado, **quiero** ver cuánto falta en cada Unit en la que vendo, **para** saber cuánto confiar en la cifra y qué Products todavía necesitan un costo. (Parte 7 de GH-390: afina el primer job para un negocio que vende en más de una Unit, por Assume nothing. Es trabajo de base: ninguna pantalla deja elegir una Unit todavía, así que hoy todo negocio lee en gramos y nada cambia a la vista; la marca ya queda bien el día que una parte posterior deje elegir una segunda Unit. Antes, una sola N sumaba cantidades de Units distintas y siempre decía gramos.) Criterios de éxito propios: ver el criterio 19.
+
 Criterios de éxito:
 
 1. **Respuestas sin cuentas**: desde una sola pantalla en el teléfono, un vendedor puede nombrar el producto de mayor Margin del mes elegido y el de menor Margin, la Best week de las últimas 8 semanas, el Best weekday y la Expense category que más se llevó ese mes.
 2. **Un solo cálculo**: cada cifra es igual a lo que muestra Resultados (#7) para el mismo período y a un cálculo directo sobre las mismas ventas, Stock entries, Stock withdrawals, Payments y Expenses. Eso cubre ventas, Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason, Expenses, Profit y Cash, en cada fila de semana, cada fila de mes y desde el First record. Para la semana y el mes en curso, el Cost of goods sold y el Stock shortfall de las filas son iguales a los de Week y Month de Home. Para el mes en curso, el Stock shortfall es una sola cifra, que se lee igual en la cabecera del mes, en la fila del mes y en el Month de Home. 0 diferencias.
 3. **Costo honesto** (ADR-0009, ADR-0010):
    - Los Margins salen del costo real de cada Lot, como están hoy los Lots.
-   - Cuando el costo de una cifra incluye gramos pendientes, la cifra lo dice con sus propios gramos y nunca los toma como si costaran $0. Una cifra de costo que está toda pendiente nunca muestra "$ 0", aparezca donde aparezca.
+   - Cuando el costo de una cifra incluye cantidad pendiente, la cifra lo dice con su propia cantidad, por Unit, y nunca la toma como si costara $0. Una cifra de costo que está toda pendiente nunca muestra "$ 0", aparezca donde aparezca.
    - El Stock perdido por un Adjustment negativo baja el Profit.
    - Los gramos retirados bajan el Profit en la línea de su Withdrawal reason, nunca dentro del Cost of goods sold, del Stock shortfall ni de un Margin.
    - Una Stock entry o un Stock withdrawal corregidos más tarde se ven en cada semana y mes pasados afectados la próxima vez que se abre la pantalla. Ningún período se cierra nunca.
@@ -64,8 +66,13 @@ Criterios de éxito:
 18. **Cada fila, completa** (parte 2 de GH-879):
     - Cada fila de semana y de mes muestra, en este orden: Average sale, Sold, You gave away, Cost of goods sold, Stock shortfall cuando el período lo tiene, cada Withdrawal reason, Expenses, Purchases, Profit y Cash. Las ventas siguen siendo el titular de cada tarjeta. Sold y You gave away son dos cifras, nunca una sola línea de gramos. Unas Purchases de $0 se muestran como "$ 0", porque son un monto real.
     - Nada se esconde ni se junta. En el teléfono, a 320 px y a 246 px y con cifras de nueve dígitos, las líneas Average sale, Purchases y Cash no se parten, conservan su "$" y su signo menos, y la pantalla no se desplaza de costado. En una ventana de computadora angosta, la tabla se desplaza de costado y la columna del período queda a la vista.
-    - Un período sin ventas dice "No sales" en el Average sale, nunca $0. Una cifra de costo toda pendiente muestra solo "N g without cost"; una con parte pendiente, su monto más "and N g without cost". Lo negativo conserva el signo menos, y nada depende solo del color.
+    - Un período sin ventas dice "No sales" en el Average sale, nunca $0. Una cifra de costo toda pendiente muestra solo su cantidad pendiente ("N g without cost" en un negocio en gramos); una con parte pendiente, su monto más "and N … without cost". Lo negativo conserva el signo menos, y nada depende solo del color.
     - Cada cifra es exactamente la que responde la API, y la pantalla no calcula nada. Las filas dicen "You gave away"; las tarjetas de producto y la cabecera del mes conservan "given away". Las dos redacciones son a propósito.
+19. **Lo pendiente, por Unit** (parte 7 de GH-390):
+    - En un negocio con Products en más de una Unit, cada marca "and N … without cost" que suma varios Products (Profit, Average margin, Cost of goods sold, Stock shortfall y la línea de cada Withdrawal reason) muestra una cantidad por Unit, cada una con la abreviatura de su Unit. Ninguna cifra de la API ni de la pantalla suma dos Units.
+    - La marca propia de un Product (su Margin y su Cost of goods sold) muestra su cantidad pendiente en la Unit de ese Product, con los decimales de esa Unit.
+    - Un negocio que vende solo en gramos lee exactamente lo mismo que antes: mismo texto, misma cifra, mismo lugar. Sin nada pendiente no hay marca, y un costo pendiente nunca se muestra como $0.
+    - El glosario (Profit, Margin, Average margin), este archivo y results.md describen la marca agrupada por Unit.
 
 # Análisis
 
@@ -102,23 +109,23 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 - **Cost of goods sold, Expenses y Cash**: las definiciones de CONTEXT.md, leídas a través del cálculo de Resultados (#7), nunca de uno paralelo.
   - El Cost of goods sold es lo que cuestan los gramos de las Sale lines del período (Gifts incluidos), sacado de sus Lots como están hoy. Nunca incluye un Adjustment negativo ni un Stock withdrawal.
   - El Cash es Payments (On-the-spot payments y posteriores) en sus fechas − Expenses − Purchases en sus fechas.
-- **Stock shortfall**: el costo de los gramos que sacan los Adjustments negativos del período, en la fecha del Adjustment, de sus Lots como están hoy, del más viejo al más nuevo, con la misma asignación que las Sale lines. Una parte que queda más allá de todos los Lots está pendiente, y la cifra lleva su propio "and N g without cost". Nunca incluye un Stock withdrawal y nunca entra en el Cost of goods sold.
+- **Stock shortfall**: el costo de los gramos que sacan los Adjustments negativos del período, en la fecha del Adjustment, de sus Lots como están hoy, del más viejo al más nuevo, con la misma asignación que las Sale lines. Una parte que queda más allá de todos los Lots está pendiente, y la cifra lleva su propio "and N … without cost", por Unit. Nunca incluye un Stock withdrawal y nunca entra en el Cost of goods sold.
 - **Costo de cada Withdrawal reason** (una línea con el nombre del Withdrawal reason, por ejemplo "Marketing" u "Own use"):
   - Es el costo de los gramos que sacan los Stock withdrawals del período con ese Withdrawal reason, en la fecha del Stock withdrawal, de sus Lots como están hoy, del más viejo al más nuevo, con la misma asignación.
-  - Una parte que queda más allá de todos los Lots está pendiente. Cada cifra lleva su propio "and N g without cost", que cuenta solo los gramos pendientes de su propio Withdrawal reason.
+  - Una parte que queda más allá de todos los Lots está pendiente. Cada cifra lleva su propio "and N … without cost", que cuenta solo la cantidad pendiente de su propio Withdrawal reason, por Unit.
   - Las líneas siguen el orden de la lista de Withdrawal reasons del negocio. El nombre es el actual del Withdrawal reason, también en los períodos pasados.
   - Un Withdrawal reason sin Stock withdrawals en la ventana no tiene línea.
 - **Ventas de gramos con costo**: por Sale line, total de la línea × gramos con costo ÷ gramos de la línea, redondeado al peso con mitad hacia arriba. Una línea con todo su costo cuenta su total entero, una línea toda pendiente $0 y un Gift $0.
 - **Profit**: ventas − Cost of goods sold − Stock shortfall − el costo de cada Withdrawal reason − Expenses.
   - Cuando parte de su costo está pendiente, el Profit se calcula sobre la parte con costo, dejando afuera las ventas de los gramos pendientes: ventas − (ventas sin envío − ventas de gramos con costo) − Cost of goods sold con costo − Stock shortfall con costo − el costo con costo de cada Withdrawal reason − Expenses.
-  - Lleva "and N g without cost", donde N suma cada gramo pendiente que tiene detrás: gramos vendidos o regalados, gramos sacados por Adjustments negativos y gramos retirados con cualquier Withdrawal reason, cada uno contado en el período de su propia fecha.
-  - Ejemplo: una semana que vendió 4 g todavía sin costo, cuyo conteo sacó 2 g todavía sin costo y que retiró 1 g con el Withdrawal reason Marketing todavía sin costo muestra el Profit con "and 7 g without cost", su Stock shortfall como "2 g without cost" y su Marketing como "1 g without cost".
+  - Lleva "and N … without cost", donde N es, por cada Unit, la cantidad pendiente que tiene detrás: vendida o regalada, sacada por Adjustments negativos y retirada con cualquier Withdrawal reason, cada una contada en el período de su propia fecha. Nunca suma dos Units (ver "La cantidad pendiente por Unit").
+  - Ejemplo, en un negocio que vende en gramos: una semana que vendió 4 g todavía sin costo, cuyo conteo sacó 2 g todavía sin costo y que retiró 1 g con el Withdrawal reason Marketing todavía sin costo muestra el Profit con "and 7 g without cost", su Stock shortfall como "2 g without cost" y su Marketing como "1 g without cost".
   - La cifra de ventas que se muestra al lado sigue siendo la venta completa.
-- **Los gramos pendientes** nunca se costean en $0 en ningún lado. Cada cifra que tocan lleva "and N g without cost", con N contando solo los gramos que esa cifra tiene detrás.
+- **La cantidad pendiente** nunca se costea en $0 en ningún lado. Cada cifra que toca lleva "and N … without cost", con N contando, por Unit, solo la cantidad que esa cifra tiene detrás.
 - **Una cifra de costo toda pendiente**:
-  - Cuando todos los gramos detrás del Cost of goods sold, del Stock shortfall o de la línea de un Withdrawal reason están pendientes, la cifra muestra solo sus gramos pendientes en palabras (por ejemplo "2 g without cost"), nunca "$ 0" y nunca "$ 0 and N g without cost". La redacción exacta la decide diseño.
+  - Cuando toda la cantidad detrás del Cost of goods sold, del Stock shortfall o de la línea de un Withdrawal reason está pendiente, la cifra muestra solo su cantidad pendiente en palabras, por Unit (por ejemplo "2 g without cost" en un negocio en gramos), nunca "$ 0" y nunca "$ 0 and N … without cost". La redacción exacta la decide diseño.
   - Vale en todo Analysis donde aparezca la cifra: las filas de semana y de mes, la cabecera del mes y las líneas desde el First record.
-  - Una cifra con parte pendiente muestra su monto con costo más "and N g without cost".
+  - Una cifra con parte pendiente muestra su monto con costo más "and N … without cost".
   - La línea nunca se oculta porque su costo esté pendiente.
   - El Profit, los Margins, los Margin percentages y el Average margin siguen sus propias reglas.
   - La API dice si una cifra está toda pendiente, una vez por cifra; el front solo le da formato.
@@ -127,26 +134,38 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
   - Da nulo cuando la base es 0.
   - No se agrega ningún otro código de porcentaje con mitad hacia arriba (ADR-0020, ADR-0058).
 
+### La cantidad pendiente por Unit (parte 7 de GH-390)
+
+Nunca se suman cantidades de Units distintas (ADR-0056, invariante 3 de GH-390). Hoy ninguna pantalla deja elegir una Unit, así que todo negocio lee en gramos y nada cambia a la vista; la regla ya rige para el día en que exista una segunda Unit.
+
+- **Cifras que suman varios Products**: el Profit, el Average margin, el Cost of goods sold, el Stock shortfall y la línea de cada Withdrawal reason, en las filas de semana y de mes, en la cabecera del mes y desde el First record. En la API, cada una lleva `pending_quantity_by_unit: [{unit, quantity}]`, armada con `QuantityByUnit` mediante el puerto de unidades de results, en lugar de `pending_quantity`. El reemplazo fue directo, sin ningún período con los dos campos: el front de la app es el único cliente.
+- **Qué Units aparecen**: solo las que tienen una cantidad pendiente mayor que 0. Una lista vacía es que no hay marca, como antes. Nunca se lista un cero.
+- **La marca propia de un Product** (su Margin y su Cost of goods sold en la tabla del mes): un Product tiene una sola Unit, así que su cantidad pendiente sigue siendo una sola cifra y lleva al lado su `unit`. Se muestra con `formatQuantity(h, unit)`, con la abreviatura y los decimales de esa Unit.
+- **Orden y redacción**: el orden de las Units y la forma de unirlas son las que ya dan `QuantityByUnit` y `formatQuantityByUnit`; esta parte no define ninguna redacción nueva. La abreviatura de cada Unit sale de su propia clave del Copy module, nunca de un literal, así que la plantilla de la marca ya no lleva la "g" fija.
+- **Qué cuenta N**: lo mismo que antes; solo cambia que se agrupa por Unit.
+- **Un negocio en gramos**: lee exactamente lo mismo que antes, con el mismo texto, la misma cifra y en el mismo lugar.
+- **En el teléfono**: la marca va en la línea de abajo de su cifra, como dice "En el teléfono"; nunca se corta, se acorta ni se recorta, la cantidad de cada Unit se ve entera y no lleva More info.
+
 ### El mes elegido, por producto
 
 - **Filas**: solo los productos vendidos o regalados ese mes. Un producto que ese mes solo tuvo Stock withdrawals no tiene fila.
 - **Ventas sin envío**: la suma de los totales guardados de las Sale lines del producto ese mes. Un Gift cuenta $0 y un Special price su total tipeado.
 - **Participación en el mes**: sus ventas sin envío sobre las ventas sin envío del mes. No se muestra cuando las ventas sin envío del mes son $0.
 - **Gramos**: gramos vendidos y gramos regalados, como dos cifras. Un Adjustment negativo y un Stock withdrawal no son ninguna de las dos, y quedan afuera de los gramos, el costo y el Margin de todo producto. Los gramos regalados de un producto conservan la redacción "given away" (`ANALYSIS_TEXT.regalados`), distinta a propósito del "You gave away" de las filas de semana y de mes.
-- **Cost of goods sold**: lo que cuestan sus gramos vendidos y regalados, de sus Lots como están hoy, con la marca de pendiente cuando corresponde.
+- **Cost of goods sold**: lo que cuestan sus gramos vendidos y regalados, de sus Lots como están hoy, con la marca de pendiente cuando corresponde, en la Unit del producto.
 - **Margin**: ventas de gramos con costo − Cost of goods sold con costo, en pesos; puede ser negativo. Sin gramos pendientes, las ventas de gramos con costo son iguales a las ventas sin envío.
 - **Margin percentage**: el Margin sobre las ventas de gramos con costo del producto. No se muestra cuando estas son $0 (solo regalado, o con todos los gramos pendientes).
-- **Gramos pendientes**: el Margin y el Margin percentage llevan "and N g without cost", con N contando solo los gramos pendientes vendidos y regalados de ese producto. Ejemplo: 10 g vendidos a $10.000, 6 g de una Purchase de $3.000 y 4 g pendientes, muestran ventas $10.000, Margin $3.000 "and 4 g without cost" y 50%.
+- **Cantidad pendiente**: el Margin y el Margin percentage llevan "and N … without cost", con N contando solo la cantidad pendiente vendida y regalada de ese producto, en su Unit y con sus decimales (`formatQuantity(h, unit)`). Ejemplo, en gramos: 10 g vendidos a $10.000, 6 g de una Purchase de $3.000 y 4 g pendientes, muestran ventas $10.000, Margin $3.000 "and 4 g without cost" y 50%.
 - **Orden**: por Margin en pesos, de mayor a menor. Un Margin marcado se ordena por la cifra que muestra y conserva su marca.
 - **Cabecera del mes**, en este orden:
   - las ventas (envío incluido), los gramos vendidos o regalados (con la redacción "given away", que no cambia) y el Average margin;
-  - el Average margin es el Margin total del mes sobre sus ventas de gramos con costo. Se marca cuando algún producto tiene gramos pendientes (contando solo gramos vendidos y regalados), y no tiene porcentaje cuando esas ventas son $0;
+  - el Average margin es el Margin total del mes sobre sus ventas de gramos con costo. Se marca con su cantidad pendiente por Unit cuando algún producto tiene cantidad pendiente (contando solo lo vendido y regalado), y no tiene porcentaje cuando esas ventas son $0;
   - desde la parte 1 de GH-879, después de la línea del Average margin y antes de todo lo que dibuja `WithdrawalLines`, tres líneas de etiqueta y cifra en este orden, igual en el teléfono y en la computadora (ver "El Average sale, las Purchases y el Cash del mes"):
     1. "Average sale";
     2. "Purchases";
     3. "Cash", siempre la última;
-  - "Stock shortfall $ X" cuando el mes tiene algún Stock shortfall, con su propia marca de pendiente, o solo sus gramos pendientes cuando está todo pendiente. Es la misma cifra, y se lee igual, que la de la fila del mes y la del Month de Home;
-  - "<motivo> $ X" para cada Withdrawal reason con un Stock withdrawal en el mes (por ejemplo "Marketing $ X" u "Own use $ X"), en el orden de la lista del negocio, cada una con su propia marca de pendiente (o solo sus gramos pendientes cuando está todo pendiente), aparte del Stock shortfall;
+  - "Stock shortfall $ X" cuando el mes tiene algún Stock shortfall, con su propia marca de pendiente, o solo su cantidad pendiente cuando está todo pendiente. Es la misma cifra, y se lee igual, que la de la fila del mes y la del Month de Home;
+  - "<motivo> $ X" para cada Withdrawal reason con un Stock withdrawal en el mes (por ejemplo "Marketing $ X" u "Own use $ X"), en el orden de la lista del negocio, cada una con su propia marca de pendiente (o solo su cantidad pendiente cuando está todo pendiente), aparte del Stock shortfall;
   - la pantalla aclara que la tabla de productos suma las ventas del mes menos el envío;
   - la cabecera no lleva un total de Cost of goods sold ni una línea de Profit.
 - **Un mes sin ventas ni Gifts**:
@@ -184,14 +203,14 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
   Es el orden propio de Analysis, y difiere a propósito del de Week y Month de Home (results.md), que pone los costos primero y los gramos regalados después de las Expenses. Sold y You gave away son dos cifras, nunca una sola línea de gramos. Los gramos retirados y ajustados nunca están en ninguna de las dos. La cifra única de gramos vendidos o regalados (`quantity`) que la API sigue mandando ya no la lee ni la muestra ninguna pantalla.
 - **El Cost of goods sold** de una fila es el Cost of goods sold del período, también en los períodos pasados. Un período sin ventas muestra un $0 real. Nunca incluye un Stock shortfall ni un Stock withdrawal.
 - **El Stock shortfall** de una fila es el Stock shortfall del período, una cifra aparte que nunca entra en el Cost of goods sold. Un período sin Adjustment negativo no tiene línea de Stock shortfall.
-- **Gramos pendientes en una fila**:
-  - El Cost of goods sold, el Stock shortfall y la línea de cada Withdrawal reason muestran cada uno su monto con costo más su propio "and N g without cost", o solo sus gramos pendientes cuando están todos pendientes (ver Definiciones compartidas).
-  - N cuenta solo los gramos que esa cifra tiene detrás, cada uno en el período de su propia fecha:
-    - Cost of goods sold: gramos vendidos y regalados;
-    - Stock shortfall: gramos sacados por Adjustments negativos;
-    - la línea de un Withdrawal reason: gramos retirados con ese Withdrawal reason.
-  - El Profit sigue su propia regla y su N total.
-  - Ejemplo: una semana con 4 g vendidos, 2 g sacados por Adjustment y 1 g retirado con el Withdrawal reason Marketing, todos todavía sin costo, muestra:
+- **Cantidad pendiente en una fila**:
+  - El Cost of goods sold, el Stock shortfall y la línea de cada Withdrawal reason muestran cada uno su monto con costo más su propio "and N … without cost", o solo su cantidad pendiente cuando está toda pendiente (ver Definiciones compartidas), siempre por Unit.
+  - N cuenta solo la cantidad que esa cifra tiene detrás, cada una en el período de su propia fecha:
+    - Cost of goods sold: lo vendido y regalado;
+    - Stock shortfall: lo sacado por Adjustments negativos;
+    - la línea de un Withdrawal reason: lo retirado con ese Withdrawal reason.
+  - El Profit sigue su propia regla y su N total por Unit.
+  - Ejemplo, en un negocio en gramos: una semana con 4 g vendidos, 2 g sacados por Adjustment y 1 g retirado con el Withdrawal reason Marketing, todos todavía sin costo, muestra:
     - Cost of goods sold "4 g without cost";
     - Stock shortfall "2 g without cost";
     - Marketing "1 g without cost";
@@ -205,7 +224,7 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 ### Las cifras del Dibujo 9 en las filas (parte 2 de GH-879)
 
 - **De dónde salen**: de `average_sale`, `quantity_sold`, `quantity_gifted` y `purchases` de cada fila de semana (`WeekOut`) y de mes (`MonthRowOut`) de `GET /analysis`. En el front, `AnalysisWeek` y `AnalysisMonthRow` llevan esos cuatro campos y no llevan `quantity`. La pantalla muestra cada cifra tal como la responde la API: ningún módulo de `web/src/screens/` suma, resta, cuenta ni vuelve a calcular ninguna, y ninguno lee la cantidad de una fila.
-- **Un solo modelo de presentación**: `periodFigures(period, money)` de `web/src/screens/analisisCards.ts` da las partes de cada cifra de una fila en el orden de la fila, y `withNoSales(figures, noSales)` le pone las palabras "No sales" al Average sale cuando no tiene monto; la pantalla resuelve esa clave una sola vez y la pasa. Las tarjetas del teléfono (`periodRows`) y las tablas de la computadora (`TablaSemanas` y `TablaMeses` de `web/src/screens/AnalisisTablas.tsx`, celdas y subfila de costos) se dibujan desde ahí; las tablas solo ubican las celdas. El Cost of goods sold, el Stock shortfall y las líneas de los Withdrawal reasons salen de `rowCostParts` y `reasonCostParts`, que no cambian, así que el texto de costos de una semana es el mismo en la tarjeta del teléfono y en la subfila de la computadora.
+- **Un solo modelo de presentación**: `periodFigures(period, money)` de `web/src/screens/analisisCards.ts` da las partes de cada cifra de una fila en el orden de la fila, y `withNoSales(figures, noSales)` le pone las palabras "No sales" al Average sale cuando no tiene monto; la pantalla resuelve esa clave una sola vez y la pasa. Las tarjetas del teléfono (`periodRows`) y las tablas de la computadora (`TablaSemanas` y `TablaMeses` de `web/src/screens/AnalisisTablas.tsx`, celdas y subfila de costos) se dibujan desde ahí; las tablas solo ubican las celdas. El Cost of goods sold, el Stock shortfall y las líneas de los Withdrawal reasons salen de `rowCostParts` y `reasonCostParts`, así que el texto de costos de una semana es el mismo en la tarjeta del teléfono y en la subfila de la computadora.
 - **Average sale**: la etiqueta "Average sale" seguida de la cifra. Cuando la API responde `null` (un período sin Sales), dice "No sales" (`analysisNoSales` de `emptyStates.ts`), igual que en la cabecera del mes: nunca $0, y la línea o la celda nunca se ocultan.
 - **Sold**: `formatGrams(quantity_sold)` con el sufijo `COMMON_TEXT.soldSuffix` ("12 g sold") en la tarjeta del teléfono y en la celda. El encabezado de esa columna en la computadora es "Sold" (`ANALYSIS_TEXT.vendido`), una clave propia: nunca se arma recortando ni pasando a mayúscula `COMMON_TEXT.soldSuffix`, ni se toma de `inicio.ts`.
 - **You gave away**: la etiqueta "You gave away" (`ANALYSIS_TEXT.regalaste`) con `formatGrams(quantity_gifted)`; la misma clave rotula la columna de la computadora.
@@ -222,7 +241,7 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 - **Un período vacío**: ninguna celda queda en blanco, y ninguna columna ni fila desaparece.
 - **Formato**: plata con el componente de dinero existente, en Tabular figures, con el Money format del negocio. Lo pendiente y lo negativo se dicen con palabras o con el signo menos, nunca solo con el color. Un Cash negativo se lee como lo escribe el Money format (por ejemplo "$ -100.000.000"). Color, tipografía y espacios salen solo de los tokens de diseño.
 - **Textos permitidos**: reusa "Average sale", "Purchases" y "No sales" de la parte 1, y agrega exactamente dos claves: "You gave away" (`ANALYSIS_TEXT.regalaste`) y el encabezado de columna "Sold" (`ANALYSIS_TEXT.vendido`). Cada una va en `web/src/copy/analysis.ts` y en `web/src/copy/en.baseline.json`, la única copia de máquina de `ANALYSIS_TEXT`; no se crea ningún namespace de idioma nuevo, y el en-XA sale del inglés por el camino existente. `ANALYSIS_TEXT.regalaste` toma su valor por referencia de `INICIO_TEXT.regalaste` (el mismo "You gave away"), sin editar ese archivo. Ninguna clave existente se mueve, `web/src/copy/inicio.ts` no cambia y ninguna pantalla de Home cambia.
-- **Supuesto conocido**: la etiqueta "g" de `formatGrams` y las cifras de cantidad suponen gramos. Se barre en #330 y se vuelve configurable en #318 (parte de unidades), no en esta parte.
+- **Supuesto conocido**: la etiqueta "g" de `formatGrams` y las cifras de cantidad vendida y regalada suponen gramos. Se barre en #330 y se vuelve configurable en #318 (parte de unidades), no en esta parte. Las marcas de pendiente ya no lo suponen desde la parte 7 de GH-390.
 - **Hallazgo conocido**: en la computadora, la semana actual se distingue solo por el color (el sombreado de su fila), desde antes de esta parte. Esta parte no lo cambia; darle una forma, como en el teléfono, es una tarea posterior.
 - **Ante el dueño**: el PR adjunta la Design capture (teléfono y computadora, los dos temas), informa el cambio de las tablas de `AnalisisCompu` como buscado, lista que dos líneas de cantidad reemplazan a una, nombra las dos claves nuevas y nombra el hallazgo de la semana actual. No se comparó con el Dibujo 9 ni hay un dibujo aprobado de estas filas, celdas ni de la columna fija: si la captura difiere en algo que el dueño leería o haría distinto (el orden de las columnas, la columna fija, la redacción), lo decide el dueño, nunca quien implementa. La definición escrita y los ADRs ganan sobre el dibujo.
 
@@ -259,7 +278,7 @@ Lo que lleva la API:
 ### Desde el First record
 
 - Ventas, Expenses, Profit y Cash, con las mismas definiciones que las filas de semana y de mes.
-- Cuando los hay, se agregan "Stock shortfall $ X" y una línea "<motivo> $ X" por cada Withdrawal reason con Stock withdrawals, en el orden de la lista. Cada uno lleva su propia marca de pendiente, o solo sus gramos pendientes cuando está todo pendiente.
+- Cuando los hay, se agregan "Stock shortfall $ X" y una línea "<motivo> $ X" por cada Withdrawal reason con Stock withdrawals, en el orden de la lista. Cada uno lleva su propia marca de pendiente por Unit, o solo su cantidad pendiente cuando está todo pendiente.
 - No hay total de Cost of goods sold.
 - Se rotula como plata movida desde el First record, nunca como plata en mano: la app no tiene un monto inicial de Cash.
 
@@ -306,13 +325,14 @@ Lo que lleva la API:
   - Fuera de la cabecera del mes y de las tablas de semanas y de meses, la disposición de la computadora no cambia.
   - La disposición del teléfono nunca la cambia, y la línea de fecha, el segmento, el avatar y la tarjeta Expenses no se dibujan.
 - **Filas de semana y de mes**: en el teléfono son tarjetas (ver En el teléfono). En la computadora, el Cost of goods sold, el Stock shortfall y las líneas de los Withdrawal reasons van en la subfila `.analisis__fila-costos` de cada fila. Cada cifra va en palabras, y lo pendiente y lo negativo se dicen con una palabra o un signo, nunca solo con el color, en los dos temas.
+- **Las marcas de pendiente**: se escriben con `formatQuantityByUnit` las que suman varios Products y con `formatQuantity(h, unit)` las de un solo producto (ver "La cantidad pendiente por Unit"); ninguna pantalla arma una cantidad ni una abreviatura por su cuenta.
 - **Las cifras del Dibujo 9**:
   - las de la cabecera del mes se muestran desde la parte 1 de GH-879;
   - las de las filas de semana y de mes se muestran desde la parte 2 de GH-879;
   - What you have left no se muestra en Analysis.
 - **Gráficos**: solo el acento y los tokens; cada barra lleva su cifra. Las marcas de mejor, las marcas de pendiente y los negativos se dicen con una palabra o una forma, nunca solo con el color.
 - **Idioma y formatos**: los textos están en el Product language (product-language.md), y cada uno sale del Copy module. El nombre de un Withdrawal reason es un dato del negocio y se muestra tal como está guardado. Los formatos siguen siendo argentinos: plata `$ 11.000`, gramos `3,5 g`, fechas `dd/mm`.
-- **Solo lectura**: sin formularios y sin avisos emergentes; la tarjeta Expenses solo lleva a otras pantallas. Las cifras, y qué líneas de Withdrawal reason se muestran y en qué orden, vienen de la API cada vez que se abre la pantalla. El navegador no calcula ni ordena nada, tampoco si una cifra está toda pendiente.
+- **Solo lectura**: sin formularios y sin avisos emergentes; la tarjeta Expenses solo lleva a otras pantallas. Las cifras, y qué líneas de Withdrawal reason se muestran y en qué orden, vienen de la API cada vez que se abre la pantalla. El navegador no calcula ni ordena nada, tampoco si una cifra está toda pendiente ni qué Units tienen cantidad pendiente.
 - **Respuesta ante fallas**: la pérdida de red y los errores del servidor siguen accounts.md.
 
 ### En el teléfono (debajo del corte de 900 px)
@@ -331,7 +351,7 @@ Lo que lleva la API:
 - **Ajuste**:
   - Los nombres, los nombres de Withdrawal reason y las etiquetas de período se cortan con puntos suspensivos. El nombre completo de un producto se sigue leyendo en la computadora y en su página, y el de un Withdrawal reason en Settings → Withdrawal reasons.
   - Las cifras nunca se cortan, nunca se parten en dos líneas y nunca pierden su "$" ni su signo menos; las líneas Average sale, Purchases y Cash de las tarjetas incluidas. Cuando una etiqueta y su cifra no entran una al lado de la otra, la cifra baja entera debajo de su etiqueta, en la misma tarjeta, como ya pasa con los nombres largos (Decisión 1 del humano en GH-879).
-  - Una marca de pendiente ("and N g without cost", o "N g without cost" cuando toda la cifra está pendiente) va en la línea de abajo de su cifra, dentro de la misma tarjeta, y nunca se corta ni se recorta. Así, una cifra con parte pendiente nunca se lee como completa.
+  - Una marca de pendiente ("and N … without cost", o solo la cantidad pendiente cuando toda la cifra está pendiente) va en la línea de abajo de su cifra, dentro de la misma tarjeta, y nunca se corta, se acorta ni se recorta: con varias Units, la cantidad de cada una se ve entera, aunque la marca ocupe más de una línea. No lleva More info. Así, una cifra con parte pendiente nunca se lee como completa.
   - Nada se desplaza de costado a 320 px ni a 246 px (texto al 130 %), con un nombre de 60 caracteres y cifras de nueve dígitos. Ningún texto mide menos de 12 px. Cada zona de toque mide al menos 44×44, las flechas del mes incluidas. Las dos acciones de la tarjeta Expenses pasan a dos líneas antes que achicarse.
 - **Marcas**: la marca de Best week, la línea de "no hubo mejor semana" y la línea del mes vacío se muestran con las mismas palabras que en la computadora. La tarjeta de la semana actual se distingue por la forma (un borde en su lado inicial), nunca solo por el color de fondo, y con una palabra solo si el Copy module ya la tiene.
 - **Columna lateral**: las barras por día de la semana, las líneas desde el First record, los dos desgloses de Expenses y la línea de Purchases "Kept apart, added in Stock" conservan su contenido y su orden, y no se convierten en tarjetas. Cumplen los mismos límites de ajuste; los nombres largos de Expense category y de Withdrawal reason se cortan con puntos suspensivos.
@@ -345,7 +365,8 @@ Lo que lleva la API:
 - Cada regla del teléfono va debajo del corte de 900 px; por ellas, las capturas de la computadora no cambian.
 - `percent` se importa solo desde `app.shared.rounding`; no queda ningún alias ni shim en `app/results/domain/rounding.py`, que no existe más. `HEXAGON_ROOTS` no cambia.
 - Las listas de infractores `web/src/mobile-standard/offenders/*.json` y el fixture fijado del Mobile check no cambian por las líneas del Average sale, las Purchases y el Cash del mes ni por las cifras nuevas de las filas de semana y de mes.
-- Un cambio que saca un elemento que usaban las pruebas (como la línea o la columna única de gramos de las filas) reescribe en la misma tarea cada afirmación que lo usaba y nunca lo vuelve a poner, ni visible ni oculto (D-69509906).
+- Un cambio que saca un elemento que usaban las pruebas (como la línea o la columna única de gramos de las filas, o el campo `pending_quantity` de una cifra que suma varios Products) reescribe en la misma tarea cada afirmación que lo usaba y nunca lo vuelve a poner, ni visible ni oculto (D-69509906).
+- Una cifra de la API que suma cantidades de varios Products es una lista `*_by_unit` armada con `QuantityByUnit`; nunca se suman dos cantidades de Units distintas (invariante 3 de GH-390). Una cantidad se escribe solo con `formatQuantity` o `formatQuantityByUnit` en el front, y una abreviatura sale de una clave del Copy module por Unit, nunca de un literal.
 
 ## Métricas
 
@@ -376,7 +397,7 @@ Lo que lleva la API:
   - Ningún módulo de `web/src/screens/` calcula una de estas cifras: cada una es la de la respuesta simulada.
   - vitest y e2e en verde; el Mobile check no tiene ningún infractor nuevo, y `web/src/mobile-standard/offenders/*.json` no cambia.
 - **Cada fila, completa (criterio 18, parte 2 de GH-879)**: 100% de aprobación.
-  - `analisisCards.test.ts` cubre `periodFigures` y `withNoSales`: el orden de las cifras, con y sin Stock shortfall y Withdrawal reasons; un Average sale `null` que da "No sales" y nunca "$ 0"; unas Purchases de 0 que dan "$ 0"; una cifra de costo toda pendiente (solo "N g without cost") y una con parte pendiente (monto más "and N g without cost"); y cifras negativas con su signo menos.
+  - `analisisCards.test.ts` cubre `periodFigures` y `withNoSales`: el orden de las cifras, con y sin Stock shortfall y Withdrawal reasons; un Average sale `null` que da "No sales" y nunca "$ 0"; unas Purchases de 0 que dan "$ 0"; una cifra de costo toda pendiente (solo su cantidad pendiente) y una con parte pendiente (monto más "and N … without cost"); y cifras negativas con su signo menos.
   - `Analisis.test.tsx`, en ancho de teléfono: el orden de las cifras en las tarjetas de semana y de mes, las dos líneas de cantidad (Sold y You gave away) sin ninguna línea única de gramos, y "No sales" en un período sin ventas.
   - `Analisis.test.tsx`, en ancho de computadora: los encabezados de columna Period, Sales, Average sale, Sold, You gave away, Expenses, Purchases, Profit y Cash, encontrados por rol y no por posición; la marca de Best week sigue en la celda del Profit; la celda de Period es la fija y ninguna celda de la subfila de costos lo es.
   - Una prueba dibuja una tarjeta de semana al lado de una tarjeta de producto y encuentra "You gave away" en la primera y "given away" en la segunda.
@@ -387,13 +408,19 @@ Lo que lleva la API:
   - Las únicas claves nuevas del Copy module son `ANALYSIS_TEXT.regalaste` y `ANALYSIS_TEXT.vendido`, en `analysis.ts` y en `en.baseline.json`; ningún archivo de idioma nuevo.
   - Ningún módulo de `web/src/screens/` calcula una de estas cifras ni lee `quantity`: cada una es la de la respuesta simulada.
   - vitest y e2e en verde; el Mobile check no tiene ningún infractor nuevo, y `web/src/mobile-standard/offenders/*.json` y el fixture fijado no cambian.
+- **Lo pendiente, por Unit (criterio 19, parte 7 de GH-390)**: 100% de aprobación.
+  - Pruebas de dominio de results con un negocio mixto (Products en gramos y en litros, por ejemplo): el Profit, el Average margin, el Cost of goods sold, el Stock shortfall y la línea de cada Withdrawal reason llevan una entrada por Unit con cantidad pendiente, ninguna suma dos Units y ninguna lista un cero; sin nada pendiente, la lista está vacía.
+  - Pruebas de comportamiento con TestClient sobre el mismo negocio mixto: `GET /analysis` lleva `pending_quantity_by_unit` en cada una de esas cifras y ya no lleva `pending_quantity` en ninguna de ellas; la marca propia de un producto lleva su cantidad y su `unit`; el `month_profit` de `/panel` tiene 0 diferencias con la fila Month.
+  - Pruebas de Testing Library de las marcas: una lista con dos Units se escribe con `formatQuantityByUnit` y muestra las dos abreviaturas; la marca de un producto se escribe con `formatQuantity(h, unit)` con los decimales de su Unit; una cifra toda pendiente muestra solo sus cantidades por Unit, nunca "$ 0"; sin cantidad pendiente no hay marca.
+  - Un negocio en gramos lee exactamente igual que antes: la semana de ejemplo de 4 g / 2 g / 1 g y la matriz de Margin pasan sin cambiar sus afirmaciones de texto.
+  - El pin de `/analysis`, el snapshot de OpenAPI y los fixtures del front llevan el campo nuevo; el PR lleva su línea `Breaking-API:` y ninguna afirmación lee `pending_quantity` de una cifra que suma varios Products (D-69509906).
 - **Nada cambia para un negocio existente (criterio 11)**: sobre una historia sembrada, antes y después de la migración de los Withdrawal reasons, cada fila, la cabecera del mes y las líneas desde el First record son idénticas; la única etiqueta que difiere es "Promotion" → "Marketing".
 - **El First record incluye los Stock withdrawals (criterio 2)**: un Stock withdrawal con fecha anterior a todos los demás registros arranca la historia.
   - Sus filas de semana y de mes, y el Profit desde el First record, llevan su costo y son iguales a las cifras de Home para la misma semana y el mismo mes. 0 diferencias.
   - Un negocio cuyo único registro es un Stock withdrawal muestra esa historia, no la línea de que no hay nada para analizar.
 - **Costo honesto (criterio 3)**: 100% de aprobación.
   - Una Stock entry o un Stock withdrawal con fecha atrasada o editados mueven el costo y el Margin de las semanas, los meses y los productos pasados afectados en la siguiente lectura, y nada más.
-  - Los gramos pendientes siempre muestran sus gramos y nunca se costean en $0.
+  - La cantidad pendiente siempre se muestra y nunca se costea en $0.
   - Un Adjustment negativo baja el Profit en su fecha por el costo de sus Lots, aparece en el Stock shortfall de su período y no mueve el Margin ni el Cost of goods sold de ningún producto.
   - Un Stock withdrawal de cada Withdrawal reason baja el Profit en su fecha por el costo de sus Lots y aparece en la línea de su Withdrawal reason. No mueve nada de esto:
     - la fila, los gramos, el Margin ni la participación de un producto;
@@ -405,8 +432,8 @@ Lo que lleva la API:
     - Stock shortfall "2 g without cost";
     - Marketing "1 g without cost";
     - Profit "and 7 g without cost".
-  - El N de cada cifra de una fila cuenta solo sus propios gramos. El N del Profit no cambia.
-  - Una cifra toda pendiente muestra gramos, nunca "$ 0": en una fila, en la cabecera del mes (Stock shortfall y la línea de cada Withdrawal reason) y en las líneas desde el First record. Un mes en curso cuyo único Stock shortfall es de 2 g sin costo muestra "2 g without cost" tanto en la cabecera como en la fila.
+  - El N de cada cifra de una fila cuenta solo su propia cantidad, por Unit. El N del Profit no cambia.
+  - Una cifra toda pendiente muestra su cantidad, nunca "$ 0": en una fila, en la cabecera del mes (Stock shortfall y la línea de cada Withdrawal reason) y en las líneas desde el First record. Un mes en curso cuyo único Stock shortfall es de 2 g sin costo muestra "2 g without cost" tanto en la cabecera como en la fila.
 - **Las filas explican el Profit (criterio 6)**: una prueba del front sobre una historia sembrada lee:
   - el Cost of goods sold en las 8 filas de semana y las 12 filas de mes, en el orden indicado;
   - el Stock shortfall solo en los períodos con un Adjustment negativo;
@@ -439,7 +466,7 @@ Lo que lleva la API:
   - la tabla por producto;
   - la Best week.
 
-  El único cambio de presentación fuera de las filas es un Stock shortfall o la línea de un Withdrawal reason toda pendiente en la cabecera o desde el First record, que ahora muestra solo sus gramos en vez de "$ 0 and N g without cost". Además, desde la parte 1 de GH-879, la cabecera del mes suma sus tres líneas, y desde la parte 2 las filas de semana y de mes suman su Average sale, sus dos cantidades y sus Purchases en lugar de la cifra única de gramos.
+  El único cambio de presentación fuera de las filas es un Stock shortfall o la línea de un Withdrawal reason toda pendiente en la cabecera o desde el First record, que ahora muestra solo su cantidad en vez de "$ 0 and N g without cost". Además, desde la parte 1 de GH-879, la cabecera del mes suma sus tres líneas, y desde la parte 2 las filas de semana y de mes suman su Average sale, sus dos cantidades y sus Purchases en lugar de la cifra única de gramos.
 - **La parte de cada Expense category (criterio 15, parte 1 de GH-1233)**: 100% de aprobación.
   - Una prueba HTTP en `tests/results/test_analysis_api.py`:
     - un mes con Expenses de 1, 3 y 4 en tres Expense categories da `share` 13, 38 y 50;
@@ -522,7 +549,8 @@ Lo que lleva la API:
 - Mostrar en pantalla la parte de cada Expense category: lo hace una parte posterior de GH-1233.
 - Normalizar las partes de las Expense categories para que sumen 100.
 - Sacar `quantity` de la API: se sigue mandando, aunque ninguna pantalla la lea.
-- Barrer el supuesto de gramos de `formatGrams` y de las etiquetas de cantidad: #330, y volverlo configurable: #318.
+- Barrer el supuesto de gramos de `formatGrams` y de las etiquetas de cantidad vendida y regalada: #330, y volverlo configurable: #318. Las marcas de pendiente ya siguen la Unit desde la parte 7 de GH-390.
+- En la parte 7 de GH-390: dejar elegir una Unit, una redacción nueva para las marcas de pendiente, More info en una marca, y pasar a Unit la cantidad vendida, la cantidad regalada, los Days left, el Stock o las cifras de plata (otras partes de GH-390).
 - Una segunda columna fija en las tablas de la computadora.
 - Mover la marca de Best week de la celda del Profit, o darle a la semana actual de la computadora una palabra o una forma: hoy se distingue solo por el sombreado, y eso queda para una tarea posterior.
 - Un archivo o namespace de idioma nuevo para `ANALYSIS_TEXT`.
@@ -536,13 +564,12 @@ Todavía no está construido. Hasta que salga la parte indicada, las secciones d
 
 Cada pasaje nombra el ADR que lo decide, la parte que lo va a entregar y la oración actual que va a reemplazar. La parte que entrega un pasaje lo saca de acá y edita Comportamiento y Fuera de alcance en el mismo diff.
 
-### Unidades: "and N … without cost" por unidad
+### Unidades: cantidades vendidas y regaladas por unidad
 
-Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades.
+Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades. La cantidad pendiente por Unit ("and N … without cost") ya la entregó la parte 7 de GH-390 (ver "La cantidad pendiente por Unit").
 
-- Nunca se van a sumar cantidades de unidades distintas. Una cantidad pendiente se va a contar por unidad, así que una cifra va a decir "and N <label> without cost" una vez por cada unidad que tenga pendiente.
 - Los gramos de una semana, de un mes y de un producto van a pasar a ser un monto por unidad, cada uno con su etiqueta, la cantidad vendida y la cantidad regalada del Dibujo 9 incluidas (las líneas y columnas Sold y You gave away de las filas).
-- Va a reemplazar: "Lleva "and N g without cost", donde N suma cada gramo pendiente que tiene detrás" y "**Gramos**: gramos vendidos y gramos regalados, como dos cifras."
+- Va a reemplazar: "**Gramos**: gramos vendidos y gramos regalados, como dos cifras."
 
 ### Plata
 

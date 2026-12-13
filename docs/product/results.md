@@ -31,8 +31,14 @@ Este job afina el job del Panel de arriba y el job de navegación para Today (GH
 **Cuando** abro Home en el celular durante el día, **quiero** ver qué Products están agotados o por agotarse, cuáles se vendieron más desde el lunes y cuánto Profit lleva el mes, **para** decidir qué reponer y qué ofrecer sin abrir Products ni Analysis. (Parte 4 de GH-497: une el job de stock del Brief, "saber qué puedo ofrecer y cuándo un Product se está por terminar", con el del Panel, "saber si gano plata". Acá lo sirven, por ahora solo en el servidor, `low_stock`, `best_sellers` y `month_profit` en el bloque `today`; lo dibujan partes posteriores de GH-497. Antes, el vendedor recorría Products y What you have left Product por Product para ver qué estaba bajo o agotado, abría Analysis → Month para el Profit del mes y adivinaba de memoria lo más vendido de la semana, porque ninguna pantalla lo mostraba.) Criterios de éxito propios:
 
 1. Solo con Today, el vendedor sabe qué reponer primero: los agotados antes que los bajos y, dentro de cada grupo, el que tiene menos Days left primero; un Stock negativo se ve con su cifra.
-2. Today nunca da otra cifra que el resto de la app para lo mismo: el Stock y el estado de cada fila de `low_stock` son los de Products; `month_profit`, con sus gramos pendientes, es el de la fila Month de Analysis; `best_sellers` es la plata cobrada desde el lunes, sin envío y con los Gifts en $0; `count` sale de la misma función que las filas.
+2. Today nunca da otra cifra que el resto de la app para lo mismo: el Stock y el estado de cada fila de `low_stock` son los de Products; `month_profit`, con su cantidad pendiente por Unit, es el de la fila Month de Analysis; `best_sellers` es la plata cobrada desde el lunes, sin envío y con los Gifts en $0; `count` sale de la misma función que las filas.
 3. La cantidad de sentencias del Panel no crece con la historia, y nada de otro Business aparece ni deja ver que existe.
+
+**Cuando** leo el Profit de un período y parte de lo que salió de mi Stock todavía no tiene costo registrado, **quiero** ver cuánto falta en cada Unit en la que vendo, **para** saber cuánto confiar en la cifra y qué Products todavía necesitan un costo. (Parte 7 de GH-390: afina el job del Panel por Assume nothing, para un Business que vende en más de una Unit. Acá lo sirve, por ahora solo en el servidor, `month_profit.pending_quantity_by_unit`, que cambia junto con la fila Month de Analysis (analysis.md); ninguna pantalla de Home muestra la marca todavía. Antes, una sola N sumaba cantidades de Units distintas.) Criterios de éxito propios:
+
+1. En un Business con Products en más de una Unit, la cantidad pendiente de `month_profit` trae una entrada por Unit con cantidad mayor que 0, y nunca suma dos Units.
+2. `month_profit` tiene 0 diferencias con el Profit y la cantidad pendiente de la fila Month de `GET /analysis`.
+3. Un Business en gramos ve exactamente lo mismo que antes en Home.
 
 **Cuando** abro Home en el celular para ver cómo viene el día, **quiero** ver solo lo que vendí, lo que me deben y mi Stock por Product, **para** llevar el negocio de un vistazo sin avisos de configuración en el medio.
 
@@ -107,9 +113,10 @@ Criterios de éxito:
 18. **Ningún botón flotante descrito como actual** (parte 4 de GH-727): este archivo nombra la acción principal de Home en el teléfono como el + de la barra (navigation.md, "La barra del celular y su +"), y todo "+ New sale" que queda acá es el de la barra lateral de la computadora. Nada de lo que ve o hace quien vende cambia.
 19. **So far, justo y listo para mostrar** (parte 1 de GH-497): la lectura del Panel trae, en su bloque `today`, las ventas de hoy, So far de hoy y del mismo día de la semana pasada, su cambio en porcentaje y las dos series por hora, todo calculado en el servidor; las dos ventanas cortan a la misma hora local al segundo, una Sale registrada en un día distinto de su fecha no entra en ninguna, y con base 0 no hay porcentaje. Nada de lo que ve quien vende cambia en esta parte.
 20. **Los últimos 7 días y Money in, listos para mostrar** (parte 2 de GH-497, con la regla del First record de la parte 10 de GH-320): la lectura del Panel trae, en su bloque `today`, `last_7_days` (nulo sin historia antes de hoy; si no, 7 días, del más antiguo a hoy, nulo en un día anterior al First record, 0 en un día desde el First record sin ventas, y el último igual a las ventas de hoy) y Money in (total igual, al peso, a los Payments recibidos del Cash de hoy, y un monto por cada Payment method con Payments hoy, archivados incluidos, con su nombre actual y en el orden de la lista), todo calculado y ordenado en el servidor. Nada de lo que ve quien vende cambia en esta parte.
-21. **Qué se termina, lo más vendido y el Profit del mes, listos para mostrar** (parte 4 de GH-497): la lectura del Panel trae, en su bloque `today`, `low_stock` (cada Product sin archivar agotado o bajo, Hidden products incluidos, con el Stock y el estado de Products, los agotados primero y después por Days left y nombre, sin tope y con `count` de la misma función), `best_sellers` (hasta 4 Products con más plata cobrada desde el lunes hasta hoy, sin envío, con los Gifts en $0, sin los de $0, archivados incluidos y los empates por nombre) y `month_profit` (la misma cifra y los mismos gramos pendientes que la fila Month de Analysis, siempre presente), todo calculado y ordenado en el servidor. Nada de lo que ve quien vende cambia en esta parte.
+21. **Qué se termina, lo más vendido y el Profit del mes, listos para mostrar** (parte 4 de GH-497): la lectura del Panel trae, en su bloque `today`, `low_stock` (cada Product sin archivar agotado o bajo, Hidden products incluidos, con el Stock y el estado de Products, los agotados primero y después por Days left y nombre, sin tope y con `count` de la misma función), `best_sellers` (hasta 4 Products con más plata cobrada desde el lunes hasta hoy, sin envío, con los Gifts en $0, sin los de $0, archivados incluidos y los empates por nombre) y `month_profit` (la misma cifra y la misma cantidad pendiente por Unit que la fila Month de Analysis, siempre presente), todo calculado y ordenado en el servidor. Nada de lo que ve quien vende cambia en esta parte.
 22. **Los últimos 7 días saben dónde empieza la historia** (parte 10 de GH-320): el elemento de hoy de `last_7_days` es igual a "Sold today" de la misma respuesta; un día anterior al First record tiene `sales` nulo, nunca $0, y un día desde el First record sin ventas tiene $0; el campo entero es nulo cuando el Business no tiene First record o lo tiene hoy o después. Otro Business nunca cambia la serie, y no se agrega ninguna lectura. Nada de lo que ve quien vende cambia en esta parte.
 23. **El Today del teléfono, detrás de su bandera** (parte 3 de GH-880): con `NEW_TODAY_PHONE` en `false`, que es como sale, Home y Analysis se ven y funcionan exactamente igual que antes en el teléfono y en la computadora. El árbol nuevo (`TodayDateRow` y `TodayGrid`) que la bandera monta en `true` muestra el día del Business de `me.today` como "Thursday 29 October", nunca el del reloj o la zona horaria del teléfono; el lugar vacío de "Editar", inerte; el avatar "Settings" y el segmento como hoy; un solo h1, oculto; y una grilla de 2 columnas, vacía en esta parte.
+24. **Lo pendiente, por Unit** (parte 7 de GH-390): en la lectura del Panel, toda cantidad pendiente que suma varios Products, `month_profit` incluido, viaja como `pending_quantity_by_unit: [{unit, quantity}]`, con una entrada por Unit con cantidad mayor que 0, nunca sumando dos Units y sin ningún `pending_quantity` escalar al lado. Un Business en gramos ve Home exactamente igual que antes, y la nota fija "includes pending cost" no cambia.
 
 # Resultados
 
@@ -123,6 +130,7 @@ Si un Business gana plata y cuánta tiene de verdad, hoy, esta semana y este mes
 - los Payment methods del Business (id, nombre actual y posición, archivados incluidos), de payment-methods, mediante el puerto `PaymentMethods` (ADR-20261111-payment-methods-by-id);
 - el Stock status y los Days left, de stock;
 - el nombre de cada Product y si está archivado, de varieties;
+- la Unit de cada Product, mediante el puerto de unidades de results, para agrupar la cantidad pendiente con `QuantityByUnit`;
 - el estado del Pinned catalog, de pinned-catalog.
 
 No calcula nada que esas capacidades ya calculen, más allá de sumarlo. Sus cifras por período salen del único cálculo que también lee Analysis (ADR-0020): el Profit de acá y el de Analysis son la misma cifra. El First record que ese cálculo ya devuelve (`scan`) es el mismo que usa Analysis, y el Panel lo reutiliza para `last_7_days` sin ninguna lectura más. Home no lee `/first-run` ni `/onboarding-progress` y no muestra ningún elemento de primer uso. Un Archived product (varieties.md) sale de What you have left y de `low_stock`, mientras que todas las cifras del período, `best_sellers` incluido, lo siguen contando.
@@ -175,7 +183,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
   - `money_in{total, methods[{payment_method_id, name, amount}]}`: Money in, los Payments de hoy por Payment method y su total.
   - `low_stock{count, rows[{product_id, name, quantity, status}]}`: los Products agotados o bajos, en orden de reposición (parte 4).
   - `best_sellers[{product_id, name, sales}]`: los Best sellers, hasta 4 Products con más plata cobrada desde el lunes (parte 4).
-  - `month_profit{amount, pending_quantity}`: el Profit del mes en curso y sus gramos pendientes (parte 4).
+  - `month_profit{amount, pending_quantity_by_unit[{unit, quantity}]}`: el Profit del mes en curso y su cantidad pendiente por Unit (parte 4; por Unit desde la parte 7 de GH-390).
 - **Hora de una Sale**: la que sale de su `recorded_at` (el momento en que se registró por primera vez, en UTC). Una Sale registrada en su propia fecha, en hora local del Business, cuenta en su hora local; una registrada en cualquier otro día, antes o después, cuenta al final de su propia fecha (hora 23).
 - **Ventana de So far**: una Sale entra solo si se registró en su propia fecha y su hora local del día es igual o anterior a la de ahora, al segundo (14:05:00 entra, 14:05:01 no). La regla es la misma para hoy y para la semana pasada. Una Sale registrada en un día distinto de su fecha no entra en ninguna ventana de So far, aunque sí cuenta en `sales`, en `sales_count`, en las series por hora y en `last_7_days`.
 - **Cambio en porcentaje**: entero, redondeado con mitad hacia arriba con el helper de redondeo que ya existe, y con signo. Es nulo cuando `last_week_so_far` es 0 (también cuando las dos son 0), nunca 0% ni "infinito"; es −100 cuando hoy no hay nada y la semana pasada sí; no tiene tope.
@@ -211,11 +219,11 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
   - Entran los Archived products y los Hidden products, por nombre y sin ningún campo extra: una venta de esta semana es una venta real.
   - Sin relleno: tiene de 0 a 4 filas y es `[]` cuando no se vendió nada desde el lunes; nunca se completa con la semana pasada.
   - Los montos viajan como el resto del dinero del Panel (ADR-0058).
-- **Profit del mes** (`month_profit`, parte 4):
+- **Profit del mes** (`month_profit`, parte 4; cantidad pendiente por Unit desde la parte 7 de GH-390):
   - Es la misma cifra que la fila Month de Analysis, del mismo `totals_between` sobre el mismo mes calendario entero (ADR-0020), sin regla propia de "hasta hoy": sigue lo que Analysis haga con un registro de fecha futura dentro del mes.
-  - `amount` es el Profit; `pending_quantity` es la N de "and N g without cost" de esa fila: los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el mes.
-  - Siempre está: sin nada registrado, es `{amount: 0, pending_quantity: 0}`.
-  - Un `amount` negativo queda negativo. Un `pending_quantity` mayor que 0 es lo que la parte de pantalla usa para la marca "and N g without cost".
+  - `amount` es el Profit; `pending_quantity_by_unit` es la N de "and N … without cost" de esa fila, agrupada por Unit: una entrada `{unit, quantity}` por cada Unit con cantidad pendiente mayor que 0, contando lo vendido, regalado, sacado por Adjustments negativos y retirado en el mes. Se arma con `QuantityByUnit` mediante el puerto de unidades de results y nunca suma dos Units (invariante 3 de GH-390). Reemplazó a `pending_quantity` sin ningún período con los dos campos; el cambio se declara en el PR con una línea `Breaking-API:` (ADR-0066).
+  - Siempre está: sin nada registrado, es `{amount: 0, pending_quantity_by_unit: []}`. Nunca se lista una Unit en 0.
+  - Un `amount` negativo queda negativo. Una lista no vacía es lo que la parte de pantalla usa para la marca "and N … without cost", escrita con `formatQuantityByUnit`.
   - Los montos viajan como el resto del dinero del Panel (ADR-0058).
 - **Base**: las ventas tal como están, pagadas o no, para todo el bloque salvo Money in, que son los Payments de hoy, `low_stock`, que es el Stock, y `month_profit`, que es el Profit del mes. El Cash, los Payments posteriores a hoy y un Profit de hoy o de la semana no están en este bloque.
 - **Una Sale editada** conserva su `recorded_at` original: editarla nunca la mueve de hora ni la lleva a "ahora".
@@ -229,14 +237,15 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 
 ### Pending cost
 
-- Una nota fija, "includes pending cost", sin gramos ni montos:
+- Una nota fija, "includes pending cost", sin cantidades ni montos:
   - debajo de Cost of goods sold, cuando alguna de las Sale lines del período tiene gramos pendientes tal como están hoy los Lots;
   - debajo de Stock shortfall, cuando alguno de los Adjustments negativos del período tiene gramos pendientes;
   - debajo de la línea de cada Withdrawal reason, cuando alguno de los Stock withdrawals del período con ese Withdrawal reason tiene gramos pendientes;
   - debajo de Profit, cuando corresponde cualquiera de las anteriores.
-- **Una línea de Withdrawal reason toda pendiente**: cuando todos los gramos detrás de la línea de un Withdrawal reason están pendientes, la línea muestra sus gramos sin costo (por ejemplo "1 g without cost") en lugar de una cifra, nunca "$ 0", y lleva la nota. La línea nunca se oculta porque su costo esté pendiente.
+- **Una línea de Withdrawal reason toda pendiente**: cuando toda la cantidad detrás de la línea de un Withdrawal reason está pendiente, la línea muestra su cantidad sin costo, por Unit (por ejemplo "1 g without cost" en un Business en gramos), en lugar de una cifra, nunca "$ 0", y lleva la nota. La línea nunca se oculta porque su costo esté pendiente.
 - El Cash nunca la lleva: el Pending cost no es plata que se movió.
 - Sin nada pendiente, ninguna cifra muestra la nota.
+- **Por Unit en la API** (parte 7 de GH-390): toda cantidad pendiente que la respuesta de `/panel` lleve sumando varios Products viaja como `pending_quantity_by_unit: [{unit, quantity}]`, armada con `QuantityByUnit`, solo con las Units con cantidad mayor que 0, nunca como un escalar que sume dos Units. La nota fija de arriba no cambia y sigue sin cantidades.
 
 ### Cifras negativas
 
@@ -320,7 +329,8 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 
 - El Business sale de la Session.
 - La ruta del Panel entra en el barrido de aislamiento y en la prueba de rutas protegidas.
-- Cada cifra se calcula en el servidor, y también si se muestra el aviso de desactualizado, qué líneas de Withdrawal reason se muestran y en qué orden, y si una línea de Withdrawal reason está toda pendiente. El navegador nunca ordena ni suma nada. Lo mismo vale para So far, su cambio en porcentaje, las series por hora, `last_7_days` (su orden, qué días son nulos y si el campo entero es nulo incluidos), Money in (su total, qué medios aparecen y su orden), `low_stock` (qué Products entran, su orden y su `count`), `best_sellers` (sus montos, cuáles entran y su orden) y `month_profit`.
+- Cada cifra se calcula en el servidor, y también si se muestra el aviso de desactualizado, qué líneas de Withdrawal reason se muestran y en qué orden, y si una línea de Withdrawal reason está toda pendiente. El navegador nunca ordena ni suma nada. Lo mismo vale para So far, su cambio en porcentaje, las series por hora, `last_7_days` (su orden, qué días son nulos y si el campo entero es nulo incluidos), Money in (su total, qué medios aparecen y su orden), `low_stock` (qué Products entran, su orden y su `count`), `best_sellers` (sus montos, cuáles entran y su orden) y `month_profit` (qué Units tienen cantidad pendiente incluidas).
+- Una cifra de la API que suma cantidades de varios Products es una lista `*_by_unit` armada con `QuantityByUnit`; nunca se suman dos cantidades de Units distintas (invariante 3 de GH-390).
 - Home no lee `/first-run` ni `/onboarding-progress`. Esas rutas siguen en el backend: `/onboarding-progress` lo lee el Onboarding, y `/first-run` la línea de precio faltante del "+ New sale" de la barra lateral de la computadora y Products solo cuando se toca Publish catalog (y solo importa `nothing_qualifies`), para las reglas laterales de navigation.md. Ningún código del marco del celular lee `/first-run`.
 - Ninguna cifra ni nombre va a los logs, la consola ni el almacenamiento del navegador; tampoco los nombres ni los montos de Payment methods de Money in, ni los nombres, cantidades ni montos de los Products de `low_stock` y `best_sellers`. El Phone number de un deudor sale del servidor solo en el bloque de deudores de Today.
 - Las palabras del avatar y del segmento ("Settings", "Home", "Analysis", "Home view") salen del Copy module; la opción "Home" es `common:homeSegmentHome`. La línea de fecha del encabezado actual usa el formateador de fechas que ya existe y no suma nada al Copy module. Las iniciales del avatar salen solo de `initialsOf`, y el avatar no agrega ninguna ruta de API.
@@ -347,8 +357,13 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 - **Qué se termina, Best sellers y Profit del mes (criterio 21 y job de la parte 4 de GH-497)**: 100% de aprobación.
   - Pruebas de dominio de `low_stock`, una por regla: agotado antes que bajo; Days left de menor a mayor; sin Days left al final de su grupo; el nombre como desempate; un Product sin movimientos afuera; un Product con Sales y sin Stock entries, en negativo, adentro como agotado; un Archived product afuera; un Hidden product adentro; el Stock negativo conservado tal cual; un Product sin umbral con Stock mayor que 0 afuera; `count` igual a la cantidad de filas.
   - Pruebas de dominio de `best_sellers`: un Gift en $0; el envío afuera; un Special price contado como se cobró; un Product en $0 afuera; empates por nombre; solo los 4 primeros; un Archived product y un Hidden product adentro; el lunes adentro; una Sale con fecha posterior a hoy dentro de la semana afuera; lista vacía sin ventas desde el lunes.
-  - Pruebas de comportamiento por TestClient: cada fila de `low_stock` tiene 0 diferencias de Stock y estado con Products; `month_profit` tiene 0 diferencias con el Profit y los gramos pendientes de la fila Month de `GET /analysis`, con un Profit negativo, con gramos pendientes y con un mes sin nada registrado (`{amount: 0, pending_quantity: 0}`).
+  - Pruebas de comportamiento por TestClient: cada fila de `low_stock` tiene 0 diferencias de Stock y estado con Products; `month_profit` tiene 0 diferencias con el Profit y la cantidad pendiente por Unit de la fila Month de `GET /analysis`, con un Profit negativo, con cantidad pendiente y con un mes sin nada registrado (`{amount: 0, pending_quantity_by_unit: []}`).
   - Aislamiento: el sembrador de aislamiento suma un Product bajo en el otro Business, y desde el primero la ruta del Panel no lo muestra ni en `low_stock` ni en `best_sellers`, ni deja ver ninguna cifra suya.
+- **Lo pendiente, por Unit (criterio 24 y job de la parte 7 de GH-390)**: 100% de aprobación.
+  - Pruebas de dominio de results con un Business mixto (Products en dos Units): la cantidad pendiente del Profit del mes trae una entrada por Unit con cantidad mayor que 0, ninguna suma dos Units y ninguna Unit en 0 aparece.
+  - Pruebas de comportamiento por TestClient sobre el mismo Business: `month_profit.pending_quantity_by_unit` tiene 0 diferencias con la fila Month de `GET /analysis`; la respuesta de `/panel` no lleva ningún `pending_quantity` escalar que sume varios Products.
+  - Un Business en gramos: Home, Week y Month se ven exactamente igual que antes, con la nota fija "includes pending cost" sin cambios.
+  - El snapshot de OpenAPI, los pins y los fixtures llevan el campo nuevo, el PR lleva su línea `Breaking-API:` y ninguna afirmación lee el campo viejo (D-69509906).
 - **El Today del teléfono detrás de su bandera (criterio 23 y job de la parte 3 de GH-880)**: 100% de aprobación; el Gate es el job de CI `ci-ok`.
   - Prueba unitaria de `formatDateLine`: los siete días de la semana, los doce meses y días de un dígito sin cero adelante ("Thursday 1 October"), sin coma ni año; corrida en una zona horaria distinta de UTC, el resultado no cambia.
   - Prueba de `HomeLayout` (`HomeLayout.test.tsx`): con la constante en `false`, en teléfono y en computadora se monta el Home actual, con la línea de fecha dd/mm, y el árbol nuevo no está.
@@ -365,7 +380,7 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
   - las líneas de los Withdrawal reasons en el orden de la lista del Business, también después de reordenarla, y con el nombre actual después de renombrar uno;
   - gramos pendientes en una Sale line que dejan sus ventas afuera del Profit mientras "You sold today" conserva la venta completa;
   - el Pending cost que muestra la nota debajo de Cost of goods sold, de Stock shortfall, de la línea de cada Withdrawal reason y del Profit como está definido, y nunca debajo del Cash;
-  - una línea de Withdrawal reason toda pendiente que muestra sus gramos sin costo, nunca "$ 0";
+  - una línea de Withdrawal reason toda pendiente que muestra su cantidad sin costo, nunca "$ 0";
   - Profit y Cash negativos que se muestran como "−$ X".
 - **Nada cambia para un Business existente (criterio 13)**: sobre una historia sembrada, antes y después de la migración de los Withdrawal reasons, cada cifra de Week y Month es idéntica, y la única etiqueta que difiere es "Promotion" → "Marketing".
 - **Archivar no mueve nada (criterio 3)**: cada cifra del período es idéntica antes de archivar un Product con historial, después de archivarlo y después de restaurarlo; el Archived product no aparece en What you have left.
@@ -406,7 +421,8 @@ La lectura del Panel (`GET` del Panel, `PanelOut.today`) trae un bloque para Tod
 - Registrar cualquier cosa desde el Panel salvo abriendo una New sale desde el marco (el + de la barra del celular o el "+ New sale" de la barra lateral de la computadora) y con "Collect".
 - Actualizaciones en vivo entre socios.
 - Margin por Product (#8), Stock shortfall por Product, y el costo de cada Withdrawal reason por Product.
-- Gramos pendientes contados en las cifras de Week y Month del Panel ("and N g without cost") para una cifra con parte pendiente: la nota del Panel es fija y no lleva gramos; Analysis muestra las cuentas. La única excepción es `pending_quantity` de `month_profit`, que el servidor ya entrega para que una parte posterior de GH-497 lo muestre en Today.
+- Cantidades pendientes contadas en las cifras de Week y Month del Panel en pantalla ("and N … without cost") para una cifra con parte pendiente: la nota del Panel es fija y no lleva cantidades; Analysis muestra las cuentas. La única excepción es `pending_quantity_by_unit` de `month_profit`, que el servidor ya entrega para que una parte posterior de GH-497 lo muestre en Today.
+- En la parte 7 de GH-390: dejar elegir una Unit, una redacción nueva para la marca, y pasar a Unit los gramos vendidos, You gave away, What you have left, `low_stock`, los Days left o las cifras de plata (otras partes de GH-390).
 - Los gramos totales del stock en el Panel.
 - Cualquier aviso, insignia, recordatorio o elemento de primer uso en Home, o un reemplazo de los avisos sacados en otra pantalla; un mensaje a los Users existentes de que se fueron.
 - Un link al Onboarding desde Home.
@@ -431,11 +447,11 @@ Cada pasaje nombra el ADR que lo decide, la parte que lo va a entregar y la orac
 
 ### Unidades: cantidades por unidad
 
-Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades.
+Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades. La cantidad pendiente de `month_profit` ya la entregó la parte 7 de GH-390 (ver "Profit del mes").
 
-- Una cifra que suma cantidades de varios Products va a mostrar un monto por unidad, cada uno con su etiqueta (un `QuantityByUnit`, que crea la parte de unidades), porque nunca se van a sumar cantidades de unidades distintas. Esto abarca la cantidad vendida, la cantidad regalada ("You gave away") y los totales de Stock withdrawals.
+- Una cifra que suma cantidades de varios Products va a mostrar un monto por unidad, cada uno con su etiqueta (un `QuantityByUnit`), porque nunca se van a sumar cantidades de unidades distintas. Esto abarca la cantidad vendida, la cantidad regalada ("You gave away") y los totales de Stock withdrawals.
 - Va a reemplazar: "**Gramos vendidos**: los gramos de las líneas del período que no son Gifts." y "**Gramos regalados** ("You gave away"): los gramos de las líneas de Gift del período. Los gramos retirados nunca son gramos regalados."
-- La etiqueta de la cifra de Purchases del período (Week y Month de Home y Analysis), en `web/src/copy/common.ts`, las cantidades de "What you have left" y la `quantity` de cada fila de `low_stock` van a seguir la unidad de cada Product. El `pending_quantity` de `month_profit` va a seguir lo que la parte de unidades decida para "and N g without cost" en Analysis.
+- La etiqueta de la cifra de Purchases del período (Week y Month de Home y Analysis), en `web/src/copy/common.ts`, las cantidades de "What you have left" y la `quantity` de cada fila de `low_stock` van a seguir la unidad de cada Product.
 
 ### Plata
 
