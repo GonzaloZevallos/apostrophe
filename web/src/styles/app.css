@@ -447,6 +447,22 @@ body {
   line-height: 1.5;
 }
 
+/* The attention line after the detail: its own line, same text colour as the detail (a pair that
+   passes in both themes); the icon follows the text colour. */
+.confirmacion__atencion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-xs);
+  font-size: 14px;
+  color: var(--tinta2);
+  line-height: 1.5;
+}
+
+.confirmacion__atencion svg {
+  flex: none;
+}
+
 .confirmacion__acciones {
   display: flex;
   gap: var(--espacio-sm);
@@ -7846,6 +7862,7 @@ a.ajustes-tema__opcion {
   .panel__detalle,
   .confirmacion__titulo,
   .confirmacion__detalle,
+  .confirmacion__atencion,
   .auth-page__titulo {
     overflow-wrap: anywhere;
   }
