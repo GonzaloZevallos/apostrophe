@@ -470,7 +470,7 @@ describe('the states that judge the answers of a confirmation', () => {
       (state) => state.screen,
     )
     expect(flagged.sort()).toEqual(expected.sort())
-    expect(flagged).toHaveLength(11)
+    expect(flagged).toHaveLength(13)
   })
 })
 
