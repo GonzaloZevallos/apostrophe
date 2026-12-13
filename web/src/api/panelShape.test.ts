@@ -6,10 +6,8 @@
 
 import { expect, test } from 'vitest'
 import panelFixture from './fixtures/panel.json'
-import type { PanelAnswer, PanelGiftCost } from './panel'
+import type { PanelGiftCost } from './panel'
 import { GIFT_COSTS } from './panelBuilders'
-
-const PANEL: PanelAnswer = panelFixture as PanelAnswer
 
 function isValidGiftCost(gift: PanelGiftCost): boolean {
   if (gift.all_pending && !gift.any_pending) return false
@@ -18,9 +16,9 @@ function isValidGiftCost(gift: PanelGiftCost): boolean {
 }
 
 test('Hoy has the gifted quantity and no gift cost; Semana and Mes the opposite', () => {
-  expect(Object.keys(PANEL.periods.today)).toContain('quantity_gifted')
-  expect(Object.keys(PANEL.periods.today)).not.toContain('gift_cost')
-  for (const period of [PANEL.periods.week, PANEL.periods.month]) {
+  expect(Object.keys(panelFixture.periods.today)).toContain('quantity_gifted')
+  expect(Object.keys(panelFixture.periods.today)).not.toContain('gift_cost')
+  for (const period of [panelFixture.periods.week, panelFixture.periods.month]) {
     expect(Object.keys(period)).toContain('gift_cost')
     expect(Object.keys(period)).not.toContain('quantity_gifted')
     expect(Object.keys(period.gift_cost).sort()).toEqual(['all_pending', 'amount', 'any_pending'])
@@ -28,8 +26,8 @@ test('Hoy has the gifted quantity and no gift cost; Semana and Mes the opposite'
 })
 
 test("the fixture's gift costs are valid flag combinations", () => {
-  expect(isValidGiftCost(PANEL.periods.week.gift_cost)).toBe(true)
-  expect(isValidGiftCost(PANEL.periods.month.gift_cost)).toBe(true)
+  expect(isValidGiftCost(panelFixture.periods.week.gift_cost)).toBe(true)
+  expect(isValidGiftCost(panelFixture.periods.month.gift_cost)).toBe(true)
 })
 
 test("every variant the builder offers is a valid flag combination", () => {
