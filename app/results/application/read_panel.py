@@ -24,7 +24,13 @@ from app.results.application.ports import (
     StockRow,
     WithdrawalReasons,
 )
-from app.results.domain.figures import AmountWithPending, PeriodTotals, ReasonCost, RowCost
+from app.results.domain.figures import (
+    AmountWithPending,
+    GiftCost,
+    PeriodTotals,
+    ReasonCost,
+    RowCost,
+)
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
 from app.results.domain.sorting import oldest, sorted_by_name, teaser
@@ -70,6 +76,7 @@ class PeriodFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
+    gift_cost: GiftCost
     cost_of_goods: int
     pending_cost: bool
     shortfall: CostLineFigures | None
@@ -157,6 +164,8 @@ def read_panel(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        # The panel carries no Unit-keyed figure: it reads no Product Unit.
+        units={},
     )
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
@@ -166,7 +175,8 @@ def read_panel(
             sales_count=totals.sales_count,
             average_sale=average_sale(totals.sales, totals.sales_count),
             quantity_sold=totals.quantity_sold,
-            quantity_gifted=totals.quantity_gifted,
+            quantity_gifted=totals.quantity_gifted_all_units,
+            gift_cost=totals.gift_cost,
             cost_of_goods=totals.cost_of_goods.costed,
             pending_cost=totals.cost_of_goods.pending_quantity.hundredths > 0,
             shortfall=_cost_line(totals.shortfall),

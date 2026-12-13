@@ -48,7 +48,6 @@ class _DayTotals:
     sales_without_shipping: int = 0
     quantity: Quantity = ZERO
     quantity_sold: Quantity = ZERO
-    quantity_gifted: Quantity = ZERO
     costed_cost: int = 0
     sales_of_costed: int = 0
     pending_quantity: Quantity = ZERO
@@ -66,8 +65,8 @@ class _VarietyDayTotals:
 
 @dataclass
 class _CostDayTotals:
-    """One day's costed amount and pending grams of one cost line: the stock shortfall
-    or one withdrawal reason."""
+    """One day's costed amount and pending grams of one cost line: the stock shortfall,
+    one withdrawal reason or the Gifts."""
 
     costed: int = 0
     pending_quantity: Quantity = ZERO

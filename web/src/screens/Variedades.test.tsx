@@ -50,7 +50,7 @@ const VARIETIES = [
 ] satisfies Variety[]
 
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {
-  return { product_id, quantity: 0, status: 'ok', sold_out_since: null, threshold: null, days_left: null, ...patch } satisfies VarietyStock
+  return { product_id, unit: 'gram', quantity: 0, status: 'ok', sold_out_since: null, threshold: null, days_left: null, ...patch } satisfies VarietyStock
 }
 
 const STOCK = {
@@ -190,6 +190,7 @@ describe('the list', () => {
     const target = VARIETIES[1]!
     const row = {
       product_id: target.id,
+      unit: 'gram',
       quantity: 42,
       status: 'ok',
       sold_out_since: null,

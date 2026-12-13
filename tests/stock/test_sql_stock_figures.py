@@ -147,7 +147,8 @@ def test_draws_are_costed_the_way_each_sale_line_s_own_cost_answers_them(
     shortfalls = [d for d in answer.draws if d.kind == "shortfall"]
     assert len(shortfalls) == 1
     assert shortfalls[0].sale_id is None
-    assert shortfalls[0].variety_id is None
+    assert shortfalls[0].variety_id == shortfall_variety
+    assert shortfalls[0].variety_name is None
     # 1 g out of the 4 g @ $4 000 lot: $1 000, fully costed.
     assert shortfalls[0].costed == 1_000
     assert float(shortfalls[0].pending.as_decimal()) == 0.0

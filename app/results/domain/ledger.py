@@ -4,6 +4,7 @@ reads them, never SQLAlchemy or any adapter."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Literal, assert_never
@@ -15,15 +16,16 @@ DrawKind = Literal["sold", "gifted", "shortfall", "withdrawal"]
 
 @dataclass(frozen=True)
 class DrawRow:
-    """One draw, already allocated against its lots. `variety_id`, `variety_name`,
-    `sale_id` and `line_total` are `None` unless `kind` is `sold` or `gifted`: a
-    negative adjustment is never a sale line (CONTEXT.md: Stock shortfall) and a stock
-    withdrawal is never a sale, so neither carries a line total of its own.
+    """One draw, already allocated against its lots. Every draw carries its `variety_id`,
+    so the Unit of what was drawn is always readable. `variety_name`, `sale_id` and
+    `line_total` are `None` unless `kind` is `sold` or `gifted`: a negative adjustment is
+    never a sale line (CONTEXT.md: Stock shortfall) and a stock withdrawal is never a
+    sale, so neither carries a sale, a line total or a name of its own.
     `reason_id` is the withdrawal reason, present exactly when `kind` is `withdrawal`."""
 
     kind: DrawKind
     day: date
-    variety_id: int | None
+    variety_id: int
     variety_name: str | None
     sale_id: int | None
     line_total: int | None
@@ -35,17 +37,24 @@ class DrawRow:
     def __post_init__(self) -> None:
         match self.kind:
             case "sold" | "gifted":
-                if self.variety_id is None or self.sale_id is None or self.line_total is None:
-                    raise ValueError("a sale-line draw carries its variety, sale and line total")
+                if self.sale_id is None or self.line_total is None:
+                    raise ValueError("a sale-line draw carries its sale and line total")
             case "shortfall" | "withdrawal":
-                if self.variety_id is not None or self.sale_id is not None:
-                    raise ValueError("a shortfall or withdrawal draw carries no variety or sale")
+                if self.sale_id is not None or self.variety_name is not None:
+                    raise ValueError(
+                        "a shortfall or withdrawal draw carries no sale or variety name"
+                    )
                 if self.line_total is not None:
                     raise ValueError("a shortfall or withdrawal draw carries no line total")
             case _:
                 assert_never(self.kind)
         if (self.kind == "withdrawal") != (self.reason_id is not None):
             raise ValueError("a withdrawal draw carries its reason, and no other draw does")
+
+
+def drawn_product_ids(rows: Iterable[DrawRow]) -> frozenset[int]:
+    """Every Product any draw in `rows` took from, archived ones included."""
+    return frozenset(row.variety_id for row in rows)
 
 
 @dataclass(frozen=True)

@@ -17,7 +17,6 @@
   "^src/screens/stubFetchWithSettings\\.ts$",
   "^src/screens/ventas/lineProduct\\.ts$",
   "^src/screens/ventas/saleWith\\.ts$",
-  "^src/screens/ventas/SaleDetailCard\\.tsx$",
   "^src/screens/ventas/NewSaleSheetHost\\.tsx$",
   "^src/screens/ventas/DateShippingNoteRow\\.tsx$",
   "^src/screens/stockEntry/EntrySummary\\.tsx$",
@@ -39,6 +38,7 @@
   "^src/sales/useNewSaleReads\\.ts$",
   "^src/screens/ventas/NuevaVentaProductos\\.tsx$",
   "^src/screens/ventas/ProductResultsTable\\.tsx$",
+  "^src/screens/ventas/CustomerTypeahead\\.tsx$",
   "^src/sales/newSalePricing\\.ts$",
   "^src/sales/useNewSalePricing\\.ts$",
   "^src/sales/newSaleView\\.ts$",
@@ -71,5 +71,6 @@
   "^src/copy/readers/unitRefusal\\.ts$",
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$",
+  "^src/stock/quantityText\\.ts$",
   "^src/screens/inicio/today/"
 ]

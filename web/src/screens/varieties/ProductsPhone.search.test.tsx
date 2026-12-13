@@ -54,6 +54,7 @@ const ARCHIVED = {
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {
   return {
     product_id,
+    unit: 'gram',
     quantity: 0,
     status: 'ok',
     sold_out_since: null,

@@ -181,6 +181,7 @@ const ARCHIVED_ENTRY = {
   date: '2026-09-20',
   product_id: 9999,
   origin: 'harvest',
+  unit: 'gram',
   quantity: 25,
   total_cost: null,
   cost_per_gram: null,

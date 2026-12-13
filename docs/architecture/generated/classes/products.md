@@ -52,6 +52,8 @@ classDiagram
   }
   class onboarding_facts {
   }
+  class results_units {
+  }
   class router {
   }
   class schemas {
@@ -66,6 +68,7 @@ classDiagram
   import_port --> tables
   import_port --> vip_type_prices
   onboarding_facts --> sql_products
+  results_units --> sql_products
   router --> schemas
   router --> sql_products
   router --> vip_type_prices
@@ -305,6 +308,9 @@ classDiagram
     remove_unused(product_id: int) bool
     save(product: Product) Product
     units_of(product_ids: Collection~int~) dict~int, Unit~
+  }
+  class SqlResultsProductUnits {
+    units_of(product_ids: Collection~int~) Mapping~int, Unit~
   }
   class SqlVipTypePrices {
     prices_of(entry_ids: Sequence~int~) Mapping~int, int~

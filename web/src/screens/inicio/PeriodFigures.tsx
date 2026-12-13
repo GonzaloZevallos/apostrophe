@@ -20,7 +20,7 @@ import { formatGrams, type MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
-import { reasonCostParts } from '../analisisCost'
+import { legacyReasonCostParts as reasonCostParts } from '../analisisCost'
 import { INICIO_TEXT } from '../../copy/inicio'
 
 const PENDING_NOTE = INICIO_TEXT.pendingCostNote

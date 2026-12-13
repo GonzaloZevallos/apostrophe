@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { STOCK_TEXT } from '../copy/stock'
-import { SALE_BILL_TEXT } from '../copy/sales'
+import { UNIT_TEXT } from '../copy/units'
 import { formatQuantityInput, ONE_UNIT, parseQuantityInput, STOCK_UNIT, type Hundredths } from '../domain/stockUnit'
 import type { StockOrigin } from '../domain/stepQuantity'
 import QuantityStepper from './QuantityStepper'
@@ -52,5 +52,5 @@ test('the field opens a decimal keyboard, has no autocomplete and shows the unit
   const field = screen.getByRole('textbox')
   expect(field).toHaveAttribute('inputmode', 'decimal')
   expect(field).toHaveAttribute('autocomplete', 'off')
-  expect(screen.getByText(String(SALE_BILL_TEXT[STOCK_UNIT.labelKey]))).toBeInTheDocument()
+  expect(screen.getByText(UNIT_TEXT[STOCK_UNIT.unit].abbr())).toBeInTheDocument()
 })

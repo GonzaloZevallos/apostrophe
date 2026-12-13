@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { SALE_BILL_TEXT } from '../copy/sales'
 import type { SaleBill, SaleBillLine } from '../api/sales'
 import cases from './saleBill.cases.json'
-import { renderSaleBill } from './saleBill'
+import { renderSaleBill, UnreadableBillQuantity } from './saleBill'
 
 interface Case {
   name: string
@@ -29,11 +28,16 @@ const bulkBill: SaleBill = {
   balance: null,
 }
 
-describe('the unit comes from the one copy entry', () => {
-  test('with the unit overridden to "u" a bulk line reads "3,5 u" and "/u"', () => {
-    const text = renderSaleBill(bulkBill, { ...SALE_BILL_TEXT, unit: 'u' })
-    expect(text).toContain('Luna 3,5 u · bulk price $ 9.000/u · $ 31.500')
-    expect(text).not.toMatch(/\bg\b/)
+describe('an unreadable line quantity', () => {
+  test.each([
+    ['NaN', Number.NaN],
+    ['an exponent-form figure', 1e21],
+    ['more than two decimals', 1.234],
+  ])('%s throws UnreadableBillQuantity and prints no fallback', (_name, quantity) => {
+    const line = { ...(bulkBill.lines[0] as SaleBillLine), quantity }
+    const render = () => renderSaleBill({ ...bulkBill, lines: [line] })
+    expect(render).toThrow(UnreadableBillQuantity)
+    expect(render).toThrow('the bill holds a line quantity that cannot be read')
   })
 })
 

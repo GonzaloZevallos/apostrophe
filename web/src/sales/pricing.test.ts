@@ -35,7 +35,9 @@ import {
   paymentChoiceOf,
   priceLine,
   priceLines,
+  priceLinesInputOf,
   priceSale,
+  pricedWithType,
   quantityOfHundredths,
   quoteOf,
   rowPrices,
@@ -271,6 +273,34 @@ describe('priceLines, the lines that stay unpriced', () => {
   test('removing a line takes its quantity out of the basis', () => {
     expect(run([typed('a'), typed('b', { productId: 2 })]).map((line) => line.pricing?.rule)).toEqual(['bulk', 'bulk'])
     expect(run([typed('a')]).map((line) => line.pricing?.rule)).toEqual(['list'])
+  })
+})
+
+// The candidate filter `priceLines` applies to one line, as a table: it protects the routed
+// `NuevaVenta.tsx`, which builds its lines from typed text and calls `priceLines` directly.
+describe('priceLines, which lines are candidates (the shared filter)', () => {
+  const PRODUCTS = [variety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })), variety(3, null)]
+  const only = (over: Partial<PriceLinesInput>) =>
+    priceLines({
+      lines: [{ id: 'x', productId: 1, gramsHundredths: 500, gift: false, special: { kind: 'none' }, ...over }],
+      products: PRODUCTS,
+      customerTypeId: null,
+      pricingSettings: { bulk: true, vip: true },
+    })[0]?.pricing ?? null
+
+  test.each<[string, Partial<PriceLinesInput>, string | null]>([
+    ['a priced line', {}, 'list'],
+    ['no product', { productId: null }, null],
+    ['no quantity', { gramsHundredths: null }, null],
+    ['a quantity of 0', { gramsHundredths: 0 }, null],
+    ['a negative quantity', { gramsHundredths: -5 }, null],
+    ['an invalid special price', { special: { kind: 'invalid' } }, null],
+    ['a gift with an amount', { gift: true, special: { kind: 'amount', value: 5 } }, null],
+    ['no quote, no gift and no special price', { productId: 3 }, null],
+    ['a product the list does not hold, with a gift', { productId: 99, gift: true }, 'gift'],
+    ['a product the list does not hold, with a special price', { productId: 99, special: { kind: 'amount', value: 900 } }, 'special'],
+  ])('%s', (_name, over, rule) => {
+    expect(only(over)?.rule ?? null).toBe(rule)
   })
 })
 
@@ -992,6 +1022,7 @@ describe('rowPrices', () => {
   ]
   const rows = (over: Partial<Parameters<typeof rowPrices>[0]> = {}) =>
     rowPrices({
+      lines: [],
       productIds: [1, 2, 3, 4, 99],
       products: PRODUCTS,
       customerTypeId: null,
@@ -1063,6 +1094,216 @@ describe('rowPrices', () => {
           : { rule: sold.rule, pricePerGram: sold.pricePerGram, lineTotal: sold.lineTotal }
       expect(result.get(id)).toEqual(expected)
     }
+  })
+})
+
+describe("rowPrices, with the Sale's draft", () => {
+  const BOTH_ON = { bulk: true, vip: true }
+  const bulkEntry = (over: Partial<PriceEntry> = {}) =>
+    entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 10, ...over })
+  const typed = (id: string, productId: number, gramsHundredths: number, over: Partial<PriceLinesInput> = {}): PriceLinesInput => ({
+    id,
+    productId,
+    gramsHundredths,
+    gift: false,
+    special: { kind: 'none' },
+    ...over,
+  })
+  const idsOf = (result: ReadonlyMap<number, unknown>) => Array.from(result, ([id]) => id)
+
+  test('a row is priced on the basis of the draft plus its own step when it has a bulk price', () => {
+    const products = [variety(1, bulkEntry()), variety(2, bulkEntry()), variety(3, entry({ list_price: 1000 }))]
+    const result = rowPrices({
+      lines: [typed('1', 1, 900)],
+      productIds: [1, 2, 3],
+      products,
+      customerTypeId: null,
+      pricingSettings: BOTH_ON,
+    })
+    expect(result.has(1)).toBe(false)
+    expect(result.get(2)).toEqual({ rule: 'bulk', pricePerGram: 900, lineTotal: 900 })
+    expect(result.get(3)).toEqual({ rule: 'list', pricePerGram: 1000, lineTotal: 1000 })
+  })
+
+  test('one hundredth short of the minimum with the step is still list', () => {
+    const result = rowPrices({
+      lines: [typed('1', 1, 899)],
+      productIds: [2],
+      products: [variety(1, bulkEntry()), variety(2, bulkEntry())],
+      customerTypeId: null,
+      pricingSettings: BOTH_ON,
+    })
+    expect(result.get(2)).toMatchObject({ rule: 'list' })
+  })
+
+  test('a gift, a special price and a half-typed line add nothing to the basis', () => {
+    const products = [1, 2, 3, 4].map((id) => variety(id, bulkEntry()))
+    const lines = [
+      typed('1', 1, 900, { gift: true }),
+      typed('2', 2, 900, { special: { kind: 'amount', value: 500 } }),
+      typed('3', 3, 0),
+    ]
+    const result = rowPrices({ lines, productIds: [4], products, customerTypeId: null, pricingSettings: BOTH_ON })
+    expect(result.get(4)).toMatchObject({ rule: 'list' })
+  })
+
+  test('a product that is in the draft, even half-typed, is absent from the map', () => {
+    const result = rowPrices({
+      lines: [typed('1', 1, 0)],
+      productIds: [1, 2],
+      products: [variety(1, bulkEntry()), variety(2, bulkEntry())],
+      customerTypeId: null,
+      pricingSettings: BOTH_ON,
+    })
+    expect(idsOf(result)).toEqual([2])
+  })
+
+  const matrixRows = matrix.rows as unknown as RowsCase[]
+  for (const rowCase of matrixRows) {
+    test(`matrix: ${rowCase.name}`, () => {
+      expect(rowCase.frontOnly).toBe(true)
+      expect(rowCase.reason.trim()).not.toBe('')
+      const quoted = Object.entries(rowCase.quotes).flatMap(([name, quote]) => (quote === undefined ? [] : [[name, quote] as const]))
+      const names = quoted.map(([name]) => name)
+      const products = quoted.map(([, quote], index) => variety(index + 1, entry(entryOf(quote))))
+      const draft = rowCase.lines.map((line, index) =>
+        typed(String(index), names.indexOf(line.product) + 1, line.gramsHundredths, {
+          gift: line.gift,
+          special: line.specialPrice === null ? { kind: 'none' } : { kind: 'amount', value: line.specialPrice },
+        }),
+      )
+      const customerTypeId = rowCase.customerIsVip ? 1 : null
+      const draftIds = new Set(draft.map((line) => line.productId))
+      const productIds = products.map((product) => product.id)
+      const result = rowPrices({ lines: draft, productIds, products, customerTypeId, pricingSettings: rowCase.settings })
+      for (const id of draftIds) expect(result.has(id ?? -1)).toBe(false)
+      expect(result.size).toBe(productIds.filter((id) => !draftIds.has(id)).length)
+      const own = result.get(names.indexOf(rowCase.product) + 1) ?? null
+      expect(own === null ? null : { rule: own.rule, pricePerGram: own.pricePerGram }).toEqual(
+        rowCase.expect === null ? null : { rule: storedRule(rowCase.expect.rule), pricePerGram: rowCase.expect.pricePerGram },
+      )
+      expectSameAsAPassOverTheDraft({ draft, result, products, customerTypeId, pricingSettings: rowCase.settings })
+    })
+  }
+
+  test('50 rows over one draft agree with a full pass over the draft plus one step of each', () => {
+    const products: Variety[] = Array.from({ length: 50 }, (_, index) => {
+      const id = index + 1
+      return variety(
+        id,
+        entry({
+          list_price: 1000 + id,
+          bulk_price: id % 2 === 0 ? 900 + id : null,
+          bulk_minimum: id % 2 === 0 ? 5 + (id % 7) : null,
+          type_prices: id % 5 === 0 ? [{ customer_type_id: 1, price: 800 + id }] : [],
+        }),
+      )
+    })
+    const draft = [
+      typed('2', 2, 350),
+      typed('4', 4, 120),
+      typed('6', 6, 90, { gift: true }),
+      typed('8', 8, 400, { special: { kind: 'amount', value: 5000 } }),
+      typed('10', 10, 0),
+      typed('12', 12, 75, { special: { kind: 'invalid' } }),
+      typed('16', 16, 600),
+    ]
+    const productIds = [...products.map((product) => product.id), 999]
+    const draftIds = new Set(draft.map((line) => line.productId))
+    for (const customerTypeId of [null, 1]) {
+      const result = rowPrices({ lines: draft, productIds, products, customerTypeId, pricingSettings: BOTH_ON })
+      expect(result.size).toBe(productIds.length - draftIds.size)
+      expect(result.get(999)).toBeNull()
+      expect(Array.from(result.values()).filter((row) => row !== null)).toHaveLength(result.size - 1)
+      expectSameAsAPassOverTheDraft({ draft, result, products, customerTypeId, pricingSettings: BOTH_ON })
+    }
+  })
+})
+
+type RowsCase = {
+  name: string
+  frontOnly: boolean
+  reason: string
+  quotes: SalesCase['quotes']
+  settings: { bulk: boolean; vip: boolean }
+  customerIsVip: boolean
+  lines: SalesCase['lines']
+  product: string
+  expect: { rule: string; pricePerGram: number } | null
+}
+
+function entryOf(quote: { listPrice: number; bulk: { price: number; minimumHundredths: number } | null; vipPrice: number | null }): Partial<PriceEntry> {
+  return {
+    list_price: quote.listPrice,
+    bulk_price: quote.bulk === null ? null : quote.bulk.price,
+    bulk_minimum: quote.bulk === null ? null : quote.bulk.minimumHundredths / 100,
+    type_prices: quote.vipPrice === null ? [] : [{ customer_type_id: 1, price: quote.vipPrice }],
+  }
+}
+
+/** The oracle of `rowPrices`: for every row in `result`, a full `priceLines` pass over the draft plus one
+ * step of that Product, no gift and no special price, gives the same rule and price per gram. A row the
+ * pass leaves unpriced is `null` in the map. */
+function expectSameAsAPassOverTheDraft(input: {
+  draft: PriceLinesInput[]
+  result: ReadonlyMap<number, { rule: string; pricePerGram: number } | null>
+  products: Variety[]
+  customerTypeId: number | null
+  pricingSettings: { bulk: boolean; vip: boolean }
+}): void {
+  const { draft, result, products, customerTypeId, pricingSettings } = input
+  for (const [id, row] of result) {
+    const step: PriceLinesInput = { id: 'row', productId: id, gramsHundredths: LINE_STEP_HUNDREDTHS, gift: false, special: { kind: 'none' } }
+    const pass = priceLines({ lines: [...draft, step], products, customerTypeId, pricingSettings })
+    const priced = pass[pass.length - 1]?.pricing ?? null
+    expect(row === null ? null : { rule: row.rule, pricePerGram: row.pricePerGram }).toEqual(
+      priced === null ? null : { rule: priced.rule, pricePerGram: priced.pricePerGram },
+    )
+  }
+}
+
+describe('priceLinesInputOf', () => {
+  const line = (over: Partial<SaleLineInput> = {}): SaleLineInput => ({
+    id: 'a',
+    productId: 1,
+    gramsHundredths: 300,
+    gift: false,
+    specialPrice: null,
+    ...over,
+  })
+
+  test('a null special price is none, any other is an amount, and the order is kept', () => {
+    expect(priceLinesInputOf([line(), line({ id: 'b', productId: 2, specialPrice: 500, gift: true })])).toEqual([
+      { id: 'a', productId: 1, gramsHundredths: 300, gift: false, special: { kind: 'none' } },
+      { id: 'b', productId: 2, gramsHundredths: 300, gift: true, special: { kind: 'amount', value: 500 } },
+    ])
+  })
+
+  test('a special price of 0 or less stays an amount, so priceLines leaves that line unpriced', () => {
+    const lines = priceLinesInputOf([line({ specialPrice: 0 }), line({ id: 'b', specialPrice: -4 })])
+    expect(lines.map((one) => one.special)).toEqual([
+      { kind: 'amount', value: 0 },
+      { kind: 'amount', value: -4 },
+    ])
+    const products = [variety(1, entry({ list_price: 1000 }))]
+    const priced = priceLines({ lines, products, customerTypeId: null, pricingSettings: { bulk: true, vip: true } })
+    expect(priced.map((one) => one.pricing)).toEqual([null, null])
+  })
+})
+
+describe('pricedWithType', () => {
+  const pricing = (rule: PricingRule) => ({ rule, pricePerGram: 800, lineTotal: 800 })
+
+  test('stamps the Customer type only on the type rule', () => {
+    expect(pricedWithType(pricing('type'), 7)).toEqual({ ...pricing('type'), customerTypeId: 7 })
+    expect(pricedWithType(pricing('type'), null)).toEqual({ ...pricing('type'), customerTypeId: null })
+    for (const rule of ['list', 'bulk', 'gift', 'special'] as const) {
+      expect(pricedWithType(pricing(rule), 7)).toEqual({ ...pricing(rule), customerTypeId: null })
+    }
+  })
+
+  test('a null pricing stays null', () => {
+    expect(pricedWithType(null, 7)).toBeNull()
   })
 })
 
