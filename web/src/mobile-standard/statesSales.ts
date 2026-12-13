@@ -239,10 +239,10 @@ export const DETAIL_PART_PAID_ABCD = detailWith({
 /** A Product name of exactly 60 characters: the one name that truncates on the detail's line. */
 const NAME_60 = 'Variedad de flor seca con un nombre muy largo para cortar 12'
 
-/** A kilogram line with a 60-character name, a four-digit quantity and nine-digit figures, a unit line and the ordinary gram line: the three Units a detail line can show, the widest first. */
+/** A kilogram line with a 60-character name, a four-digit quantity and nine-digit figures, a unit line and the ordinary gram line: the three Units a detail line can show, the widest first. The Total keeps seven digits, as every body here does (#1396); the stub is read as the API would answer it and nothing checks that the lines add up. */
 export const DETAIL_LINES_UNITS_LONG: DetailStub = {
   ...detailWith(
-    { payment_state: 'unpaid', still_owed: 987_667_321, paid: null, total: 987_667_321, payment_method: null },
+    { payment_state: 'unpaid', still_owed: 9_999_999, paid: null, total: 9_999_999, payment_method: null },
     true,
     [
       { ...ORDINARY_LINE, product_id: 2, product_name: NAME_60, quantity: 1234.5, unit: 'kilogram', price_per_gram: 123_456_789, line_total: 987_654_321 },

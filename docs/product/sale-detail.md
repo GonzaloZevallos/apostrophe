@@ -44,9 +44,10 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - el bloque de pago, descrito en "El bloque de pago";
    - "Assign customer", solo cuando la Sale no tiene Customer, debajo del texto de pago. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir, mientras corre una asignación o mientras se espera el Customer asignado. Es un cambio aceptado por el dueño: un estado que el dibujo no muestra. No lleva texto de motivo, responde al toque sin demora (`touch-action: manipulation`, solo dentro de la tarjeta) y nunca hay Collect.
 4. **`SaleDetailCard`**, una región con nombre "Detail":
-   - una fila (`listitem`) por Sale line, como "N × Product · precio", con la insignia de la Pricing rule cuando no es list y el total de la línea a la derecha;
-   - la cantidad sale de centésimos enteros con `formatQuantity`, sin palabra de unidad;
-   - el precio va en el Money format del Business, sin unidad ni "per gram". Hasta GH-318 no hay dato de Unit (ADR-0056), así que se aplica la regla del dueño de ocultar lo que no tiene dato. No es una diferencia con el dibujo, que tampoco muestra unidad;
+   - una fila (`listitem`) por Sale line, como "N u × Product · precio", con la insignia de la Pricing rule cuando no es list y el total de la línea a la derecha;
+   - la cantidad es `formatQuantity(h, unit)` (por ejemplo "1,25 kg ×", "3 u ×", "10 g ×"), con `h` de `hundredthsOfWire(line.quantity)` y la `unit` que trae la Sale line, más un espacio sin corte y la "×". Las líneas en gramos también llevan la abreviatura: no hay un caso especial para los gramos, y la abreviatura sale de la clave de copy de cada Unit, nunca de un literal. Es el mismo texto que escribe el Sale bill para esa cantidad y esa Unit. Si la cantidad no se puede leer (`h` nulo, algo que `QuantityOut` no envía), la línea no dibuja ni la cantidad ni la "×" y conserva el resto;
+   - la cantidad con su unidad, el precio y el total de la línea no se parten ni se achican: solo se acorta el nombre del Product. Un nombre corto deja el precio pegado a él. Cuando a un nombre largo le quedan menos de 8 caracteres, la línea pasa a dos filas: la cantidad y el nombre arriba, y abajo el precio, la insignia y el total a la derecha;
+   - el precio va en el Money format del Business, sin unidad ni "per gram". Escribir el precio por Unit queda para una parte posterior de GH-390;
    - "Shipping charged", solo cuando es mayor que 0;
    - "Total" en `cifra-xl`. Hasta 340 px de ancho toma el tamaño de `cifra-l`, y por debajo de 300 px el de `cifra-m`, para que a 320 px con el texto al 130 % no ensanche la página. Un Total de nueve dígitos todavía no entra a 320 px: es #1396, una pregunta de diseño para el dueño;
    - la Note como párrafo sin etiqueta, solo cuando no está en blanco.
@@ -88,8 +89,9 @@ La computadora muestra el mismo bloque en el mismo orden, sin pulido dedicado. S
 
 Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, con `offendersAs: 'VentaDetalle'` y sin entradas de infractores nuevas:
 - desde el seed: pagada en parte y la Sale without a customer;
-- desde los cuerpos de `ReadStub` de un solo builder tipado (`detailWith`, verificado con `satisfies readonly SaleDetail[]` en `states.test.ts`): sin pagar, pagada con medio, pagada en parte con un medio de 60 caracteres, pagada sin medio, desconocida, y pagada en parte con el Money format `ABCD` con 2 decimales.
-- Por decisión del dueño, el Total, lo que falta y lo cubierto de esos cuerpos tienen como máximo siete dígitos, para que el Total de 54 px del detalle entre a 320 px (#1396). El cuerpo `ABCD` no dibuja ninguna Sale line, porque la fila de línea no entra con un símbolo de cuatro letras y decimales a 246 px.
+- desde los cuerpos de `ReadStub` de un solo builder tipado (`detailWith`, verificado con `satisfies readonly SaleDetail[]` en `states.test.ts`): sin pagar, pagada con medio, pagada en parte con un medio de 60 caracteres, pagada sin medio, desconocida, y pagada en parte con el Money format `ABCD` con 2 decimales;
+- `sale/lines-units-long`: tres líneas, una en kilogramos con un nombre de 60 caracteres, "1.234,5 kg" y montos de nueve dígitos, una en unidades y una en gramos.
+- Por decisión del dueño, el Total, lo que falta y lo cubierto de esos cuerpos tienen como máximo siete dígitos, para que el Total de 54 px del detalle entre a 320 px (#1396). Las líneas de `sale/lines-units-long` sí llevan montos de nueve dígitos, y su Total tiene siete. El cuerpo `ABCD` no dibuja ninguna Sale line, porque la fila de línea no entra con un símbolo de cuatro letras y decimales a 246 px.
 
 `web/e2e/saleDetailFigure.spec.ts`, en el proyecto `mobile`, comprueba a 320, 375, 430 y 246 px, en claro y en oscuro, que cada cifra sin cortes del bloque queda en una sola línea dentro del bloque, con Geist cargada, y que la cifra de lo que falta no baja de 12 px.
 
@@ -117,6 +119,10 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 3. **Sin dibujo**: la pagada en parte y la desconocida no tienen dibujo aprobado. Se construyeron con el mismo estilo más una línea.
 4. **Pastilla del dibujo viejo**: el dibujo `VentaDetalle` de master muestra una pastilla para la pagada sin Customer. La pantalla usa una oración, según la regla del dueño de no usar pastillas, igual que el `VentaDetalle` aprobado de #1276.
 
+### Diferencia con el dibujo que decide el dueño (GH-1394)
+
+1. **Cantidad con unidad**: el dibujo aprobado `VentaDetalle.dc.html` muestra la cantidad como un número seguido de " ×" ("10 ×") para todos los Products. La pantalla muestra la abreviatura de la Unit en cada línea, gramos incluidos ("10 g ×", "1,25 kg ×", "3 u ×"). Decidido por el dueño el 2026-12-12 (hora de Argentina). El texto escrito gana sobre el dibujo, y `VentaDetalle.webp` se vuelve a tomar más adelante (ver "Pendiente").
+
 ## Pendiente
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok.
@@ -128,7 +134,7 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
   - alinear `sales.md` con esta definición.
 - #1396: que el Total del detalle entre a 320 px con un monto de nueve dígitos, y que la fila de una Sale line entre con un símbolo de cuatro letras y decimales. Va primero al dueño como pregunta de diseño.
 - Las diferencias con el dibujo de GH-1279 parte 2, que decide el dueño.
-- Volver a tomar `VentaDetalle.webp` con el bloque de pago.
+- Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea.
 - GH-1279 parte 3.
 
 ## Métricas
@@ -144,4 +150,4 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 - Desde el teléfono, el detalle de una Sale se lee completo (Customer, fecha, Payment state, líneas, envío y total) sin scroll horizontal, con nombres de Product de 60 caracteres y montos de hasta siete dígitos en el Total (nueve dígitos, con #1396). Solo se acorta el nombre, y ninguna cifra se corta.
 - El Payment state y las cifras que muestra el detalle coinciden siempre con los del Settlement y con los de la tarjeta en la lista de Sales, mostrados de otra forma y nunca recalculados. Cuando no se puede calcular, el detalle lo dice y nunca adivina.
 - Toda Sale without a customer muestra "No customer" y la acción "Assign customer", debajo del texto de pago. Ninguna Sale con Customer muestra un link en el nombre ni la acción de asignar.
-- Ningún precio ni cantidad del detalle muestra una unidad, "per gram" ni un símbolo de moneda que no sea el del Money format del Business.
+- Ninguna cantidad del detalle se muestra sin la abreviatura de su Unit, gramos incluidos, y ningún precio muestra una unidad, "per gram" ni un símbolo de moneda que no sea el del Money format del Business.
