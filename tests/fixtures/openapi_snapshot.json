@@ -421,7 +421,7 @@
           },
           "stock": {
             "items": {
-              "$ref": "#/components/schemas/PanelProductOut"
+              "$ref": "#/components/schemas/AnalysisProductOut"
             },
             "title": "Stock",
             "type": "array"
@@ -459,6 +459,78 @@
           "stock"
         ],
         "title": "AnalysisOut",
+        "type": "object"
+      },
+      "AnalysisProductOut": {
+        "description": "`GET /analysis`'s stock row: it carries no Unit.",
+        "properties": {
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "sold_out_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold Out Since"
+          },
+          "status": {
+            "enum": [
+              "no_entries",
+              "sold_out",
+              "low",
+              "ok"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "product_id",
+          "quantity",
+          "status",
+          "sold_out_since",
+          "threshold",
+          "days_left",
+          "name"
+        ],
+        "title": "AnalysisProductOut",
         "type": "object"
       },
       "AppliedToOut": {
@@ -2490,13 +2562,17 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
           "name",
           "quantity",
-          "status"
+          "status",
+          "unit"
         ],
         "title": "LowStockRowOut",
         "type": "object"
@@ -3157,7 +3233,7 @@
         "type": "object"
       },
       "PanelProductOut": {
-        "description": "The keys of stock's `ProductStockOut` plus `name`; the row's internal id is mapped to\n`product_id` here, in the adapter.",
+        "description": "`GET /panel`'s stock row: the same keys plus its Product's Unit, which the caller\nhands in: this row never looks one up or defaults one.",
         "properties": {
           "days_left": {
             "anyOf": [
@@ -3214,6 +3290,9 @@
               }
             ],
             "title": "Threshold"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -3223,7 +3302,8 @@
           "sold_out_since",
           "threshold",
           "days_left",
-          "name"
+          "name",
+          "unit"
         ],
         "title": "PanelProductOut",
         "type": "object"
@@ -4593,7 +4673,7 @@
         "type": "object"
       },
       "ReasonCostOut": {
-        "description": "One withdrawal reason's cost line, in the list order `period_figures` answered\nit: Home's Week, Month and Today and every An\u00e1lisis row serialise it through here\nand nowhere else. `amount` is `null` when every gram is pending, never 0.",
+        "description": "One withdrawal reason's cost line, in the list order `period_figures` answered\nit: Home's Week, Month and Today and every Análisis row serialise it through here\nand nowhere else. `amount` is `null` when every gram is pending, never 0.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -4740,7 +4820,7 @@
         "type": "object"
       },
       "RowCostOut": {
-        "description": "One An\u00e1lisis cost line (cost of goods or stock shortfall): its\ncosted `amount` and its own `pending_quantity` (a positive magnitude). `all_pending` is\nthe domain's answer (`row_cost`) that every gram behind the line is pending, so the\nscreen says \"N g sin costo\" and never \"$ 0\".",
+        "description": "One Análisis cost line (cost of goods or stock shortfall): its\ncosted `amount` and its own `pending_quantity` (a positive magnitude). `all_pending` is\nthe domain's answer (`row_cost`) that every gram behind the line is pending, so the\nscreen says \"N g sin costo\" and never \"$ 0\".",
         "properties": {
           "all_pending": {
             "title": "All Pending",
@@ -4988,7 +5068,7 @@
         "type": "object"
       },
       "SaleDetailOut": {
-        "description": "`GET /sales/{id}`'s own shape, never the list's: the same labelled read shape as\n`SaleOut` (docs/adr/0011), plus each line's cost of goods, allocated fresh on this\none read (ADR-0009), so `SaleOut` \u2014 used by the list and by every write \u2014 never\nallocates.",
+        "description": "`GET /sales/{id}`'s own shape, never the list's: the same labelled read shape as\n`SaleOut` (docs/adr/0011), plus each line's cost of goods, allocated fresh on this\none read (ADR-0009), so `SaleOut` — used by the list and by every write — never\nallocates.",
         "properties": {
           "bill": {
             "anyOf": [

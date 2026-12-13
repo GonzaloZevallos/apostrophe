@@ -11,6 +11,7 @@ import { get } from './client'
 import { keys } from './keys'
 import type { ReasonCost } from './analysis'
 import type { VarietyStock } from './stock'
+import type { Unit } from '../domain/units'
 
 /** A period's stock shortfall cost (CONTEXT.md), `null` exactly
  * when the period has none of that line's records. `pending` is decided from that
@@ -66,6 +67,7 @@ export interface PanelDebts {
  * `GET /stock`'s own row for the same variety. */
 export interface PanelVarietyOut extends VarietyStock {
   name: string
+  unit?: Unit
 }
 
 export interface PanelAnswer {

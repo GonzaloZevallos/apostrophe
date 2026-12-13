@@ -363,9 +363,6 @@ def test_agreement_with_sales_debts_and_stock_at_2026_12_31(
         reference = dict(stock_by_id[row["product_id"]])
         own = dict(row)
         del own["name"]
-        # `GET /stock` rows carry the Product's `unit` since GH-390 part 9; the Panel's own
-        # rows get theirs in #1377, so only the shared keys are compared until then.
-        del reference["unit"]
         assert own == reference
 
 
@@ -923,9 +920,10 @@ def _seed_bigger_panel_history(client: TestClient) -> None:
     assert withdrawal.status_code == 201, withdrawal.text
 
 
-# The merge-base count (20) plus the one `PaymentMethods` read, constant in history size
-# and in the number of Payment methods.
-PANEL_STATEMENTS = 21
+# The merge-base count (20) plus the one `PaymentMethods` read and the one Unit read of the
+# listed and gifted Products' ids, both constant in history size and in the number of
+# Payment methods or Products.
+PANEL_STATEMENTS = 22
 
 
 def _statement_count(engine: Engine, client: TestClient) -> int:
@@ -1392,7 +1390,7 @@ def test_low_stock_lists_the_sold_out_then_the_low_rows_the_stock_screen_answers
     assert stock[names["Fresia"]]["status"] == "no_entries"
     assert stock[names["Gaucho"]]["status"] == "ok"
     assert {row["name"] for row in block["rows"]} == {"Anis", "Boldo", "Cedron", "Dulce"}
-    assert set(block["rows"][0]) == {"product_id", "name", "quantity", "status"}
+    assert set(block["rows"][0]) == {"product_id", "name", "quantity", "status", "unit"}
 
 
 def test_low_stock_is_an_empty_block_with_nothing_low(client: TestClient) -> None:

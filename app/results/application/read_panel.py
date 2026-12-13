@@ -9,6 +9,7 @@ second sum of its own.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
@@ -51,7 +52,7 @@ from app.results.domain.today_series import (
 from app.shared.average import average_sale
 from app.shared.calendar import local_day
 from app.shared.quantity import Quantity
-from app.shared.unit import QuantityByUnit
+from app.shared.unit import QuantityByUnit, Unit
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ class Panel:
     month: PeriodFigures
     debts: DebtsSummary
     stock: tuple[StockRow, ...]
+    stock_units: Mapping[int, Unit]
     today_block: TodayFigures
 
 
@@ -163,7 +165,12 @@ def read_panel(
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
     )
-    units = units_for(buckets.gifted_product_ids(), product_units)
+    # The request's one Unit read: the listed Products' ids and the gifted ones (a gifted
+    # Product may be Archived, so not listed), deduplicated by `units_for`.
+    units = units_for(
+        frozenset(row.variety_id for row in stock_answer.rows) | buckets.gifted_product_ids(),
+        product_units,
+    )
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
         return PeriodFigures(
@@ -225,5 +232,6 @@ def read_panel(
         month=figures_of(the_periods.month, month_totals),
         debts=debts_summary,
         stock=sorted_by_name(stock_answer.rows),
+        stock_units={row.variety_id: units[row.variety_id] for row in stock_answer.rows},
         today_block=today_block,
     )
