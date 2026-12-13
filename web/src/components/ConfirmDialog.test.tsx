@@ -8,6 +8,7 @@ import { flipViewport, stubViewport } from '../test-viewport'
 import ConfirmDialog from './ConfirmDialog'
 import ConfirmLayer from './ConfirmLayer'
 import LeaveConfirm from './LeaveConfirm'
+import { HOME, SETTINGS } from '../routes'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
 function Business({ children }: { children: ReactNode }) {
@@ -365,7 +366,7 @@ describe('Escape', () => {
       const words = useLeaveQuestion(counted, { touched: true, strip: false, onTop: 'expense' })
       return (
         <div>
-          <button type="button" onClick={() => void navigate('/afuera')}>
+          <button type="button" onClick={() => void navigate(SETTINGS)}>
             Salir
           </button>
           {words && counted.state === 'blocked' && (
@@ -376,10 +377,10 @@ describe('Escape', () => {
     }
     const router = createMemoryRouter(
       [
-        { path: '/', element: <Host /> },
-        { path: '/afuera', element: <h1>Afuera</h1> },
+        { path: HOME, element: <Host /> },
+        { path: SETTINGS, element: <h1>Afuera</h1> },
       ],
-      { initialEntries: ['/'] },
+      { initialEntries: [HOME] },
     )
     document.addEventListener('keydown', onDocument)
     try {
@@ -395,7 +396,7 @@ describe('Escape', () => {
       expect(resets).toHaveBeenCalledOnce()
       expect(onDocument).not.toHaveBeenCalled()
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-      expect(router.state.location.pathname).toBe('/')
+      expect(router.state.location.pathname).toBe(HOME)
     } finally {
       document.removeEventListener('keydown', onDocument)
     }
