@@ -144,27 +144,34 @@ Desde la parte 9 de GH-390 (decisión 2 del humano: solo el backend y los tipos 
 - **Cómo se lee la Unit**: solo por `require_units(catalog, ids)` en `app/stock/application/variety_use.py`, una sola llamada a `VarietyCatalog.units` por pedido, sobre los Products que ya están en la respuesta, mediante el puerto construido para un solo Business. Si falta la Unit de algún id, lanza `UnitMissing` (`app/stock/application/errors.py`), sin código, que termina en el 500 de siempre: nunca se supone `gram`.
 - **Sin cambios**: ninguna ruta, entrada ni alcance nuevos; otro Business sigue respondiendo 404. Para un Product en `gram` la respuesta es la de antes más el campo `unit`.
 - **Front**: en `web/src/api/stock.ts`, desde GH-1466 `StockEntry.unit` (y con él `EntryMovement`) y `WithdrawalMovement.unit` son obligatorios, porque "All entries" los usa. `VarietyStock.unit`, `WithdrawalLine.unit` y `StockView.total_by_unit` siguen opcionales hasta que #1378, #1377 y las partes posteriores de #1376 los usen en pantalla, y cada una de esas partes saca el `?` de lo que conecta; ningún código lee una Unit ausente como `gram`. `contract.json`, los fixtures de movimientos (con `unit` desde GH-1466) y de retiro y el snapshot de OpenAPI siguen al contrato. Ningún código del front castea un valor a `StockEntry`: los valores malos del cable van como objetos planos en los fakes de fetch.
+- **Lectores del front**: `readStock`, `readArchivedStock` y `readMovements` siguen estrictos: rechazan con `UnreadableAnswer` una respuesta con una cantidad que el front no puede leer exacta, y la pantalla muestra su error genérico. Desde GH-1466 hay dos lectores tolerantes, `readEntryList` (las `entries` de `GET /stock`, sin los Products) y `readMovementList` (los movimientos de un Product), que llaman solo "All entries" y `EntriesBehind`. Chequean solo la forma de la lista (un arreglo de objetos con `id` numérico y `date` de texto; una entrada con uno de los cuatro orígenes y `product_id` numérico; un retiro con `reason_name` de texto) y nunca una `quantity` ni una `unit`: una forma mal sigue dando el error genérico, y una cifra que no se puede leer llega a la pantalla, que la resuelve en su propia fila. Tienen sus propias claves de caché (`keys.stockEntryList`, `keys.stockMovementList`), bajo el prefijo `stock` para que toda invalidación de stock las alcance, y nunca comparten una clave con un lector estricto.
 
 ## La Unit en All entries
 
-Desde GH-1466 (parte de #1376), con las reglas del dueño del 2026-12-13. Cubre "All entries" (`web/src/screens/EntriesList.tsx`) y los movimientos de un Product que se abren con "See all". `EntryRows`, que también dibuja `screens/varieties/EntriesBehind.tsx`, sigue la misma regla, y ninguna de las dos pantallas importa un formateador de cantidad de `format/money`. `formatGrams` y `COMMON_TEXT.perGram` siguen solo para las otras pantallas.
+Desde GH-1466 (parte de #1376), con las reglas del dueño del 2026-12-13. Cubre "All entries" (`web/src/screens/EntriesList.tsx`, `/varieties/entries`) y los movimientos de un Product que se abren con "See all". `EntryRows`, que también dibuja `screens/varieties/EntriesBehind.tsx`, sigue la misma regla, y ninguna de las dos pantallas importa un formateador de cantidad de `format/money`. `formatGrams` y `COMMON_TEXT.perGram` siguen solo para las otras pantallas. `quantityText.ts` ya no está en `web/scripts/docs/front-exclude.json` (D-62e6dc23).
 
-- **Una sola regla**: `movementQuantity(m)`, privada de `EntriesList.tsx`, decide si la cantidad de un movimiento es legible y arma su texto; la usan la fila de entrada, la fila de retiro, la etiqueta de costo y la confirmación. Sigue el contrato del backend: `entry.py` dice que una cantidad nunca es cero y que solo un Adjustment puede ser negativo, y `lot_order.py` dice que un Draw siempre es mayor que cero.
+![All entries en el teléfono](../assets/screens/TodasLasEntradas.webp)
+
+![Los movimientos de un Product, por "See all"](../assets/screens/TodasLasEntradasVariedad.webp)
+
+- **Lectura**: la lista lee `readEntryList` y "See all" lee `readMovementList`, que ya no pide `GET /stock` (ver "Lectores del front" en "La Unit en el contrato de stock"). Una sola cifra ilegible nunca deja la lista entera en el error genérico: solo su fila lo dice, y el resto de las filas se ve normal. Una respuesta con la forma mal sigue mostrando el error genérico de siempre.
+- **Una sola regla**: `movementQuantity(m)`, privada de `EntriesList.tsx`, decide si la cantidad de un movimiento es legible y arma su texto y la abreviatura de su Unit; la usan la fila de entrada, la fila de retiro, la etiqueta de costo y la confirmación. Sigue el contrato del backend: `entry.py` dice que una cantidad nunca es cero y que solo un Adjustment puede ser negativo, y `lot_order.py` dice que un Draw siempre es mayor que cero.
 - **Cantidad legible**:
   - la fila muestra el origen (o el motivo, en un retiro) y la cantidad en la Unit de su Product, armada solo con `quantityText` / `formatQuantity`: "Purchase · 1,25 kg", "Harvest · 3 u";
   - un Adjustment puede ser negativo y conserva el menos ASCII de `formatQuantity` ("-0,5 kg");
-  - un retiro muestra "−" seguido de la magnitud ("−0,55 kg") y conserva su link;
+  - un retiro muestra "−" (U+2212) seguido de la magnitud ("−0,55 kg") y conserva su link;
   - la etiqueta de costo dice "$ X x <abreviatura>" ("$ 4.000 x kg"), con `STOCK_TEXT.costPerUnit` y la abreviatura de `UNIT_TEXT`, y aparece solo con cantidad legible y `cost_per_gram` no nulo;
   - `cost_per_gram` es el costo por Unit del Product (el total ÷ la cantidad en su Unit) y conserva su nombre;
-  - la confirmación de borrado es `borrasLaEntradaDel(fecha, nombre, quantityText)`.
-- **Cantidad ilegible**: cuando `unit` falta, es desconocida (`'stone'`) o no es una clave propia (`'constructor'`), cuando la cifra no se puede leer, cuando es cero (para cualquier movimiento), cuando un retiro no es estrictamente positivo o cuando una entrada que no es un Adjustment no es estrictamente positiva:
-  - donde va la cifra, la fila muestra el Attention icon y "Quantity can't be shown", sin ningún menos;
+  - la confirmación de borrado es `borrasLaEntradaDel(fecha, nombre, quantityText)`, con el mismo texto de cantidad que la fila.
+- **Cantidad ilegible**: cuando `unit` falta, es desconocida (`'stone'`) o no es una clave propia (`'constructor'`), cuando la cifra no se puede leer (no es un número, como `"1.25"` o `null`, o tiene más decimales que los centésimos, como `1.234`; nunca se redondea ni se trunca a una cifra legible), cuando es cero (para cualquier movimiento), cuando un retiro no es estrictamente positivo o cuando una entrada que no es un Adjustment no es estrictamente positiva:
+  - donde va la cifra, la fila muestra el Attention icon y "Quantity can't be shown" en el estilo atenuado de la segunda línea, sin ningún menos;
   - conserva el origen o el motivo, la fecha, el nombre del Product, el costo total o "No cost", Edit, Delete y el link del retiro; solo se cae la etiqueta de costo por unidad;
   - nada lanza un error, nada muestra 0 y nada se lee como gramos;
   - la confirmación lleva `detail = deleteEntryWithoutQuantity(fecha, nombre)` y `attention = STOCK_TEXT.quantityCantBeShown`.
 - **Borrar** se permite siempre, con la cantidad legible o no, y los botones de la confirmación no cambian.
+- **Riesgo conocido**: en una entrada cuya cifra no se puede leer, Edit abre el formulario de la Stock entry, cuyo lector sigue estricto y muestra el error genérico; esa entrada se puede borrar pero todavía no corregir.
 - **Un Business en `gram`** lee exactamente lo de antes, salvo un espacio duro (U+00A0) en lugar del espacio común antes de "g", en la fila, la etiqueta de costo y la confirmación. Es la única excepción, decidida por el dueño, a la regla de "carácter por carácter" de las pantallas de stock.
-- **Diseño en el teléfono**: la disposición de la fila no cambia (`.fila-entrada__cifras` ya tiene `nowrap`). El Mobile check recorre dos estados de la confirmación en `/varieties/entries`, uno en `kilogram` y otro con una Unit desconocida, con cifras largas; no suma ningún infractor nuevo, y una celda nueva se arregla y nunca se lista.
+- **Diseño en el teléfono**: la fila conserva el origen y la cantidad a la izquierda y las cifras de costo a la derecha (`.fila-entrada__cifras` ya tiene `nowrap`). Cuando las cifras y los dos botones redondos no entran en la misma línea (costos de nueve dígitos en el teléfono más angosto), Edit y Delete bajan a una línea propia debajo del texto, alineados al final, en lugar de ensanchar la página; en el ancho habitual la fila se ve igual que antes. Es una diferencia con el dibujo que queda para que la decida el dueño. El Mobile check recorre dos estados de la confirmación en `/varieties/entries`, uno en `kilogram` y otro con una Unit desconocida, con cifras largas; no suma ningún infractor nuevo, y una celda nueva se arregla y nunca se lista.
 - **e2e**: los localizadores que dependían del texto en gramos se migran solo si fallan, y ningún elemento se vuelve a poner para satisfacerlos (D-69509906).
 - **Fuera**: `VarietyStockSection` sigue en gramos hasta #1378; el detalle de un Stock withdrawal y su confirmación son de partes posteriores de #1376.
 
@@ -253,6 +260,7 @@ Todo esto queda para otras partes:
 - **Centésimos**: guardar las cantidades en centésimos (ADR-0056).
 - **Valor que no es un número**: la respuesta de la API a una cantidad que no es un número.
 - **Stock withdrawals**: borrar `WithdrawalQuantityTooPrecise`, `stock.withdrawal_grams_too_precise` y su texto, y el test de arquitectura de los códigos de cantidad, es de #1451.
+- **Corregir una entrada con una cifra ilegible**: el formulario de la Stock entry sigue leyendo estricto; que Edit pueda abrir y corregir esa entrada queda para una parte posterior.
 
 ## Métricas
 
@@ -303,7 +311,9 @@ Todo esto queda para otras partes:
   - diferencias en las respuestas de `/panel` y `/analysis`, el snapshot de OpenAPI o `contract.json` respecto de antes: 0; el escalar `quantity_gifted` de semanas, meses y cabecera para un Business en `gram`: igual que antes.
 - **La Unit en All entries (GH-1466)**, medida con vitest sobre fakes de fetch salvo donde se dice otra cosa:
   - filas, etiquetas de costo o confirmaciones de "All entries" o "See all" que muestran "g" para un Product en `kilogram` o `unit`: 0 ("Purchase · 1,25 kg" con "$ 4.000 x kg", "Harvest · 3 u", un Adjustment de -0,5 kg, un retiro de "−0,55 kg" con su link, y una entrada en kg en `EntriesBehind`);
-  - cantidades ilegibles que se muestran como 0, se leen como gramos o lanzan un error: 0, sobre los casos retiro con 0 y con -0,55, Purchase con -1, Adjustment con 0, y `unit` ausente, `'stone'` y `'constructor'`; cada uno muestra "Quantity can't be shown" sin menos;
+  - cantidades ilegibles que se muestran como 0, se leen como gramos o lanzan un error: 0, sobre los casos retiro con 0 y con -0,55, Purchase con -1, Adjustment con 0, `unit` ausente, `'stone'` y `'constructor'`, y las cifras `"1.25"`, `null` y `1.234` (y un movimiento de `0.001` en "See all"); cada uno muestra "Quantity can't be shown" sin menos;
+  - listas que muestran el error genérico por una sola cifra ilegible: 0 (las filas legibles de al lado se ven normales); respuestas con la forma mal (no es un arreglo, origen desconocido) que los lectores tolerantes no rechazan: 0;
+  - entradas del caché de los lectores estrictos (`keys.stock()`) llenadas por un lector tolerante: 0;
   - filas ilegibles a las que les falta la fecha, el Product, el costo total o "No cost", Edit, Delete o el link del retiro, o que conservan la etiqueta de costo por unidad: 0;
   - confirmaciones de borrado, legibles o ilegibles, que no dejan borrar o cambian sus botones: 0;
   - diferencias del `textContent` de la fila, la etiqueta de costo y la confirmación de un Business en `gram` respecto de antes, salvo U+00A0 antes de "g": 0 (comparado con `toBe`, nunca con un `getByText` normalizado);
