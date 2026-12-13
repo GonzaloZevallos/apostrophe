@@ -199,7 +199,7 @@ _Avoid_: type, tag, label, account, cost center
 _In the app_: Category
 
 **Profit**:
-Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N … without cost", donde N es, por cada Unit con algo pendiente, la cantidad pendiente vendida, regalada, sacada por Adjustments negativos y retirada en el período, sin sumar nunca dos Units (`pending_quantity_by_unit`). Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
+Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período. Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
 _Avoid_: margin, earnings, net
 _In the app_: Profit
 
@@ -294,7 +294,7 @@ La suma del Balance de cada Customer mayor que $0 en un Business; los Credits nu
 _Avoid_: receivables, outstanding
 
 **Margin**:
-Las Sales de la cantidad con costo de un Product en un período menos lo que costó esa cantidad, en pesos; los Gifts suman su costo y $0 de Sales, así que puede ser negativo. Las Sales con costo son, por línea, el total de la línea × cantidad con costo ÷ cantidad de la línea, redondeando la mitad hacia arriba; la cantidad pendiente se deja afuera y se marca con "and N … without cost", con N en la Unit del Product y con sus decimales. _In the app_: Margin.
+Las Sales de gramos con costo de un Product en un período menos lo que costaron esos gramos, en pesos; los Gifts suman su costo y $0 de Sales, así que puede ser negativo. Las Sales de gramos con costo son, por línea, el total de la línea × gramos con costo ÷ gramos de la línea, redondeando la mitad hacia arriba; los gramos pendientes se dejan afuera y se marcan con "and N g without cost". _In the app_: Margin.
 _Avoid_: profit, earnings, markup, ganancia
 
 **Margin percentage**:
@@ -306,7 +306,7 @@ El costo por unidad de la última Purchase de un Product con costo mayor que 0 y
 _Avoid_: markup, ganancia, average cost, COGS
 
 **Average margin**:
-El Margin total de un mes en todos sus Products sobre las Sales con costo del mes. Cuando algún Product tiene cantidad pendiente, se marca con "and N … without cost", con una cantidad por cada Unit que tiene algo pendiente, sin sumar nunca dos Units. _In the app_: Average margin.
+El Margin total de un mes en todos sus Products sobre las Sales de gramos con costo del mes, marcado cuando algún Product tiene gramos pendientes. _In the app_: Average margin.
 _Avoid_: average profit, mean margin
 
 **First record**:

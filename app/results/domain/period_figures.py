@@ -288,14 +288,15 @@ def scan(
     purchases: Sequence[PurchaseRecord],
     earliest_entry_day: date | None,
     reasons: Sequence[ReasonRecord] = (),
-    units: Mapping[int, Unit] | None = None,
+    *,
+    units: Mapping[int, Unit],
 ) -> tuple[Buckets, date | None]:
     """Scans every ledger exactly once: each loop below both fills its own buckets
     and folds its own days into `first_record` — the minimum date across sales,
     stock entries, stock withdrawals, payments and expenses (ADR-0020) — so nothing is
     scanned a second time just to find it."""
     ordered = sorted(reasons, key=lambda reason: (reason.position, reason.reason_id))
-    buckets = Buckets(reasons=tuple(ordered), product_units={} if units is None else units)
+    buckets = Buckets(reasons=tuple(ordered), product_units=units)
     first_record = earliest_entry_day
 
     for row in draws:

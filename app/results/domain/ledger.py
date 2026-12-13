@@ -37,11 +37,9 @@ class DrawRow:
     def __post_init__(self) -> None:
         match self.kind:
             case "sold" | "gifted":
-                if self.variety_id is None or self.sale_id is None or self.line_total is None:
-                    raise ValueError("a sale-line draw carries its variety, sale and line total")
+                if self.sale_id is None or self.line_total is None:
+                    raise ValueError("a sale-line draw carries its sale and line total")
             case "shortfall" | "withdrawal":
-                if self.variety_id is None:
-                    raise ValueError("a shortfall or withdrawal draw carries its variety")
                 if self.sale_id is not None or self.variety_name is not None:
                     raise ValueError(
                         "a shortfall or withdrawal draw carries no sale or variety name"

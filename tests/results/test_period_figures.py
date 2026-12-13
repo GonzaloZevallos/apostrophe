@@ -4,7 +4,7 @@ variety-identity (docs/product/analysis.md's "Métricas")."""
 
 import time
 from datetime import date, timedelta
-from typing import Any, Literal, Protocol
+from typing import Literal, Protocol
 
 import pytest
 
@@ -174,6 +174,7 @@ def _scan(
         purchases=[],
         earliest_entry_day=earliest_entry_day,
         reasons=REASONS,
+        units=ALL_GRAM,
     )
 
 
@@ -182,13 +183,12 @@ def _scan(
 
 
 def _shortfall_with(
-    *, variety_id: int | None = 1, variety_name: str | None = None, sale_id: int | None = None
+    *, variety_id: int = 1, variety_name: str | None = None, sale_id: int | None = None
 ) -> DrawRow:
-    fields: dict[str, Any] = {"variety_id": variety_id}
     return DrawRow(
         kind="shortfall",
         day=TODAY,
-        **fields,
+        variety_id=variety_id,
         variety_name=variety_name,
         sale_id=sale_id,
         line_total=None,
@@ -200,8 +200,6 @@ def _shortfall_with(
 
 def test_a_shortfall_draw_carries_its_variety() -> None:
     assert _shortfall_with(variety_id=4).variety_id == 4
-    with pytest.raises(ValueError, match="a shortfall or withdrawal draw carries its variety"):
-        _shortfall_with(variety_id=None)
 
 
 def test_a_shortfall_draw_with_a_sale_or_a_variety_name_is_rejected() -> None:
@@ -228,15 +226,14 @@ def test_a_withdrawal_draw_with_a_sale_or_a_line_total_is_rejected() -> None:
             )
 
 
-def test_a_sale_line_draw_with_no_variety_is_rejected() -> None:
-    no_variety: dict[str, Any] = {"variety_id": None}
-    with pytest.raises(ValueError, match="its variety, sale and line total"):
+def test_a_sale_line_draw_with_no_sale_is_rejected() -> None:
+    with pytest.raises(ValueError, match="carries its sale and line total"):
         DrawRow(
             kind="sold",
             day=TODAY,
-            **no_variety,
+            variety_id=1,
             variety_name="V",
-            sale_id=1,
+            sale_id=None,
             line_total=1000,
             quantity=Quantity.of("2"),
             costed=1000,
@@ -527,6 +524,7 @@ def test_totals_between_splits_sold_and_gifted_grams_and_counts_sales() -> None:
         expenses=[],
         purchases=[],
         earliest_entry_day=TODAY,
+        units=ALL_GRAM,
     )
 
     totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
@@ -552,6 +550,7 @@ def test_totals_between_excludes_a_day_outside_the_window() -> None:
         expenses=[],
         purchases=[],
         earliest_entry_day=outside,
+        units=ALL_GRAM,
     )
 
     totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
@@ -578,6 +577,7 @@ def test_totals_between_answers_shortfall_none_with_no_negative_adjustment() -> 
         expenses=[],
         purchases=[],
         earliest_entry_day=TODAY,
+        units=ALL_GRAM,
     )
 
     totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
@@ -594,6 +594,7 @@ def test_totals_between_carries_the_shortfall_s_own_amount_and_pending_grams() -
         expenses=[],
         purchases=[],
         earliest_entry_day=TODAY,
+        units=ALL_GRAM,
     )
 
     totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
@@ -970,7 +971,7 @@ def test_withdrawals_answer_the_reasons_in_list_order_renamed_and_without_empty_
         _filed(OWN_USE, "3", None, "3"),
         _filed(MARKETING, "1", 100, "0"),
     ]
-    buckets, _ = scan(draws, [], [], [], [], TODAY, reasons)
+    buckets, _ = scan(draws, [], [], [], [], TODAY, reasons, units=ALL_GRAM)
 
     assert buckets.withdrawals(TODAY, TODAY) == (
         ReasonCost(OWN_USE, "Own use", None, Quantity.of("3"), True),
@@ -981,7 +982,7 @@ def test_withdrawals_answer_the_reasons_in_list_order_renamed_and_without_empty_
 
 
 def test_a_withdrawal_under_a_reason_missing_from_the_list_is_refused_not_dropped() -> None:
-    buckets, _ = scan([_filed(9, "1", 100, "0")], [], [], [], [], TODAY, REASONS)
+    buckets, _ = scan([_filed(9, "1", 100, "0")], [], [], [], [], TODAY, REASONS, units=ALL_GRAM)
 
     with pytest.raises(ValueError, match="unknown reason"):
         buckets.withdrawals(TODAY, TODAY)

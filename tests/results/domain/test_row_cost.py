@@ -17,7 +17,7 @@ from app.results.domain.period_figures import (
 )
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
-from tests.results.factories import period_figures, sale_record
+from tests.results.factories import ALL_GRAM, period_figures, sale_record
 
 TODAY = date(2026, 10, 4)  # a Sunday
 YESTERDAY = TODAY - timedelta(days=1)
@@ -87,6 +87,7 @@ def _scan(draws: list[DrawRow]) -> Buckets:
         purchases=[],
         earliest_entry_day=YESTERDAY,
         reasons=LISTED,
+        units=ALL_GRAM,
     )
     return buckets
 
