@@ -140,7 +140,6 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
   - alinear `sales.md` con esta definición.
 - #1396: que el Total del detalle entre a 320 px con un monto de nueve dígitos, y que la fila de una Sale line entre con un símbolo de cuatro letras y decimales. Va primero al dueño como pregunta de diseño.
 - Las diferencias con el dibujo de GH-1279 parte 2, que decide el dueño.
-- #1265: comprobar con la corrida del proyecto `mobile` (la del CI del pull request, porque la corrida local no termina en la máquina de desarrollo cargada) que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista, y el desplazamiento del contenido (48 px) y el objetivo táctil del Share deshabilitado en `{owing_sale}`.
 - Un dibujo aprobado del estado de carga, si el dueño lo quiere; hasta entonces el control de dibujo es `unverified`.
 - Volver a tomar `VentaDetalle.webp` con el bloque de pago.
 - GH-1279 parte 3.
