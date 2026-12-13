@@ -8,7 +8,7 @@
 import type { PendingByUnit, ProductPending, ReasonCost, ReasonCostView, RowCostView } from '../api/analysis'
 import { formatGrams, type MoneyFormatter } from '../format/money'
 import { ANALYSIS_TEXT } from '../copy/analysis'
-import { noCostMark, pendingMark, productPendingMark } from './analisis/pendingSuffix'
+import { noCostMark, pendingMark, pendingSuffix, productPendingMark } from './analisis/pendingSuffix'
 
 /** A figure split for the screen: the amount (absent when all of it is pending, never a
  * "$ 0") and its marker, kept apart so each sits in its own element. The marker keeps its
@@ -61,7 +61,7 @@ export function legacyReasonCostParts(cost: ReasonCost, money: MoneyFormatter): 
   }
   return {
     amount: money.money(cost.amount),
-    marker: cost.pending_quantity > 0 ? ANALYSIS_TEXT.pendingSuffix(formatGrams(cost.pending_quantity)) : '',
+    marker: pendingSuffix(cost.pending_quantity),
     none: null,
   }
 }
