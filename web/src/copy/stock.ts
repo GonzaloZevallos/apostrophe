@@ -58,6 +58,8 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'STOCK_TEXT.onHandToday': [['2,50', 'kg']],
   'STOCK_TEXT.summaryUnitCostWithDate': [[M]],
   'STOCK_TEXT.recordButton': [['2,50', 'Rosa']],
+  'STOCK_TEXT.costPerUnit': [[M, 'g']],
+  'STOCK_TEXT.deleteEntryWithoutQuantity': [[D, 'Rosa']],
 })
 
 /** Every text a person reads in this area that is not a named message above, by key. */
@@ -135,6 +137,11 @@ export const STOCK_TEXT = {
   recordEntry: 'Record entry',
   saveChanges: 'Save changes',
   deleteEntry: 'Delete entry',
+  /** The cost of one unit of a Product: `abbr` is its Unit's abbreviation, kept on the price's line. */
+  costPerUnit: (price: string, abbr: string) => `${price} x\u00A0${abbr}`,
+  /** The entry's delete sentence when its quantity cannot be shown. */
+  deleteEntryWithoutQuantity: (date: string, name: string) => `Delete the ${date} entry of ${name}? ${COMMON_TEXT.cannotUndo}`,
+  quantityCantBeShown: "Quantity can't be shown",
 } as const
 
 /** Checked by `copy/copyLimits.test.ts`: placeholders filled from `SAMPLES`. */

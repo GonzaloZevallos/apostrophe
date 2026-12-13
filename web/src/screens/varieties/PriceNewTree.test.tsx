@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -190,20 +190,23 @@ describe('leaving a form with something typed', () => {
     expect(screen.getByLabelText(/^List price/)).toHaveValue('12000')
   })
 
-  test('the question is a sibling of the dialog, and a second Escape while it asks does nothing', async () => {
+  test('the question is a sibling of the dialog, and a second Escape answers it as No', async () => {
     const user = userEvent.setup()
     const { router } = renderApp([NEW_PATH], 'computer')
     await user.type(await screen.findByLabelText(/^List price/), '12000')
     const dialog = screen.getByRole('dialog', { name: 'New price' })
 
     await user.keyboard('{Escape}')
-    const question = await screen.findByRole('alertdialog')
+    await screen.findByRole('alertdialog')
     const navigate = vi.spyOn(router, 'navigate')
+    // The confirmation answers this Escape as "No" (GH-1158): the question goes, nothing is left.
     await user.keyboard('{Escape}')
-    await user.click(backdrop())
-
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(navigate).not.toHaveBeenCalled()
 
+    // The backdrop asks again, and the guard still holds the form where it is.
+    await user.click(backdrop())
+    const question = await screen.findByRole('alertdialog')
     expect(dialog).not.toContainElement(question)
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(NEW_PATH)

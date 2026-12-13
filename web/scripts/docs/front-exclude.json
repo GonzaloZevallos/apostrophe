@@ -71,5 +71,6 @@
   "^src/copy/readers/unitRefusal\\.ts$",
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$",
+  "^src/stock/quantityText\\.ts$",
   "^src/screens/inicio/today/"
 ]

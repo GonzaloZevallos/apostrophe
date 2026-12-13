@@ -9,19 +9,25 @@
  * `data-answer` marks a confirmation's answer for the Mobile check (`answer-covered`).
  */
 
+import type { Ref } from 'react'
+
 export default function AnswerButton({
   kind,
   onClick,
   disabled = false,
+  ref,
   children,
 }: {
   kind: 'keep' | 'confirm'
   onClick: () => void
   disabled?: boolean
+  /** The button itself, for a confirmation that moves focus to "No". */
+  ref?: Ref<HTMLButtonElement>
   children: string
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       className={kind === 'keep' ? 'boton boton--suave' : 'boton boton--destructivo'}
       data-answer
