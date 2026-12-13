@@ -138,7 +138,9 @@ def test_the_scan_rejects_each_forbidden_shape(
 
 
 def _line_of_code(source: str) -> int:
-    return next(i for i, line in enumerate(source.splitlines(), 1) if line.lstrip().startswith("code"))
+    return next(
+        i for i, line in enumerate(source.splitlines(), 1) if line.lstrip().startswith("code")
+    )
 
 
 def test_the_scan_admits_the_owner_in_its_own_module() -> None:
