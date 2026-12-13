@@ -31,6 +31,7 @@ const ENTRY = {
   date: '2026-10-02',
   product_id: 3,
   origin: 'purchase',
+  unit: 'gram',
   quantity: 30,
   total_cost: 150000,
   cost_per_gram: 5000,

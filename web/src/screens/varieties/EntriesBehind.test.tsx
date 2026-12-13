@@ -9,6 +9,7 @@ import { Outlet, RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Me } from '../../api/me'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { STOCK } from '../../routes'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import EntriesBehind from './EntriesBehind'
 
@@ -49,9 +50,9 @@ function renderBehind(entries: unknown[]) {
           <Outlet context={ME} />
         </MoneyFormatProvider>
       ),
-      children: [{ path: '/', element: <EntriesBehind /> }],
+      children: [{ path: STOCK, element: <EntriesBehind /> }],
     },
-  ])
+  ], { initialEntries: [STOCK] })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />
