@@ -2,7 +2,7 @@
  * The only code that turns an Análisis `RowCost` into text (Tech Lead's plan,
  * invariant 6). Whether a figure is entirely pending is the backend's answer
  * (`all_pending`); this module never works it out from an amount or from grams.
- * Profit, margin and the average margin keep `pendingSuffix` in `Analisis.tsx`.
+ * Profit, margin and the average margin read `pendingMark` in `Analisis.tsx`.
  */
 
 import type { PendingByUnit, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
