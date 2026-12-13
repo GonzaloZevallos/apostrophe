@@ -4,9 +4,11 @@ read one, and read a variety's movements (its entries and withdrawals mixed).
 A withdrawal is never refused for lack of stock, nor because its grams were already
 drawn from lots (ADR-0009): the lots after it are worked out again on the next read.
 Checks run in this order: the withdrawal (404), every line's variety (404, a missing one
-before an archived one), the reason (404, one of another Business included), then the
-domain rules (422), so a foreign variety never reaches
-the grams, date or reason rules.
+before an archived one), the reason (404, one of another Business included), the domain
+rules (422: a quantity above zero, at most two decimals, a reason, the date, at least one
+line, the note), then `Unit.check` on each line against its own Product's Unit (422), last.
+So a foreign variety never reaches the quantity, date or reason rules, and the Units are
+read once per withdrawal, whatever its number of lines.
 Each use case that writes commits once, at its end, through `Transaction`
 (CODING_STANDARDS section 9).
 """
@@ -27,7 +29,7 @@ from app.stock.application.ports import (
     WithdrawalReasons,
     Withdrawals,
 )
-from app.stock.application.variety_use import require_usable
+from app.stock.application.variety_use import check_quantities, require_usable
 from app.stock.domain.entry import StockEntry
 from app.stock.domain.errors import (
     WithdrawalNotFound,
@@ -76,7 +78,7 @@ def _built(
         require_usable(catalog, variety_id, keeps=variety_id in kept)
     if reason_id is not None and reasons.get(reason_id) is None:
         raise WithdrawalReasonNotFound()
-    return Withdrawal.of(
+    withdrawal = Withdrawal.of(
         reason_id,
         withdrawn_on,
         note,
@@ -85,6 +87,10 @@ def _built(
         recorded_at,
         withdrawal_id,
     )
+    check_quantities(
+        catalog.units(distinct), [(line.variety_id, line.quantity) for line in withdrawal.lines]
+    )
+    return withdrawal
 
 
 def _viewed(

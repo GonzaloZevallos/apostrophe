@@ -298,6 +298,31 @@ test('a refusal shows inline by its code and keeps everything typed', async () =
   expect(screen.getByLabelText('Note')).toHaveValue('mía')
 })
 
+test('quantity.too_many_decimals shows the shared refusal at form level, keeps everything typed and marks no line', async () => {
+  renderWithdrawals([VARIETIES_PATH], async (url, init) => {
+    if (url === '/stock/withdrawals' && init?.method === 'POST') {
+      return jsonResponse(422, { code: 'quantity.too_many_decimals' })
+    }
+    return jsonResponse(404, {})
+  })
+  await tapStock()
+  await userEvent.click(await screen.findByRole('link', { name: 'Take from stock' }))
+  await pickReason('Own use')
+  await pickVariety(1, 'Gelato')
+  await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+  await userEvent.type(screen.getByLabelText('Note'), 'mía')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Check the details and try again.')
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(await reasonField()).toHaveTextContent('Own use')
+  expect(await varietyField(1)).toHaveTextContent('Gelato')
+  expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
+  expect(screen.getByLabelText('Grams 1')).not.toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByLabelText('Note')).toHaveValue('mía')
+})
+
 const WITHDRAWAL_REFUSALS = [
   ['stock.withdrawal_reason_required', 422, 'Pick a reason.'],
   ['stock.withdrawal_date_in_future', 422, 'The date cannot be in the future'],
