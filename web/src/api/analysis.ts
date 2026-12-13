@@ -452,6 +452,6 @@ export function toAnalysisView(wire: Analysis): AnalysisView {
 
 /** `month` is always sent explicitly (`"YYYY-MM"`) — the screen always knows which
  * month it is showing, so it never relies on the route's own "no month" default. */
-export function readAnalysis(month: string): Promise<Analysis> {
-  return get<Analysis>(`/analysis?month=${month}`)
+export function readAnalysis(month: string): Promise<AnalysisView> {
+  return get<Analysis>(`/analysis?month=${month}`).then(toAnalysisView)
 }
