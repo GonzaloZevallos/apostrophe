@@ -8,7 +8,8 @@
  *   says the sale stays as it is while the strip shows.
  * - `useLeaveQuestion`: freezes the question on the edge from unblocked to blocked, so a re-render
  *   (the Expense still reporting its state, a second back) never changes the words on screen.
- *   Only Escape (as "No") and the confirmation's own buttons answer it; only "Yes" proceeds.
+ *   Only the confirmation answers it, Escape included (`ConfirmDialog` catches it as "No"); this
+ *   file holds no key listener. Only "Yes" proceeds.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -80,19 +81,6 @@ export function useLeaveQuestion(blocker: Blocker, { touched, strip, onTop }: Le
     resetRef.current = blocker
     blocker.reset()
   }, [blocker, frozen])
-
-  const active = frozen !== null
-  useEffect(() => {
-    if (!active) return
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key !== 'Escape' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-      event.preventDefault()
-      event.stopPropagation()
-      if (blocker.state === 'blocked') blocker.reset()
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [active, blocker])
 
   return frozen === null ? null : frozen.words
 }

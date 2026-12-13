@@ -10,6 +10,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Análisis](product/analysis.md)
 - [Brand](product/brand.md)
 - [Catalog](product/catalog.md)
+- [Confirmation](product/confirmation.md)
 - [Costo y márgenes](product/cost-and-margins.md)
 - [Clientes](product/customers.md)
 - [Customer types](product/customer-types.md)

@@ -51,9 +51,6 @@ EXEMPT_FUNCTIONS: dict[str, str] = {
     "app/shared/ratio.py::round_ratio_half_up": (
         "the one ratio rounding, floor(x + 1/2): a ratio, not money"
     ),
-    "app/stock/domain/withdrawal.py::WithdrawalLine.of": (
-        "parses a typed quantity into hundredths; no amount is rounded"
-    ),
     "app/stock/domain/stock_level.py::_days_left": "a count of whole days, not money",
     "app/pinned_catalog/domain/bold.py::utf16_length": "a text length in UTF-16 code units",
     "app/shared/copy/pseudo.py::_pseudo_text": "the Test locale's text growth, not money",
@@ -228,7 +225,6 @@ def test_the_exempt_set_is_exactly_the_agreed_one() -> None:
         "app/shared/rounding.py::percent",
         "app/products/domain/cost_and_margins.py::margin_percent",
         "app/shared/ratio.py::round_ratio_half_up",
-        "app/stock/domain/withdrawal.py::WithdrawalLine.of",
         "app/stock/domain/stock_level.py::_days_left",
         "app/pinned_catalog/domain/bold.py::utf16_length",
         "app/shared/copy/pseudo.py::_pseudo_text",
