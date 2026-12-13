@@ -347,9 +347,6 @@ classDiagram
   class WithdrawalQuantityNotPositive {
     code : ClassVar~str~
   }
-  class WithdrawalQuantityTooPrecise {
-    code : ClassVar~str~
-  }
   class WithdrawalReason {
     id : int
     name

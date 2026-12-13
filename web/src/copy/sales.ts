@@ -45,8 +45,8 @@ function noPriceOnDateText(name: string, date: string): string {
 
 /** The sale bill: the Share/Copy button, its outcomes and the fixed words of the text a
  * seller sends the customer. The separator is " · ". The bill adds no formatting of its
- * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. `unit`
- * is the one unit entry until #318. */
+ * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. The bill
+ * writes each quantity through `formatQuantity` and its suffix from `UNIT_TEXT`. */
 export const SALE_BILL_TEXT = {
   copy: COMMON_TEXT.copy,
   copied: 'Bill copied',
@@ -54,18 +54,16 @@ export const SALE_BILL_TEXT = {
   copyFailed: "Couldn't copy. Select the text below and copy it by hand.",
   blockName: 'Sale bill',
   header: (business: string, saleNumber: string, date: string) => `${business}\n${saleNumber} · ${date}`,
-  item: (product: string, quantity: string, unit: string, amount: string) =>
-    `${product} ${quantity} ${unit} · ${amount}`,
-  bulk: (product: string, quantity: string, unit: string, unitPrice: string, amount: string) =>
-    `${product} ${quantity} ${unit} · bulk price ${unitPrice}/${unit} · ${amount}`,
-  gift: (product: string, quantity: string, unit: string) => `${product} ${quantity} ${unit} · Gift · $ 0`,
+  item: (product: string, quantity: string, amount: string) => `${product} ${quantity} · ${amount}`,
+  bulk: (product: string, quantity: string, unitPrice: string, unitAbbr: string, amount: string) =>
+    `${product} ${quantity} · bulk price ${unitPrice}/${unitAbbr} · ${amount}`,
+  gift: (product: string, quantity: string) => `${product} ${quantity} · Gift · $ 0`,
   shipping: (amount: string) => `Shipping · ${amount}`,
   total: (amount: string) => `Total · ${amount}`,
   paid: CUSTOMERS_TEXT.paid,
   stillOwed: (amount: string) => `Still owed on this sale: ${amount}`,
   balance: (amount: string) => `Your balance: ${amount}`,
   credit: (amount: string) => `In your favor: ${amount}`,
-  unit: 'g',
 }
 
 /** The Collect Sheet's Received field: a help line, never a refusal. */
@@ -193,6 +191,7 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', key: 'sales:detail.payment.paid' },
   { kind: 'help', key: 'sales:detail.payment.unknown' },
   { kind: 'help', key: 'sales:detail.customer.none' },
+  { kind: 'help', key: 'sales:card.item', args: { quantity: SAMPLES.quantityWithUnit } },
 ]
 
 /** The sales card's accessible name holds a customer, the items, the payment and the total: over 80 by design (it is read, never drawn). */
@@ -241,9 +240,9 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'SALES_TEXT.customerSearch.createName': [['Lucía']],
   'SALES_TEXT.customerSearch.noMatch': [['Lucía']],
   'SALE_BILL_TEXT.header': [['Flores Test', 'Sale #1284', D]],
-  'SALE_BILL_TEXT.item': [['Rosa', '3,5', 'g', M]],
-  'SALE_BILL_TEXT.bulk': [['Rosa', '10', 'g', M, M]],
-  'SALE_BILL_TEXT.gift': [['Rosa', '1', 'g']],
+  'SALE_BILL_TEXT.item': [['Rosa', '3,5\u00a0g', M]],
+  'SALE_BILL_TEXT.bulk': [['Rosa', '10\u00a0g', M, 'g', M]],
+  'SALE_BILL_TEXT.gift': [['Rosa', '1\u00a0g']],
   'SALE_BILL_TEXT.shipping': [[M]],
   'SALE_BILL_TEXT.total': [[M]],
   'SALE_BILL_TEXT.stillOwed': [[M]],

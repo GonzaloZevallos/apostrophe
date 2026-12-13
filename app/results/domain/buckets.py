@@ -65,8 +65,8 @@ class _VarietyDayTotals:
 
 @dataclass
 class _CostDayTotals:
-    """One day's costed amount and pending grams of one cost line: the stock shortfall
-    or one withdrawal reason."""
+    """One day's costed amount and pending grams of one cost line: the stock shortfall,
+    one withdrawal reason or the Gifts."""
 
     costed: int = 0
     pending_quantity: Quantity = ZERO

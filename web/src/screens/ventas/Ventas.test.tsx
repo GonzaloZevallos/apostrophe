@@ -412,11 +412,13 @@ test('a sale with two lines shows the first and "+1 more"', async () => {
   renderVentas()
 
   const card = await screen.findByRole('link', { name: /Ana Pérez/ })
-  expect(within(card).getByText('Blue Dream × 5')).toBeInTheDocument()
+  expect(
+    within(card).getByText((_content, element) => element?.children.length === 0 && element.textContent === '× 5 g'),
+  ).toBeInTheDocument()
   expect(within(card).getByText('+1 more')).toBeInTheDocument()
 })
 
-test('the list shows no "owes you" mark, VIP badge or grams, even for a VIP customer still owing', async () => {
+test('the list shows no "owes you" mark or VIP badge, even for a VIP customer still owing', async () => {
   api.mockResolvedValue(
     jsonResponse(200, [
       saleWith('unpaid', { customer: { id: 1, name: 'Ana Pérez', vip: true, type_name: null }, lines: [line('Blue Dream', 5)] }),
@@ -427,7 +429,6 @@ test('the list shows no "owes you" mark, VIP badge or grams, even for a VIP cust
   await screen.findByRole('link', { name: /Ana Pérez/ })
   expect(screen.queryByText('owes you')).not.toBeInTheDocument()
   expect(screen.queryByText('VIP')).not.toBeInTheDocument()
-  expect(screen.queryByText(/\d g\b/)).not.toBeInTheDocument()
 })
 
 test('an empty period shows the empty-list text, not a blank list', async () => {

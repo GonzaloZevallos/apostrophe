@@ -46,6 +46,44 @@ test('shows the title and detail, and confirms or cancels through its callbacks'
   expect(onConfirm).toHaveBeenCalledOnce()
 })
 
+test('an attention line shows its sentence after the detail with its icon hidden from assistive tech', () => {
+  render(
+    <ConfirmDialog
+      title="Delete the entry?"
+      detail="This can't be undone."
+      attention="Quantity can't be shown"
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+
+  const sentence = screen.getByText("Quantity can't be shown")
+  const icon = sentence.querySelector('svg')
+  expect(icon).not.toBeNull()
+  expect(icon).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getByText("This can't be undone.").compareDocumentPosition(sentence)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})
+
+test('without an attention line nothing extra shows, no sentence and no icon', () => {
+  render(
+    <ConfirmDialog
+      title="Delete the entry?"
+      detail="This can't be undone."
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+
+  expect(screen.queryByText("Quantity can't be shown")).toBeNull()
+  expect(screen.getByRole('alertdialog').querySelector('svg')).toBeNull()
+})
+
 function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () => void } }) {
   return (
     <ConfirmDialog
