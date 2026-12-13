@@ -201,8 +201,11 @@ test('a 60-character Product name wraps in full on the Sales card, never cut, at
     expect(clipped, `${phone.name}: items box clipped`).toBe(false)
     expect((await name.textContent())?.length, `${phone.name}: the whole name`).toBe(60)
 
-    const pieces = await card.locator('.sale-card__item-quantity').evaluate((element) => element.getClientRects().length)
-    expect(pieces, `${phone.name}: the quantity is one piece`).toBe(1)
+    // One rect per text node, so the piece is whole when every rect sits on the same line.
+    const lines = await card
+      .locator('.sale-card__item-quantity')
+      .evaluate((element) => new Set(Array.from(element.getClientRects(), (rect) => Math.round(rect.top))).size)
+    expect(lines, `${phone.name}: the quantity is one piece on one line`).toBe(1)
     await expectNoSidewaysOverflow(page)
   }
 })
