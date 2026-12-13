@@ -34,7 +34,7 @@ from app.results.application.read_panel import (
     PeriodFigures,
     TodayFigures,
 )
-from app.results.domain.figures import AmountWithPending, ReasonCost
+from app.results.domain.figures import AmountWithPending, GiftCost, ReasonCost
 from app.results.domain.today_ordering import AgeLevel, BestSeller, LowStock, OwedRow, OwedSummary
 from app.results.domain.today_series import MoneyIn
 from app.stock.adapters.schemas import Status
@@ -136,14 +136,31 @@ def reason_costs(costs: tuple[ReasonCost, ...]) -> list[ReasonCostOut]:
     return [ReasonCostOut.from_domain(cost) for cost in costs]
 
 
-class PeriodOut(BaseModel):
+class GiftCostOut(BaseModel):
+    """What a closed period's Gifts cost (ADR-0058: the amount serialises as `cost_of_goods`
+    does). It only copies the domain `GiftCost`: `amount` is `null` exactly when every gram
+    given is pending, never 0."""
+
+    amount: MoneyOut | None
+    any_pending: bool
+    all_pending: bool
+
+    @classmethod
+    def of(cls, cost: GiftCost) -> GiftCostOut:
+        return cls(
+            amount=None if cost.amount is None else Decimal(cost.amount),
+            any_pending=cost.any_pending,
+            all_pending=cost.all_pending,
+        )
+
+
+class PeriodBaseOut(BaseModel):
     start: date
     end: date
     sales: MoneyOut
     sales_count: int
     average_sale: MoneyOut | None
     quantity_sold: QuantityOut
-    quantity_gifted: QuantityOut
     cost_of_goods: MoneyOut
     pending_cost: bool
     shortfall: CostLineOut | None
@@ -154,8 +171,14 @@ class PeriodOut(BaseModel):
     profit_pending: bool
     cash: MoneyOut
 
+
+class TodayPeriodOut(PeriodBaseOut):
+    """`periods.today`: keeps the gifted quantity and carries no `gift_cost`."""
+
+    quantity_gifted: QuantityOut
+
     @classmethod
-    def of(cls, figures: PeriodFigures) -> PeriodOut:
+    def of(cls, figures: PeriodFigures) -> TodayPeriodOut:
         return cls(
             start=figures.period.start,
             end=figures.period.end,
@@ -163,7 +186,6 @@ class PeriodOut(BaseModel):
             sales_count=figures.sales_count,
             average_sale=(None if figures.average_sale is None else Decimal(figures.average_sale)),
             quantity_sold=figures.quantity_sold.as_decimal(),
-            quantity_gifted=figures.quantity_gifted.as_decimal(),
             cost_of_goods=Decimal(figures.cost_of_goods),
             pending_cost=figures.pending_cost,
             shortfall=CostLineOut.of(figures.shortfall),
@@ -173,11 +195,39 @@ class PeriodOut(BaseModel):
             profit=Decimal(figures.profit),
             profit_pending=figures.profit_pending,
             cash=Decimal(figures.cash),
+            quantity_gifted=figures.quantity_gifted.as_decimal(),
+        )
+
+
+class PeriodOut(PeriodBaseOut):
+    """`periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity."""
+
+    gift_cost: GiftCostOut
+
+    @classmethod
+    def of(cls, figures: PeriodFigures) -> PeriodOut:
+        return cls(
+            start=figures.period.start,
+            end=figures.period.end,
+            sales=Decimal(figures.sales),
+            sales_count=figures.sales_count,
+            average_sale=(None if figures.average_sale is None else Decimal(figures.average_sale)),
+            quantity_sold=figures.quantity_sold.as_decimal(),
+            cost_of_goods=Decimal(figures.cost_of_goods),
+            pending_cost=figures.pending_cost,
+            shortfall=CostLineOut.of(figures.shortfall),
+            withdrawals=reason_costs(figures.withdrawals),
+            expenses=Decimal(figures.expenses),
+            purchases=Decimal(figures.purchases),
+            profit=Decimal(figures.profit),
+            profit_pending=figures.profit_pending,
+            cash=Decimal(figures.cash),
+            gift_cost=GiftCostOut.of(figures.gift_cost),
         )
 
 
 class PeriodsOut(BaseModel):
-    today: PeriodOut
+    today: TodayPeriodOut
     week: PeriodOut
     month: PeriodOut
 
@@ -377,7 +427,7 @@ class PanelOut(BaseModel):
     def of(cls, panel: Panel) -> PanelOut:
         return cls(
             periods=PeriodsOut(
-                today=PeriodOut.of(panel.today),
+                today=TodayPeriodOut.of(panel.today),
                 week=PeriodOut.of(panel.week),
                 month=PeriodOut.of(panel.month),
             ),

@@ -123,7 +123,6 @@ def test_an_empty_business_answers_real_zeros(client: TestClient) -> None:
         assert figures["sales_count"] == 0
         assert figures["average_sale"] is None
         assert figures["quantity_sold"] == 0
-        assert figures["quantity_gifted"] == 0
         assert figures["cost_of_goods"] == 0
         assert figures["pending_cost"] is False
         assert figures["shortfall"] is None  # no negative adjustment: no Faltante de stock
@@ -132,6 +131,13 @@ def test_an_empty_business_answers_real_zeros(client: TestClient) -> None:
         assert figures["profit"] == 0
         assert figures["profit_pending"] is False
         assert figures["cash"] == 0
+    assert answer["periods"]["today"]["quantity_gifted"] == 0
+    for period in ("week", "month"):
+        assert answer["periods"][period]["gift_cost"] == {
+            "amount": 0,
+            "any_pending": False,
+            "all_pending": False,
+        }
     assert answer["debts"] == {
         "total_owed": 0,
         "sales_owing_count": 0,
@@ -1539,3 +1545,83 @@ def test_month_profit_is_zero_with_nothing_recorded(client: TestClient) -> None:
     assert body["today"]["month_profit"] == {"amount": 0, "pending_quantity": 0}
     assert body["today"]["month_profit"]["amount"] == body["periods"]["month"]["profit"]
     assert client.get("/analysis").json()["months"] == []
+
+
+_PERIOD_BASE_KEYS = {
+    "start",
+    "end",
+    "sales",
+    "sales_count",
+    "average_sale",
+    "quantity_sold",
+    "cost_of_goods",
+    "pending_cost",
+    "shortfall",
+    "withdrawals",
+    "expenses",
+    "purchases",
+    "profit",
+    "profit_pending",
+    "cash",
+}
+
+
+def test_each_period_has_its_own_gift_figure_and_not_the_other(client: TestClient) -> None:
+    periods = client.get("/panel").json()["periods"]
+
+    assert set(periods["today"]) == _PERIOD_BASE_KEYS | {"quantity_gifted"}
+    assert set(periods["week"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
+    assert set(periods["month"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
+    for period in ("week", "month"):
+        assert set(periods[period]["gift_cost"]) == {"amount", "any_pending", "all_pending"}
+
+
+def test_a_period_without_gifts_answers_the_zero_gift_cost(client: TestClient) -> None:
+    day = TODAY.isoformat()
+    variety_id = _variety(client, "Criolla")
+    _entry(client, variety_id, quantity="10", total_cost=1_000, on=day)
+    _sale(client, variety_id, quantity="2", on=day)
+
+    periods = client.get("/panel").json()["periods"]
+
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": 0,
+            "any_pending": False,
+            "all_pending": False,
+        }
+
+
+def test_a_gift_partly_without_cost_answers_the_costed_part_and_any_pending(
+    client: TestClient,
+) -> None:
+    day = TODAY.isoformat()
+    variety_id = _variety(client, "Criolla")
+    _entry(client, variety_id, quantity="10", total_cost=1_000, on=day)
+    # 10 g of the 15 g given come from the Lot ($100 a gram); the last 5 g have no Lot.
+    _sale(client, variety_id, quantity="15", on=day, gift=True, payment=None)
+
+    periods = client.get("/panel").json()["periods"]
+
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": 1_000,
+            "any_pending": True,
+            "all_pending": False,
+        }
+
+
+def test_a_gift_wholly_without_cost_answers_a_null_amount_never_zero(client: TestClient) -> None:
+    day = TODAY.isoformat()
+    variety_id = _variety(client, "Criolla")
+    _sale(client, variety_id, quantity="3", on=day, gift=True, payment=None)
+
+    periods = client.get("/panel").json()["periods"]
+
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": None,
+            "any_pending": True,
+            "all_pending": True,
+        }
+    assert periods["today"]["quantity_gifted"] == 3.0
