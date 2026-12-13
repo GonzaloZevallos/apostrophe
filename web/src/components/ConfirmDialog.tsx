@@ -22,10 +22,13 @@ import { useMoney } from '../format/moneyContext'
 import { useViewport } from '../shell/useViewport'
 import AnswerButton from './AnswerButton'
 import { useConfirmLayer } from './confirmLayerContext'
+import Icono from './Icono'
 
 export interface ConfirmDialogProps {
   title: string
   detail: string
+  /** A second sentence after the detail, on its own line with an attention icon. */
+  attention?: string
   confirmText: string
   cancelText: string
   onConfirm: () => void
@@ -42,6 +45,7 @@ function returnFocus(opener: Element | null): void {
 export default function ConfirmDialog({
   title,
   detail,
+  attention,
   confirmText,
   cancelText,
   onConfirm,
@@ -97,6 +101,12 @@ export default function ConfirmDialog({
       <span className="confirmacion__texto">
         <span className="confirmacion__titulo">{money.keepTogether(title)}</span>
         <span className="confirmacion__detalle">{money.keepTogether(detail)}</span>
+        {attention !== undefined && (
+          <span className="confirmacion__atencion">
+            <Icono nombre="atencion" />
+            {attention}
+          </span>
+        )}
       </span>
       <div className="confirmacion__acciones">
         <AnswerButton ref={no} kind="keep" onClick={onCancel}>
