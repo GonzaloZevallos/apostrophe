@@ -174,4 +174,5 @@ export const COLOR_CENSUS: readonly CensusEntry[] = [
   { selector: '.gastos__segmento--2', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (third rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
   { selector: '.gastos__segmento--otros', component: 'MonthPhone', carries: 'the directly labelled legend name beside the dot and the bar\'s accessible name, which lists every category with its percent (remaining rank)', tests: at('screens/expenses/MonthPhone.test.tsx') },
   { selector: '.payment-chip__half', component: 'SalePaymentChip', carries: 'the half-filled circle beside the word "Part-paid"', tests: at('screens/ventas/SalePaymentChip.test.tsx') },
+  { selector: '.sale-payment-block__figure', component: 'SaleCustomerCard payment block', carries: 'the sentence beside the owed figure ("owed · nothing covered yet" or "still owed · … covered")', tests: at('screens/ventas/SaleCustomerCard.test.tsx') },
 ]

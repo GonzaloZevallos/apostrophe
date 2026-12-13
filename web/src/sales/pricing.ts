@@ -307,6 +307,12 @@ export interface PricedSale {
   totals: SaleTotals
 }
 
+/** The lines whose price the Customer's type can never change: a Gift and a Special price line. The very
+ * same line objects, in order. This is the one place that decides it. */
+export function typeIndependentLines(lines: readonly SaleLineInput[]): SaleLineInput[] {
+  return lines.filter((line) => line.gift || line.specialPrice !== null)
+}
+
 /** The quantity of one "+" tap and of the quantity a list row is priced at: one whole unit, in
  * hundredths. Other `100`s in this module (hundredths per gram, `lineTotal`'s half-up rounding) are
  * different quantities. */

@@ -67,6 +67,12 @@ export interface WalkState {
    * the row does not is still unlisted, and fails.
    */
   offendersAs?: string
+  /**
+   * The state shows a confirmation's answers (`[data-answer]` buttons): the `answer-covered` rule
+   * judges that nothing is painted over them. A flagged state must have at least two such buttons
+   * judged (enforced where the collector reads the page, part 2).
+   */
+  answers?: true
 }
 
 /** What is wrong between the states that borrow a row's offenders and the rows they name. */

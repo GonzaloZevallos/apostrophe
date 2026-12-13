@@ -306,9 +306,7 @@ function VentaDetalleScreen() {
           customerName={sale.customer?.name ?? null}
           date={sale.date}
           language={i18n.language}
-          paymentState={sale.payment_state}
-          stillOwed={sale.still_owed}
-          methodName={sale.payment_method?.name ?? null}
+          payment={sale}
           onAssign={sale.customer === null ? assignSheet.open : undefined}
           assignDisabled={refreshing}
         />

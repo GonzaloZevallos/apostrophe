@@ -297,3 +297,32 @@ test('a focus refetch that started before the assign leaves the button busy unti
   await act(async () => releaseFresh(jsonResponse(200, WITH_CUSTOMER)))
   await waitFor(() => expect(within(billBlock()).getByRole('button', { name: 'Copy' })).toBeEnabled())
 })
+
+test('the payment block and the bill each show their own figures, and neither shows the other\'s', async () => {
+  const PART_PAID = {
+    ...SALE,
+    payment_state: 'part_paid',
+    still_owed: 4000,
+    paid: 7000,
+    bill: { ...SALE.bill, payment: { state: 'owed', still_owed: 4000 }, balance: 41000 },
+  }
+  const share = vi.fn(() => Promise.resolve())
+  Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+  vi.mocked(fetch).mockResolvedValue(jsonResponse(200, PART_PAID))
+  renderDetalle()
+
+  // The covered figure is its own element inside the sentence, so the sentence is read whole.
+  const sentence = await screen.findByText(
+    (_, element) => element?.textContent === 'still owed · $ 7.000 covered' && element.children.length === 1,
+  )
+  const figure = screen.getByText('$ 4.000')
+  expect(figure.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(billBlock()).not.toContainElement(sentence)
+  expect(screen.queryByText(/41\.000/)).not.toBeInTheDocument()
+
+  await userEvent.click(await readyShare())
+  const sent = (share.mock.calls as unknown as [{ text: string }][])[0]?.[0].text ?? ''
+  expect(sent).toContain('Your balance: $ 41.000')
+  expect(sent).not.toContain('7.000')
+  expect(within(billBlock()).queryByText(/7\.000/)).not.toBeInTheDocument()
+})

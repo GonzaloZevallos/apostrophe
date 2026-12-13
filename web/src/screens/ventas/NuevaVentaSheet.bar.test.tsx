@@ -33,7 +33,13 @@ const money = moneyFormatter(FORMAT)
 
 /** The compact Loading mark is the one `aria-hidden` element: it has no role and no text. */
 const loadingMarks = (within: HTMLElement) => within.querySelectorAll('[aria-hidden="true"]')
-const status = () => screen.getByRole('status')
+// The sale bar's region is the last status in the dialog: a failed network Customer read draws SinConexion
+// (also a status) under the Customer row, above it.
+const status = () => {
+  const found = screen.getAllByRole('status').at(-1)
+  if (found === undefined) throw new Error('no status region')
+  return found
+}
 const collect = () => screen.queryAllByRole('button', { name: /Collect/ })
 const listed = () => screen.findByRole('heading', { name: 'In the sale · 1' })
 /** Lets every pending read answer, so a state that must not change has had its chance to. */
@@ -127,8 +133,8 @@ const NO_TOTAL: [string, SheetCase, string, number][] = [
   ['loading', { customer: KNOWN, lines: [ROSA], held: ['products'] }, '1 item', 1],
   ['the Customer pending', { customer: { kind: 'typePending', name: 'Ana' }, lines: [ROSA] }, '1 item', 1],
   ['a failed list', { customer: KNOWN, lines: [ROSA], broken: ['products'] }, '1 item', 0],
-  ['a failed Customer read', { customer: { kind: 'failed', name: 'Ana' }, lines: [ROSA] }, '1 item', 0],
-  ['a failed Customer read with no name', { customer: { kind: 'failed', name: null }, lines: [ROSA] }, '1 item', 0],
+  ['a failed Customer read', { customer: { kind: 'failed', name: 'Ana', cause: 'server' }, lines: [ROSA] }, '1 item', 0],
+  ['a failed Customer read, network', { customer: { kind: 'failed', name: 'Ana', cause: 'network' }, lines: [ROSA] }, '1 item', 0],
   ['an unreadable shipping charged', { customer: KNOWN, lines: [ROSA], shipping: 'abc' }, '1 item', 0],
   ['an unpriced line', { customer: KNOWN, lines: [ROSA, UNPRICED] }, '2 items', 0],
 ]
@@ -144,7 +150,7 @@ test.each(NO_TOTAL)('%s: the status region has the count only, and there is no C
 })
 
 test('a failed Customer read keeps the list marks loading: no figure, no label, no Collect', async () => {
-  renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana' }, lines: [ROSA] })
+  renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana', cause: 'server' }, lines: [ROSA] })
   await screen.findByRole('heading', { name: 'In the sale · 1' })
   await settle()
   const text = screen.getByRole('dialog', { name: 'New sale' }).textContent ?? ''

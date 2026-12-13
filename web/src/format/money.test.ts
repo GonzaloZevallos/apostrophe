@@ -186,3 +186,32 @@ describe('formatQuantity', () => {
     expect(formatQuantity(hundredths)).toBe(expected)
   })
 })
+
+describe('fromMinor', () => {
+  test.each([
+    [850025, 2, '8500.25'],
+    [5, 2, '0.05'],
+    [0, 2, '0.00'],
+    [850025, 0, '850025'],
+    [850025, 1, '85002.5'],
+  ])('%i minor units at %i decimals is %j', (minor, decimals, expected) => {
+    expect(moneyFormatter({ symbol: 'US$', decimals }).fromMinor(minor)).toBe(expected)
+  })
+
+  test('its decimals are the formatter\'s own, and the result feeds money()', () => {
+    const money = moneyFormatter({ symbol: 'US$', decimals: 2 })
+    expect(money.money(money.fromMinor(850025))).toBe('US$ 8.500,25')
+  })
+
+  test.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])('refuses the minor value %s, naming the rule', (minor) => {
+    expect(() => moneyFormatter({ symbol: '$', decimals: 2 }).fromMinor(minor)).toThrow(
+      new RangeError('Minor units must be a safe integer of 0 or more'),
+    )
+  })
+
+  test.each([-1, 3, 1.5])('refuses %s decimals, naming the rule', (decimals) => {
+    expect(() => moneyFormatter({ symbol: '$', decimals }).fromMinor(5)).toThrow(
+      new RangeError('Decimals must be a whole number from 0 to 2'),
+    )
+  })
+})

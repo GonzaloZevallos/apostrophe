@@ -1,9 +1,9 @@
-# Reminder
-
 ## Jobs
 
 - Cuando un Customer todavía me debe, quiero mandarle un mensaje corto con lo que debe y cuáles Sales siguen sin pagar, listo para enviar, para que me pague sin que yo tenga que escribirlo ni sacar las cuentas. Es el segundo job del brief ("so I know who owes me what and since when") visto desde el lado del Customer.
 - Cuando abro Customers en el celular y veo quién me debe y desde cuándo, quiero recordarle a un deudor en un toque, con un mensaje que ya dice su Balance y cada Sale que todavía debe, y cobrarle desde la misma fila, para que me paguen antes sin escribir el mensaje ni hacer las cuentas yo. (GH-832, GH-498 parte 5: lo sirve la fila de deudor `DebtorRow` de la vista "Owed to you" del celular, con su `ReminderControl` y Collect. Extiende el segundo job del brief: de saber quién debe qué a actuar sobre eso.)
+
+# Reminder
 
 ## Qué es
 
@@ -88,9 +88,9 @@ El dibujo (`Clientes.dc.html` / `ClientesOscuro.dc.html`) pone en cambio la anti
 Reglas de la fila:
 
 - **Customer type:**
-  - Es texto atenuado junto al nombre, más chico que el nombre. No lleva ícono y nunca es una pill ni un chip. Es la diferencia con el dibujo que aceptó el dueño (Drawing 1, 2026-12-08).
+  - Es texto atenuado junto al nombre, más chico que el nombre. No lleva ícono y nunca es una pill ni un chip. Es la diferencia con el dibujo que aceptó el dueño (Drawing 1, 2026-12-08); el encabezado de la ficha del Customer usa el mismo tratamiento (customers.md).
   - Se muestra solo mientras Customer types está encendido y el Customer tiene uno.
-  - Se resuelve igual que en CustomerTypeLine (`useIsVipCustomers` y `useCustomerTypes` habilitado solo con el interruptor encendido), así que no se pide nada mientras está apagado.
+  - Se resuelve con `useCustomerTypeName`, el mismo hook que el encabezado de la ficha y el único lugar que lee el nombre de un tipo (customers.md). La fila lo llama con `listWhenUntyped`: con el interruptor encendido pide la lista de tipos aunque el Customer no tenga tipo, como siempre hizo; con el interruptor apagado no se pide nada. Lo que ve el vendedor no cambia.
 - **Antigüedad:**
   - Sale del `age_days` del servidor, con los textos de arriba (`ageWording` en `debtorAge.ts`).
   - Su color sale del mapa fijo `AGE_TONE`, que lleva el tramo del servidor (`bucket`) a un token:
@@ -191,7 +191,7 @@ Criterios de éxito, y cómo se verifica cada uno. Los que dependen de la pantal
      - después de una falla real al compartir, otra fila copia.
 9. **Legible en todo caso.**
    - La fila tiene exactamente tres objetivos interactivos, y ninguno está dentro de otro.
-   - El tipo se muestra solo con el interruptor encendido y cuando el Customer tiene uno, y con el interruptor apagado no se pide nada a Customer types.
+   - El tipo se muestra solo con el interruptor encendido y cuando el Customer tiene uno, y con el interruptor apagado no se pide nada a Customer types. Desde la parte 2 de GH-833 la fila lo resuelve con `useCustomerTypeName`, y `DebtorRow.test.tsx` pasa sin cambiar ninguna aserción.
    - La antigüedad se lee bien con 0, 1 y 34 días, con el modificador de cada tramo, y cada token de antigüedad llega a 4,5:1 en claro y oscuro.
    - Con un nombre de 60 caracteres y cifras de nueve dígitos, el tipo se recorta primero y después el nombre, y la antigüedad y el Balance nunca pasan a otra línea. Hoy se verifica leyendo el CSS; la captura de 360 px y el Mobile check del aviso de copiado en claro y oscuro llegan con #1374.
    - Toda diferencia con `Clientes.dc.html` / `ClientesOscuro.dc.html` que cambie lo que el dueño lee o hace se le eleva al dueño. Hoy están abiertas dos: el Balance en su propia columna y el ícono de compartir en lugar del globo de chat.
