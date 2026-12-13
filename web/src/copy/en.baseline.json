@@ -757,7 +757,6 @@
   {"source":"sales.ts:SALE_BILL_TEXT.shipping","args":["$ 11.000"],"text":"Shipping · $ 11.000"},
   {"source":"sales.ts:SALE_BILL_TEXT.stillOwed","args":["$ 11.000"],"text":"Still owed on this sale: $ 11.000"},
   {"source":"sales.ts:SALE_BILL_TEXT.total","args":["$ 11.000"],"text":"Total · $ 11.000"},
-  {"source":"sales.ts:SALE_BILL_TEXT.unit","args":null,"text":"g"},
   {"source":"sales.ts:noPriceMessage","args":["Rosa"],"text":"Rosa has no price for that date"},
   {"source":"sales.ts:SALE_CARD_TEXT.noCustomer","args":null,"text":"No customer"},
   {"source":"sales.ts:SALE_CARD_TEXT.item","args":["Blue Dream","5"],"text":"Blue Dream × 5"},

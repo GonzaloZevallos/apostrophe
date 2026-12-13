@@ -46,8 +46,7 @@ function noPriceOnDateText(name: string, date: string): string {
 /** The sale bill: the Share/Copy button, its outcomes and the fixed words of the text a
  * seller sends the customer. The separator is " · ". The bill adds no formatting of its
  * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. The bill
- * writes each quantity through `formatQuantity` and its suffix from `UNIT_TEXT`; `unit` is only
- * the stock stepper's label (`STOCK_UNIT.labelKey`), and the bill never reads it. */
+ * writes each quantity through `formatQuantity` and its suffix from `UNIT_TEXT`. */
 export const SALE_BILL_TEXT = {
   copy: COMMON_TEXT.copy,
   copied: 'Bill copied',
@@ -65,7 +64,6 @@ export const SALE_BILL_TEXT = {
   stillOwed: (amount: string) => `Still owed on this sale: ${amount}`,
   balance: (amount: string) => `Your balance: ${amount}`,
   credit: (amount: string) => `In your favor: ${amount}`,
-  unit: 'g',
 }
 
 /** The Collect Sheet's Received field: a help line, never a refusal. */
