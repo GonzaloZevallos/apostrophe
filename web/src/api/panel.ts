@@ -21,14 +21,23 @@ export interface PanelCostLine {
   pending: boolean
 }
 
-export interface PanelPeriod {
+/** What a closed period's Gifts cost (twin of `GiftCostOut`). `amount` is `null` exactly
+ * when every gram given is still pending; `all_pending` implies `any_pending`. The screen
+ * shows it and computes nothing from it. */
+export interface PanelGiftCost {
+  amount: number | null
+  any_pending: boolean
+  all_pending: boolean
+}
+
+/** The fields Hoy, Semana and Mes share. */
+export interface PanelPeriodBase {
   start: string
   end: string
   sales: number
   sales_count: number
   average_sale: number | null
   quantity_sold: number
-  quantity_gifted: number
   cost_of_goods: number
   pending_cost: boolean
   shortfall: PanelCostLine | null
@@ -40,10 +49,20 @@ export interface PanelPeriod {
   cash: number
 }
 
+/** `periods.today`: still the gifted quantity, and no gift cost. */
+export interface PanelTodayPeriod extends PanelPeriodBase {
+  quantity_gifted: number
+}
+
+/** `periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity. */
+export interface PanelClosedPeriod extends PanelPeriodBase {
+  gift_cost: PanelGiftCost
+}
+
 export interface PanelPeriods {
-  today: PanelPeriod
-  week: PanelPeriod
-  month: PanelPeriod
+  today: PanelTodayPeriod
+  week: PanelClosedPeriod
+  month: PanelClosedPeriod
 }
 
 export type PanelTab = keyof PanelPeriods

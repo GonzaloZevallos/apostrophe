@@ -376,6 +376,7 @@
   {"source":"inicio.ts:CHECKLIST_OPTIONAL","args":null,"text":"Optional"},
   {"source":"inicio.ts:CHECKLIST_REQUIRED","args":null,"text":"Required"},
   {"source":"inicio.ts:INICIO_TEXT.desde0","args":["28/09"],"text":"since 28/09"},
+  {"source":"inicio.ts:INICIO_TEXT.giftsWithoutCost","args":null,"text":"without cost"},
   {"source":"inicio.ts:INICIO_TEXT.loQueTeQueda","args":null,"text":"What you have left"},
   {"source":"inicio.ts:INICIO_TEXT.months[0]","args":null,"text":"January"},
   {"source":"inicio.ts:INICIO_TEXT.months[10]","args":null,"text":"November"},

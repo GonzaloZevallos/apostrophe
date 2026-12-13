@@ -14,7 +14,12 @@
 import type { TFunction } from 'i18next'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PanelPeriod, PanelTab } from '../../api/panel'
+import type {
+  PanelClosedPeriod,
+  PanelPeriodBase,
+  PanelTab,
+  PanelTodayPeriod,
+} from '../../api/panel'
 import { salesCount } from '../../format/counts'
 import { formatGrams, type MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
@@ -22,6 +27,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
 import { reasonCostParts } from '../analisisCost'
 import { INICIO_TEXT } from '../../copy/inicio'
+import { giftCostValue } from './giftCostValue'
 
 const PENDING_NOTE = INICIO_TEXT.pendingCostNote
 
@@ -56,7 +62,7 @@ interface ListFigure {
  * (`null` otherwise), then one line per withdrawal reason exactly as the API answers
  * them, right before Gastos. A fully pending reason has no amount, so it reads as its
  * grams without cost, never `$ 0`. */
-function listFigures(period: PanelPeriod, money: MoneyFormatter): ListFigure[] {
+function listFigures(period: PanelClosedPeriod, money: MoneyFormatter): ListFigure[] {
   const shortfall = period.shortfall
   const shortfallLines: ListFigure[] =
     shortfall === null
@@ -73,7 +79,7 @@ function listFigures(period: PanelPeriod, money: MoneyFormatter): ListFigure[] {
   })
   const costLines = [...shortfallLines, ...reasonLines]
   return [
-    { key: 'gifted', label: INICIO_TEXT.regalaste, value: formatGrams(period.quantity_gifted), pending: false },
+    { key: 'gifted', label: INICIO_TEXT.regalaste, value: giftCostValue(period.gift_cost, money), pending: period.gift_cost.any_pending },
     {
       key: 'cost_of_goods',
       label: COST_OF_GOODS_LABEL,
@@ -86,7 +92,7 @@ function listFigures(period: PanelPeriod, money: MoneyFormatter): ListFigure[] {
   ]
 }
 
-function salesSubtitle(period: PanelPeriod, money: MoneyFormatter, t: TFunction): string {
+function salesSubtitle(period: PanelPeriodBase, money: MoneyFormatter, t: TFunction): string {
   const count = salesCount(t, period.sales_count)
   const grams = formatGrams(period.quantity_sold)
   return period.average_sale === null
@@ -94,7 +100,7 @@ function salesSubtitle(period: PanelPeriod, money: MoneyFormatter, t: TFunction)
     : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale), grams)
 }
 
-function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriod }) {
+function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBase }) {
   const money = useMoney()
   const { t } = useTranslation()
   return (
@@ -106,16 +112,21 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriod }) {
   )
 }
 
+/** Hoy's period or one of the closed periods, told apart by `tab`. */
+export type PeriodPanelProps =
+  | { tab: 'today'; period: PanelTodayPeriod }
+  | { tab: Exclude<PanelTab, 'today'>; period: PanelClosedPeriod }
+
 /** The headline of any tab, with the figures beside it on Semana and Mes. */
-export default function PeriodPanel({ tab, period }: { tab: PanelTab; period: PanelPeriod }) {
-  if (tab === 'today') {
+export default function PeriodPanel(props: PeriodPanelProps) {
+  if (props.tab === 'today') {
     return (
       <div className="panel-periodo">
-        <Headline tab={tab} period={period} />
+        <Headline tab={props.tab} period={props.period} />
       </div>
     )
   }
-  return <PeriodFigures tab={tab} period={period} />
+  return <PeriodFigures tab={props.tab} period={props.period} />
 }
 
 /** Semana's and Mes's result figures; Hoy never draws them (results.md), and the type
@@ -125,7 +136,7 @@ export function PeriodFigures({
   period,
 }: {
   tab: Exclude<PanelTab, 'today'>
-  period: PanelPeriod
+  period: PanelClosedPeriod
 }) {
   const money = useMoney()
   return (

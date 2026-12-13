@@ -36,26 +36,42 @@ import { fillSaleLine } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
-interface PanelPeriod {
+interface GiftCost {
+  amount: number | null
+  any_pending: boolean
+  all_pending: boolean
+}
+
+interface PeriodBase {
   start: string
   end: string
   sales: number
   sales_count: number
   average_sale: number | null
   quantity_sold: number
-  quantity_gifted: number
   cost_of_goods: number
   pending_cost: boolean
   expenses: number
   purchases: number
   profit: number
+  profit_pending: boolean
   cash: number
+}
+
+/** `periods.today` keeps the gifted quantity. */
+interface TodayPeriod extends PeriodBase {
+  quantity_gifted: number
+}
+
+/** `periods.week` and `periods.month` carry the Gifts' cost instead. */
+interface ClosedPeriod extends PeriodBase {
+  gift_cost: GiftCost
 }
 
 type Status = 'no_entries' | 'sold_out' | 'low' | 'ok'
 
 interface PanelAnswer {
-  periods: { today: PanelPeriod; week: PanelPeriod; month: PanelPeriod }
+  periods: { today: TodayPeriod; week: ClosedPeriod; month: ClosedPeriod }
   debts: {
     total_owed: number
     sales_owing_count: number
@@ -284,10 +300,10 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
   await page.goto(HOME)
   await expect(page.locator('.encabezado__titulo')).toHaveText('Home')
 
-  async function assertPeriod(period: PanelPeriod, rangeText: string, showsResults: boolean): Promise<void> {
+  async function assertPeriod(period: TodayPeriod | ClosedPeriod, rangeText: string): Promise<void> {
     await expect(page.locator('.inicio__periodos .pie')).toContainText(rangeText)
     await expect(page.locator('.panel-ventas .cifra-xl')).toHaveText(pesos(period.sales))
-    if (showsResults) {
+    if ('gift_cost' in period) {
       await expect(
         page.getByRole('group', { name: 'Profit', exact: true }).locator('.panel-resultados__valor--acento'),
       ).toHaveText(signedPesos(period.profit))
@@ -300,15 +316,26 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
       await expect(
         page.getByRole('group', { name: 'Expenses', exact: true }).locator('.panel-lista__valor'),
       ).toHaveText(pesos(period.expenses))
-      await expect(
-        page.getByRole('group', { name: 'You gave away', exact: true }).locator('.panel-lista__valor'),
-      ).toHaveText(grams(period.quantity_gifted))
+      // The Gifts' cost as Money, or "without cost" when every gram given is pending: never $ 0.
+      const gaveAway = page.getByRole('group', { name: 'You gave away', exact: true })
+      const giftAmount = period.gift_cost.amount
+      if (giftAmount === null) {
+        await expect(gaveAway.locator('.panel-lista__valor')).toHaveText('without cost')
+        await expect(gaveAway).not.toContainText('$ 0')
+      } else {
+        await expect(gaveAway.locator('.panel-lista__valor')).toHaveText(pesos(giftAmount))
+      }
       await expect(
         page.getByRole('group', { name: 'Flower purchases', exact: true }).locator('.panel-lista__valor'),
       ).toHaveText(pesos(period.purchases))
-      // "includes pending cost", under both Cost of goods sold and Ganancia only,
-      // never under Caja (plan, PRD: "Caja never carries it").
-      await expect(page.getByText('includes pending cost')).toHaveCount(period.pending_cost ? 2 : 0)
+      // "includes pending cost" sits inside the figure it qualifies, never under Caja:
+      // You gave away (any_pending), Cost of goods sold (pending_cost) and Profit.
+      const note = 'includes pending cost'
+      const groupNote = (name: string) => page.getByRole('group', { name, exact: true }).getByText(note)
+      await expect(groupNote('You gave away')).toHaveCount(period.gift_cost.any_pending ? 1 : 0)
+      await expect(groupNote('Cost of goods sold')).toHaveCount(period.pending_cost ? 1 : 0)
+      await expect(groupNote('Profit')).toHaveCount(period.profit_pending ? 1 : 0)
+      await expect(groupNote('Cash')).toHaveCount(0)
     } else {
       // Hoy is only what can be acted on (results.md): no result figure at all.
       for (const label of ['Profit', 'Cash', 'Cost of goods sold', 'Expenses', 'You gave away', 'Flower purchases']) {
@@ -330,15 +357,15 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
 
   // Hoy: the panel opens here (plan, "Front").
   await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await assertPeriod(panel.periods.today, shortDate(todayIso), false)
+  await assertPeriod(panel.periods.today, shortDate(todayIso))
 
   // Semana.
   await page.getByRole('button', { name: 'Week' }).click()
-  await assertPeriod(panel.periods.week, `${shortDate(panel.periods.week.start)} – ${shortDate(panel.periods.week.end)}`, true)
+  await assertPeriod(panel.periods.week, `${shortDate(panel.periods.week.start)} – ${shortDate(panel.periods.week.end)}`)
 
   // Mes.
   await page.getByRole('button', { name: 'Month' }).click()
-  await assertPeriod(panel.periods.month, `${shortDate(panel.periods.month.start)} – ${shortDate(panel.periods.month.end)}`, true)
+  await assertPeriod(panel.periods.month, `${shortDate(panel.periods.month.start)} – ${shortDate(panel.periods.month.end)}`)
 
   // Back to Hoy for the rest of the run.
   await page.getByRole('button', { name: 'Today', exact: true }).click()
