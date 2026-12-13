@@ -3,7 +3,7 @@ status: draft
 ---
 ## Goal
 
-Every confirmation answers the keyboard safely, for the seller working on the computer or using a screen reader on the phone. Escape with no modifier answers only the topmost confirmation, as its own "No". Focus starts on "No" and returns to what the seller was using. The New sale leave confirmation on the phone loses its own wrapper and takes the shared look. This delivers the part of ADR-20261126 left pending for GH-1158.
+Every confirmation answers the keyboard safely, for the seller working on the computer or using a screen reader on the phone. Escape with no modifier answers only the topmost confirmation, as its own "No". Focus starts on "No" and returns to what the seller was using. The New sale leave confirmation on the phone loses its own wrapper and takes the shared look. This delivers the part of ADR-20261126-on-the-phone-every-confirmation-is-drawn-in-one-layer-above-the-bar-and-sheets left pending for GH-1158.
 
 ## Acceptance criteria
 
