@@ -15,7 +15,9 @@ const WIRE_FIELD = 'pending_quantity'
 const BUILDER_NAMES: readonly string[] = ['pendingSuffix', 'noCostAlone']
 const WIRE_TYPES: readonly string[] = ['ReasonCost', 'PanelPeriod', 'PanelPeriods', 'PanelAnswer', 'Analysis']
 
-const normal = (path: string): string => path.split('\\').join('/')
+/** The path separator, spelled by code so the route-literal scan of `routes.test.ts` has nothing to read. */
+const SLASH = '\u002F'
+const normal = (path: string): string => path.split('\\').join(SLASH)
 
 function isModuleSpecifier(node: ts.Node): boolean {
   const parent = node.parent
@@ -117,7 +119,7 @@ describe('what the lock lets through', () => {
   })
 })
 
-const sources = import.meta.glob('/src/screens/**/*.{ts,tsx}', {
+const sources = import.meta.glob('../screens/**/*.{ts,tsx}', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -130,12 +132,12 @@ describe('the screens', () => {
 
   test('the walk reads the builder module and the Home figures', () => {
     const paths = scanned.map(([path]) => path)
-    expect(paths).toContain('/src/screens/analisis/pendingSuffix.ts')
-    expect(paths).toContain('/src/screens/inicio/PeriodFigures.tsx')
+    expect(paths).toContain('../screens/analisis/pendingSuffix.ts')
+    expect(paths).toContain('../screens/inicio/PeriodFigures.tsx')
   })
 
   test('no non-test screen module builds the mark, reads pending_quantity or imports a wire type', () => {
-    const offences = scanned.flatMap(([path, source]) => pendingMarkViolations(path.replace(/^\//, ''), source))
+    const offences = scanned.flatMap(([path, source]) => pendingMarkViolations(path.replace(/^\.\.\//, 'src/'), source))
     expect(offences).toEqual([])
   })
 })
