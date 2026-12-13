@@ -17,7 +17,7 @@ from app.results.domain.period_figures import (
 )
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
-from tests.results.factories import period_figures, sale_record
+from tests.results.factories import ALL_GRAM, period_figures, sale_record
 
 TODAY = date(2026, 10, 4)  # a Sunday
 YESTERDAY = TODAY - timedelta(days=1)
@@ -68,7 +68,7 @@ def _draw(reason: Reason, day: date, *, quantity: str, costed: int | None, pendi
         kind="shortfall" if reason == "shortfall" else "withdrawal",
         reason_id=REASON_IDS.get(reason),
         day=day,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -87,6 +87,7 @@ def _scan(draws: list[DrawRow]) -> Buckets:
         purchases=[],
         earliest_entry_day=YESTERDAY,
         reasons=LISTED,
+        units=ALL_GRAM,
     )
     return buckets
 

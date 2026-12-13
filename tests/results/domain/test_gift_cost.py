@@ -53,6 +53,7 @@ def _scan(draws: list[DrawRow]) -> Buckets:
         expenses=[],
         purchases=[],
         earliest_entry_day=YESTERDAY,
+        units={},
     )
     return buckets
 

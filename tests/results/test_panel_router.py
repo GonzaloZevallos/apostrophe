@@ -925,8 +925,8 @@ def _seed_bigger_panel_history(client: TestClient) -> None:
     assert withdrawal.status_code == 201, withdrawal.text
 
 
-# The merge-base count (20) plus the one `PaymentMethods` read, constant in history size
-# and in the number of Payment methods.
+# The merge-base count (20) plus the one `PaymentMethods` read, constant in history size and
+# in the number of Payment methods. `/panel` reads no Product Unit, Gifts or not.
 PANEL_STATEMENTS = 21
 
 

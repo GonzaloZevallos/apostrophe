@@ -22,8 +22,6 @@ classDiagram
   }
   class figures {
   }
-  class gifted_units {
-  }
   class ledger {
   }
   class period_figures {
@@ -46,30 +44,32 @@ classDiagram
   }
   class today_series {
   }
+  class units_for {
+  }
   analyse --> figures
-  analyse --> gifted_units
+  analyse --> ledger
   analyse --> period_figures
   analyse --> ports
   analyse --> sorting
+  analyse --> units_for
   assemble --> analyse
   assemble --> figures
   assemble --> schemas
   buckets --> figures
-  gifted_units --> period_figures
-  gifted_units --> ports
   period_figures --> buckets
   period_figures --> costed_sales
   period_figures --> figures
   period_figures --> ledger
   ports --> ledger
   read_panel --> figures
-  read_panel --> gifted_units
+  read_panel --> ledger
   read_panel --> period_figures
   read_panel --> periods
   read_panel --> ports
   read_panel --> sorting
   read_panel --> today_ordering
   read_panel --> today_series
+  read_panel --> units_for
   router --> analyse
   router --> assemble
   router --> ports
@@ -83,6 +83,7 @@ classDiagram
   today_ordering --> ledger
   today_series --> ledger
   today_series --> period_figures
+  units_for --> ports
 ```
 
 ## domain
@@ -115,6 +116,7 @@ classDiagram
     gifted_by_day : dict~date, dict~int, Quantity~~
     payments_by_day : dict~date, int~
     payments_by_day_method : dict~date, dict~int, int~~
+    product_units : Mapping~int, Unit~
     purchases_by_day : dict~date, int~
     reasons : tuple~ReasonRecord, ...~
     sales_by_day : dict~date, int~
@@ -161,7 +163,7 @@ classDiagram
     quantity : Quantity
     reason_id : int #124; None
     sale_id : int #124; None
-    variety_id : int #124; None
+    variety_id : int
     variety_name : str #124; None
   }
   class ExpenseBreakdown {

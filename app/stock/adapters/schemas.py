@@ -166,10 +166,11 @@ class WithdrawalOut(BaseModel):
     date: EntryDate
     note: str | None
     total_quantity: QuantityOut
+    total_quantity_by_unit: list[QuantityByUnitItemOut]
     lines: list[WithdrawalLineOut]
 
     @classmethod
-    def of(cls, view: WithdrawalView, units: dict[int, Unit]) -> "WithdrawalOut":
+    def of(cls, view: WithdrawalView) -> "WithdrawalOut":
         withdrawal = view.withdrawal
         assert withdrawal.id is not None, "only stored withdrawals go out"
         return cls(
@@ -179,11 +180,15 @@ class WithdrawalOut(BaseModel):
             date=withdrawal.withdrawn_on,
             note=withdrawal.note,
             total_quantity=withdrawal.total_quantity.as_decimal(),
+            total_quantity_by_unit=[
+                QuantityByUnitItemOut(unit=unit, quantity=quantity.as_decimal())
+                for unit, quantity in view.total_quantity_by_unit.items()
+            ],
             lines=[
                 WithdrawalLineOut(
                     product_id=line.variety_id,
                     product_name=view.variety_names[line.variety_id],
-                    unit=units[line.variety_id],
+                    unit=view.units[line.variety_id],
                     quantity=line.quantity.as_decimal(),
                 )
                 for line in withdrawal.lines

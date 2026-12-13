@@ -164,6 +164,8 @@ def read_panel(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        # The panel carries no Unit-keyed figure: it reads no Product Unit.
+        units={},
     )
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:

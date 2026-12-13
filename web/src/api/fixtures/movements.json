@@ -19,5 +19,17 @@
     "reason_name": "Marketing",
     "unit": "gram",
     "quantity": 5.5
+  },
+  {
+    "kind": "entry",
+    "id": 4,
+    "date": "2026-09-30",
+    "product_id": 2,
+    "origin": "purchase",
+    "unit": "kilogram",
+    "quantity": 1.25,
+    "total_cost": 5000,
+    "cost_per_gram": 4000,
+    "note": "Compra de harina"
   }
 ]
