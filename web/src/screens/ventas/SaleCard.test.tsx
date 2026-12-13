@@ -116,8 +116,8 @@ describe('what the card shows', () => {
     ['too large', 1e21],
     ['more than two decimals', 1.234],
   ])('a quantity that is %s shows the name alone, with no × and no unit', (_why, quantity) => {
-    const { container } = renderCard(saleWith('paid', { lines: [line('Blue Dream', quantity, 11000, 'kilogram')] }))
-    expect(container.querySelector('.sale-card__item-quantity')).toBeNull()
+    renderCard(saleWith('paid', { lines: [line('Blue Dream', quantity, 11000, 'kilogram')] }))
+    expect(screen.queryByText(/×/)).not.toBeInTheDocument()
     expect(screen.getByText('Blue Dream')).toBeInTheDocument()
     expect(cardOf()).toHaveAccessibleName('Ana Pérez, Blue Dream, Paid, total $ 11.000')
   })
