@@ -26,3 +26,8 @@ def test_cost_per_gram_on_a_tie_goes_up_and_just_below_it_stays_down() -> None:
     assert cost_per_gram(25, Quantity.of("10")) == 3
     # 499 / 200 = 2.495: just below the tie, down to 2.
     assert cost_per_gram(499, Quantity.of("200")) == 2
+
+
+def test_cost_per_gram_is_the_total_over_the_quantity_in_the_products_own_unit() -> None:
+    # ADR-0056: the figure is total / quantity in the Product's Unit, whatever that Unit is.
+    assert cost_per_gram(5_000, Quantity(125)) == 4_000

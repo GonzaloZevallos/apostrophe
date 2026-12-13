@@ -3,6 +3,8 @@ adds a `total_by_unit` list that never adds two Units. Over the real adapters, w
 a kilogram and a unit Product, each created with its Unit explicitly."""
 
 from collections.abc import Collection
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -10,10 +12,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from app.shared.unit import Unit
+from app.stock.application import manage_withdrawals
 from app.stock.application.errors import UnitMissing
+from app.stock.application.ports import WithdrawalMovement
 from app.stock.application.variety_use import require_units
+from app.stock.domain.withdrawal import Withdrawal, WithdrawalLine
+from app.stock.domain.withdrawal_reason import ReasonName
+from app.stock.domain.withdrawal_reason import WithdrawalReason as ReasonEntity
 from tests.conftest import CLIENT_EMAIL, add_product, reason_id
+from tests.contract_shapes import assert_matches_fixture
 from tests.fakes.archive import archive_by_hand
+from tests.fakes.transaction import RecordingTransaction
 
 
 def _entry(client: TestClient, product_id: int, quantity: str) -> Any:
@@ -203,3 +212,241 @@ def test_require_units_answers_every_id_with_its_unit() -> None:
 def test_require_units_raises_unit_missing_for_an_id_the_port_leaves_out() -> None:
     with pytest.raises(UnitMissing):
         require_units(_Catalog(), [1, 2])
+
+
+def _withdrawal_body(client: TestClient, lines: list[tuple[int, str]]) -> dict[str, Any]:
+    return {
+        "reason_id": reason_id(client, "Marketing"),
+        "lines": [
+            {"product_id": product_id, "quantity": quantity} for product_id, quantity in lines
+        ],
+    }
+
+
+def _by_unit(client: TestClient, lines: list[tuple[int, str]]) -> list[list[dict[str, Any]]]:
+    """The `total_quantity_by_unit` of the record, read and edit answers to the same
+    body, each checked against the `withdrawal` fixture."""
+    body = _withdrawal_body(client, lines)
+    created = client.post("/stock/withdrawals", json=body)
+    fetched = client.get(f"/stock/withdrawals/{created.json()['id']}")
+    edited = client.put(f"/stock/withdrawals/{created.json()['id']}", json=body)
+    totals = []
+    for response in (created, fetched, edited):
+        assert response.status_code in (200, 201), response.text
+        assert_matches_fixture(response.json(), "withdrawal")
+        totals.append(response.json()["total_quantity_by_unit"])
+    return totals
+
+
+def test_a_gram_only_withdrawal_totals_in_grams_on_record_read_and_edit(
+    client: TestClient, engine: Engine
+) -> None:
+    grams, _, _ = _three(engine)
+
+    totals = _by_unit(client, [(grams, "2.5")])
+
+    assert totals == [[{"unit": "gram", "quantity": 2.5}]] * 3
+
+
+def test_a_kilogram_line_and_a_unit_line_are_two_entries_in_enum_order_never_added(
+    client: TestClient, engine: Engine
+) -> None:
+    _, kilos, pieces = _three(engine)
+
+    totals = _by_unit(client, [(kilos, "1.5"), (pieces, "2")])
+
+    expected = [{"unit": "unit", "quantity": 2.0}, {"unit": "kilogram", "quantity": 1.5}]
+    assert totals == [expected] * 3
+
+
+def test_two_lines_in_the_same_unit_are_one_summed_entry(
+    client: TestClient, engine: Engine
+) -> None:
+    _, kilos, _ = _three(engine)
+    other_kilos = add_product(engine, CLIENT_EMAIL, "Azucar", Unit.KILOGRAM)
+
+    totals = _by_unit(client, [(kilos, "1.5"), (other_kilos, "0.25"), (kilos, "1")])
+
+    assert totals == [[{"unit": "kilogram", "quantity": 2.75}]] * 3
+
+
+def test_a_line_whose_product_was_archived_afterwards_counts_in_its_own_unit(
+    client: TestClient, engine: Engine
+) -> None:
+    _, kilos, pieces = _three(engine)
+    created = client.post("/stock/withdrawals", json=_withdrawal_body(client, [(kilos, "1.5")]))
+    archive_by_hand(engine, kilos)
+
+    fetched = client.get(f"/stock/withdrawals/{created.json()['id']}")
+    edited = client.put(
+        f"/stock/withdrawals/{created.json()['id']}",
+        json=_withdrawal_body(client, [(kilos, "1.5"), (pieces, "2")]),
+    )
+
+    assert_matches_fixture(fetched.json(), "withdrawal")
+    assert fetched.json()["total_quantity_by_unit"] == [{"unit": "kilogram", "quantity": 1.5}]
+    assert edited.status_code == 200, edited.text
+    assert_matches_fixture(edited.json(), "withdrawal")
+    assert edited.json()["total_quantity_by_unit"] == [
+        {"unit": "unit", "quantity": 2.0},
+        {"unit": "kilogram", "quantity": 1.5},
+    ]
+
+
+def test_pin_the_movements_of_a_kilogram_product_match_the_movements_fixture(
+    client: TestClient, engine: Engine
+) -> None:
+    _, kilos, _ = _three(engine)
+    assert _entry(client, kilos, "5").status_code == 201
+    withdrawn = client.post("/stock/withdrawals", json=_withdrawal_body(client, [(kilos, "1.5")]))
+    assert withdrawn.status_code == 201
+
+    movements = client.get(f"/stock/products/{kilos}/movements").json()
+
+    assert_matches_fixture(movements, "movements")
+    assert {row["unit"] for row in movements} == {"kilogram"}
+
+
+@pytest.mark.parametrize(
+    ("product_unit", "quantity", "total_cost", "per_gram"),
+    [(Unit.KILOGRAM, "1.25", 5_000, 4_000), (Unit.UNIT, "3", 900, 300)],
+)
+def test_pin_cost_per_gram_divides_by_whole_units(
+    client: TestClient,
+    engine: Engine,
+    product_unit: Unit,
+    quantity: str,
+    total_cost: int,
+    per_gram: int,
+) -> None:
+    product_id = add_product(engine, CLIENT_EMAIL, "Compra", product_unit)
+
+    response = client.post(
+        "/stock/entries",
+        json={
+            "product_id": product_id,
+            "origin": "purchase",
+            "quantity": quantity,
+            "total_cost": total_cost,
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["cost_per_gram"] == per_gram
+
+
+class _CatalogMissingTwo(_Catalog):
+    """Varieties 1 and 2 exist and are usable, but the port has a Unit only for 1."""
+
+    def exists(self, variety_id: int) -> bool:
+        return variety_id in (1, 2)
+
+    def usable(self, variety_id: int) -> bool:
+        return variety_id in (1, 2)
+
+    def names(self) -> dict[int, str]:
+        return {1: "Harina", 2: "Azucar"}
+
+
+_RECORDED_AT = datetime(2026, 10, 2, 12, 0, tzinfo=UTC)
+_TODAY = date(2026, 10, 2)
+
+
+class _Reasons:
+    """Only `get` is read by the withdrawal use cases; the rest of the port is unused."""
+
+    def all(self) -> list[ReasonEntity]:
+        return [self._reason]
+
+    def get(self, reason_id: int) -> ReasonEntity | None:
+        return self._reason
+
+    def add(self, name: ReasonName, position: int) -> ReasonEntity:
+        raise NotImplementedError
+
+    def save(self, reason: ReasonEntity) -> ReasonEntity:
+        raise NotImplementedError
+
+    def reorder(self, reason_ids: list[int]) -> None:
+        raise NotImplementedError
+
+    def count(self) -> int:
+        return 1
+
+    def has_withdrawals(self, reason_id: int) -> bool:
+        return False
+
+    def remove(self, reason_id: int) -> bool:
+        raise NotImplementedError
+
+    _reason = ReasonEntity(1, ReasonName("Marketing"), 0)
+
+
+class _Withdrawals:
+    def __init__(self) -> None:
+        self.writes = 0
+        self.stored = Withdrawal(
+            1, _TODAY, None, (WithdrawalLine.of(1, "1"), WithdrawalLine.of(2, "1")), _RECORDED_AT, 7
+        )
+
+    def by_id(self, withdrawal_id: int) -> Withdrawal | None:
+        return self.stored
+
+    def add(self, withdrawal: Withdrawal) -> Withdrawal:
+        self.writes += 1
+        return withdrawal
+
+    def replace(self, withdrawal: Withdrawal) -> Withdrawal:
+        self.writes += 1
+        return withdrawal
+
+    def remove(self, withdrawal_id: int) -> None:
+        raise NotImplementedError
+
+    def movements_of(self, variety_id: int) -> list[WithdrawalMovement]:
+        return []
+
+
+def test_record_and_edit_raise_unit_missing_before_any_write_or_commit() -> None:
+    withdrawals = _Withdrawals()
+    transaction = RecordingTransaction()
+    lines = [(1, Decimal("1")), (2, Decimal("1"))]
+
+    with pytest.raises(UnitMissing):
+        manage_withdrawals.record_withdrawal(
+            withdrawals,
+            _CatalogMissingTwo(),
+            _Reasons(),
+            transaction,
+            reason_id=1,
+            withdrawn_on=_TODAY,
+            note=None,
+            lines=lines,
+            today=_TODAY,
+            now=_RECORDED_AT,
+        )
+    with pytest.raises(UnitMissing):
+        manage_withdrawals.edit_withdrawal(
+            withdrawals,
+            _CatalogMissingTwo(),
+            _Reasons(),
+            transaction,
+            7,
+            reason_id=1,
+            withdrawn_on=_TODAY,
+            note=None,
+            lines=lines,
+            today=_TODAY,
+        )
+
+    assert (withdrawals.writes, transaction.commits) == (0, 0)
+
+
+def test_read_withdrawal_raises_unit_missing() -> None:
+    with pytest.raises(UnitMissing):
+        manage_withdrawals.read_withdrawal(
+            _Withdrawals(),
+            _CatalogMissingTwo(),
+            _Reasons(),
+            7,
+        )

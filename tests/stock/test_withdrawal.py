@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.shared.quantity import Quantity
+from app.shared.quantity import Quantity, QuantityTooManyDecimals
 from app.stock.domain.entry import NOTE_MAX_LENGTH
 from app.stock.domain.errors import (
     WithdrawalDateInFuture,
@@ -119,8 +119,21 @@ def test_a_line_with_grams_not_above_zero_is_refused(raw: str) -> None:
 
 @pytest.mark.parametrize("raw", ["0.001", "1.005", "12.345"])
 def test_a_line_with_more_than_two_decimals_is_refused(raw: str) -> None:
-    with pytest.raises(WithdrawalQuantityTooPrecise):
+    with pytest.raises(QuantityTooManyDecimals):
         _line(quantity=raw)
+
+
+def test_a_line_with_too_many_decimals_is_never_truncated() -> None:
+    with pytest.raises(QuantityTooManyDecimals) as refused:
+        WithdrawalLine.of(1, "2.555")
+
+    assert refused.value.code == "quantity.too_many_decimals"
+
+
+def test_a_line_that_is_not_a_finite_number_is_not_positive_rather_than_too_precise() -> None:
+    for raw in ("NaN", "Infinity", "-Infinity", "abc"):
+        with pytest.raises(WithdrawalQuantityNotPositive):
+            WithdrawalLine.of(1, raw)
 
 
 def test_a_line_built_from_zero_grams_directly_is_refused() -> None:
