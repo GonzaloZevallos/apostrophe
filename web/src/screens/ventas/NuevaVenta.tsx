@@ -836,7 +836,7 @@ function NuevaVentaForm() {
                 ) : loadingFigures ? (
                   <Loading compacto />
                 ) : (
-                  <span aria-hidden="true">&nbsp;</span>
+                  <span aria-hidden="true">{' '}</span>
                 )}
               </span>
               <span className="rotulo nueva-venta__gramos">
