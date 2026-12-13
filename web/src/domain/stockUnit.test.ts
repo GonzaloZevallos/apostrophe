@@ -4,7 +4,16 @@
  */
 
 import { expect, test } from 'vitest'
-import { formatQuantityInput, gramsToHundredths, parseQuantityInput, STOCK_UNIT, type Hundredths } from './stockUnit'
+import {
+  formatQuantityInput,
+  gramsToHundredths,
+  hundredthsOfWire,
+  ONE_UNIT,
+  parseQuantityInput,
+  quantityFromHundredths,
+  STOCK_UNIT,
+  type Hundredths,
+} from './stockUnit'
 
 test.each([
   ['-3,5', -350],
@@ -20,6 +29,19 @@ test.each([
 
 test('the stock unit is the gram label, kept to two decimals', () => {
   expect(STOCK_UNIT).toEqual({ labelKey: 'unit', decimals: 2 })
+})
+
+test('one unit is a whole unit typed as 1', () => {
+  expect(formatQuantityInput(ONE_UNIT)).toBe('1')
+})
+
+test('quantityFromHundredths refuses zero, NaN, fractions and anything past the safe range', () => {
+  expect(quantityFromHundredths(0)).toBeNull()
+  expect(quantityFromHundredths(Number.NaN)).toBeNull()
+  expect(quantityFromHundredths(Number.MAX_SAFE_INTEGER + 1)).toBeNull()
+  expect(quantityFromHundredths(-Number.MAX_SAFE_INTEGER - 1)).toBeNull()
+  expect(quantityFromHundredths(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER)
+  expect(quantityFromHundredths(-ONE_UNIT)).toBe(-ONE_UNIT)
 })
 
 test.each([
@@ -105,4 +127,24 @@ test.each([
   ['1.5', 150],
 ])('%j parses to %d', (text, expected) => {
   expect(parseQuantityInput(text)).toEqual({ kind: 'value', value: expected })
+})
+
+test.each([
+  [1.5, 150],
+  [-0.5, -50],
+  [3, 300],
+  [0.05, 5],
+] as const)('hundredthsOfWire reads the API number %s as %s hundredths', (quantity, expected) => {
+  expect(hundredthsOfWire(quantity)).toBe(expected)
+})
+
+test.each([
+  ['an exponent small', 1e-7],
+  ['an exponent large', 1e21],
+  ['three decimals', 0.001],
+  ['NaN', Number.NaN],
+  ['Infinity', Number.POSITIVE_INFINITY],
+  ['past the safe range', 9007199254740991],
+] as const)('hundredthsOfWire refuses %s with null', (_label, quantity) => {
+  expect(hundredthsOfWire(quantity)).toBeNull()
 })

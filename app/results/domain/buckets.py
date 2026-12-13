@@ -48,7 +48,6 @@ class _DayTotals:
     sales_without_shipping: int = 0
     quantity: Quantity = ZERO
     quantity_sold: Quantity = ZERO
-    quantity_gifted: Quantity = ZERO
     costed_cost: int = 0
     sales_of_costed: int = 0
     pending_quantity: Quantity = ZERO

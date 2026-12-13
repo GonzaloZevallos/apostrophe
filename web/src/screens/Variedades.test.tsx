@@ -726,9 +726,10 @@ describe.each([
     expect(body).toHaveClass('cuerpo')
     const children = Array.from(body.children) as HTMLElement[]
     if (!computer) {
-      // Under the title block: the pill row, then (once the data is in) the Stock body.
-      expect(children[1]).toBe(screen.getByRole('group', { name: 'Products view' }))
-      children.splice(1, 1)
+      // Under the title block: the search field, the pill row, then (once the data is in) the Stock body.
+      expect(children[1]).toContainElement(screen.getByRole('searchbox', { name: 'Search products' }))
+      expect(children[2]).toBe(screen.getByRole('group', { name: 'Products view' }))
+      children.splice(1, 2)
     }
     const [titleRow, summary, actions] = children as [HTMLElement, HTMLElement, HTMLElement]
 

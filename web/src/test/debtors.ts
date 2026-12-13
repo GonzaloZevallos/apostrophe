@@ -45,3 +45,41 @@ export const NO_DEBTORS = debtorsOf({
   buckets: { this_week: 0, days_8_30: 0, over_30: 0 },
   debtors: [],
 })
+
+function firstFixtureDebtor(): Debtor {
+  const first = fixtureDebtors().debtors[0]
+  if (first === undefined) throw new Error('The debtors fixture holds no debtor')
+  return first
+}
+
+const BASE_DEBTOR: Debtor = firstFixtureDebtor()
+
+/** One debtor row of the fixture with `over` spread on top, so a new field lands once. */
+export function debtorOf(over: Partial<Debtor> = {}): Debtor {
+  return { ...BASE_DEBTOR, ...over }
+}
+
+/** A debtor with a Customer type and a phone that has digits. */
+export const typedDebtorWithPhone: Debtor = debtorOf({
+  customer: { id: 11, name: 'Ana Pérez', phone: '+59899123456' },
+  customer_type_id: 7,
+})
+
+/** A debtor with no phone: the Reminder shares or copies instead of opening WhatsApp. */
+export const debtorWithoutPhone: Debtor = debtorOf({
+  customer: { id: 12, name: 'Beto Gómez', phone: null },
+  customer_type_id: null,
+})
+
+/** A 60-character name and nine-digit figures: the widest row the screen has to hold. */
+export const longNameDebtor: Debtor = debtorOf({
+  customer: { id: 13, name: 'Maria de los Angeles Fernandez de la Vega y Santa Cruz Ortiz', phone: '+59899123457' },
+  balance: 123456789,
+  still_owing: [{ sale_number: 4, date: '2026-08-01', remaining: 123456789 }],
+})
+
+/** A debtor whose sale lines are empty: the Reminder text cannot be built. */
+export const unbuiltDebtor: Debtor = debtorOf({
+  customer: { id: 14, name: 'Carla Ruiz', phone: '+59899123458' },
+  still_owing: [],
+})

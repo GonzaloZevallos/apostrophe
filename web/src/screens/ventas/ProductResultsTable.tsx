@@ -13,8 +13,10 @@
  *
  * The keyboard stays in the search box: the arrows move the selection (held as a Product id,
  * resolved at render so a re-price or a new answer never leaves it on a missing row), Enter adds
- * the selected priced Product, Escape clears the text. An Add button does what Enter does on its
- * row and hands the focus back to the search box.
+ * the selected Product that has a price, Escape clears the text. An Add button does what Enter does on its
+ * row and hands the focus back to the search box. While the Customer type is unknown
+ * (`customerTypeId === 'pending'`) every row shows the compact loading mark where its price goes and
+ * adds nothing: Enter does nothing and Add is aria-disabled, as for No price.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -32,12 +34,13 @@ import { useTranslation } from 'react-i18next'
 import type { Status } from '../../api/stock'
 import { AvisoCuerpo } from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
+import Loading from '../../components/Loading'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import { SALE_PRODUCT_TABLE_TEXT as TEXT } from '../../copy/sales'
 import { formatQuantity } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { signedHundredthsOfApiGrams } from '../../sales/pricing'
-import { pricedRows, visibleRows } from '../../sales/productRows'
+import { isAddable, pricedRows, visibleRows, type ProductRow } from '../../sales/productRows'
 import {
   pricingSettingsOf,
   saleFormPricingSettingsQuery,
@@ -49,7 +52,8 @@ import './ProductResultsTable.css'
 
 interface ProductResultsTableProps {
   draft: SaleDraftApi
-  customerTypeId: number | null
+  /** `'pending'` while the Customer type is not known (pending or failed): rows show the loading mark and add nothing. */
+  customerTypeId: number | null | 'pending'
 }
 
 type ResultRowProps = ComponentPropsWithoutRef<'tr'> & { rowRef: Ref<HTMLTableRowElement> | undefined }
@@ -72,6 +76,15 @@ function stockWord(status: Status): string | null {
       return null
   }
   const unreachable: never = status
+  return unreachable
+}
+
+/** The price cell's content: No price, the loading mark while the type is unknown, or the figure. */
+function priceCell(pricing: ProductRow['pricing'], money: ReturnType<typeof useMoney>) {
+  if (pricing === null) return TEXT.noPrice
+  if (pricing === 'pending') return <Loading compacto />
+  if (typeof pricing === 'object') return money.money(pricing.pricePerGram)
+  const unreachable: never = pricing
   return unreachable
 }
 
@@ -134,9 +147,9 @@ export default function ProductResultsTable({ draft, customerTypeId }: ProductRe
     selectedRowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [activeId])
 
-  /** The one add: Enter and an Add click both come here. A No price row adds nothing. */
-  function addRow(row: (typeof priced)[number]) {
-    if (row.pricing === null) return
+  /** The one add: Enter and an Add click both come here. A row with no price adds nothing. */
+  function addRow(row: ProductRow) {
+    if (!isAddable(row)) return
     draft.addProduct(row.id)
     setQuery('')
     setSelectedId(null)
@@ -151,7 +164,7 @@ export default function ProductResultsTable({ draft, customerTypeId }: ProductRe
       const next = shown[event.key === 'ArrowDown' ? Math.min(at + 1, shown.length - 1) : Math.max(at - 1, 0)]
       if (next !== undefined) setSelectedId(next.id)
     } else if (event.key === 'Enter') {
-      if (selected === null || selected.pricing === null) return
+      if (selected === null || !isAddable(selected)) return
       event.preventDefault()
       addRow(selected)
     } else if (event.key === 'Escape') {
@@ -255,7 +268,7 @@ export default function ProductResultsTable({ draft, customerTypeId }: ProductRe
                   {word === null ? null : <span className="prt__word">{word}</span>}
                 </td>
                 <td role="gridcell" className="prt__cell prt__cell--price cifra-n">
-                  {row.pricing === null ? TEXT.noPrice : money.money(row.pricing.pricePerGram)}
+                  {priceCell(row.pricing, money)}
                 </td>
                 <td role="gridcell" className="prt__cell prt__cell--add">
                   <Boton
@@ -263,7 +276,7 @@ export default function ProductResultsTable({ draft, customerTypeId }: ProductRe
                     action="add"
                     ariaLabel={TEXT.addProduct(row.name)}
                     tabIndex={-1}
-                    ariaDisabled={row.pricing === null}
+                    ariaDisabled={!isAddable(row)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={(event) => {
                       event.stopPropagation()

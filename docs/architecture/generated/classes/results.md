@@ -22,6 +22,8 @@ classDiagram
   }
   class figures {
   }
+  class gifted_units {
+  }
   class ledger {
   }
   class period_figures {
@@ -45,6 +47,7 @@ classDiagram
   class today_series {
   }
   analyse --> figures
+  analyse --> gifted_units
   analyse --> period_figures
   analyse --> ports
   analyse --> sorting
@@ -52,12 +55,15 @@ classDiagram
   assemble --> figures
   assemble --> schemas
   buckets --> figures
+  gifted_units --> period_figures
+  gifted_units --> ports
   period_figures --> buckets
   period_figures --> costed_sales
   period_figures --> figures
   period_figures --> ledger
   ports --> ledger
   read_panel --> figures
+  read_panel --> gifted_units
   read_panel --> period_figures
   read_panel --> periods
   read_panel --> ports
@@ -106,6 +112,7 @@ classDiagram
     day_totals : dict~date, _DayTotals~
     expenses_by_day : dict~date, int~
     expenses_by_day_category : dict~date, dict~int, tuple~str, str, int~~~
+    gifted_by_day : dict~date, dict~int, Quantity~~
     payments_by_day : dict~date, int~
     payments_by_day_method : dict~date, dict~int, int~~
     purchases_by_day : dict~date, int~
@@ -123,12 +130,12 @@ classDiagram
     costed_cost(start: date, end: date) int
     expense_categories(start: date, end: date) dict~int, tuple~str, str, int~~
     expenses(start: date, end: date) int
+    gifted_product_ids() frozenset~int~
     payments(start: date, end: date) int
     pending_quantity(start: date, end: date) Quantity
     profit(start: date, end: date) AmountWithPending
     purchases(start: date, end: date) int
     quantity(start: date, end: date) Quantity
-    quantity_gifted(start: date, end: date) Quantity
     quantity_sold(start: date, end: date) Quantity
     sales(start: date, end: date) int
     sales_count(start: date, end: date) int
@@ -206,6 +213,7 @@ classDiagram
     previous : Month #124; None
     purchases : int
     quantity_gifted : Quantity
+    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     sales_without_shipping : int
@@ -225,6 +233,7 @@ classDiagram
     purchases : int
     quantity : Quantity
     quantity_gifted : Quantity
+    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     shortfall : RowCost #124; None
@@ -268,7 +277,8 @@ classDiagram
     expenses : int
     profit
     purchases : int
-    quantity_gifted : Quantity
+    quantity_gifted_all_units : Quantity
+    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     sales_count : int
@@ -338,6 +348,7 @@ classDiagram
     purchases : int
     quantity : Quantity
     quantity_gifted : Quantity
+    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     shortfall : RowCost #124; None
@@ -358,7 +369,6 @@ classDiagram
     costed_cost : int
     pending_quantity : Quantity
     quantity : Quantity
-    quantity_gifted : Quantity
     quantity_sold : Quantity
     sales_of_costed : int
     sales_without_shipping : int
@@ -489,11 +499,15 @@ classDiagram
     profit_pending : bool
     purchases : int
     quantity_gifted : Quantity
+    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     sales_count : int
     shortfall : CostLineFigures #124; None
     withdrawals : tuple~ReasonCost, ...~
+  }
+  class ProductUnits {
+    units_of(product_ids: Collection~int~) Mapping~int, Unit~
   }
   class Purchases {
     earliest_entry_day() date #124; None
@@ -533,6 +547,8 @@ classDiagram
     sales : int
     sales_count : int
     so_far : int
+  }
+  class UnitMissing {
   }
   class WithdrawalReasons {
     all() Sequence~ReasonRecord~

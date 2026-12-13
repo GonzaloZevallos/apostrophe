@@ -22,6 +22,7 @@ import { flipViewport, renderWithViewport } from '../../test-viewport'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { debtorsOf, NO_DEBTORS } from '../../test/debtors'
 import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
+import type { Account } from '../../api/payments'
 
 const NOBODY_OWES = baselineText('customers.ts:NOBODY_OWES')
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
@@ -31,14 +32,23 @@ const ACCOUNT = {
   balance: 11000,
   owing_since: '2026-09-14',
   standing: 'owes',
-  rows: [{ kind: 'sale', date: '2026-09-14', running_balance: 11000, standing: 'owes', sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null } }],
-}
+  age_days: 10,
+  still_owing: [],
+  rows: [{ kind: 'sale', date: '2026-09-14', running_balance: 11000, standing: 'owes', number: 1, sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null } }],
+} satisfies Account
 const DEBTORS = debtorsOf({
   total_owed: 11000,
   sales_owing_count: 1,
   debtors: [{ customer: { id: 1, name: 'Ana Pérez', phone: null }, balance: 11000, owing_since: '2026-09-14', standing: 'owes', age_days: 10, bucket: 'days_8_30', customer_type_id: null, still_owing: null }],
 })
 const EDIT = pathTo(CUSTOMER_EDIT, { id: 1 })
+
+/** The card behind's header: the one block with no role or text of its own, found by its class like the card's rows. */
+function behindHeader(pane: HTMLElement): HTMLElement {
+  const header = pane.querySelector<HTMLElement>('.ficha-cliente__encabezado')
+  if (header === null) throw new Error('the card behind draws no header')
+  return header
+}
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -158,7 +168,7 @@ describe('on a phone, a direct address', () => {
 
     await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
     const pane = behindPane()
-    await waitFor(() => expect(pane).toHaveTextContent('+54 9 11 2233-4455'))
+    await waitFor(() => expect(behindHeader(pane)).toHaveTextContent('+54 9 11 2233-4455'))
     expect(pane).not.toHaveTextContent('+5491122334455')
   })
 
@@ -168,7 +178,7 @@ describe('on a phone, a direct address', () => {
 
     await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
     const pane = behindPane()
-    await waitFor(() => expect(pane).toHaveTextContent('+598 99 123 456'))
+    await waitFor(() => expect(behindHeader(pane)).toHaveTextContent('+598 99 123 456'))
     expect(pane).not.toHaveTextContent('+59899123456')
   })
 
@@ -180,7 +190,31 @@ describe('on a phone, a direct address', () => {
     const pane = behindPane()
     await waitFor(() => expect(pane).toHaveTextContent('Ana Pérez'))
     expect(within(pane).queryByText('Phone')).not.toBeInTheDocument()
+    expect(within(pane).queryByText('-')).not.toBeInTheDocument()
     expect(pane).not.toHaveTextContent('+54')
+    expect(behindHeader(pane)).toHaveTextContent(/^APAna Pérez$/)
+  })
+
+  test('the header behind draws no focus target and no return-to-place mark', async () => {
+    renderApp([{ pathname: EDIT }], 'phone')
+
+    await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
+    const pane = behindPane()
+    await waitFor(() => expect(behindHeader(pane)).toHaveTextContent('Ana Pérez'))
+    expect(pane.querySelectorAll('[data-place]')).toHaveLength(0)
+    expect(pane.querySelectorAll('[tabindex]')).toHaveLength(0)
+  })
+
+  test('with Customer types on, the card behind shows the type name once, in its header', async () => {
+    renderApp([{ pathname: EDIT }], 'phone', {
+      'GET /customers/1': () => jsonResponse(200, { ...ANA, customer_type_id: 7 }),
+      'GET /api/customer-types': () => jsonResponse(200, [{ id: 7, name: 'Wholesale', icon: 'star', is_vip: false }]),
+    })
+
+    await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
+    const pane = behindPane()
+    expect(await within(behindHeader(pane)).findByText('Wholesale')).toBeInTheDocument()
+    expect(within(pane).getAllByText('Wholesale')).toHaveLength(1)
   })
 
   test('the list behind the new-customer sheet shows phone_display, not the stored phone', async () => {

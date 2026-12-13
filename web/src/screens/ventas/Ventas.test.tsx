@@ -28,6 +28,7 @@ function line(name: string, quantity: number): SaleLine {
     product_id: 1,
     product_name: name,
     quantity,
+    unit: 'gram',
     pricing_rule: 'list',
     customer_type_name: null,
     price_per_gram: 0,

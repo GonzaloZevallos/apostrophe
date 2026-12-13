@@ -75,6 +75,7 @@ from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
 from app.pricing_settings.adapters.sql_pricing_settings import SqlPricingSettings
 from app.products.adapters.onboarding_facts import SqlProductFacts
+from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
 from app.products.application.ports import LatestCostedPurchase
 from app.results.adapters.router import router as results_router
@@ -353,6 +354,10 @@ def create_app(
     # computation, never a second sum of their own.
     app.state.results_withdrawal_reasons = SqlResultsWithdrawalReasons
     app.state.results_payment_methods = SqlResultsPaymentMethods
+    # Results reads the Unit of each gifted Product only through its own `ProductUnits`
+    # port, never `app.products`: the same `(Session, business_id)` factory shape, one
+    # query per request (`gifted_units`), built over the request's own business.
+    app.state.results_product_units = SqlResultsProductUnits
     app.state.sales_ledger = SqlSalesLedger
     app.state.payments_ledger = SqlPaymentsLedger
     app.state.expenses_ledger = SqlExpensesLedger

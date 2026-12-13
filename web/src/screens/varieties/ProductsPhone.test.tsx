@@ -5,12 +5,13 @@
  */
 
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, test } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { VARIETY_NEW } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import ProductsPhone from './ProductsPhone'
+import { withProductsSearch } from './renderVarieties'
 
 const VIEW: ProductsView = {
   rows: [],
@@ -28,13 +29,17 @@ const VIEW: ProductsView = {
 
 describe('ProductsPhone title block', () => {
   test('has one link named "New product" that opens the new-product form, beside the title', () => {
-    render(
-      <MemoryRouter>
-        <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
-          <ProductsPhone view={VIEW} />
-        </MoneyFormatProvider>
-      </MemoryRouter>,
-    )
+    const router = createMemoryRouter([
+      {
+        path: '*',
+        element: withProductsSearch(
+          <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
+            <ProductsPhone view={VIEW} />
+          </MoneyFormatProvider>,
+        ),
+      },
+    ])
+    render(<RouterProvider router={router} />)
 
     const links = screen.getAllByRole('link', { name: 'New product' })
     expect(links).toHaveLength(1)

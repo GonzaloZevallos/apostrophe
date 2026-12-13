@@ -15,20 +15,18 @@ const TODAY = '2026-11-19'
 
 interface HostProps {
   today?: string
-  locked?: boolean
   decimals?: number
   repriceNote?: string | null
   noteLoading?: boolean
   shippingRefusal?: string | null
 }
 
-function Host({ today = TODAY, locked = false, decimals = 0, repriceNote, noteLoading, shippingRefusal }: HostProps) {
+function Host({ today = TODAY, decimals = 0, repriceNote, noteLoading, shippingRefusal }: HostProps) {
   const draft = useSaleDraft({ today })
   return (
     <MoneyFormatProvider format={{ symbol: '$', decimals }}>
       <DateShippingNoteRow
         draft={draft}
-        datesAndShippingLocked={locked}
         repriceNote={repriceNote}
         noteLoading={noteLoading}
         shippingRefusal={shippingRefusal}
@@ -118,7 +116,7 @@ test('blank, zero and unreadable shipping, and a blank note, add no part', async
   expect(row()).toHaveTextContent(/^Date, shipping and note$/)
 })
 
-test('unlocked: a past date is accepted; a later, a cleared and a malformed date snap back', async () => {
+test('a past date is accepted; a later, a cleared and a malformed date snap back', async () => {
   render(<Host />)
   await open()
   expect(dateInput()).toHaveValue(TODAY)
@@ -144,24 +142,7 @@ test('max follows today: after today moves one day, that day is accepted', async
   expect(dateInput()).toHaveValue('2026-11-20')
 })
 
-test('locked: date and shipping are disabled, keep their values and point at the reason; the note stays editable', async () => {
-  render(<Host locked />)
-  await open()
-  const reason = screen.getByText('The price is set when you tap Collect, so the date and shipping stay.')
-  for (const input of [dateInput(), shippingInput()]) {
-    expect(input).toBeDisabled()
-    expect(input).toHaveAttribute('aria-describedby', reason.id)
-  }
-  expect(dateInput()).toHaveValue(TODAY)
-  expect(shippingInput()).toHaveValue('')
-  expect(noteInput()).toBeEnabled()
-  expect(noteInput()).not.toHaveAttribute('aria-describedby', reason.id)
-  await userEvent.type(noteInput(), 'hello')
-  expect(noteInput()).toHaveValue('hello')
-  expect(row()).toHaveTextContent(`${TITLE}Note`)
-})
-
-test('unlocked: there is no reason text and nothing is disabled', async () => {
+test('there is no reason text and nothing is disabled', async () => {
   render(<Host />)
   await open()
   expect(screen.queryByText('The price is set when you tap Collect, so the date and shipping stay.')).toBeNull()
@@ -203,7 +184,6 @@ test.each([
 
 const NOTE = 'Prices updated for 12/11'
 const REFUSAL = 'Shipping cannot be negative'
-const LOCKED = 'The price is set when you tap Collect, so the date and shipping stay.'
 
 describe('the note, the loading mark and the shipping refusal', () => {
   test('the status container is mounted and empty with no note and no loading, collapsed and open', async () => {
@@ -294,24 +274,11 @@ describe('the note, the loading mark and the shipping refusal', () => {
     expect(shippingInput()).not.toHaveAttribute('aria-describedby')
     none.unmount()
 
-    const lockedOnly = render(<Host locked />)
-    await open()
-    const reason = screen.getByText(LOCKED)
-    expect(shippingInput().getAttribute('aria-describedby')).toBe(reason.id)
-    lockedOnly.unmount()
-
     const refusalOnly = render(<Host shippingRefusal={REFUSAL} />)
     await open()
     const refusal = screen.getByRole('alert')
     expect(shippingInput().getAttribute('aria-describedby')).toBe(refusal.id)
     expect(refusal).toBeVisible()
     refusalOnly.unmount()
-
-    render(<Host locked shippingRefusal={REFUSAL} />)
-    await open()
-    const both = (shippingInput().getAttribute('aria-describedby') ?? '').split(' ')
-    expect(both).toEqual([screen.getByText(LOCKED).id, screen.getByRole('alert').id])
-    for (const id of both) expect(document.getElementById(id)).toBeVisible()
-    expect(dateInput().getAttribute('aria-describedby')).toBe(screen.getByText(LOCKED).id)
   })
 })

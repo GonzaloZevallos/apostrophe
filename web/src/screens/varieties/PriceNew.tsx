@@ -91,16 +91,11 @@ export default function PriceNew({ varietyId }: { varietyId: number }) {
     titleRef.current?.focus()
   }, [dialog, ready])
 
-  const focusBeforeAsking = useRef<Element | null>(null)
+  // The confirmation hands focus back to whoever had it before it asked (`ConfirmDialog`); only when
+  // that element is gone does the title take it.
   const wasBlocked = useRef(false)
   useEffect(() => {
-    if (blocked) {
-      if (!wasBlocked.current) focusBeforeAsking.current = document.activeElement
-    } else if (wasBlocked.current) {
-      const before = focusBeforeAsking.current
-      if (stillFocusable(before)) before.focus()
-      else titleRef.current?.focus()
-    }
+    if (!blocked && wasBlocked.current && !stillFocusable(document.activeElement)) titleRef.current?.focus()
     wasBlocked.current = blocked
   }, [blocked])
 

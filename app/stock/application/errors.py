@@ -35,3 +35,13 @@ class MovementLabelMissing(LookupError):
 
     def __init__(self) -> None:
         super().__init__("a movement's product or reason has no label")
+
+
+class UnitMissing(LookupError):
+    """A Product the answer names has no Unit in the catalog: stored data broke an
+    integrity invariant, not a request that was refused. Code-less like
+    `MovementLabelMissing`, never registered with `TranslateErrors`, so it ends as the
+    app's plain 500; a Unit is never guessed (no gram default). The message is fixed."""
+
+    def __init__(self) -> None:
+        super().__init__("a product has no unit")

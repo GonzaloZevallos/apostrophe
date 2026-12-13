@@ -12,7 +12,9 @@ test('every app.css rule using a state color is listed with the word, sign or ar
   expect(checkColorCensus(appCss, COLOR_CENSUS, testFiles)).toEqual([])
 })
 
-test("--positivo and --negativo are used once in app.css: the sale detail's Void button text, listed in the census", () => {
-  expect(appCss.match(/--(?:positivo|negativo)(?![\w-])/g)).toEqual(['--negativo'])
-  expect(COLOR_CENSUS.map(({ selector }) => selector)).toContain('.venta-detalle__botones .boton')
+test("--positivo and --negativo are used twice in app.css: the sale detail's Void button text and the phone debtor row's red age, both listed in the census", () => {
+  expect(appCss.match(/--(?:positivo|negativo)(?![\w-])/g)).toEqual(['--negativo', '--negativo'])
+  const listed = COLOR_CENSUS.map(({ selector }) => selector)
+  expect(listed).toContain('.venta-detalle__botones .boton')
+  expect(listed).toContain('.debtor-row__age--red')
 })

@@ -6,23 +6,31 @@
  * (`role="alertdialog"`), and the two inline delete panels, `Gastos`' expense panel and
  * `ExpenseCategoriesEditor`'s category panel, which are `role="presentation"` overlays,
  * not dialogs. `closingGuards.ts` lists this file as the answers' author.
+ * `data-answer` marks a confirmation's answer for the Mobile check (`answer-covered`).
  */
+
+import type { Ref } from 'react'
 
 export default function AnswerButton({
   kind,
   onClick,
   disabled = false,
+  ref,
   children,
 }: {
   kind: 'keep' | 'confirm'
   onClick: () => void
   disabled?: boolean
+  /** The button itself, for a confirmation that moves focus to "No". */
+  ref?: Ref<HTMLButtonElement>
   children: string
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       className={kind === 'keep' ? 'boton boton--suave' : 'boton boton--destructivo'}
+      data-answer
       disabled={disabled}
       onClick={onClick}
     >

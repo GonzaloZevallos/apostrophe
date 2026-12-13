@@ -3,9 +3,20 @@
  * every destructive confirmation in the app — title, a detail line that says what the
  * action undoes or what takes its place, and "No, dejá…" / "Sí, borrá…" buttons. No
  * screen builds its own dialog markup.
+ *
+ * Keyboard and focus (ADR 20261126), the same on both viewports:
+ * - It registers with `ConfirmLayer` whenever one is mounted; only the portal and the layer's DOM
+ *   writes depend on the phone. It never writes `inert`, `aria-hidden` or `html--confirmando`.
+ * - "No" takes focus (`preventScroll`) when focus is not already inside the dialog, which covers the
+ *   first mount, the layer's host settling and a viewport crossing that replaces the node.
+ * - The opener is the element focused at the first render. At true unmount it gets focus back, after
+ *   `release` has cleared the inert, only if it is connected and not under `[inert]`.
+ * - Escape with no modifier, caught on `window` in the capture phase, is answered only by the top
+ *   dialog (or the mounted one when there is no layer): default prevented, propagation stopped, then
+ *   `onCancel`, unless it is a key repeat, which is swallowed and answers nothing.
  */
 
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMoney } from '../format/moneyContext'
 import { useViewport } from '../shell/useViewport'
@@ -21,6 +32,13 @@ export interface ConfirmDialogProps {
   onCancel: () => void
 }
 
+/** Focus goes back to the opener only if it is still on screen and usable. */
+function returnFocus(opener: Element | null): void {
+  if (opener instanceof HTMLElement && opener.isConnected && opener.closest('[inert]') === null) {
+    opener.focus({ preventScroll: true })
+  }
+}
+
 export default function ConfirmDialog({
   title,
   detail,
@@ -34,14 +52,45 @@ export default function ConfirmDialog({
   const phone = useViewport() === 'phone'
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
+  const no = useRef<HTMLButtonElement>(null)
+  const registered = layer != null
   const inLayer = phone && layer?.host != null
+  const [opener] = useState(() => document.activeElement)
 
-  // On the phone the layer owns the lock and the inert: register on mount, release on every unmount.
+  // A: register (on both viewports) and make sure "No" has focus. Its cleanup only releases.
   useLayoutEffect(() => {
-    if (!inLayer || !layer || !root.current) return
-    layer.register(id, root.current)
-    return () => layer.release(id)
-  }, [inLayer, layer, id])
+    const node = root.current
+    if (!node) return
+    if (layer) layer.register(id, node)
+    // A microtask, not the commit itself: moving focus inside a commit fires blur/focus handlers
+    // (and a test harness's focus listeners) while React is still rendering.
+    queueMicrotask(() => {
+      const current = root.current
+      if (current && !current.contains(document.activeElement)) no.current?.focus({ preventScroll: true })
+    })
+    return layer ? () => layer.release(id) : undefined
+  }, [registered, inLayer, layer, id])
+
+  // B: declared after A, so at unmount its cleanup runs after `release` has cleared the inert.
+  useLayoutEffect(() => () => returnFocus(opener), [opener])
+
+  const onCancelRef = useRef(onCancel)
+  useLayoutEffect(() => {
+    onCancelRef.current = onCancel
+  })
+
+  useLayoutEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key !== 'Escape' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+      if (event.isComposing || event.defaultPrevented) return
+      if (layer && !layer.isTop(id)) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) onCancelRef.current()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [layer, id])
 
   const dialog = (
     <div ref={root} className="confirmacion" role="alertdialog" aria-modal="true" aria-label={title}>
@@ -50,7 +99,7 @@ export default function ConfirmDialog({
         <span className="confirmacion__detalle">{money.keepTogether(detail)}</span>
       </span>
       <div className="confirmacion__acciones">
-        <AnswerButton kind="keep" onClick={onCancel}>
+        <AnswerButton ref={no} kind="keep" onClick={onCancel}>
           {cancelText}
         </AnswerButton>
         <AnswerButton kind="confirm" onClick={onConfirm}>

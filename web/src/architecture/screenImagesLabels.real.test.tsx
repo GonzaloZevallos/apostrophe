@@ -25,7 +25,7 @@ import { parseRegistry, STATE_NAMES } from '../mobile-standard/registry'
 import registryJson from '../../../scripts/design/screens.json' with { type: 'json' }
 import { queryClient } from '../queryClient'
 import { router } from '../router'
-import { CUSTOMERS, HOME, LOGIN, ONBOARDING_STOCK, ONBOARDING_VARIETY, SALE_NEW, SETTINGS } from '../routes'
+import { CUSTOMERS, HOME, LOGIN, ONBOARDING_STOCK, ONBOARDING_VARIETY, SALE_NEW, SETTINGS, VARIETIES } from '../routes'
 import { NO_DEBTORS } from '../test/debtors'
 import ClientesLayout from '../screens/clientes/ClientesLayout'
 import Clientes from '../screens/clientes/Clientes'
@@ -212,6 +212,23 @@ async function renderConfiguracionBusqueda(): Promise<void> {
   await screen.findByRole('searchbox', { name: 'Search settings' })
 }
 
+// ---- Products on the phone: the search rows (filled, no match, in Catalog and in Stock) ----
+
+async function renderProductosBusqueda(): Promise<void> {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes('/auth/me')) return Promise.resolve(json(ME))
+      return Promise.resolve(json([]))
+    }),
+  )
+  stubViewport('phone')
+  await act(() => router.navigate(VARIETIES))
+  render(<App />)
+  await screen.findByRole('main')
+  await screen.findByRole('searchbox', { name: 'Search products' })
+}
+
 /** One entry per row with a `fill` or `select`, keyed by the row's `screen`: how that row's screen is rendered. */
 const ENTRIES: Record<string, () => Promise<void>> = {
   Entrar: renderEntrar,
@@ -225,6 +242,14 @@ const ENTRIES: Record<string, () => Promise<void>> = {
   ClientesBusquedaResultado: renderClientesSearch,
   ClientesBusquedaSinResultado: renderClientesSearch,
   ClientesBusquedaLimpiada: renderClientesSearch,
+  ProductosBusqueda: renderProductosBusqueda,
+  ProductosBusquedaOscuro: renderProductosBusqueda,
+  ProductosBusquedaSinResultado: renderProductosBusqueda,
+  ProductosBusquedaSinResultadoOscuro: renderProductosBusqueda,
+  ProductosStockBusqueda: renderProductosBusqueda,
+  ProductosStockBusquedaOscuro: renderProductosBusqueda,
+  ProductosStockBusquedaSinResultado: renderProductosBusqueda,
+  ProductosStockBusquedaSinResultadoOscuro: renderProductosBusqueda,
   ConfiguracionBusqueda: renderConfiguracionBusqueda,
   ConfiguracionBusquedaOscuro: renderConfiguracionBusqueda,
   OnboardingVariedad: () => renderOnboarding(ONBOARDING_STOCK, true),

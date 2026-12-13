@@ -89,6 +89,8 @@ export interface Account {
   balance: number
   owing_since: string | null
   standing: Standing
+  age_days: number | null
+  still_owing: StillOwingLine[]
   rows: AccountRow[]
 }
 

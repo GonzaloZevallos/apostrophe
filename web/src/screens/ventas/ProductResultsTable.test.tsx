@@ -85,7 +85,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function Harness({ customerTypeId = null }: { customerTypeId?: number | null }) {
+function Harness({ customerTypeId = null }: { customerTypeId?: number | null | 'pending' }) {
   const draft = useSaleDraft({ today: TODAY })
   return (
     <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
@@ -98,11 +98,11 @@ function Harness({ customerTypeId = null }: { customerTypeId?: number | null }) 
   )
 }
 
-function renderTable() {
+function renderTable(customerTypeId: number | null | 'pending' = null) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <Harness />
+      <Harness customerTypeId={customerTypeId} />
     </QueryClientProvider>,
   )
 }
@@ -463,6 +463,43 @@ test('a click elsewhere on a row selects it without adding', async () => {
   await user.click(stockCell('Tulipán'))
   expect(selectedName()).toBe('Tulipán')
   expect(lines()).toEqual([])
+})
+
+const PENDING_NAMES = ['Árbol', 'Rosa', 'Sin precio', 'Tulipán']
+
+test('with a pending Customer type no row says No price, and no price cell holds a digit, a currency symbol or a word', async () => {
+  renderTable('pending')
+  await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+  expect(names()).toEqual(PENDING_NAMES)
+  expect(within(grid()).queryByText('No price')).toBeNull()
+  for (const name of PENDING_NAMES) {
+    const priceCell = cellsOf(name)[2] as HTMLElement
+    expect(priceCell.textContent).not.toMatch(/\d|\$/)
+    // The compact loading mark: one hidden shape standing where the figure goes, no text.
+    expect(priceCell.textContent).toBe('')
+    expect(priceCell.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
+  }
+})
+
+test('with a pending Customer type Enter adds nothing and keeps the search text', async () => {
+  const user = userEvent.setup()
+  renderTable('pending')
+  await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+  await user.keyboard('ros{Enter}')
+  expect(lines()).toEqual([])
+  expect(input()).toHaveValue('ros')
+})
+
+test('with a pending Customer type every Add is aria-disabled and a click adds nothing', async () => {
+  const user = userEvent.setup()
+  renderTable('pending')
+  await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+  for (const name of PENDING_NAMES) {
+    expect(addButton(name)).toHaveAttribute('aria-disabled', 'true')
+  }
+  await user.click(addButton('Rosa'))
+  expect(lines()).toEqual([])
+  expect(input()).toHaveFocus()
 })
 
 test('the Add buttons are out of the tab order: Tab from the search leaves the table', async () => {

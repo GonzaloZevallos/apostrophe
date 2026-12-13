@@ -9,6 +9,7 @@
 
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { get } from '../api/client'
+import { listCustomers } from '../api/customers'
 import { keys } from '../api/keys'
 import type { PricingSettings as ApiPricingSettings } from '../api/pricingSettings'
 import { readStock } from '../api/stock'
@@ -39,6 +40,18 @@ export function saleFormPricingSettingsQuery(date: string) {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  })
+}
+
+/**
+ * The Customers the Customer search reads (`GET /api/customers`, under the `sale-form` key). Only the
+ * read itself and `gcTime: 0` live here: each caller adds its own staleness policy.
+ */
+export function saleFormCustomersQuery() {
+  return queryOptions({
+    queryKey: keys.saleFormCustomers(),
+    queryFn: () => listCustomers(''),
+    gcTime: 0,
   })
 }
 
