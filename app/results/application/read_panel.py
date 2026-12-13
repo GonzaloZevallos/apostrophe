@@ -27,7 +27,13 @@ from app.results.application.ports import (
     WithdrawalReasons,
 )
 from app.results.application.units_for import units_for
-from app.results.domain.figures import AmountWithPending, PeriodTotals, ReasonCost, RowCost
+from app.results.domain.figures import (
+    AmountWithPending,
+    GiftCost,
+    PeriodTotals,
+    ReasonCost,
+    RowCost,
+)
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
 from app.results.domain.sorting import oldest, sorted_by_name, teaser
@@ -52,7 +58,7 @@ from app.results.domain.today_series import (
 from app.shared.average import average_sale
 from app.shared.calendar import local_day
 from app.shared.quantity import Quantity
-from app.shared.unit import QuantityByUnit, Unit
+from app.shared.unit import Unit
 
 
 @dataclass(frozen=True)
@@ -74,7 +80,7 @@ class PeriodFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
-    quantity_gifted_by_unit: QuantityByUnit
+    gift_cost: GiftCost
     cost_of_goods: int
     pending_cost: bool
     shortfall: CostLineFigures | None
@@ -164,6 +170,9 @@ def read_panel(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        # The panel's period figures carry no Unit-keyed figure; its one Unit read below is
+        # for the stock rows' `unit`.
+        units={},
     )
     # The request's one Unit read: the listed Products' ids and the gifted ones (a gifted
     # Product may be Archived, so not listed), deduplicated by `units_for`.
@@ -180,7 +189,7 @@ def read_panel(
             average_sale=average_sale(totals.sales, totals.sales_count),
             quantity_sold=totals.quantity_sold,
             quantity_gifted=totals.quantity_gifted_all_units,
-            quantity_gifted_by_unit=totals.quantity_gifted_by_unit,
+            gift_cost=totals.gift_cost,
             cost_of_goods=totals.cost_of_goods.costed,
             pending_cost=totals.cost_of_goods.pending_quantity.hundredths > 0,
             shortfall=_cost_line(totals.shortfall),
@@ -193,7 +202,7 @@ def read_panel(
         )
 
     def figures_for(period: Period) -> PeriodFigures:
-        return figures_of(period, totals_between(buckets, period.start, period.end, units))
+        return figures_of(period, totals_between(buckets, period.start, period.end))
 
     debts_answer = debts.read(today)
     debts_summary = DebtsSummary(
@@ -205,7 +214,7 @@ def read_panel(
 
     today_figures = figures_for(the_periods.today)
     # One `totals_between` for the month: its Profit and the Month figures are one result.
-    month_totals = totals_between(buckets, the_periods.month.start, the_periods.month.end, units)
+    month_totals = totals_between(buckets, the_periods.month.start, the_periods.month.end)
     compared = [sale for sale in all_sales if sale.day in (today, last_week_day)]
     today_so_far = so_far(compared, today, cut, tz)
     last_week_so_far = so_far(compared, last_week_day, cut, tz)

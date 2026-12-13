@@ -1,5 +1,5 @@
-"""The Unit of any set of Products (ADR-0056): `read_panel` and `analyse` reach it only
-through `units_for`, one read per request, never a default Unit."""
+"""The Unit of any set of Products (ADR-0056): `analyse` reaches it only through
+`units_for`, one read per request, never a default Unit; `read_panel` reads none."""
 
 from __future__ import annotations
 

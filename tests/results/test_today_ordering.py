@@ -219,7 +219,7 @@ def test_only_sale_lines_count() -> None:
     withdrawal = DrawRow(
         kind="withdrawal",
         day=TODAY,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,

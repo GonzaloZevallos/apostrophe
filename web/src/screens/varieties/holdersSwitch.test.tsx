@@ -58,6 +58,7 @@ const MOVEMENTS: Movement[] = [
     date: '2026-10-02',
     product_id: 1,
     origin: 'purchase',
+    unit: 'gram',
     quantity: 50,
     total_cost: null,
     cost_per_gram: null,

@@ -22,6 +22,7 @@ from app.results.application.ports import (
 )
 from app.results.application.units_for import units_for
 from app.results.domain.figures import AnalysisFigures
+from app.results.domain.ledger import drawn_product_ids
 from app.results.domain.period_figures import analysis_figures, scan
 from app.results.domain.sorting import sorted_by_name
 from app.shared.calendar import Month
@@ -72,6 +73,7 @@ def analyse(
         raise MonthInvalid() from None
 
     answer = stock.read(today)
+    units = units_for(drawn_product_ids(answer.draws), product_units)
 
     # One read of every ledger, one pass over each inside `scan` — which works out
     # `first_record` itself, in that same pass. The month is validated against its answer
@@ -84,13 +86,14 @@ def analyse(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        units=units,
     )
     figures = analysis_figures(
         buckets,
         first_record,
         today=today,
         month=requested,
-        units=units_for(buckets.gifted_product_ids(), product_units),
+        units=units,
     )
 
     current_month = Month.containing(today)

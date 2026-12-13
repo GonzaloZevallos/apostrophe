@@ -47,6 +47,7 @@ classDiagram
   class units_for {
   }
   analyse --> figures
+  analyse --> ledger
   analyse --> period_figures
   analyse --> ports
   analyse --> sorting
@@ -67,7 +68,6 @@ classDiagram
   read_panel --> sorting
   read_panel --> today_ordering
   read_panel --> today_series
-  read_panel --> units_for
   router --> analyse
   router --> assemble
   router --> ports
@@ -102,6 +102,10 @@ classDiagram
     weekdays : tuple~WeekdayFigures, ...~
     weeks : tuple~WeekFigures, ...~
   }
+  class AnalysisWindow {
+    quantity_gifted_by_unit : QuantityByUnit
+    totals
+  }
   class BestSeller {
     name : str
     sales : int
@@ -111,9 +115,11 @@ classDiagram
     day_totals : dict~date, _DayTotals~
     expenses_by_day : dict~date, int~
     expenses_by_day_category : dict~date, dict~int, tuple~str, str, int~~~
+    gift_totals : dict~date, _CostDayTotals~
     gifted_by_day : dict~date, dict~int, Quantity~~
     payments_by_day : dict~date, int~
     payments_by_day_method : dict~date, dict~int, int~~
+    product_units : Mapping~int, Unit~
     purchases_by_day : dict~date, int~
     reasons : tuple~ReasonRecord, ...~
     sales_by_day : dict~date, int~
@@ -129,6 +135,7 @@ classDiagram
     costed_cost(start: date, end: date) int
     expense_categories(start: date, end: date) dict~int, tuple~str, str, int~~
     expenses(start: date, end: date) int
+    gift_cost(start: date, end: date) GiftCost
     gifted_product_ids() frozenset~int~
     payments(start: date, end: date) int
     pending_quantity(start: date, end: date) Quantity
@@ -160,7 +167,7 @@ classDiagram
     quantity : Quantity
     reason_id : int #124; None
     sale_id : int #124; None
-    variety_id : int #124; None
+    variety_id : int
     variety_name : str #124; None
   }
   class ExpenseBreakdown {
@@ -180,6 +187,11 @@ classDiagram
     day : date
     name : str
     name_key : str
+  }
+  class GiftCost {
+    all_pending : bool
+    amount : int #124; None
+    any_pending : bool
   }
   class InvalidPeriod {
     code : ClassVar~str~
@@ -274,10 +286,10 @@ classDiagram
     cost_of_goods
     cost_of_goods_row
     expenses : int
+    gift_cost
     profit
     purchases : int
     quantity_gifted_all_units : Quantity
-    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     sales_count : int
@@ -412,11 +424,13 @@ classDiagram
   AnalysisFigures --> ExpenseBreakdown : month_expenses
   AnalysisFigures --> ExpenseBreakdown : since_first_record_expenses
   AnalysisFigures --> MonthFigures : month
+  AnalysisWindow --> PeriodTotals : totals
   MonthFigures --> MarginFigure : average_margin
   MonthRowFigures --> AmountWithPending : profit
   MonthRowFigures --> RowCost : cost_of_goods
   PeriodTotals --> AmountWithPending : profit
   PeriodTotals --> CostFigure : cost_of_goods
+  PeriodTotals --> GiftCost : gift_cost
   PeriodTotals --> RowCost : cost_of_goods_row
   Periods --> Period : month
   Periods --> Period : today
@@ -492,13 +506,13 @@ classDiagram
     cash : int
     cost_of_goods : int
     expenses : int
+    gift_cost : GiftCost
     pending_cost : bool
     period : Period
     profit : int
     profit_pending : bool
     purchases : int
     quantity_gifted : Quantity
-    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     sales_count : int

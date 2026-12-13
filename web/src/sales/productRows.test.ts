@@ -48,6 +48,7 @@ function product(id: number, over: Partial<Variety> = {}, price: Partial<NonNull
 function stockOf(productId: number, over: Partial<VarietyStock> = {}): VarietyStock {
   return {
     product_id: productId,
+    unit: 'gram',
     quantity: 500,
     status: 'ok',
     sold_out_since: null,

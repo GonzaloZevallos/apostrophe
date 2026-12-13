@@ -56,13 +56,14 @@ def period_figures(
 ) -> AnalysisFigures:
     """Análisis's figures from raw ledgers: what `analyse` does with `scan` and
     `analysis_figures`, with the Unit of each gifted Product given by the test."""
+    resolved = ALL_GRAM if units is None else units
     buckets, first_record = scan(
-        draws, sales, payments, expenses, purchases, earliest_entry_day, reasons
+        draws, sales, payments, expenses, purchases, earliest_entry_day, reasons, units=resolved
     )
     return analysis_figures(
         buckets,
         first_record,
         today=today,
         month=month,
-        units=ALL_GRAM if units is None else units,
+        units=resolved,
     )

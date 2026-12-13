@@ -60,6 +60,24 @@ class RowCost:
 
 
 @dataclass(frozen=True)
+class GiftCost:
+    """What the Gifts of a window cost: `amount` is the costed amount, `None` exactly when
+    every gram given is still pending (so no screen reads "$ 0"); `any_pending` says some
+    grams are not costed yet and `all_pending` that all of them are. `Buckets.gift_cost` is
+    the only place one is built; everything else copies it."""
+
+    amount: int | None
+    any_pending: bool
+    all_pending: bool
+
+    def __post_init__(self) -> None:
+        if self.all_pending and not self.any_pending:
+            raise ValueError("a gift cost with all pending also has any pending")
+        if (self.amount is None) != self.all_pending:
+            raise ValueError("a gift cost has no amount exactly when all of it is pending")
+
+
+@dataclass(frozen=True)
 class ReasonCost:
     """One withdrawal reason's cost over a window: its costed `amount`, `None` exactly
     when every gram withdrawn under it is still pending (so no screen reads "$ 0"), its
@@ -195,8 +213,8 @@ class PeriodTotals:
     sales: int
     sales_count: int
     quantity_sold: Quantity
-    quantity_gifted_by_unit: QuantityByUnit
     quantity_gifted_all_units: Quantity
+    gift_cost: GiftCost
     cost_of_goods: CostFigure
     cost_of_goods_row: RowCost
     shortfall: RowCost | None
