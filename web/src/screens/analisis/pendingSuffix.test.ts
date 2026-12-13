@@ -4,7 +4,7 @@ import type { Unit } from '../../domain/units'
 import { formatGrams } from '../../format/money'
 import { noCostMark, pendingMark, pendingSuffix, productPendingMark } from './pendingSuffix'
 
-const NBSP = ' '
+const NBSP = '\u00a0'
 const grams = (quantity: number) => [{ unit: 'gram' as const, quantity }]
 
 describe('gram lists keep today\'s text', () => {
