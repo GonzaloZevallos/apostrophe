@@ -161,6 +161,60 @@ class Buckets:
                 total = total + totals.pending_quantity
         return total
 
+    def cost_of_goods_pending_by_unit(self, start: date, end: date) -> QuantityByUnit:
+        """The pending quantity of the sold and gifted draws in `[start, end]`, per Unit."""
+        return QuantityByUnit(
+            item
+            for d in _days(start, end)
+            if (totals := self.day_totals.get(d)) is not None
+            for item in totals.pending_by_unit.items()
+        )
+
+    def cost_of_goods_quantity_by_unit(self, start: date, end: date) -> QuantityByUnit:
+        """The sold and gifted quantity in `[start, end]`, per Unit."""
+        return QuantityByUnit(
+            item
+            for d in _days(start, end)
+            if (totals := self.day_totals.get(d)) is not None
+            for item in totals.quantity_by_unit.items()
+        )
+
+    def shortfall_pending_by_unit(self, start: date, end: date) -> QuantityByUnit:
+        """The pending quantity of the shortfall draws in `[start, end]`, per Unit."""
+        return QuantityByUnit(
+            item
+            for d in _days(start, end)
+            if (totals := self.shortfall_totals.get(d)) is not None
+            for item in totals.pending_by_unit.items()
+        )
+
+    def shortfall_quantity_by_unit(self, start: date, end: date) -> QuantityByUnit:
+        """The shortfall quantity in `[start, end]`, per Unit."""
+        return QuantityByUnit(
+            item
+            for d in _days(start, end)
+            if (totals := self.shortfall_totals.get(d)) is not None
+            for item in totals.quantity_by_unit.items()
+        )
+
+    def reason_pending_by_unit(self, start: date, end: date, reason_id: int) -> QuantityByUnit:
+        """The pending quantity of one reason's withdrawals in `[start, end]`, per Unit."""
+        return QuantityByUnit(
+            item
+            for d in _days(start, end)
+            if (totals := self.withdrawal_totals.get((d, reason_id))) is not None
+            for item in totals.pending_by_unit.items()
+        )
+
+    def reason_quantity_by_unit(self, start: date, end: date, reason_id: int) -> QuantityByUnit:
+        """The quantity of one reason's withdrawals in `[start, end]`, per Unit."""
+        return QuantityByUnit(
+            item
+            for d in _days(start, end)
+            if (totals := self.withdrawal_totals.get((d, reason_id))) is not None
+            for item in totals.quantity_by_unit.items()
+        )
+
     def shortfall(self, start: date, end: date) -> RowCost | None:
         """The stock shortfall's costed amount and pending grams in `[start, end]`,
         `None` exactly when no shortfall draw falls in the window."""
@@ -244,7 +298,9 @@ class Buckets:
         return totals
 
 
-def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted"]) -> None:
+def _add_sale_line(
+    buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted"], unit: Unit
+) -> None:
     if row.line_total is None:
         raise ValueError("a sale-line draw row always carries its line total")
     if row.variety_name is not None:
@@ -253,7 +309,7 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
 
     day = buckets.day_totals.setdefault(row.day, _DayTotals())
     day.sales_without_shipping += row.line_total
-    day.quantity = day.quantity + row.quantity
+    day.add_draw(unit, row.quantity, row.pending)
     match kind:
         case "sold":
             day.quantity_sold = day.quantity_sold + row.quantity
@@ -264,7 +320,6 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
             assert_never(kind)
     day.costed_cost += row.costed or 0
     day.sales_of_costed += sold_amount
-    day.pending_quantity = day.pending_quantity + row.pending
 
     vday = buckets.variety_day_totals.setdefault((row.day, row.variety_id), _VarietyDayTotals())
     vday.sales_without_shipping += row.line_total
@@ -300,12 +355,11 @@ def scan(
     first_record = earliest_entry_day
 
     for row in draws:
+        unit = units[row.variety_id]
         match row.kind:
             case "shortfall":
                 agg = buckets.shortfall_totals.setdefault(row.day, _CostDayTotals())
-                agg.costed += row.costed or 0
-                agg.pending_quantity = agg.pending_quantity + row.pending
-                agg.quantity = agg.quantity + row.quantity
+                agg.add_draw(unit, row.costed or 0, row.quantity, row.pending)
             case "withdrawal":
                 # A withdrawal is neither a sale nor a shortfall: it writes only its
                 # own bucket, and its date counts as a first record.
@@ -314,13 +368,11 @@ def scan(
                 withdrawn = buckets.withdrawal_totals.setdefault(
                     (row.day, row.reason_id), _CostDayTotals()
                 )
-                withdrawn.costed += row.costed or 0
-                withdrawn.pending_quantity = withdrawn.pending_quantity + row.pending
-                withdrawn.quantity = withdrawn.quantity + row.quantity
+                withdrawn.add_draw(unit, row.costed or 0, row.quantity, row.pending)
                 if first_record is None or row.day < first_record:
                     first_record = row.day
             case "sold" | "gifted":
-                _add_sale_line(buckets, row, row.kind)
+                _add_sale_line(buckets, row, row.kind, unit)
             case _:
                 assert_never(row.kind)
 
