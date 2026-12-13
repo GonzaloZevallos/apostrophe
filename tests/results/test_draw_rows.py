@@ -77,7 +77,7 @@ def test_a_line_priced_by_a_customer_type_is_sold_like_a_list_line() -> None:
     assert row.line_total == 3_000
 
 
-def test_a_negative_adjustment_is_a_shortfall_with_no_variety_sale_or_total() -> None:
+def test_a_negative_adjustment_is_a_shortfall_carrying_its_variety_and_no_sale_or_total() -> None:
     adjustment = Draw(
         LotOrder(DAY, NOW, STOCK_ENTRY_RANK, 2, 0), VARIETY, Quantity.of("2"), DrawSource.ADJUSTMENT
     )
@@ -86,7 +86,7 @@ def test_a_negative_adjustment_is_a_shortfall_with_no_variety_sale_or_total() ->
 
     assert row.kind == "shortfall"
     assert (row.variety_id, row.variety_name, row.sale_id, row.line_total) == (
-        None,
+        VARIETY,
         None,
         None,
         None,
@@ -94,7 +94,7 @@ def test_a_negative_adjustment_is_a_shortfall_with_no_variety_sale_or_total() ->
     assert row.costed == 2_000
 
 
-def test_a_withdrawal_line_is_its_reason_s_kind_with_no_variety_sale_or_total() -> None:
+def test_a_withdrawal_line_is_its_reason_s_kind_carrying_its_variety_and_no_sale_or_total() -> None:
     promotion = _withdrawal(MARKETING, "2")
     own_use = _withdrawal(OWN_USE, "3")
 
@@ -109,7 +109,7 @@ def test_a_withdrawal_line_is_its_reason_s_kind_with_no_variety_sale_or_total() 
     assert own_use_row.costed == 3_000
     for row in (promotion_row, own_use_row):
         assert (row.variety_id, row.variety_name, row.sale_id, row.line_total) == (
-            None,
+            VARIETY,
             None,
             None,
             None,

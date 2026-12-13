@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import ClassVar
 
-from app.results.application.gifted_units import gifted_units
+from app.results.application.gifted_units import units_of_drawn
 from app.results.application.ports import (
     ExpensesLedger,
     PaymentsLedger,
@@ -72,6 +72,7 @@ def analyse(
         raise MonthInvalid() from None
 
     answer = stock.read(today)
+    units = units_of_drawn(answer.draws, product_units)
 
     # One read of every ledger, one pass over each inside `scan` — which works out
     # `first_record` itself, in that same pass. The month is validated against its answer
@@ -84,13 +85,14 @@ def analyse(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        units=units,
     )
     figures = analysis_figures(
         buckets,
         first_record,
         today=today,
         month=requested,
-        units=gifted_units(buckets, product_units),
+        units=units,
     )
 
     current_month = Month.containing(today)

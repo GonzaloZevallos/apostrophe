@@ -4,7 +4,7 @@ variety-identity (docs/product/analysis.md's "Métricas")."""
 
 import time
 from datetime import date, timedelta
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import pytest
 
@@ -129,7 +129,7 @@ def _shortfall(*, day: date, costed: int | None, pending: str) -> DrawRow:
     return DrawRow(
         kind="shortfall",
         day=day,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -151,7 +151,7 @@ def _withdrawal(
         kind="withdrawal",
         reason_id=MARKETING if kind == "promotion" else OWN_USE,
         day=day,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -181,29 +181,44 @@ def _scan(
 # that mixes a shortfall's shape with a sale line's fields. ---
 
 
-def test_a_shortfall_draw_with_a_variety_is_rejected() -> None:
-    with pytest.raises(ValueError, match="no variety or sale"):
-        DrawRow(
-            kind="shortfall",
-            day=TODAY,
-            variety_id=1,
-            variety_name=None,
-            sale_id=None,
-            line_total=None,
-            quantity=Quantity.of("2"),
-            costed=1000,
-            pending=Quantity.of("0"),
-        )
+def _shortfall_with(
+    *, variety_id: int | None = 1, variety_name: str | None = None, sale_id: int | None = None
+) -> DrawRow:
+    fields: dict[str, Any] = {"variety_id": variety_id}
+    return DrawRow(
+        kind="shortfall",
+        day=TODAY,
+        **fields,
+        variety_name=variety_name,
+        sale_id=sale_id,
+        line_total=None,
+        quantity=Quantity.of("2"),
+        costed=1000,
+        pending=Quantity.of("0"),
+    )
+
+
+def test_a_shortfall_draw_carries_its_variety() -> None:
+    assert _shortfall_with(variety_id=4).variety_id == 4
+    with pytest.raises(ValueError, match="a shortfall or withdrawal draw carries its variety"):
+        _shortfall_with(variety_id=None)
+
+
+def test_a_shortfall_draw_with_a_sale_or_a_variety_name_is_rejected() -> None:
+    with pytest.raises(ValueError, match="carries no sale or variety name"):
+        _shortfall_with(sale_id=1)
+    with pytest.raises(ValueError, match="carries no sale or variety name"):
+        _shortfall_with(variety_name="V")
 
 
 def test_a_withdrawal_draw_with_a_sale_or_a_line_total_is_rejected() -> None:
     for sale_id, line_total in ((1, None), (None, 1_000)):
-        with pytest.raises(ValueError, match="no variety or sale|no line total"):
+        with pytest.raises(ValueError, match="no sale or variety name|no line total"):
             DrawRow(
                 kind="withdrawal",
                 reason_id=MARKETING,
                 day=TODAY,
-                variety_id=None,
+                variety_id=1,
                 variety_name=None,
                 sale_id=sale_id,
                 line_total=line_total,
@@ -214,11 +229,12 @@ def test_a_withdrawal_draw_with_a_sale_or_a_line_total_is_rejected() -> None:
 
 
 def test_a_sale_line_draw_with_no_variety_is_rejected() -> None:
+    no_variety: dict[str, Any] = {"variety_id": None}
     with pytest.raises(ValueError, match="its variety, sale and line total"):
         DrawRow(
             kind="sold",
             day=TODAY,
-            variety_id=None,
+            **no_variety,
             variety_name="V",
             sale_id=1,
             line_total=1000,
@@ -800,14 +816,14 @@ def test_a_window_with_no_withdrawal_of_a_reason_answers_none_for_it() -> None:
     assert _reason(totals, OWN_USE) is None
 
 
-def test_a_withdrawal_draw_with_only_a_variety_is_rejected() -> None:
-    with pytest.raises(ValueError, match="no variety or sale"):
+def test_a_withdrawal_draw_with_a_variety_name_is_rejected() -> None:
+    with pytest.raises(ValueError, match="no sale or variety name"):
         DrawRow(
             kind="withdrawal",
             reason_id=OWN_USE,
             day=TODAY,
             variety_id=1,
-            variety_name=None,
+            variety_name="V",
             sale_id=None,
             line_total=None,
             quantity=Quantity.of("2"),
@@ -931,7 +947,7 @@ def _filed(reason_id: int, quantity: str, costed: int | None, pending: str) -> D
         kind="withdrawal",
         reason_id=reason_id,
         day=TODAY,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -976,7 +992,7 @@ def test_a_withdrawal_draw_needs_a_reason_and_no_other_draw_has_one() -> None:
         DrawRow(
             kind="withdrawal",
             day=TODAY,
-            variety_id=None,
+            variety_id=1,
             variety_name=None,
             sale_id=None,
             line_total=None,
@@ -989,7 +1005,7 @@ def test_a_withdrawal_draw_needs_a_reason_and_no_other_draw_has_one() -> None:
             kind="shortfall",
             reason_id=MARKETING,
             day=TODAY,
-            variety_id=None,
+            variety_id=1,
             variety_name=None,
             sale_id=None,
             line_total=None,

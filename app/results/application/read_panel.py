@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
-from app.results.application.gifted_units import gifted_units
+from app.results.application.gifted_units import units_of_drawn
 from app.results.application.ports import (
     DebtorRow,
     DebtSummary,
@@ -154,6 +154,7 @@ def read_panel(
     the_periods = periods(today)
     stock_answer = stock.read(today)
     all_sales = sales.all()
+    units = units_of_drawn(stock_answer.draws, product_units)
     buckets, first_record = scan(
         draws=stock_answer.draws,
         sales=all_sales,
@@ -162,8 +163,8 @@ def read_panel(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        units=units,
     )
-    units = gifted_units(buckets, product_units)
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
         return PeriodFigures(

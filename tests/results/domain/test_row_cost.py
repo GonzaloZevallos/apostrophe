@@ -68,7 +68,7 @@ def _draw(reason: Reason, day: date, *, quantity: str, costed: int | None, pendi
         kind="shortfall" if reason == "shortfall" else "withdrawal",
         reason_id=REASON_IDS.get(reason),
         day=day,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
