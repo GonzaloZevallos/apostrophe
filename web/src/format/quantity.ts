@@ -50,11 +50,12 @@ export function formatQuantity(hundredths: Hundredths, unit: Unit): string {
 }
 
 /**
- * A quantity as the API sends it (`hundredthsOfWire`) in `unit`, through `formatQuantity`. A figure that
+ * A quantity as the API sends it (`hundredthsOfWire`) in `unit`, through `formatQuantity`: the throwing
+ * twin of `stock/quantityText.ts`, which answers `null` instead. A figure that
  * cannot be read as hundredths throws `Error('quantity.unchecked')`: the readers in `api/stock.ts`
  * refuse such a figure as an `UnreadableAnswer`, so it is unreachable from a response.
  */
-export function quantityText(quantity: number, unit: Unit): string {
+export function checkedQuantityText(quantity: number, unit: Unit): string {
   const hundredths = hundredthsOfWire(quantity)
   if (hundredths === null) throw new Error('quantity.unchecked')
   return formatQuantity(hundredths, unit)

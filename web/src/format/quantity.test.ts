@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { gramsToHundredths, hundredthsOfWire } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
-import { formatQuantity, formatQuantityByUnit, inputModeFor, parseQuantityInput, quantityText } from './quantity'
+import { formatQuantity, formatQuantityByUnit, inputModeFor, parseQuantityInput, checkedQuantityText } from './quantity'
 
 const NBSP = ' '
 const at = (text: string) => gramsToHundredths(text)
@@ -30,15 +30,15 @@ describe('formatQuantity', () => {
   })
 })
 
-describe('quantityText', () => {
+describe('checkedQuantityText', () => {
   test('a readable quantity is formatQuantity of its hundredths', () => {
-    expect(quantityText(1200, 'gram')).toBe(formatQuantity(hundredthsOfWire(1200)!, 'gram'))
-    expect(quantityText(1.5, 'kilogram')).toBe(`1,5${NBSP}kg`)
+    expect(checkedQuantityText(1200, 'gram')).toBe(formatQuantity(hundredthsOfWire(1200)!, 'gram'))
+    expect(checkedQuantityText(1.5, 'kilogram')).toBe(`1,5${NBSP}kg`)
   })
 
   test('a figure that is not whole hundredths throws quantity.unchecked', () => {
-    expect(() => quantityText(0.001, 'gram')).toThrow(new Error('quantity.unchecked'))
-    expect(() => quantityText(Number.NaN, 'unit')).toThrow(new Error('quantity.unchecked'))
+    expect(() => checkedQuantityText(0.001, 'gram')).toThrow(new Error('quantity.unchecked'))
+    expect(() => checkedQuantityText(Number.NaN, 'unit')).toThrow(new Error('quantity.unchecked'))
   })
 })
 
