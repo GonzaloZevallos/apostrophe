@@ -83,7 +83,7 @@ afterEach(() => {
 })
 
 const BILL_TEXT =
-  'Flores del Sur\nSale #2 · 14/09\n\nFlor A 3,5 g · $ 10.500\nShipping · $ 500\n\nTotal · $ 11.000\nStill owed on this sale: $ 11.000\nYour balance: $ 11.000'
+  'Flores del Sur\nSale #2 · 14/09\n\nFlor A 3,5 g · $ 10.500\nShipping · $ 500\n\nTotal · $ 11.000\nStill owed on this sale: $ 11.000\nYour balance: $ 11.000'
 
 test('Share sends the text of the bill the detail answered', async () => {
   const share = vi.fn(() => Promise.resolve())

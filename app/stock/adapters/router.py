@@ -13,7 +13,6 @@ from app.money_route import MoneyJsonRoute
 from app.products.application.errors import ProductArchived, ProductNotFound
 from app.shared.money import TooManyDecimals
 from app.shared.quantity import InvalidQuantity, Quantity
-from app.shared.unit import Unit
 from app.stock.adapters.schemas import (
     EntryIn,
     EntryOut,
@@ -177,10 +176,6 @@ def _or_variety_not_found(
     return ProductNotFound(variety_id)
 
 
-def _line_units(catalog: CatalogDep, view: manage_withdrawals.WithdrawalView) -> dict[int, Unit]:
-    return require_units(catalog, {line.variety_id for line in view.withdrawal.lines})
-
-
 @entries_router.post("", status_code=201)
 def record_entry(
     body: EntryIn,
@@ -282,7 +277,7 @@ def record_withdrawal(
             )
         except _ArchivedVariety as exc:
             raise ProductArchived(exc.variety_id) from exc
-        return WithdrawalOut.of(view, _line_units(catalog, view))
+        return WithdrawalOut.of(view)
 
 
 @withdrawals_router.get("/{withdrawal_id}")
@@ -291,7 +286,7 @@ def get_withdrawal(
 ) -> WithdrawalOut:
     with as_http:
         view = manage_withdrawals.read_withdrawal(withdrawals, catalog, reasons, withdrawal_id)
-        return WithdrawalOut.of(view, _line_units(catalog, view))
+        return WithdrawalOut.of(view)
 
 
 @withdrawals_router.put("/{withdrawal_id}")
@@ -320,7 +315,7 @@ def edit_withdrawal(
             )
         except _ArchivedVariety as exc:
             raise ProductArchived(exc.variety_id) from exc
-        return WithdrawalOut.of(view, _line_units(catalog, view))
+        return WithdrawalOut.of(view)
 
 
 @withdrawals_router.delete("/{withdrawal_id}", status_code=204)

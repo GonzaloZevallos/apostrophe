@@ -4,15 +4,15 @@
  * and integers — never by multiplying a parsed float.
  */
 
-import type { SALE_BILL_TEXT } from '../copy/sales'
+import type { Unit } from './units'
 
 /** Integer hundredths of the stock unit (`350` is 3,5 g). Made only by `gramsToHundredths`
  * and `parseQuantityInput`, through `hundredthsOf`. */
 export type Hundredths = number & { readonly brand: 'Hundredths' }
 
-/** The stock unit: the copy key of its label and how many decimals a quantity keeps. */
-export const STOCK_UNIT: { readonly labelKey: keyof typeof SALE_BILL_TEXT; readonly decimals: 2 } = {
-  labelKey: 'unit',
+/** The stock unit: the Unit it is counted in (its label is that Unit's abbreviation) and how many decimals a quantity keeps. */
+export const STOCK_UNIT: { readonly unit: Unit; readonly decimals: 2 } = {
+  unit: 'gram',
   decimals: 2,
 }
 

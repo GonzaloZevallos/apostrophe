@@ -129,7 +129,7 @@ def _shortfall(*, day: date, costed: int | None, pending: str) -> DrawRow:
     return DrawRow(
         kind="shortfall",
         day=day,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -151,7 +151,7 @@ def _withdrawal(
         kind="withdrawal",
         reason_id=MARKETING if kind == "promotion" else OWN_USE,
         day=day,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -174,6 +174,7 @@ def _scan(
         purchases=[],
         earliest_entry_day=earliest_entry_day,
         reasons=REASONS,
+        units=ALL_GRAM,
     )
 
 
@@ -181,29 +182,41 @@ def _scan(
 # that mixes a shortfall's shape with a sale line's fields. ---
 
 
-def test_a_shortfall_draw_with_a_variety_is_rejected() -> None:
-    with pytest.raises(ValueError, match="no variety or sale"):
-        DrawRow(
-            kind="shortfall",
-            day=TODAY,
-            variety_id=1,
-            variety_name=None,
-            sale_id=None,
-            line_total=None,
-            quantity=Quantity.of("2"),
-            costed=1000,
-            pending=Quantity.of("0"),
-        )
+def _shortfall_with(
+    *, variety_id: int = 1, variety_name: str | None = None, sale_id: int | None = None
+) -> DrawRow:
+    return DrawRow(
+        kind="shortfall",
+        day=TODAY,
+        variety_id=variety_id,
+        variety_name=variety_name,
+        sale_id=sale_id,
+        line_total=None,
+        quantity=Quantity.of("2"),
+        costed=1000,
+        pending=Quantity.of("0"),
+    )
+
+
+def test_a_shortfall_draw_carries_its_variety() -> None:
+    assert _shortfall_with(variety_id=4).variety_id == 4
+
+
+def test_a_shortfall_draw_with_a_sale_or_a_variety_name_is_rejected() -> None:
+    with pytest.raises(ValueError, match="carries no sale or variety name"):
+        _shortfall_with(sale_id=1)
+    with pytest.raises(ValueError, match="carries no sale or variety name"):
+        _shortfall_with(variety_name="V")
 
 
 def test_a_withdrawal_draw_with_a_sale_or_a_line_total_is_rejected() -> None:
     for sale_id, line_total in ((1, None), (None, 1_000)):
-        with pytest.raises(ValueError, match="no variety or sale|no line total"):
+        with pytest.raises(ValueError, match="no sale or variety name|no line total"):
             DrawRow(
                 kind="withdrawal",
                 reason_id=MARKETING,
                 day=TODAY,
-                variety_id=None,
+                variety_id=1,
                 variety_name=None,
                 sale_id=sale_id,
                 line_total=line_total,
@@ -213,14 +226,14 @@ def test_a_withdrawal_draw_with_a_sale_or_a_line_total_is_rejected() -> None:
             )
 
 
-def test_a_sale_line_draw_with_no_variety_is_rejected() -> None:
-    with pytest.raises(ValueError, match="its variety, sale and line total"):
+def test_a_sale_line_draw_with_no_sale_is_rejected() -> None:
+    with pytest.raises(ValueError, match="carries its sale and line total"):
         DrawRow(
             kind="sold",
             day=TODAY,
-            variety_id=None,
+            variety_id=1,
             variety_name="V",
-            sale_id=1,
+            sale_id=None,
             line_total=1000,
             quantity=Quantity.of("2"),
             costed=1000,
@@ -511,9 +524,10 @@ def test_totals_between_splits_sold_and_gifted_grams_and_counts_sales() -> None:
         expenses=[],
         purchases=[],
         earliest_entry_day=TODAY,
+        units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert totals.sales == 10_000
     assert totals.sales_count == 2
@@ -536,9 +550,10 @@ def test_totals_between_excludes_a_day_outside_the_window() -> None:
         expenses=[],
         purchases=[],
         earliest_entry_day=outside,
+        units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert totals.sales == 0
     assert totals.sales_count == 0
@@ -562,9 +577,10 @@ def test_totals_between_answers_shortfall_none_with_no_negative_adjustment() -> 
         expenses=[],
         purchases=[],
         earliest_entry_day=TODAY,
+        units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert totals.shortfall is None
 
@@ -578,9 +594,10 @@ def test_totals_between_carries_the_shortfall_s_own_amount_and_pending_grams() -
         expenses=[],
         purchases=[],
         earliest_entry_day=TODAY,
+        units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert totals.shortfall is not None
     assert totals.shortfall.amount == 1_000
@@ -667,8 +684,8 @@ def test_a_promotion_and_an_own_use_each_lower_profit_by_their_costed_amount_on_
     own_use = _withdrawal(kind="own_use", day=TODAY, quantity="1", costed=300, pending="0")
     buckets, _ = _scan([sold, promotion, own_use], [sale_record(1, TODAY, total=10_000)], TODAY)
 
-    on_yesterday = totals_between(buckets, YESTERDAY, YESTERDAY, ALL_GRAM)
-    on_today = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    on_yesterday = totals_between(buckets, YESTERDAY, YESTERDAY)
+    on_today = totals_between(buckets, TODAY, TODAY)
 
     assert on_yesterday.profit.amount == -600
     assert _reason(on_yesterday, MARKETING) == _cost(MARKETING, 600, "0")
@@ -697,8 +714,8 @@ def test_a_withdrawal_leaves_cost_of_goods_shortfall_sales_and_grams_sold_untouc
     ]
     with_them, _ = _scan([sold, *withdrawals], sales, TODAY)
 
-    before = totals_between(without, TODAY, TODAY, ALL_GRAM)
-    after = totals_between(with_them, TODAY, TODAY, ALL_GRAM)
+    before = totals_between(without, TODAY, TODAY)
+    after = totals_between(with_them, TODAY, TODAY)
 
     assert after.cost_of_goods == before.cost_of_goods
     assert after.shortfall is None
@@ -742,7 +759,7 @@ def test_a_pending_only_withdrawal_gives_profit_a_pending_count_and_cost_of_good
     promotion = _withdrawal(kind="promotion", day=TODAY, quantity="4", costed=None, pending="4")
     buckets, _ = _scan([promotion], earliest_entry_day=TODAY)
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert totals.profit == AmountWithPending(0, Quantity.of("4"))
     assert _reason(totals, MARKETING) == _cost(MARKETING, None, "4")
@@ -764,7 +781,7 @@ def test_each_reason_counts_only_its_own_pending_grams_and_profit_adds_every_one
     own_use = _withdrawal(kind="own_use", day=TODAY, quantity="2", costed=None, pending="2")
     buckets, _ = _scan([sold, promotion, own_use], [sale_record(1, TODAY, total=1_000)], TODAY)
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert _reason(totals, MARKETING) == _cost(MARKETING, None, "4")
     assert _reason(totals, OWN_USE) == _cost(OWN_USE, None, "2")
@@ -794,20 +811,20 @@ def test_a_window_with_no_withdrawal_of_a_reason_answers_none_for_it() -> None:
     promotion = _withdrawal(kind="promotion", day=YESTERDAY, quantity="1", costed=100, pending="0")
     buckets, _ = _scan([promotion], earliest_entry_day=YESTERDAY)
 
-    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
+    totals = totals_between(buckets, TODAY, TODAY)
 
     assert _reason(totals, MARKETING) is None
     assert _reason(totals, OWN_USE) is None
 
 
-def test_a_withdrawal_draw_with_only_a_variety_is_rejected() -> None:
-    with pytest.raises(ValueError, match="no variety or sale"):
+def test_a_withdrawal_draw_with_a_variety_name_is_rejected() -> None:
+    with pytest.raises(ValueError, match="no sale or variety name"):
         DrawRow(
             kind="withdrawal",
             reason_id=OWN_USE,
             day=TODAY,
             variety_id=1,
-            variety_name=None,
+            variety_name="V",
             sale_id=None,
             line_total=None,
             quantity=Quantity.of("2"),
@@ -835,8 +852,8 @@ def test_a_week_and_a_month_row_carry_the_lines_and_profit_equals_totals_between
 
     [week] = [w for w in figures.weeks if w.first_day <= TODAY <= w.last_day]
     [month_row] = [m for m in figures.months if m.month == MONTH]
-    week_totals = totals_between(buckets, week.first_day, week.last_day, ALL_GRAM)
-    month_totals = totals_between(buckets, month_row.first_day, month_row.last_day, ALL_GRAM)
+    week_totals = totals_between(buckets, week.first_day, week.last_day)
+    month_totals = totals_between(buckets, month_row.first_day, month_row.last_day)
 
     assert _reason(week, MARKETING) == _cost(MARKETING, 600, "0")
     assert _reason(week, OWN_USE) == _cost(OWN_USE, None, "3")
@@ -931,7 +948,7 @@ def _filed(reason_id: int, quantity: str, costed: int | None, pending: str) -> D
         kind="withdrawal",
         reason_id=reason_id,
         day=TODAY,
-        variety_id=None,
+        variety_id=1,
         variety_name=None,
         sale_id=None,
         line_total=None,
@@ -954,7 +971,7 @@ def test_withdrawals_answer_the_reasons_in_list_order_renamed_and_without_empty_
         _filed(OWN_USE, "3", None, "3"),
         _filed(MARKETING, "1", 100, "0"),
     ]
-    buckets, _ = scan(draws, [], [], [], [], TODAY, reasons)
+    buckets, _ = scan(draws, [], [], [], [], TODAY, reasons, units=ALL_GRAM)
 
     assert buckets.withdrawals(TODAY, TODAY) == (
         ReasonCost(OWN_USE, "Own use", None, Quantity.of("3"), True),
@@ -965,7 +982,7 @@ def test_withdrawals_answer_the_reasons_in_list_order_renamed_and_without_empty_
 
 
 def test_a_withdrawal_under_a_reason_missing_from_the_list_is_refused_not_dropped() -> None:
-    buckets, _ = scan([_filed(9, "1", 100, "0")], [], [], [], [], TODAY, REASONS)
+    buckets, _ = scan([_filed(9, "1", 100, "0")], [], [], [], [], TODAY, REASONS, units=ALL_GRAM)
 
     with pytest.raises(ValueError, match="unknown reason"):
         buckets.withdrawals(TODAY, TODAY)
@@ -976,7 +993,7 @@ def test_a_withdrawal_draw_needs_a_reason_and_no_other_draw_has_one() -> None:
         DrawRow(
             kind="withdrawal",
             day=TODAY,
-            variety_id=None,
+            variety_id=1,
             variety_name=None,
             sale_id=None,
             line_total=None,
@@ -989,7 +1006,7 @@ def test_a_withdrawal_draw_needs_a_reason_and_no_other_draw_has_one() -> None:
             kind="shortfall",
             reason_id=MARKETING,
             day=TODAY,
-            variety_id=None,
+            variety_id=1,
             variety_name=None,
             sale_id=None,
             line_total=None,
@@ -1040,7 +1057,7 @@ def test_average_sale_of_a_past_week_is_that_week_s_own() -> None:
     buckets, _ = _scan([], sales)
 
     for week in figures.weeks:
-        totals = totals_between(buckets, week.first_day, week.last_day, ALL_GRAM)
+        totals = totals_between(buckets, week.first_day, week.last_day)
         assert week.average_sale == average_sale(totals.sales, totals.sales_count)
         assert week.purchases == totals.purchases
         assert week.quantity_sold == totals.quantity_sold
@@ -1119,7 +1136,7 @@ def test_a_past_month_header_reads_that_month_s_own_totals() -> None:
     purchases = [PurchaseRecord(day=date(2026, 9, 12), total_cost=250)]
     figures = _figures(month=september, sales=sales, purchases=purchases)
     buckets, _ = _scan([], sales)
-    totals = totals_between(buckets, september.first_day, september.last_day, ALL_GRAM)
+    totals = totals_between(buckets, september.first_day, september.last_day)
 
     assert figures.month.average_sale == totals.sales // totals.sales_count == 800
     assert figures.month.purchases == 250

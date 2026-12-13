@@ -354,9 +354,9 @@ def create_app(
     # computation, never a second sum of their own.
     app.state.results_withdrawal_reasons = SqlResultsWithdrawalReasons
     app.state.results_payment_methods = SqlResultsPaymentMethods
-    # Results reads the Unit of each gifted Product only through its own `ProductUnits`
+    # Results reads the Unit of each drawn Product only through its own `ProductUnits`
     # port, never `app.products`: the same `(Session, business_id)` factory shape, one
-    # query per request (`gifted_units`), built over the request's own business.
+    # query per request (`units_for`), built over the request's own business.
     app.state.results_product_units = SqlResultsProductUnits
     app.state.sales_ledger = SqlSalesLedger
     app.state.payments_ledger = SqlPaymentsLedger
