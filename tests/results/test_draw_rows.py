@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 import pytest
 
+from app.results.domain.ledger import drawn_product_ids
 from app.sales.domain.pricing import PricingRule
 from app.shared.quantity import Quantity
 from app.stock.adapters.draw_rows import WithdrawalWithoutReason, build_draw_rows
@@ -130,3 +131,18 @@ def test_a_withdrawal_with_no_reason_raises_never_dropped() -> None:
 
     with pytest.raises(WithdrawalWithoutReason, match="no reason"):
         build_draw_rows({VARIETY: ([_lot("10", 10_000)], [draw])})
+
+
+def test_drawn_product_ids_lists_every_product_any_kind_of_draw_took_from() -> None:
+    other = 8
+    adjustment = Draw(
+        LotOrder(DAY, NOW, STOCK_ENTRY_RANK, 2, 0), other, Quantity.of("1"), DrawSource.ADJUSTMENT
+    )
+    rows = [
+        *build_draw_rows({VARIETY: ([_lot("10", 10_000)], [_sale_line(PricingRule.LIST, 4_000)])}),
+        *build_draw_rows({VARIETY: ([_lot("10", 10_000)], [_withdrawal(MARKETING, "2")])}),
+        *build_draw_rows({other: ([_lot("10", 10_000)], [adjustment])}),
+    ]
+
+    assert drawn_product_ids(rows) == frozenset({VARIETY, other})
+    assert drawn_product_ids([]) == frozenset()
