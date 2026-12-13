@@ -71,6 +71,38 @@ describe('keys', () => {
   })
 })
 
+describe('the lenient stock lists', () => {
+  test('key under the stock prefix, each apart from the strict stock keys', () => {
+    expect(keys.stockEntryList()).toEqual(['stock', 'entry-list'])
+    expect(keys.stockMovementList('7')).toEqual(['stock', 'movement-list', '7'])
+    const strict = [JSON.stringify(keys.stock()), JSON.stringify(keys.stockMovements('7')), JSON.stringify(keys.stockEntry('7'))]
+    expect(strict).not.toContain(JSON.stringify(keys.stockEntryList()))
+    expect(strict).not.toContain(JSON.stringify(keys.stockMovementList('7')))
+  })
+
+  test('a stock write invalidates both', () => {
+    const queryClient = clientWithData()
+    queryClient.setQueryData(keys.stockEntryList(), [])
+    queryClient.setQueryData(keys.stockMovementList('7'), [])
+
+    invalidateResource(queryClient, 'stock')
+
+    expect(isInvalidated(queryClient, keys.stockEntryList())).toBe(true)
+    expect(isInvalidated(queryClient, keys.stockMovementList('7'))).toBe(true)
+  })
+
+  test('a withdrawal reasons write reaches both through the stock prefix', () => {
+    const queryClient = clientWithData()
+    queryClient.setQueryData(keys.stockEntryList(), [])
+    queryClient.setQueryData(keys.stockMovementList('7'), [])
+
+    invalidateResource(queryClient, 'withdrawalReasons')
+
+    expect(isInvalidated(queryClient, keys.stockEntryList())).toBe(true)
+    expect(isInvalidated(queryClient, keys.stockMovementList('7'))).toBe(true)
+  })
+})
+
 describe('the withdrawal reasons', () => {
   test('key under their own prefix', () => {
     expect(keys.withdrawalReasons()).toEqual(['withdrawal-reasons'])
