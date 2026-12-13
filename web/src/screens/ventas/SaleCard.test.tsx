@@ -1,7 +1,8 @@
 /**
  * `SaleCard` at its props seam (`sale`), inside a router and the Business's Money format: what the
  * card shows, the exact accessible name per Payment state (the chip's own words reach it), the link
- * to the sale, and that it holds no date in the name, no VIP badge and no unit.
+ * to the sale, and that it holds no date in the name and no VIP badge. The first line's quantity is
+ * written in that line's own Unit, in the visible text and in the accessible name alike.
  */
 
 import { render, screen } from '@testing-library/react'
@@ -13,12 +14,12 @@ import { pathTo, SALE } from '../../routes'
 import SaleCard from './SaleCard'
 import { saleWith } from './saleWith'
 
-function line(name: string, quantity: number, total = 0): SaleLine {
+function line(name: string, quantity: number, total = 0, unit: SaleLine['unit'] = 'gram'): SaleLine {
   return {
     product_id: 1,
     product_name: name,
     quantity,
-    unit: 'gram',
+    unit,
     pricing_rule: 'list',
     customer_type_name: null,
     price_per_gram: 0,
@@ -40,6 +41,11 @@ function renderCard(sale: Sale) {
   )
 }
 
+/** The quantity piece with its exact text: the no-break space is compared as written, not collapsed. */
+function quantityOf(text: string): HTMLElement {
+  return screen.getByText((_content, element) => element?.children.length === 0 && element.textContent === text)
+}
+
 function cardOf(): HTMLElement {
   return screen.getByRole('link')
 }
@@ -58,15 +64,62 @@ describe('what the card shows', () => {
     expect(screen.getByText('No customer')).toHaveClass('sale-card__name')
   })
 
-  test('the first line reads name × quantity with no unit', () => {
+  test('the first line reads name × quantity in the line unit, a gram line included', () => {
     renderCard(saleWith('paid', { lines: TWO_LINES }))
-    expect(screen.getByText('Blue Dream × 5')).toHaveClass('sale-card__item')
-    expect(cardOf().textContent).not.toMatch(/\bg\b/)
+    expect(screen.getByText('Blue Dream')).toHaveClass('sale-card__item-name')
+    expect(quantityOf('× 5 g')).toHaveClass('sale-card__item-quantity')
   })
 
   test('the first line is the one saved first, with a decimal quantity', () => {
     renderCard(saleWith('paid', { lines: [line('Rosa', 1.5), line('Blue Dream', 5)] }))
-    expect(screen.getByText('Rosa × 1,5')).toBeInTheDocument()
+    expect(screen.getByText('Rosa')).toBeInTheDocument()
+    expect(quantityOf('× 1,5 g')).toBeInTheDocument()
+  })
+
+  test('a kilogram line reads 1,25 kg and a unit line reads 3 u, in the quantity and in the name', () => {
+    const { unmount } = renderCard(saleWith('paid', { lines: [line('Blue Dream', 1.25, 11000, 'kilogram')] }))
+    expect(quantityOf('× 1,25 kg')).toHaveClass('sale-card__item-quantity')
+    expect(cardOf()).toHaveAccessibleName('Ana Pérez, Blue Dream × 1,25 kg, Paid, total $ 11.000')
+    unmount()
+    renderCard(saleWith('paid', { lines: [line('Blue Dream', 3, 11000, 'unit')] }))
+    expect(quantityOf('× 3 u')).toHaveClass('sale-card__item-quantity')
+    expect(cardOf()).toHaveAccessibleName('Ana Pérez, Blue Dream × 3 u, Paid, total $ 11.000')
+  })
+
+  test('a 60-character Product name is held whole in its own span', () => {
+    const long = 'Larguísimo'.repeat(6)
+    renderCard(saleWith('paid', { lines: [line(long, 1.25, 11000, 'kilogram')] }))
+    const name = screen.getByText(long)
+    expect(name).toHaveClass('sale-card__item-name')
+    expect(name.textContent).toHaveLength(60)
+  })
+
+  test.each([
+    ['a kilogram line', [line('Blue Dream', 1.25, 11000, 'kilogram'), line('Rosa', 1)]],
+    ['a gram line', TWO_LINES],
+    ['a 60-character name', [line('Larguísimo'.repeat(6), 1.25, 11000, 'kilogram')]],
+  ])('the visible item text is the items part of the accessible name for %s', (_what, lines) => {
+    const { container } = renderCard(saleWith('paid', { lines }))
+    const items = container.querySelector('.sale-card__items')
+    if (items === null) throw new Error('the card has no items text')
+    const visible = Array.from(items.childNodes)
+      .filter((node) => !(node instanceof HTMLElement && node.classList.contains('sale-card__more')))
+      .map((node) => node.textContent ?? '')
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim()
+    const name = (cardOf().getAttribute('aria-label') ?? '').replace(/\s+/g, ' ')
+    expect(name).toBe(`Ana Pérez, ${visible}${lines.length > 1 ? ' +1 more' : ''}, Paid, total $ 11.000`)
+  })
+
+  test.each([
+    ['too large', 1e21],
+    ['more than two decimals', 1.234],
+  ])('a quantity that is %s shows the name alone, with no × and no unit', (_why, quantity) => {
+    const { container } = renderCard(saleWith('paid', { lines: [line('Blue Dream', quantity, 11000, 'kilogram')] }))
+    expect(container.querySelector('.sale-card__item-quantity')).toBeNull()
+    expect(screen.getByText('Blue Dream')).toBeInTheDocument()
+    expect(cardOf()).toHaveAccessibleName('Ana Pérez, Blue Dream, Paid, total $ 11.000')
   })
 
   test('one line shows no +N more', () => {
@@ -111,17 +164,17 @@ describe('what the card shows', () => {
 
 describe('the accessible name', () => {
   test.each([
-    ['paid', saleWith('paid', { lines: TWO_LINES }), 'Ana Pérez, Blue Dream × 5 +1 more, Paid, total $ 11.000'],
-    ['unpaid', saleWith('unpaid', { lines: TWO_LINES }), 'Ana Pérez, Blue Dream × 5 +1 more, Unpaid, total $ 11.000'],
+    ['paid', saleWith('paid', { lines: TWO_LINES }), 'Ana Pérez, Blue Dream × 5 g +1 more, Paid, total $ 11.000'],
+    ['unpaid', saleWith('unpaid', { lines: TWO_LINES }), 'Ana Pérez, Blue Dream × 5 g +1 more, Unpaid, total $ 11.000'],
     [
       'part_paid',
       saleWith('part_paid', { lines: TWO_LINES }),
-      'Ana Pérez, Blue Dream × 5 +1 more, Part-paid · $ 4.000 owed, total $ 11.000',
+      'Ana Pérez, Blue Dream × 5 g +1 more, Part-paid · $ 4.000 owed, total $ 11.000',
     ],
     [
       'null',
       saleWith(null, { lines: TWO_LINES }),
-      "Ana Pérez, Blue Dream × 5 +1 more, Payment can't be shown, total $ 11.000",
+      "Ana Pérez, Blue Dream × 5 g +1 more, Payment can't be shown, total $ 11.000",
     ],
   ])('for %s it reads exactly', (_state, sale, name) => {
     renderCard(sale)
@@ -130,7 +183,7 @@ describe('the accessible name', () => {
 
   test('with one line and no customer there is no +N more and the noCustomer text leads', () => {
     renderCard(saleWith('paid', { customer: null, lines: ONE_LINE }))
-    expect(cardOf()).toHaveAccessibleName('No customer, Blue Dream × 5, Paid, total $ 11.000')
+    expect(cardOf()).toHaveAccessibleName('No customer, Blue Dream × 5 g, Paid, total $ 11.000')
   })
 
   test.each([
