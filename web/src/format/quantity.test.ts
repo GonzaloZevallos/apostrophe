@@ -44,13 +44,22 @@ describe('parseQuantityInput', () => {
     expect(parseQuantityInput('2,5', 'kilogram')).toEqual({ kind: 'value', value: 250 })
   })
 
-  test('trailing zeros past the decimals are accepted, and a negative keeps its sign', () => {
-    expect(parseQuantityInput('2,00', 'unit')).toEqual({ kind: 'value', value: 200 })
+  test('a negative keeps its sign', () => {
     expect(parseQuantityInput('-2', 'unit')).toEqual({ kind: 'value', value: -200 })
-    expect(parseQuantityInput('1.250', 'kilogram')).toEqual({ kind: 'value', value: 125 })
+    expect(parseQuantityInput('2,50', 'kilogram')).toEqual({ kind: 'value', value: 250 })
   })
 
-  test('the dot is the decimal: "1.250" has a non-zero digit past a unit\'s decimals', () => {
+  test.each(['1.250', '1,250'])('%j in gram and kilogram is three decimals: refused, trailing zero included', (text) => {
+    expect(parseQuantityInput(text, 'gram')).toEqual({ kind: 'too_many_decimals', decimals: 2 })
+    expect(parseQuantityInput(text, 'kilogram')).toEqual({ kind: 'too_many_decimals', decimals: 2 })
+  })
+
+  test('a typed zero decimal past a whole-number Unit is refused too: "2,0" and "2,00" in unit', () => {
+    expect(parseQuantityInput('2,0', 'unit')).toEqual({ kind: 'too_many_decimals', decimals: 0 })
+    expect(parseQuantityInput('2,00', 'unit')).toEqual({ kind: 'too_many_decimals', decimals: 0 })
+  })
+
+  test('the dot is the decimal: "1.250" has a digit past a unit\'s decimals', () => {
     expect(parseQuantityInput('1.250', 'unit')).toEqual({ kind: 'too_many_decimals', decimals: 0 })
     expect(parseQuantityInput('1.25', 'kilogram')).toEqual({ kind: 'value', value: 125 })
   })

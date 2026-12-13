@@ -90,8 +90,8 @@ export function formatQuantityByUnit(list: readonly { unit: Unit; quantity: numb
 
 /**
  * What a person typed for a quantity in `unit`: blank is `empty`; an optional minus, digits and at most
- * one `,` or `.` followed by digits is read (the dot is always the decimal); a non-zero digit past the
- * unit's decimals is `too_many_decimals`, trailing zeros are accepted; zero and `-0` are `zero` (a step
+ * one `,` or `.` followed by digits is read (the dot is always the decimal); any typed digit past the
+ * unit's decimals, a trailing zero included (`"1.250"`), is `too_many_decimals`; zero and `-0` are `zero` (a step
  * can start from them); any other shape and a figure that is not a safe integer in hundredths are
  * `invalid`. Nothing is rounded.
  */
@@ -102,9 +102,8 @@ export function parseQuantityInput(text: string, unit: Unit): QuantityParse {
   if (match === null) return { kind: 'invalid' }
   const [, sign = '', whole = '', typedFraction = ''] = match
   const decimals = UNIT_DECIMALS[unit]
-  const fraction = typedFraction.replace(/0+$/, '')
-  if (fraction.length > decimals) return { kind: 'too_many_decimals', decimals }
-  const digits = (whole + fraction.padEnd(2, '0')).replace(/^0+/, '')
+  if (typedFraction.length > decimals) return { kind: 'too_many_decimals', decimals }
+  const digits = (whole + typedFraction.padEnd(2, '0')).replace(/^0+/, '')
   if (digits === '') return { kind: 'zero' }
   const inRange =
     digits.length < MAX_SAFE_DIGITS.length || (digits.length === MAX_SAFE_DIGITS.length && digits <= MAX_SAFE_DIGITS)
