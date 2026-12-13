@@ -441,27 +441,35 @@ function NuevaVentaForm() {
       typeName: pricing.rule === 'type' ? customerTypeName : null,
     }
   })
-  const totals = saleTotals(
-    lines.map((line, index) => {
-      const preview = previews[index]
-      // The grams are what was typed, not a price: they stay while the prices are unknown.
-      const typed = parseGrams(line.grams)
-      const typedHundredths = line.varietyId !== '' && typed.ok ? toHundredths(typed.value) : 0
-      return {
-        gift: line.gift,
-        gramsHundredths: preview?.gramsHundredths ?? (pricesKnown ? 0 : typedHundredths),
-        lineTotal: preview?.lineTotal ?? 0,
-      }
-    }),
-    parseShipping(shipping, money.format) ?? 0,
-  )
-
+  // The grams are what was typed, not a price: they are summed on their own and stay while the
+  // prices are unknown. The money total is built only from `known`.
+  const gramsOf = (line: LineState, index: number): number => {
+    const preview = previews[index]
+    if (preview !== null && preview !== undefined) return preview.gramsHundredths
+    if (pricesKnown) return 0
+    const typed = parseGrams(line.grams)
+    return line.varietyId !== '' && typed.ok ? toHundredths(typed.value) : 0
+  }
+  // Read only while the prices are known: the unknown case carries no total.
+  const saleTotal =
+    known === null
+      ? 0
+      : saleTotals(
+          lines.map((line, index) => ({
+            gift: line.gift,
+            gramsHundredths: previews[index]?.gramsHundredths ?? 0,
+            lineTotal: previews[index]?.lineTotal ?? 0,
+          })),
+          parseShipping(shipping, money.format) ?? 0,
+        ).total
+  const gramsSoldHundredths = lines.reduce((sum, line, index) => (line.gift ? sum : sum + gramsOf(line, index)), 0)
+  const gramsGiftedHundredths = lines.reduce((sum, line, index) => (line.gift ? sum + gramsOf(line, index) : sum), 0)
   // Without both answers the total is unknown: no line is judged for a price and the method rule,
   // which reads the total, is dropped instead of being judged against 0.
   const errors = validateSale({
     payState,
     method,
-    total: totals.total,
+    total: saleTotal,
     hasCustomer: customer !== null,
     lines: pricesKnown ? lineValidations : [],
   }).filter((error) => pricesKnown || error.field !== 'method')
@@ -601,7 +609,7 @@ function NuevaVentaForm() {
       customerId: customer?.id ?? null,
       shippingCharged,
       note,
-      payment: paymentChoiceOf(payState, method, totals.total),
+      payment: paymentChoiceOf(payState, method, saleTotal),
       lines: filled.map((line) => {
         const grams = parseGrams(line.grams)
         return {
@@ -832,7 +840,7 @@ function NuevaVentaForm() {
               <span className="rotulo">{SALES_TEXT.total}</span>
               <span className="cifra-xl">
                 {pricesKnown ? (
-                  money.money(totals.total)
+                  money.money(saleTotal)
                 ) : loadingFigures ? (
                   <Loading compacto />
                 ) : (
@@ -840,9 +848,9 @@ function NuevaVentaForm() {
                 )}
               </span>
               <span className="rotulo nueva-venta__gramos">
-                {formatGrams(fromHundredths(totals.gramsSoldHundredths))}{COMMON_TEXT.soldSuffix}
-                {totals.gramsGiftedHundredths > 0 &&
-                  SALES_TEXT.giftGrams(formatGrams(fromHundredths(totals.gramsGiftedHundredths)))}
+                {formatGrams(fromHundredths(gramsSoldHundredths))}{COMMON_TEXT.soldSuffix}
+                {gramsGiftedHundredths > 0 &&
+                  SALES_TEXT.giftGrams(formatGrams(fromHundredths(gramsGiftedHundredths)))}
               </span>
               <Boton
                 textOnly="submit"
@@ -877,7 +885,7 @@ function NuevaVentaForm() {
             products: SALES_TEXT.products,
           }}
           n={n}
-          total={totals.total}
+          total={saleTotal}
           repricing={!pricesKnown}
           onClosed={() => {
             setExpenseOpen(false)

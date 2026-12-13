@@ -263,7 +263,8 @@ test('(e) a later successful read removes the notice and shows the figures, with
   expectNoFigure()
 
   settings = ok(SETTINGS)
-  changeDate('2026-10-02')
+  // A date nobody has read yet, so the figures can only come from a new successful read.
+  changeDate('2026-09-30')
 
   expect(await screen.findByText('$ 1.000 x g')).toBeInTheDocument()
   expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument()
