@@ -914,7 +914,7 @@
   {"source":"stock.ts:STOCK_TEXT.borrarEntrada","args":null,"text":"Delete entry"},
   {"source":"stock.ts:STOCK_TEXT.borrasElRetiroDel","args":["Marketing","28/09","3,5 g"],"text":"Delete the Marketing withdrawal from 28/09? 3,5 g go back to stock."},
   {"source":"stock.ts:STOCK_TEXT.borrasLaEntradaDel","args":["28/09","Rosa","3,5 g"],"text":"Delete the 28/09 entry of Rosa, 3,5 g? This can't be undone."},
-  {"source":"stock.ts:STOCK_TEXT.costPerUnit","args":["$ 11.000","g"],"text":"$ 11.000 x g"},
+  {"source":"stock.ts:STOCK_TEXT.costPerUnit","args":["$ 11.000","g"],"text":"$ 11.000/g"},
   {"source":"stock.ts:STOCK_TEXT.costoTotal","args":null,"text":"Total cost"},
   {"source":"stock.ts:STOCK_TEXT.daysLeft","args":[0],"text":"0 days"},
   {"source":"stock.ts:STOCK_TEXT.daysLeft","args":[1],"text":"1 days"},
