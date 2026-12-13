@@ -14,8 +14,9 @@ from app.sales.domain.sale_bill import (
     BillState,
     SaleBillInconsistent,
     bill_balance,
-    bill_payment,
+    bill_payment_of,
     bill_rule,
+    sale_payment,
 )
 
 # (total, amount, has_customer, still_owed, balance, state, bill still_owed, bill balance)
@@ -49,7 +50,8 @@ def test_the_state_table(
     bill_owed: int | None,
     bill_bal: int | None,
 ) -> None:
-    assert bill_payment(total, amount, has_customer, owed) == BillPayment(state, bill_owed)
+    payment = bill_payment_of(sale_payment(total, amount, has_customer, owed))
+    assert (payment.state, payment.still_owed) == (state, bill_owed)
     assert bill_balance(has_customer, balance) == bill_bal
 
 
@@ -68,7 +70,7 @@ def test_the_inconsistent_rows_raise_a_message_naming_the_rule_and_no_figure(
     amount: int, has_customer: bool, owed: int | None, rule: str
 ) -> None:
     with pytest.raises(SaleBillInconsistent) as raised:
-        bill_payment(10_000, amount, has_customer, owed)
+        bill_payment_of(sale_payment(10_000, amount, has_customer, owed))
 
     message = str(raised.value)
     assert rule in message
@@ -77,15 +79,52 @@ def test_the_inconsistent_rows_raise_a_message_naming_the_rule_and_no_figure(
 
 def test_a_zero_total_wins_over_every_later_check() -> None:
     # Check 1 fits first: no raise even with an amount, a missing one or no customer.
-    assert bill_payment(0, 0, False, None) == BillPayment("none", None)
-    assert bill_payment(0, 0, True, 5) == BillPayment("none", None)
+    assert bill_payment_of(sale_payment(0, 0, False, None)) == BillPayment("none", None, None)
+    assert bill_payment_of(sale_payment(0, 0, True, 5)) == BillPayment("none", None, None)
 
 
 def test_a_bill_payment_carries_an_amount_only_when_owed() -> None:
     with pytest.raises(AssertionError):
-        BillPayment("owed", None)
+        BillPayment("owed", None, None)
     with pytest.raises(AssertionError):
-        BillPayment("paid", 5)
+        BillPayment("paid", 5, None)
+
+
+@pytest.mark.parametrize(
+    ("state", "still_owed", "paid"),
+    [
+        pytest.param("paid", None, 5, id="paid-state"),
+        pytest.param("none", None, 5, id="none-state"),
+        pytest.param("owed", 4_000, 0, id="paid-zero"),
+        pytest.param("owed", 4_000, -1, id="paid-negative"),
+        pytest.param("owed", 0, 5, id="nothing-owed"),
+    ],
+)
+def test_a_bill_payment_rejects_an_amount_paid_outside_a_part_paid_owed_bill(
+    state: BillState, still_owed: int | None, paid: int
+) -> None:
+    with pytest.raises(
+        AssertionError,
+        match="an amount paid is set only on an owed bill, with something paid and owed",
+    ):
+        BillPayment(state, still_owed, paid)
+
+
+def test_an_owed_bill_payment_without_an_amount_paid_is_valid() -> None:
+    assert BillPayment("owed", 10_000, None).paid is None
+
+
+def test_the_bill_payment_of_each_state_carries_paid_only_when_part_paid() -> None:
+    assert bill_payment_of(sale_payment(10_000, 10_000, False, None)) == BillPayment(
+        "paid", None, None
+    )
+    assert bill_payment_of(sale_payment(10_000, 0, True, 10_000)) == BillPayment(
+        "owed", 10_000, None
+    )
+    assert bill_payment_of(sale_payment(10_000, 0, True, 6_000)) == BillPayment(
+        "owed", 6_000, 4_000
+    )
+    assert bill_payment_of(sale_payment(0, 0, True, None)) == BillPayment("none", None, None)
 
 
 def test_the_balance_of_nothing_or_of_no_customer_is_none() -> None:

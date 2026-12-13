@@ -28,6 +28,7 @@ export const COPY_OWNER: Record<string, Owner> = {
   'logoRefusals.ts': 'none',
   'logoSettings.ts': 'none',
   'productsPublish.ts': 'none',
+  'units.ts': 'none',
 }
 
 /** Why a file has no owner: it needs no part to move its words. */
@@ -36,16 +37,19 @@ export const NO_OWNER_REASON: Record<string, string> = {
   'logoRefusals.ts': 'it exports only keys',
   'logoSettings.ts': 'it exports only keys',
   'productsPublish.ts': 'it exports only keys',
+  'units.ts': 'keys only',
   'common.ts': 'its @deprecated texts object and its two messages are held equal to their keys by common.deprecated.test.ts',
 }
 
 /**
  * The exports whose plain strings are not text, by copy file: the strings of `EMPTY_STATE_LIMITS`
  * are limit kinds (`emptyLine`). Any other export of the file still counts, so a real word added
- * to `emptyStates.ts` is an offender.
+ * to `emptyStates.ts` is an offender. `UNIT_TEXT` is getters over keys of the `products` namespace:
+ * the English they return is the locale file's, not the file's own.
  */
 export const NOT_TEXT_EXPORTS: Record<string, readonly string[]> = {
   'emptyStates.ts': ['EMPTY_STATE_LIMITS'],
+  'units.ts': ['UNIT_TEXT'],
 }
 
 /** What is wrong with an owner table over the copy `files`: a file with no owner, one that is gone, a `none` with no reason. */

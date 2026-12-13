@@ -59,15 +59,36 @@ describe('the Phone country reducer', () => {
     expect(countryReducer(early, resolved('AR')).choice).toEqual(countryChoice('UY'))
   })
 
-  it('opens an Edit with a stored number on its own country, and one without as a new customer', () => {
-    const stored = run({ type: 'opened', storedPhone: '+59899123456', listed: SERVED })
-    expect(stored).toMatchObject({ choice: countryChoice('UY'), detectionDone: true })
+  it('seeds a stored number on its own country, and one without a "+" as a new customer', () => {
+    const stored = run({ type: 'seeded', text: '+59899123456' }, resolved('AR'))
+    expect(stored).toMatchObject({ text: '+59899123456', choice: countryChoice('UY'), detectionDone: true })
 
-    const unlisted = run({ type: 'opened', storedPhone: '+4915112345678', listed: SERVED })
+    const unlisted = run({ type: 'seeded', text: '+4915112345678' }, resolved('AR'))
     expect(unlisted.choice).toEqual(OTHER_CHOICE)
 
-    const none = run({ type: 'opened', storedPhone: null, listed: SERVED }, resolved('UY'))
+    const none = run({ type: 'seeded', text: '' }, resolved('UY'))
     expect(none.choice).toEqual(countryChoice('UY'))
+  })
+
+  it('seeds with no choice and detection pending, whatever came before', () => {
+    const before = run(resolved('UY'), { type: 'picked', choice: countryChoice('CL') })
+
+    expect(countryReducer(before, { type: 'seeded', text: '099 123 456' })).toEqual({
+      text: '099 123 456',
+      choice: NO_CHOICE,
+      detectionDone: false,
+    })
+  })
+
+  it('drops a country picked by hand when seeded again, and detects again', () => {
+    const state = run(
+      resolved('UY'),
+      { type: 'picked', choice: countryChoice('CL') },
+      { type: 'seeded', text: '099 123 456' },
+      resolved('AR'),
+    )
+
+    expect(state.choice).toEqual(countryChoice('AR'))
   })
 })
 

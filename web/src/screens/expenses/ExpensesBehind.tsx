@@ -6,7 +6,7 @@
  * with no skeleton and no wording (the form route keeps its own errors). It draws the screen's
  * title row through `ExpensesTitleRow`, round back and Add expense included, so the title does not
  * shift under the sheet; they are reachable by no one, only inside the Sheet's inert background
- * (ADR 20261125, ADR-0027). It shares `MonthBody` with the screen, and draws no `h1` and no ids.
+ * (ADR 20261125, ADR-0027). It shares `ExpensesMonth` with the screen, passing only `ready` (so never a skeleton), and draws no `h1` and no ids.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -16,7 +16,7 @@ import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { formatMonthLong } from '../../format/dates'
 import ExpensesTitleRow from './ExpensesTitleRow'
-import MonthBody from './MonthBody'
+import ExpensesMonth from './ExpensesMonth'
 
 export default function ExpensesBehind() {
   const me = useOutletContext<Me>()
@@ -35,7 +35,7 @@ export default function ExpensesBehind() {
             </div>
           }
         />
-        <MonthBody view={data} today={me.today} />
+        <ExpensesMonth state={{ kind: 'ready', view: data }} month={month} today={me.today} />
       </div>
     </div>
   )

@@ -3,7 +3,7 @@ two connections, on both file drivers (docs/adr/0016): plain `sqlite:///` and
 `sqlite+libsql:///`. An in-memory database cannot hold two connections, so these are the
 only tests where the foreign keys and the guarded statement meet a real concurrent writer."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -271,6 +271,9 @@ class _StaleCatalog:
             self._stale_usable = False
             return True
         return self._real.usable(variety_id)
+
+    def units(self, variety_ids: Collection[int]) -> dict[int, Unit]:
+        return self._real.units(variety_ids)
 
     def archived_ids(self) -> list[int]:
         return self._real.archived_ids()

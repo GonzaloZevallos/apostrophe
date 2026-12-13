@@ -49,5 +49,37 @@
     "shareFailed": "Couldn't share. Tap Copy and paste it into the chat.",
     "copyFailed": "Couldn't copy. Select the text below and copy it by hand.",
     "blockName": "Sale bill"
+  },
+  "view": {
+    "label": "View",
+    "today": "Today",
+    "week": "Week",
+    "month": "Month",
+    "dates": "Dates",
+    "unpaid": "Unpaid",
+    "withCount": "{{name}} · {{count}}"
+  },
+  "viewSheet": {
+    "today": {
+      "description": "Sales dated today"
+    },
+    "week": {
+      "description": "Monday to Sunday of this week"
+    },
+    "month": {
+      "description": "The current calendar month"
+    },
+    "dates": {
+      "description": "A range you choose"
+    },
+    "unpaid": {
+      "description": "Sales not paid in full, today only"
+    }
+  },
+  "dates": {
+    "from": "From",
+    "to": "To",
+    "groupAccessibleName": "Date range",
+    "startAfterEnd": "The start date is after the end date. Showing the previous range."
   }
 }

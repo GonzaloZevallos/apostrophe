@@ -13,6 +13,7 @@
       "product_id": 2,
       "product_name": "Flor A",
       "quantity": 3.5,
+      "unit": "gram",
       "pricing_rule": "list",
       "customer_type_name": null,
       "price_per_gram": 3000,

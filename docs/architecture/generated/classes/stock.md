@@ -84,6 +84,7 @@ classDiagram
   read_movements --> ports
   read_stock --> history
   read_stock --> ports
+  read_stock --> variety_use
   set_threshold --> errors
   set_threshold --> ports
   set_threshold --> read_stock
@@ -291,6 +292,7 @@ classDiagram
     recorded_at : datetime
     total_cost : int #124; None
     variety_id : int
+    needs_unit_check(variety_id: int, quantity: Quantity) bool
     of(entry_date: date, variety_id: int, origin: Origin, quantity: Quantity, total_cost: int #124; None, note: str #124; None, today: date, recorded_at: datetime, id: int #124; None) StockEntry
   }
   class StockLevel {
@@ -416,6 +418,8 @@ classDiagram
   class StockView {
     entries : list~StockEntry~
     total : Quantity
+    total_by_unit : QuantityByUnit
+    units : dict~int, Unit~
     varieties : list~VarietyStock~
   }
   class Thresholds {
@@ -423,6 +427,8 @@ classDiagram
     clear(variety_id: int) None
     get(variety_id: int) Threshold #124; None
     set(variety_id: int, threshold: Threshold) None
+  }
+  class UnitMissing {
   }
   class VarietyArchived {
     variety_id : int
@@ -432,6 +438,7 @@ classDiagram
     exists(variety_id: int) bool
     listed_ids() list~int~
     names() dict~int, str~
+    units(variety_ids: Collection~int~) dict~int, Unit~
     usable(variety_id: int) bool
   }
   class VarietyNotFound {
@@ -503,7 +510,8 @@ classDiagram
     product_id : int
     quantity
     total_cost : MoneyOut #124; None
-    of(entry: StockEntry) 'EntryOut'
+    unit : Unit
+    of(entry: StockEntry, unit: Unit) 'EntryOut'
   }
   class ProductStockOut {
     days_left : int #124; None
@@ -512,7 +520,12 @@ classDiagram
     sold_out_since : date #124; None
     status : Literal
     threshold : QuantityOut #124; None
-    of(view: VarietyStock) 'ProductStockOut'
+    unit : Unit
+    of(view: VarietyStock, unit: Unit) 'ProductStockOut'
+  }
+  class QuantityByUnitItemOut {
+    quantity
+    unit : Unit
   }
   class ReasonIn {
     name : str
@@ -584,6 +597,7 @@ classDiagram
     exists(variety_id: int) bool
     listed_ids() list~int~
     names() dict~int, str~
+    units(variety_ids: Collection~int~) dict~int, Unit~
     usable(variety_id: int) bool
   }
   class SqlWithdrawalReasons {
@@ -611,6 +625,7 @@ classDiagram
     entries : list~EntryOut~
     products : list~ProductStockOut~
     total
+    total_by_unit : list~QuantityByUnitItemOut~
     of(view: StockView) 'StockOut'
   }
   class StockThresholdRow {
@@ -653,6 +668,7 @@ classDiagram
     product_id : int
     product_name : str
     quantity
+    unit : Unit
   }
   class WithdrawalMovementOut {
     date : date
@@ -661,6 +677,7 @@ classDiagram
     quantity
     reason_id : int
     reason_name : str
+    unit : Unit
   }
   class WithdrawalOut {
     date : date
@@ -670,7 +687,7 @@ classDiagram
     reason_id : int
     reason_name : str
     total_quantity
-    of(view: WithdrawalView) 'WithdrawalOut'
+    of(view: WithdrawalView, units: dict~int, Unit~) 'WithdrawalOut'
   }
   class WithdrawalReasonRow {
     business_id : Mapped~int~

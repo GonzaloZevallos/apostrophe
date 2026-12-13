@@ -27,7 +27,7 @@ answers is a domain type.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal, Protocol
@@ -42,6 +42,7 @@ from app.results.domain.ledger import (
     SaleRecord,
 )
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 # Results' own copy of stock's `Status` (stock-domain), with the same values: results
 # never imports `app.stock.domain` (ADR-0006), so this port answers its own literal
@@ -113,6 +114,7 @@ __all__ = [
     "PaymentMethods",
     "PaymentRecord",
     "PaymentsLedger",
+    "ProductUnits",
     "PurchaseRecord",
     "Purchases",
     "ReasonRecord",
@@ -169,3 +171,11 @@ class Purchases(Protocol):
         """The earliest stock entry of any origin, or `None` with no stock entry at
         all yet."""
         ...
+
+
+class ProductUnits(Protocol):
+    """The current Unit of each Product asked for, archived Products included, in one
+    read. An id the business does not have is left out of the answer. Built for one
+    business."""
+
+    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]: ...

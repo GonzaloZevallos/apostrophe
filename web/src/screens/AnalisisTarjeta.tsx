@@ -37,6 +37,7 @@ export default function AnalisisTarjeta({
         <div key={index} className="analisis__tarjeta-fila">
           {row.before}
           {row.figure !== null && <span className="analisis__tarjeta-cifra cifra-n">{row.figure}</span>}
+          {row.none}
           {row.after}
           {row.pending !== null && (
             <div className="analisis__tarjeta-pendiente">{row.pending}</div>

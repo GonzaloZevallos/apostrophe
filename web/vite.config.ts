@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
+import { CHARTS_VENDOR_GROUP } from './scripts/bundleBudget.ts'
 import { checkWorkers } from './scripts/checkWorkers.ts'
 
 // In development, every API path proxies to the backend (`uvicorn`, localhost:8000);
@@ -33,6 +34,12 @@ const CI_REPORTERS: ('default' | 'github-actions' | ['json', { outputFile: strin
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // `scripts/bundle-budget.mjs` reads `dist/.vite/manifest.json`; the charts vendor code gets a
+    // chunk of its own so the budget can tell it from the entry's graph.
+    manifest: true,
+    rolldownOptions: { output: { codeSplitting: { groups: [CHARTS_VENDOR_GROUP] } } },
+  },
   server: {
     // Vite's own default (the workspace root) plus the one design-registry file the front
     // reads outside `web/`: the mobile standard's `registry.ts` imports it as static JSON.

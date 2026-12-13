@@ -28,6 +28,7 @@ from typing import ClassVar, Protocol
 from app.shared.money import round_half_up_to_units
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 class SaleRuleBroken(ValueError):
@@ -135,6 +136,7 @@ class VarietyPricing:
 
     variety_id: int
     current: PriceQuote | None
+    unit: Unit
 
 
 def line_total(price_per_gram: int, quantity: Quantity) -> int:

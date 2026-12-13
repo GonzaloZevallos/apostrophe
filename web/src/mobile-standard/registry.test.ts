@@ -295,6 +295,14 @@ describe('walked_as: a row whose screen a walked state proves', () => {
       'VentaVuelve',
       'ProductosStock',
       'ProductosStockOscuro',
+      'ProductosBusqueda',
+      'ProductosBusquedaSinResultado',
+      'ProductosStockBusqueda',
+      'ProductosStockBusquedaSinResultado',
+      'ProductosBusquedaOscuro',
+      'ProductosBusquedaSinResultadoOscuro',
+      'ProductosStockBusquedaOscuro',
+      'ProductosStockBusquedaSinResultadoOscuro',
     ])
     for (const screen of proved) {
       const state = STATES.find((candidate) => candidate.screen === screen.walkedAs)

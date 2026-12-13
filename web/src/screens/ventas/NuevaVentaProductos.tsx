@@ -5,7 +5,8 @@
  *
  * Every figure is `pricing.ts`'s: the lines' price per unit comes from the parent's `NewSalePricing`
  * (`newSalePricing.ts`, the one `priceSale` over the draft's own lines; shipping reaches only its
- * totals, so no line price depends on it), every other row's is `rowPrices`; "No price" renders
+ * totals, so no line price depends on it), every other row's is `rowPrices` over the draft's lines, so
+ * it is priced on the whole Sale's Bulk basis plus one step; "No price" renders
  * exactly when that pricing is `null`. The component computes no money and no quantity, and reads
  * `current_price` nowhere (`nothingSellable` does, for the hint).
  *
@@ -39,11 +40,13 @@ import { NO_PRICE_HINT, SALES_TEXT } from '../../copy/sales'
 import { nothingSellable } from '../../sales/nothingSellable'
 import { newSaleReady, type NewSalePricing } from '../../sales/newSalePricing'
 import {
+  priceLinesInputOf,
   rowPrices,
   signedHundredthsOfApiGrams,
   type LinePricing,
 } from '../../sales/pricing'
 import { MOST_SOLD_ROWS, mostSoldRows } from '../../sales/productList'
+import { saleLineInputsOf } from '../../sales/saleDraft'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import type { Variety } from '../Variedades'
@@ -96,17 +99,21 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     [listed, mostSoldIds, products, lines],
   )
 
+  // The draft as `rowPrices` reads it: the rows are priced on the whole Sale's Bulk basis.
+  const priceInputs = useMemo(() => priceLinesInputOf(saleLineInputsOf(lines)), [lines])
+
   const rows = useMemo(
     () =>
       readyReads === null
         ? new Map<number, LinePricing | null>()
         : rowPrices({
+            lines: priceInputs,
             productIds: mostSold,
             products: readyReads.products,
             customerTypeId: readyReads.customerTypeId,
             pricingSettings: readyReads.settings,
           }),
-    [readyReads, mostSold],
+    [readyReads, mostSold, priceInputs],
   )
 
   const inSale = useMemo(() => new Set(lines.map((line) => line.productId)), [lines])
@@ -135,12 +142,13 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
       readyReads === null
         ? new Map<number, LinePricing | null>()
         : rowPrices({
-            productIds: matches.filter((product) => !inSale.has(product.id)).map((product) => product.id),
+            lines: priceInputs,
+            productIds: matches.map((product) => product.id),
             products: readyReads.products,
             customerTypeId: readyReads.customerTypeId,
             pricingSettings: readyReads.settings,
           }),
-    [readyReads, matches, inSale],
+    [readyReads, matches, priceInputs],
   )
 
   const field = (
@@ -203,7 +211,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   function priceCell(figure: LinePricing | null | undefined) {
     return (
       <span className="nv-productos__precio cifra-n">
-        {pricing.kind === 'notReady' ? (
+        {pricing.kind !== 'priced' ? (
           <Loading compacto />
         ) : figure === null || figure === undefined ? (
           TEXT.productNoPrice
@@ -247,7 +255,9 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     const line = lines.find((candidate) => candidate.productId === productId)
     if (line === undefined) return null
     const name = product === undefined ? t('common:noLongerAvailable') : product.name
-    const linePricing = pricedLines.get(String(productId))
+    // While the Customer's type is pending only the lines it cannot change have a price (`fixed`); the
+    // rest are `undefined`, which draws the Loading mark.
+    const linePricing = pricing.kind === 'typePending' ? pricing.fixed.get(productId)?.pricing : pricedLines.get(String(productId))
     // "No price" exactly when the sale is priced and this line's result is `null`. While the figures come
     // (`notReady`, or no result for the line yet) the price is the Loading mark and the "+" stays.
     const unpriced = pricing.kind === 'priced' && linePricing === null
@@ -266,6 +276,11 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             ) : linePricing === undefined ? (
               <span className="nv-productos__precio cifra-n">
                 <Loading compacto />
+              </span>
+            ) : pricing.kind === 'typePending' ? (
+              // A fixed line's price is settled even while the type is not: shown as it is, never "No price".
+              <span className="nv-productos__precio cifra-n">
+                {linePricing === null ? <Loading compacto /> : money.money(linePricing.pricePerGram)}
               </span>
             ) : (
               priceCell(linePricing)

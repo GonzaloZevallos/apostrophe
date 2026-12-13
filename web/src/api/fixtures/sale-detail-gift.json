@@ -13,6 +13,7 @@
       "product_id": 1,
       "product_name": "Blue Dream",
       "quantity": 2.0,
+      "unit": "gram",
       "pricing_rule": "list",
       "customer_type_name": null,
       "price_per_gram": 1000,
@@ -23,6 +24,7 @@
       "product_id": 1,
       "product_name": "Blue Dream",
       "quantity": 1.5,
+      "unit": "gram",
       "pricing_rule": "list",
       "customer_type_name": null,
       "price_per_gram": 1000,
@@ -33,6 +35,7 @@
       "product_id": 2,
       "product_name": "OG Kush",
       "quantity": 1.0,
+      "unit": "gram",
       "pricing_rule": "gift",
       "customer_type_name": null,
       "price_per_gram": 0,
@@ -45,5 +48,6 @@
   "still_owed": 0,
   "paid": null,
   "total_quantity": 4.5,
+  "total_quantity_by_unit": [{ "unit": "gram", "quantity": 4.5 }],
   "bill": null
 }

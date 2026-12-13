@@ -8,11 +8,13 @@
 import i18n from 'i18next'
 import type { CopyKey } from './resources.generated.ts'
 
-/** The keys a `copy/` reader hands over: the customer-type and payment-method icon names, the payment states, Home's views, Customers' segments, Products' segments, the New sale description and the Save payment label. */
+/** The keys a `copy/` reader hands over: the customer-type and payment-method icon names, the payment states, Home's views, Customers' segments, Products' segments, the unit names, the New sale description and the Save payment label. */
 export type InstanceTextKey =
   | Exclude<Extract<CopyKey, `customerTypes:icon.${string}`>, 'customerTypes:icon.label'>
   | Extract<CopyKey, `paymentMethods:icon.${string}`>
   | Extract<CopyKey, `products:segment.${string}`>
+  | Extract<CopyKey, `products:unit.${string}`>
+  | Extract<CopyKey, `products:unitRefusal.${string}`>
   | 'common:paid'
   | 'common:owing'
   | 'common:homeSegmentHome'
@@ -23,7 +25,12 @@ export type InstanceTextKey =
   | 'payments:savePayment'
   | 'payments:savePaymentNoAmount'
 
-/** `args` fills a key's placeholders (`payments:savePayment` takes the formatted `amount`). */
-export function instanceText(key: InstanceTextKey, args?: { amount: string }): string {
-  return args === undefined ? i18n.t(key) : i18n.t(key, { amount: args.amount })
+/** `args` fills a key's placeholders (`payments:savePayment` takes the formatted `amount`; a unit
+ * refusal takes the Unit's `name` in the plural and, for the one that counts, the `count` that picks its form). */
+export function instanceText(
+  key: InstanceTextKey,
+  args?: { amount: string } | { name: string; count?: number },
+): string {
+  if (args === undefined) return i18n.t(key)
+  return 'amount' in args ? i18n.t(key, { amount: args.amount }) : i18n.t(key, args)
 }

@@ -33,7 +33,8 @@ export type CountryAction =
       readonly detected: string | null
       readonly listed: readonly ListedCountry[]
     }
-  | { readonly type: 'opened'; readonly storedPhone: string | null; readonly listed: readonly ListedCountry[] }
+  /** The form starts over from this text: no choice survives, and the country is worked out again. */
+  | { readonly type: 'seeded'; readonly text: string }
 
 function hasPlus(text: string): boolean {
   return plusDigits(text) !== null
@@ -57,11 +58,8 @@ export function countryReducer(state: CountryState, action: CountryAction): Coun
       const choice = action.detected === null ? OTHER_CHOICE : countryChoice(action.detected)
       return { ...state, choice, detectionDone: true }
     }
-    case 'opened': {
-      if (action.storedPhone === null) return { text: '', choice: NO_CHOICE, detectionDone: false }
-      const shown = shownCountry(action.storedPhone, NO_CHOICE, action.listed)
-      return { text: action.storedPhone, choice: shown.choice, detectionDone: true }
-    }
+    case 'seeded':
+      return { text: action.text, choice: NO_CHOICE, detectionDone: false }
   }
 }
 

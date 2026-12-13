@@ -11,6 +11,7 @@ import {
   collectViewOf,
   type CompleteSale,
   newSaleReady,
+  pricedDraftLines,
   pricedSaleOf,
   type NewSaleInputs,
 } from './newSalePricing'
@@ -97,7 +98,8 @@ describe('notReady', () => {
     ['no products', { ...READY, products: null }],
     ['no settings', { ...READY, settings: null }],
     ['no suggestions', { ...READY, mostSoldIds: null }],
-    ['a pending Customer', { ...READY, customerTypeId: 'pending' }],
+    ['loading with a pending Customer', { ...READY, status: 'loading', customerTypeId: 'pending' }],
+    ['no settings with a pending Customer', { ...READY, settings: null, customerTypeId: 'pending' }],
   ]
 
   test.each(NOT_READY)('%s gives notReady', (_name, reads) => {
@@ -108,6 +110,62 @@ describe('notReady', () => {
   test('everything in gives ready, with or without a Customer type', () => {
     expect(newSaleReady(READY)).toBe(true)
     expect(newSaleReady({ ...READY, customerTypeId: 7 })).toBe(true)
+  })
+})
+
+describe('a pending Customer type', () => {
+  const PENDING: NewSaleInputs = { ...READY, customerTypeId: 'pending' }
+  const THREE: Variety[] = [
+    ...PRODUCTS,
+    { id: 3, name: 'Otra', archived: false, current_price: { ...price, id: 3, list_price: 2000 } },
+  ]
+  const MIXED: DraftLine[] = [
+    { ...draftLineOf(1, 100), gift: true },
+    draftLineOf(2, 300),
+    { ...draftLineOf(3, 200), specialPrice: 700 },
+  ]
+  const pendingOf = (lines: DraftLine[], reads: NewSaleInputs = PENDING) =>
+    pricedSaleOf({ ...reads, products: THREE, lines, shipping: '0', format: FORMAT })
+
+  test('prices only the Gift and Special price lines, by product', () => {
+    const result = pendingOf(MIXED)
+    if (result.kind !== 'typePending') throw new Error('expected typePending')
+    expect([...result.fixed.keys()]).toEqual([1, 3])
+    expect(result.fixed.get(1)?.pricing).toMatchObject({ rule: 'gift', pricePerGram: 0 })
+    expect(result.fixed.get(3)?.pricing).toMatchObject({ rule: 'special', customerTypeId: null })
+    expect(result.fixed.get(2)).toBeUndefined()
+  })
+
+  test('a list or bulk line is not in fixed', () => {
+    const result = pendingOf([draftLineOf(1, 100)])
+    expect(result).toEqual({ kind: 'typePending', fixed: new Map() })
+  })
+
+  test('removing the first Gift keeps the others on their own products', () => {
+    const two: DraftLine[] = [
+      { ...draftLineOf(1, 100), gift: true },
+      { ...draftLineOf(2, 100), gift: true },
+      { ...draftLineOf(3, 200), specialPrice: 700 },
+    ]
+    const before = pendingOf(two)
+    const after = pendingOf(two.slice(1))
+    if (before.kind !== 'typePending' || after.kind !== 'typePending') throw new Error('expected typePending')
+    expect(after.fixed.get(2)).toEqual(before.fixed.get(2))
+    expect(after.fixed.get(3)).toEqual(before.fixed.get(3))
+    expect(after.fixed.get(1)).toBeUndefined()
+  })
+
+  test('the one priceSale call is for those lines, with no type', () => {
+    const spy = vi.spyOn(pricing, 'priceSale')
+    pendingOf(MIXED)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0]?.[0].lines.map((line) => line.productId)).toEqual([1, 3])
+    expect(spy.mock.calls[0]?.[0].customerTypeId).toBeNull()
+    expect(newSaleReady(PENDING)).toBe(false)
+  })
+
+  test('collectStateOf is loading', () => {
+    expect(collectStateOf(pendingOf(MIXED), nameOf)).toEqual({ kind: 'loading' })
   })
 })
 
@@ -299,5 +357,33 @@ describe('collectViewOf', () => {
     expect(loading.figure).toEqual({ kind: 'loading' })
     expect(loading.note).toBeNull()
     expect(loading.canSend).toBe(false)
+  })
+})
+
+describe('pricedDraftLines', () => {
+  const wholesale = (id: number): Variety => ({
+    id,
+    name: `Mayorista ${id}`,
+    archived: false,
+    current_price: { ...price, id, list_price: 1000, bulk_price: 800, bulk_minimum: 10 },
+  })
+  const run = (lines: DraftLine[]) =>
+    pricedDraftLines({
+      lines,
+      products: [wholesale(1), wholesale(2)],
+      customerTypeId: null,
+      pricingSettings: { bulk: true, vip: true },
+    })
+
+  test('two lines that reach the minimum together are both bulk, keyed by line id', () => {
+    const result = run([draftLineOf(1, 500), draftLineOf(2, 500)])
+    expect(result.get('1')?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 800 })
+    expect(result.get('2')?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 800 })
+  })
+
+  test('the same two lines one hundredth short are both list', () => {
+    const result = run([draftLineOf(1, 500), draftLineOf(2, 499)])
+    expect(result.get('1')?.pricing).toMatchObject({ rule: 'list' })
+    expect(result.get('2')?.pricing).toMatchObject({ rule: 'list' })
   })
 })

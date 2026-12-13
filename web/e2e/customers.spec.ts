@@ -74,10 +74,10 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await expect(row).not.toContainText('-')
   await expect(row).not.toContainText('Sin teléfono')
 
-  // The card shows no phone field either.
+  // The card's header shows no phone line either: no label, no dash, no 'No phone'.
   await row.click()
   await expectPath(page, CUSTOMER)
-  await expect(page.getByText('Phone')).toHaveCount(0)
+  await expectNoPhoneLine(page)
 
   // Edited: still no phone number, and the edit form shows no required marker on
   // the phone field while it stays usable.
@@ -85,7 +85,7 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await expect(page.getByLabel('Phone', { exact: true })).toHaveValue('')
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   await expect(page.getByText('Customer saved')).toBeVisible()
-  await expect(page.getByText('Phone')).toHaveCount(0)
+  await expectNoPhoneLine(page)
 
   // Chosen for a sale, left owing — $4.000.
   await page.getByRole('link', { name: 'New sale to Noe Sinnumero' }).click()
@@ -290,3 +290,14 @@ test.describe('the card\'s pinned "New sale to <name>" on a computer', () => {
   })
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+
+/** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
+ * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
+async function expectNoPhoneLine(page: Page) {
+  const header = page.locator('.ficha-cliente__encabezado')
+  await expect(header).toBeVisible()
+  await expect(header.locator('.ficha-cliente__telefono')).toHaveCount(0)
+  await expect(header).not.toContainText('-')
+  await expect(header).not.toContainText('No phone')
+  await expect(header).not.toContainText('Phone')
+}

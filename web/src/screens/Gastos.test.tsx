@@ -13,6 +13,7 @@ import { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import { SIN_CONEXION_MENSAJE } from '../copy/common'
 import { EXPENSES, EXPENSE_CATEGORIES } from '../routes'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
+import { renderWithViewport } from '../test-viewport'
 import { CATEGORY_GONE } from './expenses/ExpenseForm'
 import { type FetchImpl, ME, categoryField, chooseCategory, jsonResponse, renderExpenses } from './expenses/renderExpenses'
 
@@ -141,8 +142,9 @@ function expectTotalIsSumOfSubtotals(): void {
   expect(totalNumber()).toBe(subtotalsShown().reduce((sum, value) => sum + value, 0))
 }
 
+/** The month's total under its label: "You spent this month" on the computer (and an empty month), "You spent in {Month}" on the phone's card. */
 function totalShown(): string {
-  const label = screen.getByText('You spent this month')
+  const label = screen.queryByText('You spent this month') ?? screen.getByText(/^You spent in /)
   return label.nextElementSibling?.textContent ?? ''
 }
 
@@ -158,8 +160,8 @@ function expectNoFooter() {
   ).toHaveLength(0)
 }
 
-test('shows the month, its total, each category with its subtotal and the expenses', async () => {
-  renderExpenses([EXPENSES], store([...SEED]))
+test('on the computer it shows the month, its total, the count line, each category with its subtotal and the expenses', async () => {
+  renderWithViewport('computer', () => renderExpenses([EXPENSES], store([...SEED])))
 
   expect(await screen.findByText('October 2026')).toBeInTheDocument()
   expect(await screen.findByText('$ 4.500', { selector: '.cifra-xl' })).toBeInTheDocument()
@@ -169,6 +171,56 @@ test('shows the month, its total, each category with its subtotal and the expens
   // The September expense is not in October's view.
   expect(screen.queryByText('Cinta vieja')).not.toBeInTheDocument()
   expectNoFooter()
+})
+
+test('on the phone the month is a card: its heading, the exact total, the bar named by every category and the legend, with no count line', async () => {
+  renderExpenses([EXPENSES], store([...MULTI]))
+
+  expect(await screen.findByText('You spent in October 2026')).toBeInTheDocument()
+  expect(totalShown()).toBe('$ 6.700')
+  expect(screen.getByRole('img', { name: 'Spending by category: Packaging 90%, Otros 10%' })).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Packaging$6k', 'Otros$ 700'])
+  expect(screen.queryByText(/expenses? in \d+ categor|expense in 1 category/)).not.toBeInTheDocument()
+  expect(screen.queryByText('By category')).not.toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('on the phone a month that is loading shows one announced loading state and no card', async () => {
+  renderExpenses([EXPENSES], () => new Promise<Response>(() => undefined))
+
+  expect(await screen.findAllByRole('progressbar')).toHaveLength(1)
+  expect(screen.queryByRole('img', { name: /^Spending by category/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/You spent/)).not.toBeInTheDocument()
+})
+
+test('on the phone a failed load shows the notice, with no progressbar and no card', async () => {
+  renderExpenses([EXPENSES], async () => jsonResponse(500, { error: 'boom' }))
+
+  expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: /^Spending by category/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/You spent/)).not.toBeInTheDocument()
+})
+
+test('on the phone a month whose subtotals are zero shows the total, no count line and its rows', async () => {
+  const zero: Row[] = [{ id: 5, spent_on: '2026-10-01', category_id: 1, amount: 0, detail: 'Muestra', payment_method: null }]
+  renderExpenses([EXPENSES], store(zero))
+
+  expect(await screen.findByText('Muestra')).toBeInTheDocument()
+  expect(screen.getByText('You spent this month')).toBeInTheDocument()
+  expect(totalShown()).toBe('$ 0')
+  expect(screen.queryByRole('img', { name: /^Spending by category/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/expense in/)).not.toBeInTheDocument()
+})
+
+test('on the computer the count line and the per-category bars are as before, and the card is not drawn', async () => {
+  renderWithViewport('computer', () => renderExpenses([EXPENSES], store([...MULTI])))
+
+  expect(await screen.findByText('3 expenses in 2 categories')).toBeInTheDocument()
+  expect(screen.getByText('By category')).toBeInTheDocument()
+  expect(screen.getByText('You spent this month')).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: /^Spending by category/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/^You spent in /)).not.toBeInTheDocument()
 })
 
 test('an empty month shows $ 0, no categories, no footer and the record action', async () => {
@@ -488,7 +540,7 @@ test('Expenses has no link to the expense categories', async () => {
 })
 
 test('subtotals and the total stay equal to the sum shown after create, edit and delete', async () => {
-  renderExpenses([EXPENSES], store([...MULTI]))
+  renderWithViewport('computer', () => renderExpenses([EXPENSES], store([...MULTI])))
 
   await screen.findByText('Bolsas')
   expect(subtotalOf('Packaging')).toBe('$ 6.000')

@@ -2,10 +2,8 @@
 read the detail already made, or `None` when they cannot be reconciled. Nothing is
 logged and nothing is stored."""
 
-from app.sales.application.ports import BusinessNames, CustomerSettlement, SaleView
-from app.sales.domain.sale import SaleLine
+from app.sales.application.ports import BusinessNames, CustomerSettlement, SaleView, SaleViewLine
 from app.sales.domain.sale_bill import (
-    BillPayment,
     SaleBill,
     SaleBillInconsistent,
     SaleBillLine,
@@ -46,7 +44,6 @@ def sale_bill_of(
     if payment is None:
         return None
     sale = view.sale
-    bill_payment = BillPayment("none", None) if sale.total == 0 else bill_payment_of(payment)
     # The name is read only once the payment facts pass.
     business_name = business_names.current()
     if business_name is None:
@@ -57,17 +54,19 @@ def sale_bill_of(
         date=sale.date,
         shipping_charged=sale.shipping_charged,
         total=sale.total,
-        lines=tuple(_bill_line(line.line, line.variety_name) for line in view.lines),
-        payment=bill_payment,
+        lines=tuple(_bill_line(line) for line in view.lines),
+        payment=bill_payment_of(payment),
         balance=bill_balance(view.customer is not None, balance),
     )
 
 
-def _bill_line(line: SaleLine, product: str) -> SaleBillLine:
+def _bill_line(view_line: SaleViewLine) -> SaleBillLine:
+    line = view_line.line
     rule = bill_rule(line.pricing_rule)
     return SaleBillLine(
-        product=product,
+        product=view_line.variety_name,
         quantity=line.quantity,
+        unit=view_line.unit,
         amount=line.line_total,
         rule=rule,
         unit_price=line.price_per_gram if rule == "bulk" else None,

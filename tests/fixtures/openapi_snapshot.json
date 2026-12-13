@@ -597,6 +597,20 @@
       "BillPaymentOut": {
         "additionalProperties": false,
         "properties": {
+          "paid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          },
           "state": {
             "enum": [
               "paid",
@@ -623,7 +637,8 @@
         },
         "required": [
           "state",
-          "still_owed"
+          "still_owed",
+          "paid"
         ],
         "title": "BillPaymentOut",
         "type": "object"
@@ -1869,6 +1884,9 @@
               }
             ],
             "title": "Total Cost"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -1876,6 +1894,7 @@
           "date",
           "product_id",
           "origin",
+          "unit",
           "quantity",
           "total_cost",
           "cost_per_gram",
@@ -1944,6 +1963,9 @@
               }
             ],
             "title": "Total Cost"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -1951,6 +1973,7 @@
           "date",
           "product_id",
           "origin",
+          "unit",
           "quantity",
           "total_cost",
           "cost_per_gram",
@@ -4449,10 +4472,14 @@
               }
             ],
             "title": "Threshold"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
+          "unit",
           "quantity",
           "status",
           "sold_out_since",
@@ -4563,6 +4590,40 @@
           "stock_target"
         ],
         "title": "ProgressOut",
+        "type": "object"
+      },
+      "QuantityByUnitItemOut": {
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "unit",
+          "quantity"
+        ],
+        "title": "QuantityByUnitItemOut",
+        "type": "object"
+      },
+      "QuantityOfUnitOut": {
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "unit",
+          "quantity"
+        ],
+        "title": "QuantityOfUnitOut",
         "type": "object"
       },
       "ReasonCostOut": {
@@ -4831,6 +4892,9 @@
             ],
             "title": "Rule"
           },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
           "unit_price": {
             "anyOf": [
               {
@@ -4849,6 +4913,7 @@
         "required": [
           "product",
           "quantity",
+          "unit",
           "amount",
           "rule",
           "unit_price"
@@ -5096,6 +5161,13 @@
           "total_quantity": {
             "title": "Total Quantity",
             "type": "number"
+          },
+          "total_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityOfUnitOut"
+            },
+            "title": "Total Quantity By Unit",
+            "type": "array"
           }
         },
         "required": [
@@ -5110,6 +5182,7 @@
           "total",
           "lines",
           "total_quantity",
+          "total_quantity_by_unit",
           "still_owing",
           "payment_state",
           "still_owed",
@@ -5260,12 +5333,16 @@
           "quantity": {
             "title": "Quantity",
             "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
           "product_name",
           "quantity",
+          "unit",
           "pricing_rule",
           "customer_type_name",
           "price_per_gram",
@@ -5324,12 +5401,16 @@
           "quantity": {
             "title": "Quantity",
             "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
           "product_name",
           "quantity",
+          "unit",
           "pricing_rule",
           "customer_type_name",
           "price_per_gram",
@@ -5820,7 +5901,7 @@
         "type": "object"
       },
       "StockOut": {
-        "description": "`GET /stock`'s own shape: the business's total grams, every product's own row,\nand its entries, newest date first then most recently recorded first.",
+        "description": "`GET /stock`'s own shape: the business's total, `total_by_unit` (one figure per\nUnit, in `QuantityByUnit` order, never adding two Units), every product's own row,\nand its entries, newest date first then most recently recorded first.",
         "properties": {
           "entries": {
             "items": {
@@ -5839,10 +5920,18 @@
           "total": {
             "title": "Total",
             "type": "number"
+          },
+          "total_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/QuantityByUnitItemOut"
+            },
+            "title": "Total By Unit",
+            "type": "array"
           }
         },
         "required": [
           "total",
+          "total_by_unit",
           "products",
           "entries"
         ],
@@ -6398,11 +6487,15 @@
           "quantity": {
             "title": "Quantity",
             "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "product_id",
           "product_name",
+          "unit",
           "quantity"
         ],
         "title": "WithdrawalLineOut",
@@ -6436,6 +6529,9 @@
           "reason_name": {
             "title": "Reason Name",
             "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -6443,6 +6539,7 @@
           "date",
           "reason_id",
           "reason_name",
+          "unit",
           "quantity"
         ],
         "title": "WithdrawalMovementOut",

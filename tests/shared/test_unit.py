@@ -101,3 +101,26 @@ def test_quantity_by_unit_adds_the_same_unit_and_never_merges_different_ones() -
         (Unit.GRAM, Quantity(150)),
         (Unit.KILOGRAM, Quantity(100)),
     ]
+
+
+@pytest.mark.parametrize(
+    ("unit", "text", "admitted"),
+    [
+        (Unit.UNIT, "2.5", False),
+        (Unit.UNIT, "-2.5", False),
+        (Unit.UNIT, "3", True),
+        (Unit.UNIT, "-3", True),
+        (Unit.KILOGRAM, "2.5", True),
+        (Unit.KILOGRAM, "-2.5", True),
+    ],
+)
+def test_check_judges_the_signed_quantity_as_received(
+    unit: Unit, text: str, admitted: bool
+) -> None:
+    quantity = Quantity.of(text)
+
+    if admitted:
+        assert unit.check(quantity) is quantity
+    else:
+        with pytest.raises(QuantityTooManyDecimals):
+            unit.check(quantity)

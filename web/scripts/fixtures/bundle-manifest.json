@@ -1,0 +1,33 @@
+{
+  "index.html": {
+    "file": "assets/index-ENTRY.js",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "dynamicImports": ["src/screens/Analysis.tsx"]
+  },
+  "src/screens/Analysis.tsx": {
+    "file": "assets/Analysis-SCREEN.js",
+    "name": "Analysis",
+    "src": "src/screens/Analysis.tsx",
+    "isDynamicEntry": true,
+    "imports": ["index.html"],
+    "dynamicImports": ["src/components/charts/ChartsImpl.tsx"]
+  },
+  "src/components/charts/ChartsImpl.tsx": {
+    "file": "assets/ChartsImpl-CHARTS.js",
+    "name": "ChartsImpl",
+    "src": "src/components/charts/ChartsImpl.tsx",
+    "isDynamicEntry": true,
+    "imports": ["index.html", "_shared-HASH.js", "_charts-vendor-HASH.js"]
+  },
+  "_shared-HASH.js": {
+    "file": "assets/shared-HASH.js",
+    "name": "shared"
+  },
+  "_charts-vendor-HASH.js": {
+    "file": "assets/charts-vendor-HASH.js",
+    "name": "charts-vendor",
+    "imports": ["_shared-HASH.js"]
+  }
+}

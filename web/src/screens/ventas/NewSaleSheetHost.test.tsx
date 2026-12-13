@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -18,6 +18,7 @@ import { SALE_NEW, SALES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import NewSaleSheetHost, { type NewSaleSheetHostProps } from './NewSaleSheetHost'
+import { lineEditOf } from '../../sales/saleDraft'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import { FORMAT, OTHER_DAY, PRODUCTS, TODAY } from './renderNuevaVentaSheet'
 
@@ -54,16 +55,31 @@ const ANA = {
   standing: 'ok',
 }
 
+const BETO = { ...ANA, id: 6, name: 'Beto', customer_type_id: 3 }
+const CELIA = { ...ANA, id: 7, name: 'Celia', customer_type_id: 3 }
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** What `GET /api/products?on=` answers for a date; every date answers `PRODUCTS` unless a test replaces this. */
+let productsOn: (date: string) => typeof PRODUCTS = () => PRODUCTS
+/** The Customer types switch, how the types read answers, and whether Beto (a Customer with a type) is listed. */
+let typesSwitch = false
+let typesRead: 'ok' | 'held' | 'failed' = 'ok'
+let withBeto = false
+/** When set, answers every `/api/customer-types` request in place of `typesRead`; `n` counts from 1. */
+let typesAnswer: ((n: number) => Promise<Response>) | null = null
+let typesRequests = 0
+/** Products and Pricing settings fail with a network error while this is true. */
+let listOffline = false
 let posts: unknown[]
 let answerSave: ((response: Response) => void) | null
 
 function stubFetch(holdSave: boolean): void {
   posts = []
   answerSave = null
+  typesRequests = 0
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
@@ -76,15 +92,26 @@ function stubFetch(holdSave: boolean): void {
         }
         return Promise.resolve(json(201, { id: 55 }))
       }
-      if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
+      if (listOffline && (url === '/pricing-settings' || url.startsWith('/api/products'))) {
+        return Promise.reject(new TypeError('offline'))
+      }
+      if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: typesSwitch }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
       if (url.startsWith('/api/sales/suggestions')) {
-        return Promise.resolve(json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
+        return Promise.resolve(json(200, { recent_customer_ids: withBeto ? [5, BETO.id, CELIA.id] : [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
-      if (url.startsWith('/api/products')) return Promise.resolve(json(200, PRODUCTS))
+      if (url.startsWith('/api/products')) {
+        return Promise.resolve(json(200, productsOn(decodeURIComponent(url.slice(url.indexOf('=') + 1)))))
+      }
       if (url === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
-      if (url === '/api/customer-types') return Promise.resolve(json(200, []))
-      if (url.startsWith('/customers')) return Promise.resolve(json(200, [ANA]))
+      if (url === '/api/customer-types') {
+        typesRequests += 1
+        if (typesAnswer !== null) return typesAnswer(typesRequests)
+        if (typesRead === 'held') return new Promise<Response>(() => undefined)
+        if (typesRead === 'failed') return Promise.resolve(json(500, {}))
+        return Promise.resolve(json(200, [{ id: 3, name: 'Mayorista', icon: 'tag', is_vip: false }]))
+      }
+      if (url.startsWith('/customers')) return Promise.resolve(json(200, withBeto ? [ANA, BETO, CELIA] : [ANA]))
       return Promise.resolve(json(404, {}))
     }),
   )
@@ -141,6 +168,12 @@ function mount({
 }
 
 afterEach(() => {
+  typesSwitch = false
+  typesRead = 'ok'
+  withBeto = false
+  typesAnswer = null
+  listOffline = false
+  productsOn = () => PRODUCTS
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -161,7 +194,8 @@ async function openCollect(m: Mounted): Promise<void> {
 
 async function openChooser(m: Mounted): Promise<void> {
   await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
-  await screen.findByText('Ana')
+  await screen.findByRole('dialog', { name: 'Choose a customer' })
+  await screen.findByRole('button', { name: /Ana/ })
 }
 
 const EXITS = [
@@ -254,7 +288,7 @@ describe('stacked Sheets', () => {
     await addLine(m)
     await openChooser(m)
     await m.user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement)
-    await waitFor(() => expect(screen.queryByText('Pick a customer')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull())
     expect(question()).toBeNull()
     expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
   })
@@ -263,7 +297,8 @@ describe('stacked Sheets', () => {
     const m = mount()
     await addLine(m)
     await openChooser(m)
-    await m.user.click(screen.getByRole('button', { name: 'New customer' }))
+    await m.user.type(screen.getByRole('searchbox', { name: 'Search customers' }), 'Lucía')
+    await m.user.click(screen.getByRole('button', { name: 'Create customer Lucía' }))
     await waitFor(() => expect(sheetDepth(m.router.state.location.state)).toBe(2))
     await act(() => m.router.navigate(-1))
     await waitFor(() => expect(sheetDepth(m.router.state.location.state)).toBe(1))
@@ -297,9 +332,9 @@ describe('stacked Sheets', () => {
     const change = await within(sheet()).findByRole('button', { name: 'Change' })
     await act(async () => {
       change.click()
-      expect(screen.queryByText('Pick a customer')).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull()
     })
-    expect(await screen.findByText('Pick a customer')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Choose a customer' })).toBeInTheDocument()
     expect(path(m)).toBe(SALE_NEW)
   })
 
@@ -536,5 +571,317 @@ describe('the line detail', () => {
     await m.user.click(closeButton())
     await waitFor(() => expect(path(m)).toBe(SALES))
     expect(question()).toBeNull()
+  })
+})
+
+describe('a date change in Collect', () => {
+  const dialog = () => screen.getByRole('dialog', { name: /^The sale/ })
+  const noRosaOnOtherDay = () => {
+    productsOn = (date) => (date === OTHER_DAY ? PRODUCTS.map((product) => (product.id === 1 ? { ...product, current_price: null } : product)) : PRODUCTS)
+  }
+  const setDate = async (m: Mounted, date: string) => {
+    await m.user.click(within(dialog()).getByRole('button', { name: /^Date, shipping and note/ }))
+    fireEvent.change(within(dialog()).getByLabelText('Date'), { target: { value: date } })
+  }
+
+  test('a date that leaves a line unpriced keeps Collect open, says which Product and sends no request', async () => {
+    noRosaOnOtherDay()
+    const m = mount()
+    await addLine(m)
+    await openCollect(m)
+    await setDate(m, OTHER_DAY)
+    expect(await within(dialog()).findByText(/^Rosa has no price on /)).toBeInTheDocument()
+    await m.user.click(within(dialog()).getByRole('button', { name: 'Collect' }))
+    expect(dialog()).toBeInTheDocument()
+    expect(path(m)).toBe(SALE_NEW)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(posts).toHaveLength(0)
+  })
+
+  test('the new date is the Sale in progress behind it: it stays after Collect closes and a reopened Collect starts from it', async () => {
+    const m = mount()
+    await addLine(m)
+    await openCollect(m)
+    await setDate(m, OTHER_DAY)
+    await waitFor(() => expect(currentDraft().state.date).toBe(OTHER_DAY))
+    await m.user.click(within(dialog()).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^The sale/ })).toBeNull())
+    expect(currentDraft().state.date).toBe(OTHER_DAY)
+    await openCollect(m)
+    await m.user.click(within(dialog()).getByRole('button', { name: /^Date, shipping and note/ }))
+    expect(within(dialog()).getByLabelText('Date')).toHaveValue(OTHER_DAY)
+  })
+})
+
+describe('the Customer type', () => {
+  const collect = () => screen.queryByRole('button', { name: 'Collect' })
+  const rowOf = (name: string): HTMLElement => {
+    const found = screen.getAllByRole('listitem').find((item) => (item.textContent ?? '').startsWith(name))
+    if (found === undefined) throw new Error(`no row for ${name}`)
+    return found
+  }
+  async function pick(m: Mounted, name: string): Promise<void> {
+    await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+    await m.user.click(await screen.findByRole('button', { name: new RegExp(name) }))
+    await waitFor(() => expect(within(sheet()).getByText(name)).toBeInTheDocument())
+  }
+  async function addLines(m: Mounted, ids: number[]): Promise<void> {
+    await screen.findByRole('heading', { name: 'Most sold' })
+    act(() => ids.forEach((id) => currentDraft().addProduct(id)))
+    await waitFor(() => expect(currentDraft().state.lines).toHaveLength(ids.length))
+    void m
+  }
+
+  test('with the types read held there is no Collect and the lines show the mark, not a price', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1, 2])
+    await pick(m, 'Beto')
+    await waitFor(() => expect(within(rowOf('Rosa')).queryByText(/\$/)).toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rowOf('Rosa').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(rowOf('Árbol').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(collect()).toBeNull()
+  })
+
+  test('a failed types read keeps the marks and offers no Collect', async () => {
+    typesSwitch = true
+    typesRead = 'failed'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/customer-types')).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rowOf('Rosa').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(collect()).toBeNull()
+  })
+
+  test('a Gift line and a Special price line keep their price while the others show the mark', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1, 2, 3])
+    const gift = lineEditOf({ quantityText: '1', gift: true, specialText: '' }, FORMAT)
+    const special = lineEditOf({ quantityText: '1', gift: false, specialText: '700' }, FORMAT)
+    if (!gift.ok || !special.ok) throw new Error('the edits are valid')
+    act(() => {
+      currentDraft().editLine(1, gift.edit)
+      currentDraft().editLine(2, special.edit)
+    })
+    await pick(m, 'Beto')
+    await waitFor(() => expect(within(rowOf('Rosa')).getByText(/\$/)).toBeInTheDocument())
+    expect(within(rowOf('Árbol')).getByText(/700/)).toBeInTheDocument()
+    expect(rowOf('Sin precio').textContent ?? '').not.toMatch(/\$|No price/)
+    expect(collect()).toBeNull()
+  })
+
+  test.each<['held' | 'failed']>([['held'], ['failed']])(
+    'with Customer types switched off a typed Customer gets list prices and Collect, the read %s',
+    async (read) => {
+      typesRead = read
+      withBeto = true
+      const m = mount()
+      await addLines(m, [1])
+      await pick(m, 'Beto')
+      await waitFor(() => expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument())
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    },
+  )
+
+  test('choosing a Customer with no type clears the mark and offers Collect', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(collect()).toBeNull()
+    await pick(m, 'Ana')
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
+  })
+
+  test('choosing No customer after a typed Customer clears the mark and offers Collect', async () => {
+    typesSwitch = true
+    typesRead = 'held'
+    withBeto = true
+    const m = mount()
+    await addLines(m, [1])
+    await pick(m, 'Beto')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(collect()).toBeNull()
+    await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+    await m.user.click(await screen.findByRole('button', { name: 'Continue without a customer' }))
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+    expect(within(rowOf('Rosa')).getByText(/1[.,]000/)).toBeInTheDocument()
+  })
+
+  describe('a failed types read', () => {
+    const OK = () => Promise.resolve(json(200, [{ id: 3, name: 'Mayorista', icon: 'tag', is_vip: false }]))
+    const WITHOUT_TYPE = () => Promise.resolve(json(200, [{ id: 9, name: 'Otro', icon: 'tag', is_vip: false }]))
+    const SERVER = () => Promise.resolve(json(500, {}))
+    const NETWORK = () => Promise.reject(new TypeError('offline'))
+    const OFFLINE = "You're offline"
+    const GENERIC = 'Something went wrong. Try again.'
+    const typesCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/customer-types').length
+    const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    const rowAbove = (text: string): void => {
+      const row = within(sheet()).getByRole('button', { name: 'Change' }).parentElement
+      expect(row?.nextElementSibling).toContainElement(screen.getByText(text))
+    }
+    async function start(answer: typeof typesAnswer, { ids = [1] as number[] | null, vip = true } = {}): Promise<Mounted> {
+      typesSwitch = vip
+      withBeto = true
+      typesAnswer = answer
+      const m = mount()
+      if (ids !== null) await addLines(m, ids)
+      else await within(sheet()).findByRole('button', { name: 'Change' })
+      return m
+    }
+
+    test.each([
+      ['network', NETWORK, OFFLINE],
+      ['server', SERVER, GENERIC],
+    ])('a %s failure shows its notice under the Customer row and no Collect', async (_cause, answer, text) => {
+      const m = await start(answer)
+      await pick(m, 'Beto')
+      expect(await screen.findByText(text)).toBeInTheDocument()
+      rowAbove(text)
+      expect(screen.getAllByText(text)).toHaveLength(1)
+      expect(collect()).toBeNull()
+    })
+
+    test('a failed read, then Change and the same Customer: a second request, then the type price and Collect', async () => {
+      const m = await start((n) => (n === 1 ? SERVER() : OK()))
+      await pick(m, 'Beto')
+      await screen.findByText(GENERIC)
+      await pick(m, 'Beto')
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+      expect(await within(sheet()).findByText('Prices for Mayorista')).toBeInTheDocument()
+      expect(typesCalls()).toBe(2)
+      expect(screen.queryByText(GENERIC)).toBeNull()
+      expect(currentDraft().state.lines).toHaveLength(1)
+    })
+
+    test('a settled answer without the type shows the notice; the same Customer again sends a second request that brings the type', async () => {
+      const m = await start((n) => (n === 1 ? WITHOUT_TYPE() : OK()))
+      await pick(m, 'Beto')
+      await screen.findByText(GENERIC)
+      expect(collect()).toBeNull()
+      await pick(m, 'Beto')
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+      expect(await within(sheet()).findByText('Prices for Mayorista')).toBeInTheDocument()
+      expect(typesCalls()).toBe(2)
+    })
+
+    test('a network failure on that retry shows SinConexion', async () => {
+      const m = await start((n) => (n === 1 ? WITHOUT_TYPE() : NETWORK()))
+      await pick(m, 'Beto')
+      await screen.findByText(GENERIC)
+      await pick(m, 'Beto')
+      expect(await screen.findByText(OFFLINE)).toBeInTheDocument()
+      expect(screen.queryByText(GENERIC)).toBeNull()
+      rowAbove(OFFLINE)
+    })
+
+    test('choosing a typed Customer while the first types request is in flight sends exactly one request', async () => {
+      const m = await start(() => new Promise<Response>(() => undefined))
+      await pick(m, 'Beto')
+      await waitFor(() => expect(typesCalls()).toBe(1))
+      await pick(m, 'Beto')
+      await settle()
+      expect(typesCalls()).toBe(1)
+    })
+
+    test('failed for typed A, then No customer, then typed B: exactly one new request', async () => {
+      const m = await start((n) => (n === 1 ? SERVER() : OK()))
+      await pick(m, 'Beto')
+      await screen.findByText(GENERIC)
+      await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+      await m.user.click(await screen.findByRole('button', { name: 'Continue without a customer' }))
+      await waitFor(() => expect(screen.queryByText(GENERIC)).toBeNull())
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+      await pick(m, 'Celia')
+      expect(await within(sheet()).findByText('Prices for Mayorista')).toBeInTheDocument()
+      await settle()
+      expect(typesCalls()).toBe(2)
+    })
+
+    test('settled without the type, the same Customer twice while the retry is held: one new request, released with the type', async () => {
+      let release: () => void = () => undefined
+      const m = await start((n) => {
+        if (n === 1) return WITHOUT_TYPE()
+        return new Promise<Response>((resolve) => {
+          release = () => void OK().then(resolve)
+        })
+      })
+      await pick(m, 'Beto')
+      await screen.findByText(GENERIC)
+      await pick(m, 'Beto')
+      await waitFor(() => expect(typesCalls()).toBe(2))
+      await pick(m, 'Beto')
+      await settle()
+      expect(typesCalls()).toBe(2)
+      act(() => release())
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+      expect(await within(sheet()).findByText('Prices for Mayorista')).toBeInTheDocument()
+    })
+
+    test('with the Customer types switch off a failed read sends no retry, shows no notice and offers Collect', async () => {
+      const m = await start(SERVER, { vip: false })
+      await pick(m, 'Beto')
+      await waitFor(() => expect(typesCalls()).toBe(1))
+      await settle()
+      expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+      await pick(m, 'Beto')
+      await settle()
+      expect(typesCalls()).toBe(1)
+      expect(screen.queryByText(GENERIC)).toBeNull()
+      expect(collect()).not.toBeNull()
+    })
+
+    test('with Products and types both failing offline the list notice is the only one; once the list recovers the Customer notice shows', async () => {
+      listOffline = true
+      const m = await start(NETWORK, { ids: null })
+      await screen.findByText(OFFLINE)
+      act(() => currentDraft().addProduct(1))
+      await pick(m, 'Beto')
+      await waitFor(() => expect(typesCalls()).toBe(1))
+      await settle()
+      expect(screen.getAllByText(OFFLINE)).toHaveLength(1)
+      const searchBlock = within(sheet()).getByRole('searchbox', { name: 'Search products' }).closest('label')?.parentElement
+      expect(searchBlock).toContainElement(screen.getByText(OFFLINE))
+      const productCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('/api/products')).length
+      const before = productCalls()
+      const typesBefore = typesCalls()
+      listOffline = false
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      })
+      await waitFor(() => expect(productCalls()).toBe(before + 1))
+      await waitFor(() => rowAbove(OFFLINE))
+      expect(screen.getAllByText(OFFLINE)).toHaveLength(1)
+      expect(typesCalls()).toBe(typesBefore)
+      expect(collect()).toBeNull()
+    })
+
+    test.each([['Ana'], ['No customer']])('choosing %s after a failed read clears the notice', async (choice) => {
+      const m = await start(SERVER)
+      await pick(m, 'Beto')
+      await screen.findByText(GENERIC)
+      if (choice === 'Ana') await pick(m, 'Ana')
+      else {
+        await m.user.click(await within(sheet()).findByRole('button', { name: 'Change' }))
+        await m.user.click(await screen.findByRole('button', { name: 'Continue without a customer' }))
+      }
+      await waitFor(() => expect(screen.queryByText(GENERIC)).toBeNull())
+    })
   })
 })

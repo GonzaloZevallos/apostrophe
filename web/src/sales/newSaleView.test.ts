@@ -10,11 +10,15 @@ import {
   customerPriceLineOf,
   customerTypeIdOf,
   customerViewOf,
+  effectiveCustomerOf,
   priceLineOf,
   pricingKeyOf,
   repricingNoteOf,
   saleBarState,
+  typesNoticeOf,
+  typesReadNeedsRetry,
   type CustomerView,
+  type TypesRead,
 } from './newSaleView'
 import { saleTotals, type PricedSale, type PricedSaleLine } from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
@@ -52,7 +56,7 @@ const NAME_ONLY: CustomerView = { kind: 'known', name: 'Ana', typeId: null, type
 const ID_ONLY: CustomerView = { kind: 'known', name: 'Ana', typeId: 7, typeName: null }
 const NAME_PENDING: CustomerView = { kind: 'namePending' }
 const TYPE_PENDING: CustomerView = { kind: 'typePending', name: 'Ana' }
-const FAILED: CustomerView = { kind: 'failed', name: null }
+const FAILED: CustomerView = { kind: 'failed', name: 'Ana', cause: 'server' }
 
 describe('the fixtures', () => {
   test('are the price results the table needs', () => {
@@ -143,7 +147,7 @@ describe('customerTypeIdOf', () => {
 describe('customerPriceLineOf', () => {
   const SWITCHES_ON = { bulk: false, vip: true }
   const SWITCHES_OFF = { bulk: false, vip: false }
-  const FAILED_NAMED: CustomerView = { kind: 'failed', name: 'Ana' }
+  const FAILED_NAMED: CustomerView = { kind: 'failed', name: 'Ana', cause: 'network' }
 
   test.each<[string, CustomerView, NewSaleStatus, typeof SWITCHES_ON | null, unknown]>([
     ['settings pending with a typed Customer', KNOWN, 'refreshing', null, { kind: 'loading' }],
@@ -163,22 +167,202 @@ describe('customerPriceLineOf', () => {
 })
 
 describe('customerViewOf', () => {
-  const CHOSEN = { id: 7, name: 'Ana', typeId: 3, typeName: 'Mayorista' }
+  const CHOSEN = { id: 7, name: 'Ana', typeId: 3 }
+  const TYPES = [{ id: 3, name: 'Mayorista' }]
+  const read = (over: Partial<TypesRead> = {}): TypesRead => ({
+    data: TYPES,
+    status: 'success',
+    fetching: false,
+    cause: null,
+    ...over,
+  })
+  const NO_DATA = { data: undefined, status: 'pending' as const, fetching: false, cause: null }
 
   test('no customer id is none, whatever record is held', () => {
-    expect(customerViewOf(null, CHOSEN)).toEqual({ kind: 'none' })
-  })
-
-  test('a record whose id is the draft id is known, with its type', () => {
-    expect(customerViewOf(7, CHOSEN)).toEqual({ kind: 'known', name: 'Ana', typeId: 3, typeName: 'Mayorista' })
+    expect(customerViewOf(null, CHOSEN, read())).toEqual({ kind: 'none' })
   })
 
   test('an id with no record is name pending', () => {
-    expect(customerViewOf(7, null)).toEqual({ kind: 'namePending' })
+    expect(customerViewOf(7, null, read())).toEqual({ kind: 'namePending' })
   })
 
   test('a record of another id is name pending, never shown for this id', () => {
-    expect(customerViewOf(8, CHOSEN)).toEqual({ kind: 'namePending' })
+    expect(customerViewOf(8, CHOSEN, read())).toEqual({ kind: 'namePending' })
+  })
+
+  test('a Customer with no type is known and needs no read', () => {
+    const view: CustomerView = { kind: 'known', name: 'Ana', typeId: null, typeName: null }
+    expect(customerViewOf(7, { ...CHOSEN, typeId: null }, read(NO_DATA))).toEqual(view)
+    expect(customerViewOf(7, { ...CHOSEN, typeId: null }, read({ ...NO_DATA, status: 'error', cause: 'server' }))).toEqual(view)
+  })
+
+  test('a read that has not answered is type pending', () => {
+    expect(customerViewOf(7, CHOSEN, read({ ...NO_DATA, fetching: true }))).toEqual({ kind: 'typePending', name: 'Ana' })
+    expect(customerViewOf(7, CHOSEN, read(NO_DATA))).toEqual({ kind: 'typePending', name: 'Ana' })
+  })
+
+  test.each<['network' | 'server']>([['network'], ['server']])('a read that failed with no data is failed, cause %s', (cause) => {
+    expect(customerViewOf(7, CHOSEN, read({ ...NO_DATA, status: 'error', cause }))).toEqual({
+      kind: 'failed',
+      name: 'Ana',
+      cause,
+    })
+  })
+
+  test('a paused read with no data is failed with the network cause the host gave', () => {
+    expect(customerViewOf(7, CHOSEN, read({ ...NO_DATA, cause: 'network' }))).toEqual({
+      kind: 'failed',
+      name: 'Ana',
+      cause: 'network',
+    })
+  })
+
+  test('data that holds the type is known with its name', () => {
+    expect(customerViewOf(7, CHOSEN, read())).toEqual({ kind: 'known', name: 'Ana', typeId: 3, typeName: 'Mayorista' })
+  })
+
+  test('stale data while a refetch runs, or after one failed, stays known', () => {
+    const known: CustomerView = { kind: 'known', name: 'Ana', typeId: 3, typeName: 'Mayorista' }
+    expect(customerViewOf(7, CHOSEN, read({ fetching: true }))).toEqual(known)
+    expect(customerViewOf(7, CHOSEN, read({ status: 'error', cause: 'server' }))).toEqual(known)
+  })
+
+  test('settled data without the type is failed with the server cause, never no type', () => {
+    expect(customerViewOf(7, CHOSEN, read({ data: [{ id: 9, name: 'Otro' }] }))).toEqual({
+      kind: 'failed',
+      name: 'Ana',
+      cause: 'server',
+    })
+  })
+
+  test('data without the type while fetching is type pending', () => {
+    expect(customerViewOf(7, CHOSEN, read({ data: [], fetching: true }))).toEqual({ kind: 'typePending', name: 'Ana' })
+  })
+
+  test('settled data without the type whose refetch failed on the network is failed with that cause', () => {
+    expect(customerViewOf(7, CHOSEN, read({ data: [{ id: 9, name: 'Otro' }], status: 'error', cause: 'network' }))).toEqual({
+      kind: 'failed',
+      name: 'Ana',
+      cause: 'network',
+    })
+  })
+})
+
+describe('typesReadNeedsRetry', () => {
+  const TYPES = [{ id: 3, name: 'Mayorista' }]
+  const read = (over: Partial<TypesRead> = {}): TypesRead => ({
+    data: TYPES,
+    status: 'success',
+    fetching: false,
+    cause: null,
+    ...over,
+  })
+  const NO_DATA = { data: undefined, status: 'pending' as const, fetching: false, cause: null }
+
+  test('a Customer with no type never needs a retry, whatever the read did', () => {
+    expect(typesReadNeedsRetry(null, read({ ...NO_DATA, status: 'error', cause: 'server' }))).toBe(false)
+    expect(typesReadNeedsRetry(null, read({ data: [] }))).toBe(false)
+  })
+
+  test('data that holds the type needs none', () => {
+    expect(typesReadNeedsRetry(3, read())).toBe(false)
+  })
+
+  test('stale data without the type while fetching needs none: the answer is on its way', () => {
+    expect(typesReadNeedsRetry(3, read({ data: [], fetching: true }))).toBe(false)
+  })
+
+  test('a read in flight with no data needs none', () => {
+    expect(typesReadNeedsRetry(3, read({ ...NO_DATA, fetching: true }))).toBe(false)
+  })
+
+  test('settled data without the type needs one', () => {
+    expect(typesReadNeedsRetry(3, read({ data: [{ id: 9, name: 'Otro' }] }))).toBe(true)
+  })
+
+  test.each<['network' | 'server']>([['network'], ['server']])('an error with no data, cause %s, needs one', (cause) => {
+    expect(typesReadNeedsRetry(3, read({ ...NO_DATA, status: 'error', cause }))).toBe(true)
+  })
+
+  test('a paused read (network cause, no data) needs one', () => {
+    expect(typesReadNeedsRetry(3, read({ ...NO_DATA, cause: 'network' }))).toBe(true)
+  })
+
+  test('data held without the type and a network cause needs one', () => {
+    expect(typesReadNeedsRetry(3, read({ data: [], status: 'error', cause: 'network' }))).toBe(true)
+  })
+
+  test('agrees with customerViewOf: it needs a retry exactly when the view is failed', () => {
+    const reads = [
+      read(),
+      read({ data: [], fetching: true }),
+      read({ data: [] }),
+      read({ ...NO_DATA, fetching: true }),
+      read({ ...NO_DATA, status: 'error', cause: 'server' }),
+      read({ ...NO_DATA, cause: 'network' }),
+    ]
+    for (const each of reads) {
+      const view = customerViewOf(7, { id: 7, name: 'Ana', typeId: 3 }, each)
+      expect(typesReadNeedsRetry(3, each)).toBe(view.kind === 'failed')
+    }
+  })
+})
+
+describe('typesNoticeOf', () => {
+  const FAILED_NETWORK: CustomerView = { kind: 'failed', name: 'Ana', cause: 'network' }
+  const FAILED_SERVER: CustomerView = { kind: 'failed', name: 'Ana', cause: 'server' }
+  const STATUSES: NewSaleStatus[] = ['loading', 'refreshing', 'failed', 'ready']
+
+  test.each<[string, CustomerView, NewSaleStatus, 'network' | 'server' | null]>([
+    ['failed network, ready', FAILED_NETWORK, 'ready', 'network'],
+    ['failed network, refreshing', FAILED_NETWORK, 'refreshing', 'network'],
+    ['failed network, loading: the list is loading, no notice yet', FAILED_NETWORK, 'loading', null],
+    ['failed network, failed: the list failure notice is the only one', FAILED_NETWORK, 'failed', null],
+    ['failed server, ready', FAILED_SERVER, 'ready', 'server'],
+    ['failed server, refreshing', FAILED_SERVER, 'refreshing', 'server'],
+    ['failed server, loading', FAILED_SERVER, 'loading', null],
+    ['failed server, failed', FAILED_SERVER, 'failed', null],
+  ])('%s', (_name, customer, status, expected) => {
+    expect(typesNoticeOf(customer, status)).toBe(expected)
+  })
+
+  test.each<[string, CustomerView]>([
+    ['type pending', TYPE_PENDING],
+    ['known typed', KNOWN],
+    ['known with no type', KNOWN_NO_TYPE],
+    ['name pending', NAME_PENDING],
+    ['none', NONE],
+  ])('%s never has a notice, whatever the status', (_name, customer) => {
+    for (const status of STATUSES) expect(typesNoticeOf(customer, status)).toBeNull()
+  })
+})
+
+describe('effectiveCustomerOf', () => {
+  const NO_TYPE: CustomerView = { kind: 'known', name: 'Ana', typeId: null, typeName: null }
+  test.each<[string, CustomerView, CustomerView]>([
+    ['type pending', TYPE_PENDING, NO_TYPE],
+    ['failed', FAILED, NO_TYPE],
+    ['a typed known view', KNOWN, NO_TYPE],
+  ])('switch off turns %s into a Customer with no type', (_name, view, expected) => {
+    expect(effectiveCustomerOf(view, false)).toEqual(expected)
+  })
+
+  test.each<[string, CustomerView]>([
+    ['none', NONE],
+    ['name pending', NAME_PENDING],
+    ['known without a type', KNOWN_NO_TYPE],
+  ])('switch off leaves %s', (_name, view) => {
+    expect(effectiveCustomerOf(view, false)).toBe(view)
+  })
+
+  test.each<[string, CustomerView]>([
+    ['type pending', TYPE_PENDING],
+    ['failed', FAILED],
+    ['a typed known view', KNOWN],
+    ['name pending', NAME_PENDING],
+  ])('settings not in (null) or switch on leave %s unchanged', (_name, view) => {
+    expect(effectiveCustomerOf(view, null)).toBe(view)
+    expect(effectiveCustomerOf(view, true)).toBe(view)
   })
 })
 

@@ -1,5 +1,5 @@
 /**
- * `ClienteFicha`: a customer's card — phone, VIP, the balance and
+ * `ClienteFicha`: a customer's card — the header (name, type, phone), the balance and
  * "Registrar cobro" (`payments.md`, "En pantalla"). Every figure here —
  * `balance`, `owing_since`, `standing`, the account's rows and their own
  * `running_balance`/`standing` — is the payments domain's own answer
@@ -20,7 +20,6 @@ import { useGoneNotice } from '../../components/goneExit'
 import { ApiError, NetworkError } from '../../api/client'
 import { getCustomer } from '../../api/customers'
 import { invalidateResource, keys } from '../../api/keys'
-import CustomerTypeLine from './CustomerTypeLine'
 import {
   deletePayment,
   getAccount,
@@ -52,6 +51,7 @@ import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ContentArea from '../../components/ContentArea'
 import type { ReactNode, Ref } from 'react'
 import CustomerCardTopRow from './CustomerCardTopRow'
+import CustomerCardHeader from './CustomerCardHeader'
 
 function deletePaymentTitle(payment: { amount: number; method: string; paid_on: string }, money: MoneyFormatter): string {
   return CUSTOMERS_TEXT.deletePaymentOf(money.money(payment.amount), payment.method, formatDateShort(payment.paid_on))
@@ -79,19 +79,6 @@ function CardFrame({
       </div>
       {after}
     </ContentArea>
-  )
-}
-
-/** The name row: only the name, no control. Empty (one line tall through the CSS) until the customer is there. */
-function CardHeading({ name }: { name?: string }) {
-  return (
-    <div className="ficha-cliente__encabezado">
-      {name === undefined ? (
-        <span className="encabezado__titulo" />
-      ) : (
-        <span className="encabezado__titulo" tabIndex={-1} data-place="card-heading">{name}</span>
-      )}
-    </div>
   )
 }
 
@@ -177,14 +164,14 @@ export default function ClienteFicha() {
     if (error instanceof NetworkError) {
       return (
         <CardFrame>
-          <CardHeading />
+          <CustomerCardHeader live />
           <SinConexion />
         </CardFrame>
       )
     }
     return (
       <CardFrame>
-        <CardHeading />
+        <CustomerCardHeader live />
         <ErrorGenerico />
       </CardFrame>
     )
@@ -193,7 +180,7 @@ export default function ClienteFicha() {
   if (isPending || data === undefined) {
     return (
       <CardFrame>
-        <CardHeading />
+        <CustomerCardHeader live />
         <Loading />
       </CardFrame>
     )
@@ -216,7 +203,7 @@ export default function ClienteFicha() {
 
   return (
     <CardFrame ref={root} editTo={pathTo(CUSTOMER_EDIT, { id: customerId })} after={confirmDialog}>
-      <CardHeading name={data.name} />
+      <CustomerCardHeader live customer={data} />
       {feedback !== null && <Notice {...feedback} />}
       {accountGone && <Notice kind="notice" refusal={GONE_NOTICE} />}
       {deletedToast && (
@@ -247,16 +234,6 @@ export default function ClienteFicha() {
           <span className="cifra-l monto-credito">{money.magnitude(data.balance)}</span>
         </div>
       )}
-
-      <div className="formulario">
-        {data.phone_display !== null && (
-          <div className="campo">
-            <span className="campo__rotulo">{CUSTOMERS_TEXT.phone}</span>
-            <span className="campo__valor-telefono">{data.phone_display}</span>
-          </div>
-        )}
-        <CustomerTypeLine typeId={data.customer_type_id} />
-      </div>
 
       <section className="cuenta-cliente" aria-labelledby="cuenta-cliente-titulo">
         <h2 id="cuenta-cliente-titulo" className="rotulo cuenta-cliente__encabezado">

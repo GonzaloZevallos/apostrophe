@@ -105,6 +105,8 @@ interface BotonIconOnlyCommon extends BotonCommon {
   variant: 'icon'
   /** The control's name: the exact current word of the action. */
   ariaLabel: string
+  /** Placement and size of the slot it fills (the debtor row's Reminder), never a look of its own. */
+  className?: string
   /** `-1` for a control that is a mouse convenience and never a Tab stop (a result row's Add). */
   tabIndex?: -1
   /** For a control that must never take the focus from the field beside it (`preventDefault`). */
@@ -141,7 +143,7 @@ export default function Boton(props: BotonProps) {
   return (
     <button
       type={props.type ?? 'button'}
-      className={className}
+      className={props.variant === 'icon' && props.className !== undefined ? `${className} ${props.className}` : className}
       onClick={props.onClick}
       onMouseDown={props.variant === 'icon' ? props.onMouseDown : undefined}
       tabIndex={props.variant === 'icon' ? props.tabIndex : undefined}

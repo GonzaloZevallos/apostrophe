@@ -157,7 +157,7 @@ _Avoid_: batch
 _In the app_: Lot
 
 **Stock**:
-Los gramos en existencia de un Product: todo lo que entró menos todo lo que se vendió, regaló o retiró. Puede quedar negativo, y la cifra igual se muestra, nunca se oculta. _In the app_: Stock, que se muestra en Products y en la página de un Product.
+La cantidad en existencia de un Product, en su propia Unit: todo lo que entró menos todo lo que se vendió, regaló o retiró. Puede quedar negativa, y la cifra igual se muestra, nunca se oculta, con la abreviatura de la Unit del Product; las cifras de varios Products nunca suman Units distintas. _In the app_: Stock, que se muestra en Products y en la página de un Product.
 _Avoid_: inventory, balance
 _In the app_: Stock
 
@@ -177,9 +177,9 @@ _In the app_: no word of its own.
 _Avoid_: chain, chain position, FIFO order
 
 **Low-stock threshold**:
-Gramos opcionales por debajo de los cuales el Stock de un Product cuenta como bajo.
-_In the app_: Warn below
+Una cantidad opcional, en la Unit del Product y con los decimales que esa Unit admite, por debajo de la cual el Stock de ese Product cuenta como bajo. Se muestra con la abreviatura de la Unit del Product. _In the app_: Warn below.
 _Avoid_: reorder point, alert level
+_In the app_: Warn below
 
 ## Resultados
 
@@ -528,7 +528,7 @@ El cuarto criterio del dueño: la app nunca fija en el código la forma de traba
 _Avoid_: business-neutral, white label, vertical, preset, template, multi-tenant
 
 **Sale bill**:
-Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; el Balance es la cuenta completa del Customer en el momento de compartir. Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
+Los datos de una Sale registrada que un vendedor puede compartir con el Customer de esa Sale: nombre del Business, Sale number, fecha, líneas, Shipping charged, total, estado de Payment (con lo que todavía se debe y, solo en una Sale pagada en parte, lo que el Settlement ya cubrió de ella, `paid`) y el Balance actual del Customer. Se calculan en el momento a partir del Settlement cuando se lee el detalle de la Sale y nunca se guardan; `paid` todavía no lo muestra el texto ni ninguna pantalla (lo usa el recibo de GH-1056). Se comparte como texto plano en el detalle de la Sale: Share es el botón redondo de la fila del título, que aparece solo donde el dispositivo puede compartir, y Copy es la acción del bloque del Sale bill, que nunca ofrece Share; _In the app_: Sale bill (el nombre accesible de su bloque seleccionable), y las acciones dicen Share y Copy.
 _Avoid_: invoice, receipt, statement, ticket
 
 **Documentation language**:
@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056); todo chequeo pasa solo por `Unit.admits` / `Unit.check`, que rechaza con `quantity.too_many_decimals`, y `QuantityByUnit` nunca suma dos Units distintas. Todo Product tiene una, obligatoria, que la API deja cambiar solo si la nueva admite sus Bulk minimums y su Low-stock threshold, y queda bloqueada (`product.unit_locked`) mientras el Product tenga Product history o esté archivado; el Bulk minimum de una Price entry nueva se chequea contra ella. Hoy todos están en gram y ninguna pantalla la muestra ni la deja elegir; la devuelven `GET /api/products` y `GET /api/products/{id}`, junto con si está bloqueada.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056); todo chequeo pasa solo por `Unit.admits` / `Unit.check` y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; desde la parte 9 de GH-390 las pantallas de stock (Products, la página de un Product, las Stock entries, los retiros, el umbral y la línea de Stock bajo de Home) muestran cada cantidad con la abreviatura de su Unit mediante `formatQuantity`, y todavía ninguna pantalla la deja elegir. Desde la parte 10 de GH-390 las lecturas de Sales llevan en cada Sale line la Unit actual de su Product; el detalle, el Sale bill y las tarjetas de Sales la mostrarán por `formatQuantity` ("1,25 kg") en partes posteriores. En el código: `Unit`, `Product.unit` y `QuantityByUnit`; la devuelven `GET /api/products`, `GET /api/products/{id}` y las Sale lines de las lecturas de Sales como `unit`. Desde la parte 3 de GH-390 la API deja cambiar la Unit de un Product mientras no tenga Product history ni esté archivado (`product.unit_locked` si no), y devuelve si está bloqueada en cada respuesta de Product como `unit_locked`; todavía no chequea contra la nueva Unit el Bulk minimum ni el Low-stock threshold (#1450).
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
@@ -654,7 +654,10 @@ Los Payments con fecha de hoy de un Business, On-the-spot payments y posteriores
 _Avoid_: income, revenue, collections, takings, cobrado, Cash, cash in hand
 
 **Payment state**:
-Cómo está pagada una Sale: pagada (paid), pagada en parte (part_paid) o sin pagar (unpaid), junto con lo que todavía se debe de ella (`still_owed`) y, solo si está pagada en parte, lo que el Settlement ya cubrió de ella (`paid`, el total menos `still_owed`, que nunca es lo que el Customer entregó por esa Sale), exactamente lo que da el Settlement. Lo calcula una sola regla de dominio, `payment_state`, y nunca se guarda; una Sale cuyos hechos de pago no se pueden conciliar no tiene ninguno, y entonces `paid` es null, nunca $0. Lo muestra el chip de pago de cada tarjeta de la lista de Sales desde #1020 (payment-state.md), que nunca lo vuelve a calcular y muestra "Payment can't be shown" cuando falta o cuando una pagada en parte no tiene un monto adeudado mayor que 0; `paid` todavía no lo muestra ninguna pantalla (parte 2 de GH-1278). _In the app_: Paid, Unpaid, Part-paid · {amount} owed, Payment can't be shown.
+Cómo está pagada una Sale: pagada (paid), pagada en parte (part_paid) o sin pagar (unpaid). Va junto con lo que todavía se debe de ella (`still_owed`) y, solo si está pagada en parte, con lo que el Settlement ya cubrió de ella (`paid`, el total menos `still_owed`, que nunca es lo que el Customer entregó por esa Sale), exactamente como lo da el Settlement. Lo calcula una sola regla de dominio, `payment_state`, y nunca se guarda. Una Sale cuyos hechos de pago no se pueden conciliar no tiene ninguno, y entonces `paid` es null, nunca $0. Se muestra de dos formas, sin volver a calcularse nunca:
+- el chip de pago de cada tarjeta de la lista de Sales (desde #1020, payment-state.md), que muestra "Payment can't be shown" cuando falta o cuando una Sale pagada en parte no tiene un monto adeudado mayor que 0;
+- desde GH-1279 parte 2, el bloque de pago del detalle de una Sale (sale-detail.md), con las oraciones de `salePayment.ts`: la cifra de lo que falta primero y, si está pagada en parte, el `paid` de la API y una barra.
+_In the app_: en la lista, Paid, Unpaid, Part-paid · {amount} owed y Payment can't be shown; en el detalle, las oraciones del bloque de pago.
 _Avoid_: status, payment status, settled, paid flag, estado de cobro, owes you, amount given, amount handed over
 
 **Best sellers**:
@@ -673,12 +676,16 @@ _Avoid_: refund, Credit, vuelto, balance, difference
 La Sheet de New sale con la que se elige el Customer de la Sale in progress, entre los Customers a los que se les vendió más recientemente o tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas. Ofrece "Create «query»" y "No customer" como salidas, y nunca elige a nadie sin un toque en una fila. Hasta la parte flip de GH-496 no la monta ninguna ruta. En la app: Customer (título) y Choose a customer (nombre de la Sheet).
 _Avoid_: customer picker, customer selector, lookup, autocomplete, contact search
 
+**Re-pricing note**:
+Una sola línea atenuada bajo la fila del Customer en New sale que dice qué precios rigen después de un cambio real de Customer (otro id, o quitarlo cuando había uno) que movió el precio de alguna línea: "Prices for {type} applied" o "List prices applied". Si algún precio se movió lo decide solo `linesRepriced`, nunca la pantalla. Cada cambio decide de nuevo: mientras se espera no hay nota, un cambio que no mueve ningún precio quita la anterior, y una edición de línea durante la espera cancela la decisión; con el Customer anterior pendiente, o con Customer types desactivado, no hay nota; ya mostrada, ignora las ediciones de línea. Vive solo mientras New sale está abierta. _In the app_: Prices for {type} applied, List prices applied.
+_Avoid_: price warning, discount notice, banner, toast
+
 **Undo**:
 Eliminar con un toque, sin confirmación, la última Sale guardada desde New sale, durante los 5 segundos de su aviso "Sale to {name} saved". Es la misma eliminación que se hace desde el detalle de la Sale, y siempre muestra cómo terminó; un Home que ya está en pantalla conserva sus cifras. _In the app_: Undo.
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
 **Offline notice**:
-El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, igual en el banner global y en el aviso en línea: el título "You're offline" y el detalle "apostrophe needs a connection.". No promete ni ofrece reintentar (docs/product/offline-notice.md); en el teléfono el banner global flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell, y nunca hay más de uno en pantalla. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), que se muestra ante cualquier falla de esa lectura, la de red incluida, sin que deje de aparecer el banner global (decisión del dueño del 2026-12-08, GH-1013). _In the app_: You're offline.
+El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global y en el aviso en línea, sin prometer ni ofrecer reintentar (docs/product/offline-notice.md). Nunca hay más de un banner global en pantalla (en el teléfono flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell); un aviso en línea, en el lugar de avisos de una pantalla después de una solicitud que falló, es el mismo aviso en su segundo lugar y puede verse junto al banner. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), decisión del dueño del 2026-12-08, GH-1013; _In the app_: You're offline.
 _Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
@@ -686,7 +693,7 @@ El User que registró un Payment, guardado como sus iniciales copiadas al regist
 _Avoid_: author, creator, cashier, collector, owner, recorded by user
 
 **Products search**:
-La búsqueda por nombre dentro de la pestaña Products del celular: quien vende tipea una parte del nombre de un Product y ve solo los que coinciden. Su texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo. Todavía ninguna pantalla la muestra (GH-1219); su campo es `SearchField` y en la app se rotula "Search products".
+La búsqueda por nombre dentro de la pestaña Products del celular. Quien vende tipea una parte del nombre de un Product y ve solo los Products que coinciden, en la vista Catalog o Stock en la que está; los Archived products nunca aparecen. La línea de resumen, Archived (N) y Publish catalog siempre leen la lista completa. El texto vive solo en memoria y nunca se guarda en el historial, el path, la consulta ni el dispositivo; sigue ahí al cambiar de vista o al ir a un Product y volver, y se borra al ir a otra pestaña, al tocar Products o al recargar. No hay búsqueda en la computadora (#1216). Su campo es `SearchField`. _In the app_: Search products; sin coincidencias, "No Products match your search.".
 _Avoid_: Global search, filter, lookup, finder, Ctrl K
 
 **Settings search**:
@@ -698,9 +705,13 @@ El encabezado de sección de la pestaña Sales: el nombre del período elegido (
 _Avoid_: period total line, dashboard, resumen, totals bar, section header
 
 **Reminder**:
-El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Todavía ninguna pantalla lo muestra (GH-832); _In the app_: Remind {name}, Reminder copied.
+El mensaje que un User le manda a un Customer con Balance mayor que $0, con su Balance y cada una de sus Sales still owing (Sale number, fecha dd/mm y lo que falta pagar), tal como las manda el servidor y sin calcular ninguna cifra. Lo arma solo `renderReminder`, que no arma nada cuando faltan las líneas, y su único link de WhatsApp sale de `whatsappLink`. Lo ofrece el botón redondo de la fila de deudor de Customers en el celular: abre WhatsApp cuando el Customer tiene un número con dígitos y, si no, comparte o copia el texto; la app nunca lo envía ni registra que se envió. _In the app_: Remind {name}, Reminder copied.
 _Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
 
 **Bulk basis**:
 La suma exacta en centésimos, sin redondear, de las cantidades de las Sale lines de una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0; las del mismo Product y las cotizadas por un Customer type suman. Se calcula una sola vez al registrar, se compara con el Bulk minimum del Product de cada línea y nunca se vuelve a calcular. En la app no tiene palabra propia.
 _Avoid_: bulk total, order quantity, cart total, volume, per-line minimum
+
+**Sales view**:
+Qué ventas mira la pestaña Sales: Today (por defecto), Week de lunes a domingo, Month calendario, Dates con un rango propio o Unpaid con el rango de hoy, cada una con su `date_from` y su `date_to` calculados solo desde `me.today`. Es un Growable set que se elige con el Selector "View", nunca un Fixed set. Unpaid nunca decide por sí misma el estado de pago, que es de `payment_state`. En la app: View (la etiqueta del selector), y cada vista por su nombre.
+_Avoid_: period tab, filter, tab, range, period, vista de período

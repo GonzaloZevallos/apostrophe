@@ -1,6 +1,9 @@
+from collections.abc import Collection
+
 from sqlalchemy.orm import Session
 
 from app.products.adapters.sql_products import SqlProducts
+from app.shared.unit import Unit
 
 
 class SqlVarietyCatalog:
@@ -16,6 +19,10 @@ class SqlVarietyCatalog:
     def usable(self, variety_id: int) -> bool:
         variety = self._varieties.get(variety_id)
         return variety is not None and not variety.is_archived
+
+    def units(self, variety_ids: Collection[int]) -> dict[int, Unit]:
+        """One query; an id that is unknown or another business's is left out."""
+        return self._varieties.units_of(variety_ids)
 
     def listed_ids(self) -> list[int]:
         ids = [variety.id for variety in self._varieties.listed()]

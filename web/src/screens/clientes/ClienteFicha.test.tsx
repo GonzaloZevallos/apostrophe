@@ -34,6 +34,7 @@ import accountFixture from '../../api/fixtures/account.json'
 import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import type { Me } from '../../api/me'
+import type { Account } from '../../api/payments'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { readNewSaleState } from '../../components/feedback'
@@ -109,7 +110,7 @@ const SETTLED_CUSTOMER = {
   standing: 'settled',
 }
 
-const EMPTY_ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', rows: [] }
+const EMPTY_ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
 
 function dispatchFetch(
   responses: Record<string, () => Response>,
@@ -201,6 +202,8 @@ test('a customer with no phone shows no phone element, no dash, no empty label',
   expect(screen.queryByText('Phone')).not.toBeInTheDocument()
   expect(screen.queryByText('-')).not.toBeInTheDocument()
   expect(screen.queryByText('Sin teléfono')).not.toBeInTheDocument()
+  expect(screen.queryByText('No phone')).not.toBeInTheDocument()
+  expect(nameRow()).toHaveTextContent(/^CACaro$/)
 })
 
 test('"New sale to <name>" sits in the card\'s pinned footer, the last thing in the card, and the card has no "+ New sale"', async () => {
@@ -298,6 +301,8 @@ const OWING_ACCOUNT = {
   balance: 11000,
   owing_since: '2026-09-14',
   standing: 'owes',
+  age_days: 10,
+  still_owing: [],
   rows: [
     {
       kind: 'sale',
@@ -308,7 +313,7 @@ const OWING_ACCOUNT = {
       sale: { id: 10, total: 11000, how_paid: 'owing', payment_method: null },
     },
   ],
-}
+} satisfies Account
 
 test('a customer who owes shows "Te debe" since the oldest debt, Registrar cobro, and the account row', async () => {
   api.mockImplementation(
@@ -346,7 +351,7 @@ test('a customer in credit shows "Credit", never "Te debe", and no Registrar cob
   api.mockImplementation(
     dispatchFetch({
       'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
-      'GET /customers/2/account': () => jsonResponse(200, { ...EMPTY_ACCOUNT, balance: -2000, standing: 'credit' }),
+      'GET /customers/2/account': () => jsonResponse(200, { ...EMPTY_ACCOUNT, balance: -2000, standing: 'credit' } satisfies Account),
     }),
   )
   renderFicha('2')
@@ -404,6 +409,8 @@ test('Delete payment asks before deleting, then shows "Payment deleted" and refr
                 balance: 6000,
                 owing_since: '2026-09-14',
                 standing: 'owes',
+                age_days: 10,
+                still_owing: [],
                 rows: [
                   {
                     kind: 'payment',
@@ -414,7 +421,7 @@ test('Delete payment asks before deleting, then shows "Payment deleted" and refr
                     payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
                   },
                 ],
-              },
+              } satisfies Account,
         ),
       'DELETE /payments/5': () => {
         deleted = true
@@ -451,6 +458,8 @@ const CREDIT_ONLY_ACCOUNT = {
   balance: -44000,
   owing_since: null,
   standing: 'credit',
+  age_days: null,
+  still_owing: [],
   rows: [
     {
       kind: 'payment',
@@ -461,7 +470,7 @@ const CREDIT_ONLY_ACCOUNT = {
       payment: { id: 7, paid_on: '2026-10-06', amount: 44000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
     },
   ],
-}
+} satisfies Account
 
 test('a payment that takes the balance below zero offers Delete payment, and deleting it brings the balance back to nothing', async () => {
   let deleted = false
@@ -520,6 +529,8 @@ test('a payment covering a sale and more is one row with one Delete payment', as
           balance: -3000,
           owing_since: null,
           standing: 'credit',
+          age_days: null,
+          still_owing: [],
           rows: [
             {
               kind: 'sale',
@@ -538,7 +549,7 @@ test('a payment covering a sale and more is one row with one Delete payment', as
               payment: { id: 8, paid_on: '2026-10-05', amount: 8000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
     }),
   )
   renderFicha('1')
@@ -560,16 +571,19 @@ test('a sale paid on the spot offers no Delete payment', async () => {
           balance: 0,
           owing_since: null,
           standing: 'settled',
+          age_days: null,
+          still_owing: [],
           rows: [
             {
               kind: 'sale',
               date: '2026-10-01',
               running_balance: 0,
               standing: 'settled',
+              number: 1,
               sale: { id: 10, total: 5000, how_paid: 'paid', payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
     }),
   )
   renderFicha('1')
@@ -687,6 +701,8 @@ test('a payment deleted by a partner meanwhile shows the gone notice, never the 
           balance: 6000,
           owing_since: '2026-09-14',
           standing: 'owes',
+          age_days: 10,
+          still_owing: [],
           rows: [
             {
               kind: 'payment',
@@ -697,7 +713,7 @@ test('a payment deleted by a partner meanwhile shows the gone notice, never the 
               payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
       'DELETE /payments/5': () => jsonResponse(404, { code: 'payment.not_found' }),
     }),
   )
@@ -715,6 +731,8 @@ const ACCOUNT_WITH_ONE_PAYMENT = {
   balance: 6000,
   owing_since: '2026-09-14',
   standing: 'owes',
+  age_days: 10,
+  still_owing: [],
   rows: [
     {
       kind: 'payment',
@@ -725,7 +743,7 @@ const ACCOUNT_WITH_ONE_PAYMENT = {
       payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
     },
   ],
-}
+} satisfies Account
 
 test('Delete payment when the connection drops shows "Sin conexión", never the generic retry or the gone notice', async () => {
   const base = dispatchFetch({
@@ -1027,6 +1045,8 @@ test('the card and its form follow the icon and text rule: Delete payment is ico
           balance: 6000,
           owing_since: '2026-09-14',
           standing: 'owes',
+          age_days: 10,
+          still_owing: [],
           rows: [
             {
               kind: 'payment',
@@ -1037,7 +1057,7 @@ test('the card and its form follow the icon and text rule: Delete payment is ico
               payment: { id: 5, paid_on: '2026-09-20', amount: 5000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
             },
           ],
-        }),
+        } satisfies Account),
     }),
   )
   renderFicha('1')
@@ -1160,7 +1180,8 @@ function nameRow(): HTMLElement {
 
 function expectEmptyCardFrame(): void {
   expect(topRow()).toBeEmptyDOMElement()
-  expect(nameRow()).toHaveTextContent('')
+  expect(nameRow()).toBeEmptyDOMElement()
+  expect(document.querySelector('[data-place]')).toBeNull()
   expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
 }
 
@@ -1227,4 +1248,124 @@ test('the card draws no back link of its own', async () => {
 
   await screen.findByRole('link', { name: 'Edit' })
   expect(screen.queryByRole('link', { name: /Customers/ })).not.toBeInTheDocument()
+})
+
+// The header (`CustomerCardHeader`): the name, the Customer type's name as plain text beside it,
+// the phone under them. It reads only the Customer record, never the account.
+
+const TYPES = [{ id: 7, name: 'Wholesale', icon: 'star', is_vip: false }]
+const TYPED_CUSTOMER = { ...SETTLED_CUSTOMER, customer_type_id: 7 }
+
+type TypesAnswer = 'held' | 'fail' | readonly unknown[]
+
+/** Fakes the settings and the Customer types read (held, failing or answered), and records
+ * what was asked of both. `account` is held when `holdAccount` is set. */
+function stubHeader(customer: unknown, switchOn: boolean, types: TypesAnswer, holdAccount = false): string[] {
+  const asked: string[] = []
+  api = stubFetchWithSettings(switchOn, true, Array.isArray(types) ? types : [])
+  api.mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url === '/customers/3/account') {
+      return holdAccount ? new Promise<Response>(() => undefined) : Promise.resolve(jsonResponse(200, EMPTY_ACCOUNT))
+    }
+    return Promise.resolve(url === '/customers/3' ? jsonResponse(200, customer) : jsonResponse(404, {}))
+  })
+  const inner = fetch
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input === '/pricing-settings' || input === '/api/customer-types') asked.push(input)
+    if (input === '/api/customer-types' && types === 'held') return new Promise<Response>(() => undefined)
+    if (input === '/api/customer-types' && types === 'fail') return Promise.resolve(jsonResponse(500, { detail: 'boom' }))
+    return inner(input, init)
+  })
+  return asked
+}
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 50))
+}
+
+test('the header shows the name, then the type name beside it as plain text, and the phone', async () => {
+  stubHeader(TYPED_CUSTOMER, true, TYPES)
+  renderFicha('3')
+
+  const type = await screen.findByText('Wholesale')
+  expect(type.textContent).toBe('Wholesale')
+  expect(type.children).toHaveLength(0)
+  expect(screen.getAllByText('Wholesale')).toHaveLength(1)
+  expect(nameRow()).toHaveTextContent(/^FEFerWholesale\+54 9 11 5842-3310$/)
+})
+
+test('with Customer types off the header shows no type and asks for no Customer types', async () => {
+  const asked = stubHeader(TYPED_CUSTOMER, false, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/pricing-settings'))
+  await settle()
+  expect(screen.queryByText('Wholesale')).not.toBeInTheDocument()
+  expect(asked).not.toContain('/api/customer-types')
+})
+
+test('a Customer with no type asks for no Customer types even with the switch on', async () => {
+  const asked = stubHeader({ ...TYPED_CUSTOMER, customer_type_id: null }, true, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/pricing-settings'))
+  await settle()
+  expect(screen.queryByText('Wholesale')).not.toBeInTheDocument()
+  expect(asked).not.toContain('/api/customer-types')
+})
+
+test('while the types are still loading the header shows no type and no placeholder', async () => {
+  const asked = stubHeader(TYPED_CUSTOMER, true, 'held')
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/api/customer-types'))
+  expect(nameRow()).toHaveTextContent(/^FEFer\+54 9 11 5842-3310$/)
+})
+
+test('when the types read fails the header shows no type and no error text', async () => {
+  const asked = stubHeader(TYPED_CUSTOMER, true, 'fail')
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/api/customer-types'))
+  await settle()
+  expect(nameRow()).toHaveTextContent(/^FEFer\+54 9 11 5842-3310$/)
+  expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
+})
+
+test('a type id that matches no type shows no type', async () => {
+  const asked = stubHeader({ ...TYPED_CUSTOMER, customer_type_id: 99 }, true, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('+54 9 11 5842-3310')
+  await waitFor(() => expect(asked).toContain('/api/customer-types'))
+  await settle()
+  expect(screen.queryByText('Wholesale')).not.toBeInTheDocument()
+  expect(nameRow()).toHaveTextContent(/^FEFer\+54 9 11 5842-3310$/)
+})
+
+test('the name and the phone show while the account read is still held', async () => {
+  stubHeader(TYPED_CUSTOMER, true, TYPES, true)
+  renderFicha('3')
+
+  expect(await screen.findByText('+54 9 11 5842-3310')).toBeInTheDocument()
+  expect(nameRow()).toHaveTextContent('Fer')
+  expect(screen.queryByRole('link', { name: 'Record payment' })).not.toBeInTheDocument()
+})
+
+test('a loaded header is not a link or a button, hides its avatar, and holds the one return-to-place target', async () => {
+  stubHeader(TYPED_CUSTOMER, true, TYPES)
+  renderFicha('3')
+
+  await screen.findByText('Wholesale')
+  const target = nameRow().querySelectorAll('[data-place="card-heading"]')
+  expect(target).toHaveLength(1)
+  expect(target[0]).toHaveTextContent(/^Fer$/)
+  expect(target[0]).toHaveAttribute('tabindex', '-1')
+  expect(nameRow().querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
+  expect(nameRow().querySelector('[aria-hidden="true"]')).toHaveTextContent('FE')
 })
