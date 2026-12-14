@@ -9,9 +9,11 @@ import pytest
 from app.catalog.adapters.babel_words import BabelCatalogWords
 from app.catalog.domain.text import catalog_text, pinned_catalog_text
 from app.settings import DEFAULT_LOCALES_DIR
-from app.shared.copy import CopyCatalog, MissingCatalogKey, compile_po
+from app.shared.copy import CopyCatalog, MissingCatalogKey, compile_po, read_catalog
+from app.shared.copy.messages import po_path
 from app.shared.language import ENGLISH, TEST_LOCALE, Language
 from app.shared.money import MoneyFormat
+from app.shared.unit import Unit
 from tests.catalog.reference_texts import CASES, Case
 
 DOLLARS = MoneyFormat(symbol="$", decimals=0)
@@ -63,7 +65,7 @@ def test_a_language_without_a_compiled_catalog_answers_the_english_words() -> No
     absent = words.words_for(Language("fr"))
 
     assert absent.nothing_to_offer == "Nothing to offer for now."
-    assert absent.bulk("10 g", "$10.000") == "• From 10 g: $10.000 each"
+    assert absent.bulk(grams="10 g", price="$10.000", abbr="g") == "• From 10 g: $10.000/g"
 
 
 def test_the_percent_survives_in_english_and_the_test_locale() -> None:
@@ -72,3 +74,17 @@ def test_the_percent_survives_in_english_and_the_test_locale() -> None:
     assert words.words_for(ENGLISH).indica("60", "40") == "• 60% indica / 40% sativa"
     assert "60% " in words.words_for(TEST_LOCALE).indica("60", "40")
     assert "40% " in words.words_for(TEST_LOCALE).indica("60", "40")
+
+
+def test_every_unit_has_an_english_abbreviation_and_nothing_else_is_keyed() -> None:
+    english = read_catalog(po_path(DEFAULT_LOCALES_DIR, ENGLISH.tag))
+    prefix = "catalog.unit_abbr."
+    # Reads the shipped English catalog's own keys, so a Unit added without its
+    # abbreviation fails here.
+    keys = {
+        str(message.id).removeprefix(prefix)
+        for message in english
+        if message.id and str(message.id).startswith(prefix)
+    }
+
+    assert keys == {unit.value for unit in Unit}

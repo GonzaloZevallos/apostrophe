@@ -39,10 +39,31 @@ msgid "catalog.aroma_line"
 msgstr "de: • Aroma/flavor: {aroma}"
 
 msgid "catalog.price_per_gram_line"
-msgstr "de: • Price per gram: {price}"
+msgstr "de: • Price: {price}/{unit}"
 
 msgid "catalog.bulk_line"
-msgstr "de: • From {grams}: {price} each"
+msgstr "de: • From {grams}: {price}/{unit}"
+
+msgid "catalog.unit_abbr.unit"
+msgstr "de: u"
+
+msgid "catalog.unit_abbr.gram"
+msgstr "de: g"
+
+msgid "catalog.unit_abbr.kilogram"
+msgstr "de: kg"
+
+msgid "catalog.unit_abbr.liter"
+msgstr "de: l"
+
+msgid "catalog.unit_abbr.milliliter"
+msgstr "de: ml"
+
+msgid "catalog.unit_abbr.meter"
+msgstr "de: m"
+
+msgid "catalog.unit_abbr.centimeter"
+msgstr "de: cm"
 
 msgid "catalog.default_header"
 msgstr "de: 🌿 **CATALOG** 🌿"

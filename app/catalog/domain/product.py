@@ -14,6 +14,7 @@ from typing import Literal
 from app.catalog.domain.attributes import CatalogAttributes
 from app.shared.money import Money
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 StockStatus = Literal["no_entries", "sold_out", "low", "ok"]
 CatalogState = Literal["in", "hidden", "no_price", "sold_out", "no_entries"]
@@ -38,6 +39,7 @@ class CatalogProduct:
     id: int
     name: str
     price: CatalogPrice | None
+    unit: Unit
 
 
 @dataclass(frozen=True)

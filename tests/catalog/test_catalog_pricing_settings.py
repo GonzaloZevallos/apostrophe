@@ -7,7 +7,7 @@ adapters, and the switches moved through the real `PUT /pricing-settings`.
 import pytest
 from fastapi.testclient import TestClient
 
-BULK_LINE = "• From 10 g: $10.000 each"
+BULK_LINE = "• From 10 g: $10.000/g"
 VIP_PRICE_TEXTS = ("$9.000", "9.000", "9000")
 
 
@@ -58,7 +58,7 @@ def test_the_bulk_line_follows_precio_por_cantidad_alone(
 
     text = _text(client)
 
-    assert "• Price per gram: $11.000" in text
+    assert "• Price: $11.000/g" in text
     assert (BULK_LINE in text) is bulk
 
 

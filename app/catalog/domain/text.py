@@ -14,6 +14,7 @@ from app.catalog.domain.product import CatalogPrice
 from app.catalog.domain.words import CatalogWords
 from app.shared.money import HUNDREDTHS_PER_UNIT, MAX_DECIMALS, Money, MoneyFormat
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class CatalogEntry:
     name: str
     attributes: CatalogAttributes
     price: CatalogPrice
+    unit: Unit
 
 
 def catalog_text(
@@ -74,10 +76,15 @@ def _block(words: CatalogWords, money: MoneyFormat, entry: CatalogEntry) -> str:
         lines.append(words.indica(str(percent), str(100 - percent)))
     if entry.attributes.aroma is not None:
         lines.append(words.aroma(entry.attributes.aroma.text))
-    lines.append(words.price_per_gram(_money(entry.price.list_price, money)))
+    abbr = words.unit_abbr(entry.unit)
+    lines.append(words.price_per_unit(price=_money(entry.price.list_price, money), abbr=abbr))
     if entry.price.bulk_price is not None and entry.price.bulk_minimum is not None:
         lines.append(
-            words.bulk(_quantity(entry.price.bulk_minimum), _money(entry.price.bulk_price, money))
+            words.bulk(
+                grams=_quantity(entry.price.bulk_minimum),
+                price=_money(entry.price.bulk_price, money),
+                abbr=abbr,
+            )
         )
     return "\n".join(lines)
 

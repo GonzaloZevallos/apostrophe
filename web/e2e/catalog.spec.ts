@@ -30,7 +30,7 @@ import { uniqueTag } from './helpers/unique.js'
 // pair and Rosa's name pair lose their `**`, every `\n` and blank line stays.
 const EXPECTED_PLAIN_TEXT =
   '🌸 Catálogo de Flores 🌸\n\n' +
-  '🌹 Rosa\n• 30% indica / 70% sativa\n• Aroma/flavor: floral, dulce\n• Price per gram: $9.000\n\n' +
+  '🌹 Rosa\n• 30% indica / 70% sativa\n• Aroma/flavor: floral, dulce\n• Price: $9.000/g\n\n' +
   'Pedidos por privado.'
 
 test('a seller edits a variety, the header and footer, then copies and shares today\'s catalog', async ({
@@ -112,7 +112,7 @@ test('a seller edits a variety, the header and footer, then copies and shares to
   expect(apiText).toContain('**')
   expect(apiText).toBe(
     '🌸 Catálogo de **Flores** 🌸\n\n' +
-      '🌹 **Rosa**\n• 30% indica / 70% sativa\n• Aroma/flavor: floral, dulce\n• Price per gram: $9.000\n\n' +
+      '🌹 **Rosa**\n• 30% indica / 70% sativa\n• Aroma/flavor: floral, dulce\n• Price: $9.000/g\n\n' +
       'Pedidos por privado.',
   )
 
