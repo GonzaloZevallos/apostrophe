@@ -42,10 +42,10 @@ function price(list: number) {
 }
 
 const VARIETIES = [
-  { id: 4, name: 'Sir Jack', archived: false, current_price: price(11000) },
-  { id: 2, name: 'Golden Cookies', archived: false, current_price: price(14000) },
-  { id: 3, name: 'Mango Bomb', archived: false, current_price: null },
-  { id: 1, name: '24K Gold', archived: false, current_price: price(12000) },
+  { id: 4, name: 'Sir Jack', archived: false, unit: 'gram', current_price: price(11000) },
+  { id: 2, name: 'Golden Cookies', archived: false, unit: 'gram', current_price: price(14000) },
+  { id: 3, name: 'Mango Bomb', archived: false, unit: 'gram', current_price: null },
+  { id: 1, name: '24K Gold', archived: false, unit: 'gram', current_price: price(12000) },
 ] satisfies Variety[]
 
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {
@@ -882,7 +882,7 @@ describe.each([
       {
         'GET /api/products': () => json(200, []),
         'GET /stock': () => json(200, { total: 0, products: [], entries: [] }),
-        'GET /api/products?archived=true': () => json(200, [{ id: 9, name: 'Old Blend', archived: true, current_price: null }]),
+        'GET /api/products?archived=true': () => json(200, [{ id: 9, name: 'Old Blend', archived: true, unit: 'gram', current_price: null }]),
       },
     ],
   ])('on the phone the title block shows its New product link with %s, and the list body has none', async (_state, answers) => {

@@ -44,7 +44,7 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 const VARIETIES = [
-  { id: 3, name: '24K Gold', current_price: null },
+  { id: 3, name: '24K Gold', unit: 'gram', current_price: null },
   { id: 4, name: 'Sir Jack', current_price: null },
 ]
 

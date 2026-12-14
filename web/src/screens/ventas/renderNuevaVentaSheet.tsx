@@ -33,6 +33,7 @@ const product = (id: number, name: string, current_price: PriceEntry | null): Va
   id,
   name,
   archived: false,
+  unit: 'gram',
   current_price,
 })
 

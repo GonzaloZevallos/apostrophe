@@ -30,6 +30,7 @@ import { readStock } from '../api/stock'
 import AvisoExito from '../components/AvisoExito'
 import { useGoneNotice } from '../components/goneExit'
 import { readFeedback } from '../components/feedback'
+import type { Unit } from '../domain/units'
 import { useViewport } from '../shell/useViewport'
 import { summaryLine } from '../stock/summaryLine'
 import { archivedVarietiesQueryOptions } from './varieties/archivedVarieties'
@@ -63,10 +64,13 @@ export interface TypePrice {
   price: number
 }
 
+/** A Product as `GET /api/products` returns it. `unit` is the API's contract: a reader checks it with
+ * `isUnit` and treats a failure as no Unit, never as `gram`. */
 export interface Variety {
   id: number
   name: string
   archived: boolean
+  unit: Unit
   current_price: PriceEntry | null
 }
 

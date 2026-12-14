@@ -8,8 +8,8 @@ import type { Variety } from '../screens/Variedades'
 import { nothingSellable } from './nothingSellable'
 
 const PRICE = { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
-const UNPRICED: Variety = { id: 1, name: 'Rosa', archived: false, current_price: null }
-const PRICED: Variety = { id: 2, name: 'Lirio', archived: false, current_price: PRICE }
+const UNPRICED: Variety = { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: null }
+const PRICED: Variety = { id: 2, name: 'Lirio', archived: false, unit: 'gram', current_price: PRICE }
 
 const TABLE: { name: string; varieties: Variety[]; expected: ReturnType<typeof nothingSellable> }[] = [
   { name: 'no products', varieties: [], expected: 'noProducts' },
