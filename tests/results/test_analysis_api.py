@@ -630,12 +630,15 @@ def test_this_week_and_this_month_carry_the_figures_home_shows(client: TestClien
     month_row = next(m for m in analysis["months"] if m["month"] == "2026-10")
     header = analysis["month"]
 
-    assert panel["week"]["quantity_gifted"] == 2
+    # The 2 g gifted came out of the one 50 g Lot at 100 per gram.
+    gift_cost = {"amount": 200, "any_pending": False, "all_pending": False}
+    assert panel["week"]["gift_cost"] == gift_cost
+    assert panel["month"]["gift_cost"] == gift_cost
     assert panel["week"]["purchases"] == 5_000
     for analysis_figures, home in ((week, panel["week"]), (month_row, panel["month"])):
         assert analysis_figures["average_sale"] == home["average_sale"] == 2_333
         assert analysis_figures["quantity_sold"] == home["quantity_sold"] == 7
-        assert analysis_figures["quantity_gifted"] == home["quantity_gifted"] == 2
+        assert analysis_figures["quantity_gifted"] == 2
         assert analysis_figures["purchases"] == home["purchases"]
         # Figures Analysis already had keep Home's value.
         assert analysis_figures["cash"] == home["cash"]
@@ -653,7 +656,7 @@ def test_this_week_and_this_month_carry_the_figures_home_shows(client: TestClien
     home_month = panel["month"]
     assert header["average_sale"] == home_month["average_sale"]
     assert header["quantity_sold"] == home_month["quantity_sold"]
-    assert header["quantity_gifted"] == home_month["quantity_gifted"]
+    assert header["quantity_gifted"] == 2
     assert header["purchases"] == home_month["purchases"] == analysis["month_expenses"]["purchases"]
     assert header["cash"] == home_month["cash"]
     assert header["sales"] == home_month["sales"]
@@ -757,7 +760,8 @@ def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_an
         assert figures["sales"] == home["sales"]
         assert figures["average_sale"] == home["average_sale"]
         assert figures["quantity_sold"] == home["quantity_sold"]
-        assert figures["quantity_gifted"] == home["quantity_gifted"]
+        assert figures["quantity_gifted"] == 0
+        assert home["gift_cost"] == {"amount": 0, "any_pending": False, "all_pending": False}
         assert figures["purchases"] == home["purchases"]
         assert figures["cash"] == home["cash"]
         assert [w["amount"] for w in figures["withdrawals"]] == [

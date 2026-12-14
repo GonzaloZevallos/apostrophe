@@ -342,7 +342,7 @@ El estado del Pinned catalog cuando los Customers no están viendo el Catalog de
 _Avoid_: stale, pending, out of sync, error
 
 **Panel**:
-La vista de una sola pantalla de Home sobre un Business, en hora de Argentina. Today muestra lo que se vendió hoy, lo que se debe y el Stock por Product; Week y Month suman Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason (en el orden de su lista, y una línea toda pendiente con sus cantidades sin costo en la Unit de cada una), Expenses, gramos regalados, Purchases, Profit y Cash. Es de solo lectura, cada cifra viene del servidor, y una cantidad pendiente ilegible o menor que 0 hace fallar toda su lectura: Home muestra su error genérico, nunca el Offline notice ni una cifra a medias. _In the app_: Home (pestañas Today · Week · Month).
+La vista de una sola pantalla de Home sobre un Business, en hora de Argentina. Today muestra lo que se vendió hoy, lo que se debe y el Stock por Product; Week y Month suman Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason (en el orden de su lista, y una línea toda pendiente con sus cantidades sin costo en la Unit de cada una), Expenses, el Gift cost (You gave away, en plata desde la parte 2 de GH-1472), Purchases, Profit y Cash. Es de solo lectura, cada cifra viene del servidor, y una cantidad pendiente ilegible o menor que 0 hace fallar toda su lectura: Home muestra su error genérico, nunca el Offline notice ni una cifra a medias. _In the app_: Home (pestañas Today · Week · Month).
 _Avoid_: dashboard, overview, home, summary, Analysis
 
 **Average sale**:
@@ -715,3 +715,7 @@ _Avoid_: bulk total, order quantity, cart total, volume, per-line minimum
 **Sales view**:
 Qué ventas mira la pestaña Sales: Today (por defecto), Week de lunes a domingo, Month calendario, Dates con un rango propio o Unpaid con el rango de hoy, cada una con su `date_from` y su `date_to` calculados solo desde `me.today`. Es un Growable set que se elige con el Selector "View", nunca un Fixed set. Unpaid nunca decide por sí misma el estado de pago, que es de `payment_state`. En la app: View (la etiqueta del selector), y cada vista por su nombre.
 _Avoid_: period tab, filter, tab, range, period, vista de período
+
+**Gift cost**:
+Lo que costaron los Gifts con fecha en un período, de sus Lots tal como están hoy, primero el más antiguo: una parte del Cost of goods sold, nunca otro descuento del Profit. Se muestra en Week y Month de Home como plata; con una parte pendiente lleva la nota de Pending cost, y todo pendiente dice "without cost", nunca $0. Un Gift de un Lot de costo $0 cuesta $0 y no está pendiente. En el código es `GiftCost` (de `Buckets.gift_cost`), y en `GET /panel` es `gift_cost`. _In the app_: You gave away.
+_Avoid_: gifted quantity, gift value, giveaway cost, quantity_gifted, costo regalado
