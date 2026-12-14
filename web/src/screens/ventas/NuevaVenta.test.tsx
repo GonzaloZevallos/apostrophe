@@ -28,9 +28,10 @@ const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02'
 const ROSA = {
   id: 1,
   name: 'Rosa',
+  unit: 'gram',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
 }
-const TULIPAN = { id: 2, name: 'Tulipán', current_price: null }
+const TULIPAN = { id: 2, name: 'Tulipán', unit: 'gram', current_price: null }
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -433,6 +434,7 @@ test('sale.no_price_that_day opens the flagged line even when it was closed', as
   const CLAVEL = {
     id: 3,
     name: 'Clavel',
+    unit: 'gram',
     current_price: { id: 10, effective_from: '2026-09-01', list_price: 500, bulk_price: null, bulk_minimum: null },
   }
   await openForm({
@@ -575,6 +577,7 @@ test('"Nueva venta a <name>" prices a customer of a type at its price below the 
   const WITH_BULK = {
     id: 3,
     name: 'Jazmín',
+    unit: 'gram',
     current_price: { id: 11, effective_from: '2026-09-01', list_price: 1000, bulk_price: 800, bulk_minimum: 10, vip_price: 700, type_prices: [{ customer_type_id: 5, price: 700 }] },
   }
   setupFetch({

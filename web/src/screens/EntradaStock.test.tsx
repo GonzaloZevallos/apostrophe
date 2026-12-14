@@ -130,7 +130,7 @@ function renderGone(entries: HistoryEntry[], index = entries.length - 1) {
   return { router, view, app }
 }
 
-const VARIETIES = [{ id: 3, name: 'Sir Jack', current_price: null }]
+const VARIETIES = [{ id: 3, name: 'Sir Jack', unit: 'gram', current_price: null }]
 const STOCK_VIEW = {
   total: 18.5,
   products: [

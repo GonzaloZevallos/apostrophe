@@ -45,7 +45,7 @@ function jsonResponse(status: number, body: unknown): Response {
 
 const VARIETIES = [
   { id: 3, name: '24K Gold', unit: 'gram', current_price: null },
-  { id: 4, name: 'Sir Jack', current_price: null },
+  { id: 4, name: 'Sir Jack', unit: 'gram', current_price: null },
 ]
 
 function entry(id: number, date: string, varietyId: number, grams: number, total: number | null) {
