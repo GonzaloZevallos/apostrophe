@@ -1,7 +1,7 @@
 /**
  * The panel's body (`docs/product/results.md`, "Qué muestra cada pestaña"): the Hoy · Semana ·
  * Mes switch and what each tab draws, each figure straight from `GET /panel`
- * (`PanelAnswer`). Nothing here computes, sorts or sign-tests an amount: ranges go through
+ * (`PanelAnswerView`). Nothing here computes, sorts or sign-tests an amount: ranges go through
  * `formatDateShort` only, Ganancia and Caja through `money.signed`.
  *
  * Hoy is only what can be acted on, top to bottom: sold today, the Te deben block, Lo que
@@ -24,9 +24,9 @@ import { type FixedValue, HOME_PERIODS } from '../../components/fixedSets'
 import Pestanas from '../../components/Pestanas'
 import { assertType, type Equal } from '../../components/typeEquals'
 import type {
-  PanelAnswer,
+  PanelAnswerView,
   PanelDebts,
-  PanelPeriod,
+  PanelPeriodView,
   PanelTab,
   PanelVarietyOut,
 } from '../../api/panel'
@@ -43,7 +43,7 @@ import { COMMON_TEXT } from '../../copy/common'
 
 assertType<Equal<FixedValue<typeof HOME_PERIODS>, PanelTab>>()
 
-function rangeLabel(tab: PanelTab, period: PanelPeriod): string {
+function rangeLabel(tab: PanelTab, period: PanelPeriodView): string {
   if (tab === 'today') return COMMON_TEXT.todayWith(formatDateShort(period.start))
   return `${formatDateShort(period.start)} – ${formatDateShort(period.end)}`
 }
@@ -54,7 +54,7 @@ export default function InicioPanel({
   onTab,
   today,
 }: {
-  panel: PanelAnswer
+  panel: PanelAnswerView
   tab: PanelTab
   onTab: (tab: PanelTab) => void
   today: string

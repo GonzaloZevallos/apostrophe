@@ -8,7 +8,7 @@ import { render as renderBare, screen, within } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { expect, test } from 'vitest'
 import panelFixture from '../../api/fixtures/panel.json'
-import type { PanelAnswer, PanelPeriod } from '../../api/panel'
+import { toPanelView, type PanelAnswer, type PanelPeriodView } from '../../api/panel'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import PeriodPanel, { PeriodFigures } from './PeriodFigures'
 
@@ -21,9 +21,9 @@ function render(ui: ReactElement) {
   return renderBare(ui, { wrapper: Business })
 }
 
-const PANEL: PanelAnswer = panelFixture as PanelAnswer
-const WEEK: PanelPeriod = PANEL.periods.week
-const MONTH: PanelPeriod = PANEL.periods.month
+const PANEL = toPanelView(panelFixture as PanelAnswer)
+const WEEK: PanelPeriodView = PANEL.periods.week
+const MONTH: PanelPeriodView = PANEL.periods.month
 
 const FIGURE_LABELS = [
   'You gave away',
@@ -79,7 +79,7 @@ test('a reason with no amount reads its grams without cost and keeps its pending
     name: 'Marketing',
     amount: null,
     pending: true,
-    pending_quantity: 2,
+    pending_by_unit: [{ unit: 'gram' as const, quantity: 2 }],
   }
   render(<PeriodFigures tab="month" period={{ ...MONTH, withdrawals: [pendingOnly] }} />)
 
@@ -89,13 +89,48 @@ test('a reason with no amount reads its grams without cost and keeps its pending
   expect(within(group).queryByText(/\$/)).toBeNull()
 })
 
+test('a reason with no amount in other Units reads each Unit in its own abbreviation', () => {
+  const pendingOnly = {
+    reason_id: 1,
+    name: 'Marketing',
+    amount: null,
+    pending: true,
+    pending_by_unit: [
+      { unit: 'kilogram' as const, quantity: 1.5 },
+      { unit: 'unit' as const, quantity: 3 },
+    ],
+  }
+  render(<PeriodFigures tab="month" period={{ ...MONTH, withdrawals: [pendingOnly] }} />)
+
+  const group = screen.getByRole('group', { name: 'Marketing' })
+  expect(within(group).getByText('1,5 kg · 3 u without cost')).toBeInTheDocument()
+  expect(within(group).getByText('includes pending cost')).toBeInTheDocument()
+  expect(within(group).queryByText(/\$/)).toBeNull()
+})
+
+test('a partly pending reason keeps its amount and the fixed note, with no quantities', () => {
+  const partly = {
+    reason_id: 1,
+    name: 'Marketing',
+    amount: 2000,
+    pending: true,
+    pending_by_unit: [{ unit: 'gram' as const, quantity: 3 }],
+  }
+  render(<PeriodFigures tab="week" period={{ ...WEEK, withdrawals: [partly] }} />)
+
+  const group = screen.getByRole('group', { name: 'Marketing' })
+  expect(within(group).getByText('$ 2.000')).toBeInTheDocument()
+  expect(within(group).getByText('includes pending cost')).toBeInTheDocument()
+  expect(within(group).queryByText(/without cost/)).toBeNull()
+})
+
 test('the reason lines follow the order the API answers, a renamed or new reason included', () => {
   const line = (id: number, name: string) => ({
     reason_id: id,
     name,
     amount: 100 * id,
     pending: false,
-    pending_quantity: 0,
+    pending_by_unit: [],
   })
   const withdrawals = [line(3, 'Gifts'), line(2, 'Own use'), line(1, 'Marketing')]
   render(<PeriodFigures tab="week" period={{ ...WEEK, withdrawals }} />)
