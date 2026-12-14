@@ -51,13 +51,13 @@ describe('the checker', () => {
   })
 })
 
-const sources = import.meta.glob('/src/screens/varieties/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<
+const sources = import.meta.glob('../screens/varieties/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<
   string,
   string
 >
 
 function baseName(path: string): string {
-  return (path.split('/').pop() ?? path).replace(/\.tsx?$/, '')
+  return (path.split(String.fromCharCode(47)).pop() ?? path).replace(/\.tsx?$/, '')
 }
 
 const files = Object.entries(sources)
@@ -89,8 +89,8 @@ describe('screens/varieties', () => {
 })
 
 describe('EntriesList', () => {
-  const source = (import.meta.glob('/src/screens/EntriesList.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[
-    '/src/screens/EntriesList.tsx'
+  const source = (import.meta.glob('../screens/EntriesList.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[
+    '../screens/EntriesList.tsx'
   ]
 
   test('keeps exactly one formatGrams import and one call, at the delete confirmation (#1376)', () => {
