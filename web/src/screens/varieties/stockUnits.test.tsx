@@ -251,7 +251,7 @@ describe("a Product's page", () => {
     expect(exact(1, 'gram')).toBe(`1${String.fromCharCode(160)}g`)
   })
 
-  test('a movements answer with an unknown Unit leaves the stock entries standing in, never a row in a guessed Unit', async () => {
+  test('a movements answer with an unknown Unit shows the generic error state, no row dropped and none in a guessed Unit', async () => {
     renderApp(pathTo(VARIETY, { id: 1 }), {
       answers: {
         'GET /stock/products/1/movements': () =>
@@ -259,7 +259,19 @@ describe("a Product's page", () => {
       },
     })
 
-    expect(await screen.findAllByText(figure(1.25, 'kilogram'))).toHaveLength(2)
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByText(/Samples/)).not.toBeInTheDocument()
+  })
+
+  test('a movements answer with a quantity that is not exact hundredths shows the generic error state', async () => {
+    renderApp(pathTo(VARIETY, { id: 1 }), {
+      answers: {
+        'GET /stock/products/1/movements': () =>
+          json(200, [{ kind: 'withdrawal', id: 5, date: '2026-09-29', reason_id: 7, reason_name: 'Samples', unit: 'kilogram', quantity: 0.1 + 0.2 }]),
+      },
+    })
+
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
     expect(screen.queryByText(/Samples/)).not.toBeInTheDocument()
   })
 })
