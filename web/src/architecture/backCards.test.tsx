@@ -45,6 +45,7 @@ const SALE = {
       product_id: 1,
       product_name: '24K Gold',
       quantity: 1,
+      unit: 'gram',
       pricing_rule: 'list',
       price_per_gram: 11000,
       line_total: 11000,
