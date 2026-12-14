@@ -29,7 +29,7 @@ const ARCHIVE_DETAIL =
   'You have 12 g left. If you archive it, they stop showing on Home and in the lists, but the stock is kept.'
 
 function variety(id: number, name: string, removal: 'delete' | 'archive' | null = 'archive') {
-  return { id, name, archived: false, removal, current_price: null }
+  return { id, name, archived: false, unit: 'gram' as const, removal, current_price: null }
 }
 
 function stockOf(grams: number) {
