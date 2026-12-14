@@ -56,13 +56,13 @@ function fakeApi(hidden: readonly number[] = [], overrides: Answers = {}): Answe
     'GET /stock': () =>
       json(200, {
         total: 0,
-        products: [...live].map((id) => ({ product_id: id, quantity: GRAMS[id], status: 'ok', sold_out_since: null, threshold: null, days_left: null })),
+        products: [...live].map((id) => ({ product_id: id, unit: 'gram', quantity: GRAMS[id], status: 'ok', sold_out_since: null, threshold: null, days_left: null })),
         entries: [],
       }),
     'GET /stock?archived=true': () =>
       json(200, {
         total: 10,
-        products: archivedIds().map((id) => ({ product_id: id, quantity: GRAMS[id], status: 'ok', sold_out_since: null, threshold: null, days_left: null })),
+        products: archivedIds().map((id) => ({ product_id: id, unit: 'gram', quantity: GRAMS[id], status: 'ok', sold_out_since: null, threshold: null, days_left: null })),
         entries: [],
       }),
     'GET /catalog': () => json(200, CATALOG),
