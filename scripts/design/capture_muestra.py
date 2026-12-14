@@ -109,6 +109,20 @@ def pending_grams(value: float) -> str:
     return f"y {grams(value)} sin costo" if value > 0 else "no"
 
 
+def pending_units(entries: list[Json]) -> str:
+    """What is still without a cost, one quantity per Unit key, joined by " · "."""
+    return " · ".join(f"{entry['quantity']:g} {entry['unit']}" for entry in entries)
+
+
+def gift_cost(cost: Json) -> tuple[str, str]:
+    """The Gift cost as (Valor, Pendiente): wholly pending reads as its quantities alone,
+    never `$ 0`; otherwise the money, with a partly pending cost's quantities apart."""
+    pending = pending_units(cost["pending_by_unit"])
+    if cost["all_pending"]:
+        return f"{pending} sin costo", "no"
+    return money(cost["amount"]), f"y {pending} sin costo" if pending else "no"
+
+
 def row_cost(line: Json) -> str:
     """The Valor of an Análisis cost line. Everything behind it pending reads as grams
     alone (`formatRowCost`), never `$ 0`; otherwise the amount, with a partly pending
@@ -446,7 +460,7 @@ def _analysis(api: _ClientApi) -> list[str]:
 
     head("Vendiste en el mes", money(month["sales"]))
     head("Gramos vendidos", grams(month["quantity_sold"]))
-    head("Regalados", grams(month["quantity_gifted"]))
+    head("Regalados", *gift_cost(month["gift_cost"]))
     margin = month["average_margin"]
     head("Margen promedio", f"{margin['percent']}%", pending_grams(margin["pending_quantity"]))
     _cost_rows(head, month)
@@ -501,6 +515,7 @@ def _analysis(api: _ClientApi) -> list[str]:
 
         add("Ventas", money(row["sales"]))
         add("Gramos", grams(row["quantity"]))
+        add("Regalaste", *gift_cost(row["gift_cost"]))
         _cost_rows(add, row, cost_of_goods=True)
         add("Gastos", money(row["expenses"]))
         profit = row["profit"]

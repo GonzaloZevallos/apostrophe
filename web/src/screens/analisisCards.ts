@@ -16,7 +16,7 @@ import { COMMON_TEXT } from '../copy/common'
 import { formatDateShort, formatMonthLong } from '../format/dates'
 import { formatGrams, type MoneyFormatter } from '../format/money'
 import { BEST_WEEK_MARK } from './analisis/marks'
-import { type AmountParts, amountParts, productAmountParts, reasonCostParts, rowCostParts } from './analisisCost'
+import { type AmountParts, amountParts, giftCostParts, productAmountParts, reasonCostParts, rowCostParts } from './analisisCost'
 
 /** One line of a card: the words before the figure, the figure (the only span that never
  * wraps; `null` when everything behind it is pending), the words after it, and the pending
@@ -125,7 +125,7 @@ export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigu
         : amountParts(period.average_sale, [], money),
     ),
     figure('sold', '', gramsParts(period.quantity_sold), COMMON_TEXT.soldSuffix),
-    figure('gifted', `${ANALYSIS_TEXT.regalaste} `, gramsParts(period.quantity_gifted)),
+    figure('gifted', `${ANALYSIS_TEXT.regalaste} `, giftCostParts(period.gift_cost, money)),
     figure('costOfGoods', `${COST_OF_GOODS_LABEL} `, rowCostParts(period.cost_of_goods, money)),
     ...optional('shortfall', SHORTFALL_LABEL, period.shortfall),
     ...period.withdrawals.map((line) =>

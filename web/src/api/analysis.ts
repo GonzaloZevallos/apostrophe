@@ -6,7 +6,7 @@
  */
 
 import { hundredthsOfWire } from '../domain/stockUnit'
-import type { Unit } from '../domain/units'
+import { isUnit, type Unit } from '../domain/units'
 import { get } from './client'
 
 export interface MarginFigure {
@@ -46,6 +46,15 @@ export interface ReasonCost {
   pending_quantity: number
 }
 
+/** The Gift cost of a period (`AnalysisGiftCostOut`): `amount` is `null` exactly when every Gift is
+ * pending, and `pending_by_unit` lists what is still without a cost, one entry per Unit. `unit` is
+ * a plain string on the wire; `toGiftCostView` narrows it. */
+export interface AnalysisGiftCost {
+  amount: number | null
+  pending_by_unit: { unit: string; quantity: number }[]
+  all_pending: boolean
+}
+
 export interface VarietyRow {
   product_id: number
   name: string
@@ -65,6 +74,7 @@ export interface AnalysisMonth {
   sales_without_shipping: number
   quantity_sold: number
   quantity_gifted: number
+  gift_cost: AnalysisGiftCost
   average_margin: MarginFigure
   average_sale: number | null
   purchases: number
@@ -81,6 +91,7 @@ export interface AnalysisWeek {
   average_sale: number | null
   quantity_sold: number
   quantity_gifted: number
+  gift_cost: AnalysisGiftCost
   purchases: number
   expenses: number
   cost_of_goods: RowCost
@@ -99,6 +110,7 @@ export interface AnalysisMonthRow {
   average_sale: number | null
   quantity_sold: number
   quantity_gifted: number
+  gift_cost: AnalysisGiftCost
   purchases: number
   expenses: number
   cost_of_goods: RowCost
@@ -163,6 +175,12 @@ export interface RowCostView {
   readonly all_pending: boolean
 }
 
+/** The Gift cost as the screen reads it. A wholly pending cost has no amount at all, so no screen can
+ * show a "$ 0" for it. */
+export type GiftCostView =
+  | { readonly all_pending: true; readonly pending_by_unit: PendingByUnit }
+  | { readonly all_pending: false; readonly amount: number; readonly pending_by_unit: PendingByUnit }
+
 export interface ReasonCostView {
   readonly reason_id: number
   readonly name: string
@@ -213,6 +231,7 @@ export interface AnalysisMonthView {
   readonly sales_without_shipping: number
   readonly quantity_sold: number
   readonly quantity_gifted: number
+  readonly gift_cost: GiftCostView
   readonly average_margin: AverageMarginView
   readonly average_sale: number | null
   readonly purchases: number
@@ -229,6 +248,7 @@ export interface AnalysisWeekView {
   readonly average_sale: number | null
   readonly quantity_sold: number
   readonly quantity_gifted: number
+  readonly gift_cost: GiftCostView
   readonly purchases: number
   readonly expenses: number
   readonly cost_of_goods: RowCostView
@@ -247,6 +267,7 @@ export interface AnalysisMonthRowView {
   readonly average_sale: number | null
   readonly quantity_sold: number
   readonly quantity_gifted: number
+  readonly gift_cost: GiftCostView
   readonly purchases: number
   readonly expenses: number
   readonly cost_of_goods: RowCostView
@@ -315,6 +336,24 @@ function assertAllPendingHasQuantity(pending: PendingByUnit): void {
   }
 }
 
+/** The Gift cost, every pending entry read through `assertPendingReadable` and its Unit narrowed by
+ * `isUnit`. The backend's flags must agree: no amount exactly when all-pending, and an all-pending cost
+ * names what is pending. Any disagreement throws, never a partial figure. */
+export function toGiftCostView(wire: AnalysisGiftCost): GiftCostView {
+  const pending_by_unit: { unit: Unit; quantity: number }[] = []
+  for (const entry of wire.pending_by_unit) {
+    assertPendingReadable(entry.quantity)
+    if (!isUnit(entry.unit)) throw new Error('gift cost has an unknown Unit')
+    pending_by_unit.push({ unit: entry.unit, quantity: entry.quantity })
+  }
+  if ((wire.amount === null) !== wire.all_pending) throw new Error('gift cost amount disagrees with all_pending')
+  if (wire.amount === null) {
+    assertAllPendingHasQuantity(pending_by_unit)
+    return { all_pending: true, pending_by_unit }
+  }
+  return { all_pending: false, amount: wire.amount, pending_by_unit }
+}
+
 function toRowCostView(wire: RowCost): RowCostView {
   const pending_by_unit = pendingList(wire.pending_quantity)
   if (wire.all_pending) assertAllPendingHasQuantity(pending_by_unit)
@@ -375,6 +414,7 @@ function toAnalysisMonthView(wire: AnalysisMonth): AnalysisMonthView {
     sales_without_shipping: wire.sales_without_shipping,
     quantity_sold: wire.quantity_sold,
     quantity_gifted: wire.quantity_gifted,
+    gift_cost: toGiftCostView(wire.gift_cost),
     average_margin: toAverageMarginView(wire.average_margin),
     average_sale: wire.average_sale,
     purchases: wire.purchases,
@@ -393,6 +433,7 @@ function toAnalysisWeekView(wire: AnalysisWeek): AnalysisWeekView {
     average_sale: wire.average_sale,
     quantity_sold: wire.quantity_sold,
     quantity_gifted: wire.quantity_gifted,
+    gift_cost: toGiftCostView(wire.gift_cost),
     purchases: wire.purchases,
     expenses: wire.expenses,
     cost_of_goods: toRowCostView(wire.cost_of_goods),
@@ -413,6 +454,7 @@ function toAnalysisMonthRowView(wire: AnalysisMonthRow): AnalysisMonthRowView {
     average_sale: wire.average_sale,
     quantity_sold: wire.quantity_sold,
     quantity_gifted: wire.quantity_gifted,
+    gift_cost: toGiftCostView(wire.gift_cost),
     purchases: wire.purchases,
     expenses: wire.expenses,
     cost_of_goods: toRowCostView(wire.cost_of_goods),
