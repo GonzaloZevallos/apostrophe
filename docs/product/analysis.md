@@ -170,7 +170,7 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 - **Cantidades pendientes**: el Margin y el Margin percentage llevan su marca "without cost" (`productPendingMark`, en la Unit del producto), que cuenta solo las cantidades pendientes vendidas y regaladas de ese producto. Ejemplo: 10 g vendidos a $10.000, 6 g de una Purchase de $3.000 y 4 g pendientes, muestran ventas $10.000, Margin $3.000 "and 4 g without cost" y 50%.
 - **Orden**: por Margin en pesos, de mayor a menor. Un Margin marcado se ordena por la cifra que muestra y conserva su marca.
 - **Cabecera del mes**, en este orden:
-  - las ventas (envío incluido), los gramos vendidos, el Gift cost del mes con la redacción "given away" (que no cambia) y el Average margin. Desde la parte 2 de GH-1438, "given away" muestra el Gift cost del mes como una cifra de plata, la misma que el "You gave away" de la fila de ese mes, nunca una cantidad (ver "Lo regalado, en plata");
+  - las ventas (envío incluido), los gramos vendidos, el Gift cost del mes con la redacción "given away" (que no cambia) y el Average margin. Desde la parte 2 de GH-1438, "given away" muestra el Gift cost del mes como una cifra de plata, la misma que el "You gave away" de la fila de ese mes, nunca una cantidad (ver "Lo regalado, en plata"). Su marca de pendiente nunca va dentro de la línea: va en su propia línea, justo debajo de toda la línea de la cabecera (Decisión 1 del humano en GH-1438, Design 1: A);
   - el Average margin es el Margin total del mes sobre sus ventas de gramos con costo. Se marca cuando algún producto tiene una cantidad pendiente distinta de 0 en cualquier Unit (contando solo lo vendido y regalado), y no tiene porcentaje cuando esas ventas son $0;
   - desde la parte 1 de GH-879, después de la línea del Average margin y antes de todo lo que dibuja `WithdrawalLines`, tres líneas de etiqueta y cifra en este orden, igual en el teléfono y en la computadora (ver "El Average sale, las Purchases y el Cash del mes"):
     1. "Average sale";
@@ -253,9 +253,14 @@ Decisión del dueño del 2026-12-13: "You gave away" muestra el costo total de l
   - sin nada pendiente, no hay marca;
   - todo pendiente, solo sus cantidades pendientes sin "and" (`noCostMark`, por ejemplo "1,5 kg · 3 u without cost"), nunca "$ 0".
 - **Disposición**: la cifra de plata nunca se parte en dos líneas y conserva el tamaño, el peso y las Tabular figures de las cifras de plata vecinas. En el teléfono, la marca va en la línea de abajo de su cifra, dentro de la misma tarjeta, y nunca se corta (ver "Ajuste"); nada se desplaza de costado a 320 px ni a 246 px. La columna de la computadora sigue la misma regla, sin pulido dedicado.
+- **En la cabecera del mes** (Decisión 1 del humano en GH-1438, Design 1: A), igual en el teléfono y en la computadora:
+  - con cifra o en cero, la línea queda corta ("N sold · $ 1.200 given away · average margin"), con la cifra de plata junto a su etiqueta;
+  - con una parte pendiente, la marca va en su propia línea, justo debajo de toda la línea de la cabecera, con el estilo atenuado que Analysis ya usa para las marcas de pendiente, y queda asociada a la cifra con `aria-describedby`; nada se parte;
+  - todo pendiente, la cifra de plata no se dibuja, la etiqueta "given away" queda y la marca `noCostMark` va en la misma línea de abajo, nunca "$ 0";
+  - cuando el Average margin también está pendiente, su marca sigue dentro de la línea y la del Gift cost va debajo. Ningún dibujo aprobado fija ese orden; si hace falta otro, lo decide el dueño.
 - **Lo que no cambia**: las tarjetas y filas de producto conservan sus gramos regalados ("given away"); Sold no cambia; Home y su propia nota de Pending cost no cambian. No se agrega ni se cambia ninguna clave del Copy module: las etiquetas "You gave away" y "given away" siguen igual.
 - **Pruebas que se migran**: cada afirmación de una prueba o del e2e que ubicaba la cifra regalada de una fila o de la cabecera como gramos ("0 g") se reescribe en la misma tarea, y la cifra en gramos nunca vuelve, ni visible ni oculta (D-69509906).
-- **Ante el dueño**: no se comparó con un dibujo aprobado de Analysis. Si el dibujo muestra otra cosa bajo "You gave away", lo decide el dueño.
+- **Ante el dueño**: no se comparó con un dibujo aprobado de Analysis: ninguno contiene las tarjetas, la columna ni la cabecera con esta cifra, que el dueño aprueba por la regla del 2026-12-03, y la Design capture las informa como "not compared". Si un dibujo muestra otra cosa bajo "You gave away", lo decide el dueño.
 
 ### Las cifras del Dibujo 9 en las filas (parte 2 de GH-879)
 
@@ -431,6 +436,7 @@ Lo que lleva la API:
   - Testing Library (`Analisis.test.tsx`, `analisisCards.test.ts`, con `fetch` simulado), en una fila de semana, una fila de mes, la columna de la computadora y la cabecera del mes: "$ 0" sin Gifts; el monto seguido de "and … without cost" con cada Unit en su abreviatura cuando hay parte pendiente; solo las cantidades seguidas de "without cost", sin "$ 0", cuando está todo pendiente; ninguna Unit ni cantidad fuera de la marca. Las tarjetas de producto siguen mostrando sus gramos "given away".
   - Ningún módulo de `web/src/screens/` calcula el Gift cost: cada cifra es la de la respuesta simulada.
   - e2e (`web/e2e/analysis.spec.ts`): a 320 px y a 246 px, con cifras de nueve dígitos, el "You gave away" de una tarjeta no se parte, conserva su "$", su marca va debajo y entera, y no hay desplazamiento de costado. Toda afirmación previa de "0 g" o de gramos sobre esta cifra se migra (D-69509906); Sold conserva "0 g".
+  - e2e de la cabecera del mes (Design 1: A): a 320 px y a 246 px, con una cifra de nueve dígitos y una parte pendiente, la marca queda debajo de la cifra y de la etiqueta "given away", la cifra queda en una sola línea y no hay desplazamiento de costado; un mes anterior sin Gifts, abierto con "Previous month", muestra "$ 0" sin marca.
   - El Mobile check no tiene ningún infractor nuevo; ninguna clave del Copy module se agrega ni cambia.
 - **El mes de un vistazo (criterio 17, parte 1 de GH-879)**: 100% de aprobación en `Analisis.test.tsx` (Testing Library, con `fetch` simulado).
   - En ancho de teléfono y en ancho de computadora, las líneas "Average sale", "Purchases" y "Cash" aparecen después de la línea del Average margin y antes de las de `WithdrawalLines`, en ese orden, con el Cash al final.
