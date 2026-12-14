@@ -45,6 +45,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   openingCostHint: [[Z]],
   perGramPreview: [[M]],
   'STOCK_TEXT.noGramsSince': [[D]],
+  'STOCK_TEXT.outSince': [[D]],
   'STOCK_TEXT.warnBelow': [[G]],
   'STOCK_TEXT.daysLeft': [[0], [1], [2]],
   'STOCK_TEXT.warningLow': [[G]],
@@ -76,6 +77,8 @@ export const STOCK_TEXT = {
   firstEntry: 'Add its first entry',
   noGrams: 'No grams',
   noGramsSince: (date: string) => `No grams since ${date}`,
+  out: 'Out',
+  outSince: (date: string) => `Out since ${date}`,
   warnBelowThreshold: 'You are warned below the threshold',
   warnBelow: (grams: string) => `You are warned below ${grams}`,
   atPace: 'At the pace of the last 30 days',
@@ -137,11 +140,11 @@ export const STOCK_TEXT = {
   recordEntry: 'Record entry',
   saveChanges: 'Save changes',
   deleteEntry: 'Delete entry',
-  /** The cost of one unit of a Product: `abbr` is its Unit's abbreviation, kept on the price's line. */
-  costPerUnit: (price: string, abbr: string) => `${price} x\u00A0${abbr}`,
+  /** The cost of one unit of a Product: `abbr` is its Unit's abbreviation, written after a slash. */
+  costPerUnit: (price: string, abbr: string) => `${price}/${abbr}`,
   /** The entry's delete sentence when its quantity cannot be shown. */
   deleteEntryWithoutQuantity: (date: string, name: string) => `Delete the ${date} entry of ${name}? ${COMMON_TEXT.cannotUndo}`,
-  quantityCantBeShown: "Quantity can't be shown",
+  quantityCantBeShown: 'Quantity cannot be shown',
 } as const
 
 /** Checked by `copy/copyLimits.test.ts`: placeholders filled from `SAMPLES`. */

@@ -118,6 +118,13 @@ def row_cost(line: Json) -> str:
     return money(line["amount"])
 
 
+def gift_row(gift_cost: Json) -> tuple[str, bool]:
+    """The Valor and the Pendiente flag of Home's Regalaste line. A Gift wholly without
+    cost reads "without cost", never `$ 0`; the flag is whether any part is pending."""
+    amount = gift_cost["amount"]
+    return ("without cost" if amount is None else money(amount)), bool(gift_cost["any_pending"])
+
+
 def days(count: int | None) -> str:
     if count is None:
         return _NONE
@@ -335,7 +342,8 @@ def _panel(api: _ClientApi) -> list[str]:
         add("Gramos vendidos", grams(p["quantity_sold"]))
         if key == "today":
             continue
-        add("Regalaste", grams(p["quantity_gifted"]))
+        value, pending = gift_row(p["gift_cost"])
+        add("Regalaste", value, pending)
         add("Costo de lo vendido", money(p["cost_of_goods"]), p["pending_cost"])
         if p["shortfall"] is not None:
             add("Faltante de stock", money(p["shortfall"]["amount"]), p["shortfall"]["pending"])

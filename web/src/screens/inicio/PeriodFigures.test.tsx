@@ -8,7 +8,8 @@ import { render as renderBare, screen, within } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { expect, test } from 'vitest'
 import panelFixture from '../../api/fixtures/panel.json'
-import type { PanelAnswer, PanelPeriod } from '../../api/panel'
+import { toPanelView, type PanelAnswer, type PanelClosedPeriodView } from '../../api/panel'
+import { GIFT_COSTS, closedPeriod } from '../../test-panelBuilders'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import PeriodPanel, { PeriodFigures } from './PeriodFigures'
 
@@ -21,9 +22,9 @@ function render(ui: ReactElement) {
   return renderBare(ui, { wrapper: Business })
 }
 
-const PANEL: PanelAnswer = panelFixture as PanelAnswer
-const WEEK: PanelPeriod = PANEL.periods.week
-const MONTH: PanelPeriod = PANEL.periods.month
+const PANEL = toPanelView(panelFixture as PanelAnswer)
+const WEEK: PanelClosedPeriodView = PANEL.periods.week
+const MONTH: PanelClosedPeriodView = PANEL.periods.month
 
 const FIGURE_LABELS = [
   'You gave away',
@@ -53,7 +54,7 @@ test('Semana draws the seven list figures in results.md order, then Ganancia and
   expect(figureNames()).toEqual(FIGURE_LABELS)
   const gastos = screen.getByRole('group', { name: 'Expenses' })
   expect(within(gastos).getByText('$ 12.000')).toBeInTheDocument()
-  expect(within(screen.getByRole('group', { name: 'You gave away' })).getByText('2 g')).toBeInTheDocument()
+  expect(within(screen.getByRole('group', { name: 'You gave away' })).getByText('$ 1.200')).toBeInTheDocument()
 })
 
 test('a withdrawal line the period does not have is no group, never a $ 0 one', () => {
@@ -79,7 +80,7 @@ test('a reason with no amount reads its grams without cost and keeps its pending
     name: 'Marketing',
     amount: null,
     pending: true,
-    pending_quantity: 2,
+    pending_by_unit: [{ unit: 'gram' as const, quantity: 2 }],
   }
   render(<PeriodFigures tab="month" period={{ ...MONTH, withdrawals: [pendingOnly] }} />)
 
@@ -89,13 +90,48 @@ test('a reason with no amount reads its grams without cost and keeps its pending
   expect(within(group).queryByText(/\$/)).toBeNull()
 })
 
+test('a reason with no amount in other Units reads each Unit in its own abbreviation', () => {
+  const pendingOnly = {
+    reason_id: 1,
+    name: 'Marketing',
+    amount: null,
+    pending: true,
+    pending_by_unit: [
+      { unit: 'kilogram' as const, quantity: 1.5 },
+      { unit: 'unit' as const, quantity: 3 },
+    ],
+  }
+  render(<PeriodFigures tab="month" period={{ ...MONTH, withdrawals: [pendingOnly] }} />)
+
+  const group = screen.getByRole('group', { name: 'Marketing' })
+  expect(within(group).getByText('1,5 kg · 3 u without cost')).toBeInTheDocument()
+  expect(within(group).getByText('includes pending cost')).toBeInTheDocument()
+  expect(within(group).queryByText(/\$/)).toBeNull()
+})
+
+test('a partly pending reason keeps its amount and the fixed note, with no quantities', () => {
+  const partly = {
+    reason_id: 1,
+    name: 'Marketing',
+    amount: 2000,
+    pending: true,
+    pending_by_unit: [{ unit: 'gram' as const, quantity: 3 }],
+  }
+  render(<PeriodFigures tab="week" period={{ ...WEEK, withdrawals: [partly] }} />)
+
+  const group = screen.getByRole('group', { name: 'Marketing' })
+  expect(within(group).getByText('$ 2.000')).toBeInTheDocument()
+  expect(within(group).getByText('includes pending cost')).toBeInTheDocument()
+  expect(within(group).queryByText(/without cost/)).toBeNull()
+})
+
 test('the reason lines follow the order the API answers, a renamed or new reason included', () => {
   const line = (id: number, name: string) => ({
     reason_id: id,
     name,
     amount: 100 * id,
     pending: false,
-    pending_quantity: 0,
+    pending_by_unit: [],
   })
   const withdrawals = [line(3, 'Gifts'), line(2, 'Own use'), line(1, 'Marketing')]
   render(<PeriodFigures tab="week" period={{ ...WEEK, withdrawals }} />)
@@ -177,7 +213,7 @@ test('data-largo carries the length of the formatted figure, 8 to 14, and is abs
 
   expect(valueOf('Expenses', '$ 93.000')).toHaveAttribute('data-largo', '8')
   expect(valueOf('Flower purchases', '$ 9.000')).not.toHaveAttribute('data-largo')
-  expect(valueOf('You gave away', '2 g')).not.toHaveAttribute('data-largo')
+  expect(valueOf('You gave away', '$ 1.200')).not.toHaveAttribute('data-largo')
 })
 
 test('data-largo is 14 for "−$ 999.999.999" and stays 14 for anything longer', () => {
@@ -198,4 +234,53 @@ test('data-largo counts the sign as the character it is, and says nothing else',
 
   expect(valueOf('Profit', '−$ 5.000')).toHaveAttribute('data-largo', '8')
   expect(valueOf('Cash', '$ 5.000')).not.toHaveAttribute('data-largo')
+})
+
+function gaveAway(): HTMLElement {
+  return screen.getByRole('group', { name: 'You gave away' })
+}
+
+test('a known gift cost reads as Money with no note', () => {
+  render(<PeriodFigures tab="week" period={closedPeriod(WEEK, GIFT_COSTS.known)} />)
+
+  expect(within(gaveAway()).getByText('$ 1.200')).toBeInTheDocument()
+  expect(within(gaveAway()).queryByText('includes pending cost')).toBeNull()
+})
+
+test('a partly pending gift cost reads the costed amount with the pending note', () => {
+  render(<PeriodFigures tab="month" period={closedPeriod(MONTH, GIFT_COSTS.partly)} />)
+
+  expect(within(gaveAway()).getByText('$ 1.200')).toBeInTheDocument()
+  expect(within(gaveAway()).getByText('includes pending cost')).toBeInTheDocument()
+})
+
+test('an all pending gift cost reads "without cost" with the note, never a Money zero', () => {
+  render(<PeriodFigures tab="week" period={closedPeriod(WEEK, GIFT_COSTS.allPending)} />)
+
+  expect(within(gaveAway()).getByText('without cost')).toBeInTheDocument()
+  expect(within(gaveAway()).getByText('includes pending cost')).toBeInTheDocument()
+  expect(within(gaveAway()).queryByText(/\$/)).toBeNull()
+})
+
+test('no Gifts, and a Gift from a $0 Lot, read the Money zero with no note', () => {
+  render(<PeriodFigures tab="week" period={closedPeriod(WEEK, GIFT_COSTS.none)} />)
+
+  expect(within(gaveAway()).getByText('$ 0')).toBeInTheDocument()
+  expect(within(gaveAway()).queryByText('includes pending cost')).toBeNull()
+})
+
+test('the gift cost follows the Business\'s Money format: 2 decimals', () => {
+  renderBare(<PeriodFigures tab="week" period={closedPeriod(WEEK, { ...GIFT_COSTS.known, amount: 12.5 })} />, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <MoneyFormatProvider format={{ symbol: '$', decimals: 2 }}>{children}</MoneyFormatProvider>
+    ),
+  })
+
+  expect(within(gaveAway()).getByText('$ 12,50')).toBeInTheDocument()
+})
+
+test('Hoy draws no You gave away', () => {
+  render(<PeriodPanel tab="today" period={PANEL.periods.today} />)
+
+  expect(screen.queryByRole('group', { name: 'You gave away' })).toBeNull()
 })

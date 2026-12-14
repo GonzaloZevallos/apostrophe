@@ -26,7 +26,7 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 /** Every URL the stub saw. A held `/panel` never answers until `release` is called. */
-function stubFetch(options: { holdPanel?: boolean } = {}) {
+function stubFetch(options: { holdPanel?: boolean; panel?: PanelAnswer } = {}) {
   const urls: string[] = []
   let release: () => void = () => undefined
   const held = new Promise<void>((resolve) => {
@@ -39,7 +39,7 @@ function stubFetch(options: { holdPanel?: boolean } = {}) {
       urls.push(url)
       if (url.includes('/panel')) {
         if (options.holdPanel === true) await held
-        return jsonResponse(200, PANEL)
+        return jsonResponse(200, options.panel ?? PANEL)
       }
       return jsonResponse(500, { detail: `unexpected fetch: ${url}` })
     }),
@@ -103,4 +103,15 @@ test('draws nothing when /panel fails', async () => {
 
   await waitFor(() => expect(fetch).toHaveBeenCalled())
   expect(container).toBeEmptyDOMElement()
+})
+
+test('draws nothing when a pending quantity of /panel is unreadable', async () => {
+  const bad = structuredClone(PANEL)
+  bad.periods.week.withdrawals[0]!.pending_quantity = -1
+  stubFetch({ panel: bad })
+  const { container } = renderFondo()
+
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  await waitFor(() => expect(container).toBeEmptyDOMElement())
+  expect(screen.queryByRole('button')).toBeNull()
 })
