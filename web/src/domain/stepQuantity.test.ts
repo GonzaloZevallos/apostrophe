@@ -1,115 +1,92 @@
 /**
- * stepQuantity: the one-unit step of the stock quantity field, per origin. Every quantity here
- * is made through parseQuantityInput; none is written as a bare number.
+ * stepQuantity: the one-unit step of a quantity field over what `parseQuantityInput` read, under a
+ * floor. Every quantity here is made through the parser; none is written as a bare number.
  */
 
 import { expect, test } from 'vitest'
-import { stepQuantity, type StockOrigin } from './stepQuantity'
-import { ONE_UNIT, parseQuantityInput, STOCK_UNIT, type Hundredths, type QuantityParse } from './stockUnit'
+import { parseQuantityInput } from '../format/quantity'
+import { stepQuantity, type QuantityFloor } from './stepQuantity'
+import { ONE_UNIT } from './stockUnit'
 
-const ORIGINS: readonly StockOrigin[] = ['purchase', 'harvest', 'opening_stock', 'adjustment']
-const NON_ADJUSTMENT = ORIGINS.filter((origin) => origin !== 'adjustment')
+const NO_STEP = { up: null, down: null, canStepUp: false, canStepDown: false }
 
-/** The parse of typed `text`; a test quantity is always made this way. */
-function typed(text: string): QuantityParse {
-  return parseQuantityInput(text)
+/** The step of typed `text` in kilograms (two decimals) under `floor`. */
+function stepOf(text: string, floor: QuantityFloor) {
+  return stepQuantity(parseQuantityInput(text, 'kilogram'), floor)
 }
 
-/** The quantity of typed `text`, failing the test when it is not one. */
-function quantity(text: string): Hundredths {
-  const parsed = typed(text)
-  if (parsed.kind !== 'value') throw new Error(`not a quantity: ${text}`)
-  return parsed.value
-}
-
-/** `value` hundredths as typed text, by string arithmetic. */
-function textOf(value: number): string {
-  const { decimals } = STOCK_UNIT
-  const digits = String(Math.abs(value)).padStart(decimals + 1, '0')
-  return `${value < 0 ? '-' : ''}${digits.slice(0, -decimals)},${digits.slice(-decimals)}`
-}
-
-test('a step is one whole unit: 1,5 steps down to 0,5 and up to 2,5', () => {
-  const step = stepQuantity('purchase', typed('1,5'))
-  expect(step.down).toBe(quantity('0,5'))
-  expect(step.up).toBe(quantity('2,5'))
-  expect(step.canStepDown).toBe(true)
-  expect(step.canStepUp).toBe(true)
+test('one step is one whole unit, 100 hundredths, for any Unit', () => {
+  expect(ONE_UNIT).toBe(100)
+  expect(stepQuantity(parseQuantityInput('3', 'unit'), 'zero')).toMatchObject({ up: 400, down: 200 })
+  expect(stepQuantity(parseQuantityInput('3', 'centimeter'), 'zero')).toMatchObject({ up: 400, down: 200 })
 })
 
-test.each(['1', '0,5'])('on a purchase, down is disabled at %s and the value comes back', (text) => {
-  const step = stepQuantity('purchase', typed(text))
-  expect(step.canStepDown).toBe(false)
-  expect(step.down).toBe(quantity(text))
-  expect(step.canStepUp).toBe(true)
+test('+ from 1,25 gives 2,25 and − gives 0,25: the decimals are kept', () => {
+  expect(stepOf('1,25', 'zero')).toEqual({ up: 225, down: 25, canStepUp: true, canStepDown: true })
 })
 
-test('on an adjustment, a step that lands on zero skips to the other sign', () => {
-  expect(stepQuantity('adjustment', typed('1')).down).toBe(quantity('-1'))
-  expect(stepQuantity('adjustment', typed('-1')).up).toBe(quantity('1'))
-  expect(stepQuantity('adjustment', typed('0,5')).down).toBe(quantity('-0,5'))
-  expect(stepQuantity('adjustment', typed('-0,5')).up).toBe(quantity('0,5'))
-  for (const text of ['1', '-1', '0,5', '-0,5']) {
-    const step = stepQuantity('adjustment', typed(text))
-    expect(step.canStepDown).toBe(true)
-    expect(step.canStepUp).toBe(true)
-  }
+test('an empty field steps as 0: + gives 1', () => {
+  expect(stepOf('', 'zero')).toEqual({ up: 100, down: null, canStepUp: true, canStepDown: false })
+  expect(stepOf('', 'none')).toEqual({ up: 100, down: -100, canStepUp: true, canStepDown: true })
 })
 
-test.each(NON_ADJUSTMENT)('on %s, a negative value is invalid: both steps disabled, nothing changes', (origin) => {
-  for (const text of ['-1', '-0,5']) {
-    const step = stepQuantity(origin, typed(text))
-    expect(step.canStepUp).toBe(false)
-    expect(step.canStepDown).toBe(false)
-  }
+test('a typed zero steps from 0 too', () => {
+  expect(stepOf('0', 'zero')).toMatchObject({ up: 100, canStepUp: true, canStepDown: false })
+  expect(stepOf('-0,00', 'none')).toMatchObject({ up: 100, down: -100 })
 })
 
-test('an invalid text comes back unchanged with both steps disabled, on every origin', () => {
-  for (const origin of ORIGINS) {
-    expect(stepQuantity(origin, typed('abc'))).toEqual({ up: null, down: null, canStepUp: false, canStepDown: false })
-  }
+test('1 − 1 is 0, and the step lands on it', () => {
+  expect(stepOf('1', 'zero')).toMatchObject({ down: 0, canStepDown: true })
 })
 
-test.each(ORIGINS)('from empty on %s, up gives one unit', (origin) => {
-  const step = stepQuantity(origin, typed(''))
-  expect(step.up).toBe(ONE_UNIT)
-  expect(step.canStepUp).toBe(true)
+test('under floor zero, 0,5 has − disabled: it is never clamped to 0', () => {
+  expect(stepOf('0,5', 'zero')).toEqual({ up: 150, down: null, canStepUp: true, canStepDown: false })
 })
 
-test('from empty, down gives minus one unit on an adjustment and is disabled elsewhere', () => {
-  expect(stepQuantity('adjustment', typed(''))).toMatchObject({ down: -ONE_UNIT, canStepDown: true })
-  for (const origin of NON_ADJUSTMENT) {
-    expect(stepQuantity(origin, typed(''))).toMatchObject({ down: null, canStepDown: false })
-  }
+test('under floor none, 0,5 − 1 is −0,5 and a step crosses 0', () => {
+  expect(stepOf('0,5', 'none')).toMatchObject({ down: -50, canStepDown: true })
+  expect(stepOf('-0,5', 'none')).toMatchObject({ up: 50, canStepUp: true })
+  expect(stepOf('-1', 'none')).toMatchObject({ up: 0 })
 })
 
-test('a sweep of five units either side never returns zero, nor a non-positive value off an adjustment', () => {
-  const reach = 5 * ONE_UNIT
-  for (let hundredths = -reach; hundredths <= reach; hundredths += 1) {
-    const parsed = typed(textOf(hundredths))
-    for (const origin of ORIGINS) {
-      const step = stepQuantity(origin, parsed)
+test('a negative under floor zero gives no step at all', () => {
+  expect(stepOf('-2', 'zero')).toEqual(NO_STEP)
+})
+
+test.each(['abc', '1.2.3'])('invalid text %j gives no step, under either floor', (text) => {
+  expect(stepOf(text, 'zero')).toEqual(NO_STEP)
+  expect(stepOf(text, 'none')).toEqual(NO_STEP)
+})
+
+test('too many decimals gives no step: the typed text is never rounded to step', () => {
+  expect(stepQuantity(parseQuantityInput('2,5', 'unit'), 'zero')).toEqual(NO_STEP)
+  expect(stepQuantity(parseQuantityInput('1,255', 'gram'), 'none')).toEqual(NO_STEP)
+})
+
+test('the largest safe quantity cannot step up: + is disabled and the result stays a safe integer', () => {
+  const step = stepOf('90071992547409,91', 'zero')
+  expect(step).toMatchObject({ up: null, canStepUp: false, canStepDown: true })
+  expect(step.down).toBe(Number.MAX_SAFE_INTEGER - ONE_UNIT)
+})
+
+test('the smallest safe quantity under floor none cannot step down', () => {
+  const step = stepOf('-90071992547409,91', 'none')
+  expect(step).toMatchObject({ down: null, canStepDown: false, canStepUp: true })
+})
+
+test('every step across a sweep of five units is a safe integer and floor zero never goes below 0', () => {
+  for (let hundredths = -500; hundredths <= 500; hundredths += 1) {
+    const digits = String(Math.abs(hundredths)).padStart(3, '0')
+    const text = `${hundredths < 0 ? '-' : ''}${digits.slice(0, -2)},${digits.slice(-2)}`
+    for (const floor of ['zero', 'none'] as const) {
+      const step = stepQuantity(parseQuantityInput(text, 'gram'), floor)
       for (const next of [step.up, step.down]) {
         if (next === null) continue
-        expect(next).not.toBe(0)
-        if (origin !== 'adjustment') expect(next).toBeGreaterThan(0)
+        expect(Number.isSafeInteger(next)).toBe(true)
+        if (floor === 'zero') expect(next).toBeGreaterThanOrEqual(0)
       }
+      expect(step.canStepUp).toBe(step.up !== null)
+      expect(step.canStepDown).toBe(step.down !== null)
     }
   }
-})
-
-test('the largest safe quantity cannot step up: disabled, value unchanged', () => {
-  const largest = typed(textOf(Number.MAX_SAFE_INTEGER))
-  const step = stepQuantity('purchase', largest)
-  expect(step.canStepUp).toBe(false)
-  expect(step.up).toBe(Number.MAX_SAFE_INTEGER)
-  expect(step.canStepDown).toBe(true)
-})
-
-test('the smallest safe quantity on an adjustment cannot step down: disabled, value unchanged', () => {
-  const smallest = typed(textOf(-Number.MAX_SAFE_INTEGER))
-  const step = stepQuantity('adjustment', smallest)
-  expect(step.canStepDown).toBe(false)
-  expect(step.down).toBe(-Number.MAX_SAFE_INTEGER)
-  expect(step.canStepUp).toBe(true)
 })
