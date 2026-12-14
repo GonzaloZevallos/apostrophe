@@ -124,6 +124,28 @@ def test_a_window_without_draws_reads_empty_maps() -> None:
     assert list(buckets.cost_of_goods_quantity_by_unit(TODAY, YESTERDAY).items()) == []
 
 
+def test_a_multi_day_window_adds_each_unit_across_days_and_never_across_units() -> None:
+    buckets = _scan(
+        [
+            _draw("sold", SALT, "10", "4", day=YESTERDAY, costed=600),
+            _draw("sold", MILK, "1", "1", day=YESTERDAY, costed=None),
+            _draw("sold", SALT, "5", "5", costed=None),
+            _draw("shortfall", MILK, "2", "2", day=YESTERDAY, costed=None),
+            _draw("shortfall", MILK, "3", "0", costed=30),
+            _draw("withdrawal", SALT, "1", "1", day=YESTERDAY, costed=None, reason_id=OWN_USE),
+            _draw("withdrawal", SALT, "2", "0", costed=20, reason_id=OWN_USE),
+        ]
+    )
+    assert buckets.cost_of_goods_quantity_by_unit(YESTERDAY, TODAY) == _by_unit(
+        gram="15", liter="1"
+    )
+    assert buckets.cost_of_goods_pending_by_unit(YESTERDAY, TODAY) == _by_unit(gram="9", liter="1")
+    assert buckets.shortfall_quantity_by_unit(YESTERDAY, TODAY) == _by_unit(liter="5")
+    assert buckets.shortfall_pending_by_unit(YESTERDAY, TODAY) == _by_unit(liter="2")
+    assert buckets.reason_quantity_by_unit(YESTERDAY, TODAY, OWN_USE) == _by_unit(gram="3")
+    assert buckets.reason_pending_by_unit(YESTERDAY, TODAY, OWN_USE) == _by_unit(gram="1")
+
+
 def test_sold_and_gifted_draws_each_land_in_the_per_unit_maps() -> None:
     sold = _scan([_draw("sold", SALT, "10", "4", costed=600)])
     gifted = _scan([_draw("gifted", SALT, "2", "1", costed=100)])
