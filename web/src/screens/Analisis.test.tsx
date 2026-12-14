@@ -1152,7 +1152,8 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
 
   /** The "You gave away" cell of a table's first row, found by its column header. */
   function giftedCell(columnName: 'Week' | 'Month'): HTMLElement {
-    const table = screen.getByRole('columnheader', { name: columnName }).closest('table') as HTMLElement
+    const table = screen.getByRole('columnheader', { name: columnName }).closest('table')
+    if (table === null) throw new Error('the header is not inside a table')
     const column = within(table)
       .getAllByRole('columnheader')
       .findIndex((header) => header.textContent === 'You gave away')
@@ -1202,7 +1203,7 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
 
   test('the header writes the money, then "given away", then the marker on its own line last', async () => {
     renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
-    const line = (await screen.findByText(/average margin/)) as HTMLElement
+    const line = await screen.findByText(/average margin/)
     expect(collapsed(line)).toBe(
       `28 g sold · $ 1.200 given away · average margin 55% and 2,5 g without cost${MARK_PARTLY}`,
     )
@@ -1213,7 +1214,7 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
 
   test('a wholly pending header keeps its label with no money, and the marker below', async () => {
     renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
-    const line = (await screen.findByText(/average margin/)) as HTMLElement
+    const line = await screen.findByText(/average margin/)
     expect(collapsed(line)).toBe(
       `28 g sold · given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
     )

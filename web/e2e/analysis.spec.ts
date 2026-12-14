@@ -520,27 +520,31 @@ test('Análisis shows the Gift cost under "given away", its marker on its own li
   await page.getByRole('button', { name: 'Save sale' }).click()
   await expect(page.getByText('Sale saved')).toBeVisible()
 
+  // The month header line and, inside it, the wrapper of "given away" (a direct child, whether or
+  // not a marker gives it an aria-describedby).
+  const header = page.locator('.pie', { hasText: /sold · .*given away/ })
+  const givenAway = header.locator(':scope > span', { hasText: 'given away' })
+
   for (const width of [320, 246]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto(ANALYSIS)
     await expect(page.getByText('You sold in the month')).toBeVisible()
 
-    const label = page.locator('[aria-describedby]', { hasText: 'given away' })
-    const money = label.locator('.analisis__monto-cifra')
-    const marker = page.locator('.analisis__regalados-marca')
+    const money = givenAway.locator('.analisis__monto-cifra')
+    const marker = header.locator('.analisis__regalados-marca')
     await expect(money).toHaveText('$ 100.000.000')
     await expect(marker).toHaveText('and 490 g without cost')
 
-    const boxes = await page.evaluate(() => {
-      const bottom = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? Number.NaN
-      const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().top ?? Number.NaN
+    const boxes = await header.evaluate((line) => {
+      const wrapper = Array.from(line.children).find((child) => (child.textContent ?? '').includes('given away'))
+      const figure = wrapper?.querySelector('.analisis__monto-cifra') ?? null
+      const marca = line.querySelector('.analisis__regalados-marca')
       const range = document.createRange()
-      const figure = document.querySelector('[aria-describedby] .analisis__monto-cifra')
       if (figure !== null) range.selectNodeContents(figure)
       return {
-        markerTop: top('.analisis__regalados-marca'),
-        moneyBottom: bottom('[aria-describedby] .analisis__monto-cifra'),
-        labelBottom: bottom('[aria-describedby]'),
+        markerTop: marca?.getBoundingClientRect().top ?? Number.NaN,
+        moneyBottom: figure?.getBoundingClientRect().bottom ?? Number.NaN,
+        labelBottom: wrapper?.getBoundingClientRect().bottom ?? Number.NaN,
         moneyLines: range.getClientRects().length,
         scroll: document.documentElement.scrollWidth,
         client: document.documentElement.clientWidth,
@@ -554,8 +558,8 @@ test('Análisis shows the Gift cost under "given away", its marker on its own li
 
   // The earlier month had no Gifts: the Money zero, with no marker.
   await page.getByRole('button', { name: 'Previous month' }).click()
-  await expect(page.locator('[aria-describedby]', { hasText: 'given away' }).locator('.analisis__monto-cifra')).toHaveText('$ 0')
-  await expect(page.locator('.analisis__regalados-marca')).toHaveCount(0)
+  await expect(givenAway.locator('.analisis__monto-cifra')).toHaveText('$ 0')
+  await expect(header.locator('.analisis__regalados-marca')).toHaveCount(0)
   expect(consoleMessages).toEqual([])
 })
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import sys
 from datetime import UTC, date, datetime, time
 from pathlib import Path
@@ -109,9 +110,20 @@ def pending_grams(value: float) -> str:
     return f"y {grams(value)} sin costo" if value > 0 else "no"
 
 
+def unit_abbreviation(unit: str) -> str:
+    """A Unit's abbreviation, read from the one copy key per Unit the screen reads."""
+    path = REPO / "web" / "src" / "copy" / "locales" / "en" / "products.json"
+    words: Json = json.loads(path.read_text(encoding="utf-8"))
+    return str(words["unit"][unit]["abbr"])
+
+
 def pending_units(entries: list[Json]) -> str:
-    """What is still without a cost, one quantity per Unit key, joined by " · "."""
-    return " · ".join(f"{entry['quantity']:g} {entry['unit']}" for entry in entries)
+    """What is still without a cost, one quantity per Unit as the screen writes it
+    ("1,5 kg · 3 u"), joined by " · "."""
+    return " · ".join(
+        grams(entry["quantity"]).removesuffix(" g") + " " + unit_abbreviation(entry["unit"])
+        for entry in entries
+    )
 
 
 def gift_cost(cost: Json) -> tuple[str, str]:
