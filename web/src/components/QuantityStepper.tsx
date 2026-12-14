@@ -6,8 +6,8 @@
  */
 
 import { useId } from 'react'
-import { SALE_BILL_TEXT } from '../copy/sales'
 import { STOCK_TEXT } from '../copy/stock'
+import { UNIT_TEXT } from '../copy/units'
 import { stepQuantity, type StockOrigin } from '../domain/stepQuantity'
 import { formatQuantityInput, parseQuantityInput, STOCK_UNIT, type Hundredths } from '../domain/stockUnit'
 import Boton from './Boton'
@@ -17,12 +17,6 @@ interface QuantityStepperProps {
   /** The text of the field, as typed or as a step left it. */
   value: string
   onChange: (text: string) => void
-}
-
-/** The unit's label: `labelKey` names any entry of the bill copy, and only a plain text is a label. */
-function unitLabel(): string {
-  const label = SALE_BILL_TEXT[STOCK_UNIT.labelKey]
-  return typeof label === 'string' ? label : ''
 }
 
 export default function QuantityStepper({ origin, value, onChange }: QuantityStepperProps) {
@@ -46,7 +40,7 @@ export default function QuantityStepper({ origin, value, onChange }: QuantitySte
         onChange={(event) => onChange(event.target.value)}
       />
       <span id={unitId} className="cantidad-stepper__unidad">
-        {unitLabel()}
+        {UNIT_TEXT[STOCK_UNIT.unit].abbr()}
       </span>
       <Boton variant="link" ariaLabel={STOCK_TEXT.oneMore} disabled={!step.canStepUp} onClick={() => stepTo(step.up)}>
         +

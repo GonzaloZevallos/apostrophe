@@ -2,6 +2,7 @@
   "card": {
     "noCustomer": "No customer",
     "item": "{{name}} × {{quantity}}",
+    "times": "×",
     "more_one": "+{{count}} more",
     "more_other": "+{{count}} more",
     "name": "{{customer}}, {{items}}, {{payment}}, total {{total}}",

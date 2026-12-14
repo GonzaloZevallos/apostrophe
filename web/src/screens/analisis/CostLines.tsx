@@ -5,7 +5,7 @@
  * `GET /analysis` answers.
  */
 
-import type { ReasonCost, RowCost } from '../../api/analysis'
+import type { ReasonCostView, RowCostView } from '../../api/analysis'
 import { COST_OF_GOODS_LABEL, SHORTFALL_LABEL } from '../../copy/analysis'
 import { useMoney } from '../../format/moneyContext'
 import { reasonCostParts, rowCostParts } from '../analisisCost'
@@ -19,8 +19,8 @@ export function WithdrawalLines({
   withdrawals,
   variant,
 }: {
-  shortfall: RowCost | null
-  withdrawals: ReasonCost[]
+  shortfall: RowCostView | null
+  withdrawals: readonly ReasonCostView[]
   variant: 'compact' | 'row'
 }) {
   const money = useMoney()
@@ -42,9 +42,9 @@ export function WithdrawalLines({
 }
 
 export type CostPeriod = {
-  cost_of_goods: RowCost
-  shortfall: RowCost | null
-  withdrawals: ReasonCost[]
+  cost_of_goods: RowCostView
+  shortfall: RowCostView | null
+  withdrawals: readonly ReasonCostView[]
 }
 
 /** What a week or month row's sales cost and lost, in the PRD order: Costo de lo

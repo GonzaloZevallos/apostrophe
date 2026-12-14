@@ -9,7 +9,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { get } from './client'
 import { keys } from './keys'
-import type { ReasonCost } from './analysis'
+import { toReasonCostView, type ReasonCost, type ReasonCostView } from './analysis'
 import type { VarietyStock } from './stock'
 
 /** A period's stock shortfall cost (CONTEXT.md), `null` exactly
@@ -72,8 +72,43 @@ export interface PanelAnswer {
   stock: PanelVarietyOut[]
 }
 
-export function getPanel(): Promise<PanelAnswer> {
-  return get<PanelAnswer>('/panel')
+/** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list,
+ * every other field as the wire sent it. */
+export type PanelPeriodView = Omit<PanelPeriod, 'withdrawals'> & { readonly withdrawals: readonly ReasonCostView[] }
+
+export interface PanelPeriodsView {
+  today: PanelPeriodView
+  week: PanelPeriodView
+  month: PanelPeriodView
+}
+
+export interface PanelAnswerView {
+  periods: PanelPeriodsView
+  debts: PanelDebts
+  stock: PanelVarietyOut[]
+}
+
+function toPanelPeriodView(wire: PanelPeriod): PanelPeriodView {
+  return { ...wire, withdrawals: wire.withdrawals.map(toReasonCostView) }
+}
+
+/** The wire `PanelAnswer` with the withdrawals of Today, Week and Month read through
+ * `toReasonCostView` (so `assertPendingReadable` and `legacyPendingByUnit`); every other field is copied
+ * as it came. Throws on the first unreadable pending quantity, so the whole read is refused. */
+export function toPanelView(wire: PanelAnswer): PanelAnswerView {
+  return {
+    periods: {
+      today: toPanelPeriodView(wire.periods.today),
+      week: toPanelPeriodView(wire.periods.week),
+      month: toPanelPeriodView(wire.periods.month),
+    },
+    debts: wire.debts,
+    stock: wire.stock,
+  }
+}
+
+export function getPanel(): Promise<PanelAnswerView> {
+  return get<PanelAnswer>('/panel').then(toPanelView)
 }
 
 /**

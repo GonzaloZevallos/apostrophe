@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, get } from '../api/client'
 import { keys } from '../api/keys'
 import ContentArea from '../components/ContentArea'
+import panelFixture from '../api/fixtures/panel.json'
 import { panelQuery } from '../api/panel'
 import FlashProvider, { SALE_SAVED_TOAST_MS } from '../flash/FlashProvider'
 import { useUndoSale } from './useUndoSale'
@@ -108,10 +109,12 @@ function calls(method: string, path: string): number {
   return fetchMock.mock.calls.filter(([url, init]) => url === `/${path}` && (init?.method ?? 'GET') === method).length
 }
 
-/** The sale's DELETE answers `answer`; every other read answers an empty list. */
+/** The sale's DELETE answers `answer`; the panel answers its fixture, which `getPanel` reads; every other read answers an empty list. */
 function deleteAnswers(answer: () => Promise<Response>): void {
-  fetchMock.mockImplementation((_path, init) =>
-    init?.method === 'DELETE' ? answer() : Promise.resolve(json(200, [])),
+  fetchMock.mockImplementation((path, init) =>
+    init?.method === 'DELETE'
+      ? answer()
+      : Promise.resolve(json(200, path === '/panel' ? panelFixture : [])),
   )
 }
 

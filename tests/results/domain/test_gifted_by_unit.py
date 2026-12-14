@@ -9,6 +9,7 @@ import pytest
 from app.results.domain.ledger import DrawRow
 from app.results.domain.period_figures import (
     Buckets,
+    analysis_window,
     gifted_all_units,
     gifted_by_unit,
     scan,
@@ -197,6 +198,46 @@ def test_the_month_header_reads_the_months_totals_not_the_rows() -> None:
 
     assert (
         figures.month.quantity_gifted
-        == totals_between(buckets, month.first_day, month.last_day, UNITS).quantity_gifted_all_units
+        == totals_between(buckets, month.first_day, month.last_day).quantity_gifted_all_units
         == Quantity.of("3")
     )
+
+
+def test_gifts_in_two_units_one_archived_reach_the_week_the_month_row_and_the_header() -> None:
+    # SALT is sold by the gram and EGGS by the unit, from an Archived Product.
+    draws = [
+        _gift(TODAY, SALT, "2", sale_id=2),
+        _gift(YESTERDAY, EGGS, "6", sale_id=3),
+        _gift(TODAY, EGGS, "0", sale_id=4),
+    ]
+    sales = [sale_record(2, TODAY, total=0), sale_record(3, YESTERDAY, total=0)]
+    month = Month.containing(TODAY)
+
+    figures = period_figures(
+        today=TODAY,
+        month=month,
+        draws=draws,
+        sales=sales,
+        payments=[],
+        expenses=[],
+        purchases=[],
+        earliest_entry_day=YESTERDAY,
+        units={SALT: Unit.GRAM, EGGS: Unit.UNIT},
+    )
+
+    expected = [(Unit.UNIT, Quantity.of("6.00")), (Unit.GRAM, Quantity.of("2.00"))]
+    assert _items(figures.weeks[-1].quantity_gifted_by_unit) == expected
+    assert _items(figures.months[-1].quantity_gifted_by_unit) == expected
+    assert _items(figures.month.quantity_gifted_by_unit) == expected
+
+
+def test_analysis_window_pairs_the_totals_with_the_gifts_per_unit() -> None:
+    buckets = _scan([_gift(TODAY, SALT, "2"), _gift(TODAY, EGGS, "1")])
+
+    window = analysis_window(buckets, TODAY, TODAY, UNITS)
+
+    assert window.totals == totals_between(buckets, TODAY, TODAY)
+    assert _items(window.quantity_gifted_by_unit) == [
+        (Unit.UNIT, Quantity.of("1.00")),
+        (Unit.GRAM, Quantity.of("2.00")),
+    ]

@@ -8703,23 +8703,21 @@ button:has(> .venta-en-curso) {
 
 .sale-card__items {
   grid-area: items;
-  display: flex;
-  gap: var(--espacio-xs);
+  display: block;
   min-width: 0;
   font-size: 13px;
   color: var(--tinta2);
 }
 
-.sale-card__item {
-  flex: 0 10 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The Product name wraps in full, never cut: no ellipsis, no hidden overflow, no nowrap. A name with
+   no break point (one long word) breaks anywhere rather than leave the row. */
+.sale-card__item-name {
+  overflow-wrap: anywhere;
 }
 
+/* The separator and the quantity with its Unit are one piece: they move to the next line together. */
+.sale-card__item-quantity,
 .sale-card__more {
-  flex: none;
   white-space: nowrap;
 }
 
