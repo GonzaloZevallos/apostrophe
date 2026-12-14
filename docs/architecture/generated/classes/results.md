@@ -656,6 +656,12 @@ classDiagram
     share : int #124; None
     total
   }
+  class GiftCostOut {
+    all_pending : bool
+    amount : MoneyOut #124; None
+    any_pending : bool
+    of(cost: GiftCost) GiftCostOut
+  }
   class HourlyPointOut {
     hour : int
     total
@@ -738,7 +744,7 @@ classDiagram
     threshold : QuantityOut #124; None
     of_row(row: StockRow) PanelProductOut
   }
-  class PeriodOut {
+  class PeriodBaseOut {
     average_sale : MoneyOut #124; None
     cash
     cost_of_goods
@@ -748,13 +754,15 @@ classDiagram
     profit
     profit_pending : bool
     purchases
-    quantity_gifted
     quantity_sold
     sales
     sales_count : int
     shortfall : CostLineOut #124; None
     start : date
     withdrawals : list~ReasonCostOut~
+  }
+  class PeriodOut {
+    gift_cost
     of(figures: PeriodFigures) PeriodOut
   }
   class PeriodsOut {
@@ -810,6 +818,10 @@ classDiagram
     so_far
     of(figures: TodayFigures) TodayOut
   }
+  class TodayPeriodOut {
+    quantity_gifted
+    of(figures: PeriodFigures) TodayPeriodOut
+  }
   class WeekOut {
     average_sale : MoneyOut #124; None
     best : bool
@@ -842,9 +854,11 @@ classDiagram
   PanelOut --> DebtsOut : debts
   PanelOut --> PeriodsOut : periods
   PanelOut --> TodayOut : today
+  PeriodOut --> GiftCostOut : gift_cost
+  PeriodOut --|> PeriodBaseOut
   PeriodsOut --> PeriodOut : month
-  PeriodsOut --> PeriodOut : today
   PeriodsOut --> PeriodOut : week
+  PeriodsOut --> TodayPeriodOut : today
   ProductRowOut --> CostOut : cost
   ProductRowOut --> MarginOut : margin
   SinceFirstRecordOut --> AmountWithPendingOut : profit
@@ -852,6 +866,7 @@ classDiagram
   TodayOut --> LowStockOut : low_stock
   TodayOut --> MoneyInOut : money_in
   TodayOut --> OwedOut : owed
+  TodayPeriodOut --|> PeriodBaseOut
   WeekOut --> AmountWithPendingOut : profit
   WeekOut --> RowCostOut : cost_of_goods
 ```
