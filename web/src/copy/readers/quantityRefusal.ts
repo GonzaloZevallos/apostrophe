@@ -13,10 +13,18 @@ import { instanceText } from '../../i18n/instanceText.ts'
 import { unitRefusal } from './unitRefusal.ts'
 
 /** `null` when the parse is a quantity the form accepts: a `value` (a negative one too under floor
- * `none`, a negative under `zero` is refused). The empty field is refused here: whether an empty
- * quantity is allowed stays with each form, which only asks on save. */
+ * `none`; under `zero` and `positive` only one above 0). The empty field is refused here: whether an
+ * empty quantity is allowed stays with each form, which only asks on save. `positive` is refused like
+ * `zero`: 0, a negative, an empty field and unreadable text all get the above-zero text. */
 export function quantityRefusal(parse: QuantityParse, unit: Unit, floor: QuantityFloor): string | null {
   if (parse.kind === 'too_many_decimals') return unitRefusal(unit)
-  if (parse.kind === 'value' && (floor === 'none' || parse.value > 0)) return null
-  return instanceText(floor === 'zero' ? 'products:quantityRefusal.aboveZero' : 'products:quantityRefusal.otherThanZero')
+  switch (floor) {
+    case 'none':
+      if (parse.kind === 'value') return null
+      return instanceText('products:quantityRefusal.otherThanZero')
+    case 'zero':
+    case 'positive':
+      if (parse.kind === 'value' && parse.value > 0) return null
+      return instanceText('products:quantityRefusal.aboveZero')
+  }
 }

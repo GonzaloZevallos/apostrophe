@@ -27,7 +27,7 @@ const price = (list: number, bulk: number | null = null, minimum: number | null 
   bulk_price: bulk,
   bulk_minimum: minimum,
 })
-const product = (id: number, name: string, current_price: Price | null) => ({ id, name, archived: false, current_price })
+const product = (id: number, name: string, current_price: Price | null) => ({ id, name, archived: false, unit: 'gram', current_price })
 
 const TODAY = '2026-10-02'
 const OTHER_DAY = '2026-09-28'

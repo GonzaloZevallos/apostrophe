@@ -23,6 +23,7 @@ import NuevaVenta from './NuevaVenta'
 const ROSA = {
   id: 1,
   name: 'Rosa',
+  unit: 'gram',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
 }
 

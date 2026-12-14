@@ -16,7 +16,7 @@ import { publishGated, showsData } from './showsData'
 import { withProductsSearch } from './renderVarieties'
 
 const ROW = {
-  variety: { id: 1, name: '24K Gold', archived: false, current_price: null },
+  variety: { id: 1, name: '24K Gold', archived: false, unit: 'gram' as const, current_price: null },
   row: { status: 'ok' as const, sold_out_since: null, threshold: null, days_left: 30, quantity: 135, unit: 'gram' as const },
 }
 

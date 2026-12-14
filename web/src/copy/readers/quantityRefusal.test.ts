@@ -41,3 +41,16 @@ test('1,25 in kilogram is accepted, and so is a negative under floor none', () =
   expect(refusalOf('1,25', 'kilogram', 'zero')).toBeNull()
   expect(refusalOf('-3', 'kilogram', 'none')).toBeNull()
 })
+
+test('under floor positive, 0, -1, an empty field and letters are above 0', () => {
+  for (const text of ['0', '-0,00', '-1', '', 'abc', '1.2.3']) {
+    expect(refusalOf(text, 'kilogram', 'positive'), text).toBe('Enter a quantity above 0.')
+  }
+})
+
+test('under floor positive, 2,5 in unit is the Unit\'s decimals refusal and a value above 0 is accepted', () => {
+  expect(refusalOf('2,5', 'unit', 'positive')).toBe(unitRefusal('unit'))
+  expect(refusalOf('-2,5', 'unit', 'positive')).toBe(unitRefusal('unit'))
+  expect(refusalOf('0,25', 'kilogram', 'positive')).toBeNull()
+  expect(refusalOf('3', 'unit', 'positive')).toBeNull()
+})

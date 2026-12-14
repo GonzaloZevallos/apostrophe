@@ -90,3 +90,46 @@ test('every step across a sweep of five units is a safe integer and floor zero n
     }
   }
 })
+
+test("under floor positive, − is disabled at 1 in unit and at 0,5 in kilogram", () => {
+  expect(stepQuantity(parseQuantityInput('1', 'unit'), 'positive')).toEqual({
+    up: 200,
+    down: null,
+    canStepUp: true,
+    canStepDown: false,
+  })
+  expect(stepOf('0,5', 'positive')).toEqual({ up: 150, down: null, canStepUp: true, canStepDown: false })
+})
+
+test('under floor positive, 1,25 steps to 2,25 and 0,25', () => {
+  expect(stepOf('1,25', 'positive')).toEqual({ up: 225, down: 25, canStepUp: true, canStepDown: true })
+})
+
+test('under floor positive, an empty field and a typed zero step up to 1 and cannot step down', () => {
+  for (const text of ['', '0', '-0,00']) {
+    expect(stepOf(text, 'positive')).toEqual({ up: 100, down: null, canStepUp: true, canStepDown: false })
+  }
+})
+
+test('under floor positive, a negative, invalid or too-many-decimals text gives no step', () => {
+  expect(stepOf('-2', 'positive')).toEqual(NO_STEP)
+  expect(stepOf('abc', 'positive')).toEqual(NO_STEP)
+  expect(stepOf('1.2.3', 'positive')).toEqual(NO_STEP)
+  expect(stepQuantity(parseQuantityInput('2,5', 'unit'), 'positive')).toEqual(NO_STEP)
+})
+
+test('under floor positive, no step result is ever 0 or less and each differs by exactly one unit', () => {
+  for (let hundredths = -300; hundredths <= 300; hundredths += 1) {
+    const digits = String(Math.abs(hundredths)).padStart(3, '0')
+    const text = `${hundredths < 0 ? '-' : ''}${digits.slice(0, -2)},${digits.slice(-2)}`
+    const step = stepOf(text, 'positive')
+    for (const [next, sign] of [
+      [step.up, 1],
+      [step.down, -1],
+    ] as const) {
+      if (next === null) continue
+      expect(next, text).toBeGreaterThan(0)
+      expect(next - hundredths, text).toBe(sign * ONE_UNIT)
+    }
+  }
+})

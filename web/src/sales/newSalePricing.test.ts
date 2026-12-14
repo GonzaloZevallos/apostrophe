@@ -24,8 +24,8 @@ import { shippingRefusalOf } from './shipping'
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const PRODUCTS: Variety[] = [
-  { id: 1, name: 'Rosa', archived: false, current_price: price },
-  { id: 2, name: 'Sin precio', archived: false, current_price: null },
+  { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: price },
+  { id: 2, name: 'Sin precio', archived: false, unit: 'gram', current_price: null },
 ]
 const READY: NewSaleInputs = {
   status: 'ready',
@@ -117,7 +117,7 @@ describe('a pending Customer type', () => {
   const PENDING: NewSaleInputs = { ...READY, customerTypeId: 'pending' }
   const THREE: Variety[] = [
     ...PRODUCTS,
-    { id: 3, name: 'Otra', archived: false, current_price: { ...price, id: 3, list_price: 2000 } },
+    { id: 3, name: 'Otra', archived: false, unit: 'gram', current_price: { ...price, id: 3, list_price: 2000 } },
   ]
   const MIXED: DraftLine[] = [
     { ...draftLineOf(1, 100), gift: true },
@@ -197,7 +197,7 @@ function nameOf(id: number): string {
   return name
 }
 const NOT_READY_PRICING = pricedSaleOf({ ...READY, status: 'loading', lines: [], shipping: '0', format: FORMAT })
-const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, { id: 3, name: 'Otra sin precio', archived: false, current_price: null }]
+const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, { id: 3, name: 'Otra sin precio', archived: false, unit: 'gram', current_price: null }]
 const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIRD }
 
 describe('collectStateOf', () => {
@@ -365,6 +365,7 @@ describe('pricedDraftLines', () => {
     id,
     name: `Mayorista ${id}`,
     archived: false,
+    unit: 'gram',
     current_price: { ...price, id, list_price: 1000, bulk_price: 800, bulk_minimum: 10 },
   })
   const run = (lines: DraftLine[]) =>

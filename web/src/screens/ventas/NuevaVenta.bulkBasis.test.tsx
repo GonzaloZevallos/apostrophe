@@ -20,6 +20,7 @@ function product(id: number, name: string) {
   return {
     id,
     name,
+    unit: 'gram',
     current_price: {
       id: 10 + id,
       effective_from: '2026-09-01',
