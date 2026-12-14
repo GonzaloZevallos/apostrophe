@@ -59,6 +59,7 @@ function entry(id: number, varietyId: number, date: string, grams: number) {
     date,
     product_id: varietyId,
     origin: 'purchase',
+    unit: 'gram',
     quantity: grams,
     total_cost: 280000,
     cost_per_gram: 7000,
@@ -66,7 +67,7 @@ function entry(id: number, varietyId: number, date: string, grams: number) {
   }
 }
 
-const STOCK_ROW = { product_id: 1, quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }
+const STOCK_ROW = { product_id: 1, unit: 'gram', quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }
 
 function stockOf(row: Record<string, unknown>, entries = ENTRIES) {
   return { total: 18, products: [row, { ...STOCK_ROW, product_id: 2 }], entries }
@@ -595,7 +596,7 @@ describe('the actions and the sections', () => {
       'GET /stock/products/1/movements': () =>
         json(200, [
           { ...ENTRIES[0], kind: 'entry' },
-          { kind: 'withdrawal', id: 5, date: '2026-09-25', reason_id: 7, reason_name: 'Samples', quantity: 5.5 },
+          { kind: 'withdrawal', id: 5, date: '2026-09-25', reason_id: 7, reason_name: 'Samples', unit: 'gram', quantity: 5.5 },
           { ...ENTRIES[2], kind: 'entry' },
           { ...ENTRIES[3], kind: 'entry' },
         ]),
