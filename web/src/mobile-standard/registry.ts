@@ -79,6 +79,7 @@ export const STATE_NAMES: readonly string[] = [
   'sale/payment-paid-no-method',
   'sale/payment-unknown',
   'sale/payment-part-paid-abcd',
+  'sale/lines-units-long',
   'sale/payment-part-paid',
   'sale/payment-no-customer',
   // Getting in and the shared Estados (`states-getting-in`).
