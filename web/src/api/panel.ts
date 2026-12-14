@@ -9,7 +9,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { get } from './client'
 import { keys } from './keys'
-import type { ReasonCost } from './analysis'
+import { toReasonCostView, type ReasonCost, type ReasonCostView } from './analysis'
 import type { VarietyStock } from './stock'
 
 /** A period's stock shortfall cost (CONTEXT.md), `null` exactly
@@ -91,8 +91,47 @@ export interface PanelAnswer {
   stock: PanelVarietyOut[]
 }
 
-export function getPanel(): Promise<PanelAnswer> {
-  return get<PanelAnswer>('/panel')
+/** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list,
+ * every other field as the wire sent it. */
+type WithView<Wire> = Omit<Wire, 'withdrawals'> & { readonly withdrawals: readonly ReasonCostView[] }
+
+export type PanelPeriodBaseView = WithView<PanelPeriodBase>
+export type PanelTodayPeriodView = WithView<PanelTodayPeriod>
+export type PanelClosedPeriodView = WithView<PanelClosedPeriod>
+
+export interface PanelPeriodsView {
+  today: PanelTodayPeriodView
+  week: PanelClosedPeriodView
+  month: PanelClosedPeriodView
+}
+
+export interface PanelAnswerView {
+  periods: PanelPeriodsView
+  debts: PanelDebts
+  stock: PanelVarietyOut[]
+}
+
+function withdrawalViews(withdrawals: ReasonCost[]): readonly ReasonCostView[] {
+  return withdrawals.map(toReasonCostView)
+}
+
+/** The wire `PanelAnswer` with the withdrawals of Today, Week and Month read through
+ * `toReasonCostView` (so `assertPendingReadable` and `legacyPendingByUnit`); every other field is copied
+ * as it came. Throws on the first unreadable pending quantity, so the whole read is refused. */
+export function toPanelView(wire: PanelAnswer): PanelAnswerView {
+  return {
+    periods: {
+      today: { ...wire.periods.today, withdrawals: withdrawalViews(wire.periods.today.withdrawals) },
+      week: { ...wire.periods.week, withdrawals: withdrawalViews(wire.periods.week.withdrawals) },
+      month: { ...wire.periods.month, withdrawals: withdrawalViews(wire.periods.month.withdrawals) },
+    },
+    debts: wire.debts,
+    stock: wire.stock,
+  }
+}
+
+export function getPanel(): Promise<PanelAnswerView> {
+  return get<PanelAnswer>('/panel').then(toPanelView)
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The panel's body (`docs/product/results.md`, "Qué muestra cada pestaña"): the Hoy · Semana ·
  * Mes switch and what each tab draws, each figure straight from `GET /panel`
- * (`PanelAnswer`). Nothing here computes, sorts or sign-tests an amount: ranges go through
+ * (`PanelAnswerView`). Nothing here computes, sorts or sign-tests an amount: ranges go through
  * `formatDateShort` only, Ganancia and Caja through `money.signed`.
  *
  * Hoy is only what can be acted on, top to bottom: sold today, the Te deben block, Lo que
@@ -24,9 +24,9 @@ import { type FixedValue, HOME_PERIODS } from '../../components/fixedSets'
 import Pestanas from '../../components/Pestanas'
 import { assertType, type Equal } from '../../components/typeEquals'
 import type {
-  PanelAnswer,
+  PanelAnswerView,
   PanelDebts,
-  PanelPeriodBase,
+  PanelPeriodBaseView,
   PanelTab,
   PanelVarietyOut,
 } from '../../api/panel'
@@ -34,7 +34,7 @@ import { salesOwingCount } from '../../format/counts'
 import { formatDateShort } from '../../format/dates'
 import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
-import { detailFor, sideNoteFor } from '../../stock/detail'
+import { detailFor, HOME_SOLD_OUT_WORDING, sideNoteFor } from '../../stock/detail'
 import { INICIO_TEXT } from '../../copy/inicio'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
@@ -43,14 +43,14 @@ import { COMMON_TEXT } from '../../copy/common'
 
 assertType<Equal<FixedValue<typeof HOME_PERIODS>, PanelTab>>()
 
-function rangeLabel(tab: PanelTab, period: PanelPeriodBase): string {
+function rangeLabel(tab: PanelTab, period: PanelPeriodBaseView): string {
   if (tab === 'today') return COMMON_TEXT.todayWith(formatDateShort(period.start))
   return `${formatDateShort(period.start)} – ${formatDateShort(period.end)}`
 }
 
 /** Each tab's own period, typed as that tab's: Hoy carries the gifted quantity, Semana and
  * Mes the Gifts' cost. */
-function periodProps(panel: PanelAnswer, tab: PanelTab): PeriodPanelProps {
+function periodProps(panel: PanelAnswerView, tab: PanelTab): PeriodPanelProps {
   switch (tab) {
     case 'today':
       return { tab, period: panel.periods.today }
@@ -67,7 +67,7 @@ export default function InicioPanel({
   onTab,
   today,
 }: {
-  panel: PanelAnswer
+  panel: PanelAnswerView
   tab: PanelTab
   onTab: (tab: PanelTab) => void
   today: string
@@ -119,7 +119,7 @@ function StockRow({ variety, today }: { variety: PanelVarietyOut; today: string 
       </span>
       <span className="fila-stock__pie">
         <MarcaEstado estado={variety.status} />
-        <span className="fila-stock__detalle">{detailFor(variety, today)}</span>
+        <span className="fila-stock__detalle">{detailFor(variety, today, HOME_SOLD_OUT_WORDING)}</span>
       </span>
     </>
   )

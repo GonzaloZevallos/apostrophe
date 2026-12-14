@@ -15,11 +15,11 @@ import type { TFunction } from 'i18next'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
-  PanelClosedPeriod,
+  PanelClosedPeriodView,
   PanelGiftCost,
-  PanelPeriodBase,
+  PanelPeriodBaseView,
   PanelTab,
-  PanelTodayPeriod,
+  PanelTodayPeriodView,
 } from '../../api/panel'
 import { salesCount } from '../../format/counts'
 import { formatGrams, type MoneyFormatter } from '../../format/money'
@@ -61,8 +61,8 @@ interface ListFigure {
 /** The list figures in results.md's order: the stock shortfall when the period has one
  * (`null` otherwise), then one line per withdrawal reason exactly as the API answers
  * them, right before Gastos. A fully pending reason has no amount, so it reads as its
- * grams without cost, never `$ 0`. */
-function listFigures(period: PanelClosedPeriod, money: MoneyFormatter): ListFigure[] {
+ * quantities without cost, each in its own Unit, never `$ 0`. */
+function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter): ListFigure[] {
   const shortfall = period.shortfall
   const shortfallLines: ListFigure[] =
     shortfall === null
@@ -92,7 +92,7 @@ function listFigures(period: PanelClosedPeriod, money: MoneyFormatter): ListFigu
   ]
 }
 
-function salesSubtitle(period: PanelPeriodBase, money: MoneyFormatter, t: TFunction): string {
+function salesSubtitle(period: PanelPeriodBaseView, money: MoneyFormatter, t: TFunction): string {
   const count = salesCount(t, period.sales_count)
   const grams = formatGrams(period.quantity_sold)
   return period.average_sale === null
@@ -100,7 +100,7 @@ function salesSubtitle(period: PanelPeriodBase, money: MoneyFormatter, t: TFunct
     : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale), grams)
 }
 
-function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBase }) {
+function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView }) {
   const money = useMoney()
   const { t } = useTranslation()
   return (
@@ -121,8 +121,8 @@ function giftCostValue(gift: PanelGiftCost, money: MoneyFormatter): string {
 
 /** Hoy's period or one of the closed periods, told apart by `tab`. */
 export type PeriodPanelProps =
-  | { tab: 'today'; period: PanelTodayPeriod }
-  | { tab: Exclude<PanelTab, 'today'>; period: PanelClosedPeriod }
+  | { tab: 'today'; period: PanelTodayPeriodView }
+  | { tab: Exclude<PanelTab, 'today'>; period: PanelClosedPeriodView }
 
 /** The headline of any tab, with the figures beside it on Semana and Mes. */
 export default function PeriodPanel(props: PeriodPanelProps) {
@@ -143,7 +143,7 @@ export function PeriodFigures({
   period,
 }: {
   tab: Exclude<PanelTab, 'today'>
-  period: PanelClosedPeriod
+  period: PanelClosedPeriodView
 }) {
   const money = useMoney()
   return (

@@ -6,14 +6,14 @@
  * from `analisisCards`.
  */
 
-import type { Analysis } from '../api/analysis'
+import type { AnalysisView } from '../api/analysis'
 import Bar from './analisis/Bar'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
 import { monthCard, periodFigures, varietyCard, weekCard, withNoSales } from './analisisCards'
 import { useMoney } from '../format/moneyContext'
 import AnalisisTarjeta from './AnalisisTarjeta'
 
-export function TarjetasVariedades({ products }: { products: Analysis['month']['products'] }) {
+export function TarjetasVariedades({ products }: { products: AnalysisView['month']['products'] }) {
   const money = useMoney()
   return (
     <div className="analisis__variedades">
@@ -24,7 +24,7 @@ export function TarjetasVariedades({ products }: { products: Analysis['month']['
   )
 }
 
-export function TarjetasSemanas({ weeks, noSales }: { weeks: Analysis['weeks']; noSales: string }) {
+export function TarjetasSemanas({ weeks, noSales }: { weeks: AnalysisView['weeks']; noSales: string }) {
   const money = useMoney()
   const maxSales = Math.max(0, ...weeks.map((week) => week.sales))
   return (
@@ -48,7 +48,7 @@ export function TarjetasSemanas({ weeks, noSales }: { weeks: Analysis['weeks']; 
   )
 }
 
-export function TarjetasMeses({ months, noSales }: { months: Analysis['months']; noSales: string }) {
+export function TarjetasMeses({ months, noSales }: { months: AnalysisView['months']; noSales: string }) {
   const money = useMoney()
   return (
     <div className="analisis__meses">
