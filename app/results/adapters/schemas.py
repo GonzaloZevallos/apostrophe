@@ -34,7 +34,7 @@ from app.results.application.read_panel import (
     PeriodFigures,
     TodayFigures,
 )
-from app.results.domain.figures import AmountWithPending, GiftCost, ReasonCost
+from app.results.domain.figures import AmountWithPending, AnalysisGiftCost, GiftCost, ReasonCost
 from app.results.domain.today_ordering import AgeLevel, BestSeller, LowStock, OwedRow, OwedSummary
 from app.results.domain.today_series import MoneyIn
 from app.stock.adapters.schemas import Status
@@ -150,6 +150,36 @@ class GiftCostOut(BaseModel):
         return cls(
             amount=None if cost.amount is None else Decimal(cost.amount),
             any_pending=cost.any_pending,
+            all_pending=cost.all_pending,
+        )
+
+
+class GiftPendingUnitOut(BaseModel):
+    """The pending quantity of a Gift cost in one Unit: `unit` is the Unit's key as a plain
+    string, which the front narrows before it reads it."""
+
+    unit: str
+    quantity: QuantityOut
+
+
+class AnalysisGiftCostOut(BaseModel):
+    """What the Gifts of an Análisis week, month row or month header cost. It only copies the
+    domain `AnalysisGiftCost`: `amount` is `null` exactly when `all_pending`, never 0, and
+    `pending_by_unit` lists each Unit with pending Gifts in enum order, never adding two."""
+
+    amount: MoneyOut | None
+    pending_by_unit: list[GiftPendingUnitOut]
+    all_pending: bool
+
+    @classmethod
+    def of(cls, figure: AnalysisGiftCost) -> AnalysisGiftCostOut:
+        cost = figure.cost
+        return cls(
+            amount=None if cost.amount is None else Decimal(cost.amount),
+            pending_by_unit=[
+                GiftPendingUnitOut(unit=unit.value, quantity=quantity.as_decimal())
+                for unit, quantity in figure.pending_by_unit.items()
+            ],
             all_pending=cost.all_pending,
         )
 
@@ -490,6 +520,7 @@ class AnalysisMonthOut(BaseModel):
     shortfall: RowCostOut | None
     withdrawals: list[ReasonCostOut]
     products: list[ProductRowOut]
+    gift_cost: AnalysisGiftCostOut
 
 
 class WeekOut(BaseModel):
@@ -508,6 +539,7 @@ class WeekOut(BaseModel):
     profit: AmountWithPendingOut
     cash: MoneyOut
     best: bool
+    gift_cost: AnalysisGiftCostOut
 
 
 class MonthRowOut(BaseModel):
@@ -526,6 +558,7 @@ class MonthRowOut(BaseModel):
     expenses: MoneyOut
     profit: AmountWithPendingOut
     cash: MoneyOut
+    gift_cost: AnalysisGiftCostOut
 
 
 class WeekdayOut(BaseModel):
