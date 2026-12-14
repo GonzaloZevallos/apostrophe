@@ -44,5 +44,9 @@
     "wholeNumbers": "{{name}} take whole numbers only.",
     "decimals_one": "{{name}} allow up to {{count}} decimal.",
     "decimals_other": "{{name}} allow up to {{count}} decimals."
+  },
+  "quantityRefusal": {
+    "aboveZero": "Enter a quantity above 0.",
+    "otherThanZero": "Enter a quantity other than 0."
   }
 }

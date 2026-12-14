@@ -130,6 +130,8 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "periods.today.withdrawals[].amount": "integer",
         "periods.week.withdrawals[].amount": "integer",
         "periods.month.withdrawals[].amount": "integer",
+        "periods.week.gift_cost.amount": "integer",
+        "periods.month.gift_cost.amount": "integer",
         "today.change_percent": "integer",
         "today.last_7_days": ShapeOf("panel", "today.last_7_days"),
         "today.last_7_days[].sales": "integer",

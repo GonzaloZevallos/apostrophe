@@ -15,6 +15,7 @@ export type InstanceTextKey =
   | Extract<CopyKey, `products:segment.${string}`>
   | Extract<CopyKey, `products:unit.${string}`>
   | Extract<CopyKey, `products:unitRefusal.${string}`>
+  | Extract<CopyKey, `products:quantityRefusal.${string}`>
   | 'common:paid'
   | 'common:owing'
   | 'common:homeSegmentHome'
