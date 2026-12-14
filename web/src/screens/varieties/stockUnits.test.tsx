@@ -48,7 +48,7 @@ const PRODUCTS = [
   { id: 8, name: 'Dry Gram', archived: false, current_price: null },
 ]
 
-function stockRow(product_id: number, unit: Unit, quantity: number, patch: Record<string, unknown> = {}) {
+function stockRow(product_id: number, unit: string, quantity: number, patch: Record<string, unknown> = {}) {
   return { product_id, unit, quantity, status: 'ok', sold_out_since: null, threshold: null, days_left: null, ...patch }
 }
 
