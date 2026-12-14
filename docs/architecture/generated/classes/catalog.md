@@ -82,6 +82,8 @@ classDiagram
   class AromaTooLong {
     code : ClassVar~str~
   }
+  class BulkLine {
+  }
   class CatalogAttributes {
     aroma : Aroma #124; None
     emoji : CatalogEmoji #124; None
@@ -98,6 +100,7 @@ classDiagram
     attributes
     name : str
     price
+    unit : Unit
   }
   class CatalogHeaderFooter {
     footer : str
@@ -113,15 +116,17 @@ classDiagram
     id : int
     name : str
     price : CatalogPrice #124; None
+    unit : Unit
   }
   class CatalogRuleBroken {
   }
   class CatalogWords {
     aroma : Callable~~str~, str~
-    bulk : Callable~~str, str~, str~
+    bulk
     indica : Callable~~str, str~, str~
     nothing_to_offer : str
-    price_per_gram : Callable~~str~, str~
+    price_per_unit
+    unit_abbr : Callable~~Unit~, str~
   }
   class EmojiInvalid {
     code : ClassVar~str~
@@ -138,9 +143,13 @@ classDiagram
   class IndicaShareInvalid {
     code : ClassVar~str~
   }
+  class PriceLine {
+  }
   AromaTooLong --|> CatalogRuleBroken
   CatalogEntry --> CatalogAttributes : attributes
   CatalogEntry --> CatalogPrice : price
+  CatalogWords --> BulkLine : bulk
+  CatalogWords --> PriceLine : price_per_unit
   EmojiInvalid --|> CatalogRuleBroken
   FooterTooLong --|> CatalogRuleBroken
   HeaderTooLong --|> CatalogRuleBroken

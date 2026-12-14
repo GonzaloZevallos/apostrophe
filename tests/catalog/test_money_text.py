@@ -15,8 +15,9 @@ WORDS = CatalogWords(
     nothing_to_offer="Nothing.",
     indica=lambda indica, sativa: f"{indica}/{sativa}",
     aroma=lambda aroma: aroma,
-    price_per_gram=lambda price: f"Price: {price}",
-    bulk=lambda quantity, price: f"From {quantity}: {price}",
+    price_per_unit=lambda *, price, abbr: f"Price: {price}",
+    bulk=lambda *, grams, price, abbr: f"From {grams}: {price}",
+    unit_abbr=lambda unit: "g",
 )
 
 

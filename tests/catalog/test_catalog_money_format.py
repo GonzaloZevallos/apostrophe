@@ -24,8 +24,9 @@ WORDS = CatalogWords(
     nothing_to_offer="Nothing.",
     indica=lambda indica, sativa: f"{indica}/{sativa}",
     aroma=lambda aroma: aroma,
-    price_per_gram=lambda price: price,
-    bulk=lambda quantity, price: f"{quantity} {price}",
+    price_per_unit=lambda *, price, abbr: price,
+    bulk=lambda *, grams, price, abbr: f"{grams} {price}",
+    unit_abbr=lambda unit: "g",
 )
 
 
@@ -54,7 +55,7 @@ def _catalog_line(client: TestClient) -> str:
 def test_the_defaults_write_the_dollar_and_whole_pesos(client: TestClient) -> None:
     _priced_and_stocked(client)
 
-    assert _catalog_line(client) == "• Price per gram: $11.000"
+    assert _catalog_line(client) == "• Price: $11.000/g"
 
 
 def test_a_new_symbol_is_what_the_catalog_prints(client: TestClient) -> None:
@@ -62,7 +63,7 @@ def test_a_new_symbol_is_what_the_catalog_prints(client: TestClient) -> None:
 
     assert client.put("/api/money-format", json={"symbol": "US$", "decimals": 0}).status_code == 200
 
-    assert _catalog_line(client) == "• Price per gram: US$11.000"
+    assert _catalog_line(client) == "• Price: US$11.000/g"
 
 
 def test_a_price_with_cents_is_read_and_written_with_its_cents(
@@ -71,6 +72,10 @@ def test_a_price_with_cents_is_read_and_written_with_its_cents(
     if money_scale != 2:
         pytest.skip("a price with cents is stored only by a business at scale 2")
     product_id = _priced_and_stocked(client)
+    # The catalog now reads each Product's unit through `SqlProducts.listed()`, which turns
+    # every entry into the business's decimals: the business shows cents, as a stored price
+    # with cents always implies (lowering the decimals is refused otherwise).
+    assert client.put("/api/money-format", json={"symbol": "US$", "decimals": 2}).status_code == 200
     with engine.begin() as connection:
         connection.execute(
             text("UPDATE price_entry SET list_price = 1100050 WHERE variety_id = :v"),
@@ -82,7 +87,9 @@ def test_a_price_with_cents_is_read_and_written_with_its_cents(
 
     assert shown.price is not None
     assert shown.price.list_price == Money(1_100_050)
-    entry = CatalogEntry(name="Lavanda", attributes=CatalogAttributes.default(), price=shown.price)
+    entry = CatalogEntry(
+        name="Lavanda", attributes=CatalogAttributes.default(), price=shown.price, unit=shown.unit
+    )
     assert catalog_text(WORDS, MoneyFormat("US$", 2), "", "", [entry]) == (
         "**Lavanda**\nUS$11.000,50"
     )
