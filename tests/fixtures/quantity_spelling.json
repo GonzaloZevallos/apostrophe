@@ -1,0 +1,10 @@
+{
+  "note": "One quantity, one spelling: the Catalog's _quantity (pytest) and the screens' formatQuantity (vitest) read these rows. Every row is under 1000 because the Catalog writes 1250 g (no thousands dot, a plain space) to keep gram text unchanged while the screens write 1.250 g with a non-breaking space (#1363 criterion 2); the vitest side swaps the non-breaking space for a space.",
+  "rows": [
+    { "hundredths": 125, "unit": "kilogram", "text": "1,25 kg" },
+    { "hundredths": 500, "unit": "gram", "text": "5 g" },
+    { "hundredths": 250, "unit": "gram", "text": "2,5 g" },
+    { "hundredths": 10000, "unit": "gram", "text": "100 g" },
+    { "hundredths": 1000, "unit": "unit", "text": "10 u" }
+  ]
+}
