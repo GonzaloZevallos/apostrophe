@@ -80,7 +80,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('shows each line with its quantity and price and no unit, shipping, the note and the Total, all from the API', async () => {
+test('shows each line with its quantity with its unit and price with no unit, shipping, the note and the Total, all from the API', async () => {
   // The fixture's one example owes and carries no note: this test's own point is that every one of
   // these fields renders, so it overrides just those, keeping everything else as the real answer's shape.
   vi.mocked(fetch).mockResolvedValue(
@@ -91,11 +91,11 @@ test('shows each line with its quantity and price and no unit, shipping, the not
   expect(await screen.findByRole('heading', { level: 1, name: 'Sale #2' })).toBeInTheDocument()
   const detail = screen.getByRole('region', { name: 'Detail' })
   const line = within(detail).getByRole('listitem')
-  expect(line).toHaveTextContent('3,5 ×')
+  expect(line).toHaveTextContent('3,5 g ×')
   expect(line).toHaveTextContent('Flor A')
   expect(line).toHaveTextContent('· $ 3.000')
   expect(line).toHaveTextContent('$ 10.500')
-  expect(detail.textContent).not.toMatch(/ g\b|per gram/)
+  expect(detail.textContent).not.toMatch(/per gram/)
   expect(within(detail).getByText('$ 500')).toBeInTheDocument()
   expect(within(detail).getByText('$ 11.000')).toBeInTheDocument()
   expect(within(detail).getByText('Entregar a la tarde')).toBeInTheDocument()

@@ -25,9 +25,11 @@ function hundredthsOf(value: number): Hundredths {
   return value as Hundredths
 }
 
-/** `1234567` → `"1.234.567"`: dot thousands on a string of digits. */
-function withThousands(digits: string): string {
-  return digits.replace(/\B(?=(\d{3})+$)/g, '.')
+const WHOLE_FMT = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
+
+/** The whole part of a quantity with the locale's thousands separator: the one place that decides it. */
+function withThousands(whole: number): string {
+  return WHOLE_FMT.format(whole)
 }
 
 /** The figure of `hundredths`: a decimal comma and only its own decimals (one or two, the trailing
@@ -36,16 +38,17 @@ function withThousands(digits: string): string {
 function figureOf(hundredths: Hundredths, grouped: boolean): string {
   const magnitude = Math.abs(hundredths)
   const cents = magnitude % 100
-  const digits = String((magnitude - cents) / 100)
-  const whole = grouped ? withThousands(digits) : digits
+  const wholePart = (magnitude - cents) / 100
+  const whole = grouped ? withThousands(wholePart) : String(wholePart)
   const fraction = String(cents).padStart(2, '0').replace(/0$/, '')
   const sign = hundredths < 0 ? '-' : ''
   return `${sign}${cents === 0 ? whole : `${whole},${fraction}`}`
 }
 
 /**
- * `250` in grams → `"2,5 g"`, `120000` in grams → `"1.200 g"`, `-50` → `"-0,5 g"`: a decimal comma,
- * dot thousands, a non-breaking space and the unit's abbreviation. It shows what is stored, one or
+ * `250` in grams → `"2,5 g"`, `-50` → `"-0,5 g"`: a decimal comma, the whole part grouped by thousands
+ * (by `withThousands`, the way `formatGrams` groups it), a non-breaking space and the unit's
+ * abbreviation. It shows what is stored, one or
  * two decimals with the trailing zero dropped, so a value the unit does not admit (`250` in `unit`
  * is `"2,5 u"`) is shown as it is and no digit is rounded, truncated or hidden.
  */
@@ -69,6 +72,18 @@ export function formatQuantityFigure(hundredths: Hundredths): string {
  */
 export function quantityToWire(hundredths: Hundredths): string {
   return figureOf(hundredths, false).replace(',', '.')
+}
+
+/**
+ * A quantity as the API sends it (`hundredthsOfWire`) in `unit`, through `formatQuantity`: the throwing
+ * twin of `stock/quantityText.ts`, which answers `null` instead. A figure that
+ * cannot be read as hundredths throws `Error('quantity.unchecked')`: the readers in `api/stock.ts`
+ * refuse such a figure as an `UnreadableAnswer`, so it is unreachable from a response.
+ */
+export function checkedQuantityText(quantity: number, unit: Unit): string {
+  const hundredths = hundredthsOfWire(quantity)
+  if (hundredths === null) throw new Error('quantity.unchecked')
+  return formatQuantity(hundredths, unit)
 }
 
 /**

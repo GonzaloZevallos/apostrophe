@@ -10,6 +10,7 @@ function rowOf(id: number, name: string): ProductsView['rows'][number] {
       sold_out_since: null,
       threshold: null,
       days_left: 30,
+      unit: 'gram',
       quantity: 10,
     },
   }

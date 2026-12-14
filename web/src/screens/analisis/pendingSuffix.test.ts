@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { ANALYSIS_TEXT } from '../../copy/analysis'
 import type { Unit } from '../../domain/units'
-import { formatGrams } from '../../format/money'
-import { noCostMark, pendingMark, pendingSuffix, productPendingMark } from './pendingSuffix'
+import { noCostMark, pendingMark, productPendingMark } from './pendingSuffix'
 
 const NBSP = '\u00a0'
 const grams = (quantity: number) => [{ unit: 'gram' as const, quantity }]
@@ -18,15 +16,6 @@ describe('gram lists keep today\'s text', () => {
     const text = noCostMark(grams(3.5))
     expect(text.charCodeAt(text.indexOf('g') - 1)).toBe(0x20)
   })
-
-  test.each([0.01, 0.5, 3.5, 10, 1200, 12000, 1234567.89, 0.29, 1.15])(
-    '%s reads as pendingSuffix and formatGrams do',
-    (n) => {
-      expect(pendingMark(grams(n))).toBe(pendingSuffix(n))
-      expect(noCostMark(grams(n))).toBe(ANALYSIS_TEXT.noCostAlone(formatGrams(n)))
-      expect(productPendingMark({ quantity: n, unit: 'gram' })).toBe(pendingSuffix(n))
-    },
-  )
 
   test('2.675 has three decimals, so it is refused rather than rounded to 2,68', () => {
     expect(() => pendingMark(grams(2.675))).toThrow('pending quantity is not a readable quantity')

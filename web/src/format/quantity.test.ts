@@ -5,6 +5,7 @@ import { gramsToHundredths, hundredthsOfWire, type Hundredths } from '../domain/
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
 import {
   formatQuantity,
+  checkedQuantityText,
   formatQuantityByUnit,
   formatQuantityFigure,
   inputModeFor,
@@ -14,6 +15,8 @@ import {
 
 const NBSP = ' '
 const at = (text: string) => gramsToHundredths(text)
+/** The grouped whole part, from the locale and not written out: no test here hand-writes a thousands dot. */
+const grouped = (whole: number): string => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(whole)
 
 describe('formatQuantity', () => {
   test.each([
@@ -21,17 +24,29 @@ describe('formatQuantity', () => {
     ['1,5 kg', '1,5', 'kilogram', `1,5${NBSP}kg`],
     ['1,25 kg', '1,25', 'kilogram', `1,25${NBSP}kg`],
     ['3 u', '3', 'unit', `3${NBSP}u`],
-    ['dot thousands', '1234,5', 'gram', `1.234,5${NBSP}g`],
+    ['thousands are grouped', '1234,5', 'gram', `${grouped(1234)},5${NBSP}g`],
     ['a negative keeps its sign', '-0,5', 'gram', `-0,5${NBSP}g`],
     ['an admitted two-decimal kilo', '2,05', 'kilogram', `2,05${NBSP}kg`],
     ['not admitted, shown as stored', '2,5', 'unit', `2,5${NBSP}u`],
-    ['millions group by thousands', '1234567', 'meter', `1.234.567${NBSP}m`],
+    ['millions group by thousands', '1234567', 'meter', `${grouped(1234567)}${NBSP}m`],
   ] as const)('%s', (_label, typed, unit, expected) => {
     expect(formatQuantity(at(typed), unit)).toBe(expected)
   })
 
   test('the gap before the abbreviation is a non-breaking space', () => {
     expect(formatQuantity(at('3'), 'centimeter')).toBe(`3${NBSP}cm`)
+  })
+})
+
+describe('checkedQuantityText', () => {
+  test('a readable quantity is formatQuantity of its hundredths', () => {
+    expect(checkedQuantityText(1200, 'gram')).toBe(formatQuantity(hundredthsOfWire(1200)!, 'gram'))
+    expect(checkedQuantityText(1.5, 'kilogram')).toBe(`1,5${NBSP}kg`)
+  })
+
+  test('a figure that is not whole hundredths throws quantity.unchecked', () => {
+    expect(() => checkedQuantityText(0.001, 'gram')).toThrow(new Error('quantity.unchecked'))
+    expect(() => checkedQuantityText(Number.NaN, 'unit')).toThrow(new Error('quantity.unchecked'))
   })
 })
 

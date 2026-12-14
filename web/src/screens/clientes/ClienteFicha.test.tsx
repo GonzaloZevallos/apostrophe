@@ -395,6 +395,23 @@ test('the account is a ledger: Sale #N, one row per Payment, "In your favor" fro
   expect(screen.getAllByRole('button', { name: 'Delete payment' })).toHaveLength(2)
 })
 
+test('an account row for a sale sold by the kilo shows no quantity: the account read carries no lines', async () => {
+  // The Sale #3 row comes from a Sale with a kilogram line, but `GET /customers/:id/account` sends
+  // only its number, total and running balance, so the row has no quantity to write in any Unit.
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
+      'GET /customers/2/account': () => jsonResponse(200, accountFixture),
+    }),
+  )
+  renderFicha('2')
+
+  await screen.findByText('Sale #3')
+  expect(screen.queryByText(/\bkg\b/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/×/)).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Account · running balance' })).toBeInTheDocument()
+})
+
 test('Delete payment asks before deleting, then shows "Payment deleted" and refreshes the account', async () => {
   let deleted = false
   api.mockImplementation(
