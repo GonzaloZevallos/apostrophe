@@ -72,9 +72,9 @@ beforeEach(() => {
   productsByDate = new Map([[TODAY, PRODUCTS]])
   requests = []
   stockRows = [
-    { product_id: 1, quantity: 1.5 },
-    { product_id: 2, quantity: -3.5 },
-    { product_id: 4, quantity: 0 },
+    { product_id: 1, unit: 'gram', quantity: 1.5 },
+    { product_id: 2, unit: 'gram', quantity: -3.5 },
+    { product_id: 4, unit: 'gram', quantity: 0 },
   ]
   suggestionIds = [1, 99, 2, 3, 4]
   held = new Set()

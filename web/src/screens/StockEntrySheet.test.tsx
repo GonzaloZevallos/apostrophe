@@ -31,6 +31,7 @@ const ENTRY = {
   date: '2026-10-02',
   product_id: 3,
   origin: 'purchase',
+  unit: 'gram',
   quantity: 30,
   total_cost: 150000,
   cost_per_gram: 5000,
@@ -41,6 +42,7 @@ const STOCK = {
   products: [
     {
       product_id: 3,
+      unit: 'gram',
       quantity: 30,
       status: 'ok',
       sold_out_since: null,
@@ -49,6 +51,7 @@ const STOCK = {
     },
     {
       product_id: 4,
+      unit: 'gram',
       quantity: 0,
       status: 'no_entries',
       sold_out_since: null,

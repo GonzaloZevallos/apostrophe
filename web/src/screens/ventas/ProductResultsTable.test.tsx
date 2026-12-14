@@ -32,6 +32,7 @@ const PRODUCTS = [
 
 const stockRow = (productId: number, quantity: number, status: string) => ({
   product_id: productId,
+  unit: 'gram',
   quantity,
   status,
   sold_out_since: null,

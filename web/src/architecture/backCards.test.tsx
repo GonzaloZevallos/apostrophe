@@ -92,7 +92,7 @@ const CATALOG = {
 
 const STOCK = {
   total: 18,
-  products: [{ product_id: 1, quantity: 18, status: 'ok', sold_out_since: null, threshold: null, days_left: null }],
+  products: [{ product_id: 1, unit: 'gram', quantity: 18, status: 'ok', sold_out_since: null, threshold: null, days_left: null }],
   entries: [],
 }
 
