@@ -335,7 +335,8 @@ def _panel(api: _ClientApi) -> list[str]:
         add("Gramos vendidos", grams(p["quantity_sold"]))
         if key == "today":
             continue
-        add("Regalaste", grams(p["quantity_gifted"]))
+        gift_amount = p["gift_cost"]["amount"]
+        add("Regalaste", "without cost" if gift_amount is None else money(gift_amount))
         add("Costo de lo vendido", money(p["cost_of_goods"]), p["pending_cost"])
         if p["shortfall"] is not None:
             add("Faltante de stock", money(p["shortfall"]["amount"]), p["shortfall"]["pending"])
