@@ -69,7 +69,7 @@ test('a kg entry reads "1,25 kg" with its cost per kg, and no gram appears', asy
 
   const [row] = await screen.findAllByRole('listitem')
   expect(within(row!).getByText('Purchase · 1,25 kg')).toBeInTheDocument()
-  expect(within(row!).getByText('$ 4.000 x kg')).toBeInTheDocument()
+  expect(within(row!).getByText('$ 4.000/kg')).toBeInTheDocument()
   expect(row!.textContent).not.toMatch(/\dg|\d\s?g\b|x\s?g\b/)
 })
 
@@ -77,7 +77,7 @@ test("an entry with a Unit the app does not know shows the sentence and no cost 
   renderBehind([wireEntry(22, { unit: 'stone' }), wireEntry(21)])
 
   const rows = await screen.findAllByRole('listitem')
-  expect(within(rows[0]!).getByText("Quantity can't be shown")).toBeInTheDocument()
-  expect(within(rows[0]!).queryByText(/ x /)).toBeNull()
+  expect(within(rows[0]!).getByText('Quantity cannot be shown')).toBeInTheDocument()
+  expect(within(rows[0]!).queryByText(/^\$ [\d.]+\//)).toBeNull()
   expect(within(rows[1]!).getByText('Purchase · 1,25 kg')).toBeInTheDocument()
 })

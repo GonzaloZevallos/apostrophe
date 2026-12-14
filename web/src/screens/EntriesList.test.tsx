@@ -172,7 +172,7 @@ test('"All entries" lists every entry newest first with its variety, origin, gra
   expect(within(rows[0]!).getByText('05/10 · 24K Gold')).toBeInTheDocument()
   expect(within(rows[0]!).getByText('Purchase · 30 g')).toBeInTheDocument()
   expect(within(rows[0]!).getByText('$ 150.000')).toBeInTheDocument()
-  expect(within(rows[0]!).getByText('$ 5.000 x g')).toBeInTheDocument()
+  expect(within(rows[0]!).getByText('$ 5.000/g')).toBeInTheDocument()
   expect(within(rows[1]!).getByText('26/08 · Sir Jack')).toBeInTheDocument()
   expect(within(rows[1]!).getByText('Harvest · 10 g')).toBeInTheDocument()
   expect(within(rows[1]!).getByText('No cost')).toBeInTheDocument()
@@ -385,7 +385,7 @@ test('the empty state keeps the title and the line within their limits', async (
 // objects as the wire would carry them, never a cast to a typed entry.
 const NBSP = '\u00A0'
 const GENERIC_ERROR = 'Something went wrong. Try again.'
-const CANT_BE_SHOWN = "Quantity can't be shown"
+const CANT_BE_SHOWN = 'Quantity cannot be shown'
 
 /** A readable kg Purchase of 1,25 kg at $ 4.000 the kg, entry 21; `over` is what the test breaks. */
 function kgEntry(over: Record<string, unknown> = {}) {
@@ -415,7 +415,7 @@ test('a kg entry reads "Purchase · 1,25 kg" with its cost per kg', async () => 
 
   expect(within(row!).getByText('Purchase · 1,25 kg')).toBeInTheDocument()
   expect(within(row!).getByText('$ 5.000')).toBeInTheDocument()
-  expect(within(row!).getByText('$ 4.000 x kg')).toBeInTheDocument()
+  expect(within(row!).getByText('$ 4.000/kg')).toBeInTheDocument()
   expect(within(row!).queryByText(/ g$/)).toBeNull()
 })
 
@@ -425,7 +425,7 @@ test('a unit entry reads "Harvest · 3 u" and has no cost label without a cost',
 
   expect(within(row!).getByText('Harvest · 3 u')).toBeInTheDocument()
   expect(within(row!).getByText('No cost')).toBeInTheDocument()
-  expect(within(row!).queryByText(/ x /)).toBeNull()
+  expect(within(row!).queryByText(/^\$ [\d.]+\//)).toBeNull()
 })
 
 test('an Adjustment may be negative and keeps the ASCII minus', async () => {
@@ -470,7 +470,7 @@ test.each([
   const [row] = await rowsOf(STOCK_PATH)
 
   expect(within(row!).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
-  expect(within(row!).queryByText(/ x /)).toBeNull()
+  expect(within(row!).queryByText(/^\$ [\d.]+\//)).toBeNull()
   expect(within(row!).getByText(/^(Purchase|Adjustment) ·/).textContent).toBe(`${origin} · ${CANT_BE_SHOWN}`)
   expect(within(row!).getByText('05/10 · 24K Gold')).toBeInTheDocument()
   expect(within(row!).getByText('$ 5.000')).toBeInTheDocument()
@@ -496,10 +496,10 @@ test.each([
 
   expect(rows).toHaveLength(2)
   expect(within(rows[0]!).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
-  expect(within(rows[0]!).queryByText(/ x /)).toBeNull()
+  expect(within(rows[0]!).queryByText(/^\$ [\d.]+\//)).toBeNull()
   expect(within(rows[0]!).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', pathTo(STOCK_ENTRY, { id: 31 }))
   expect(within(rows[1]!).getByText('Purchase · 1,25 kg')).toBeInTheDocument()
-  expect(within(rows[1]!).getByText('$ 4.000 x kg')).toBeInTheDocument()
+  expect(within(rows[1]!).getByText('$ 4.000/kg')).toBeInTheDocument()
   expect(screen.queryByText(GENERIC_ERROR)).toBeNull()
   expect(screen.getByRole('heading', { name: 'All entries' })).toBeInTheDocument()
 })
@@ -558,12 +558,12 @@ test('the delete confirmation of an unreadable entry has no quantity and the att
   expect(fetch).toHaveBeenCalledWith('/stock/entries/21', expect.objectContaining({ method: 'DELETE' }))
 })
 
-test('a gram Business reads as before, with a no-break space before the g, on the row, the cost label and the confirmation', async () => {
+test('a gram Business reads as before, with a no-break space before the g, on the row and the confirmation, and the cost label with a slash', async () => {
   fakeApi({ 'GET /stock': stockOf(entry(12, '2026-10-05', 3, 30, 150000)) })
   const [row] = await rowsOf(STOCK_PATH)
 
   expect(within(row!).getByText(/^Purchase · /).textContent).toBe(`Purchase · 30${NBSP}g`)
-  expect(within(row!).getByText(/ x /).textContent).toBe(`$ 5.000 x${NBSP}g`)
+  expect(within(row!).getByText(/^\$ [\d.]+\//).textContent).toBe('$ 5.000/g')
 
   await userEvent.click(within(row!).getByRole('button', { name: 'Delete' }))
   const dialog = await screen.findByRole('alertdialog', { name: 'Before deleting' })
