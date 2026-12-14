@@ -67,7 +67,7 @@ Total: $ 32.000
 | Semana | 05/10 – 11/10 | Ventas | 4 | no |
 | Semana | 05/10 – 11/10 | Promedio | $ 51.500 | no |
 | Semana | 05/10 – 11/10 | Gramos vendidos | 18 g | no |
-| Semana | 05/10 – 11/10 | Regalaste | 1 g | no |
+| Semana | 05/10 – 11/10 | Regalaste | $ 0 | no |
 | Semana | 05/10 – 11/10 | Costo de lo vendido | $ 93.000 | no |
 | Semana | 05/10 – 11/10 | Faltante de stock | $ 10.000 | no |
 | Semana | 05/10 – 11/10 | Marketing | $ 35.000 | no |
@@ -80,7 +80,7 @@ Total: $ 32.000
 | Mes | 01/10 – 31/10 | Ventas | 6 | no |
 | Mes | 01/10 – 31/10 | Promedio | $ 61.500 | no |
 | Mes | 01/10 – 31/10 | Gramos vendidos | 32 g | no |
-| Mes | 01/10 – 31/10 | Regalaste | 1 g | no |
+| Mes | 01/10 – 31/10 | Regalaste | $ 0 | no |
 | Mes | 01/10 – 31/10 | Costo de lo vendido | $ 156.000 | no |
 | Mes | 01/10 – 31/10 | Faltante de stock | $ 10.000 | no |
 | Mes | 01/10 – 31/10 | Marketing | $ 35.000 | no |

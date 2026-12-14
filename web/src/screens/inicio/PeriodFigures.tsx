@@ -14,7 +14,13 @@
 import type { TFunction } from 'i18next'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PanelPeriodView, PanelTab } from '../../api/panel'
+import type {
+  PanelClosedPeriodView,
+  PanelGiftCost,
+  PanelPeriodBaseView,
+  PanelTab,
+  PanelTodayPeriodView,
+} from '../../api/panel'
 import { salesCount } from '../../format/counts'
 import { formatGrams, type MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
@@ -56,7 +62,7 @@ interface ListFigure {
  * (`null` otherwise), then one line per withdrawal reason exactly as the API answers
  * them, right before Gastos. A fully pending reason has no amount, so it reads as its
  * quantities without cost, each in its own Unit, never `$ 0`. */
-function listFigures(period: PanelPeriodView, money: MoneyFormatter): ListFigure[] {
+function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter): ListFigure[] {
   const shortfall = period.shortfall
   const shortfallLines: ListFigure[] =
     shortfall === null
@@ -73,7 +79,7 @@ function listFigures(period: PanelPeriodView, money: MoneyFormatter): ListFigure
   })
   const costLines = [...shortfallLines, ...reasonLines]
   return [
-    { key: 'gifted', label: INICIO_TEXT.regalaste, value: formatGrams(period.quantity_gifted), pending: false },
+    { key: 'gifted', label: INICIO_TEXT.regalaste, value: giftCostValue(period.gift_cost, money), pending: period.gift_cost.any_pending },
     {
       key: 'cost_of_goods',
       label: COST_OF_GOODS_LABEL,
@@ -86,7 +92,7 @@ function listFigures(period: PanelPeriodView, money: MoneyFormatter): ListFigure
   ]
 }
 
-function salesSubtitle(period: PanelPeriodView, money: MoneyFormatter, t: TFunction): string {
+function salesSubtitle(period: PanelPeriodBaseView, money: MoneyFormatter, t: TFunction): string {
   const count = salesCount(t, period.sales_count)
   const grams = formatGrams(period.quantity_sold)
   return period.average_sale === null
@@ -94,7 +100,7 @@ function salesSubtitle(period: PanelPeriodView, money: MoneyFormatter, t: TFunct
     : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale), grams)
 }
 
-function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodView }) {
+function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView }) {
   const money = useMoney()
   const { t } = useTranslation()
   return (
@@ -106,16 +112,28 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodView }) {
   )
 }
 
+/** The Gifts' cost as the "You gave away" figure reads it: the Money amount, or "without
+ * cost" when every gram given is still pending (`amount` is `null`), never a Money zero for
+ * an unknown. The only place that figure is turned into text. */
+function giftCostValue(gift: PanelGiftCost, money: MoneyFormatter): string {
+  return gift.amount === null ? INICIO_TEXT.giftsWithoutCost : money.money(gift.amount)
+}
+
+/** Hoy's period or one of the closed periods, told apart by `tab`. */
+export type PeriodPanelProps =
+  | { tab: 'today'; period: PanelTodayPeriodView }
+  | { tab: Exclude<PanelTab, 'today'>; period: PanelClosedPeriodView }
+
 /** The headline of any tab, with the figures beside it on Semana and Mes. */
-export default function PeriodPanel({ tab, period }: { tab: PanelTab; period: PanelPeriodView }) {
-  if (tab === 'today') {
+export default function PeriodPanel(props: PeriodPanelProps) {
+  if (props.tab === 'today') {
     return (
       <div className="panel-periodo">
-        <Headline tab={tab} period={period} />
+        <Headline tab={props.tab} period={props.period} />
       </div>
     )
   }
-  return <PeriodFigures tab={tab} period={period} />
+  return <PeriodFigures tab={props.tab} period={props.period} />
 }
 
 /** Semana's and Mes's result figures; Hoy never draws them (results.md), and the type
@@ -125,7 +143,7 @@ export function PeriodFigures({
   period,
 }: {
   tab: Exclude<PanelTab, 'today'>
-  period: PanelPeriodView
+  period: PanelClosedPeriodView
 }) {
   const money = useMoney()
   return (
