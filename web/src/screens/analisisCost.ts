@@ -2,13 +2,12 @@
  * The only code that turns an Análisis `RowCost` into text (Tech Lead's plan,
  * invariant 6). Whether a figure is entirely pending is the backend's answer
  * (`all_pending`); this module never works it out from an amount or from grams.
- * Profit, margin and the average margin keep `pendingSuffix` in `Analisis.tsx`.
+ * Profit, margin and the average margin read `pendingMark` in `Analisis.tsx`.
  */
 
-import type { PendingByUnit, ProductPending, ReasonCost, ReasonCostView, RowCostView } from '../api/analysis'
-import { formatGrams, type MoneyFormatter } from '../format/money'
-import { ANALYSIS_TEXT } from '../copy/analysis'
-import { noCostMark, pendingMark, pendingSuffix, productPendingMark } from './analisis/pendingSuffix'
+import type { PendingByUnit, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
+import type { MoneyFormatter } from '../format/money'
+import { noCostMark, pendingMark, productPendingMark } from './analisis/pendingSuffix'
 
 /** A figure split for the screen: the amount (absent when all of it is pending, never a
  * "$ 0") and its marker, kept apart so each sits in its own element. The marker keeps its
@@ -51,17 +50,4 @@ export function reasonCostParts(cost: ReasonCostView, money: MoneyFormatter): Am
     return { amount: null, marker: noCostMark(cost.pending_by_unit), none: null }
   }
   return amountParts(cost.amount, cost.pending_by_unit, money)
-}
-
-/** Temporary bridge for Home, which still reads the wire `ReasonCost` in grams: today's gram logic,
- * unchanged. Part 2 of GH-1487 moves Home onto the view types and deletes this. */
-export function legacyReasonCostParts(cost: ReasonCost, money: MoneyFormatter): AmountParts {
-  if (cost.amount === null) {
-    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)), none: null }
-  }
-  return {
-    amount: money.money(cost.amount),
-    marker: pendingSuffix(cost.pending_quantity),
-    none: null,
-  }
 }

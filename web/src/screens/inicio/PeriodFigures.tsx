@@ -14,13 +14,13 @@
 import type { TFunction } from 'i18next'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PanelPeriod, PanelTab } from '../../api/panel'
+import type { PanelPeriodView, PanelTab } from '../../api/panel'
 import { salesCount } from '../../format/counts'
 import { formatGrams, type MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
-import { legacyReasonCostParts as reasonCostParts } from '../analisisCost'
+import { reasonCostParts } from '../analisisCost'
 import { INICIO_TEXT } from '../../copy/inicio'
 
 const PENDING_NOTE = INICIO_TEXT.pendingCostNote
@@ -55,8 +55,8 @@ interface ListFigure {
 /** The list figures in results.md's order: the stock shortfall when the period has one
  * (`null` otherwise), then one line per withdrawal reason exactly as the API answers
  * them, right before Gastos. A fully pending reason has no amount, so it reads as its
- * grams without cost, never `$ 0`. */
-function listFigures(period: PanelPeriod, money: MoneyFormatter): ListFigure[] {
+ * quantities without cost, each in its own Unit, never `$ 0`. */
+function listFigures(period: PanelPeriodView, money: MoneyFormatter): ListFigure[] {
   const shortfall = period.shortfall
   const shortfallLines: ListFigure[] =
     shortfall === null
@@ -86,7 +86,7 @@ function listFigures(period: PanelPeriod, money: MoneyFormatter): ListFigure[] {
   ]
 }
 
-function salesSubtitle(period: PanelPeriod, money: MoneyFormatter, t: TFunction): string {
+function salesSubtitle(period: PanelPeriodView, money: MoneyFormatter, t: TFunction): string {
   const count = salesCount(t, period.sales_count)
   const grams = formatGrams(period.quantity_sold)
   return period.average_sale === null
@@ -94,7 +94,7 @@ function salesSubtitle(period: PanelPeriod, money: MoneyFormatter, t: TFunction)
     : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale), grams)
 }
 
-function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriod }) {
+function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodView }) {
   const money = useMoney()
   const { t } = useTranslation()
   return (
@@ -107,7 +107,7 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriod }) {
 }
 
 /** The headline of any tab, with the figures beside it on Semana and Mes. */
-export default function PeriodPanel({ tab, period }: { tab: PanelTab; period: PanelPeriod }) {
+export default function PeriodPanel({ tab, period }: { tab: PanelTab; period: PanelPeriodView }) {
   if (tab === 'today') {
     return (
       <div className="panel-periodo">
@@ -125,7 +125,7 @@ export function PeriodFigures({
   period,
 }: {
   tab: Exclude<PanelTab, 'today'>
-  period: PanelPeriod
+  period: PanelPeriodView
 }) {
   const money = useMoney()
   return (

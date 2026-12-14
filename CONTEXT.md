@@ -199,7 +199,7 @@ _Avoid_: type, tag, label, account, cost center
 _In the app_: Category
 
 **Profit**:
-Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período; en Analysis la marca muestra la cantidad pendiente de cada Unit en su propia Unit ("and 1,5 kg · 3 u without cost"), sin sumar nunca Units distintas, y no hay marca cuando no queda nada pendiente. Una cantidad pendiente ilegible o menor que 0 hace fallar toda la lectura de Analysis (nunca una cifra a medias). Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
+Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período; en Analysis la marca muestra la cantidad pendiente de cada Unit en su propia Unit ("and 1,5 kg · 3 u without cost"), sin sumar nunca Units distintas, y no hay marca cuando no queda nada pendiente. Una cantidad pendiente ilegible o menor que 0 hace fallar toda la lectura de Analysis y del Panel de Home (nunca una cifra a medias). Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
 _Avoid_: margin, earnings, net
 _In the app_: Profit
 
@@ -342,7 +342,7 @@ El estado del Pinned catalog cuando los Customers no están viendo el Catalog de
 _Avoid_: stale, pending, out of sync, error
 
 **Panel**:
-La vista de una sola pantalla de Home sobre un Business, en hora de Argentina. Today muestra lo que se vendió hoy, lo que se debe y el Stock por Product; Week y Month suman Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason (en el orden de su lista), Expenses, gramos regalados, Purchases, Profit y Cash. Es de solo lectura y cada cifra viene del servidor. _In the app_: Home (pestañas Today · Week · Month).
+La vista de una sola pantalla de Home sobre un Business, en hora de Argentina. Today muestra lo que se vendió hoy, lo que se debe y el Stock por Product; Week y Month suman Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason (en el orden de su lista, y una línea toda pendiente con sus cantidades sin costo en la Unit de cada una), Expenses, gramos regalados, Purchases, Profit y Cash. Es de solo lectura, cada cifra viene del servidor, y una cantidad pendiente ilegible o menor que 0 hace fallar toda su lectura: Home muestra su error genérico, nunca el Offline notice ni una cifra a medias. _In the app_: Home (pestañas Today · Week · Month).
 _Avoid_: dashboard, overview, home, summary, Analysis
 
 **Average sale**:
