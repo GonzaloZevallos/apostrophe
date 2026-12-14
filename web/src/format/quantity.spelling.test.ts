@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { hundredthsOfWire } from '../domain/stockUnit'
 import type { Unit } from '../domain/units'
 import { formatQuantity } from './quantity'
 
@@ -22,6 +23,8 @@ const table = JSON.parse(
 
 describe('formatQuantity spells the shared rows as the Catalog does', () => {
   test.each(table.rows)('$text', (row) => {
-    expect(formatQuantity(row.hundredths, row.unit).replace(/\u00a0/g, ' ')).toBe(row.text)
+    const hundredths = hundredthsOfWire(row.hundredths / 100)
+    if (hundredths === null) throw new Error(`${row.text} is not a readable quantity`)
+    expect(formatQuantity(hundredths, row.unit).replace(/\u00a0/g, ' ')).toBe(row.text)
   })
 })
