@@ -41,7 +41,7 @@ const PRODUCTS = [
 
 let productsByDate: Map<string, unknown>
 let requests: string[]
-let stockRows: { product_id: number; quantity: number }[]
+let stockRows: { product_id: number; unit: string; quantity: number }[]
 let suggestionIds: number[]
 /** The reads the test holds back (`products`, `settings`, `suggestions`, `stock`), and what releases each one. */
 let held: Set<string>
@@ -527,6 +527,18 @@ test('a Stock 500 shows the list with no stock text and no error', async () => {
   expect(within(area()).queryByRole('alert')).toBeNull()
   expect(within(area()).queryByRole('status')).toBeNull()
   expect(isBusy()).toBe(false)
+  await userEvent.click(screen.getByRole('button', { name: 'Add Árbol' }))
+  expect(await screen.findByRole('heading', { name: 'In the sale · 1' })).toBeInTheDocument()
+})
+
+test('a Stock row in a Unit that is not one of the seven leaves the list usable with no stock text, as an unreadable quantity does', async () => {
+  stockRows = [{ product_id: 1, unit: 'furlong', quantity: 1.5 }]
+  renderList()
+  const arbol = await row('Árbol')
+  await waitFor(() => expect(isBusy()).toBe(false))
+  expect(within(arbol).queryByText(/in stock/)).toBeNull()
+  expect(area().textContent ?? '').not.toContain('in stock')
+  expect(within(area()).queryByRole('alert')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Add Árbol' }))
   expect(await screen.findByRole('heading', { name: 'In the sale · 1' })).toBeInTheDocument()
 })
