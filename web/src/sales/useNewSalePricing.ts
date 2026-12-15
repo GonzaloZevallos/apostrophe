@@ -75,8 +75,19 @@ export function useNewSalePricing({
     return readLinesOf(texts, (id) => byId.get(id)?.unit ?? null)
   }, [lines, products])
   const pricing = useMemo(
-    () => pricedSaleOf({ status, products, settings, mostSoldIds, customerTypeId, lineRead, shipping, format }),
-    [status, products, settings, mostSoldIds, customerTypeId, lineRead, shipping, format],
+    () =>
+      pricedSaleOf({
+        status,
+        products,
+        settings,
+        mostSoldIds,
+        customerTypeId,
+        lineRead,
+        shipping,
+        format,
+        draftIds: lines.map((line) => line.productId),
+      }),
+    [status, products, settings, mostSoldIds, customerTypeId, lineRead, shipping, format, lines],
   )
 
   const [known, setKnown] = useState<{ from: readonly Variety[] | null; names: Names }>({

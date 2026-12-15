@@ -41,7 +41,13 @@ const PRICED_LINES: DraftLine[] = [draftLineOf(1, 200)]
 const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2, 100)]
 
 function pricedOf(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY, format = FORMAT) {
-  const result = pricedSaleOf({ ...reads, lineRead: lineReadOf(lines), shipping, format })
+  const result = pricedSaleOf({
+    ...reads,
+    lineRead: lineReadOf(lines),
+    shipping,
+    format,
+    draftIds: lines.map((line) => line.productId),
+  })
   if (result.kind !== 'priced') throw new Error('expected a priced sale')
   return result
 }
@@ -249,6 +255,28 @@ describe('collectStateOf', () => {
         { id: 3, name: 'Otra sin precio' },
         { id: 2, name: 'Sin precio' },
       ],
+    })
+  })
+
+  test('a refused line is named like a no-price line, and the two keep draft order', () => {
+    // Product 9 has no Product (refused), product 2 has no price, product 3 has no price: draft order 3, 9, 1, 2.
+    const lines = [draftLineOf(3, 100), draftLineOf(9, 100), draftLineOf(1, 100), draftLineOf(2, 100)]
+    const names = (id: number) => (id === 9 ? 'Gone' : nameOf(id))
+    expect(collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), names)).toEqual({
+      kind: 'unpriced',
+      lines: [
+        { id: 3, name: 'Otra sin precio' },
+        { id: 9, name: 'Gone' },
+        { id: 2, name: 'Sin precio' },
+      ],
+    })
+  })
+
+  test('a refused line with a readable shipping gives unpriced with its name', () => {
+    const lines = [draftLineOf(1, 100), draftLineOf(9, 100)]
+    expect(collectStateOf(pricedOf(lines, '0'), () => 'Gone')).toEqual({
+      kind: 'unpriced',
+      lines: [{ id: 9, name: 'Gone' }],
     })
   })
 

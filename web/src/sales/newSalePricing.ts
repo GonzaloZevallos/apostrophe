@@ -115,9 +115,15 @@ function typePendingOf(input: NewSaleInputs & { lineRead: LineRead | null }): Ne
  * Flip risk (GH-496): the host starts the form's shipping at '0' (`setShipping('0')`). If that effect is
  * dropped, a blank on the form also means $0. That is intended and accepted. */
 export function pricedSaleOf(
-  input: NewSaleInputs & { lineRead: LineRead | null; shipping: string; format: MoneyFormat },
+  input: NewSaleInputs & {
+    lineRead: LineRead | null
+    shipping: string
+    format: MoneyFormat
+    /** The draft's product ids in draft order (`useNewSalePricing` passes it): `unpricedIds` follows it. */
+    draftIds?: readonly number[]
+  },
 ): NewSalePricing {
-  const { lineRead } = input
+  const { lineRead, draftIds } = input
   if (lineRead === null || !newSaleReady(input)) return typePendingOf(input) ?? { kind: 'notReady' }
   const { products, settings, customerTypeId, shipping, format } = input
   const shippingCharged = isBlankShipping(shipping) ? 0 : parseShipping(shipping, format)
@@ -128,11 +134,13 @@ export function pricedSaleOf(
     products,
     shippingCharged: shippingCharged ?? 0,
   })
-  // Refused lines first, then the priced lines that have no price: `complete` is built from this very list.
+  // The refused lines and the priced lines that have no price, in draft order when the caller gave it
+  // (else refused first): `complete` is built from this very list.
   const unpricedIds = [
     ...lineRead.refused.map((line) => line.productId),
     ...sale.lines.filter((line) => line.pricing === null).map((line) => Number(line.id)),
   ]
+  if (draftIds !== undefined) unpricedIds.sort((a, b) => draftIds.indexOf(a) - draftIds.indexOf(b))
   return {
     kind: 'priced',
     sale,
