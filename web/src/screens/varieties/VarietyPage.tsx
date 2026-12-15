@@ -29,6 +29,7 @@ import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
 import { readArchivedStock, readMovements, readStock } from '../../api/stock'
+import { unitOf } from '../../stock/detail'
 import type { VarietyDetail } from '../../api/varieties'
 import type { SuccessToast } from '../../components/AvisoExito'
 import ErrorGenerico from '../../components/ErrorGenerico'
@@ -185,6 +186,7 @@ function VarietyPageView({
   const variety = varietyQuery.data
   const stock = stockQuery.data
   const row = stock.products.find((candidate) => candidate.product_id === varietyId)
+  const thresholdUnit = row === undefined ? null : unitOf(row)
   const form = readForm(location.state)
 
   // The block is built only once the catalog source of this kind has settled: an unknown is
@@ -252,13 +254,14 @@ function VarietyPageView({
         />
       ),
     }
-  } else if (!archived && form === 'threshold' && row !== undefined) {
+  } else if (!archived && form === 'threshold' && row !== undefined && thresholdUnit !== null) {
     open = {
       label: VARIETIES_TEXT.avisoDeStockBajo,
       node: (
         <ThresholdForm
           varietyId={varietyId}
           threshold={row.threshold}
+          unit={thresholdUnit}
           onDone={onSaved}
           onCancel={leaveForm}
           onDirtyChange={onDirtyChange}

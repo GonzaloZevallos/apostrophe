@@ -1,5 +1,5 @@
 /**
- * The guard for New sale's one price result. Six rules over every `.ts`/`.tsx` file of `src/`
+ * The guard for New sale's one price result. Seven rules over every `.ts`/`.tsx` file of `src/`
  * except `src/architecture/` (comments blanked, so a name in prose is not a use):
  *
  * 1. The cast of a `PricedSale` to `CompleteSale` (the `as` keyword, then the type name) appears only
@@ -19,7 +19,11 @@
  *    `sales/saleLines.ts` (its definition), and `pricedLinesOf(` only in `src/test/pricedLines.ts`.
  *    The test files (`*.test.*`) and `src/test/` are exempt from the `readLinesOf(` part.
  * 6. In a non-test file under `src/sales/` and `src/screens/ventas/` the name `formatQuantityFigure` appears
- *    only in `sales/useNewSalePricing.ts`: the draft's temporary quantity text is made in one place.
+ *    only in `sales/useNewSalePricing.ts` (the draft's temporary quantity text) and `sales/saleLines.ts`
+ *    (the text of a step): each is made in one place.
+ * 7. In a non-test file under `src/sales/` and `src/screens/ventas/` the names `parseQuantityInput` and
+ *    `stepQuantity` appear only in `sales/saleLines.ts`: a line's quantity text is parsed, refused and
+ *    stepped in one place. The test files (`*.test.*`) and `src/test/` are exempt.
  */
 
 import { withoutComments } from './closingGuards'
@@ -43,6 +47,7 @@ const COMPLETE_CAST = new RegExp(['\\bas', '\\s+', 'CompleteSale\\b'].join(''))
 const PRICED_LINE_CAST = new RegExp(['\\bas', '\\s+', 'PricedLine\\b'].join(''))
 const READ_LINES_CALL = /\breadLinesOf\s*\(/
 const QUANTITY_FIGURE = /\bformatQuantityFigure\b/
+const QUANTITY_PARSE_OR_STEP = /\b(?:parseQuantityInput|stepQuantity)\b/
 const PRICED_LINES_CALL = /\bpricedLinesOf\s*\(/
 const PRICE_SALE = /\bpriceSale\b/
 const READS_CALL = /\buseNewSaleReads\s*\(/
@@ -62,8 +67,12 @@ export function newSalePricingOffenders(files: Readonly<Record<string, string>>)
     if (!isTest && !path.startsWith(TEST_DIR) && path !== USE_NEW_SALE_PRICING && path !== SALE_LINES) {
       if (READ_LINES_CALL.test(code)) offenders.push(`${path}: readLinesOf call`)
     }
-    if (!isTest && path !== USE_NEW_SALE_PRICING && QUANTITY_FIGURE.test(code)) {
-      if (path.startsWith(SALES_DIR) || path.startsWith(VENTAS_DIR)) offenders.push(`${path}: formatQuantityFigure`)
+    const inSalesCode = !isTest && !path.startsWith(TEST_DIR) && (path.startsWith(SALES_DIR) || path.startsWith(VENTAS_DIR))
+    if (inSalesCode && path !== USE_NEW_SALE_PRICING && path !== SALE_LINES && QUANTITY_FIGURE.test(code)) {
+      offenders.push(`${path}: formatQuantityFigure`)
+    }
+    if (inSalesCode && path !== SALE_LINES && QUANTITY_PARSE_OR_STEP.test(code)) {
+      offenders.push(`${path}: parseQuantityInput or stepQuantity`)
     }
     if (!isTest && path !== PRICED_LINES_HELPER && PRICED_LINES_CALL.test(code)) {
       offenders.push(`${path}: pricedLinesOf call`)

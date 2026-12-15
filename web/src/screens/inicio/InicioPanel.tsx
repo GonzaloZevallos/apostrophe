@@ -32,9 +32,10 @@ import type {
 } from '../../api/panel'
 import { salesOwingCount } from '../../format/counts'
 import { formatDateShort } from '../../format/dates'
-import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
-import { detailFor, HOME_SOLD_OUT_WORDING, sideNoteFor } from '../../stock/detail'
+import ErrorGenerico from '../../components/ErrorGenerico'
+import { detailFor, HOME_SOLD_OUT_WORDING, sideNoteFor, unitOf } from '../../stock/detail'
+import { quantityText } from '../../stock/quantityText'
 import { INICIO_TEXT } from '../../copy/inicio'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
@@ -74,6 +75,7 @@ export default function InicioPanel({
 }) {
   const props = periodProps(panel, tab)
   const { debts, stock } = panel
+  const figures = stockFigures(stock)
 
   return (
     <>
@@ -92,19 +94,42 @@ export default function InicioPanel({
 
         <div>
           <span className="rotulo">{INICIO_TEXT.loQueTeQueda}</span>
-          <div className="lista-stock">
-            {stock.map((variety) => (
-              <StockRow key={variety.product_id} variety={variety} today={today} />
-            ))}
-          </div>
+          {figures === null ? (
+            <ErrorGenerico />
+          ) : (
+            <div className="lista-stock">
+              {stock.map((variety, index) => (
+                <StockRow key={variety.product_id} variety={variety} figure={figures[index] ?? null} today={today} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </>
   )
 }
 
+/** Each row's figure in its own Unit (`null` for a row with no entries, which shows a dash), or `null`
+ * for the whole list when any row has no readable Unit or a row that shows a figure has none: the block
+ * then shows the error state, never a figure in a Unit that was guessed. */
+function stockFigures(stock: readonly PanelVarietyOut[]): (string | null)[] | null {
+  const figures: (string | null)[] = []
+  for (const variety of stock) {
+    const unit = unitOf(variety)
+    if (unit === null) return null
+    if (variety.status === 'no_entries') {
+      figures.push(null)
+      continue
+    }
+    const figure = quantityText(variety.quantity, unit)
+    if (figure === null) return null
+    figures.push(figure)
+  }
+  return figures
+}
+
 /** One variety of Lo que te queda. A low one is a link to its page, not an action. */
-function StockRow({ variety, today }: { variety: PanelVarietyOut; today: string }) {
+function StockRow({ variety, figure, today }: { variety: PanelVarietyOut; figure: string | null; today: string }) {
   const sideNote = sideNoteFor(variety)
   const content = (
     <>
@@ -112,7 +137,7 @@ function StockRow({ variety, today }: { variety: PanelVarietyOut; today: string 
         <span className="fila-stock__nombre">{variety.name}</span>
         <span className="fila-stock__cifras">
           <span className="fila-stock__gramos cifra-s">
-            {variety.status === 'no_entries' ? '—' : formatGrams(variety.quantity)}
+            {figure ?? '—'}
           </span>
           {sideNote !== null && <span className="fila-stock__insignia"><span className="cifra-n">{sideNote}</span></span>}
         </span>

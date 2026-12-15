@@ -15,8 +15,7 @@ const QUANTITY_FILES = ['VarietyRows', 'VarietyStockSection', 'ProductStateBlock
 
 /** Files still on the gram-only writers, each with what releases it; the list can only shrink. */
 const ALLOWED_UNTIL: Record<string, string> = {
-  VarietyThresholdSection: '#1377',
-  VarietyRemoval: '#1377',
+  VarietyRemoval: 'no owner after #1377 part 2',
   PriceRows: 'GH-390',
 }
 const STARTED_WITH = new Set(['VarietyThresholdSection', 'VarietyRemoval', 'PriceRows'])
