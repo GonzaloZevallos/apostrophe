@@ -9260,3 +9260,77 @@ button:has(> .venta-en-curso) {
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
 
+
+/* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
+.quantity-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-xs);
+}
+
+.quantity-field__pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radio-pildora);
+  background: var(--acento-suave);
+}
+
+.quantity-field__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: transparent;
+  color: var(--acento);
+  font-size: 20px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.quantity-field__step:active:not(:disabled) {
+  background: var(--acento);
+  color: var(--superficie);
+}
+
+.quantity-field__step:disabled {
+  color: var(--tenue);
+}
+
+.quantity-field__input {
+  box-sizing: content-box;
+  min-width: 4ch;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-campo);
+  background: transparent;
+  color: var(--tinta);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: none;
+}
+
+.quantity-field__input:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--tinta);
+}
+
+.quantity-field__suffix {
+  padding-right: var(--espacio-xs);
+  color: var(--tinta2);
+  font-size: 14px;
+}
+
+/* The refusal row spans the field's full width, under the pill. */
+.quantity-field__refusal {
+  align-self: stretch;
+}
+/* ===== end QuantityField ===== */
