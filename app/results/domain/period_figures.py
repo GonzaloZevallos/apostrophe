@@ -29,6 +29,7 @@ from app.results.domain.costed_sales import costed_sales
 from app.results.domain.figures import (
     AmountWithPending,
     AnalysisFigures,
+    AnalysisGiftCost,
     CostFigure,
     ExpenseBreakdown,
     ExpenseCategoryTotal,
@@ -71,6 +72,9 @@ class Buckets:
     # The Gifts' own cost per day, written in the gifted branch of `_add_sale_line` beside
     # the `day_totals` write: Cost of goods sold and Profit still carry the Gifts.
     gift_totals: dict[date, _CostDayTotals] = field(default_factory=dict)
+    # The Gifts' pending quantity per day, per Product, written beside `gift_totals` from the
+    # same rows: the only place it is accumulated across Products, read by `gift_pending_by_unit`.
+    gift_pending_by_day: dict[date, dict[int, Quantity]] = field(default_factory=dict)
     # The business's reasons in list order (position, then id), as `scan` was handed
     # them: `withdrawals` answers in this order and nothing else re-orders them.
     reasons: tuple[ReasonRecord, ...] = ()
@@ -186,6 +190,19 @@ class Buckets:
             all_pending=line.all_pending,
         )
 
+    def gift_pending_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of the Gifts in `[start, end]` grouped by the Unit of their
+        Product, never adding two Units, zeros dropped, in enum order. The only place it is
+        built. `units` is indexed strictly: a Product with pending Gifts and no Unit is a
+        broken read and raises, never a default Unit; `product_units` is never read."""
+        return QuantityByUnit(
+            (units[product_id], quantity)
+            for day in _days(start, end)
+            for product_id, quantity in self.gift_pending_by_day.get(day, {}).items()
+        )
+
     def withdrawals(self, start: date, end: date) -> tuple[ReasonCost, ...]:
         """One cost per reason with a withdrawal in `[start, end]`, in the order of the
         business's reasons. The only place a reason's cost is worked out: Home and
@@ -281,6 +298,11 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
             gift_day.costed += row.costed or 0
             gift_day.pending_quantity = gift_day.pending_quantity + row.pending
             gift_day.quantity = gift_day.quantity + row.quantity
+            if row.pending.is_positive:
+                pending_today = buckets.gift_pending_by_day.setdefault(row.day, {})
+                pending_today[row.variety_id] = (
+                    pending_today.get(row.variety_id, ZERO) + row.pending
+                )
         case _:
             assert_never(kind)
     day.costed_cost += row.costed or 0
@@ -387,19 +409,6 @@ def scan(
     return buckets, first_record
 
 
-def gifted_by_unit(
-    buckets: Buckets, start: date, end: date, units: Mapping[int, Unit]
-) -> QuantityByUnit:
-    """The Gifts in `[start, end]` grouped by the Unit of their Product, never adding two
-    Units, zeros dropped, in enum order. `units` is indexed strictly: a gifted Product
-    with no Unit is a broken read and raises, never a default Unit."""
-    return QuantityByUnit(
-        (units[product_id], quantity)
-        for day in _days(start, end)
-        for product_id, quantity in buckets.gifted_by_day.get(day, {}).items()
-    )
-
-
 def gifted_all_units(buckets: Buckets, start: date, end: date) -> Quantity:
     """The Gifts in `[start, end]` summed across Products whatever their Unit: the scalar
     the wire still carries, derived from `gifted_by_day`."""
@@ -434,25 +443,6 @@ def totals_between(buckets: Buckets, start: date, end: date) -> PeriodTotals:
         purchases=buckets.purchases(start, end),
         profit=buckets.profit(start, end),
         cash=buckets.cash(start, end),
-    )
-
-
-@dataclass(frozen=True)
-class AnalysisWindow:
-    """One Análisis window: its `totals` and the Gifts in it per Unit, which only
-    `/analysis` reads."""
-
-    totals: PeriodTotals
-    quantity_gifted_by_unit: QuantityByUnit
-
-
-def analysis_window(
-    buckets: Buckets, start: date, end: date, units: Mapping[int, Unit]
-) -> AnalysisWindow:
-    """`totals_between` plus the by-Unit Gifts: the only caller of `gifted_by_unit`."""
-    return AnalysisWindow(
-        totals=totals_between(buckets, start, end),
-        quantity_gifted_by_unit=gifted_by_unit(buckets, start, end, units),
     )
 
 
@@ -508,8 +498,7 @@ def _month_figures(
     for v in varieties:
         pending_sold_gifted = pending_sold_gifted + v.margin.pending_quantity
 
-    window = analysis_window(buckets, month.first_day, month.last_day, units)
-    totals = window.totals
+    totals = totals_between(buckets, month.first_day, month.last_day)
     previous = (
         None if first_month is None else (month.previous if month.previous >= first_month else None)
     )
@@ -523,7 +512,9 @@ def _month_figures(
         sales_without_shipping=sum(v.sales_without_shipping for v in varieties),
         quantity_sold=sum((v.quantity_sold for v in varieties), ZERO),
         quantity_gifted=totals.quantity_gifted_all_units,
-        quantity_gifted_by_unit=window.quantity_gifted_by_unit,
+        gift_cost=AnalysisGiftCost(
+            totals.gift_cost, buckets.gift_pending_by_unit(month.first_day, month.last_day, units)
+        ),
         average_sale=average_sale(totals.sales, totals.sales_count),
         purchases=totals.purchases,
         cash=totals.cash,
@@ -555,8 +546,7 @@ def _weeks(
 
     rows = []
     for w in span:
-        window = analysis_window(buckets, w.first_day, w.last_day, units)
-        totals = window.totals
+        totals = totals_between(buckets, w.first_day, w.last_day)
         rows.append(
             WeekFigures(
                 first_day=w.first_day,
@@ -566,7 +556,9 @@ def _weeks(
                 average_sale=average_sale(totals.sales, totals.sales_count),
                 quantity_sold=totals.quantity_sold,
                 quantity_gifted=totals.quantity_gifted_all_units,
-                quantity_gifted_by_unit=window.quantity_gifted_by_unit,
+                gift_cost=AnalysisGiftCost(
+                    totals.gift_cost, buckets.gift_pending_by_unit(w.first_day, w.last_day, units)
+                ),
                 purchases=totals.purchases,
                 expenses=totals.expenses,
                 cost_of_goods=totals.cost_of_goods_row,
@@ -612,8 +604,7 @@ def _months(
 
     rows = []
     for m in span:
-        window = analysis_window(buckets, m.first_day, m.last_day, units)
-        totals = window.totals
+        totals = totals_between(buckets, m.first_day, m.last_day)
         rows.append(
             MonthRowFigures(
                 month=m,
@@ -624,7 +615,9 @@ def _months(
                 average_sale=average_sale(totals.sales, totals.sales_count),
                 quantity_sold=totals.quantity_sold,
                 quantity_gifted=totals.quantity_gifted_all_units,
-                quantity_gifted_by_unit=window.quantity_gifted_by_unit,
+                gift_cost=AnalysisGiftCost(
+                    totals.gift_cost, buckets.gift_pending_by_unit(m.first_day, m.last_day, units)
+                ),
                 purchases=totals.purchases,
                 expenses=totals.expenses,
                 cost_of_goods=totals.cost_of_goods_row,

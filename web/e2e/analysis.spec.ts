@@ -491,6 +491,78 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   expect(consoleMessages).toEqual([])
 })
 
+test('Análisis shows the Gift cost under "given away", its marker on its own line, at 320 px and 246 px', async ({
+  page,
+}) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Flores del Regalo ${uniqueTag()}`,
+    email: `duena-regalo-${uniqueTag()}@example.com`,
+  })
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Peonia')
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: /Peonia/ }).click()
+  await page.getByRole('link', { name: 'New price' }).click()
+  await page.getByLabel(/^List price/).fill('900')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+
+  // A lot of 10 g that cost nine digits, backdated into last month; a Gift of 500 g today: the
+  // costed 10 g are nine digits of money and the other 490 g are pending.
+  await page.goto(STOCK_ENTRY_NEW)
+  const today = await page.getByLabel('Date', { exact: true }).inputValue()
+  await recordEntry(page, { date: firstOfMonth(today, 1), grams: '10', variety: 'Peonia', origin: 'Purchase', cost: '100000000' })
+  await page.goto(SALE_NEW)
+  await fillSaleLine(page, 1, { variety: 'Peonia', grams: '500', gift: true })
+  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
+  await page.getByRole('button', { name: 'Save sale' }).click()
+  await expect(page.getByText('Sale saved')).toBeVisible()
+
+  // The month header line and, inside it, the wrapper of "given away" (a direct child, whether or
+  // not a marker gives it an aria-describedby).
+  const header = page.locator('.pie', { hasText: /sold · .*given away/ })
+  const givenAway = header.locator(':scope > span', { hasText: 'given away' })
+
+  for (const width of [320, 246]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(ANALYSIS)
+    await expect(page.getByText('You sold in the month')).toBeVisible()
+
+    const money = givenAway.locator('.analisis__monto-cifra')
+    const marker = header.locator('.analisis__regalados-marca')
+    await expect(money).toHaveText('$ 100.000.000')
+    await expect(marker).toHaveText('and 490 g without cost')
+
+    const boxes = await header.evaluate((line) => {
+      const wrapper = Array.from(line.children).find((child) => (child.textContent ?? '').includes('given away'))
+      const figure = wrapper?.querySelector('.analisis__monto-cifra') ?? null
+      const marca = line.querySelector('.analisis__regalados-marca')
+      const range = document.createRange()
+      if (figure !== null) range.selectNodeContents(figure)
+      return {
+        markerTop: marca?.getBoundingClientRect().top ?? Number.NaN,
+        moneyBottom: figure?.getBoundingClientRect().bottom ?? Number.NaN,
+        labelBottom: wrapper?.getBoundingClientRect().bottom ?? Number.NaN,
+        moneyLines: range.getClientRects().length,
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }
+    })
+    expect(boxes.markerTop, `marker below the money at ${width} px`).toBeGreaterThanOrEqual(boxes.moneyBottom - 0.5)
+    expect(boxes.markerTop, `marker below the label at ${width} px`).toBeGreaterThanOrEqual(boxes.labelBottom - 0.5)
+    expect(boxes.moneyLines, `the money is one line at ${width} px`).toBe(1)
+    expect(boxes.scroll, `no sideways scroll at ${width} px`).toBeLessThanOrEqual(boxes.client)
+  }
+
+  // The earlier month had no Gifts: the Money zero, with no marker.
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  await expect(givenAway.locator('.analisis__monto-cifra')).toHaveText('$ 0')
+  await expect(header.locator('.analisis__regalados-marca')).toHaveCount(0)
+  expect(consoleMessages).toEqual([])
+})
+
 /**
  * The places of the month arrows and the "Nueva venta" button at 812 px and at the document's own height; the ones that
  * moved. The arrows sit in the flow, so their place is their top on the page. The + stands in the bar
