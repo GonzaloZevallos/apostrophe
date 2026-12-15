@@ -313,7 +313,7 @@ test('the row prints the text as stored: a padded 2 keeps its spaces and + write
   await click('Add Rosa')
   await userEvent.click(screen.getByRole('button', { name: 'type padded 2' }))
   const item = await lineItem('Rosa')
-  expect(item.querySelector('.nv-productos__cantidad')?.textContent).toBe(' 2 ')
+  expect(within(item).getByText(' 2 ', { normalizer: (text) => text })).toBeInTheDocument()
   await userEvent.click(within(item).getByRole('button', { name: 'Add one Rosa' }))
   expect(within(item).getByText('3')).toBeInTheDocument()
 })

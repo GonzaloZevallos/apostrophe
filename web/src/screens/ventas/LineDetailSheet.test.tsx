@@ -19,7 +19,7 @@ import LineDetailSheet from './LineDetailSheet'
 afterEach(cleanup)
 
 const FORMAT: MoneyFormat = { symbol: '$', decimals: 0 }
-const REFUSAL_UNIT = quantityRefusal({ kind: 'too_many_decimals', decimals: 0 }, 'unit', 'positive')
+const REFUSAL_UNIT = quantityRefusal({ kind: 'too_many_decimals', decimals: 0 }, 'unit', 'positive') ?? ''
 const REFUSAL_SPECIAL = /^The special price must be more than/
 
 function renderDetail(
