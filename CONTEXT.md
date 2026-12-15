@@ -49,12 +49,12 @@ _In the app_: Price per gram
 _Avoid_: base price, regular price
 
 **Bulk price**:
-Un precio por gramo más bajo que se aplica a una Sale line cuando la Bulk basis de su Sale llega al Bulk minimum del Product de esa línea. Opcional: una Price entry tiene tanto Bulk price como Bulk minimum, o ninguno de los dos. Solo en un Business con la opción Bulk price activada.
+Un precio por gramo más bajo que se aplica a una Sale line cuando la Bulk basis de la Unit de esa línea en su Sale llega al Bulk minimum del Product de esa línea. Es opcional: una Price entry tiene tanto Bulk price como Bulk minimum, o ninguno de los dos. Existe solo en un Business con la opción Bulk price activada.
 _Avoid_: discount, wholesale price
 _In the app_: Bulk price
 
 **Bulk minimum**:
-Los gramos de un Product desde los cuales se aplica su Bulk price. Lo alcanza la Bulk basis de la Sale entera, nunca una Sale line sola.
+La cantidad de un Product desde la cual se aplica su Bulk price. La alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit.
 _Avoid_: threshold, minimum order
 _In the app_: Minimum in grams
 
@@ -91,7 +91,7 @@ _In the app_: No customer
 _Avoid_: anonymous sale, walk-in, guest, consumidor final
 
 **Sale line**:
-Un Product y sus gramos dentro de una Sale, con el precio por gramo al que se vendió. Para el Bulk minimum cuenta junto con las demás líneas de su Sale en la Bulk basis, nunca sola; su total y su Special price siguen usando su propia cantidad.
+Un Product y su cantidad dentro de una Sale, con el precio por gramo al que se vendió. Para el Bulk minimum cuenta junto con las demás líneas de su misma Unit en la Bulk basis de su Sale, nunca sola ni con las de otra Unit. Su total y su Special price siguen usando su propia cantidad.
 _Avoid_: item, row, product
 _In the app_: Line
 
@@ -709,7 +709,7 @@ El mensaje que un User le manda a un Customer con Balance mayor que $0, con su B
 _Avoid_: dunning, collection notice, payment request, cobranza, recordatorio de deuda, statement
 
 **Bulk basis**:
-La suma exacta en centésimos, sin redondear, de las cantidades de las Sale lines de una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0; las del mismo Product y las cotizadas por un Customer type suman. Se calcula una sola vez al registrar, se compara con el Bulk minimum del Product de cada línea y nunca se vuelve a calcular. En la app no tiene palabra propia.
+Por cada Unit, la suma exacta en centésimos, sin redondear ni convertir entre Units, de las cantidades de las Sale lines de esa Unit en una Sale que no son Gift, no tienen Special price, tienen un Bulk price en la fecha de la Sale y una cantidad mayor que 0. Dentro de una Unit suman las líneas del mismo Product y las cotizadas por un Customer type, y una Unit nunca cuenta para el Bulk minimum de otra (decisión del dueño del 2026-12-08). Se calcula una sola vez al registrar (`QuantityByUnit`), cada línea se compara con la suma de su propia Unit contra el Bulk minimum de su Product, y nunca se vuelve a calcular.
 _Avoid_: bulk total, order quantity, cart total, volume, per-line minimum
 
 **Sales view**:
