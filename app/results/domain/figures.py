@@ -30,33 +30,41 @@ class CostFigure:
     pending_quantity: Quantity
 
 
+def _check_positive(by_unit: QuantityByUnit, what: str) -> None:
+    for _, quantity in by_unit.items():
+        if not quantity.is_positive:
+            raise ValueError(f"{what} are positive in every Unit")
+
+
 @dataclass(frozen=True)
 class AmountWithPending:
-    """A money figure (profit) together with the pending grams behind it, for one
-    period."""
+    """A money figure (profit) together with the quantity behind it that is not costed
+    yet, per Unit and never added across Units, for one period."""
 
     amount: int
-    pending_quantity: Quantity
+    pending_quantity_by_unit: QuantityByUnit
+
+    def __post_init__(self) -> None:
+        _check_positive(self.pending_quantity_by_unit, "a profit's pending quantities")
 
 
 @dataclass(frozen=True)
 class RowCost:
     """One Análisis cost line (cost of goods or stock shortfall):
-    its costed amount, its own pending grams and whether *every* gram behind it is
-    pending, so the screen reads "N g sin costo" and never "$ 0". `row_cost` in
+    its costed amount, its own pending quantity per Unit and whether *every* quantity behind
+    it is pending, so the screen reads "N g sin costo" and never "$ 0". `row_cost` in
     `buckets` is the only place `all_pending` is decided."""
 
     amount: int
-    pending_quantity: Quantity
+    pending_quantity_by_unit: QuantityByUnit
     all_pending: bool
 
     def __post_init__(self) -> None:
         if self.amount < 0:
             raise ValueError("a cost line's amount cannot be negative")
-        if self.pending_quantity.hundredths < 0:
-            raise ValueError("a cost line's pending grams cannot be negative")
-        if self.all_pending and not self.pending_quantity.is_positive:
-            raise ValueError("a fully pending cost line has pending grams")
+        _check_positive(self.pending_quantity_by_unit, "a cost line's pending quantities")
+        if self.all_pending and self.pending_quantity_by_unit == QuantityByUnit(()):
+            raise ValueError("a fully pending cost line has pending quantity")
 
 
 @dataclass(frozen=True)
@@ -97,13 +105,13 @@ class AnalysisGiftCost:
 class ReasonCost:
     """One withdrawal reason's cost over a window: its costed `amount`, `None` exactly
     when every gram withdrawn under it is still pending (so no screen reads "$ 0"), its
-    own `pending_quantity` and `pending`, whether that is positive. `period_figures` is
+    own pending quantity per Unit and `pending`, whether it has any entry. `period_figures` is
     the only place one is built, in the list order of the business's reasons."""
 
     reason_id: int
     name: str
     amount: int | None
-    pending_quantity: Quantity
+    pending_quantity_by_unit: QuantityByUnit
     pending: bool
 
     def __post_init__(self) -> None:
@@ -111,8 +119,9 @@ class ReasonCost:
             raise ValueError("a reason's cost cannot be negative")
         if self.amount is None and not self.pending:
             raise ValueError("a reason with no costed amount is fully pending")
-        if self.pending != self.pending_quantity.is_positive:
-            raise ValueError("pending is exactly whether pending grams are positive")
+        _check_positive(self.pending_quantity_by_unit, "a reason's pending quantities")
+        if self.pending != (self.pending_quantity_by_unit != QuantityByUnit(())):
+            raise ValueError("pending is exactly whether the pending quantity has entries")
 
 
 @dataclass(frozen=True)
@@ -231,7 +240,6 @@ class PeriodTotals:
     quantity_sold: Quantity
     quantity_gifted_all_units: Quantity
     gift_cost: GiftCost
-    cost_of_goods: CostFigure
     cost_of_goods_row: RowCost
     shortfall: RowCost | None
     withdrawals: tuple[ReasonCost, ...]

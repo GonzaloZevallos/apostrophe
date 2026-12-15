@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from app.results.adapters.legacy_total import legacy_total
 from app.results.adapters.schemas import (
     AmountWithPendingOut,
     AnalysisGiftCostOut,
@@ -57,7 +58,7 @@ def _row_cost(figure: RowCost) -> RowCostOut:
     """Copies `all_pending`; only `row_cost` in the domain decides it."""
     return RowCostOut(
         amount=Decimal(figure.amount),
-        pending_quantity=figure.pending_quantity.as_decimal(),
+        pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
         all_pending=figure.all_pending,
     )
 

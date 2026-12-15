@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from app.money_schema import MoneyOut
 from app.products.adapters.schemas import QuantityOut
+from app.results.adapters.legacy_total import legacy_total
 from app.results.application.ports import DebtorRow, StockRow
 from app.results.application.read_panel import (
     CostLineFigures,
@@ -149,7 +150,7 @@ class ReasonCostOut(BaseModel):
             name=cost.name,
             amount=None if cost.amount is None else Decimal(cost.amount),
             pending=cost.pending,
-            pending_quantity=cost.pending_quantity.as_decimal(),
+            pending_quantity=legacy_total(cost.pending_quantity_by_unit).as_decimal(),
         )
 
 
@@ -334,7 +335,8 @@ class AmountWithPendingOut(BaseModel):
     @classmethod
     def of(cls, figure: AmountWithPending) -> AmountWithPendingOut:
         return cls(
-            amount=Decimal(figure.amount), pending_quantity=figure.pending_quantity.as_decimal()
+            amount=Decimal(figure.amount),
+            pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
         )
 
 
