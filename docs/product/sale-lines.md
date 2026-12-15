@@ -7,7 +7,7 @@
   4. Tests rápidos y autocontenidos fijan el comportamiento: rechazo y aceptación según la Unit, el rechazo con Unit null, `too_large`, la comparación de cantidades por valor leído, los resultados de los pasos y la `bulkBasisOf` exacta en el tope. La oración nueva pasa `copyLimits.test.ts`, dentro de `REFUSAL_AIM` o listada en `LONG_REFUSALS`.
 - Cuando armo una venta en el teléfono y una de sus líneas no se puede cotizar, quiero que la lista de Products muestre en la fila de ese Product que no tiene precio y por qué, con las mismas palabras que usa la línea, así arreglo o saco la línea en vez de confiar en un precio que la venta rechazaría. (Parte 3 de GH-1545. Sirve al mismo job del BRIEF "When I hand over an order…": un precio en la lista que la Sale rechazaría es la misma falla de cotizar de memoria, en otro lugar. Ninguna ruta monta la Sheet de New sale hasta GH-496, así que todavía nadie lo ve.) Criterios de éxito propios:
   1. **Una sola respuesta**: todo precio de la lista para un Product que está en la Sale sale del único read de líneas (`lineRead`). Nunca se muestra un precio para una línea rechazada, y nunca se calcula con una conversión que no mira la Unit.
-  2. **Una línea rechazada explica por qué**: "No price", sin + y nunca con la marca Loading. Debajo aparecen enseguida, sin tocar nada, el Attention icon y el texto del rechazo tal como lo da el read.
+  2. **Una línea rechazada explica por qué**: con las lecturas listas, muestra "No price", sin + y nunca con la marca Loading. Debajo aparecen enseguida, sin tocar nada, el Attention icon y el texto del rechazo tal como lo da el read.
   3. **Las otras filas no cambian**: una línea rechazada no suma para el Bulk minimum, y las otras filas se cotizan como si no estuviera.
 
 # Líneas de New sale
@@ -16,7 +16,7 @@
 
 Una **Sale line** de la Sale in progress lleva un Product, el texto de su cantidad, un Gift y un Special price (sale-in-progress.md, "Líneas"). Desde la parte 2 de GH-1545, `web/src/sales/saleLines.ts` es el único módulo que lee, rechaza y mueve el texto de cantidad de una línea de New sale, y lo hace en la Unit del Product de esa línea (quantity.md, "Helpers de un campo de cantidad (front)").
 
-Desde la parte 3 de GH-1545, la lista de Products de New sale se cotiza desde el único read de líneas, `lineRead` (`{ priced, refused }`, que da `useNewSalePricing`), y ya no desde la conversión propia del draft, que no miraba la Unit. `saleDraft.saleLineInputsOf` se borró, y el único que arma los inputs de precio es `saleLines.saleLineInputsOf`.
+Desde la parte 3 de GH-1545, la lista de Products de New sale (`NuevaVentaProductos` en el teléfono, `ProductResultsTable` en la computadora) se cotiza desde el único read de líneas, `lineRead` (`{ priced, refused }`, que da `useNewSalePricing`), y ya no desde la conversión propia del draft, que no miraba la Unit. `saleDraft.saleLineInputsOf` se borró, y el único que arma los inputs de precio es `saleLines.saleLineInputsOf`. Hasta la parte switch, sale-in-progress.md todavía describe la cotización de la lista sobre el borrador entero; donde difiera, rige este archivo.
 
 La edición y los pasos de una línea siguen sin conectarse: la New sale en producción sigue con las reglas de sale-in-progress.md (a lo sumo dos decimales, sin mirar la Unit) y con `saleDraft.lineEditOf` y `saleDraft.lineEditChanged` de dos argumentos. Las conecta la parte switch de GH-1545, que además borra esas dos funciones viejas y `saleDraft.isQuantityHundredths`, y pone sale-in-progress.md de acuerdo. Ninguna ruta monta la Sheet de New sale hasta GH-496.
 
@@ -55,13 +55,28 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 ### Lista de Products de New sale, cotizada desde `lineRead`
 
-- **Una sola respuesta**: `pricedDraftLines` recibe `lines: readonly PricedLine[]` y las cotiza con `saleLines.saleLineInputsOf`. `pricedRows` recibe `lines: readonly PricedLine[]` y `draftIds: readonly number[]`, ya no el draft. `NuevaVentaProductos` saca sus `priceInputs` de `saleLineInputsOf(lineRead?.priced ?? [])`. `ProductResultsTable` recibe `lineRead: LineRead | null` por prop y nunca llama a `readLinesOf`. `NuevaVentaSheet.tsx` y `NewSaleSheetHost.tsx` pasan el `lineRead` de `useNewSalePricing`.
-- **Línea rechazada**: un Product que está en el draft y no tiene respuesta con precio tiene `pricing: null`. Su fila muestra la marca "No price", sin + y nunca con la marca Loading, y conserva el último nombre conocido del Product. Abajo, enseguida y sin tocar nada, muestra una línea `FieldRefusal` con el Attention icon cuyo texto es el `refusal` de su entrada en `lineRead.refused`, impreso tal cual. Ese texto lo arma solo `lineQuantityOf`. Un Product que la respuesta de products ya no trae (por ejemplo después de un cambio de fecha) se lee "This product is no longer available. Remove the line.".
-- **Línea con precio sin respuesta**: una línea que está en `priced` y que el cálculo de precio dejó sin respuesta sigue tirando un error. Nunca se muestra como "No price".
-- **Controles**: una fila rechazada pierde solo su +. Los controles que tiene para bajar o sacar la línea quedan como están, y no se agrega ninguno.
+- **Una sola respuesta**:
+  - `pricedDraftLines` recibe `lines: readonly PricedLine[]` y las cotiza con `saleLines.saleLineInputsOf`.
+  - `pricedRows` recibe `lineRead: LineRead` y `nameOf`, ya no el draft, y no tiene ningún parámetro `draftIds`. Saca los ids de la Sale solo del `lineRead`: primero los de `priced`, después los de `refused`. Arma una fila por cada uno, con el nombre que da `nameOf` (el último conocido) y el Stock en null si la vista de Stock no tiene fila, y después una fila por cada Product listado, sin archivar y que no está en la Sale. El orden lo decide después `visibleRows`, por nombre.
+  - `NuevaVentaProductos` recibe `lineRead` y `nameOf`, y saca sus `priceInputs` de `saleLineInputsOf(lineRead?.priced ?? [])`. Los precios de las líneas de la Sale siguen saliendo de `pricing.sale.lines`.
+  - `ProductResultsTable` recibe `lineRead: LineRead | null` y `nameOf` por props, y nunca llama a `readLinesOf`. Mientras `lineRead` es null muestra su línea de carga de siempre, que no es un estado nuevo: `lineRead` es null solo mientras los Products no cargaron.
+  - `NuevaVentaSheet.tsx` y `NewSaleSheetHost.tsx` pasan el `lineRead` y el `nameOf` de `useNewSalePricing`.
+  - Se da por hecho que toda línea del draft viene de un Product que la lista mostró, así que `nameOf` siempre lo conoce.
+- **Línea rechazada**:
+  - Un Product cuya línea está en `lineRead.refused` tiene `pricing: null` sea cual sea el Customer type, aunque el tipo esté pendiente.
+  - En el teléfono, una vez que las lecturas están listas (`status` `ready`), su fila muestra la marca "No price" con su Attention icon, sin + y nunca con la marca Loading. Conserva el último nombre conocido del Product, que da `nameOf` y reemplaza al nombre de respaldo `common:noLongerAvailable`.
+  - Debajo, enseguida y sin tocar nada, va una línea `FieldRefusal` con el Attention icon. Su texto es el `refusal` de la entrada en `lineRead.refused`, impreso tal cual. Ese texto lo arma solo `lineQuantityOf`.
+  - La línea va dentro del `li` de la fila, en su propio bloque. La fila es una columna (`nv-productos__fila--linea`), y el nombre, el precio y el stepper van en su propia línea flex (`nv-productos__linea`), con 44 px de alto tocable. La línea de rechazo nunca comparte renglón con el nombre, ocupa todo el ancho y se parte en varios renglones si hace falta.
+  - Un Product que la respuesta de products ya no trae, por ejemplo después de un cambio de fecha, se lee "This product is no longer available. Remove the line.".
+  - La fila muestra dos Attention icons, uno en "No price" y otro en la línea de rechazo. Que queden los dos lo decide el dueño.
+- **Mientras llega la respuesta de una fecha**: con las lecturas refrescando (`status` distinto de `ready`), una línea rechazada muestra la marca Loading, sin + y sin el texto del rechazo, porque el read puede cambiar con la respuesta. El texto aparece cuando las lecturas vuelven a estar listas.
+- **Línea con precio sin respuesta**: una línea que está en `priced` y que el cálculo de precio dejó sin respuesta sigue tirando un error en `pricedRows`. Nunca se muestra como "No price".
+- **Controles**: una fila rechazada pierde solo su +, en lugar del cual queda un espacio vacío (`nv-productos__paso-vacio`). El − y el toque que abre el detalle de la línea quedan como están, y no se agrega ninguno.
 - **Otras filas**: las filas que no están en la Sale conservan `rowPrices` sobre la Bulk basis de las líneas con precio, y solo de ellas. Una línea rechazada no suma nada para el Bulk minimum, así que dos líneas que llegan al Bulk minimum solo junto con ella se cotizan a precio de lista, igual que después de sacarla.
-- **Cargando**: mientras `lineRead` es null, todo Product que está en la Sale muestra la marca Loading, y nunca se muestra un precio "por ahora". Las filas que no están en la Sale muestran su precio como si ninguna línea contara para el Bulk minimum, y pueden pasar al Bulk price cuando el read responde.
-- **Búsqueda y orden**: una fila rechazada sigue las reglas normales de búsqueda y orden de la lista y no queda fija arriba. No hay conteo ni resumen de rechazos: cada fila y cada línea explican lo suyo.
+- **Cargando**:
+  - En el teléfono, una línea de la Sale que todavía no tiene resultado muestra la marca Loading compacta en la celda del precio y conserva su +, salvo que esté rechazada. Nunca se muestra un precio "por ahora".
+  - Mientras `lineRead` es null, las filas que no están en la Sale muestran su precio como si ninguna línea contara para el Bulk minimum, y pueden pasar al Bulk price cuando el read responde.
+- **Búsqueda y orden**: una fila rechazada sigue las reglas normales de búsqueda y orden de la lista y no queda fija arriba. Con una búsqueda activa, también son candidatas las líneas cuyo Product ya no viene en la respuesta de products: se buscan por su último nombre conocido y se muestran como fila de línea, nunca entre los más vendidos. No hay conteo ni resumen de rechazos: cada fila y cada línea explican lo suyo.
 
 ### Guardar
 
@@ -80,12 +95,17 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - Sigue los Writing standards. Si supera `REFUSAL_AIM`, va a `LONG_REFUSALS` con sus dos oraciones, sin acortarla.
 - Desde la parte 3 se muestra bajo la fila de un Product rechazado en la lista de Products, con el Attention icon, y la lista reusa "No price". Cuando la parte switch la muestre en la línea, va debajo del campo con el Attention icon, como cualquier rechazo de cantidad.
 
+### Pantalla
+
+`NuevaVentaProductos` tiene `route: null` en el registro de pantallas hasta GH-496, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y van al dueño antes de GH-496, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila.
+
 ## Fuera de esta capacidad
 
-- Conectar la edición y los pasos de una línea a New sale, y borrar las versiones de dos argumentos de `saleDraft`: es de la parte switch de GH-1545.
+- Conectar la edición y los pasos de una línea a New sale, borrar las versiones de dos argumentos de `saleDraft` y poner de acuerdo sale-in-progress.md: es de la parte switch de GH-1545. El título del detalle de línea en `NewSaleSheetHost.tsx` todavía usa el respaldo `noLongerAvailable` hasta esa parte.
 - Montar la Sheet de New sale en una ruta: es de GH-496. No se agrega nada a la Navigation.
 - `NuevaVenta.tsx`, `pricing.ts` y `web/src/mobile-standard/offenders` no cambian.
 - No hay otros casos de Unit desconocida, ni textos o controles nuevos, ni un resumen de rechazos.
+- Qué muestra la barra "Ver la venta" mientras hay una línea rechazada.
 
 ## Métricas
 
@@ -93,5 +113,5 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - **Parte 2**: cero lugares, fuera de `sales/saleLines.ts`, que lean, rechacen o muevan una cantidad de línea bajo `src/sales/` o `src/screens/ventas/` (lo cuenta el guard, regla 7). Todos los tests de `saleLines.test.ts` y del guard en verde, y `copyLimits.test.ts` en verde con la oración nueva.
 - **Parte 3**:
   - Cero precios en la lista de Products para un Product de la Sale que no salgan de `lineRead.priced`, y cero llamadas a `readLinesOf(` fuera de `useNewSalePricing.ts` y `saleLines.ts`.
-  - Toda línea rechazada muestra "No price" y su rechazo sin tocar nada, y nunca la marca Loading (test de pantalla "a date change that drops a Product refuses its line").
+  - Con las lecturas listas, toda línea rechazada muestra "No price" y su rechazo sin tocar nada, y nunca la marca Loading (test de pantalla "a date change that drops a Product refuses its line", que cubre también el paso por el refresco).
   - Con una línea rechazada, las otras filas dan el mismo precio que sin ella (`productRows.test.ts`).
