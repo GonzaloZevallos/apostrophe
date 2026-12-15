@@ -77,7 +77,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - La Unit de la fila es la del Product en la respuesta de products, o null si ya no viene; `lineStepOf(line.quantityText, unit)` se llama una vez por render.
 - **−**: siempre está. Se desactiva exactamente cuando `down` es null (por ejemplo en 1 o en una línea rechazada) y, activo, escribe `down` con `writeQuantity`. Nunca saca una línea.
 - **+**: la regla noPlus de siempre (línea sin precio o rechazada) lo oculta y deja el espacio vacío `nv-productos__paso-vacio`. Donde se muestra, se desactiva exactamente cuando `up` es null y, activo, escribe `up` con `writeQuantity`.
-- **Cifra**: la fila imprime `line.quantityText` exactamente como está guardado ("1,50", "0,"), sin recortar, redondear ni reformatear.
+- **Cifra**: la fila imprime `line.quantityText` exactamente como está guardado ("1,50", "0,"), sin recortar, redondear ni reformatear, dentro de `cifra-n` para que siga en Tabular figures.
 - La línea de rechazo de la parte 3 bajo una fila rechazada no cambia.
 - Ejemplo: después de un + que deja "2" y un cambio de fecha que saca el Product de la respuesta, el − queda desactivado, el lugar del + queda vacío y la fila sigue imprimiendo "2".
 
@@ -95,7 +95,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
   - `pricedDraftLines` recibe `lines: readonly PricedLine[]` y las cotiza con `saleLines.saleLineInputsOf`.
   - `pricedRows` recibe `lineRead: LineRead` y `nameOf`, ya no el draft, y no tiene ningún parámetro `draftIds`. Saca los ids de la Sale solo del `lineRead`: primero los de `priced`, después los de `refused`. Arma una fila por cada uno, con el nombre que da `nameOf` (el último conocido) y el Stock en null si la vista de Stock no tiene fila, y después una fila por cada Product listado, sin archivar y que no está en la Sale. El orden lo decide después `visibleRows`, por nombre.
   - `NuevaVentaProductos` recibe `lineRead` y `nameOf`, y saca sus `priceInputs` de `saleLineInputsOf(lineRead?.priced ?? [])`. Los precios de las líneas de la Sale siguen saliendo de `pricing.sale.lines`.
-  - `ProductResultsTable` recibe `lineRead: LineRead | null` y `nameOf` por props, y nunca llama a `readLinesOf`. Mientras `lineRead` es null muestra su línea de carga de siempre, que no es un estado nuevo: `lineRead` es null solo mientras los Products no cargaron.
+  - `ProductResultsTable` recibe `lineRead: LineRead | null` y `nameOf` por props, y nunca llama a `readLinesOf`. Mientras `lineRead` es null muestra su línea de carga de siempre, que no es un estado nuevo: `lineRead` es null solo mientras los Products no cargaron. Un Enter o un Add sobre un Product que ya está en la Sale no hace nada: la línea sigue en "1".
   - `NuevaVentaSheet.tsx` y `NewSaleSheetHost.tsx` pasan el `lineRead` y el `nameOf` de `useNewSalePricing`.
   - Se da por hecho que toda línea del draft viene de un Product que la lista mostró, así que `nameOf` siempre lo conoce.
 - **Línea rechazada**:
@@ -107,7 +107,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
   - La fila muestra dos Attention icons, uno en "No price" y otro en la línea de rechazo. Que queden los dos lo decide el dueño.
 - **Mientras llega la respuesta de una fecha**: con las lecturas refrescando (`status` distinto de `ready`), una línea rechazada muestra la marca Loading, sin + y sin el texto del rechazo, porque el read puede cambiar con la respuesta. El texto aparece cuando las lecturas vuelven a estar listas.
 - **Línea con precio sin respuesta**: una línea que está en `priced` y que el cálculo de precio dejó sin respuesta sigue tirando un error en `pricedRows`. Nunca se muestra como "No price".
-- **Controles**: una fila rechazada pierde su +, en lugar del cual queda un espacio vacío (`nv-productos__paso-vacio`), y su − se muestra desactivado porque `lineStepOf` no da paso para un texto rechazado. El toque que abre el detalle de la línea queda como está, y no se agrega ningún control.
+- **Controles**: una fila rechazada pierde su +, en lugar del cual queda un espacio vacío (`nv-productos__paso-vacio`), y su − se muestra desactivado porque `lineStepOf` no da paso para un texto rechazado. Una línea sin precio en 1 tampoco tiene paso en la fila: el − está desactivado y el + oculto, así que la salida es el detalle de línea. El toque que abre el detalle de la línea queda como está, y no se agrega ningún control.
 - **Otras filas**: las filas que no están en la Sale conservan `rowPrices` sobre la Bulk basis de las líneas con precio, y solo de ellas. Una línea rechazada no suma nada para el Bulk minimum, así que dos líneas que llegan al Bulk minimum solo junto con ella se cotizan a precio de lista, igual que después de sacarla.
 - **Cargando**:
   - En el teléfono, una línea de la Sale que todavía no tiene resultado muestra la marca Loading compacta en la celda del precio y conserva su +, salvo que esté rechazada. Nunca se muestra un precio "por ahora".
@@ -117,11 +117,12 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 ### Guardar
 
 - El cuerpo de una Sale se arma solo con `pricing.complete.lines`, y `complete` es null mientras alguna línea esté rechazada, así que una Sale con una línea rechazada (una Unit null incluida) no se puede guardar hasta sacar esa línea.
+- El cuerpo manda el valor leído de la cantidad (una línea tipeada `'1,50'` en `kilogram` manda 1.5), nunca el texto.
 - La Bulk basis se sigue calculando exacta en el tope: dos líneas de `9999999999999,99` dan una `bulkBasisOf` de 1999999999999998.
 
 ### Guard de arquitectura (`web/src/architecture/newSalePricingGuard.ts`)
 
-- Regla 6: `formatQuantityFigure` se permite en `sales/saleLines.ts` y en `sales/useNewSalePricing.ts`. Desde la parte 4 `useNewSalePricing.ts` ya no lo usa, así que el único uso es `sales/saleLines.ts`.
+- Regla 6: en un archivo que no es de test bajo `src/sales/` o `src/screens/ventas/`, `formatQuantityFigure` aparece solo en `sales/saleLines.ts` (el texto de un paso). Desde la parte 4 `useNewSalePricing.ts` ya no tiene excepción y el guard lo marca si lo vuelve a usar.
 - Regla 7: en un archivo que no es de test bajo `src/sales/` o `src/screens/ventas/`, `parseQuantityInput` y `stepQuantity` aparecen solo en `sales/saleLines.ts`. `src/test/` queda exento.
 - El cast `as PricedLine`, y cualquier cast a `LineEdit`, aparece solo en `sales/saleLines.ts`, tests incluidos, y `readLinesOf(` se llama fuera de los tests solo en `sales/useNewSalePricing.ts` y `sales/saleLines.ts`.
 
@@ -133,7 +134,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 ### Pantalla
 
-`NuevaVentaProductos` tiene `route: null` en el registro de pantallas hasta GH-496, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y van al dueño antes de GH-496, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila.
+`NuevaVentaProductos` tiene `route: null` en el registro de pantallas hasta GH-496, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y van al dueño antes de GH-496, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila. El detalle de línea tampoco tiene dibujo aprobado, y su aprobación también se le debe al dueño antes de que GH-496 lo monte.
 
 El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs/product/design-system/pantallas/NuevaVentaProductos.dc.html`:
 1. La fila imprime el texto de cantidad tal como se tipeó o se movió ("1,50", "0,"), donde el dibujo muestra una cifra formateada.
@@ -160,3 +161,4 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
   - Cero conversiones de centésimos a texto de cantidad en New sale: `quantityText` se guarda y se imprime tal cual (`saleDraft.test.ts`: `'1,50'`, `'0,'` y vacío se conservan exactos).
   - Cero formas de sacar una línea con el −, y cero formas de subir una cantidad fuera del + de la fila (`NuevaVentaProductos.test.tsx`: − desactivado en 1, + de '1' a '2'; `saleDraft.test.ts`: dos `productAdded` dejan '1' y una línea).
   - Cero textos de rechazo de cantidad fuera de `lineQuantityOf` en el detalle de línea (`LineDetailSheet.test.tsx`: 2,5 rechazado en `unit`, 1,25 aceptado en `kilogram`, Unit null con `lineProductGone` y Remove line), y cero Units por defecto en `NewSaleSheetHost.tsx`.
+  - Cero usos de `formatQuantityFigure` fuera de `sales/saleLines.ts` (lo cuenta el guard, regla 6).
