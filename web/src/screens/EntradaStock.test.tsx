@@ -136,6 +136,7 @@ const STOCK_VIEW = {
   products: [
     {
       product_id: 3,
+      unit: 'gram',
       quantity: 18.5,
       status: 'ok',
       sold_out_since: null,
@@ -447,6 +448,7 @@ function stockOf(entries: { id: number; product_id: number }[]) {
       ...row,
       date: '2026-09-01',
       origin: 'harvest',
+      unit: 'gram',
       quantity: 10,
       total_cost: null,
       cost_per_gram: null,

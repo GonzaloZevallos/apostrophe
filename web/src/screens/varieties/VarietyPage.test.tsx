@@ -59,6 +59,7 @@ function entry(id: number, varietyId: number, date: string, grams: number) {
     date,
     product_id: varietyId,
     origin: 'purchase',
+    unit: 'gram',
     quantity: grams,
     total_cost: 280000,
     cost_per_gram: 7000,
@@ -595,7 +596,7 @@ describe('the actions and the sections', () => {
       'GET /stock/products/1/movements': () =>
         json(200, [
           { ...ENTRIES[0], kind: 'entry' },
-          { kind: 'withdrawal', id: 5, date: '2026-09-25', reason_id: 7, reason_name: 'Samples', quantity: 5.5 },
+          { kind: 'withdrawal', id: 5, date: '2026-09-25', reason_id: 7, reason_name: 'Samples', unit: 'gram', quantity: 5.5 },
           { ...ENTRIES[2], kind: 'entry' },
           { ...ENTRIES[3], kind: 'entry' },
         ]),
@@ -1248,29 +1249,19 @@ describe('Low stock warning in the Product\'s own Unit', () => {
     expect(within(await sectionOf()).getByText('Warning: 18 g left')).toBeInTheDocument()
   })
 
-  test('a row with no unit shows the error line, disables Edit and the off switch, and never opens the form', async () => {
-    const user = userEvent.setup()
+  test('a row with no unit is refused with the whole Stock answer: the generic error, no section and no form', async () => {
     const OFF_NO_UNIT = { ...NO_UNIT, threshold: null, status: 'ok' }
     renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(OFF_NO_UNIT)) }, { form: 'threshold' })
-    const section = within(await sectionOf())
-    expect(section.getByRole('button', { name: 'Edit warning' })).toBeDisabled()
-    expect(section.getByRole('switch')).toBeDisabled()
-    await user.click(section.getByRole('switch'))
-    await user.click(section.getByRole('button', { name: 'Edit warning' }))
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Low stock warning' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Warn when below')).not.toBeInTheDocument()
   })
 
-  test('with a warning on and no unit the line is the generic error and turning it off still sends null', async () => {
-    const user = userEvent.setup()
-    const { fetchMock } = renderPage(VARIETY_ONE, {
-      'GET /stock': () => json(200, stockOf(NO_UNIT)),
-      'PUT /stock/products/1/threshold': () => json(200, { ...NO_UNIT, threshold: null }),
-    })
-    const section = within(await sectionOf())
-    expect(section.getByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
-    expect(section.getByRole('button', { name: 'Edit warning' })).toBeDisabled()
-    await user.click(section.getByRole('switch'))
-    await waitFor(() => expect(putOf(fetchMock).body).toEqual({ quantity: null }))
+  test('with a warning on and no unit the page shows the generic error and never a gram line', async () => {
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(NO_UNIT)) })
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Low stock warning' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/\sg\b/)).not.toBeInTheDocument()
   })
 
   test('kilogram refuses 1,234 in kilograms and keeps the text, then saves 1,5', async () => {
@@ -1368,11 +1359,11 @@ describe('an archived variety\'s threshold section in the Product\'s own Unit', 
     expect((await warningSection()).getByText(text)).toBeInTheDocument()
   })
 
-  test('a row with a threshold and no unit shows the generic error line, never grams', async () => {
+  test('a row with a threshold and no unit is refused with the whole answer: the generic error, never grams', async () => {
     const { unit: _unit, ...noUnit } = STOCK_ROW
     renderPage(VARIETY_ONE, archivedWith(noUnit))
-    const section = await warningSection()
-    expect(section.getByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
-    expect(section.queryByText(/\sg$/)).toBeNull()
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Low stock warning' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/\sg$/)).toBeNull()
   })
 })

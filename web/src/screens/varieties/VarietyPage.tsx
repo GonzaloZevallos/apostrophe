@@ -22,7 +22,7 @@ import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ApiError, NetworkError, get } from '../../api/client'
+import { ApiError, NetworkError, UnreadableAnswer, get } from '../../api/client'
 import { archivedCatalogQueryOptions, catalogQueryOptions } from '../../api/catalog'
 import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
 import { keys } from '../../api/keys'
@@ -161,7 +161,9 @@ function VarietyPageView({
     document.getElementById(CATALOG_SECTION_ID)?.scrollIntoView()
   }, [anchored, location.hash])
 
-  const failure = varietyQuery.error ?? pricesQuery.error ?? stockQuery.error
+  // A movements answer the front cannot read is refused whole, like a Stock answer: no row dropped, none in a guessed Unit.
+  const unreadableMovements = movementsQuery.error instanceof UnreadableAnswer ? movementsQuery.error : null
+  const failure = varietyQuery.error ?? pricesQuery.error ?? stockQuery.error ?? unreadableMovements
   if (gone || (failure instanceof ApiError && isGone(failure.code))) {
     return <GoneScreen label={COMMON_TEXT.varieties} to={VARIETIES} />
   }
@@ -199,10 +201,11 @@ function VarietyPageView({
       const shown = archived ? archivedAttributes?.shown : catalogRow?.shown
       const hidden = sourceError !== null || shown === undefined ? null : !shown
       const state: ProductState = archived
-        ? { kind: 'archived', quantity: row.quantity, price: variety.current_price, hidden }
+        ? { kind: 'archived', quantity: row.quantity, unit: row.unit, price: variety.current_price, hidden }
         : {
             kind: 'active',
             quantity: row.quantity,
+            unit: row.unit,
             status: row.status,
             daysLeft: row.days_left,
             price: variety.current_price,
