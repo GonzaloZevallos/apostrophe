@@ -42,7 +42,7 @@ msgid "catalog.price_per_gram_line"
 msgstr "de: • Price: {price}/{unit}"
 
 msgid "catalog.bulk_line"
-msgstr "de: • From {grams}: {price}/{unit}"
+msgstr "de: • From {quantity}: {price}/{unit}"
 
 msgid "catalog.unit_abbr.unit"
 msgstr "de: u"

@@ -25,7 +25,7 @@ WORDS = CatalogWords(
     indica=lambda indica, sativa: f"{indica}/{sativa}",
     aroma=lambda aroma: aroma,
     price_per_unit=lambda *, price, abbr: price,
-    bulk=lambda *, grams, price, abbr: f"{grams} {price}",
+    bulk=lambda *, quantity, price, abbr: f"{quantity} {price}",
     unit_abbr=lambda unit: "g",
 )
 
