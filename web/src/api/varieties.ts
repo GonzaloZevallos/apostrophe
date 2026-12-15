@@ -13,6 +13,7 @@ export interface VarietyDetail {
   id: number
   name: string
   archived: boolean
+  unit_locked: boolean
   removal: Removal | null
 }
 

@@ -391,7 +391,7 @@ SEEDERS: list[Callable[[TestClient], dict[str, int]]] = [
 
 BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("POST", "/api/products"): {"name": "Another variety"},
-    ("PATCH", "/api/products/{product_id}"): {"name": "Renamed"},
+    ("PATCH", "/api/products/{product_id}"): {"name": "Renamed", "unit": "kilogram"},
     ("POST", "/api/products/{product_id}/prices"): {
         "effective_from": "2026-02-01",
         "list_price": 12_000,
