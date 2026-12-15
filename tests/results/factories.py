@@ -17,7 +17,8 @@ from app.results.domain.ledger import (
 )
 from app.results.domain.period_figures import analysis_figures, scan
 from app.shared.calendar import Month
-from app.shared.unit import Unit
+from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit, Unit
 
 # Every Product sold by the gram: the Unit map of a test that does not care about Units.
 ALL_GRAM: Mapping[int, Unit] = defaultdict(lambda: Unit.GRAM)
@@ -67,3 +68,8 @@ def period_figures(
         month=month,
         units=resolved,
     )
+
+
+def grams_by_unit(value: str) -> QuantityByUnit:
+    """The quantity `value` in grams as a `QuantityByUnit`: empty when it is zero."""
+    return QuantityByUnit([(Unit.GRAM, Quantity.of(value))])
