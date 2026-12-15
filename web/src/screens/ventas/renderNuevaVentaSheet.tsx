@@ -134,14 +134,14 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
   function Host() {
     const draft = useSaleDraft({ today: TODAY })
     const { reads, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer })
-    const { addProduct, typeQuantity, setShipping } = draft
+    const { addProduct, writeQuantity, setShipping } = draft
     useEffect(() => {
       for (const line of lines) {
         addProduct(line.productId)
-        typeQuantity(line.productId, line.quantity)
+        writeQuantity(line.productId, line.quantity)
       }
       setShipping(shipping)
-    }, [addProduct, typeQuantity, setShipping])
+    }, [addProduct, writeQuantity, setShipping])
     useEffect(() => {
       current = draft
     }, [draft])

@@ -49,7 +49,7 @@ import {
   type LinePricing,
 } from '../../sales/pricing'
 import { MOST_SOLD_ROWS, mostSoldRows } from '../../sales/productList'
-import { saleLineInputsOf } from '../../sales/saleLines'
+import { lineStepOf, saleLineInputsOf } from '../../sales/saleLines'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import type { Variety } from '../Variedades'
@@ -279,6 +279,9 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     // (`notReady`, or no result for the line yet) the price is the Loading mark and the "+" stays.
     const unpriced = shownRefusal !== undefined || (pricing.kind === 'priced' && linePricing === null)
     const noPlus = unpriced || refusal !== undefined
+    // A Product no longer offered has no Unit, never a default one: its steps are both null.
+    const unit = product?.unit ?? null
+    const { up, down } = lineStepOf(line.quantityText, unit)
     return (
       <li key={productId} ref={rowRef(productId)} className="nv-productos__fila nv-productos__fila--linea">
         {/* The row proper (name, price, stepper) is its own flex line; a refusal goes below it, never beside it. */}
@@ -309,16 +312,30 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
           </span>
           <div role="group" aria-label={name} className="nv-productos__pasos">
             <span className="nv-productos__paso">
-              <Boton variant="row" ariaLabel={TEXT.productDecrease(name)} onClick={() => draft.stepDown(productId)}>
+              <Boton
+                variant="row"
+                ariaLabel={TEXT.productDecrease(name)}
+                disabled={down === null}
+                onClick={() => {
+                  if (down !== null) draft.writeQuantity(productId, down)
+                }}
+              >
                 <span aria-hidden="true">{MINUS}</span>
               </Boton>
             </span>
-            <span className="nv-productos__cantidad cifra-n">{formatQuantity(line.quantityHundredths)}</span>
+            <span className="nv-productos__cantidad cifra-n">{line.quantityText}</span>
             {noPlus ? (
               <span className="nv-productos__paso-vacio" aria-hidden="true" />
             ) : (
               <span className="nv-productos__paso">
-                <Boton variant="row" ariaLabel={TEXT.productIncrease(name)} onClick={() => draft.stepUp(productId)}>
+                <Boton
+                  variant="row"
+                  ariaLabel={TEXT.productIncrease(name)}
+                  disabled={up === null}
+                  onClick={() => {
+                    if (up !== null) draft.writeQuantity(productId, up)
+                  }}
+                >
                   <span aria-hidden="true">+</span>
                 </Boton>
               </span>

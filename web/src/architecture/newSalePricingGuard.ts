@@ -19,8 +19,7 @@
  *    `sales/saleLines.ts` (its definition), and `pricedLinesOf(` only in `src/test/pricedLines.ts`.
  *    The test files (`*.test.*`) and `src/test/` are exempt from the `readLinesOf(` part.
  * 6. In a non-test file under `src/sales/` and `src/screens/ventas/` the name `formatQuantityFigure` appears
- *    only in `sales/useNewSalePricing.ts` (the draft's temporary quantity text) and `sales/saleLines.ts`
- *    (the text of a step): each is made in one place.
+ *    only in `sales/saleLines.ts` (the text of a step): a quantity's text is made in one place.
  * 7. In a non-test file under `src/sales/` and `src/screens/ventas/` the names `parseQuantityInput` and
  *    `stepQuantity` appear only in `sales/saleLines.ts`: a line's quantity text is parsed, refused and
  *    stepped in one place. The test files (`*.test.*`) and `src/test/` are exempt.
@@ -68,7 +67,7 @@ export function newSalePricingOffenders(files: Readonly<Record<string, string>>)
       if (READ_LINES_CALL.test(code)) offenders.push(`${path}: readLinesOf call`)
     }
     const inSalesCode = !isTest && !path.startsWith(TEST_DIR) && (path.startsWith(SALES_DIR) || path.startsWith(VENTAS_DIR))
-    if (inSalesCode && path !== USE_NEW_SALE_PRICING && path !== SALE_LINES && QUANTITY_FIGURE.test(code)) {
+    if (inSalesCode && path !== SALE_LINES && QUANTITY_FIGURE.test(code)) {
       offenders.push(`${path}: formatQuantityFigure`)
     }
     if (inSalesCode && path !== SALE_LINES && QUANTITY_PARSE_OR_STEP.test(code)) {

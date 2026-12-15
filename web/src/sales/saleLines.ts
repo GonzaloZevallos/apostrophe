@@ -7,19 +7,13 @@
  */
 
 import { stepQuantity } from '../domain/stepQuantity'
-import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import type { Unit } from '../domain/units'
-import { SALES_TEXT } from '../copy/sales'
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { instanceText } from '../i18n/instanceText'
 import type { MoneyFormat } from '../format/money'
 import { parseMoneyInput } from '../format/parse'
 import { formatQuantityFigure, parseQuantityInput } from '../format/quantity'
 import { bulkBasis, type BulkBasisLine, type PriceQuote, type SaleLineInput } from './pricing'
-
-/** No quantity exceeds this: the last one below the parser's ceiling (13 whole digits and two decimals).
- * Kept for `saleDraft.isQuantityHundredths`; the switch part deletes both. */
-export const MAX_QUANTITY_HUNDREDTHS = QUANTITY_CEILING_HUNDREDTHS - 1
 
 declare const pricedLineBrand: unique symbol
 
@@ -64,7 +58,7 @@ export function lineQuantityOf(line: { quantityText: string }, unit: Unit | null
   const refusal = quantityRefusal(parse, unit, 'positive')
   if (refusal !== null) return { ok: false, refusal }
   // `quantityRefusal` accepts only a value, so this narrows the type and never refuses.
-  if (parse.kind !== 'value') return { ok: false, refusal: SALES_TEXT.lineQuantityInvalid }
+  if (parse.kind !== 'value') throw new Error('quantityRefusal accepted a parse that is not a value')
   return { ok: true, quantityHundredths: parse.value }
 }
 
@@ -119,8 +113,7 @@ export function bulkBasisOf(priced: readonly PricedLine[], quoteOf: (productId: 
 declare const lineEditBrand: unique symbol
 
 /** What the line detail confirmed, in its Unit: only `lineEditOf` builds one, so a screen cannot hand
- * the reducer values nobody checked. The live version: the switch part deletes the two-argument
- * `saleDraft.LineEdit`. */
+ * the reducer values nobody checked. */
 export interface LineEdit {
   readonly [lineEditBrand]: true
   readonly quantityText: string
@@ -148,8 +141,7 @@ function giftAndSpecialOf(
 
 /** What the line detail holds as typed, read in `unit`, turned into an edit or the first refusal, in
  * this order: quantity (the text `lineQuantityOf` gives); Gift with a Special price text; a Special price
- * that is not money or not above 0. The live version: the switch part deletes the two-argument
- * `saleDraft.lineEditOf`. */
+ * that is not money or not above 0. */
 export function lineEditOf(
   buffer: { quantityText: string; gift: boolean; specialText: string },
   unit: Unit | null,
@@ -165,8 +157,7 @@ export function lineEditOf(
 
 /** Whether the buffer differs from the line. A refused buffer counts as changed; quantities are compared
  * by parsed value (1,5 and 1,50 on kilogram are equal). With a null Unit the quantity text is compared
- * exactly as typed and never parsed, and with the same text the Gift and the Special price decide. The
- * live version: the switch part deletes the two-argument `saleDraft.lineEditChanged`. */
+ * exactly as typed and never parsed, and with the same text the Gift and the Special price decide. */
 export function lineEditChanged(
   line: { quantityText: string; gift: boolean; specialPrice: number | null },
   buffer: { quantityText: string; gift: boolean; specialText: string },

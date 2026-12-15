@@ -81,19 +81,24 @@ describe('what the guard refuses', () => {
 })
 
 describe('formatQuantityFigure', () => {
-  test('in a sales or ventas non-test file other than the hook', () => {
+  test('in a sales or ventas non-test file other than saleLines.ts', () => {
     expect(
       newSalePricingOffenders({
         'src/sales/saleDraft.ts': 'formatQuantityFigure(h)\n',
+        'src/sales/useNewSalePricing.ts': 'formatQuantityFigure(h)\n',
         'src/screens/ventas/X.tsx': "import { formatQuantityFigure } from '../../format/quantity'\n",
       }),
-    ).toEqual(['src/sales/saleDraft.ts: formatQuantityFigure', 'src/screens/ventas/X.tsx: formatQuantityFigure'])
+    ).toEqual([
+      'src/sales/saleDraft.ts: formatQuantityFigure',
+      'src/sales/useNewSalePricing.ts: formatQuantityFigure',
+      'src/screens/ventas/X.tsx: formatQuantityFigure',
+    ])
   })
 
-  test('in the hook, in test files, outside sales and ventas, and in a comment', () => {
+  test('in saleLines.ts, in test files, outside sales and ventas, and in a comment', () => {
     expect(
       newSalePricingOffenders({
-        'src/sales/useNewSalePricing.ts': 'formatQuantityFigure(h)\n',
+        'src/sales/saleLines.ts': 'formatQuantityFigure(h)\n',
         'src/sales/a.test.ts': 'formatQuantityFigure(h)\n',
         'src/format/quantity.ts': 'export function formatQuantityFigure() {}\n',
         'src/sales/b.ts': '// formatQuantityFigure\nexport const B = 1\n',

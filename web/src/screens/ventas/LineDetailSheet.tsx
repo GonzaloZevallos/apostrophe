@@ -5,8 +5,9 @@
  * adds no Escape listener and does no money arithmetic.
  *
  * - The buffer starts from the line once, on mount. Every write goes through `lineBufferWith`, every
- *   refusal comes from `lineEditOf`, and the Sheet is touched while `lineEditChanged` says the buffer
- *   differs from the line.
+ *   refusal comes from `saleLines.lineEditOf` (the quantity's is `lineQuantityOf`'s text, read in the
+ *   Product's Unit), and the Sheet is touched while `saleLines.lineEditChanged` says the buffer differs
+ *   from the line.
  * - Done hands the confirmed edit (`null` when nothing changed) and Remove line hands nothing; whichever
  *   comes first settles the Sheet, so a second tap fires nothing.
  */
@@ -19,25 +20,22 @@ import MoneyInput from '../../components/MoneyInput'
 import OpcionInterruptor from '../../components/OpcionInterruptor'
 import Sheet, { SheetActions } from '../../components/Sheet'
 import { SALES_TEXT } from '../../copy/sales'
+import type { Unit } from '../../domain/units'
 import type { MoneyFormat } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
-import {
-  type DraftLine,
-  type LineBuffer,
-  type LineEdit,
-  lineBufferOf,
-  lineBufferWith,
-  lineEditChanged,
-  lineEditOf,
-} from '../../sales/saleDraft'
+import { inputModeFor } from '../../format/quantity'
+import { type DraftLine, type LineBuffer, lineBufferOf, lineBufferWith } from '../../sales/saleDraft'
+import * as saleLines from '../../sales/saleLines'
 
 export interface LineDetailSheetProps {
   line: DraftLine
   /** The Product's name, or the shared "no longer available" text. */
   title: string
+  /** The Unit of the line's Product, or `null` when the Product is gone: never a default Unit. */
+  unit: Unit | null
   format: MoneyFormat
   /** The confirmed edit, or `null` when the buffer equals the line. At most once per mount. */
-  onDone: (edit: LineEdit | null) => void
+  onDone: (edit: saleLines.LineEdit | null) => void
   /** At most once per mount. */
   onRemove: () => void
   onClose: () => void
@@ -50,6 +48,7 @@ export interface LineDetailSheetProps {
 export default function LineDetailSheet({
   line,
   title,
+  unit,
   format,
   onDone,
   onRemove,
@@ -66,16 +65,11 @@ export default function LineDetailSheet({
   const refusalId = useId()
   const [buffer, setBuffer] = useState<LineBuffer>(() => lineBufferOf(line, format))
   const settled = useRef(false)
-  const result = lineEditOf(buffer, format)
-  const refusalText = result.ok
-    ? null
-    : result.refusal === 'quantity'
-      ? SALES_TEXT.lineQuantityInvalid
-      : result.refusal === 'specialZero'
-        ? SALES_TEXT.specialPriceAboveZero(money.attached(0))
-        : null
-  const quantityRefused = !result.ok && result.refusal === 'quantity'
-  const specialRefused = !result.ok && result.refusal === 'specialZero'
+  const result = saleLines.lineEditOf(buffer, unit, format)
+  const changed = saleLines.lineEditChanged(line, buffer, unit, format)
+  const quantityRefusal = !result.ok && result.refusal.kind === 'quantity' ? result.refusal.text : null
+  const specialRefused = !result.ok && result.refusal.kind === 'specialZero'
+  const specialRefusal = specialRefused ? SALES_TEXT.specialPriceAboveZero(money.attached(0)) : null
 
   function settle(act: () => void): void {
     if (settled.current) return
@@ -86,7 +80,7 @@ export default function LineDetailSheet({
   function done(): void {
     if (!result.ok) return
     const { edit } = result
-    settle(() => onDone(lineEditChanged(line, buffer, format) ? edit : null))
+    settle(() => onDone(changed ? edit : null))
   }
 
   return (
@@ -95,7 +89,7 @@ export default function LineDetailSheet({
       computerClass={computerClass}
       computerDialog={computerDialog}
       titleId={titleId}
-      touched={lineEditChanged(line, buffer, format)}
+      touched={changed}
       onClose={onClose}
     >
       <div className="encabezado-fila">
@@ -112,14 +106,14 @@ export default function LineDetailSheet({
           id={quantityId}
           className="campo__input"
           type="text"
-          inputMode="decimal"
+          inputMode={inputModeFor(unit)}
           autoComplete="off"
-          aria-invalid={quantityRefused ? true : undefined}
-          aria-describedby={quantityRefused ? refusalId : undefined}
+          aria-invalid={quantityRefusal !== null ? true : undefined}
+          aria-describedby={quantityRefusal !== null ? refusalId : undefined}
           value={buffer.quantityText}
           onChange={(event) => setBuffer(lineBufferWith(buffer, { quantityText: event.target.value }))}
         />
-        {quantityRefused && refusalText !== null && <FieldRefusal id={refusalId}>{refusalText}</FieldRefusal>}
+        {quantityRefusal !== null && <FieldRefusal id={refusalId}>{quantityRefusal}</FieldRefusal>}
       </div>
       <OpcionInterruptor
         label={SALES_TEXT.gift}
@@ -142,7 +136,7 @@ export default function LineDetailSheet({
           disabled={buffer.gift}
           onChange={(specialText) => setBuffer(lineBufferWith(buffer, { specialText }))}
         />
-        {specialRefused && refusalText !== null && <FieldRefusal id={refusalId}>{refusalText}</FieldRefusal>}
+        {specialRefusal !== null && <FieldRefusal id={refusalId}>{specialRefusal}</FieldRefusal>}
       </div>
       <Boton variant="critical" icon="tacho" onClick={() => settle(onRemove)}>
         {SALES_TEXT.removeLineButton}
