@@ -137,6 +137,7 @@ classDiagram
     price_history() tuple~PriceEntry, ...~
     record_price(entry: PriceEntry) None
     rename(name: ProductName) None
+    require_unit_fits(unit: Unit, threshold: Quantity #124; None) None
     restore() None
   }
   class ProductArchived {
@@ -190,6 +191,9 @@ classDiagram
   }
   class ProductNotFound {
     code : ClassVar~str~
+  }
+  class ProductThresholds {
+    threshold_of(product_id: int) Quantity #124; None
   }
   class ProductUnitLocked {
     code : ClassVar~str~

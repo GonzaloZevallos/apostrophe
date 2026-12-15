@@ -113,6 +113,8 @@ classDiagram
   }
   class onboarding_facts {
   }
+  class product_thresholds {
+  }
   class purchases {
   }
   class reasons_opening {
@@ -148,6 +150,7 @@ classDiagram
   line_costs --> sql_stock_entries
   line_costs --> sql_stock_withdrawals
   onboarding_facts --> tables
+  product_thresholds --> sql_thresholds
   purchases --> tables
   reasons_opening --> sql_withdrawal_reasons
   results_reasons --> sql_withdrawal_reasons
@@ -545,6 +548,9 @@ classDiagram
   }
   class SqlLineCosts {
     for_sale(sale: Sale) list~LineCost~
+  }
+  class SqlProductThresholds {
+    threshold_of(product_id: int) Quantity #124; None
   }
   class SqlPurchases {
     earliest_entry_day() date #124; None
