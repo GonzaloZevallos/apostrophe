@@ -22,6 +22,9 @@ from app.sales.domain.pricing import BulkQuote, PriceQuote, VarietyPricing
 from app.shared.unit import Unit
 from app.spreadsheet_import.domain.rows import PriceHistoryRow
 
+# The spreadsheet sells by the gram: every Product an import plans is in this Unit.
+SPREADSHEET_UNIT = Unit.GRAM
+
 
 class SqlPriceBook:
     def __init__(self, session: Session, business_id: int) -> None:
@@ -81,6 +84,12 @@ class PlannedPriceBook:
             ordinal: _build_variety(names[ordinal], rows) for ordinal, rows in grouped.items()
         }
 
+    @property
+    def unit(self) -> Unit:
+        """The Unit of every planned Product, which is also the Unit of a line with no
+        pricing (a Product the plan does not know)."""
+        return SPREADSHEET_UNIT
+
     def for_variety(
         self, variety_id: int, day: date, customer_type_id: int | None = None
     ) -> VarietyPricing | None:
@@ -104,7 +113,7 @@ def _planned_pricing(
 
 
 def _build_variety(name_source: str, rows: Sequence[PriceHistoryRow]) -> Product:
-    variety = Product(ProductName.of(name_source), unit=Unit.GRAM)
+    variety = Product(ProductName.of(name_source), unit=SPREADSHEET_UNIT)
     for row in rows:
         try:
             entry = PriceEntry.of(row.effective, row.list_price, row.bulk_price, row.bulk_minimum)

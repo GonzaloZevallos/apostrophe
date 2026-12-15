@@ -30,6 +30,7 @@ from app.sales.domain.pricing import (
 )
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit, Unit
 
 TYPE = CustomerTypeFact(id=7, name="Wholesale")
 LIST_ONLY = PriceQuote(list_price=1_000)
@@ -376,7 +377,7 @@ def test_the_type_switch_off_ignores_the_type_price() -> None:
     assert priced.customer_type is None
 
 
-# -- bulk_basis: the whole Sale's quantity that can reach a bulk price -------------------
+# -- bulk_basis: the Sale's quantity, per Unit, that can reach a bulk price --------------
 
 
 @dataclass(frozen=True)
@@ -387,12 +388,13 @@ class _BasisLine:
     quote: PriceQuote | None = WITH_BULK
     gift: bool = False
     special_price: int | None = None
+    unit: Unit = Unit.GRAM
 
 
 def test_the_basis_adds_the_lines_that_can_reach_a_bulk_price() -> None:
     lines = [_BasisLine(Quantity.of(5)), _BasisLine(Quantity.of(4))]
 
-    assert bulk_basis(lines) == Quantity.of(9)
+    assert bulk_basis(lines).of(Unit.GRAM) == Quantity.of(9)
 
 
 def test_a_gift_a_special_price_and_a_quote_without_bulk_add_nothing() -> None:
@@ -403,7 +405,7 @@ def test_a_gift_a_special_price_and_a_quote_without_bulk_add_nothing() -> None:
         _BasisLine(Quantity.of(7), quote=LIST_ONLY),
     ]
 
-    assert bulk_basis(lines) == Quantity.of(5)
+    assert bulk_basis(lines).of(Unit.GRAM) == Quantity.of(5)
 
 
 def test_a_line_with_no_quote_or_no_positive_quantity_adds_nothing_and_raises_nothing() -> None:
@@ -414,22 +416,22 @@ def test_a_line_with_no_quote_or_no_positive_quantity_adds_nothing_and_raises_no
         _BasisLine(Quantity(-100)),
     ]
 
-    assert bulk_basis(lines) == Quantity.of(3)
-    assert bulk_basis([]) == Quantity(0)
+    assert bulk_basis(lines).of(Unit.GRAM) == Quantity.of(3)
+    assert bulk_basis([]) == QuantityByUnit([])
 
 
 def test_the_basis_is_exact_in_hundredths() -> None:
     lines = [_BasisLine(Quantity(499)), _BasisLine(Quantity(501))]
 
-    assert bulk_basis(lines) == Quantity(1000)
+    assert bulk_basis(lines) == QuantityByUnit([(Unit.GRAM, Quantity(1000))])
 
 
 def test_the_basis_counts_with_the_switch_off_and_price_line_still_gives_list() -> None:
     basis = bulk_basis([_BasisLine(Quantity.of(10))])
 
-    priced = _price(settings=BOTH_OFF, quantity=Quantity.of(5), basis=basis)
+    priced = _price(settings=BOTH_OFF, quantity=Quantity.of(5), basis=basis.of(Unit.GRAM))
 
-    assert basis == Quantity.of(10)
+    assert basis.of(Unit.GRAM) == Quantity.of(10)
     assert priced.rule == PricingRule.LIST
 
 
@@ -438,3 +440,36 @@ def test_a_line_below_the_minimum_takes_bulk_when_the_sale_reaches_it() -> None:
 
     assert priced.rule == PricingRule.BULK
     assert priced.line_total == 3_500
+
+
+def test_the_basis_keeps_each_unit_apart_and_never_converts() -> None:
+    lines = [
+        _BasisLine(Quantity.of(5), unit=Unit.GRAM),
+        _BasisLine(Quantity.of(4), unit=Unit.KILOGRAM),
+        _BasisLine(Quantity.of(2), unit=Unit.GRAM),
+        _BasisLine(Quantity.of(9), unit=Unit.UNIT),
+    ]
+
+    basis = bulk_basis(lines)
+
+    assert basis == QuantityByUnit(
+        [
+            (Unit.UNIT, Quantity.of(9)),
+            (Unit.GRAM, Quantity.of(7)),
+            (Unit.KILOGRAM, Quantity.of(4)),
+        ]
+    )
+    assert basis.of(Unit.LITER) == Quantity(0)
+
+
+def test_a_line_that_cannot_count_adds_nothing_to_its_own_unit_either() -> None:
+    lines = [
+        _BasisLine(Quantity.of(5), unit=Unit.UNIT),
+        _BasisLine(Quantity.of(7), unit=Unit.UNIT, gift=True),
+        _BasisLine(Quantity.of(7), unit=Unit.GRAM, quote=LIST_ONLY),
+    ]
+
+    basis = bulk_basis(lines)
+
+    assert basis.of(Unit.UNIT) == Quantity.of(5)
+    assert basis.of(Unit.GRAM) == Quantity(0)

@@ -55,8 +55,9 @@ _DECIMALS: dict[Unit, int] = {
 
 
 class QuantityByUnit:
-    """An immutable map from Unit to Quantity: amounts of the same Unit add up, different
-    Units are never merged, zero totals are dropped and items come out in enum order."""
+    """An immutable map from Unit to Quantity, holding amounts per Unit (stock, a Sale's
+    totals, a Bulk basis): amounts of the same Unit add up, different Units are never
+    merged, zero totals are dropped and items come out in enum order."""
 
     __slots__ = ("_items",)
 
@@ -70,6 +71,13 @@ class QuantityByUnit:
 
     def items(self) -> Iterator[tuple[Unit, Quantity]]:
         return iter(self._items)
+
+    def of(self, unit: Unit) -> Quantity:
+        """The amount held for this Unit; `Quantity(0)` when it holds none."""
+        for held, quantity in self._items:
+            if held is unit:
+                return quantity
+        return Quantity(0)
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, QuantityByUnit) and self._items == other._items
