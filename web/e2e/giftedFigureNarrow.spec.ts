@@ -32,6 +32,8 @@ const PENDING = [
 ]
 
 const WEEK_FIRST_DAY = '2026-08-31'
+/** The one months-table row that carries the mixed Gift cost; the table finds it by that mark, not by its title. */
+const MONTH_FIRST_DAY = '2026-08-01'
 /** The week card's title and the table's date cell read the day and the month of `first_day`, as "31/08". */
 const [, WEEK_MONTH, WEEK_DAY] = WEEK_FIRST_DAY.split('-')
 const WEEK_TITLE = `${WEEK_DAY}/${WEEK_MONTH}`
@@ -63,6 +65,9 @@ function analysisBody(part: Part) {
     month: { ...base.month, gift_cost: analysisGift(part, 654) },
     weeks: base.weeks.map((week) =>
       week.first_day === WEEK_FIRST_DAY ? { ...week, gift_cost: analysisGift(part, 432) } : week,
+    ),
+    months: base.months.map((row) =>
+      row.first_day === MONTH_FIRST_DAY ? { ...row, gift_cost: analysisGift(part, 543) } : row,
     ),
   }
 }
@@ -245,9 +250,9 @@ async function analysisPhone(page: Page, part: Part): Promise<Site[]> {
   return part === 'all' ? sites.map((site) => ({ ...site, figure: null, neighbour: null })) : sites
 }
 
-function tableCell(page: Page, tableHeader: string, rowTitle: string): Site {
+function tableCell(page: Page, tableHeader: string, rowHas: Locator): Site {
   const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: tableHeader, exact: true }) })
-  const row = table.getByRole('row').filter({ has: page.getByRole('cell', { name: rowTitle, exact: true }) })
+  const row = table.getByRole('row').filter({ has: rowHas })
   const cell = row.getByRole('cell').nth(PERIOD_GIFT_COLUMN)
   return { name: `${tableHeader} table`, container: cell, figure: null, neighbour: null, mark: null }
 }
@@ -334,9 +339,13 @@ test.describe('all pending at 246 px', () => {
 })
 
 test.describe('computer width', () => {
-  test('the weeks table keeps the document from scrolling sideways with the mixed mark', async ({ page }) => {
+  test('the weeks and months tables keep the document from scrolling sideways with the mixed mark', async ({ page }) => {
     await openAnalysis(page, 'part', COMPUTER)
-    const sites = [tableCell(page, COMMON_TEXT.week, WEEK_TITLE)]
+    const sites = [
+      tableCell(page, COMMON_TEXT.week, page.getByRole('cell', { name: WEEK_TITLE, exact: true })),
+      // The months table's row is the one whose gifted cell carries the mark.
+      tableCell(page, COMMON_TEXT.month, page.getByRole('cell').filter({ hasText: QUANTITIES })),
+    ]
     for (const site of sites) await expectSite(page, site, 'part', QUANTITIES, true)
   })
 })
