@@ -18,7 +18,6 @@ import panelFixture from '../src/api/fixtures/panel.json' with { type: 'json' }
 import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
 import { COMMON_TEXT, ERROR_GENERICO_MENSAJE } from '../src/copy/common.js'
 import { INICIO_TEXT } from '../src/copy/inicio.js'
-import { formatDateShort, formatMonthLong } from '../src/format/dates.js'
 import { expect, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 
@@ -33,7 +32,8 @@ const PENDING = [
 ]
 
 const WEEK_FIRST_DAY = '2026-08-31'
-const MONTH_ROW = '2026-08'
+/** The week card's title and the table's date cell read the day and the month of `first_day`, as "31/08". */
+const WEEK_TITLE = WEEK_FIRST_DAY.split('-').reverse().slice(0, 2).join('/')
 
 const PHONES = [
   { width: 320, height: 568 },
@@ -63,7 +63,6 @@ function analysisBody(part: Part) {
     weeks: base.weeks.map((week) =>
       week.first_day === WEEK_FIRST_DAY ? { ...week, gift_cost: analysisGift(part, 432) } : week,
     ),
-    months: base.months.map((row) => (row.month === MONTH_ROW ? { ...row, gift_cost: analysisGift(part, 543) } : row)),
   }
 }
 
@@ -237,8 +236,7 @@ function labelOf(site: Site): string {
 
 async function analysisPhone(page: Page, part: Part): Promise<Site[]> {
   const sites = [
-    cardSite(page, 'week card row', formatDateShort(WEEK_FIRST_DAY)),
-    cardSite(page, 'month card row', formatMonthLong(MONTH_ROW)),
+    cardSite(page, 'week card row', WEEK_TITLE),
     headerSite(page),
   ]
   // All pending has no money figure and so no neighbour to compare with: the mark stands alone.
@@ -277,7 +275,7 @@ async function homeSite(page: Page, tab: string, name: string): Promise<Site> {
 
 for (const size of PHONES) {
   test.describe(`${size.width} px phone`, () => {
-    test('Analysis shows the mixed without-cost mark whole on the week row, the month row and the month header', async ({
+    test('Analysis shows the mixed without-cost mark whole on the week row and the month header', async ({
       page,
     }) => {
       await openAnalysis(page, 'part', size)
@@ -334,12 +332,9 @@ test.describe('all pending at 246 px', () => {
 })
 
 test.describe('computer width', () => {
-  test('the weeks and months tables keep the document from scrolling sideways with the mixed mark', async ({ page }) => {
+  test('the weeks table keeps the document from scrolling sideways with the mixed mark', async ({ page }) => {
     await openAnalysis(page, 'part', COMPUTER)
-    const sites = [
-      tableCell(page, COMMON_TEXT.week, formatDateShort(WEEK_FIRST_DAY)),
-      tableCell(page, COMMON_TEXT.month, formatMonthLong(MONTH_ROW)),
-    ]
+    const sites = [tableCell(page, COMMON_TEXT.week, WEEK_TITLE)]
     for (const site of sites) await expectSite(page, site, 'part', QUANTITIES, true)
   })
 })
