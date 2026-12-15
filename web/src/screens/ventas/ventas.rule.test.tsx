@@ -32,9 +32,11 @@ import NuevaVenta from './NuevaVenta'
 import VentaDetalle from './VentaDetalle'
 import Ventas from './Ventas'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
   unit: 'gram',

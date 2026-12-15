@@ -15,9 +15,11 @@ import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import { pickProduct, productField, productFieldName } from './lineProduct'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
   unit: 'gram',

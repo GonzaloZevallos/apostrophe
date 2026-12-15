@@ -12,6 +12,7 @@ import {
   type DraftAction,
   type DraftState,
 } from './saleDraft'
+import { aProduct } from '../test/products'
 
 const FORMAT = { symbol: '$', decimals: 0 }
 
@@ -99,9 +100,9 @@ describe('a draft built through the reducer', () => {
   test('one draft priced and sent: the priced line and the body line say the same', () => {
     const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
     const products: Variety[] = [
-      { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: price },
-      { id: 2, name: 'Árbol', archived: false, unit: 'gram', current_price: price },
-      { id: 3, name: 'Lirio', archived: false, unit: 'gram', current_price: price },
+      aProduct({ id: 1, name: 'Rosa', archived: false, current_price: price }),
+      aProduct({ id: 2, name: 'Árbol', archived: false, current_price: price }),
+      aProduct({ id: 3, name: 'Lirio', archived: false, current_price: price }),
     ]
     const { lines } = draftOf([
       { type: 'productAdded', productId: 1 },

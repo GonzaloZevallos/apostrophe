@@ -19,8 +19,10 @@ import { shippingRefusalOf } from '../../sales/shipping'
 import { withPaymentMethods } from '../../test-payment-methods'
 import { stubViewport } from '../../test-viewport'
 import NuevaVenta from './NuevaVenta'
+import { aProduct } from '../../test/products'
 
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
   unit: 'gram',
