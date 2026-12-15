@@ -9299,7 +9299,7 @@ button:has(> .venta-en-curso) {
 
 /* Its pressed state is the shared one in the `pressed` block above (a --papel ring on the filled step). */
 .quantity-field__step:disabled {
-  color: var(--tenue);
+  opacity: 0.6;
 }
 
 .quantity-field__input {
