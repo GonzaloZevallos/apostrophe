@@ -9,7 +9,7 @@ second sum of its own.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
@@ -23,6 +23,7 @@ from app.results.application.ports import (
     Purchases,
     SalesLedger,
     StockFigures,
+    StockFiguresAnswer,
     StockRow,
     WithdrawalReasons,
 )
@@ -145,6 +146,20 @@ def _cost_line(figure: RowCost | None) -> CostLineFigures | None:
     )
 
 
+def _units_of_windows(
+    stock_answer: StockFiguresAnswer, windows: Sequence[Period], product_units: ProductUnits
+) -> Mapping[int, Unit]:
+    """The request's one Unit read: the listed Products' ids and the Products drawn from on
+    or after the earliest window start (an Archived Product may have a draw but no row),
+    deduplicated by `units_for`. A draw before every window is never read per Unit."""
+    window_start = min(period.start for period in windows)
+    return units_for(
+        frozenset(row.variety_id for row in stock_answer.rows)
+        | drawn_product_ids(row for row in stock_answer.draws if row.day >= window_start),
+        product_units,
+    )
+
+
 def read_panel(
     now: datetime,
     tz: tzinfo,
@@ -166,18 +181,10 @@ def read_panel(
     the_periods = periods(today)
     stock_answer = stock.read(today)
     all_sales = sales.all()
-    # Every window the panel reads a figure over: `scan` is handed each draw's Unit and the
-    # figures read the same `Period` objects, so the draws whose Unit is resolved below start
-    # at the earliest of them. A new per-Unit figure over another range joins `windows`.
+    # Every window the panel reads a figure over: the figures below read these same `Period`
+    # objects. A new per-Unit figure over another range joins `windows`.
     windows = (the_periods.today, the_periods.week, the_periods.month)
-    window_start = min(period.start for period in windows)
-    # The request's one Unit read: the listed Products' ids and the Products drawn from in a
-    # window (an Archived Product may have a draw but no row), deduplicated by `units_for`.
-    units = units_for(
-        frozenset(row.variety_id for row in stock_answer.rows)
-        | drawn_product_ids(row for row in stock_answer.draws if row.day >= window_start),
-        product_units,
-    )
+    units = _units_of_windows(stock_answer, windows, product_units)
     buckets, first_record = scan(
         draws=stock_answer.draws,
         sales=all_sales,
