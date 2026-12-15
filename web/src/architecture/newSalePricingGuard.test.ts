@@ -80,6 +80,28 @@ describe('what the guard refuses', () => {
   })
 })
 
+describe('formatQuantityFigure', () => {
+  test('in a sales or ventas non-test file other than the hook', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/saleDraft.ts': 'formatQuantityFigure(h)\n',
+        'src/screens/ventas/X.tsx': "import { formatQuantityFigure } from '../../format/quantity'\n",
+      }),
+    ).toEqual(['src/sales/saleDraft.ts: formatQuantityFigure', 'src/screens/ventas/X.tsx: formatQuantityFigure'])
+  })
+
+  test('in the hook, in test files, outside sales and ventas, and in a comment', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/useNewSalePricing.ts': 'formatQuantityFigure(h)\n',
+        'src/sales/a.test.ts': 'formatQuantityFigure(h)\n',
+        'src/format/quantity.ts': 'export function formatQuantityFigure() {}\n',
+        'src/sales/b.ts': '// formatQuantityFigure\nexport const B = 1\n',
+      }),
+    ).toEqual([])
+  })
+})
+
 describe('what the guard lets through', () => {
   test('the PricedLine cast and the readLinesOf definition in saleLines.ts, the call in the hook', () => {
     expect(

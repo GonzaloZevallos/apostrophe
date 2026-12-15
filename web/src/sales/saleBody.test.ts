@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Variety } from '../screens/Variedades'
+import { lineReadOf } from '../test/pricedLines'
 import { pricedSaleOf } from './newSalePricing'
 import { bodyLinesOf, saleBodyOf } from './saleBody'
 import {
@@ -27,7 +28,7 @@ function editAction(productId: number, quantityText: string, gift: boolean, spec
 
 describe('bodyLinesOf', () => {
   test('turns hundredths into the wire quantity, with the default line carrying no gift and no special price', () => {
-    expect(bodyLinesOf([draftLineOf(10, 350), draftLineOf(11, 300)])).toEqual([
+    expect(bodyLinesOf(lineReadOf([draftLineOf(10, 350), draftLineOf(11, 300)]).priced)).toEqual([
       { productId: 10, quantity: '3.5', gift: false, specialPrice: null },
       { productId: 11, quantity: '3', gift: false, specialPrice: null },
     ])
@@ -60,13 +61,21 @@ const DRAFTS: [string, DraftAction[], { gift: boolean; specialPrice: number | nu
   ], [{ gift: false, specialPrice: 900 }]],
 ]
 
+describe('a refused line', () => {
+  test('is absent from the body lines', () => {
+    const read = lineReadOf([draftLineOf(10, 350), draftLineOf(11, 300)], (id) => (id === 10 ? 'gram' : null))
+    expect(read.refused.map((line) => line.productId)).toEqual([11])
+    expect(bodyLinesOf(read.priced).map((line) => line.productId)).toEqual([10])
+  })
+})
+
 describe('a draft built through the reducer', () => {
   test.each(DRAFTS)(
     '%s: bodyLinesOf, saleLineInputsOf and the body agree with the line on gift and specialPrice',
     (_name, actions, expected) => {
       const { lines } = draftOf(actions)
       const inputs = saleLineInputsOf(lines)
-      const bodyLines = bodyLinesOf(lines)
+      const bodyLines = bodyLinesOf(lineReadOf(lines).priced)
       const body = saleBodyOf({
         date: '2026-11-20',
         customerId: null,
@@ -106,7 +115,7 @@ describe('a draft built through the reducer', () => {
       settings: { bulk: false, vip: false },
       mostSoldIds: [],
       customerTypeId: null,
-      lines,
+      lineRead: lineReadOf(lines),
       shipping: '0',
       format: FORMAT,
     })
@@ -117,7 +126,7 @@ describe('a draft built through the reducer', () => {
       shippingCharged: priced.sale.totals.shippingCharged,
       note: '',
       payment: null,
-      lines: bodyLinesOf(lines),
+      lines: bodyLinesOf(lineReadOf(lines).priced),
     })
     expect(body.lines).toEqual([
       { product_id: 1, quantity: '1', gift: false, special_price: null },
