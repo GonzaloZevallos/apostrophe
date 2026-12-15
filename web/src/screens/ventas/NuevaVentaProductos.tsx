@@ -4,10 +4,12 @@
  * is sellable. Not mounted by any route until the flip part of GH-496.
  *
  * Every figure is `pricing.ts`'s: the lines' price per unit comes from the parent's `NewSalePricing`
- * (`newSalePricing.ts`, the one `priceSale` over the draft's own lines; shipping reaches only its
- * totals, so no line price depends on it), every other row's is `rowPrices` over the draft's lines, so
- * it is priced on the whole Sale's Bulk basis plus one step; "No price" renders
- * exactly when that pricing is `null`. The component computes no money and no quantity, and reads
+ * (`newSalePricing.ts`, the one `priceSale` over `lineRead.priced`; shipping reaches only its
+ * totals, so no line price depends on it), every other row's is `rowPrices` over `saleLineInputsOf` of
+ * `lineRead.priced`, so it is priced on the Bulk basis of the priced lines plus one step; "No price"
+ * renders exactly when that pricing is `null`. A line in `lineRead.refused` has no price and no "+" in
+ * any status, never the Loading mark once the reads are ready, and shows its `refusal` as it is under
+ * its row (`FieldRefusal`) once `status` is `ready`. The component computes no money and no quantity, and reads
  * `current_price` nowhere (`nothingSellable` does, for the hint).
  *
  * What shows is decided by `status` (`useNewSaleReads`) alone: `loading` is `MOST_SOLD_ROWS` skeleton
