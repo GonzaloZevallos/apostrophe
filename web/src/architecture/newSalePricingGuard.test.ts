@@ -102,6 +102,32 @@ describe('formatQuantityFigure', () => {
   })
 })
 
+describe('parseQuantityInput and stepQuantity', () => {
+  test('a screen of ventas calling stepQuantity', () => {
+    expect(
+      newSalePricingOffenders({ 'src/screens/ventas/NuevaVentaProductos.tsx': 'const s = stepQuantity(p, floor)\n' }),
+    ).toEqual(['src/screens/ventas/NuevaVentaProductos.tsx: parseQuantityInput or stepQuantity'])
+  })
+
+  test('the hook of sales naming parseQuantityInput', () => {
+    expect(
+      newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': "import { parseQuantityInput } from '../format/quantity'\n" }),
+    ).toEqual(['src/sales/useNewSalePricing.ts: parseQuantityInput or stepQuantity'])
+  })
+
+  test('saleLines.ts, test files, src/test/, other folders and a comment are clean', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/saleLines.ts': 'stepQuantity(p, floor)\nparseQuantityInput(t, u)\nformatQuantityFigure(h)\n',
+        'src/sales/saleLines.test.ts': 'stepQuantity(p, floor)\nparseQuantityInput(t, u)\n',
+        'src/test/x.ts': 'stepQuantity(p, floor)\nparseQuantityInput(t, u)\n',
+        'src/stock/StockForm.tsx': 'stepQuantity(p, floor)\n',
+        'src/sales/c.ts': '// stepQuantity parseQuantityInput\nexport const C = 1\n',
+      }),
+    ).toEqual([])
+  })
+})
+
 describe('what the guard lets through', () => {
   test('the PricedLine cast and the readLinesOf definition in saleLines.ts, the call in the hook', () => {
     expect(

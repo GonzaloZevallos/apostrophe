@@ -31,7 +31,7 @@ Antes de esta parte, la lógica de edición y de pasos de una línea no conocía
   1. `{ kind: 'quantity', text }`: la cantidad no pasa `lineQuantityOf`, y el texto es el que da `lineQuantityOf`;
   2. `{ kind: 'giftWithSpecial' }`: Gift con cualquier texto de Special price no vacío;
   3. `{ kind: 'specialZero' }`: un texto de Special price no vacío que no se lee como dinero o que da 0 o menos.
-- El orden de los chequeos y las reglas del Special price son las de `saleDraft.lineEditOf`, y reusa `isSpecialPrice` de `saleDraft`. Un texto de Special price vacío es ningún Special price, no un rechazo.
+- El orden de los chequeos y las reglas del Special price son las de `saleDraft.lineEditOf`, y reusa `isSpecialPrice`, definido en `saleLines.ts` y reexportado por `saleDraft`. Un texto de Special price vacío es ningún Special price, no un rechazo.
 - Ejemplos: 2,5 se rechaza en `unit`, 1,25 pasa en `kilogram`, y `10000000000000` en `unit` se rechaza con el texto de `quantityRefusal({kind:'too_large'}, 'unit', 'positive')`.
 
 ### ¿Cambió la línea?: `lineEditChanged`
@@ -39,7 +39,7 @@ Antes de esta parte, la lógica de edición y de pasos de una línea no conocía
 - `lineEditChanged(line { quantityText, gift, specialPrice }, buffer, unit | null, format)` dice si lo tipeado en el detalle de línea difiere de la línea.
 - Un buffer rechazado cuenta como cambio.
 - Las cantidades se comparan por valor leído en la Unit de la línea: 1,5 y 1,50 en `kilogram` son iguales.
-- Con Unit null, cualquier texto distinto del de la línea cuenta como cambio.
+- Con Unit null, cualquier texto distinto del de la línea cuenta como cambio; con el mismo texto, la Unit null no cuenta como cambio por sí sola; deciden el Gift y el Special price.
 
 ### Pasos: `lineStepOf`
 

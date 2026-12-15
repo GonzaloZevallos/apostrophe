@@ -10,9 +10,9 @@ import { isIsoDate, maxSaleDate } from '../format/dates'
 import { formatQuantity, type MoneyFormat } from '../format/money'
 import { formatMoneyInput, parseGrams, parseMoneyInput } from '../format/parse'
 import { LINE_STEP_HUNDREDTHS, toHundredths, type PaymentChoice, type SaleLineInput } from './pricing'
-import { MAX_QUANTITY_HUNDREDTHS } from './saleLines'
+import { isSpecialPrice, MAX_QUANTITY_HUNDREDTHS } from './saleLines'
 
-export { MAX_QUANTITY_HUNDREDTHS }
+export { isSpecialPrice, MAX_QUANTITY_HUNDREDTHS }
 
 export type DraftChoice = { kind: 'unset' } | PaymentChoice
 
@@ -69,11 +69,6 @@ export function initialDraft({
  * `MAX_QUANTITY_HUNDREDTHS`. Every path that lets a quantity into a line goes through it. */
 export function isQuantityHundredths(n: number): boolean {
   return Number.isSafeInteger(n) && n > 0 && n <= MAX_QUANTITY_HUNDREDTHS
-}
-
-/** The one rule for a Special price: finite, above 0, and still a safe integer when rounded. */
-export function isSpecialPrice(n: number): boolean {
-  return Number.isFinite(n) && n > 0 && Number.isSafeInteger(Math.round(n))
 }
 
 /** Typed text to hundredths, or `null` for a refusal: not above 0, not at most two decimals, or
