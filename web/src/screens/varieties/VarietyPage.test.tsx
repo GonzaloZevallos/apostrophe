@@ -1256,6 +1256,7 @@ describe('Low stock warning in the Product\'s own Unit', () => {
     expect(section.getByRole('button', { name: 'Edit warning' })).toBeDisabled()
     expect(section.getByRole('switch')).toBeDisabled()
     await user.click(section.getByRole('switch'))
+    await user.click(section.getByRole('button', { name: 'Edit warning' }))
     expect(screen.queryByLabelText('Warn when below')).not.toBeInTheDocument()
   })
 
@@ -1344,5 +1345,34 @@ describe('Low stock warning in the Product\'s own Unit', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(text)
     expect(alert).not.toHaveTextContent('API words')
+  })
+})
+
+describe('an archived variety\'s threshold section in the Product\'s own Unit', () => {
+  const archivedWith = (row: Record<string, unknown>): Answers => ({
+    'GET /api/products/1': () => json(200, { ...VARIETY_ROW, archived: true, removal: null }),
+    'GET /stock?archived=true': () => json(200, stockOf(row)),
+    'GET /catalog/archived': () => json(200, [archivedRow(false)]),
+  })
+
+  async function warningSection(): Promise<ReturnType<typeof within>> {
+    return within((await screen.findByRole('heading', { name: 'Low stock warning' })).closest('section')!)
+  }
+
+  test.each([
+    ['kilogram', { ...STOCK_ROW, unit: 'kilogram', threshold: 1.5 }, 'Warn me below 1,5 kg'],
+    ['unit', { ...STOCK_ROW, unit: 'unit', threshold: 3 }, 'Warn me below 3 u'],
+    ['gram', STOCK_ROW, 'Warn me below 20 g'],
+  ])('a %s row states its stored setting in its own Unit', async (_name, row, text) => {
+    renderPage(VARIETY_ONE, archivedWith(row))
+    expect((await warningSection()).getByText(text)).toBeInTheDocument()
+  })
+
+  test('a row with a threshold and no unit shows the generic error line, never grams', async () => {
+    const { unit: _unit, ...noUnit } = STOCK_ROW
+    renderPage(VARIETY_ONE, archivedWith(noUnit))
+    const section = await warningSection()
+    expect(section.getByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(section.queryByText(/ g$/)).toBeNull()
   })
 })
