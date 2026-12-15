@@ -18,6 +18,7 @@ import { saleFormProductsQuery } from '../../sales/saleFormQueries'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import NuevaVentaProductos from './NuevaVentaProductos'
+import { aProduct } from '../../test/products'
 
 type Price = { id: number; effective_from: string; list_price: number; bulk_price: number | null; bulk_minimum: number | null }
 const price = (list: number, bulk: number | null = null, minimum: number | null = null): Price => ({
@@ -27,7 +28,7 @@ const price = (list: number, bulk: number | null = null, minimum: number | null 
   bulk_price: bulk,
   bulk_minimum: minimum,
 })
-const product = (id: number, name: string, current_price: Price | null) => ({ id, name, archived: false, unit: 'gram', current_price })
+const product = (id: number, name: string, current_price: Price | null) => ({ ...aProduct(), id, name, archived: false, current_price })
 
 const GONE = 'This product is no longer available. Remove the line.'
 const TODAY = '2026-10-02'

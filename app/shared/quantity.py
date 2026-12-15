@@ -7,6 +7,7 @@ rule, not this type's.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -26,13 +27,15 @@ class InvalidQuantity(ValueError):
 class QuantityTooManyDecimals(InvalidQuantity):
     """A quantity had more decimals than it may. The one decimals refusal: `Quantity.of` and
     `Unit.check` both raise it. Its message is a class-level literal and the constructor
-    takes no argument, so it never carries the submitted value."""
+    takes only the name of the field that misfit, never a value, so it never carries what was
+    submitted. `refusal_fields` is `{"field": field}` when a field is named, else empty."""
 
     code: ClassVar[str] = "quantity.too_many_decimals"
     MESSAGE: ClassVar[str] = "the quantity has more decimals than allowed"
 
-    def __init__(self) -> None:
+    def __init__(self, *, field: str | None = None) -> None:
         super().__init__(self.MESSAGE)
+        self.refusal_fields: Mapping[str, object] = {} if field is None else {"field": field}
 
 
 @dataclass(frozen=True, order=True)

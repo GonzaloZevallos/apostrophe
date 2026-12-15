@@ -21,14 +21,15 @@ import * as pricing from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
 import { lineReadOf as readOf } from '../test/pricedLines'
 import { shippingRefusalOf } from './shipping'
+import { aProduct } from '../test/products'
 
 /** Products 1 to 3 are in grams; any other id has no Product, so its line is refused. */
 const lineReadOf = (lines: readonly DraftLine[]) => readOf(lines, (id) => (id <= 3 ? 'gram' : null))
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const PRODUCTS: Variety[] = [
-  { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: price },
-  { id: 2, name: 'Sin precio', archived: false, unit: 'gram', current_price: null },
+  aProduct({ id: 1, name: 'Rosa', archived: false, current_price: price }),
+  aProduct({ id: 2, name: 'Sin precio', archived: false, current_price: null }),
 ]
 const READY: NewSaleInputs = {
   status: 'ready',
@@ -154,7 +155,7 @@ describe('a pending Customer type', () => {
   const PENDING: NewSaleInputs = { ...READY, customerTypeId: 'pending' }
   const THREE: Variety[] = [
     ...PRODUCTS,
-    { id: 3, name: 'Otra', archived: false, unit: 'gram', current_price: { ...price, id: 3, list_price: 2000 } },
+    aProduct({ id: 3, name: 'Otra', current_price: { ...price, id: 3, list_price: 2000 } }),
   ]
   const MIXED: DraftLine[] = [
     { ...draftLineOf(1), gift: true },
@@ -234,7 +235,7 @@ function nameOf(id: number): string {
   return name
 }
 const NOT_READY_PRICING = pricedSaleOf({ ...READY, status: 'loading', lineRead: lineReadOf([]), shipping: '0', format: FORMAT })
-const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, { id: 3, name: 'Otra sin precio', archived: false, unit: 'gram', current_price: null }]
+const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, aProduct({ id: 3, name: 'Otra sin precio', archived: false, current_price: null })]
 const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIRD }
 
 describe('collectStateOf', () => {
@@ -420,13 +421,12 @@ describe('collectViewOf', () => {
 })
 
 describe('pricedDraftLines', () => {
-  const wholesale = (id: number): Variety => ({
-    id,
-    name: `Mayorista ${id}`,
-    archived: false,
-    unit: 'gram',
-    current_price: { ...price, id, list_price: 1000, bulk_price: 800, bulk_minimum: 10 },
-  })
+  const wholesale = (id: number): Variety =>
+    aProduct({
+      id,
+      name: `Mayorista ${id}`,
+      current_price: { ...price, id, list_price: 1000, bulk_price: 800, bulk_minimum: 10 },
+    })
   const run = (lines: DraftLine[]) =>
     pricedDraftLines({
       lines: lineReadOf(lines).priced,

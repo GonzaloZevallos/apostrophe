@@ -24,6 +24,7 @@ import { lineEditOf } from '../sales/saleLines'
 import { useNewSalePricing } from '../sales/useNewSalePricing'
 import { type SaleDraftApi, useSaleDraft } from '../sales/useSaleDraft'
 import type { Variety } from '../screens/Variedades'
+import { aProduct } from './products'
 import CollectSheet, { type SavedSale } from '../screens/ventas/CollectSheet'
 
 export const TODAY = '2026-10-02'
@@ -37,13 +38,8 @@ export const priceEntry = (list: number): PriceEntry => ({
   bulk_minimum: null,
   vip_price: null,
 })
-export const productOf = (id: number, name: string, list: number | null): Variety => ({
-  id,
-  name,
-  archived: false,
-  unit: 'gram',
-  current_price: list === null ? null : priceEntry(list),
-})
+export const productOf = (id: number, name: string, list: number | null): Variety =>
+  aProduct({ id, name, archived: false, current_price: list === null ? null : priceEntry(list) })
 
 export type Read = 'products' | 'settings' | 'suggestions' | 'stock'
 

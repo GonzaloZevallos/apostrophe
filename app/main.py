@@ -77,7 +77,7 @@ from app.pricing_settings.adapters.sql_pricing_settings import SqlPricingSetting
 from app.products.adapters.onboarding_facts import SqlProductFacts
 from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
-from app.products.application.ports import LatestCostedPurchase
+from app.products.application.ports import LatestCostedPurchase, ProductThresholds
 from app.results.adapters.router import router as results_router
 from app.sales.adapters.router import router as sales_router
 from app.sales.adapters.sales_ledger import SqlSalesLedger
@@ -92,6 +92,7 @@ from app.stock.adapters.latest_costed_purchase import SqlLatestCostedPurchase
 from app.stock.adapters.leaving import SqlStockLeaving
 from app.stock.adapters.line_costs import SqlLineCosts
 from app.stock.adapters.onboarding_facts import SqlStockFacts
+from app.stock.adapters.product_thresholds import SqlProductThresholds
 from app.stock.adapters.purchases import SqlPurchases
 from app.stock.adapters.reasons_opening import WithdrawalReasonsOpening
 from app.stock.adapters.results_reasons import SqlResultsWithdrawalReasons
@@ -322,6 +323,9 @@ def create_app(
     # under `app/products/` imports `app.stock` for it (docs/adr/0006).
     latest_costed_purchase: Callable[[Session, int], LatestCostedPurchase] = SqlLatestCostedPurchase
     app.state.products_latest_costed_purchase = latest_costed_purchase
+    # A Unit change checks the Low-stock threshold through the products port too.
+    product_thresholds: Callable[[Session, int], ProductThresholds] = SqlProductThresholds
+    app.state.products_thresholds = product_thresholds
     app.state.customers_pricing_settings = SqlPricingSettings
     app.state.owing_sales = SqlOwingSales
     # How money is shown, read through each hexagon's own `MoneyFormatReader` port (docs/adr/0055).

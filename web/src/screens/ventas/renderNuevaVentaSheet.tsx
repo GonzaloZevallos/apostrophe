@@ -35,7 +35,7 @@ const product = (id: number, name: string, current_price: PriceEntry | null): Va
   archived: false,
   unit: 'gram',
   current_price,
-})
+} satisfies Variety)
 
 /** Rosa and Árbol are priced; "Sin precio" has no price on any date. */
 export const PRODUCTS: Variety[] = [product(1, 'Rosa', price(1000)), product(2, 'Árbol', price(500)), product(3, 'Sin precio', null)]
