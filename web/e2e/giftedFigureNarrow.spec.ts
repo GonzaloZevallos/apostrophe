@@ -33,7 +33,8 @@ const PENDING = [
 
 const WEEK_FIRST_DAY = '2026-08-31'
 /** The week card's title and the table's date cell read the day and the month of `first_day`, as "31/08". */
-const WEEK_TITLE = WEEK_FIRST_DAY.split('-').reverse().slice(0, 2).join('/')
+const [, WEEK_MONTH, WEEK_DAY] = WEEK_FIRST_DAY.split('-')
+const WEEK_TITLE = `${WEEK_DAY}/${WEEK_MONTH}`
 
 const PHONES = [
   { width: 320, height: 568 },
@@ -83,8 +84,9 @@ async function fakeReads(page: Page, part: Part): Promise<void> {
     const request = route.request()
     if (request.resourceType() !== 'fetch' || request.method() !== 'GET') return route.fallback()
     const path = new URL(request.url()).pathname
-    if (path.endsWith('/panel')) return route.fulfill({ json: panelBody(part) })
-    if (path.endsWith('/analysis')) return route.fulfill({ json: analysisBody(part) })
+    const read = /\/(panel|analysis)$/.exec(path)?.[1]
+    if (read === 'panel') return route.fulfill({ json: panelBody(part) })
+    if (read === 'analysis') return route.fulfill({ json: analysisBody(part) })
     return route.fallback()
   })
 }
