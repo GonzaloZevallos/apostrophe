@@ -1,5 +1,5 @@
 /**
- * The guard for New sale's one price result. Five rules over every `.ts`/`.tsx` file of `src/`
+ * The guard for New sale's one price result. Six rules over every `.ts`/`.tsx` file of `src/`
  * except `src/architecture/` (comments blanked, so a name in prose is not a use):
  *
  * 1. The cast of a `PricedSale` to `CompleteSale` (the `as` keyword, then the type name) appears only
@@ -18,6 +18,8 @@
  * 5. In a non-test file `readLinesOf(` appears only in `sales/useNewSalePricing.ts` and
  *    `sales/saleLines.ts` (its definition), and `pricedLinesOf(` only in `src/test/pricedLines.ts`.
  *    The test files (`*.test.*`) and `src/test/` are exempt from the `readLinesOf(` part.
+ * 6. In a non-test file under `src/sales/` and `src/screens/ventas/` the name `formatQuantityFigure` appears
+ *    only in `sales/useNewSalePricing.ts`: the draft's temporary quantity text is made in one place.
  */
 
 import { withoutComments } from './closingGuards'
@@ -31,6 +33,8 @@ const SHEET = ['src', 'screens', 'ventas', 'NuevaVentaSheet.tsx'].join(SLASH)
 const PRODUCT_LIST = ['src', 'screens', 'ventas', 'NuevaVentaProductos.tsx'].join(SLASH)
 const SALE_LINES = ['src', 'sales', 'saleLines.ts'].join(SLASH)
 const PRICED_LINES_HELPER = ['src', 'test', 'pricedLines.ts'].join(SLASH)
+const SALES_DIR = ['src', 'sales', ''].join(SLASH)
+const VENTAS_DIR = ['src', 'screens', 'ventas', ''].join(SLASH)
 const TEST_DIR = ['src', 'test', ''].join(SLASH)
 const ARCHITECTURE = ['src', 'architecture', ''].join(SLASH)
 
@@ -38,6 +42,7 @@ const ARCHITECTURE = ['src', 'architecture', ''].join(SLASH)
 const COMPLETE_CAST = new RegExp(['\\bas', '\\s+', 'CompleteSale\\b'].join(''))
 const PRICED_LINE_CAST = new RegExp(['\\bas', '\\s+', 'PricedLine\\b'].join(''))
 const READ_LINES_CALL = /\breadLinesOf\s*\(/
+const QUANTITY_FIGURE = /\bformatQuantityFigure\b/
 const PRICED_LINES_CALL = /\bpricedLinesOf\s*\(/
 const PRICE_SALE = /\bpriceSale\b/
 const READS_CALL = /\buseNewSaleReads\s*\(/
@@ -56,6 +61,9 @@ export function newSalePricingOffenders(files: Readonly<Record<string, string>>)
     const isTest = /\.test\.tsx?$/.test(path)
     if (!isTest && !path.startsWith(TEST_DIR) && path !== USE_NEW_SALE_PRICING && path !== SALE_LINES) {
       if (READ_LINES_CALL.test(code)) offenders.push(`${path}: readLinesOf call`)
+    }
+    if (!isTest && path !== USE_NEW_SALE_PRICING && QUANTITY_FIGURE.test(code)) {
+      if (path.startsWith(SALES_DIR) || path.startsWith(VENTAS_DIR)) offenders.push(`${path}: formatQuantityFigure`)
     }
     if (!isTest && path !== PRICED_LINES_HELPER && PRICED_LINES_CALL.test(code)) {
       offenders.push(`${path}: pricedLinesOf call`)

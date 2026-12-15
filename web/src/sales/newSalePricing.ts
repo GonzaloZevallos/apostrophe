@@ -12,7 +12,8 @@ import type { MoneyFormat } from '../format/money'
 import type { Variety } from '../screens/Variedades'
 import type { PricedSale, PricedSaleLine, PricingSettings } from './pricing'
 import { priceSale, typeIndependentLines } from './pricing'
-import { saleLineInputsOf, type DraftLine } from './saleDraft'
+import { type PricedLine, type readLinesOf, saleLineInputsOf } from './saleLines'
+import { saleLineInputsOf as draftLineInputsOf, type DraftLine } from './saleDraft'
 import { isBlankShipping, parseShipping } from './shipping'
 import type { NewSaleReads } from './useNewSaleReads'
 
@@ -22,9 +23,27 @@ declare const complete: unique symbol
 /** A priced sale whose shipping was blank or parsed and whose every line has a price. */
 export type CompleteSale = PricedSale & { readonly [complete]: true }
 
+/** The one read of the draft's lines (`useNewSalePricing`): the lines read in their Unit, and the refused ones. */
+export type LineRead = ReturnType<typeof readLinesOf>
+
+/** A sale that can be saved as typed, with the very `PricedLine`s it was priced from: the Save body and
+ * Collect's body are built from `lines`, and `sale.lines` is priced from the same ones. */
+export interface CompletePricing {
+  sale: CompleteSale
+  lines: readonly PricedLine[]
+}
+
 export type NewSalePricing =
   | { kind: 'notReady' }
-  | { kind: 'priced'; sale: PricedSale; complete: CompleteSale | null }
+  | {
+      kind: 'priced'
+      /** Priced from `lineRead.priced` only: a refused line is not in it. */
+      sale: PricedSale
+      /** The only gate for Save and Collect: `null` while any line is refused or has no price, or the shipping is unreadable. */
+      complete: CompletePricing | null
+      /** The product ids of the refused lines, then those of the priced lines with no price (`pricing` null). */
+      unpricedIds: readonly number[]
+    }
   /** Every read is in but the Customer's type: no total, no Collect. `fixed` holds the lines the type cannot
    * change (a Gift or a Special price), by product id; every other line has no price yet. */
   | { kind: 'typePending'; fixed: ReadonlyMap<number, PricedSaleLine> }
@@ -60,9 +79,10 @@ export function newSaleReady(
 /** The `typePending` result when every read is in and only the Customer's type is pending, else `null`. It
  * prices just the type-independent lines (`typeIndependentLines`), with no type: a Gift or a Special price
  * is outside the Bulk basis and never reads a quote, so those prices are exact. */
-function typePendingOf(input: NewSaleInputs & { lines: readonly DraftLine[] }): NewSalePricing | null {
-  const { status, products, settings, mostSoldIds, customerTypeId, lines } = input
+function typePendingOf(input: NewSaleInputs & { lineRead: LineRead | null }): NewSalePricing | null {
+  const { status, products, settings, mostSoldIds, customerTypeId, lineRead } = input
   if (
+    lineRead === null ||
     status !== 'ready' ||
     products === null ||
     settings === null ||
@@ -71,14 +91,15 @@ function typePendingOf(input: NewSaleInputs & { lines: readonly DraftLine[] }): 
   ) {
     return null
   }
+  const inputs = saleLineInputsOf(lineRead.priced)
   const sale = priceSale({
-    lines: typeIndependentLines(saleLineInputsOf(lines)),
+    lines: typeIndependentLines(inputs),
     customerTypeId: null,
     pricingSettings: settings,
     products,
     shippingCharged: 0,
   })
-  const productIdOf = new Map(saleLineInputsOf(lines).map((line) => [line.id, line.productId]))
+  const productIdOf = new Map(inputs.map((line) => [line.id, line.productId]))
   const fixed = new Map<number, PricedSaleLine>()
   for (const line of sale.lines) {
     const productId = productIdOf.get(line.id)
@@ -94,25 +115,34 @@ function typePendingOf(input: NewSaleInputs & { lines: readonly DraftLine[] }): 
  * Flip risk (GH-496): the host starts the form's shipping at '0' (`setShipping('0')`). If that effect is
  * dropped, a blank on the form also means $0. That is intended and accepted. */
 export function pricedSaleOf(
-  input: NewSaleInputs & { lines: readonly DraftLine[]; shipping: string; format: MoneyFormat },
+  input: NewSaleInputs & { lineRead: LineRead | null; shipping: string; format: MoneyFormat },
 ): NewSalePricing {
-  if (!newSaleReady(input)) return typePendingOf(input) ?? { kind: 'notReady' }
-  const { products, settings, customerTypeId, lines, shipping, format } = input
+  const { lineRead } = input
+  if (lineRead === null || !newSaleReady(input)) return typePendingOf(input) ?? { kind: 'notReady' }
+  const { products, settings, customerTypeId, shipping, format } = input
   const shippingCharged = isBlankShipping(shipping) ? 0 : parseShipping(shipping, format)
   const sale = priceSale({
-    lines: saleLineInputsOf(lines),
+    lines: saleLineInputsOf(lineRead.priced),
     customerTypeId,
     pricingSettings: settings,
     products,
     shippingCharged: shippingCharged ?? 0,
   })
-  const everyLinePriced = sale.lines.every((line) => line.pricing !== null)
+  // Refused lines first, then the priced lines that have no price: `complete` is built from this very list.
+  const unpricedIds = [
+    ...lineRead.refused.map((line) => line.productId),
+    ...sale.lines.filter((line) => line.pricing === null).map((line) => Number(line.id)),
+  ]
   return {
     kind: 'priced',
     sale,
     // The one cast of `CompleteSale` in the code base: a brand that exists only in the type cannot be put
     // on an existing object any other way, and this is where the conditions that earn it are checked.
-    complete: shippingCharged !== null && everyLinePriced ? (sale as CompleteSale) : null,
+    complete:
+      shippingCharged !== null && unpricedIds.length === 0
+        ? { sale: sale as CompleteSale, lines: lineRead.priced }
+        : null,
+    unpricedIds,
   }
 }
 
@@ -128,7 +158,7 @@ export function pricedDraftLines(input: {
 }): ReadonlyMap<string, PricedSaleLine> {
   const { lines, products, customerTypeId, pricingSettings } = input
   const sale = priceSale({
-    lines: saleLineInputsOf(lines),
+    lines: draftLineInputsOf(lines),
     customerTypeId,
     pricingSettings,
     products,
@@ -138,7 +168,7 @@ export function pricedDraftLines(input: {
 }
 
 /** What Collect can do with the sale: the one place that decides it. Checked in this order: not ready is
- * `loading`; any line whose `pricing` is `null` is `unpriced` (whatever the shipping text); a shipping the
+ * `loading`; any refused line or line whose `pricing` is `null` is `unpriced` (whatever the shipping text); a shipping the
  * save cannot read is `shippingInvalid`; otherwise `ready` with the sale the save takes. */
 export type CollectState =
   | { kind: 'loading' }
@@ -151,12 +181,11 @@ export type CollectState =
  * (a draft line's id is its product id as text, `saleLineInputsOf`). */
 export function collectStateOf(pricing: NewSalePricing, nameOf: (id: number) => string): CollectState {
   if (pricing.kind === 'notReady' || pricing.kind === 'typePending') return { kind: 'loading' }
-  const lines = pricing.sale.lines
-    .filter((line) => line.pricing === null)
-    .map((line) => ({ id: Number(line.id), name: nameOf(Number(line.id)) }))
+  // A refused line (its Product is gone) reads as a no-price line: both come from `unpricedIds`, the list `complete` is gated on.
+  const lines = pricing.unpricedIds.map((id) => ({ id, name: nameOf(id) }))
   if (lines.length > 0) return { kind: 'unpriced', lines }
   if (pricing.complete === null) return { kind: 'shippingInvalid' }
-  return { kind: 'ready', sale: pricing.complete }
+  return { kind: 'ready', sale: pricing.complete.sale }
 }
 
 export type CollectFigure = { kind: 'loading' } | { kind: 'none' } | { kind: 'total'; total: number }

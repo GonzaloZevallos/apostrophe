@@ -13,6 +13,7 @@ import { bodyLinesOf, saleBodyOf } from '../../sales/saleBody'
 import type { DraftChoice } from '../../sales/saleDraft'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import { casePricing, renderCollect } from '../../test/collectHarness'
+import { lineReadOf } from '../../test/pricedLines'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 
 const PRICING = { rule: 'list' as const, pricePerGram: 1000, lineTotal: 2500, customerTypeId: null }
@@ -238,7 +239,7 @@ describe('the request body', () => {
             shippingCharged: priced.totals.shippingCharged,
             note: state.note,
             payment: { kind: 'paid', payment_method_id: 1 },
-            lines: bodyLinesOf(state.lines),
+            lines: bodyLinesOf(lineReadOf(state.lines).priced),
           }),
         ),
       ),
