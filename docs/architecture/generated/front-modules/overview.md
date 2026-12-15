@@ -63,6 +63,7 @@ src_customerTypes-->src_copy
 src_flash-->src_api
 src_flash-->src_components
 src_format-->src_copy
+src_format-->src_domain
 src_i18n-->src_api
 src_i18n-->src_copy
 src_main_tsx-->src_App_tsx
