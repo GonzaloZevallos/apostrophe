@@ -18,7 +18,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from app.results.domain.periods import periods as compute_periods
-from tests.conftest import PASSWORD, TODAY, MovableClock, reason_id, signed_in
+from tests.conftest import (
+    PASSWORD,
+    TODAY,
+    MovableClock,
+    reason_id,
+    signed_in,
+)
 from tests.contract_shapes import assert_matches_fixture
 from tests.fakes.archive import archive_by_hand
 from tests.payment_body import payment_body
@@ -1711,3 +1717,71 @@ def test_a_gift_dated_before_a_sold_line_costs_only_its_own_lots_and_follows_an_
             "all_pending": False,
         }
         assert periods[period]["cost_of_goods"] == 5_200
+
+
+# --- pending per Unit, the wire still one scalar (GH-1484 part 2) ------------------------
+
+
+def _mixed_unit_history(client: TestClient, engine: Engine) -> tuple[int, int]:
+    """A gram Product and a liter Product, each with one lot of 1 and then 10 asked from it
+    by a sale (3), a negative Adjustment (5) and a withdrawal (2): 9 pending each."""
+    day = TODAY.isoformat()
+    ids = []
+    for name, unit in (("Sal", Unit.GRAM), ("Aceite", Unit.LITER)):
+        product_id = add_product(engine, CLIENT_EMAIL, name, unit)
+        priced = client.post(
+            f"/api/products/{product_id}/prices",
+            json={"effective_from": "2020-01-01", "list_price": 1_000},
+        )
+        assert priced.status_code == 201, priced.text
+        _entry(client, product_id, quantity="1", total_cost=100, on=day)
+        _sale(client, product_id, quantity="3", on=day)
+        _adjust(client, product_id, quantity="-5", on=day)
+        _withdraw(client, product_id, reason="Marketing", quantity="2", on=day)
+        ids.append(product_id)
+    return ids[0], ids[1]
+
+
+def _pending_scalars(client: TestClient) -> dict[str, str]:
+    panel = client.get("/panel")
+    analysis = client.get("/analysis")
+    assert panel.status_code == 200, panel.text
+    assert analysis.status_code == 200, analysis.text
+    month = panel.json()["periods"]["month"]
+    week = analysis.json()["weeks"][-1]
+    assert month["pending_cost"] is True
+    assert month["profit_pending"] is True
+    assert month["shortfall"]["pending"] is True
+    assert all(reason["pending"] for reason in month["withdrawals"])
+    return {
+        "cost_of_goods": week["cost_of_goods"]["pending_quantity"],
+        "shortfall": week["shortfall"]["pending_quantity"],
+        "reason": week["withdrawals"][0]["pending_quantity"],
+        "profit": week["profit"]["pending_quantity"],
+    }
+
+
+def test_two_units_with_pending_answer_the_cross_unit_sum_on_both_endpoints(
+    client: TestClient, engine: Engine
+) -> None:
+    _mixed_unit_history(client, engine)
+
+    scalars = _pending_scalars(client)
+
+    # Each Product asks 10 of a lot of 1: 9 pending each, 18 across the two Units.
+    assert float(scalars["profit"]) == 18
+    assert (
+        float(scalars["cost_of_goods"]) + float(scalars["shortfall"]) + float(scalars["reason"])
+        == 18
+    )
+
+
+def test_archiving_one_of_two_units_with_pending_leaves_both_endpoints_answering_the_same(
+    client: TestClient, engine: Engine
+) -> None:
+    _, liters = _mixed_unit_history(client, engine)
+    before = _pending_scalars(client)
+
+    archive_by_hand(engine, liters)
+
+    assert _pending_scalars(client) == before
