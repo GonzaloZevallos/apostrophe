@@ -5,7 +5,8 @@ import { isAddable, pricedRows, visibleRows } from './productRows'
 import { type DraftState, initialDraft, MAX_QUANTITY_HUNDREDTHS, saleDraftReducer } from './saleDraft'
 import { pricedDraftLines } from './newSalePricing'
 import { priceLines, pricedWithType, priceLinesInputOf } from './pricing'
-import { saleLineInputsOf } from './saleDraft'
+import { saleLineInputsOf } from './saleLines'
+import { lineReadOf } from '../test/pricedLines'
 
 // A pass-through wrapper that a test switches to a broken collaborator, to reach the guard that only
 // fires when `priceSale` breaks its contract.
@@ -65,14 +66,26 @@ function draftWith(...actions: Parameters<typeof saleDraftReducer>[1][]): DraftS
 
 const EMPTY = draftWith()
 
+/** Every Product is in grams, except those whose id `refused` lists: they have no Unit, so their line is refused. */
+function readOf(draft: DraftState, refused: readonly number[] = []) {
+  return lineReadOf(draft.lines, (id) => (refused.includes(id) ? null : 'gram'))
+}
+
 function rowsOf(
   products: Variety[],
-  over: { draft?: DraftState; pricingSettings?: typeof SETTINGS_ON; customerTypeId?: number | null | 'pending'; stock?: VarietyStock[] } = {},
+  over: {
+    draft?: DraftState
+    refused?: readonly number[]
+    pricingSettings?: typeof SETTINGS_ON
+    customerTypeId?: number | null | 'pending'
+    stock?: VarietyStock[]
+  } = {},
 ) {
   return pricedRows({
     products,
     stock: over.stock ?? products.map((item) => stockOf(item.id)),
-    draft: over.draft ?? EMPTY,
+    lineRead: readOf(over.draft ?? EMPTY, over.refused),
+    nameOf: (id) => products.find((item) => item.id === id)?.name ?? `Last known ${id}`,
     customerTypeId: over.customerTypeId ?? null,
     pricingSettings: over.pricingSettings ?? SETTINGS_OFF,
   })
@@ -130,7 +143,7 @@ describe('pricedRows', () => {
       ],
     }
     const rows = rowsOf(products, { draft, pricingSettings: SETTINGS_ON })
-    const lines = pricedDraftLines({ lines: draft.lines, products, customerTypeId: null, pricingSettings: SETTINGS_ON })
+    const lines = pricedDraftLines({ lines: readOf(draft).priced, products, customerTypeId: null, pricingSettings: SETTINGS_ON })
     expect(rows.map((row) => row.pricing)).toEqual(products.map((item) => lines.get(String(item.id))?.pricing))
     expect(rows.map((row) => (row.pricing === 'pending' || row.pricing === null ? row.pricing : row.pricing.rule))).toEqual([
       'bulk',
@@ -174,7 +187,7 @@ describe('pricedRows', () => {
       expect(outside?.pricing).toEqual(inside?.pricing)
       expect(outside?.pricing).toEqual(
         pricedWithType(
-          priceLines({ lines: priceLinesInputOf(saleLineInputsOf(added.lines)), products, customerTypeId, pricingSettings: SETTINGS_ON })[0]?.pricing ?? null,
+          priceLines({ lines: priceLinesInputOf(saleLineInputsOf(readOf(added).priced)), products, customerTypeId, pricingSettings: SETTINGS_ON })[0]?.pricing ?? null,
           customerTypeId,
         ),
       )
@@ -244,6 +257,70 @@ describe('pricedRows', () => {
   it('throws on a malformed bulk minimum instead of giving no price', () => {
     const broken = product(1, {}, { bulk_price: 80, bulk_minimum: 1.005 })
     expect(() => rowsOf([broken])).toThrow('toHundredths expects grams already validated by parse.ts')
+  })
+})
+
+describe('pricedRows with a refused line', () => {
+  const wholesale = (id: number) => product(id, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
+  /** The draft with one line per id, each typed at `grams` (the first argument). */
+  const draftOf = (grams: number, ...ids: number[]) =>
+    ids.reduce(
+      (state, id) =>
+        saleDraftReducer(saleDraftReducer(state, { type: 'productAdded', productId: id }), {
+          type: 'quantityTyped',
+          productId: id,
+          text: String(grams),
+        }),
+      EMPTY,
+    )
+  const pricingOf = (rows: ReturnType<typeof rowsOf>, id: number) => rows.find((row) => row.id === id)?.pricing
+
+  it('prices two lines that reach the Bulk minimum only together with the refused one at list, as with it removed', () => {
+    // 1 + 1 + 1 grams reach the minimum of 3 only with the refused line counted.
+    const products = [wholesale(1), wholesale(2), wholesale(3)]
+    const allThree = rowsOf(products, { draft: draftOf(1, 1, 2, 3), pricingSettings: SETTINGS_ON })
+    expect(pricingOf(allThree, 1)).toMatchObject({ rule: 'bulk' })
+    const withRefused = rowsOf(products, { draft: draftOf(1, 1, 2, 3), refused: [3], pricingSettings: SETTINGS_ON })
+    const removed = rowsOf(products, { draft: draftOf(1, 1, 2), pricingSettings: SETTINGS_ON })
+    expect(pricingOf(withRefused, 1)).toMatchObject({ rule: 'list', pricePerGram: 100 })
+    expect(pricingOf(withRefused, 2)).toMatchObject({ rule: 'list', pricePerGram: 100 })
+    expect(pricingOf(withRefused, 3)).toBeNull()
+    expect(withRefused.filter((row) => row.id !== 3).map((row) => row.pricing)).toEqual(
+      removed.filter((row) => row.id !== 3).map((row) => row.pricing),
+    )
+  })
+
+  it('keeps the last known name and a null stock for a refused id the products no longer list', () => {
+    const rows = pricedRows({
+      products: [product(1)],
+      stock: [stockOf(1)],
+      lineRead: readOf(draftOf(2, 1, 9), [9]),
+      nameOf: (id) => (id === 9 ? 'Gone Rosa' : `Product ${id}`),
+      customerTypeId: null,
+      pricingSettings: SETTINGS_OFF,
+    })
+    expect(rows.find((row) => row.id === 9)).toEqual({ id: 9, name: 'Gone Rosa', stock: null, pricing: null })
+    expect(rows.map((row) => row.id).sort()).toEqual([1, 9])
+  })
+
+  it('gives No price to the refused line and nothing priced to the rest while the Customer type is pending', () => {
+    const rows = rowsOf([wholesale(1), wholesale(2)], {
+      draft: draftOf(2, 1, 2),
+      refused: [2],
+      customerTypeId: 'pending',
+      pricingSettings: SETTINGS_ON,
+    })
+    expect(rows.map((row) => [row.id, row.pricing])).toEqual([
+      [1, 'pending'],
+      [2, null],
+    ])
+  })
+
+  it('still throws for a priced line pricing left unanswered, next to a refused one', () => {
+    broken.priceSale = true
+    expect(() => rowsOf([wholesale(1), wholesale(2)], { draft: draftOf(2, 1, 2), refused: [2] })).toThrow(
+      'pricing left no answer for a draft line',
+    )
   })
 })
 

@@ -12,12 +12,11 @@ import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
-import { pricedSaleOf } from '../../sales/newSalePricing'
+import type { CustomerView } from '../../sales/newSaleView'
 import { MOST_SOLD_ROWS } from '../../sales/productList'
 import { saleFormProductsQuery } from '../../sales/saleFormQueries'
-import { useNewSaleReads } from '../../sales/useNewSaleReads'
+import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
-import { lineReadOf } from '../../test/pricedLines'
 import NuevaVentaProductos from './NuevaVentaProductos'
 
 type Price = { id: number; effective_from: string; list_price: number; bulk_price: number | null; bulk_minimum: number | null }
@@ -125,17 +124,32 @@ function SecondObserver({ date }: { date: string }) {
   return null
 }
 
+/** The Customer as the hook takes it: `'pending'` is a Customer whose type is still coming. */
+function viewOf(customer: number | null | 'pending'): CustomerView {
+  if (customer === null) return { kind: 'none' }
+  if (customer === 'pending') return { kind: 'typePending', name: 'Ana' }
+  return { kind: 'known', name: 'Ana', typeId: customer, typeName: 'Mayorista' }
+}
+
 function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }, second = false }: {
   initialCustomer?: number | null | 'pending'
   format?: { symbol: string; decimals: number }
   second?: boolean
 }) {
-  const draft = useSaleDraft({ today: TODAY })
-  const [customer, setCustomer] = useState<number | null | 'pending'>(initialCustomer)
-  const reads = useNewSaleReads({ date: draft.state.date, openedOn: draft.state.openedOn })
-  const pricing = pricedSaleOf({ ...reads, customerTypeId: customer, lineRead: lineReadOf(draft.state.lines), shipping: '0', format })
   return (
     <MoneyFormatProvider format={format}>
+      <List initialCustomer={initialCustomer} second={second} />
+    </MoneyFormatProvider>
+  )
+}
+
+/** The list as the host wires it: the one `useNewSalePricing` gives the reads, the price result, the line read and the names. */
+function List({ initialCustomer, second }: { initialCustomer: number | null | 'pending'; second: boolean }) {
+  const draft = useSaleDraft({ today: TODAY })
+  const [customer, setCustomer] = useState<number | null | 'pending'>(initialCustomer)
+  const { reads, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: viewOf(customer) })
+  return (
+    <>
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>change date</button>
       <button type="button" onClick={() => draft.setDate(THIRD_DAY)}>change to third date</button>
       <button type="button" onClick={() => draft.typeQuantity(1, '0.35')}>type 0.35</button>
@@ -148,9 +162,17 @@ function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }
       {second ? <SecondObserver date={draft.state.date} /> : null}
       <output aria-label="totals">{JSON.stringify(draft.state.lines)}</output>
       <ContentArea as="main" aria-label="list under test">
-        <NuevaVentaProductos {...reads} customerTypeId={customer} draft={draft} pricing={pricing} onOpenLine={() => undefined} />
+        <NuevaVentaProductos
+          {...reads}
+          customerTypeId={customer}
+          draft={draft}
+          pricing={pricing}
+          lineRead={lineRead}
+          nameOf={nameOf}
+          onOpenLine={() => undefined}
+        />
       </ContentArea>
-    </MoneyFormatProvider>
+    </>
   )
 }
 
@@ -307,16 +329,93 @@ test('a date change re-prices without asking for suggestions again; a line that 
   expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
 })
 
-test('a line whose Product the answer omits is "no longer available", priced "No price" and removable', async () => {
+const GONE = 'This product is no longer available. Remove the line.'
+/** The list item of a line, found by the name its Remove button carries. */
+const lineItem = async (name: string): Promise<HTMLElement> => {
+  const group = await screen.findByRole('group', { name })
+  const item = group.closest('li')
+  if (item === null) throw new Error(`no row for ${name}`)
+  return item
+}
+/** The compact Loading mark is the one `aria-hidden` span in the line's open button (the Attention icon is an svg). */
+const loadingMark = (item: HTMLElement) =>
+  within(item).getByRole('button', { name: /^Edit / }).querySelector('span[aria-hidden="true"]')
+
+test('a date change that drops a Product refuses its line: last name, No price and the reason at once, no tap', async () => {
   productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
   renderList()
   await click('Add Rosa')
   await userEvent.click(screen.getByRole('button', { name: 'change date' }))
-  const group = await screen.findByRole('group', { name: 'no longer available' })
-  expect(within(group.closest('li') as HTMLElement).getByText('No price')).toBeInTheDocument()
-  expect(within(group).queryByRole('button', { name: /Add one/ })).toBeNull()
-  await userEvent.click(within(group).getByRole('button', { name: 'Remove one no longer available' }))
-  expect(screen.queryByRole('group')).toBeNull()
+  expect(await screen.findByText(GONE)).toBeInTheDocument()
+  const item = await lineItem('Rosa')
+  expect(within(item).getByText('No price')).toBeInTheDocument()
+  expect(within(item).getByText(GONE)).toBeInTheDocument()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(loadingMark(item)).toBeNull()
+  await userEvent.click(within(item).getByRole('button', { name: 'Remove one Rosa' }))
+  expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
+  expect(screen.queryByText(GONE)).toBeNull()
+})
+
+test('a refused line prints its reason on its own line below the row, never beside the name, price and stepper', async () => {
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  const reason = await screen.findByText(GONE)
+  const item = await lineItem('Rosa')
+  const refusal = reason.closest('.campo__error')
+  const rowLine = item.querySelector('.nv-productos__linea')
+  expect(refusal).not.toBeNull()
+  expect(rowLine).not.toBeNull()
+  // The refusal is a direct child of the row's <li>, after the flex line holding name, price and stepper.
+  expect(refusal?.parentElement).toBe(item)
+  expect(rowLine?.contains(refusal)).toBe(false)
+  expect(rowLine?.nextElementSibling).toBe(refusal)
+  expect(rowLine?.contains(within(item).getByText('No price'))).toBe(true)
+  expect(rowLine?.contains(within(item).getByRole('group', { name: 'Rosa' }))).toBe(true)
+})
+
+test('while the dropped date is still coming, the line shows the Loading mark and no reason, and never a +', async () => {
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  held.add('products')
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  await waitFor(() => expect(gates.has('products')).toBe(true))
+  const item = await lineItem('Rosa')
+  expect(loadingMark(item)).not.toBeNull()
+  expect(within(item).queryByText('No price')).toBeNull()
+  expect(screen.queryByText(GONE)).toBeNull()
+  release('products')
+  expect(await screen.findByText(GONE)).toBeInTheDocument()
+  expect(loadingMark(await lineItem('Rosa'))).toBeNull()
+})
+
+test('a refused line stays No price with its reason while the Customer type is pending, never the Loading mark', async () => {
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'customer pending' }))
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  const item = await lineItem('Rosa')
+  expect(await within(item).findByText(GONE)).toBeInTheDocument()
+  expect(within(item).getByText('No price')).toBeInTheDocument()
+  expect(loadingMark(item)).toBeNull()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+})
+
+test('a refused line is in the sale section and never in Most sold', async () => {
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  await screen.findByText(GONE)
+  const inSale = screen.getByRole('region', { name: /^In the sale/ })
+  expect(within(inSale).getByText(GONE)).toBeInTheDocument()
+  const mostSold = screen.getByRole('region', { name: 'Most sold' })
+  expect(within(mostSold).queryByText('Rosa')).toBeNull()
+  expect(within(mostSold).queryByText(GONE)).toBeNull()
 })
 
 test('the hint shows for both kinds and follows the date', async () => {
@@ -844,17 +943,24 @@ test('typing leaves the Sale in progress unchanged', async () => {
   expect(screen.getByLabelText('totals').textContent).toBe(totals)
 })
 
-test('a line whose Product is gone never matches and comes back once the search is cleared', async () => {
+test('a line whose Product is gone matches by its last name and shows its reason in the results', async () => {
   productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
   renderList()
   await click('Add Rosa')
   await userEvent.click(screen.getByRole('button', { name: 'change date' }))
-  await screen.findByRole('group', { name: 'no longer available' })
-  await userEvent.type(field(), 'no longer')
-  expect(await screen.findByRole('heading', { name: 'Results · 0' })).toBeInTheDocument()
-  expect(screen.queryByRole('group', { name: 'no longer available' })).toBeNull()
+  await screen.findByText(GONE)
+  await userEvent.type(field(), 'ros')
+  expect(await screen.findByRole('heading', { name: 'Results · 1' })).toBeInTheDocument()
+  const item = await lineItem('Rosa')
+  expect(within(item).getByText(GONE)).toBeInTheDocument()
+  expect(within(item).getByText('No price')).toBeInTheDocument()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
   await userEvent.clear(field())
-  expect(await screen.findByRole('group', { name: 'no longer available' })).toBeInTheDocument()
+  await userEvent.type(field(), 'zzz')
+  expect(await screen.findByRole('heading', { name: 'Results · 0' })).toBeInTheDocument()
+  expect(screen.queryByText(GONE)).toBeNull()
+  await userEvent.clear(field())
+  expect(await screen.findByText(GONE)).toBeInTheDocument()
 })
 
 test('while the reads are held the field shows and keeps its text, and no results or count do', async () => {

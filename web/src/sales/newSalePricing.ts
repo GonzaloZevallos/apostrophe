@@ -13,7 +13,6 @@ import type { Variety } from '../screens/Variedades'
 import type { PricedSale, PricedSaleLine, PricingSettings } from './pricing'
 import { priceSale, typeIndependentLines } from './pricing'
 import { type PricedLine, type readLinesOf, saleLineInputsOf } from './saleLines'
-import { saleLineInputsOf as draftLineInputsOf, type DraftLine } from './saleDraft'
 import { isBlankShipping, parseShipping } from './shipping'
 import type { NewSaleReads } from './useNewSaleReads'
 
@@ -154,19 +153,20 @@ export function pricedSaleOf(
   }
 }
 
-/** Every draft line priced from one `priceSale` pass over the whole draft (shipping 0: it reaches only the
- * totals), by line id (a line's id is its product id as text, `saleLineInputsOf`): the Bulk basis is the
- * Sale's, so lines that reach a minimum together are all bulk. A line's `pricing` is `null` only for a
- * rule it breaks (No price); a data fault propagates. */
+/** Every priced line (`lineRead.priced`) priced from one `priceSale` pass over all of them (shipping 0: it
+ * reaches only the totals), by line id (a line's id is its product id as text, `saleLineInputsOf`): the
+ * Bulk basis is the Sale's, so lines that reach a minimum together are all bulk, and a refused line is not
+ * in `lines` and adds nothing. A line's `pricing` is `null` only for a rule it breaks (No price); a data
+ * fault propagates. */
 export function pricedDraftLines(input: {
-  lines: readonly DraftLine[]
+  lines: readonly PricedLine[]
   products: readonly Variety[]
   customerTypeId: number | null
   pricingSettings: PricingSettings
 }): ReadonlyMap<string, PricedSaleLine> {
   const { lines, products, customerTypeId, pricingSettings } = input
   const sale = priceSale({
-    lines: draftLineInputsOf(lines),
+    lines: saleLineInputsOf(lines),
     customerTypeId,
     pricingSettings,
     products,

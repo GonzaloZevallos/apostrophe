@@ -12,7 +12,6 @@ import {
   lineEditChanged,
   lineEditOf,
   saleDraftReducer,
-  saleLineInputsOf,
   typedQuantity,
   type DraftAction,
   type DraftState,
@@ -25,37 +24,6 @@ const FORMAT_CENTS = { symbol: '$', decimals: 2 }
 function run(actions: DraftAction[], from: DraftState = initialDraft({ today: TODAY })): DraftState {
   return actions.reduce(saleDraftReducer, from)
 }
-
-describe('saleLineInputsOf', () => {
-  test('maps each line to a priced-sale input: a string id, the quantity, and the line gift and special price', () => {
-    expect(saleLineInputsOf([draftLineOf(7, 250)])).toEqual([
-      { id: '7', productId: 7, gramsHundredths: 250, gift: false, specialPrice: null },
-    ])
-    expect(
-      saleLineInputsOf([
-        { ...draftLineOf(8, 100), gift: true },
-        { ...draftLineOf(9, 300), specialPrice: 5000 },
-      ]),
-    ).toEqual([
-      { id: '8', productId: 8, gramsHundredths: 100, gift: true, specialPrice: null },
-      { id: '9', productId: 9, gramsHundredths: 300, gift: false, specialPrice: 5000 },
-    ])
-    expect(saleLineInputsOf([])).toEqual([])
-  })
-
-  test('after taps, one input per line with a unique id and the tapped quantity', () => {
-    const state = run([
-      { type: 'productAdded', productId: 3 },
-      { type: 'stepUp', productId: 3 },
-      { type: 'stepUp', productId: 3 },
-      { type: 'productAdded', productId: 9 },
-    ])
-    const inputs = saleLineInputsOf(state.lines)
-    expect(inputs.map((input) => input.gramsHundredths)).toEqual([300, 100])
-    expect(inputs.map((input) => input.productId)).toEqual([3, 9])
-    expect(new Set(inputs.map((input) => input.id)).size).toBe(2)
-  })
-})
 
 describe('opening', () => {
   test('starts empty, unset, dated today, with no customer unless one is passed', () => {

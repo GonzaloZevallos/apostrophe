@@ -5986,6 +5986,21 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
 }
 
+/* A line's row holds its own flex line (name, price, stepper) and, when refused, its refusal below that
+ * line: the refusal wraps freely and never shares a line with the name. */
+.nv-productos__fila--linea {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espacio-xs);
+}
+
+.nv-productos__linea {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  min-height: var(--alto-tocable);
+}
+
 /* The loading skeleton's row: as tall as a real one (the 44 px stepper target), so the rows do not
  * reflow when the list arrives, with the name's bar and the price's bar at its two ends. */
 .nv-productos__fila--esqueleto {
