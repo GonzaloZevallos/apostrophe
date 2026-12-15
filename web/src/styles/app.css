@@ -9263,6 +9263,8 @@ button:has(> .venta-en-curso) {
 
 
 /* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
+/* Colours and spacing are tokens. The 14px suffix and 20px step glyph are literal because the token set has no such size;
+ * the input's 16px is the one the field's CSS test pins. */
 .quantity-field {
   display: flex;
   flex-direction: column;
