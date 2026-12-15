@@ -10,6 +10,8 @@ subgraph src["src"]
   subgraph src_domain["domain"]
     src_domain_costPerGram_ts["costPerGram.ts"]
     src_domain_stockUnit_ts["stockUnit.ts"]
+    src_domain_units_ts["units.ts"]
   end
 end
+src_domain_stockUnit_ts-->src_domain_units_ts
 ```
