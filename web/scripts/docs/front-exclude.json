@@ -72,5 +72,6 @@
   "^src/domain/units\\.ts$",
   "^src/format/quantity\\.ts$",
   "^src/stock/quantityText\\.ts$",
+  "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/"
 ]

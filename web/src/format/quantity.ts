@@ -127,7 +127,8 @@ export function parseQuantityInput(text: string, unit: Unit): QuantityParse {
   return { kind: 'value', value: hundredthsOf(sign === '-' ? -magnitude : magnitude) }
 }
 
-/** The soft keyboard a quantity field asks for: digits only when the unit takes no decimals. */
-export function inputModeFor(unit: Unit): 'numeric' | 'decimal' {
-  return UNIT_DECIMALS[unit] === 0 ? 'numeric' : 'decimal'
+/** The soft keyboard a quantity field asks for: digits only when the unit takes no decimals. An unknown
+ * Unit (`null`) gets `decimal`, the keyboard that allows every figure, and is given no default Unit. */
+export function inputModeFor(unit: Unit | null): 'numeric' | 'decimal' {
+  return unit !== null && UNIT_DECIMALS[unit] === 0 ? 'numeric' : 'decimal'
 }

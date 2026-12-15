@@ -166,6 +166,10 @@ describe('quantityToWire', () => {
 })
 
 describe('inputModeFor', () => {
+  test('an unknown Unit (null) asks for the decimal keyboard, never a default Unit', () => {
+    expect(inputModeFor(null)).toBe('decimal')
+  })
+
   test.each(Object.entries(UNIT_DECIMALS) as [Unit, 0 | 2][])('%s', (unit, decimals) => {
     expect(inputModeFor(unit)).toBe(decimals === 0 ? 'numeric' : 'decimal')
   })
