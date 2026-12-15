@@ -10,6 +10,9 @@ import { isIsoDate, maxSaleDate } from '../format/dates'
 import { formatQuantity, type MoneyFormat } from '../format/money'
 import { formatMoneyInput, parseGrams, parseMoneyInput } from '../format/parse'
 import { LINE_STEP_HUNDREDTHS, toHundredths, type PaymentChoice, type SaleLineInput } from './pricing'
+import { MAX_QUANTITY_HUNDREDTHS } from './saleLines'
+
+export { MAX_QUANTITY_HUNDREDTHS }
 
 export type DraftChoice = { kind: 'unset' } | PaymentChoice
 
@@ -41,9 +44,6 @@ export interface DraftState {
   choice: DraftChoice
 }
 
-/** No quantity exceeds this: 13 whole digits and two decimals, so it is checked on the digit
- * string before any number is built. */
-export const MAX_QUANTITY_HUNDREDTHS = 999_999_999_999_999
 const MAX_WHOLE_DIGITS = 13
 
 export function initialDraft({
@@ -77,7 +77,8 @@ export function isSpecialPrice(n: number): boolean {
 }
 
 /** Typed text to hundredths, or `null` for a refusal: not above 0, not at most two decimals, or
- * past `MAX_QUANTITY_HUNDREDTHS`. Never rounds. */
+ * past `MAX_QUANTITY_HUNDREDTHS`. Never rounds. The old Unit-blind path (it parses every quantity as
+ * grams): `saleLines.ts` reads a line in its Unit, and the GH-496 flip deletes this. */
 export function typedQuantity(text: string): number | null {
   const parsed = parseGrams(text)
   if (!parsed.ok) return null
