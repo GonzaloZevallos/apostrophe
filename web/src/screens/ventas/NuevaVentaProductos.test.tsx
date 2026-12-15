@@ -392,6 +392,24 @@ test('a date change re-prices without asking for suggestions again; a line that 
   expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
 })
 
+test('an unpriced line has no + and an enabled −, which writes the step down', async () => {
+  productsByDate.set(OTHER_DAY, [product(1, 'Rosa', null), product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  const first = await lineItem('Rosa')
+  await userEvent.click(within(first).getByRole('button', { name: 'Add one Rosa' }))
+  expect(within(first).getByText('2')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  const item = await lineItem('Rosa')
+  expect(await within(item).findByText('No price')).toBeInTheDocument()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  const minus = within(item).getByRole('button', { name: 'Remove one Rosa' })
+  expect(minus).toBeEnabled()
+  await userEvent.click(minus)
+  expect(within(item).getByText('1')).toBeInTheDocument()
+  expect(screen.getAllByRole('group', { name: 'Rosa' })).toHaveLength(1)
+})
+
 /** The list item of a line, found by the name its Remove button carries. */
 const lineItem = async (name: string): Promise<HTMLElement> => {
   const group = await screen.findByRole('group', { name })

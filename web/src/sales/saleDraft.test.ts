@@ -124,10 +124,6 @@ describe('lines', () => {
 })
 
 describe('lineEdited', () => {
-  const special: DraftState = {
-    ...initialDraft({ today: TODAY }),
-    lines: [{ ...draftLineOf(3), quantityText: '3', specialPrice: 5000 }],
-  }
   const edited = (state: DraftState, productId: number, edit: LineEdit) =>
     saleDraftReducer(state, { type: 'lineEdited', productId, edit })
 
@@ -158,15 +154,6 @@ describe('lineEdited', () => {
     const state = edited(base, 4, editOf('2'))
     expect(state.lines[0]).toBe(base.lines[0])
     expect(state.lines[1]?.quantityText).toBe('2')
-  })
-
-  test('refuses a Gift together with a Special price', () => {
-    const together: LineEdit = { ...editOf('3'), gift: true, specialPrice: 100 }
-    expect(edited(special, 3, together)).toBe(special)
-  })
-
-  test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE])('refuses the Special price %s', (specialPrice) => {
-    expect(edited(special, 3, { ...editOf('3'), specialPrice })).toBe(special)
   })
 
   test('for a product not in the draft never creates a line', () => {

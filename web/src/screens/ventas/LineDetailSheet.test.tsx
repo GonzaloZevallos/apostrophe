@@ -188,6 +188,7 @@ describe('the line in its Unit', () => {
   test('a quantity the Unit does not admit on a line is refused with the Unit text', () => {
     renderDetail({ unit: 'unit', line: { ...draftLineOf(7), quantityText: '1,25' } })
     expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_UNIT)
+    expect(done()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Remove line' })).toBeInTheDocument()
   })
 })
