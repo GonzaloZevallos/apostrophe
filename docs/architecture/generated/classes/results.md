@@ -102,9 +102,9 @@ classDiagram
     weekdays : tuple~WeekdayFigures, ...~
     weeks : tuple~WeekFigures, ...~
   }
-  class AnalysisWindow {
-    quantity_gifted_by_unit : QuantityByUnit
-    totals
+  class AnalysisGiftCost {
+    cost
+    pending_by_unit : QuantityByUnit
   }
   class BestSeller {
     name : str
@@ -115,6 +115,7 @@ classDiagram
     day_totals : dict~date, _DayTotals~
     expenses_by_day : dict~date, int~
     expenses_by_day_category : dict~date, dict~int, tuple~str, str, int~~~
+    gift_pending_by_day : dict~date, dict~int, Quantity~~
     gift_totals : dict~date, _CostDayTotals~
     gifted_by_day : dict~date, dict~int, Quantity~~
     payments_by_day : dict~date, int~
@@ -136,6 +137,7 @@ classDiagram
     expense_categories(start: date, end: date) dict~int, tuple~str, str, int~~
     expenses(start: date, end: date) int
     gift_cost(start: date, end: date) GiftCost
+    gift_pending_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
     gifted_product_ids() frozenset~int~
     payments(start: date, end: date) int
     pending_quantity(start: date, end: date) Quantity
@@ -219,12 +221,12 @@ classDiagram
     average_margin
     average_sale : int #124; None
     cash : int
+    gift_cost
     month : Month
     next : Month #124; None
     previous : Month #124; None
     purchases : int
     quantity_gifted : Quantity
-    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     sales_without_shipping : int
@@ -238,13 +240,13 @@ classDiagram
     cost_of_goods
     expenses : int
     first_day : date
+    gift_cost
     last_day : date
     month : Month
     profit
     purchases : int
     quantity : Quantity
     quantity_gifted : Quantity
-    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     shortfall : RowCost #124; None
@@ -354,12 +356,12 @@ classDiagram
     cost_of_goods
     expenses : int
     first_day : date
+    gift_cost
     last_day : date
     profit
     purchases : int
     quantity : Quantity
     quantity_gifted : Quantity
-    quantity_gifted_by_unit : QuantityByUnit
     quantity_sold : Quantity
     sales : int
     shortfall : RowCost #124; None
@@ -424,9 +426,11 @@ classDiagram
   AnalysisFigures --> ExpenseBreakdown : month_expenses
   AnalysisFigures --> ExpenseBreakdown : since_first_record_expenses
   AnalysisFigures --> MonthFigures : month
-  AnalysisWindow --> PeriodTotals : totals
+  AnalysisGiftCost --> GiftCost : cost
+  MonthFigures --> AnalysisGiftCost : gift_cost
   MonthFigures --> MarginFigure : average_margin
   MonthRowFigures --> AmountWithPending : profit
+  MonthRowFigures --> AnalysisGiftCost : gift_cost
   MonthRowFigures --> RowCost : cost_of_goods
   PeriodTotals --> AmountWithPending : profit
   PeriodTotals --> CostFigure : cost_of_goods
@@ -439,6 +443,7 @@ classDiagram
   VarietyRow --> CostFigure : cost
   VarietyRow --> MarginFigure : margin
   WeekFigures --> AmountWithPending : profit
+  WeekFigures --> AnalysisGiftCost : gift_cost
   WeekFigures --> RowCost : cost_of_goods
 ```
 
@@ -584,10 +589,17 @@ classDiagram
     pending_quantity
     of(figure: AmountWithPending) AmountWithPendingOut
   }
+  class AnalysisGiftCostOut {
+    all_pending : bool
+    amount : MoneyOut #124; None
+    pending_by_unit : list~GiftPendingUnitOut~
+    of(figure: AnalysisGiftCost) AnalysisGiftCostOut
+  }
   class AnalysisMonthOut {
     average_margin
     average_sale : MoneyOut #124; None
     cash
+    gift_cost
     month : str
     next : str #124; None
     previous : str #124; None
@@ -662,6 +674,10 @@ classDiagram
     any_pending : bool
     of(cost: GiftCost) GiftCostOut
   }
+  class GiftPendingUnitOut {
+    quantity
+    unit : str
+  }
   class HourlyPointOut {
     hour : int
     total
@@ -699,6 +715,7 @@ classDiagram
     cost_of_goods
     expenses
     first_day : date
+    gift_cost
     last_day : date
     month : str
     profit
@@ -829,6 +846,7 @@ classDiagram
     cost_of_goods
     expenses
     first_day : date
+    gift_cost
     last_day : date
     profit
     purchases
@@ -845,11 +863,13 @@ classDiagram
     sales
     weekday : int
   }
+  AnalysisMonthOut --> AnalysisGiftCostOut : gift_cost
   AnalysisMonthOut --> MarginOut : average_margin
   AnalysisOut --> AnalysisMonthOut : month
   AnalysisOut --> ExpenseBreakdownOut : month_expenses
   AnalysisOut --> ExpenseBreakdownOut : since_first_record_expenses
   MonthRowOut --> AmountWithPendingOut : profit
+  MonthRowOut --> AnalysisGiftCostOut : gift_cost
   MonthRowOut --> RowCostOut : cost_of_goods
   PanelOut --> DebtsOut : debts
   PanelOut --> PeriodsOut : periods
@@ -868,5 +888,6 @@ classDiagram
   TodayOut --> OwedOut : owed
   TodayPeriodOut --|> PeriodBaseOut
   WeekOut --> AmountWithPendingOut : profit
+  WeekOut --> AnalysisGiftCostOut : gift_cost
   WeekOut --> RowCostOut : cost_of_goods
 ```

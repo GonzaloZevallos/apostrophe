@@ -238,6 +238,43 @@
         "title": "AmountWithPendingOut",
         "type": "object"
       },
+      "AnalysisGiftCostOut": {
+        "description": "What the Gifts of an Análisis week, month row or month header cost. It only copies the\ndomain `AnalysisGiftCost`: `amount` is `null` exactly when `all_pending`, never 0, and\n`pending_by_unit` lists each Unit with pending Gifts in enum order, never adding two.",
+        "properties": {
+          "all_pending": {
+            "title": "All Pending",
+            "type": "boolean"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "pending_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/GiftPendingUnitOut"
+            },
+            "title": "Pending By Unit",
+            "type": "array"
+          }
+        },
+        "required": [
+          "amount",
+          "pending_by_unit",
+          "all_pending"
+        ],
+        "title": "AnalysisGiftCostOut",
+        "type": "object"
+      },
       "AnalysisMonthOut": {
         "properties": {
           "average_margin": {
@@ -267,6 +304,9 @@
               }
             ],
             "title": "Cash"
+          },
+          "gift_cost": {
+            "$ref": "#/components/schemas/AnalysisGiftCostOut"
           },
           "month": {
             "title": "Month",
@@ -374,7 +414,8 @@
           "average_margin",
           "shortfall",
           "withdrawals",
-          "products"
+          "products",
+          "gift_cost"
         ],
         "title": "AnalysisMonthOut",
         "type": "object"
@@ -2262,6 +2303,25 @@
         "title": "GiftCostOut",
         "type": "object"
       },
+      "GiftPendingUnitOut": {
+        "description": "The pending quantity of a Gift cost in one Unit: `unit` is the Unit's key as a plain\nstring, which the front narrows before it reads it.",
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "quantity"
+        ],
+        "title": "GiftPendingUnitOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2823,6 +2883,9 @@
             "title": "First Day",
             "type": "string"
           },
+          "gift_cost": {
+            "$ref": "#/components/schemas/AnalysisGiftCostOut"
+          },
           "last_day": {
             "format": "date",
             "title": "Last Day",
@@ -2902,7 +2965,8 @@
           "withdrawals",
           "expenses",
           "profit",
-          "cash"
+          "cash",
+          "gift_cost"
         ],
         "title": "MonthRowOut",
         "type": "object"
@@ -6434,6 +6498,9 @@
             "title": "First Day",
             "type": "string"
           },
+          "gift_cost": {
+            "$ref": "#/components/schemas/AnalysisGiftCostOut"
+          },
           "last_day": {
             "format": "date",
             "title": "Last Day",
@@ -6509,7 +6576,8 @@
           "expenses",
           "profit",
           "cash",
-          "best"
+          "best",
+          "gift_cost"
         ],
         "title": "WeekOut",
         "type": "object"
