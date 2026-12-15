@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { gramsToHundredths, hundredthsOfWire, type Hundredths } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
+import { formatGramsInput } from './money'
 import {
   formatQuantity,
   checkedQuantityText,
@@ -245,5 +246,17 @@ describe('formatQuantityByUnit', () => {
     ['three decimals', 0.001],
   ] as const)('%s makes the whole line null', (_label, quantity) => {
     expect(formatQuantityByUnit([kilo, { unit: 'gram', quantity }])).toBeNull()
+  })
+})
+
+describe('the threshold field figure is the grams field figure', () => {
+  test.each([1000, 3.5, 4.05, 0.5, 12, 0.05])('%s types back the same text and reads back to itself', (grams) => {
+    const hundredths = hundredthsOfWire(grams)
+    if (hundredths === null) throw new Error('unreadable vector')
+    const typed = formatQuantityFigure(hundredths)
+    expect(typed).toBe(formatGramsInput(grams))
+    const parsed = parseQuantityInput(typed, 'gram')
+    expect(parsed).toEqual({ kind: 'value', value: hundredths })
+    expect(hundredths / 100).toBe(grams)
   })
 })
