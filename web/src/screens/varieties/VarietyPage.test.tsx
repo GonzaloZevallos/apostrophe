@@ -1373,6 +1373,6 @@ describe('an archived variety\'s threshold section in the Product\'s own Unit', 
     renderPage(VARIETY_ONE, archivedWith(noUnit))
     const section = await warningSection()
     expect(section.getByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
-    expect(section.queryByText(/ g$/)).toBeNull()
+    expect(section.queryByText(/\sg$/)).toBeNull()
   })
 })
