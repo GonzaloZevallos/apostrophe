@@ -1,15 +1,17 @@
 """Pending and total quantity per Unit of the cost of goods, the stock shortfall and each
 withdrawal reason, with no infrastructure (ADR-0020, ADR-0056): `scan` accumulates per
 Product and never reads a Unit; the `Buckets.*_by_unit` readers index `units` strictly;
-`merged` and `row_cost_by_unit` are the only places Units are combined and `all_pending`
-is decided per Unit."""
+`merged` and `row_cost` are the only places Units are combined and `all_pending` is decided
+per Unit."""
 
 from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 
 import pytest
 
-from app.results.domain.buckets import merged, row_cost_by_unit
+from app.results.adapters.legacy_total import legacy_total
+from app.results.domain.buckets import merged, row_cost
+from app.results.domain.figures import RowCost
 from app.results.domain.ledger import DrawKind, DrawRow, ReasonRecord
 from app.results.domain.period_figures import Buckets, scan
 from app.shared.quantity import Quantity
@@ -166,32 +168,39 @@ def test_gifts_stay_out_of_the_shortfall_and_the_reasons() -> None:
     assert buckets.withdrawal_quantity_by_unit(TODAY, TODAY, BREAKAGE, UNITS) == NONE
 
 
-# --- row_cost_by_unit and merged -------------------------------------------------------------
+# --- row_cost and merged ---------------------------------------------------------------------
 
 
 def _by_unit(*entries: tuple[Unit, str]) -> QuantityByUnit:
     return QuantityByUnit((unit, _q(value)) for unit, value in entries)
 
 
-def test_row_cost_by_unit_is_false_when_one_unit_is_only_half_pending() -> None:
+def test_row_cost_is_not_fully_pending_with_no_quantity() -> None:
+    assert row_cost(0, NONE, NONE).all_pending is False
+
+
+def test_row_cost_is_not_fully_pending_when_one_unit_is_only_half_pending() -> None:
     quantity = _by_unit((Unit.GRAM, "4"), (Unit.LITER, "2"))
     pending = _by_unit((Unit.GRAM, "4"), (Unit.LITER, "1"))
 
-    assert row_cost_by_unit(pending, quantity) is False
+    assert row_cost(0, pending, quantity).all_pending is False
 
 
-def test_row_cost_by_unit_is_true_when_every_unit_is_fully_pending() -> None:
-    quantity = _by_unit((Unit.GRAM, "4"))
-
-    assert row_cost_by_unit(_by_unit((Unit.GRAM, "4")), quantity) is True
+def test_row_cost_is_not_fully_pending_with_a_quantity_and_nothing_pending() -> None:
+    assert row_cost(0, NONE, _by_unit((Unit.GRAM, "4"))).all_pending is False
 
 
-def test_row_cost_by_unit_is_false_with_no_quantity() -> None:
-    assert row_cost_by_unit(NONE, NONE) is False
+def test_row_cost_is_fully_pending_when_every_unit_is_fully_pending() -> None:
+    quantity = _by_unit((Unit.GRAM, "4"), (Unit.LITER, "2"))
+
+    assert row_cost(0, quantity, quantity) == RowCost(0, quantity, True)
 
 
-def test_row_cost_by_unit_is_false_with_a_quantity_and_nothing_pending() -> None:
-    assert row_cost_by_unit(NONE, _by_unit((Unit.GRAM, "4"))) is False
+def test_row_cost_is_not_fully_pending_when_only_the_liter_is_fully_pending() -> None:
+    quantity = _by_unit((Unit.GRAM, "4"), (Unit.LITER, "2"))
+    pending = _by_unit((Unit.LITER, "2"))
+
+    assert row_cost(0, pending, quantity) == RowCost(0, pending, False)
 
 
 def test_merged_adds_the_same_unit_keeps_units_apart_and_drops_zeros() -> None:
@@ -274,7 +283,7 @@ def test_the_readers_resolve_units_from_their_argument_not_from_the_scanned_ones
     assert _items(quantity(buckets, UNITS)) == [(Unit.LITER, _q("2"))]
 
 
-def test_scan_with_no_units_still_scans_every_kind_and_the_scalars_answer() -> None:
+def test_scan_with_no_units_still_scans_every_kind_and_the_readers_answer_given_units() -> None:
     draws = [
         _draw("sold", TODAY, SALT, "5", "2"),
         _draw("gifted", TODAY, SALT, "1", "1"),
@@ -284,12 +293,18 @@ def test_scan_with_no_units_still_scans_every_kind_and_the_scalars_answer() -> N
 
     buckets = _scan(draws, units={})
 
-    assert buckets.pending_quantity(TODAY, TODAY) == _q("3")
-    assert buckets.quantity(TODAY, TODAY) == _q("6")
-    shortfall = buckets.shortfall(TODAY, TODAY)
+    assert _items(buckets.cost_of_goods_pending_by_unit(TODAY, TODAY, UNITS)) == [
+        (Unit.GRAM, _q("3"))
+    ]
+    assert _items(buckets.cost_of_goods_quantity_by_unit(TODAY, TODAY, UNITS)) == [
+        (Unit.GRAM, _q("6"))
+    ]
+    shortfall = buckets.shortfall(TODAY, TODAY, UNITS)
     assert shortfall is not None
-    assert shortfall.pending_quantity == _q("4")
-    assert buckets.withdrawals(TODAY, TODAY)[0].pending_quantity == _q("2")
+    assert shortfall.pending_quantity_by_unit == _by_unit((Unit.GRAM, "4"))
+    assert buckets.withdrawals(TODAY, TODAY, UNITS)[0].pending_quantity_by_unit == _by_unit(
+        (Unit.GRAM, "2")
+    )
 
 
 # --- reasons ---------------------------------------------------------------------------------
@@ -311,105 +326,50 @@ def test_a_listed_reason_with_no_draw_in_the_window_is_empty() -> None:
     assert buckets.withdrawal_quantity_by_unit(TODAY, TODAY, LOSS, UNITS) == NONE
 
 
-# --- cross-check against the scalars ---------------------------------------------------------
+# --- a mixed gram + liter fixture ------------------------------------------------------------
 
-GRAM_DRAWS = [
-    _draw("sold", YESTERDAY, SALT, "5", "2"),
-    _draw("sold", YESTERDAY, FLOUR, "1.5", "1.5"),
-    _draw("gifted", TODAY, SALT, "1", "1"),
-    _draw("gifted", TODAY, FLOUR, "2", "0"),
-    _draw("shortfall", YESTERDAY, SALT, "3", "3"),
-    _draw("shortfall", TODAY, FLOUR, "2", "0"),
-    _draw("withdrawal", YESTERDAY, SALT, "4", "1", BREAKAGE),
-    _draw("withdrawal", TODAY, FLOUR, "1", "0", BREAKAGE),
-    _draw("withdrawal", TODAY, SALT, "6", "6", LOSS),
+MIXED = [
+    _draw("sold", TODAY, SALT, "5", "2"),
+    _draw("gifted", TODAY, OIL, "3", "3"),
+    _draw("shortfall", TODAY, SALT, "1", "1"),
+    _draw("shortfall", TODAY, OIL, "2", "2"),
+    _draw("withdrawal", TODAY, OIL, "4", "1", BREAKAGE),
+    _draw("withdrawal", TODAY, SALT, "6", "6", BREAKAGE),
 ]
 
 
-def _gram(figure: QuantityByUnit) -> Quantity:
-    """The single gram entry of a figure, zero when the figure is empty."""
-    entries = _items(figure)
-    if not entries:
-        return Quantity(0)
-    assert [unit for unit, _ in entries] == [Unit.GRAM]
-    return entries[0][1]
-
-
-def _shortfall_quantity(buckets: Buckets, day: date) -> Quantity:
-    totals = buckets.shortfall_totals.get(day)
-    return Quantity(0) if totals is None else totals.quantity
-
-
-def _reason_quantity(buckets: Buckets, day: date, reason_id: int) -> Quantity:
-    totals = buckets.withdrawal_totals.get((day, reason_id))
-    return Quantity(0) if totals is None else totals.quantity
-
-
-@pytest.mark.parametrize("day", [YESTERDAY - timedelta(days=1), YESTERDAY, TODAY])
-def test_each_per_unit_reader_equals_its_scalar_reader_day_by_day_over_gram_draws(
-    day: date,
-) -> None:
-    buckets = _scan(GRAM_DRAWS)
-
-    cost_pending = buckets.cost_of_goods_pending_by_unit(day, day, ALL_GRAM)
-    cost_quantity = buckets.cost_of_goods_quantity_by_unit(day, day, ALL_GRAM)
-    assert _gram(cost_pending) == buckets.pending_quantity(day, day)
-    assert _gram(cost_quantity) == buckets.quantity(day, day)
-    assert (cost_pending == NONE) == (buckets.pending_quantity(day, day) == Quantity(0))
-    assert (cost_quantity == NONE) == (buckets.quantity(day, day) == Quantity(0))
-
-    shortfall = buckets.shortfall(day, day)
-    shortfall_pending = buckets.shortfall_pending_by_unit(day, day, ALL_GRAM)
-    shortfall_quantity = buckets.shortfall_quantity_by_unit(day, day, ALL_GRAM)
-    scalar_shortfall = Quantity(0) if shortfall is None else shortfall.pending_quantity
-    assert _gram(shortfall_pending) == scalar_shortfall
-    assert _gram(shortfall_quantity) == _shortfall_quantity(buckets, day)
-    assert (shortfall_pending == NONE) == (scalar_shortfall == Quantity(0))
-    assert (shortfall_quantity == NONE) == (_shortfall_quantity(buckets, day) == Quantity(0))
-
-    by_reason = {cost.reason_id: cost for cost in buckets.withdrawals(day, day)}
-    for reason in REASONS:
-        cost = by_reason.get(reason.reason_id)
-        scalar_pending = Quantity(0) if cost is None else cost.pending_quantity
-        reason_pending = buckets.withdrawal_pending_by_unit(day, day, reason.reason_id, ALL_GRAM)
-        reason_quantity = buckets.withdrawal_quantity_by_unit(day, day, reason.reason_id, ALL_GRAM)
-        assert _gram(reason_pending) == scalar_pending
-        assert _gram(reason_quantity) == _reason_quantity(buckets, day, reason.reason_id)
-        assert (reason_pending == NONE) == (scalar_pending == Quantity(0))
-
-
-def test_the_sum_of_the_per_unit_entries_equals_the_scalar_on_a_mixed_fixture() -> None:
-    draws = [
-        _draw("sold", TODAY, SALT, "5", "2"),
-        _draw("gifted", TODAY, OIL, "3", "3"),
-        _draw("shortfall", TODAY, SALT, "1", "1"),
-        _draw("shortfall", TODAY, OIL, "2", "2"),
-        _draw("withdrawal", TODAY, OIL, "4", "1", BREAKAGE),
-        _draw("withdrawal", TODAY, SALT, "6", "6", BREAKAGE),
-    ]
-    buckets = _scan(draws, units={})
-
-    def local_sum(figure: QuantityByUnit) -> Quantity:
-        # Test-local: the per-Unit entries added only to compare with today's scalar.
-        total = Quantity(0)
-        for _, quantity in figure.items():
-            total = total + quantity
-        return total
+def test_the_legacy_total_of_each_mixed_figure_is_the_sum_across_its_units() -> None:
+    buckets = _scan(MIXED, units={})
 
     cost_pending = buckets.cost_of_goods_pending_by_unit(TODAY, TODAY, UNITS)
     assert len(_items(cost_pending)) == 2
-    assert local_sum(cost_pending) == buckets.pending_quantity(TODAY, TODAY)
-    assert local_sum(buckets.cost_of_goods_quantity_by_unit(TODAY, TODAY, UNITS)) == (
-        buckets.quantity(TODAY, TODAY)
-    )
+    assert legacy_total(cost_pending) == _q("5")
+    assert legacy_total(buckets.cost_of_goods_quantity_by_unit(TODAY, TODAY, UNITS)) == _q("8")
 
-    shortfall = buckets.shortfall(TODAY, TODAY)
+    shortfall = buckets.shortfall(TODAY, TODAY, UNITS)
     assert shortfall is not None
-    shortfall_pending = buckets.shortfall_pending_by_unit(TODAY, TODAY, UNITS)
-    assert len(_items(shortfall_pending)) == 2
-    assert local_sum(shortfall_pending) == shortfall.pending_quantity
+    assert len(_items(shortfall.pending_quantity_by_unit)) == 2
+    assert legacy_total(shortfall.pending_quantity_by_unit) == _q("3")
 
-    reason_cost = buckets.withdrawals(TODAY, TODAY)[0]
-    reason_pending = buckets.withdrawal_pending_by_unit(TODAY, TODAY, BREAKAGE, UNITS)
-    assert len(_items(reason_pending)) == 2
-    assert local_sum(reason_pending) == reason_cost.pending_quantity
+    reason_cost = buckets.withdrawals(TODAY, TODAY, UNITS)[0]
+    assert len(_items(reason_cost.pending_quantity_by_unit)) == 2
+    assert legacy_total(reason_cost.pending_quantity_by_unit) == _q("7")
+
+
+def test_profit_pending_merges_every_line_per_unit_and_never_adds_two_units() -> None:
+    buckets = _scan(MIXED, units={})
+
+    profit = buckets.profit(TODAY, TODAY, UNITS)
+
+    assert _items(profit.pending_quantity_by_unit) == [
+        (Unit.GRAM, _q("9")),
+        (Unit.LITER, _q("6")),
+    ]
+    assert legacy_total(profit.pending_quantity_by_unit) == _q("15")
+
+
+def test_a_profit_over_a_drawn_product_with_no_unit_breaks_with_a_key_error() -> None:
+    buckets = _scan(MIXED, units={})
+
+    with pytest.raises(KeyError):
+        buckets.profit(TODAY, TODAY, {SALT: Unit.GRAM})

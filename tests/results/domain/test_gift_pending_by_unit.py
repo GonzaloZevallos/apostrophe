@@ -228,7 +228,9 @@ def test_the_month_header_reads_the_months_totals_not_the_rows() -> None:
 
     assert (
         figures.month.quantity_gifted
-        == totals_between(buckets, month.first_day, month.last_day).quantity_gifted_all_units
+        == totals_between(
+            buckets, month.first_day, month.last_day, ALL_GRAM
+        ).quantity_gifted_all_units
         == Quantity.of("3")
     )
 
