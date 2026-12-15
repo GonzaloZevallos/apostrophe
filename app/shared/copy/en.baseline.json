@@ -253,7 +253,7 @@
   },
   "catalog.bulk_line": {
     "area": "catalog",
-    "text": "• From {grams}: {price}/{unit}"
+    "text": "• From {quantity}: {price}/{unit}"
   },
   "catalog.unit_abbr.unit": {
     "area": "catalog",

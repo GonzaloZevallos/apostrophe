@@ -68,6 +68,7 @@ classDiagram
   read_panel --> sorting
   read_panel --> today_ordering
   read_panel --> today_series
+  read_panel --> units_for
   router --> analyse
   router --> assemble
   router --> ports
@@ -496,6 +497,7 @@ classDiagram
     debts
     month
     stock : tuple~StockRow, ...~
+    stock_units : Mapping~int, Unit~
     today
     today_block
     week
@@ -619,10 +621,13 @@ classDiagram
     months : list~MonthRowOut~
     since_first_record : SinceFirstRecordOut #124; None
     since_first_record_expenses
-    stock : list~PanelProductOut~
+    stock : list~AnalysisProductOut~
     today : date
     weekdays : list~WeekdayOut~
     weeks : list~WeekOut~
+  }
+  class AnalysisProductOut {
+    of_row(row: StockRow) AnalysisProductOut
   }
   class BestSellerOut {
     name : str
@@ -685,14 +690,15 @@ classDiagram
   class LowStockOut {
     count : int
     rows : list~LowStockRowOut~
-    of(low: LowStock~StockRow~) LowStockOut
+    of(low: LowStock~StockRow~, units: Mapping~int, Unit~) LowStockOut
   }
   class LowStockRowOut {
     name : str
     product_id : int
     quantity
     status : Literal~'sold_out', 'low'~
-    of(row: StockRow) LowStockRowOut
+    unit : Unit
+    of(row: StockRow, unit: Unit) LowStockRowOut
   }
   class MarginOut {
     amount
@@ -752,14 +758,8 @@ classDiagram
     of(panel: Panel) PanelOut
   }
   class PanelProductOut {
-    days_left : int #124; None
-    name : str
-    product_id : int
-    quantity
-    sold_out_since : date #124; None
-    status : Literal
-    threshold : QuantityOut #124; None
-    of_row(row: StockRow) PanelProductOut
+    unit : Unit
+    of_row(row: StockRow, unit: Unit) PanelProductOut
   }
   class PeriodBaseOut {
     average_sale : MoneyOut #124; None
@@ -833,7 +833,7 @@ classDiagram
     sales
     sales_count : int
     so_far
-    of(figures: TodayFigures) TodayOut
+    of(figures: TodayFigures, units: Mapping~int, Unit~) TodayOut
   }
   class TodayPeriodOut {
     quantity_gifted
@@ -863,17 +863,28 @@ classDiagram
     sales
     weekday : int
   }
+  class _StockRowOut {
+    days_left : int #124; None
+    name : str
+    product_id : int
+    quantity
+    sold_out_since : date #124; None
+    status : Literal
+    threshold : QuantityOut #124; None
+  }
   AnalysisMonthOut --> AnalysisGiftCostOut : gift_cost
   AnalysisMonthOut --> MarginOut : average_margin
   AnalysisOut --> AnalysisMonthOut : month
   AnalysisOut --> ExpenseBreakdownOut : month_expenses
   AnalysisOut --> ExpenseBreakdownOut : since_first_record_expenses
+  AnalysisProductOut --|> _StockRowOut
   MonthRowOut --> AmountWithPendingOut : profit
   MonthRowOut --> AnalysisGiftCostOut : gift_cost
   MonthRowOut --> RowCostOut : cost_of_goods
   PanelOut --> DebtsOut : debts
   PanelOut --> PeriodsOut : periods
   PanelOut --> TodayOut : today
+  PanelProductOut --|> _StockRowOut
   PeriodOut --> GiftCostOut : gift_cost
   PeriodOut --|> PeriodBaseOut
   PeriodsOut --> PeriodOut : month

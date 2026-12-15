@@ -9,6 +9,7 @@ second sum of its own.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
@@ -18,12 +19,14 @@ from app.results.application.ports import (
     ExpensesLedger,
     PaymentMethods,
     PaymentsLedger,
+    ProductUnits,
     Purchases,
     SalesLedger,
     StockFigures,
     StockRow,
     WithdrawalReasons,
 )
+from app.results.application.units_for import units_for
 from app.results.domain.figures import (
     AmountWithPending,
     GiftCost,
@@ -55,6 +58,7 @@ from app.results.domain.today_series import (
 from app.shared.average import average_sale
 from app.shared.calendar import local_day
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 @dataclass(frozen=True)
@@ -125,6 +129,7 @@ class Panel:
     month: PeriodFigures
     debts: DebtsSummary
     stock: tuple[StockRow, ...]
+    stock_units: Mapping[int, Unit]
     today_block: TodayFigures
 
 
@@ -147,6 +152,7 @@ def read_panel(
     debts: DebtSummary,
     reasons: WithdrawalReasons,
     methods: PaymentMethods,
+    product_units: ProductUnits,
 ) -> Panel:
     now_local = now.astimezone(tz)
     today = local_day(now, tz)
@@ -164,8 +170,15 @@ def read_panel(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
-        # The panel carries no Unit-keyed figure: it reads no Product Unit.
+        # The panel's period figures carry no Unit-keyed figure; its one Unit read below is
+        # for the stock rows' `unit`.
         units={},
+    )
+    # The request's one Unit read: the listed Products' ids and the gifted ones (a gifted
+    # Product may be Archived, so not listed), deduplicated by `units_for`.
+    units = units_for(
+        frozenset(row.variety_id for row in stock_answer.rows) | buckets.gifted_product_ids(),
+        product_units,
     )
 
     def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
@@ -228,5 +241,6 @@ def read_panel(
         month=figures_of(the_periods.month, month_totals),
         debts=debts_summary,
         stock=sorted_by_name(stock_answer.rows),
+        stock_units={row.variety_id: units[row.variety_id] for row in stock_answer.rows},
         today_block=today_block,
     )

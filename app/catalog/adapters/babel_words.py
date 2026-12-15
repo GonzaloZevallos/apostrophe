@@ -32,8 +32,8 @@ def _words(translations: Translations) -> CatalogWords:
     def price_line(*, price: str, abbr: str) -> str:
         return price_per_gram.format(price=price, unit=abbr)
 
-    def bulk_line(*, grams: str, price: str, abbr: str) -> str:
-        return bulk.format(grams=grams, price=price, unit=abbr)
+    def bulk_line(*, quantity: str, price: str, abbr: str) -> str:
+        return bulk.format(quantity=quantity, price=price, unit=abbr)
 
     return CatalogWords(
         nothing_to_offer=required_text(translations, NOTHING_TO_OFFER),
