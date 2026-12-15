@@ -3,12 +3,12 @@ import type { Variety } from '../screens/Variedades'
 import { lineReadOf } from '../test/pricedLines'
 import { pricedSaleOf } from './newSalePricing'
 import { bodyLinesOf, saleBodyOf } from './saleBody'
+import { saleLineInputsOf } from './saleLines'
 import {
   draftLineOf,
   initialDraft,
   lineEditOf,
   saleDraftReducer,
-  saleLineInputsOf,
   type DraftAction,
   type DraftState,
 } from './saleDraft'
@@ -74,8 +74,9 @@ describe('a draft built through the reducer', () => {
     '%s: bodyLinesOf, saleLineInputsOf and the body agree with the line on gift and specialPrice',
     (_name, actions, expected) => {
       const { lines } = draftOf(actions)
-      const inputs = saleLineInputsOf(lines)
-      const bodyLines = bodyLinesOf(lineReadOf(lines).priced)
+      const { priced } = lineReadOf(lines)
+      const inputs = saleLineInputsOf(priced)
+      const bodyLines = bodyLinesOf(priced)
       const body = saleBodyOf({
         date: '2026-11-20',
         customerId: null,

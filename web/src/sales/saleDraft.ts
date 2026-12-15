@@ -9,7 +9,7 @@ import type { PaymentMethod } from '../api/payments'
 import { isIsoDate, maxSaleDate } from '../format/dates'
 import { formatQuantity, type MoneyFormat } from '../format/money'
 import { formatMoneyInput, parseGrams, parseMoneyInput } from '../format/parse'
-import { LINE_STEP_HUNDREDTHS, toHundredths, type PaymentChoice, type SaleLineInput } from './pricing'
+import { LINE_STEP_HUNDREDTHS, toHundredths, type PaymentChoice } from './pricing'
 import { isSpecialPrice, MAX_QUANTITY_HUNDREDTHS } from './saleLines'
 
 export { isSpecialPrice, MAX_QUANTITY_HUNDREDTHS }
@@ -175,21 +175,6 @@ export function effectiveChoice(
   return offeredMethodIds.includes(proposedMethodId)
     ? { kind: 'paid', payment_method_id: proposedMethodId }
     : null
-}
-
-/** The draft's own lines as `priceSale` takes them. Temporary: the Products list (`productRows.ts`,
- * `NuevaVentaProductos.tsx`, `ProductResultsTable.tsx`) still reads the draft through it, so a line the
- * single read refuses still shows a price there. Save, Collect, the body and the view never use it
- * (`saleLines.saleLineInputsOf`, from `lineRead`); #1535 moves the list to `lineRead` and deletes this.
- * A line is unique by product, so the product id is the line's id. */
-export function saleLineInputsOf(lines: readonly DraftLine[]): SaleLineInput[] {
-  return lines.map((line) => ({
-    id: String(line.productId),
-    productId: line.productId,
-    gramsHundredths: line.quantityHundredths,
-    gift: line.gift,
-    specialPrice: line.specialPrice,
-  }))
 }
 
 export function isDirty(state: DraftState): boolean {

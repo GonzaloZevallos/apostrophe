@@ -10,7 +10,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { moneyFormatter } from '../../format/money'
 import type { CustomerView } from '../../sales/newSaleView'
 import { priceSale } from '../../sales/pricing'
-import { draftLineOf, saleLineInputsOf } from '../../sales/saleDraft'
+import { saleLineInputsOf } from '../../sales/saleLines'
+import { pricedLinesOf } from '../../test/pricedLines'
 import {
   FORMAT,
   OTHER_DAY,
@@ -78,7 +79,12 @@ test.each<[string, readonly LineSpec[], string]>([
 ])('the status region for %s reads the count and the total', async (_name, lines, count) => {
   renderNuevaVentaSheet({ customer: KNOWN, lines })
   const total = priceSale({
-    lines: saleLineInputsOf(lines.map((l) => draftLineOf(l.productId, Number(l.quantity) * 100))),
+    lines: saleLineInputsOf(
+      pricedLinesOf(
+        lines.map((l) => ({ productId: l.productId, quantityText: l.quantity, gift: false, specialPrice: null })),
+        'gram',
+      ),
+    ),
     customerTypeId: null,
     pricingSettings: { bulk: true, vip: true },
     products: PRODUCTS,
@@ -91,10 +97,15 @@ test.each<[string, readonly LineSpec[], string]>([
 test('the total is priceSale totals.total with the shipping charged, in the Money format', async () => {
   renderNuevaVentaSheet({ customer: KNOWN, lines: [ROSA, ARBOL], shipping: '500' })
   const expected = priceSale({
-    lines: saleLineInputsOf([
-      draftLineOf(1, 200),
-      draftLineOf(2, 300),
-    ]),
+    lines: saleLineInputsOf(
+      pricedLinesOf(
+        [
+          { productId: 1, quantityText: '2', gift: false, specialPrice: null },
+          { productId: 2, quantityText: '3', gift: false, specialPrice: null },
+        ],
+        'gram',
+      ),
+    ),
     customerTypeId: null,
     pricingSettings: { bulk: true, vip: true },
     products: PRODUCTS,

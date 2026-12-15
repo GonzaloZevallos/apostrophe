@@ -41,7 +41,8 @@ afterEach(() => {
 const withoutRosaOnOtherDay = (date: string) => (date === OTHER_DAY ? PRODUCTS.filter((product) => product.id !== 1) : PRODUCTS)
 
 const collectInBar = () => screen.queryByRole('button', { name: 'Collect' })
-const gone = () => screen.queryAllByText('no longer available')
+const GONE = 'This product is no longer available. Remove the line.'
+const gone = () => screen.queryAllByText(GONE)
 const dialog = () => screen.getByRole('dialog', { name: /^The sale/ })
 
 async function addRosaAndArbol(h: Harness): Promise<void> {
@@ -61,7 +62,7 @@ describe('a line whose Product is gone on the date', () => {
     await waitFor(() => expect(gone().length).toBeGreaterThan(0))
     expect(collectInBar()).toBeNull()
 
-    await h.user.click(screen.getByRole('button', { name: 'Edit no longer available' }))
+    await h.user.click(screen.getByRole('button', { name: 'Edit Rosa' }))
     const detail = await screen.findByRole('dialog', { name: 'no longer available' })
     await h.user.click(within(detail).getByRole('button', { name: 'Remove line' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'no longer available' })).toBeNull())
@@ -83,7 +84,7 @@ describe('a line whose Product is gone on the date', () => {
     await waitFor(() => expect(gone().length).toBeGreaterThan(0))
     expect(collectInBar()).toBeNull()
 
-    await h.user.click(screen.getByRole('button', { name: 'Edit no longer available' }))
+    await h.user.click(screen.getByRole('button', { name: 'Edit Rosa' }))
     const detail = await screen.findByRole('dialog', { name: 'no longer available' })
     await h.user.click(within(detail).getByRole('button', { name: 'Remove line' }))
     expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
