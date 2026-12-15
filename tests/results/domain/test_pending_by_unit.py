@@ -124,6 +124,13 @@ def test_a_window_without_draws_reads_empty_maps() -> None:
     assert list(buckets.cost_of_goods_quantity_by_unit(TODAY, YESTERDAY).items()) == []
 
 
+def test_a_reason_without_withdrawals_reads_empty_maps_beside_one_with() -> None:
+    buckets = _scan([_draw("withdrawal", SALT, "2", "1", costed=10, reason_id=OWN_USE)])
+    assert list(buckets.reason_quantity_by_unit(TODAY, TODAY, PROMOTION).items()) == []
+    assert list(buckets.reason_pending_by_unit(TODAY, TODAY, PROMOTION).items()) == []
+    assert buckets.reason_quantity_by_unit(TODAY, TODAY, OWN_USE) == _by_unit(gram="2")
+
+
 def test_a_multi_day_window_adds_each_unit_across_days_and_never_across_units() -> None:
     buckets = _scan(
         [
