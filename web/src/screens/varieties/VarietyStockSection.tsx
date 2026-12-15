@@ -12,8 +12,8 @@ import BotonLink from '../../components/BotonLink'
 import InAppLink from '../../components/InAppLink'
 import { type Movement, type StockView, entriesOf } from '../../api/stock'
 import { formatDate } from '../../format/dates'
-import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
+import { checkedQuantityText } from '../../format/quantity'
 import { VARIETY_ENTRIES, WITHDRAWAL, pathTo } from '../../routes'
 import { ORIGIN_LABEL } from '../originLabel'
 import { VARIETIES_TEXT } from '../../copy/varieties'
@@ -54,7 +54,7 @@ export default function VarietyStockSection({
                   </span>
                 </span>
                 <span className="fila-entrada__cifras">
-                  <span className="fila-entrada__costo cifra-s">{`−${formatGrams(movement.quantity)}`}</span>
+                  <span className="fila-entrada__costo cifra-s">{`−${checkedQuantityText(Math.abs(movement.quantity), movement.unit)}`}</span>
                 </span>
               </InAppLink>
             </li>
@@ -69,7 +69,7 @@ export default function VarietyStockSection({
                 )}
               </span>
               <span className="fila-entrada__cifras">
-                <span className="fila-entrada__costo cifra-s">{formatGrams(movement.quantity)}</span>
+                <span className="fila-entrada__costo cifra-s">{checkedQuantityText(movement.quantity, movement.unit)}</span>
                 {movement.total_cost !== null && (
                   <span className="fila-entrada__linea2 cifra-n">{money.money(movement.total_cost)}</span>
                 )}

@@ -61,7 +61,7 @@ describe('warningFor', () => {
   })
 
   test('keeps a line with a figure as text', () => {
-    expect(warningFor(LOW)).toEqual({ kind: 'text', text: 'Warning: 18 g left' })
+    expect(warningFor(LOW)).toEqual({ kind: 'text', text: 'Warning: 18\u00a0g left' })
   })
 })
 
@@ -114,6 +114,6 @@ describe('detailFor on a sold-out Product', () => {
   test('the other statuses do not read the wording', () => {
     const wording = soldOutWordingFor('kilogram')
     expect(detailFor({ status: 'ok', sold_out_since: null, threshold: null }, TODAY, wording)).toBe('At the pace of the last 30 days')
-    expect(detailFor({ status: 'low', sold_out_since: null, threshold: 20 }, TODAY, wording)).toBe('You are warned below 20 g')
+    expect(detailFor({ status: 'low', sold_out_since: null, threshold: 20, unit: 'gram' }, TODAY, wording)).toBe('You are warned below 20\u00a0g')
   })
 })

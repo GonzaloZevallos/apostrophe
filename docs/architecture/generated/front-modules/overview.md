@@ -57,12 +57,15 @@ src_components-->src_routes_ts
 src_components-->src_sales
 src_components-->src_shell
 src_copy-->src_api
+src_copy-->src_domain
 src_copy-->src_i18n
 src_customerTypes-->src_api
 src_customerTypes-->src_copy
+src_domain-->src_components
 src_flash-->src_api
 src_flash-->src_components
 src_format-->src_copy
+src_format-->src_domain
 src_i18n-->src_api
 src_i18n-->src_copy
 src_main_tsx-->src_App_tsx
@@ -120,6 +123,7 @@ src_shell-->src_screens
 src_shell-->src_useOnline_ts
 src_stock-->src_api
 src_stock-->src_copy
+src_stock-->src_domain
 src_stock-->src_format
 src_stock-->src_i18n
 src_theme-->src_theme_ts

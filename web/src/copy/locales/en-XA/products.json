@@ -82,6 +82,11 @@
   },
   "quantityRefusal": {
     "aboveZero": "⟦Èňťèř å ǫûåňťìťý åƀöṽè 0.·~·~·~·~·⟧",
-    "otherThanZero": "⟦Èňťèř å ǫûåňťìťý öťĥèř ťĥåň 0.·~·~·~·~·~·⟧"
+    "otherThanZero": "⟦Èňťèř å ǫûåňťìťý öťĥèř ťĥåň 0.·~·~·~·~·~·⟧",
+    "tooLarge": "⟦Èňťèř å šṁåłłèř ǫûåňťìťý.·~·~·~·~·⟧"
+  },
+  "quantityField": {
+    "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
+    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧"
   }
 }

@@ -33,7 +33,7 @@ function variety(id: number, name: string, removal: 'delete' | 'archive' | null 
 }
 
 function stockOf(grams: number) {
-  const row = { product_id: 2, quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
+  const row = { product_id: 2, unit: 'gram', quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
   return { total: grams, products: [row], entries: [] }
 }
 

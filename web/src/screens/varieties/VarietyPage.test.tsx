@@ -6,7 +6,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, matchRoutes, useLocation } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -31,7 +31,7 @@ import {
 import { iconAndTextProblems } from '../../test/iconAndTextRule'
 import VarietyPage from './VarietyPage'
 import VarietyRoute from './VarietyRoute'
-import { SIN_CONEXION_MENSAJE } from '../../copy/common'
+import { ERROR_GENERICO_MENSAJE, SIN_CONEXION_MENSAJE } from '../../copy/common'
 import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 
@@ -59,6 +59,7 @@ function entry(id: number, varietyId: number, date: string, grams: number) {
     date,
     product_id: varietyId,
     origin: 'purchase',
+    unit: 'gram',
     quantity: grams,
     total_cost: 280000,
     cost_per_gram: 7000,
@@ -66,7 +67,7 @@ function entry(id: number, varietyId: number, date: string, grams: number) {
   }
 }
 
-const STOCK_ROW = { product_id: 1, quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }
+const STOCK_ROW = { product_id: 1, unit: 'gram', quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }
 
 function stockOf(row: Record<string, unknown>, entries = ENTRIES) {
   return { total: 18, products: [row, { ...STOCK_ROW, product_id: 2 }], entries }
@@ -595,7 +596,7 @@ describe('the actions and the sections', () => {
       'GET /stock/products/1/movements': () =>
         json(200, [
           { ...ENTRIES[0], kind: 'entry' },
-          { kind: 'withdrawal', id: 5, date: '2026-09-25', reason_id: 7, reason_name: 'Samples', quantity: 5.5 },
+          { kind: 'withdrawal', id: 5, date: '2026-09-25', reason_id: 7, reason_name: 'Samples', unit: 'gram', quantity: 5.5 },
           { ...ENTRIES[2], kind: 'entry' },
           { ...ENTRIES[3], kind: 'entry' },
         ]),
@@ -1225,5 +1226,144 @@ describe('In the catalog: the form', () => {
     await screen.findByLabelText('Aroma/flavor')
 
     for (const input of screen.getAllByRole('textbox')) expect(input).not.toHaveAttribute('maxLength')
+  })
+})
+
+describe('Low stock warning in the Product\'s own Unit', () => {
+  const KILO = { ...STOCK_ROW, unit: 'kilogram', quantity: 0.5, threshold: 1.5, status: 'ok', days_left: 9 }
+  const UNIT = { ...STOCK_ROW, unit: 'unit', quantity: 12, threshold: 3, status: 'low' }
+  const NO_UNIT = { product_id: 1, quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }
+
+  async function sectionOf(): Promise<HTMLElement> {
+    return (await screen.findByRole('heading', { name: 'Low stock warning' })).closest('section') as HTMLElement
+  }
+
+  test('a kilogram, a unit and a gram Product each read their own Unit', async () => {
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(KILO)) })
+    expect(within(await sectionOf()).getByText('Warn me below 1,5 kg')).toBeInTheDocument()
+    cleanup()
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(UNIT)) })
+    expect(within(await sectionOf()).getByText('Warning: 12 u left')).toBeInTheDocument()
+    cleanup()
+    renderPage(VARIETY_ONE)
+    expect(within(await sectionOf()).getByText('Warning: 18 g left')).toBeInTheDocument()
+  })
+
+  test('a row with no unit is refused with the whole Stock answer: the generic error, no section and no form', async () => {
+    const OFF_NO_UNIT = { ...NO_UNIT, threshold: null, status: 'ok' }
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(OFF_NO_UNIT)) }, { form: 'threshold' })
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Low stock warning' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Warn when below')).not.toBeInTheDocument()
+  })
+
+  test('with a warning on and no unit the page shows the generic error and never a gram line', async () => {
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(NO_UNIT)) })
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Low stock warning' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/\sg\b/)).not.toBeInTheDocument()
+  })
+
+  test('kilogram refuses 1,234 in kilograms and keeps the text, then saves 1,5', async () => {
+    const user = userEvent.setup()
+    const { fetchMock } = renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(KILO)), 'PUT /stock/products/1/threshold': () => json(200, KILO) }, { form: 'threshold' })
+    const field = await screen.findByLabelText('Warn when below')
+    expect(field).toHaveValue('1,5')
+    expect(field).toHaveAttribute('inputmode', 'decimal')
+    await user.clear(field)
+    await user.type(field, '1,234')
+    await user.click(screen.getByRole('button', { name: 'Save the warning' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kilos allow up to 2 decimals.')
+    expect(field).toHaveValue('1,234')
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')).toBe(false)
+    await user.clear(field)
+    await user.type(field, '1,5{Enter}')
+    await waitFor(() => expect(putOf(fetchMock).body).toEqual({ quantity: 1.5 }))
+  })
+
+  test('unit refuses 2,5 as whole numbers only, with the numeric keyboard', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(UNIT)) }, { form: 'threshold' })
+    const field = await screen.findByLabelText('Warn when below')
+    expect(field).toHaveAttribute('inputmode', 'numeric')
+    await user.clear(field)
+    await user.type(field, '2,5{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Units take whole numbers only.')
+    expect(field).toHaveValue('2,5')
+  })
+
+  test('gram refuses 1,234 with the threshold text and the decimal keyboard', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, {}, { form: 'threshold' })
+    const field = await screen.findByLabelText('Warn when below')
+    expect(field).toHaveAttribute('inputmode', 'decimal')
+    await user.clear(field)
+    await user.type(field, '1,234{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+    expect(field).toHaveValue('1,234')
+  })
+
+  test('empty, zero and invalid text are the threshold text in every Unit', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(KILO)) }, { form: 'threshold' })
+    const field = await screen.findByLabelText('Warn when below')
+    for (const text of ['0', 'abc']) {
+      await user.clear(field)
+      await user.type(field, `${text}{Enter}`)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+    }
+    await user.clear(field)
+    await user.type(field, '{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+  })
+
+  test.each([
+    ['kilogram', KILO, 'Kilos allow up to 2 decimals.'],
+    ['gram', STOCK_ROW, 'Check the threshold entered'],
+  ])('an API quantity.too_many_decimals on %s is worded by the Unit, never by detail', async (_name, row, text) => {
+    const user = userEvent.setup()
+    renderPage(
+      VARIETY_ONE,
+      {
+        'GET /stock': () => json(200, stockOf(row)),
+        'PUT /stock/products/1/threshold': () => json(422, { code: 'quantity.too_many_decimals', detail: 'API words' }),
+      },
+      { form: 'threshold' },
+    )
+    const field = await screen.findByLabelText('Warn when below')
+    await user.clear(field)
+    await user.type(field, '1,25{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(text)
+    expect(alert).not.toHaveTextContent('API words')
+  })
+})
+
+describe('an archived variety\'s threshold section in the Product\'s own Unit', () => {
+  const archivedWith = (row: Record<string, unknown>): Answers => ({
+    'GET /api/products/1': () => json(200, { ...VARIETY_ROW, archived: true, removal: null }),
+    'GET /stock?archived=true': () => json(200, stockOf(row)),
+    'GET /catalog/archived': () => json(200, [archivedRow(false)]),
+  })
+
+  async function warningSection(): Promise<ReturnType<typeof within>> {
+    return within((await screen.findByRole('heading', { name: 'Low stock warning' })).closest('section')!)
+  }
+
+  test.each([
+    ['kilogram', { ...STOCK_ROW, unit: 'kilogram', threshold: 1.5 }, 'Warn me below 1,5 kg'],
+    ['unit', { ...STOCK_ROW, unit: 'unit', threshold: 3 }, 'Warn me below 3 u'],
+    ['gram', STOCK_ROW, 'Warn me below 20 g'],
+  ])('a %s row states its stored setting in its own Unit', async (_name, row, text) => {
+    renderPage(VARIETY_ONE, archivedWith(row))
+    expect((await warningSection()).getByText(text)).toBeInTheDocument()
+  })
+
+  test('a row with a threshold and no unit is refused with the whole answer: the generic error, never grams', async () => {
+    const { unit: _unit, ...noUnit } = STOCK_ROW
+    renderPage(VARIETY_ONE, archivedWith(noUnit))
+    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Low stock warning' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/\sg$/)).toBeNull()
   })
 })

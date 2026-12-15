@@ -18,7 +18,7 @@ const PAGE = pathTo(VARIETY, { id: 1 })
 const STOCK = {
   total: 18,
   entries: [],
-  products: [{ product_id: 1, quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }],
+  products: [{ product_id: 1, unit: 'gram', quantity: 18, status: 'low', sold_out_since: null, threshold: 20, days_left: 24 }],
 }
 const CATALOG = {
   text: 'texto',

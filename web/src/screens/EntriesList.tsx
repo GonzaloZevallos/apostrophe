@@ -34,6 +34,7 @@ import { useFlash } from '../flash/useFlash'
 import { formatDate } from '../format/dates'
 import { formatGrams } from '../format/money'
 import { useMoney } from '../format/moneyContext'
+import { checkedQuantityText } from '../format/quantity'
 import { STOCK_ENTRY, VARIETIES, WITHDRAWAL, pathTo } from '../routes'
 import { useBackParent } from '../shell/useBackParent'
 import type { Variety } from './Variedades'
@@ -215,7 +216,7 @@ export function EntryRows({
                 <span className="fila-entrada__linea2">
                   {entry.reason_name}
                   {OUT_OF_DATE_JOINER}
-                  {`−${formatGrams(entry.quantity)}`}
+                  {`−${checkedQuantityText(Math.abs(entry.quantity), entry.unit)}`}
                 </span>
               </span>
             </InAppLink>
@@ -231,7 +232,7 @@ export function EntryRows({
               <span className="fila-entrada__linea2">
                 {t(ORIGIN_LABEL[entry.origin])}
                 {OUT_OF_DATE_JOINER}
-                {formatGrams(entry.quantity)}
+                {checkedQuantityText(entry.quantity, entry.unit)}
               </span>
             </span>
             <span className="fila-entrada__cifras">

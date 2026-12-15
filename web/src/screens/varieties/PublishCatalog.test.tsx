@@ -475,7 +475,7 @@ describe('Products waits for the publish readiness read, at most READINESS_WAIT_
   const PRODUCTS = [{ id: 4, name: 'Sir Jack', archived: false, unit: 'gram', current_price: null }]
   const STOCK = {
     total: 0,
-    products: [{ product_id: 4, quantity: 0, status: 'no_entries', sold_out_since: null, threshold: null, days_left: null }],
+    products: [{ product_id: 4, unit: 'gram', quantity: 0, status: 'no_entries', sold_out_since: null, threshold: null, days_left: null }],
     entries: [],
   }
   const CATALOG = { text: '', header: '', footer: '', products: [] }

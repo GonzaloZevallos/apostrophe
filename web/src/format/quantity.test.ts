@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { gramsToHundredths, hundredthsOfWire, type Hundredths } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
+import { formatGramsInput } from './money'
 import {
   formatQuantity,
   checkedQuantityText,
@@ -110,10 +111,32 @@ describe('parseQuantityInput', () => {
     expect(parseQuantityInput('1,25', 'kilogram')).toEqual({ kind: 'value', value: 125 })
   })
 
-  test('the largest safe integer in hundredths is a value and one past it is invalid', () => {
-    expect(parseQuantityInput('90071992547409,91', 'gram')).toEqual({ kind: 'value', value: Number.MAX_SAFE_INTEGER })
-    expect(parseQuantityInput('90071992547409,92', 'gram')).toEqual({ kind: 'invalid' })
-    expect(parseQuantityInput('99999999999999999999', 'unit')).toEqual({ kind: 'invalid' })
+  test('a whole part past 13 digits is too_large, before the safe-integer check', () => {
+    expect(parseQuantityInput('90071992547409,91', 'gram')).toEqual({ kind: 'too_large' })
+    expect(parseQuantityInput('99999999999999999999', 'unit')).toEqual({ kind: 'too_large' })
+  })
+
+  test('9999999999999,99 on kilogram is a value: 13 whole digits are accepted', () => {
+    expect(parseQuantityInput('9999999999999,99', 'kilogram')).toEqual({ kind: 'value', value: 999_999_999_999_999 })
+  })
+
+  test('10000000000000 on unit is too_large', () => {
+    expect(parseQuantityInput('10000000000000', 'unit')).toEqual({ kind: 'too_large' })
+  })
+
+  test('leading zeros are stripped before counting: 0010000000000000 is too_large, 0009999999999999 a value', () => {
+    expect(parseQuantityInput('0010000000000000', 'unit')).toEqual({ kind: 'too_large' })
+    expect(parseQuantityInput('0009999999999999', 'unit')).toEqual({ kind: 'value', value: 999_999_999_999_900 })
+  })
+
+  test('the sign does not count: -10000000000000 is too_large and -9999999999999 a value', () => {
+    expect(parseQuantityInput('-10000000000000', 'unit')).toEqual({ kind: 'too_large' })
+    expect(parseQuantityInput('-9999999999999', 'unit')).toEqual({ kind: 'value', value: -999_999_999_999_900 })
+  })
+
+  test('1,555 on kilogram is too_many_decimals, and so is a too large whole part with too many decimals', () => {
+    expect(parseQuantityInput('1,555', 'kilogram')).toEqual({ kind: 'too_many_decimals', decimals: 2 })
+    expect(parseQuantityInput('10000000000000,555', 'kilogram')).toEqual({ kind: 'too_many_decimals', decimals: 2 })
   })
 })
 
@@ -223,5 +246,17 @@ describe('formatQuantityByUnit', () => {
     ['three decimals', 0.001],
   ] as const)('%s makes the whole line null', (_label, quantity) => {
     expect(formatQuantityByUnit([kilo, { unit: 'gram', quantity }])).toBeNull()
+  })
+})
+
+describe('the threshold field figure is the grams field figure', () => {
+  test.each([1000, 3.5, 4.05, 0.5, 12, 0.05])('%s types back the same text and reads back to itself', (grams) => {
+    const hundredths = hundredthsOfWire(grams)
+    if (hundredths === null) throw new Error('unreadable vector')
+    const typed = formatQuantityFigure(hundredths)
+    expect(typed).toBe(formatGramsInput(grams))
+    const parsed = parseQuantityInput(typed, 'gram')
+    expect(parsed).toEqual({ kind: 'value', value: hundredths })
+    expect(hundredths / 100).toBe(grams)
   })
 })

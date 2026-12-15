@@ -12,6 +12,7 @@
 
 import type { Unit } from '../domain/units'
 import { hundredthsOfWire } from '../domain/stockUnit'
+import { isUnit } from '../domain/units'
 import { UnreadableAnswer, del, get, post, put } from './client'
 
 /**
@@ -27,7 +28,9 @@ import { UnreadableAnswer, del, get, post, put } from './client'
  * as gram.
  *
  * `readStock`, `readArchivedStock` and `readMovements` refuse an answer with a quantity the front
- * cannot read exactly (`UnreadableAnswer`); the screens' generic error state shows. Deliberately
+ * cannot read exactly or a Unit that is not one of the seven (`UnreadableAnswer`); the screens'
+ * generic error state shows, so a screen writes every figure with `checkedQuantityText` and never
+ * meets one it cannot. Deliberately
  * not checked: `total`, `total_by_unit`, the single-record calls (`getEntry`, `recordEntry`,
  * `editEntry`, `setThreshold`, `getWithdrawal`, `recordWithdrawal`) and `getPanel`. The first part
  * that shows one of them adds it to `refuseUnreadable`.
@@ -136,16 +139,23 @@ export function entriesOf(stock: StockView, varietyId: number): StockEntry[] {
   return stock.entries.filter((entry) => entry.product_id === varietyId)
 }
 
-/** Throws `UnreadableAnswer` on the first quantity that is not readable as hundredths. */
-function refuseUnreadable(quantities: readonly number[]): void {
-  for (const quantity of quantities) {
-    if (hundredthsOfWire(quantity) === null) throw new UnreadableAnswer()
+/** One stock figure as the API sent it: the quantity and the Unit its own row names. */
+interface Figure {
+  quantity: number
+  unit: unknown
+}
+
+/** Throws `UnreadableAnswer` on the first figure whose quantity is not readable as hundredths or whose
+ * Unit is not one of the seven: a screen never meets a figure it cannot write in its own Unit. */
+function refuseUnreadable(figures: readonly Figure[]): void {
+  for (const { quantity, unit } of figures) {
+    if (hundredthsOfWire(quantity) === null || !isUnit(unit)) throw new UnreadableAnswer()
   }
 }
 
 async function readStockAt(path: string): Promise<StockView> {
   const stock = await get<StockView>(path)
-  refuseUnreadable([...stock.products.map((row) => row.quantity), ...stock.entries.map((entry) => entry.quantity)])
+  refuseUnreadable([...stock.products, ...stock.entries])
   return stock
 }
 
@@ -181,7 +191,7 @@ export function setThreshold(varietyId: number, quantity: number | null): Promis
 
 export async function readMovements(varietyId: string): Promise<Movement[]> {
   const movements = await get<Movement[]>(`/stock/products/${varietyId}/movements`)
-  refuseUnreadable(movements.map((movement) => movement.quantity))
+  refuseUnreadable(movements)
   return movements
 }
 
