@@ -83,5 +83,9 @@
   "quantityRefusal": {
     "aboveZero": "⟦Èňťèř å ǫûåňťìťý åƀöṽè 0.·~·~·~·~·⟧",
     "otherThanZero": "⟦Èňťèř å ǫûåňťìťý öťĥèř ťĥåň 0.·~·~·~·~·~·⟧"
+  },
+  "quantityField": {
+    "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
+    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧"
   }
 }
