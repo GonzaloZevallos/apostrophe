@@ -25,7 +25,7 @@
  * shows.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NetworkError } from '../../api/client'
 import Boton from '../../components/Boton'
@@ -38,7 +38,8 @@ import { formatQuantity } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { NO_PRICE_HINT, SALES_TEXT } from '../../copy/sales'
 import { nothingSellable } from '../../sales/nothingSellable'
-import { newSaleReady, type NewSalePricing } from '../../sales/newSalePricing'
+import FieldRefusal from '../../components/FieldRefusal'
+import { newSaleReady, type LineRead, type NewSalePricing } from '../../sales/newSalePricing'
 import {
   priceLinesInputOf,
   rowPrices,
@@ -46,7 +47,7 @@ import {
   type LinePricing,
 } from '../../sales/pricing'
 import { MOST_SOLD_ROWS, mostSoldRows } from '../../sales/productList'
-import { saleLineInputsOf } from '../../sales/saleDraft'
+import { saleLineInputsOf } from '../../sales/saleLines'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import type { Variety } from '../Variedades'
@@ -62,15 +63,22 @@ interface NuevaVentaProductosProps extends Pick<NewSaleReads, 'status' | 'produc
   /** The sale's one price result: `notReady` while a figure cannot be priced, else the `priceSale` the
    * parent made. The list prices no line itself. */
   pricing: NewSalePricing
+  /** The one read of the draft's lines (`useNewSalePricing`): the rows that are not in the sale are priced on
+   * the Bulk basis of `priced` only, and a line in `refused` shows No price and its refusal as it is. `null`
+   * while the Products are not loaded. */
+  lineRead: LineRead | null
+  /** A Product's last known name, for the lines of the sale (safe for a Product the list has shown). */
+  nameOf: (id: number) => string
   /** The name and price of a line was tapped: the host opens that line's detail. */
   onOpenLine: (productId: number) => void
 }
 
 export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
-  const { status, products, settings, mostSoldIds, stock, failed, customerTypeId, draft, pricing, onOpenLine } = props
+  const { status, products, settings, mostSoldIds, stock, failed, customerTypeId, draft, pricing, lineRead, nameOf, onOpenLine } = props
   const { t } = useTranslation()
   const money = useMoney()
   const lines = draft.state.lines
+  const refusalId = useId()
   const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
 
@@ -100,7 +108,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   )
 
   // The draft as `rowPrices` reads it: the rows are priced on the whole Sale's Bulk basis.
-  const priceInputs = useMemo(() => priceLinesInputOf(saleLineInputsOf(lines)), [lines])
+  const priceInputs = useMemo(() => priceLinesInputOf(saleLineInputsOf(lineRead?.priced ?? [])), [lineRead])
 
   const rows = useMemo(
     () =>
@@ -130,12 +138,15 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     buttons?.[buttons.length - 1]?.focus()
   }, [inSale])
 
+  // The Products that match, and the lines whose Product the answer no longer lists, matched by their last name.
   const matches = useMemo(() => {
     if (!listed || !searching) return []
-    return products
-      .filter((product) => matchesQuery(product.name, query))
+    const listedIds = new Set(products.map((product) => product.id))
+    const gone = lines.filter((line) => !listedIds.has(line.productId)).map((line) => ({ id: line.productId, name: nameOf(line.productId) }))
+    return [...products.map((product) => ({ id: product.id, name: product.name })), ...gone]
+      .filter((candidate) => matchesQuery(candidate.name, query))
       .sort(byFoldedName)
-  }, [listed, searching, products, query])
+  }, [listed, searching, products, lines, nameOf, query])
 
   const matchPrices = useMemo(
     () =>
@@ -143,12 +154,12 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
         ? new Map<number, LinePricing | null>()
         : rowPrices({
             lines: priceInputs,
-            productIds: matches.map((product) => product.id),
+            productIds: matches.filter((match) => !inSale.has(match.id)).map((match) => match.id),
             products: readyReads.products,
             customerTypeId: readyReads.customerTypeId,
             pricingSettings: readyReads.settings,
           }),
-    [readyReads, matches, priceInputs],
+    [readyReads, matches, inSale, priceInputs],
   )
 
   const field = (
@@ -254,13 +265,18 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   function lineRow(productId: number, product: Variety | undefined) {
     const line = lines.find((candidate) => candidate.productId === productId)
     if (line === undefined) return null
-    const name = product === undefined ? t('common:noLongerAvailable') : product.name
+    const name = nameOf(productId)
+    // A refused line has no "+" whatever the status; its reason shows only once the Products are in
+    // (`ready`), never while a date's answer is still coming, since the read may change with it.
+    const refusal = lineRead?.refused.find((refused) => refused.productId === productId)?.refusal
+    const shownRefusal = status === 'ready' ? refusal : undefined
     // While the Customer's type is pending only the lines it cannot change have a price (`fixed`); the
     // rest are `undefined`, which draws the Loading mark.
     const linePricing = pricing.kind === 'typePending' ? pricing.fixed.get(productId)?.pricing : pricedLines.get(String(productId))
     // "No price" exactly when the sale is priced and this line's result is `null`. While the figures come
     // (`notReady`, or no result for the line yet) the price is the Loading mark and the "+" stays.
-    const unpriced = pricing.kind === 'priced' && linePricing === null
+    const unpriced = shownRefusal !== undefined || (pricing.kind === 'priced' && linePricing === null)
+    const noPlus = unpriced || refusal !== undefined
     return (
       <li key={productId} ref={rowRef(productId)} className="nv-productos__fila">
         <span className="nv-productos__abrir">
@@ -273,7 +289,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
                 </span>
                 {TEXT.lineNoPrice}
               </span>
-            ) : linePricing === undefined ? (
+            ) : refusal !== undefined || linePricing === undefined ? (
               <span className="nv-productos__precio cifra-n">
                 <Loading compacto />
               </span>
@@ -294,7 +310,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             </Boton>
           </span>
           <span className="nv-productos__cantidad cifra-n">{formatQuantity(line.quantityHundredths)}</span>
-          {unpriced ? (
+          {noPlus ? (
             <span className="nv-productos__paso-vacio" aria-hidden="true" />
           ) : (
             <span className="nv-productos__paso">
@@ -304,6 +320,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             </span>
           )}
         </div>
+        {shownRefusal === undefined ? null : <FieldRefusal id={`${refusalId}-${productId}`}>{shownRefusal}</FieldRefusal>}
       </li>
     )
   }
@@ -334,9 +351,10 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
       <h2 className="nv-productos__titulo">{TEXT.productsResults(matches.length)}</h2>
       {matches.length === 0 ? null : (
         <ul className="nv-productos__lista">
-          {matches.map((product) =>
-            inSale.has(product.id) ? lineRow(product.id, product) : addRow(product, matchPrices.get(product.id)),
-          )}
+          {matches.map((match) => {
+            const product = byId.get(match.id)
+            return inSale.has(match.id) || product === undefined ? lineRow(match.id, product) : addRow(product, matchPrices.get(match.id))
+          })}
         </ul>
       )}
     </section>
