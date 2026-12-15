@@ -3,7 +3,7 @@
  * Product is gone on the sale's date blocks Save and Collect, the Products read held or refreshing blocks
  * them without refusing anything, and a date that keeps the Products keeps the lines valid. Testing
  * Library over `test/newSaleHost.tsx`, `fetch` faked, Products answered per date. The Products list's own
- * price, stepper and Loading-mark checks for a refused line belong to #1535.
+ * price, stepper and Loading-mark checks for a refused line belong to the issue numbered 1535.
  */
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
