@@ -47,8 +47,8 @@ const ARCHIVED = {
   id: 9,
   name: 'Zebra Haze',
   archived: true,
-  current_price: null,
   unit: 'gram',
+  current_price: null,
 } satisfies Variety
 
 function stockRow(product_id: number, patch: Partial<VarietyStock>) {

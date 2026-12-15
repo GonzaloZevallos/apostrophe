@@ -1,6 +1,6 @@
 """The back sweep, catalog part (docs/adr/0050): under the test locale every letter of
 `catalog_text` and `pinned_catalog_text` sits inside a `⟦…⟧` segment, stored data or a money
-or grams rendering. Stripped by exact strings the test computed, never by pattern."""
+or quantity rendering. Stripped by exact strings the test computed, never by pattern."""
 
 import pytest
 
@@ -14,13 +14,15 @@ from app.settings import DEFAULT_LOCALES_DIR
 from app.shared.copy import CopyCatalog
 from app.shared.language import TEST_LOCALE
 from app.shared.money import MoneyFormat
+from app.shared.unit import Unit
 from tests.catalog.reference_texts import entry
 
 DOLLARS = MoneyFormat(symbol="$", decimals=0)
 NAME, EMOJI, AROMA, HEADER, FOOTER = "Zorblax", "\U0001f33f", "Quimbly", "Hdrwq", "Ftrwq"
-SENTINELS = (NAME, AROMA, HEADER, FOOTER, "$11.000", "$9.000", "2,5 g", "60", "40", "**", EMOJI)
+SENTINELS = (NAME, AROMA, HEADER, FOOTER, "$11.000", "$9.000", "2,5", "60", "40", "**", EMOJI)
 
 _PSEUDO = CopyCatalog(DEFAULT_LOCALES_DIR).translations(TEST_LOCALE).gettext
+GRAM_ABBR = _PSEUDO(f"catalog.unit_abbr.{Unit.GRAM.value}")
 
 
 def exact_segments() -> tuple[str, ...]:
@@ -31,8 +33,10 @@ def exact_segments() -> tuple[str, ...]:
         _PSEUDO("catalog.nothing_to_offer"),
         _PSEUDO("catalog.indica_line").format(indica="60", sativa="40"),
         _PSEUDO("catalog.aroma_line").format(aroma=AROMA),
-        _PSEUDO("catalog.price_per_gram_line").format(price="$11.000"),
-        _PSEUDO("catalog.bulk_line").format(grams="2,5 g", price="$9.000"),
+        _PSEUDO("catalog.price_per_gram_line").format(price="$11.000", unit=GRAM_ABBR),
+        _PSEUDO("catalog.bulk_line").format(
+            quantity=f"2,5 {GRAM_ABBR}", price="$9.000", unit=GRAM_ABBR
+        ),
     )
 
 
@@ -96,8 +100,11 @@ def test_a_bulk_line_that_appends_a_literal_fails_the_sweep() -> None:
         nothing_to_offer=real.nothing_to_offer,
         indica=real.indica,
         aroma=real.aroma,
-        price_per_gram=real.price_per_gram,
-        bulk=lambda quantity, price: real.bulk(quantity, price) + " each",
+        price_per_unit=real.price_per_unit,
+        bulk=lambda *, quantity, price, abbr: (
+            real.bulk(quantity=quantity, price=price, abbr=abbr) + " each"
+        ),
+        unit_abbr=real.unit_abbr,
     )
 
     text = catalog_text(planted, DOLLARS, HEADER, FOOTER, entries())
@@ -106,14 +113,34 @@ def test_a_bulk_line_that_appends_a_literal_fails_the_sweep() -> None:
     assert leftover_letters(text) == "each"
 
 
+def test_a_quantity_that_ends_in_a_literal_gram_abbreviation_fails_the_sweep() -> None:
+    real = pseudo_words()
+    planted = CatalogWords(
+        nothing_to_offer=real.nothing_to_offer,
+        indica=real.indica,
+        aroma=real.aroma,
+        price_per_unit=real.price_per_unit,
+        bulk=lambda *, quantity, price, abbr: real.bulk(
+            quantity=quantity.removesuffix(GRAM_ABBR) + "g", price=price, abbr=abbr
+        ),
+        unit_abbr=real.unit_abbr,
+    )
+
+    text = catalog_text(planted, DOLLARS, HEADER, FOOTER, entries())
+
+    assert text is not None
+    assert "g" in leftover_letters(text)
+
+
 def test_an_english_nothing_to_offer_line_fails_the_sweep() -> None:
     real = pseudo_words()
     planted = CatalogWords(
         nothing_to_offer="Nothing to offer for now.",
         indica=real.indica,
         aroma=real.aroma,
-        price_per_gram=real.price_per_gram,
+        price_per_unit=real.price_per_unit,
         bulk=real.bulk,
+        unit_abbr=real.unit_abbr,
     )
 
     assert leftover_letters(pinned_catalog_text(planted, DOLLARS, HEADER, FOOTER, [])) == (

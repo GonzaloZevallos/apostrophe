@@ -429,6 +429,7 @@ const MANY_VARIETIES = Array.from({ length: 12 }, (_unused, index) => ({
   ...aProduct(),
   id: 100 + index,
   name: `Cepa ${String(index + 1).padStart(2, '0')}`,
+  unit: 'gram',
   current_price: null,
 }))
 const MANY_REASONS = Array.from({ length: 12 }, (_unused, index) => ({

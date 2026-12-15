@@ -122,6 +122,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['sale/payment-paid-no-method', 'VentaDetalle'],
       ['sale/payment-unknown', 'VentaDetalle'],
       ['sale/payment-part-paid-abcd', 'VentaDetalle'],
+      ['sale/lines-units-long', 'VentaDetalle'],
       ['sale/payment-part-paid', 'VentaDetalle'],
       ['sale/payment-no-customer', 'VentaDetalle'],
       ['customer/search-cleared-to-all', 'Clientes'],
@@ -486,7 +487,7 @@ describe('the states that judge the answers of a confirmation', () => {
 describe('the stubbed Sale details of the payment block', () => {
   it('are bodies the API type accepts', () => {
     const typed = SALE_DETAIL_STUBS satisfies readonly SaleDetail[]
-    expect(typed).toHaveLength(6)
+    expect(typed).toHaveLength(7)
   })
 
   const read = (sale: (typeof SALE_DETAIL_STUBS)[number], symbol = '$', decimals = 0) =>

@@ -64,12 +64,14 @@ export interface TypePrice {
   price: number
 }
 
+/** A Product as `GET /api/products` returns it. `unit` is the API's contract: a reader checks it with
+ * `isUnit` and treats a failure as no Unit, never as `gram`. */
 export interface Variety {
   id: number
   name: string
   archived: boolean
-  current_price: PriceEntry | null
   unit: Unit
+  current_price: PriceEntry | null
 }
 
 export default function Variedades() {

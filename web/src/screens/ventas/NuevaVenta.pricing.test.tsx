@@ -24,6 +24,7 @@ function variety(vipPrice: number | null) {
     ...aProduct(),
     id: 3,
     name: 'Jazmín',
+    unit: 'gram',
     current_price: {
       id: 11,
       effective_from: '2026-09-01',

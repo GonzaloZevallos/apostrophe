@@ -11,11 +11,14 @@
  */
 
 import { useCallback, useMemo, useState } from 'react'
+import { safeHundredths } from '../domain/stockUnit'
 import { useMoney } from '../format/moneyContext'
+import { formatQuantityFigure } from '../format/quantity'
 import type { Variety } from '../screens/Variedades'
-import { type NewSalePricing, pricedSaleOf } from './newSalePricing'
+import { type LineRead, type NewSalePricing, pricedSaleOf } from './newSalePricing'
 import { type CustomerView, customerTypeIdOf, effectiveCustomerOf } from './newSaleView'
 import type { DraftState } from './saleDraft'
+import { readLinesOf } from './saleLines'
 import { type NewSaleReads, useNewSaleReads } from './useNewSaleReads'
 
 type Names = ReadonlyMap<number, string>
@@ -34,6 +37,9 @@ export interface NewSalePriceSource {
   /** The Customer as pricing saw it, after the Customer types switch: what the Sheet and Collect must show. */
   customer: CustomerView
   pricing: NewSalePricing
+  /** The one read of the draft's lines, in the Unit of each Product: `null` while the products are not
+   * loaded, and then nothing is refused. Save, Collect, the body and the view read their lines from here. */
+  lineRead: LineRead | null
   /** The last-known name of a product; throws for an id no answer has listed (a data fault). */
   nameOf: (id: number) => string
 }
@@ -51,9 +57,37 @@ export function useNewSalePricing({
   const customer = effectiveCustomerOf(view, settings === null ? null : settings.vip)
   const customerTypeId = customerTypeIdOf(customer)
   const { lines, shipping } = state
+  const lineRead = useMemo(() => {
+    if (products === null) return null
+    const byId = new Map(products.map((product) => [product.id, product]))
+    // Temporary: `DraftLine` still holds `quantityHundredths`, so each line is turned into the text the
+    // reader takes here and nowhere else. Part 3 of GH-1525 makes the draft hold the text and deletes this.
+    const texts = lines.map((line) => {
+      // A draft quantity is always a safe integer; the blank text of any other is refused by the reader.
+      const hundredths = safeHundredths(line.quantityHundredths)
+      return {
+        productId: line.productId,
+        quantityText: hundredths === null ? '' : formatQuantityFigure(hundredths),
+        gift: line.gift,
+        specialPrice: line.specialPrice,
+      }
+    })
+    return readLinesOf(texts, (id) => byId.get(id)?.unit ?? null)
+  }, [lines, products])
   const pricing = useMemo(
-    () => pricedSaleOf({ status, products, settings, mostSoldIds, customerTypeId, lines, shipping, format }),
-    [status, products, settings, mostSoldIds, customerTypeId, lines, shipping, format],
+    () =>
+      pricedSaleOf({
+        status,
+        products,
+        settings,
+        mostSoldIds,
+        customerTypeId,
+        lineRead,
+        shipping,
+        format,
+        draftIds: lines.map((line) => line.productId),
+      }),
+    [status, products, settings, mostSoldIds, customerTypeId, lineRead, shipping, format, lines],
   )
 
   const [known, setKnown] = useState<{ from: readonly Variety[] | null; names: Names }>({
@@ -74,5 +108,5 @@ export function useNewSalePricing({
     [names],
   )
 
-  return { reads, customer, pricing, nameOf }
+  return { reads, customer, pricing, lineRead, nameOf }
 }

@@ -33,8 +33,8 @@ const product = (id: number, name: string, current_price: PriceEntry | null): Va
   id,
   name,
   archived: false,
-  current_price,
   unit: 'gram',
+  current_price,
 } satisfies Variety)
 
 /** Rosa and Árbol are priced; "Sin precio" has no price on any date. */

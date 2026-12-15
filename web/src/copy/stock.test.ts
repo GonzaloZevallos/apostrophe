@@ -3,9 +3,9 @@
 import { expect, test } from 'vitest'
 import { STOCK_TEXT } from './stock'
 
-test('costPerUnit joins the price and the abbreviation with a no-break space before the abbreviation', () => {
-  expect(STOCK_TEXT.costPerUnit('$ 11.000', 'g')).toBe('$ 11.000 x g')
-  expect(STOCK_TEXT.costPerUnit('$ 4.000', 'kg')).toBe('$ 4.000 x kg')
+test('costPerUnit joins the price and the abbreviation with a slash', () => {
+  expect(STOCK_TEXT.costPerUnit('$ 11.000', 'g')).toBe('$ 11.000/g')
+  expect(STOCK_TEXT.costPerUnit('$ 4.000', 'kg')).toBe('$ 4.000/kg')
 })
 
 test('deleteEntryWithoutQuantity is the delete sentence without the quantity and its comma', () => {
@@ -18,5 +18,5 @@ test('deleteEntryWithoutQuantity is the delete sentence without the quantity and
 })
 
 test('quantityCantBeShown is plain text, with no warning sign in it', () => {
-  expect(STOCK_TEXT.quantityCantBeShown).toBe("Quantity can't be shown")
+  expect(STOCK_TEXT.quantityCantBeShown).toBe('Quantity cannot be shown')
 })

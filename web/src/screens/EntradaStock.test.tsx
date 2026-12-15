@@ -823,6 +823,7 @@ const MANY: Variety[] = Array.from({ length: 12 }, (_unused, index) => ({
   id: 20 + index,
   name: `Cepa ${String(index + 1).padStart(2, '0')}`,
   archived: false,
+  unit: 'gram',
   current_price: null,
 }))
 

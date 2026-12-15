@@ -19,9 +19,12 @@ import { tooManyDecimalsMessage } from '../api/amountRefusal'
 import { SALES_TEXT } from '../copy/sales'
 import * as pricing from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
+import { lineReadOf as readOf } from '../test/pricedLines'
 import { shippingRefusalOf } from './shipping'
 import { aProduct } from '../test/products'
 
+/** Products 1 to 3 are in grams; any other id has no Product, so its line is refused. */
+const lineReadOf = (lines: readonly DraftLine[]) => readOf(lines, (id) => (id <= 3 ? 'gram' : null))
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const PRODUCTS: Variety[] = [
@@ -39,7 +42,13 @@ const PRICED_LINES: DraftLine[] = [draftLineOf(1, 200)]
 const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2, 100)]
 
 function pricedOf(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY, format = FORMAT) {
-  const result = pricedSaleOf({ ...reads, lines, shipping, format })
+  const result = pricedSaleOf({
+    ...reads,
+    lineRead: lineReadOf(lines),
+    shipping,
+    format,
+    draftIds: lines.map((line) => line.productId),
+  })
   if (result.kind !== 'priced') throw new Error('expected a priced sale')
   return result
 }
@@ -52,24 +61,24 @@ describe('complete', () => {
   test('blank shipping gives a priced sale and a complete one, with shipping 0', () => {
     const result = pricedOf(PRICED_LINES, '')
     expect(result.sale.lines).toHaveLength(1)
-    expect(result.complete).toBe(result.sale)
-    expect(result.complete?.totals.shippingCharged).toBe(0)
+    expect(result.complete?.sale).toBe(result.sale)
+    expect(result.complete?.sale.totals.shippingCharged).toBe(0)
   })
 
   test("'0' gives complete, the same object, whose total is the sum of the lines", () => {
     const result = pricedOf(PRICED_LINES, '0')
-    expect(result.complete).toBe(result.sale)
-    expect(result.complete?.totals.shippingCharged).toBe(0)
+    expect(result.complete?.sale).toBe(result.sale)
+    expect(result.complete?.sale.totals.shippingCharged).toBe(0)
     const sum = result.sale.lines.reduce((total, line) => total + (line.pricing?.lineTotal ?? 0), 0)
     expect(sum).toBeGreaterThan(0)
-    expect(result.complete?.totals.total).toBe(sum)
+    expect(result.complete?.sale.totals.total).toBe(sum)
   })
 
   test("'500' puts the shipping into complete's totals", () => {
     const without = pricedOf(PRICED_LINES, '0')
     const result = pricedOf(PRICED_LINES, '500')
-    expect(result.complete?.totals.shippingCharged).toBe(500)
-    expect(result.complete?.totals.total).toBe((without.complete?.totals.total ?? 0) + 500)
+    expect(result.complete?.sale.totals.shippingCharged).toBe(500)
+    expect(result.complete?.sale.totals.total).toBe((without.complete?.sale.totals.total ?? 0) + 500)
   })
 
   test("'abc' gives a priced sale and no complete", () => {
@@ -91,6 +100,34 @@ describe('complete', () => {
   })
 })
 
+describe('a refused line', () => {
+  const REFUSED: DraftLine[] = [draftLineOf(1, 200), draftLineOf(9, 100)]
+
+  test('gives no complete while the valid lines are still priced', () => {
+    const result = pricedOf(REFUSED, '0')
+    expect(result.sale.lines.map((line) => line.id)).toEqual(['1'])
+    expect(result.complete).toBeNull()
+    expect(result.unpricedIds).toEqual([9])
+  })
+
+  test.each([
+    ['a refused line', [draftLineOf(1, 200), draftLineOf(9, 100)], '0', false],
+    ['a no-price line', [draftLineOf(1, 200), draftLineOf(2, 100)], '0', false],
+    ['an unreadable shipping', [draftLineOf(1, 200)], 'abc', false],
+    ['all three', [draftLineOf(1, 200), draftLineOf(2, 100), draftLineOf(9, 100)], 'abc', false],
+    ['none of them', [draftLineOf(1, 200)], '0', true],
+  ])('%s: complete is null exactly when unpriced or unreadable', (_name, lines, shipping, complete) => {
+    const result = pricedOf(lines, shipping)
+    expect(result.complete !== null).toBe(complete)
+    if (result.complete !== null) {
+      expect(result.unpricedIds).toEqual([])
+      expect(result.complete.lines.map((line) => line.productId)).toEqual(
+        result.complete.sale.lines.map((line) => Number(line.id)),
+      )
+    }
+  })
+})
+
 describe('notReady', () => {
   const NOT_READY: [string, NewSaleInputs][] = [
     ['loading', { ...READY, status: 'loading' }],
@@ -105,7 +142,7 @@ describe('notReady', () => {
 
   test.each(NOT_READY)('%s gives notReady', (_name, reads) => {
     expect(newSaleReady(reads)).toBe(false)
-    expect(pricedSaleOf({ ...reads, lines: PRICED_LINES, shipping: '0', format: FORMAT })).toEqual({ kind: 'notReady' })
+    expect(pricedSaleOf({ ...reads, lineRead: lineReadOf(PRICED_LINES), shipping: '0', format: FORMAT })).toEqual({ kind: 'notReady' })
   })
 
   test('everything in gives ready, with or without a Customer type', () => {
@@ -126,7 +163,7 @@ describe('a pending Customer type', () => {
     { ...draftLineOf(3, 200), specialPrice: 700 },
   ]
   const pendingOf = (lines: DraftLine[], reads: NewSaleInputs = PENDING) =>
-    pricedSaleOf({ ...reads, products: THREE, lines, shipping: '0', format: FORMAT })
+    pricedSaleOf({ ...reads, products: THREE, lineRead: lineReadOf(lines), shipping: '0', format: FORMAT })
 
   test('prices only the Gift and Special price lines, by product', () => {
     const result = pendingOf(MIXED)
@@ -182,7 +219,7 @@ describe('priceSale calls', () => {
     expect(spy).toHaveBeenCalledTimes(1)
 
     spy.mockClear()
-    pricedSaleOf({ ...READY, status: 'loading', lines: PRICED_LINES, shipping: '0', format: FORMAT })
+    pricedSaleOf({ ...READY, status: 'loading', lineRead: lineReadOf(PRICED_LINES), shipping: '0', format: FORMAT })
     expect(spy).not.toHaveBeenCalled()
   })
 })
@@ -197,7 +234,7 @@ function nameOf(id: number): string {
   if (name === undefined) throw new Error('no name for product')
   return name
 }
-const NOT_READY_PRICING = pricedSaleOf({ ...READY, status: 'loading', lines: [], shipping: '0', format: FORMAT })
+const NOT_READY_PRICING = pricedSaleOf({ ...READY, status: 'loading', lineRead: lineReadOf([]), shipping: '0', format: FORMAT })
 const PRODUCTS_WITH_THIRD: Variety[] = [...PRODUCTS, aProduct({ id: 3, name: 'Otra sin precio', archived: false, current_price: null })]
 const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIRD }
 
@@ -219,6 +256,28 @@ describe('collectStateOf', () => {
         { id: 3, name: 'Otra sin precio' },
         { id: 2, name: 'Sin precio' },
       ],
+    })
+  })
+
+  test('a refused line is named like a no-price line, and the two keep draft order', () => {
+    // Product 9 has no Product (refused), product 2 has no price, product 3 has no price: draft order 3, 9, 1, 2.
+    const lines = [draftLineOf(3, 100), draftLineOf(9, 100), draftLineOf(1, 100), draftLineOf(2, 100)]
+    const names = (id: number) => (id === 9 ? 'Gone' : nameOf(id))
+    expect(collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), names)).toEqual({
+      kind: 'unpriced',
+      lines: [
+        { id: 3, name: 'Otra sin precio' },
+        { id: 9, name: 'Gone' },
+        { id: 2, name: 'Sin precio' },
+      ],
+    })
+  })
+
+  test('a refused line with a readable shipping gives unpriced with its name', () => {
+    const lines = [draftLineOf(1, 100), draftLineOf(9, 100)]
+    expect(collectStateOf(pricedOf(lines, '0'), () => 'Gone')).toEqual({
+      kind: 'unpriced',
+      lines: [{ id: 9, name: 'Gone' }],
     })
   })
 
@@ -272,7 +331,7 @@ describe('collectStateOf', () => {
   test('a complete sale gives ready with that sale', () => {
     const priced = pricedOf(PRICED_LINES, '0')
     const state = collectStateOf(priced, nameOf)
-    expect(state).toEqual({ kind: 'ready', sale: priced.complete })
+    expect(state).toEqual({ kind: 'ready', sale: priced.complete?.sale })
   })
 })
 
@@ -281,7 +340,7 @@ describe('collectViewOf', () => {
   const sale = (hundredths: number, shipping = '0'): CompleteSale => {
     const { complete } = pricedOf([draftLineOf(1, hundredths)], shipping)
     if (complete === null) throw new Error('expected a complete sale')
-    return complete
+    return complete.sale
   }
   const SNAPSHOT = { date: '2026-10-01', total: sale(100).totals.goods }
   const view = (collectState: CollectState, date = SNAPSHOT.date) => collectViewOf({ collectState, snapshot: SNAPSHOT, date })

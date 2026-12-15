@@ -25,6 +25,8 @@
   "^src/components/SelectorTestHost\\.tsx$",
   "^src/components/Selector\\.tsx$",
   "^src/components/selectorSearch\\.ts$",
+  "^src/components/QuantityField\\.tsx$",
+  "^src/components/useDeferredBlur\\.ts$",
   "^src/phone/served\\.fixture\\.ts$",
   "^src/sales/useSaleDraft\\.ts$",
   "^src/sales/useUndoSale\\.ts$",
@@ -67,10 +69,9 @@
   "^src/screens/clientes/debtorAge\\.ts$",
   "^src/domain/stepQuantity\\.ts$",
   "^src/domain/recentProducts\\.ts$",
-  "^src/components/QuantityStepper\\.tsx$",
-  "^src/copy/readers/unitRefusal\\.ts$",
+  "^src/copy/readers/quantityRefusal\\.ts$",
   "^src/domain/units\\.ts$",
-  "^src/format/quantity\\.ts$",
   "^src/stock/quantityText\\.ts$",
+  "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/"
 ]

@@ -4,11 +4,6 @@ import { hundredthsOfWire } from '../../domain/stockUnit'
 import type { Unit } from '../../domain/units'
 import { ANALYSIS_TEXT } from '../../copy/analysis'
 
-/** " and N g without cost" (PM, round 1): never shown for a figure with nothing pending. */
-export function pendingSuffix(grams: number): string {
-  return grams > 0 ? ANALYSIS_TEXT.pendingSuffix(formatGrams(grams)) : ''
-}
-
 interface PendingEntry {
   readonly unit: Unit
   readonly quantity: number

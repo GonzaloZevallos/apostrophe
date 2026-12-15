@@ -8,11 +8,13 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { keys } from '../api/keys'
+import type { Unit } from '../domain/units'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import type { Variety } from '../screens/Variedades'
 import { collectStateOf } from './newSalePricing'
 import type { CustomerView } from './newSaleView'
 import { draftLineOf, initialDraft, type DraftState } from './saleDraft'
+import { MAX_QUANTITY_HUNDREDTHS } from './saleLines'
 import { useNewSalePricing } from './useNewSalePricing'
 import { aProduct } from '../test/products'
 
@@ -161,5 +163,62 @@ describe('with every read already cached', () => {
 
     rerender({ state: stateOf({ shipping: '0' }) })
     expect(result.current.collect.kind).toBe('ready')
+  })
+})
+
+describe('lineRead', () => {
+  const productOf = (id: number, unit: Unit): Variety => ({ ...product(id, `P${id}`), unit })
+
+  async function readOf(products: Variety[], lines: DraftState['lines']) {
+    fakeFetch({ [TODAY]: products }, null)
+    const { result } = renderHook(() => useNewSalePricing({ state: stateOf({ lines }), customer: NONE }), {
+      wrapper: wrapperOf(newClient()),
+    })
+    await waitFor(() => expect(result.current.reads.status).toBe('ready'))
+    return result.current
+  }
+
+  test('a line whose Product is gone is refused, gives no complete, and the valid lines are still priced', async () => {
+    const source = await readOf(TODAY_PRODUCTS, [draftLineOf(1, 100), draftLineOf(99, 100)])
+    expect(source.lineRead?.refused.map((line) => line.productId)).toEqual([99])
+    expect(source.lineRead?.priced.map((line) => line.productId)).toEqual([1])
+    if (source.pricing.kind !== 'priced') throw new Error('expected a priced sale')
+    expect(source.pricing.complete).toBeNull()
+    expect(source.pricing.sale.lines.map((line) => line.id)).toEqual(['1'])
+    expect(source.pricing.unpricedIds).toEqual([99])
+  })
+
+  test('is null while the products are held, and then nothing is refused', async () => {
+    fakeFetch({ [TODAY]: TODAY_PRODUCTS }, TODAY)
+    const { result } = renderHook(() => useNewSalePricing({ state: stateOf(), customer: NONE }), {
+      wrapper: wrapperOf(newClient()),
+    })
+    await waitFor(() => expect(result.current.reads.status).toBe('loading'))
+    expect(result.current.lineRead).toBeNull()
+    expect(result.current.pricing).toEqual({ kind: 'notReady' })
+  })
+
+  const EVERY_UNIT: Unit[] = ['unit', 'gram', 'kilogram', 'liter', 'milliliter', 'meter', 'centimeter']
+  const LARGEST_STEP = Math.floor(MAX_QUANTITY_HUNDREDTHS / 100) * 100
+
+  test.each(EVERY_UNIT.flatMap((unit) => [100, 200, 10000, LARGEST_STEP].map((q): [Unit, number] => [unit, q])))(
+    'a stepper multiple on %s (%i) is never refused',
+    async (unit, quantity) => {
+      const source = await readOf([productOf(1, unit)], [draftLineOf(1, quantity)])
+      expect(source.lineRead?.refused).toEqual([])
+      expect(source.lineRead?.priced.map((line) => line.quantityHundredths)).toEqual([quantity])
+    },
+  )
+
+  test('MAX_QUANTITY_HUNDREDTHS itself on gram is priced', async () => {
+    const source = await readOf([productOf(1, 'gram')], [draftLineOf(1, MAX_QUANTITY_HUNDREDTHS)])
+    expect(source.lineRead?.refused).toEqual([])
+    expect(source.lineRead?.priced.map((line) => line.quantityHundredths)).toEqual([MAX_QUANTITY_HUNDREDTHS])
+  })
+
+  test('150 on unit is refused and 150 on gram is priced', async () => {
+    const source = await readOf([productOf(1, 'unit'), productOf(2, 'gram')], [draftLineOf(1, 150), draftLineOf(2, 150)])
+    expect(source.lineRead?.refused.map((line) => line.productId)).toEqual([1])
+    expect(source.lineRead?.priced.map((line) => line.productId)).toEqual([2])
   })
 })

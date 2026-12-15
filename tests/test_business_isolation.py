@@ -1434,7 +1434,7 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
 
     b_panel = business_b.get("/panel").json()
 
-    def _fresh(start: str, end: str) -> dict[str, Any]:
+    def _fresh(start: str, end: str, gifts: dict[str, Any]) -> dict[str, Any]:
         return {
             "start": start,
             "end": end,
@@ -1442,7 +1442,6 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
             "sales_count": 0,
             "average_sale": None,
             "quantity_sold": 0,
-            "quantity_gifted": 0,
             "cost_of_goods": 0,
             "pending_cost": False,
             "shortfall": None,
@@ -1452,15 +1451,17 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
             "profit": 0,
             "profit_pending": False,
             "cash": 0,
+            **gifts,
         }
 
+    no_gifts = {"gift_cost": {"amount": 0, "any_pending": False, "all_pending": False}}
     bounds = compute_periods(TODAY)
-    assert b_panel["periods"]["today"] == _fresh(today, today)
+    assert b_panel["periods"]["today"] == _fresh(today, today, {"quantity_gifted": 0})
     assert b_panel["periods"]["week"] == _fresh(
-        bounds.week.start.isoformat(), bounds.week.end.isoformat()
+        bounds.week.start.isoformat(), bounds.week.end.isoformat(), no_gifts
     )
     assert b_panel["periods"]["month"] == _fresh(
-        bounds.month.start.isoformat(), bounds.month.end.isoformat()
+        bounds.month.start.isoformat(), bounds.month.end.isoformat(), no_gifts
     )
     assert b_panel["debts"] == {
         "total_owed": 0,
@@ -1664,6 +1665,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
             "shortfall": None,
             "withdrawals": [],
             "products": [],
+            "gift_cost": {"amount": 0, "pending_by_unit": [], "all_pending": False},
         },
         "weeks": [],
         "months": [],

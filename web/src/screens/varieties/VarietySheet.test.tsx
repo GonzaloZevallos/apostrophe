@@ -28,7 +28,7 @@ const VARIETIES = [
   aProduct({ id: 1, name: '24K Gold', archived: false, current_price: null }),
   aProduct({ id: 2, name: 'Sir Jack', archived: false, current_price: null }),
 ]
-const STOCK_ROW = { product_id: 1, quantity: 30, status: 'ok', sold_out_since: null, threshold: 20, days_left: 40 }
+const STOCK_ROW = { product_id: 1, unit: 'gram', quantity: 30, status: 'ok', sold_out_since: null, threshold: 20, days_left: 40 }
 const STOCK = {
   total: 30,
   products: [STOCK_ROW, { ...STOCK_ROW, product_id: 2, quantity: 0, status: 'no_entries', threshold: null, days_left: null }],

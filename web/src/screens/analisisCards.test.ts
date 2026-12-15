@@ -10,6 +10,7 @@ import analysisFixture from '../api/fixtures/analysis.json'
 import {
   type AnalysisMonthRowView,
   type AnalysisWeekView,
+  type GiftCostView,
   type ReasonCostView,
   type RowCostView,
   type VarietyRowView,
@@ -60,6 +61,7 @@ const week: AnalysisWeekView = {
   average_sale: 30000,
   quantity_sold: 38,
   quantity_gifted: 2,
+  gift_cost: { all_pending: false, amount: 1200, pending_by_unit: [] },
   purchases: 15000,
   expenses: 5000,
   cost_of_goods: cost(30000),
@@ -166,6 +168,58 @@ describe('a Business that sells by more than the gram', () => {
   })
 })
 
+describe('the Gift cost under "You gave away"', () => {
+  const kgAndUnit = [
+    { unit: 'kilogram' as const, quantity: 1.5 },
+    { unit: 'unit' as const, quantity: 3 },
+  ]
+  const gifted = (gift_cost: GiftCostView) =>
+    periodFigures({ ...week, gift_cost }, money).find((entry) => entry.kind === 'gifted')
+
+  test('a period with no Gifts reads the Money zero, with no marker', () => {
+    expect(gifted({ all_pending: false, amount: 0, pending_by_unit: [] })?.parts).toEqual({
+      amount: money.money(0),
+      marker: '',
+      none: null,
+    })
+  })
+
+  test('a partly pending cost is the money and "and … without cost" per Unit', () => {
+    expect(gifted({ all_pending: false, amount: 1200, pending_by_unit: kgAndUnit })?.parts).toEqual({
+      amount: money.money(1200),
+      marker: ANALYSIS_TEXT.pendingSuffix('1,5\u00a0kg · 3\u00a0u'),
+      none: null,
+    })
+  })
+
+  test('a wholly pending cost has no amount and no currency, only its quantities', () => {
+    const parts = gifted({ all_pending: true, pending_by_unit: kgAndUnit })?.parts
+    expect(parts).toEqual({
+      amount: null,
+      marker: ANALYSIS_TEXT.noCostAlone('1,5\u00a0kg · 3\u00a0u'),
+      none: null,
+    })
+    expect(parts?.marker).not.toContain('$')
+    expect(parts?.marker.startsWith(' ')).toBe(false)
+  })
+
+  test('a week card and a month card carry the same gifted row', () => {
+    const gift_cost: GiftCostView = { all_pending: false, amount: 1200, pending_by_unit: kgAndUnit }
+    const period = { ...week, gift_cost }
+    const row = (card: { rows: { before: string }[] }) =>
+      card.rows.find((entry) => entry.before === `${ANALYSIS_TEXT.regalaste} `)
+    const weekRow = row(weekCard(period, figuresOf(period), false, money))
+    const monthRow = row(monthCard({ ...period, month: '2026-09' }, figuresOf(period), money))
+    expect(weekRow).toEqual({
+      before: `${ANALYSIS_TEXT.regalaste} `,
+      figure: money.money(1200),
+      after: '',
+      pending: ANALYSIS_TEXT.pendingSuffix('1,5\u00a0kg · 3\u00a0u'),
+    })
+    expect(monthRow).toEqual(weekRow)
+  })
+})
+
 describe('periodFigures', () => {
   const kinds = (period: AnalysisWeekView) => periodFigures(period, money).map((figure) => figure.kind)
 
@@ -210,7 +264,7 @@ describe('periodFigures', () => {
     expect(figures.map((figure) => [figure.before, figure.parts.amount, figure.after])).toEqual([
       [`${ANALYSIS_TEXT.ventaPromedio} `, money.money(30000), ''],
       ['', formatGrams(38), COMMON_TEXT.soldSuffix],
-      [`${ANALYSIS_TEXT.regalaste} `, formatGrams(2), ''],
+      [`${ANALYSIS_TEXT.regalaste} `, money.money(1200), ''],
       [`${COST_OF_GOODS_LABEL} `, money.money(30000), ''],
       [ANALYSIS_TEXT.gastos, money.money(5000), ''],
       [`${ANALYSIS_TEXT.compras} `, money.money(15000), ''],
@@ -293,7 +347,7 @@ describe('weekCard', () => {
     expect(card.rows.map((row) => [row.before, row.figure])).toEqual([
       [`${ANALYSIS_TEXT.ventaPromedio} `, money.money(30000)],
       ['', formatGrams(38)],
-      [`${ANALYSIS_TEXT.regalaste} `, formatGrams(2)],
+      [`${ANALYSIS_TEXT.regalaste} `, money.money(1200)],
       [`${COST_OF_GOODS_LABEL} `, money.money(30000)],
       [ANALYSIS_TEXT.gastos, money.money(5000)],
       [`${ANALYSIS_TEXT.compras} `, money.money(15000)],

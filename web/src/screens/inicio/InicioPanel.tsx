@@ -1,7 +1,7 @@
 /**
  * The panel's body (`docs/product/results.md`, "Qué muestra cada pestaña"): the Hoy · Semana ·
  * Mes switch and what each tab draws, each figure straight from `GET /panel`
- * (`PanelAnswer`). Nothing here computes, sorts or sign-tests an amount: ranges go through
+ * (`PanelAnswerView`). Nothing here computes, sorts or sign-tests an amount: ranges go through
  * `formatDateShort` only, Ganancia and Caja through `money.signed`.
  *
  * Hoy is only what can be acted on, top to bottom: sold today, the Te deben block, Lo que
@@ -24,28 +24,42 @@ import { type FixedValue, HOME_PERIODS } from '../../components/fixedSets'
 import Pestanas from '../../components/Pestanas'
 import { assertType, type Equal } from '../../components/typeEquals'
 import type {
-  PanelAnswer,
+  PanelAnswerView,
   PanelDebts,
-  PanelPeriod,
+  PanelPeriodBaseView,
   PanelTab,
   PanelVarietyOut,
 } from '../../api/panel'
 import { salesOwingCount } from '../../format/counts'
 import { formatDateShort } from '../../format/dates'
-import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
-import { detailFor, sideNoteFor } from '../../stock/detail'
+import ErrorGenerico from '../../components/ErrorGenerico'
+import { detailFor, HOME_SOLD_OUT_WORDING, sideNoteFor, unitOf } from '../../stock/detail'
+import { quantityText } from '../../stock/quantityText'
 import { INICIO_TEXT } from '../../copy/inicio'
 import { useTranslation } from 'react-i18next'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
-import PeriodPanel from './PeriodFigures'
+import PeriodPanel, { type PeriodPanelProps } from './PeriodFigures'
 import { COMMON_TEXT } from '../../copy/common'
 
 assertType<Equal<FixedValue<typeof HOME_PERIODS>, PanelTab>>()
 
-function rangeLabel(tab: PanelTab, period: PanelPeriod): string {
+function rangeLabel(tab: PanelTab, period: PanelPeriodBaseView): string {
   if (tab === 'today') return COMMON_TEXT.todayWith(formatDateShort(period.start))
   return `${formatDateShort(period.start)} – ${formatDateShort(period.end)}`
+}
+
+/** Each tab's own period, typed as that tab's: Hoy carries the gifted quantity, Semana and
+ * Mes the Gifts' cost. */
+function periodProps(panel: PanelAnswerView, tab: PanelTab): PeriodPanelProps {
+  switch (tab) {
+    case 'today':
+      return { tab, period: panel.periods.today }
+    case 'week':
+      return { tab, period: panel.periods.week }
+    case 'month':
+      return { tab, period: panel.periods.month }
+  }
 }
 
 export default function InicioPanel({
@@ -54,22 +68,23 @@ export default function InicioPanel({
   onTab,
   today,
 }: {
-  panel: PanelAnswer
+  panel: PanelAnswerView
   tab: PanelTab
   onTab: (tab: PanelTab) => void
   today: string
 }) {
-  const period = panel.periods[tab]
+  const props = periodProps(panel, tab)
   const { debts, stock } = panel
+  const figures = stockFigures(stock)
 
   return (
     <>
       <div className="inicio__periodos">
         <Pestanas items={HOME_PERIODS} value={tab} onChange={onTab} ariaLabel={COMMON_TEXT.period} />
-        <span className="pie">{rangeLabel(tab, period)}</span>
+        <span className="pie">{rangeLabel(tab, props.period)}</span>
       </div>
 
-      <PeriodPanel tab={tab} period={period} />
+      <PeriodPanel {...props} />
 
       {/* Both columns full-width on the phone; side by side on a computer
           (`InicioCompu.dc.html`): CSS alone switches between them, the same way
@@ -79,19 +94,42 @@ export default function InicioPanel({
 
         <div>
           <span className="rotulo">{INICIO_TEXT.loQueTeQueda}</span>
-          <div className="lista-stock">
-            {stock.map((variety) => (
-              <StockRow key={variety.product_id} variety={variety} today={today} />
-            ))}
-          </div>
+          {figures === null ? (
+            <ErrorGenerico />
+          ) : (
+            <div className="lista-stock">
+              {stock.map((variety, index) => (
+                <StockRow key={variety.product_id} variety={variety} figure={figures[index] ?? null} today={today} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </>
   )
 }
 
+/** Each row's figure in its own Unit (`null` for a row with no entries, which shows a dash), or `null`
+ * for the whole list when any row has no readable Unit or a row that shows a figure has none: the block
+ * then shows the error state, never a figure in a Unit that was guessed. */
+function stockFigures(stock: readonly PanelVarietyOut[]): (string | null)[] | null {
+  const figures: (string | null)[] = []
+  for (const variety of stock) {
+    const unit = unitOf(variety)
+    if (unit === null) return null
+    if (variety.status === 'no_entries') {
+      figures.push(null)
+      continue
+    }
+    const figure = quantityText(variety.quantity, unit)
+    if (figure === null) return null
+    figures.push(figure)
+  }
+  return figures
+}
+
 /** One variety of Lo que te queda. A low one is a link to its page, not an action. */
-function StockRow({ variety, today }: { variety: PanelVarietyOut; today: string }) {
+function StockRow({ variety, figure, today }: { variety: PanelVarietyOut; figure: string | null; today: string }) {
   const sideNote = sideNoteFor(variety)
   const content = (
     <>
@@ -99,14 +137,14 @@ function StockRow({ variety, today }: { variety: PanelVarietyOut; today: string 
         <span className="fila-stock__nombre">{variety.name}</span>
         <span className="fila-stock__cifras">
           <span className="fila-stock__gramos cifra-s">
-            {variety.status === 'no_entries' ? '—' : formatGrams(variety.quantity)}
+            {figure ?? '—'}
           </span>
           {sideNote !== null && <span className="fila-stock__insignia"><span className="cifra-n">{sideNote}</span></span>}
         </span>
       </span>
       <span className="fila-stock__pie">
         <MarcaEstado estado={variety.status} />
-        <span className="fila-stock__detalle">{detailFor(variety, today)}</span>
+        <span className="fila-stock__detalle">{detailFor(variety, today, HOME_SOLD_OUT_WORDING)}</span>
       </span>
     </>
   )

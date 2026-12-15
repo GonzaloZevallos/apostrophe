@@ -34,6 +34,7 @@ const TWELVE = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: `Item ${String(index + 1).padStart(2, '0')}`,
   archived: false,
+  unit: 'gram',
   current_price: price(100 * (index + 1)),
 }))
 

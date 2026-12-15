@@ -20,6 +20,7 @@ const product = (id: number, name: string, list: number | null) => ({
   id,
   name,
   archived: false,
+  unit: 'gram',
   current_price: list === null ? null : price(list),
 })
 
