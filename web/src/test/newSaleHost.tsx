@@ -1,7 +1,8 @@
 /**
- * Test harness for the New sale host's Create customer tests: `NewSaleSheetHost` in a memory data
- * router under the gated layout's providers, `fetch` faked (the reads, the customers, `POST /customers`
- * that a test can answer or hold). Shared by `NewSaleSheetHost.create.test.tsx` and `.leave.test.tsx`.
+ * Test harness for the New sale host's screen tests: `NewSaleSheetHost` in a memory data router under
+ * the gated layout's providers, `fetch` faked (the reads, the customers, `POST /customers` that a test
+ * can answer or hold, `POST /sales` recorded, and the Products read a test can answer per date or hold).
+ * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx` and `.refused.test.tsx`.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -16,6 +17,7 @@ import FlashProvider from '../flash/FlashProvider'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import { SALE_NEW, SALES } from '../routes'
 import { FORMAT, PRODUCTS, TODAY } from '../screens/ventas/renderNuevaVentaSheet'
+import type { Variety } from '../screens/Variedades'
 import NewSaleSheetHost from '../screens/ventas/NewSaleSheetHost'
 import { PHONE_COUNTRIES } from '../screens/stubFetchWithSettings'
 import { METHODS_ANSWER } from '../test-payment-methods'
@@ -46,14 +48,35 @@ export interface Harness {
   creates: unknown[]
   /** Answers the held `POST /customers` (when mounted with `holdCreate`). */
   answerCreate: (response: Response) => void
+  /** The bodies `POST /sales` received. */
+  saves: unknown[]
+  /** Holds the Products answer of one date from now on (a request already answered is not undone). */
+  hold: (date: string) => void
+  /** Answers the held Products read of that date with these products. */
+  release: (date: string, products?: readonly Variety[]) => void
 }
+
+/** The date a `GET /api/products?on=` asks for. */
+const dateOf = (url: string): string => decodeURIComponent(url.slice(url.indexOf('=') + 1))
 
 /** The host on `/sales/new` over the list, with Ana as the one customer and a `POST /customers` that answers `create`. */
 export function mountHost({
   holdCreate = false,
   create = () => json(201, NEW_CUSTOMER),
-}: { holdCreate?: boolean; create?: () => Response } = {}): Harness {
+  productsOn = () => PRODUCTS,
+  holdProducts = [],
+}: {
+  holdCreate?: boolean
+  create?: () => Response
+  /** The Products every date answers; `PRODUCTS` unless a test replaces it. */
+  productsOn?: (date: string) => readonly Variety[]
+  /** Dates whose Products read never answers until `release`. */
+  holdProducts?: readonly string[]
+} = {}): Harness {
   const creates: unknown[] = []
+  const saves: unknown[] = []
+  const held = new Set<string>(holdProducts)
+  const gates = new Map<string, (products?: readonly Variety[]) => void>()
   let answer: (response: Response) => void = () => undefined
   vi.stubGlobal(
     'fetch',
@@ -63,12 +86,24 @@ export function mountHost({
         if (holdCreate) return new Promise<Response>((resolve) => (answer = resolve))
         return Promise.resolve(create())
       }
+      if (url === '/sales' && init?.method === 'POST') {
+        saves.push(JSON.parse(String(init.body)))
+        return Promise.resolve(json(201, { id: 55 }))
+      }
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
       if (url.startsWith('/api/sales/suggestions')) {
         return Promise.resolve(json(200, { recent_customer_ids: [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
-      if (url.startsWith('/api/products')) return Promise.resolve(json(200, PRODUCTS))
+      if (url.startsWith('/api/products')) {
+        const date = dateOf(url)
+        if (held.has(date)) {
+          return new Promise<Response>((resolve) => {
+            gates.set(date, (products) => resolve(json(200, products ?? productsOn(date))))
+          })
+        }
+        return Promise.resolve(json(200, productsOn(date)))
+      }
       if (url === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
       if (url === '/api/customer-types') return Promise.resolve(json(200, []))
       if (url === '/phone-countries') return Promise.resolve(json(200, PHONE_COUNTRIES))
@@ -99,7 +134,18 @@ export function mountHost({
       </MoneyFormatProvider>
     </QueryClientProvider>,
   )
-  return { router, user: userEvent.setup(), creates, answerCreate: (response) => answer(response) }
+  return {
+    router,
+    user: userEvent.setup(),
+    creates,
+    answerCreate: (response) => answer(response),
+    saves,
+    hold: (date) => held.add(date),
+    release: (date, products) => {
+      held.delete(date)
+      gates.get(date)?.(products)
+    },
+  }
 }
 
 export const depthOf = (h: Harness): number => sheetDepth(h.router.state.location.state)

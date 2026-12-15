@@ -4,7 +4,7 @@
  */
 
 import { type PaymentChoice, quantityOfHundredths } from './pricing'
-import type { DraftLine } from './saleDraft'
+import type { PricedLine } from './saleLines'
 
 /** The longest note a sale takes: the same 200 as `NOTE_MAX_LENGTH` in `app/sales/domain/sale.py`. */
 export const SALE_NOTE_MAX_LENGTH = 200
@@ -25,10 +25,11 @@ export interface SaleBody {
   lines: LineBody[]
 }
 
-/** The body lines of the draft's lines: the quantity as the wire text, and the line's `gift` and
- * `specialPrice` from the same fields `saleLineInputsOf` reads, so what is priced is what is sent. */
+/** The body lines of the priced lines: the quantity as the wire text, and the line's `gift` and
+ * `specialPrice` from the same fields `saleLineInputsOf` reads, so what is priced is what is sent. A
+ * refused line is never a `PricedLine`, so it is never in the body. */
 export function bodyLinesOf(
-  lines: readonly DraftLine[],
+  lines: readonly PricedLine[],
 ): { productId: number; quantity: string; gift: boolean; specialPrice: number | null }[] {
   return lines.map((line) => ({
     productId: line.productId,

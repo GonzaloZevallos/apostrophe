@@ -182,8 +182,11 @@ export function effectiveChoice(
     : null
 }
 
-/** The draft's own lines as `priceSale` takes them: the only lines it is called with. A line is
- * unique by product, so the product id is the line's id. */
+/** The draft's own lines as `priceSale` takes them. Temporary: the Products list (`productRows.ts`,
+ * `NuevaVentaProductos.tsx`, `ProductResultsTable.tsx`) still reads the draft through it, so a line the
+ * single read refuses still shows a price there. Save, Collect, the body and the view never use it
+ * (`saleLines.saleLineInputsOf`, from `lineRead`); #1535 moves the list to `lineRead` and deletes this.
+ * A line is unique by product, so the product id is the line's id. */
 export function saleLineInputsOf(lines: readonly DraftLine[]): SaleLineInput[] {
   return lines.map((line) => ({
     id: String(line.productId),
