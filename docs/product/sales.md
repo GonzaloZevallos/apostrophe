@@ -271,7 +271,7 @@ Criterios de éxito, Sale number:
       - 5 g de A + 5 u de G: las dos líneas a lista.
       - 5 g de A + 5 g de B + 5 u de G: A y B a Bulk price, G a lista.
       - 10 u de G + 5 g de A: G a Bulk price, A a lista.
-    - Límite conocido (parte 2 de GH-1393): la vista previa de New sale (`bulkBasis` en `web/`) todavía suma todas las Units juntas. Con todo Product en gram coincide con el servidor; hay que separarla por Unit antes de #1347 (docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md; el detalle está en docs/product/bulk-basis.md).
+    - Límite conocido (parte 2 de GH-1393): la vista previa de New sale (`bulkBasis` en `web/`) todavía suma todas las Units juntas. Con todo Product en gram coincide con el servidor; hay que separarla por Unit antes de #1347 (docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md; el detalle está en [bulk-basis.md](bulk-basis.md)).
   - **La Bulk basis nunca sube un precio**:
     - La cantidad de una línea que cuenta es parte de la suma, así que una línea que llegaba sola al mínimo sigue llegando.
     - La suma solo puede pasar una línea de lista a Bulk price, o una línea de Customer type cuyo precio está por encima del Bulk price a Bulk price. Un empate sigue guardándose como el Customer type.
