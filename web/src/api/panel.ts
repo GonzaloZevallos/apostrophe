@@ -11,6 +11,7 @@ import { get } from './client'
 import { keys } from './keys'
 import { toReasonCostView, type ReasonCost, type ReasonCostView } from './analysis'
 import type { VarietyStock } from './stock'
+import type { Unit } from '../domain/units'
 
 /** A period's stock shortfall cost (CONTEXT.md), `null` exactly
  * when the period has none of that line's records. `pending` is decided from that
@@ -81,9 +82,12 @@ export interface PanelDebts {
   teaser: PanelDebtorTeaser[]
 }
 
-/** `ProductStockOut`'s keys but `unit`, plus `name` (plan invariant): the backend's panel row
- * carries no unit; every other field equals `GET /stock`'s own row for the same variety. */
-export type PanelVarietyOut = Omit<VarietyStock, 'unit'> & { name: string }
+/** `ProductStockOut`'s keys plus `name` (plan invariant): every other field equals
+ * `GET /stock`'s own row for the same variety. */
+export interface PanelVarietyOut extends Omit<VarietyStock, 'unit'> {
+  name: string
+  unit?: Unit
+}
 
 export interface PanelAnswer {
   periods: PanelPeriods

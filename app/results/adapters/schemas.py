@@ -18,9 +18,10 @@ grams or percentage path"), it does not compute them.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -34,13 +35,14 @@ from app.results.application.read_panel import (
     PeriodFigures,
     TodayFigures,
 )
-from app.results.domain.figures import AmountWithPending, GiftCost, ReasonCost
+from app.results.domain.figures import AmountWithPending, AnalysisGiftCost, GiftCost, ReasonCost
 from app.results.domain.today_ordering import AgeLevel, BestSeller, LowStock, OwedRow, OwedSummary
 from app.results.domain.today_series import MoneyIn
+from app.shared.unit import Unit
 from app.stock.adapters.schemas import Status
 
 
-class PanelProductOut(BaseModel):
+class _StockRowOut(BaseModel):
     """The keys of stock's `ProductStockOut` plus `name`; the row's internal id is mapped to
     `product_id` here, in the adapter."""
 
@@ -52,17 +54,36 @@ class PanelProductOut(BaseModel):
     days_left: int | None
     name: str
 
+
+def _stock_fields(row: StockRow) -> dict[str, Any]:
+    return {
+        "product_id": row.variety_id,
+        "name": row.name,
+        "quantity": row.quantity.as_decimal(),
+        "status": row.status,
+        "sold_out_since": row.sold_out_since,
+        "threshold": row.threshold.as_decimal() if row.threshold is not None else None,
+        "days_left": row.days_left,
+    }
+
+
+class AnalysisProductOut(_StockRowOut):
+    """`GET /analysis`'s stock row: it carries no Unit."""
+
     @classmethod
-    def of_row(cls, row: StockRow) -> PanelProductOut:
-        return cls(
-            product_id=row.variety_id,
-            name=row.name,
-            quantity=row.quantity.as_decimal(),
-            status=row.status,
-            sold_out_since=row.sold_out_since,
-            threshold=row.threshold.as_decimal() if row.threshold is not None else None,
-            days_left=row.days_left,
-        )
+    def of_row(cls, row: StockRow) -> AnalysisProductOut:
+        return cls(**_stock_fields(row))
+
+
+class PanelProductOut(_StockRowOut):
+    """`GET /panel`'s stock row: the same keys plus its Product's Unit, which the caller
+    hands in: this row never looks one up or defaults one."""
+
+    unit: Unit
+
+    @classmethod
+    def of_row(cls, row: StockRow, unit: Unit) -> PanelProductOut:
+        return cls(**_stock_fields(row), unit=unit)
 
 
 class DebtorOut(BaseModel):
@@ -150,6 +171,36 @@ class GiftCostOut(BaseModel):
         return cls(
             amount=None if cost.amount is None else Decimal(cost.amount),
             any_pending=cost.any_pending,
+            all_pending=cost.all_pending,
+        )
+
+
+class GiftPendingUnitOut(BaseModel):
+    """The pending quantity of a Gift cost in one Unit: `unit` is the Unit's key as a plain
+    string, which the front narrows before it reads it."""
+
+    unit: str
+    quantity: QuantityOut
+
+
+class AnalysisGiftCostOut(BaseModel):
+    """What the Gifts of an Análisis week, month row or month header cost. It only copies the
+    domain `AnalysisGiftCost`: `amount` is `null` exactly when `all_pending`, never 0, and
+    `pending_by_unit` lists each Unit with pending Gifts in enum order, never adding two."""
+
+    amount: MoneyOut | None
+    pending_by_unit: list[GiftPendingUnitOut]
+    all_pending: bool
+
+    @classmethod
+    def of(cls, figure: AnalysisGiftCost) -> AnalysisGiftCostOut:
+        cost = figure.cost
+        return cls(
+            amount=None if cost.amount is None else Decimal(cost.amount),
+            pending_by_unit=[
+                GiftPendingUnitOut(unit=unit.value, quantity=quantity.as_decimal())
+                for unit, quantity in figure.pending_by_unit.items()
+            ],
             all_pending=cost.all_pending,
         )
 
@@ -295,9 +346,10 @@ class LowStockRowOut(BaseModel):
     name: str
     quantity: QuantityOut
     status: Literal["sold_out", "low"]
+    unit: Unit
 
     @classmethod
-    def of(cls, row: StockRow) -> LowStockRowOut:
+    def of(cls, row: StockRow, unit: Unit) -> LowStockRowOut:
         if row.status not in ("sold_out", "low"):
             raise ValueError("only a sold out or low row is listed")
         return cls(
@@ -305,6 +357,7 @@ class LowStockRowOut(BaseModel):
             name=row.name,
             quantity=row.quantity.as_decimal(),
             status=row.status,
+            unit=unit,
         )
 
 
@@ -313,8 +366,11 @@ class LowStockOut(BaseModel):
     rows: list[LowStockRowOut]
 
     @classmethod
-    def of(cls, low: LowStock[StockRow]) -> LowStockOut:
-        return cls(count=low.count, rows=[LowStockRowOut.of(row) for row in low.rows])
+    def of(cls, low: LowStock[StockRow], units: Mapping[int, Unit]) -> LowStockOut:
+        return cls(
+            count=low.count,
+            rows=[LowStockRowOut.of(row, units[row.variety_id]) for row in low.rows],
+        )
 
 
 class BestSellerOut(BaseModel):
@@ -393,7 +449,7 @@ class TodayOut(BaseModel):
     owed: OwedOut
 
     @classmethod
-    def of(cls, figures: TodayFigures) -> TodayOut:
+    def of(cls, figures: TodayFigures, units: Mapping[int, Unit]) -> TodayOut:
         return cls(
             sales=Decimal(figures.sales),
             sales_count=figures.sales_count,
@@ -410,7 +466,7 @@ class TodayOut(BaseModel):
                 for item in figures.last_7_days
             ],
             money_in=MoneyInOut.of(figures.money_in),
-            low_stock=LowStockOut.of(figures.low_stock),
+            low_stock=LowStockOut.of(figures.low_stock, units),
             best_sellers=[BestSellerOut.of(seller) for seller in figures.best_sellers],
             month_profit=AmountWithPendingOut.of(figures.month_profit),
             owed=OwedOut.of(figures.owed),
@@ -431,9 +487,12 @@ class PanelOut(BaseModel):
                 week=PeriodOut.of(panel.week),
                 month=PeriodOut.of(panel.month),
             ),
-            today=TodayOut.of(panel.today_block),
+            today=TodayOut.of(panel.today_block, panel.stock_units),
             debts=DebtsOut.of(panel.debts),
-            stock=[PanelProductOut.of_row(row) for row in panel.stock],
+            stock=[
+                PanelProductOut.of_row(row, panel.stock_units[row.variety_id])
+                for row in panel.stock
+            ],
         )
 
 
@@ -490,6 +549,7 @@ class AnalysisMonthOut(BaseModel):
     shortfall: RowCostOut | None
     withdrawals: list[ReasonCostOut]
     products: list[ProductRowOut]
+    gift_cost: AnalysisGiftCostOut
 
 
 class WeekOut(BaseModel):
@@ -508,6 +568,7 @@ class WeekOut(BaseModel):
     profit: AmountWithPendingOut
     cash: MoneyOut
     best: bool
+    gift_cost: AnalysisGiftCostOut
 
 
 class MonthRowOut(BaseModel):
@@ -526,6 +587,7 @@ class MonthRowOut(BaseModel):
     expenses: MoneyOut
     profit: AmountWithPendingOut
     cash: MoneyOut
+    gift_cost: AnalysisGiftCostOut
 
 
 class WeekdayOut(BaseModel):
@@ -570,4 +632,4 @@ class AnalysisOut(BaseModel):
     since_first_record: SinceFirstRecordOut | None
     month_expenses: ExpenseBreakdownOut
     since_first_record_expenses: ExpenseBreakdownOut
-    stock: list[PanelProductOut]
+    stock: list[AnalysisProductOut]

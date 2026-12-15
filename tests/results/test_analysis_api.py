@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
-from tests.conftest import TODAY, MovableClock, reason_id
+from app.shared.unit import Unit
+from tests.conftest import CLIENT_EMAIL, TODAY, MovableClock, add_product, reason_id
 
 
 def _variety_with_price(client: TestClient, name: str, list_price: int) -> int:
@@ -710,6 +711,11 @@ def _stock_entry(client: TestClient, variety_id: int, **overrides: Any) -> None:
     assert response.status_code == 201, response.text
 
 
+def _without_unit(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The Panel's stock rows carry `unit` (GH-1470); Análisis's rows never do."""
+    return [{key: value for key, value in row.items() if key != "unit"} for row in rows]
+
+
 def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_and_a_withdrawal(
     client: TestClient,
 ) -> None:
@@ -770,7 +776,7 @@ def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_an
     assert header["cash"] == home_month["cash"]
     assert week["profit"]["amount"] == home_week["profit"]
     assert month_row["profit"]["amount"] == home_month["profit"]
-    assert analysis["stock"] == panel["stock"]
+    assert analysis["stock"] == _without_unit(panel["stock"])
 
 
 def test_what_you_have_left_lists_every_listed_product_by_name_whatever_the_month(
@@ -832,6 +838,135 @@ def test_what_you_have_left_lists_every_listed_product_by_name_whatever_the_mont
     assert by_name["Ventas"]["days_left"] is not None
     assert by_name["Oculta"]["days_left"] is None
     assert by_name["Sin precio"]["product_id"] == unpriced["id"]
-    assert stock == panel["stock"]
+    assert stock == _without_unit(panel["stock"])
     assert earlier.status_code == 200, earlier.text
     assert earlier.json()["stock"] == stock
+
+
+def _priced_product(client: TestClient, engine: Engine, name: str, unit: Unit) -> int:
+    product_id = add_product(engine, CLIENT_EMAIL, name, unit)
+    prices = client.post(
+        f"/api/products/{product_id}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 1_000},
+    )
+    assert prices.status_code in (200, 201), prices.text
+    return product_id
+
+
+def _gift(client: TestClient, product_id: int, quantity: str) -> None:
+    sale = client.post(
+        "/sales",
+        json={
+            "payment": {"kind": "paid", "payment_method_id": 1},
+            "lines": [{"product_id": product_id, "quantity": quantity, "gift": True}],
+        },
+    )
+    assert sale.status_code == 201, sale.text
+
+
+def _current_figures(client: TestClient) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Home's week and month, then the matching Analysis week row, month row and header."""
+    panel = client.get("/panel").json()["periods"]
+    analysis = client.get("/analysis").json()
+    today_iso = TODAY.isoformat()
+    week = next(w for w in analysis["weeks"] if w["first_day"] <= today_iso <= w["last_day"])
+    month_row = next(m for m in analysis["months"] if m["month"] == str(TODAY)[:7])
+    return (
+        {"week": panel["week"]["gift_cost"], "month": panel["month"]["gift_cost"]},
+        {"week": week, "month_row": month_row, "header": analysis["month"]},
+    )
+
+
+def test_a_mixed_unit_business_with_an_archived_gift_gives_home_s_cost_and_pending_by_unit(
+    client: TestClient, engine: Engine
+) -> None:
+    grams = _priced_product(client, engine, "Flor", Unit.GRAM)
+    kilos = _priced_product(client, engine, "Harina", Unit.KILOGRAM)
+    pieces = _priced_product(client, engine, "Maceta", Unit.UNIT)
+    _stock_entry(client, grams, quantity="10", total_cost=1_000, date=TODAY.isoformat())
+    _stock_entry(client, kilos, quantity="2", total_cost=400, date=TODAY.isoformat())
+    # 4 g costed at 100 each; 5 kg of 2 kg costed, 3 kg pending; 6 u with no Lot at all.
+    _gift(client, grams, "4")
+    _gift(client, kilos, "5")
+    _gift(client, pieces, "6")
+    assert client.post(f"/api/products/{pieces}/archive").status_code == 200
+
+    home, rows = _current_figures(client)
+
+    assert home["week"] == {"amount": 800, "any_pending": True, "all_pending": False}
+    assert home["month"] == home["week"]
+    expected = {
+        "amount": 800,
+        "pending_by_unit": [
+            {"unit": "unit", "quantity": 6},
+            {"unit": "kilogram", "quantity": 3},
+        ],
+        "all_pending": False,
+    }
+    assert rows["week"]["gift_cost"] == expected
+    assert rows["month_row"]["gift_cost"] == expected
+    assert rows["header"]["gift_cost"] == expected
+    for key, figure in home.items():
+        wire = rows["week" if key == "week" else "month_row"]["gift_cost"]
+        assert wire["amount"] == figure["amount"]
+        assert wire["all_pending"] == figure["all_pending"]
+        assert bool(wire["pending_by_unit"]) == figure["any_pending"]
+    # The scalar stays on the wire: the three Gifts summed across Units.
+    assert rows["week"]["quantity_gifted"] == 15
+    assert rows["header"]["quantity_gifted"] == 15
+
+
+def test_a_wholly_pending_gift_cost_has_no_amount_and_lists_its_pending_units(
+    client: TestClient, engine: Engine
+) -> None:
+    pieces = _priced_product(client, engine, "Maceta", Unit.UNIT)
+    _gift(client, pieces, "6")
+
+    home, rows = _current_figures(client)
+
+    assert home["week"] == {"amount": None, "any_pending": True, "all_pending": True}
+    expected = {
+        "amount": None,
+        "pending_by_unit": [{"unit": "unit", "quantity": 6}],
+        "all_pending": True,
+    }
+    assert rows["week"]["gift_cost"] == expected
+    assert rows["month_row"]["gift_cost"] == expected
+    assert rows["header"]["gift_cost"] == expected
+
+
+def test_gifts_only_from_zero_cost_lots_are_a_zero_amount_with_nothing_pending(
+    client: TestClient, engine: Engine
+) -> None:
+    kilos = _priced_product(client, engine, "Harina", Unit.KILOGRAM)
+    _stock_entry(client, kilos, origin="harvest", quantity="5", date=TODAY.isoformat())
+    _gift(client, kilos, "2")
+
+    home, rows = _current_figures(client)
+
+    assert home["week"] == {"amount": 0, "any_pending": False, "all_pending": False}
+    expected = {"amount": 0, "pending_by_unit": [], "all_pending": False}
+    assert rows["week"]["gift_cost"] == expected
+    assert rows["month_row"]["gift_cost"] == expected
+    assert rows["header"]["gift_cost"] == expected
+
+
+def test_a_business_with_no_gifts_reads_the_money_zero_on_every_figure(
+    client: TestClient, engine: Engine
+) -> None:
+    grams = _priced_product(client, engine, "Flor", Unit.GRAM)
+    _stock_entry(client, grams, quantity="10", total_cost=1_000, date=TODAY.isoformat())
+    sale = client.post(
+        "/sales",
+        json={
+            "payment": {"kind": "paid", "payment_method_id": 1},
+            "lines": [{"product_id": grams, "quantity": "2"}],
+        },
+    )
+    assert sale.status_code == 201, sale.text
+
+    analysis = client.get("/analysis").json()
+
+    zero = {"amount": 0, "pending_by_unit": [], "all_pending": False}
+    for figure in (*analysis["weeks"], *analysis["months"], analysis["month"]):
+        assert figure["gift_cost"] == zero

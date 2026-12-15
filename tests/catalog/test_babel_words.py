@@ -65,7 +65,7 @@ def test_a_language_without_a_compiled_catalog_answers_the_english_words() -> No
     absent = words.words_for(Language("fr"))
 
     assert absent.nothing_to_offer == "Nothing to offer for now."
-    assert absent.bulk(grams="10 g", price="$10.000", abbr="g") == "• From 10 g: $10.000/g"
+    assert absent.bulk(quantity="10 g", price="$10.000", abbr="g") == "• From 10 g: $10.000/g"
 
 
 def test_the_percent_survives_in_english_and_the_test_locale() -> None:

@@ -198,7 +198,7 @@ msgid "catalog.price_per_gram_line"
 msgstr "⟦• Ṗřìçè: {price}/{unit}·~·~⟧"
 
 msgid "catalog.bulk_line"
-msgstr "⟦• Ḟřöṁ {grams}: {price}/{unit}·~·~⟧"
+msgstr "⟦• Ḟřöṁ {quantity}: {price}/{unit}·~·~⟧"
 
 msgid "catalog.unit_abbr.unit"
 msgstr "⟦û·⟧"
