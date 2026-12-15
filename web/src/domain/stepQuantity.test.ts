@@ -4,9 +4,9 @@
  */
 
 import { expect, test } from 'vitest'
-import { parseQuantityInput } from '../format/quantity'
+import { parseQuantityInput, quantityToWire } from '../format/quantity'
 import { stepQuantity, type QuantityFloor } from './stepQuantity'
-import { ONE_UNIT } from './stockUnit'
+import { gramsToHundredths, ONE_UNIT } from './stockUnit'
 
 const NO_STEP = { up: null, down: null, canStepUp: false, canStepDown: false }
 
@@ -63,14 +63,45 @@ test('too many decimals gives no step: the typed text is never rounded to step',
   expect(stepQuantity(parseQuantityInput('1,255', 'gram'), 'none')).toEqual(NO_STEP)
 })
 
-test('the largest safe quantity cannot step up: + is disabled and the result stays a safe integer', () => {
-  const step = stepOf('90071992547409,91', 'zero')
+test('from 9999999999999, + is disabled: one more unit would be 14 whole digits', () => {
+  expect(stepOf('9999999999999', 'zero')).toMatchObject({ up: null, canStepUp: false, canStepDown: true })
+})
+
+test('from 999999999999, + is allowed and gives 1000000000000', () => {
+  const step = stepOf('999999999999', 'zero')
+  expect(step.canStepUp).toBe(true)
+  expect(quantityToWire(step.up ?? gramsToHundredths('0'))).toBe('1000000000000')
+})
+
+test('a too_large parse gives no step, under every floor', () => {
+  for (const floor of ['zero', 'none', 'positive'] as const) {
+    expect(stepQuantity({ kind: 'too_large' }, floor)).toEqual(NO_STEP)
+  }
+})
+
+test.each(['999999999999', '999999999999,99', '9999999999998,5', '9999999999999', '9999999999999,5'])(
+  '+ from %j is disabled exactly when the value it would give is refused by the parser',
+  (text) => {
+    const parsed = parseQuantityInput(text, 'kilogram')
+    expect(parsed.kind).toBe('value')
+    if (parsed.kind !== 'value') return
+    const step = stepQuantity(parsed, 'zero')
+    if (step.up !== null) {
+      expect(parseQuantityInput(quantityToWire(step.up), 'kilogram').kind).toBe('value')
+    } else {
+      expect(parseQuantityInput(String((parsed.value + ONE_UNIT) / 100), 'kilogram')).toEqual({ kind: 'too_large' })
+    }
+  },
+)
+
+test('a step never leaves the safe range: + from the largest accepted quantity is disabled, − stays safe', () => {
+  const step = stepQuantity({ kind: 'value', value: gramsToHundredths('90071992547409,91') }, 'zero')
   expect(step).toMatchObject({ up: null, canStepUp: false, canStepDown: true })
   expect(step.down).toBe(Number.MAX_SAFE_INTEGER - ONE_UNIT)
 })
 
 test('the smallest safe quantity under floor none cannot step down', () => {
-  const step = stepOf('-90071992547409,91', 'none')
+  const step = stepQuantity({ kind: 'value', value: gramsToHundredths('-90071992547409,91') }, 'none')
   expect(step).toMatchObject({ down: null, canStepDown: false, canStepUp: true })
 })
 

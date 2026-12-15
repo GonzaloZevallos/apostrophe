@@ -3,7 +3,8 @@
  * floor (`domain/stepQuantity.ts`), backed by the i18next instance like `unitRefusal.ts`: it holds no
  * words of its own, they are the `products:unitRefusal.*` keys (decimals, the Unit's own text) and
  * the `products:quantityRefusal.*` keys (anything else the form cannot use, with no Unit word).
- * A number with too many decimals gets the Unit's text and only that one: one message per field.
+ * A number with too many decimals gets the Unit's text and only that one: one message per field. A
+ * number too large gets the same text under every floor, after the decimals.
  */
 
 import type { QuantityFloor } from '../../domain/stepQuantity.ts'
@@ -18,6 +19,7 @@ import { unitRefusal } from './unitRefusal.ts'
  * `zero`: 0, a negative, an empty field and unreadable text all get the above-zero text. */
 export function quantityRefusal(parse: QuantityParse, unit: Unit, floor: QuantityFloor): string | null {
   if (parse.kind === 'too_many_decimals') return unitRefusal(unit)
+  if (parse.kind === 'too_large') return instanceText('products:quantityRefusal.tooLarge')
   switch (floor) {
     case 'none':
       if (parse.kind === 'value') return null

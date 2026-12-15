@@ -7,7 +7,7 @@ import type { Unit } from '../domain/units'
 import { parseQuantityInput } from '../format/quantity'
 import { pricedLinesOf } from '../test/pricedLines'
 import { bulkBasis, type PriceQuote } from './pricing'
-import { bulkBasisOf, lineQuantityOf, readLinesOf, saleLineInputsOf } from './saleLines'
+import { bulkBasisOf, lineQuantityOf, MAX_QUANTITY_HUNDREDTHS, readLinesOf, saleLineInputsOf } from './saleLines'
 
 function refusalOf(text: string, unit: Unit): string | null {
   return quantityRefusal(parseQuantityInput(text, unit), unit, 'positive')
@@ -50,21 +50,23 @@ describe('lineQuantityOf', () => {
     })
   })
 
-  test('one hundredth past the cap gets the line-quantity text', () => {
-    expect(lineQuantityOf({ quantityText: '10000000000000' }, 'unit')).toEqual({
-      ok: false,
-      refusal: SALES_TEXT.lineQuantityInvalid,
-    })
-    expect(lineQuantityOf({ quantityText: '10000000000000' }, 'kilogram')).toEqual({
-      ok: false,
-      refusal: SALES_TEXT.lineQuantityInvalid,
-    })
+  test('the cap is 13 whole digits and two decimals', () => {
+    expect(MAX_QUANTITY_HUNDREDTHS).toBe(999_999_999_999_999)
   })
 
-  test('20 digits past a safe integer get quantityRefusal text for an invalid parse', () => {
+  test('a whole part of 14 digits gets the "Enter a smaller quantity." text, in unit and in kilogram', () => {
+    for (const unit of ['unit', 'kilogram'] as const) {
+      expect(lineQuantityOf({ quantityText: '10000000000000' }, unit)).toEqual({
+        ok: false,
+        refusal: 'Enter a smaller quantity.',
+      })
+    }
+  })
+
+  test('20 digits past a safe integer get the "Enter a smaller quantity." text', () => {
     const text = '12345678901234567890'
     expect(lineQuantityOf({ quantityText: text }, 'unit')).toEqual({ ok: false, refusal: refusalOf(text, 'unit') })
-    expect(refusalOf(text, 'unit')).toBe('Enter a quantity above 0.')
+    expect(refusalOf(text, 'unit')).toBe('Enter a smaller quantity.')
   })
 })
 
