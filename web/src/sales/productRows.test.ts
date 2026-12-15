@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VarietyStock } from '../api/stock'
 import type { Variety } from '../screens/Variedades'
 import { isAddable, pricedRows, visibleRows } from './productRows'
-import { type DraftState, initialDraft, MAX_QUANTITY_HUNDREDTHS, saleDraftReducer } from './saleDraft'
+import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
+import { type DraftState, draftLineOf, initialDraft, saleDraftReducer } from './saleDraft'
 import { pricedDraftLines } from './newSalePricing'
 import { priceLines, pricedWithType, priceLinesInputOf } from './pricing'
 import { saleLineInputsOf } from './saleLines'
@@ -94,13 +95,13 @@ function rowsOf(
 describe('pricedRows', () => {
   it('prices a new line at the quantity the draft gives a product added', () => {
     const added = saleDraftReducer(EMPTY, { type: 'productAdded', productId: 1 })
-    const defaultQuantity = added.lines[0]?.quantityHundredths
+    const defaultQuantity = added.lines[0]?.quantityText
     const [row] = rowsOf([product(1, {}, { list_price: 7 })])
-    expect(defaultQuantity).toBeDefined()
+    expect(defaultQuantity).toBe('1')
     expect(row?.pricing).toMatchObject({ rule: 'list', pricePerGram: 7 })
     // The default quantity is the draft's: the bulk minimum set at exactly that quantity applies.
     const [bulkRow] = rowsOf(
-      [product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: (defaultQuantity ?? 0) / 100 })],
+      [product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 1 })],
       { pricingSettings: SETTINGS_ON },
     )
     expect(bulkRow?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80 })
@@ -110,13 +111,13 @@ describe('pricedRows', () => {
     const wholesale = product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
     const inSale = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '2' },
+      { type: 'quantityWritten', productId: 1, text: '2' },
     )
     const [row] = rowsOf([wholesale], { draft: inSale, pricingSettings: SETTINGS_ON })
     expect(row?.pricing).toMatchObject({ rule: 'list', pricePerGram: 100, lineTotal: 200 })
     const atMinimum = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '3' },
+      { type: 'quantityWritten', productId: 1, text: '3' },
     )
     const [bulk] = rowsOf([wholesale], { draft: atMinimum, pricingSettings: SETTINGS_ON })
     expect(bulk?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 240 })
@@ -126,7 +127,7 @@ describe('pricedRows', () => {
     const wholesale = (id: number) => product(id, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
     const draft = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '2' },
+      { type: 'quantityWritten', productId: 1, text: '2' },
     )
     const [, outside] = rowsOf([wholesale(1), wholesale(2)], { draft, pricingSettings: SETTINGS_ON })
     expect(outside?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 80 })
@@ -137,9 +138,9 @@ describe('pricedRows', () => {
     const draft: DraftState = {
       ...EMPTY,
       lines: [
-        { productId: 1, quantityHundredths: 150, gift: false, specialPrice: null },
-        { productId: 2, quantityHundredths: 100, gift: true, specialPrice: null },
-        { productId: 3, quantityHundredths: 200, gift: false, specialPrice: 450 },
+        { ...draftLineOf(1), quantityText: '1,5' },
+        { ...draftLineOf(2), quantityText: '1', gift: true },
+        { ...draftLineOf(3), quantityText: '2', specialPrice: 450 },
       ],
     }
     const rows = rowsOf(products, { draft, pricingSettings: SETTINGS_ON })
@@ -157,9 +158,9 @@ describe('pricedRows', () => {
     const draft: DraftState = {
       ...EMPTY,
       lines: [
-        { productId: 1, quantityHundredths: 100, gift: false, specialPrice: null },
-        { productId: 2, quantityHundredths: 0, gift: false, specialPrice: null },
-        { productId: 3, quantityHundredths: 100, gift: false, specialPrice: 0 },
+        { ...draftLineOf(1), quantityText: '1' },
+        { ...draftLineOf(2), quantityText: '0' },
+        { ...draftLineOf(3), quantityText: '1', specialPrice: 0 },
       ],
     }
     const rows = rowsOf(products, { draft, pricingSettings: SETTINGS_ON })
@@ -201,9 +202,10 @@ describe('pricedRows', () => {
   it('prices a line at the cap at exactly that quantity', () => {
     const atCap = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '9999999999999.99' },
+      { type: 'quantityWritten', productId: 1, text: '9999999999999,99' },
     )
-    expect(atCap.lines[0]?.quantityHundredths).toBe(MAX_QUANTITY_HUNDREDTHS)
+    expect(atCap.lines[0]?.quantityText).toBe('9999999999999,99')
+    expect(QUANTITY_CEILING_HUNDREDTHS - 1).toBe(999_999_999_999_999)
     const [row] = rowsOf([product(1, {}, { list_price: 1 })], { draft: atCap })
     expect(row?.pricing).toMatchObject({ rule: 'list', lineTotal: 10_000_000_000_000 })
   })
@@ -267,7 +269,7 @@ describe('pricedRows with a refused line', () => {
     ids.reduce(
       (state, id) =>
         saleDraftReducer(saleDraftReducer(state, { type: 'productAdded', productId: id }), {
-          type: 'quantityTyped',
+          type: 'quantityWritten',
           productId: id,
           text: String(grams),
         }),

@@ -23,7 +23,7 @@ const REFUSAL_SPECIAL = /^The special price must be more than/
 function renderDetail(
   options: { line?: DraftLine; title?: string; computer?: boolean; format?: MoneyFormat } = {},
 ) {
-  const { line = draftLineOf(7, 200), title = 'Rosa', computer = false, format = FORMAT } = options
+  const { line = { ...draftLineOf(7), quantityText: '2' }, title = 'Rosa', computer = false, format = FORMAT } = options
   const onDone = vi.fn()
   const onRemove = vi.fn()
   const onClose = vi.fn()
@@ -67,7 +67,7 @@ describe('the frame', () => {
   })
 
   test('the quantity starts as the line shows it, and Remove line is in the body', () => {
-    renderDetail({ line: draftLineOf(7, 250) })
+    renderDetail({ line: { ...draftLineOf(7), quantityText: '2,5' } })
     expect(quantity()).toHaveValue('2,5')
     expect(screen.getByRole('button', { name: 'Remove line' })).toBeInTheDocument()
   })
@@ -100,7 +100,7 @@ describe('Gift and Special price exclude each other', () => {
   })
 
   test('Gift on empties and disables the Special price; typing one after Gift is off leaves Gift off', async () => {
-    renderDetail({ line: { ...draftLineOf(7, 200), specialPrice: 500 } })
+    renderDetail({ line: { ...{ ...draftLineOf(7), quantityText: '2' }, specialPrice: 500 } })
     expect(special()).toHaveValue('500')
     await userEvent.clear(special())
     await userEvent.click(gift())
@@ -164,7 +164,7 @@ describe('Done', () => {
   })
 
   test('with no change it hands nothing, once', async () => {
-    const { onDone } = renderDetail({ line: draftLineOf(7, 200) })
+    const { onDone } = renderDetail({ line: { ...draftLineOf(7), quantityText: '2' } })
     await typeQuantity('2,00')
     await userEvent.dblClick(done())
     expect(onDone).toHaveBeenCalledTimes(1)

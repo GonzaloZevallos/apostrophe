@@ -3,15 +3,8 @@ import type { Variety } from '../screens/Variedades'
 import { lineReadOf } from '../test/pricedLines'
 import { pricedSaleOf } from './newSalePricing'
 import { bodyLinesOf, saleBodyOf } from './saleBody'
-import { saleLineInputsOf } from './saleLines'
-import {
-  draftLineOf,
-  initialDraft,
-  lineEditOf,
-  saleDraftReducer,
-  type DraftAction,
-  type DraftState,
-} from './saleDraft'
+import { lineEditOf, saleLineInputsOf } from './saleLines'
+import { draftLineOf, initialDraft, saleDraftReducer, type DraftAction, type DraftState } from './saleDraft'
 
 const FORMAT = { symbol: '$', decimals: 0 }
 
@@ -20,15 +13,15 @@ function draftOf(actions: DraftAction[]): DraftState {
 }
 
 function editAction(productId: number, quantityText: string, gift: boolean, specialText: string): DraftAction {
-  const result = lineEditOf({ quantityText, gift, specialText }, FORMAT)
-  if (!result.ok) throw new Error(`refused: ${result.refusal}`)
-  const { quantityHundredths, specialPrice } = result.edit
-  return { type: 'lineEdited', productId, quantityHundredths, gift, specialPrice }
+  const result = lineEditOf({ quantityText, gift, specialText }, 'gram', FORMAT)
+  if (!result.ok) throw new Error(`refused: ${JSON.stringify(result.refusal)}`)
+  return { type: 'lineEdited', productId, edit: result.edit }
 }
 
 describe('bodyLinesOf', () => {
   test('turns hundredths into the wire quantity, with the default line carrying no gift and no special price', () => {
-    expect(bodyLinesOf(lineReadOf([draftLineOf(10, 350), draftLineOf(11, 300)]).priced)).toEqual([
+    const lines = [{ ...draftLineOf(10), quantityText: '3,5' }, { ...draftLineOf(11), quantityText: '3' }]
+    expect(bodyLinesOf(lineReadOf(lines).priced)).toEqual([
       { productId: 10, quantity: '3.5', gift: false, specialPrice: null },
       { productId: 11, quantity: '3', gift: false, specialPrice: null },
     ])
@@ -47,23 +40,23 @@ const DRAFTS: [string, DraftAction[], { gift: boolean; specialPrice: number | nu
   ['a Special price', [{ type: 'productAdded', productId: 1 }, editAction(1, '3', false, '2.500')], [
     { gift: false, specialPrice: 2500 },
   ]],
-  ['a Gift stepped up then down', [
+  ['a Gift written up then down', [
     { type: 'productAdded', productId: 1 },
     editAction(1, '1', true, ''),
-    { type: 'stepUp', productId: 1 },
-    { type: 'stepDown', productId: 1 },
+    { type: 'quantityWritten', productId: 1, text: '2' },
+    { type: 'quantityWritten', productId: 1, text: '1' },
   ], [{ gift: true, specialPrice: null }]],
-  ['a Special price stepped up and typed over', [
+  ['a Special price written twice', [
     { type: 'productAdded', productId: 1 },
     editAction(1, '1', false, '900'),
-    { type: 'stepUp', productId: 1 },
-    { type: 'quantityTyped', productId: 1, text: '4' },
+    { type: 'quantityWritten', productId: 1, text: '2' },
+    { type: 'quantityWritten', productId: 1, text: '4' },
   ], [{ gift: false, specialPrice: 900 }]],
 ]
 
 describe('a refused line', () => {
   test('is absent from the body lines', () => {
-    const read = lineReadOf([draftLineOf(10, 350), draftLineOf(11, 300)], (id) => (id === 10 ? 'gram' : null))
+    const read = lineReadOf([draftLineOf(10), draftLineOf(11)], (id) => (id === 10 ? 'gram' : null))
     expect(read.refused.map((line) => line.productId)).toEqual([11])
     expect(bodyLinesOf(read.priced).map((line) => line.productId)).toEqual([10])
   })
@@ -184,5 +177,14 @@ describe('saleBodyOf', () => {
 
   test('an owing payment is mapped as given', () => {
     expect(saleBodyOf({ ...base, payment: { kind: 'owing' } }).payment).toEqual({ kind: 'owing' })
+  })
+})
+
+describe('a quantity typed with decimals', () => {
+  test('1,50 on kilogram sends the value read (1.5), never the text', () => {
+    const lines = [{ ...draftLineOf(10), quantityText: '1,50' }]
+    expect(bodyLinesOf(lineReadOf(lines, () => 'kilogram').priced)).toEqual([
+      { productId: 10, quantity: '1.5', gift: false, specialPrice: null },
+    ])
   })
 })

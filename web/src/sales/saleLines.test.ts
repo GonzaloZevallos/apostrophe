@@ -3,24 +3,24 @@
 import { describe, expect, test } from 'vitest'
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { instanceText } from '../i18n/instanceText'
+import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
 import { parseQuantityInput } from '../format/quantity'
 import { pricedLinesOf } from '../test/pricedLines'
 import { bulkBasis, type PriceQuote } from './pricing'
-import { isQuantityHundredths } from './saleDraft'
 import {
   bulkBasisOf,
   lineEditChanged,
   lineEditOf,
   lineQuantityOf,
   lineStepOf,
-  MAX_QUANTITY_HUNDREDTHS,
   readLinesOf,
   saleLineInputsOf,
 } from './saleLines'
 
 const FORMAT = { symbol: '$', decimals: 0 }
 const FORMAT_CENTS = { symbol: '$', decimals: 2 }
+const MAX_QUANTITY_HUNDREDTHS = QUANTITY_CEILING_HUNDREDTHS - 1
 const PRODUCT_GONE = instanceText('sales:newSale.lineProductGone')
 
 function refusalOf(text: string, unit: Unit): string | null {
@@ -95,7 +95,7 @@ describe('lineQuantityOf', () => {
       expect(read.ok).toBe(true)
       if (read.ok) {
         expect(read.quantityHundredths).toBeLessThanOrEqual(MAX_QUANTITY_HUNDREDTHS)
-        expect(isQuantityHundredths(read.quantityHundredths)).toBe(true)
+        expect(Number.isSafeInteger(read.quantityHundredths)).toBe(true)
       }
     })
 
@@ -112,8 +112,7 @@ describe('lineQuantityOf', () => {
       ok: true,
       quantityHundredths: MAX_QUANTITY_HUNDREDTHS,
     })
-    expect(isQuantityHundredths(MAX_QUANTITY_HUNDREDTHS)).toBe(true)
-    expect(isQuantityHundredths(MAX_QUANTITY_HUNDREDTHS + 1)).toBe(false)
+    expect(lineQuantityOf({ quantityText: '10000000000000' }, 'kilogram').ok).toBe(false)
   })
 
   test('20 digits past a safe integer get the "Enter a smaller quantity." text', () => {
