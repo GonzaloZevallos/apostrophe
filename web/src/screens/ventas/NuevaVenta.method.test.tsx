@@ -24,8 +24,8 @@ function price(list: number) {
   return { id: 9, effective_from: '2026-09-01', list_price: list, bulk_price: null, bulk_minimum: null, vip_price: null }
 }
 
-const ROSA = { id: 1, name: 'Rosa', archived: false, current_price: price(1000) }
-const FREE = { id: 3, name: 'Regalo', archived: false, current_price: price(0) }
+const ROSA = { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: price(1000) }
+const FREE = { id: 3, name: 'Regalo', archived: false, unit: 'gram', current_price: price(0) }
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }

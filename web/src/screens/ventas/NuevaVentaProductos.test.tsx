@@ -17,6 +17,7 @@ import { MOST_SOLD_ROWS } from '../../sales/productList'
 import { saleFormProductsQuery } from '../../sales/saleFormQueries'
 import { useNewSaleReads } from '../../sales/useNewSaleReads'
 import { useSaleDraft } from '../../sales/useSaleDraft'
+import { lineReadOf } from '../../test/pricedLines'
 import NuevaVentaProductos from './NuevaVentaProductos'
 
 type Price = { id: number; effective_from: string; list_price: number; bulk_price: number | null; bulk_minimum: number | null }
@@ -27,7 +28,7 @@ const price = (list: number, bulk: number | null = null, minimum: number | null 
   bulk_price: bulk,
   bulk_minimum: minimum,
 })
-const product = (id: number, name: string, current_price: Price | null) => ({ id, name, archived: false, current_price })
+const product = (id: number, name: string, current_price: Price | null) => ({ id, name, archived: false, unit: 'gram', current_price })
 
 const TODAY = '2026-10-02'
 const OTHER_DAY = '2026-09-28'
@@ -132,7 +133,7 @@ function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }
   const draft = useSaleDraft({ today: TODAY })
   const [customer, setCustomer] = useState<number | null | 'pending'>(initialCustomer)
   const reads = useNewSaleReads({ date: draft.state.date, openedOn: draft.state.openedOn })
-  const pricing = pricedSaleOf({ ...reads, customerTypeId: customer, lines: draft.state.lines, shipping: '0', format })
+  const pricing = pricedSaleOf({ ...reads, customerTypeId: customer, lineRead: lineReadOf(draft.state.lines), shipping: '0', format })
   return (
     <MoneyFormatProvider format={format}>
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>change date</button>

@@ -427,6 +427,7 @@ test('with two lines the form keeps the icon and text rule: Quitar is icon-only,
 const MANY_VARIETIES = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: `Cepa ${String(index + 1).padStart(2, '0')}`,
+  unit: 'gram',
   current_price: null,
 }))
 const MANY_REASONS = Array.from({ length: 12 }, (_unused, index) => ({
@@ -496,7 +497,7 @@ test.each([
   renderWithdrawals(
     [WITHDRAWAL_NEW],
     async () => jsonResponse(404, {}),
-    async () => jsonResponse(200, which === 'Varieties' ? [] : [{ id: 1, name: 'Zkittlez', current_price: null }]),
+    async () => jsonResponse(200, which === 'Varieties' ? [] : [{ id: 1, name: 'Zkittlez', unit: 'gram', current_price: null }]),
     undefined,
     async () => jsonResponse(200, which === 'reasons' ? [] : REASONS),
   )

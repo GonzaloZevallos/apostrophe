@@ -60,7 +60,7 @@ function renderApp(pathname: string, viewport: Viewport) {
     'GET /panel': () => json(200, panelFixture),
     'POST /customers/1/payments/preview': () => json(200, PREVIEW),
     'GET /first-run': () => json(200, { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false }),
-    'GET /api/products': () => json(200, [{ current_price: { id: 1 } }]),
+    'GET /api/products': () => json(200, [{ unit: 'gram', current_price: { id: 1 } }]),
     'GET /pinned-catalog/status': () => json(200, { status: null }),
     'GET /onboarding-progress': () => json(200, { offered: false }),
   }

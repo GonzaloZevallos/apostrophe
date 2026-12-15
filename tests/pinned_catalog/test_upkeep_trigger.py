@@ -564,12 +564,12 @@ def test_a_pin_posted_with_the_spanish_fixed_lines_gets_one_edit_and_no_new_post
     _publish(client)
     posted = [call for call in telegram.calls if call[0] == "send" and call[2] == "@canal"]
     assert len(posted) == 1
-    assert "Price per gram: $9.000" in posted[0][3]
+    assert "Price: $9.000/g" in posted[0][3]
     with Session(engine) as session:
         row = session.scalars(select(PinnedCatalogRow)).one()
         english_stored = row.last_published_text
         assert english_stored is not None
-        row.last_published_text = english_stored.replace("Price per gram:", "Precio x gramo:")
+        row.last_published_text = english_stored.replace("Price:", "Precio x gramo:")
         session.commit()
     telegram.calls.clear()
 
@@ -586,3 +586,31 @@ def test_a_pin_posted_with_the_spanish_fixed_lines_gets_one_edit_and_no_new_post
     status = _status(client)
     assert status is not None
     assert status["state"] == "up_to_date"
+
+
+def test_a_pin_posted_with_the_old_english_price_line_gets_one_edit_and_no_new_post(
+    client: TestClient, telegram: FakeTelegram, engine: Engine
+) -> None:
+    """GH-390: the price line now carries its unit. A pin posted before it differs from
+    today's text in that line alone, so the next upkeep trigger edits it in place (one
+    edit, no post, no pin) and records the new text."""
+    variety = _register_qualifying_variety(client, "V1")
+    _publish(client)
+    with Session(engine) as session:
+        row = session.scalars(select(PinnedCatalogRow)).one()
+        new_text = row.last_published_text
+        assert new_text is not None
+        assert "• Price: $9.000/g" in new_text
+        row.last_published_text = new_text.replace("• Price: $9.000/g", "• Price per gram: $9.000")
+        session.commit()
+    telegram.calls.clear()
+
+    saved = client.put(
+        f"/catalog/products/{variety['id']}",
+        json={"shown": True, "emoji": None, "indica_share": None, "aroma": None},
+    )
+
+    assert saved.status_code == 200, saved.text
+    assert [call[0] for call in telegram.calls] == ["edit"]
+    with Session(engine) as session:
+        assert session.scalars(select(PinnedCatalogRow)).one().last_published_text == new_text

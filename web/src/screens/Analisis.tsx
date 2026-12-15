@@ -34,7 +34,7 @@ import Loading from '../components/Loading'
 import ExpensesCard from './analisis/ExpensesCard'
 import ErrorGenerico from '../components/ErrorGenerico'
 import SinConexion from '../components/SinConexion'
-import { amountParts, averageSaleParts } from './analisisCost'
+import { amountParts, averageSaleParts, giftCostParts } from './analisisCost'
 import AmountRow from './analisis/AmountRow'
 import { WithdrawalLines } from './analisis/CostLines'
 import { pendingMark } from './analisis/pendingSuffix'
@@ -158,6 +158,9 @@ function AnalisisContenido({
   const historyLabelId = `${ids}-history`
   const noSales = t(EMPTY_STATE_KEYS.analysisNoSales)
   const averageMarginMark = pendingMark(m.average_margin.pending_by_unit)
+  const gift = giftCostParts(m.gift_cost, money)
+  const giftMark = gift.marker
+  const giftMarkId = `${ids}-gift-mark`
   const maxWeekdaySales = Math.max(0, ...data.weekdays.map((day) => day.sales))
 
   return (
@@ -174,8 +177,10 @@ function AnalisisContenido({
         <span className="pie">
           <span className="analisis__monto-cifra cifra-n">{formatGrams(m.quantity_sold)}</span>
           {ANALYSIS_TEXT.vendidos}
-          <span className="analisis__monto-cifra cifra-n">{formatGrams(m.quantity_gifted)}</span>
-          {ANALYSIS_TEXT.regalados}
+          <span aria-describedby={giftMark !== '' ? giftMarkId : undefined}>
+            {gift.amount !== null && <span className="analisis__monto-cifra cifra-n">{gift.amount}</span>}
+            {ANALYSIS_TEXT.regalados}
+          </span>
           {(m.average_margin.percent !== null || averageMarginMark !== '') &&
             ANALYSIS_TEXT.margenPromedio}
           {m.average_margin.percent !== null && (
@@ -187,6 +192,11 @@ function AnalisisContenido({
             </>
           )}
           {averageMarginMark !== '' && <span className="analisis__monto-marca">{averageMarginMark}</span>}
+          {giftMark !== '' && (
+            <span id={giftMarkId} className="analisis__monto-marca analisis__regalados-marca">
+              {giftMark}
+            </span>
+          )}
         </span>
         <AmountRow
           label={ANALYSIS_TEXT.ventaPromedio}

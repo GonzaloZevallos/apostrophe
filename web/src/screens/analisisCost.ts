@@ -5,7 +5,7 @@
  * Profit, margin and the average margin read `pendingMark` in `Analisis.tsx`.
  */
 
-import type { PendingByUnit, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
+import type { GiftCostView, PendingByUnit, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
 import type { MoneyFormatter } from '../format/money'
 import { noCostMark, pendingMark, productPendingMark } from './analisis/pendingSuffix'
 
@@ -37,6 +37,15 @@ export function averageSaleParts(value: number | null, money: MoneyFormatter, no
 /** "4 g without cost" alone when everything behind the figure is pending (never "$ 0"),
  * "$ 9.000" + " and 2,5 g without cost" when part of it is, "$ 9.000" when none is. */
 export function rowCostParts(cost: RowCostView, money: MoneyFormatter): AmountParts {
+  if (cost.all_pending) {
+    return { amount: null, marker: noCostMark(cost.pending_by_unit), none: null }
+  }
+  return amountParts(cost.amount, cost.pending_by_unit, money)
+}
+
+/** The Gift cost: the money, with its own "and … without cost" when part of it is pending; when all of
+ * it is, only "… without cost" and no amount at all (never "$ 0"). */
+export function giftCostParts(cost: GiftCostView, money: MoneyFormatter): AmountParts {
   if (cost.all_pending) {
     return { amount: null, marker: noCostMark(cost.pending_by_unit), none: null }
   }

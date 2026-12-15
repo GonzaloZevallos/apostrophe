@@ -472,7 +472,7 @@ describe('Publish catalog on Products', () => {
 /** Products (`Variedades`) over the app's route table: what the content area does while the readiness read is out. */
 describe('Products waits for the publish readiness read, at most READINESS_WAIT_MS', () => {
   const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
-  const PRODUCTS = [{ id: 4, name: 'Sir Jack', archived: false, current_price: null }]
+  const PRODUCTS = [{ id: 4, name: 'Sir Jack', archived: false, unit: 'gram', current_price: null }]
   const STOCK = {
     total: 0,
     products: [{ product_id: 4, unit: 'gram', quantity: 0, status: 'no_entries', sold_out_since: null, threshold: null, days_left: null }],

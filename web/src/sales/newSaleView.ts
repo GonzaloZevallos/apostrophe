@@ -7,6 +7,7 @@
 import { linesRepriced, type PricedSale, type PricingSettings } from './pricing'
 import type { CompleteSale, NewSalePricing } from './newSalePricing'
 import type { DraftState } from './saleDraft'
+import type { PricedLine } from './saleLines'
 import type { NewSaleStatus } from './useNewSaleReads'
 
 /** The sale's Customer as the Customer row and the price need it. `typeId` and `typeName` are both set or
@@ -213,7 +214,7 @@ export function saleBarState(input: {
     case 'priced':
       return pricing.complete === null
         ? { kind: 'count' }
-        : { kind: 'total', n: lineCount, sale: pricing.complete }
+        : { kind: 'total', n: lineCount, sale: pricing.complete.sale }
     default: {
       const unreachable: never = pricing
       return unreachable
@@ -222,12 +223,12 @@ export function saleBarState(input: {
 }
 
 /**
- * What the sale's lines are priced from: the sale's date and, for each line in draft order, its product,
- * quantity in hundredths, Gift and Special price. Callers compare two keys with `===`. The Customer,
- * shipping, note and method are not in it, so changing the Customer keeps the key; reordering the lines
- * changes it.
+ * What the sale's lines are priced from: the sale's date and, for each priced line in draft order, its
+ * product, quantity in hundredths, Gift and Special price. A refused line is not in it. Callers compare
+ * two keys with `===`. The Customer, shipping, note and method are not in it, so changing the Customer
+ * keeps the key; reordering the lines changes it.
  */
-export function pricingKeyOf(state: Pick<DraftState, 'date' | 'lines'>): string {
+export function pricingKeyOf(state: Pick<DraftState, 'date'> & { lines: readonly PricedLine[] }): string {
   return JSON.stringify([
     state.date,
     state.lines.map((line) => [line.productId, line.quantityHundredths, line.gift, line.specialPrice]),

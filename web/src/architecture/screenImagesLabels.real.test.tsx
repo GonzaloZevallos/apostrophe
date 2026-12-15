@@ -67,6 +67,7 @@ async function renderNuevaVenta(): Promise<void> {
   const rosa = {
     id: 1,
     name: 'Sir Jack',
+    unit: 'gram',
     current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
   }
   const answers = vi.fn((path: string) => {
@@ -118,7 +119,7 @@ async function renderOnboarding(path: string, stockTarget: boolean): Promise<voi
     'GET /onboarding-progress': progress(stockTarget),
     // Bulk price on: the capture's row types into it.
     'GET /pricing-settings': { is_bulk_pricing: true, is_vip_customers: false },
-    'GET /api/products': [{ id: 7, name: 'Mango Bomb', current_price: null }],
+    'GET /api/products': [{ id: 7, name: 'Mango Bomb', unit: 'gram', current_price: null }],
     'GET /stock': { total: 0, products: [], entries: [] },
   }
   vi.stubGlobal(

@@ -33,12 +33,13 @@ interface Listed {
   id: number
   name: string
   archived: boolean
+  unit: 'gram'
   current_price: null
 }
 
-const ZKITTLEZ: Listed = { id: 1, name: 'Zkittlez', archived: false, current_price: null }
-const GELATO: Listed = { id: 2, name: 'Gelato', archived: false, current_price: null }
-const GORILLA: Listed = { id: 3, name: 'Gorilla', archived: false, current_price: null }
+const ZKITTLEZ: Listed = { id: 1, name: 'Zkittlez', archived: false, unit: 'gram', current_price: null }
+const GELATO: Listed = { id: 2, name: 'Gelato', archived: false, unit: 'gram', current_price: null }
+const GORILLA: Listed = { id: 3, name: 'Gorilla', archived: false, unit: 'gram', current_price: null }
 
 const GONE = 'That is gone.'
 const GENERIC = 'Check the details and try again.'

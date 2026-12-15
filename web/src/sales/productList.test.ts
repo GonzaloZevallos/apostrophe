@@ -6,6 +6,7 @@ const product = (id: number, priced = true): Variety => ({
   id,
   name: `Product ${id}`,
   archived: false,
+  unit: 'gram',
   current_price: priced
     ? { id, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
     : null,

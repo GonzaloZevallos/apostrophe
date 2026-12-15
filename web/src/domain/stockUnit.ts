@@ -6,8 +6,8 @@
 
 import type { Unit } from './units'
 
-/** Integer hundredths of the stock unit (`350` is 3,5 g). Made only by `gramsToHundredths`
- * and `parseQuantityInput`, through `hundredthsOf`. */
+/** Integer hundredths of the stock unit (`350` is 3,5 g). Made only by `gramsToHundredths`,
+ * `hundredthsOfWire`, `quantityFromHundredths`, `safeHundredths` and `format/quantity`'s parser, through `hundredthsOf`. */
 export type Hundredths = number & { readonly brand: 'Hundredths' }
 
 /** The stock unit: the Unit it is counted in (its label is that Unit's abbreviation) and how many decimals a quantity keeps. */
@@ -32,6 +32,12 @@ export const ONE_UNIT: Hundredths = hundredthsOf(HUNDREDTHS_PER_UNIT)
  * step goes through here, so no step can produce `0`, `NaN` or a figure past the safe range. */
 export function quantityFromHundredths(value: number): Hundredths | null {
   return Number.isSafeInteger(value) && value !== 0 ? hundredthsOf(value) : null
+}
+
+/** `value` as a quantity, zero included, or `null` when it is not a safe integer: where a step may land
+ * on 0 (`1 - 1`), which `quantityFromHundredths` refuses. */
+export function safeHundredths(value: number): Hundredths | null {
+  return Number.isSafeInteger(value) ? hundredthsOf(value) : null
 }
 
 /** Digits of `text` as hundredths: the whole part joined to the fraction padded to two digits,
@@ -65,29 +71,4 @@ export function hundredthsOfWire(quantity: number): Hundredths | null {
   const parsed = hundredthsDigits(String(quantity))
   if (parsed === null || !parsed.inRange) return null
   return hundredthsOf(parsed.value)
-}
-
-export type QuantityParse = { kind: 'empty' } | { kind: 'value'; value: Hundredths } | { kind: 'invalid' }
-
-/** What a person typed for a quantity: blank is `empty`; an optional minus, digits and at most
- * one `,` or `.` with 1-2 digits after it is a `value` (a dot is always the decimal here); anything
- * else, zero, `-0` and a value that is not a safe integer in hundredths is `invalid`. */
-export function parseQuantityInput(text: string): QuantityParse {
-  const trimmed = text.trim()
-  if (trimmed === '') return { kind: 'empty' }
-  const parsed = hundredthsDigits(trimmed)
-  if (parsed === null || !parsed.inRange || parsed.value === 0) return { kind: 'invalid' }
-  return { kind: 'value', value: hundredthsOf(parsed.value) }
-}
-
-/** `350` → `"3,5"`, `405` → `"4,05"`, `-50` → `"-0,5"`, `100000` → `"1000"`: integer arithmetic
- * only, no grouping, one or two decimals with a trailing zero trimmed. */
-export function formatQuantityInput(hundredths: Hundredths): string {
-  const magnitude = Math.abs(hundredths)
-  const whole = Math.floor(magnitude / 100)
-  const fraction = magnitude % 100
-  const sign = hundredths < 0 ? '-' : ''
-  if (fraction === 0) return `${sign}${whole}`
-  const decimals = fraction % 10 === 0 ? String(fraction / 10) : String(fraction).padStart(2, '0')
-  return `${sign}${whole},${decimals}`
 }

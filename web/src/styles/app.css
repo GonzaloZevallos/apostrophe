@@ -3924,6 +3924,10 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
+.analisis__regalados-marca {
+  display: block;
+}
+
 .analisis__monto--fila .analisis__monto-vacio {
   font-size: 16px;
   font-weight: 400;
@@ -9260,27 +9264,3 @@ button:has(> .venta-en-curso) {
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
 
-/* The stock quantity stepper (`QuantityStepper`): "- N +" on one row, the figure large and centred,
- * the unit beside it. Not mounted in a screen yet. */
-.cantidad-stepper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--espacio-md);
-}
-
-.cantidad-stepper .boton--enlace {
-  font-size: var(--cifra-m-tamano);
-}
-
-.cantidad-stepper__input {
-  flex: 0 1 8ch;
-  min-width: 0;
-  text-align: center;
-  font-size: var(--cifra-l-tamano);
-  line-height: var(--cifra-l-interlineado);
-}
-
-.cantidad-stepper__unidad {
-  color: var(--tinta2);
-}

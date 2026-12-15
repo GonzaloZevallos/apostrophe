@@ -454,6 +454,7 @@ const variety = (id: number, price: PriceEntry | null): Variety => ({
   id,
   name: `Variety ${id}`,
   archived: false,
+  unit: 'gram',
   current_price: price,
 })
 

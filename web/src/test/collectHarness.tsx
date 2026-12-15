@@ -40,6 +40,7 @@ export const productOf = (id: number, name: string, list: number | null): Variet
   id,
   name,
   archived: false,
+  unit: 'gram',
   current_price: list === null ? null : priceEntry(list),
 })
 

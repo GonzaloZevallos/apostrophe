@@ -4,7 +4,7 @@ import { productsSearchOutcome } from './productsSearchOutcome'
 
 function rowOf(id: number, name: string): ProductsView['rows'][number] {
   return {
-    variety: { id, name, archived: false, current_price: null },
+    variety: { id, name, archived: false, unit: 'gram', current_price: null },
     row: {
       status: 'ok',
       sold_out_since: null,

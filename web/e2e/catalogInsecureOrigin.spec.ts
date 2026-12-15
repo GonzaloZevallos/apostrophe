@@ -48,7 +48,7 @@ const INSECURE_ORIGIN = 'http://apostrophe.test'
 // the copy loses them with every line break kept. Written by hand.
 const EXPECTED_PLAIN_TEXT =
   '🌿 CATALOG 🌿\n\n' +
-  'Rosa\n• Price per gram: $9.000\n\n' +
+  'Rosa\n• Price: $9.000/g\n\n' +
   '📩 Questions and orders by private message.'
 
 interface ExecCommandSpy {
