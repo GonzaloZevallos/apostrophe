@@ -38,7 +38,6 @@ function fieldProblems(source: string): string[] {
   expectIn('step', /touch-action:\s*manipulation/, 'has no touch-action: manipulation')
   expectIn('step', /user-select:\s*none/, 'has no user-select: none')
   expectIn('step', /-webkit-tap-highlight-color:\s*transparent/, 'has a tap highlight')
-  if (bodiesOf(source, `.${CLASS.step}:active:not(:disabled)`) === '') problems.push('step: no :active state')
   expectIn('input', /font-size:\s*16px/, 'font-size is not 16px')
   expectIn('input', /(^|[\s;])border:\s*0/, 'has a border')
   expectIn('input', new RegExp(`min-width:\\s*${String(QUANTITY_FIELD_MIN_CH)}ch`), `min-width is not ${String(QUANTITY_FIELD_MIN_CH)}ch`)

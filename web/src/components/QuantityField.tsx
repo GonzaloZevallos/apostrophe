@@ -31,12 +31,12 @@ import { useDeferredBlur } from './useDeferredBlur'
 export const QUANTITY_FIELD_CLASS = 'quantity-field'
 
 const CLASS = {
-  root: QUANTITY_FIELD_CLASS,
-  pill: `${QUANTITY_FIELD_CLASS}__pill`,
-  step: `${QUANTITY_FIELD_CLASS}__step`,
-  input: `${QUANTITY_FIELD_CLASS}__input`,
-  suffix: `${QUANTITY_FIELD_CLASS}__suffix`,
-  refusal: `${QUANTITY_FIELD_CLASS}__refusal`,
+  root: 'quantity-field',
+  pill: 'quantity-field__pill',
+  step: 'quantity-field__step',
+  input: 'quantity-field__input',
+  suffix: 'quantity-field__suffix',
+  refusal: 'quantity-field__refusal',
 } as const
 
 /** The least width, in `ch`, the number's box takes: "0,00" fits and an empty field keeps a place to type. */

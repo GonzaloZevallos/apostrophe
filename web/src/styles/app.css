@@ -6422,7 +6422,8 @@ a.ajustes-tema__opcion {
     .cobrar,
     .interruptor,
     .boton-aviso,
-    .aviso-exito__deshacer
+    .aviso-exito__deshacer,
+    .quantity-field__step
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   box-shadow: inset 0 0 0 3px var(--papel);
@@ -9286,7 +9287,7 @@ button:has(> .venta-en-curso) {
   padding: 0;
   border: 0;
   border-radius: var(--radio-pildora);
-  background: transparent;
+  background: var(--acento-suave);
   color: var(--acento);
   font-size: 20px;
   touch-action: manipulation;
@@ -9294,11 +9295,7 @@ button:has(> .venta-en-curso) {
   -webkit-tap-highlight-color: transparent;
 }
 
-.quantity-field__step:active:not(:disabled) {
-  background: var(--acento);
-  color: var(--superficie);
-}
-
+/* Its pressed state is the shared one in the `pressed` block above (a --papel ring on the filled step). */
 .quantity-field__step:disabled {
   color: var(--tenue);
 }

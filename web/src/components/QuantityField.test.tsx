@@ -229,14 +229,14 @@ describe('read-only', () => {
   })
 
   test('a null unit gives a read-only field, no steps, no suffix, and a name without a Unit', () => {
-    const { container } = render(<Host unit={null} text="3" checked />)
+    render(<Host unit={null} text="3" checked />)
     expect(screen.getByRole('textbox', { name: 'Quantity of Lemon Haze' })).toHaveAttribute('readonly')
     expect(input()).not.toHaveAttribute('inputmode')
     expect(input()).toHaveValue('3')
     expect(plus()).toBeDisabled()
     expect(minus()).toBeDisabled()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(container.textContent).toBe('−+')
+    expect(input().parentElement?.textContent).toBe('−+')
   })
 })
 
