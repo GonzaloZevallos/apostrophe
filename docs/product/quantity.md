@@ -109,7 +109,7 @@ La lista de Units es fija y vive en `app/shared/unit.py` (`Unit`). Cada Unit tie
 
 ## Línea de varias Units y textos de rechazo por Unit (front)
 
-Desde la continuación de #1337 (parte 2 de GH-390). Los invariantes de #1337 siguen igual. `formatQuantityByUnit` escribe, desde la parte 1 de GH-1487, las marcas "without cost" por Unit de Analysis, y desde la parte 2 las de Home (analysis.md, "Marcas de pendiente por Unit"; results.md). Los textos de rechazo por Unit (`copy/units.ts`) siguen en `web/scripts/docs/front-exclude.json` hasta que #1517, la parte que los conecta, saque su entrada (D-62e6dc23); `copy/readers/unitRefusal.ts` y `format/quantity.ts` ya salieron, desde la parte 2 de GH-1377, porque el formulario del umbral los usa.
+Desde la continuación de #1337 (parte 2 de GH-390). Los invariantes de #1337 siguen igual. `formatQuantityByUnit` escribe, desde la parte 1 de GH-1487, las marcas "without cost" por Unit de Analysis, y desde la parte 2 las de Home (analysis.md, "Marcas de pendiente por Unit"; results.md). Los textos de rechazo por Unit viven en `copy/units.ts`, que es parte del Copy module y no está en `web/scripts/docs/front-exclude.json`; en esa lista siguen `domain/units.ts`, `copy/readers/quantityRefusal.ts` y `stock/quantityText.ts` hasta que #1517, la parte que los conecta, saque sus entradas (D-62e6dc23); `copy/readers/unitRefusal.ts` y `format/quantity.ts` ya salieron, desde la parte 2 de GH-1377, porque el formulario del umbral los usa.
 
 ### `formatQuantityByUnit`
 
@@ -601,7 +601,7 @@ Todo esto queda para otras partes:
   - − por debajo de 0 fuera de un Adjustment: 0; líneas de New sale que un − deja en 0 o saca: 0; cifras de 1000 o más escritas por el campo con separador de miles: 0; cifras que el campo escribe y que él mismo rechaza al salir: 0;
   - rechazos que aparecen mientras se tipea: 0; campos de cantidad visibles sin Product elegido: 0;
   - WalkStates del rechazo en el Mobile check: 3 (New sale, Stock entry, retiro); infractores nuevos: 0;
-  - entradas de `copy/units.ts`, de `quantityRefusal`, de `QuantityField` y de `useDeferredBlur` en `front-exclude.json` una vez conectados: 0; elementos vueltos a poner para un localizador de e2e: 0;
+  - entradas de `domain/units.ts`, de `quantityRefusal`, de `QuantityField` y de `useDeferredBlur` en `front-exclude.json` una vez conectados: 0; elementos vueltos a poner para un localizador de e2e: 0;
   - cambios en la Bulk basis del servidor o de la vista previa de New sale: 0.
 - **Borrado de `formatGrams` (última parte de GH-390)**: usos de `formatGrams` en el repositorio: 0 cuando sale la última parte de pantallas; hasta entonces, cada parte dueña de una pantalla deja en 0 los usos de sus propias pantallas.
 - **La línea de agotado y los miles por Unit (GH-1378 parte 2)**, medidas con vitest:
