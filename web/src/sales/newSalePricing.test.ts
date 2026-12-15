@@ -429,7 +429,7 @@ describe('pricedDraftLines', () => {
   })
   const run = (lines: DraftLine[]) =>
     pricedDraftLines({
-      lines,
+      lines: lineReadOf(lines).priced,
       products: [wholesale(1), wholesale(2)],
       customerTypeId: null,
       pricingSettings: { bulk: true, vip: true },
@@ -443,6 +443,14 @@ describe('pricedDraftLines', () => {
 
   test('the same two lines one hundredth short are both list', () => {
     const result = run([draftLineOf(1, 500), draftLineOf(2, 499)])
+    expect(result.get('1')?.pricing).toMatchObject({ rule: 'list' })
+    expect(result.get('2')?.pricing).toMatchObject({ rule: 'list' })
+  })
+
+  test('a refused line is not priced and adds nothing to the Bulk basis of the others', () => {
+    // Product 9 has no Unit, so its line is refused: 500 + 499 is one hundredth short of the minimum.
+    const result = run([draftLineOf(1, 500), draftLineOf(2, 499), draftLineOf(9, 500)])
+    expect([...result.keys()]).toEqual(['1', '2'])
     expect(result.get('1')?.pricing).toMatchObject({ rule: 'list' })
     expect(result.get('2')?.pricing).toMatchObject({ rule: 'list' })
   })

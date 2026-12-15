@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { STOCK_TEXT } from '../../copy/stock'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import ProductResultsTable from './ProductResultsTable'
 
@@ -87,15 +88,25 @@ afterEach(() => {
 })
 
 function Harness({ customerTypeId = null }: { customerTypeId?: number | null | 'pending' }) {
-  const draft = useSaleDraft({ today: TODAY })
   return (
     <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
+      <HarnessBody customerTypeId={customerTypeId} />
+    </MoneyFormatProvider>
+  )
+}
+
+function HarnessBody({ customerTypeId }: { customerTypeId: number | null | 'pending' }) {
+  const draft = useSaleDraft({ today: TODAY })
+  // The table prices from the one line read, as the host gives it.
+  const { lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: { kind: 'none' } })
+  return (
+    <>
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>
         change date
       </button>
       <output aria-label="lines">{JSON.stringify(draft.state.lines)}</output>
-      <ProductResultsTable draft={draft} customerTypeId={customerTypeId} />
-    </MoneyFormatProvider>
+      <ProductResultsTable draft={draft} customerTypeId={customerTypeId} lineRead={lineRead} nameOf={nameOf} />
+    </>
   )
 }
 
@@ -262,6 +273,36 @@ test('a date change holds the table with aria-busy and no rows until the answer,
   expect(bodyRows()[0]?.textContent).toMatch(/700/)
   expect(input()).toHaveValue('a')
   expect(input()).toHaveFocus()
+})
+
+test('a date change that drops a Product in the sale keeps its row under its last known name with No price and no add', async () => {
+  const user = userEvent.setup()
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', 700), product(4, 'Tulipán', 300)])
+  await ready()
+  await user.keyboard('rosa{Enter}')
+  expect(lines().map((line) => line.productId)).toEqual([1])
+  await user.click(screen.getByRole('button', { name: 'change date' }))
+  await waitFor(() => expect(names()).toEqual(['Árbol', 'Rosa', 'Tulipán']))
+  const row = bodyRows().find((candidate) => within(candidate).getAllByRole('gridcell')[0]?.textContent === 'Rosa') as HTMLElement
+  expect(within(row).getByText('No price')).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: /Rosa/ })).toHaveAttribute('aria-disabled', 'true')
+  await user.click(within(row).getByRole('button', { name: /Rosa/ }))
+  expect(lines().map((line) => line.productId)).toEqual([1])
+})
+
+test('while the line read has not answered the table shows its loading line and no rows', () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const draft = { state: { date: TODAY }, addProduct: vi.fn() } as unknown as Parameters<typeof ProductResultsTable>[0]['draft']
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
+        <ProductResultsTable draft={draft} customerTypeId={null} lineRead={null} nameOf={() => ''} />
+      </MoneyFormatProvider>
+    </QueryClientProvider>,
+  )
+  expect(grid()).toHaveAttribute('aria-busy', 'true')
+  expect(within(grid()).getByText('Loading products…')).toBeInTheDocument()
+  expect(bodyRows()).toHaveLength(0)
 })
 
 test('when a new answer drops the selected Product the selection moves to the first row and Enter adds it', async () => {
