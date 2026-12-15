@@ -357,6 +357,25 @@ test('a date change that drops a Product refuses its line: last name, No price a
   expect(screen.queryByText(GONE)).toBeNull()
 })
 
+test('a refused line prints its reason on its own line below the row, never beside the name, price and stepper', async () => {
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  const reason = await screen.findByText(GONE)
+  const item = await lineItem('Rosa')
+  const refusal = reason.closest('.campo__error')
+  const rowLine = item.querySelector('.nv-productos__linea')
+  expect(refusal).not.toBeNull()
+  expect(rowLine).not.toBeNull()
+  // The refusal is a direct child of the row's <li>, after the flex line holding name, price and stepper.
+  expect(refusal?.parentElement).toBe(item)
+  expect(rowLine?.contains(refusal)).toBe(false)
+  expect(rowLine?.nextElementSibling).toBe(refusal)
+  expect(rowLine?.contains(within(item).getByText('No price'))).toBe(true)
+  expect(rowLine?.contains(within(item).getByRole('group', { name: 'Rosa' }))).toBe(true)
+})
+
 test('while the dropped date is still coming, the line shows the Loading mark and no reason, and never a +', async () => {
   productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
   renderList()

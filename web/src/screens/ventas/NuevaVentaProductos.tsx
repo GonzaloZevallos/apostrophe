@@ -280,47 +280,50 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     const unpriced = shownRefusal !== undefined || (pricing.kind === 'priced' && linePricing === null)
     const noPlus = unpriced || refusal !== undefined
     return (
-      <li key={productId} ref={rowRef(productId)} className="nv-productos__fila">
-        <span className="nv-productos__abrir">
-          <Boton variant="row" ariaLabel={TEXT.lineOpenDetail(name)} onClick={() => onOpenLine(productId)}>
-            {datos(name, productId, product !== undefined)}
-            {unpriced ? (
-              <span className="nv-productos__precio nv-productos__precio--sin cifra-n">
-                <span className="aviso-ambar__icono">
-                  <Icono nombre="atencion" />
+      <li key={productId} ref={rowRef(productId)} className="nv-productos__fila nv-productos__fila--linea">
+        {/* The row proper (name, price, stepper) is its own flex line; a refusal goes below it, never beside it. */}
+        <div className="nv-productos__linea">
+          <span className="nv-productos__abrir">
+            <Boton variant="row" ariaLabel={TEXT.lineOpenDetail(name)} onClick={() => onOpenLine(productId)}>
+              {datos(name, productId, product !== undefined)}
+              {unpriced ? (
+                <span className="nv-productos__precio nv-productos__precio--sin cifra-n">
+                  <span className="aviso-ambar__icono">
+                    <Icono nombre="atencion" />
+                  </span>
+                  {TEXT.lineNoPrice}
                 </span>
-                {TEXT.lineNoPrice}
-              </span>
-            ) : refusal !== undefined || linePricing === undefined ? (
-              <span className="nv-productos__precio cifra-n">
-                <Loading compacto />
-              </span>
-            ) : pricing.kind === 'typePending' ? (
-              // A fixed line's price is settled even while the type is not: shown as it is, never "No price".
-              <span className="nv-productos__precio cifra-n">
-                {linePricing === null ? <Loading compacto /> : money.money(linePricing.pricePerGram)}
-              </span>
-            ) : (
-              priceCell(linePricing)
-            )}
-          </Boton>
-        </span>
-        <div role="group" aria-label={name} className="nv-productos__pasos">
-          <span className="nv-productos__paso">
-            <Boton variant="row" ariaLabel={TEXT.productDecrease(name)} onClick={() => draft.stepDown(productId)}>
-              <span aria-hidden="true">{MINUS}</span>
+              ) : refusal !== undefined || linePricing === undefined ? (
+                <span className="nv-productos__precio cifra-n">
+                  <Loading compacto />
+                </span>
+              ) : pricing.kind === 'typePending' ? (
+                // A fixed line's price is settled even while the type is not: shown as it is, never "No price".
+                <span className="nv-productos__precio cifra-n">
+                  {linePricing === null ? <Loading compacto /> : money.money(linePricing.pricePerGram)}
+                </span>
+              ) : (
+                priceCell(linePricing)
+              )}
             </Boton>
           </span>
-          <span className="nv-productos__cantidad cifra-n">{formatQuantity(line.quantityHundredths)}</span>
-          {noPlus ? (
-            <span className="nv-productos__paso-vacio" aria-hidden="true" />
-          ) : (
+          <div role="group" aria-label={name} className="nv-productos__pasos">
             <span className="nv-productos__paso">
-              <Boton variant="row" ariaLabel={TEXT.productIncrease(name)} onClick={() => draft.stepUp(productId)}>
-                <span aria-hidden="true">+</span>
+              <Boton variant="row" ariaLabel={TEXT.productDecrease(name)} onClick={() => draft.stepDown(productId)}>
+                <span aria-hidden="true">{MINUS}</span>
               </Boton>
             </span>
-          )}
+            <span className="nv-productos__cantidad cifra-n">{formatQuantity(line.quantityHundredths)}</span>
+            {noPlus ? (
+              <span className="nv-productos__paso-vacio" aria-hidden="true" />
+            ) : (
+              <span className="nv-productos__paso">
+                <Boton variant="row" ariaLabel={TEXT.productIncrease(name)} onClick={() => draft.stepUp(productId)}>
+                  <span aria-hidden="true">+</span>
+                </Boton>
+              </span>
+            )}
+          </div>
         </div>
         {shownRefusal === undefined ? null : <FieldRefusal id={`${refusalId}-${productId}`}>{shownRefusal}</FieldRefusal>}
       </li>
