@@ -18,10 +18,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from app.results.domain.periods import periods as compute_periods
+from app.shared.unit import Unit
 from tests.conftest import (
+    CLIENT_EMAIL,
     PASSWORD,
     TODAY,
     MovableClock,
+    add_product,
     reason_id,
     signed_in,
 )
