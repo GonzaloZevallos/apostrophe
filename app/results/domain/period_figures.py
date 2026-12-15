@@ -11,7 +11,7 @@ or `Decimal.quantize` anywhere here.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal, assert_never
@@ -22,6 +22,7 @@ from app.results.domain.buckets import (
     _days,
     _DayTotals,
     _line_cost,
+    _UnitCostDayTotals,
     _VarietyDayTotals,
     row_cost,
 )
@@ -67,8 +68,8 @@ class Buckets:
 
     day_totals: dict[date, _DayTotals] = field(default_factory=dict)
     variety_day_totals: dict[tuple[date, int], _VarietyDayTotals] = field(default_factory=dict)
-    shortfall_totals: dict[date, _CostDayTotals] = field(default_factory=dict)
-    withdrawal_totals: dict[tuple[date, int], _CostDayTotals] = field(default_factory=dict)
+    shortfall_totals: dict[date, _UnitCostDayTotals] = field(default_factory=dict)
+    withdrawal_totals: dict[tuple[date, int], _UnitCostDayTotals] = field(default_factory=dict)
     # The Gifts' own cost per day, written in the gifted branch of `_add_sale_line` beside
     # the `day_totals` write: Cost of goods sold and Profit still carry the Gifts.
     gift_totals: dict[date, _CostDayTotals] = field(default_factory=dict)
@@ -232,6 +233,73 @@ class Buckets:
             )
         return tuple(costs)
 
+    def _cost_of_goods_days(self, start: date, end: date) -> list[_DayTotals]:
+        return [found for d in _days(start, end) if (found := self.day_totals.get(d)) is not None]
+
+    def _shortfall_days(self, start: date, end: date) -> list[_UnitCostDayTotals]:
+        return [
+            found for d in _days(start, end) if (found := self.shortfall_totals.get(d)) is not None
+        ]
+
+    def _reason_days(self, start: date, end: date, reason_id: int) -> list[_UnitCostDayTotals]:
+        if reason_id not in {reason.reason_id for reason in self.reasons}:
+            raise ValueError(f"a withdrawal is filed under an unknown reason: {[reason_id]}")
+        return [
+            found
+            for d in _days(start, end)
+            if (found := self.withdrawal_totals.get((d, reason_id))) is not None
+        ]
+
+    def cost_of_goods_pending_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of the sold and gifted draws in `[start, end]` per Unit, never
+        adding two Units. `units` is indexed strictly (never `.get`, never `product_units`,
+        never a default Unit) and only for a Product with a positive pending quantity."""
+        return _pending_by_unit(self._cost_of_goods_days(start, end), units)
+
+    def cost_of_goods_quantity_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of the sold and gifted draws in `[start, end]` per Unit, never adding
+        two Units. `units` is indexed strictly (never `.get`, never `product_units`, never a
+        default Unit) for every Product drawn in the window."""
+        return _quantity_by_unit(self._cost_of_goods_days(start, end), units)
+
+    def shortfall_pending_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of the stock shortfall in `[start, end]` per Unit. `units` is
+        indexed strictly (never `.get`, never `product_units`, never a default Unit) and only
+        for a Product with a positive pending quantity."""
+        return _pending_by_unit(self._shortfall_days(start, end), units)
+
+    def shortfall_quantity_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of the stock shortfall in `[start, end]` per Unit. `units` is indexed
+        strictly (never `.get`, never `product_units`, never a default Unit) for every Product
+        drawn in the window."""
+        return _quantity_by_unit(self._shortfall_days(start, end), units)
+
+    def withdrawal_pending_by_unit(
+        self, start: date, end: date, reason_id: int, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of one reason's withdrawals in `[start, end]` per Unit; a
+        listed reason with none gives an empty map, one the business does not list raises as
+        `withdrawals` does. `units` is indexed strictly (never `.get`, never `product_units`,
+        never a default Unit) and only for a Product with a positive pending quantity."""
+        return _pending_by_unit(self._reason_days(start, end, reason_id), units)
+
+    def withdrawal_quantity_by_unit(
+        self, start: date, end: date, reason_id: int, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of one reason's withdrawals in `[start, end]` per Unit; a listed reason
+        with none gives an empty map, one the business does not list raises as `withdrawals`
+        does. `units` is indexed strictly (never `.get`, never `product_units`, never a default
+        Unit) for every Product drawn in the window."""
+        return _quantity_by_unit(self._reason_days(start, end, reason_id), units)
+
     def cost_of_goods_row(self, start: date, end: date) -> RowCost:
         """Cost of goods as an Análisis row reads it: the costed cost and the pending
         grams of the sold and gifted grams in `[start, end]`, never `None`."""
@@ -278,6 +346,36 @@ class Buckets:
         return totals
 
 
+def _add_by_product(
+    pending: dict[int, Quantity], quantity: dict[int, Quantity], row: DrawRow
+) -> None:
+    """Adds one draw to a day's per-Product maps: its quantity always, its pending quantity
+    only when positive. Keyed by Product id: `scan` never reads a Unit."""
+    quantity[row.variety_id] = quantity.get(row.variety_id, ZERO) + row.quantity
+    if row.pending.is_positive:
+        pending[row.variety_id] = pending.get(row.variety_id, ZERO) + row.pending
+
+
+def _pending_by_unit(
+    days: Iterable[_DayTotals | _UnitCostDayTotals], units: Mapping[int, Unit]
+) -> QuantityByUnit:
+    return QuantityByUnit(
+        (units[product_id], quantity)
+        for day in days
+        for product_id, quantity in day.pending_by_product.items()
+    )
+
+
+def _quantity_by_unit(
+    days: Iterable[_DayTotals | _UnitCostDayTotals], units: Mapping[int, Unit]
+) -> QuantityByUnit:
+    return QuantityByUnit(
+        (units[product_id], quantity)
+        for day in days
+        for product_id, quantity in day.quantity_by_product.items()
+    )
+
+
 def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted"]) -> None:
     if row.line_total is None:
         raise ValueError("a sale-line draw row always carries its line total")
@@ -288,6 +386,7 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
     day = buckets.day_totals.setdefault(row.day, _DayTotals())
     day.sales_without_shipping += row.line_total
     day.quantity = day.quantity + row.quantity
+    _add_by_product(day.pending_by_product, day.quantity_by_product, row)
     match kind:
         case "sold":
             day.quantity_sold = day.quantity_sold + row.quantity
@@ -345,21 +444,23 @@ def scan(
     for row in draws:
         match row.kind:
             case "shortfall":
-                agg = buckets.shortfall_totals.setdefault(row.day, _CostDayTotals())
+                agg = buckets.shortfall_totals.setdefault(row.day, _UnitCostDayTotals())
                 agg.costed += row.costed or 0
                 agg.pending_quantity = agg.pending_quantity + row.pending
                 agg.quantity = agg.quantity + row.quantity
+                _add_by_product(agg.pending_by_product, agg.quantity_by_product, row)
             case "withdrawal":
                 # A withdrawal is neither a sale nor a shortfall: it writes only its
                 # own bucket, and its date counts as a first record.
                 if row.reason_id is None:
                     raise ValueError("a withdrawal draw always carries its reason")
                 withdrawn = buckets.withdrawal_totals.setdefault(
-                    (row.day, row.reason_id), _CostDayTotals()
+                    (row.day, row.reason_id), _UnitCostDayTotals()
                 )
                 withdrawn.costed += row.costed or 0
                 withdrawn.pending_quantity = withdrawn.pending_quantity + row.pending
                 withdrawn.quantity = withdrawn.quantity + row.quantity
+                _add_by_product(withdrawn.pending_by_product, withdrawn.quantity_by_product, row)
                 if first_record is None or row.day < first_record:
                     first_record = row.day
             case "sold" | "gifted":
