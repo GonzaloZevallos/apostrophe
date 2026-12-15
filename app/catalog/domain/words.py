@@ -1,7 +1,7 @@
 """The words the catalog text is written in (CONTEXT.md: Catalog): plain strings plus small
 format callables for the lines with holes. The domain imports no translation library, so
 whatever builds this value hands it over already translated; the callables receive money,
-grams and shares already formatted by the domain and only place them in the line.
+quantities and shares already formatted by the domain and only place them in the line.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ class PriceLine(Protocol):
 
 
 class BulkLine(Protocol):
-    def __call__(self, *, grams: str, price: str, abbr: str) -> str: ...
+    def __call__(self, *, quantity: str, price: str, abbr: str) -> str: ...
 
 
 @dataclass(frozen=True)

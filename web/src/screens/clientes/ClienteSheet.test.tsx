@@ -65,7 +65,7 @@ function renderApp(entries: { pathname: string; state?: unknown }[], viewport: V
     'GET /customers/1/account': () => jsonResponse(200, ACCOUNT),
     [`GET ${DEBTORS_PATH}`]: () => jsonResponse(200, DEBTORS),
     'GET /first-run': () => jsonResponse(200, { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false }),
-    'GET /api/products': () => jsonResponse(200, [{ current_price: { id: 1 } }]),
+    'GET /api/products': () => jsonResponse(200, [{ unit: 'gram', current_price: { id: 1 } }]),
     'GET /pinned-catalog/status': () => jsonResponse(200, { status: null }),
     'GET /onboarding-progress': () => jsonResponse(200, { offered: false }),
     ...answers,

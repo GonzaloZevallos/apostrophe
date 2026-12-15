@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import sys
 from datetime import UTC, date, datetime, time
 from pathlib import Path
@@ -107,6 +108,31 @@ def yes_no(flag: bool) -> str:
 
 def pending_grams(value: float) -> str:
     return f"y {grams(value)} sin costo" if value > 0 else "no"
+
+
+def unit_abbreviation(unit: str) -> str:
+    """A Unit's abbreviation, read from the one copy key per Unit the screen reads."""
+    path = REPO / "web" / "src" / "copy" / "locales" / "en" / "products.json"
+    words: Json = json.loads(path.read_text(encoding="utf-8"))
+    return str(words["unit"][unit]["abbr"])
+
+
+def pending_units(entries: list[Json]) -> str:
+    """What is still without a cost, one quantity per Unit as the screen writes it
+    ("1,5 kg · 3 u"), joined by " · "."""
+    return " · ".join(
+        grams(entry["quantity"]).removesuffix(" g") + " " + unit_abbreviation(entry["unit"])
+        for entry in entries
+    )
+
+
+def gift_cost(cost: Json) -> tuple[str, str]:
+    """The Gift cost as (Valor, Pendiente): wholly pending reads as its quantities alone,
+    never `$ 0`; otherwise the money, with a partly pending cost's quantities apart."""
+    pending = pending_units(cost["pending_by_unit"])
+    if cost["all_pending"]:
+        return f"{pending} sin costo", "no"
+    return money(cost["amount"]), f"y {pending} sin costo" if pending else "no"
 
 
 def row_cost(line: Json) -> str:
@@ -453,7 +479,7 @@ def _analysis(api: _ClientApi) -> list[str]:
 
     head("Vendiste en el mes", money(month["sales"]))
     head("Gramos vendidos", grams(month["quantity_sold"]))
-    head("Regalados", grams(month["quantity_gifted"]))
+    head("Regalados", *gift_cost(month["gift_cost"]))
     margin = month["average_margin"]
     head("Margen promedio", f"{margin['percent']}%", pending_grams(margin["pending_quantity"]))
     _cost_rows(head, month)
@@ -508,6 +534,7 @@ def _analysis(api: _ClientApi) -> list[str]:
 
         add("Ventas", money(row["sales"]))
         add("Gramos", grams(row["quantity"]))
+        add("Regalaste", *gift_cost(row["gift_cost"]))
         _cost_rows(add, row, cost_of_goods=True)
         add("Gastos", money(row["expenses"]))
         profit = row["profit"]

@@ -263,8 +263,8 @@
     "low_stock": {
       "count": 2,
       "rows": [
-        { "product_id": 2, "name": "Lavanda", "quantity": 0.0, "status": "sold_out" },
-        { "product_id": 1, "name": "Criolla", "quantity": 12.5, "status": "low" }
+        { "product_id": 2, "name": "Lavanda", "quantity": 0.0, "status": "sold_out", "unit": "gram" },
+        { "product_id": 1, "name": "Criolla", "quantity": 12.5, "status": "low", "unit": "gram" }
       ]
     },
     "best_sellers": [
@@ -310,7 +310,8 @@
       "status": "low",
       "sold_out_since": null,
       "threshold": 20.0,
-      "days_left": 6
+      "days_left": 6,
+      "unit": "gram"
     }
   ]
 }

@@ -1665,6 +1665,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
             "shortfall": None,
             "withdrawals": [],
             "products": [],
+            "gift_cost": {"amount": 0, "pending_by_unit": [], "all_pending": False},
         },
         "weeks": [],
         "months": [],

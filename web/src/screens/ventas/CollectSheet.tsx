@@ -247,6 +247,7 @@ export default function CollectSheet({
     event.preventDefault()
     // No figure to stand behind: nothing is validated, set or sent, and focus stays where it is.
     if (!view.canSend || collectState.kind !== 'ready') return
+    if (pricing.kind !== 'priced' || pricing.complete === null) return
     if (savingRef.current) return
     const { totals } = collectState.sale
     const chosen = collectableChoice(effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds))
@@ -272,7 +273,7 @@ export default function CollectSheet({
       shippingCharged: totals.shippingCharged,
       note: state.note,
       payment: paymentChoiceOf(pay.payState, pay.method, totals.total),
-      lines: bodyLinesOf(state.lines),
+      lines: bodyLinesOf(pricing.complete.lines),
     })
     savingRef.current = true
     setSaving(true)

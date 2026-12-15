@@ -28,8 +28,8 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 const VARIETIES = [
-  { id: 3, name: 'Sir Jack', archived: false, current_price: null },
-  { id: 4, name: 'Gelato', archived: false, current_price: null },
+  { id: 3, name: 'Sir Jack', archived: false, unit: 'gram', current_price: null },
+  { id: 4, name: 'Gelato', archived: false, unit: 'gram', current_price: null },
 ] satisfies Variety[]
 const STOCK_VIEW = { total: 0, products: [], entries: [] }
 
@@ -276,7 +276,7 @@ test('when the archived list cannot be reached, the product button is named by t
         archivedReads()
         return archivedReads.mock.calls.length === 1
           ? Promise.reject(new TypeError('offline'))
-          : Promise.resolve(jsonResponse(200, [{ id: 99, name: 'Old Gelato', archived: true, current_price: null }]))
+          : Promise.resolve(jsonResponse(200, [{ id: 99, name: 'Old Gelato', archived: true, unit: 'gram', current_price: null }]))
       }
       if (url === '/stock') return Promise.resolve(jsonResponse(200, { ...STOCK_VIEW, entries: [entry] }))
       return Promise.resolve(jsonResponse(500, {}))

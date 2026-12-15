@@ -143,7 +143,7 @@ afterEach(() => {
 })
 
 const STOCK_FORM_READS = {
-  'GET /api/products': () => json([{ id: 7, name: 'Mango Bomb', current_price: null }]),
+  'GET /api/products': () => json([{ id: 7, name: 'Mango Bomb', unit: 'gram', current_price: null }]),
   'GET /stock': () => json({ total: 0, products: [], entries: [] }),
 }
 

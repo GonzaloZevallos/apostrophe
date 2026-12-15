@@ -78,6 +78,22 @@ class GiftCost:
 
 
 @dataclass(frozen=True)
+class AnalysisGiftCost:
+    """The Gift cost of one Análisis window: the `GiftCost` that `Buckets.gift_cost` built
+    and the pending quantity of those Gifts per Unit, never adding two Units. They must
+    agree: some quantity is pending exactly when the list has entries, otherwise the read
+    is broken and fails whole, never a partial figure."""
+
+    cost: GiftCost
+    pending_by_unit: QuantityByUnit
+
+    def __post_init__(self) -> None:
+        listed = any(True for _ in self.pending_by_unit.items())
+        if self.cost.any_pending != listed:
+            raise ValueError("any_pending holds exactly when the list has entries")
+
+
+@dataclass(frozen=True)
 class ReasonCost:
     """One withdrawal reason's cost over a window: its costed `amount`, `None` exactly
     when every gram withdrawn under it is still pending (so no screen reads "$ 0"), its
@@ -120,7 +136,7 @@ class MonthFigures:
     sales_without_shipping: int
     quantity_sold: Quantity
     quantity_gifted: Quantity
-    quantity_gifted_by_unit: QuantityByUnit
+    gift_cost: AnalysisGiftCost
     average_sale: int | None
     purchases: int
     cash: int
@@ -139,7 +155,7 @@ class WeekFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
-    quantity_gifted_by_unit: QuantityByUnit
+    gift_cost: AnalysisGiftCost
     purchases: int
     expenses: int
     cost_of_goods: RowCost
@@ -160,7 +176,7 @@ class MonthRowFigures:
     average_sale: int | None
     quantity_sold: Quantity
     quantity_gifted: Quantity
-    quantity_gifted_by_unit: QuantityByUnit
+    gift_cost: AnalysisGiftCost
     purchases: int
     expenses: int
     cost_of_goods: RowCost
