@@ -356,6 +356,14 @@ def _add_by_product(
         pending[row.variety_id] = pending.get(row.variety_id, ZERO) + row.pending
 
 
+def _add_cost_draw(totals: _UnitCostDayTotals, row: DrawRow) -> None:
+    """Adds one shortfall or withdrawal draw to its day's totals, scalars and per-Product."""
+    totals.costed += row.costed or 0
+    totals.pending_quantity = totals.pending_quantity + row.pending
+    totals.quantity = totals.quantity + row.quantity
+    _add_by_product(totals.pending_by_product, totals.quantity_by_product, row)
+
+
 def _pending_by_unit(
     days: Iterable[_DayTotals | _UnitCostDayTotals], units: Mapping[int, Unit]
 ) -> QuantityByUnit:
@@ -444,11 +452,9 @@ def scan(
     for row in draws:
         match row.kind:
             case "shortfall":
-                agg = buckets.shortfall_totals.setdefault(row.day, _UnitCostDayTotals())
-                agg.costed += row.costed or 0
-                agg.pending_quantity = agg.pending_quantity + row.pending
-                agg.quantity = agg.quantity + row.quantity
-                _add_by_product(agg.pending_by_product, agg.quantity_by_product, row)
+                _add_cost_draw(
+                    buckets.shortfall_totals.setdefault(row.day, _UnitCostDayTotals()), row
+                )
             case "withdrawal":
                 # A withdrawal is neither a sale nor a shortfall: it writes only its
                 # own bucket, and its date counts as a first record.
@@ -457,10 +463,7 @@ def scan(
                 withdrawn = buckets.withdrawal_totals.setdefault(
                     (row.day, row.reason_id), _UnitCostDayTotals()
                 )
-                withdrawn.costed += row.costed or 0
-                withdrawn.pending_quantity = withdrawn.pending_quantity + row.pending
-                withdrawn.quantity = withdrawn.quantity + row.quantity
-                _add_by_product(withdrawn.pending_by_product, withdrawn.quantity_by_product, row)
+                _add_cost_draw(withdrawn, row)
                 if first_record is None or row.day < first_record:
                     first_record = row.day
             case "sold" | "gifted":
