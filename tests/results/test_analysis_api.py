@@ -711,6 +711,11 @@ def _stock_entry(client: TestClient, variety_id: int, **overrides: Any) -> None:
     assert response.status_code == 201, response.text
 
 
+def _without_unit(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The Panel's stock rows carry `unit` (GH-1470); Análisis's rows never do."""
+    return [{key: value for key, value in row.items() if key != "unit"} for row in rows]
+
+
 def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_and_a_withdrawal(
     client: TestClient,
 ) -> None:
@@ -771,7 +776,7 @@ def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_an
     assert header["cash"] == home_month["cash"]
     assert week["profit"]["amount"] == home_week["profit"]
     assert month_row["profit"]["amount"] == home_month["profit"]
-    assert analysis["stock"] == panel["stock"]
+    assert analysis["stock"] == _without_unit(panel["stock"])
 
 
 def test_what_you_have_left_lists_every_listed_product_by_name_whatever_the_month(
@@ -833,7 +838,7 @@ def test_what_you_have_left_lists_every_listed_product_by_name_whatever_the_mont
     assert by_name["Ventas"]["days_left"] is not None
     assert by_name["Oculta"]["days_left"] is None
     assert by_name["Sin precio"]["product_id"] == unpriced["id"]
-    assert stock == panel["stock"]
+    assert stock == _without_unit(panel["stock"])
     assert earlier.status_code == 200, earlier.text
     assert earlier.json()["stock"] == stock
 
