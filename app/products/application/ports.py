@@ -6,6 +6,7 @@ from app.products.domain.cost_and_margins import CostedPurchase
 from app.products.domain.product import NameHolder, Product, ProductName
 from app.shared.money import MoneyFormat
 from app.shared.pricing_settings import PricingSettings
+from app.shared.quantity import Quantity
 from app.shared.unit import Unit
 
 
@@ -100,6 +101,13 @@ class VipTypePrices(Protocol):
     def remove_for_entry(self, entry_id: int) -> None: ...
 
     def remove_for_product(self, product_id: int) -> None: ...
+
+
+class ProductThresholds(Protocol):
+    """A variety's Low-stock threshold, read through the products port so nothing under
+    `app/products/` imports `app.stock`. Built for one business; only reads."""
+
+    def threshold_of(self, product_id: int) -> Quantity | None: ...
 
 
 class LatestCostedPurchase(Protocol):

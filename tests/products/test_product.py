@@ -15,7 +15,7 @@ from app.products.domain.product import (
     ProductName,
     UnknownPriceEntry,
 )
-from app.shared.quantity import Quantity
+from app.shared.quantity import Quantity, QuantityTooManyDecimals
 from app.shared.unit import Unit
 
 
@@ -241,3 +241,33 @@ def test_a_restored_variety_can_be_renamed_again() -> None:
     variety.rename(ProductName.of("Silver"))
 
     assert variety.name.value == "Silver"
+
+
+def _with_minimum(minimum: Quantity) -> Product:
+    entry = PriceEntry.of(date(2026, 1, 1), 11_000, 10_000, minimum)
+    return Product(ProductName.of("Maceta"), Unit.GRAM, price_entries=(entry,))
+
+
+def test_a_unit_that_holds_every_stored_quantity_raises_nothing() -> None:
+    product = _with_minimum(Quantity.of("2.5"))
+
+    product.require_unit_fits(Unit.KILOGRAM, Quantity.of("1.5"))
+    product.require_unit_fits(Unit.KILOGRAM, None)
+
+
+def test_a_bulk_minimum_and_a_threshold_that_both_misfit_report_the_bulk_minimum() -> None:
+    product = _with_minimum(Quantity.of("2.5"))
+
+    with pytest.raises(QuantityTooManyDecimals) as exc_info:
+        product.require_unit_fits(Unit.UNIT, Quantity.of("1.5"))
+
+    assert exc_info.value.refusal_fields == {"field": "bulk_minimum"}
+
+
+def test_a_misfit_threshold_alone_reports_the_low_stock_threshold() -> None:
+    product = _with_minimum(Quantity.of(3))
+
+    with pytest.raises(QuantityTooManyDecimals) as exc_info:
+        product.require_unit_fits(Unit.UNIT, Quantity.of("1.5"))
+
+    assert exc_info.value.refusal_fields == {"field": "low_stock_threshold"}

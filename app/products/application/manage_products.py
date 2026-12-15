@@ -10,7 +10,12 @@ from app.products.application.errors import (
     ProductNotFound,
     ProductUnitLocked,
 )
-from app.products.application.ports import ProductLeaving, Products, VipTypePrices
+from app.products.application.ports import (
+    ProductLeaving,
+    Products,
+    ProductThresholds,
+    VipTypePrices,
+)
 from app.products.domain.product import NameHolder, Product, ProductName
 from app.shared.transaction import Transaction
 from app.shared.unit import Unit
@@ -30,15 +35,21 @@ def edit_product(
     product_id: int,
     raw_name: str,
     unit: Unit | None,
+    *,
+    thresholds: ProductThresholds,
 ) -> Product:
     """Rename and, when `unit` differs from the current one, change the unit. The lock is
-    read first; the guarded `change_unit` is the last word against a record that lands in
-    between, and its refusal rolls back whatever this edit wrote."""
+    read first, then the new unit must hold the Product's Bulk minimums and Low-stock
+    threshold, both before anything is written; the guarded `change_unit` is the last word
+    against a record that lands in between, and its refusal rolls back whatever this edit
+    wrote."""
     product = get_product(products, product_id)
     name = ProductName.of(raw_name)
     changing = unit is not None and unit != product.unit
     if changing and (product.is_archived or product_id in products.with_history([product_id])):
         raise ProductUnitLocked
+    if unit is not None and changing:
+        product.require_unit_fits(unit, thresholds.threshold_of(product_id))
     product.rename(name)
     _require_name_free(products, name, other_than=product_id)
     if unit is not None and changing and not products.change_unit(product_id, unit):

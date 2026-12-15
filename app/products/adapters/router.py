@@ -35,6 +35,7 @@ from app.products.application.ports import (
     MoneyFormatReader,
     PricingSettingsReader,
     ProductLeaving,
+    ProductThresholds,
     VipTypePrices,
 )
 from app.products.domain.product import (
@@ -103,6 +104,17 @@ def get_latest_costed_purchase(
     return factory(session, business_id)
 
 
+def get_product_thresholds(
+    request: Request, session: SessionDep, business_id: CurrentBusinessId
+) -> ProductThresholds:
+    # Products never imports `app.stock`: `app/main.py` hangs the stock reader of the
+    # Low-stock threshold on `app.state` as a `(Session, business_id)` factory.
+    factory = cast(
+        Callable[[Session, int], ProductThresholds], request.app.state.products_thresholds
+    )
+    return factory(session, business_id)
+
+
 def get_vip_type_prices(session: SessionDep, business_id: CurrentBusinessId) -> VipTypePrices:
     return SqlVipTypePrices(session, business_id)
 
@@ -120,6 +132,7 @@ SettingsDep = Annotated[PricingSettingsReader, Depends(get_pricing_settings)]
 MoneyFormatDep = Annotated[MoneyFormatReader, Depends(get_money_format)]
 LeavingDep = Annotated[ProductLeaving, Depends(get_leaving)]
 LatestCostedPurchaseDep = Annotated[LatestCostedPurchase, Depends(get_latest_costed_purchase)]
+ProductThresholdsDep = Annotated[ProductThresholds, Depends(get_product_thresholds)]
 TodayDep = Annotated[date, Depends(get_today)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 
@@ -215,13 +228,19 @@ def edit_product(
     product_id: int,
     body: ProductEditIn,
     products: ProductsDep,
+    thresholds: ProductThresholdsDep,
     session: SessionDep,
     today: TodayDep,
     vip_type_id: VipTypeIdDep,
 ) -> ProductOut:
     with as_http:
         product = manage_products.edit_product(
-            products, session, product_id=product_id, raw_name=body.name, unit=body.unit
+            products,
+            session,
+            product_id=product_id,
+            raw_name=body.name,
+            unit=body.unit,
+            thresholds=thresholds,
         )
         unit_locked = _unit_locked(products, product)
         return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
