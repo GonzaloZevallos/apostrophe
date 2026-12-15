@@ -183,7 +183,7 @@ Desde la parte 3 de GH-1517. Es el control compartido que el glosario llama **Qu
 - `QuantityField` importa solo `format/quantity`, `domain/stepQuantity`, `domain/units`, `copy/units`, `copy/readers/quantityRefusal`, `FieldRefusal` y `useDeferredBlur`. No importa nada de `web/src/sales` ni de `web/src/screens`.
 - Props: `unit` (`Unit | null`), `productName`, `text`, `checked`, `floor`, `readOnly`, `onTextChange(text, checked)`, `decreaseName`, `increaseName` y, opcional, `enterKeyHint`.
 - El campo no guarda estado propio de la cifra: lo tipeado (`text`) y si ya se chequeó (`checked`) los lleva quien lo monta, y todo cambio sale por `onTextChange`.
-- Exporta también `QUANTITY_FIELD_CLASS` (el registro congelado de sus clases: `root`, `step`, `input`, `suffix`, `refusal`, todas bajo el bloque `.quantity-field` de `web/src/styles/app.css`) y `QUANTITY_FIELD_MIN_CH` (4), que un test de la hoja de estilos ata a su `min-width`.
+- Exporta también `QUANTITY_FIELD_CLASS`, la clase de bloque `'quantity-field'` de su CSS en `web/src/styles/app.css` y de sus tests: cada clase que dibuja es ese bloque o uno de sus elementos (`__pill`, `__step`, `__input`, `__suffix`, `__refusal`). Exporta además `QUANTITY_FIELD_MIN_CH` (4), que un test de la hoja de estilos ata a su `min-width`.
 
 ### Aspecto (Design 1:A, decisión del dueño)
 
