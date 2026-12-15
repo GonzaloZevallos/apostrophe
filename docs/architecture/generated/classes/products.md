@@ -191,9 +191,13 @@ classDiagram
   class ProductNotFound {
     code : ClassVar~str~
   }
+  class ProductUnitLocked {
+    code : ClassVar~str~
+  }
   class Products {
     add(product: Product) Product
     archived() list~Product~
+    change_unit(product_id: int, unit: Unit) bool
     get(product_id: int) Product #124; None
     has_history(product_id: int) bool
     listed() list~Product~
@@ -201,6 +205,7 @@ classDiagram
     remove_price_entries(product_id: int) None
     remove_unused(product_id: int) bool
     save(product: Product) Product
+    with_history(product_ids: Sequence~int~) set~int~
   }
   class VipTypePrices {
     prices_of(entry_ids: Sequence~int~) Mapping~int, int~
@@ -266,6 +271,10 @@ classDiagram
     cost : ProductCostOut #124; None
     removal : Literal~'delete', 'archive'~ #124; None
   }
+  class ProductEditIn {
+    name : str
+    unit : Unit #124; None
+  }
   class ProductIn {
     name : str
   }
@@ -275,6 +284,7 @@ classDiagram
     id : int
     name : str
     unit : Unit
+    unit_locked : bool
     of(product: Product, day: date, vip_type_id: int #124; None) 'ProductOut'
   }
   class ProductRow {
@@ -299,6 +309,7 @@ classDiagram
   class SqlProducts {
     add(product: Product) Product
     archived() list~Product~
+    change_unit(product_id: int, unit: Unit) bool
     get(product_id: int) Product #124; None
     has_history(product_id: int) bool
     listed() list~Product~
@@ -308,6 +319,7 @@ classDiagram
     remove_unused(product_id: int) bool
     save(product: Product) Product
     units_of(product_ids: Collection~int~) dict~int, Unit~
+    with_history(product_ids: Sequence~int~) set~int~
   }
   class SqlResultsProductUnits {
     units_of(product_ids: Collection~int~) Mapping~int, Unit~
