@@ -6,15 +6,15 @@
  * no sum of quantities is computed here: the Bulk basis is `pricing.bulkBasis`'s.
  */
 
+import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import type { Unit } from '../domain/units'
 import { SALES_TEXT } from '../copy/sales'
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { parseQuantityInput } from '../format/quantity'
 import { bulkBasis, type BulkBasisLine, type PriceQuote, type SaleLineInput } from './pricing'
 
-/** No quantity exceeds this: 13 whole digits and two decimals, so it is checked on the digit
- * string before any number is built. */
-export const MAX_QUANTITY_HUNDREDTHS = 999_999_999_999_999
+/** No quantity exceeds this: the last one below the parser's ceiling (13 whole digits and two decimals). */
+export const MAX_QUANTITY_HUNDREDTHS = QUANTITY_CEILING_HUNDREDTHS - 1
 
 declare const pricedLineBrand: unique symbol
 
@@ -44,15 +44,14 @@ export interface SaleLineText {
 export type LineQuantity = { ok: true; quantityHundredths: number } | { ok: false; refusal: string }
 
 /** A line's quantity text in `unit`: a null Unit is refused; the parse is refused by `quantityRefusal`
- * (floor `positive`); a value past `MAX_QUANTITY_HUNDREDTHS` is refused with the line-quantity copy.
- * Never rounds. */
+ * (floor `positive`), a quantity too large included. Never rounds. */
 export function lineQuantityOf(line: { quantityText: string }, unit: Unit | null): LineQuantity {
   if (unit === null) return { ok: false, refusal: SALES_TEXT.lineQuantityInvalid }
   const parse = parseQuantityInput(line.quantityText, unit)
   const refusal = quantityRefusal(parse, unit, 'positive')
   if (refusal !== null) return { ok: false, refusal }
-  // `quantityRefusal` accepts only a value, so the second test narrows the type and never refuses.
-  if (parse.kind !== 'value' || parse.value > MAX_QUANTITY_HUNDREDTHS) return { ok: false, refusal: SALES_TEXT.lineQuantityInvalid }
+  // `quantityRefusal` accepts only a value, so this narrows the type and never refuses.
+  if (parse.kind !== 'value') return { ok: false, refusal: SALES_TEXT.lineQuantityInvalid }
   return { ok: true, quantityHundredths: parse.value }
 }
 

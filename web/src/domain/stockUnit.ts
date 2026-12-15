@@ -28,6 +28,14 @@ function hundredthsOf(value: number): Hundredths {
 /** One whole unit of stock (one gram), derived once from the unit's decimals. */
 export const ONE_UNIT: Hundredths = hundredthsOf(HUNDREDTHS_PER_UNIT)
 
+/** The most whole digits a quantity may have: the one place the limit is written. The parser's digit
+ * count, the step's ceiling and the New sale line's cap all derive from it. */
+export const MAX_WHOLE_DIGITS = 13
+
+/** The first quantity past the limit, in hundredths: 10^`MAX_WHOLE_DIGITS` whole units. A quantity is
+ * accepted only below it, and a step up that would reach it is disabled. A safe integer. */
+export const QUANTITY_CEILING_HUNDREDTHS = 10 ** MAX_WHOLE_DIGITS * HUNDREDTHS_PER_UNIT
+
 /** `value` as a quantity, or `null` when it is not a non-zero safe integer: the arithmetic of a
  * step goes through here, so no step can produce `0`, `NaN` or a figure past the safe range. */
 export function quantityFromHundredths(value: number): Hundredths | null {

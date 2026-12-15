@@ -6,7 +6,7 @@
  */
 
 import { UNIT_TEXT } from '../copy/units'
-import { hundredthsOfWire, type Hundredths } from '../domain/stockUnit'
+import { hundredthsOfWire, MAX_WHOLE_DIGITS, type Hundredths } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
 
 const NO_BREAK_SPACE = ' '
@@ -19,6 +19,7 @@ export type QuantityParse =
   | { kind: 'value'; value: Hundredths }
   | { kind: 'invalid' }
   | { kind: 'too_many_decimals'; decimals: 0 | 2 }
+  | { kind: 'too_large' }
 
 /** The one place a number becomes `Hundredths` here. */
 function hundredthsOf(value: number): Hundredths {
@@ -106,9 +107,10 @@ export function formatQuantityByUnit(list: readonly { unit: Unit; quantity: numb
 /**
  * What a person typed for a quantity in `unit`: blank is `empty`; an optional minus, digits and at most
  * one `,` or `.` followed by digits is read (the dot is always the decimal); any typed digit past the
- * unit's decimals, a trailing zero included (`"1.250"`), is `too_many_decimals`; zero and `-0` are `zero` (a step
- * can start from them); any other shape and a figure that is not a safe integer in hundredths are
- * `invalid`. Nothing is rounded.
+ * unit's decimals, a trailing zero included (`"1.250"`), is `too_many_decimals` (checked first, so it wins);
+ * a whole part of more than `MAX_WHOLE_DIGITS` digits, the sign left out and its leading zeros stripped,
+ * is `too_large`; zero and `-0` are `zero` (a step can start from them); any other shape and a figure that
+ * is not a safe integer in hundredths are `invalid`. Nothing is rounded.
  */
 export function parseQuantityInput(text: string, unit: Unit): QuantityParse {
   const trimmed = text.trim()
@@ -118,6 +120,7 @@ export function parseQuantityInput(text: string, unit: Unit): QuantityParse {
   const [, sign = '', whole = '', typedFraction = ''] = match
   const decimals = UNIT_DECIMALS[unit]
   if (typedFraction.length > decimals) return { kind: 'too_many_decimals', decimals }
+  if (whole.replace(/^0+/, '').length > MAX_WHOLE_DIGITS) return { kind: 'too_large' }
   const digits = (whole + typedFraction.padEnd(2, '0')).replace(/^0+/, '')
   if (digits === '') return { kind: 'zero' }
   const inRange =
