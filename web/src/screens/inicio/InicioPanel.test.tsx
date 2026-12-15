@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, useLocation } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import panelFixture from '../../api/fixtures/panel.json'
 import paymentFixture from '../../api/fixtures/payment.json'
 import type { Me } from '../../api/me'
@@ -537,4 +537,36 @@ test('What you have left: every status has its word once and days only as the si
     expect(row.querySelector('.fila-stock__insignia--sold_out, .fila-stock__insignia--low')).toBeNull()
     expect(row.querySelector('.fila-stock__detalle')).not.toBeNull()
   }
+})
+
+describe('What you have left in each Product own Unit', () => {
+  const base = PANEL.stock[0]!
+
+  test('a gram row keeps its text, then a kilogram and a unit row read their own Unit', async () => {
+    panelNow = {
+      ...PANEL,
+      stock: [
+        { ...base, product_id: 1, name: 'Criolla', unit: 'gram', quantity: 12.5, status: 'ok', threshold: null },
+        { ...base, product_id: 2, name: 'Mora', unit: 'kilogram', quantity: 0.5, status: 'ok', threshold: null },
+        { ...base, product_id: 3, name: 'Zinnia', unit: 'unit', quantity: 12, status: 'low', threshold: 3 },
+      ],
+    }
+    renderInicio()
+    expect(await screen.findByText(`12,5 g`)).toBeInTheDocument()
+    expect(screen.getByText(`0,5 kg`)).toBeInTheDocument()
+    expect(screen.getByText(`12 u`)).toBeInTheDocument()
+    expect(screen.getByText(`You are warned below 3 u`)).toBeInTheDocument()
+  })
+
+  test.each([
+    ['a row with no unit', { ...PANEL.stock[0]!, unit: undefined }],
+    ['a no-entries row with no unit', { ...PANEL.stock[0]!, product_id: 9, name: 'Nueva', status: 'no_entries', unit: undefined }],
+  ] as const)('%s puts the block in its error state and Owed to you still shows', async (_name, bad) => {
+    panelNow = { ...PANEL, stock: [{ ...base, product_id: 2, name: 'Mora', unit: 'kilogram', quantity: 0.5, status: 'ok' }, bad] }
+    const { container } = renderInicio()
+    expect(await screen.findByText('Owed to you')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(container.querySelector('.lista-stock')).toBeNull()
+    expect(screen.queryByText('Mora')).toBeNull()
+  })
 })
