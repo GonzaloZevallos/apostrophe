@@ -126,13 +126,15 @@ classDiagram
     reasons : tuple~ReasonRecord, ...~
     sales_by_day : dict~date, int~
     sales_count_by_day : dict~date, int~
-    shortfall_totals : dict~date, _CostDayTotals~
+    shortfall_totals : dict~date, _UnitCostDayTotals~
     variety_day_totals : dict~tuple~date, int~, _VarietyDayTotals~
     variety_names : dict~int, str~
     weekday_counts : dict~int, int~
     weekday_sales : dict~int, int~
-    withdrawal_totals : dict~tuple~date, int~, _CostDayTotals~
+    withdrawal_totals : dict~tuple~date, int~, _UnitCostDayTotals~
     cash(start: date, end: date) int
+    cost_of_goods_pending_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
+    cost_of_goods_quantity_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
     cost_of_goods_row(start: date, end: date) RowCost
     costed_cost(start: date, end: date) int
     expense_categories(start: date, end: date) dict~int, tuple~str, str, int~~
@@ -151,6 +153,10 @@ classDiagram
     sales_of_costed(start: date, end: date) int
     sales_without_shipping(start: date, end: date) int
     shortfall(start: date, end: date) RowCost #124; None
+    shortfall_pending_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
+    shortfall_quantity_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
+    withdrawal_pending_by_unit(start: date, end: date, reason_id: int, units: Mapping~int, Unit~) QuantityByUnit
+    withdrawal_quantity_by_unit(start: date, end: date, reason_id: int, units: Mapping~int, Unit~) QuantityByUnit
     withdrawals(start: date, end: date) tuple~ReasonCost, ...~
   }
   class CostFigure {
@@ -381,8 +387,10 @@ classDiagram
   }
   class _DayTotals {
     costed_cost : int
+    pending_by_product : dict~int, Quantity~
     pending_quantity : Quantity
     quantity : Quantity
+    quantity_by_product : dict~int, Quantity~
     quantity_sold : Quantity
     sales_of_costed : int
     sales_without_shipping : int
@@ -416,6 +424,10 @@ classDiagram
     owing_since : date
     phone : str #124; None
   }
+  class _UnitCostDayTotals {
+    pending_by_product : dict~int, Quantity~
+    quantity_by_product : dict~int, Quantity~
+  }
   class _VarietyDayTotals {
     costed_cost : int
     pending_quantity : Quantity
@@ -446,6 +458,7 @@ classDiagram
   WeekFigures --> AmountWithPending : profit
   WeekFigures --> AnalysisGiftCost : gift_cost
   WeekFigures --> RowCost : cost_of_goods
+  _UnitCostDayTotals --|> _CostDayTotals
 ```
 
 ## application
