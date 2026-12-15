@@ -105,8 +105,8 @@ def test_an_archived_gifted_product_is_no_row_and_the_panel_answers_200(
 
     assert [row["product_id"] for row in body["stock"]] == [salt]
     assert ribbon not in {row["product_id"] for row in body["today"]["low_stock"]["rows"]}
-    # The wire still carries the scalar quantity; by Unit it is read in the use case's tests.
-    assert body["periods"]["week"]["quantity_gifted"] == 3
+    # The gift is in the period (today still carries its scalar quantity), and the Panel read.
+    assert body["periods"]["today"]["quantity_gifted"] == 3
 
 
 def test_a_gram_business_body_differs_from_before_only_by_the_unit_keys(

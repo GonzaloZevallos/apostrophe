@@ -199,7 +199,7 @@ _Avoid_: type, tag, label, account, cost center
 _In the app_: Category
 
 **Profit**:
-Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período. Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
+Las Sales (con el envío incluido, estén pagas o no) menos el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason y las Expenses, en un período, cada uno contado en su propia fecha; las Purchases nunca entran. Cuando algún costo está pendiente, se calcula sobre la parte con costo y se marca con "and N g without cost", donde N suma los gramos pendientes vendidos, regalados, sacados por Adjustments negativos y retirados en el período; en Analysis la marca muestra la cantidad pendiente de cada Unit en su propia Unit ("and 1,5 kg · 3 u without cost"), sin sumar nunca Units distintas, y no hay marca cuando no queda nada pendiente. Una cantidad pendiente ilegible o menor que 0 hace fallar toda la lectura de Analysis y del Panel de Home (nunca una cifra a medias). Puede ser negativo y entonces se muestra con signo menos. _In the app_: Profit.
 _Avoid_: margin, earnings, net
 _In the app_: Profit
 
@@ -211,7 +211,7 @@ _Avoid_: cash flow, balance, profit
 ## Telegram
 
 **Catalog**:
-El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
+El texto que ofrece cada Product sin archivar y visible, con Stock mayor que cero y un Current price hoy: su emoji, nombre, Indica share, Aroma y precios, cada precio terminado en la abreviatura de la Unit del Product ("$14.000/g", "$2.000/u") y el Bulk minimum en esa misma Unit, entre las dos partes del Catalog header and footer del Business. Conserva sus marcadores **bold** y su propio estilo de dinero (el símbolo pegado a la cifra, punto para los miles: $11.000), con el símbolo y los decimales del Money format del Business. _In the app_: Catalog.
 _Avoid_: menu, price list, flyer
 _In the app_: Catalog
 
@@ -294,7 +294,7 @@ La suma del Balance de cada Customer mayor que $0 en un Business; los Credits nu
 _Avoid_: receivables, outstanding
 
 **Margin**:
-Las Sales de gramos con costo de un Product en un período menos lo que costaron esos gramos, en pesos; los Gifts suman su costo y $0 de Sales, así que puede ser negativo. Las Sales de gramos con costo son, por línea, el total de la línea × gramos con costo ÷ gramos de la línea, redondeando la mitad hacia arriba; los gramos pendientes se dejan afuera y se marcan con "and N g without cost". _In the app_: Margin.
+Las Sales de gramos con costo de un Product en un período menos lo que costaron esos gramos, en pesos; los Gifts suman su costo y $0 de Sales, así que puede ser negativo. Las Sales de gramos con costo son, por línea, el total de la línea × gramos con costo ÷ gramos de la línea, redondeando la mitad hacia arriba; las cantidades pendientes se dejan afuera y se marcan con "and N g without cost" (en Analysis, cada Unit del Product con su propia abreviatura, nunca sumadas entre Units). _In the app_: Margin.
 _Avoid_: profit, earnings, markup, ganancia
 
 **Margin percentage**:
@@ -306,7 +306,7 @@ El costo por unidad de la última Purchase de un Product con costo mayor que 0 y
 _Avoid_: markup, ganancia, average cost, COGS
 
 **Average margin**:
-El Margin total de un mes en todos sus Products sobre las Sales de gramos con costo del mes, marcado cuando algún Product tiene gramos pendientes. _In the app_: Average margin.
+El Margin total de un mes en todos sus Products sobre las Sales de gramos con costo del mes, marcado cuando algún Product tiene una cantidad pendiente en cualquier Unit. _In the app_: Average margin.
 _Avoid_: average profit, mean margin
 
 **First record**:
@@ -342,7 +342,7 @@ El estado del Pinned catalog cuando los Customers no están viendo el Catalog de
 _Avoid_: stale, pending, out of sync, error
 
 **Panel**:
-La vista de una sola pantalla de Home sobre un Business, en hora de Argentina. Today muestra lo que se vendió hoy, lo que se debe y el Stock por Product; Week y Month suman Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason (en el orden de su lista), Expenses, gramos regalados, Purchases, Profit y Cash. Es de solo lectura y cada cifra viene del servidor. _In the app_: Home (pestañas Today · Week · Month).
+La vista de una sola pantalla de Home sobre un Business, en hora de Argentina. Today muestra lo que se vendió hoy, lo que se debe y el Stock por Product; Week y Month suman Cost of goods sold, Stock shortfall, el costo de cada Withdrawal reason (en el orden de su lista, y una línea toda pendiente con sus cantidades sin costo en la Unit de cada una), Expenses, el Gift cost (You gave away, en plata desde la parte 2 de GH-1472), Purchases, Profit y Cash. Es de solo lectura, cada cifra viene del servidor, y una cantidad pendiente ilegible o menor que 0 hace fallar toda su lectura: Home muestra su error genérico, nunca el Offline notice ni una cifra a medias. _In the app_: Home (pestañas Today · Week · Month).
 _Avoid_: dashboard, overview, home, summary, Analysis
 
 **Average sale**:
@@ -536,7 +536,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056); todo chequeo pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`; las Sale lines, las Stock entries (de cualquier origen), el Low-stock threshold y las líneas de los Stock withdrawals (al registrar y al editar) se chequean contra la Unit de su Product, y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria; desde la parte 9 de GH-390 las pantallas de stock (Products, la página de un Product, las Stock entries, los retiros, el umbral y la línea de Stock bajo de Home) muestran cada cantidad con la abreviatura de su Unit mediante `formatQuantity`, y todavía ninguna pantalla la deja elegir. Desde la parte 10 de GH-390 las lecturas de Sales llevan en cada Sale line la Unit actual de su Product; desde #1395 el texto del Sale bill escribe la cantidad de cada línea con `formatQuantity` ("1,25 kg") y el sufijo del precio mayorista con la abreviatura de esa Unit ("/kg"), y el detalle lo escribirá una parte posterior, y desde #1391 la tarjeta de la lista de Sales escribe así la cantidad de su primera línea ("1,25 kg"; "5 g" en `gram`). La cuenta del Customer no muestra cantidades. Desde la parte 1 de GH-1376 las respuestas de un Stock withdrawal llevan `total_quantity_by_unit`, armado con `QuantityByUnit` en el caso de uso de stock (una Unit faltante es `UnitMissing`, nunca gram por defecto), junto al `total_quantity` que una parte posterior retira. En el código: `Unit`, `Product.unit` y `QuantityByUnit`; la devuelven `GET /api/products`, `GET /api/products/{id}` y las Sale lines de las lecturas de Sales como `unit`.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm). Todo Product tiene una, obligatoria, y todavía ninguna pantalla la deja elegir. Desde #1363 el Catalog la muestra al final de cada precio y en el Bulk minimum ("From 1,5 kg: $12.000/kg"), que escribe solo `_quantity(quantity, unit, words)`, el único formateador de cantidades del backend, con las mismas cifras, coma decimal y abreviatura que `formatQuantity` de las pantallas, pero sin punto de miles y con espacio común ("1250 g" en el Catalog, "1.250 g" en pantalla). En el código: `Unit`, `Product.unit` y `QuantityByUnit`; todo chequeo pasa por `Unit.admits` / `Unit.check`, y `QuantityByUnit` nunca suma Units distintas.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
@@ -715,3 +715,7 @@ _Avoid_: bulk total, order quantity, cart total, volume, per-line minimum
 **Sales view**:
 Qué ventas mira la pestaña Sales: Today (por defecto), Week de lunes a domingo, Month calendario, Dates con un rango propio o Unpaid con el rango de hoy, cada una con su `date_from` y su `date_to` calculados solo desde `me.today`. Es un Growable set que se elige con el Selector "View", nunca un Fixed set. Unpaid nunca decide por sí misma el estado de pago, que es de `payment_state`. En la app: View (la etiqueta del selector), y cada vista por su nombre.
 _Avoid_: period tab, filter, tab, range, period, vista de período
+
+**Gift cost**:
+Lo que costaron los Gifts con fecha en un período, de sus Lots tal como están hoy, primero el más antiguo: una parte del Cost of goods sold, nunca otro descuento del Profit. Se muestra como plata en Week y Month de Home y, desde la parte 2 de GH-1438, en las filas de semana y de mes de Analysis y en la cabecera del mes; con una parte pendiente, Home lleva su nota de Pending cost y Analysis la marca "and … without cost" por Unit del Profit, y todo pendiente nunca es $0. Un Gift de un Lot de costo $0 cuesta $0 y no está pendiente. En el código es `GiftCost` (de `Buckets.gift_cost`), en `GET /panel` es `gift_cost` y `GET /analysis` lo lleva en cada fila y en la cabecera del mes; _In the app_: You gave away (en la cabecera del mes de Analysis, given away).
+_Avoid_: gifted quantity, gift value, giveaway cost, quantity_gifted, costo regalado

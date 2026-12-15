@@ -16,8 +16,8 @@ import { withProductsSearch } from './renderVarieties'
 import { isStillCurrent } from './isStillCurrent'
 
 const VARIETY_ROWS = [
-  { id: 2, name: 'Zkittlez', current_price: null },
-  { id: 1, name: 'Amnesia', current_price: null },
+  { id: 2, name: 'Zkittlez', unit: 'gram', current_price: null },
+  { id: 1, name: 'Amnesia', unit: 'gram', current_price: null },
 ]
 
 function Where() {

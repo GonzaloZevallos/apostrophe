@@ -1,6 +1,6 @@
 """The one place the catalog text is written (CONTEXT.md: Catalog; the plan's
 invariant): no other module, front included, formats an attached amount such as
-`$11.000`, catalog grams or assembles a variety block. The symbol and decimals are the
+`$11.000`, a catalog quantity or assembles a variety block. The symbol and decimals are the
 business's own `MoneyFormat`; none is written here.
 """
 
@@ -14,6 +14,7 @@ from app.catalog.domain.product import CatalogPrice
 from app.catalog.domain.words import CatalogWords
 from app.shared.money import HUNDREDTHS_PER_UNIT, MAX_DECIMALS, Money, MoneyFormat
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class CatalogEntry:
     name: str
     attributes: CatalogAttributes
     price: CatalogPrice
+    unit: Unit
 
 
 def catalog_text(
@@ -74,10 +76,15 @@ def _block(words: CatalogWords, money: MoneyFormat, entry: CatalogEntry) -> str:
         lines.append(words.indica(str(percent), str(100 - percent)))
     if entry.attributes.aroma is not None:
         lines.append(words.aroma(entry.attributes.aroma.text))
-    lines.append(words.price_per_gram(_money(entry.price.list_price, money)))
+    abbr = words.unit_abbr(entry.unit)
+    lines.append(words.price_per_unit(price=_money(entry.price.list_price, money), abbr=abbr))
     if entry.price.bulk_price is not None and entry.price.bulk_minimum is not None:
         lines.append(
-            words.bulk(_quantity(entry.price.bulk_minimum), _money(entry.price.bulk_price, money))
+            words.bulk(
+                quantity=_quantity(entry.price.bulk_minimum, entry.unit, words),
+                price=_money(entry.price.bulk_price, money),
+                abbr=abbr,
+            )
         )
     return "\n".join(lines)
 
@@ -101,11 +108,16 @@ def _money(amount: Money, money: MoneyFormat) -> str:
     return f"{money.symbol}{sign}{figure}"
 
 
-def _quantity(quantity: Quantity) -> str:
-    """`10 g` when whole; otherwise a comma with the trailing zero dropped: `2,5 g`,
-    `2,25 g`. Reads `Quantity.hundredths`, never a float."""
+def _quantity(quantity: Quantity, unit: Unit, words: CatalogWords) -> str:
+    """`10 kg` when whole; otherwise a comma with the trailing zeros dropped: `2,5 u`,
+    `2,25 g`. The abbreviation is the words' alone. Reads `Quantity.hundredths`, never a float
+    and never `unit.decimals`: `Unit.check` keeps stored digits within the Unit, and a digit
+    it did not admit is shown, never cut or rounded. No thousands separator and a plain space
+    before the abbreviation (`1250 g`): #1363 criterion 2 keeps gram text byte-identical.
+    Aligning with the screens' `1.250 g` is a separate follow-up."""
     whole, remainder = divmod(quantity.hundredths, 100)
+    abbr = words.unit_abbr(unit)
     if remainder == 0:
-        return f"{whole} g"
+        return f"{whole} {abbr}"
     decimal = f"{remainder:02d}".rstrip("0")
-    return f"{whole},{decimal} g"
+    return f"{whole},{decimal} {abbr}"

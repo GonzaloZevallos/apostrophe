@@ -238,6 +238,43 @@
         "title": "AmountWithPendingOut",
         "type": "object"
       },
+      "AnalysisGiftCostOut": {
+        "description": "What the Gifts of an An\u00e1lisis week, month row or month header cost. It only copies the\ndomain `AnalysisGiftCost`: `amount` is `null` exactly when `all_pending`, never 0, and\n`pending_by_unit` lists each Unit with pending Gifts in enum order, never adding two.",
+        "properties": {
+          "all_pending": {
+            "title": "All Pending",
+            "type": "boolean"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "pending_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/GiftPendingUnitOut"
+            },
+            "title": "Pending By Unit",
+            "type": "array"
+          }
+        },
+        "required": [
+          "amount",
+          "pending_by_unit",
+          "all_pending"
+        ],
+        "title": "AnalysisGiftCostOut",
+        "type": "object"
+      },
       "AnalysisMonthOut": {
         "properties": {
           "average_margin": {
@@ -267,6 +304,9 @@
               }
             ],
             "title": "Cash"
+          },
+          "gift_cost": {
+            "$ref": "#/components/schemas/AnalysisGiftCostOut"
           },
           "month": {
             "title": "Month",
@@ -374,7 +414,8 @@
           "average_margin",
           "shortfall",
           "withdrawals",
-          "products"
+          "products",
+          "gift_cost"
         ],
         "title": "AnalysisMonthOut",
         "type": "object"
@@ -2300,6 +2341,59 @@
         "title": "FirstRunOut",
         "type": "object"
       },
+      "GiftCostOut": {
+        "description": "What a closed period's Gifts cost (ADR-0058: the amount serialises as `cost_of_goods`\ndoes). It only copies the domain `GiftCost`: `amount` is `null` exactly when every gram\ngiven is pending, never 0.",
+        "properties": {
+          "all_pending": {
+            "title": "All Pending",
+            "type": "boolean"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "any_pending": {
+            "title": "Any Pending",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "amount",
+          "any_pending",
+          "all_pending"
+        ],
+        "title": "GiftCostOut",
+        "type": "object"
+      },
+      "GiftPendingUnitOut": {
+        "description": "The pending quantity of a Gift cost in one Unit: `unit` is the Unit's key as a plain\nstring, which the front narrows before it reads it.",
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "quantity"
+        ],
+        "title": "GiftPendingUnitOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2865,6 +2959,9 @@
             "title": "First Day",
             "type": "string"
           },
+          "gift_cost": {
+            "$ref": "#/components/schemas/AnalysisGiftCostOut"
+          },
           "last_day": {
             "format": "date",
             "title": "Last Day",
@@ -2944,7 +3041,8 @@
           "withdrawals",
           "expenses",
           "profit",
-          "cash"
+          "cash",
+          "gift_cost"
         ],
         "title": "MonthRowOut",
         "type": "object"
@@ -3549,6 +3647,7 @@
         "type": "string"
       },
       "PeriodOut": {
+        "description": "`periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity.",
         "properties": {
           "average_sale": {
             "anyOf": [
@@ -3602,6 +3701,9 @@
             ],
             "title": "Expenses"
           },
+          "gift_cost": {
+            "$ref": "#/components/schemas/GiftCostOut"
+          },
           "pending_cost": {
             "title": "Pending Cost",
             "type": "boolean"
@@ -3631,10 +3733,6 @@
               }
             ],
             "title": "Purchases"
-          },
-          "quantity_gifted": {
-            "title": "Quantity Gifted",
-            "type": "number"
           },
           "quantity_sold": {
             "title": "Quantity Sold",
@@ -3685,7 +3783,6 @@
           "sales_count",
           "average_sale",
           "quantity_sold",
-          "quantity_gifted",
           "cost_of_goods",
           "pending_cost",
           "shortfall",
@@ -3694,7 +3791,8 @@
           "purchases",
           "profit",
           "profit_pending",
-          "cash"
+          "cash",
+          "gift_cost"
         ],
         "title": "PeriodOut",
         "type": "object"
@@ -3705,7 +3803,7 @@
             "$ref": "#/components/schemas/PeriodOut"
           },
           "today": {
-            "$ref": "#/components/schemas/PeriodOut"
+            "$ref": "#/components/schemas/TodayPeriodOut"
           },
           "week": {
             "$ref": "#/components/schemas/PeriodOut"
@@ -6187,6 +6285,158 @@
         "title": "TodayOut",
         "type": "object"
       },
+      "TodayPeriodOut": {
+        "description": "`periods.today`: keeps the gifted quantity and carries no `gift_cost`.",
+        "properties": {
+          "average_sale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Sale"
+          },
+          "cash": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Cash"
+          },
+          "cost_of_goods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Cost Of Goods"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "expenses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Expenses"
+          },
+          "pending_cost": {
+            "title": "Pending Cost",
+            "type": "boolean"
+          },
+          "profit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Profit"
+          },
+          "profit_pending": {
+            "title": "Profit Pending",
+            "type": "boolean"
+          },
+          "purchases": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Purchases"
+          },
+          "quantity_gifted": {
+            "title": "Quantity Gifted",
+            "type": "number"
+          },
+          "quantity_sold": {
+            "title": "Quantity Sold",
+            "type": "number"
+          },
+          "sales": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Sales"
+          },
+          "sales_count": {
+            "title": "Sales Count",
+            "type": "integer"
+          },
+          "shortfall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostLineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "withdrawals": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonCostOut"
+            },
+            "title": "Withdrawals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "sales",
+          "sales_count",
+          "average_sale",
+          "quantity_sold",
+          "cost_of_goods",
+          "pending_cost",
+          "shortfall",
+          "withdrawals",
+          "expenses",
+          "purchases",
+          "profit",
+          "profit_pending",
+          "cash",
+          "quantity_gifted"
+        ],
+        "title": "TodayPeriodOut",
+        "type": "object"
+      },
       "TypePriceOut": {
         "properties": {
           "customer_type_id": {
@@ -6328,6 +6578,9 @@
             "title": "First Day",
             "type": "string"
           },
+          "gift_cost": {
+            "$ref": "#/components/schemas/AnalysisGiftCostOut"
+          },
           "last_day": {
             "format": "date",
             "title": "Last Day",
@@ -6403,7 +6656,8 @@
           "expenses",
           "profit",
           "cash",
-          "best"
+          "best",
+          "gift_cost"
         ],
         "title": "WeekOut",
         "type": "object"

@@ -6,9 +6,10 @@
 
 import { expect, test } from 'vitest'
 import { parseMoneyInput, toMinorUnits } from '../format/parse'
+import { parseQuantityInput } from '../format/quantity'
 import { costPerGram } from './costPerGram'
 import vectors from './costPerGram.vectors.json'
-import { gramsToHundredths, parseQuantityInput } from './stockUnit'
+import { gramsToHundredths } from './stockUnit'
 import { unitCost } from './unitCost'
 
 /** The last cost whose numerator `2 * cost * 100 + q` is still a safe integer, for q = 100. */
@@ -52,7 +53,7 @@ test('a cost that is not a non-negative safe integer is null', () => {
 /** Typed money and typed grams through the parsers and constructors, as the form will. */
 function unitCostOfTyped(money: string, decimals: number, grams: string): number | null {
   const cost = parseMoneyInput(money, { symbol: '$', decimals })
-  const quantity = parseQuantityInput(grams)
+  const quantity = parseQuantityInput(grams, 'gram')
   if (!cost.ok || quantity.kind !== 'value') throw new Error(`not typed amounts: ${money} / ${grams}`)
   return unitCost(toMinorUnits(cost.value, decimals), quantity.value)
 }

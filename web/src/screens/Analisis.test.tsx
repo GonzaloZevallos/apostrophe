@@ -30,13 +30,12 @@ import Analisis, {
   NO_BEST_WEEK_LINE,
   SINCE_FIRST_RECORD_LABEL,
 } from './Analisis'
-import { baselineText } from '../i18n/testing'
+import { baselineText, testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
-import type { Analysis } from '../api/analysis'
 import enEmptyStates from '../copy/locales/en/emptyStates.json'
 
-const fixture: Analysis = analysisFixture
-const emptyFixture: Analysis = analysisEmptyFixture
+const fixture = analysisFixture
+const emptyFixture = analysisEmptyFixture
 
 const EMPTY_MONTH_LINE = baselineText('analysis.ts:EMPTY_MONTH_LINE')
 const NO_HISTORY_LINE = baselineText('analysis.ts:NO_HISTORY_LINE')
@@ -97,7 +96,7 @@ function renderAnalisis(
   stubViewport(viewport)
   vi.stubGlobal('fetch', vi.fn(fetchImpl))
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider
         router={createMemoryRouter([{ element: <Provide />, children: [homeLayoutRoute([screenRoute('analysis', <Analisis />)])] }], {
           initialEntries: [ANALYSIS],
@@ -150,7 +149,7 @@ test('pending marks show their own N, never a $0 cost', async () => {
 
   // The month header: average margin and stock shortfall each carry their own N.
   expect(await screen.findByText(/average margin/)).toHaveTextContent(
-    '28 g sold · 15 g given away · average margin 55% and 2,5 g without cost',
+    '28 g sold · $ 5.000 given away · average margin 55% and 2,5 g without cost',
   )
   const shortfall = rowOf(strip(), 'Stock shortfall')
   expect(shortfall.textContent).toBe('Stock shortfall $ 3.000 and 1 g without cost')
@@ -546,7 +545,7 @@ test('the hero is a group named "You sold in the month" holding the amount in on
 })
 
 describe('the strip line of grams and average margin', () => {
-  const line = '28 g sold · 15 g given away'
+  const line = '28 g sold · $ 5.000 given away'
   function withMargin(average_margin: { amount: number; percent: number | null; pending_quantity: number }) {
     return { ...analysisFixture, month: { ...analysisFixture.month, average_margin } }
   }
@@ -569,7 +568,7 @@ describe('the strip line of grams and average margin', () => {
     expect(node.textContent).toBe(`${line} · average margin 55% and 2,5 g without cost`)
     // Each figure is its own nowrap element.
     const figures = Array.from(node.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)
-    expect(figures).toEqual(['28 g', '15 g', '55%'])
+    expect(figures).toEqual(['28 g', '$ 5.000', '55%'])
   })
 
   test('percent null with pending grams', async () => {
@@ -578,6 +577,46 @@ describe('the strip line of grams and average margin', () => {
     )
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin and 2,5 g without cost`)
+  })
+})
+
+describe('a pending quantity the app cannot read', () => {
+  const BAD_QUANTITIES: [string, (clone: typeof analysisFixture) => void][] = [
+    ['below 0, on a week cost', (clone) => { clone.weeks[0]!.cost_of_goods.pending_quantity = -1 }],
+    ['not a whole count of hundredths, on a Product', (clone) => { clone.month.products[0]!.cost.pending_quantity = 0.001 }],
+    ['below 0, on the Average margin', (clone) => { clone.month.average_margin.pending_quantity = -2.5 }],
+    ['below 0, on a withdrawal reason', (clone) => { clone.month.withdrawals[0]!.pending_quantity = -0.5 }],
+  ]
+
+  test.each(BAD_QUANTITIES)('%s fails the whole read with the generic error, never offline', async (_name, spoil) => {
+    const clone = structuredClone(analysisFixture)
+    spoil(clone)
+    renderAnalisis(async () => jsonResponse(200, clone))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(testT('common:genericError'))
+    expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText(/\$ 0/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/without cost/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/-2,5|-1|0,001/)).not.toBeInTheDocument()
+  })
+
+  test('the gram fixture still shows today\'s marks and no error', async () => {
+    renderAnalisis(async () => jsonResponse(200, fixture))
+    expect(await screen.findByText(/average margin/)).toHaveTextContent('average margin 55% and 2,5 g without cost')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('an Average margin with nothing pending', () => {
+  test('percent null and every quantity 0 shows no average margin and no mark', async () => {
+    const body = {
+      ...analysisFixture,
+      month: { ...analysisFixture.month, average_margin: { amount: 0, percent: null, pending_quantity: 0 } },
+    }
+    renderAnalisis(async () => jsonResponse(200, body))
+    expect(await screen.findByText(/28 g/)).toBeInTheDocument()
+    expect(screen.queryByText(/average margin/)).not.toBeInTheDocument()
   })
 })
 
@@ -720,7 +759,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
         money.money(week.sales),
         ...(week.average_sale === null ? [] : [money.money(week.average_sale)]),
         formatGrams(week.quantity_sold),
-        formatGrams(week.quantity_gifted),
+        money.money(week.gift_cost.amount),
         money.money(week.cost_of_goods.amount),
         ...withdrawals,
         money.money(week.expenses),
@@ -776,7 +815,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
         money.money(row.sales),
         ...(row.average_sale === null ? [] : [money.money(row.average_sale)]),
         formatGrams(row.quantity_sold),
-        formatGrams(row.quantity_gifted),
+        money.money(row.gift_cost.amount),
         money.money(row.cost_of_goods.amount),
         ...withdrawals,
         money.money(row.expenses),
@@ -888,7 +927,7 @@ describe.each(['phone', 'computer'] as const)('the month summary lines at %s wid
   const CASH = 'Cash'
 
   /** A month with no sales, its first record still set, a negative cash and purchases. */
-  function noSalesMonth(purchases = 30000): Analysis {
+  function noSalesMonth(purchases = 30000): unknown {
     return {
       ...fixture,
       month: {
@@ -980,7 +1019,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     expect(emptyRows[0]).toBe('Average sale No sales')
     expect(emptyRows[0]).not.toContain('$')
     expect(emptyRows[1]).toBe('0 g sold')
-    expect(emptyRows[2]).toBe('You gave away 0 g')
+    expect(emptyRows[2]).toBe('You gave away $ 0')
     expect(emptyRows).toContain('Purchases $ 0')
     expect(emptyRows.some((text) => text.startsWith('Grams'))).toBe(false)
 
@@ -988,7 +1027,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     const week = analysisFixture.weeks[1]!
     expect(busyRows[0]).toBe(`Average sale ${money.money(week.average_sale!)}`)
     expect(busyRows[1]).toBe(`${formatGrams(week.quantity_sold)} sold`)
-    expect(busyRows[2]).toBe(`You gave away ${formatGrams(week.quantity_gifted)}`)
+    expect(busyRows[2]).toBe(`You gave away ${money.money(week.gift_cost.amount)}`)
     expect(busyRows.some((text) => text.startsWith('Grams'))).toBe(false)
   })
 
@@ -1084,5 +1123,142 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     expect(onPhone.length).toBeGreaterThanOrEqual(1)
     expect(onComputer).toEqual(onPhone)
     if (at === 1) expect(onComputer[0]).toContain('and 1,5 g without cost')
+  })
+})
+
+describe('the Gift cost under "You gave away" and "given away"', () => {
+  const KG_AND_UNIT = [
+    { unit: 'kilogram', quantity: 1.5 },
+    { unit: 'unit', quantity: 3 },
+  ]
+  const MARK_PARTLY = ' and 1,5 kg · 3 u without cost'
+  const MARK_ALL = '1,5 kg · 3 u without cost'
+  const collapsed = (node: HTMLElement) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+  type WireGift = { amount: number | null; pending_by_unit: { unit: string; quantity: number }[]; all_pending: boolean }
+
+  /** The fixture with one Gift cost on the header, the first week and the first month row. */
+  function withGift(gift_cost: WireGift, extra: Record<string, unknown> = {}) {
+    const clone = structuredClone(analysisFixture)
+    Object.assign(clone.month, { gift_cost }, extra)
+    Object.assign(clone.weeks[0]!, { gift_cost })
+    Object.assign(clone.months[0]!, { gift_cost })
+    return clone
+  }
+
+  const PARTLY: WireGift = { amount: 1200, pending_by_unit: KG_AND_UNIT, all_pending: false }
+  const WHOLLY: WireGift = { amount: null, pending_by_unit: KG_AND_UNIT, all_pending: true }
+  const ZERO: WireGift = { amount: 0, pending_by_unit: [], all_pending: false }
+
+  /** The "You gave away" cell of a table's first row, found by its column header. */
+  function giftedCell(columnName: 'Week' | 'Month'): HTMLElement {
+    const table = screen.getByRole('columnheader', { name: columnName }).closest('table')
+    if (table === null) throw new Error('the header is not inside a table')
+    const column = within(table)
+      .getAllByRole('columnheader')
+      .findIndex((header) => header.textContent === 'You gave away')
+    return within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')[column]!
+  }
+
+  test('a period with no Gifts reads "$ 0" on a week card, a month card and the header', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(ZERO)), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(rowStarting(cardsIn('.analisis__semanas')[0]!, 'You gave away')).toBe('You gave away $ 0')
+    expect(rowStarting(cardsIn('.analisis__meses')[0]!, 'You gave away')).toBe('You gave away $ 0')
+    expect(screen.getByText(/average margin/)).toHaveTextContent('28 g sold · $ 0 given away')
+  })
+
+  test('a partly pending cost is the money and "and … without cost", on a week and a month card', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    for (const list of ['.analisis__semanas', '.analisis__meses']) {
+      const card = cardsIn(list)[0]!
+      expect(rowStarting(card, 'You gave away')).toBe(`You gave away $ 1.200${MARK_PARTLY}`)
+    }
+  })
+
+  test('a wholly pending cost shows its quantities and no currency, never "$ 0", on both cards', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    for (const list of ['.analisis__semanas', '.analisis__meses']) {
+      const row = rowStarting(cardsIn(list)[0]!, 'You gave away')
+      expect(row).toBe(`You gave away ${MARK_ALL}`)
+      expect(row).not.toContain('$')
+    }
+  })
+
+  test('the computer column reads the same three forms', async () => {
+    for (const [gift, text] of [
+      [ZERO, '$ 0'],
+      [PARTLY, `$ 1.200${MARK_PARTLY}`],
+      [WHOLLY, MARK_ALL],
+    ] as const) {
+      renderAnalisis(async () => jsonResponse(200, withGift(gift)), 'computer')
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      expect(collapsed(giftedCell('Week'))).toBe(text)
+      expect(collapsed(giftedCell('Month'))).toBe(text)
+      cleanup()
+    }
+  })
+
+  test('the header writes the money, then "given away", then the marker on its own line last', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
+    const line = await screen.findByText(/average margin/)
+    expect(collapsed(line)).toBe(
+      `28 g sold · $ 1.200 given away · average margin 55% and 2,5 g without cost${MARK_PARTLY}`,
+    )
+    const marker = within(line).getByText(MARK_PARTLY.trim())
+    expect(marker).toBe(line.lastElementChild)
+    expect(marker).toHaveClass('analisis__regalados-marca')
+  })
+
+  test('a wholly pending header keeps its label with no money, and the marker below', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
+    const line = await screen.findByText(/average margin/)
+    expect(collapsed(line)).toBe(
+      `28 g sold · given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
+    )
+    expect(line.textContent).not.toContain('$')
+    expect(Array.from(line.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)).toEqual(['28 g', '55%'])
+  })
+
+  test('with two markers, "given away" is described by the Gift marker and not the margin one', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
+    const line = await screen.findByText(/average margin/)
+    const given = within(line).getByText(/given away/)
+    expect(given).toHaveAccessibleDescription(/^and 1,5\skg · 3\su without cost$/)
+    expect(given).not.toHaveAccessibleDescription(/2,5 g/)
+  })
+
+  test('a header with nothing pending has no description and no Gift marker', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(ZERO)), 'phone')
+    const line = await screen.findByText(/average margin/)
+    expect(within(line).getByText(/given away/)).not.toHaveAttribute('aria-describedby')
+    expect(document.querySelector('.analisis__regalados-marca')).toBeNull()
+  })
+
+  test('per-Product "given away" grams stay as they were', async () => {
+    renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const card = cardsIn('.analisis__variedades')[0]!
+    const variety = analysisFixture.month.products[0]!
+    expect(rowsOf(card)).toContain(`${formatGrams(variety.quantity_gifted)} given away`)
+  })
+
+  const BAD_GIFTS: [string, WireGift][] = [
+    ['an unknown Unit', { amount: 1200, pending_by_unit: [{ unit: 'furlong', quantity: 1 }], all_pending: false }],
+    ['a negative quantity', { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: -1 }], all_pending: false }],
+    ['a quantity that is not a whole count of hundredths', { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: 0.001 }], all_pending: false }],
+    ['an amount with every Gift pending', { amount: 0, pending_by_unit: KG_AND_UNIT, all_pending: true }],
+    ['no amount without all_pending', { amount: null, pending_by_unit: KG_AND_UNIT, all_pending: false }],
+    ['all_pending with nothing pending', { amount: null, pending_by_unit: [], all_pending: true }],
+  ]
+
+  test.each(BAD_GIFTS)('%s fails the whole read with the generic error', async (_name, gift) => {
+    renderAnalisis(async () => jsonResponse(200, withGift(gift)))
+    expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+    expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/You gave away/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/without cost/)).not.toBeInTheDocument()
   })
 })

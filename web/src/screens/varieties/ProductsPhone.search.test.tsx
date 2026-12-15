@@ -36,16 +36,17 @@ const PRICE = {
 }
 
 const PRODUCTS = [
-  { id: 4, name: 'Sir Jack', archived: false, current_price: PRICE },
-  { id: 2, name: 'Golden Cookies', archived: false, current_price: PRICE },
-  { id: 3, name: 'Mango Bomb', archived: false, current_price: null },
-  { id: 1, name: 'Café Gold', archived: false, current_price: PRICE },
+  { id: 4, name: 'Sir Jack', archived: false, unit: 'gram', current_price: PRICE },
+  { id: 2, name: 'Golden Cookies', archived: false, unit: 'gram', current_price: PRICE },
+  { id: 3, name: 'Mango Bomb', archived: false, unit: 'gram', current_price: null },
+  { id: 1, name: 'Café Gold', archived: false, unit: 'gram', current_price: PRICE },
 ] satisfies Variety[]
 
 const ARCHIVED = {
   id: 9,
   name: 'Zebra Haze',
   archived: true,
+  unit: 'gram',
   current_price: null,
 } satisfies Variety
 

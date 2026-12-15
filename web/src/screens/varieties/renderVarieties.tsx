@@ -51,6 +51,7 @@ export const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '
 export const VARIETY_ROW = {
   id: 1,
   name: '24K Gold',
+  unit: 'gram',
   current_price: { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: 10, vip_price: 9000 },
 }
 

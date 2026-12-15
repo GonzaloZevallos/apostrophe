@@ -3,6 +3,7 @@
 
 import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
+import { ApiError, NetworkError } from './client'
 import {
   assertPendingReadable,
   legacyPendingByUnit,
@@ -20,7 +21,7 @@ describe('toAnalysisView', () => {
     const wire = fresh()
     const view = toAnalysisView(wire)
 
-    expect(view.month.average_margin.pending).toEqual({ quantity: 2.5, unit: 'gram' })
+    expect(view.month.average_margin.pending_by_unit).toEqual(grams(2.5))
     expect(view.month.shortfall?.pending_by_unit).toEqual(grams(1))
     expect(view.month.withdrawals.map((w) => w.pending_by_unit)).toEqual([grams(0.5), grams(0)])
     expect(view.month.products.map((p) => p.cost.pending)).toEqual([
@@ -96,6 +97,97 @@ describe('toAnalysisView', () => {
   })
 })
 
+/** Every path (as keys and indexes) to a `pending_quantity` anywhere in a value. */
+function pendingQuantityPaths(node: unknown, path: readonly (string | number)[] = []): (string | number)[][] {
+  if (Array.isArray(node)) return node.flatMap((item, i) => pendingQuantityPaths(item, [...path, i]))
+  if (typeof node !== 'object' || node === null) return []
+  return Object.entries(node).flatMap(([key, value]) =>
+    key === 'pending_quantity' ? [[...path, key]] : pendingQuantityPaths(value, [...path, key]),
+  )
+}
+
+function setAt(root: unknown, path: readonly (string | number)[], value: unknown): void {
+  let node: unknown = root
+  for (const key of path.slice(0, -1)) node = Reflect.get(Object(node), key)
+  const last = path[path.length - 1]
+  if (last === undefined) throw new Error('empty path')
+  Reflect.set(Object(node), last, value)
+}
+
+function expectPlainReadError(read: () => unknown): void {
+  let caught: unknown
+  try {
+    read()
+  } catch (error) {
+    caught = error
+  }
+  expect(caught).toBeInstanceOf(Error)
+  expect(caught).not.toBeInstanceOf(NetworkError)
+  expect(caught).not.toBeInstanceOf(ApiError)
+  expect(Object.getPrototypeOf(caught)).toBe(Error.prototype)
+  expect(caught).toHaveProperty('message', expect.not.stringMatching(/\d/))
+}
+
+describe('every pending_quantity of the fixture', () => {
+  const paths = pendingQuantityPaths(analysisFixture)
+
+  test('there are some to walk', () => {
+    expect(paths.length).toBeGreaterThan(0)
+  })
+
+  test.each(paths.map((path) => [path.join('.'), path] as const))('%s at -1 fails the whole read', (_name, path) => {
+    const wire = fresh()
+    setAt(wire, path, -1)
+    expectPlainReadError(() => toAnalysisView(wire))
+  })
+})
+
+describe('the average margin figure', () => {
+  test('carries the gram list of the wire quantity, with amount and percent as they came', () => {
+    const wire = fresh()
+    const view = toAnalysisView(wire)
+    expect(view.month.average_margin).toEqual({
+      amount: wire.month.average_margin.amount,
+      percent: wire.month.average_margin.percent,
+      pending_by_unit: grams(wire.month.average_margin.pending_quantity),
+    })
+  })
+})
+
+describe('an all-pending figure without a pending quantity', () => {
+  test('a row cost with all_pending and nothing pending fails the read', () => {
+    const wire = fresh()
+    const shortfall = wire.month.shortfall
+    if (shortfall === null) throw new Error('fixture has no shortfall')
+    shortfall.all_pending = true
+    shortfall.pending_quantity = 0
+    expectPlainReadError(() => toAnalysisView(wire))
+  })
+
+  test('a reason cost with a null amount and nothing pending fails the read', () => {
+    const wire = fresh()
+    const reason = wire.month.withdrawals[1]
+    if (reason === undefined) throw new Error('fixture has no second reason')
+    reason.amount = null
+    reason.pending_quantity = 0
+    expectPlainReadError(() => toAnalysisView(wire))
+  })
+
+  test('toReasonCostView alone refuses a null amount with nothing pending', () => {
+    expect(() =>
+      toReasonCostView({ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 0 }),
+    ).toThrow('all-pending figure has no pending quantity')
+  })
+
+  test('an all-pending row cost with a pending quantity is accepted', () => {
+    const wire = fresh()
+    const shortfall = wire.month.shortfall
+    if (shortfall === null) throw new Error('fixture has no shortfall')
+    shortfall.all_pending = true
+    expect(() => toAnalysisView(wire)).not.toThrow()
+  })
+})
+
 describe('toReasonCostView', () => {
   const reason = { reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 0.5 }
 
@@ -111,6 +203,10 @@ describe('toReasonCostView', () => {
 
   test('throws on -1', () => {
     expect(() => toReasonCostView({ ...reason, pending_quantity: -1 })).toThrow(UNREADABLE)
+  })
+
+  test('throws a plain error that is no network or API failure and holds no digit', () => {
+    expectPlainReadError(() => toReasonCostView({ ...reason, pending_quantity: -1 }))
   })
 })
 

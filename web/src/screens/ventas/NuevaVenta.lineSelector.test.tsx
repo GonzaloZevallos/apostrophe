@@ -26,12 +26,13 @@ function price(list: number) {
   return { id: 9, effective_from: '2026-09-01', list_price: list, bulk_price: null, bulk_minimum: null, vip_price: null }
 }
 
-const ROSA = { id: 1, name: 'Rosa', archived: false, current_price: price(1000) }
-const TULIPAN = { id: 2, name: 'Tulipán', archived: false, current_price: price(1500) }
+const ROSA = { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: price(1000) }
+const TULIPAN = { id: 2, name: 'Tulipán', archived: false, unit: 'gram', current_price: price(1500) }
 const TWELVE = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: `Item ${String(index + 1).padStart(2, '0')}`,
   archived: false,
+  unit: 'gram',
   current_price: price(100 * (index + 1)),
 }))
 

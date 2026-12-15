@@ -8,6 +8,7 @@ import { newSalePricingOffenders } from './newSalePricingGuard'
 
 /** The cast, spelled from parts so the only file that contains the text is the module that may. */
 const CAST = ['as', 'CompleteSale'].join(' ')
+const LINE_CAST = ['as', 'PricedLine'].join(' ')
 
 describe('what the guard refuses', () => {
   test('a cast to CompleteSale outside newSalePricing.ts', () => {
@@ -50,9 +51,55 @@ describe('what the guard refuses', () => {
       `${path}: useNewSalePricing call`,
     ])
   })
+
+  test('a cast to PricedLine outside saleLines.ts, in a test file too', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/x.ts': `const l = y ${LINE_CAST}\n`,
+        'src/sales/x.test.ts': `const l = y ${LINE_CAST}\n`,
+      }),
+    ).toEqual(['src/sales/x.ts: cast to PricedLine', 'src/sales/x.test.ts: cast to PricedLine'])
+  })
+
+  test('readLinesOf called by a screen, and by newSalePricing.ts', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/screens/X.tsx': 'const r = readLinesOf(lines, unitOf)\n',
+        'src/sales/newSalePricing.ts': 'readLinesOf(lines, unitOf)\n',
+      }),
+    ).toEqual(['src/screens/X.tsx: readLinesOf call', 'src/sales/newSalePricing.ts: readLinesOf call'])
+  })
+
+  test('pricedLinesOf called in a non-test file other than the test helper, a src/test file included', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/x.ts': 'pricedLinesOf(lines, unit)\n',
+        'src/test/other.ts': 'pricedLinesOf(lines, unit)\n',
+      }),
+    ).toEqual(['src/sales/x.ts: pricedLinesOf call', 'src/test/other.ts: pricedLinesOf call'])
+  })
 })
 
 describe('what the guard lets through', () => {
+  test('the PricedLine cast and the readLinesOf definition in saleLines.ts, the call in the hook', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/saleLines.ts': `export function readLinesOf() { return x ${LINE_CAST} }\n`,
+        'src/sales/useNewSalePricing.ts': 'readLinesOf(lines, unitOf)\n',
+      }),
+    ).toEqual([])
+  })
+
+  test('readLinesOf and pricedLinesOf in test files and src/test/, the helper itself, and a comment', () => {
+    expect(
+      newSalePricingOffenders({
+        'src/sales/a.test.ts': 'readLinesOf(l, u)\npricedLinesOf(l, u)\n',
+        'src/test/pricedLines.ts': 'readLinesOf(l, u)\nexport function pricedLinesOf() {}\n',
+        'src/screens/Y.tsx': `// readLinesOf(x) pricedLinesOf(x) ${LINE_CAST}\nexport const A = 1\n`,
+      }),
+    ).toEqual([])
+  })
+
   test('the calls in useNewSalePricing.ts, and each one in its own definition file', () => {
     expect(
       newSalePricingOffenders({

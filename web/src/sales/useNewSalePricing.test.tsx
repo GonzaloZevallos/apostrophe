@@ -20,7 +20,7 @@ const OTHER_DAY = '2026-09-28'
 const FORMAT = { symbol: '$', decimals: 0 }
 const NONE: CustomerView = { kind: 'none' }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
-const product = (id: number, name: string): Variety => ({ id, name, archived: false, current_price: price })
+const product = (id: number, name: string): Variety => ({ id, name, archived: false, unit: 'gram', current_price: price })
 
 const TODAY_PRODUCTS = [product(1, 'Rosa'), product(2, 'Árbol'), product(3, 'Cedro')]
 

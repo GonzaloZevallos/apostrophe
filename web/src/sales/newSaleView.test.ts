@@ -27,8 +27,8 @@ import type { NewSaleStatus } from './useNewSaleReads'
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const PRODUCTS: Variety[] = [
-  { id: 1, name: 'Rosa', archived: false, current_price: price },
-  { id: 2, name: 'Sin precio', archived: false, current_price: null },
+  { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: price },
+  { id: 2, name: 'Sin precio', archived: false, unit: 'gram', current_price: null },
 ]
 const READY: NewSaleInputs = {
   status: 'ready',
