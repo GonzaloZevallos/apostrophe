@@ -179,36 +179,46 @@ Desde la parte 3 de GH-1517. Es el control compartido que el glosario llama **Qu
 - `QuantityField` importa solo `format/quantity`, `domain/stepQuantity`, `domain/units`, `copy/units`, `copy/readers/quantityRefusal`, `FieldRefusal` y `useDeferredBlur`. No importa nada de `web/src/sales` ni de `web/src/screens`.
 - Props: `unit` (`Unit | null`), `productName`, `text`, `checked`, `floor`, `readOnly`, `onTextChange(text, checked)`, `decreaseName`, `increaseName` y, opcional, `enterKeyHint`.
 - El campo no guarda estado propio de la cifra: lo tipeado (`text`) y si ya se chequeó (`checked`) los lleva quien lo monta, y todo cambio sale por `onTextChange`.
+- Exporta también `QUANTITY_FIELD_CLASS` (el registro congelado de sus clases: `root`, `step`, `input`, `suffix`, `refusal`, todas bajo el bloque `.quantity-field` de `web/src/styles/app.css`) y `QUANTITY_FIELD_MIN_CH` (4), que un test de la hoja de estilos ata a su `min-width`.
 
 ### Aspecto (Design 1:A, decisión del dueño)
 
-- Dentro de la pastilla del stepper: −, la cifra tipeada con la abreviatura de la Unit (`UNIT_TEXT[unit].abbr()`) como sufijo atenuado y `aria-hidden`, y +.
-- La cifra no lleva borde y muestra un anillo de foco solo mientras se tipea.
-- Letra de 16, `autocomplete="off"`, `inputMode={inputModeFor(unit)}`, objetivos de 44 px y solo tokens. Su CSS va en la hoja de estilos.
-- El ancho del campo sigue a su texto en `ch`, con un mínimo de unos 3 a 4 `ch` (entra "0,00"): un campo vacío conserva siempre un lugar visible para tipear entre − y +, y la pastilla no salta mientras se tipea. El alto de 44 px y los objetivos no cambian.
-- Punto abierto para el dueño: el aspecto atenuado de un campo de solo lectura y el ancho mínimo exacto no se verificaron contra el dibujo. Manda el dibujo; una diferencia se le eleva al dueño como departure y nadie la decide solo.
+- Dentro de la pastilla del stepper, con el relleno suave del acento (`--acento-suave`): −, la cifra tipeada con la abreviatura de la Unit (`UNIT_TEXT[unit].abbr()`) como sufijo atenuado (`--tinta2`, 14 px) y `aria-hidden`, y +. Los signos − y + son glifos de texto de 20 px; se leen igual que los íconos del dibujo.
+- La cifra no lleva borde, va con Tabular figures y muestra un anillo de foco solo mientras se tipea (`:focus-visible`).
+- Letra de 16, `autocomplete="off"`, `inputMode={inputModeFor(unit)}` y objetivos de 44 × 44 px con `touch-action: manipulation` y un estado apretado. Su CSS va en la hoja de estilos, con colores solo de tokens; los tamaños del sufijo y del glifo y la opacidad de un paso desactivado son los únicos valores literales.
+- El ancho del campo sigue a su texto en `ch`, con un mínimo de 4 `ch` (`QUANTITY_FIELD_MIN_CH`; entra "0,00"): un campo vacío conserva siempre un lugar visible para tipear entre − y +, y la pastilla no salta mientras se tipea. El alto de 44 px y los objetivos no cambian.
+- **Diferencias con el dibujo, elevadas al dueño** (ninguna frena un paso; el dueño decide si se quedan o se corrigen):
+  - la pastilla y los botones son totalmente redondos (`--radio-pildora`), mientras el dibujo y el diseño validado les dan radio 12;
+  - la cifra va en `--tinta` con el peso normal, mientras el dibujo y el diseño validado la tienen en el verde primario con peso 700;
+  - un paso desactivado se atenúa con una opacidad literal de 0,6, elegida a propósito en lugar de `--tenue`; el diseño validado pedía una tinta reducida de un token, y no hay ningún paso desactivado dibujado;
+  - el anillo de foco va en `--tinta`; el diseño validado nombraba el token primario.
+- Punto abierto para el dueño: los estados sin dibujo aprobado (la cifra tipeable, el sufijo, el rechazo, la solo lectura y el campo sin Unit, con el aspecto atenuado de un campo de solo lectura y el ancho mínimo de 4 `ch`) pasan por el dueño antes de que una pantalla monte el campo (regla de dirección de diseño del 2026-12-03). La Design capture no se puede tomar hasta entonces. Manda el dibujo; una diferencia se le eleva al dueño como departure y nadie la decide solo.
 
 ### Comportamiento
 
 - **Parse y rechazo**: el texto se lee solo con `parseQuantityInput` y se rechaza solo con `quantityRefusal(parse, unit, floor)`. "1.25" es igual a "1,25"; "1.250" se rechaza; 2,5 se rechaza en `unit` y 1,25 pasa en `kilogram`.
 - **Tipear** llama a `onTextChange(text, false)`: ningún rechazo aparece mientras se tipea, hasta el próximo blur.
-- **Blur** llama a `onTextChange(formatted, true)`: `formatted` es `formatQuantityFigure(value)` si el texto es válido; si no, el texto queda tal cual, un campo vacío incluido.
-- **Pasos**: un paso calcula `stepQuantity(parseQuantityInput(text, unit), floor)`, escribe `formatQuantityFigure` y conserva `checked`; siempre mueve exactamente 1. Los botones siguen solo a `canStepUp` / `canStepDown`. Un texto desde el que un paso no puede arrancar (ilegible, con decimales de más o negativo) desactiva los dos botones. Un campo vacío o en 0 no cuenta como rechazado para los botones: + sigue andando (un toque da 1) y − queda desactivado bajo el piso `positive`.
-- **Rechazo en pantalla**: se muestra solo con `checked`, dibujado con `FieldRefusal` (con el Attention icon) debajo de la fila y a todo su ancho, y el campo apunta a él con `aria-describedby` y `aria-invalid`. Un campo vacío después del blur muestra el rechazo "above zero". No hay opción para admitir vacío: un formulario que lo admita pasa `checked` en false.
-- **Solo lectura**: `readOnly` y una `unit` null hacen el campo de solo lectura y desactivan los dos pasos. La cifra sigue visible, con su sufijo cuando hay Unit; una `unit` null saca el sufijo y nunca supone una Unit. Un campo de solo lectura nunca muestra un rechazo.
+- **Blur** llama a `onTextChange(formatted, true)`: `formatted` es `formatQuantityFigure(value)` si el texto es válido; si no, el texto queda tal cual, un campo vacío incluido. Cuando el resultado es el mismo texto y `checked` ya es true, no llama a nada.
+- **Pasos**: un paso calcula `stepQuantity(parseQuantityInput(text, unit), floor)`, escribe `formatQuantityFigure` y conserva `checked`; siempre mueve exactamente 1. Los botones siguen solo a `canStepUp` / `canStepDown`. Un texto desde el que un paso no puede arrancar (ilegible, con decimales de más o negativo) desactiva los dos botones. Un campo vacío o en 0 no cuenta como rechazado para los botones: + sigue andando (un toque da 1) y − queda desactivado bajo el piso `positive`. Que los botones sigan a `stepQuantity` y el rechazo a `quantityRefusal` es a propósito: bajo el piso `zero`, un paso que baja a "0" se permite y el rechazo aparece después del blur.
+- **Paso y blur sin pisarse**: el paso y el blur liberado leen solo los últimos valores (`text`, `checked`, `unit`, `readOnly`, `floor`, `onTextChange`) de una sola referencia que se refresca después de cada render, así ninguno deshace al otro, corra primero el que corra.
+- **Rechazo en pantalla**: se muestra solo con `checked`, dibujado con `FieldRefusal` (con el Attention icon) debajo de la fila y a todo su ancho, y el campo apunta a él con `aria-describedby` y `aria-invalid`. Un campo vacío o en 0 después del blur muestra el rechazo "above zero". No hay opción para admitir vacío: un formulario que lo admita pasa `checked` en false.
+- **Solo lectura**: `readOnly` y una `unit` null hacen el campo de solo lectura y desactivan los dos pasos. La cifra sigue visible, con su sufijo cuando hay Unit; una `unit` null saca el sufijo y nunca supone una Unit. Un campo de solo lectura nunca muestra un rechazo ni reformatea al salir. La pantalla que lo monta explica por qué está bloqueado: el campo no muestra ningún motivo.
+- **− nunca saca una línea**: sacar una línea es de la pantalla que monta el campo, que tiene que ofrecer una forma visible de hacerlo.
 
 ### Nombre accesible
 
-- Con Unit: `products:quantityField.name` = "Quantity of {{product}} in {{unitPluralLower}}", con `{{unitPluralLower}}` tomado de `UNIT_TEXT[unit].plural()` ("Quantity of Lemon Haze in kilos").
+- Con Unit: `products:quantityField.name` = "Quantity of {{product}} in {{unitPluralLower}}", con `{{unitPluralLower}}` tomado de `UNIT_TEXT[unit].plural()`, que ya está en minúscula en el Copy module ("Quantity of Lemon Haze in kilos"); el componente nunca cambia mayúsculas.
 - Sin Unit (`unit` null): `products:quantityField.nameWithoutUnit` = "Quantity of {{product}}", que nunca nombra una Unit supuesta.
-- Los botones − y + llevan los nombres que reciben (`decreaseName`, `increaseName`) y los conservan cuando están desactivados.
+- Las dos claves viven en inglés y en el Test locale.
+- Los botones − y + llevan los nombres que reciben (`decreaseName`, `increaseName`) y los conservan cuando están desactivados. Su redacción en inglés la pone la pantalla que monta el campo, mediante el Copy module.
 
 ### useDeferredBlur
 
 - Lo usa solo `QuantityField`.
-- Un blur que ocurre con un puntero apretado se retiene hasta el primero de `pointerup`, `click` o `pointercancel` (en fase de captura), y después un `requestAnimationFrame`; así un toque en − o + nunca se lo traga el blur ni el reformateo.
+- Un blur que ocurre con un puntero apretado se retiene hasta el primero de `pointerup`, `click` o `pointercancel` (en fase de captura), y después un `requestAnimationFrame`; así un toque en − o + nunca se lo traga el blur ni el reformateo. Arrastrar el dedo fuera del botón libera el blur con `pointercancel`.
 - Un blur de teclado se aplica en el acto.
-- Limpia sus escuchas al desmontarse; desmontarlo con un blur retenido no llama a nada.
+- Se retiene un solo blur a la vez: uno posterior reemplaza al retenido y cancela su cuadro pendiente, y se llama siempre la última función recibida.
+- Limpia sus escuchas al desmontarse y cancela el cuadro pendiente; desmontarlo con un blur retenido no llama a nada.
 
 ### Invariantes de esta parte
 
@@ -408,7 +418,7 @@ El sufijo "/g" del precio unitario mayorista del Sale bill salió de esta lista 
 Todo esto queda para otras partes:
 
 - **Unit**: elegir una Unit por una ruta y bloquearla.
-- **QuantityField**: montarlo en las líneas de New sale con las partes siguientes de GH-1517 y el flip de GH-496 (la parte 1 entregó solo el piso `positive` y la Unit en la lectura de Products del front, y la parte 3 el componente y `useDeferredBlur` sin montarlos); en la Stock entry y el Opening stock del Onboarding con #1515; en las líneas de retiro y el umbral, con el borrado de `formatGramsInput`, con #1516 (ver "Planificado: QuantityField en los formularios"). Una opción del campo para admitir vacío no existe: la agrega la parte de un formulario que la necesite.
+- **QuantityField**: montarlo en las líneas de New sale con las partes siguientes de GH-1517 y el flip de GH-496 (la parte 1 entregó solo el piso `positive` y la Unit en la lectura de Products del front, y la parte 3 el componente y `useDeferredBlur` sin montarlos); en la Stock entry y el Opening stock del Onboarding con #1515; en las líneas de retiro y el umbral, con el borrado de `formatGramsInput`, con #1516 (ver "Planificado: QuantityField en los formularios"). Una opción del campo para admitir vacío no existe: la agrega la parte de un formulario que la necesite. La pantalla que lo monte ofrece la forma visible de sacar una línea, explica un campo bloqueado y pone en inglés los nombres de − y +; las diferencias de aspecto con el dibujo esperan la decisión del dueño (ver "Aspecto (Design 1:A, decisión del dueño)").
 - **Bulk basis por Unit**: contar en la Bulk basis de una línea solo las líneas de su misma Unit, en el servidor y en la vista previa de New sale, a más tardar junto con la elección de Unit (ver "Hueco conocido: la Bulk basis suma Units distintas").
 - **Borrar `formatGrams`**: lo borra la última parte de GH-390, cuando #1378, #1376, #1377, #1394, #1391, #1438 y la parte de Sold, "and N g without cost" y Margin ya sacaron sus usos; si esa parte no cubre esas últimas pantallas, un issue de seguimiento enlazado desde GH-390 (D-61b9b2a6).
 - **Mostrar la Unit en pantallas de stock y resultados**:
@@ -491,11 +501,12 @@ Todo esto queda para otras partes:
   - criterio 3: lecturas de una `unit` desconocida o ausente como `gram` (`?? 'gram'` o equivalente) en la lectura de Products del front: 0; stubs de test de `GET /api/products` sin `unit`: 0;
   - tests de `zero` y `none` cambiados: 0; archivos cambiados bajo `web/src/mobile-standard/offenders` y en `NuevaVenta.tsx`: 0; pantallas, textos visibles o localizadores de e2e cambiados: 0; entradas sacadas de `front-exclude.json`: 0.
 - **QuantityField y useDeferredBlur (parte 3 de GH-1517, sin montar)**, medidos con Testing Library sobre el componente con una `unit` simple y búsqueda en el repositorio:
-  - criterio 1: pasos que mueven algo distinto de exactamente 1: 0; pasos que dejan un valor de 0 o menos bajo `positive`: 0; un campo vacío llega a 3 con 3 toques de + y tiene − desactivado; objetivos de − y + por debajo de 44 px: 0;
+  - criterio 1: pasos que mueven algo distinto de exactamente 1: 0; pasos que dejan un valor de 0 o menos bajo `positive`: 0; un campo vacío llega a 3 con 3 toques de + y tiene − desactivado; objetivos de − y + por debajo de 44 px: 0 (test de la hoja de estilos);
   - criterio 2: textos rechazados (2,5 en `unit`, "1.250", letras, un negativo) con algún paso activo: 0; 1,25 en `kilogram` aceptado y "1.25" igual a "1,25"; rechazos visibles antes del primer blur: 0; blurs sobre un texto inválido que lo reescriben: 0; un texto válido se reformatea con `formatQuantityFigure` al salir; un campo vacío después del blur muestra "Enter a quantity above 0.";
-  - criterio 3: casos del hook en que un blur retenido se aplica antes de `pointerup`, `click` o `pointercancel` (con `pointerup` sin click y con `click`), o se aplica después de desmontar: 0; el nombre accesible es "Quantity of Lemon Haze in kilos" con `kilogram` y "Quantity of Lemon Haze" con `unit` null;
+  - criterio 3: casos del hook en que un blur retenido se aplica antes de `pointerup`, `click` o `pointercancel` (con `pointerup` sin click, con `click` y con `pointercancel`), o se aplica después de desmontar: 0; dos blurs retenidos que llaman más de una vez: 0; secuencias de un toque en + mientras se tipea (puntero apretado, blur, `pointerup`, `click`, en los dos órdenes) en que el paso se pierde o el blur reescribe la cifra anterior: 0; el nombre accesible es "Quantity of Lemon Haze in kilos" con `kilogram` y "Quantity of Lemon Haze" con `unit` null;
   - solo lectura: campos con `unit` null o `readOnly` que admiten tipear, tienen un paso activo o muestran un rechazo: 0; campos con `unit` null que muestran un sufijo o suponen una Unit: 0;
   - `inputMode` fuera de `inputModeFor(unit)`: 0 (numeric para unit, milliliter y centimeter; decimal para las demás);
+  - ancho del campo por debajo de `QUANTITY_FIELD_MIN_CH` (4 `ch`) o distinto del `min-width` de la hoja de estilos: 0;
   - imports desde `web/src/sales` o `web/src/screens` en los dos módulos: 0; pantallas que montan `QuantityField`: 0; módulos de la parte que faltan en `front-exclude.json`: 0; archivos cambiados bajo `web/src/mobile-standard/offenders` y en `NuevaVenta.tsx`: 0; localizadores de e2e cambiados: 0.
 - **QuantityField (#1517, #1515, #1516)**, medido con Testing Library, e2e y búsqueda en el repositorio cuando se monte:
   - criterio 1: una cantidad de línea de New sale llega a 3 desde vacío con 3 toques de + y a 1,25 con 4 teclas; el e2e de registrar una Sale en el teléfono sigue pasando sin pasos de más;
