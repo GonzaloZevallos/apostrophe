@@ -48,5 +48,9 @@
   "quantityRefusal": {
     "aboveZero": "Enter a quantity above 0.",
     "otherThanZero": "Enter a quantity other than 0."
+  },
+  "quantityField": {
+    "name": "Quantity of {{product}} in {{unitPluralLower}}",
+    "nameWithoutUnit": "Quantity of {{product}}"
   }
 }

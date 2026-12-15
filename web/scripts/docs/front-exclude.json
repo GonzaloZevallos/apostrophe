@@ -25,6 +25,8 @@
   "^src/components/SelectorTestHost\\.tsx$",
   "^src/components/Selector\\.tsx$",
   "^src/components/selectorSearch\\.ts$",
+  "^src/components/QuantityField\\.tsx$",
+  "^src/components/useDeferredBlur\\.ts$",
   "^src/phone/served\\.fixture\\.ts$",
   "^src/sales/useSaleDraft\\.ts$",
   "^src/sales/useUndoSale\\.ts$",
