@@ -40,8 +40,15 @@ export function resolveHighlight<C extends { id: number }>(
   return index === -1 ? null : index
 }
 
-function keyOf<C extends { id: number }>(option: TypeaheadOption<C>): HighlightKey {
+/** The identity of an option, as the highlight holds it. */
+export function keyOf<C extends { id: number }>(option: TypeaheadOption<C>): NonNullable<HighlightKey> {
   return option.kind === 'customer' ? { kind: 'customer', id: option.customer.id } : { kind: option.kind }
+}
+
+/** The DOM id of an option under the listbox `listId`: `-c-<id>` for a Customer, `-create`, `-none`. */
+export function optionId(listId: string, key: NonNullable<HighlightKey>): string {
+  if (key.kind === 'customer') return `${listId}-c-${key.id}`
+  return `${listId}-${key.kind}`
 }
 
 /** The key after an arrow. It starts from the resolved position (an unresolved key is no highlight),
