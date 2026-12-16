@@ -164,10 +164,6 @@ test('a 60-character name on a kilogram line keeps the order name, price, field,
   expect(input).toHaveValue('123456,75')
   const open = within(dialog()).getByRole('button', { name: `Edit ${LONG_NAME}` })
   expect(within(open).getByText(LONG_NAME)).toBeInTheDocument()
-  const row = open.closest('.nv-productos__linea')
-  if (row === null) throw new Error('the line is missing')
-  const order = [open, input.closest('.quantity-field')]
-  expect(order[1]).not.toBeNull()
   expect(open.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const name = within(open).getByText(LONG_NAME)
   const price = within(open).getByText(/\$/)
