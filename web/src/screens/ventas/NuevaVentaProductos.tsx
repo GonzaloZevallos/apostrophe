@@ -63,6 +63,7 @@ import { MOST_SOLD_ROWS, mostSoldRows } from '../../sales/productList'
 import { saleLineInputsOf } from '../../sales/saleLines'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
+import { safeHundredths } from '../../domain/stockUnit'
 import type { Unit } from '../../domain/units'
 import type { Variety } from '../Variedades'
 
@@ -231,7 +232,8 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   function stockText(productId: number, productUnit: Unit | null): string | null {
     const row = stockOf.get(productId)
     if (row === undefined || productUnit === null || row.unit !== productUnit) return null
-    return TEXT.productStock(formatQuantity(signedHundredthsOfApiGrams(row.quantity), row.unit))
+    const hundredths = safeHundredths(signedHundredthsOfApiGrams(row.quantity))
+    return hundredths === null ? null : TEXT.productStock(formatQuantity(hundredths, row.unit))
   }
 
   const noPriceMark = (
