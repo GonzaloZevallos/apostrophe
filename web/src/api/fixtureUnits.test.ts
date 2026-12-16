@@ -25,14 +25,15 @@ function listViolations(label: string, figure: Figure, productUnits: string[]): 
   const found: string[] = []
   const list = figure.quantity_sold_by_unit
   if (list.length === 0 && figure.quantity_sold !== 0) found.push(`${label}: empty list but quantity_sold is ${figure.quantity_sold}`)
-  if (list.length === 1 && list[0].quantity !== figure.quantity_sold) {
-    found.push(`${label}: ${list[0].unit} entry is ${list[0].quantity} but quantity_sold is ${figure.quantity_sold}`)
+  const [only] = list
+  if (list.length === 1 && only !== undefined && only.quantity !== figure.quantity_sold) {
+    found.push(`${label}: ${only.unit} entry is ${only.quantity} but quantity_sold is ${figure.quantity_sold}`)
   }
   for (const entry of list) {
     if (!productUnits.includes(entry.unit)) found.push(`${label}: ${entry.unit} is not in product_units`)
   }
   const positions = list.map((entry) => productUnits.indexOf(entry.unit))
-  const inOrder = positions.every((position, index) => index === 0 || position > positions[index - 1])
+  const inOrder = positions.every((position, index) => index === 0 || position > (positions[index - 1] ?? position))
   if (!inOrder) found.push(`${label}: not in product_units order, or a Unit twice`)
   return found
 }
