@@ -26,8 +26,9 @@ export function quantityText(value: unknown, unit: unknown): string | null {
  */
 export function totalText(list: unknown): string | null {
   if (!Array.isArray(list)) return null
+  const entries: readonly unknown[] = list
   const narrowed: { unit: Unit; quantity: number }[] = []
-  for (const entry of list as unknown[]) {
+  for (const entry of entries) {
     if (typeof entry !== 'object' || entry === null) return null
     const unit: unknown = Reflect.get(entry, 'unit')
     const quantity: unknown = Reflect.get(entry, 'quantity')
