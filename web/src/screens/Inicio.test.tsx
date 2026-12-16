@@ -259,7 +259,7 @@ test('Hoy and a period with no withdrawal show neither Marketing nor Own use', a
       ...PANEL.periods,
       today: {
         ...PANEL.periods.today,
-        withdrawals: [{ reason_id: 1, name: 'Marketing', amount: 2000, pending: false, pending_quantity: 0 }, { reason_id: 2, name: 'Own use', amount: 1000, pending: false, pending_quantity: 0 }],
+        withdrawals: [{ reason_id: 1, name: 'Marketing', amount: 2000, pending: false, pending_quantity_by_unit: [] }, { reason_id: 2, name: 'Own use', amount: 1000, pending: false, pending_quantity_by_unit: [] }],
       },
       month: { ...PANEL.periods.month, withdrawals: [] },
     },
@@ -448,13 +448,13 @@ function spoiled(spoil: (clone: PanelAnswer) => void): PanelAnswer {
 }
 
 const BAD_PANELS: [string, (clone: PanelAnswer) => void][] = [
-  ['below 0, on a week withdrawal', (clone) => { clone.periods.week.withdrawals[0]!.pending_quantity = -1 }],
-  ['below 0, on today alone', (clone) => { clone.periods.today.withdrawals[0]!.pending_quantity = -1 }],
+  ['below 0, on a week withdrawal', (clone) => { clone.periods.week.withdrawals[0]!.pending_quantity_by_unit = [{ unit: 'gram', quantity: -1 }] }],
+  ['below 0, on today alone', (clone) => { clone.periods.today.withdrawals[0]!.pending_quantity_by_unit = [{ unit: 'gram', quantity: -1 }] }],
   [
     'with no amount and nothing pending, on a week withdrawal',
     (clone) => {
       clone.periods.week.withdrawals[0]!.amount = null
-      clone.periods.week.withdrawals[0]!.pending_quantity = 0
+      clone.periods.week.withdrawals[0]!.pending_quantity_by_unit = []
     },
   ],
 ]
@@ -474,7 +474,7 @@ test.each(BAD_PANELS)('an unreadable pending quantity %s fails the whole read wi
 
 test('after an unreadable read, the next good read shows today\'s marks again', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  stubFetch(spoiled((clone) => { clone.periods.week.withdrawals[0]!.pending_quantity = -1 }))
+  stubFetch(spoiled((clone) => { clone.periods.week.withdrawals[0]!.pending_quantity_by_unit = [{ unit: 'gram', quantity: -1 }] }))
   const first = renderInicio(client)
   expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
   first.unmount()

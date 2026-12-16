@@ -301,6 +301,35 @@ export function checklistOf(nothingQualifies: boolean) {
 
 const FIRST_RUN_PATH = /\/first-run$/
 
+/** `GET /stock` with one Purchase of 1,25 in `unit`, and the one Product it belongs to, for the All entries states. */
+function ENTRIES_READS(unit: string) {
+  return [
+    {
+      path: /^\/stock$/,
+      status: 200,
+      body: {
+        total: 1250,
+        products: [],
+        total_by_unit: [],
+        entries: [
+          {
+            id: 1,
+            date: '2026-10-05',
+            product_id: 3,
+            origin: 'purchase',
+            unit,
+            quantity: 1.25,
+            total_cost: 123456789,
+            cost_per_gram: 98765431,
+            note: null,
+          },
+        ],
+      },
+    },
+    { path: /^\/api\/products$/, status: 200, body: [{ id: 3, name: SAMPLE_PRODUCT, current_price: null }] },
+  ] as const
+}
+
 export const RECORDS_STATES: readonly WalkState[] = [
   {
     // Twelve reasons, one of 60 characters: the phone list is open and its search shows.
@@ -683,6 +712,24 @@ export const RECORDS_STATES: readonly WalkState[] = [
     route: STOCK,
     steps: [],
     visible: common('common:allEntries'),
+  },
+  {
+    // A kg Purchase with nine-digit costs: its row, cost label and confirmation read in the Product's Unit.
+    screen: 'EntradasConfirmarBorradoKilogramo',
+    answers: true,
+    route: STOCK,
+    steps: [{ click: STOCK_TEXT.borrar }],
+    visible: STOCK_TEXT.antesDeBorrar,
+    reads: ENTRIES_READS('kilogram'),
+  },
+  {
+    // The same entry with a Unit the app does not know: the row and the confirmation say the quantity can't be shown.
+    screen: 'EntradasConfirmarBorradoSinCantidad',
+    answers: true,
+    route: STOCK,
+    steps: [{ click: STOCK_TEXT.borrar }],
+    visible: STOCK_TEXT.antesDeBorrar,
+    reads: ENTRIES_READS('stone'),
   },
   {
     screen: 'EntradaStockConfirmarCambios',

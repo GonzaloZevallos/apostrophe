@@ -124,7 +124,7 @@ Criterios de éxito, Bulk minimum de la venta entera (parte 1 de GH-1329; la var
 71. **Ninguna cifra que salte.** Mientras cargan los precios o las Pricing settings (por ejemplo, después de un cambio de fecha), ninguna línea muestra un List price que después pasaría a Bulk price. Pendiente de #1330: la parte 1 de GH-1329 conservó las condiciones de carga de siempre, así que mientras las Pricing settings todavía no respondieron una línea puede mostrar un momento el List price antes de pasar a Bulk price.
 72. **Lo registrado no se mueve.** Las ventas registradas conservan su regla, su precio y su total: nada se vuelve a cotizar y no hay migración.
 73. **Nunca sube un precio.** Ninguna línea paga más de lo que pagaba con el mínimo medido por línea.
-74. **Cada Unit cuenta por su lado.** Con List price $14.000, Bulk price $13.000 y un mínimo de 10 en A, B y G (A y B en gram, G en unit), el Bulk minimum de una línea lo alcanzan solo las líneas de su propia Unit: 5 g de A + 5 u de G cotiza las dos a lista; 5 g de A + 5 g de B + 5 u de G cotiza A y B a Bulk price y G a lista; 10 u de G + 5 g de A cotiza G a Bulk price y A a lista. Una venta en una sola Unit (hoy, todas) se cotiza igual que antes (parte 1 de GH-1393; solo el servidor, la vista previa sigue en la parte 2).
+74. **Cada Unit cuenta por su lado.** Con List price $14.000, Bulk price $13.000 y un mínimo de 10 en A, B y G (A y B en gram, G en unit), el Bulk minimum de una línea lo alcanzan solo las líneas de su propia Unit: 5 g de A + 5 u de G cotiza las dos a lista; 5 g de A + 5 g de B + 5 u de G cotiza A y B a Bulk price y G a lista; 10 u de G + 5 g de A cotiza G a Bulk price y A a lista. Una venta en una sola Unit (hoy, todas) se cotiza igual que antes (parte 1 de GH-1393 en el servidor y en la vista previa de New sale).
 
 Criterios de éxito, en pantalla:
 
@@ -271,7 +271,7 @@ Criterios de éxito, Sale number:
       - 5 g de A + 5 u de G: las dos líneas a lista.
       - 5 g de A + 5 g de B + 5 u de G: A y B a Bulk price, G a lista.
       - 10 u de G + 5 g de A: G a Bulk price, A a lista.
-    - Límite conocido (parte 2 de GH-1393): la vista previa de New sale (`bulkBasis` en `web/`) todavía suma todas las Units juntas. Con todo Product en gram coincide con el servidor; hay que separarla por Unit antes de #1347 (docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md; el detalle está en [bulk-basis.md](bulk-basis.md)).
+    - Resuelto en GH-1393: la vista previa de New sale (`bulkBasis` en `web/`) también suma por Unit, igual que el servidor. Una línea sin Unit válida nunca toma Bulk y no suma a ninguna Unit; los casos de `preview` de la matriz compartida lo fijan (docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md; el detalle está en [bulk-basis.md](bulk-basis.md)).
   - **La Bulk basis nunca sube un precio**:
     - La cantidad de una línea que cuenta es parte de la suma, así que una línea que llegaba sola al mínimo sigue llegando.
     - La suma solo puede pasar una línea de lista a Bulk price, o una línea de Customer type cuyo precio está por encima del Bulk price a Bulk price. Un empate sigue guardándose como el Customer type.

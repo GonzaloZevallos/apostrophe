@@ -233,7 +233,7 @@ test('Hoy hides the withdrawal lines too, even when today carries one', async ()
       today: {
         ...PANEL.periods.today,
         shortfall: { amount: 3000, pending: false },
-        withdrawals: [{ reason_id: 1, name: 'Marketing', amount: 2000, pending: false, pending_quantity: 0 }, { reason_id: 2, name: 'Own use', amount: 1000, pending: false, pending_quantity: 0 }],
+        withdrawals: [{ reason_id: 1, name: 'Marketing', amount: 2000, pending: false, pending_quantity_by_unit: [] }, { reason_id: 2, name: 'Own use', amount: 1000, pending: false, pending_quantity_by_unit: [] }],
       },
     },
   }

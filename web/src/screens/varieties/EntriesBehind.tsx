@@ -13,7 +13,7 @@ import { useOutletContext } from 'react-router'
 import { get } from '../../api/client'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
-import { readStock } from '../../api/stock'
+import { readEntryList } from '../../api/stock'
 import { COMMON_TEXT } from '../../copy/common'
 import { EntryRows } from '../EntriesList'
 import type { Variety } from '../Variedades'
@@ -29,22 +29,22 @@ export default function EntriesBehind() {
     queryFn: () => get<Variety[]>('/api/products'),
     retry: false,
   })
-  const stock = useQuery({
-    queryKey: keys.stock(),
-    queryFn: readStock,
+  const entries = useQuery({
+    queryKey: keys.stockEntryList(),
+    queryFn: readEntryList,
     retry: false,
   })
 
-  if (varieties.data === undefined || stock.data === undefined) return null
+  if (varieties.data === undefined || entries.data === undefined) return null
   const nameOf = (id: number): string => varieties.data.find((variety) => variety.id === id)?.name ?? ''
 
   return (
     <div className="pantalla">
       <div className="cuerpo">
         <span className="encabezado__titulo">{COMMON_TEXT.allEntries}</span>
-        {stock.data.entries.length > 0 && (
+        {entries.data.length > 0 && (
           <EntryRows
-            rows={stock.data.entries.map((entry) => ({
+            rows={entries.data.map((entry) => ({
               ...entry,
               kind: 'entry' as const,
             }))}

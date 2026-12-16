@@ -1568,7 +1568,7 @@ def test_another_business_reads_none_of_the_low_or_best_selling_products(
 
     assert b_block["low_stock"] == {"count": 0, "rows": []}
     assert b_block["best_sellers"] == []
-    assert b_block["month_profit"] == {"amount": 0, "pending_quantity": 0}
+    assert b_block["month_profit"] == {"amount": 0, "pending_quantity_by_unit": []}
     assert MARKER not in b_response.text
 
 
@@ -1661,7 +1661,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
             "average_sale": None,
             "purchases": 0,
             "cash": 0,
-            "average_margin": {"amount": 0, "percent": None, "pending_quantity": 0.0},
+            "average_margin": {"amount": 0, "percent": None, "pending_quantity_by_unit": []},
             "shortfall": None,
             "withdrawals": [],
             "products": [],

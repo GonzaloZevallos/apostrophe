@@ -13,6 +13,8 @@
  * - The sale bar's one state is `saleBarState`: Collect exists only in the `total` state and is never
  *   drawn disabled; in every other state there is no Collect button at all. It is a sibling of the
  *   `role="status"` region, never inside it.
+ * - The re-pricing note is the host's `repricingNote` prop: one muted `role="status"` line right under the
+ *   row, never in place of its price line and absent (no gap) when there is none.
  * - The Customer row's price line is `customerPriceLineOf` alone: a failed read never shows a label.
  * - A failed Customer types read has one notice under the Customer row, the one `typesNoticeOf` says: the
  *   existing `SinConexion` or `ErrorGenerico`, unwrapped, no button.
@@ -34,6 +36,7 @@ import {
   customerPriceLineOf,
   customerTypeIdOf,
   type PriceLine,
+  type RepricingNote,
   saleBarState,
   type SaleBarState,
   typesNoticeOf,
@@ -51,6 +54,8 @@ export interface NuevaVentaSheetProps {
   /** The reads and the one price result, from the host's `useNewSalePricing`. */
   reads: NewSaleReads
   pricing: NewSalePricing
+  /** The host's re-pricing note, drawn as one muted line under the Customer row; absent draws nothing. */
+  repricingNote?: RepricingNote
   /** The one read of the draft's lines and the last-known Product names, from the same `useNewSalePricing`. */
   lineRead: LineRead | null
   nameOf: (id: number) => string
@@ -139,6 +144,7 @@ export default function NuevaVentaSheet({
   customer,
   reads,
   pricing,
+  repricingNote,
   lineRead,
   nameOf: productNameOf,
   onClose,
@@ -185,6 +191,11 @@ export default function NuevaVentaSheet({
           {t('common:change')}
         </Boton>
       </div>
+      {repricingNote !== undefined && (
+        <p className="nv-cliente__aviso" role="status">
+          {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
+        </p>
+      )}
       {notice === 'network' && <SinConexion />}
       {notice === 'server' && <ErrorGenerico />}
       <NuevaVentaProductos

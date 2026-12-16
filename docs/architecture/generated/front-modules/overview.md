@@ -122,6 +122,7 @@ src_shell-->src_sales
 src_shell-->src_screens
 src_shell-->src_useOnline_ts
 src_stock-->src_api
+src_stock-->src_components
 src_stock-->src_copy
 src_stock-->src_domain
 src_stock-->src_format

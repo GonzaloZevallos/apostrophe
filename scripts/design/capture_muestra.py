@@ -106,8 +106,21 @@ def yes_no(flag: bool) -> str:
     return "sí" if flag else "no"
 
 
-def pending_grams(value: float) -> str:
-    return f"y {grams(value)} sin costo" if value > 0 else "no"
+def pending_mark(entries: list[Json]) -> str:
+    """The Pendiente cell of a pending list: its quantities by Unit, or "no" when empty."""
+    return f"y {pending_units(entries)} sin costo" if entries else "no"
+
+
+def product_pending_mark(figure: Json) -> str:
+    """A Product's own pending cell: its scalar `pending_quantity`, counted in the `unit`
+    beside it, read as a one-entry list."""
+    entries = [{"unit": figure["unit"], "quantity": figure["pending_quantity"]}]
+    return pending_mark(entries if figure["pending_quantity"] > 0 else [])
+
+
+def average_margin_cells(margin: Json) -> tuple[str, str]:
+    """The Average margin as (Valor, Pendiente): its percent and its pending list by Unit."""
+    return f"{margin['percent']}%", pending_mark(margin["pending_quantity_by_unit"])
 
 
 def unit_abbreviation(unit: str) -> str:
@@ -136,11 +149,11 @@ def gift_cost(cost: Json) -> tuple[str, str]:
 
 
 def row_cost(line: Json) -> str:
-    """The Valor of an Análisis cost line. Everything behind it pending reads as grams
-    alone (`formatRowCost`), never `$ 0`; otherwise the amount, with a partly pending
-    figure's grams in the Pendiente column."""
+    """The Valor of an Análisis cost line. Everything behind it pending reads as its
+    quantities by Unit alone (`formatRowCost`), never `$ 0`; otherwise the amount, with a
+    partly pending figure's quantities in the Pendiente column."""
     if line["all_pending"]:
-        return f"{grams(line['pending_quantity'])} sin costo"
+        return f"{pending_units(line['pending_quantity_by_unit'])} sin costo"
     return money(line["amount"])
 
 
@@ -457,13 +470,20 @@ def _cost_rows(add: Any, figures: Json, *, cost_of_goods: bool = False) -> None:
     for field, label in fields:
         if figures.get(field) is not None:
             line = figures[field]
-            add(label, row_cost(line), pending_grams(line["pending_quantity"]))
+            add(label, row_cost(line), pending_mark(line["pending_quantity_by_unit"]))
     for reason in figures["withdrawals"]:
         if reason["amount"] is None:
-            value = f"{grams(reason['pending_quantity'])} sin costo"
+            value = f"{pending_units(reason['pending_quantity_by_unit'])} sin costo"
         else:
             value = money(reason["amount"])
-        add(reason["name"], value, pending_grams(reason["pending_quantity"]))
+        add(reason["name"], value, pending_mark(reason["pending_quantity_by_unit"]))
+
+
+def _expenses(title: str, breakdown: Json) -> list[str]:
+    rows = [[c["name"], money(c["total"])] for c in breakdown["categories"]]
+    rows.append(["Total gastos", money(breakdown["total"])])
+    rows.append(["Compras", money(breakdown["purchases"])])
+    return [f"### {title}", "", *table(["Categoría", "Total"], rows)]
 
 
 def _analysis(api: _ClientApi) -> list[str]:
@@ -480,8 +500,7 @@ def _analysis(api: _ClientApi) -> list[str]:
     head("Vendiste en el mes", money(month["sales"]))
     head("Gramos vendidos", grams(month["quantity_sold"]))
     head("Regalados", *gift_cost(month["gift_cost"]))
-    margin = month["average_margin"]
-    head("Margen promedio", f"{margin['percent']}%", pending_grams(margin["pending_quantity"]))
+    head("Margen promedio", *average_margin_cells(month["average_margin"]))
     _cost_rows(head, month)
     out += table(["Etiqueta", "Valor", "Pendiente"], header_rows)
 
@@ -495,7 +514,7 @@ def _analysis(api: _ClientApi) -> list[str]:
             money(v["cost"]["costed"]),
             money(v["margin"]["amount"]),
             f"{v['margin']['percent']}%",
-            pending_grams(v["margin"]["pending_quantity"]),
+            product_pending_mark(v["margin"]),
             f"{v['share_percent']}%",
         ]
         for v in month["products"]
@@ -515,14 +534,8 @@ def _analysis(api: _ClientApi) -> list[str]:
         variety_rows,
     )
 
-    def expenses(title: str, breakdown: Json) -> list[str]:
-        rows = [[c["name"], money(c["total"])] for c in breakdown["categories"]]
-        rows.append(["Total gastos", money(breakdown["total"])])
-        rows.append(["Compras", money(breakdown["purchases"])])
-        return [f"### {title}", "", *table(["Categoría", "Total"], rows)]
-
-    out += expenses("Análisis · gastos del mes", answer["month_expenses"])
-    out += expenses(
+    out += _expenses("Análisis · gastos del mes", answer["month_expenses"])
+    out += _expenses(
         "Análisis · gastos desde el primer registro", answer["since_first_record_expenses"]
     )
 
@@ -538,7 +551,7 @@ def _analysis(api: _ClientApi) -> list[str]:
         _cost_rows(add, row, cost_of_goods=True)
         add("Gastos", money(row["expenses"]))
         profit = row["profit"]
-        add("Ganancia", money(profit["amount"]), pending_grams(profit["pending_quantity"]))
+        add("Ganancia", money(profit["amount"]), pending_mark(profit["pending_quantity_by_unit"]))
         add("Caja", money(row["cash"]))
         if best:
             add("Mejor semana", "sí")
@@ -576,7 +589,7 @@ def _analysis(api: _ClientApi) -> list[str]:
         _cost_rows(total, since)
         total("Gastos", money(since["expenses"]))
         profit = since["profit"]
-        total("Ganancia", money(profit["amount"]), pending_grams(profit["pending_quantity"]))
+        total("Ganancia", money(profit["amount"]), pending_mark(profit["pending_quantity_by_unit"]))
         total("Caja", money(since["cash"]))
     out += ["### Análisis · desde el primer registro", "", *table(_PERIOD_HEADER, total_rows)]
     return out

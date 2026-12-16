@@ -65,9 +65,12 @@ export function mountHost({
   create = () => json(201, NEW_CUSTOMER),
   productsOn = () => PRODUCTS,
   holdProducts = [],
+  serve,
 }: {
   holdCreate?: boolean
   create?: () => Response
+  /** Answers first: a request it returns nothing for falls through to the defaults below. */
+  serve?: (url: string, init?: RequestInit) => Response | Promise<Response> | undefined
   /** The Products every date answers; `PRODUCTS` unless a test replaces it. */
   productsOn?: (date: string) => readonly Variety[]
   /** Dates whose Products read never answers until `release`. */
@@ -81,6 +84,8 @@ export function mountHost({
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
+      const served = serve?.(url, init)
+      if (served !== undefined) return Promise.resolve(served)
       if (url === '/customers' && init?.method === 'POST') {
         creates.push(JSON.parse(String(init.body)))
         if (holdCreate) return new Promise<Response>((resolve) => (answer = resolve))

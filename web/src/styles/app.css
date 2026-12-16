@@ -88,6 +88,11 @@ body {
   white-space: nowrap;
 }
 
+/* An amount that never breaks inside (a Sold text's `SoldQuantity`). */
+.nowrap {
+  white-space: nowrap;
+}
+
 /* Visible to a screen reader only — the design's own technique for a label a
  * placeholder already shows visibly (`Clientes.dc.html`'s "Buscar cliente"). */
 .visualmente-oculto {
@@ -3520,6 +3525,9 @@ a.ajustes-tema__opcion {
 
 .fila-entrada {
   display: flex;
+  /* When the figures and the two icon buttons cannot share the line (nine-digit costs on the narrowest
+     phone), the buttons drop under the text instead of widening the page. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-md);
   padding: var(--espacio-md) 0;
@@ -3556,6 +3564,18 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
+/* The quantity that can't be shown: the Attention icon and the sentence, on the origin's line. */
+.fila-entrada__aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  vertical-align: middle;
+}
+
+.fila-entrada__aviso svg {
+  flex: none;
+}
+
 .fila-entrada__costo {
   font-size: 16px;
   font-weight: 600;
@@ -3585,6 +3605,7 @@ a.ajustes-tema__opcion {
 
 .fila-entrada__acciones {
   display: flex;
+  margin-inline-start: auto;
   gap: var(--espacio-sm);
   white-space: nowrap;
   font-size: 14px;
@@ -8809,6 +8830,15 @@ button:has(> .venta-en-curso) {
 .nv-cliente__linea {
   font-size: 14px;
   color: var(--tinta2);
+}
+
+/* The re-pricing note: plain muted text under the row, wrapped (never cut) and broken anywhere, so a long
+ * unbroken type name never scrolls the Sheet sideways. */
+.nv-cliente__aviso {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tinta2);
+  overflow-wrap: anywhere;
 }
 
 .nv-cliente > .boton--enlace {
