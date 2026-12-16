@@ -118,6 +118,11 @@ def product_pending_mark(figure: Json) -> str:
     return pending_mark(entries if figure["pending_quantity"] > 0 else [])
 
 
+def average_margin_cells(margin: Json) -> tuple[str, str]:
+    """The Average margin as (Valor, Pendiente): its percent and its pending list by Unit."""
+    return f"{margin['percent']}%", pending_mark(margin["pending_quantity_by_unit"])
+
+
 def unit_abbreviation(unit: str) -> str:
     """A Unit's abbreviation, read from the one copy key per Unit the screen reads."""
     path = REPO / "web" / "src" / "copy" / "locales" / "en" / "products.json"
@@ -495,10 +500,7 @@ def _analysis(api: _ClientApi) -> list[str]:
     head("Vendiste en el mes", money(month["sales"]))
     head("Gramos vendidos", grams(month["quantity_sold"]))
     head("Regalados", *gift_cost(month["gift_cost"]))
-    margin = month["average_margin"]
-    head(
-        "Margen promedio", f"{margin['percent']}%", pending_mark(margin["pending_quantity_by_unit"])
-    )
+    head("Margen promedio", *average_margin_cells(month["average_margin"]))
     _cost_rows(head, month)
     out += table(["Etiqueta", "Valor", "Pendiente"], header_rows)
 
