@@ -110,6 +110,11 @@ def pending_grams(value: float) -> str:
     return f"y {grams(value)} sin costo" if value > 0 else "no"
 
 
+def pending_mark(entries: list[Json]) -> str:
+    """The Pendiente cell of a pending list: its quantities by Unit, or "no" when empty."""
+    return f"y {pending_units(entries)} sin costo" if entries else "no"
+
+
 def unit_abbreviation(unit: str) -> str:
     """A Unit's abbreviation, read from the one copy key per Unit the screen reads."""
     path = REPO / "web" / "src" / "copy" / "locales" / "en" / "products.json"
@@ -460,10 +465,10 @@ def _cost_rows(add: Any, figures: Json, *, cost_of_goods: bool = False) -> None:
             add(label, row_cost(line), pending_grams(line["pending_quantity"]))
     for reason in figures["withdrawals"]:
         if reason["amount"] is None:
-            value = f"{grams(reason['pending_quantity'])} sin costo"
+            value = f"{pending_units(reason['pending_quantity_by_unit'])} sin costo"
         else:
             value = money(reason["amount"])
-        add(reason["name"], value, pending_grams(reason["pending_quantity"]))
+        add(reason["name"], value, pending_mark(reason["pending_quantity_by_unit"]))
 
 
 def _analysis(api: _ClientApi) -> list[str]:

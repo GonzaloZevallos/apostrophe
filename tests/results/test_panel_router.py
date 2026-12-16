@@ -670,14 +670,13 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
     }
     assert week_row["shortfall"] == {"amount": 200, "pending_quantity": 1.0, "all_pending": False}
     assert month_row["shortfall"] == {"amount": 0, "pending_quantity": 1.0, "all_pending": True}
-    assert [(w["name"], w["amount"], w["pending_quantity"]) for w in week_row["withdrawals"]] == [
-        ("Marketing", 400, 2.0),
-        ("Own use", 300, 0.0),
-    ]
-    assert [(w["name"], w["amount"], w["pending_quantity"]) for w in month_row["withdrawals"]] == [
-        ("Marketing", None, 2.0),
-        ("Own use", 300, 0.0),
-    ]
+    gram_two = [{"unit": "gram", "quantity": 2.0}]
+    assert [
+        (w["name"], w["amount"], w["pending_quantity_by_unit"]) for w in week_row["withdrawals"]
+    ] == [("Marketing", 400, gram_two), ("Own use", 300, [])]
+    assert [
+        (w["name"], w["amount"], w["pending_quantity_by_unit"]) for w in month_row["withdrawals"]
+    ] == [("Marketing", None, gram_two), ("Own use", 300, [])]
     assert header["withdrawals"] == month_row["withdrawals"]
 
     # A past row, worked by hand: the week of 21/09 sold A's 1 g and had no adjustment;
@@ -1751,7 +1750,7 @@ def _mixed_unit_history(client: TestClient, engine: Engine) -> tuple[int, int]:
     return ids[0], ids[1]
 
 
-def _pending_scalars(client: TestClient) -> dict[str, str]:
+def _pending_scalars(client: TestClient) -> dict[str, Any]:
     panel = client.get("/panel")
     analysis = client.get("/analysis")
     assert panel.status_code == 200, panel.text
@@ -1767,7 +1766,7 @@ def _pending_scalars(client: TestClient) -> dict[str, str]:
     return {
         "cost_of_goods": week["cost_of_goods"]["pending_quantity"],
         "shortfall": week["shortfall"]["pending_quantity"],
-        "reason": week["withdrawals"][0]["pending_quantity"],
+        "reason": week["withdrawals"][0]["pending_quantity_by_unit"],
         "profit": week["profit"]["pending_quantity"],
     }
 
@@ -1781,8 +1780,12 @@ def test_two_units_with_pending_answer_the_cross_unit_sum_on_both_endpoints(
 
     # Each Product asks 11 of a lot of 1: 10 pending each, 20 across the two Units.
     assert float(scalars["profit"]) == 20
+    reason = scalars["reason"]
+    assert [entry["unit"] for entry in reason] == ["gram", "liter"]
     assert (
-        float(scalars["cost_of_goods"]) + float(scalars["shortfall"]) + float(scalars["reason"])
+        float(scalars["cost_of_goods"])
+        + float(scalars["shortfall"])
+        + sum(float(entry["quantity"]) for entry in reason)
         == 20
     )
 
@@ -1817,10 +1820,15 @@ def test_an_archived_product_whose_only_draw_is_a_withdrawal_still_counts_its_pe
     assert analysis.status_code == 200, analysis.text
     month = panel.json()["periods"]["month"]
     [reason] = month["withdrawals"]
-    assert float(reason["pending_quantity"]) == 4
+    assert [(e["unit"], float(e["quantity"])) for e in reason["pending_quantity_by_unit"]] == [
+        ("gram", 4)
+    ]
     assert month["profit_pending"] is True
     week = analysis.json()["weeks"][-1]
-    assert float(week["withdrawals"][0]["pending_quantity"]) == 4
+    assert [
+        (e["unit"], float(e["quantity"]))
+        for e in week["withdrawals"][0]["pending_quantity_by_unit"]
+    ] == [("gram", 4)]
     assert float(week["profit"]["pending_quantity"]) == 4
 
 
@@ -1840,7 +1848,9 @@ def test_the_window_boundary_counts_the_draw_on_the_earliest_start_not_the_day_b
     periods = response.json()["periods"]
     # The week starts on the earliest start: B's 4 are in it, A's draw is before it.
     [reason] = periods["week"]["withdrawals"]
-    assert float(reason["pending_quantity"]) == 4
+    assert [(e["unit"], float(e["quantity"])) for e in reason["pending_quantity_by_unit"]] == [
+        ("gram", 4)
+    ]
     assert periods["week"]["profit_pending"] is True
     assert periods["today"]["withdrawals"] == []
 

@@ -76,7 +76,12 @@ def amounts(line: dict[str, Any] | None) -> tuple[int, bool] | None:
     """A cost line as (amount, pending), whichever way its answer spells the pending mark."""
     if line is None:
         return None
-    pending = line["pending"] if "pending" in line else line["pending_quantity"] > 0
+    if "pending" in line:
+        pending = line["pending"]
+    elif "pending_quantity_by_unit" in line:
+        pending = bool(line["pending_quantity_by_unit"])
+    else:
+        pending = line["pending_quantity"] > 0
     return line["amount"], bool(pending)
 
 
@@ -119,7 +124,10 @@ def assert_seed_states(client: TestClient) -> None:
 
     # Own use: Sir Jack's gram goes beyond every lot, so only it is pending.
     own_use = by_reason(week["withdrawals"], "Own use")
-    assert (own_use["amount"], own_use["pending_quantity"]) == (OWN_USE_AMOUNT, 1), "own use" + HINT
+    assert (own_use["amount"], own_use["pending_quantity_by_unit"]) == (
+        OWN_USE_AMOUNT,
+        [{"unit": "gram", "quantity": 1}],
+    ), "own use" + HINT
     panel_own_use = by_reason(periods["week"]["withdrawals"], "Own use")
     assert (panel_own_use["amount"], panel_own_use["pending"]) == (OWN_USE_AMOUNT, True), HINT
     stock = {row["product_id"]: row["status"] for row in client.get("/stock").json()["products"]}
@@ -133,9 +141,9 @@ def assert_seed_states(client: TestClient) -> None:
 
     # Promotion is costed, in the week and in the month.
     marketing = by_reason(week["withdrawals"], "Marketing")
-    assert marketing["pending_quantity"] == 0, "marketing week" + HINT
+    assert marketing["pending_quantity_by_unit"] == [], "marketing week" + HINT
     month_marketing = by_reason(analysis["month"]["withdrawals"], "Marketing")
-    assert month_marketing["pending_quantity"] == 0, "marketing month" + HINT
+    assert month_marketing["pending_quantity_by_unit"] == [], "marketing month" + HINT
     for name in ("week", "month"):
         line = by_reason(periods[name]["withdrawals"], "Marketing")
         assert line["pending"] is False, f"marketing {name}" + HINT
