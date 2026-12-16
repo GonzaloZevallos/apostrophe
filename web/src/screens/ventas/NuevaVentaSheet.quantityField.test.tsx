@@ -4,7 +4,7 @@
  * one refusal after a blur, the no-price line that only goes down, and the stock hint in that Unit.
  */
 
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Unit } from '../../domain/units'
@@ -102,7 +102,7 @@ test('a no-price line at 3 only goes down, and on a priced day it is editable ag
   expect(input).toHaveValue('1')
   expect(down).toBeDisabled()
   act(() => draft().setDate(OTHER_DAY))
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(input).not.toHaveAttribute('readonly')
   })
   expect(input).toHaveValue('1')
