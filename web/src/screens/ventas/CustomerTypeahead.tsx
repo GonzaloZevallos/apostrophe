@@ -35,6 +35,7 @@ import {
 } from '../../sales/customerSearch'
 import { armedAfterBlur, focusReads, typeaheadOptions } from '../../sales/customerTypeahead'
 import { saleFormCustomersQuery } from '../../sales/saleFormQueries'
+import './CustomerTypeahead.css'
 
 const TEXT = SALES_TEXT.customerSearch
 const REGISTER_TEXT = SALES_TEXT.newSaleRegister
@@ -67,12 +68,12 @@ function Field(props: ComponentProps<'input'>) {
 
 /** The popup: a mouse down in it never takes the focus from the field. */
 function Popup(props: ComponentPropsWithoutRef<'div'>) {
-  return <div {...props} />
+  return <div className="customer-typeahead__popup" {...props} />
 }
 
 /** One option of the listbox; a click chooses it. Nothing here is a button and nothing is `aria-selected`. */
 function Option(props: ComponentPropsWithoutRef<'li'>) {
-  return <li role="option" {...props} />
+  return <li className="customer-typeahead__option" role="option" {...props} />
 }
 
 /** One placeholder row, sized like a customer row: a name line and a phone line. */
@@ -129,6 +130,7 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
 
   return (
     <div
+      className="customer-typeahead"
       ref={root}
       onBlur={(event: FocusEvent<HTMLDivElement>) => {
         if (!isInsideRoot(event.relatedTarget)) setOpen(false)
@@ -164,14 +166,14 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
       />
       <Popup onMouseDown={(event) => event.preventDefault()}>
         {open && view === 'skeleton' && (
-          <div className="customer-search__skeleton" role="progressbar" aria-label={TEXT.loading} aria-busy="true">
+          <div className="customer-search__skeleton customer-typeahead__status" role="progressbar" aria-label={TEXT.loading} aria-busy="true">
             {Array.from({ length: RECENT_ROWS }, (_, index) => (
               <SkeletonRow key={index} />
             ))}
           </div>
         )}
         {open && view === 'failed' && (
-          <div className="customer-search__failed">
+          <div className="customer-search__failed customer-typeahead__status">
             <AvisoAmbar attention role="alert">
               {TEXT.failed}
             </AvisoAmbar>
@@ -181,10 +183,14 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
           </div>
         )}
         {open && view === 'rows' && !typed && rows.length > 0 && (
-          <h2 className="customer-search__heading">{TEXT.recentHeading}</h2>
+          <h2 className="customer-search__heading customer-typeahead__status">{TEXT.recentHeading}</h2>
         )}
-        {open && noMatch && <p className="customer-search__no-match">{TEXT.noMatch(trimmed)}</p>}
-        <ul id={listId} role="listbox" aria-labelledby={labelId} hidden={!open}>
+        {open && noMatch && <p className="customer-search__no-match customer-typeahead__status">{TEXT.noMatch(trimmed)}</p>}
+        <ul id={listId} role="listbox"
+          className="customer-typeahead__list"
+          aria-labelledby={labelId}
+          hidden={!open}
+        >
           {options.map((option) => {
             if (option.kind === 'customer') {
               const { customer } = option
