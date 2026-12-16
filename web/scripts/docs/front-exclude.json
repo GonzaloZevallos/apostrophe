@@ -76,5 +76,6 @@
   "^src/screens/inicio/today/",
   "^src/results/soldQuantity\\.ts$",
   "^src/results/SoldQuantity\\.tsx$",
-  "^src/api/soldReaders\\.ts$"
+  "^src/api/soldReaders\\.ts$",
+  "^src/domain/sold\\.ts$"
 ]
