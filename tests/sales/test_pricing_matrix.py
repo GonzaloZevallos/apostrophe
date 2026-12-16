@@ -206,7 +206,7 @@ def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> No
     assert sale.total == expect["total"]
 
 
-KNOWN_KEYS = {"lines", "totals", "repricing", "sales", "rows"}
+KNOWN_KEYS = {"lines", "totals", "repricing", "sales", "rows", "preview"}
 PAIR_FIELDS = ("gramsHundredths", "gift", "specialPrice", "unit")
 
 
@@ -228,6 +228,40 @@ def _check_rows(matrix: dict[str, Any]) -> None:
         reason = case.get("reason")
         assert isinstance(reason, str) and reason.strip(), (
             f"{name}: a rows case needs a non-empty reason"
+        )
+
+
+def _check_preview(matrix: dict[str, Any]) -> None:
+    """`preview` cases are priced by vitest only: this reads their shape, never prices them."""
+    assert "preview" in matrix, "pricing-matrix.json has no preview key"
+    cases = matrix["preview"]
+    assert isinstance(cases, list), "preview is not a list"
+    assert cases, "preview is empty"
+    for case in cases:
+        name = case.get("name")
+        reason = case.get("reason")
+        assert isinstance(reason, str) and reason.strip(), (
+            f"{name}: a preview case needs a non-empty reason"
+        )
+        settings = case.get("settings")
+        assert isinstance(settings, dict) and {"bulk", "vip"} <= set(settings), (
+            f"{name}: settings needs bulk and vip"
+        )
+        assert isinstance(case.get("customerIsVip"), bool), f"{name}: customerIsVip is not a bool"
+        lines = case.get("lines")
+        assert isinstance(lines, list) and lines, f"{name}: lines is not a non-empty list"
+        for index, line in enumerate(lines):
+            for key in ("quote", "gramsHundredths", "gift", "specialPrice"):
+                assert key in line, f"{name}: line {index} {key} is missing"
+            assert "unit" in line, f"{name}: line {index} unit is missing"
+            unit = line["unit"]
+            assert unit is None or unit in UNIT_KEYS, (
+                f"{name}: line {index} unit is not a Unit: {json.dumps(unit)}"
+            )
+        assert any(line["unit"] is None for line in lines), f"{name}: has no line without a Unit"
+        expected = case.get("expect", {}).get("lines")
+        assert isinstance(expected, list) and len(expected) == len(lines), (
+            f"{name}: expect.lines needs one entry per line"
         )
 
 
@@ -298,6 +332,82 @@ def test_a_malformed_rows_key_is_refused(
     edit(matrix)
     with pytest.raises(AssertionError, match=message):
         _check_rows(matrix)
+
+
+def test_every_preview_case_is_well_formed() -> None:
+    _check_preview(MATRIX)
+
+
+def _preview_case(**changes: Any) -> Callable[[dict[str, Any]], None]:
+    def edit(matrix: dict[str, Any]) -> None:
+        matrix["preview"][0].update(changes)
+
+    return edit
+
+
+def _every_line_has_a_unit(matrix: dict[str, Any]) -> None:
+    for case in matrix["preview"]:
+        for line in case["lines"]:
+            line["unit"] = "gram"
+
+
+def _no_preview_reason(matrix: dict[str, Any]) -> None:
+    del matrix["preview"][0]["reason"]
+
+
+def _no_preview_line_unit(matrix: dict[str, Any]) -> None:
+    del matrix["preview"][0]["lines"][0]["unit"]
+
+
+def _no_preview_expect(matrix: dict[str, Any]) -> None:
+    del matrix["preview"][0]["expect"]
+
+
+def _short_preview_expect(matrix: dict[str, Any]) -> None:
+    matrix["preview"][0]["expect"]["lines"] = []
+
+
+def _empty_preview(matrix: dict[str, Any]) -> None:
+    matrix["preview"] = []
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (_every_line_has_a_unit, "has no line without a Unit"),
+        (_preview_case(reason=""), "needs a non-empty reason"),
+        (_preview_case(reason="   "), "needs a non-empty reason"),
+        (_no_preview_reason, "needs a non-empty reason"),
+        (_no_preview_line_unit, "line 0 unit is missing"),
+        (
+            lambda matrix: matrix["preview"][0]["lines"][0].update(unit="grams"),
+            'line 0 unit is not a Unit: "grams"',
+        ),
+        (_no_preview_expect, "expect.lines needs one entry per line"),
+        (_short_preview_expect, "expect.lines needs one entry per line"),
+        (_empty_preview, "preview is empty"),
+        (_without("preview"), "has no preview key"),
+    ],
+    ids=[
+        "every line has a Unit",
+        "empty reason",
+        "blank reason",
+        "missing reason",
+        "line unit key missing",
+        "line unit is not a Unit",
+        "expect missing",
+        "expect.lines length mismatch",
+        "preview empty",
+        "preview deleted",
+    ],
+)
+def test_a_malformed_preview_key_is_refused(
+    edit: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    matrix = copy.deepcopy(MATRIX)
+    edit(matrix)
+    with pytest.raises(AssertionError, match=message):
+        _check_preview(matrix)
 
 
 def test_a_matrix_without_rows_is_refused_by_the_top_level_keys() -> None:

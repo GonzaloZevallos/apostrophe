@@ -9,7 +9,6 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.results.adapters.legacy_total import legacy_total
 from app.results.domain.buckets import merged, row_cost
 from app.results.domain.figures import RowCost
 from app.results.domain.ledger import DrawKind, DrawRow, ReasonRecord
@@ -338,22 +337,19 @@ MIXED = [
 ]
 
 
-def test_the_legacy_total_of_each_mixed_figure_is_the_sum_across_its_units() -> None:
+def test_each_mixed_figure_keeps_one_pending_entry_per_unit() -> None:
     buckets = _scan(MIXED, units={})
 
     cost_pending = buckets.cost_of_goods_pending_by_unit(TODAY, TODAY, UNITS)
-    assert len(_items(cost_pending)) == 2
-    assert legacy_total(cost_pending) == _q("5")
-    assert legacy_total(buckets.cost_of_goods_quantity_by_unit(TODAY, TODAY, UNITS)) == _q("8")
+    assert _items(cost_pending) == [(Unit.GRAM, _q("2")), (Unit.LITER, _q("3"))]
+    assert len(_items(buckets.cost_of_goods_quantity_by_unit(TODAY, TODAY, UNITS))) == 2
 
     shortfall = buckets.shortfall(TODAY, TODAY, UNITS)
     assert shortfall is not None
     assert len(_items(shortfall.pending_quantity_by_unit)) == 2
-    assert legacy_total(shortfall.pending_quantity_by_unit) == _q("3")
 
     reason_cost = buckets.withdrawals(TODAY, TODAY, UNITS)[0]
     assert len(_items(reason_cost.pending_quantity_by_unit)) == 2
-    assert legacy_total(reason_cost.pending_quantity_by_unit) == _q("7")
 
 
 def test_profit_pending_merges_every_line_per_unit_and_never_adds_two_units() -> None:
@@ -365,7 +361,6 @@ def test_profit_pending_merges_every_line_per_unit_and_never_adds_two_units() ->
         (Unit.GRAM, _q("9")),
         (Unit.LITER, _q("6")),
     ]
-    assert legacy_total(profit.pending_quantity_by_unit) == _q("15")
 
 
 def test_a_profit_over_a_drawn_product_with_no_unit_breaks_with_a_key_error() -> None:

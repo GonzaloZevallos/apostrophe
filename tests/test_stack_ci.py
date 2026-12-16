@@ -12,7 +12,8 @@ every job `ci-ok` needs has a judge in `scripts/ci_verdict.py` (except `changes`
 end-to-end is judged by GitHub CI only (owner's rule, GH-699): `npm --prefix web run e2e` is
 `CI_ONLY`, no local check runs Playwright, `stack.yaml` has no `ci_covers`, and `ci-ok` needs `e2e`;
 the workflow's permissions, concurrency, fetch depth, fork guard, hidden-file uploads and output
-names are pinned.
+names are pinned; a job that installs Chromium first drops the Microsoft apt sources with the one
+pinned `APT_CLEANUP_RUN` step (GH-1587), and no other step names them.
 When `stack.yaml` has `docs:`, `docs.generate` is a known step that exactly one gated job runs
 and it is in no `checks`, `CI_ONLY` or `CI_FORMS` entry; the system adds the `docs` check, so
 none is declared and no declared command reads the generator's paths.
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import copy
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 from typing import Any, cast
@@ -51,6 +53,12 @@ PYTEST_RUN = (
     "uv run --no-project pytest -n auto --reruns 1 --cov --cov-report= -o junit_family=xunit1 "
     '--junitxml="$RUNNER_TEMP/pytest-${{ matrix.shard }}.xml" -- $PATHS'
 )
+CHROMIUM_RUN = "npx --prefix web playwright install --with-deps chromium"
+APT_CLEANUP_RUN = (
+    "{ sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } "
+    "| xargs -0r sudo rm -fv"
+)
+APT_SOURCE_HOST = "packages.microsoft.com"
 VITEST_RUN = "npm --prefix web test -- --coverage $VITEST_ARGS"
 E2E_RUN = 'npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS'
 E2E_GATE_RUN = 'test "$RESULT" = success || { echo "e2e shards: $RESULT"; exit 1; }'
@@ -106,6 +114,10 @@ PUSH_BRANCHES = ["master", "agentic-ci/**"]
 CI_ONLY: dict[str, str] = {
     "npx --prefix web playwright install --with-deps chromium": (
         "the runner needs the root `--with-deps` form of `setup.web-browsers`"
+    ),
+    APT_CLEANUP_RUN: (
+        "drops the apt sources served from packages.microsoft.com before `--with-deps` runs "
+        "`apt-get update`; nothing installed comes from them and their 403s failed CI (GH-1587)"
     ),
     "npm --prefix web run build": (
         "the `web` job's build; not a local check since GH-543: it wrote web/dist beside "
@@ -258,7 +270,7 @@ def _steps(job: Data) -> list[Data]:
 def _runs(workflow: Data) -> dict[str, list[str]]:
     """The `run:` commands of each job, in order."""
     return {
-        job_id: [cast("str", step["run"]).strip() for step in _steps(job) if "run" in step]
+        job_id: [str(step["run"]).strip() for step in _steps(job) if "run" in step]
         for job_id, job in workflow["jobs"].items()
     }
 
@@ -395,19 +407,32 @@ def _judge_problems(jobs: Data) -> list[str]:
     ]
 
 
-CHROMIUM_RUN = "npx --prefix web playwright install --with-deps chromium"
-
-
 def _browser_problems(workflow: Data) -> list[str]:
-    """A job that runs vitest or Playwright needs Chromium first (the census test launches it)."""
+    """A job that runs vitest or Playwright needs Chromium first (the census test launches it);
+    a job that installs Chromium drops the Microsoft apt sources at an earlier step, and no step
+    that names them is anything but the pinned cleanup string."""
     problems: list[str] = []
     for job_id, job in cast("Data", workflow["jobs"]).items():
-        runs = [str(step.get("run", "")) for step in _steps(job)]
+        steps = _steps(job)
+        runs = [str(step.get("run", "")) for step in steps]
         browser = [i for i, run in enumerate(runs) if run in (VITEST_RUN, E2E_RUN)]
         if browser and not any(run == CHROMIUM_RUN for run in runs[: browser[0]]):
             problems.append(
                 f"job {job_id!r} runs a browser suite without installing Chromium first"
             )
+        installs = [i for i, run in enumerate(runs) if run == CHROMIUM_RUN]
+        if installs and not any(run == APT_CLEANUP_RUN for run in runs[: installs[0]]):
+            problems.append(
+                f"job {job_id!r} installs Chromium without dropping the Microsoft apt sources first"
+            )
+        for step in steps:
+            run = step.get("run")
+            if "run" in step and (
+                not isinstance(run, str) or (APT_SOURCE_HOST in run and run != APT_CLEANUP_RUN)
+            ):
+                problems.append(
+                    f"job {job_id!r} has an apt cleanup step that is not the pinned string: {run!r}"
+                )
     return problems
 
 
@@ -1150,6 +1175,109 @@ def test_a_browser_suite_without_the_chromium_install_is_refused(job: str) -> No
     assert f"job {job!r} runs a browser suite without installing Chromium first" in _problems(
         workflow
     )
+
+
+APT_MISSING = "installs Chromium without dropping the Microsoft apt sources first"
+APT_JOBS = ["web", "vitest", "e2e-shard"]
+
+
+@pytest.mark.parametrize("job", APT_JOBS)
+def test_a_chromium_install_without_the_apt_cleanup_is_refused(job: str) -> None:
+    workflow = _mutated()
+    steps = workflow["jobs"][job]["steps"]
+    assert any(step.get("run") == APT_CLEANUP_RUN for step in steps)
+    workflow["jobs"][job]["steps"] = [step for step in steps if step.get("run") != APT_CLEANUP_RUN]
+    assert f"job {job!r} {APT_MISSING}" in _problems(workflow)
+
+
+@pytest.mark.parametrize("job", APT_JOBS)
+def test_an_apt_cleanup_after_the_chromium_install_is_refused(job: str) -> None:
+    workflow = _mutated()
+    steps = workflow["jobs"][job]["steps"]
+    cleanup = next(step for step in steps if step.get("run") == APT_CLEANUP_RUN)
+    steps.remove(cleanup)
+    steps.insert(next(i for i, s in enumerate(steps) if s.get("run") == CHROMIUM_RUN) + 1, cleanup)
+    assert f"job {job!r} {APT_MISSING}" in _problems(workflow)
+
+
+def test_an_apt_cleanup_step_that_is_not_a_string_is_refused() -> None:
+    workflow = _mutated()
+    step = next(s for s in workflow["jobs"]["web"]["steps"] if s.get("run") == APT_CLEANUP_RUN)
+    step["run"] = {APT_CLEANUP_RUN: None}
+    problems = _problems(workflow)
+    assert any("apt cleanup step that is not the pinned string" in p for p in problems)
+
+
+def test_a_step_that_names_the_microsoft_host_but_is_not_the_cleanup_is_refused() -> None:
+    workflow = _mutated()
+    step = next(s for s in workflow["jobs"]["web"]["steps"] if s.get("run") == APT_CLEANUP_RUN)
+    step["run"] = APT_CLEANUP_RUN + " || true"
+    problems = _problems(workflow)
+    assert any("apt cleanup step that is not the pinned string" in p for p in problems)
+
+
+APT_DIR = "/etc/apt/sources.list.d/"
+APT_FLAGS = [["-e"], ["-eo", "pipefail"]]
+
+
+def _apt_command(tmp_path: Path) -> str:
+    assert APT_CLEANUP_RUN.count(APT_DIR) == 1
+    assert APT_CLEANUP_RUN.count("sudo ") == 2
+    command = APT_CLEANUP_RUN.replace(APT_DIR, f"{tmp_path}/d/").replace("sudo ", "")
+    assert "/etc/" not in command
+    assert "sudo" not in command
+    return command
+
+
+def _run_apt(tmp_path: Path, flags: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", *flags, "-c", _apt_command(tmp_path)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("flags", APT_FLAGS)
+def test_the_apt_cleanup_removes_only_the_microsoft_sources(
+    tmp_path: Path, flags: list[str]
+) -> None:
+    sources = tmp_path / "d"
+    sources.mkdir()
+    (sources / "microsoft-prod.list").write_text(
+        "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n"
+    )
+    (sources / "azure-cli.sources").write_text(
+        "Types: deb\nURIs: https://packages.microsoft.com/repos/azure-cli/\nSuites: noble\n"
+    )
+    (sources / "other.list").write_text("deb https://archive.ubuntu.com/ubuntu noble main\n")
+    target = tmp_path / "outside.list"
+    target.write_text("deb https://packages.microsoft.com/repos/edge stable main\n")
+    (sources / "link.list").symlink_to(target)
+    result = _run_apt(tmp_path, flags)
+    assert result.returncode == 0, result.stderr
+    assert sorted(path.name for path in sources.iterdir()) == ["other.list"]
+    assert target.exists()
+    lines = result.stdout.splitlines()
+    assert len(lines) == 3
+    assert all(line.startswith("removed") for line in lines)
+
+
+@pytest.mark.parametrize("flags", APT_FLAGS)
+def test_the_apt_cleanup_of_an_empty_directory_prints_nothing(
+    tmp_path: Path, flags: list[str]
+) -> None:
+    (tmp_path / "d").mkdir()
+    result = _run_apt(tmp_path, flags)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize("flags", APT_FLAGS)
+def test_the_apt_cleanup_of_a_missing_directory_succeeds(tmp_path: Path, flags: list[str]) -> None:
+    result = _run_apt(tmp_path, flags)
+    assert result.returncode == 0, result.stderr
 
 
 def test_an_expression_function_github_does_not_have_is_refused() -> None:

@@ -101,7 +101,7 @@ def test_the_sample_business_has_every_state_the_design_shows(client: TestClient
     analysis = client.get("/analysis").json()
     since = {w["name"]: w for w in analysis["since_first_record"]["withdrawals"]}
     assert since["Marketing"]["amount"] is not None
-    assert since["Own use"]["pending_quantity"] > 0
+    assert since["Own use"]["pending_quantity_by_unit"] != []
 
     expenses = client.get("/expenses").json()
     assert expenses["total"] > 0

@@ -312,6 +312,7 @@ classDiagram
   }
   class SqlProducts {
     add(product: Product) Product
+    all_units() dict~int, Unit~
     archived() list~Product~
     change_unit(product_id: int, unit: Unit) bool
     get(product_id: int) Product #124; None
@@ -326,7 +327,7 @@ classDiagram
     with_history(product_ids: Sequence~int~) set~int~
   }
   class SqlResultsProductUnits {
-    units_of(product_ids: Collection~int~) Mapping~int, Unit~
+    units() Mapping~int, Unit~
   }
   class SqlVipTypePrices {
     prices_of(entry_ids: Sequence~int~) Mapping~int, int~

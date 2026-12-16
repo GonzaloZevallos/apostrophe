@@ -7,23 +7,24 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from app.results.adapters.legacy_total import legacy_total
 from app.results.adapters.schemas import (
     AmountWithPendingOut,
     AnalysisGiftCostOut,
     AnalysisMonthOut,
     AnalysisOut,
     AnalysisProductOut,
+    AverageMarginOut,
     CostOut,
     ExpenseBreakdownOut,
     ExpenseCategoryTotalOut,
-    MarginOut,
     MonthRowOut,
+    ProductMarginOut,
     ProductRowOut,
     RowCostOut,
     SinceFirstRecordOut,
     WeekdayOut,
     WeekOut,
+    pending_by_unit,
     reason_costs,
 )
 from app.results.application.analyse import Analysis
@@ -37,26 +38,28 @@ from app.results.domain.figures import (
 )
 
 
-def _margin(figure: MarginFigure) -> MarginOut:
-    return MarginOut(
+def _margin(figure: MarginFigure) -> ProductMarginOut:
+    return ProductMarginOut(
         amount=Decimal(figure.amount),
         percent=figure.percent,
         pending_quantity=figure.pending_quantity.as_decimal(),
+        unit=figure.unit,
     )
 
 
-def _average_margin(figure: AverageMarginFigure) -> MarginOut:
-    """The wire still carries one pending scalar: `legacy_total` is the only cross-Unit sum."""
-    return MarginOut(
+def _average_margin(figure: AverageMarginFigure) -> AverageMarginOut:
+    return AverageMarginOut(
         amount=Decimal(figure.amount),
         percent=figure.percent,
-        pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
+        pending_quantity_by_unit=pending_by_unit(figure.pending_quantity_by_unit),
     )
 
 
 def _cost(figure: CostFigure) -> CostOut:
     return CostOut(
-        costed=Decimal(figure.costed), pending_quantity=figure.pending_quantity.as_decimal()
+        costed=Decimal(figure.costed),
+        pending_quantity=figure.pending_quantity.as_decimal(),
+        unit=figure.unit,
     )
 
 
@@ -68,7 +71,7 @@ def _row_cost(figure: RowCost) -> RowCostOut:
     """Copies `all_pending`; only `row_cost` in the domain decides it."""
     return RowCostOut(
         amount=Decimal(figure.amount),
-        pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
+        pending_quantity_by_unit=pending_by_unit(figure.pending_quantity_by_unit),
         all_pending=figure.all_pending,
     )
 

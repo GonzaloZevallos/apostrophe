@@ -2,7 +2,7 @@
  * The lock on the "without cost" builder (GH-1487). One module, `screens/analisis/pendingSuffix.ts`,
  * builds that text from a by-Unit list; no other non-test screen module may build it from
  * `ANALYSIS_TEXT.pendingSuffix` / `ANALYSIS_TEXT.noCostAlone` or by calling a bare `pendingSuffix` /
- * `noCostAlone`, read the raw wire `pending_quantity`, or import the wire types of the Panel and
+ * `noCostAlone`, read a raw wire pending field (`pending_quantity`, `pending_quantity_by_unit`), or import the wire types of the Panel and
  * Analysis reads (the screens take the view types). The source is read with the TypeScript parser, so
  * a comment is never a node and a `//` inside a string or a URL hides nothing. No exclude list.
  */
@@ -11,7 +11,14 @@ import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 
 const BUILDER_FILE = 'src/screens/analisis/pendingSuffix.ts'
-const WIRE_FIELD = 'pending_quantity'
+/**
+ * What the API sends for a pending quantity. The view types of `api/analysis.ts` call the same list
+ * `pending_by_unit` (the reader hands the screens that name, in Unit order), so that name is the
+ * screens' own and is not a wire read: the lock names the two wire fields.
+ */
+const WIRE_FIELDS: readonly string[] = ['pending_quantity', 'pending_quantity_by_unit']
+/** The retired front bridge (GH-1483), spelled by parts so this file does not name it. */
+const RETIRED_BRIDGE = ['legacy', 'PendingByUnit'].join('')
 const BUILDER_NAMES: readonly string[] = ['pendingSuffix', 'noCostAlone']
 const WIRE_TYPES: readonly string[] = ['ReasonCost', 'PanelPeriod', 'PanelPeriods', 'PanelAnswer', 'Analysis']
 
@@ -39,7 +46,7 @@ export function pendingMarkViolations(path: string, source: string): string[] {
         ? node.text
         : null
     if (name !== null && !isModuleSpecifier(node)) {
-      if (name === WIRE_FIELD) found.push(`${path}: reads the wire ${WIRE_FIELD}`)
+      if (WIRE_FIELDS.includes(name)) found.push(`${path}: reads the wire ${name}`)
       else if (!isBuilder && BUILDER_NAMES.includes(name)) found.push(`${path}: builds the mark with ${name}`)
     }
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -57,9 +64,26 @@ export function pendingMarkViolations(path: string, source: string): string[] {
   return found
 }
 
+/** What in `source` names the retired bridge, one text per module. */
+export function retiredBridgeViolations(path: string, source: string): string[] {
+  return source.includes(RETIRED_BRIDGE) ? [`${path}: names the retired bridge ${RETIRED_BRIDGE}`] : []
+}
+
 const SCREEN = 'src/screens/inicio/PeriodFigures.tsx'
 
 describe('what the lock refuses', () => {
+  test('a destructured pending_quantity_by_unit', () => {
+    expect(pendingMarkViolations(SCREEN, 'const { pending_quantity_by_unit } = w\n')).toEqual([
+      `${SCREEN}: reads the wire pending_quantity_by_unit`,
+    ])
+  })
+
+  test('a module that names the retired bridge', () => {
+    expect(retiredBridgeViolations('src/api/x.ts', `export const ${RETIRED_BRIDGE} = 1\n`)).toEqual([
+      `src/api/x.ts: names the retired bridge ${RETIRED_BRIDGE}`,
+    ])
+  })
+
   test('a destructured pending_quantity', () => {
     expect(pendingMarkViolations(SCREEN, 'const { pending_quantity } = w\n')).toHaveLength(1)
   })
@@ -114,6 +138,14 @@ describe('what the lock lets through', () => {
     expect(pendingMarkViolations(BUILDER_FILE, 'const t = ANALYSIS_TEXT.pendingSuffix(x)\n')).toEqual([])
   })
 
+  test('the view list pending_by_unit the reader hands the screens', () => {
+    expect(pendingMarkViolations(SCREEN, 'const u = cost.pending_by_unit\n')).toEqual([])
+  })
+
+  test('a module that does not name the retired bridge', () => {
+    expect(retiredBridgeViolations('src/api/x.ts', 'export const readPendingList = 1\n')).toEqual([])
+  })
+
   test('the builder module still may not read the wire pending_quantity', () => {
     expect(pendingMarkViolations(BUILDER_FILE, 'const q = w.pending_quantity\n')).toHaveLength(1)
   })
@@ -138,6 +170,23 @@ describe('the screens', () => {
 
   test('no non-test screen module builds the mark, reads pending_quantity or imports a wire type', () => {
     const offences = scanned.flatMap(([path, source]) => pendingMarkViolations(path.replace(/^\.\.\//, 'src/'), source))
+    expect(offences).toEqual([])
+  })
+})
+
+const everySource = import.meta.glob('../**/*.{ts,tsx}', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>
+
+describe('the retired bridge', () => {
+  test('no module under src declares or names it', () => {
+    const entries = Object.entries(everySource)
+    expect(entries.map(([path]) => path)).toContain('../api/analysis.ts')
+    const offences = entries.flatMap(([path, source]) =>
+      retiredBridgeViolations(path.replace(/^\.\.\//, 'src/'), source),
+    )
     expect(offences).toEqual([])
   })
 })

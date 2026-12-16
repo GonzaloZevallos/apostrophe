@@ -1,12 +1,11 @@
-/** The by-Unit pending views of `GET /analysis`: the mappers, the gate on every pending quantity and
- * the legacy lift, against the frozen `fixtures/analysis.json` (cloned, never edited). */
+/** The by-Unit pending views of `GET /analysis`: the mappers, the gate on every pending quantity,
+ * against the frozen `fixtures/analysis.json` (cloned, never edited). */
 
 import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
 import { ApiError, NetworkError } from './client'
 import {
   assertPendingReadable,
-  legacyPendingByUnit,
   toAnalysisView,
   toReasonCostView,
   type Analysis,
@@ -23,7 +22,7 @@ describe('toAnalysisView', () => {
 
     expect(view.month.average_margin.pending_by_unit).toEqual(grams(2.5))
     expect(view.month.shortfall?.pending_by_unit).toEqual(grams(1))
-    expect(view.month.withdrawals.map((w) => w.pending_by_unit)).toEqual([grams(0.5), grams(0)])
+    expect(view.month.withdrawals.map((w) => w.pending_by_unit)).toEqual([grams(0.5), []])
     expect(view.month.products.map((p) => p.cost.pending)).toEqual([
       { quantity: 0, unit: 'gram' },
       { quantity: 2.5, unit: 'gram' },
@@ -31,13 +30,13 @@ describe('toAnalysisView', () => {
     ])
     expect(view.month.products.map((p) => p.margin.pending.quantity)).toEqual([0, 2.5, 0])
     expect(view.weeks.map((w) => w.profit.pending_by_unit)).toEqual(
-      wire.weeks.map((w) => grams(w.profit.pending_quantity)),
+      wire.weeks.map((w) => w.profit.pending_quantity_by_unit),
     )
     expect(view.weeks.map((w) => w.cost_of_goods.pending_by_unit)).toEqual(
-      wire.weeks.map((w) => grams(w.cost_of_goods.pending_quantity)),
+      wire.weeks.map((w) => w.cost_of_goods.pending_quantity_by_unit),
     )
     expect(view.months.map((m) => m.profit.pending_by_unit)).toEqual(
-      wire.months.map((m) => grams(m.profit.pending_quantity)),
+      wire.months.map((m) => m.profit.pending_quantity_by_unit),
     )
     expect(view.since_first_record?.profit.pending_by_unit).toEqual(grams(9.5))
     expect(view.since_first_record?.shortfall?.pending_by_unit).toEqual(grams(3))
@@ -53,13 +52,13 @@ describe('toAnalysisView', () => {
     expect(view.today).toBe(wire.today)
   })
 
-  test('a pending row with a zero quantity passes through unrepaired', () => {
+  test('a pending row with an empty list passes through unrepaired', () => {
     const wire = fresh()
     const reason = wire.month.withdrawals[1]
     if (reason === undefined) throw new Error('fixture has no second reason')
     Reflect.set(reason, 'pending', true)
     const view = toAnalysisView(wire)
-    expect(view.month.withdrawals[1]).toMatchObject({ pending: true, pending_by_unit: grams(0) })
+    expect(view.month.withdrawals[1]).toMatchObject({ pending: true, pending_by_unit: [] })
   })
 
   const BAD: readonly (readonly [string, unknown])[] = [
@@ -71,20 +70,42 @@ describe('toAnalysisView', () => {
     ["'3.5'", '3.5'],
   ]
 
-  /** Each path names the object that holds a `pending_quantity` in a fresh clone. */
+  /** Each path names the object that holds a `pending_quantity` (a Product's own figure) in a fresh clone. */
   const PATHS: readonly (readonly [string, (wire: Analysis) => object | null | undefined])[] = [
-    ['profit of a week', (w) => w.weeks[0]?.profit],
-    ['profit of a month row', (w) => w.months[0]?.profit],
-    ['profit since the first record', (w) => w.since_first_record?.profit],
-    ['cost of goods', (w) => w.weeks[0]?.cost_of_goods],
-    ['shortfall', (w) => w.month.shortfall],
-    ['a withdrawal reason', (w) => w.month.withdrawals[0]],
-    ['average margin', (w) => w.month.average_margin],
     ["a Product's cost", (w) => w.month.products[0]?.cost],
     ["a Product's margin", (w) => w.month.products[0]?.margin],
   ]
 
+  /** Each path names the object that holds a `pending_quantity_by_unit` list in a fresh clone. */
+  const LIST_PATHS: readonly (readonly [string, (wire: Analysis) => object | null | undefined])[] = [
+    ['cost of goods', (w) => w.weeks[0]?.cost_of_goods],
+    ['shortfall', (w) => w.month.shortfall],
+    ['average margin', (w) => w.month.average_margin],
+  ]
+
+  describe.each(LIST_PATHS)('%s', (_path, holder) => {
+    test.each([
+      ['a negative quantity', [{ unit: 'gram', quantity: -1 }]],
+      ['a non-numeric quantity', [{ unit: 'gram', quantity: '3.5' }]],
+      ['an unknown Unit', [{ unit: 'furlong', quantity: 1 }]],
+    ])('%s fails the whole read', (_label, bad) => {
+      const wire = fresh()
+      const target = holder(wire)
+      if (target === null || target === undefined) throw new Error('fixture lacks the path')
+      Reflect.set(target, 'pending_quantity_by_unit', bad)
+      expectPlainReadError(() => toAnalysisView(wire))
+    })
+  })
+
   describe.each(PATHS)('%s', (_path, holder) => {
+    test('an unknown unit beside the figure fails the whole read', () => {
+      const wire = fresh()
+      const target = holder(wire)
+      if (target === null || target === undefined) throw new Error('fixture lacks the path')
+      Reflect.set(target, 'unit', 'furlong')
+      expectPlainReadError(() => toAnalysisView(wire))
+    })
+
     test.each(BAD)('%s is refused with the plain error', (_label, value) => {
       const wire = fresh()
       const target = holder(wire)
@@ -97,13 +118,56 @@ describe('toAnalysisView', () => {
   })
 })
 
-/** Every path (as keys and indexes) to a `pending_quantity` anywhere in a value. */
+describe('the Profit figure', () => {
+  const PROFITS: readonly (readonly [string, (wire: Analysis) => object | null | undefined])[] = [
+    ['profit of a week', (w) => w.weeks[5]?.profit],
+    ['profit of a month row', (w) => w.months[0]?.profit],
+    ['profit since the first record', (w) => w.since_first_record?.profit],
+  ]
+
+  test('a week with pending reads its list as it came, and one without reads []', () => {
+    const view = toAnalysisView(fresh())
+    expect(view.weeks[5]?.profit.pending_by_unit).toEqual(grams(6))
+    expect(view.weeks[0]?.profit.pending_by_unit).toEqual([])
+  })
+
+  test('keeps the order it receives, never sorting by Unit or by size', () => {
+    const wire = fresh()
+    const entries = [
+      { unit: 'gram', quantity: 5 },
+      { unit: 'unit', quantity: 1 },
+    ]
+    Reflect.set(wire.weeks[0]?.profit ?? {}, 'pending_quantity_by_unit', entries)
+    expect(toAnalysisView(wire).weeks[0]?.profit.pending_by_unit).toEqual(entries)
+  })
+
+  describe.each(PROFITS)('%s', (_path, holder) => {
+    test.each([
+      ['a negative quantity', [{ unit: 'gram', quantity: -1 }]],
+      ['a non-numeric quantity', [{ unit: 'gram', quantity: '3.5' }]],
+      ['an unknown Unit', [{ unit: 'furlong', quantity: 1 }]],
+    ])('%s fails the whole read', (_label, bad) => {
+      const wire = fresh()
+      const target = holder(wire)
+      if (target === null || target === undefined) throw new Error('fixture lacks the path')
+      Reflect.set(target, 'pending_quantity_by_unit', bad)
+      expectPlainReadError(() => toAnalysisView(wire))
+    })
+  })
+})
+
+const PENDING_LISTS = ['pending_quantity_by_unit', 'pending_by_unit']
+
+/** Every path (as keys and indexes) to a pending quantity anywhere in a value: a `pending_quantity`
+ * scalar, or the `quantity` of an entry of a pending list. */
 function pendingQuantityPaths(node: unknown, path: readonly (string | number)[] = []): (string | number)[][] {
   if (Array.isArray(node)) return node.flatMap((item, i) => pendingQuantityPaths(item, [...path, i]))
   if (typeof node !== 'object' || node === null) return []
-  return Object.entries(node).flatMap(([key, value]) =>
-    key === 'pending_quantity' ? [[...path, key]] : pendingQuantityPaths(value, [...path, key]),
-  )
+  return Object.entries(node).flatMap(([key, value]) => {
+    if (key === 'pending_quantity') return [[...path, key]]
+    if (PENDING_LISTS.includes(key) && Array.isArray(value)) return value.map((_, i) => [...path, key, i, 'quantity'])
+    return pendingQuantityPaths(value, [...path, key])
+  })
 }
 
 function setAt(root: unknown, path: readonly (string | number)[], value: unknown): void {
@@ -128,7 +192,7 @@ function expectPlainReadError(read: () => unknown): void {
   expect(caught).toHaveProperty('message', expect.not.stringMatching(/\d/))
 }
 
-describe('every pending_quantity of the fixture', () => {
+describe('every pending quantity of the fixture', () => {
   const paths = pendingQuantityPaths(analysisFixture)
 
   test('there are some to walk', () => {
@@ -149,7 +213,7 @@ describe('the average margin figure', () => {
     expect(view.month.average_margin).toEqual({
       amount: wire.month.average_margin.amount,
       percent: wire.month.average_margin.percent,
-      pending_by_unit: grams(wire.month.average_margin.pending_quantity),
+      pending_by_unit: wire.month.average_margin.pending_quantity_by_unit,
     })
   })
 })
@@ -160,7 +224,7 @@ describe('an all-pending figure without a pending quantity', () => {
     const shortfall = wire.month.shortfall
     if (shortfall === null) throw new Error('fixture has no shortfall')
     shortfall.all_pending = true
-    shortfall.pending_quantity = 0
+    shortfall.pending_quantity_by_unit = []
     expectPlainReadError(() => toAnalysisView(wire))
   })
 
@@ -169,13 +233,13 @@ describe('an all-pending figure without a pending quantity', () => {
     const reason = wire.month.withdrawals[1]
     if (reason === undefined) throw new Error('fixture has no second reason')
     reason.amount = null
-    reason.pending_quantity = 0
+    reason.pending_quantity_by_unit = []
     expectPlainReadError(() => toAnalysisView(wire))
   })
 
   test('toReasonCostView alone refuses a null amount with nothing pending', () => {
     expect(() =>
-      toReasonCostView({ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 0 }),
+      toReasonCostView({ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [] }),
     ).toThrow('all-pending figure has no pending quantity')
   })
 
@@ -189,9 +253,15 @@ describe('an all-pending figure without a pending quantity', () => {
 })
 
 describe('toReasonCostView', () => {
-  const reason = { reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 0.5 }
+  const reason = {
+    reason_id: 1,
+    name: 'Marketing',
+    amount: null,
+    pending: true,
+    pending_quantity_by_unit: grams(0.5),
+  }
 
-  test('lifts the quantity to a gram list', () => {
+  test('reads the list as it came', () => {
     expect(toReasonCostView(reason)).toEqual({
       reason_id: 1,
       name: 'Marketing',
@@ -201,24 +271,41 @@ describe('toReasonCostView', () => {
     })
   })
 
-  test('throws on -1', () => {
-    expect(() => toReasonCostView({ ...reason, pending_quantity: -1 })).toThrow(UNREADABLE)
+  test('keeps the order it receives, never sorting by Unit or by size', () => {
+    const entries = [
+      { unit: 'gram', quantity: 5 },
+      { unit: 'unit', quantity: 1 },
+    ]
+    expect(toReasonCostView({ ...reason, pending_quantity_by_unit: entries }).pending_by_unit).toEqual(entries)
+  })
+
+  test.each([
+    ['a negative quantity', [{ unit: 'gram', quantity: -1 }], UNREADABLE],
+    ['a non-numeric quantity', [{ unit: 'gram', quantity: '3.5' }], UNREADABLE],
+    ['an unknown Unit', [{ unit: 'furlong', quantity: 1 }], 'pending entry has an unknown Unit'],
+    ['a list that is not a list', 3, 'pending list is not a list'],
+  ])('refuses %s', (_label, bad, message) => {
+    expect(() => toReasonCostView({ ...reason, pending_quantity_by_unit: bad as never })).toThrow(message)
   })
 
   test('throws a plain error that is no network or API failure and holds no digit', () => {
-    expectPlainReadError(() => toReasonCostView({ ...reason, pending_quantity: -1 }))
-  })
-})
-
-describe('legacyPendingByUnit', () => {
-  test('lifts a scalar to grams, as a list or as a Product figure', () => {
-    expect(legacyPendingByUnit(2.5)).toEqual(grams(2.5))
-    expect(legacyPendingByUnit(2.5, 'product')).toEqual({ quantity: 2.5, unit: 'gram' })
+    expectPlainReadError(() =>
+      toReasonCostView({ ...reason, pending_quantity_by_unit: [{ unit: 'gram', quantity: -1 }] }),
+    )
   })
 
-  test('never throws, not even on NaN', () => {
-    expect(() => legacyPendingByUnit(Number.NaN)).not.toThrow()
-    expect(() => legacyPendingByUnit(Number.NaN, 'product')).not.toThrow()
+  test('a bad reason line fails the whole Analysis read', () => {
+    for (const bad of [
+      [{ unit: 'gram', quantity: -1 }],
+      [{ unit: 'gram', quantity: '3.5' }],
+      [{ unit: 'furlong', quantity: 1 }],
+    ]) {
+      const wire = fresh()
+      const line = wire.month.withdrawals[0]
+      if (line === undefined) throw new Error('fixture has no reason line')
+      Reflect.set(line, 'pending_quantity_by_unit', bad)
+      expectPlainReadError(() => toAnalysisView(wire))
+    }
   })
 })
 

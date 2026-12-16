@@ -109,6 +109,11 @@ def _line(figure: dict[str, Any], name: str) -> dict[str, Any] | None:
     return {k: v for k, v in line.items() if k not in ("reason_id", "name")}
 
 
+def _has_pending(line: dict[str, Any]) -> bool:
+    """Whether an Análisis line carries pending: every line lists its Units."""
+    return bool(line["pending_quantity_by_unit"])
+
+
 def _same_line(panel_line: dict[str, Any] | None, analysis_line: dict[str, Any] | None) -> bool:
     """The panel's `{amount, pending}` and Análisis's `{amount, pending_grams}` say the
     same thing: both absent, or the same amount with pending exactly where grams are.
@@ -117,7 +122,7 @@ def _same_line(panel_line: dict[str, Any] | None, analysis_line: dict[str, Any] 
         return panel_line is None and analysis_line is None
     return bool(
         panel_line["amount"] == analysis_line["amount"]
-        and panel_line["pending"] == (analysis_line["pending_quantity"] > 0)
+        and panel_line["pending"] == _has_pending(analysis_line)
     )
 
 
@@ -134,11 +139,31 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     # By hand. Week 28/09-04/10: promotion 4 g costed ($400) + B's 2 g pending; own use
     # 3 g ($300). Month October: only B's 2 g pending promotion, the same $300 own use.
     # Hoy: only B's pending promotion.
-    assert _line(week, "Marketing") == {"amount": 400, "pending": True, "pending_quantity": 2.0}
-    assert _line(week, "Own use") == {"amount": 300, "pending": False, "pending_quantity": 0.0}
-    assert _line(month, "Marketing") == {"amount": None, "pending": True, "pending_quantity": 2.0}
-    assert _line(month, "Own use") == {"amount": 300, "pending": False, "pending_quantity": 0.0}
-    assert _line(today, "Marketing") == {"amount": None, "pending": True, "pending_quantity": 2.0}
+    assert _line(week, "Marketing") == {
+        "amount": 400,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
+    assert _line(week, "Own use") == {
+        "amount": 300,
+        "pending": False,
+        "pending_quantity_by_unit": [],
+    }
+    assert _line(month, "Marketing") == {
+        "amount": None,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
+    assert _line(month, "Own use") == {
+        "amount": 300,
+        "pending": False,
+        "pending_quantity_by_unit": [],
+    }
+    assert _line(today, "Marketing") == {
+        "amount": None,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
     assert _line(today, "Own use") is None
     # The shortfall stays the adjustments' own: $200 costed on 30/09, B's pending on Hoy.
     assert week["shortfall"] == {"amount": 200, "pending": True}
@@ -166,7 +191,7 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     month_row = analysis["months"][-1]
     for panel_period, row in ((week, week_row), (month, month_row)):
         assert row["profit"]["amount"] == panel_period["profit"]
-        assert (row["profit"]["pending_quantity"] > 0) == panel_period["profit_pending"]
+        assert bool(row["profit"]["pending_quantity_by_unit"]) == panel_period["profit_pending"]
         assert row["sales"] == panel_period["sales"]
         assert row["expenses"] == panel_period["expenses"]
         assert row["cash"] == panel_period["cash"] == 6_000
@@ -174,15 +199,19 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     marketing = _line(week_row, "Marketing")
     own_use = _line(month_row, "Own use")
     assert marketing is not None and own_use is not None
-    assert marketing["pending_quantity"] == 2.0
-    assert own_use["pending_quantity"] == 0.0
+    assert marketing["pending_quantity_by_unit"] == [{"unit": "gram", "quantity": 2.0}]
+    assert own_use["pending_quantity_by_unit"] == []
 
     # The chosen month's header carries the same two lines as the month row, and the
     # month's cost of goods is its varieties' costed cost (A's 5 g sale only).
     header = analysis["month"]
     assert _line(header, "Marketing") == _line(month_row, "Marketing")
     assert _line(header, "Own use") == _line(month_row, "Own use")
-    assert header["shortfall"] == {"amount": 0, "pending_quantity": 1.0, "all_pending": True}
+    assert header["shortfall"] == {
+        "amount": 0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+        "all_pending": True,
+    }
     assert sum(v["cost"]["costed"] for v in header["products"]) == month["cost_of_goods"] == 500
     # The panel's month shortfall is the header's, amount and pending flag.
     assert _same_line(month["shortfall"], header["shortfall"])
@@ -193,23 +222,35 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     # B's row holds the sale's 1 g only: its 2 g promotion is not a sale (ADR-0031), so
     # it must not add to the variety's pending cost (that would read 3.0).
     b_row = next(v for v in header["products"] if v["name"] == "B")
-    assert b_row["cost"] == {"costed": 0, "pending_quantity": 1.0}
+    assert b_row["cost"] == {"costed": 0, "pending_quantity": 1.0, "unit": "gram"}
 
     # Since the first record: every promotion ($100 + $400, B's 2 g pending) and own use.
     since = analysis["since_first_record"]
     # The shortfall is the adjustments' own: A's lot is 100 g for $10.000 = $100/g, so the
     # -2 g on 30/09 costs $200; B's -1 g has no lot, so it is pending. Withdrawals never
     # count.
-    assert since["shortfall"] == {"amount": 200, "pending_quantity": 1.0, "all_pending": False}
-    assert _line(since, "Marketing") == {"amount": 500, "pending": True, "pending_quantity": 2.0}
-    assert _line(since, "Own use") == {"amount": 300, "pending": False, "pending_quantity": 0.0}
+    assert since["shortfall"] == {
+        "amount": 200,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+        "all_pending": False,
+    }
+    assert _line(since, "Marketing") == {
+        "amount": 500,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
+    assert _line(since, "Own use") == {
+        "amount": 300,
+        "pending": False,
+        "pending_quantity_by_unit": [],
+    }
 
     # A month with only one reason shows no line for the other (September: no own use).
     september = next(m for m in analysis["months"] if m["month"] == "2026-09")
     assert _line(september, "Marketing") == {
         "amount": 500,
         "pending": False,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
     }
     assert _line(september, "Own use") is None
 
@@ -235,12 +276,12 @@ def test_a_withdrawal_dated_before_every_other_record_starts_the_history(
     assert _line(analysis["weeks"][-1], "Marketing") == {
         "amount": 200,
         "pending": False,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
     }
     assert _line(analysis["months"][-1], "Marketing") == {
         "amount": 200,
         "pending": False,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
     }
     for period, row in (
         (panel["week"], analysis["weeks"][-1]),
@@ -249,7 +290,7 @@ def test_a_withdrawal_dated_before_every_other_record_starts_the_history(
         assert _line(period, "Marketing") == {
             "amount": 200,
             "pending": False,
-            "pending_quantity": 0.0,
+            "pending_quantity_by_unit": [],
         }
         assert row["profit"]["amount"] == period["profit"] == 1_000 - 100 - 200
 
@@ -267,24 +308,26 @@ def test_a_business_whose_only_record_is_a_withdrawal_has_a_history(client: Test
     assert _line(analysis["weeks"][-1], "Own use") == {
         "amount": None,
         "pending": True,
-        "pending_quantity": 3.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 3.0}],
     }
     assert _line(analysis["weeks"][-1], "Marketing") is None
     assert _line(analysis["months"][-1], "Own use") == {
         "amount": None,
         "pending": True,
-        "pending_quantity": 3.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 3.0}],
     }
     assert _line(analysis["since_first_record"], "Own use") == {
         "amount": None,
         "pending": True,
-        "pending_quantity": 3.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 3.0}],
     }
-    assert analysis["since_first_record"]["profit"]["pending_quantity"] == 3.0
+    assert analysis["since_first_record"]["profit"]["pending_quantity_by_unit"] == [
+        {"unit": "gram", "quantity": 3.0}
+    ]
     assert _line(panel["month"], "Own use") == {
         "amount": None,
         "pending": True,
-        "pending_quantity": 3.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 3.0}],
     }
     assert panel["month"]["profit_pending"] is True
 

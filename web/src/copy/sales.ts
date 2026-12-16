@@ -94,6 +94,8 @@ const NEW_SALE_TEXT = {
   productSearchPlaceholder: 'Search by name',
   listPrices: 'List prices',
   pricesFor: (type: string) => `Prices for ${type}`,
+  pricesForApplied: (type: string) => `Prices for ${type} applied`,
+  listPricesApplied: 'List prices applied',
   itemsCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
   itemsTotal: (n: number, total: string) => (n === 1 ? `1 item · ${total}` : `${n} items · ${total}`),
   addProductToCollect: 'Add a product to collect',
@@ -232,6 +234,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   // A new key's en.baseline.json entry is inserted in sorted order: `i18n:baseline --update` never adds one.
   'SALES_TEXT.newSale.productsResults': [[2]],
   'SALES_TEXT.newSale.pricesFor': [['Regulars']],
+  'SALES_TEXT.newSale.pricesForApplied': [['Regulars']],
   'SALES_TEXT.newSale.itemsCount': counted((n) => [n]),
   'SALES_TEXT.newSale.itemsTotal': counted((n) => [n, M]),
   'SALES_TEXT.customerSearch.create': [['Lucía']],
@@ -316,7 +319,7 @@ export const SALES_TEXT = {
   /** The label of Collect when `collect(total)` does not fit its line. */
   collectShort: COMMON_TEXT.collect,
   /** The Collect Sheet's Total row: the label alone, its figure drawn beside it. */
-  totalLabel: 'Total',
+  totalLabel: STOCK_TEXT.withdrawalTotalLabel,
   /** The Collect Sheet's one collapsed row for the date, the shipping and the note. */
   dateShippingNoteTitle: 'Date, shipping and note',
   /** `amount` is the shipping in the business's Money format (`useMoney().money`). */

@@ -33,10 +33,11 @@ que se ganaron el precio por volumen.
   de ADR-0034 (los interruptores en su tabla y la regla aplicable más baja) sigue vigente.
 - La suma se calcula una sola vez por Sale, al registrarla, sobre las líneas tal como llegan y antes de cotizar.
 
-## Límite conocido
+## Resuelto en GH-1393
 
-La suma supone una sola Unit. Cuando un Business pueda mezclar Units (#390), sumar gramos con unidades no tendrá
-sentido y habrá que separar la Bulk basis por Unit. Los únicos lugares que suman cantidades hacia el mínimo son
-`bulk_basis` (dominio, `app/sales/domain/pricing.py`) y `bulkBasis` (front, `web/src/sales/pricing.ts`): ahí, y
-solo ahí, #390 debe indexar la suma por Unit. `rowPrices`, de la lista de productos dentro de New sale que
-ninguna ruta monta, no suma cantidades: usa un paso fijo por fila.
+La suma es por Unit y nunca se convierte: sumar gramos con unidades no tiene sentido, así que la Bulk basis de una línea cuenta solo las líneas de su misma Unit.
+
+- `bulk_basis` (dominio, `app/sales/domain/pricing.py`) devuelve un `QuantityByUnit`.
+- `bulkBasis` (front, `web/src/sales/pricing.ts`) devuelve un mapa por Unit, con claves que salen solo del resultado no nulo de `productUnitOf`, y toda lectura pasa por `basisOf`, que da 0 para una Unit nula o sin líneas.
+- `rowPrices`, de la lista de productos dentro de New sale que ninguna ruta monta, suma su paso fijo solo a la Unit de su propio Product, y solo cuando la cotización tiene Bulk price y la Unit es válida.
+- Una línea sin Unit válida nunca toma Bulk y no suma a ninguna Unit.

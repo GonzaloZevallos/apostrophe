@@ -341,14 +341,14 @@ const FIXTURE_FIRST_WEEK = analysisFixture.weeks[0]!
 const FIXTURE_LAST_WEEK = analysisFixture.weeks.at(-1)!
 
 function pendingRowFixture() {
-  const fullyPending = { amount: 0, pending_quantity: 4, all_pending: true }
-  const partlyPending = { amount: 7000, pending_quantity: 1.5, all_pending: false }
+  const fullyPending = { amount: 0, pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }], all_pending: true }
+  const partlyPending = { amount: 7000, pending_quantity_by_unit: [{ unit: 'gram', quantity: 1.5 }], all_pending: false }
   return {
     ...analysisFixture,
-    month: { ...analysisFixture.month, shortfall: { amount: 0, pending_quantity: 2, all_pending: true } },
+    month: { ...analysisFixture.month, shortfall: { amount: 0, pending_quantity_by_unit: [{ unit: 'gram', quantity: 2 }], all_pending: true } },
     since_first_record: {
       ...analysisFixture.since_first_record,
-      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 3 }],
+      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 3 }] }],
     },
     weeks: analysisFixture.weeks.map((week, index) =>
       index === 1
@@ -356,12 +356,12 @@ function pendingRowFixture() {
         : index === 2
           ? { ...week, cost_of_goods: fullyPending }
           : index === 3
-            ? { ...week, cost_of_goods: { amount: 0, pending_quantity: 0, all_pending: false } }
+            ? { ...week, cost_of_goods: { amount: 0, pending_quantity_by_unit: [], all_pending: false } }
             : week,
     ),
     months: analysisFixture.months.map((row, index) =>
       index === 1
-        ? { ...row, withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 4 }] }
+        ? { ...row, withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }] }] }
         : row,
     ),
   }
@@ -409,7 +409,7 @@ test.each(['phone', 'computer'] as const)('each week and month renders its cost 
 
   // The partly pending week carries label, amount, marker, in that order.
   const pending = pendingRowFixture()
-  expect(pending.weeks[1]!.cost_of_goods.pending_quantity).toBe(1.5)
+  expect(pending.weeks[1]!.cost_of_goods.pending_quantity_by_unit).toEqual([{ unit: 'gram', quantity: 1.5 }])
 })
 
 test('a row with an amount and pending grams reads label, amount, marker in that order', async () => {
@@ -518,9 +518,9 @@ test('the history marker shows only when pending_quantity > 0, and alone when al
     ...analysisFixture,
     since_first_record: {
       ...analysisFixture.since_first_record,
-      profit: { amount: 140000, pending_quantity: 0 },
+      profit: { amount: 140000, pending_quantity_by_unit: [] },
       shortfall: null,
-      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 3 }],
+      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 3 }] }],
     },
   }
   renderAnalisis(async () => jsonResponse(200, fixture))
@@ -546,13 +546,13 @@ test('the hero is a group named "You sold in the month" holding the amount in on
 
 describe('the strip line of grams and average margin', () => {
   const line = '28 g sold · $ 5.000 given away'
-  function withMargin(average_margin: { amount: number; percent: number | null; pending_quantity: number }) {
+  function withMargin(average_margin: { amount: number; percent: number | null; pending_quantity_by_unit: { unit: string; quantity: number }[] }) {
     return { ...analysisFixture, month: { ...analysisFixture.month, average_margin } }
   }
 
   test('percent with nothing pending', async () => {
     renderAnalisis(async () =>
-      jsonResponse(200, withMargin({ amount: 41000, percent: 55, pending_quantity: 0 })),
+      jsonResponse(200, withMargin({ amount: 41000, percent: 55, pending_quantity_by_unit: [] })),
     )
     expect(await screen.findByText(/average margin/)).toHaveTextContent(
       `${line} · average margin 55%`,
@@ -562,7 +562,7 @@ describe('the strip line of grams and average margin', () => {
 
   test('percent with pending grams', async () => {
     renderAnalisis(async () =>
-      jsonResponse(200, withMargin({ amount: 41000, percent: 55, pending_quantity: 2.5 })),
+      jsonResponse(200, withMargin({ amount: 41000, percent: 55, pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.5 }] })),
     )
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin 55% and 2,5 g without cost`)
@@ -573,7 +573,7 @@ describe('the strip line of grams and average margin', () => {
 
   test('percent null with pending grams', async () => {
     renderAnalisis(async () =>
-      jsonResponse(200, withMargin({ amount: 0, percent: null, pending_quantity: 2.5 })),
+      jsonResponse(200, withMargin({ amount: 0, percent: null, pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.5 }] })),
     )
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin and 2,5 g without cost`)
@@ -582,10 +582,10 @@ describe('the strip line of grams and average margin', () => {
 
 describe('a pending quantity the app cannot read', () => {
   const BAD_QUANTITIES: [string, (clone: typeof analysisFixture) => void][] = [
-    ['below 0, on a week cost', (clone) => { clone.weeks[0]!.cost_of_goods.pending_quantity = -1 }],
+    ['below 0, on a week cost', (clone) => { Reflect.set(clone.weeks[0]!.cost_of_goods, 'pending_quantity_by_unit', [{ unit: 'gram', quantity: -1 }]) }],
     ['not a whole count of hundredths, on a Product', (clone) => { clone.month.products[0]!.cost.pending_quantity = 0.001 }],
-    ['below 0, on the Average margin', (clone) => { clone.month.average_margin.pending_quantity = -2.5 }],
-    ['below 0, on a withdrawal reason', (clone) => { clone.month.withdrawals[0]!.pending_quantity = -0.5 }],
+    ['below 0, on the Average margin', (clone) => { clone.month.average_margin.pending_quantity_by_unit = [{ unit: 'gram', quantity: -2.5 }] }],
+    ['below 0, on a withdrawal reason', (clone) => { clone.month.withdrawals[0]!.pending_quantity_by_unit = [{ unit: 'gram', quantity: -0.5 }] }],
   ]
 
   test.each(BAD_QUANTITIES)('%s fails the whole read with the generic error, never offline', async (_name, spoil) => {
@@ -612,7 +612,7 @@ describe('an Average margin with nothing pending', () => {
   test('percent null and every quantity 0 shows no average margin and no mark', async () => {
     const body = {
       ...analysisFixture,
-      month: { ...analysisFixture.month, average_margin: { amount: 0, percent: null, pending_quantity: 0 } },
+      month: { ...analysisFixture.month, average_margin: { amount: 0, percent: null, pending_quantity_by_unit: [] } },
     }
     renderAnalisis(async () => jsonResponse(200, body))
     expect(await screen.findByText(/28 g/)).toBeInTheDocument()
@@ -859,8 +859,8 @@ describe('the phone renders cards, one per row, month selector first', () => {
         products: [
           {
             ...first!,
-            cost: { costed: 5000, pending_quantity: 2.5 },
-            margin: { amount: 9000, percent: null, pending_quantity: 2.5 },
+            cost: { costed: 5000, pending_quantity: 2.5, unit: 'gram' },
+            margin: { amount: 9000, percent: null, pending_quantity: 2.5, unit: 'gram' },
           },
           ...rest,
         ],

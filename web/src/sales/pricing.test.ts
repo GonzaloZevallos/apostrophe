@@ -599,6 +599,14 @@ const gramVariety = (id: number, price: PriceEntry | null): Variety => variety(i
 const varietyWithUnitValue = (id: number, price: PriceEntry | null, value: unknown): Variety =>
   Object.assign({}, variety(id, price, 'gram'), { unit: value })
 
+/** A Product with no `unit` key at all, built with `aProduct` and then stripped: the request's
+ * `delete unit`, done the typed way. `Reflect.deleteProperty` needs no cast and no suppression. */
+function varietyWithoutUnit(id: number, price: PriceEntry | null): Variety {
+  const product = variety(id, price, 'gram')
+  Reflect.deleteProperty(product, 'unit')
+  return product
+}
+
 describe('quoteOf', () => {
   test('no current price gives null', () => {
     expect(quoteOf(gramVariety(1, null), 7)).toBeNull()
@@ -824,6 +832,125 @@ describe('linesRepriced', () => {
       })
     expect(linesRepriced(run(true), run(false))).toBe(true)
     expect(linesRepriced(run(true), run(true))).toBe(false)
+  })
+})
+
+/** The Unit a preview line names: `null` only for a literal `null`, anything else through `matrixUnit`.
+ * A missing `unit` key is refused naming the case, never read as `undefined`. */
+function previewUnit(caseName: string, where: string, line: object): Unit | null {
+  const found = Object.entries(line).find(([name]) => name === 'unit')
+  if (found === undefined) throw new Error(`${caseName}: ${where} is missing`)
+  return found[1] === null ? null : matrixUnit(caseName, where, found[1])
+}
+
+const hasKey = (holder: object, name: string): boolean => Object.entries(holder).some(([key]) => key === name)
+
+const fieldOf = (holder: object, name: string): unknown => Object.entries(holder).find(([key]) => key === name)?.[1]
+
+/** The structure rules of a `preview` case, checked before any pricing: each fails naming the case and
+ * the field (the same fields `_check_preview` reads in `tests/sales/test_pricing_matrix.py`). */
+function checkedPreviewCase(caseName: string, previewCase: object): void {
+  const settings = fieldOf(previewCase, 'settings')
+  if (typeof settings !== 'object' || settings === null) throw new Error(`${caseName}: settings is missing`)
+  for (const flag of ['bulk', 'vip']) {
+    if (typeof fieldOf(settings, flag) !== 'boolean') throw new Error(`${caseName}: settings.${flag} is not a boolean`)
+  }
+  if (typeof fieldOf(previewCase, 'customerIsVip') !== 'boolean') throw new Error(`${caseName}: customerIsVip is not a boolean`)
+  const lines = fieldOf(previewCase, 'lines')
+  if (!Array.isArray(lines) || lines.length === 0) throw new Error(`${caseName}: lines is not a non-empty list`)
+  lines.forEach((line: unknown, index) => {
+    if (typeof line !== 'object' || line === null) throw new Error(`${caseName}: line ${index} is not an object`)
+    for (const key of ['quote', 'unit']) {
+      if (!hasKey(line, key)) throw new Error(`${caseName}: line ${index} ${key} is missing`)
+    }
+    previewUnit(caseName, `line ${index} unit`, line)
+    if (typeof fieldOf(line, 'gramsHundredths') !== 'number') throw new Error(`${caseName}: line ${index} gramsHundredths is not a number`)
+    if (typeof fieldOf(line, 'gift') !== 'boolean') throw new Error(`${caseName}: line ${index} gift is not a boolean`)
+    if (!hasKey(line, 'specialPrice')) throw new Error(`${caseName}: line ${index} specialPrice is missing`)
+  })
+  const expected = fieldOf(fieldOf(previewCase, 'expect') ?? {}, 'lines')
+  if (!Array.isArray(expected) || expected.length !== lines.length) {
+    throw new Error(`${caseName}: expect.lines is not a list with one entry per line`)
+  }
+}
+
+describe('priceLines, against the shared preview matrix', () => {
+  for (const previewCase of matrix.preview) {
+    test(previewCase.name, () => {
+      checkedPreviewCase(previewCase.name, previewCase)
+      const products = previewCase.lines.map((line, index) => {
+        const { quote } = line
+        const price =
+          quote === null
+            ? null
+            : entry({
+                list_price: quote.listPrice,
+                bulk_price: quote.bulk === null ? null : quote.bulk.price,
+                bulk_minimum: quote.bulk === null ? null : quote.bulk.minimumHundredths / 100,
+                type_prices: quote.vipPrice === null ? [] : [{ customer_type_id: 1, price: quote.vipPrice }],
+              })
+        const unit = previewUnit(previewCase.name, `line ${index} unit`, line)
+        if (unit !== null) return variety(index + 1, price, unit)
+        const product = varietyWithoutUnit(index + 1, price)
+        expect(Object.hasOwn(product, 'unit')).toBe(false)
+        return product
+      })
+      const priced = priceLines({
+        customerTypeId: previewCase.customerIsVip ? 1 : null,
+        pricingSettings: previewCase.settings,
+        products,
+        lines: previewCase.lines.map((line, index) => ({
+          id: String(index),
+          productId: index + 1,
+          gramsHundredths: line.gramsHundredths,
+          gift: line.gift,
+          special: line.specialPrice === null ? { kind: 'none' } : { kind: 'amount', value: line.specialPrice },
+        })),
+      })
+      expect(priced.map((line) => line.pricing)).toEqual(
+        previewCase.expect.lines.map((line) => ({
+          rule: storedRule(line.rule),
+          pricePerGram: line.pricePerGram,
+          lineTotal: line.lineTotal,
+        })),
+      )
+    })
+  }
+})
+
+describe('the preview structure rules', () => {
+  const base = matrix.preview.find((candidate) => candidate.name === 'a no-Unit line at its Bulk minimum stays list')
+  if (base === undefined) throw new Error('the preview matrix lost its first case')
+  const broken = (edit: (copy: Record<string, unknown>) => void): (() => void) => {
+    const copy: Record<string, unknown> = structuredClone(base)
+    edit(copy)
+    return () => checkedPreviewCase('a case', copy)
+  }
+  const lineOf = (copy: Record<string, unknown>): object => {
+    const lines = copy['lines']
+    if (!Array.isArray(lines)) throw new Error('lines is not a list')
+    const first: unknown = lines[0]
+    if (typeof first !== 'object' || first === null) throw new Error('the first line is not an object')
+    return first
+  }
+
+  test('the first case passes', () => {
+    expect(() => checkedPreviewCase('a case', base)).not.toThrow()
+  })
+
+  test.each([
+    ['a missing unit key', (copy: Record<string, unknown>) => Reflect.deleteProperty(lineOf(copy), 'unit'), 'a case: line 0 unit is missing'],
+    ['a unit that is no Unit', (copy: Record<string, unknown>) => Object.assign(lineOf(copy), { unit: 'grams' }), 'a case: line 0 unit is not a Unit: "grams"'],
+    ['a missing quote key', (copy: Record<string, unknown>) => Reflect.deleteProperty(lineOf(copy), 'quote'), 'a case: line 0 quote is missing'],
+    ['a missing specialPrice key', (copy: Record<string, unknown>) => Reflect.deleteProperty(lineOf(copy), 'specialPrice'), 'a case: line 0 specialPrice is missing'],
+    ['a non-boolean gift', (copy: Record<string, unknown>) => Object.assign(lineOf(copy), { gift: 'yes' }), 'a case: line 0 gift is not a boolean'],
+    ['a non-number quantity', (copy: Record<string, unknown>) => Object.assign(lineOf(copy), { gramsHundredths: '5' }), 'a case: line 0 gramsHundredths is not a number'],
+    ['missing settings', (copy: Record<string, unknown>) => Reflect.deleteProperty(copy, 'settings'), 'a case: settings is missing'],
+    ['a non-boolean customerIsVip', (copy: Record<string, unknown>) => Object.assign(copy, { customerIsVip: 1 }), 'a case: customerIsVip is not a boolean'],
+    ['no lines', (copy: Record<string, unknown>) => Object.assign(copy, { lines: [] }), 'a case: lines is not a non-empty list'],
+    ['a short expect.lines', (copy: Record<string, unknown>) => Object.assign(copy, { expect: { lines: [] } }), 'a case: expect.lines is not a list with one entry per line'],
+  ])('%s is refused naming the case and the field', (_label, edit, message) => {
+    expect(broken(edit)).toThrow(new Error(message))
   })
 })
 

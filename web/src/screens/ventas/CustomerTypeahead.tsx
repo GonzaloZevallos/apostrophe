@@ -14,12 +14,39 @@
  *   limit: re-arming relies on the browser restoring the focus to the field when the window gets it back.
  * - Matching, recent resolution, rows, view, options, prefill and highlight come only from
  *   `sales/customerSearch.ts` and `sales/customerTypeahead.ts`; this file filters and orders nothing.
- * - The options are `li role=option` clicked with the mouse. The keyboard (arrows, Enter, Escape,
- *   `aria-activedescendant`) is a later part.
+ * - The options are `li role=option`. A click on one and Enter on the highlighted one both go through one
+ *   `activate(option)`. The highlight is a `HighlightKey` resolved on each render while the list is open
+ *   (`resolveHighlight`); it never means chosen, and hover never moves it.
+ * - Keys (input): ArrowDown and ArrowUp are always prevented; ArrowDown on a closed list opens it, ArrowUp on
+ *   a closed list does nothing, and on an open list `moveHighlight` moves the highlight (it stops at the
+ *   ends). Enter is always prevented and acts only on the resolved highlighted option. Escape is handled once
+ *   on the root, so it also works from Try again: while the list is open it is prevented and closes the
+ *   list (the text stays, and the focus returns to the field without opening or reading); while the list is
+ *   closed it is not prevented and reaches the parent. A key while composing (`isComposing` or keyCode 229)
+ *   is ignored before anything else. The arrows, Enter and Escape never read.
+ * - The keyboard reaches exactly the options the listbox shows, in every view (including a read in flight).
+ *
+ * | Effect  | Triggers                                                                                       |
+ * | ------- | ---------------------------------------------------------------------------------------------- |
+ * | Opens   | focus, click, typing, ArrowDown on a closed list                                               |
+ * | Closes  | a choice, Create, Escape on an open list, blur leaving the root                                |
+ * | Neither | ArrowUp on a closed list, arrows on an open list, Enter with no highlight, Tab inside the root |
+ *
+ * Every close goes through `close()` and clears the highlight; opening a closed list and any text change
+ * clear it too.
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { useId, useRef, useState, type ComponentProps, type ComponentPropsWithoutRef, type FocusEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentPropsWithoutRef,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react'
 import type { Customer } from '../../api/customers'
 import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
@@ -33,8 +60,19 @@ import {
   searchView,
   type CustomerPrefill,
 } from '../../sales/customerSearch'
-import { armedAfterBlur, focusReads, typeaheadOptions } from '../../sales/customerTypeahead'
+import {
+  armedAfterBlur,
+  focusReads,
+  keyOf,
+  moveHighlight,
+  optionId,
+  resolveHighlight,
+  typeaheadOptions,
+  type HighlightKey,
+  type TypeaheadOption,
+} from '../../sales/customerTypeahead'
 import { saleFormCustomersQuery } from '../../sales/saleFormQueries'
+import './CustomerTypeahead.css'
 
 const TEXT = SALES_TEXT.customerSearch
 const REGISTER_TEXT = SALES_TEXT.newSaleRegister
@@ -60,6 +98,11 @@ function Highlighted({ text, range }: { text: string; range: [number, number] | 
   )
 }
 
+/** A key that belongs to an IME composition: it is never ours to handle (Safari reports it as keyCode 229). */
+function isComposingKey(event: KeyboardEvent): boolean {
+  return event.nativeEvent.isComposing || event.keyCode === 229
+}
+
 /** The combobox field; the handlers come from the typeahead, which owns the open state. */
 function Field(props: ComponentProps<'input'>) {
   return <input className="campo__input" type="text" role="combobox" aria-autocomplete="list" autoComplete="off" {...props} />
@@ -67,12 +110,12 @@ function Field(props: ComponentProps<'input'>) {
 
 /** The popup: a mouse down in it never takes the focus from the field. */
 function Popup(props: ComponentPropsWithoutRef<'div'>) {
-  return <div {...props} />
+  return <div className="customer-typeahead__popup" {...props} />
 }
 
 /** One option of the listbox; a click chooses it. Nothing here is a button and nothing is `aria-selected`. */
-function Option(props: ComponentPropsWithoutRef<'li'>) {
-  return <li role="option" {...props} />
+function Option(props: ComponentProps<'li'>) {
+  return <li className="customer-typeahead__option" role="option" {...props} />
 }
 
 /** One placeholder row, sized like a customer row: a name line and a phone line. */
@@ -88,9 +131,12 @@ function SkeletonRow() {
 export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: CustomerTypeaheadProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const [key, setKey] = useState<HighlightKey>(null)
   const root = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const activeRef = useRef<HTMLLIElement>(null)
   const armed = useRef(true)
+  const quietFocus = useRef(false)
   const listId = useId()
   const labelId = useId()
   const inputId = useId()
@@ -121,17 +167,70 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
   const options = typeaheadOptions(view === 'rows' ? rows : [], trimmed)
   const noMatch = view === 'rows' && typed && rows.length === 0
 
+  const activeIndex = open ? resolveHighlight(options, key) : null
+  const activeOption = activeIndex === null ? undefined : options[activeIndex]
+  const activeId = activeOption === undefined ? undefined : optionId(listId, keyOf(activeOption))
+
+  useEffect(() => {
+    if (activeId !== undefined) activeRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [activeId])
+
+  // Every close clears the highlight; opening a closed list starts with none.
+  const close = () => {
+    setOpen(false)
+    setKey(null)
+  }
+  const openList = () => {
+    if (!open) setKey(null)
+    setOpen(true)
+  }
+
   const choose = (customer: Customer | null) => {
     onChosen(customer)
-    setOpen(false)
     setQuery('')
+    close()
+  }
+
+  // A click on an option and Enter on the highlighted one are the same act.
+  const activate = (option: TypeaheadOption<Customer>) => {
+    if (option.kind === 'create') {
+      onCreate(prefillOf(trimmed))
+      close()
+    } else {
+      choose(option.kind === 'customer' ? option.customer : null)
+    }
+  }
+
+  const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(event)) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (open) setKey(moveHighlight(options, key, event.key))
+      else if (event.key === 'ArrowDown') openList()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      if (activeOption !== undefined) activate(activeOption)
+    }
+  }
+
+  const onRootKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isComposingKey(event) || event.key !== 'Escape' || !open) return
+    event.preventDefault()
+    close()
+    if (event.target !== field.current) {
+      quietFocus.current = true
+      field.current?.focus({ preventScroll: true })
+      quietFocus.current = false
+    }
   }
 
   return (
     <div
+      className="customer-typeahead"
       ref={root}
+      onKeyDown={onRootKeyDown}
       onBlur={(event: FocusEvent<HTMLDivElement>) => {
-        if (!isInsideRoot(event.relatedTarget)) setOpen(false)
+        if (!isInsideRoot(event.relatedTarget)) close()
       }}
     >
       <label id={labelId} htmlFor={inputId} className="campo__rotulo">
@@ -142,12 +241,15 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
         id={inputId}
         aria-expanded={open}
         aria-controls={listId}
+        aria-activedescendant={activeId}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
+          setKey(null)
           setOpen(true)
         }}
-        onClick={() => setOpen(true)}
+        onClick={openList}
+        onKeyDown={onFieldKeyDown}
         onBlur={(event) => {
           armed.current = armedAfterBlur({
             hasDestination: event.relatedTarget !== null,
@@ -155,7 +257,8 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
           })
         }}
         onFocus={(event) => {
-          setOpen(true)
+          if (quietFocus.current) return
+          openList()
           const wasArmed = armed.current
           armed.current = true
           const fromInside = isInsideRoot(event.relatedTarget)
@@ -164,14 +267,14 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
       />
       <Popup onMouseDown={(event) => event.preventDefault()}>
         {open && view === 'skeleton' && (
-          <div className="customer-search__skeleton" role="progressbar" aria-label={TEXT.loading} aria-busy="true">
+          <div className="customer-search__skeleton customer-typeahead__status" role="progressbar" aria-label={TEXT.loading} aria-busy="true">
             {Array.from({ length: RECENT_ROWS }, (_, index) => (
               <SkeletonRow key={index} />
             ))}
           </div>
         )}
         {open && view === 'failed' && (
-          <div className="customer-search__failed">
+          <div className="customer-search__failed customer-typeahead__status">
             <AvisoAmbar attention role="alert">
               {TEXT.failed}
             </AvisoAmbar>
@@ -181,48 +284,52 @@ export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: Cus
           </div>
         )}
         {open && view === 'rows' && !typed && rows.length > 0 && (
-          <h2 className="customer-search__heading">{TEXT.recentHeading}</h2>
+          <h2 className="customer-search__heading customer-typeahead__status">{TEXT.recentHeading}</h2>
         )}
-        {open && noMatch && <p className="customer-search__no-match">{TEXT.noMatch(trimmed)}</p>}
-        <ul id={listId} role="listbox" aria-labelledby={labelId} hidden={!open}>
+        {open && noMatch && <p className="customer-search__no-match customer-typeahead__status">{TEXT.noMatch(trimmed)}</p>}
+        <ul id={listId} role="listbox"
+          className="customer-typeahead__list"
+          aria-labelledby={labelId}
+          hidden={!open}
+        >
           {options.map((option) => {
-            if (option.kind === 'customer') {
-              const { customer } = option
-              return (
-                <Option key={customer.id} id={`${listId}-c-${customer.id}`} onClick={() => choose(customer)}>
-                  <span className="customer-search__name">
-                    <Highlighted text={customer.name} range={highlightRanges(customer.name, query, 'name')} />
-                  </span>
-                  {customer.phone_display !== null && (
-                    <span className="customer-search__phone">
-                      <Highlighted
-                        text={customer.phone_display}
-                        range={highlightRanges(customer.phone_display, query, 'phone')}
-                      />
-                    </span>
-                  )}
-                </Option>
-              )
-            }
-            if (option.kind === 'create') {
-              return (
-                <Option
-                  key="create"
-                  id={`${listId}-create`}
-                  onClick={() => {
-                    onCreate(prefillOf(trimmed))
-                    setOpen(false)
-                  }}
-                >
-                  <Icono nombre="personaMas" />
-                  <span className="customer-search__create">{TEXT.create(trimmed)}</span>
-                </Option>
-              )
-            }
+            const id = optionId(listId, keyOf(option))
+            const isActive = id === activeId
             return (
-              <Option key="none" id={`${listId}-none`} onClick={() => choose(null)}>
-                <Icono nombre="clientes" />
-                {TEXT.none}
+              <Option
+                key={id}
+                id={id}
+                ref={isActive ? activeRef : undefined}
+                className={isActive ? 'customer-typeahead__option customer-typeahead__option--active' : 'customer-typeahead__option'}
+                onClick={() => activate(option)}
+              >
+                {option.kind === 'customer' && (
+                  <>
+                    <span className="customer-search__name">
+                      <Highlighted text={option.customer.name} range={highlightRanges(option.customer.name, query, 'name')} />
+                    </span>
+                    {option.customer.phone_display !== null && (
+                      <span className="customer-search__phone">
+                        <Highlighted
+                          text={option.customer.phone_display}
+                          range={highlightRanges(option.customer.phone_display, query, 'phone')}
+                        />
+                      </span>
+                    )}
+                  </>
+                )}
+                {option.kind === 'create' && (
+                  <>
+                    <Icono nombre="personaMas" />
+                    <span className="customer-search__create">{TEXT.create(trimmed)}</span>
+                  </>
+                )}
+                {option.kind === 'none' && (
+                  <>
+                    <Icono nombre="clientes" />
+                    {TEXT.none}
+                  </>
+                )}
               </Option>
             )
           })}

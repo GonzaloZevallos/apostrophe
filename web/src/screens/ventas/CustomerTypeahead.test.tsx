@@ -4,11 +4,16 @@
  */
 
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { saleFormCustomersQuery } from '../../sales/saleFormQueries'
 import { customer, stubCustomers, newClient, ANA, LUCIA, LUIS, ZOE } from '../../test/customerTypeaheadHarness'
 import CustomerTypeahead from './CustomerTypeahead'
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
 
 afterEach(() => {
   cleanup()
@@ -18,10 +23,11 @@ afterEach(() => {
 
 function mount(recentIds: readonly number[], customers = [ANA, LUCIA, LUIS, ZOE]) {
   const api = stubCustomers(customers)
+  const client = newClient()
   const onChosen = vi.fn()
   const onCreate = vi.fn()
   render(
-    <QueryClientProvider client={newClient()}>
+    <QueryClientProvider client={client}>
       <button type="button">Outside</button>
       <CustomerTypeahead recentIds={recentIds} onChosen={onChosen} onCreate={onCreate} />
     </QueryClientProvider>,
@@ -30,7 +36,7 @@ function mount(recentIds: readonly number[], customers = [ANA, LUCIA, LUIS, ZOE]
   const listbox = () => document.getElementById(field.getAttribute('aria-controls') ?? '')
   const options = () => Array.from(listbox()?.children ?? [])
   const option = (suffix: string) => document.getElementById(`${field.getAttribute('aria-controls')}-${suffix}`)
-  return { api, onChosen, onCreate, field, listbox, options, option }
+  return { api, client, onChosen, onCreate, field, listbox, options, option }
 }
 
 const nameOf = (element: Element) => element.textContent ?? ''
@@ -251,3 +257,288 @@ test('leaving the window and coming back adds no read', async () => {
   expect(api.count()).toBe(1)
 })
 
+
+test('the popup and its parts carry the typeahead classes, and a closed listbox stays hidden', async () => {
+  const { field, listbox, options } = mount([ANA.id])
+  expect(listbox()?.hasAttribute('hidden')).toBe(true)
+  await userEvent.click(field)
+  const heading = await screen.findByRole('heading', { name: 'Recent customers' })
+  expect(listbox()?.hasAttribute('hidden')).toBe(false)
+  expect(field.parentElement?.classList.contains('customer-typeahead')).toBe(true)
+  expect(listbox()?.parentElement?.classList.contains('customer-typeahead__popup')).toBe(true)
+  expect(listbox()?.classList.contains('customer-typeahead__list')).toBe(true)
+  expect(options()[0]?.classList.contains('customer-typeahead__option')).toBe(true)
+  expect(heading.classList.contains('customer-typeahead__status')).toBe(true)
+})
+
+// --- The keyboard (GH-1429) ---
+
+const ACTIVE = 'customer-typeahead__option--active'
+const activeOf = (options: Element[]) => options.filter((element) => element.classList.contains(ACTIVE))
+
+/** A key down on `target`; `prevented` is whether a handler called `preventDefault`. */
+function press(target: Element, key: string, init: KeyboardEventInit = {}) {
+  return { prevented: !fireEvent.keyDown(target, { key, ...init }) }
+}
+
+/** Opens the list and types `text`, waiting for the first row to hold `expectedRow` when given. */
+async function typeIn(mounted: ReturnType<typeof mount>, text: string, expectedRow?: string) {
+  await userEvent.click(mounted.field)
+  await userEvent.type(mounted.field, text)
+  if (expectedRow !== undefined) await waitFor(() => expect(mounted.options().map(nameOf)[0]).toContain(expectedRow))
+}
+
+test('the arrows highlight without choosing, and Enter on the highlighted Customer chooses it', async () => {
+  const mounted = mount([])
+  const { field, onChosen, options } = mounted
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  expect(activeOf(options())).toHaveLength(0)
+  await userEvent.keyboard('{ArrowDown}')
+  expect(activeOf(options()).map(nameOf)).toEqual(['Luis Ramos'])
+  expect(onChosen).not.toHaveBeenCalled()
+  await userEvent.keyboard('{ArrowDown}')
+  expect(activeOf(options()).map(nameOf)).toEqual(['Create «lui»'])
+  await userEvent.keyboard('{ArrowUp}')
+  expect(activeOf(options()).map(nameOf)).toEqual(['Luis Ramos'])
+  expect(onChosen).not.toHaveBeenCalled()
+  await userEvent.keyboard('{Enter}')
+  expect(onChosen).toHaveBeenCalledTimes(1)
+  expect(onChosen).toHaveBeenCalledWith(LUIS)
+  expect(field.getAttribute('aria-expanded')).toBe('false')
+  expect((field as HTMLInputElement).value).toBe('')
+})
+
+test('the highlight stops at both ends', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  await userEvent.keyboard('{ArrowUp}')
+  expect(activeOf(mounted.options())).toHaveLength(0)
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+  expect(activeOf(mounted.options()).map(nameOf)).toEqual(['No customer'])
+})
+
+test('Enter on No customer calls onChosen(null) and clears the text', async () => {
+  const mounted = mount([ANA.id])
+  await typeIn(mounted, 'x')
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+  expect(activeOf(mounted.options()).map(nameOf)).toEqual(['No customer'])
+  await userEvent.keyboard('{Enter}')
+  expect(mounted.onChosen).toHaveBeenCalledTimes(1)
+  expect(mounted.onChosen).toHaveBeenCalledWith(null)
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('false')
+  expect((mounted.field as HTMLInputElement).value).toBe('')
+})
+
+test('Enter on Create calls onCreate with the prefill and keeps the text; a second Enter creates nothing more', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, ' María ')
+  await userEvent.keyboard('{ArrowDown}')
+  expect(activeOf(mounted.options()).map(nameOf)).toEqual(['Create «María»'])
+  await userEvent.keyboard('{Enter}')
+  expect(mounted.onCreate).toHaveBeenCalledTimes(1)
+  expect(mounted.onCreate).toHaveBeenCalledWith({ name: 'María', phone: '' })
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('false')
+  expect((mounted.field as HTMLInputElement).value).toBe(' María ')
+  await userEvent.keyboard('{Enter}')
+  expect(mounted.onCreate).toHaveBeenCalledTimes(1)
+})
+
+test('a click on Create, then Enter, gives exactly one onCreate', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'María')
+  await userEvent.click(mounted.option('create') as HTMLElement)
+  await userEvent.keyboard('{Enter}')
+  expect(mounted.onCreate).toHaveBeenCalledTimes(1)
+})
+
+test('Enter with no highlight chooses nothing but is still prevented', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  expect(press(mounted.field, 'Enter').prevented).toBe(true)
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+  expect(mounted.onCreate).not.toHaveBeenCalled()
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('true')
+})
+
+test('Enter on a closed list does nothing, even when a highlight was set before closing', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  await userEvent.keyboard('{ArrowDown}{Escape}{Enter}')
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+  press(mounted.field, 'ArrowDown')
+  expect(activeOf(mounted.options())).toHaveLength(0)
+  press(mounted.field, 'Enter')
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+})
+
+test('Escape and the arrows are prevented, and Escape closes the list keeping the text', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  expect(press(mounted.field, 'ArrowDown').prevented).toBe(true)
+  expect(press(mounted.field, 'ArrowUp').prevented).toBe(true)
+  expect(press(mounted.field, 'ArrowDown').prevented).toBe(true)
+  expect(press(mounted.field, 'Escape').prevented).toBe(true)
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('false')
+  expect(mounted.listbox()?.hidden).toBe(true)
+  expect((mounted.field as HTMLInputElement).value).toBe('lui')
+  expect(mounted.field.hasAttribute('aria-activedescendant')).toBe(false)
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+})
+
+test('on a closed list Escape is not prevented, ArrowUp does nothing and ArrowDown opens without a highlight', async () => {
+  const mounted = mount([ANA.id])
+  expect(press(mounted.field, 'Escape').prevented).toBe(false)
+  expect(press(mounted.field, 'ArrowUp').prevented).toBe(true)
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('false')
+  expect(press(mounted.field, 'ArrowDown').prevented).toBe(true)
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('true')
+  expect(activeOf(mounted.options())).toHaveLength(0)
+  expect(mounted.field.hasAttribute('aria-activedescendant')).toBe(false)
+})
+
+test.each([
+  ['isComposing', { isComposing: true }],
+  ['keyCode 229', { keyCode: 229 }],
+])('a key while composing (%s) is ignored: nothing is chosen, moved, closed or prevented', async (_name, init) => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  await userEvent.keyboard('{ArrowDown}')
+  expect(press(mounted.field, 'Enter', init).prevented).toBe(false)
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+  expect(press(mounted.field, 'ArrowDown', init).prevented).toBe(false)
+  expect(activeOf(mounted.options()).map(nameOf)).toEqual(['Luis Ramos'])
+  expect(press(mounted.field, 'Escape', init).prevented).toBe(false)
+  expect(mounted.field.getAttribute('aria-expanded')).toBe('true')
+})
+
+test('typing clears the highlight, and a re-read that drops the highlighted Customer leaves Enter choosing nothing', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lu', 'Lucía Gómez')
+  await userEvent.keyboard('{ArrowDown}')
+  expect(activeOf(mounted.options())).toHaveLength(1)
+  await userEvent.type(mounted.field, 'i')
+  expect(activeOf(mounted.options())).toHaveLength(0)
+  await waitFor(() => expect(mounted.options().map(nameOf)[0]).toContain('Luis Ramos'))
+  await userEvent.keyboard('{ArrowDown}')
+  expect(activeOf(mounted.options()).map(nameOf)).toEqual(['Luis Ramos'])
+  act(() => {
+    mounted.client.setQueryData(saleFormCustomersQuery().queryKey, [ANA, ZOE])
+  })
+  await waitFor(() => expect(mounted.options().map(nameOf)).toEqual(['Create «lui»', 'No customer']))
+  expect(activeOf(mounted.options())).toHaveLength(0)
+  expect(mounted.field.hasAttribute('aria-activedescendant')).toBe(false)
+  await userEvent.keyboard('{Enter}')
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+  expect(mounted.onCreate).not.toHaveBeenCalled()
+})
+
+test('with a failed read and no data, ArrowDown reaches No customer and Enter chooses it', async () => {
+  const { field, onChosen, options } = await failFirstRead()
+  await userEvent.type(field, 'ana')
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+  expect(activeOf(options()).map(nameOf)).toEqual(['No customer'])
+  await userEvent.keyboard('{Enter}')
+  expect(onChosen).toHaveBeenCalledWith(null)
+})
+
+test('Enter on the failure notice does nothing', async () => {
+  const { field, onChosen, onCreate } = await failFirstRead()
+  press(field, 'Enter')
+  expect(onChosen).not.toHaveBeenCalled()
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+test('Escape from Try again closes the popup, keeps the text, returns the focus to the field and reads nothing', async () => {
+  const { api, field, listbox } = await failFirstRead()
+  await userEvent.type(field, 'ana')
+  await userEvent.tab()
+  const retry = screen.getByRole('button', { name: 'Try again' })
+  expect(document.activeElement).toBe(retry)
+  expect(press(retry, 'Escape').prevented).toBe(true)
+  expect(listbox()?.hidden).toBe(true)
+  expect(field.getAttribute('aria-expanded')).toBe('false')
+  expect((field as HTMLInputElement).value).toBe('ana')
+  expect(document.activeElement).toBe(field)
+  expect(api.count()).toBe(1)
+  press(field, 'ArrowDown')
+  expect(screen.getByRole('alert').textContent).toBe('Customers did not load.')
+  expect(api.count()).toBe(1)
+})
+
+test('during a held read the highlight stays on Create when a matching Customer arrives, and Enter creates once', async () => {
+  const held = mount([])
+  held.api.hold()
+  await typeIn(held, 'lui')
+  await screen.findByRole('progressbar')
+  await userEvent.keyboard('{ArrowDown}')
+  expect(activeOf(held.options()).map(nameOf)).toEqual(['Create «lui»'])
+  await act(async () => held.api.release())
+  await waitFor(() => expect(held.options().map(nameOf)[0]).toContain('Luis Ramos'))
+  expect(activeOf(held.options()).map(nameOf)).toEqual(['Create «lui»'])
+  await userEvent.keyboard('{Enter}')
+  expect(held.onCreate).toHaveBeenCalledTimes(1)
+  expect(held.onChosen).not.toHaveBeenCalled()
+})
+
+test('during a held read, Enter twice on Create calls onCreate exactly once', async () => {
+  const held = mount([])
+  held.api.hold()
+  await typeIn(held, 'lui')
+  await screen.findByRole('progressbar')
+  await userEvent.keyboard('{ArrowDown}{Enter}{Enter}')
+  expect(held.onCreate).toHaveBeenCalledTimes(1)
+  expect(held.onCreate).toHaveBeenCalledWith({ name: 'lui', phone: '' })
+})
+
+test('hovering an option neither highlights it nor moves the highlight', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  await userEvent.hover(mounted.options()[1] as Element)
+  expect(activeOf(mounted.options())).toHaveLength(0)
+  await userEvent.keyboard('{ArrowDown}')
+  await userEvent.hover(mounted.options()[2] as Element)
+  expect(activeOf(mounted.options()).map(nameOf)).toEqual(['Luis Ramos'])
+  expect(mounted.onChosen).not.toHaveBeenCalled()
+})
+
+test('aria-activedescendant is present only while a row is highlighted, and equals that option id', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  expect(mounted.field.hasAttribute('aria-activedescendant')).toBe(false)
+  await userEvent.keyboard('{ArrowDown}')
+  const active = activeOf(mounted.options())[0] as Element
+  expect(mounted.field.getAttribute('aria-activedescendant')).toBe(active.id)
+  expect(active.id).toBe(`${mounted.field.getAttribute('aria-controls')}-c-${LUIS.id}`)
+  await userEvent.keyboard('{ArrowDown}')
+  expect(mounted.field.getAttribute('aria-activedescendant')).toBe(mounted.option('create')?.id)
+  await userEvent.type(mounted.field, 'x')
+  expect(mounted.field.hasAttribute('aria-activedescendant')).toBe(false)
+  expect(document.querySelector('[aria-selected]')).toBeNull()
+})
+
+test('the highlighted option scrolls into view with block nearest', async () => {
+  const mounted = mount([])
+  await typeIn(mounted, 'lui', 'Luis Ramos')
+  const scroll = vi.mocked(Element.prototype.scrollIntoView)
+  await userEvent.keyboard('{ArrowDown}')
+  expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' })
+  expect(scroll.mock.contexts.at(-1)).toBe(activeOf(mounted.options())[0])
+  await userEvent.keyboard('{ArrowDown}')
+  expect(scroll).toHaveBeenLastCalledWith({ block: 'nearest' })
+  expect(scroll.mock.contexts.at(-1)).toBe(mounted.option('create'))
+})
+
+test('the arrows, Enter and Escape add no read', async () => {
+  const mounted = mount([ANA.id])
+  await userEvent.click(mounted.field)
+  await screen.findByText('Ana Pérez')
+  expect(mounted.api.count()).toBe(1)
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
+  expect(mounted.api.count()).toBe(1)
+  await userEvent.keyboard('{Escape}{ArrowDown}{Escape}')
+  expect(mounted.api.count()).toBe(1)
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+  expect(mounted.onChosen).toHaveBeenCalledTimes(1)
+  expect(mounted.api.count()).toBe(1)
+})

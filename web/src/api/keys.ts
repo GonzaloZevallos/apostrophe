@@ -96,6 +96,10 @@ export const keys = {
   archivedStock: () => [PREFIX.stock, 'archived'] as const,
   stockEntry: (id: string) => [PREFIX.stock, 'entries', id] as const,
   stockMovements: (varietyId: string) => [PREFIX.stock, 'movements', varietyId] as const,
+  // The lenient lists (`readEntryList`, `readMovementList`): their own keys, never shared with a strict
+  // reader's, so one cache entry is never filled by two readers that disagree about a quantity.
+  stockEntryList: () => [PREFIX.stock, 'entry-list'] as const,
+  stockMovementList: (varietyId: string) => [PREFIX.stock, 'movement-list', varietyId] as const,
   stockWithdrawal: (id: string) => [PREFIX.stock, 'withdrawals', id] as const,
   // The business's own list of withdrawal reasons (`GET /api/withdrawal-reasons`): the form's
   // picker reads it, and the Settings list that adds, renames, moves or removes a reason

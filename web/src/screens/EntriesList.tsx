@@ -5,7 +5,8 @@
  * touch it, a withdrawal told by its reason word and a minus sign and opening its detail. It is a card; the shell draws its one back ("‹ Variedades",
  * or "‹ <variety>" for one variety's list, declared through `useBackParent`). Each row
  * links to the entry's form to edit it and deletes it after "Antes de borrar", naming the
- * date, variety and grams. Every figure is what `GET /stock` answered; a variety's name
+ * date, variety and quantity in the Product's Unit. Every figure is what `GET /stock` answered, read per row:
+ * a quantity that cannot be shown says so on its own row and the rest of the list reads as usual; a variety's name
  * comes from `GET /api/products`, joined by id. One archived variety's list is read-only: its
  * entry rows have no edit or delete and open nothing (they stay editable and deletable from
  * "Todas las entradas"); its withdrawal rows still open the withdrawal's detail.
@@ -19,7 +20,7 @@ import { ApiError, NetworkError, get } from '../api/client'
 import { invalidateResource, keys } from '../api/keys'
 import type { Me } from '../api/me'
 import { isGone } from '../api/refusals'
-import { type Movement, type StockEntry, deleteEntry, readMovements, readStock } from '../api/stock'
+import { type EntryMovement, type Movement, deleteEntry, readEntryList, readMovementList } from '../api/stock'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import GoneNotice from '../components/GoneNotice'
@@ -32,14 +33,16 @@ import Boton from '../components/Boton'
 import BotonLink from '../components/BotonLink'
 import { useFlash } from '../flash/useFlash'
 import { formatDate } from '../format/dates'
-import { formatGrams } from '../format/money'
 import { useMoney } from '../format/moneyContext'
-import { checkedQuantityText } from '../format/quantity'
 import { STOCK_ENTRY, VARIETIES, WITHDRAWAL, pathTo } from '../routes'
 import { useBackParent } from '../shell/useBackParent'
+import { UNIT_TEXT } from '../copy/units'
+import { isUnit } from '../domain/units'
+import { quantityText } from '../stock/quantityText'
 import type { Variety } from './Variedades'
 import { ORIGIN_LABEL } from './originLabel'
 import { STOCK_TEXT } from '../copy/stock'
+import { QuantityCantBeShown } from '../stock/QuantityCantBeShown'
 import { EMPTY_STATE_KEYS } from '../copy/emptyStates'
 import { COMMON_TEXT } from '../copy/common'
 import { OUT_OF_DATE_JOINER } from '../copy/pinnedCatalog'
@@ -63,7 +66,11 @@ export default function EntriesList({ varietyId }: Props) {
   const queryClient = useQueryClient()
   const flash = useFlash()
 
-  const stockQuery = useQuery({ queryKey: keys.stock(), queryFn: readStock })
+  const entriesQuery = useQuery({
+    queryKey: keys.stockEntryList(),
+    queryFn: readEntryList,
+    enabled: varietyId === undefined,
+  })
   const varietiesQuery = useQuery({
     queryKey: keys.varieties(),
     queryFn: () => get<Variety[]>('/api/products'),
@@ -74,21 +81,21 @@ export default function EntriesList({ varietyId }: Props) {
     enabled: varietyId !== undefined,
   })
   const movementsQuery = useQuery({
-    queryKey: keys.stockMovements(String(varietyId)),
-    queryFn: () => readMovements(String(varietyId)),
+    queryKey: keys.stockMovementList(String(varietyId)),
+    queryFn: () => readMovementList(String(varietyId)),
     enabled: varietyId !== undefined,
   })
 
   useBackParent('variety-entries', varietyQuery.data === undefined ? undefined : { title: varietyQuery.data.name })
 
-  const [confirming, setConfirming] = useState<StockEntry | null>(null)
+  const [confirming, setConfirming] = useState<EntryMovement | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [offline, setOffline] = useState(false)
   const [failed, setFailed] = useState(false)
   const [goneNotice, setGoneNotice] = useState(false)
   const goneExited = useGoneNotice()
 
-  const error = stockQuery.error ?? varietyQuery.error ?? movementsQuery.error
+  const error = entriesQuery.error ?? varietyQuery.error ?? movementsQuery.error
   if (varietyQuery.error instanceof ApiError && isGone(varietyQuery.error.code)) {
     return <GoneScreen label={COMMON_TEXT.varieties} to={VARIETIES} />
   }
@@ -96,8 +103,9 @@ export default function EntriesList({ varietyId }: Props) {
     return <Card>{error instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />}</Card>
   }
   if (
-    stockQuery.data === undefined ||
-    (varietyId !== undefined && (varietyQuery.data === undefined || movementsQuery.data === undefined))
+    varietyId === undefined
+      ? entriesQuery.data === undefined
+      : varietyQuery.data === undefined || movementsQuery.data === undefined
   ) {
     return (
       <Card>
@@ -106,15 +114,14 @@ export default function EntriesList({ varietyId }: Props) {
     )
   }
 
-  const stock = stockQuery.data
   const readOnly = varietyQuery.data?.archived === true
   const rows: Movement[] =
-    varietyId === undefined || movementsQuery.data === undefined
-      ? stock.entries.map((entry) => ({ ...entry, kind: 'entry' as const }))
-      : movementsQuery.data
+    varietyId === undefined
+      ? (entriesQuery.data ?? []).map((entry) => ({ ...entry, kind: 'entry' as const }))
+      : (movementsQuery.data ?? [])
   const nameOf = (id: number): string => (varietiesQuery.data ?? []).find((variety) => variety.id === id)?.name ?? ''
 
-  async function onConfirmDelete(entry: StockEntry): Promise<void> {
+  async function onConfirmDelete(entry: EntryMovement): Promise<void> {
     setDeleting(true)
     setOffline(false)
     setFailed(false)
@@ -130,6 +137,14 @@ export default function EntriesList({ varietyId }: Props) {
       setDeleting(false)
     }
     invalidateResource(queryClient, 'stock')
+  }
+
+  function confirmationDetail(entry: EntryMovement): string {
+    const date = formatDate(entry.date, me.today)
+    const quantity = movementQuantity(entry)
+    return quantity === null
+      ? STOCK_TEXT.deleteEntryWithoutQuantity(date, nameOf(entry.product_id))
+      : STOCK_TEXT.borrasLaEntradaDel(date, nameOf(entry.product_id), quantity.text)
   }
 
   return (
@@ -166,11 +181,8 @@ export default function EntriesList({ varietyId }: Props) {
       {confirming !== null && (
         <ConfirmDialog
           title={STOCK_TEXT.antesDeBorrar}
-          detail={STOCK_TEXT.borrasLaEntradaDel(
-            formatDate(confirming.date, me.today),
-            nameOf(confirming.product_id),
-            formatGrams(confirming.quantity),
-          )}
+          detail={confirmationDetail(confirming)}
+          attention={movementQuantity(confirming) === null ? STOCK_TEXT.quantityCantBeShown : undefined}
           confirmText={COMMON_TEXT.yesDelete}
           cancelText={COMMON_TEXT.noKeep}
           onConfirm={() => {
@@ -181,6 +193,31 @@ export default function EntriesList({ varietyId }: Props) {
       )}
     </Card>
   )
+}
+
+interface ShownQuantity {
+  /** The figure with its Unit's abbreviation; a withdrawal's is the magnitude, its row adds the minus. */
+  text: string
+  abbr: string
+}
+
+/**
+ * The one place that decides whether a movement's quantity can be shown, and how. `quantity: number` is
+ * the API's promise and the lenient readers do not enforce it, so a figure that is not a number is
+ * unreadable here, like a Unit that is not one of the seven, a figure off the hundredths grid, a zero
+ * (never sent: `entry.py`), a negative figure on anything but an Adjustment, and a withdrawal that is
+ * not above zero (`lot_order.py`). `null` means the row says so; it never shows 0 and never reads
+ * as grams.
+ */
+function movementQuantity(m: Movement): ShownQuantity | null {
+  const { quantity, unit } = m
+  if (typeof quantity !== 'number') return null
+  const text = quantityText(quantity, unit)
+  if (text === null || !isUnit(unit)) return null
+  if (quantity === 0) return null
+  if (m.kind === 'withdrawal' && quantity < 0) return null
+  if (m.kind === 'entry' && m.origin !== 'adjustment' && quantity < 0) return null
+  return { text, abbr: UNIT_TEXT[unit].abbr() }
 }
 
 /** The list's rows, shared with the screen drawn behind the entry sheet (`EntriesBehind`). */
@@ -197,14 +234,15 @@ export function EntryRows({
   nameOf: (id: number) => string
   varietyId: number | undefined
   readOnly: boolean
-  onDelete: (entry: StockEntry) => void
+  onDelete: (entry: EntryMovement) => void
 }) {
   const money = useMoney()
   const { t } = useTranslation()
   return (
     <ul className="lista-entradas">
-      {rows.map((entry) =>
-        entry.kind === 'withdrawal' ? (
+      {rows.map((entry) => {
+        const quantity = movementQuantity(entry)
+        return entry.kind === 'withdrawal' ? (
           <li key={`withdrawal-${entry.id}`} className="fila-entrada">
             <InAppLink to={pathTo(WITHDRAWAL, { id: entry.id })} className="fila-entrada__enlace">
               <span className="fila-entrada__texto">
@@ -216,7 +254,7 @@ export function EntryRows({
                 <span className="fila-entrada__linea2">
                   {entry.reason_name}
                   {OUT_OF_DATE_JOINER}
-                  {`−${checkedQuantityText(Math.abs(entry.quantity), entry.unit)}`}
+                  {quantity === null ? <QuantityCantBeShown /> : `−${quantity.text}`}
                 </span>
               </span>
             </InAppLink>
@@ -232,7 +270,7 @@ export function EntryRows({
               <span className="fila-entrada__linea2">
                 {t(ORIGIN_LABEL[entry.origin])}
                 {OUT_OF_DATE_JOINER}
-                {checkedQuantityText(entry.quantity, entry.unit)}
+                {quantity === null ? <QuantityCantBeShown /> : quantity.text}
               </span>
             </span>
             <span className="fila-entrada__cifras">
@@ -241,10 +279,9 @@ export function EntryRows({
               ) : (
                 <>
                   <span className="fila-entrada__costo cifra-s">{money.money(entry.total_cost)}</span>
-                  {entry.cost_per_gram !== null && (
+                  {quantity !== null && entry.cost_per_gram !== null && (
                     <span className="fila-entrada__linea2 cifra-n">
-                      {money.money(entry.cost_per_gram)}
-                      {COMMON_TEXT.perGram}
+                      {STOCK_TEXT.costPerUnit(money.money(entry.cost_per_gram), quantity.abbr)}
                     </span>
                   )}
                 </>
@@ -262,8 +299,8 @@ export function EntryRows({
               </span>
             )}
           </li>
-        ),
-      )}
+        )
+      })}
     </ul>
   )
 }

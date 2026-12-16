@@ -9,7 +9,14 @@
 import { queryOptions } from '@tanstack/react-query'
 import { get } from './client'
 import { keys } from './keys'
-import { toReasonCostView, type ReasonCost, type ReasonCostView } from './analysis'
+import {
+  toAmountWithPendingView,
+  toReasonCostView,
+  type AmountWithPending,
+  type AmountWithPendingView,
+  type ReasonCost,
+  type ReasonCostView,
+} from './analysis'
 import type { VarietyStock } from './stock'
 import type { Unit } from '../domain/units'
 
@@ -89,7 +96,14 @@ export interface PanelVarietyOut extends Omit<VarietyStock, 'unit'> {
   unit?: Unit
 }
 
+/** The `today` block's Profit of the month: it matches the Month row of Análisis, Unit by Unit. Read
+ * so a bad entry refuses the whole Home read; no screen draws it. */
+export interface PanelToday {
+  month_profit: AmountWithPending
+}
+
 export interface PanelAnswer {
+  today: PanelToday
   periods: PanelPeriods
   debts: PanelDebts
   stock: PanelVarietyOut[]
@@ -110,6 +124,7 @@ export interface PanelPeriodsView {
 }
 
 export interface PanelAnswerView {
+  today: { readonly month_profit: AmountWithPendingView }
   periods: PanelPeriodsView
   debts: PanelDebts
   stock: PanelVarietyOut[]
@@ -120,10 +135,11 @@ function withdrawalViews(withdrawals: ReasonCost[]): readonly ReasonCostView[] {
 }
 
 /** The wire `PanelAnswer` with the withdrawals of Today, Week and Month read through
- * `toReasonCostView` (so `assertPendingReadable` and `legacyPendingByUnit`); every other field is copied
+ * `toReasonCostView` (so `readPendingList`); every other field is copied
  * as it came. Throws on the first unreadable pending quantity, so the whole read is refused. */
 export function toPanelView(wire: PanelAnswer): PanelAnswerView {
   return {
+    today: { month_profit: toAmountWithPendingView(wire.today.month_profit) },
     periods: {
       today: { ...wire.periods.today, withdrawals: withdrawalViews(wire.periods.today.withdrawals) },
       week: { ...wire.periods.week, withdrawals: withdrawalViews(wire.periods.week.withdrawals) },
