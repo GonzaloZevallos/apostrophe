@@ -44,8 +44,8 @@ const READY: NewSaleInputs = {
   mostSoldIds: [1],
   customerTypeId: null,
 }
-const PRICED_LINES: DraftLine[] = [draftLineOf(1, 200)]
-const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2, 100)]
+const PRICED_LINES: DraftLine[] = [{ ...draftLineOf(1), quantityText: '2' }]
+const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2)]
 
 function pricing(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY): NewSalePricing {
   return pricedSaleOf({ ...reads, lineRead: lineReadOf(lines), shipping, format: FORMAT })
@@ -375,7 +375,7 @@ describe('effectiveCustomerOf', () => {
 
 describe('pricingKeyOf', () => {
   const lines = (...over: Partial<DraftLine>[]): DraftLine[] =>
-    over.map((change, index) => ({ ...draftLineOf(index + 1, 100), ...change }))
+    over.map((change, index) => ({ ...draftLineOf(index + 1), ...change }))
   const keyOf = (rows: DraftLine[], date = '2026-09-10') => pricingKeyOf({ date, lines: lineReadOf(rows).priced })
   const BASE = lines({}, {})
 
@@ -389,7 +389,7 @@ describe('pricingKeyOf', () => {
   test.each([
     ['a Special price edited', lines({}, { specialPrice: 500 })],
     ['a Gift toggled', lines({}, { gift: true })],
-    ['a quantity changed', lines({}, { quantityHundredths: 250 })],
+    ['a quantity changed', lines({}, { quantityText: '2,5' })],
     ['two lines swapped', [...BASE].reverse().map((line) => ({ ...line }))],
     ['a line removed', lines({})],
   ])('%s gives a different key', (_name, changed) => {
@@ -401,16 +401,16 @@ describe('pricingKeyOf', () => {
   })
 
   test('a refused line is absent from the key', () => {
-    const withRefused = [draftLineOf(1, 100), draftLineOf(9, 100)]
+    const withRefused = [draftLineOf(1), draftLineOf(9)]
     expect(lineReadOf(withRefused).refused).toHaveLength(1)
-    expect(keyOf(withRefused)).toBe(keyOf([draftLineOf(1, 100)]))
+    expect(keyOf(withRefused)).toBe(keyOf([draftLineOf(1)]))
   })
 
   test('valid plus refused gives count, and removing the refused line gives total', () => {
     const bar = (rows: DraftLine[]) =>
       saleBarState({ status: 'ready', customer: NONE, pricing: pricing(rows, '0'), lineCount: rows.length }).kind
-    expect(bar([draftLineOf(1, 100), draftLineOf(9, 100)])).toBe('count')
-    expect(bar([draftLineOf(1, 100)])).toBe('total')
+    expect(bar([draftLineOf(1), draftLineOf(9)])).toBe('count')
+    expect(bar([draftLineOf(1)])).toBe('total')
   })
 
   test('Special price 1.5 and 15 give different keys', () => {

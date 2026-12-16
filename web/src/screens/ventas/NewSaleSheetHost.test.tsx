@@ -18,7 +18,7 @@ import { SALE_NEW, SALES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import NewSaleSheetHost, { type NewSaleSheetHostProps } from './NewSaleSheetHost'
-import { lineEditOf } from '../../sales/saleDraft'
+import { lineEditOf } from '../../sales/saleLines'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import { FORMAT, OTHER_DAY, PRODUCTS, TODAY } from './renderNuevaVentaSheet'
 
@@ -433,7 +433,7 @@ describe('a direct address', () => {
 })
 
 describe('one source of truth', () => {
-  test('on a computer the backdrop does nothing once a line is added, and works again after stepDown', async () => {
+  test('on a computer the backdrop does nothing once a line is added, and works again after Remove line', async () => {
     stubViewport('computer')
     const m = mount()
     await addLine(m)
@@ -441,13 +441,14 @@ describe('one source of truth', () => {
     await m.user.click(backdrop)
     expect(path(m)).toBe(SALE_NEW)
     expect(question()).toBeNull()
-    await m.user.click(within(screen.getByRole('group', { name: 'Rosa' })).getByRole('button', { name: 'Remove one Rosa' }))
+    await m.user.click(screen.getByRole('button', { name: 'Edit Rosa' }))
+    await m.user.click(await screen.findByRole('button', { name: 'Remove line' }))
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull())
     await m.user.click(backdrop)
     await waitFor(() => expect(path(m)).toBe(SALES))
   })
 
-  test('the guard and the Sheet follow one line added, and both clear after stepDown', async () => {
+  test('the guard and the Sheet follow one line added, and both clear after Remove line', async () => {
     const m = mount()
     await screen.findByRole('heading', { name: 'Most sold' })
     // The computer backdrop: an untouched Sheet closes on a click on it, a touched one does not.
@@ -456,7 +457,8 @@ describe('one source of truth', () => {
     expect(await screen.findByText('Discard the sale?')).toBeInTheDocument()
     await m.user.click(screen.getByRole('button', { name: 'No, keep entering' }))
     await waitFor(() => expect(question()).toBeNull())
-    await m.user.click(within(screen.getByRole('group', { name: 'Rosa' })).getByRole('button', { name: 'Remove one Rosa' }))
+    await m.user.click(screen.getByRole('button', { name: 'Edit Rosa' }))
+    await m.user.click(await screen.findByRole('button', { name: 'Remove line' }))
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull())
     await m.user.click(closeButton())
     await waitFor(() => expect(path(m)).toBe(SALES))
@@ -667,8 +669,8 @@ describe('the Customer type', () => {
     withBeto = true
     const m = mount()
     await addLines(m, [1, 2, 3])
-    const gift = lineEditOf({ quantityText: '1', gift: true, specialText: '' }, FORMAT)
-    const special = lineEditOf({ quantityText: '1', gift: false, specialText: '700' }, FORMAT)
+    const gift = lineEditOf({ quantityText: '1', gift: true, specialText: '' }, 'gram', FORMAT)
+    const special = lineEditOf({ quantityText: '1', gift: false, specialText: '700' }, 'gram', FORMAT)
     if (!gift.ok || !special.ok) throw new Error('the edits are valid')
     act(() => {
       currentDraft().editLine(1, gift.edit)

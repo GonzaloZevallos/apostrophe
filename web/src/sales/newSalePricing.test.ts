@@ -38,8 +38,8 @@ const READY: NewSaleInputs = {
   mostSoldIds: [1],
   customerTypeId: null,
 }
-const PRICED_LINES: DraftLine[] = [draftLineOf(1, 200)]
-const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2, 100)]
+const PRICED_LINES: DraftLine[] = [{ ...draftLineOf(1), quantityText: '2' }]
+const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2)]
 
 function pricedOf(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY, format = FORMAT) {
   const result = pricedSaleOf({
@@ -101,7 +101,7 @@ describe('complete', () => {
 })
 
 describe('a refused line', () => {
-  const REFUSED: DraftLine[] = [draftLineOf(1, 200), draftLineOf(9, 100)]
+  const REFUSED: DraftLine[] = [{ ...draftLineOf(1), quantityText: '2' }, draftLineOf(9)]
 
   test('gives no complete while the valid lines are still priced', () => {
     const result = pricedOf(REFUSED, '0')
@@ -111,11 +111,11 @@ describe('a refused line', () => {
   })
 
   test.each([
-    ['a refused line', [draftLineOf(1, 200), draftLineOf(9, 100)], '0', false],
-    ['a no-price line', [draftLineOf(1, 200), draftLineOf(2, 100)], '0', false],
-    ['an unreadable shipping', [draftLineOf(1, 200)], 'abc', false],
-    ['all three', [draftLineOf(1, 200), draftLineOf(2, 100), draftLineOf(9, 100)], 'abc', false],
-    ['none of them', [draftLineOf(1, 200)], '0', true],
+    ['a refused line', [{ ...draftLineOf(1), quantityText: '2' }, draftLineOf(9)], '0', false],
+    ['a no-price line', [{ ...draftLineOf(1), quantityText: '2' }, draftLineOf(2)], '0', false],
+    ['an unreadable shipping', [{ ...draftLineOf(1), quantityText: '2' }], 'abc', false],
+    ['all three', [{ ...draftLineOf(1), quantityText: '2' }, draftLineOf(2), draftLineOf(9)], 'abc', false],
+    ['none of them', [{ ...draftLineOf(1), quantityText: '2' }], '0', true],
   ])('%s: complete is null exactly when unpriced or unreadable', (_name, lines, shipping, complete) => {
     const result = pricedOf(lines, shipping)
     expect(result.complete !== null).toBe(complete)
@@ -158,9 +158,9 @@ describe('a pending Customer type', () => {
     aProduct({ id: 3, name: 'Otra', current_price: { ...price, id: 3, list_price: 2000 } }),
   ]
   const MIXED: DraftLine[] = [
-    { ...draftLineOf(1, 100), gift: true },
-    draftLineOf(2, 300),
-    { ...draftLineOf(3, 200), specialPrice: 700 },
+    { ...draftLineOf(1), gift: true },
+    { ...draftLineOf(2), quantityText: '3' },
+    { ...{ ...draftLineOf(3), quantityText: '2' }, specialPrice: 700 },
   ]
   const pendingOf = (lines: DraftLine[], reads: NewSaleInputs = PENDING) =>
     pricedSaleOf({ ...reads, products: THREE, lineRead: lineReadOf(lines), shipping: '0', format: FORMAT })
@@ -175,15 +175,15 @@ describe('a pending Customer type', () => {
   })
 
   test('a list or bulk line is not in fixed', () => {
-    const result = pendingOf([draftLineOf(1, 100)])
+    const result = pendingOf([draftLineOf(1)])
     expect(result).toEqual({ kind: 'typePending', fixed: new Map() })
   })
 
   test('removing the first Gift keeps the others on their own products', () => {
     const two: DraftLine[] = [
-      { ...draftLineOf(1, 100), gift: true },
-      { ...draftLineOf(2, 100), gift: true },
-      { ...draftLineOf(3, 200), specialPrice: 700 },
+      { ...draftLineOf(1), gift: true },
+      { ...draftLineOf(2), gift: true },
+      { ...{ ...draftLineOf(3), quantityText: '2' }, specialPrice: 700 },
     ]
     const before = pendingOf(two)
     const after = pendingOf(two.slice(1))
@@ -241,15 +241,15 @@ const READY_WITH_THIRD: NewSaleInputs = { ...READY, products: PRODUCTS_WITH_THIR
 describe('collectStateOf', () => {
   test('a Gift line and a Special price line on a no-price date stay priced', () => {
     const lines: DraftLine[] = [
-      { ...draftLineOf(2, 100), gift: true },
-      { ...draftLineOf(3, 100), specialPrice: 700 },
+      { ...draftLineOf(2), gift: true },
+      { ...draftLineOf(3), specialPrice: 700 },
     ]
     const state = collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), nameOf)
     expect(state.kind).toBe('ready')
   })
 
   test('the unpriced lines are named by nameOf, in draft order', () => {
-    const lines = [draftLineOf(3, 100), draftLineOf(1, 100), draftLineOf(2, 100)]
+    const lines = [draftLineOf(3), draftLineOf(1), draftLineOf(2)]
     expect(collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), nameOf)).toEqual({
       kind: 'unpriced',
       lines: [
@@ -261,7 +261,7 @@ describe('collectStateOf', () => {
 
   test('a refused line is named like a no-price line, and the two keep draft order', () => {
     // Product 9 has no Product (refused), product 2 has no price, product 3 has no price: draft order 3, 9, 1, 2.
-    const lines = [draftLineOf(3, 100), draftLineOf(9, 100), draftLineOf(1, 100), draftLineOf(2, 100)]
+    const lines = [draftLineOf(3), draftLineOf(9), draftLineOf(1), draftLineOf(2)]
     const names = (id: number) => (id === 9 ? 'Gone' : nameOf(id))
     expect(collectStateOf(pricedOf(lines, '0', READY_WITH_THIRD), names)).toEqual({
       kind: 'unpriced',
@@ -274,7 +274,7 @@ describe('collectStateOf', () => {
   })
 
   test('a refused line with a readable shipping gives unpriced with its name', () => {
-    const lines = [draftLineOf(1, 100), draftLineOf(9, 100)]
+    const lines = [draftLineOf(1), draftLineOf(9)]
     expect(collectStateOf(pricedOf(lines, '0'), () => 'Gone')).toEqual({
       kind: 'unpriced',
       lines: [{ id: 9, name: 'Gone' }],
@@ -338,7 +338,7 @@ describe('collectStateOf', () => {
 describe('collectViewOf', () => {
   /** A real complete sale of `hundredths` of Rosa at 1000 a unit, so its goods total is 10 * hundredths. */
   const sale = (hundredths: number, shipping = '0'): CompleteSale => {
-    const { complete } = pricedOf([draftLineOf(1, hundredths)], shipping)
+    const { complete } = pricedOf([{ ...draftLineOf(1), quantityText: (hundredths / 100).toFixed(2).replace('.', ',') }], shipping)
     if (complete === null) throw new Error('expected a complete sale')
     return complete.sale
   }
@@ -436,20 +436,20 @@ describe('pricedDraftLines', () => {
     })
 
   test('two lines that reach the minimum together are both bulk, keyed by line id', () => {
-    const result = run([draftLineOf(1, 500), draftLineOf(2, 500)])
+    const result = run([{ ...draftLineOf(1), quantityText: '5' }, { ...draftLineOf(2), quantityText: '5' }])
     expect(result.get('1')?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 800 })
     expect(result.get('2')?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 800 })
   })
 
   test('the same two lines one hundredth short are both list', () => {
-    const result = run([draftLineOf(1, 500), draftLineOf(2, 499)])
+    const result = run([{ ...draftLineOf(1), quantityText: '5' }, { ...draftLineOf(2), quantityText: '4,99' }])
     expect(result.get('1')?.pricing).toMatchObject({ rule: 'list' })
     expect(result.get('2')?.pricing).toMatchObject({ rule: 'list' })
   })
 
   test('a refused line is not priced and adds nothing to the Bulk basis of the others', () => {
     // Product 9 has no Unit, so its line is refused: 500 + 499 is one hundredth short of the minimum.
-    const result = run([draftLineOf(1, 500), draftLineOf(2, 499), draftLineOf(9, 500)])
+    const result = run([{ ...draftLineOf(1), quantityText: '5' }, { ...draftLineOf(2), quantityText: '4,99' }, { ...draftLineOf(9), quantityText: '5' }])
     expect([...result.keys()]).toEqual(['1', '2'])
     expect(result.get('1')?.pricing).toMatchObject({ rule: 'list' })
     expect(result.get('2')?.pricing).toMatchObject({ rule: 'list' })

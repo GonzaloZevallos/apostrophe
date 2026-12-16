@@ -131,7 +131,7 @@ const selectedName = () => {
   expect(selected).toHaveLength(1)
   return within(selected[0] as HTMLElement).getAllByRole('gridcell')[0]?.textContent
 }
-const lines = (): { productId: number; quantityHundredths: number }[] =>
+const lines = (): { productId: number; quantityText: string }[] =>
   JSON.parse(screen.getByLabelText('lines').textContent ?? '[]')
 
 async function ready() {
@@ -206,7 +206,7 @@ test('typing selects the first match, and Enter adds it', async () => {
   expect(lines().map((line) => line.productId)).toEqual([2])
 })
 
-test('Enter on a Product already in the sale raises its line and adds no second one', async () => {
+test('Enter on a Product already in the sale does nothing: one line, still 1', async () => {
   const user = userEvent.setup()
   await ready()
   await user.keyboard('rosa{Enter}')
@@ -215,9 +215,8 @@ test('Enter on a Product already in the sale raises its line and adds no second 
   await user.keyboard('rosa{Enter}')
   const second = lines()
   expect(second).toHaveLength(1)
-  expect((second[0] as { quantityHundredths: number }).quantityHundredths).toBeGreaterThan(
-    (first[0] as { quantityHundredths: number }).quantityHundredths,
-  )
+  expect(second).toEqual(first)
+  expect(second[0]?.quantityText).toBe('1')
 })
 
 test('a Product with no price shows No price in words and Enter on it adds nothing', async () => {
@@ -479,7 +478,7 @@ test('an Add click after a search adds the clicked Product and clears the search
   expect(bodyRows()).toHaveLength(4)
 })
 
-test('an Add click on a Product already in the sale raises its line and adds no second one', async () => {
+test('an Add click on a Product already in the sale does nothing: one line, still 1', async () => {
   const user = userEvent.setup()
   await ready()
   await user.click(addButton('Rosa'))
@@ -487,9 +486,8 @@ test('an Add click on a Product already in the sale raises its line and adds no 
   await user.click(addButton('Rosa'))
   const second = lines()
   expect(second).toHaveLength(1)
-  expect((second[0] as { quantityHundredths: number }).quantityHundredths).toBeGreaterThan(
-    (first[0] as { quantityHundredths: number }).quantityHundredths,
-  )
+  expect(second).toEqual(first)
+  expect(second[0]?.quantityText).toBe('1')
 })
 
 test('the Add button of a No price row is aria-disabled: a click adds nothing and focus stays in the search', async () => {

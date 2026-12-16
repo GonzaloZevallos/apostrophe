@@ -281,6 +281,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           <LineDetailSheet
             line={openLine}
             title={reads.products?.find((product) => product.id === openLine.productId)?.name ?? t('common:noLongerAvailable')}
+            unit={reads.products?.find((product) => product.id === openLine.productId)?.unit ?? null}
             format={me.money}
             onDone={(edit) => {
               if (edit !== null) draft.editLine(openLine.productId, edit)

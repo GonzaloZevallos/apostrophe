@@ -11,7 +11,7 @@ import { describe, expect, test } from 'vitest'
 import { UNITS } from '../components/fixedSets'
 import type { Variety } from '../screens/Variedades'
 import matrix from './pricing-matrix.json'
-import { MAX_QUANTITY_HUNDREDTHS } from './saleDraft'
+import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import {
   LINE_STEP_HUNDREDTHS,
   GiftWithSpecialPrice,
@@ -1001,7 +1001,7 @@ describe('quantityOfHundredths', () => {
     expect(quantityOfHundredths(hundredths)).toBe(expected)
   })
 
-  test.each([1, 5, 10, 300, 350, 12345, MAX_QUANTITY_HUNDREDTHS])('%s round-trips through toHundredths', (h) => {
+  test.each([1, 5, 10, 300, 350, 12345, QUANTITY_CEILING_HUNDREDTHS - 1])('%s round-trips through toHundredths', (h) => {
     expect(toHundredths(quantityOfHundredths(h))).toBe(h)
   })
 

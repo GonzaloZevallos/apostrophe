@@ -11,9 +11,7 @@
  */
 
 import { useCallback, useMemo, useState } from 'react'
-import { safeHundredths } from '../domain/stockUnit'
 import { useMoney } from '../format/moneyContext'
-import { formatQuantityFigure } from '../format/quantity'
 import type { Variety } from '../screens/Variedades'
 import { type LineRead, type NewSalePricing, pricedSaleOf } from './newSalePricing'
 import { type CustomerView, customerTypeIdOf, effectiveCustomerOf } from './newSaleView'
@@ -60,19 +58,7 @@ export function useNewSalePricing({
   const lineRead = useMemo(() => {
     if (products === null) return null
     const byId = new Map(products.map((product) => [product.id, product]))
-    // Temporary: `DraftLine` still holds `quantityHundredths`, so each line is turned into the text the
-    // reader takes here and nowhere else. Part 3 of GH-1525 makes the draft hold the text and deletes this.
-    const texts = lines.map((line) => {
-      // A draft quantity is always a safe integer; the blank text of any other is refused by the reader.
-      const hundredths = safeHundredths(line.quantityHundredths)
-      return {
-        productId: line.productId,
-        quantityText: hundredths === null ? '' : formatQuantityFigure(hundredths),
-        gift: line.gift,
-        specialPrice: line.specialPrice,
-      }
-    })
-    return readLinesOf(texts, (id) => byId.get(id)?.unit ?? null)
+    return readLinesOf(lines, (id) => byId.get(id)?.unit ?? null)
   }, [lines, products])
   const pricing = useMemo(
     () =>

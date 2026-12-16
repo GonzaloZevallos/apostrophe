@@ -8,13 +8,13 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { keys } from '../api/keys'
+import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import type { Unit } from '../domain/units'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import type { Variety } from '../screens/Variedades'
 import { collectStateOf } from './newSalePricing'
 import type { CustomerView } from './newSaleView'
 import { draftLineOf, initialDraft, type DraftState } from './saleDraft'
-import { MAX_QUANTITY_HUNDREDTHS } from './saleLines'
 import { useNewSalePricing } from './useNewSalePricing'
 import { aProduct } from '../test/products'
 
@@ -72,7 +72,7 @@ function wrapperOf(client: QueryClient) {
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
 function stateOf(overrides: Partial<DraftState> = {}): DraftState {
-  return { ...initialDraft({ today: TODAY }), lines: [draftLineOf(1, 100), draftLineOf(3, 100)], shipping: '0', ...overrides }
+  return { ...initialDraft({ today: TODAY }), lines: [draftLineOf(1), draftLineOf(3)], shipping: '0', ...overrides }
 }
 
 afterEach(() => {
@@ -122,7 +122,7 @@ describe('names', () => {
     })
     await waitFor(() => expect(result.current.reads.status).toBe('ready'))
     const before = result.current.nameOf
-    rerender({ state: stateOf({ lines: [draftLineOf(2, 100)] }) })
+    rerender({ state: stateOf({ lines: [draftLineOf(2)] }) })
     expect(result.current.nameOf).toBe(before)
   })
 
@@ -179,7 +179,7 @@ describe('lineRead', () => {
   }
 
   test('a line whose Product is gone is refused, gives no complete, and the valid lines are still priced', async () => {
-    const source = await readOf(TODAY_PRODUCTS, [draftLineOf(1, 100), draftLineOf(99, 100)])
+    const source = await readOf(TODAY_PRODUCTS, [draftLineOf(1), draftLineOf(99)])
     expect(source.lineRead?.refused.map((line) => line.productId)).toEqual([99])
     expect(source.lineRead?.priced.map((line) => line.productId)).toEqual([1])
     if (source.pricing.kind !== 'priced') throw new Error('expected a priced sale')
@@ -199,25 +199,26 @@ describe('lineRead', () => {
   })
 
   const EVERY_UNIT: Unit[] = ['unit', 'gram', 'kilogram', 'liter', 'milliliter', 'meter', 'centimeter']
+  const MAX_QUANTITY_HUNDREDTHS = QUANTITY_CEILING_HUNDREDTHS - 1
   const LARGEST_STEP = Math.floor(MAX_QUANTITY_HUNDREDTHS / 100) * 100
 
   test.each(EVERY_UNIT.flatMap((unit) => [100, 200, 10000, LARGEST_STEP].map((q): [Unit, number] => [unit, q])))(
     'a stepper multiple on %s (%i) is never refused',
     async (unit, quantity) => {
-      const source = await readOf([productOf(1, unit)], [draftLineOf(1, quantity)])
+      const source = await readOf([productOf(1, unit)], [{ ...draftLineOf(1), quantityText: String(quantity / 100) }])
       expect(source.lineRead?.refused).toEqual([])
       expect(source.lineRead?.priced.map((line) => line.quantityHundredths)).toEqual([quantity])
     },
   )
 
-  test('MAX_QUANTITY_HUNDREDTHS itself on gram is priced', async () => {
-    const source = await readOf([productOf(1, 'gram')], [draftLineOf(1, MAX_QUANTITY_HUNDREDTHS)])
+  test('the largest quantity text on gram is priced', async () => {
+    const source = await readOf([productOf(1, 'gram')], [{ ...draftLineOf(1), quantityText: '9999999999999,99' }])
     expect(source.lineRead?.refused).toEqual([])
     expect(source.lineRead?.priced.map((line) => line.quantityHundredths)).toEqual([MAX_QUANTITY_HUNDREDTHS])
   })
 
   test('150 on unit is refused and 150 on gram is priced', async () => {
-    const source = await readOf([productOf(1, 'unit'), productOf(2, 'gram')], [draftLineOf(1, 150), draftLineOf(2, 150)])
+    const source = await readOf([productOf(1, 'unit'), productOf(2, 'gram')], [{ ...draftLineOf(1), quantityText: '1,5' }, { ...draftLineOf(2), quantityText: '1,5' }])
     expect(source.lineRead?.refused.map((line) => line.productId)).toEqual([1])
     expect(source.lineRead?.priced.map((line) => line.productId)).toEqual([2])
   })

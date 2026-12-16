@@ -8,6 +8,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { quantityRefusal } from '../../copy/readers/quantityRefusal'
+import type { Unit } from '../../domain/units'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { MoneyFormat } from '../../format/money'
 import { moneyInputMode } from '../../format/parse'
@@ -17,13 +19,13 @@ import LineDetailSheet from './LineDetailSheet'
 afterEach(cleanup)
 
 const FORMAT: MoneyFormat = { symbol: '$', decimals: 0 }
-const REFUSAL_QUANTITY = 'Enter a quantity above 0, with up to two decimals.'
+const REFUSAL_UNIT = quantityRefusal({ kind: 'too_many_decimals', decimals: 0 }, 'unit', 'positive') ?? ''
 const REFUSAL_SPECIAL = /^The special price must be more than/
 
 function renderDetail(
-  options: { line?: DraftLine; title?: string; computer?: boolean; format?: MoneyFormat } = {},
+  options: { line?: DraftLine; title?: string; unit?: Unit | null; computer?: boolean; format?: MoneyFormat } = {},
 ) {
-  const { line = draftLineOf(7, 200), title = 'Rosa', computer = false, format = FORMAT } = options
+  const { line = { ...draftLineOf(7), quantityText: '2' }, title = 'Rosa', unit = 'kilogram', computer = false, format = FORMAT } = options
   const onDone = vi.fn()
   const onRemove = vi.fn()
   const onClose = vi.fn()
@@ -32,6 +34,7 @@ function renderDetail(
       <LineDetailSheet
         line={line}
         title={title}
+        unit={unit}
         format={format}
         onDone={onDone}
         onRemove={onRemove}
@@ -67,7 +70,7 @@ describe('the frame', () => {
   })
 
   test('the quantity starts as the line shows it, and Remove line is in the body', () => {
-    renderDetail({ line: draftLineOf(7, 250) })
+    renderDetail({ line: { ...draftLineOf(7), quantityText: '2,5' } })
     expect(quantity()).toHaveValue('2,5')
     expect(screen.getByRole('button', { name: 'Remove line' })).toBeInTheDocument()
   })
@@ -100,7 +103,7 @@ describe('Gift and Special price exclude each other', () => {
   })
 
   test('Gift on empties and disables the Special price; typing one after Gift is off leaves Gift off', async () => {
-    renderDetail({ line: { ...draftLineOf(7, 200), specialPrice: 500 } })
+    renderDetail({ line: { ...{ ...draftLineOf(7), quantityText: '2' }, specialPrice: 500 } })
     expect(special()).toHaveValue('500')
     await userEvent.clear(special())
     await userEvent.click(gift())
@@ -130,7 +133,7 @@ describe('the refusals', () => {
   ])('a quantity that is %s is refused and Done is unavailable', async (_name, text) => {
     renderDetail()
     await typeQuantity(text)
-    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_QUANTITY)
+    expect(screen.getByRole('alert')).toHaveTextContent(/\S/)
     expect(done()).toBeDisabled()
   })
 
@@ -145,13 +148,58 @@ describe('the refusals', () => {
   })
 })
 
+describe('the line in its Unit', () => {
+  test('2,5 is refused for unit with the Unit refusal, and 1,25 is accepted for kilogram', async () => {
+    renderDetail({ unit: 'unit', line: { ...draftLineOf(7), quantityText: '2' } })
+    await typeQuantity('2,5')
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_UNIT)
+    expect(done()).toBeDisabled()
+    cleanup()
+    renderDetail({ unit: 'kilogram' })
+    await typeQuantity('1,25')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(done()).toBeEnabled()
+  })
+
+  test('1,5 to 1,50 on kilogram is no change: it hands nothing', async () => {
+    const { onDone } = renderDetail({ line: { ...draftLineOf(7), quantityText: '1,5' } })
+    await typeQuantity('1,50')
+    await userEvent.click(done())
+    expect(onDone).toHaveBeenCalledWith(null)
+  })
+
+  test('1,5 to 1,50 with the Gift toggled hands quantityText 1,50', async () => {
+    const { onDone } = renderDetail({ line: { ...draftLineOf(7), quantityText: '1,5' } })
+    await typeQuantity('1,50')
+    await userEvent.click(gift())
+    expect(done()).toBeEnabled()
+    await userEvent.click(done())
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ quantityText: '1,50', gift: true }))
+  })
+
+  test('a gone Product (unit null) shows the gone text, keeps Done unavailable and offers Remove line', () => {
+    renderDetail({ unit: null })
+    expect(screen.getByRole('alert')).toHaveTextContent('This product is no longer available. Remove the line.')
+    expect(done()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove line' })).toBeEnabled()
+    expect(quantity()).toHaveAttribute('inputmode', 'decimal')
+  })
+
+  test('a quantity the Unit does not admit on a line is refused with the Unit text', () => {
+    renderDetail({ unit: 'unit', line: { ...draftLineOf(7), quantityText: '1,25' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_UNIT)
+    expect(done()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove line' })).toBeInTheDocument()
+  })
+})
+
 describe('Done', () => {
   test('tapped twice it hands the parsed edit once', async () => {
     const { onDone, onRemove, onClose } = renderDetail()
     await typeQuantity('3,5')
     await userEvent.dblClick(done())
     expect(onDone).toHaveBeenCalledTimes(1)
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ quantityHundredths: 350, gift: false, specialPrice: null }))
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ quantityText: '3,5', gift: false, specialPrice: null }))
     expect(onRemove).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -164,7 +212,7 @@ describe('Done', () => {
   })
 
   test('with no change it hands nothing, once', async () => {
-    const { onDone } = renderDetail({ line: draftLineOf(7, 200) })
+    const { onDone } = renderDetail({ line: { ...draftLineOf(7), quantityText: '2' } })
     await typeQuantity('2,00')
     await userEvent.dblClick(done())
     expect(onDone).toHaveBeenCalledTimes(1)

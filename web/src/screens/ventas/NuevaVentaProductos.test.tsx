@@ -30,6 +30,7 @@ const price = (list: number, bulk: number | null = null, minimum: number | null 
 })
 const product = (id: number, name: string, current_price: Price | null) => ({ ...aProduct(), id, name, archived: false, current_price })
 
+const GONE = 'This product is no longer available. Remove the line.'
 const TODAY = '2026-10-02'
 const OTHER_DAY = '2026-09-28'
 const THIRD_DAY = '2026-09-25'
@@ -153,10 +154,14 @@ function List({ initialCustomer, second }: { initialCustomer: number | null | 'p
     <>
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>change date</button>
       <button type="button" onClick={() => draft.setDate(THIRD_DAY)}>change to third date</button>
-      <button type="button" onClick={() => draft.typeQuantity(1, '0.35')}>type 0.35</button>
-      <button type="button" onClick={() => draft.typeQuantity(1, '2.5')}>type 2.5</button>
-      <button type="button" onClick={() => draft.typeQuantity(1, 'abc')}>type bad</button>
-      <button type="button" onClick={() => draft.typeQuantity(1, '10')}>type 10</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '0,35')}>type 0.35</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '2,5')}>type 2.5</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, 'abc')}>type bad</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '1,25')}>type 1.25 on a unit</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, ' 2 ')}>type padded 2</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '10')}>type 10</button>
+      <button type="button" onClick={() => draft.removeLine(1)}>remove Rosa line</button>
+      <button type="button" onClick={() => draft.removeLine(2)}>remove Árbol line</button>
       <button type="button" onClick={() => setCustomer(null)}>customer arrives</button>
       <button type="button" onClick={() => setCustomer('pending')}>customer pending</button>
       <button type="button" onClick={() => setCustomer(7)}>customer typed</button>
@@ -231,27 +236,28 @@ test('a Product with no price says "No price" and has no "+"', async () => {
   expect(screen.queryByRole('button', { name: 'Add Sin precio' })).toBeNull()
 })
 
-test('steps a line, "−" from 1 removes it and the Product goes back to Most sold', async () => {
+test('+ raises 1 to 2 and − is disabled at 1 and never removes the line', async () => {
   renderList()
   await click('Add Árbol')
   expect(await screen.findByRole('heading', { name: 'In the sale · 1' })).toBeInTheDocument()
   const group = screen.getByRole('group', { name: 'Árbol' })
+  const minus = within(group).getByRole('button', { name: 'Remove one Árbol' })
+  expect(minus).toBeDisabled()
+  await userEvent.click(minus)
+  expect(screen.getByRole('group', { name: 'Árbol' })).toBeInTheDocument()
   await userEvent.click(within(group).getByRole('button', { name: 'Add one Árbol' }))
   expect(within(group).getByText('2')).toBeInTheDocument()
+  expect(within(group).getByRole('button', { name: 'Remove one Árbol' })).toBeEnabled()
   await userEvent.click(within(group).getByRole('button', { name: 'Remove one Árbol' }))
   expect(within(group).getByText('1')).toBeInTheDocument()
-  await userEvent.click(within(group).getByRole('button', { name: 'Remove one Árbol' }))
-  expect(screen.queryByRole('group', { name: 'Árbol' })).toBeNull()
-  expect(await screen.findByRole('button', { name: 'Add Árbol' })).toBeInTheDocument()
+  expect(within(group).getByRole('button', { name: 'Remove one Árbol' })).toBeDisabled()
 })
 
-test('typed quantities show on the row, a rejected one keeps the last, 1.5 − 1 leaves 0,5', async () => {
+test('typed quantities show on the row exactly as written: 2,5 − 1 leaves 1,5, then 0,5; a bad text is refused', async () => {
   renderList()
   await click('Add Rosa')
   const group = screen.getByRole('group', { name: 'Rosa' })
   await userEvent.click(screen.getByRole('button', { name: 'type 0.35' }))
-  expect(within(group).getByText('0,35')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'type bad' }))
   expect(within(group).getByText('0,35')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'type 2.5' }))
   expect(within(group).getByText('2,5')).toBeInTheDocument()
@@ -260,6 +266,63 @@ test('typed quantities show on the row, a rejected one keeps the last, 1.5 − 1
   await userEvent.click(within(group).getByRole('button', { name: 'Remove one Rosa' }))
   expect(within(group).getByText('0,5')).toBeInTheDocument()
   // One line per Product: adding twice never adds a second line.
+  expect(screen.getAllByRole('group', { name: 'Rosa' })).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'type bad' }))
+  expect(within(group).getByText('abc')).toBeInTheDocument()
+})
+
+test('a refused line prints its text, has − disabled, no + and its refusal line', async () => {
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'type bad' }))
+  const item = await lineItem('Rosa')
+  expect(within(item).getByText('abc')).toBeInTheDocument()
+  expect(within(item).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(await within(item).findByRole('alert')).toBeInTheDocument()
+})
+
+test('1,25 on a Product measured in unit prints as written, shows the Unit refusal, − disabled and no +', async () => {
+  productsByDate.set(TODAY, [{ ...product(1, 'Rosa', price(1000)), unit: 'unit' }, ...PRODUCTS.slice(1)])
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'type 1.25 on a unit' }))
+  const item = await lineItem('Rosa')
+  expect(within(item).getByText('1,25')).toBeInTheDocument()
+  expect(await within(item).findByRole('alert')).toHaveTextContent(/\S/)
+  expect(within(item).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+})
+
+test('after + and a date change that drops the Product, − is disabled, the + slot is empty and the row prints 2', async () => {
+  productsByDate.set(OTHER_DAY, [product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  const item = await lineItem('Rosa')
+  await userEvent.click(within(item).getByRole('button', { name: 'Add one Rosa' }))
+  expect(within(item).getByText('2')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  expect(await screen.findByText(GONE)).toBeInTheDocument()
+  const gone = await lineItem('Rosa')
+  expect(within(gone).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
+  expect(within(gone).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(within(gone).getByText('2')).toBeInTheDocument()
+})
+
+test('the row prints the text as stored: a padded 2 keeps its spaces and + writes 3', async () => {
+  renderList()
+  await click('Add Rosa')
+  await userEvent.click(screen.getByRole('button', { name: 'type padded 2' }))
+  const item = await lineItem('Rosa')
+  expect(within(item).getByText(' 2 ', { normalizer: (text) => text })).toBeInTheDocument()
+  await userEvent.click(within(item).getByRole('button', { name: 'Add one Rosa' }))
+  expect(within(item).getByText('3')).toBeInTheDocument()
+})
+
+test('a repeated add of a Product already in the sale does nothing', async () => {
+  renderList()
+  await click('Add Rosa')
+  expect(screen.getByLabelText('totals').textContent).toContain('"quantityText":"1"')
   expect(screen.getAllByRole('group', { name: 'Rosa' })).toHaveLength(1)
 })
 
@@ -275,9 +338,9 @@ test('a bulk Product at 10 shows the bulk price as a line and the list price onc
   const line = (await row('Rosa'))
   expect(within(line).getByText(/800/)).toBeInTheDocument()
   expect(within(await row('Tulipán')).getByText(/270/)).toBeInTheDocument()
-  expect(screen.getByLabelText('totals').textContent).toContain('"quantityHundredths":1000')
+  expect(screen.getByLabelText('totals').textContent).toContain('"quantityText":"10"')
   await userEvent.click(screen.getByRole('button', { name: 'type 0.35' }))
-  await userEvent.click(within(screen.getByRole('group', { name: 'Rosa' })).getByRole('button', { name: 'Remove one Rosa' }))
+  await userEvent.click(screen.getByRole('button', { name: 'remove Rosa line' }))
   expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
   expect(within(await row('Rosa')).getByText(/1\.000/)).toBeInTheDocument()
   expect(within(await row('Tulipán')).getByText(/300/)).toBeInTheDocument()
@@ -326,11 +389,28 @@ test('a date change re-prices without asking for suggestions again; a line that 
   expect(line.queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
   expect(within(await row('Árbol')).getByText(/700/)).toBeInTheDocument()
   expect(requests.filter((path) => path.startsWith('/api/sales/suggestions'))).toHaveLength(1)
-  await userEvent.click(line.getByRole('button', { name: 'Remove one Rosa' }))
+  await userEvent.click(screen.getByRole('button', { name: 'remove Rosa line' }))
   expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
 })
 
-const GONE = 'This product is no longer available. Remove the line.'
+test('an unpriced line has no + and an enabled −, which writes the step down', async () => {
+  productsByDate.set(OTHER_DAY, [product(1, 'Rosa', null), product(2, 'Árbol', price(700))])
+  renderList()
+  await click('Add Rosa')
+  const first = await lineItem('Rosa')
+  await userEvent.click(within(first).getByRole('button', { name: 'Add one Rosa' }))
+  expect(within(first).getByText('2')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'change date' }))
+  const item = await lineItem('Rosa')
+  expect(await within(item).findByText('No price')).toBeInTheDocument()
+  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  const minus = within(item).getByRole('button', { name: 'Remove one Rosa' })
+  expect(minus).toBeEnabled()
+  await userEvent.click(minus)
+  expect(within(item).getByText('1')).toBeInTheDocument()
+  expect(screen.getAllByRole('group', { name: 'Rosa' })).toHaveLength(1)
+})
+
 /** The list item of a line, found by the name its Remove button carries. */
 const lineItem = async (name: string): Promise<HTMLElement> => {
   const group = await screen.findByRole('group', { name })
@@ -353,7 +433,8 @@ test('a date change that drops a Product refuses its line: last name, No price a
   expect(within(item).getByText(GONE)).toBeInTheDocument()
   expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
   expect(loadingMark(item)).toBeNull()
-  await userEvent.click(within(item).getByRole('button', { name: 'Remove one Rosa' }))
+  expect(within(item).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'remove Rosa line' }))
   expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
   expect(screen.queryByText(GONE)).toBeNull()
 })
