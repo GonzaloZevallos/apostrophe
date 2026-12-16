@@ -81,6 +81,12 @@ describe('what the guard refuses', () => {
 })
 
 describe('formatQuantityFigure', () => {
+  test('the hook of sales naming it', () => {
+    expect(newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': 'const f = formatQuantityFigure(h)\n' })).toEqual([
+      'src/sales/useNewSalePricing.ts: formatQuantityFigure',
+    ])
+  })
+
   test('in a sales or ventas non-test file other than saleLines.ts', () => {
     expect(
       newSalePricingOffenders({
@@ -102,6 +108,38 @@ describe('formatQuantityFigure', () => {
         'src/sales/a.test.ts': 'formatQuantityFigure(h)\n',
         'src/format/quantity.ts': 'export function formatQuantityFigure() {}\n',
         'src/sales/b.ts': '// formatQuantityFigure\nexport const B = 1\n',
+      }),
+    ).toEqual([])
+  })
+})
+
+describe('saleDraft.ts and the quantity modules', () => {
+  const DRAFT = 'src/sales/saleDraft.ts'
+  const OFFENDER = `${DRAFT}: quantity module import in saleDraft`
+
+  test.each([
+    ['an import', "import { formatQuantityFigure } from '../format/quantity'\n"],
+    ['an import type', "import type { Unit } from '../domain/units'\n"],
+    ['an export from', "export { quantityRefusal } from '../copy/readers/quantityRefusal'\n"],
+    ['a multi-line import', "import {\n  formatQuantityFigure,\n} from '../format/quantity'\n"],
+    ['a dynamic import', "const u = await import('../domain/units')\n"],
+    ['the readers folder itself', 'import { x } from "../copy/readers"\n'],
+    ['a require', "const q = require('../format/quantity')\n"],
+  ])('%s is refused', (_name, source) => {
+    expect(newSalePricingOffenders({ [DRAFT]: source })).toContain(OFFENDER)
+  })
+
+  test('the real saleDraft source is clean', () => {
+    const source = modules['/src/sales/saleDraft.ts']
+    expect(source).toBeDefined()
+    expect(newSalePricingOffenders({ [DRAFT]: source ?? '' })).toEqual([])
+  })
+
+  test('a comment, another module and another file are clean', () => {
+    expect(
+      newSalePricingOffenders({
+        [DRAFT]: "// from '../domain/units'\nimport { x } from './saleLines'\n",
+        'src/sales/other.ts': "import type { Unit } from '../domain/units'\n",
       }),
     ).toEqual([])
   })

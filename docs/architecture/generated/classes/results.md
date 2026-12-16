@@ -112,6 +112,11 @@ classDiagram
     cost
     pending_by_unit : QuantityByUnit
   }
+  class AverageMarginFigure {
+    amount : int
+    pending_quantity_by_unit : QuantityByUnit
+    percent : int #124; None
+  }
   class BestSeller {
     name : str
     sales : int
@@ -166,6 +171,7 @@ classDiagram
   class CostFigure {
     costed : int
     pending_quantity : Quantity
+    unit : Unit
   }
   class DaySales {
     day : date
@@ -218,6 +224,7 @@ classDiagram
     amount : int
     pending_quantity : Quantity
     percent : int #124; None
+    unit : Unit
   }
   class MethodMoney {
     amount : int
@@ -441,7 +448,7 @@ classDiagram
   AnalysisFigures --> MonthFigures : month
   AnalysisGiftCost --> GiftCost : cost
   MonthFigures --> AnalysisGiftCost : gift_cost
-  MonthFigures --> MarginFigure : average_margin
+  MonthFigures --> AverageMarginFigure : average_margin
   MonthRowFigures --> AmountWithPending : profit
   MonthRowFigures --> AnalysisGiftCost : gift_cost
   MonthRowFigures --> RowCost : cost_of_goods

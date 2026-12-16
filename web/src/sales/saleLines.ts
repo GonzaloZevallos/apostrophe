@@ -116,7 +116,7 @@ type GiftAndSpecial = { ok: true; specialPrice: number | null } | { ok: false; r
 /** The Gift and Special price part of an edit, shared by `lineEditOf` and `lineEditChanged`: a Gift with
  * any Special price text (judged on the text, before its value is read) is `giftWithSpecial`; a Special
  * price that is not money or not above 0 is `specialZero`; a blank text is no Special price. */
-function giftAndSpecialOf(
+export function giftAndSpecialOf(
   buffer: { gift: boolean; specialText: string },
   format: MoneyFormat,
 ): GiftAndSpecial {

@@ -18,11 +18,13 @@
  * 5. In a non-test file `readLinesOf(` appears only in `sales/useNewSalePricing.ts` and
  *    `sales/saleLines.ts` (its definition), and `pricedLinesOf(` only in `src/test/pricedLines.ts`.
  *    The test files (`*.test.*`) and `src/test/` are exempt from the `readLinesOf(` part.
- * 6. In a non-test file under `src/sales/` and `src/screens/ventas/` the name `formatQuantityFigure` appears
- *    only in `sales/saleLines.ts` (the text of a step): a quantity's text is made in one place.
- * 7. In a non-test file under `src/sales/` and `src/screens/ventas/` the names `parseQuantityInput` and
- *    `stepQuantity` appear only in `sales/saleLines.ts`: a line's quantity text is parsed, refused and
- *    stepped in one place. The test files (`*.test.*`) and `src/test/` are exempt.
+ * 6. `sales/saleDraft.ts` has no module specifier (a quoted string) ending in `/format/quantity`,
+ *    `/copy/readers`, `/copy/readers/<x>` or `/domain/units`, in an import, an `import type`, an
+ *    `export … from`, a multi-line import, a dynamic `import()` or a `require()`: the draft holds a
+ *    quantity's text and reads no Unit, no figure and no refusal.
+ * 7. In a non-test file under `src/sales/` and `src/screens/ventas/` the names `formatQuantityFigure`,
+ *    `parseQuantityInput` and `stepQuantity` appear only in `sales/saleLines.ts`: a line's quantity text is
+ *    made, parsed, refused and stepped in one place. The test files (`*.test.*`) and `src/test/` are exempt.
  * 8. In `sales/useNewSalePricing.ts` `productUnitOf(` appears and `.unit` does not: a Product's Unit
  *    is read only by `productUnitOf`, never straight off the Product.
  */
@@ -36,6 +38,7 @@ const USE_NEW_SALE_PRICING = ['src', 'sales', 'useNewSalePricing.ts'].join(SLASH
 const USE_NEW_SALE_READS = ['src', 'sales', 'useNewSaleReads.ts'].join(SLASH)
 const SHEET = ['src', 'screens', 'ventas', 'NuevaVentaSheet.tsx'].join(SLASH)
 const PRODUCT_LIST = ['src', 'screens', 'ventas', 'NuevaVentaProductos.tsx'].join(SLASH)
+const SALE_DRAFT = ['src', 'sales', 'saleDraft.ts'].join(SLASH)
 const SALE_LINES = ['src', 'sales', 'saleLines.ts'].join(SLASH)
 const PRICED_LINES_HELPER = ['src', 'test', 'pricedLines.ts'].join(SLASH)
 const SALES_DIR = ['src', 'sales', ''].join(SLASH)
@@ -49,6 +52,8 @@ const PRICED_LINE_CAST = new RegExp(['\\bas', '\\s+', 'PricedLine\\b'].join(''))
 const READ_LINES_CALL = /\breadLinesOf\s*\(/
 const QUANTITY_FIGURE = /\bformatQuantityFigure\b/
 const QUANTITY_PARSE_OR_STEP = /\b(?:parseQuantityInput|stepQuantity)\b/
+/** A quoted module specifier of the quantity modules, for rule 6. */
+const QUANTITY_MODULE = /['"`][^'"`\n]*\/(?:format\/quantity|copy\/readers(?:\/[^'"`/\n]+)?|domain\/units)['"`]/
 const PRICED_LINES_CALL = /\bpricedLinesOf\s*\(/
 const PRICE_SALE = /\bpriceSale\b/
 const READS_CALL = /\buseNewSaleReads\s*\(/
@@ -69,6 +74,9 @@ export function newSalePricingOffenders(files: Readonly<Record<string, string>>)
     const isTest = /\.test\.tsx?$/.test(path)
     if (!isTest && !path.startsWith(TEST_DIR) && path !== USE_NEW_SALE_PRICING && path !== SALE_LINES) {
       if (READ_LINES_CALL.test(code)) offenders.push(`${path}: readLinesOf call`)
+    }
+    if (path === SALE_DRAFT && QUANTITY_MODULE.test(code)) {
+      offenders.push(`${path}: quantity module import in saleDraft`)
     }
     const inSalesCode = !isTest && !path.startsWith(TEST_DIR) && (path.startsWith(SALES_DIR) || path.startsWith(VENTAS_DIR))
     if (inSalesCode && path !== SALE_LINES && QUANTITY_FIGURE.test(code)) {

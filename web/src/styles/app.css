@@ -5737,6 +5737,11 @@ a.ajustes-tema__opcion {
 }
 /* ===== end ventas-telefono-carga ===== */
 
+/* The line detail's span around Close, Remove line and Done exists only to catch a press before the field's blur: it draws nothing. */
+.linea-detalle__salida {
+  display: contents;
+}
+
 /* A form as a sheet on a phone (ADR-0062): one `Sheet` draws it full screen, over the visible
  * viewport (`--vv-top`, `--vv-alto`). "Close" is the form's own and sticks to the top; the form's
  * main action sits in `.sheet__actions`, the form's last child, pushed to the bottom and sticky

@@ -28,7 +28,7 @@ from app.results.domain.period_figures import Buckets, scan, totals_between
 from app.shared.average import average_sale
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
-from app.shared.unit import QuantityByUnit
+from app.shared.unit import QuantityByUnit, Unit
 from tests.results.factories import ALL_GRAM, grams_by_unit, period_figures, sale_record
 
 TODAY = date(2026, 10, 4)  # a Sunday
@@ -268,6 +268,82 @@ def test_a_variety_only_gifted_has_a_negative_margin_and_no_percentage() -> None
     assert row.margin.amount == -2000
     assert row.margin.percent is None
     assert row.share_percent is None  # the month's sales without shipping are $0
+
+
+def _units_month(units: dict[int, Unit], draws: list[DrawRow]) -> AnalysisFigures:
+    """A month over an explicit Unit map (never `ALL_GRAM`, which would pass any Unit check)."""
+    sales = [sale_record(draw.sale_id or 0, TODAY, total=draw.line_total or 0) for draw in draws]
+    return period_figures(
+        today=TODAY,
+        month=MONTH,
+        draws=draws,
+        sales=sales,
+        payments=[],
+        expenses=[],
+        purchases=[],
+        earliest_entry_day=TODAY,
+        units=units,
+    )
+
+
+def _pending_sale(variety_id: int, name: str, pending: str) -> DrawRow:
+    return _sold(
+        day=TODAY,
+        variety_id=variety_id,
+        name=name,
+        sale_id=variety_id,
+        line_total=10_000,
+        quantity="10",
+        costed=1_000,
+        pending=pending,
+    )
+
+
+def test_a_gram_and_a_liter_product_keep_their_own_pending_and_unit_in_the_average_margin() -> None:
+    draws = [_pending_sale(1, "Flor", "4"), _pending_sale(2, "Aceite", "3")]
+
+    figures = _units_month({1: Unit.GRAM, 2: Unit.LITER}, draws)
+
+    rows = {row.variety_id: row for row in figures.month.varieties}
+    assert (rows[1].cost.unit, rows[1].margin.unit) == (Unit.GRAM, Unit.GRAM)
+    assert (rows[2].cost.unit, rows[2].margin.unit) == (Unit.LITER, Unit.LITER)
+    assert figures.month.average_margin.pending_quantity_by_unit == QuantityByUnit(
+        [
+            (Unit.GRAM, rows[1].margin.pending_quantity),
+            (Unit.LITER, rows[2].margin.pending_quantity),
+        ]
+    )
+    assert dict(figures.month.average_margin.pending_quantity_by_unit.items()) == {
+        Unit.GRAM: Quantity.of("4"),
+        Unit.LITER: Quantity.of("3"),
+    }
+
+
+def test_two_gram_products_fold_into_one_gram_entry_of_the_average_margin() -> None:
+    draws = [_pending_sale(1, "Flor", "4"), _pending_sale(2, "Rama", "3")]
+
+    figures = _units_month({1: Unit.GRAM, 2: Unit.GRAM}, draws)
+
+    assert list(figures.month.average_margin.pending_quantity_by_unit.items()) == [
+        (Unit.GRAM, Quantity.of("7"))
+    ]
+
+
+def test_a_product_with_nothing_pending_adds_no_entry_to_the_average_margin() -> None:
+    draws = [_pending_sale(1, "Flor", "0"), _pending_sale(2, "Aceite", "3")]
+
+    figures = _units_month({1: Unit.GRAM, 2: Unit.LITER}, draws)
+
+    assert list(figures.month.average_margin.pending_quantity_by_unit.items()) == [
+        (Unit.LITER, Quantity.of("3"))
+    ]
+
+
+def test_a_product_with_a_sale_line_and_no_unit_is_a_broken_read_not_a_default() -> None:
+    draws = [_pending_sale(1, "Flor", "4"), _pending_sale(2, "Aceite", "3")]
+
+    with pytest.raises(KeyError):
+        _units_month({1: Unit.GRAM}, draws)
 
 
 def test_a_mix_of_sold_and_gifted_sums_within_the_variety() -> None:
