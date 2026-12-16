@@ -634,6 +634,7 @@ classDiagram
     purchases
     quantity_gifted
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     sales_without_shipping
     shortfall : RowCostOut #124; None
@@ -644,6 +645,7 @@ classDiagram
     month
     month_expenses
     months : list~MonthRowOut~
+    product_units : list~Unit~
     since_first_record : SinceFirstRecordOut #124; None
     since_first_record_expenses
     stock : list~AnalysisProductOut~
@@ -751,6 +753,7 @@ classDiagram
     quantity
     quantity_gifted
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     shortfall : RowCostOut #124; None
     withdrawals : list~ReasonCostOut~
@@ -775,6 +778,7 @@ classDiagram
   class PanelOut {
     debts
     periods
+    product_units : list~Unit~
     stock : list~PanelProductOut~
     today
     of(panel: Panel) PanelOut
@@ -798,6 +802,7 @@ classDiagram
     profit_pending : bool
     purchases
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     sales_count : int
     shortfall : CostLineOut #124; None
@@ -828,6 +833,7 @@ classDiagram
     quantity_sold
     sales_without_shipping
     share_percent : int #124; None
+    unit : Unit
   }
   class ReasonCostOut {
     amount : MoneyOut #124; None
@@ -885,6 +891,7 @@ classDiagram
     quantity
     quantity_gifted
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     shortfall : RowCostOut #124; None
     withdrawals : list~ReasonCostOut~
