@@ -24,8 +24,6 @@ classDiagram
   }
   class ledger {
   }
-  class legacy_total {
-  }
   class period_figures {
   }
   class periods {
@@ -56,7 +54,6 @@ classDiagram
   analyse --> units_for
   assemble --> analyse
   assemble --> figures
-  assemble --> legacy_total
   assemble --> schemas
   buckets --> figures
   period_figures --> buckets
@@ -79,7 +76,6 @@ classDiagram
   router --> read_panel
   router --> schemas
   schemas --> figures
-  schemas --> legacy_total
   schemas --> ports
   schemas --> read_panel
   schemas --> today_ordering
@@ -607,13 +603,13 @@ classDiagram
 classDiagram
   class AmountWithPendingOut {
     amount
-    pending_quantity
+    pending_quantity_by_unit : list~PendingQuantityOut~
     of(figure: AmountWithPending) AmountWithPendingOut
   }
   class AnalysisGiftCostOut {
     all_pending : bool
     amount : MoneyOut #124; None
-    pending_by_unit : list~GiftPendingUnitOut~
+    pending_by_unit : list~PendingQuantityOut~
     of(figure: AnalysisGiftCost) AnalysisGiftCostOut
   }
   class AnalysisMonthOut {
@@ -648,6 +644,11 @@ classDiagram
   class AnalysisProductOut {
     of_row(row: StockRow) AnalysisProductOut
   }
+  class AverageMarginOut {
+    amount
+    pending_quantity_by_unit : list~PendingQuantityOut~
+    percent : int #124; None
+  }
   class BestSellerOut {
     name : str
     product_id : int
@@ -662,6 +663,7 @@ classDiagram
   class CostOut {
     costed
     pending_quantity
+    unit : Unit
   }
   class DaySalesOut {
     day : date
@@ -698,10 +700,6 @@ classDiagram
     any_pending : bool
     of(cost: GiftCost) GiftCostOut
   }
-  class GiftPendingUnitOut {
-    quantity
-    unit : str
-  }
   class HourlyPointOut {
     hour : int
     total
@@ -718,11 +716,6 @@ classDiagram
     status : Literal~'sold_out', 'low'~
     unit : Unit
     of(row: StockRow, unit: Unit) LowStockRowOut
-  }
-  class MarginOut {
-    amount
-    pending_quantity
-    percent : int #124; None
   }
   class MethodMoneyOut {
     amount
@@ -780,6 +773,10 @@ classDiagram
     unit : Unit
     of_row(row: StockRow, unit: Unit) PanelProductOut
   }
+  class PendingQuantityOut {
+    quantity
+    unit : Unit
+  }
   class PeriodBaseOut {
     average_sale : MoneyOut #124; None
     cash
@@ -806,6 +803,12 @@ classDiagram
     today
     week
   }
+  class ProductMarginOut {
+    amount
+    pending_quantity
+    percent : int #124; None
+    unit : Unit
+  }
   class ProductRowOut {
     cost
     margin
@@ -820,14 +823,14 @@ classDiagram
     amount : MoneyOut #124; None
     name : str
     pending : bool
-    pending_quantity
+    pending_quantity_by_unit : list~PendingQuantityOut~
     reason_id : int
     from_domain(cost: ReasonCost) ReasonCostOut
   }
   class RowCostOut {
     all_pending : bool
     amount
-    pending_quantity
+    pending_quantity_by_unit : list~PendingQuantityOut~
   }
   class SinceFirstRecordOut {
     cash
@@ -892,7 +895,7 @@ classDiagram
     threshold : QuantityOut #124; None
   }
   AnalysisMonthOut --> AnalysisGiftCostOut : gift_cost
-  AnalysisMonthOut --> MarginOut : average_margin
+  AnalysisMonthOut --> AverageMarginOut : average_margin
   AnalysisOut --> AnalysisMonthOut : month
   AnalysisOut --> ExpenseBreakdownOut : month_expenses
   AnalysisOut --> ExpenseBreakdownOut : since_first_record_expenses
@@ -910,7 +913,7 @@ classDiagram
   PeriodsOut --> PeriodOut : week
   PeriodsOut --> TodayPeriodOut : today
   ProductRowOut --> CostOut : cost
-  ProductRowOut --> MarginOut : margin
+  ProductRowOut --> ProductMarginOut : margin
   SinceFirstRecordOut --> AmountWithPendingOut : profit
   TodayOut --> AmountWithPendingOut : month_profit
   TodayOut --> LowStockOut : low_stock

@@ -213,7 +213,7 @@
         "type": "object"
       },
       "AmountWithPendingOut": {
-        "description": "A money figure (profit) together with the pending grams behind it, for one\nperiod.",
+        "description": "A money figure (profit) together with what is still pending behind it, for one\nperiod: one entry per Unit, never added; `[]` when nothing is pending.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -226,14 +226,17 @@
             ],
             "title": "Amount"
           },
-          "pending_quantity": {
-            "title": "Pending Quantity",
-            "type": "number"
+          "pending_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Pending Quantity By Unit",
+            "type": "array"
           }
         },
         "required": [
           "amount",
-          "pending_quantity"
+          "pending_quantity_by_unit"
         ],
         "title": "AmountWithPendingOut",
         "type": "object"
@@ -261,7 +264,7 @@
           },
           "pending_by_unit": {
             "items": {
-              "$ref": "#/components/schemas/GiftPendingUnitOut"
+              "$ref": "#/components/schemas/PendingQuantityOut"
             },
             "title": "Pending By Unit",
             "type": "array"
@@ -278,7 +281,7 @@
       "AnalysisMonthOut": {
         "properties": {
           "average_margin": {
-            "$ref": "#/components/schemas/MarginOut"
+            "$ref": "#/components/schemas/AverageMarginOut"
           },
           "average_sale": {
             "anyOf": [
@@ -675,6 +678,47 @@
           "customer_id"
         ],
         "title": "AssignCustomerIn",
+        "type": "object"
+      },
+      "AverageMarginOut": {
+        "description": "The chosen month's average margin in pesos, over costed quantity only (ADR-0020).\n`pending_quantity_by_unit` lists what is still without a cost, one entry per Unit, never\nadded; `[]` when nothing is pending.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Amount"
+          },
+          "pending_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Pending Quantity By Unit",
+            "type": "array"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "required": [
+          "amount",
+          "percent",
+          "pending_quantity_by_unit"
+        ],
+        "title": "AverageMarginOut",
         "type": "object"
       },
       "BestSellerOut": {
@@ -1134,11 +1178,15 @@
           "pending_quantity": {
             "title": "Pending Quantity",
             "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
           "costed",
-          "pending_quantity"
+          "pending_quantity",
+          "unit"
         ],
         "title": "CostOut",
         "type": "object"
@@ -2375,25 +2423,6 @@
         "title": "GiftCostOut",
         "type": "object"
       },
-      "GiftPendingUnitOut": {
-        "description": "The pending quantity of a Gift cost in one Unit: `unit` is the Unit's key as a plain\nstring, which the front narrows before it reads it.",
-        "properties": {
-          "quantity": {
-            "title": "Quantity",
-            "type": "number"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "unit",
-          "quantity"
-        ],
-        "title": "GiftPendingUnitOut",
-        "type": "object"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2669,44 +2698,6 @@
           "unit"
         ],
         "title": "LowStockRowOut",
-        "type": "object"
-      },
-      "MarginOut": {
-        "description": "A margin in pesos, worked out over costed grams only (ADR-0020): a product's own\nmargin, or the chosen month's average margin. `percent` is `null` when the sales it\nis taken over are $0; `pending_quantity` is the sold-or-gifted grams behind it that are\nnot costed yet.",
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Amount"
-          },
-          "pending_quantity": {
-            "title": "Pending Quantity",
-            "type": "number"
-          },
-          "percent": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Percent"
-          }
-        },
-        "required": [
-          "amount",
-          "percent",
-          "pending_quantity"
-        ],
-        "title": "MarginOut",
         "type": "object"
       },
       "MeOut": {
@@ -3646,6 +3637,24 @@
         "title": "PaymentState",
         "type": "string"
       },
+      "PendingQuantityOut": {
+        "description": "What is still without a cost in one Unit: `unit` is the Unit's key, `quantity` the usual\nwire quantity. A list of these is a figure's pending part, one entry per Unit, never added.",
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "unit",
+          "quantity"
+        ],
+        "title": "PendingQuantityOut",
+        "type": "object"
+      },
       "PeriodOut": {
         "description": "`periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity.",
         "properties": {
@@ -4493,6 +4502,48 @@
         "title": "ProductIn",
         "type": "object"
       },
+      "ProductMarginOut": {
+        "description": "A Product's own margin in pesos, worked out over costed quantity only (ADR-0020).\n`percent` is `null` when the sales it is taken over are $0; `pending_quantity` is the\nsold-or-gifted quantity behind it that is not costed yet, counted in the Product's `unit`.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Amount"
+          },
+          "pending_quantity": {
+            "title": "Pending Quantity",
+            "type": "number"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "amount",
+          "percent",
+          "pending_quantity",
+          "unit"
+        ],
+        "title": "ProductMarginOut",
+        "type": "object"
+      },
       "ProductOut": {
         "properties": {
           "archived": {
@@ -4542,7 +4593,7 @@
             "$ref": "#/components/schemas/CostOut"
           },
           "margin": {
-            "$ref": "#/components/schemas/MarginOut"
+            "$ref": "#/components/schemas/ProductMarginOut"
           },
           "name": {
             "title": "Name",
@@ -4829,9 +4880,12 @@
             "title": "Pending",
             "type": "boolean"
           },
-          "pending_quantity": {
-            "title": "Pending Quantity",
-            "type": "number"
+          "pending_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Pending Quantity By Unit",
+            "type": "array"
           },
           "reason_id": {
             "title": "Reason Id",
@@ -4843,7 +4897,7 @@
           "name",
           "amount",
           "pending",
-          "pending_quantity"
+          "pending_quantity_by_unit"
         ],
         "title": "ReasonCostOut",
         "type": "object"
@@ -4952,7 +5006,7 @@
         "type": "object"
       },
       "RowCostOut": {
-        "description": "One Análisis cost line (cost of goods or stock shortfall): its\ncosted `amount` and its own `pending_quantity` (a positive magnitude). `all_pending` is\nthe domain's answer (`row_cost`) that every gram behind the line is pending, so the\nscreen says \"N g sin costo\" and never \"$ 0\".",
+        "description": "One Análisis cost line (cost of goods or stock shortfall): its costed `amount` and\nwhat is still pending, one entry per Unit in `pending_quantity_by_unit`. `all_pending` is\nthe domain's answer (`row_cost`) that everything behind the line is pending, so the\nscreen says \"N g sin costo\" and never \"$ 0\".",
         "properties": {
           "all_pending": {
             "title": "All Pending",
@@ -4969,14 +5023,17 @@
             ],
             "title": "Amount"
           },
-          "pending_quantity": {
-            "title": "Pending Quantity",
-            "type": "number"
+          "pending_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Pending Quantity By Unit",
+            "type": "array"
           }
         },
         "required": [
           "amount",
-          "pending_quantity",
+          "pending_quantity_by_unit",
           "all_pending"
         ],
         "title": "RowCostOut",
