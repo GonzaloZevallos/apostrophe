@@ -1,5 +1,5 @@
 /**
- * The guard for New sale's one price result. Seven rules over every `.ts`/`.tsx` file of `src/`
+ * The guard for New sale's one price result. Eight rules over every `.ts`/`.tsx` file of `src/`
  * except `src/architecture/` (comments blanked, so a name in prose is not a use):
  *
  * 1. The cast of a `PricedSale` to `CompleteSale` (the `as` keyword, then the type name) appears only
@@ -23,6 +23,8 @@
  * 7. In a non-test file under `src/sales/` and `src/screens/ventas/` the names `parseQuantityInput` and
  *    `stepQuantity` appear only in `sales/saleLines.ts`: a line's quantity text is parsed, refused and
  *    stepped in one place. The test files (`*.test.*`) and `src/test/` are exempt.
+ * 8. In `sales/useNewSalePricing.ts` `productUnitOf(` appears and `.unit` does not: a Product's Unit
+ *    is read only by `productUnitOf`, never straight off the Product.
  */
 
 import { withoutComments } from './closingGuards'
@@ -52,6 +54,8 @@ const PRICE_SALE = /\bpriceSale\b/
 const READS_CALL = /\buseNewSaleReads\s*\(/
 const PRICED_SALE_CALL = /\bpricedSaleOf\s*\(/
 const HOOK_CALL = /\buseNewSalePricing\s*\(/
+const PRODUCT_UNIT_CALL = /\bproductUnitOf\s*\(/
+const UNIT_FIELD = /\.unit\b/
 
 /** The files that break a rule, one `path: rule` line each, for a map of path to source. */
 export function newSalePricingOffenders(files: Readonly<Record<string, string>>): string[] {
@@ -82,6 +86,10 @@ export function newSalePricingOffenders(files: Readonly<Record<string, string>>)
     if (!isTest && path !== USE_NEW_SALE_PRICING) {
       if (path !== USE_NEW_SALE_READS && READS_CALL.test(code)) offenders.push(`${path}: useNewSaleReads call`)
       if (path !== NEW_SALE_PRICING && PRICED_SALE_CALL.test(code)) offenders.push(`${path}: pricedSaleOf call`)
+    }
+    if (path === USE_NEW_SALE_PRICING) {
+      if (!PRODUCT_UNIT_CALL.test(code)) offenders.push(`${path}: no productUnitOf call`)
+      if (UNIT_FIELD.test(code)) offenders.push(`${path}: reads .unit`)
     }
     if ((path === SHEET || path === PRODUCT_LIST) && HOOK_CALL.test(code)) {
       offenders.push(`${path}: useNewSalePricing call`)
