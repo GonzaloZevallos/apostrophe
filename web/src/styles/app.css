@@ -447,6 +447,22 @@ body {
   line-height: 1.5;
 }
 
+/* The attention line after the detail: its own line, same text colour as the detail (a pair that
+   passes in both themes); the icon follows the text colour. */
+.confirmacion__atencion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-xs);
+  font-size: 14px;
+  color: var(--tinta2);
+  line-height: 1.5;
+}
+
+.confirmacion__atencion svg {
+  flex: none;
+}
+
 .confirmacion__acciones {
   display: flex;
   gap: var(--espacio-sm);
@@ -2583,122 +2599,6 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
-/* `VentaDetalle` (`VentaDetalle.dc.html`): the total's own label and the summary
- * line of grams · customer · payment underneath it. */
-.venta-detalle__resumen {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.venta-detalle__resumen > .cifra-xl {
-  /* The big total shrinks on the narrowest phone so "$ 12.345,00" stays on one line. */
-  font-size: clamp(32px, 14vw, 54px);
-  white-space: nowrap;
-}
-
-.venta-detalle__subtitulo {
-  font-size: 14px;
-  color: var(--tinta2);
-}
-
-/* The sale's date, directly under the "Sale #N" title (sales.md, "Detalle de venta"). */
-.venta-detalle__fecha {
-  display: block;
-}
-
-.venta-detalle__encabezado-lineas {
-  display: block;
-  font-size: 14px;
-  color: var(--tinta2);
-  margin-bottom: var(--espacio-xs);
-}
-
-/* `VentaDetalle`: each line's rule badge next to its variety, same pill shape as
- * `.vip-insignia`, just its own neutral tone (a rule is not a status). */
-.venta-detalle__lineas {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Each line is two rows (`VentaDetalle.dc.html`): the name and its grams as a
- * large figure, then its price per gram, `ReglaInsignia` and the line total. */
-.venta-detalle__linea {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: var(--espacio-sm) 0;
-  border-bottom: 1px solid var(--linea);
-}
-
-.venta-detalle__linea-superior {
-  display: flex;
-  align-items: baseline;
-  gap: var(--espacio-sm);
-}
-
-.venta-detalle__variedad {
-  flex: 1;
-  min-width: 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.venta-detalle__gramos {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-/* The row wraps when its figures and the badge do not fit side by side, so a narrow screen
- * never scrolls sideways; each figure stays whole on its own line. */
-.venta-detalle__linea-inferior {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-xs);
-}
-
-.venta-detalle__precio {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--tinta2);
-}
-
-/* The shipping row and the final Total row, right under the lines, same border
- * rhythm; the last row (the Total) carries no bottom border. */
-.venta-detalle__renglon {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espacio-sm);
-  padding: 13px 0;
-  border-bottom: 1px solid var(--linea);
-  font-size: 16px;
-}
-
-.venta-detalle__renglon--total {
-  border-bottom: 0;
-}
-
-.venta-detalle__renglon-monto {
-  font-size: 17px;
-  font-weight: 600;
-  flex: none;
-  white-space: nowrap;
-}
-
-.venta-detalle__renglon--total .venta-detalle__renglon-monto {
-  font-size: 20px;
-}
-
-.venta-detalle__nota {
-  display: block;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
 .venta-detalle__acciones {
   display: flex;
   flex-direction: column;
@@ -2909,13 +2809,6 @@ a.ajustes-tema__opcion {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-xl);
-}
-
-.venta-detalle__total {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 18px;
-  font-weight: 600;
 }
 
 .regla-insignia {
@@ -4029,6 +3922,10 @@ a.ajustes-tema__opcion {
 .analisis__monto--fila .analisis__monto-marca {
   font-size: 13px;
   color: var(--tinta2);
+}
+
+.analisis__regalados-marca {
+  display: block;
 }
 
 .analisis__monto--fila .analisis__monto-vacio {
@@ -5837,26 +5734,13 @@ a.ajustes-tema__opcion {
   .nueva-venta__resumen > * {
     flex-shrink: 0;
   }
-
-  /* "¿Descartás la venta?" asks over the fixed form, which would otherwise cover it. */
-  .nueva-venta__aviso {
-    position: fixed;
-    inset: 0;
-    z-index: 3;
-    display: flex;
-    align-items: flex-end;
-    padding: calc(var(--margen-pantalla) + var(--inset-arriba))
-      calc(var(--margen-pantalla) + var(--inset-derecha))
-      calc(var(--margen-pantalla) + var(--inset-abajo))
-      calc(var(--margen-pantalla) + var(--inset-izquierda));
-    background: color-mix(in srgb, var(--tinta) 40%, transparent);
-  }
-
-  .nueva-venta__aviso > .confirmacion {
-    flex: 1 1 auto;
-  }
 }
 /* ===== end ventas-telefono-carga ===== */
+
+/* The line detail's span around Close, Remove line and Done exists only to catch a press before the field's blur: it draws nothing. */
+.linea-detalle__salida {
+  display: contents;
+}
 
 /* A form as a sheet on a phone (ADR-0062): one `Sheet` draws it full screen, over the visible
  * viewport (`--vv-top`, `--vv-alto`). "Close" is the form's own and sticks to the top; the form's
@@ -6105,6 +5989,21 @@ a.ajustes-tema__opcion {
   min-height: var(--alto-tocable);
   padding: var(--espacio-sm) 0;
   border-bottom: 1px solid var(--linea);
+}
+
+/* A line's row holds its own flex line (name, price, stepper) and, when refused, its refusal below that
+ * line: the refusal wraps freely and never shares a line with the name. */
+.nv-productos__fila--linea {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espacio-xs);
+}
+
+.nv-productos__linea {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  min-height: var(--alto-tocable);
 }
 
 /* The loading skeleton's row: as tall as a real one (the 44 px stepper target), so the rows do not
@@ -6547,7 +6446,8 @@ a.ajustes-tema__opcion {
     .cobrar,
     .interruptor,
     .boton-aviso,
-    .aviso-exito__deshacer
+    .aviso-exito__deshacer,
+    .quantity-field__step
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   box-shadow: inset 0 0 0 3px var(--papel);
@@ -7987,6 +7887,7 @@ a.ajustes-tema__opcion {
   .panel__detalle,
   .confirmacion__titulo,
   .confirmacion__detalle,
+  .confirmacion__atencion,
   .auth-page__titulo {
     overflow-wrap: anywhere;
   }
@@ -8811,23 +8712,21 @@ button:has(> .venta-en-curso) {
 
 .sale-card__items {
   grid-area: items;
-  display: flex;
-  gap: var(--espacio-xs);
+  display: block;
   min-width: 0;
   font-size: 13px;
   color: var(--tinta2);
 }
 
-.sale-card__item {
-  flex: 0 10 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The Product name wraps in full, never cut: no ellipsis, no hidden overflow, no nowrap. A name with
+   no break point (one long word) breaks anywhere rather than leave the row. */
+.sale-card__item-name {
+  overflow-wrap: anywhere;
 }
 
+/* The separator and the quantity with its Unit are one piece: they move to the next line together. */
+.sale-card__item-quantity,
 .sale-card__more {
-  flex: none;
   white-space: nowrap;
 }
 
@@ -9395,27 +9294,82 @@ button:has(> .venta-en-curso) {
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
 
-/* The stock quantity stepper (`QuantityStepper`): "- N +" on one row, the figure large and centred,
- * the unit beside it. Not mounted in a screen yet. */
-.cantidad-stepper {
+
+/* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
+/* Colours and spacing are tokens. The 14px suffix and 20px step glyph are literal because the token set has no such size;
+ * the input's 16px is the one the field's CSS test pins. */
+.quantity-field {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-xs);
+}
+
+.quantity-field__pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radio-pildora);
+  background: var(--acento-suave);
+}
+
+.quantity-field__step {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--espacio-md);
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: var(--acento-suave);
+  color: var(--acento);
+  font-size: 20px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.cantidad-stepper .boton--enlace {
-  font-size: var(--cifra-m-tamano);
+/* Its pressed state is the shared one in the `pressed` block above (a --papel ring on the filled step). */
+.quantity-field__step:disabled {
+  opacity: 0.6;
 }
 
-.cantidad-stepper__input {
-  flex: 0 1 8ch;
-  min-width: 0;
-  text-align: center;
-  font-size: var(--cifra-l-tamano);
-  line-height: var(--cifra-l-interlineado);
+/* The empty place of a + the field does not offer (`decreaseOnly`): the size of a step, so the row keeps its width. */
+.quantity-field__step-empty {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
 }
 
-.cantidad-stepper__unidad {
+.quantity-field__input {
+  box-sizing: content-box;
+  min-width: 4ch;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-campo);
+  background: transparent;
+  color: var(--tinta);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: none;
+}
+
+.quantity-field__input:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--tinta);
+}
+
+.quantity-field__suffix {
+  padding-right: var(--espacio-xs);
   color: var(--tinta2);
+  font-size: 14px;
 }
+
+/* The refusal row spans the field's full width, under the pill. */
+.quantity-field__refusal {
+  align-self: stretch;
+}
+/* ===== end QuantityField ===== */

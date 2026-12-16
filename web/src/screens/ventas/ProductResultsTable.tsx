@@ -40,6 +40,7 @@ import { SALE_PRODUCT_TABLE_TEXT as TEXT } from '../../copy/sales'
 import { formatQuantity } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { signedHundredthsOfApiGrams } from '../../sales/pricing'
+import type { LineRead } from '../../sales/newSalePricing'
 import { isAddable, pricedRows, visibleRows, type ProductRow } from '../../sales/productRows'
 import {
   pricingSettingsOf,
@@ -54,6 +55,12 @@ interface ProductResultsTableProps {
   draft: SaleDraftApi
   /** `'pending'` while the Customer type is not known (pending or failed): rows show the loading mark and add nothing. */
   customerTypeId: number | null | 'pending'
+  /** The one read of the draft's lines (`useNewSalePricing`'s `lineRead`): every price of a Product in the Sale
+   * comes from it. `null` while it has not answered, and the table shows its loading line then. This table
+   * never reads the lines itself. */
+  lineRead: LineRead | null
+  /** A Product's last known name, for the rows of the Sale; safe only for a Product the list has shown. */
+  nameOf: (id: number) => string
 }
 
 type ResultRowProps = ComponentPropsWithoutRef<'tr'> & { rowRef: Ref<HTMLTableRowElement> | undefined }
@@ -88,7 +95,7 @@ function priceCell(pricing: ProductRow['pricing'], money: ReturnType<typeof useM
   return unreachable
 }
 
-export default function ProductResultsTable({ draft, customerTypeId }: ProductResultsTableProps) {
+export default function ProductResultsTable({ draft, customerTypeId, lineRead, nameOf }: ProductResultsTableProps) {
   const money = useMoney()
   const { t } = useTranslation()
   const gridId = useId()
@@ -117,22 +124,25 @@ export default function ProductResultsTable({ draft, customerTypeId }: ProductRe
 
   const priced = useMemo(
     () =>
-      products === undefined || settings === undefined || stock === undefined
+      products === undefined || settings === undefined || stock === undefined || lineRead === null
         ? []
         : pricedRows({
             products,
             stock: stock.products,
-            draft: draft.state,
+            lineRead,
+            nameOf,
             customerTypeId,
             pricingSettings: pricingSettingsOf(settings),
           }),
-    [products, settings, stock, draft.state, customerTypeId],
+    [products, settings, stock, lineRead, nameOf, customerTypeId],
   )
   const visible = useMemo(() => visibleRows(priced, query), [priced, query])
 
+  // `lineRead` is null only while the Products are not loaded (`useNewSalePricing`), so it shows the loading
+  // line without being a state of its own: `aria-busy` follows the table's own reads.
   const body = failed
     ? 'failed'
-    : loading
+    : loading || lineRead === null
       ? 'loading'
       : priced.length === 0
         ? 'empty'

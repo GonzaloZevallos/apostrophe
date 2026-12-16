@@ -136,3 +136,76 @@ test('Ventas and a sale detail fit, and are thumb-sized, at 320, 430 and 130 % o
   await expect(page.getByRole('group', { name: 'Period' }).getByRole('button')).toHaveCount(4)
   await expect(page.locator('.pestanas__celdas')).toHaveCount(0)
 })
+
+const LONG_NAME = 'Larguísimo'.repeat(6)
+
+test('a 60-character Product name wraps in full on the Sales card, never cut, at 320 and 130 % text', async ({
+  page,
+}) => {
+  await signUpNewBusiness(page, { businessName: `Vivero Largo ${uniqueTag()}`, email: `duena-largo-${uniqueTag()}@example.com` })
+
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill(LONG_NAME)
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: new RegExp(LONG_NAME) }).click()
+  await page.getByRole('link', { name: 'New price' }).click()
+  await setPriceDate(page, '2000-01-01')
+  await page.getByLabel(/^List price/).fill('500')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+
+  const me: { today: string } = await (await page.request.get('/auth/me')).json()
+  const products: { id: number; name: string }[] = await (await page.request.get(`/api/products?on=${me.today}`)).json()
+  const product = products.find((candidate) => candidate.name === LONG_NAME)
+  if (product === undefined) throw new Error('the long-named Product is missing from GET /api/products?on=')
+  const saved = await page.request.post('/sales', {
+    data: {
+      date: me.today,
+      customer_id: null,
+      shipping_charged: 0,
+      note: null,
+      payment: await paidInCash(page),
+      lines: [{ product_id: product.id, quantity: '1', gift: false, special_price: null }],
+    },
+  })
+  expect(saved.ok()).toBe(true)
+
+  for (const phone of [
+    { name: '320', width: 320, height: 700 },
+    { name: '320 at 130 %', width: 246, height: 700 },
+  ]) {
+    await page.setViewportSize({ width: phone.width, height: phone.height })
+    await page.goto(SALES)
+    const card = page.locator('.sale-card', { hasText: LONG_NAME })
+    const items = card.locator('.sale-card__items')
+    const name = card.locator('.sale-card__item-name')
+    await expect(name).toBeVisible()
+
+    const style = await name.evaluate((element) => {
+      const computed = getComputedStyle(element)
+      return { textOverflow: computed.textOverflow, overflowX: computed.overflowX }
+    })
+    expect(style.textOverflow, `${phone.name}: no ellipsis`).not.toBe('ellipsis')
+    expect(style.overflowX, `${phone.name}: no hidden overflow`).not.toBe('hidden')
+
+    const inside = await name.evaluate((element) => {
+      const holder = element.closest('.sale-card__items')?.getBoundingClientRect()
+      if (holder === undefined) return false
+      return Array.from(element.getClientRects()).every(
+        (rect) => rect.left >= holder.left - 1 && rect.right <= holder.right + 1,
+      )
+    })
+    expect(inside, `${phone.name}: every line of the name is inside the items box`).toBe(true)
+
+    const clipped = await items.evaluate((element) => element.scrollWidth > element.clientWidth)
+    expect(clipped, `${phone.name}: items box clipped`).toBe(false)
+    expect((await name.textContent())?.length, `${phone.name}: the whole name`).toBe(60)
+
+    // One rect per text node, so the piece is whole when every rect sits on the same line.
+    const lines = await card
+      .locator('.sale-card__item-quantity')
+      .evaluate((element) => new Set(Array.from(element.getClientRects(), (rect) => Math.round(rect.top))).size)
+    expect(lines, `${phone.name}: the quantity is one piece on one line`).toBe(1)
+    await expectNoSidewaysOverflow(page)
+  }
+})

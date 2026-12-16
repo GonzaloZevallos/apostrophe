@@ -2,20 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VarietyStock } from '../api/stock'
 import type { Variety } from '../screens/Variedades'
 import { isAddable, pricedRows, visibleRows } from './productRows'
-import { type DraftState, initialDraft, MAX_QUANTITY_HUNDREDTHS, saleDraftReducer } from './saleDraft'
+import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
+import { type DraftState, draftLineOf, initialDraft, saleDraftReducer } from './saleDraft'
+import { pricedDraftLines } from './newSalePricing'
+import { priceLines, pricedWithType, priceLinesInputOf } from './pricing'
+import { saleLineInputsOf } from './saleLines'
+import { lineReadOf } from '../test/pricedLines'
 
-// Pass-through wrappers that a test switches to a broken collaborator, to reach the guards that
-// only fire when `saleDraftReducer` or `priceSale` break their contract.
-const broken = vi.hoisted(() => ({ reducer: false, priceSale: false }))
-
-vi.mock('./saleDraft', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./saleDraft')>()
-  return {
-    ...actual,
-    saleDraftReducer: (...args: Parameters<typeof actual.saleDraftReducer>) =>
-      broken.reducer ? args[0] : actual.saleDraftReducer(...args),
-  }
-})
+// A pass-through wrapper that a test switches to a broken collaborator, to reach the guard that only
+// fires when `priceSale` breaks its contract.
+const broken = vi.hoisted(() => ({ priceSale: false }))
 
 vi.mock('./pricing', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./pricing')>()
@@ -27,7 +23,6 @@ vi.mock('./pricing', async (importOriginal) => {
 })
 
 afterEach(() => {
-  broken.reducer = false
   broken.priceSale = false
 })
 
@@ -39,6 +34,7 @@ function product(id: number, over: Partial<Variety> = {}, price: Partial<NonNull
     id,
     name: `Product ${id}`,
     archived: false,
+    unit: 'gram',
     current_price: {
       id: id * 10,
       effective_from: '2026-01-01',
@@ -55,6 +51,7 @@ function product(id: number, over: Partial<Variety> = {}, price: Partial<NonNull
 function stockOf(productId: number, over: Partial<VarietyStock> = {}): VarietyStock {
   return {
     product_id: productId,
+    unit: 'gram',
     quantity: 500,
     status: 'ok',
     sold_out_since: null,
@@ -70,14 +67,26 @@ function draftWith(...actions: Parameters<typeof saleDraftReducer>[1][]): DraftS
 
 const EMPTY = draftWith()
 
+/** Every Product is in grams, except those whose id `refused` lists: they have no Unit, so their line is refused. */
+function readOf(draft: DraftState, refused: readonly number[] = []) {
+  return lineReadOf(draft.lines, (id) => (refused.includes(id) ? null : 'gram'))
+}
+
 function rowsOf(
   products: Variety[],
-  over: { draft?: DraftState; pricingSettings?: typeof SETTINGS_ON; customerTypeId?: number | null | 'pending'; stock?: VarietyStock[] } = {},
+  over: {
+    draft?: DraftState
+    refused?: readonly number[]
+    pricingSettings?: typeof SETTINGS_ON
+    customerTypeId?: number | null | 'pending'
+    stock?: VarietyStock[]
+  } = {},
 ) {
   return pricedRows({
     products,
     stock: over.stock ?? products.map((item) => stockOf(item.id)),
-    draft: over.draft ?? EMPTY,
+    lineRead: readOf(over.draft ?? EMPTY, over.refused),
+    nameOf: (id) => products.find((item) => item.id === id)?.name ?? `Last known ${id}`,
     customerTypeId: over.customerTypeId ?? null,
     pricingSettings: over.pricingSettings ?? SETTINGS_OFF,
   })
@@ -86,46 +95,117 @@ function rowsOf(
 describe('pricedRows', () => {
   it('prices a new line at the quantity the draft gives a product added', () => {
     const added = saleDraftReducer(EMPTY, { type: 'productAdded', productId: 1 })
-    const defaultQuantity = added.lines[0]?.quantityHundredths
+    const defaultQuantity = added.lines[0]?.quantityText
     const [row] = rowsOf([product(1, {}, { list_price: 7 })])
-    expect(defaultQuantity).toBeDefined()
+    expect(defaultQuantity).toBe('1')
     expect(row?.pricing).toMatchObject({ rule: 'list', pricePerGram: 7 })
     // The default quantity is the draft's: the bulk minimum set at exactly that quantity applies.
     const [bulkRow] = rowsOf(
-      [product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: (defaultQuantity ?? 0) / 100 })],
+      [product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 1 })],
       { pricingSettings: SETTINGS_ON },
     )
     expect(bulkRow?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80 })
   })
 
-  it('prices a product already in the sale at its line plus one step, so bulk applies at the minimum', () => {
+  it('shows a product already in the sale the price of its own line, not its line plus a step', () => {
     const wholesale = product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
     const inSale = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '2' },
+      { type: 'quantityWritten', productId: 1, text: '2', checked: false },
     )
     const [row] = rowsOf([wholesale], { draft: inSale, pricingSettings: SETTINGS_ON })
-    expect(row?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 240 })
-    const [short] = rowsOf([wholesale], { pricingSettings: SETTINGS_ON })
-    expect(short?.pricing).toMatchObject({ rule: 'list', pricePerGram: 100 })
+    expect(row?.pricing).toMatchObject({ rule: 'list', pricePerGram: 100, lineTotal: 200 })
+    const atMinimum = draftWith(
+      { type: 'productAdded', productId: 1 },
+      { type: 'quantityWritten', productId: 1, text: '3', checked: false },
+    )
+    const [bulk] = rowsOf([wholesale], { draft: atMinimum, pricingSettings: SETTINGS_ON })
+    expect(bulk?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 240 })
   })
 
-  it('prices a half-unit line at 1.5 under a bulk minimum of 1', () => {
-    const wholesale = product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 1 })
-    const half = draftWith(
+  it('prices a row outside the sale on the whole sale basis plus one step', () => {
+    const wholesale = (id: number) => product(id, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
+    const draft = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '0.5' },
+      { type: 'quantityWritten', productId: 1, text: '2', checked: false },
     )
-    const [row] = rowsOf([wholesale], { draft: half, pricingSettings: SETTINGS_ON })
-    expect(row?.pricing).toMatchObject({ rule: 'bulk', lineTotal: 120 })
+    const [, outside] = rowsOf([wholesale(1), wholesale(2)], { draft, pricingSettings: SETTINGS_ON })
+    expect(outside?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 80 })
+  })
+
+  it('a row in the sale equals its line, a gift line and a special price line included', () => {
+    const products = [product(1, {}, { bulk_price: 80, bulk_minimum: 1 }), product(2), product(3)]
+    const draft: DraftState = {
+      ...EMPTY,
+      lines: [
+        { ...draftLineOf(1), quantityText: '1,5' },
+        { ...draftLineOf(2), quantityText: '1', gift: true },
+        { ...draftLineOf(3), quantityText: '2', specialPrice: 450 },
+      ],
+    }
+    const rows = rowsOf(products, { draft, pricingSettings: SETTINGS_ON })
+    const lines = pricedDraftLines({ lines: readOf(draft).priced, products, customerTypeId: null, pricingSettings: SETTINGS_ON })
+    expect(rows.map((row) => row.pricing)).toEqual(products.map((item) => lines.get(String(item.id))?.pricing))
+    expect(rows.map((row) => (row.pricing === 'pending' || row.pricing === null ? row.pricing : row.pricing.rule))).toEqual([
+      'bulk',
+      'gift',
+      'special',
+    ])
+  })
+
+  it('a half-typed line (quantity 0, special price 0) shows No price and does not change another line', () => {
+    const products = [1, 2, 3, 4].map((id) => product(id, {}, { bulk_price: 80, bulk_minimum: 2 }))
+    const draft: DraftState = {
+      ...EMPTY,
+      lines: [
+        { ...draftLineOf(1), quantityText: '1' },
+        { ...draftLineOf(2), quantityText: '0' },
+        { ...draftLineOf(3), quantityText: '1', specialPrice: 0 },
+      ],
+    }
+    const rows = rowsOf(products, { draft, pricingSettings: SETTINGS_ON })
+    expect(rows.map((row) => row.pricing === null ? null : row.pricing === 'pending' ? row.pricing : row.pricing.rule)).toEqual([
+      'list',
+      null,
+      null,
+      'bulk',
+    ])
+  })
+
+  it('a row outside the sale and the same product after productAdded give the same type-stamped price', () => {
+    const typed = (id: number): Variety => ({
+      ...product(id, {}, { list_price: 100, bulk_price: 90, bulk_minimum: 1 }),
+      current_price: {
+        ...product(id, {}, { list_price: 100, bulk_price: 90, bulk_minimum: 1 }).current_price!,
+        type_prices: [{ customer_type_id: 4, price: 60 }],
+      },
+    })
+    const products = [typed(1)]
+    for (const customerTypeId of [4, null]) {
+      const [outside] = rowsOf(products, { customerTypeId, pricingSettings: SETTINGS_ON })
+      const added = saleDraftReducer(EMPTY, { type: 'productAdded', productId: 1 })
+      const [inside] = rowsOf(products, { draft: added, customerTypeId, pricingSettings: SETTINGS_ON })
+      expect(outside?.pricing).toEqual(inside?.pricing)
+      expect(outside?.pricing).toEqual(
+        pricedWithType(
+          priceLines({ lines: priceLinesInputOf(saleLineInputsOf(readOf(added).priced)), products, customerTypeId, pricingSettings: SETTINGS_ON })[0]?.pricing ?? null,
+          customerTypeId,
+        ),
+      )
+    }
+    const [typedRow] = rowsOf(products, { customerTypeId: 4, pricingSettings: SETTINGS_ON })
+    expect(typedRow?.pricing).toMatchObject({ rule: 'type', customerTypeId: 4, pricePerGram: 60 })
+    const [untyped] = rowsOf(products, { customerTypeId: null, pricingSettings: SETTINGS_ON })
+    expect(untyped?.pricing).toMatchObject({ rule: 'bulk', customerTypeId: null })
   })
 
   it('prices a line at the cap at exactly that quantity', () => {
     const atCap = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityTyped', productId: 1, text: '9999999999999.99' },
+      { type: 'quantityWritten', productId: 1, text: '9999999999999,99', checked: false },
     )
-    expect(atCap.lines[0]?.quantityHundredths).toBe(MAX_QUANTITY_HUNDREDTHS)
+    expect(atCap.lines[0]?.quantityText).toBe('9999999999999,99')
+    expect(QUANTITY_CEILING_HUNDREDTHS - 1).toBe(999_999_999_999_999)
     const [row] = rowsOf([product(1, {}, { list_price: 1 })], { draft: atCap })
     expect(row?.pricing).toMatchObject({ rule: 'list', lineTotal: 10_000_000_000_000 })
   })
@@ -182,6 +262,71 @@ describe('pricedRows', () => {
   })
 })
 
+describe('pricedRows with a refused line', () => {
+  const wholesale = (id: number) => product(id, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
+  /** The draft with one line per id, each typed at `grams` (the first argument). */
+  const draftOf = (grams: number, ...ids: number[]) =>
+    ids.reduce(
+      (state, id) =>
+        saleDraftReducer(saleDraftReducer(state, { type: 'productAdded', productId: id }), {
+          type: 'quantityWritten',
+          productId: id,
+          text: String(grams),
+          checked: false,
+        }),
+      EMPTY,
+    )
+  const pricingOf = (rows: ReturnType<typeof rowsOf>, id: number) => rows.find((row) => row.id === id)?.pricing
+
+  it('prices two lines that reach the Bulk minimum only together with the refused one at list, as with it removed', () => {
+    // 1 + 1 + 1 grams reach the minimum of 3 only with the refused line counted.
+    const products = [wholesale(1), wholesale(2), wholesale(3)]
+    const allThree = rowsOf(products, { draft: draftOf(1, 1, 2, 3), pricingSettings: SETTINGS_ON })
+    expect(pricingOf(allThree, 1)).toMatchObject({ rule: 'bulk' })
+    const withRefused = rowsOf(products, { draft: draftOf(1, 1, 2, 3), refused: [3], pricingSettings: SETTINGS_ON })
+    const removed = rowsOf(products, { draft: draftOf(1, 1, 2), pricingSettings: SETTINGS_ON })
+    expect(pricingOf(withRefused, 1)).toMatchObject({ rule: 'list', pricePerGram: 100 })
+    expect(pricingOf(withRefused, 2)).toMatchObject({ rule: 'list', pricePerGram: 100 })
+    expect(pricingOf(withRefused, 3)).toBeNull()
+    expect(withRefused.filter((row) => row.id !== 3).map((row) => row.pricing)).toEqual(
+      removed.filter((row) => row.id !== 3).map((row) => row.pricing),
+    )
+  })
+
+  it('keeps the last known name and a null stock for a refused id the products no longer list', () => {
+    const rows = pricedRows({
+      products: [product(1)],
+      stock: [stockOf(1)],
+      lineRead: readOf(draftOf(2, 1, 9), [9]),
+      nameOf: (id) => (id === 9 ? 'Gone Rosa' : `Product ${id}`),
+      customerTypeId: null,
+      pricingSettings: SETTINGS_OFF,
+    })
+    expect(rows.find((row) => row.id === 9)).toEqual({ id: 9, name: 'Gone Rosa', stock: null, pricing: null })
+    expect(rows.map((row) => row.id).sort()).toEqual([1, 9])
+  })
+
+  it('gives No price to the refused line and nothing priced to the rest while the Customer type is pending', () => {
+    const rows = rowsOf([wholesale(1), wholesale(2)], {
+      draft: draftOf(2, 1, 2),
+      refused: [2],
+      customerTypeId: 'pending',
+      pricingSettings: SETTINGS_ON,
+    })
+    expect(rows.map((row) => [row.id, row.pricing])).toEqual([
+      [1, 'pending'],
+      [2, null],
+    ])
+  })
+
+  it('still throws for a priced line pricing left unanswered, next to a refused one', () => {
+    broken.priceSale = true
+    expect(() => rowsOf([wholesale(1), wholesale(2)], { draft: draftOf(2, 1, 2), refused: [2] })).toThrow(
+      'pricing left no answer for a draft line',
+    )
+  })
+})
+
 describe('pricedRows with a pending Customer type', () => {
   it('gives a pending row per Product, with no price figure and no archived Product', () => {
     const rows = rowsOf([product(1), product(2, { archived: true }), product(3, { current_price: null })], {
@@ -194,8 +339,7 @@ describe('pricedRows with a pending Customer type', () => {
     ])
   })
 
-  it('prices nothing: a malformed bulk minimum does not throw and the reducer is not asked', () => {
-    broken.reducer = true
+  it('prices nothing: a malformed bulk minimum does not throw', () => {
     const rows = rowsOf([product(1, {}, { bulk_price: 80, bulk_minimum: 1.005 })], { customerTypeId: 'pending' })
     expect(rows.map((row) => row.pricing)).toEqual(['pending'])
   })
@@ -221,14 +365,10 @@ describe('isAddable', () => {
 })
 
 describe('pricedRows guards', () => {
-  it('throws when productAdded leaves no line for the product', () => {
-    broken.reducer = true
-    expect(() => rowsOf([product(1)])).toThrow('productAdded left no line for the product')
-  })
-
-  it('throws when priceSale answers no line instead of giving No price', () => {
+  it('throws when pricing answers no line for a product in the sale instead of giving No price', () => {
     broken.priceSale = true
-    expect(() => rowsOf([product(1)])).toThrow('priceSale answered no line for the product')
+    const draft = draftWith({ type: 'productAdded', productId: 1 })
+    expect(() => rowsOf([product(1)], { draft })).toThrow('pricing left no answer for a draft line')
   })
 })
 

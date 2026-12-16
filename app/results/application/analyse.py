@@ -13,14 +13,17 @@ from typing import ClassVar
 from app.results.application.ports import (
     ExpensesLedger,
     PaymentsLedger,
+    ProductUnits,
     Purchases,
     SalesLedger,
     StockFigures,
     StockRow,
     WithdrawalReasons,
 )
+from app.results.application.units_for import units_for
 from app.results.domain.figures import AnalysisFigures
-from app.results.domain.period_figures import period_figures
+from app.results.domain.ledger import drawn_product_ids
+from app.results.domain.period_figures import analysis_figures, scan
 from app.results.domain.sorting import sorted_by_name
 from app.shared.calendar import Month
 
@@ -59,6 +62,7 @@ def analyse(
     expenses: ExpensesLedger,
     purchases: Purchases,
     reasons: WithdrawalReasons,
+    product_units: ProductUnits,
     *,
     today: date,
     month: str | None,
@@ -69,13 +73,12 @@ def analyse(
         raise MonthInvalid() from None
 
     answer = stock.read(today)
+    units = units_for(drawn_product_ids(answer.draws), product_units)
 
-    # One read of every ledger, one pass over each inside `period_figures` — which
-    # works out `first_record` itself, in that same pass. The month is validated
-    # against its answer below, never by a second scan of the same ledgers here.
-    figures = period_figures(
-        today=today,
-        month=requested,
+    # One read of every ledger, one pass over each inside `scan` — which works out
+    # `first_record` itself, in that same pass. The month is validated against its answer
+    # below, never by a second scan of the same ledgers here.
+    buckets, first_record = scan(
         draws=answer.draws,
         sales=sales.all(),
         payments=payments.all(),
@@ -83,10 +86,17 @@ def analyse(
         purchases=purchases.purchases(),
         earliest_entry_day=purchases.earliest_entry_day(),
         reasons=reasons.all(),
+        units=units,
+    )
+    figures = analysis_figures(
+        buckets,
+        first_record,
+        today=today,
+        month=requested,
+        units=units,
     )
 
     current_month = Month.containing(today)
-    first_record = figures.first_record
     first_month = None if first_record is None else Month.containing(first_record)
     lower_bound = first_month if first_month is not None else current_month
     if requested < lower_bound or requested > current_month:

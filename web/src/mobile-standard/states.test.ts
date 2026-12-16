@@ -14,7 +14,7 @@ import { SALES_TEXT } from '../copy/sales.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
+import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
 import {
   DETAIL_PAID_METHOD,
   DETAIL_PAID_NO_METHOD,
@@ -25,9 +25,11 @@ import {
   EXPENSE_RECORDED,
   SALE_DETAIL_STUBS,
   SALE_IN_PROGRESS_LINE,
+  TWELVE_PRODUCTS,
   UNKNOWN_PAYMENT_SALES,
 } from './statesSales.ts'
 import type { Sale, SaleDetail } from '../api/sales.ts'
+import type { Variety } from '../screens/Variedades.tsx'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
 import type { PinnedCatalog } from '../api/pinnedCatalog.ts'
 import { moneyFormatter } from '../format/money.ts'
@@ -120,6 +122,7 @@ describe('a state that lists its offenders as a registry row', () => {
       ['sale/payment-paid-no-method', 'VentaDetalle'],
       ['sale/payment-unknown', 'VentaDetalle'],
       ['sale/payment-part-paid-abcd', 'VentaDetalle'],
+      ['sale/lines-units-long', 'VentaDetalle'],
       ['sale/payment-part-paid', 'VentaDetalle'],
       ['sale/payment-no-customer', 'VentaDetalle'],
       ['customer/search-cleared-to-all', 'Clientes'],
@@ -306,6 +309,13 @@ describe('the walked states of an expense over a sale in progress', () => {
   })
 })
 
+describe('the Products rows the walked states serve', () => {
+  it('hold rows the real Variety type accepts, so a stub cannot drop its Unit', () => {
+    const served = [TWELVE_VARIETIES, TWELVE_PRODUCTS, [ANCIENT_VARIETY]] satisfies readonly (readonly Variety[])[]
+    expect(served.flat().every((row) => row.unit === 'gram')).toBe(true)
+  })
+})
+
 describe('the walked state sales/unknown-payment', () => {
   it('stubs one sale for each way the chip can read, so the degraded line is really visited', () => {
     const money = moneyFormatter({ symbol: '$', decimals: 0 })
@@ -477,7 +487,7 @@ describe('the states that judge the answers of a confirmation', () => {
 describe('the stubbed Sale details of the payment block', () => {
   it('are bodies the API type accepts', () => {
     const typed = SALE_DETAIL_STUBS satisfies readonly SaleDetail[]
-    expect(typed).toHaveLength(6)
+    expect(typed).toHaveLength(7)
   })
 
   const read = (sale: (typeof SALE_DETAIL_STUBS)[number], symbol = '$', decimals = 0) =>

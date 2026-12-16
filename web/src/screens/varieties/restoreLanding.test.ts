@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { restoreLanding } from './restoreLanding'
+import { aProduct } from '../../test/products'
 
-const v = (id: number, name: string) => ({ id, name, archived: true, current_price: null })
+const v = (id: number, name: string) => aProduct({ id, name, archived: true, current_price: null })
 
 describe('restoreLanding', () => {
   const list = [v(5, 'Zeta'), v(4, 'Alfa'), v(6, 'Mango')]

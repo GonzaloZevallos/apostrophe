@@ -17,6 +17,13 @@ class ProductIn(BaseModel):
     name: str
 
 
+class ProductEditIn(BaseModel):
+    """`unit` is optional: leaving it out, or sending the current one, changes nothing."""
+
+    name: str
+    unit: Unit | None = None
+
+
 class PriceEntryIn(BaseModel):
     effective_from: date
     list_price: MoneyAmount
@@ -76,9 +83,13 @@ class ProductOut(BaseModel):
     # another day, docs/adr/0011); `null` when the product has none that day.
     current_price: CurrentPriceOut | None
     archived: bool
+    # True once the unit can no longer change: the product has history or is archived.
+    unit_locked: bool
 
     @classmethod
-    def of(cls, product: Product, day: date, vip_type_id: int | None) -> "ProductOut":
+    def of(
+        cls, product: Product, day: date, vip_type_id: int | None, *, unit_locked: bool
+    ) -> "ProductOut":
         assert product.id is not None, "only stored products go out"
         price = product.current_price(day)
         return cls(
@@ -87,6 +98,7 @@ class ProductOut(BaseModel):
             unit=product.unit,
             current_price=None if price is None else CurrentPriceOut.with_types(price, vip_type_id),
             archived=product.is_archived,
+            unit_locked=unit_locked,
         )
 
 

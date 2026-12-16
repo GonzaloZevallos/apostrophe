@@ -16,6 +16,7 @@ import { HOME, SALES, SALE_NEW } from '../../routes'
 import { router } from '../../router'
 import { pickProduct } from './lineProduct'
 import { METHODS_ANSWER, withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const ANA = { id: 7, name: 'Ana', phone: '+5491100000001', phone_display: '+54 9 11 0000-0001', vip: false }
@@ -24,8 +25,8 @@ function price(list: number) {
   return { id: 9, effective_from: '2026-09-01', list_price: list, bulk_price: null, bulk_minimum: null, vip_price: null }
 }
 
-const ROSA = { id: 1, name: 'Rosa', archived: false, current_price: price(1000) }
-const FREE = { id: 3, name: 'Regalo', archived: false, current_price: price(0) }
+const ROSA = aProduct({ id: 1, name: 'Rosa', archived: false, current_price: price(1000) })
+const FREE = aProduct({ id: 3, name: 'Regalo', archived: false, current_price: price(0) })
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }

@@ -155,7 +155,7 @@ def test_the_sales_ledger_sums_in_whole_units_at_both_scales(
 
 CATALOG_TEXT = (
     "\U0001f33f **CATALOG** \U0001f33f\n\n**Lavanda**\n"
-    "\u2022 Price per gram: $11.000\n\u2022 From 5 g: $9.000 each\n\n"
+    "\u2022 Price: $11.000/g\n\u2022 From 5 g: $9.000/g\n\n"
     "\U0001f4e9 Questions and orders by private message."
 )
 BILL = {

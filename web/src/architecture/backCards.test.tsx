@@ -45,6 +45,7 @@ const SALE = {
       product_id: 1,
       product_name: '24K Gold',
       quantity: 1,
+      unit: 'gram',
       pricing_rule: 'list',
       price_per_gram: 11000,
       line_total: 11000,
@@ -92,7 +93,7 @@ const CATALOG = {
 
 const STOCK = {
   total: 18,
-  products: [{ product_id: 1, quantity: 18, status: 'ok', sold_out_since: null, threshold: null, days_left: null }],
+  products: [{ product_id: 1, unit: 'gram', quantity: 18, status: 'ok', sold_out_since: null, threshold: null, days_left: null }],
   entries: [],
 }
 

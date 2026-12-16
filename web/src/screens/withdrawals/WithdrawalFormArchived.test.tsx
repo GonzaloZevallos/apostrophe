@@ -24,21 +24,18 @@ import { SheetRouterProvider, SheetStackProvider } from '../../components/useShe
 import WithdrawalForm from './WithdrawalForm'
 import { ME, REASONS, jsonResponse, pickReason, pickVariety, renderWithdrawals, varietyField } from './renderWithdrawals'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import type { Variety } from '../Variedades'
+import { aProduct } from '../../test/products'
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-interface Listed {
-  id: number
-  name: string
-  archived: boolean
-  current_price: null
-}
+type Listed = Variety
 
-const ZKITTLEZ: Listed = { id: 1, name: 'Zkittlez', archived: false, current_price: null }
-const GELATO: Listed = { id: 2, name: 'Gelato', archived: false, current_price: null }
-const GORILLA: Listed = { id: 3, name: 'Gorilla', archived: false, current_price: null }
+const ZKITTLEZ: Listed = aProduct({ id: 1, name: 'Zkittlez', archived: false, current_price: null })
+const GELATO: Listed = aProduct({ id: 2, name: 'Gelato', archived: false, current_price: null })
+const GORILLA: Listed = aProduct({ id: 3, name: 'Gorilla', archived: false, current_price: null })
 
 const GONE = 'That is gone.'
 const GENERIC = 'Check the details and try again.'

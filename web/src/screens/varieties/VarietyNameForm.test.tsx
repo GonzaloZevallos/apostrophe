@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
 import { jsonResponse, writes, type FetchImpl } from './renderVarieties'
 import VarietyNameForm from './VarietyNameForm'
+import type { Variety } from '../Variedades'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -57,7 +58,7 @@ test('a save posts the name to the owner route and hands the id and name to its 
 test('a save marks the varieties stale', async () => {
   const user = userEvent.setup()
   const { queryClient } = renderHost(async () => jsonResponse(201, { id: 1, name: 'Gold' }))
-  queryClient.setQueryData(keys.varieties(), [])
+  queryClient.setQueryData<Variety[]>(keys.varieties(), [])
 
   await user.type(screen.getByLabelText(/^Name/), 'Gold')
   await user.click(screen.getByRole('button', { name: 'Add the product' }))

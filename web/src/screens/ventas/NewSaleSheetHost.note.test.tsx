@@ -47,8 +47,8 @@ const entry = (listPrice: number, typePrice: number) => ({
   type_prices: [{ customer_type_id: 7, price: typePrice }],
 })
 const PRODUCTS = [
-  { id: 1, name: 'Rosa', archived: false, current_price: entry(1000, 800) },
-  { id: 2, name: 'Árbol', archived: false, current_price: entry(500, 500) },
+  { id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: entry(1000, 800) },
+  { id: 2, name: 'Árbol', archived: false, unit: 'gram', current_price: entry(500, 500) },
 ]
 
 interface World {

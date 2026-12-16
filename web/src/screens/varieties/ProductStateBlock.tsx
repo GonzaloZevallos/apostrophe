@@ -16,8 +16,9 @@ import MarcaEstado from '../../components/MarcaEstado'
 import type { Status } from '../../api/stock'
 import { COMMON_TEXT } from '../../copy/common'
 import { VARIETIES_TEXT } from '../../copy/varieties'
-import { formatGrams } from '../../format/money'
+import type { Unit } from '../../domain/units'
 import { useMoney } from '../../format/moneyContext'
+import { checkedQuantityText } from '../../format/quantity'
 import { NO_PRICE_TODAY, type Variety } from '../Variedades'
 
 type CurrentPrice = Variety['current_price']
@@ -26,12 +27,13 @@ export type ProductState =
   | {
       kind: 'active'
       quantity: number
+      unit: Unit
       status: Status
       daysLeft: number | null
       price: CurrentPrice
       hidden: boolean | null
     }
-  | { kind: 'archived'; quantity: number; price: CurrentPrice; hidden: boolean | null }
+  | { kind: 'archived'; quantity: number; unit: Unit; price: CurrentPrice; hidden: boolean | null }
 
 /** The one frame of three rows both the block and its loading shape are drawn in. */
 function Rows({
@@ -81,7 +83,7 @@ export function ProductStateBlock({ labelledBy, state }: { labelledBy: string; s
       loading={false}
       rows={[
         <>
-          <span className="cifra-n">{formatGrams(state.quantity)}</span>
+          <span className="cifra-n">{checkedQuantityText(state.quantity, state.unit)}</span>
           {active ? <MarcaEstado estado={state.status} /> : <Insignia>{VARIETIES_TEXT.archivada}</Insignia>}
         </>,
         price,

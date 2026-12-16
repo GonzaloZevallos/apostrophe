@@ -20,17 +20,19 @@ import { COMMON_TEXT } from '../copy/common'
 import { STOCK_TEXT } from '../copy/stock'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../test/behindPane'
 import { flipViewport, renderWithViewport } from '../test-viewport'
+import { aProduct } from '../test/products'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
 const VARIETIES = [
-  { id: 3, name: '24K Gold', archived: false, current_price: null },
-  { id: 4, name: 'Sir Jack', archived: false, current_price: null },
+  aProduct({ id: 3, name: '24K Gold', archived: false, current_price: null }),
+  aProduct({ id: 4, name: 'Sir Jack', archived: false, current_price: null }),
 ]
 const ENTRY = {
   id: 12,
   date: '2026-10-02',
   product_id: 3,
   origin: 'purchase',
+  unit: 'gram',
   quantity: 30,
   total_cost: 150000,
   cost_per_gram: 5000,
@@ -41,6 +43,7 @@ const STOCK = {
   products: [
     {
       product_id: 3,
+      unit: 'gram',
       quantity: 30,
       status: 'ok',
       sold_out_since: null,
@@ -49,6 +52,7 @@ const STOCK = {
     },
     {
       product_id: 4,
+      unit: 'gram',
       quantity: 0,
       status: 'no_entries',
       sold_out_since: null,

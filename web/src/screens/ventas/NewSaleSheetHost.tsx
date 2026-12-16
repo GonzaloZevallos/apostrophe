@@ -163,24 +163,26 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     cause: typesCauseOf(types.error, types.fetchStatus),
   }
   const view = customerViewOf(draft.state.customerId, chosen, typesRead)
-  const { reads, customer, pricing, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
+  const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
 
+  // What the lines are priced from this render (a refused line is not in it; no lines read yet is none).
+  const linesKey = pricingKeyOf({ date: draft.state.date, lines: lineRead === null ? [] : lineRead.priced })
   // The last committed render's Customer, price and lines' key: what a Customer change is judged against.
   const committedRef = useRef<{ customerId: number | null; before: PricedSale | null; key: string }>({
     customerId: draft.state.customerId,
     before: null,
-    key: pricingKeyOf(draft.state),
+    key: linesKey,
   })
   useEffect(() => {
     committedRef.current = {
       customerId: draft.state.customerId,
       before: pricing.kind === 'priced' ? pricing.sale : null,
-      key: pricingKeyOf(draft.state),
+      key: linesKey,
     }
   })
   const [latch, setLatch] = useState<RepricingLatch>({ kind: 'idle' })
   const nextLatch = repricingLatchStep(latch, {
-    key: pricingKeyOf(draft.state),
+    key: linesKey,
     customer,
     pricing,
     customerTypesOn: reads.settings === null ? null : reads.settings.vip,
@@ -308,6 +310,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         reads={reads}
         pricing={pricing}
         repricingNote={latch.kind === 'shown' ? latch.note : undefined}
+        lineRead={lineRead}
+        nameOf={nameOf}
         onClose={close}
         onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
         onCollect={(sale) => ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })}
@@ -320,6 +324,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           <LineDetailSheet
             line={openLine}
             title={reads.products?.find((product) => product.id === openLine.productId)?.name ?? t('common:noLongerAvailable')}
+            unit={reads.products?.find((product) => product.id === openLine.productId)?.unit ?? null}
             format={me.money}
             onDone={(edit) => {
               if (edit !== null) draft.editLine(openLine.productId, edit)

@@ -22,6 +22,7 @@ from app.sales.domain.sale import CustomerAlreadyAssigned, LineRequest, Sale
 from app.shared.payment_method import PaymentMethodId
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 BOTH_ON = PricingSettings(is_bulk_pricing=True, is_vip_customers=True)
 TODAY = date(2026, 6, 15)
@@ -76,7 +77,7 @@ def _sale(
         settings=BOTH_ON,
         shipping_charged=100,
         note="a note",
-        lines=[LineRequest(variety_id=variety_id, quantity=quantity, quote=QUOTE)],
+        lines=[LineRequest(variety_id=variety_id, quantity=quantity, quote=QUOTE, unit=Unit.GRAM)],
         method=method,
         left_owing=left_owing,
         recorded_at=RECORDED_AT,
@@ -375,8 +376,8 @@ def test_list_views_reads_exactly_three_statements_whatever_the_number_of_sales(
     session = Session(engine)
     sales = SqlSales(session, business_id)
     two_lines = [
-        LineRequest(variety_id=variety_id, quantity=ONE_GRAM, quote=QUOTE),
-        LineRequest(variety_id=variety_id, quantity=ONE_GRAM, quote=QUOTE),
+        LineRequest(variety_id=variety_id, quantity=ONE_GRAM, quote=QUOTE, unit=Unit.GRAM),
+        LineRequest(variety_id=variety_id, quantity=ONE_GRAM, quote=QUOTE, unit=Unit.GRAM),
     ]
     for _ in range(4):
         sales.add(

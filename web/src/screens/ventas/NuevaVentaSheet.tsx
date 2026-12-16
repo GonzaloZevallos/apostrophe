@@ -30,7 +30,7 @@ import Sheet, { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
 import { SALES_TEXT } from '../../copy/sales'
 import { useMoney } from '../../format/moneyContext'
-import type { CompleteSale, NewSalePricing } from '../../sales/newSalePricing'
+import type { CompleteSale, LineRead, NewSalePricing } from '../../sales/newSalePricing'
 import {
   type CustomerView,
   customerPriceLineOf,
@@ -56,6 +56,9 @@ export interface NuevaVentaSheetProps {
   pricing: NewSalePricing
   /** The host's re-pricing note, drawn as one muted line under the Customer row; absent draws nothing. */
   repricingNote?: RepricingNote
+  /** The one read of the draft's lines and the last-known Product names, from the same `useNewSalePricing`. */
+  lineRead: LineRead | null
+  nameOf: (id: number) => string
   onClose: () => void
   onChangeCustomer: () => void
   onCollect: (sale: CompleteSale) => void
@@ -142,6 +145,8 @@ export default function NuevaVentaSheet({
   reads,
   pricing,
   repricingNote,
+  lineRead,
+  nameOf: productNameOf,
   onClose,
   onChangeCustomer,
   onCollect,
@@ -198,6 +203,8 @@ export default function NuevaVentaSheet({
         customerTypeId={customerTypeId}
         draft={draft}
         pricing={pricing}
+        lineRead={lineRead}
+        nameOf={productNameOf}
         onOpenLine={onOpenLine}
       />
       <SheetActions>

@@ -7,16 +7,18 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from app.results.adapters.legacy_total import legacy_total
 from app.results.adapters.schemas import (
     AmountWithPendingOut,
+    AnalysisGiftCostOut,
     AnalysisMonthOut,
     AnalysisOut,
+    AnalysisProductOut,
     CostOut,
     ExpenseBreakdownOut,
     ExpenseCategoryTotalOut,
     MarginOut,
     MonthRowOut,
-    PanelProductOut,
     ProductRowOut,
     RowCostOut,
     SinceFirstRecordOut,
@@ -27,6 +29,7 @@ from app.results.adapters.schemas import (
 from app.results.application.analyse import Analysis
 from app.results.domain.figures import (
     AmountWithPending,
+    AverageMarginFigure,
     CostFigure,
     ExpenseBreakdown,
     MarginFigure,
@@ -39,6 +42,15 @@ def _margin(figure: MarginFigure) -> MarginOut:
         amount=Decimal(figure.amount),
         percent=figure.percent,
         pending_quantity=figure.pending_quantity.as_decimal(),
+    )
+
+
+def _average_margin(figure: AverageMarginFigure) -> MarginOut:
+    """The wire still carries one pending scalar: `legacy_total` is the only cross-Unit sum."""
+    return MarginOut(
+        amount=Decimal(figure.amount),
+        percent=figure.percent,
+        pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
     )
 
 
@@ -56,7 +68,7 @@ def _row_cost(figure: RowCost) -> RowCostOut:
     """Copies `all_pending`; only `row_cost` in the domain decides it."""
     return RowCostOut(
         amount=Decimal(figure.amount),
-        pending_quantity=figure.pending_quantity.as_decimal(),
+        pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
         all_pending=figure.all_pending,
     )
 
@@ -97,10 +109,11 @@ def assemble(today: date, analysis: Analysis) -> AnalysisOut:
             sales_without_shipping=Decimal(month.sales_without_shipping),
             quantity_sold=month.quantity_sold.as_decimal(),
             quantity_gifted=month.quantity_gifted.as_decimal(),
+            gift_cost=AnalysisGiftCostOut.of(month.gift_cost),
             average_sale=_optional_money(month.average_sale),
             purchases=Decimal(month.purchases),
             cash=Decimal(month.cash),
-            average_margin=_margin(month.average_margin),
+            average_margin=_average_margin(month.average_margin),
             shortfall=_optional(month.shortfall),
             withdrawals=reason_costs(month.withdrawals),
             products=[
@@ -126,6 +139,7 @@ def assemble(today: date, analysis: Analysis) -> AnalysisOut:
                 average_sale=_optional_money(w.average_sale),
                 quantity_sold=w.quantity_sold.as_decimal(),
                 quantity_gifted=w.quantity_gifted.as_decimal(),
+                gift_cost=AnalysisGiftCostOut.of(w.gift_cost),
                 purchases=Decimal(w.purchases),
                 cost_of_goods=_row_cost(w.cost_of_goods),
                 shortfall=_optional(w.shortfall),
@@ -147,6 +161,7 @@ def assemble(today: date, analysis: Analysis) -> AnalysisOut:
                 average_sale=_optional_money(m.average_sale),
                 quantity_sold=m.quantity_sold.as_decimal(),
                 quantity_gifted=m.quantity_gifted.as_decimal(),
+                gift_cost=AnalysisGiftCostOut.of(m.gift_cost),
                 purchases=Decimal(m.purchases),
                 cost_of_goods=_row_cost(m.cost_of_goods),
                 shortfall=_optional(m.shortfall),
@@ -175,5 +190,5 @@ def assemble(today: date, analysis: Analysis) -> AnalysisOut:
         ),
         month_expenses=_breakdown(figures.month_expenses),
         since_first_record_expenses=_breakdown(figures.since_first_record_expenses),
-        stock=[PanelProductOut.of_row(row) for row in analysis.stock],
+        stock=[AnalysisProductOut.of_row(row) for row in analysis.stock],
     )

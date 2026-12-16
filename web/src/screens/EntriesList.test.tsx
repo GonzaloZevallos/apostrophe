@@ -30,6 +30,7 @@ import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import Shell from '../shell/Shell'
 import { baselineText } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import { aProduct } from '../test/products'
 
 const STOCK_EMPTY_TITLE = baselineText('stock.ts:EMPTY_STATE_TITLE')
 const STOCK_EMPTY_DETAIL = baselineText('stock.ts:EMPTY_STATE_DETAIL')
@@ -44,8 +45,8 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 const VARIETIES = [
-  { id: 3, name: '24K Gold', current_price: null },
-  { id: 4, name: 'Sir Jack', current_price: null },
+  aProduct({ id: 3, name: '24K Gold', current_price: null }),
+  aProduct({ id: 4, name: 'Sir Jack', current_price: null }),
 ]
 
 function entry(id: number, date: string, varietyId: number, grams: number, total: number | null) {
@@ -54,6 +55,7 @@ function entry(id: number, date: string, varietyId: number, grams: number, total
     date,
     product_id: varietyId,
     origin: total === null ? 'harvest' : 'purchase',
+    unit: 'gram',
     quantity: grams,
     total_cost: total,
     cost_per_gram: total === null ? null : total / grams,
@@ -205,7 +207,7 @@ test("an archived variety's withdrawal rows still open the withdrawal's detail",
     'GET /api/products/3': () => jsonResponse(200, ARCHIVED_VARIETY),
     'GET /stock/products/3/movements': () =>
       jsonResponse(200, [
-        { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', quantity: 5.5 },
+        { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', unit: 'gram', quantity: 5.5 },
         { ...STOCK.entries[0], kind: 'entry' },
       ]),
   })
@@ -221,7 +223,7 @@ test("a variety's list holds its withdrawals, told by reason word and minus sign
   fakeApi({
     'GET /stock/products/3/movements': () =>
       jsonResponse(200, [
-        { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', quantity: 5.5 },
+        { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', unit: 'gram', quantity: 5.5 },
         { ...STOCK.entries[0], kind: 'entry' },
       ]),
   })
@@ -246,7 +248,7 @@ test('"All entries" shows the entry and no withdrawal, and never asks for moveme
     'GET /stock': () => jsonResponse(200, { total: 30, products: [], entries: [recorded] }),
     'GET /stock/products/3/movements': () =>
       jsonResponse(200, [
-        { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', quantity: 5.5 },
+        { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', unit: 'gram', quantity: 5.5 },
         { ...recorded, kind: 'entry' },
       ]),
   })

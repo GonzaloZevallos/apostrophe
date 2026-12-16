@@ -11,7 +11,6 @@ import { COMMON_TEXT } from './common.ts'
 import { CUSTOMERS_TEXT } from './customers.ts'
 import { ONBOARDING_TEXT } from './onboarding.ts'
 import { STOCK_TEXT } from './stock.ts'
-import { VARIETIES_TEXT } from './varieties.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 /** The keyed sentences of the sale detail's payment block live in `locales/en/sales.json` (`detail.payment.*`). */
@@ -46,41 +45,37 @@ function noPriceOnDateText(name: string, date: string): string {
 
 /** The sale bill: the Share/Copy button, its outcomes and the fixed words of the text a
  * seller sends the customer. The separator is " · ". The bill adds no formatting of its
- * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. `unit`
- * is the one unit entry until #318. */
+ * own, so no entry holds `*`, `_` or a backtick; names and figures are the sale's. The bill
+ * writes each quantity through `formatQuantity` and its suffix from `UNIT_TEXT`. */
 export const SALE_BILL_TEXT = {
-  share: COMMON_TEXT.share,
   copy: COMMON_TEXT.copy,
   copied: 'Bill copied',
   shareFailed: "Couldn't share. Tap Copy and paste it into the chat.",
   copyFailed: "Couldn't copy. Select the text below and copy it by hand.",
   blockName: 'Sale bill',
   header: (business: string, saleNumber: string, date: string) => `${business}\n${saleNumber} · ${date}`,
-  item: (product: string, quantity: string, unit: string, amount: string) =>
-    `${product} ${quantity} ${unit} · ${amount}`,
-  bulk: (product: string, quantity: string, unit: string, unitPrice: string, amount: string) =>
-    `${product} ${quantity} ${unit} · bulk price ${unitPrice}/${unit} · ${amount}`,
-  gift: (product: string, quantity: string, unit: string) => `${product} ${quantity} ${unit} · Gift · $ 0`,
+  item: (product: string, quantity: string, amount: string) => `${product} ${quantity} · ${amount}`,
+  bulk: (product: string, quantity: string, unitPrice: string, unitAbbr: string, amount: string) =>
+    `${product} ${quantity} · bulk price ${unitPrice}/${unitAbbr} · ${amount}`,
+  gift: (product: string, quantity: string) => `${product} ${quantity} · Gift · $ 0`,
   shipping: (amount: string) => `Shipping · ${amount}`,
   total: (amount: string) => `Total · ${amount}`,
   paid: CUSTOMERS_TEXT.paid,
   stillOwed: (amount: string) => `Still owed on this sale: ${amount}`,
   balance: (amount: string) => `Your balance: ${amount}`,
   credit: (amount: string) => `In your favor: ${amount}`,
-  unit: 'g',
 }
 
 /** The Collect Sheet's Received field: a help line, never a refusal. */
 const RECEIVED_HELP = "Type what they hand over to see the change. It isn't saved."
 
 /** The line detail Sheet: its fixed Done, the Remove line that sits apart from it, and the quantity
- * field's neutral label and refusal (no unit word: `enterGrams` stays with the live New sale). Their
+ * field's neutral label (no unit word: `enterGrams` stays with the live New sale). Their
  * `en.baseline.json` entries are inserted in sorted order: the baseline script never adds one. */
 const LINE_DETAIL_TEXT = {
   lineDetailDone: COMMON_TEXT.done,
   removeLineButton: 'Remove line',
   lineQuantityLabel: 'Quantity',
-  lineQuantityInvalid: 'Enter a quantity above 0, with up to two decimals.',
 } as const
 
 /** New sale's Product list. `stock` is already formatted; the step names carry the Product's own name. */
@@ -123,6 +118,11 @@ const CUSTOMER_SEARCH_TEXT = {
   loading: 'Loading customers',
   failed: 'Customers did not load.',
   retry: 'Try again',
+}
+
+/** The computer register's own words (`CustomerTypeahead.tsx`); `customerLabel` is the visible label of its field. */
+const NEW_SALE_REGISTER_TEXT = {
+  customerLabel: 'Customer',
 }
 
 /** The computer register's Product results table (`ProductResultsTable.tsx`). The Add header
@@ -183,7 +183,6 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: LINE_DETAIL_TEXT.lineDetailDone },
   { kind: 'help', text: LINE_DETAIL_TEXT.removeLineButton },
   { kind: 'help', text: LINE_DETAIL_TEXT.lineQuantityLabel },
-  { kind: 'help', text: LINE_DETAIL_TEXT.lineQuantityInvalid },
 
   { kind: 'help', key: 'sales:detail.payment.unpaid' },
   { kind: 'help', key: 'sales:detail.payment.partPaid' },
@@ -192,6 +191,7 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', key: 'sales:detail.payment.paid' },
   { kind: 'help', key: 'sales:detail.payment.unknown' },
   { kind: 'help', key: 'sales:detail.customer.none' },
+  { kind: 'help', key: 'sales:card.item', args: { quantity: SAMPLES.quantityWithUnit } },
 ]
 
 /** The sales card's accessible name holds a customer, the items, the payment and the total: over 80 by design (it is read, never drawn). */
@@ -241,9 +241,9 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'SALES_TEXT.customerSearch.createName': [['Lucía']],
   'SALES_TEXT.customerSearch.noMatch': [['Lucía']],
   'SALE_BILL_TEXT.header': [['Flores Test', 'Sale #1284', D]],
-  'SALE_BILL_TEXT.item': [['Rosa', '3,5', 'g', M]],
-  'SALE_BILL_TEXT.bulk': [['Rosa', '10', 'g', M, M]],
-  'SALE_BILL_TEXT.gift': [['Rosa', '1', 'g']],
+  'SALE_BILL_TEXT.item': [['Rosa', '3,5\u00a0g', M]],
+  'SALE_BILL_TEXT.bulk': [['Rosa', '10\u00a0g', M, 'g', M]],
+  'SALE_BILL_TEXT.gift': [['Rosa', '1\u00a0g']],
   'SALE_BILL_TEXT.shipping': [[M]],
   'SALE_BILL_TEXT.total': [[M]],
   'SALE_BILL_TEXT.stillOwed': [[M]],
@@ -280,8 +280,6 @@ export const SALES_TEXT = {
   ...LINE_DETAIL_TEXT,
   saleNumber: (n: number) => `Sale #${n}`,
   undo: 'Undo',
-  lines: 'Lines',
-  perGram: VARIETIES_TEXT.elGramo,
   customerAssigned: 'Customer assigned',
   assignCustomer: 'Assign customer',
   from: 'From',
@@ -295,8 +293,6 @@ export const SALES_TEXT = {
   noteTooLong: 'The note is too long',
   noVariety: 'No product',
   saleHasCustomer: 'This sale already has a customer.',
-  leftOwing: 'left owing',
-  paid: 'paid',
   deleteSaleConfirm: (money: string | number, day: string | number, grams: string | number) =>
     `Delete the sale of ${money} from ${day}? ${grams} go back to stock.`,
   dates: 'Dates',
@@ -339,4 +335,5 @@ export const SALES_TEXT = {
   saving: 'Saving…',
   newSale: NEW_SALE_TEXT,
   customerSearch: CUSTOMER_SEARCH_TEXT,
+  newSaleRegister: NEW_SALE_REGISTER_TEXT,
 } as const

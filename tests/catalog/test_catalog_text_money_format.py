@@ -15,11 +15,11 @@ from tests.fakes.telegram import FakeTelegram
 US_DOLLARS = MoneyFormat(symbol="US$", decimals=2)
 FOOTER = "📩 Questions and orders by private message."
 GOLDEN = (
-    "🌿 **CATALOG** 🌿\n\n**Lemon Haze**\n• Price per gram: US$9.000,00\n"
-    "• From 2,5 g: US$8.000,00 each\n\n" + FOOTER
+    "🌿 **CATALOG** 🌿\n\n**Lemon Haze**\n• Price: US$9.000,00/g\n"
+    "• From 2,5 g: US$8.000,00/g\n\n" + FOOTER
 )
 GOLDEN_SENT = GOLDEN.replace("**", "")
-SINGLE = f"🌿 **CATALOG** 🌿\n\n**Lemon Haze**\n• Price per gram: US$9.000,00\n\n{FOOTER}"
+SINGLE = f"🌿 **CATALOG** 🌿\n\n**Lemon Haze**\n• Price: US$9.000,00/g\n\n{FOOTER}"
 SINGLE_SENT = SINGLE.replace("**", "")
 TOKEN = "123456789:top-secret-bot-token"
 

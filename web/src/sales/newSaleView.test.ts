@@ -25,13 +25,20 @@ import {
 } from './newSaleView'
 import { saleTotals, type PricedSale, type PricedSaleLine } from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
+import { lineReadOf as readOf } from '../test/pricedLines'
 import type { NewSaleStatus } from './useNewSaleReads'
+import { aProduct } from '../test/products'
+
+/** Products 1 and 2 are in grams; any other id has no Product, so its line is refused. */
+function lineReadOf(lines: readonly DraftLine[]) {
+  return readOf(lines, (id) => (id <= 2 ? 'gram' : null))
+}
 
 const FORMAT = { symbol: '$', decimals: 0 }
 const price = { id: 1, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null, vip_price: null }
 const PRODUCTS: Variety[] = [
-  { id: 1, name: 'Rosa', archived: false, current_price: price },
-  { id: 2, name: 'Sin precio', archived: false, current_price: null },
+  aProduct({ id: 1, name: 'Rosa', archived: false, current_price: price }),
+  aProduct({ id: 2, name: 'Sin precio', archived: false, current_price: null }),
 ]
 const READY: NewSaleInputs = {
   status: 'ready',
@@ -40,11 +47,11 @@ const READY: NewSaleInputs = {
   mostSoldIds: [1],
   customerTypeId: null,
 }
-const PRICED_LINES: DraftLine[] = [draftLineOf(1, 200)]
-const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2, 100)]
+const PRICED_LINES: DraftLine[] = [{ ...draftLineOf(1), quantityText: '2' }]
+const WITH_UNPRICED: DraftLine[] = [...PRICED_LINES, draftLineOf(2)]
 
 function pricing(lines: DraftLine[], shipping: string, reads: NewSaleInputs = READY): NewSalePricing {
-  return pricedSaleOf({ ...reads, lines, shipping, format: FORMAT })
+  return pricedSaleOf({ ...reads, lineRead: lineReadOf(lines), shipping, format: FORMAT })
 }
 
 const COMPLETE = pricing(PRICED_LINES, '0')
@@ -104,7 +111,7 @@ describe('saleBarState', () => {
     expect(bar.kind).toBe('total')
     if (bar.kind !== 'total') return
     expect(bar.n).toBe(3)
-    expect(bar.sale).toBe(COMPLETE.complete)
+    expect(bar.sale).toBe(COMPLETE.kind === 'priced' ? COMPLETE.complete?.sale : undefined)
   })
 
   test('total with no Customer', () => {
@@ -371,13 +378,13 @@ describe('effectiveCustomerOf', () => {
 
 describe('pricingKeyOf', () => {
   const lines = (...over: Partial<DraftLine>[]): DraftLine[] =>
-    over.map((change, index) => ({ ...draftLineOf(index + 1, 100), ...change }))
-  const keyOf = (rows: DraftLine[], date = '2026-09-10') => pricingKeyOf({ date, lines: rows })
+    over.map((change, index) => ({ ...draftLineOf(index + 1), ...change }))
+  const keyOf = (rows: DraftLine[], date = '2026-09-10') => pricingKeyOf({ date, lines: lineReadOf(rows).priced })
   const BASE = lines({}, {})
 
   test('the same lines give equal keys, whatever the customer', () => {
-    const ana = { date: '2026-09-10', lines: BASE, customerId: 3 }
-    const luis = { date: '2026-09-10', lines: BASE, customerId: 9 }
+    const ana = { date: '2026-09-10', lines: lineReadOf(BASE).priced, customerId: 3 }
+    const luis = { date: '2026-09-10', lines: lineReadOf(BASE).priced, customerId: 9 }
     expect(pricingKeyOf(ana)).toBe(pricingKeyOf(luis))
     expect(keyOf(BASE)).toBe(keyOf(lines({}, {})))
   })
@@ -385,7 +392,7 @@ describe('pricingKeyOf', () => {
   test.each([
     ['a Special price edited', lines({}, { specialPrice: 500 })],
     ['a Gift toggled', lines({}, { gift: true })],
-    ['a quantity changed', lines({}, { quantityHundredths: 250 })],
+    ['a quantity changed', lines({}, { quantityText: '2,5' })],
     ['two lines swapped', [...BASE].reverse().map((line) => ({ ...line }))],
     ['a line removed', lines({})],
   ])('%s gives a different key', (_name, changed) => {
@@ -394,6 +401,19 @@ describe('pricingKeyOf', () => {
 
   test('a date changed gives a different key', () => {
     expect(keyOf(BASE, '2026-09-11')).not.toBe(keyOf(BASE))
+  })
+
+  test('a refused line is absent from the key', () => {
+    const withRefused = [draftLineOf(1), draftLineOf(9)]
+    expect(lineReadOf(withRefused).refused).toHaveLength(1)
+    expect(keyOf(withRefused)).toBe(keyOf([draftLineOf(1)]))
+  })
+
+  test('valid plus refused gives count, and removing the refused line gives total', () => {
+    const bar = (rows: DraftLine[]) =>
+      saleBarState({ status: 'ready', customer: NONE, pricing: pricing(rows, '0'), lineCount: rows.length }).kind
+    expect(bar([draftLineOf(1), draftLineOf(9)])).toBe('count')
+    expect(bar([draftLineOf(1)])).toBe('total')
   })
 
   test('Special price 1.5 and 15 give different keys', () => {
@@ -496,7 +516,7 @@ describe('repricingLatchStep', () => {
   })
   const LIST_SALE = sale(line())
   const TYPE_SALE = sale(line({ rule: 'type', pricePerGram: 800, customerTypeId: 7 }))
-  const priced = (s: PricedSale): NewSalePricing => ({ kind: 'priced', sale: s, complete: null })
+  const priced = (s: PricedSale): NewSalePricing => ({ kind: 'priced', sale: s, complete: null, unpricedIds: [] })
   const KEY = 'k1'
   const waiting = (before: PricedSale | null = LIST_SALE): RepricingLatch => ({ kind: 'waiting', before, key: KEY })
   const step = (latch: RepricingLatch, over: Partial<Parameters<typeof repricingLatchStep>[1]> = {}) =>

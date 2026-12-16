@@ -6,16 +6,18 @@
 
 import { useCallback, useMemo, useReducer } from 'react'
 import type { PaymentMethod } from '../api/payments'
-import { initialDraft, saleDraftReducer, type DraftChoice, type DraftState, type LineEdit } from './saleDraft'
+import { initialDraft, saleDraftReducer, type DraftChoice, type DraftState } from './saleDraft'
+import type { LineEdit } from './saleLines'
 
 export interface SaleDraftApi {
   state: DraftState
   /** The Business's today the hook was built with: the one value `setDate` guards with and a date control's `max`. */
   today: string
   addProduct: (productId: number) => void
-  stepUp: (productId: number) => void
-  stepDown: (productId: number) => void
-  typeQuantity: (productId: number, text: string) => void
+  /** Stores `text` as the line's quantity exactly as given; the row's − and + write the text `saleLines.lineStepOf` gives. */
+  writeQuantity: (productId: number, text: string, checked: boolean) => void
+  /** A save was tried: every line's quantity counts as checked. */
+  attemptSave: () => void
   editLine: (productId: number, edit: LineEdit) => void
   removeLine: (productId: number) => void
   chooseCustomer: (customerId: number) => void
@@ -32,18 +34,10 @@ export function useSaleDraft(args: { today: string; customerId?: number | null }
   const actions = useMemo(
     () => ({
       addProduct: (productId: number) => dispatch({ type: 'productAdded', productId }),
-      stepUp: (productId: number) => dispatch({ type: 'stepUp', productId }),
-      stepDown: (productId: number) => dispatch({ type: 'stepDown', productId }),
-      typeQuantity: (productId: number, text: string) =>
-        dispatch({ type: 'quantityTyped', productId, text }),
-      editLine: (productId: number, edit: LineEdit) =>
-        dispatch({
-          type: 'lineEdited',
-          productId,
-          quantityHundredths: edit.quantityHundredths,
-          gift: edit.gift,
-          specialPrice: edit.specialPrice,
-        }),
+      writeQuantity: (productId: number, text: string, checked: boolean) =>
+        dispatch({ type: 'quantityWritten', productId, text, checked }),
+      attemptSave: () => dispatch({ type: 'saveAttempted' }),
+      editLine: (productId: number, edit: LineEdit) => dispatch({ type: 'lineEdited', productId, edit }),
       removeLine: (productId: number) => dispatch({ type: 'lineRemoved', productId }),
       chooseCustomer: (customerId: number) => dispatch({ type: 'customerChosen', customerId }),
       removeCustomer: () => dispatch({ type: 'customerRemoved' }),

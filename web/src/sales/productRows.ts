@@ -1,17 +1,20 @@
 /**
- * The computer register's Products rows, as pure functions: `pricedRows` prices every listed
- * Product at the quantity a click on it would give (`sale-in-progress.md`), and `visibleRows`
- * filters and orders what it returned. Every figure comes from `newSalePricing.ts`; no money is
- * computed here and no quantity or step is named here: the quantity is whatever `saleDraftReducer`
- * gives a Product added. While the Customer type is unknown (`'pending'`) nothing is priced.
+ * The Products rows, as pure functions: `pricedRows` prices every listed Product with the whole Sale's
+ * Bulk basis (`sale-in-progress.md`), and `visibleRows` filters and orders what it returned. Every price
+ * comes from the one line read (`LineRead`): a Product in the Sale shows its line's price, from one
+ * `pricedDraftLines` pass over `lineRead.priced`; a Product whose line the read refused shows No price and
+ * adds nothing to the basis; every other Product shows `rowPrices` (one step on top of the basis of the
+ * priced lines), one call for all of them. No money is computed here, no step is named here and no row
+ * makes a pricing or a reducer call of its own. While the Customer type is unknown (`'pending'`) nothing
+ * is priced, but a refused line is No price all the same.
  */
 
 import type { VarietyStock, Status } from '../api/stock'
 import { byFoldedName, matchesQuery } from '../components/selectorSearch'
 import type { Variety } from '../screens/Variedades'
-import { pricedLineOf } from './newSalePricing'
-import type { PricedSaleLine, PricingSettings } from './pricing'
-import { type DraftState, saleDraftReducer } from './saleDraft'
+import { type LineRead, pricedDraftLines } from './newSalePricing'
+import { type PricedSaleLine, type PricingSettings, pricedWithType, priceLinesInputOf, rowPrices } from './pricing'
+import { saleLineInputsOf } from './saleLines'
 
 export interface ProductRow {
   id: number
@@ -28,37 +31,64 @@ export function isAddable(row: ProductRow): boolean {
   return row.pricing !== null && row.pricing !== 'pending'
 }
 
-/** One row per Product that is not archived. A data fault in a Product (a malformed bulk minimum)
- * propagates: it is never turned into No price. */
+/** One row per Product in the Sale (the ids of `lineRead.priced`, then those of `lineRead.refused`; the name
+ * is `nameOf`'s, the last one known, and the stock `null` when the stock view has no row), then one per
+ * listed Product that is not archived and not in the Sale. The Sale's ids come only from `lineRead`.
+ * A refused line has `pricing` `null` (No price), whatever the Customer type. A data fault in a Product
+ * (a malformed bulk minimum) propagates: it is never turned into No price. */
 export function pricedRows(input: {
   products: readonly Variety[]
   stock: readonly VarietyStock[]
-  draft: DraftState
+  lineRead: LineRead
+  nameOf: (id: number) => string
   customerTypeId: number | null | 'pending'
   pricingSettings: PricingSettings
 }): ProductRow[] {
-  const { products, stock, draft, customerTypeId, pricingSettings } = input
+  const { products, stock, lineRead, nameOf, customerTypeId, pricingSettings } = input
   const stockByProduct = new Map(stock.map((row) => [row.product_id, row]))
-  const rows: ProductRow[] = []
-  for (const product of products) {
-    if (product.archived) continue
-    const productId = product.id
-    const stocked = stockByProduct.get(productId)
-    const stockOfRow = stocked === undefined ? null : { quantity: stocked.quantity, status: stocked.status }
-    if (customerTypeId === 'pending') {
-      // The Customer type is not known: no price is computed, so none can be shown or added.
-      rows.push({ id: productId, name: product.name, stock: stockOfRow, pricing: 'pending' })
-      continue
-    }
-    const added = saleDraftReducer(draft, { type: 'productAdded', productId })
-    const line = added.lines.find((candidate) => candidate.productId === productId)
-    // `productAdded` always leaves the Product's line in the draft.
-    if (line === undefined) throw new Error('productAdded left no line for the product')
-    // The only pricing call is `newSalePricing.ts`'s: this module only shapes rows from its answer.
-    const priced = pricedLineOf({ line, product, customerTypeId, pricingSettings })
-    rows.push({ id: productId, name: product.name, stock: stockOfRow, pricing: priced.pricing })
+  const listed = products.filter((product) => !product.archived)
+  const refusedIds = new Set(lineRead.refused.map((line) => line.productId))
+  const inDraftIds = [...lineRead.priced.map((line) => line.productId), ...refusedIds]
+  const inDraft = new Set(inDraftIds)
+  const outside = listed.filter((product) => !inDraft.has(product.id))
+  // While the Customer type is unknown no price is computed, so none can be shown or added.
+  const priced =
+    customerTypeId === 'pending'
+      ? null
+      : {
+          lines: pricedDraftLines({ lines: lineRead.priced, products, customerTypeId, pricingSettings }),
+          rows: rowPrices({
+            lines: priceLinesInputOf(saleLineInputsOf(lineRead.priced)),
+            productIds: outside.map((product) => product.id),
+            products,
+            customerTypeId,
+            pricingSettings,
+          }),
+          customerTypeId,
+        }
+  const rowOf = (id: number, name: string, pricing: ProductRow['pricing']): ProductRow => {
+    const stocked = stockByProduct.get(id)
+    return { id, name, stock: stocked === undefined ? null : { quantity: stocked.quantity, status: stocked.status }, pricing }
   }
-  return rows
+  const draftRows = inDraftIds.map((id) => rowOf(id, nameOf(id), pricingOfLine(id, refusedIds, priced)))
+  const otherRows = outside.map((product) =>
+    rowOf(product.id, product.name, priced === null ? 'pending' : pricedWithType(priced.rows.get(product.id) ?? null, priced.customerTypeId)),
+  )
+  return [...draftRows, ...otherRows]
+}
+
+function pricingOfLine(
+  productId: number,
+  refusedIds: ReadonlySet<number>,
+  priced: { lines: ReadonlyMap<string, PricedSaleLine> } | null,
+): ProductRow['pricing'] {
+  // A refused line has no price whatever the Customer type: its reason is shown, never a Loading mark.
+  if (refusedIds.has(productId)) return null
+  if (priced === null) return 'pending'
+  const line = priced.lines.get(String(productId))
+  // `pricedDraftLines` answers every priced line; a missing answer is a fault, never No price.
+  if (line === undefined) throw new Error('pricing left no answer for a draft line')
+  return line.pricing
 }
 
 /** The rows whose name matches `query`, in the order of New sale's search results. */

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { lineEditOf } from './saleDraft'
+import { lineEditOf } from './saleLines'
 import { useSaleDraft } from './useSaleDraft'
 
 const FORMAT = { symbol: '$', decimals: 0 }
@@ -16,7 +16,9 @@ test('rerendering with another today keeps openedOn and date, and the dispatcher
   rerender({ today: '2026-11-20' })
   expect(result.current.state.openedOn).toBe('2026-11-19')
   expect(result.current.state.date).toBe('2026-11-01')
-  expect(result.current.state.lines).toEqual([{ productId: 3, quantityHundredths: 100, gift: false, specialPrice: null }])
+  expect(result.current.state.lines).toEqual([
+    { productId: 3, quantityText: '1', quantityChecked: false, gift: false, specialPrice: null },
+  ])
 })
 
 test('setDate reads the Business today at call time: tomorrow is refused, then accepted once today moves, and openedOn stays', () => {
@@ -44,21 +46,53 @@ test('editLine takes the edit lineEditOf returned and removeLine takes the line 
     result.current.addProduct(3)
     result.current.addProduct(4)
   })
-  const gift = lineEditOf({ quantityText: '2', gift: true, specialText: '' }, FORMAT)
-  const special = lineEditOf({ quantityText: '1,5', gift: false, specialText: '500' }, FORMAT)
+  const gift = lineEditOf({ quantityText: '2', gift: true, specialText: '' }, 'kilogram', FORMAT)
+  const special = lineEditOf({ quantityText: '1,50', gift: false, specialText: '500' }, 'kilogram', FORMAT)
   if (!gift.ok || !special.ok) throw new Error('expected both edits')
   act(() => {
     result.current.editLine(3, gift.edit)
     result.current.editLine(4, special.edit)
   })
   expect(result.current.state.lines).toEqual([
-    { productId: 3, quantityHundredths: 200, gift: true, specialPrice: null },
-    { productId: 4, quantityHundredths: 150, gift: false, specialPrice: 500 },
+    { productId: 3, quantityText: '2', quantityChecked: true, gift: true, specialPrice: null },
+    { productId: 4, quantityText: '1,50', quantityChecked: true, gift: false, specialPrice: 500 },
   ])
   act(() => result.current.removeLine(3))
   expect(result.current.state.lines.map((line) => line.productId)).toEqual([4])
   act(() => result.current.removeLine(9))
   expect(result.current.state.lines.map((line) => line.productId)).toEqual([4])
+})
+
+test('writeQuantity stores the text exactly and attemptSave checks every line', () => {
+  const { result } = renderHook(() => useSaleDraft({ today: '2026-11-19' }))
+  act(() => {
+    result.current.addProduct(3)
+    result.current.addProduct(4)
+  })
+  act(() => result.current.attemptSave())
+  expect(result.current.state.lines.map((line) => line.quantityChecked)).toEqual([true, true])
+  act(() => result.current.writeQuantity(3, ' 1,50 ', false))
+  expect(result.current.state.lines.map((line) => [line.quantityText, line.quantityChecked])).toEqual([
+    [' 1,50 ', false],
+    ['1', true],
+  ])
+})
+
+test('writeQuantity passes checked through: true is stored, false clears it', () => {
+  const { result } = renderHook(() => useSaleDraft({ today: '2026-11-19' }))
+  act(() => result.current.addProduct(3))
+  act(() => result.current.writeQuantity(3, '2', true))
+  expect(result.current.state.lines[0]).toMatchObject({ quantityText: '2', quantityChecked: true })
+  act(() => result.current.writeQuantity(3, '2,', false))
+  expect(result.current.state.lines[0]).toMatchObject({ quantityText: '2,', quantityChecked: false })
+})
+
+test('the hook offers no step or typed-quantity action: the row steps through writeQuantity', () => {
+  const { result } = renderHook(() => useSaleDraft({ today: '2026-11-19' }))
+  expect(result.current).not.toHaveProperty('stepUp')
+  expect(result.current).not.toHaveProperty('stepDown')
+  expect(result.current).not.toHaveProperty('typeQuantity')
+  expect(result.current).toHaveProperty('writeQuantity')
 })
 
 test('today is exposed, and follows the argument on re-render', () => {

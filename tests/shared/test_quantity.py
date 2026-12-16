@@ -66,6 +66,16 @@ def test_too_many_decimals_is_its_own_refusal_with_a_fixed_message() -> None:
     assert isinstance(exc_info.value, InvalidQuantity)
 
 
+def test_too_many_decimals_carries_the_field_only_when_given_and_keeps_its_message() -> None:
+    named = QuantityTooManyDecimals(field="bulk_minimum")
+    bare = QuantityTooManyDecimals()
+
+    assert named.refusal_fields == {"field": "bulk_minimum"}
+    assert bare.refusal_fields == {}
+    assert str(named) == QuantityTooManyDecimals.MESSAGE
+    assert str(bare) == QuantityTooManyDecimals.MESSAGE
+
+
 @pytest.mark.parametrize("value", ["x", "NaN", "Infinity"])
 def test_a_non_number_keeps_the_grams_invalid_code(value: str) -> None:
     with pytest.raises(InvalidQuantity) as exc_info:

@@ -1,7 +1,7 @@
 /**
  * `Inicio` is the panel (`docs/product/results.md`): Hoy · Semana · Mes, switched
  * in the client with no fetch of their own (plan, "Front"), each figure read
- * straight from `GET /panel` (`PanelAnswer`, `web/src/api/fixtures/panel.json`) —
+ * straight from `GET /panel` (`PanelAnswerView`, from `web/src/api/fixtures/panel.json`) —
  * this screen never computes, sorts or sign-tests an amount itself (plan
  * invariant: "No screen does arithmetic, sorting, sign tests or comparisons on an
  * amount from the API"). The figures and ranges are drawn by `inicio/InicioPanel.tsx`.

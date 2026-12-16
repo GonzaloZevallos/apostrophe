@@ -19,10 +19,12 @@ import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import { HOME } from '../routes'
 import type { CustomerView } from '../sales/newSaleView'
 import type { PricedSale } from '../sales/pricing'
-import { type DraftChoice, lineEditOf } from '../sales/saleDraft'
+import type { DraftChoice } from '../sales/saleDraft'
+import { lineEditOf } from '../sales/saleLines'
 import { useNewSalePricing } from '../sales/useNewSalePricing'
 import { type SaleDraftApi, useSaleDraft } from '../sales/useSaleDraft'
 import type { Variety } from '../screens/Variedades'
+import { aProduct } from './products'
 import CollectSheet, { type SavedSale } from '../screens/ventas/CollectSheet'
 
 export const TODAY = '2026-10-02'
@@ -36,12 +38,8 @@ export const priceEntry = (list: number): PriceEntry => ({
   bulk_minimum: null,
   vip_price: null,
 })
-export const productOf = (id: number, name: string, list: number | null): Variety => ({
-  id,
-  name,
-  archived: false,
-  current_price: list === null ? null : priceEntry(list),
-})
+export const productOf = (id: number, name: string, list: number | null): Variety =>
+  aProduct({ id, name, archived: false, current_price: list === null ? null : priceEntry(list) })
 
 export type Read = 'products' | 'settings' | 'suggestions' | 'stock'
 
@@ -181,25 +179,26 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
     const customer: CustomerView =
       customerId === null ? { kind: 'none' } : { kind: 'known', name: 'Ana Paz', typeId: null, typeName: null }
     const { pricing, nameOf } = useNewSalePricing({ state: draft.state, customer })
-    const { proposeMethod, setChoice, addProduct, typeQuantity, editLine, setShipping, setNote } = draft
+    const { proposeMethod, setChoice, addProduct, writeQuantity, editLine, setShipping, setNote } = draft
     useEffect(() => {
       proposeMethod(proposal)
       if (spec.initialChoice !== undefined) setChoice(spec.initialChoice)
       for (const line of spec.lines) {
         addProduct(line.productId)
-        typeQuantity(line.productId, line.quantity)
+        writeQuantity(line.productId, line.quantity, false)
         if (line.gift === true || line.special !== undefined) {
           const edited = lineEditOf(
-            { quantityText: line.quantity.replace(',', '.'), gift: line.gift === true, specialText: line.special ?? '' },
+            { quantityText: line.quantity, gift: line.gift === true, specialText: line.special ?? '' },
+            'gram',
             { symbol: '$', decimals },
           )
-          if (!edited.ok) throw new Error(`the line ${line.productId} cannot be edited: ${edited.refusal}`)
+          if (!edited.ok) throw new Error(`the line ${line.productId} cannot be edited: ${JSON.stringify(edited.refusal)}`)
           editLine(line.productId, edited.edit)
         }
       }
       setShipping(shipping)
       setNote(note)
-    }, [proposeMethod, setChoice, addProduct, typeQuantity, editLine, setShipping, setNote])
+    }, [proposeMethod, setChoice, addProduct, writeQuantity, editLine, setShipping, setNote])
     useEffect(() => {
       current = draft
       spec.onDraft?.(draft)

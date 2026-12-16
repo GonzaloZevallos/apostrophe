@@ -20,8 +20,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router'
 import { NetworkError } from '../api/client'
 import {
-  type Analysis,
-  type AnalysisMonth,
+  type AnalysisMonthView,
+  type AnalysisView,
   type ExpenseBreakdown as ExpenseBreakdownT,
   readAnalysis,
 } from '../api/analysis'
@@ -34,10 +34,10 @@ import Loading from '../components/Loading'
 import ExpensesCard from './analisis/ExpensesCard'
 import ErrorGenerico from '../components/ErrorGenerico'
 import SinConexion from '../components/SinConexion'
-import { amountParts, averageSaleParts } from './analisisCost'
+import { amountParts, averageSaleParts, giftCostParts } from './analisisCost'
 import AmountRow from './analisis/AmountRow'
 import { WithdrawalLines } from './analisis/CostLines'
-import { pendingSuffix } from './analisis/pendingSuffix'
+import { pendingMark } from './analisis/pendingSuffix'
 import Bar from './analisis/Bar'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
 import { BEST_WEEKDAY_MARK, BEST_WEEK_MARK, BEST_WEEK_TABLE_MARK } from './analisis/marks'
@@ -82,7 +82,7 @@ function MonthNav({
   month,
   onMonth,
 }: {
-  month: AnalysisMonth
+  month: AnalysisMonthView
   onMonth: (next: string) => void
 }) {
   return (
@@ -146,7 +146,7 @@ function AnalisisContenido({
   data,
   onMonth,
 }: {
-  data: Analysis
+  data: AnalysisView
   onMonth: (next: string) => void
 }) {
   const money = useMoney()
@@ -157,6 +157,10 @@ function AnalisisContenido({
   const heroId = `${ids}-hero`
   const historyLabelId = `${ids}-history`
   const noSales = t(EMPTY_STATE_KEYS.analysisNoSales)
+  const averageMarginMark = pendingMark(m.average_margin.pending_by_unit)
+  const gift = giftCostParts(m.gift_cost, money)
+  const giftMark = gift.marker
+  const giftMarkId = `${ids}-gift-mark`
   const maxWeekdaySales = Math.max(0, ...data.weekdays.map((day) => day.sales))
 
   return (
@@ -173,9 +177,11 @@ function AnalisisContenido({
         <span className="pie">
           <span className="analisis__monto-cifra cifra-n">{formatGrams(m.quantity_sold)}</span>
           {ANALYSIS_TEXT.vendidos}
-          <span className="analisis__monto-cifra cifra-n">{formatGrams(m.quantity_gifted)}</span>
-          {ANALYSIS_TEXT.regalados}
-          {(m.average_margin.percent !== null || m.average_margin.pending_quantity > 0) &&
+          <span aria-describedby={giftMark !== '' ? giftMarkId : undefined}>
+            {gift.amount !== null && <span className="analisis__monto-cifra cifra-n">{gift.amount}</span>}
+            {ANALYSIS_TEXT.regalados}
+          </span>
+          {(m.average_margin.percent !== null || averageMarginMark !== '') &&
             ANALYSIS_TEXT.margenPromedio}
           {m.average_margin.percent !== null && (
             <>
@@ -185,9 +191,10 @@ function AnalisisContenido({
               </span>
             </>
           )}
-          {m.average_margin.pending_quantity > 0 && (
-            <span className="analisis__monto-marca">
-              {pendingSuffix(m.average_margin.pending_quantity)}
+          {averageMarginMark !== '' && <span className="analisis__monto-marca">{averageMarginMark}</span>}
+          {giftMark !== '' && (
+            <span id={giftMarkId} className="analisis__monto-marca analisis__regalados-marca">
+              {giftMark}
             </span>
           )}
         </span>
@@ -196,8 +203,8 @@ function AnalisisContenido({
           value={averageSaleParts(m.average_sale, money, noSales)}
           variant="row"
         />
-        <AmountRow label={ANALYSIS_TEXT.compras} value={amountParts(m.purchases, 0, money)} variant="row" />
-        <AmountRow label={COMMON_TEXT.cash} value={amountParts(m.cash, 0, money)} variant="row" />
+        <AmountRow label={ANALYSIS_TEXT.compras} value={amountParts(m.purchases, [], money)} variant="row" />
+        <AmountRow label={COMMON_TEXT.cash} value={amountParts(m.cash, [], money)} variant="row" />
         <WithdrawalLines
           variant="row"
           shortfall={m.shortfall}
@@ -260,26 +267,26 @@ function AnalisisContenido({
               <AmountRow
                 variant="row"
                 label={COMMON_TEXT.sales}
-                value={amountParts(data.since_first_record.sales, 0, money)}
+                value={amountParts(data.since_first_record.sales, [], money)}
               />
               <AmountRow
                 variant="row"
                 label={COMMON_TEXT.expenses}
-                value={amountParts(data.since_first_record.expenses, 0, money)}
+                value={amountParts(data.since_first_record.expenses, [], money)}
               />
               <AmountRow
                 variant="row"
                 label={COMMON_TEXT.profit}
                 value={amountParts(
                   data.since_first_record.profit.amount,
-                  data.since_first_record.profit.pending_quantity,
+                  data.since_first_record.profit.pending_by_unit,
                   money,
                 )}
               />
               <AmountRow
                 variant="row"
                 label={COMMON_TEXT.cash}
-                value={amountParts(data.since_first_record.cash, 0, money)}
+                value={amountParts(data.since_first_record.cash, [], money)}
               />
               <WithdrawalLines
                 variant="row"

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -32,6 +33,7 @@ from app.sales.domain.pricing import (
 from app.sales.domain.sale import CustomerFact, LineRequest, Sale
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit, Unit
 
 CUSTOMER_TYPE = CustomerTypeFact(id=1, name="VIP")
 MATRIX_PATH = (
@@ -63,9 +65,10 @@ def _quote(raw: dict[str, Any] | None) -> PriceQuote | None:
     return PriceQuote(list_price=raw["listPrice"], bulk=bulk, type_price=raw["vipPrice"])
 
 
-def _price(raw: dict[str, Any], *, basis: Quantity | None = None) -> LinePricing:
+def _price(raw: dict[str, Any], *, basis: QuantityByUnit | None = None) -> LinePricing:
     """Prices one matrix line. A `lines` case is a single line, so its basis is its own
-    quantity; a `totals` entry passes the basis `bulk_basis` gives over its lines."""
+    quantity; a `totals` entry passes the basis `bulk_basis` gives over its lines, and the
+    line is compared with the basis of its own Unit."""
     quantity = Quantity(raw["gramsHundredths"])
     return price_line(
         gift=raw["gift"],
@@ -76,7 +79,7 @@ def _price(raw: dict[str, Any], *, basis: Quantity | None = None) -> LinePricing
         ),
         quote=_quote(raw["quote"]),
         quantity=quantity,
-        bulk_basis=quantity if basis is None else basis,
+        bulk_basis=quantity if basis is None else basis.of(Unit(raw["unit"])),
     )
 
 
@@ -88,21 +91,53 @@ class _MatrixLine:
     special_price: int | None
     quote: PriceQuote | None
     quantity: Quantity
+    unit: Unit
 
 
-def _totals_basis(lines: list[dict[str, Any]]) -> Quantity:
+def _totals_basis(lines: list[dict[str, Any]]) -> QuantityByUnit:
     return bulk_basis(
         _MatrixLine(
             gift=line["gift"],
             special_price=line["specialPrice"],
             quote=_quote(line["quote"]),
             quantity=Quantity(line["gramsHundredths"]),
+            unit=Unit(line["unit"]),
         )
         for line in lines
     )
 
 
 MATRIX = _load_matrix()
+
+UNIT_KEYS = {unit.value for unit in Unit}
+
+
+def _check_unit(case: str, where: str, row: dict[str, Any], key: str) -> None:
+    """One unit entry of `row`: present, not null, and one of the seven Unit keys."""
+    assert key in row, f"{case}: {where} is missing"
+    value = row[key]
+    assert value is not None, f"{case}: {where} is null"
+    assert isinstance(value, str) and value in UNIT_KEYS, (
+        f"{case}: {where} is not a Unit: {json.dumps(value)}"
+    )
+
+
+def _check_units(case: str, entry: dict[str, Any]) -> None:
+    """The unit a summing row carries. A sales case (it has `quotes`) names a `units` map keyed
+    exactly like its quotes and covering every product its lines use; a totals entry names the
+    `unit` of each of its lines. Every refusal starts with the case name. The value is
+    validated here, and the tests below hand it to the domain."""
+    if "quotes" not in entry:
+        for index, line in enumerate(entry["lines"]):
+            _check_unit(case, f"line {index} unit", line, "unit")
+        return
+    assert "units" in entry, f"{case}: units is missing"
+    units: dict[str, Any] = entry["units"]
+    products = list(entry["quotes"]) + [line["product"] for line in entry["lines"]]
+    for product in dict.fromkeys(products):
+        _check_unit(case, f"units[{product}]", units, product)
+    for product in units:
+        assert product in entry["quotes"], f"{case}: units[{product}] names no quote"
 
 
 def _stored_rule(rule: str) -> str:
@@ -125,6 +160,7 @@ def test_price_line_matches_the_shared_matrix(case: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("case", MATRIX["totals"], ids=lambda c: c["name"])
 def test_totals_match_the_shared_matrix(case: dict[str, Any]) -> None:
+    _check_units(case["name"], case)
     basis = _totals_basis(case["lines"])
     priced = [_price(line, basis=basis) for line in case["lines"]]
     if "expectRules" in case:
@@ -135,6 +171,7 @@ def test_totals_match_the_shared_matrix(case: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("case", MATRIX["sales"], ids=lambda c: c["name"])
 def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> None:
+    _check_units(case["name"], case)
     customer_type = CUSTOMER_TYPE if case["customerIsVip"] else None
     ids = {name: index for index, name in enumerate(case["quotes"], start=1)}
     sale = Sale.record(
@@ -152,6 +189,7 @@ def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> No
                 variety_id=ids[line["product"]],
                 quantity=Quantity(line["gramsHundredths"]),
                 quote=_quote(case["quotes"][line["product"]]),
+                unit=Unit(case["units"][line["product"]]),
                 gift=line["gift"],
                 special_price=line["specialPrice"],
             )
@@ -168,14 +206,29 @@ def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> No
     assert sale.total == expect["total"]
 
 
-KNOWN_KEYS = {"lines", "totals", "repricing", "sales"}
-PAIR_FIELDS = ("gramsHundredths", "gift", "specialPrice")
+KNOWN_KEYS = {"lines", "totals", "repricing", "sales", "rows"}
+PAIR_FIELDS = ("gramsHundredths", "gift", "specialPrice", "unit")
 
 
 def _check_top_level_keys(matrix: dict[str, Any]) -> None:
     assert set(matrix) == KNOWN_KEYS, (
         f"unknown top-level keys in pricing-matrix.json: {sorted(set(matrix) - KNOWN_KEYS)}"
     )
+
+
+def _check_rows(matrix: dict[str, Any]) -> None:
+    """`rows` are front-only cases (no runner reads them): each must say so and why."""
+    assert "rows" in matrix, "pricing-matrix.json has no rows key"
+    rows = matrix["rows"]
+    assert isinstance(rows, list), "rows is not a list"
+    assert rows, "rows is empty"
+    for case in rows:
+        name = case.get("name")
+        assert case.get("frontOnly") is True, f"{name}: a rows case must be frontOnly: true"
+        reason = case.get("reason")
+        assert isinstance(reason, str) and reason.strip(), (
+            f"{name}: a rows case needs a non-empty reason"
+        )
 
 
 def test_the_matrix_has_only_the_known_top_level_keys() -> None:
@@ -187,12 +240,80 @@ def test_a_matrix_with_an_extra_top_level_key_is_refused() -> None:
         _check_top_level_keys({**MATRIX, "extra": []})
 
 
+def test_every_rows_case_is_front_only_with_a_reason() -> None:
+    _check_rows(MATRIX)
+
+
+def _without(key: str) -> Callable[[dict[str, Any]], None]:
+    def edit(matrix: dict[str, Any]) -> None:
+        del matrix[key]
+
+    return edit
+
+
+def _first_case(**changes: Any) -> Callable[[dict[str, Any]], None]:
+    def edit(matrix: dict[str, Any]) -> None:
+        matrix["rows"][0].update(changes)
+
+    return edit
+
+
+def _no_reason(matrix: dict[str, Any]) -> None:
+    del matrix["rows"][0]["reason"]
+
+
+def _no_front_only(matrix: dict[str, Any]) -> None:
+    del matrix["rows"][0]["frontOnly"]
+
+
+def _empty_rows(matrix: dict[str, Any]) -> None:
+    matrix["rows"] = []
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (_first_case(frontOnly=False), "must be frontOnly: true"),
+        (_no_front_only, "must be frontOnly: true"),
+        (_first_case(reason=""), "needs a non-empty reason"),
+        (_first_case(reason="   "), "needs a non-empty reason"),
+        (_no_reason, "needs a non-empty reason"),
+        (_without("rows"), "has no rows key"),
+        (_empty_rows, "rows is empty"),
+    ],
+    ids=[
+        "front only false",
+        "front only missing",
+        "empty reason",
+        "blank reason",
+        "missing reason",
+        "rows deleted",
+        "rows empty",
+    ],
+)
+def test_a_malformed_rows_key_is_refused(
+    edit: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    matrix = copy.deepcopy(MATRIX)
+    edit(matrix)
+    with pytest.raises(AssertionError, match=message):
+        _check_rows(matrix)
+
+
+def test_a_matrix_without_rows_is_refused_by_the_top_level_keys() -> None:
+    matrix = copy.deepcopy(MATRIX)
+    del matrix["rows"]
+    with pytest.raises(AssertionError, match="unknown top-level keys"):
+        _check_top_level_keys(matrix)
+
+
 def _check_entry(
     case: str, side: str, name: str, totals: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """The lines of the totals entry `name`, after the structure checks a re-pricing case
     needs; every refusal names the case."""
     assert name in totals, f"{case}: {side} {name!r} names no totals entry"
+    _check_units(case, totals[name])
     lines: list[dict[str, Any]] = totals[name]["lines"]
     ids = [line.get("id") for line in lines]
     assert all(isinstance(i, str) and i for i in ids), (
@@ -274,6 +395,7 @@ def _swap(entry: dict[str, Any]) -> None:
         (_line(0, gramsHundredths=999), "differ in gramsHundredths"),
         (_line(0, gift=True), "differ in gift"),
         (_line(0, specialPrice=5), "differ in specialPrice"),
+        (_line(0, unit="kilogram"), "differ in unit"),
         (_ship, "differ in shippingCharged"),
     ],
     ids=[
@@ -287,6 +409,7 @@ def _swap(entry: dict[str, Any]) -> None:
         "grams",
         "gift",
         "special price",
+        "unit",
         "shipping",
     ],
 )
@@ -319,3 +442,81 @@ def test_a_wrong_expectation_in_the_matrix_would_fail_this_suite() -> None:
     assert wrong_rule != case["expect"]["rule"]
     with pytest.raises(AssertionError):
         assert priced.rule.value == wrong_rule
+
+
+def _totals_case() -> dict[str, Any]:
+    return copy.deepcopy(next(c for c in MATRIX["totals"] if len(c["lines"]) > 1))
+
+
+def _sales_case() -> dict[str, Any]:
+    return copy.deepcopy(MATRIX["sales"][0])
+
+
+def _drop_line_unit(case: dict[str, Any]) -> None:
+    del case["lines"][1]["unit"]
+
+
+def _set_line_unit(value: Any) -> Callable[[dict[str, Any]], None]:
+    def edit(case: dict[str, Any]) -> None:
+        case["lines"][1]["unit"] = value
+
+    return edit
+
+
+def _drop_units(case: dict[str, Any]) -> None:
+    del case["units"]
+
+
+def _drop_product_unit(case: dict[str, Any]) -> None:
+    del case["units"]["B"]
+
+
+def _set_product_unit(value: Any) -> Callable[[dict[str, Any]], None]:
+    def edit(case: dict[str, Any]) -> None:
+        case["units"]["B"] = value
+
+    return edit
+
+
+def _extra_unit(case: dict[str, Any]) -> None:
+    case["units"]["Z"] = "gram"
+
+
+def _line_for_unquoted_product(case: dict[str, Any]) -> None:
+    case["lines"].append({**case["lines"][0], "product": "Z"})
+
+
+@pytest.mark.parametrize(
+    ("make", "edit", "message"),
+    [
+        (_totals_case, _drop_line_unit, "line 1 unit is missing"),
+        (_totals_case, _set_line_unit(None), "line 1 unit is null"),
+        (_totals_case, _set_line_unit("grams"), 'line 1 unit is not a Unit: "grams"'),
+        (_totals_case, _set_line_unit(5), "line 1 unit is not a Unit: 5"),
+        (_sales_case, _drop_units, "units is missing"),
+        (_sales_case, _drop_product_unit, r"units\[B\] is missing"),
+        (_sales_case, _set_product_unit(None), r"units\[B\] is null"),
+        (_sales_case, _set_product_unit("grams"), r'units\[B\] is not a Unit: "grams"'),
+        (_sales_case, _extra_unit, r"units\[Z\] names no quote"),
+        (_sales_case, _line_for_unquoted_product, r"units\[Z\] is missing"),
+    ],
+    ids=[
+        "totals missing",
+        "totals null",
+        "totals not a unit",
+        "totals not a string",
+        "units missing",
+        "product missing",
+        "product null",
+        "product not a unit",
+        "extra product",
+        "line product without unit",
+    ],
+)
+def test_a_summing_row_with_a_bad_unit_is_refused(
+    make: Callable[[], dict[str, Any]], edit: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    case = make()
+    edit(case)
+    with pytest.raises(AssertionError, match=f"^{re.escape(case['name'])}: {message}(?:\\n|$)"):
+        _check_units(case["name"], case)

@@ -34,3 +34,13 @@ class ProductHasHistory(ValueError):
 
     def __init__(self) -> None:
         super().__init__("the variety has history, so it can only be archived")
+
+
+class ProductUnitLocked(ValueError):
+    """A unit change was refused because the product is archived or has history: fixed
+    text, nothing of the product is repeated."""
+
+    code: ClassVar[str] = "product.unit_locked"
+
+    def __init__(self) -> None:
+        super().__init__("the unit is locked once the product has history or is archived")

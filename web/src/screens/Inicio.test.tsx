@@ -32,7 +32,7 @@ import { stubViewport } from '../test-viewport'
 import { consumePaymentReturn, setPaymentReturn } from '../paymentReturn'
 import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import Inicio, { PINNED_CATALOG_OUT_OF_DATE } from './Inicio'
-import { baselineText } from '../i18n/testing'
+import { baselineText, testT } from '../i18n/testing'
 import { SIN_CONEXION_MENSAJE } from '../copy/common'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 
@@ -305,7 +305,7 @@ test('no sales shows no average, and the range reads with no year', async () => 
         sales_count: 0,
         average_sale: null,
         quantity_sold: 0,
-        quantity_gifted: 0,
+        gift_cost: { amount: 0, any_pending: false, all_pending: false },
         cost_of_goods: 0,
         pending_cost: false,
         shortfall: null,
@@ -438,6 +438,53 @@ test('shows "Sin conexión" when the panel fetch fails, with no figures', async 
 
   expect(await screen.findByText(SIN_CONEXION_MENSAJE)).toBeInTheDocument()
   expect(screen.queryByText('You sold today')).not.toBeInTheDocument()
+})
+
+/** The wire answer with one pending quantity spoiled, cloned in memory: the fixture is never edited. */
+function spoiled(spoil: (clone: PanelAnswer) => void): PanelAnswer {
+  const clone = structuredClone(PANEL)
+  spoil(clone)
+  return clone
+}
+
+const BAD_PANELS: [string, (clone: PanelAnswer) => void][] = [
+  ['below 0, on a week withdrawal', (clone) => { clone.periods.week.withdrawals[0]!.pending_quantity = -1 }],
+  ['below 0, on today alone', (clone) => { clone.periods.today.withdrawals[0]!.pending_quantity = -1 }],
+  [
+    'with no amount and nothing pending, on a week withdrawal',
+    (clone) => {
+      clone.periods.week.withdrawals[0]!.amount = null
+      clone.periods.week.withdrawals[0]!.pending_quantity = 0
+    },
+  ],
+]
+
+test.each(BAD_PANELS)('an unreadable pending quantity %s fails the whole read with the generic error, never offline', async (_name, spoil) => {
+  stubFetch(spoiled(spoil))
+  renderInicio()
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(testT('common:genericError'))
+  expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent("You're offline")
+  expect(screen.queryByText('You sold today')).not.toBeInTheDocument()
+  expect(screen.queryByText(/\$ 0/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/without cost/)).not.toBeInTheDocument()
+})
+
+test('after an unreadable read, the next good read shows today\'s marks again', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  stubFetch(spoiled((clone) => { clone.periods.week.withdrawals[0]!.pending_quantity = -1 }))
+  const first = renderInicio(client)
+  expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+  first.unmount()
+  await waitFor(() => expect(client.getQueryCache().find({ queryKey: ['panel'] })).toBeUndefined())
+
+  stubFetch(PANEL)
+  renderInicio(client)
+
+  expect(await screen.findByText('You sold today')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 const OUT_OF_DATE = {

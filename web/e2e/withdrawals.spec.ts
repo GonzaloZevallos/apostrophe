@@ -72,7 +72,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   // Delete it from its detail, after "Before deleting".
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: /Rosa/ }).click()
-  await page.getByRole('link', { name: /−1 g/ }).click()
+  await page.getByRole('link', { name: /−1\sg/ }).click()
   await expect(page).toHaveURL(/\/withdrawals\/\d+$/)
   await page.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('Before deleting')).toBeVisible()
@@ -82,8 +82,8 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   // Edit the 5 g promotion down to 4 g; saving is confirmed first.
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: /Rosa/ }).click()
-  await expect(page.getByRole('link', { name: /−1 g/ })).toHaveCount(0)
-  await page.getByRole('link', { name: /−5 g/ }).click()
+  await expect(page.getByRole('link', { name: /−1\sg/ })).toHaveCount(0)
+  await page.getByRole('link', { name: /−5\sg/ }).click()
   await page.getByRole('link', { name: 'Edit' }).click()
   await page.getByLabel('Grams 1', { exact: true }).fill('4')
   await page.getByRole('button', { name: 'Save', exact: true }).click()

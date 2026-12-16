@@ -26,7 +26,9 @@ export const PLACEHOLDERS: Record<string, keyof typeof SAMPLES> = {
   paid: 'amount',
   parent: 'name',
   payment: 'payment',
+  product: 'name',
   quantity: 'quantity',
   toDate: 'date',
   total: 'amount',
+  unitPluralLower: 'name',
 }

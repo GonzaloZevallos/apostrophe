@@ -39,6 +39,7 @@ from app.sales.domain.sale import (
 from app.shared.payment_method import PaymentMethodId
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 
 BOTH_ON = PricingSettings(is_bulk_pricing=True, is_vip_customers=True)
 TODAY = date(2026, 6, 15)
@@ -60,11 +61,13 @@ def _line(
     quote: PriceQuote | None = LIST_ONLY,
     gift: bool = False,
     special_price: int | None = None,
+    unit: Unit = Unit.GRAM,
 ) -> LineRequest:
     return LineRequest(
         variety_id=variety_id,
         quantity=quantity,
         quote=quote,
+        unit=unit,
         gift=gift,
         special_price=special_price,
     )
@@ -233,6 +236,60 @@ def test_two_lines_below_the_minimum_reach_it_together_through_the_bulk_basis() 
     )
 
     assert [line.pricing_rule for line in sale.lines] == [PricingRule.BULK, PricingRule.BULK]
+
+
+# The Bulk basis is per Unit (the owner's decision of 2026-12-08): a minimum of 1000
+# hundredths is reached only by lines of the line's own Unit.
+BULK_AT_1000 = PriceQuote(list_price=1_000, bulk=BulkQuote(price=700, minimum=Quantity(1000)))
+
+
+def _rules(sale: Sale) -> list[PricingRule]:
+    return [line.pricing_rule for line in sale.lines]
+
+
+def test_grams_never_count_toward_the_bulk_minimum_of_a_unit_line() -> None:
+    sale = _record(
+        lines=[
+            _line(variety_id=1, quote=BULK_AT_1000, quantity=Quantity(500), unit=Unit.GRAM),
+            _line(variety_id=2, quote=BULK_AT_1000, quantity=Quantity(500), unit=Unit.UNIT),
+        ]
+    )
+
+    assert _rules(sale) == [PricingRule.LIST, PricingRule.LIST]
+
+
+def test_two_gram_lines_reach_the_minimum_and_a_unit_line_beside_them_does_not() -> None:
+    sale = _record(
+        lines=[
+            _line(variety_id=1, quote=BULK_AT_1000, quantity=Quantity(500), unit=Unit.GRAM),
+            _line(variety_id=2, quote=BULK_AT_1000, quantity=Quantity(500), unit=Unit.GRAM),
+            _line(variety_id=3, quote=BULK_AT_1000, quantity=Quantity(500), unit=Unit.UNIT),
+        ]
+    )
+
+    assert _rules(sale) == [PricingRule.BULK, PricingRule.BULK, PricingRule.LIST]
+
+
+def test_a_unit_line_that_reaches_the_minimum_alone_leaves_a_gram_line_at_list() -> None:
+    sale = _record(
+        lines=[
+            _line(variety_id=1, quote=BULK_AT_1000, quantity=Quantity(1000), unit=Unit.UNIT),
+            _line(variety_id=2, quote=BULK_AT_1000, quantity=Quantity(500), unit=Unit.GRAM),
+        ]
+    )
+
+    assert _rules(sale) == [PricingRule.BULK, PricingRule.LIST]
+
+
+def test_gram_and_kilogram_lines_stay_apart_in_the_bulk_basis() -> None:
+    sale = _record(
+        lines=[
+            _line(variety_id=1, quote=BULK_AT_1000, quantity=Quantity(600), unit=Unit.GRAM),
+            _line(variety_id=2, quote=BULK_AT_1000, quantity=Quantity(600), unit=Unit.KILOGRAM),
+        ]
+    )
+
+    assert _rules(sale) == [PricingRule.LIST, PricingRule.LIST]
 
 
 def test_vip_prices_every_line_at_its_vip_price_even_without_reaching_the_minimum() -> None:

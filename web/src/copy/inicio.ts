@@ -45,6 +45,7 @@ export const INICIO_TEXT = {
   vendisteEstaSemana: 'You sold this week',
   vendisteEsteMes: 'You sold this month',
   regalaste: 'You gave away',
+  giftsWithoutCost: 'without cost',
   n0Promedio12: (count: string | number, average_sale: string | number, grams: string | number) => `${count} · average ${average_sale} · ${grams}`,
   pendingCostNote: 'includes pending cost',
   /** The weekday words of the date line, index 0 = Monday (the order `formatDateLine` reads). */

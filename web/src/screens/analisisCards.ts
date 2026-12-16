@@ -6,7 +6,7 @@
  * line. Nothing here adds, compares or sorts an amount (CODING_STANDARDS.md section 10).
  */
 
-import type { AnalysisMonthRow, AnalysisWeek, RowCost, VarietyRow } from '../api/analysis'
+import type { AnalysisMonthRowView, AnalysisWeekView, RowCostView, VarietyRowView } from '../api/analysis'
 import {
   ANALYSIS_TEXT,
   COST_OF_GOODS_LABEL,
@@ -16,7 +16,7 @@ import { COMMON_TEXT } from '../copy/common'
 import { formatDateShort, formatMonthLong } from '../format/dates'
 import { formatGrams, type MoneyFormatter } from '../format/money'
 import { BEST_WEEK_MARK } from './analisis/marks'
-import { type AmountParts, amountParts, reasonCostParts, rowCostParts } from './analisisCost'
+import { type AmountParts, amountParts, giftCostParts, productAmountParts, reasonCostParts, rowCostParts } from './analisisCost'
 
 /** One line of a card: the words before the figure, the figure (the only span that never
  * wraps; `null` when everything behind it is pending), the words after it, and the pending
@@ -55,7 +55,7 @@ const plain = (figure: string, before = '', after = ''): CardRow => ({
   pending: null,
 })
 
-export function varietyCard(variety: VarietyRow, money: MoneyFormatter): CardProps {
+export function varietyCard(variety: VarietyRowView, money: MoneyFormatter): CardProps {
   const rows: CardRow[] = []
   if (variety.share_percent !== null) {
     rows.push(plain(String(variety.share_percent), '', ANALYSIS_TEXT.delMes))
@@ -63,10 +63,10 @@ export function varietyCard(variety: VarietyRow, money: MoneyFormatter): CardPro
   rows.push(
     plain(formatGrams(variety.quantity_sold), '', COMMON_TEXT.soldSuffix),
     plain(formatGrams(variety.quantity_gifted), '', ANALYSIS_TEXT.regalados),
-    row(ANALYSIS_TEXT.costo, amountParts(variety.cost.costed, variety.cost.pending_quantity, money)),
+    row(ANALYSIS_TEXT.costo, productAmountParts(variety.cost.costed, variety.cost.pending, money)),
     row(
       ANALYSIS_TEXT.margen,
-      amountParts(variety.margin.amount, variety.margin.pending_quantity, money),
+      productAmountParts(variety.margin.amount, variety.margin.pending, money),
       variety.margin.percent !== null ? ` (${variety.margin.percent}%)` : '',
     ),
   )
@@ -77,7 +77,7 @@ export function varietyCard(variety: VarietyRow, money: MoneyFormatter): CardPro
   }
 }
 
-type Period = AnalysisWeek | AnalysisMonthRow
+type Period = AnalysisWeekView | AnalysisMonthRowView
 
 export type PeriodFigureKind =
   | 'averageSale'
@@ -114,7 +114,7 @@ const gramsParts = (grams: number): AmountParts => ({ amount: formatGrams(grams)
  * You gave away, the cost lines, Expenses, Purchases, Profit, Cash. A null Average sale has no
  * amount; `withNoSales` fills in its words. Every figure is the API's; nothing is computed. */
 export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigure[] {
-  const optional = (kind: 'shortfall', label: string, cost: RowCost | null): PeriodFigure[] =>
+  const optional = (kind: 'shortfall', label: string, cost: RowCostView | null): PeriodFigure[] =>
     cost === null ? [] : [figure(kind, `${label} `, rowCostParts(cost, money))]
   return [
     figure(
@@ -122,23 +122,23 @@ export function periodFigures(period: Period, money: MoneyFormatter): PeriodFigu
       `${ANALYSIS_TEXT.ventaPromedio} `,
       period.average_sale === null
         ? { amount: null, marker: '', none: null }
-        : amountParts(period.average_sale, 0, money),
+        : amountParts(period.average_sale, [], money),
     ),
     figure('sold', '', gramsParts(period.quantity_sold), COMMON_TEXT.soldSuffix),
-    figure('gifted', `${ANALYSIS_TEXT.regalaste} `, gramsParts(period.quantity_gifted)),
+    figure('gifted', `${ANALYSIS_TEXT.regalaste} `, giftCostParts(period.gift_cost, money)),
     figure('costOfGoods', `${COST_OF_GOODS_LABEL} `, rowCostParts(period.cost_of_goods, money)),
     ...optional('shortfall', SHORTFALL_LABEL, period.shortfall),
     ...period.withdrawals.map((line) =>
       figure('withdrawal', `${line.name} `, reasonCostParts(line, money)),
     ),
-    figure('expenses', ANALYSIS_TEXT.gastos, amountParts(period.expenses, 0, money)),
-    figure('purchases', `${ANALYSIS_TEXT.compras} `, amountParts(period.purchases, 0, money)),
+    figure('expenses', ANALYSIS_TEXT.gastos, amountParts(period.expenses, [], money)),
+    figure('purchases', `${ANALYSIS_TEXT.compras} `, amountParts(period.purchases, [], money)),
     figure(
       'profit',
       ANALYSIS_TEXT.ganancia,
-      amountParts(period.profit.amount, period.profit.pending_quantity, money),
+      amountParts(period.profit.amount, period.profit.pending_by_unit, money),
     ),
-    figure('cash', ANALYSIS_TEXT.caja, amountParts(period.cash, 0, money)),
+    figure('cash', ANALYSIS_TEXT.caja, amountParts(period.cash, [], money)),
   ]
 }
 
@@ -159,7 +159,7 @@ function periodRows(figures: PeriodFigure[]): CardRow[] {
 /** `current` is the position of the week in the list (the last one), which the screen
  * knows; `best` is the backend's answer. */
 export function weekCard(
-  week: AnalysisWeek,
+  week: AnalysisWeekView,
   figures: PeriodFigure[],
   current: boolean,
   money: MoneyFormatter,
@@ -174,7 +174,7 @@ export function weekCard(
 }
 
 export function monthCard(
-  month: AnalysisMonthRow,
+  month: AnalysisMonthRowView,
   figures: PeriodFigure[],
   money: MoneyFormatter,
 ): CardProps {

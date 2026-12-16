@@ -2,12 +2,12 @@
  * The only code that turns an Análisis `RowCost` into text (Tech Lead's plan,
  * invariant 6). Whether a figure is entirely pending is the backend's answer
  * (`all_pending`); this module never works it out from an amount or from grams.
- * Profit, margin and the average margin keep `pendingSuffix` in `Analisis.tsx`.
+ * Profit, margin and the average margin read `pendingMark` in `Analisis.tsx`.
  */
 
-import type { ReasonCost, RowCost } from '../api/analysis'
-import { formatGrams, type MoneyFormatter } from '../format/money'
-import { ANALYSIS_TEXT } from '../copy/analysis'
+import type { GiftCostView, PendingByUnit, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
+import type { MoneyFormatter } from '../format/money'
+import { noCostMark, pendingMark, productPendingMark } from './analisis/pendingSuffix'
 
 /** A figure split for the screen: the amount (absent when all of it is pending, never a
  * "$ 0") and its marker, kept apart so each sits in its own element. The marker keeps its
@@ -16,13 +16,15 @@ import { ANALYSIS_TEXT } from '../copy/analysis'
  * never a pending marker and is `null` for every figure that has an amount or a marker. */
 export type AmountParts = { amount: string | null; marker: string; none: string | null }
 
-/** A plain amount with its own "and N g without cost", only when grams are pending. */
-export function amountParts(amount: number, pendingGrams: number, money: MoneyFormatter): AmountParts {
-  return {
-    amount: money.money(amount),
-    marker: pendingGrams > 0 ? ANALYSIS_TEXT.pendingSuffix(formatGrams(pendingGrams)) : '',
-    none: null,
-  }
+/** A plain amount with its own "and 1,5 kg · 3 u without cost", only when some Unit has a quantity
+ * pending. A figure with nothing pending passes `[]`. */
+export function amountParts(amount: number, pending: PendingByUnit, money: MoneyFormatter): AmountParts {
+  return { amount: money.money(amount), marker: pendingMark(pending), none: null }
+}
+
+/** A Product's cost or margin with its own mark: one quantity in the Product's Unit, none for 0. */
+export function productAmountParts(amount: number, pending: ProductPending, money: MoneyFormatter): AmountParts {
+  return { amount: money.money(amount), marker: productPendingMark(pending), none: null }
 }
 
 /** The month's Average sale as the API answered it: the figure, or `noSales` when it is `null`
@@ -34,18 +36,27 @@ export function averageSaleParts(value: number | null, money: MoneyFormatter, no
 
 /** "4 g without cost" alone when everything behind the figure is pending (never "$ 0"),
  * "$ 9.000" + " and 2,5 g without cost" when part of it is, "$ 9.000" when none is. */
-export function rowCostParts(cost: RowCost, money: MoneyFormatter): AmountParts {
+export function rowCostParts(cost: RowCostView, money: MoneyFormatter): AmountParts {
   if (cost.all_pending) {
-    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)), none: null }
+    return { amount: null, marker: noCostMark(cost.pending_by_unit), none: null }
   }
-  return amountParts(cost.amount, cost.pending_quantity, money)
+  return amountParts(cost.amount, cost.pending_by_unit, money)
 }
 
-/** A withdrawal reason's line: the amount is `null` when every gram is pending, which reads
- * as the grams alone, never "$ 0"; otherwise the amount and its own pending grams. */
-export function reasonCostParts(cost: ReasonCost, money: MoneyFormatter): AmountParts {
-  if (cost.amount === null) {
-    return { amount: null, marker: ANALYSIS_TEXT.noCostAlone(formatGrams(cost.pending_quantity)), none: null }
+/** The Gift cost: the money, with its own "and … without cost" when part of it is pending; when all of
+ * it is, only "… without cost" and no amount at all (never "$ 0"). */
+export function giftCostParts(cost: GiftCostView, money: MoneyFormatter): AmountParts {
+  if (cost.all_pending) {
+    return { amount: null, marker: noCostMark(cost.pending_by_unit), none: null }
   }
-  return amountParts(cost.amount, cost.pending_quantity, money)
+  return amountParts(cost.amount, cost.pending_by_unit, money)
+}
+
+/** A withdrawal reason's line: the amount is `null` when everything behind it is pending, which
+ * reads as the quantities alone, never "$ 0"; otherwise the amount and its own pending quantities. */
+export function reasonCostParts(cost: ReasonCostView, money: MoneyFormatter): AmountParts {
+  if (cost.amount === null) {
+    return { amount: null, marker: noCostMark(cost.pending_by_unit), none: null }
+  }
+  return amountParts(cost.amount, cost.pending_by_unit, money)
 }

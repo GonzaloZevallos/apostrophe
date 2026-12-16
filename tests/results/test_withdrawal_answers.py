@@ -310,7 +310,6 @@ def test_a_withdrawal_moves_none_of_the_sale_shortfall_or_cash_figures(
         "sales_count",
         "average_sale",
         "quantity_sold",
-        "quantity_gifted",
         "cost_of_goods",
         "pending_cost",
         "shortfall",
@@ -321,6 +320,8 @@ def test_a_withdrawal_moves_none_of_the_sale_shortfall_or_cash_figures(
     for name in ("today", "week", "month"):
         for key in untouched:
             assert after_panel[name][key] == before_panel[name][key], (name, key)
+        gifted = "quantity_gifted" if name == "today" else "gift_cost"
+        assert after_panel[name][gifted] == before_panel[name][gifted], (name, gifted)
         assert _line(after_panel[name], "Marketing") is not None or name == "today"
     assert after_panel["month"]["profit"] < before_panel["month"]["profit"]
     for key in (

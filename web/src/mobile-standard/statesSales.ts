@@ -7,7 +7,7 @@ import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { SAMPLE_TYPED_CUSTOMER, SAMPLE_TYPES } from './statesRecords.ts'
+import { GRAM_UNIT, SAMPLE_TYPED_CUSTOMER, SAMPLE_TYPES } from './statesRecords.ts'
 import type { Expense } from '../api/expenses.ts'
 import type { WalkState } from './states.ts'
 import type { Account } from '../api/payments.ts'
@@ -36,12 +36,16 @@ const TO_THE_STRIP = [
   { click: SALES_TEXT.expense },
 ] as const
 
-/** Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only. */
-const TWELVE_PRODUCTS = Array.from({ length: 12 }, (_unused, index) => ({
+/**
+ * Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only.
+ * Not declared `satisfies Variety` here for the reason `GRAM_UNIT` gives (`statesRecords.ts`): `states.test.ts` pins it.
+ */
+export const TWELVE_PRODUCTS = Array.from({ length: 12 }, (_unused, index) => ({
   id: 100 + index,
   name: `Variedad ${index + 1}`,
   archived: false,
   current_price: null,
+  unit: GRAM_UNIT,
 }))
 
 /**
@@ -64,7 +68,7 @@ interface StubSale {
     product_id: number
     product_name: string
     quantity: number
-    unit: 'gram'
+    unit: StubUnit
     pricing_rule: 'list'
     customer_type_name: string | null
     price_per_gram: number
@@ -76,6 +80,9 @@ interface StubSale {
   paid: number | null
   payment_method: { id: number; name: string; icon: string } | null
 }
+
+/** The Units a stub line can carry. `domain/units.ts` imports without extensions, so this browserless core cannot import `Unit`; `states.test.ts` checks the stubs against `SaleDetail`, which fails if this drifts from it. */
+type StubUnit = 'gram' | 'kilogram' | 'unit'
 
 /** One ordinary line every stub sale below carries. */
 const ORDINARY_LINE: StubSale['lines'][number] = {
@@ -174,7 +181,7 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
   customer: { id: number; name: string; vip: boolean }
   lines: (StubSale['lines'][number] & { cost: { costed: number | null; pending_quantity: number } })[]
   total_quantity: number
-  total_quantity_by_unit: { unit: 'gram'; quantity: number }[]
+  total_quantity_by_unit: { unit: StubUnit; quantity: number }[]
   bill: null
 }
 
@@ -182,7 +189,7 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
 const METHOD_60 = 'Transferencia bancaria a la cuenta del comercio titular 0123'
 
 /** `GET /sales/{id}` for the owing sale's id, with its payment facts replaced: the one builder of the detail's payment stubs. The ordinary line is drawn unless `withLine` is false: a four-letter symbol with decimals makes any line's price and total overflow a 246 px phone (the Detail's line row does not fit them, a Design question beside #1396), so the ABCD stub draws none and shows the payment block and the Total alone. */
-function detailWith(payment: DetailPayment, withLine = true): DetailStub {
+function detailWith(payment: DetailPayment, withLine = true, lines: StubSale['lines'] = [ORDINARY_LINE]): DetailStub {
   return {
     id: 9100,
     number: 100,
@@ -192,7 +199,7 @@ function detailWith(payment: DetailPayment, withLine = true): DetailStub {
     note: null,
     payment: payment.payment_state === 'paid' ? 'paid' : 'owing',
     total: payment.total,
-    lines: withLine ? [{ ...ORDINARY_LINE, cost: { costed: null, pending_quantity: 0 } }] : [],
+    lines: withLine ? lines.map((line) => ({ ...line, cost: { costed: null, pending_quantity: 0 } })) : [],
     still_owing: payment.payment_state !== 'paid',
     payment_state: payment.payment_state,
     still_owed: payment.still_owed,
@@ -233,6 +240,28 @@ export const DETAIL_PART_PAID_ABCD = detailWith({
   payment_method: null,
 }, false)
 
+/** A Product name of exactly 60 characters: the one name that truncates on the detail's line. */
+const NAME_60 = 'Variedad de flor seca con un nombre muy largo para cortar 12'
+
+/** A kilogram line with a 60-character name, a four-digit quantity and nine-digit figures, a unit line and the ordinary gram line: the three Units a detail line can show, the widest first. The Total keeps seven digits, as every body here does (#1396); the stub is read as the API would answer it and nothing checks that the lines add up. */
+export const DETAIL_LINES_UNITS_LONG: DetailStub = {
+  ...detailWith(
+    { payment_state: 'unpaid', still_owed: 9_999_999, paid: null, total: 9_999_999, payment_method: null },
+    true,
+    [
+      { ...ORDINARY_LINE, product_id: 2, product_name: NAME_60, quantity: 1234.5, unit: 'kilogram', price_per_gram: 123_456_789, line_total: 987_654_321 },
+      { ...ORDINARY_LINE, product_id: 3, product_name: 'Alfajor', quantity: 3, unit: 'unit', price_per_gram: 1_000, line_total: 3_000 },
+      ORDINARY_LINE,
+    ],
+  ),
+  total_quantity: 1000,
+  total_quantity_by_unit: [
+    { unit: 'gram', quantity: 1000 },
+    { unit: 'kilogram', quantity: 1234.5 },
+    { unit: 'unit', quantity: 3 },
+  ],
+}
+
 /** Every stubbed Sale detail; `states.test.ts` checks them against the API's own type. */
 export const SALE_DETAIL_STUBS = [
   DETAIL_UNPAID,
@@ -241,6 +270,7 @@ export const SALE_DETAIL_STUBS = [
   DETAIL_PAID_NO_METHOD,
   DETAIL_UNKNOWN,
   DETAIL_PART_PAID_ABCD,
+  DETAIL_LINES_UNITS_LONG,
 ] as const
 
 /** The `GET /auth/me` answer that sets the Money format to `ABCD` with two decimals. */
@@ -595,6 +625,15 @@ export const SALES_STATES: readonly WalkState[] = [
       { path: ME_PATH, status: 200, body: ME_ABCD },
       { path: SALE_DETAIL_PATH, status: 200, body: DETAIL_PART_PAID_ABCD },
     ],
+  },
+  {
+    // The detail's lines in three Units: a 60-character name with a four-digit kilogram figure and nine-digit amounts, a unit line and a gram line.
+    screen: 'sale/lines-units-long',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: NAME_60,
+    offendersAs: 'VentaDetalle',
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_LINES_UNITS_LONG }],
   },
   {
     screen: 'sale/payment-part-paid',

@@ -14,10 +14,11 @@ import { stubViewport } from '../../test-viewport'
 import VarietiesIndex from './VarietiesIndex'
 import { withProductsSearch } from './renderVarieties'
 import { isStillCurrent } from './isStillCurrent'
+import { aProduct } from '../../test/products'
 
 const VARIETY_ROWS = [
-  { id: 2, name: 'Zkittlez', current_price: null },
-  { id: 1, name: 'Amnesia', current_price: null },
+  aProduct({ id: 2, name: 'Zkittlez', current_price: null }),
+  aProduct({ id: 1, name: 'Amnesia', current_price: null }),
 ]
 
 function Where() {

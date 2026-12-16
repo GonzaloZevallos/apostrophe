@@ -68,7 +68,8 @@ def test_the_sample_business_has_every_state_the_design_shows(client: TestClient
 
     week = client.get("/panel").json()["periods"]["week"]
     assert week["sales_count"] >= 3
-    assert week["quantity_gifted"] > 0
+    # The sample's Gift is drawn from a Harvest Lot that cost $0: costed, not pending.
+    assert week["gift_cost"] == {"amount": 0, "any_pending": False, "all_pending": False}
     assert week["expenses"] > 0
     assert week["purchases"] > 0
 

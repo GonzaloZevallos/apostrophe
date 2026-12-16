@@ -60,3 +60,10 @@ quantity is stored and summed once units are the seller's own. No code changes h
 - **A decimal or float column**: drift in sums, the failure docs/adr/0001-stack-and-shape.md's hundredths exist to avoid.
 - **Convert between units to add them**: the PRD forbids adding different units, and units have no
   declared relation.
+
+## Addendum (2026-12-13)
+
+The example "the quantity gifted on Home" in the Decision is superseded by the owner's decision of
+2026-12-13: Home's Week and Month "You gave away" is one Money figure, the cost of the Gifts dated in
+the period (`gift_cost`), so no quantity is added across units there. `periods.today.quantity_gifted`
+and Analysis still carry the gifted quantity.

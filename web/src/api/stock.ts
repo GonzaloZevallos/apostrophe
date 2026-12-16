@@ -11,7 +11,9 @@
  */
 
 import type { Unit } from '../domain/units'
-import { del, get, post, put } from './client'
+import { hundredthsOfWire } from '../domain/stockUnit'
+import { isUnit } from '../domain/units'
+import { UnreadableAnswer, del, get, post, put } from './client'
 
 /**
  * `PUT /stock/products/{product_id}/threshold`'s body is `{quantity: number | null}`
@@ -21,9 +23,17 @@ import { del, get, post, put } from './client'
  */
 
 /*
- * `unit` on `StockEntry`, `VarietyStock`, `WithdrawalLine` and `WithdrawalMovement`, and `StockView.total_by_unit`,
- * are optional only until the parts that show them (#1378, #1376, #1377) wire them and drop
- * the `?` in their own diff. No code reads a missing `unit` as gram.
+ * `WithdrawalLine.unit` and `StockView.total_by_unit` are optional only until the parts that show
+ * them (#1376, #1377) wire them and drop the `?` in their own diff. No code reads a missing `unit`
+ * as gram.
+ *
+ * `readStock`, `readArchivedStock` and `readMovements` refuse an answer with a quantity the front
+ * cannot read exactly or a Unit that is not one of the seven (`UnreadableAnswer`); the screens'
+ * generic error state shows, so a screen writes every figure with `checkedQuantityText` and never
+ * meets one it cannot. Deliberately
+ * not checked: `total`, `total_by_unit`, the single-record calls (`getEntry`, `recordEntry`,
+ * `editEntry`, `setThreshold`, `getWithdrawal`, `recordWithdrawal`) and `getPanel`. The first part
+ * that shows one of them adds it to `refuseUnreadable`.
  */
 
 export type Origin = 'purchase' | 'harvest' | 'opening_stock' | 'adjustment'
@@ -34,7 +44,7 @@ export interface StockEntry {
   date: string
   product_id: number
   origin: Origin
-  unit?: Unit
+  unit: Unit
   quantity: number
   total_cost: number | null
   cost_per_gram: number | null
@@ -43,7 +53,7 @@ export interface StockEntry {
 
 export interface VarietyStock {
   product_id: number
-  unit?: Unit
+  unit: Unit
   quantity: number
   status: Status
   sold_out_since: string | null
@@ -116,7 +126,7 @@ export interface WithdrawalMovement {
   date: string
   reason_id: number
   reason_name: string
-  unit?: Unit
+  unit: Unit
   quantity: number
 }
 
@@ -129,14 +139,34 @@ export function entriesOf(stock: StockView, varietyId: number): StockEntry[] {
   return stock.entries.filter((entry) => entry.product_id === varietyId)
 }
 
+/** One stock figure as the API sent it: the quantity and the Unit its own row names. */
+interface Figure {
+  quantity: number
+  unit: unknown
+}
+
+/** Throws `UnreadableAnswer` on the first figure whose quantity is not readable as hundredths or whose
+ * Unit is not one of the seven: a screen never meets a figure it cannot write in its own Unit. */
+function refuseUnreadable(figures: readonly Figure[]): void {
+  for (const { quantity, unit } of figures) {
+    if (hundredthsOfWire(quantity) === null || !isUnit(unit)) throw new UnreadableAnswer()
+  }
+}
+
+async function readStockAt(path: string): Promise<StockView> {
+  const stock = await get<StockView>(path)
+  refuseUnreadable([...stock.products, ...stock.entries])
+  return stock
+}
+
 export function readStock(): Promise<StockView> {
-  return get<StockView>('/stock')
+  return readStockAt('/stock')
 }
 
 /** `GET /stock?archived=true`: the rows of the archived varieties (the read-only page's own
  * stock); `total` and `entries` are the same unfiltered ones. */
 export function readArchivedStock(): Promise<StockView> {
-  return get<StockView>('/stock?archived=true')
+  return readStockAt('/stock?archived=true')
 }
 
 export function getEntry(id: string): Promise<StockEntry> {
@@ -159,8 +189,10 @@ export function setThreshold(varietyId: number, quantity: number | null): Promis
   return put<VarietyStock>(`/stock/products/${varietyId}/threshold`, { quantity })
 }
 
-export function readMovements(varietyId: string): Promise<Movement[]> {
-  return get<Movement[]>(`/stock/products/${varietyId}/movements`)
+export async function readMovements(varietyId: string): Promise<Movement[]> {
+  const movements = await get<Movement[]>(`/stock/products/${varietyId}/movements`)
+  refuseUnreadable(movements)
+  return movements
 }
 
 /** `GET /api/withdrawal-reasons`: the business's reasons, in the order it keeps them. */

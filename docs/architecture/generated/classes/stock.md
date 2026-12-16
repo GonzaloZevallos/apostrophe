@@ -113,6 +113,8 @@ classDiagram
   }
   class onboarding_facts {
   }
+  class product_thresholds {
+  }
   class purchases {
   }
   class reasons_opening {
@@ -148,6 +150,7 @@ classDiagram
   line_costs --> sql_stock_entries
   line_costs --> sql_stock_withdrawals
   onboarding_facts --> tables
+  product_thresholds --> sql_thresholds
   purchases --> tables
   reasons_opening --> sql_withdrawal_reasons
   results_reasons --> sql_withdrawal_reasons
@@ -347,9 +350,6 @@ classDiagram
   class WithdrawalQuantityNotPositive {
     code : ClassVar~str~
   }
-  class WithdrawalQuantityTooPrecise {
-    code : ClassVar~str~
-  }
   class WithdrawalReason {
     id : int
     name
@@ -471,6 +471,8 @@ classDiagram
   }
   class WithdrawalView {
     reason_name : str
+    total_quantity_by_unit : QuantityByUnit
+    units : dict~int, Unit~
     variety_names : dict~int, str~
     withdrawal : Withdrawal
   }
@@ -546,6 +548,9 @@ classDiagram
   }
   class SqlLineCosts {
     for_sale(sale: Sale) list~LineCost~
+  }
+  class SqlProductThresholds {
+    threshold_of(product_id: int) Quantity #124; None
   }
   class SqlPurchases {
     earliest_entry_day() date #124; None
@@ -687,7 +692,8 @@ classDiagram
     reason_id : int
     reason_name : str
     total_quantity
-    of(view: WithdrawalView, units: dict~int, Unit~) 'WithdrawalOut'
+    total_quantity_by_unit : list~QuantityByUnitItemOut~
+    of(view: WithdrawalView) 'WithdrawalOut'
   }
   class WithdrawalReasonRow {
     business_id : Mapped~int~

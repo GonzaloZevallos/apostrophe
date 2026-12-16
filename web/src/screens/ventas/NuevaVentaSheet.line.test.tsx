@@ -4,10 +4,10 @@
  * asks the host to open its detail, and the −, quantity and + that never do.
  */
 
-import { cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { renderNuevaVentaSheet } from './renderNuevaVentaSheet'
+import { OTHER_DAY, PRODUCTS, renderNuevaVentaSheet } from './renderNuevaVentaSheet'
 
 afterEach(() => {
   cleanup()
@@ -40,11 +40,16 @@ test('a priced line shows its price and opens the detail by its name and price',
   expect(within(open).queryByText('No price')).toBeNull()
 })
 
-test('a "no longer available" line opens the detail', async () => {
-  const { onOpenLine } = renderNuevaVentaSheet({ lines: [{ productId: 99, quantity: '1' }] })
+test('a line whose Product the date dropped keeps its name, says why, and opens the detail', async () => {
+  const { onOpenLine, draft } = renderNuevaVentaSheet({
+    lines: [{ productId: 1, quantity: '1' }],
+    productsOn: (date) => (date === OTHER_DAY ? PRODUCTS.filter((product) => product.id !== 1) : PRODUCTS),
+  })
   await inSale()
-  await userEvent.click(await within(dialog()).findByRole('button', { name: /^Edit .*no longer available/i }))
-  expect(onOpenLine).toHaveBeenCalledExactlyOnceWith(99)
+  act(() => draft().setDate(OTHER_DAY))
+  expect(await within(dialog()).findByText('This product is no longer available. Remove the line.')).toBeInTheDocument()
+  await userEvent.click(await within(dialog()).findByRole('button', { name: 'Edit Rosa' }))
+  expect(onOpenLine).toHaveBeenCalledExactlyOnceWith(1)
 })
 
 test('−, the quantity and + never open the detail', async () => {

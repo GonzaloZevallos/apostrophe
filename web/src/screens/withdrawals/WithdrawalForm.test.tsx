@@ -16,6 +16,7 @@ import { REASONS, jsonResponse, pickReason, pickVariety, reasonField, renderWith
 import { LIMITS } from '../../copy/limits'
 import emptyStates from '../../copy/locales/en/emptyStates.json'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
+import { aProduct } from '../../test/products'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -278,7 +279,7 @@ test('saves with every line, a trimmed note, then shows "Withdrawal saved" where
 test('a refusal shows inline by its code and keeps everything typed', async () => {
   renderWithdrawals([VARIETIES_PATH], async (url, init) => {
     if (url === '/stock/withdrawals' && init?.method === 'POST') {
-      return jsonResponse(422, { code: 'stock.withdrawal_grams_too_precise' })
+      return jsonResponse(422, { code: 'stock.withdrawal_note_too_long' })
     }
     return jsonResponse(404, {})
   })
@@ -291,10 +292,35 @@ test('a refusal shows inline by its code and keeps everything typed', async () =
 
   await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Grams allow up to two decimals')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The note allows up to 200 characters')
   expect(await reasonField()).toHaveTextContent('Own use')
   expect(await varietyField(1)).toHaveTextContent('Gelato')
   expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
+  expect(screen.getByLabelText('Note')).toHaveValue('mía')
+})
+
+test('quantity.too_many_decimals shows the shared refusal at form level, keeps everything typed and marks no line', async () => {
+  renderWithdrawals([VARIETIES_PATH], async (url, init) => {
+    if (url === '/stock/withdrawals' && init?.method === 'POST') {
+      return jsonResponse(422, { code: 'quantity.too_many_decimals' })
+    }
+    return jsonResponse(404, {})
+  })
+  await tapStock()
+  await userEvent.click(await screen.findByRole('link', { name: 'Take from stock' }))
+  await pickReason('Own use')
+  await pickVariety(1, 'Gelato')
+  await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+  await userEvent.type(screen.getByLabelText('Note'), 'mía')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Check the details and try again.')
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(await reasonField()).toHaveTextContent('Own use')
+  expect(await varietyField(1)).toHaveTextContent('Gelato')
+  expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
+  expect(screen.getByLabelText('Grams 1')).not.toHaveAttribute('aria-invalid', 'true')
   expect(screen.getByLabelText('Note')).toHaveValue('mía')
 })
 
@@ -303,7 +329,6 @@ const WITHDRAWAL_REFUSALS = [
   ['stock.withdrawal_date_in_future', 422, 'The date cannot be in the future'],
   ['stock.withdrawal_no_lines', 422, 'Add at least one product with its grams'],
   ['stock.withdrawal_grams_not_positive', 422, 'Grams have to be more than zero'],
-  ['stock.withdrawal_grams_too_precise', 422, 'Grams allow up to two decimals'],
   ['stock.withdrawal_note_too_long', 422, 'The note allows up to 200 characters'],
   ['stock.withdrawal_variety_not_found', 404, 'A product is gone: pick another'],
   ['stock.withdrawal_reason_not_found', 404, 'That reason is gone. Pick another.'],
@@ -401,8 +426,10 @@ test('with two lines the form keeps the icon and text rule: Quitar is icon-only,
 })
 
 const MANY_VARIETIES = Array.from({ length: 12 }, (_unused, index) => ({
+  ...aProduct(),
   id: 100 + index,
   name: `Cepa ${String(index + 1).padStart(2, '0')}`,
+  unit: 'gram',
   current_price: null,
 }))
 const MANY_REASONS = Array.from({ length: 12 }, (_unused, index) => ({
@@ -472,7 +499,7 @@ test.each([
   renderWithdrawals(
     [WITHDRAWAL_NEW],
     async () => jsonResponse(404, {}),
-    async () => jsonResponse(200, which === 'Varieties' ? [] : [{ id: 1, name: 'Zkittlez', current_price: null }]),
+    async () => jsonResponse(200, which === 'Varieties' ? [] : [aProduct({ id: 1, name: 'Zkittlez', current_price: null })]),
     undefined,
     async () => jsonResponse(200, which === 'reasons' ? [] : REASONS),
   )
