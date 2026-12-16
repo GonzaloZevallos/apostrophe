@@ -148,6 +148,26 @@ test('Undo sends one DELETE for the sale and shows that it was deleted', async (
   expect(calls('DELETE', 'sales/7')).toBe(1)
 })
 
+test('Undo of a sale returning kilogram, unit and gram lines shows the notice with no measure in it', async () => {
+  deleteAnswers(() =>
+    Promise.resolve(
+      json(200, {
+        returned: [
+          { product_id: 1, quantity: 2 },
+          { product_id: 2, quantity: 4 },
+          { product_id: 3, quantity: 3.5 },
+        ],
+      }),
+    ),
+  )
+  renderApp()
+  const { user, undo } = await saveAndOpenUndo()
+
+  await user.click(undo)
+
+  expect(await screen.findByText('Sale deleted · its stock goes back')).toBeInTheDocument()
+})
+
 test('a sale with no customer is announced with the existing No customer text', async () => {
   renderApp(<NewSale name={null} />)
   await saveAndOpenUndo()

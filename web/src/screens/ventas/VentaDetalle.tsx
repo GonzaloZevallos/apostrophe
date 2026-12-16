@@ -81,7 +81,7 @@ function deleteTitle(sale: SaleDetail, money: MoneyFormatter): string {
 }
 
 const DELETE_TOAST = 'common:saleDeleted'
-const UNDO_TOAST = 'common:saleDeletedGramsBack'
+const UNDO_TOAST = 'common:saleDeletedStockBack'
 
 /** One sheet stack per screen (ADR-0027): Asignar cliente is level 1, Nuevo cliente level 2. */
 export default function VentaDetalle() {

@@ -204,8 +204,8 @@ export const COMMON_TEXT = {
   customerSaved: 'Customer saved',
   /** @deprecated read `common:saleDeleted` */
   saleDeleted: 'Sale deleted',
-  /** @deprecated read `common:saleDeletedGramsBack` */
-  saleDeletedGramsBack: 'Sale deleted · the grams go back to stock',
+  /** @deprecated read `common:saleDeletedStockBack` */
+  saleDeletedStockBack: 'Sale deleted · its stock goes back',
   /** @deprecated read `common:entrySaved` */
   entrySaved: 'Entry saved',
   /** @deprecated read `common:entryDeleted` */

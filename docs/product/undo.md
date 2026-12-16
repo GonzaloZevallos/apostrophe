@@ -70,5 +70,5 @@ En el código es `useUndoSale` (`web/src/sales/useUndoSale.ts`), con `undoOutcom
 - **M3:** cada uno de los cinco finales (éxito, 404, falla de red, otro rechazo, 401) muestra su propio resultado, incluso después de los 5 s y con el host desmontado. "Deleted" nunca aparece sin una respuesta exitosa.
 - **M4:** con la consulta del Panel de Home montada, la cantidad de pedidos del Panel no cambia tras Undo y un nuevo render, y sube en uno cuando Home se vuelve a montar.
 - **M5 (GH-1596 parte 1):** en un test de Testing Library con la API simulada en fetch, el aviso tras un Undo y el aviso tras un Void dicen exactamente "Sale deleted · its stock goes back", con una Sale de líneas en `kilogram`, `unit` y `gram`.
-- **M6 (GH-1596 parte 1):** una búsqueda en `web/src` y `web/e2e` de `saleDeletedGramsBack` y de `the grams go back to stock` da 0 resultados; los dos avisos leen la única clave `common:saleDeletedStockBack`.
+- **M6 (GH-1596 parte 1):** una búsqueda en `web/src` y `web/e2e` de la clave anterior del aviso y de su texto anterior da 0 resultados; los dos avisos leen la única clave `common:saleDeletedStockBack`.
 - **M7 (GH-1596 parte 1):** los tests de Undo y de Void que ya existían siguen en verde con solo el texto o la clave esperados cambiados: 5 s, sin confirmación, la misma eliminación, y un Home montado conserva sus cifras.
