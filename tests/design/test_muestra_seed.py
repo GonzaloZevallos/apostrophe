@@ -166,7 +166,9 @@ def assert_seed_states(client: TestClient) -> None:
     assert [n for n, found in adjustments.items() if found and n != "24K Gold"] == [], HINT
 
     # The month's "y N g sin costo", on its row and on the panel's mark.
-    assert month["profit"]["pending_quantity"] == MONTH_PENDING_QUANTITY, "sin costo" + HINT
+    assert month["profit"]["pending_quantity_by_unit"] == [
+        {"unit": "gram", "quantity": MONTH_PENDING_QUANTITY}
+    ], "sin costo" + HINT
     assert periods["month"]["profit_pending"] is True, HINT
 
 
@@ -276,7 +278,7 @@ def test_the_panel_and_the_analysis_agree_on_the_current_week_and_month(
         panel = periods[name]
         assert row["first_day"] == panel["start"] and row["last_day"] == panel["end"]
         assert row["profit"]["amount"] == panel["profit"]
-        assert (row["profit"]["pending_quantity"] > 0) == panel["profit_pending"]
+        assert bool(row["profit"]["pending_quantity_by_unit"]) == panel["profit_pending"]
         assert row["cost_of_goods"]["amount"] == panel["cost_of_goods"]
         assert (row["cost_of_goods"]["pending_quantity"] > 0) == panel["pending_cost"]
         assert amounts(row["shortfall"]) == amounts(panel["shortfall"])
@@ -316,6 +318,14 @@ def test_a_row_cost_reads_grams_alone_only_when_everything_behind_it_is_pending(
     assert row_cost({"amount": 9000, "pending_quantity": 2.5, "all_pending": False}) == "$ 9.000"
     # Costed at zero with nothing pending is a real $ 0, not a missing cost.
     assert row_cost({"amount": 0, "pending_quantity": 0, "all_pending": False}) == "$ 0"
+
+
+def test_a_profit_pending_cell_reads_its_list_by_unit_and_no_when_empty() -> None:
+    pending_mark = load_capture().pending_mark
+    mixed = [{"unit": "unit", "quantity": 3.0}, {"unit": "gram", "quantity": 20.0}]
+    assert pending_mark(mixed) == "y 3 u · 20 g sin costo"
+    assert pending_mark([{"unit": "gram", "quantity": 1.0}]) == "y 1 g sin costo"
+    assert pending_mark([]) == "no"
 
 
 def test_the_gift_row_reads_money_or_without_cost_and_its_pending_flag() -> None:

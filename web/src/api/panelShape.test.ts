@@ -68,3 +68,24 @@ test.each([
     expect(() => toPanelView(wire)).toThrow(Error)
   }
 })
+
+test('toPanelView reads month_profit as a by-Unit list, [] for nothing pending', () => {
+  const wire = freshPanel()
+  expect(toPanelView(wire).today.month_profit.pending_by_unit).toEqual([])
+  const entries = [
+    { unit: 'gram', quantity: 5 },
+    { unit: 'unit', quantity: 1 },
+  ]
+  wire.today.month_profit.pending_quantity_by_unit = entries
+  expect(toPanelView(wire).today.month_profit.pending_by_unit).toEqual(entries)
+})
+
+test.each([
+  ['a negative quantity', [{ unit: 'gram', quantity: -1 }]],
+  ['a non-numeric quantity', [{ unit: 'gram', quantity: '3' }]],
+  ['an unknown Unit', [{ unit: 'furlong', quantity: 1 }]],
+])('toPanelView refuses the whole read on %s in month_profit', (_label, bad) => {
+  const wire = freshPanel()
+  Reflect.set(wire.today.month_profit, 'pending_quantity_by_unit', bad)
+  expect(() => toPanelView(wire)).toThrow(Error)
+})

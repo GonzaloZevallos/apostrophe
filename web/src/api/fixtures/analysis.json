@@ -70,7 +70,7 @@
         { "reason_id": 2, "name": "Own use", "amount": 500, "pending": false, "pending_quantity_by_unit": [] }
       ],
       "expenses": 2000,
-      "profit": { "amount": 5000, "pending_quantity": 0.0 },
+      "profit": { "amount": 5000, "pending_quantity_by_unit": [] },
       "cash": 13000,
       "best": false
     },
@@ -88,7 +88,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 1500,
-      "profit": { "amount": 7000, "pending_quantity": 0.0 },
+      "profit": { "amount": 7000, "pending_quantity_by_unit": [] },
       "cash": 16000,
       "best": false
     },
@@ -106,7 +106,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 2500,
-      "profit": { "amount": 6000, "pending_quantity": 0.0 },
+      "profit": { "amount": 6000, "pending_quantity_by_unit": [] },
       "cash": 17000,
       "best": false
     },
@@ -124,7 +124,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 1800,
-      "profit": { "amount": 8000, "pending_quantity": 0.0 },
+      "profit": { "amount": 8000, "pending_quantity_by_unit": [] },
       "cash": 19000,
       "best": false
     },
@@ -142,7 +142,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 2200,
-      "profit": { "amount": 6500, "pending_quantity": 0.0 },
+      "profit": { "amount": 6500, "pending_quantity_by_unit": [] },
       "cash": 17500,
       "best": false
     },
@@ -160,7 +160,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 2000,
-      "profit": { "amount": 9000, "pending_quantity": 6.0 },
+      "profit": { "amount": 9000, "pending_quantity_by_unit": [{ "unit": "gram", "quantity": 6.0 }] },
       "cash": 21000,
       "best": false
     },
@@ -178,7 +178,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 1900,
-      "profit": { "amount": 7500, "pending_quantity": 0.0 },
+      "profit": { "amount": 7500, "pending_quantity_by_unit": [] },
       "cash": 19500,
       "best": false
     },
@@ -196,7 +196,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 2100,
-      "profit": { "amount": 11000, "pending_quantity": 0.0 },
+      "profit": { "amount": 11000, "pending_quantity_by_unit": [] },
       "cash": 27500,
       "best": true
     }
@@ -220,7 +220,7 @@
         { "reason_id": 2, "name": "Own use", "amount": 500, "pending": false, "pending_quantity_by_unit": [] }
       ],
       "expenses": 6000,
-      "profit": { "amount": 12000, "pending_quantity": 0.0 },
+      "profit": { "amount": 12000, "pending_quantity_by_unit": [] },
       "cash": 35000
     },
     {
@@ -238,7 +238,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 7000,
-      "profit": { "amount": 18000, "pending_quantity": 0.0 },
+      "profit": { "amount": 18000, "pending_quantity_by_unit": [] },
       "cash": 48000
     },
     {
@@ -256,7 +256,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 8000,
-      "profit": { "amount": 20000, "pending_quantity": 0.0 },
+      "profit": { "amount": 20000, "pending_quantity_by_unit": [] },
       "cash": 52000
     },
     {
@@ -274,7 +274,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 8200,
-      "profit": { "amount": 26000, "pending_quantity": 0.0 },
+      "profit": { "amount": 26000, "pending_quantity_by_unit": [] },
       "cash": 65000
     },
     {
@@ -292,7 +292,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 7600,
-      "profit": { "amount": 30500, "pending_quantity": 6.0 },
+      "profit": { "amount": 30500, "pending_quantity_by_unit": [{ "unit": "gram", "quantity": 6.0 }] },
       "cash": 77000
     },
     {
@@ -310,7 +310,7 @@
       "shortfall": null,
       "withdrawals": [],
       "expenses": 6500,
-      "profit": { "amount": 33500, "pending_quantity": 3.5 },
+      "profit": { "amount": 33500, "pending_quantity_by_unit": [{ "unit": "gram", "quantity": 3.5 }] },
       "cash": 40000
     }
   ],
@@ -326,7 +326,7 @@
   "since_first_record": {
     "sales": 399818,
     "expenses": 43300,
-    "profit": { "amount": 140000, "pending_quantity": 9.5 },
+    "profit": { "amount": 140000, "pending_quantity_by_unit": [{ "unit": "gram", "quantity": 9.5 }] },
     "cash": 317000,
     "shortfall": { "amount": 8000, "pending_quantity": 3.0, "all_pending": false },
     "withdrawals": [

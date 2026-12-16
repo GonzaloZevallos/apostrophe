@@ -20,9 +20,11 @@ export interface CostFigure {
   pending_quantity: number
 }
 
+/** Profit (`AmountWithPendingOut`): the amount and what is still pending behind it, one entry per
+ * Unit, `[]` when nothing is. */
 export interface AmountWithPending {
   amount: number
-  pending_quantity: number
+  pending_quantity_by_unit: { unit: string; quantity: number }[]
 }
 
 /** One Análisis cost line (`RowCostOut`): a costed amount, the quantity still without a
@@ -384,8 +386,8 @@ export function toReasonCostView(wire: ReasonCost): ReasonCostView {
   }
 }
 
-function toAmountWithPendingView(wire: AmountWithPending): AmountWithPendingView {
-  return { amount: wire.amount, pending_by_unit: pendingList(wire.pending_quantity) }
+export function toAmountWithPendingView(wire: AmountWithPending): AmountWithPendingView {
+  return { amount: wire.amount, pending_by_unit: readPendingList(wire.pending_quantity_by_unit) }
 }
 
 function toMarginFigureView(wire: MarginFigure): MarginFigureView {

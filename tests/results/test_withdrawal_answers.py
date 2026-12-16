@@ -194,7 +194,7 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     month_row = analysis["months"][-1]
     for panel_period, row in ((week, week_row), (month, month_row)):
         assert row["profit"]["amount"] == panel_period["profit"]
-        assert (row["profit"]["pending_quantity"] > 0) == panel_period["profit_pending"]
+        assert bool(row["profit"]["pending_quantity_by_unit"]) == panel_period["profit_pending"]
         assert row["sales"] == panel_period["sales"]
         assert row["expenses"] == panel_period["expenses"]
         assert row["cash"] == panel_period["cash"] == 6_000
@@ -316,7 +316,9 @@ def test_a_business_whose_only_record_is_a_withdrawal_has_a_history(client: Test
         "pending": True,
         "pending_quantity_by_unit": [{"unit": "gram", "quantity": 3.0}],
     }
-    assert analysis["since_first_record"]["profit"]["pending_quantity"] == 3.0
+    assert analysis["since_first_record"]["profit"]["pending_quantity_by_unit"] == [
+        {"unit": "gram", "quantity": 3.0}
+    ]
     assert _line(panel["month"], "Own use") == {
         "amount": None,
         "pending": True,

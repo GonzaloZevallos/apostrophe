@@ -213,7 +213,7 @@
         "type": "object"
       },
       "AmountWithPendingOut": {
-        "description": "A money figure (profit) together with the pending grams behind it, for one\nperiod.",
+        "description": "A money figure (profit) together with what is still pending behind it, for one\nperiod: one entry per Unit, never added; `[]` when nothing is pending.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -226,14 +226,17 @@
             ],
             "title": "Amount"
           },
-          "pending_quantity": {
-            "title": "Pending Quantity",
-            "type": "number"
+          "pending_quantity_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Pending Quantity By Unit",
+            "type": "array"
           }
         },
         "required": [
           "amount",
-          "pending_quantity"
+          "pending_quantity_by_unit"
         ],
         "title": "AmountWithPendingOut",
         "type": "object"

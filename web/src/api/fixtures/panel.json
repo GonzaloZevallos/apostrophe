@@ -271,7 +271,7 @@
       { "product_id": 1, "name": "Criolla", "sales": 15000 },
       { "product_id": 2, "name": "Lavanda", "sales": 4500 }
     ],
-    "month_profit": { "amount": 52000, "pending_quantity": 0.0 },
+    "month_profit": { "amount": 52000, "pending_quantity_by_unit": [] },
     "owed": {
       "total_owed": 37000,
       "debtor_count": 2,

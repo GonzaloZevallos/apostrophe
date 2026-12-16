@@ -87,3 +87,78 @@ def test_nothing_pending_reads_an_empty_list(client: TestClient, engine: Engine)
 
     for line in _every_reason_line_of(client, "Own use"):
         assert line["pending_quantity_by_unit"] == []
+
+
+MIXED_PENDING = [
+    {"unit": "unit", "quantity": 3.0},
+    {"unit": "gram", "quantity": 20.0},
+]
+
+
+def _mixed_business(client: TestClient, engine: Engine) -> None:
+    eggs = add_product(engine, CLIENT_EMAIL, "Huevos", Unit.UNIT)
+    salt = add_product(engine, CLIENT_EMAIL, "Sal", Unit.GRAM)
+    _withdraw(client, eggs, "Marketing", "3")
+    _withdraw(client, salt, "Marketing", "20")
+
+
+def test_profit_of_a_mixed_business_reads_one_entry_per_unit_everywhere(
+    client: TestClient, engine: Engine
+) -> None:
+    _mixed_business(client, engine)
+    panel = client.get("/panel").json()
+    analysis = client.get("/analysis").json()
+
+    profits = [
+        panel["today"]["month_profit"],
+        analysis["weeks"][-1]["profit"],
+        analysis["months"][-1]["profit"],
+        analysis["since_first_record"]["profit"],
+    ]
+    for profit in profits:
+        assert "pending_quantity" not in profit
+        assert profit["pending_quantity_by_unit"] == MIXED_PENDING
+
+
+def test_month_profit_matches_the_analysis_month_row_unit_by_unit(
+    client: TestClient, engine: Engine
+) -> None:
+    _mixed_business(client, engine)
+
+    month_profit = client.get("/panel").json()["today"]["month_profit"]
+    month_row = client.get("/analysis").json()["months"][-1]["profit"]
+
+    assert month_profit == month_row
+
+
+def test_profit_of_a_gram_business_reads_one_gram_entry(
+    client: TestClient, engine: Engine
+) -> None:
+    salt = add_product(engine, CLIENT_EMAIL, "Sal", Unit.GRAM)
+    _withdraw(client, salt, "Marketing", "20")
+
+    month_profit = client.get("/panel").json()["today"]["month_profit"]
+
+    assert month_profit["pending_quantity_by_unit"] == [{"unit": "gram", "quantity": 20.0}]
+
+
+def test_profit_with_nothing_recorded_reads_an_empty_list(client: TestClient) -> None:
+    body = client.get("/panel").json()
+
+    assert body["today"]["month_profit"] == {"amount": 0, "pending_quantity_by_unit": []}
+
+
+def test_a_costed_business_reads_an_empty_profit_list_in_every_figure(
+    client: TestClient, engine: Engine
+) -> None:
+    salt = add_product(engine, CLIENT_EMAIL, "Sal", Unit.GRAM)
+    _entry(client, salt, quantity="500", total_cost=10_000)
+    _withdraw(client, salt, "Own use", "20")
+
+    panel = client.get("/panel").json()
+    analysis = client.get("/analysis").json()
+
+    assert panel["today"]["month_profit"]["pending_quantity_by_unit"] == []
+    assert analysis["weeks"][-1]["profit"]["pending_quantity_by_unit"] == []
+    assert analysis["months"][-1]["profit"]["pending_quantity_by_unit"] == []
+    assert analysis["since_first_record"]["profit"]["pending_quantity_by_unit"] == []

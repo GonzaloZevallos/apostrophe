@@ -27,7 +27,6 @@ from pydantic import BaseModel
 
 from app.money_schema import MoneyOut
 from app.products.adapters.schemas import QuantityOut
-from app.results.adapters.legacy_total import legacy_total
 from app.results.application.ports import DebtorRow, StockRow
 from app.results.application.read_panel import (
     CostLineFigures,
@@ -332,17 +331,17 @@ class MoneyInOut(BaseModel):
 
 
 class AmountWithPendingOut(BaseModel):
-    """A money figure (profit) together with the pending grams behind it, for one
-    period."""
+    """A money figure (profit) together with what is still pending behind it, for one
+    period: one entry per Unit, never added; `[]` when nothing is pending."""
 
     amount: MoneyOut
-    pending_quantity: QuantityOut
+    pending_quantity_by_unit: list[PendingQuantityOut]
 
     @classmethod
     def of(cls, figure: AmountWithPending) -> AmountWithPendingOut:
         return cls(
             amount=Decimal(figure.amount),
-            pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
+            pending_quantity_by_unit=pending_by_unit(figure.pending_quantity_by_unit),
         )
 
 

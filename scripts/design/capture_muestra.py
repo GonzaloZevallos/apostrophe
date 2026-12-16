@@ -543,7 +543,7 @@ def _analysis(api: _ClientApi) -> list[str]:
         _cost_rows(add, row, cost_of_goods=True)
         add("Gastos", money(row["expenses"]))
         profit = row["profit"]
-        add("Ganancia", money(profit["amount"]), pending_grams(profit["pending_quantity"]))
+        add("Ganancia", money(profit["amount"]), pending_mark(profit["pending_quantity_by_unit"]))
         add("Caja", money(row["cash"]))
         if best:
             add("Mejor semana", "sí")
@@ -581,7 +581,7 @@ def _analysis(api: _ClientApi) -> list[str]:
         _cost_rows(total, since)
         total("Gastos", money(since["expenses"]))
         profit = since["profit"]
-        total("Ganancia", money(profit["amount"]), pending_grams(profit["pending_quantity"]))
+        total("Ganancia", money(profit["amount"]), pending_mark(profit["pending_quantity_by_unit"]))
         total("Caja", money(since["cash"]))
     out += ["### Análisis · desde el primer registro", "", *table(_PERIOD_HEADER, total_rows)]
     return out
