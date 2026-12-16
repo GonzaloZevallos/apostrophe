@@ -35,7 +35,9 @@ def _product(client: TestClient, name: str, unit: Unit = Unit.GRAM) -> int:
     assert created.status_code == 201, created.text
     product_id: int = created.json()["id"]
     if unit is not Unit.GRAM:
-        patched = client.patch(f"/api/products/{product_id}", json={"name": name, "unit": unit.value})
+        patched = client.patch(
+            f"/api/products/{product_id}", json={"name": name, "unit": unit.value}
+        )
         assert patched.status_code == 200, patched.text
         assert patched.json()["unit"] == unit.value
     priced = client.post(
