@@ -285,7 +285,7 @@ test('a refused line prints its text, has − disabled, no + and its refusal lin
   const item = await lineItem('Rosa')
   expect(within(item).getByRole('textbox')).toHaveValue('abc')
   expect(within(item).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
-  expect(within(item).getByRole('button', { name: 'Add one Rosa' })).toBeEnabled()
+  expect(within(item).getByRole('button', { name: 'Add one Rosa' })).toBeDisabled()
   expect(within(item).getByText('No price')).toBeInTheDocument()
   expect(within(item).queryByRole('alert')).toBeNull()
 })
@@ -299,7 +299,7 @@ test('1,25 on a Product measured in unit prints as written, shows the Unit refus
   expect(within(item).getByRole('textbox')).toHaveValue('1,25')
   expect(within(item).getByText('No price')).toBeInTheDocument()
   expect(within(item).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
-  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(within(item).getByRole('button', { name: 'Add one Rosa' })).toBeDisabled()
 })
 
 test('after + and a date change that drops the Product, − is disabled, the + slot is empty and the row prints 2', async () => {
@@ -313,7 +313,7 @@ test('after + and a date change that drops the Product, − is disabled, the + s
   expect(await screen.findByText(GONE)).toBeInTheDocument()
   const gone = await lineItem('Rosa')
   expect(within(gone).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
-  expect(within(gone).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(within(gone).getByRole('button', { name: 'Add one Rosa' })).toBeDisabled()
   expect(within(gone).getByRole('textbox')).toHaveValue('2')
 })
 
@@ -439,7 +439,7 @@ test('a date change that drops a Product refuses its line: last name, No price a
   const item = await lineItem('Rosa')
   expect(within(item).getByText('No price')).toBeInTheDocument()
   expect(within(item).getByText(GONE)).toBeInTheDocument()
-  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(within(item).getByRole('button', { name: 'Add one Rosa' })).toBeDisabled()
   expect(loadingMark(item)).toBeNull()
   expect(within(item).getByRole('button', { name: 'Remove one Rosa' })).toBeDisabled()
   await userEvent.click(screen.getByRole('button', { name: 'remove Rosa line' }))
@@ -492,7 +492,7 @@ test('a refused line stays No price with its reason while the Customer type is p
   expect(await within(item).findByText(GONE)).toBeInTheDocument()
   expect(within(item).getByText('No price')).toBeInTheDocument()
   expect(loadingMark(item)).toBeNull()
-  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(within(item).getByRole('button', { name: 'Add one Rosa' })).toBeDisabled()
 })
 
 test('a refused line is in the sale section and never in Most sold', async () => {
@@ -1044,7 +1044,7 @@ test('a line whose Product is gone matches by its last name and shows its reason
   const item = await lineItem('Rosa')
   expect(within(item).getByText(GONE)).toBeInTheDocument()
   expect(within(item).getByText('No price')).toBeInTheDocument()
-  expect(within(item).queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
+  expect(within(item).getByRole('button', { name: 'Add one Rosa' })).toBeDisabled()
   await userEvent.clear(field())
   await userEvent.type(field(), 'zzz')
   expect(await screen.findByRole('heading', { name: 'Results · 0' })).toBeInTheDocument()
