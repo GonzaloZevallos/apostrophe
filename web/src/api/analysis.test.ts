@@ -235,11 +235,15 @@ describe('toReasonCostView', () => {
   })
 
   test('a bad reason line fails the whole Analysis read', () => {
-    for (const bad of [[{ unit: 'gram', quantity: -1 }], [{ unit: 'furlong', quantity: 1 }]]) {
+    for (const bad of [
+      [{ unit: 'gram', quantity: -1 }],
+      [{ unit: 'gram', quantity: '3.5' }],
+      [{ unit: 'furlong', quantity: 1 }],
+    ]) {
       const wire = fresh()
       const line = wire.month.withdrawals[0]
       if (line === undefined) throw new Error('fixture has no reason line')
-      line.pending_quantity_by_unit = bad
+      Reflect.set(line, 'pending_quantity_by_unit', bad)
       expectPlainReadError(() => toAnalysisView(wire))
     }
   })

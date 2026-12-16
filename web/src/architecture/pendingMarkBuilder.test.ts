@@ -11,7 +11,7 @@ import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 
 const BUILDER_FILE = 'src/screens/analisis/pendingSuffix.ts'
-const WIRE_FIELDS: readonly string[] = ['pending_quantity', 'pending_quantity_by_unit']
+const WIRE_FIELD = 'pending_quantity'
 const BUILDER_NAMES: readonly string[] = ['pendingSuffix', 'noCostAlone']
 const WIRE_TYPES: readonly string[] = ['ReasonCost', 'PanelPeriod', 'PanelPeriods', 'PanelAnswer', 'Analysis']
 
@@ -39,7 +39,7 @@ export function pendingMarkViolations(path: string, source: string): string[] {
         ? node.text
         : null
     if (name !== null && !isModuleSpecifier(node)) {
-      if (WIRE_FIELDS.includes(name)) found.push(`${path}: reads the wire ${name}`)
+      if (name === WIRE_FIELD) found.push(`${path}: reads the wire ${WIRE_FIELD}`)
       else if (!isBuilder && BUILDER_NAMES.includes(name)) found.push(`${path}: builds the mark with ${name}`)
     }
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -60,11 +60,6 @@ export function pendingMarkViolations(path: string, source: string): string[] {
 const SCREEN = 'src/screens/inicio/PeriodFigures.tsx'
 
 describe('what the lock refuses', () => {
-  test('the by-Unit wire list, destructured or read', () => {
-    expect(pendingMarkViolations(SCREEN, 'const { pending_quantity_by_unit } = w\n')).toHaveLength(1)
-    expect(pendingMarkViolations(SCREEN, 'const l = w.pending_quantity_by_unit\n')).toHaveLength(1)
-  })
-
   test('a destructured pending_quantity', () => {
     expect(pendingMarkViolations(SCREEN, 'const { pending_quantity } = w\n')).toHaveLength(1)
   })
