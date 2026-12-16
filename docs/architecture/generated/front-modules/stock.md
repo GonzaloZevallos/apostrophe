@@ -9,7 +9,9 @@ flowchart LR
 subgraph src["src"]
   subgraph src_stock["stock"]
     src_stock_detail_ts["detail.ts"]
+    src_stock_quantityText_ts["quantityText.ts"]
     src_stock_summaryLine_ts["summaryLine.ts"]
   end
 end
+src_stock_detail_ts-->src_stock_quantityText_ts
 ```
