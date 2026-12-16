@@ -535,9 +535,10 @@ def test_the_panel_agrees_with_analysis_on_shortfall_and_pending_grams(
     assert analysis_month_shortfall is not None
     assert month_figures["shortfall"] is not None
     assert analysis_month_shortfall["amount"] == month_figures["shortfall"]["amount"]
-    assert (analysis_month_shortfall["pending_quantity"] > 0) == month_figures["shortfall"][
-        "pending"
-    ]
+    assert (
+        bool(analysis_month_shortfall["pending_quantity_by_unit"])
+        == month_figures["shortfall"]["pending"]
+    )
 
 
 def test_cost_of_goods_follows_each_period(client: TestClient) -> None:
@@ -586,10 +587,10 @@ def test_cost_of_goods_follows_each_period(client: TestClient) -> None:
     # Análisis agrees on what it carries for the same windows.
     assert week_row["sales"] == 6_000
     assert week_row["profit"]["amount"] == 5_000 - 500
-    assert week_row["profit"]["pending_quantity"] > 0
+    assert week_row["profit"]["pending_quantity_by_unit"] != []
     assert month_row["sales"] == 3_000
     assert month_row["profit"]["amount"] == 3_000 - 300
-    assert month_row["profit"]["pending_quantity"] == 0
+    assert month_row["profit"]["pending_quantity_by_unit"] == []
     header_varieties = analysis["month"]["products"]
     assert sum(v["cost"]["costed"] for v in header_varieties) == month["cost_of_goods"] == 300
     assert not any(v["cost"]["pending_quantity"] > 0 for v in header_varieties)
@@ -600,7 +601,10 @@ def test_cost_of_goods_follows_each_period(client: TestClient) -> None:
     since = analysis["since_first_record"]
     assert since["sales"] == 7_000
     assert since["expenses"] == 0
-    assert since["profit"] == {"amount": 6_000 - 600, "pending_quantity": 1.0}
+    assert since["profit"] == {
+        "amount": 6_000 - 600,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+    }
 
 
 def _adjust(client: TestClient, variety_id: int, *, quantity: str, on: str) -> None:
@@ -660,24 +664,31 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
     # Each figure has its own pending grams and its own fully-pending flag.
     assert week_row["cost_of_goods"] == {
         "amount": 500,
-        "pending_quantity": 1.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
         "all_pending": False,
     }
     assert month_row["cost_of_goods"] == {
         "amount": 300,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
         "all_pending": False,
     }
-    assert week_row["shortfall"] == {"amount": 200, "pending_quantity": 1.0, "all_pending": False}
-    assert month_row["shortfall"] == {"amount": 0, "pending_quantity": 1.0, "all_pending": True}
-    assert [(w["name"], w["amount"], w["pending_quantity"]) for w in week_row["withdrawals"]] == [
-        ("Marketing", 400, 2.0),
-        ("Own use", 300, 0.0),
-    ]
-    assert [(w["name"], w["amount"], w["pending_quantity"]) for w in month_row["withdrawals"]] == [
-        ("Marketing", None, 2.0),
-        ("Own use", 300, 0.0),
-    ]
+    assert week_row["shortfall"] == {
+        "amount": 200,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+        "all_pending": False,
+    }
+    assert month_row["shortfall"] == {
+        "amount": 0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+        "all_pending": True,
+    }
+    gram_two = [{"unit": "gram", "quantity": 2.0}]
+    assert [
+        (w["name"], w["amount"], w["pending_quantity_by_unit"]) for w in week_row["withdrawals"]
+    ] == [("Marketing", 400, gram_two), ("Own use", 300, [])]
+    assert [
+        (w["name"], w["amount"], w["pending_quantity_by_unit"]) for w in month_row["withdrawals"]
+    ] == [("Marketing", None, gram_two), ("Own use", 300, [])]
     assert header["withdrawals"] == month_row["withdrawals"]
 
     # A past row, worked by hand: the week of 21/09 sold A's 1 g and had no adjustment;
@@ -686,7 +697,7 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
     assert previous_week["first_day"] == "2026-09-21"
     assert previous_week["cost_of_goods"] == {
         "amount": 100,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
         "all_pending": False,
     }
     assert previous_week["shortfall"] is None
@@ -694,22 +705,26 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
     assert september["month"] == "2026-09"
     assert september["cost_of_goods"] == {
         "amount": 300,
-        "pending_quantity": 1.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
         "all_pending": False,
     }
-    assert september["shortfall"] == {"amount": 200, "pending_quantity": 0.0, "all_pending": False}
+    assert september["shortfall"] == {
+        "amount": 200,
+        "pending_quantity_by_unit": [],
+        "all_pending": False,
+    }
     # A period with no sales reads a real $0, never null.
     quiet_week = analysis["weeks"][-3]
     assert quiet_week["cost_of_goods"] == {
         "amount": 0,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
         "all_pending": False,
     }
 
     # Since the first record: costed $200 plus B's pending gram, not fully pending.
     assert analysis["since_first_record"]["shortfall"] == {
         "amount": 200,
-        "pending_quantity": 1.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
         "all_pending": False,
     }
     # The row order is the PRD's.
@@ -741,7 +756,11 @@ def test_a_wholly_pending_shortfall_reads_all_pending_on_the_row_header_and_sinc
     _adjust(client, b_id, quantity="-3", on=TODAY.isoformat())
 
     analysis = client.get("/analysis").json()
-    pending = {"amount": 0, "pending_quantity": 3.0, "all_pending": True}
+    pending = {
+        "amount": 0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 3.0}],
+        "all_pending": True,
+    }
 
     assert analysis["weeks"][-1]["shortfall"] == pending
     assert analysis["months"][-1]["shortfall"] == pending
@@ -749,7 +768,7 @@ def test_a_wholly_pending_shortfall_reads_all_pending_on_the_row_header_and_sinc
     assert analysis["since_first_record"]["shortfall"] == pending
     assert analysis["weeks"][-1]["cost_of_goods"] == {
         "amount": 0,
-        "pending_quantity": 4.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 4.0}],
         "all_pending": True,
     }
 
@@ -766,12 +785,12 @@ def test_a_zero_cost_lot_with_pending_overflow_is_not_fully_pending(client: Test
 
     assert analysis["months"][-1]["shortfall"] == {
         "amount": 0,
-        "pending_quantity": 4.0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 4.0}],
         "all_pending": False,
     }
     assert analysis["weeks"][-1]["cost_of_goods"] == {
         "amount": 0,
-        "pending_quantity": 0.0,
+        "pending_quantity_by_unit": [],
         "all_pending": False,
     }
 
@@ -1504,7 +1523,7 @@ def _assert_month_profit_is_analysis_month_row(
     profit: dict[str, Any] = client.get("/panel").json()["today"]["month_profit"]
     row = _month_row(client, month)["profit"]
     assert profit == row
-    assert set(profit) == {"amount", "pending_quantity"}
+    assert set(profit) == {"amount", "pending_quantity_by_unit"}
     return profit
 
 
@@ -1517,7 +1536,7 @@ def test_month_profit_equals_the_analysis_month_row_with_pending_grams_from_a_sa
 
     profit = _assert_month_profit_is_analysis_month_row(client, clock, "2026-10")
 
-    assert profit["pending_quantity"] == 3
+    assert profit["pending_quantity_by_unit"] == [{"unit": "gram", "quantity": 3.0}]
 
 
 def test_month_profit_counts_the_grams_of_a_withdrawal_alone_as_pending(
@@ -1537,7 +1556,10 @@ def test_month_profit_counts_the_grams_of_a_withdrawal_alone_as_pending(
 
     profit = _assert_month_profit_is_analysis_month_row(client, clock, "2026-10")
 
-    assert profit == {"amount": 0, "pending_quantity": 2}
+    assert profit == {
+        "amount": 0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
 
 
 def test_month_profit_stays_negative(client: TestClient, clock: MovableClock) -> None:
@@ -1554,7 +1576,7 @@ def test_month_profit_stays_negative(client: TestClient, clock: MovableClock) ->
 def test_month_profit_is_zero_with_nothing_recorded(client: TestClient) -> None:
     body = client.get("/panel").json()
 
-    assert body["today"]["month_profit"] == {"amount": 0, "pending_quantity": 0}
+    assert body["today"]["month_profit"] == {"amount": 0, "pending_quantity_by_unit": []}
     assert body["today"]["month_profit"]["amount"] == body["periods"]["month"]["profit"]
     assert client.get("/analysis").json()["months"] == []
 
@@ -1665,7 +1687,7 @@ def test_deleting_a_gift_that_is_the_last_draw_over_two_lots_lowers_cost_of_good
     for row in (analysis_before["weeks"][-1], analysis_before["months"][-1]):
         assert row["cost_of_goods"] == {
             "amount": 2_500,
-            "pending_quantity": 0.0,
+            "pending_quantity_by_unit": [],
             "all_pending": False,
         }
 
@@ -1686,7 +1708,7 @@ def test_deleting_a_gift_that_is_the_last_draw_over_two_lots_lowers_cost_of_good
     for row in (analysis_after["weeks"][-1], analysis_after["months"][-1]):
         assert row["cost_of_goods"] == {
             "amount": 500,
-            "pending_quantity": 0.0,
+            "pending_quantity_by_unit": [],
             "all_pending": False,
         }
 
@@ -1751,7 +1773,7 @@ def _mixed_unit_history(client: TestClient, engine: Engine) -> tuple[int, int]:
     return ids[0], ids[1]
 
 
-def _pending_scalars(client: TestClient) -> dict[str, str]:
+def _pending_scalars(client: TestClient) -> dict[str, Any]:
     panel = client.get("/panel")
     analysis = client.get("/analysis")
     assert panel.status_code == 200, panel.text
@@ -1765,10 +1787,10 @@ def _pending_scalars(client: TestClient) -> dict[str, str]:
     assert month["gift_cost"]["any_pending"] is True
     assert {entry["unit"] for entry in week["gift_cost"]["pending_by_unit"]} == {"gram", "liter"}
     return {
-        "cost_of_goods": week["cost_of_goods"]["pending_quantity"],
-        "shortfall": week["shortfall"]["pending_quantity"],
-        "reason": week["withdrawals"][0]["pending_quantity"],
-        "profit": week["profit"]["pending_quantity"],
+        "cost_of_goods": week["cost_of_goods"]["pending_quantity_by_unit"],
+        "shortfall": week["shortfall"]["pending_quantity_by_unit"],
+        "reason": week["withdrawals"][0]["pending_quantity_by_unit"],
+        "profit": week["profit"]["pending_quantity_by_unit"],
     }
 
 
@@ -1780,9 +1802,17 @@ def test_two_units_with_pending_answer_the_cross_unit_sum_on_both_endpoints(
     scalars = _pending_scalars(client)
 
     # Each Product asks 11 of a lot of 1: 10 pending each, 20 across the two Units.
-    assert float(scalars["profit"]) == 20
+    assert [(e["unit"], float(e["quantity"])) for e in scalars["profit"]] == [
+        ("gram", 10),
+        ("liter", 10),
+    ]
+    reason = scalars["reason"]
+    assert [entry["unit"] for entry in reason] == ["gram", "liter"]
+    for key in ("cost_of_goods", "shortfall"):
+        assert [e["unit"] for e in scalars[key]] in ([], ["gram"], ["liter"], ["gram", "liter"])
     assert (
-        float(scalars["cost_of_goods"]) + float(scalars["shortfall"]) + float(scalars["reason"])
+        sum(float(e["quantity"]) for key in ("cost_of_goods", "shortfall") for e in scalars[key])
+        + sum(float(entry["quantity"]) for entry in reason)
         == 20
     )
 
@@ -1817,11 +1847,18 @@ def test_an_archived_product_whose_only_draw_is_a_withdrawal_still_counts_its_pe
     assert analysis.status_code == 200, analysis.text
     month = panel.json()["periods"]["month"]
     [reason] = month["withdrawals"]
-    assert float(reason["pending_quantity"]) == 4
+    assert [(e["unit"], float(e["quantity"])) for e in reason["pending_quantity_by_unit"]] == [
+        ("gram", 4)
+    ]
     assert month["profit_pending"] is True
     week = analysis.json()["weeks"][-1]
-    assert float(week["withdrawals"][0]["pending_quantity"]) == 4
-    assert float(week["profit"]["pending_quantity"]) == 4
+    assert [
+        (e["unit"], float(e["quantity"]))
+        for e in week["withdrawals"][0]["pending_quantity_by_unit"]
+    ] == [("gram", 4)]
+    assert [
+        (e["unit"], float(e["quantity"])) for e in week["profit"]["pending_quantity_by_unit"]
+    ] == [("gram", 4)]
 
 
 def test_the_window_boundary_counts_the_draw_on_the_earliest_start_not_the_day_before(
@@ -1840,7 +1877,9 @@ def test_the_window_boundary_counts_the_draw_on_the_earliest_start_not_the_day_b
     periods = response.json()["periods"]
     # The week starts on the earliest start: B's 4 are in it, A's draw is before it.
     [reason] = periods["week"]["withdrawals"]
-    assert float(reason["pending_quantity"]) == 4
+    assert [(e["unit"], float(e["quantity"])) for e in reason["pending_quantity_by_unit"]] == [
+        ("gram", 4)
+    ]
     assert periods["week"]["profit_pending"] is True
     assert periods["today"]["withdrawals"] == []
 
@@ -1904,5 +1943,5 @@ def test_a_negative_adjustment_alone_reads_a_fully_pending_shortfall_on_both_end
     assert today["pending_cost"] is False
     assert today["profit_pending"] is True
     assert week["shortfall"]["all_pending"] is True
-    assert float(week["shortfall"]["pending_quantity"]) == 3
-    assert float(week["profit"]["pending_quantity"]) == 3
+    assert week["shortfall"]["pending_quantity_by_unit"] == [{"unit": "gram", "quantity": 3.0}]
+    assert week["profit"]["pending_quantity_by_unit"] == [{"unit": "gram", "quantity": 3.0}]

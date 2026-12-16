@@ -107,7 +107,7 @@ test('draws nothing when /panel fails', async () => {
 
 test('draws nothing when a pending quantity of /panel is unreadable', async () => {
   const bad = structuredClone(PANEL)
-  bad.periods.week.withdrawals[0]!.pending_quantity = -1
+  bad.periods.week.withdrawals[0]!.pending_quantity_by_unit = [{ unit: 'gram', quantity: -1 }]
   stubFetch({ panel: bad })
   const { container } = renderFondo()
 
