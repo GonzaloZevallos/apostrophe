@@ -889,7 +889,7 @@
   {"source":"stock.ts:STOCK_TEXT.dateRowName","args":null,"text":"Entry date"},
   {"source":"stock.ts:STOCK_TEXT.deleteEntry","args":null,"text":"Delete entry"},
   {"source":"stock.ts:STOCK_TEXT.deleteEntryWithoutQuantity","args":["28/09","Rosa"],"text":"Delete the 28/09 entry of Rosa? This can't be undone."},
-  {"source":"stock.ts:STOCK_TEXT.deleteWithdrawalWithoutQuantity","args":["Marketing","28/09"],"text":"Delete the Marketing withdrawal from 28/09?"},
+  {"source":"stock.ts:STOCK_TEXT.deleteWithdrawalWithoutQuantity","args":["Marketing","28/09"],"text":"Delete the Marketing withdrawal from 28/09? What it took goes back to stock."},
   {"source":"stock.ts:STOCK_TEXT.entryTitle","args":null,"text":"Stock came in"},
   {"source":"stock.ts:STOCK_TEXT.entryTitleEditing","args":null,"text":"Edit stock entry"},
   {"source":"stock.ts:STOCK_TEXT.errorCost","args":null,"text":"Enter an amount of 0 or more."},

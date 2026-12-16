@@ -6646,6 +6646,23 @@ a.ajustes-tema__opcion {
   font-size: 17px;
 }
 
+/* A long name is cut with an ellipsis; the figure never shrinks, so it stays whole. */
+.retiro__linea > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.retiro__linea > :last-child {
+  flex-shrink: 0;
+}
+
+/* A line with no figure carries the sentence: it may wrap instead of squeezing the name. */
+.retiro__linea--sin-cifra {
+  flex-wrap: wrap;
+}
+
 .retiro__acciones {
   display: flex;
   flex-direction: column;
