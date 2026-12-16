@@ -29,6 +29,7 @@ from app.results.adapters.schemas import (
 from app.results.application.analyse import Analysis
 from app.results.domain.figures import (
     AmountWithPending,
+    AverageMarginFigure,
     CostFigure,
     ExpenseBreakdown,
     MarginFigure,
@@ -41,6 +42,15 @@ def _margin(figure: MarginFigure) -> MarginOut:
         amount=Decimal(figure.amount),
         percent=figure.percent,
         pending_quantity=figure.pending_quantity.as_decimal(),
+    )
+
+
+def _average_margin(figure: AverageMarginFigure) -> MarginOut:
+    """The wire still carries one pending scalar: `legacy_total` is the only cross-Unit sum."""
+    return MarginOut(
+        amount=Decimal(figure.amount),
+        percent=figure.percent,
+        pending_quantity=legacy_total(figure.pending_quantity_by_unit).as_decimal(),
     )
 
 
@@ -103,7 +113,7 @@ def assemble(today: date, analysis: Analysis) -> AnalysisOut:
             average_sale=_optional_money(month.average_sale),
             purchases=Decimal(month.purchases),
             cash=Decimal(month.cash),
-            average_margin=_margin(month.average_margin),
+            average_margin=_average_margin(month.average_margin),
             shortfall=_optional(month.shortfall),
             withdrawals=reason_costs(month.withdrawals),
             products=[

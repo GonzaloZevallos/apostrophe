@@ -10,30 +10,49 @@ from datetime import date
 
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
-from app.shared.unit import QuantityByUnit
+from app.shared.unit import QuantityByUnit, Unit
 
 
 @dataclass(frozen=True)
 class MarginFigure:
     """A margin in pesos, worked out over costed grams only. `percent` is `None` when
     the sales it is taken over are $0; `pending_quantity` is the sold-or-gifted grams
-    behind it that are not costed yet."""
+    behind it that are not costed yet. `unit` is the Product's own, there so that #1483 can
+    expose it on the wire."""
 
     amount: int
     percent: int | None
     pending_quantity: Quantity
+    unit: Unit
 
 
 @dataclass(frozen=True)
 class CostFigure:
+    """A Product's costed amount and its pending quantity, in the Product's own `unit`
+    (there so that #1483 can expose it on the wire)."""
+
     costed: int
     pending_quantity: Quantity
+    unit: Unit
 
 
 def _check_positive(by_unit: QuantityByUnit, what: str) -> None:
     for _, quantity in by_unit.items():
         if not quantity.is_positive:
             raise ValueError(f"{what} are positive in every Unit")
+
+
+@dataclass(frozen=True)
+class AverageMarginFigure:
+    """The month's average margin in pesos; the sold-or-gifted quantity behind it that is
+    not costed yet is kept per Unit and never added across Units."""
+
+    amount: int
+    percent: int | None
+    pending_quantity_by_unit: QuantityByUnit
+
+    def __post_init__(self) -> None:
+        _check_positive(self.pending_quantity_by_unit, "an average margin's pending quantities")
 
 
 @dataclass(frozen=True)
@@ -135,6 +154,10 @@ class VarietyRow:
     cost: CostFigure
     margin: MarginFigure
 
+    def __post_init__(self) -> None:
+        if self.cost.unit != self.margin.unit:
+            raise ValueError("a row's cost and margin share one Unit")
+
 
 @dataclass(frozen=True)
 class MonthFigures:
@@ -149,7 +172,7 @@ class MonthFigures:
     average_sale: int | None
     purchases: int
     cash: int
-    average_margin: MarginFigure
+    average_margin: AverageMarginFigure
     shortfall: RowCost | None
     withdrawals: tuple[ReasonCost, ...]
     varieties: tuple[VarietyRow, ...]
