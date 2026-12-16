@@ -22,7 +22,6 @@ import type { Me } from '../api/me'
 import { isGone } from '../api/refusals'
 import { type EntryMovement, type Movement, deleteEntry, readEntryList, readMovementList } from '../api/stock'
 import ConfirmDialog from '../components/ConfirmDialog'
-import Icono from '../components/Icono'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import GoneNotice from '../components/GoneNotice'
 import { useGoneNotice } from '../components/goneExit'
@@ -43,6 +42,7 @@ import { quantityText } from '../stock/quantityText'
 import type { Variety } from './Variedades'
 import { ORIGIN_LABEL } from './originLabel'
 import { STOCK_TEXT } from '../copy/stock'
+import { QuantityCantBeShown } from '../stock/QuantityCantBeShown'
 import { EMPTY_STATE_KEYS } from '../copy/emptyStates'
 import { COMMON_TEXT } from '../copy/common'
 import { OUT_OF_DATE_JOINER } from '../copy/pinnedCatalog'
@@ -218,16 +218,6 @@ function movementQuantity(m: Movement): ShownQuantity | null {
   if (m.kind === 'withdrawal' && quantity < 0) return null
   if (m.kind === 'entry' && m.origin !== 'adjustment' && quantity < 0) return null
   return { text, abbr: UNIT_TEXT[unit].abbr() }
-}
-
-/** Where a quantity that cannot be shown goes: the Attention icon and the sentence, with no figure. */
-function QuantityCantBeShown() {
-  return (
-    <span className="fila-entrada__aviso">
-      <Icono nombre="atencion" />
-      {STOCK_TEXT.quantityCantBeShown}
-    </span>
-  )
 }
 
 /** The list's rows, shared with the screen drawn behind the entry sheet (`EntriesBehind`). */
