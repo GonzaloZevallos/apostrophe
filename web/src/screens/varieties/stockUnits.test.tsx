@@ -12,6 +12,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { SheetRouterProvider } from '../../components/useSheetStack'
+import { STOCK_TEXT } from '../../copy/stock'
 import { hundredthsOfWire } from '../../domain/stockUnit'
 import type { Unit } from '../../domain/units'
 import { formatQuantity } from '../../format/quantity'
@@ -347,7 +348,9 @@ describe('See all and All entries', () => {
     ])
   })
 
-  test('See all shows the generic error state for a movement in an unknown Unit', async () => {
+  // GH-1466: the two lists read per row, so one figure the front cannot write says so on its own row
+  // and never turns the whole list into the generic error.
+  test('See all says "Quantity cannot be shown" on the row of a movement in an unknown Unit, not the generic error', async () => {
     renderApp(pathTo(VARIETY_ENTRIES, { id: 1 }), {
       answers: {
         'GET /stock/products/1/movements': () =>
@@ -355,15 +358,17 @@ describe('See all and All entries', () => {
       },
     })
 
-    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(await screen.findByText(STOCK_TEXT.quantityCantBeShown)).toBeInTheDocument()
+    expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
   })
 
-  test('All entries shows the generic error state for an unreadable entry quantity', async () => {
+  test('All entries says "Quantity cannot be shown" on the row of an unreadable entry quantity, not the generic error', async () => {
     renderApp(ALL_ENTRIES, {
       answers: { 'GET /stock': () => json(200, stockOf(ROWS, [entry(21, 1, 'kilogram', 0.1 + 0.2)])) },
     })
 
-    expect(await screen.findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+    expect(await screen.findByText(STOCK_TEXT.quantityCantBeShown)).toBeInTheDocument()
+    expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
   })
 
   test('the list drawn behind the edit-entry sheet writes the same figures', async () => {

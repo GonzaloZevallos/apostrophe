@@ -30,7 +30,9 @@ import { UnreadableAnswer, del, get, post, put } from './client'
  * `readStock`, `readArchivedStock` and `readMovements` refuse an answer with a quantity the front
  * cannot read exactly or a Unit that is not one of the seven (`UnreadableAnswer`); the screens'
  * generic error state shows, so a screen writes every figure with `checkedQuantityText` and never
- * meets one it cannot. Deliberately
+ * meets one it cannot. The two lenient readers, `readEntryList` and `readMovementList`, check only
+ * the shape of the list and never a `quantity` or a `unit`: only `EntriesList` and `EntriesBehind`
+ * call them, and they decide per row what a figure they cannot read shows. Deliberately
  * not checked: `total`, `total_by_unit`, the single-record calls (`getEntry`, `recordEntry`,
  * `editEntry`, `setThreshold`, `getWithdrawal`, `recordWithdrawal`) and `getPanel`. The first part
  * that shows one of them adds it to `refuseUnreadable`.
@@ -153,10 +155,43 @@ function refuseUnreadable(figures: readonly Figure[]): void {
   }
 }
 
+const ORIGINS: readonly unknown[] = ['purchase', 'harvest', 'opening_stock', 'adjustment']
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/** The shape a row of either lenient list must have; its `quantity` and `unit` are left to the screen. */
+function hasRowShape(row: unknown): row is Record<string, unknown> {
+  return isObject(row) && typeof row.id === 'number' && typeof row.date === 'string'
+}
+
+function isEntryShape(row: unknown): boolean {
+  return hasRowShape(row) && typeof row.product_id === 'number' && ORIGINS.includes(row.origin)
+}
+
+function isMovementShape(row: unknown): boolean {
+  if (!hasRowShape(row)) return false
+  if (row.kind === 'entry') return isEntryShape(row)
+  return row.kind === 'withdrawal' && typeof row.reason_name === 'string'
+}
+
 async function readStockAt(path: string): Promise<StockView> {
   const stock = await get<StockView>(path)
   refuseUnreadable([...stock.products, ...stock.entries])
   return stock
+}
+
+/**
+ * `GET /stock`'s `entries` for "All entries": the shape is checked, a quantity never is. A wrong shape
+ * throws `UnreadableAnswer`; a row whose figure cannot be read still comes through, for the screen to
+ * say so on that row alone. It returns entries only, never products.
+ */
+export async function readEntryList(): Promise<StockEntry[]> {
+  const stock = await get<{ entries?: unknown }>('/stock')
+  const { entries } = stock
+  if (!Array.isArray(entries) || !entries.every(isEntryShape)) throw new UnreadableAnswer()
+  return entries as StockEntry[]
 }
 
 export function readStock(): Promise<StockView> {
@@ -193,6 +228,13 @@ export async function readMovements(varietyId: string): Promise<Movement[]> {
   const movements = await get<Movement[]>(`/stock/products/${varietyId}/movements`)
   refuseUnreadable(movements)
   return movements
+}
+
+/** One Product's movements for "See all": the shape is checked, a quantity never is (see `readEntryList`). */
+export async function readMovementList(varietyId: string): Promise<Movement[]> {
+  const movements = await get<unknown>(`/stock/products/${varietyId}/movements`)
+  if (!Array.isArray(movements) || !movements.every(isMovementShape)) throw new UnreadableAnswer()
+  return movements as Movement[]
 }
 
 /** `GET /api/withdrawal-reasons`: the business's reasons, in the order it keeps them. */
