@@ -16,14 +16,18 @@
  * - The re-pricing note is the host's `repricingNote` prop: one muted `role="status"` line right under the
  *   row, never in place of its price line and absent (no gap) when there is none.
  * - The Customer row's price line is `customerPriceLineOf` alone: a failed read never shows a label.
+ * - A failed Customer types read has one notice under the Customer row, the one `typesNoticeOf` says: the
+ *   existing `SinConexion` or `ErrorGenerico`, unwrapped, no button.
  * - The Sheet is touched exactly when the draft has a line (`isDirty`), and its Close leaves at once.
  */
 
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
+import ErrorGenerico from '../../components/ErrorGenerico'
 import Loading from '../../components/Loading'
 import Sheet, { SheetActions } from '../../components/Sheet'
+import SinConexion from '../../components/SinConexion'
 import { SALES_TEXT } from '../../copy/sales'
 import { useMoney } from '../../format/moneyContext'
 import type { CompleteSale, NewSalePricing } from '../../sales/newSalePricing'
@@ -35,6 +39,7 @@ import {
   type RepricingNote,
   saleBarState,
   type SaleBarState,
+  typesNoticeOf,
 } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
@@ -155,6 +160,7 @@ export default function NuevaVentaSheet({
   const bar = saleBarState({ status, customer, pricing, lineCount: lines.length })
   const line = customerPriceLineOf({ customer, status, settings })
   const name = nameOf(customer)
+  const notice = typesNoticeOf(customer, status)
 
   return (
     <Sheet
@@ -185,6 +191,8 @@ export default function NuevaVentaSheet({
           {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
         </p>
       )}
+      {notice === 'network' && <SinConexion />}
+      {notice === 'server' && <ErrorGenerico />}
       <NuevaVentaProductos
         {...reads}
         customerTypeId={customerTypeId}

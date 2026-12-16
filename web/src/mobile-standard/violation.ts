@@ -46,6 +46,7 @@ export const RULE_KINDS = {
   'content-shift': 'element',
   'pending-state': 'element',
   'tabular-figures': 'element',
+  'answer-covered': 'element',
 } as const satisfies Record<string, RuleKind>
 
 export type Rule = keyof typeof RULE_KINDS

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VarietyStock } from '../api/stock'
 import type { Variety } from '../screens/Variedades'
-import { pricedRows, visibleRows } from './productRows'
+import { isAddable, pricedRows, visibleRows } from './productRows'
 import { type DraftState, initialDraft, MAX_QUANTITY_HUNDREDTHS, saleDraftReducer } from './saleDraft'
 
 // Pass-through wrappers that a test switches to a broken collaborator, to reach the guards that
@@ -72,7 +72,7 @@ const EMPTY = draftWith()
 
 function rowsOf(
   products: Variety[],
-  over: { draft?: DraftState; pricingSettings?: typeof SETTINGS_ON; customerTypeId?: number | null; stock?: VarietyStock[] } = {},
+  over: { draft?: DraftState; pricingSettings?: typeof SETTINGS_ON; customerTypeId?: number | null | 'pending'; stock?: VarietyStock[] } = {},
 ) {
   return pricedRows({
     products,
@@ -179,6 +179,44 @@ describe('pricedRows', () => {
   it('throws on a malformed bulk minimum instead of giving no price', () => {
     const broken = product(1, {}, { bulk_price: 80, bulk_minimum: 1.005 })
     expect(() => rowsOf([broken])).toThrow('toHundredths expects grams already validated by parse.ts')
+  })
+})
+
+describe('pricedRows with a pending Customer type', () => {
+  it('gives a pending row per Product, with no price figure and no archived Product', () => {
+    const rows = rowsOf([product(1), product(2, { archived: true }), product(3, { current_price: null })], {
+      customerTypeId: 'pending',
+      pricingSettings: SETTINGS_ON,
+    })
+    expect(rows.map((row) => [row.id, row.pricing])).toEqual([
+      [1, 'pending'],
+      [3, 'pending'],
+    ])
+  })
+
+  it('prices nothing: a malformed bulk minimum does not throw and the reducer is not asked', () => {
+    broken.reducer = true
+    const rows = rowsOf([product(1, {}, { bulk_price: 80, bulk_minimum: 1.005 })], { customerTypeId: 'pending' })
+    expect(rows.map((row) => row.pricing)).toEqual(['pending'])
+  })
+
+  it('keeps name and stock of each row', () => {
+    const [row] = rowsOf([product(5, { name: 'Rosa' })], {
+      customerTypeId: 'pending',
+      stock: [stockOf(5, { quantity: 12, status: 'low' })],
+    })
+    expect(row).toMatchObject({ id: 5, name: 'Rosa', stock: { quantity: 12, status: 'low' } })
+  })
+})
+
+describe('isAddable', () => {
+  it('is false for No price and for a pending row, and true for a priced row', () => {
+    const [priced] = rowsOf([product(1)])
+    const [noPrice] = rowsOf([product(1, { current_price: null })])
+    const [pending] = rowsOf([product(1)], { customerTypeId: 'pending' })
+    expect(priced && isAddable(priced)).toBe(true)
+    expect(noPrice && isAddable(noPrice)).toBe(false)
+    expect(pending && isAddable(pending)).toBe(false)
   })
 })
 

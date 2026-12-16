@@ -6,7 +6,7 @@
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { CustomerView } from '../../sales/newSaleView'
 import { renderNuevaVentaSheet, type SheetCase } from './renderNuevaVentaSheet'
 
@@ -120,4 +120,51 @@ test('Close raises onClose with no dialog of its own', async () => {
   await userEvent.click(within(dialog()).getByRole('button', { name: 'Close' }))
   expect(onClose).toHaveBeenCalledTimes(1)
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
+})
+
+describe('the failed Customer types notice', () => {
+  const rowOfCustomer = (): HTMLElement => {
+    const row = within(dialog()).getByRole('button', { name: 'Change' }).parentElement
+    if (row === null) throw new Error('Change has no row')
+    return row
+  }
+
+  test.each<['network' | 'server', 'status' | 'alert', string]>([
+    ['network', 'status', "You're offline"],
+    ['server', 'alert', 'Something went wrong. Try again.'],
+  ])('a %s failure draws its notice right after the Customer row, before the product search', async (cause, role, text) => {
+    renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana', cause } })
+    await listed()
+    const notice = within(dialog()).getByText(text).closest('[role]')
+    expect(notice).toHaveAttribute('role', role)
+    expect(rowOfCustomer().nextElementSibling).toBe(notice)
+    expect(notice?.nextElementSibling?.contains(within(dialog()).getByRole('searchbox', { name: 'Search products' }))).toBe(true)
+    expect(within(dialog()).getAllByText(text)).toHaveLength(1)
+    expect(within(dialog()).queryByText(cause === 'network' ? 'Something went wrong. Try again.' : "You're offline")).toBeNull()
+  })
+
+  test.each<[string, SheetCase]>([
+    ['a typed Customer', { customer: KNOWN_TYPED }],
+    ['a pending type', { customer: { kind: 'typePending', name: 'Ana' } }],
+    ['No customer', { customer: { kind: 'none' } }],
+  ])('%s draws no notice', async (_name, spec) => {
+    renderNuevaVentaSheet(spec)
+    await listed()
+    expect(within(dialog()).queryByText("You're offline")).toBeNull()
+    expect(within(dialog()).queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  test('while the Products list loads there is no Customer notice yet', async () => {
+    renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana', cause: 'server' }, held: ['products'] })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(within(dialog()).queryByText('Something went wrong. Try again.')).toBeNull()
+  })
+
+  test('a failed Products list shows its own notice and the Customer row adds none', async () => {
+    renderNuevaVentaSheet({ customer: { kind: 'failed', name: 'Ana', cause: 'server' }, broken: ['products'] })
+    expect(await within(dialog()).findByText('Something went wrong. Try again.')).toBeInTheDocument()
+    // What follows the Customer row is the Products block, whose own notice is the one shown.
+    expect(rowOfCustomer().nextElementSibling).toContainElement(within(dialog()).getByRole('searchbox', { name: 'Search products' }))
+    expect(within(dialog()).getAllByText('Something went wrong. Try again.')).toHaveLength(1)
+  })
 })

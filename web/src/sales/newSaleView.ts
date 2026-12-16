@@ -36,14 +36,21 @@ export interface TypesRead {
 
 /**
  * The single place that decides the types read has failed for `typeId`, and why. No data and a cause: that
- * cause. Data without the type that is not being refetched: `'server'`, never "no type". Otherwise `null`:
- * the type was found (stale data included), or the answer is still on its way.
+ * cause. Data without the type that is not being refetched: its cause, or `'server'` when it has none, never
+ * "no type". Otherwise `null`: the type was found (stale data included), or the answer is still on its way.
+ * Both the `failed` view and `typesReadNeedsRetry` read it, so they cannot disagree.
  */
 function typesReadFailure(typeId: number, read: TypesRead): 'network' | 'server' | null {
   const { data, cause, fetching } = read
   if (data === undefined) return cause
-  if (!fetching && !data.some((type) => type.id === typeId)) return 'server'
+  if (!fetching && !data.some((type) => type.id === typeId)) return cause ?? 'server'
   return null
+}
+
+/** Whether choosing the Customer should send the types read again: it has a type and the read failed or
+ * settled without it. A read still on its way, stale data included, needs none. */
+export function typesReadNeedsRetry(typeId: number | null, read: TypesRead): boolean {
+  return typeId !== null && typesReadFailure(typeId, read) !== null
 }
 
 /**
@@ -65,6 +72,16 @@ export function customerViewOf(
   const cause = typesReadFailure(typeId, typesRead)
   if (cause !== null) return { kind: 'failed', name, cause }
   return { kind: 'typePending', name }
+}
+
+/**
+ * The one place that decides whether the Customer row's notice is drawn, and which: the cause of a `failed`
+ * view, only while the Products list's own read has loaded (`ready`, or `refreshing` so a date change does
+ * not blink it). While the list loads there is no notice, and when it failed its own notice is the only one.
+ */
+export function typesNoticeOf(customer: CustomerView, status: NewSaleStatus): 'network' | 'server' | null {
+  if (customer.kind !== 'failed') return null
+  return status === 'ready' || status === 'refreshing' ? customer.cause : null
 }
 
 /**

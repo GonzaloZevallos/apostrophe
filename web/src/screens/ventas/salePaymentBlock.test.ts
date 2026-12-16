@@ -183,7 +183,7 @@ describe('paymentBlockText', () => {
     ['unpaid', { payment_state: 'unpaid', still_owed: 11000, paid: null, total: 11000, payment_method: null }, BLOCK_KEYS.unpaid, undefined],
     ['unpaid with a method', { payment_state: 'unpaid', still_owed: 11000, paid: null, total: 11000, payment_method: withMethod }, BLOCK_KEYS.unpaid, undefined],
     ['part_paid', PART_0, BLOCK_KEYS.partPaid, { paid: '$ 7.000' }],
-    ['part_paid with a method', with_(PART_0, { payment_method: withMethod }), BLOCK_KEYS.partPaidMethod, { paid: '$ 7.000', method: 'Cash' }],
+    ['part_paid with a method (never named)', with_(PART_0, { payment_method: withMethod }), BLOCK_KEYS.partPaid, { paid: '$ 7.000' }],
     ['part_paid with a blank method', with_(PART_0, { payment_method: { ...CASH, name: ' ' } }), BLOCK_KEYS.partPaid, { paid: '$ 7.000' }],
     ['paid', with_(PART_0, { payment_state: 'paid' }), BLOCK_KEYS.paid, undefined],
     ['paid with a method', with_(PART_0, { payment_state: 'paid', payment_method: withMethod }), BLOCK_KEYS.paidMethod, { method: 'Cash' }],
@@ -200,14 +200,13 @@ describe('paymentBlockText', () => {
     expect(key.startsWith('sales:card.payment.')).toBe(false)
   })
 
-  test('the keys are the seven sentences of the detail', () => {
+  test('the keys are the six sentences of the detail', () => {
     expect(Object.values(BLOCK_KEYS).sort()).toEqual(
       [
         'sales:detail.customer.none',
         'sales:detail.payment.paid',
         'sales:detail.payment.paidMethod',
         'sales:detail.payment.partPaid',
-        'sales:detail.payment.partPaidMethod',
         'sales:detail.payment.unknown',
         'sales:detail.payment.unpaid',
       ].sort(),

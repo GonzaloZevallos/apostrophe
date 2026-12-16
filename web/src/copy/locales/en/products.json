@@ -11,6 +11,10 @@
     "soldOut": "Sold out",
     "low": "Low"
   },
+  "todayPrices": {
+    "title": "Today's prices",
+    "listLabel": "Price per gram"
+  },
   "row": {
     "hidden": "Hidden",
     "noPrice": "No price",

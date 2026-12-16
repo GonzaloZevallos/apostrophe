@@ -6,6 +6,7 @@
  * (`role="alertdialog"`), and the two inline delete panels, `Gastos`' expense panel and
  * `ExpenseCategoriesEditor`'s category panel, which are `role="presentation"` overlays,
  * not dialogs. `closingGuards.ts` lists this file as the answers' author.
+ * `data-answer` marks a confirmation's answer for the Mobile check (`answer-covered`).
  */
 
 export default function AnswerButton({
@@ -23,6 +24,7 @@ export default function AnswerButton({
     <button
       type="button"
       className={kind === 'keep' ? 'boton boton--suave' : 'boton boton--destructivo'}
+      data-answer
       disabled={disabled}
       onClick={onClick}
     >
