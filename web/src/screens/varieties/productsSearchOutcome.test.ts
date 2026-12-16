@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import type { ProductsView } from './ProductsBody'
 import { productsSearchOutcome } from './productsSearchOutcome'
+import { aProduct } from '../../test/products'
 
 function rowOf(id: number, name: string): ProductsView['rows'][number] {
   return {
-    variety: { id, name, archived: false, current_price: null },
+    variety: aProduct({ id, name, archived: false, current_price: null }),
     row: {
       status: 'ok',
       sold_out_since: null,

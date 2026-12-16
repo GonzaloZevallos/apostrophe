@@ -16,9 +16,22 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
 
+from app.products.adapters.tables import ProductRow
+from app.results.domain.ledger import DrawRow
 from app.results.domain.periods import periods as compute_periods
-from tests.conftest import PASSWORD, TODAY, MovableClock, reason_id, signed_in
+from app.shared.unit import Unit
+from app.stock.adapters.stock_figures import SqlStockFigures
+from tests.conftest import (
+    CLIENT_EMAIL,
+    PASSWORD,
+    TODAY,
+    MovableClock,
+    add_product,
+    reason_id,
+    signed_in,
+)
 from tests.contract_shapes import assert_matches_fixture
 from tests.fakes.archive import archive_by_hand
 from tests.payment_body import payment_body
@@ -66,7 +79,7 @@ def _sale(
     gift: bool = False,
     customer_id: int | None = None,
     payment: str | None = "cash",
-) -> None:
+) -> int:
     body: dict[str, Any] = {
         "date": on,
         "payment": payment_body(payment, client),
@@ -76,6 +89,7 @@ def _sale(
         body["customer_id"] = customer_id
     response = client.post("/sales", json=body)
     assert response.status_code == 201, response.text
+    return int(response.json()["id"])
 
 
 def _customer(client: TestClient, name: str) -> int:
@@ -123,7 +137,6 @@ def test_an_empty_business_answers_real_zeros(client: TestClient) -> None:
         assert figures["sales_count"] == 0
         assert figures["average_sale"] is None
         assert figures["quantity_sold"] == 0
-        assert figures["quantity_gifted"] == 0
         assert figures["cost_of_goods"] == 0
         assert figures["pending_cost"] is False
         assert figures["shortfall"] is None  # no negative adjustment: no Faltante de stock
@@ -132,6 +145,13 @@ def test_an_empty_business_answers_real_zeros(client: TestClient) -> None:
         assert figures["profit"] == 0
         assert figures["profit_pending"] is False
         assert figures["cash"] == 0
+    assert answer["periods"]["today"]["quantity_gifted"] == 0
+    for period in ("week", "month"):
+        assert answer["periods"][period]["gift_cost"] == {
+            "amount": 0,
+            "any_pending": False,
+            "all_pending": False,
+        }
     assert answer["debts"] == {
         "total_owed": 0,
         "sales_owing_count": 0,
@@ -363,9 +383,6 @@ def test_agreement_with_sales_debts_and_stock_at_2026_12_31(
         reference = dict(stock_by_id[row["product_id"]])
         own = dict(row)
         del own["name"]
-        # `GET /stock` rows carry the Product's `unit` since GH-390 part 9; the Panel's own
-        # rows get theirs in #1377, so only the shared keys are compared until then.
-        del reference["unit"]
         assert own == reference
 
 
@@ -925,9 +942,10 @@ def _seed_bigger_panel_history(client: TestClient) -> None:
     assert withdrawal.status_code == 201, withdrawal.text
 
 
-# The merge-base count (20) plus the one `PaymentMethods` read, constant in history size and
-# in the number of Payment methods. `/panel` reads no Product Unit, Gifts or not.
-PANEL_STATEMENTS = 21
+# The merge-base count (20) plus the one `PaymentMethods` read and the one Unit read of the
+# listed and gifted Products' ids, both constant in history size and in the number of
+# Payment methods or Products.
+PANEL_STATEMENTS = 22
 
 
 def _statement_count(engine: Engine, client: TestClient) -> int:
@@ -1394,7 +1412,7 @@ def test_low_stock_lists_the_sold_out_then_the_low_rows_the_stock_screen_answers
     assert stock[names["Fresia"]]["status"] == "no_entries"
     assert stock[names["Gaucho"]]["status"] == "ok"
     assert {row["name"] for row in block["rows"]} == {"Anis", "Boldo", "Cedron", "Dulce"}
-    assert set(block["rows"][0]) == {"product_id", "name", "quantity", "status"}
+    assert set(block["rows"][0]) == {"product_id", "name", "quantity", "status", "unit"}
 
 
 def test_low_stock_is_an_empty_block_with_nothing_low(client: TestClient) -> None:
@@ -1539,3 +1557,352 @@ def test_month_profit_is_zero_with_nothing_recorded(client: TestClient) -> None:
     assert body["today"]["month_profit"] == {"amount": 0, "pending_quantity": 0}
     assert body["today"]["month_profit"]["amount"] == body["periods"]["month"]["profit"]
     assert client.get("/analysis").json()["months"] == []
+
+
+_PERIOD_BASE_KEYS = {
+    "start",
+    "end",
+    "sales",
+    "sales_count",
+    "average_sale",
+    "quantity_sold",
+    "cost_of_goods",
+    "pending_cost",
+    "shortfall",
+    "withdrawals",
+    "expenses",
+    "purchases",
+    "profit",
+    "profit_pending",
+    "cash",
+}
+
+
+def test_each_period_has_its_own_gift_figure_and_not_the_other(client: TestClient) -> None:
+    periods = client.get("/panel").json()["periods"]
+
+    assert set(periods["today"]) == _PERIOD_BASE_KEYS | {"quantity_gifted"}
+    assert set(periods["week"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
+    assert set(periods["month"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
+    for period in ("week", "month"):
+        assert set(periods[period]["gift_cost"]) == {"amount", "any_pending", "all_pending"}
+
+
+def test_a_period_without_gifts_answers_the_zero_gift_cost(client: TestClient) -> None:
+    day = TODAY.isoformat()
+    variety_id = _variety(client, "Criolla")
+    _entry(client, variety_id, quantity="10", total_cost=1_000, on=day)
+    _sale(client, variety_id, quantity="2", on=day)
+
+    periods = client.get("/panel").json()["periods"]
+
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": 0,
+            "any_pending": False,
+            "all_pending": False,
+        }
+
+
+def test_a_gift_partly_without_cost_answers_the_costed_part_and_any_pending(
+    client: TestClient,
+) -> None:
+    day = TODAY.isoformat()
+    variety_id = _variety(client, "Criolla")
+    _entry(client, variety_id, quantity="10", total_cost=1_000, on=day)
+    # 10 g of the 15 g given come from the Lot ($100 a gram); the last 5 g have no Lot.
+    _sale(client, variety_id, quantity="15", on=day, gift=True, payment=None)
+
+    periods = client.get("/panel").json()["periods"]
+
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": 1_000,
+            "any_pending": True,
+            "all_pending": False,
+        }
+
+
+def test_a_gift_wholly_without_cost_answers_a_null_amount_never_zero(client: TestClient) -> None:
+    day = TODAY.isoformat()
+    variety_id = _variety(client, "Criolla")
+    _sale(client, variety_id, quantity="3", on=day, gift=True, payment=None)
+
+    periods = client.get("/panel").json()["periods"]
+
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": None,
+            "any_pending": True,
+            "all_pending": True,
+        }
+    assert periods["today"]["quantity_gifted"] == 3.0
+
+
+def test_deleting_a_gift_that_is_the_last_draw_over_two_lots_lowers_cost_of_goods_by_its_cost(
+    client: TestClient,
+) -> None:
+    variety_id = _variety(client, "Criolla")
+    _entry(client, variety_id, quantity="10", total_cost=1_000, on="2026-09-01")
+    _entry(client, variety_id, quantity="10", total_cost=3_000, on="2026-09-15")
+    _sale(client, variety_id, quantity="5", on="2026-10-01")
+    gift_sale_id = _sale(
+        client, variety_id, quantity="10", on="2026-10-02", gift=True, payment=None
+    )
+
+    # The sold 5 g take $500 of Lot 1; the Gift's 10 g are the last Draw: the other 5 g
+    # of Lot 1 ($500) and 5 g of Lot 2 ($1.500), so $2.000 of the $2.500 sold.
+    before = client.get("/panel").json()["periods"]
+    for period in ("week", "month"):
+        assert before[period]["gift_cost"] == {
+            "amount": 2_000,
+            "any_pending": False,
+            "all_pending": False,
+        }
+        assert before[period]["cost_of_goods"] == 2_500
+        assert before[period]["pending_cost"] is False
+    analysis_before = client.get("/analysis").json()
+    for row in (analysis_before["weeks"][-1], analysis_before["months"][-1]):
+        assert row["cost_of_goods"] == {
+            "amount": 2_500,
+            "pending_quantity": 0.0,
+            "all_pending": False,
+        }
+
+    deleted = client.delete(f"/sales/{gift_sale_id}")
+    assert deleted.status_code == 200, deleted.text
+
+    after = client.get("/panel").json()["periods"]
+    for period in ("week", "month"):
+        assert after[period]["cost_of_goods"] == 500
+        assert before[period]["cost_of_goods"] - after[period]["cost_of_goods"] == 2_000
+        assert after[period]["gift_cost"] == {
+            "amount": 0,
+            "any_pending": False,
+            "all_pending": False,
+        }
+        assert after[period]["pending_cost"] is False
+    analysis_after = client.get("/analysis").json()
+    for row in (analysis_after["weeks"][-1], analysis_after["months"][-1]):
+        assert row["cost_of_goods"] == {
+            "amount": 500,
+            "pending_quantity": 0.0,
+            "all_pending": False,
+        }
+
+
+def test_a_gift_dated_before_a_sold_line_costs_only_its_own_lots_and_follows_an_earlier_entry(
+    client: TestClient,
+) -> None:
+    variety_id = _variety(client, "Criolla")
+    _entry(client, variety_id, quantity="10", total_cost=1_000, on="2026-09-10")
+    _entry(client, variety_id, quantity="10", total_cost=3_000, on="2026-09-20")
+    # The Gift is dated before the sold line but registered after it. Lot order goes by
+    # date first: the Gift takes 4 g of Lot 1 ($400) and the sale takes the other 6 g of
+    # Lot 1 and 2 g of Lot 2 ($1.200). Had it gone by registration, the Gift would read $800.
+    _sale(client, variety_id, quantity="8", on="2026-10-02")
+    _sale(client, variety_id, quantity="4", on="2026-10-01", gift=True, payment=None)
+
+    periods = client.get("/panel").json()["periods"]
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": 400,
+            "any_pending": False,
+            "all_pending": False,
+        }
+        assert periods[period]["cost_of_goods"] == 1_600
+
+    # A Stock entry earlier than every Lot becomes Lot 1 ($500 a gram): the Gift's 4 g
+    # come out of it ($2.000) and the sale takes 6 g of it and 2 g of the old Lot 1.
+    _entry(client, variety_id, quantity="10", total_cost=5_000, on="2026-09-01")
+
+    periods = client.get("/panel").json()["periods"]
+    for period in ("week", "month"):
+        assert periods[period]["gift_cost"] == {
+            "amount": 2_000,
+            "any_pending": False,
+            "all_pending": False,
+        }
+        assert periods[period]["cost_of_goods"] == 5_200
+
+
+# --- pending per Unit, the wire still one scalar (GH-1484 part 2) ------------------------
+
+
+def _mixed_unit_history(client: TestClient, engine: Engine) -> tuple[int, int]:
+    """A gram Product and a liter Product, each with one lot of 1 and then 11 asked from it
+    by a sale (3), a Gift (1), a negative Adjustment (5) and a withdrawal (2): 10 pending
+    each."""
+    day = TODAY.isoformat()
+    ids = []
+    for name, unit in (("Sal", Unit.GRAM), ("Aceite", Unit.LITER)):
+        product_id = add_product(engine, CLIENT_EMAIL, name, unit)
+        priced = client.post(
+            f"/api/products/{product_id}/prices",
+            json={"effective_from": "2020-01-01", "list_price": 1_000},
+        )
+        assert priced.status_code == 201, priced.text
+        _entry(client, product_id, quantity="1", total_cost=100, on=day)
+        _sale(client, product_id, quantity="3", on=day)
+        _sale(client, product_id, quantity="1", on=day, gift=True, payment=None)
+        _adjust(client, product_id, quantity="-5", on=day)
+        _withdraw(client, product_id, reason="Marketing", quantity="2", on=day)
+        ids.append(product_id)
+    return ids[0], ids[1]
+
+
+def _pending_scalars(client: TestClient) -> dict[str, str]:
+    panel = client.get("/panel")
+    analysis = client.get("/analysis")
+    assert panel.status_code == 200, panel.text
+    assert analysis.status_code == 200, analysis.text
+    month = panel.json()["periods"]["month"]
+    week = analysis.json()["weeks"][-1]
+    assert month["pending_cost"] is True
+    assert month["profit_pending"] is True
+    assert month["shortfall"]["pending"] is True
+    assert all(reason["pending"] for reason in month["withdrawals"])
+    assert month["gift_cost"]["any_pending"] is True
+    assert {entry["unit"] for entry in week["gift_cost"]["pending_by_unit"]} == {"gram", "liter"}
+    return {
+        "cost_of_goods": week["cost_of_goods"]["pending_quantity"],
+        "shortfall": week["shortfall"]["pending_quantity"],
+        "reason": week["withdrawals"][0]["pending_quantity"],
+        "profit": week["profit"]["pending_quantity"],
+    }
+
+
+def test_two_units_with_pending_answer_the_cross_unit_sum_on_both_endpoints(
+    client: TestClient, engine: Engine
+) -> None:
+    _mixed_unit_history(client, engine)
+
+    scalars = _pending_scalars(client)
+
+    # Each Product asks 11 of a lot of 1: 10 pending each, 20 across the two Units.
+    assert float(scalars["profit"]) == 20
+    assert (
+        float(scalars["cost_of_goods"]) + float(scalars["shortfall"]) + float(scalars["reason"])
+        == 20
+    )
+
+
+def test_archiving_one_of_two_units_with_pending_leaves_both_endpoints_answering_the_same(
+    client: TestClient, engine: Engine
+) -> None:
+    _, liters = _mixed_unit_history(client, engine)
+    before = _pending_scalars(client)
+
+    archive_by_hand(engine, liters)
+
+    assert _pending_scalars(client) == before
+
+
+def _archived_with_only_a_withdrawal(client: TestClient, engine: Engine, name: str, on: str) -> int:
+    product_id = _variety(client, name)
+    _withdraw(client, product_id, reason="Marketing", quantity="4", on=on)
+    archive_by_hand(engine, product_id)
+    return product_id
+
+
+def test_an_archived_product_whose_only_draw_is_a_withdrawal_still_counts_its_pending(
+    client: TestClient, engine: Engine
+) -> None:
+    _archived_with_only_a_withdrawal(client, engine, "Archivado", TODAY.isoformat())
+
+    panel = client.get("/panel")
+    analysis = client.get("/analysis")
+
+    assert panel.status_code == 200, panel.text
+    assert analysis.status_code == 200, analysis.text
+    month = panel.json()["periods"]["month"]
+    [reason] = month["withdrawals"]
+    assert float(reason["pending_quantity"]) == 4
+    assert month["profit_pending"] is True
+    week = analysis.json()["weeks"][-1]
+    assert float(week["withdrawals"][0]["pending_quantity"]) == 4
+    assert float(week["profit"]["pending_quantity"]) == 4
+
+
+def test_the_window_boundary_counts_the_draw_on_the_earliest_start_not_the_day_before(
+    client: TestClient, engine: Engine
+) -> None:
+    windows = compute_periods(TODAY)
+    earliest = min(p.start for p in (windows.today, windows.week, windows.month))
+    _archived_with_only_a_withdrawal(
+        client, engine, "A", (earliest - timedelta(days=1)).isoformat()
+    )
+    _archived_with_only_a_withdrawal(client, engine, "B", earliest.isoformat())
+
+    response = client.get("/panel")
+
+    assert response.status_code == 200, response.text
+    periods = response.json()["periods"]
+    # The week starts on the earliest start: B's 4 are in it, A's draw is before it.
+    [reason] = periods["week"]["withdrawals"]
+    assert float(reason["pending_quantity"]) == 4
+    assert periods["week"]["profit_pending"] is True
+    assert periods["today"]["withdrawals"] == []
+
+
+def _draws_of(engine: Engine, product_id: int) -> list[DrawRow]:
+    with Session(engine) as session:
+        row = session.get(ProductRow, product_id)
+        assert row is not None
+        return list(SqlStockFigures(session, row.business_id).read(TODAY).draws)
+
+
+def test_every_draw_of_a_rewritten_history_has_a_positive_quantity_and_a_bounded_pending(
+    client: TestClient, engine: Engine
+) -> None:
+    day, early = TODAY.isoformat(), "2026-09-20"
+    product_id = _variety(client, "Reescrita")
+    purchase = _entry(
+        client, product_id, origin="purchase", quantity="10", total_cost=1_000, on=day
+    )
+    doomed = _entry(client, product_id, origin="purchase", quantity="5", total_cost=500, on=day)
+    _sale(client, product_id, quantity="4", on=day)
+    _sale(client, product_id, quantity="5", on=day)
+    edited = client.put(
+        f"/stock/entries/{purchase}",
+        json={
+            "product_id": product_id,
+            "origin": "purchase",
+            "quantity": "3",
+            "total_cost": 300,
+            "date": day,
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    _entry(client, product_id, origin="purchase", quantity="2", total_cost=400, on=early)
+    assert client.delete(f"/stock/entries/{doomed}").status_code == 204
+    _adjust(client, product_id, quantity="-50", on=day)
+    _withdraw(client, product_id, reason="Marketing", quantity="3", on=day)
+    _sale(client, product_id, quantity="2", on=day, gift=True, payment=None)
+
+    draws = _draws_of(engine, product_id)
+
+    assert {draw.kind for draw in draws} == {"sold", "gifted", "shortfall", "withdrawal"}
+    assert any(draw.pending.is_positive for draw in draws)
+    for draw in draws:
+        assert draw.quantity.is_positive
+        assert 0 <= draw.pending.hundredths <= draw.quantity.hundredths
+    assert client.get("/panel").status_code == 200
+    assert client.get("/analysis").status_code == 200
+
+
+def test_a_negative_adjustment_alone_reads_a_fully_pending_shortfall_on_both_endpoints(
+    client: TestClient,
+) -> None:
+    product_id = _variety(client, "Solo ajuste")
+    _adjust(client, product_id, quantity="-3", on=TODAY.isoformat())
+
+    today = client.get("/panel").json()["periods"]["today"]
+    week = client.get("/analysis").json()["weeks"][-1]
+
+    assert today["shortfall"] == {"amount": 0, "pending": True}
+    assert today["pending_cost"] is False
+    assert today["profit_pending"] is True
+    assert week["shortfall"]["all_pending"] is True
+    assert float(week["shortfall"]["pending_quantity"]) == 3
+    assert float(week["profit"]["pending_quantity"]) == 3

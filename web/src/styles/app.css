@@ -3940,6 +3940,10 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
+.analisis__regalados-marca {
+  display: block;
+}
+
 .analisis__monto--fila .analisis__monto-vacio {
   font-size: 16px;
   font-weight: 400;
@@ -5749,6 +5753,11 @@ a.ajustes-tema__opcion {
 }
 /* ===== end ventas-telefono-carga ===== */
 
+/* The line detail's span around Close, Remove line and Done exists only to catch a press before the field's blur: it draws nothing. */
+.linea-detalle__salida {
+  display: contents;
+}
+
 /* A form as a sheet on a phone (ADR-0062): one `Sheet` draws it full screen, over the visible
  * viewport (`--vv-top`, `--vv-alto`). "Close" is the form's own and sticks to the top; the form's
  * main action sits in `.sheet__actions`, the form's last child, pushed to the bottom and sticky
@@ -5996,6 +6005,21 @@ a.ajustes-tema__opcion {
   min-height: var(--alto-tocable);
   padding: var(--espacio-sm) 0;
   border-bottom: 1px solid var(--linea);
+}
+
+/* A line's row holds its own flex line (name, price, stepper) and, when refused, its refusal below that
+ * line: the refusal wraps freely and never shares a line with the name. */
+.nv-productos__fila--linea {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espacio-xs);
+}
+
+.nv-productos__linea {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  min-height: var(--alto-tocable);
 }
 
 /* The loading skeleton's row: as tall as a real one (the 44 px stepper target), so the rows do not
@@ -6438,7 +6462,8 @@ a.ajustes-tema__opcion {
     .cobrar,
     .interruptor,
     .boton-aviso,
-    .aviso-exito__deshacer
+    .aviso-exito__deshacer,
+    .quantity-field__step
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   box-shadow: inset 0 0 0 3px var(--papel);
@@ -9276,27 +9301,75 @@ button:has(> .venta-en-curso) {
 }
 /* ===== end ajustes-inicio: the heading slot ===== */
 
-/* The stock quantity stepper (`QuantityStepper`): "- N +" on one row, the figure large and centred,
- * the unit beside it. Not mounted in a screen yet. */
-.cantidad-stepper {
+
+/* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
+/* Colours and spacing are tokens. The 14px suffix and 20px step glyph are literal because the token set has no such size;
+ * the input's 16px is the one the field's CSS test pins. */
+.quantity-field {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-xs);
+}
+
+.quantity-field__pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radio-pildora);
+  background: var(--acento-suave);
+}
+
+.quantity-field__step {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--espacio-md);
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-pildora);
+  background: var(--acento-suave);
+  color: var(--acento);
+  font-size: 20px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.cantidad-stepper .boton--enlace {
-  font-size: var(--cifra-m-tamano);
+/* Its pressed state is the shared one in the `pressed` block above (a --papel ring on the filled step). */
+.quantity-field__step:disabled {
+  opacity: 0.6;
 }
 
-.cantidad-stepper__input {
-  flex: 0 1 8ch;
-  min-width: 0;
-  text-align: center;
-  font-size: var(--cifra-l-tamano);
-  line-height: var(--cifra-l-interlineado);
+.quantity-field__input {
+  box-sizing: content-box;
+  min-width: 4ch;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-campo);
+  background: transparent;
+  color: var(--tinta);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: none;
 }
 
-.cantidad-stepper__unidad {
+.quantity-field__input:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--tinta);
+}
+
+.quantity-field__suffix {
+  padding-right: var(--espacio-xs);
   color: var(--tinta2);
+  font-size: 14px;
 }
+
+/* The refusal row spans the field's full width, under the pill. */
+.quantity-field__refusal {
+  align-self: stretch;
+}
+/* ===== end QuantityField ===== */

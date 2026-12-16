@@ -123,10 +123,12 @@ classDiagram
   }
   class QuantityByUnit {
     items() Iterator~tuple~Unit, Quantity~~
+    of(unit: Unit) Quantity
   }
   class QuantityTooManyDecimals {
     MESSAGE : ClassVar~str~
     code : ClassVar~str~
+    refusal_fields : Mapping~str, object~
   }
   class Recorder {
     app_user_id : int

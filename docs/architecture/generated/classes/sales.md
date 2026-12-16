@@ -113,6 +113,7 @@ classDiagram
     quantity : Quantity
     quote : PriceQuote #124; None
     special_price : int #124; None
+    unit : Unit
   }
   class BulkQuote {
     minimum : Quantity
@@ -149,6 +150,7 @@ classDiagram
     quantity : Quantity
     quote : PriceQuote #124; None
     special_price : int #124; None
+    unit : Unit
     variety_id : int
   }
   class NegativeShipping {
@@ -422,6 +424,7 @@ classDiagram
     payment_method_id : int
   }
   class PlannedPriceBook {
+    unit : Unit
     for_variety(variety_id: int, day: date, customer_type_id: int #124; None) VarietyPricing #124; None
   }
   class QuantityOfUnitOut {

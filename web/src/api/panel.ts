@@ -11,6 +11,7 @@ import { get } from './client'
 import { keys } from './keys'
 import { toReasonCostView, type ReasonCost, type ReasonCostView } from './analysis'
 import type { VarietyStock } from './stock'
+import type { Unit } from '../domain/units'
 
 /** A period's stock shortfall cost (CONTEXT.md), `null` exactly
  * when the period has none of that line's records. `pending` is decided from that
@@ -21,14 +22,23 @@ export interface PanelCostLine {
   pending: boolean
 }
 
-export interface PanelPeriod {
+/** What a closed period's Gifts cost (twin of `GiftCostOut`). `amount` is `null` exactly
+ * when every gram given is still pending; `all_pending` implies `any_pending`. The screen
+ * shows it and computes nothing from it. */
+export interface PanelGiftCost {
+  amount: number | null
+  any_pending: boolean
+  all_pending: boolean
+}
+
+/** The fields Hoy, Semana and Mes share. */
+export interface PanelPeriodBase {
   start: string
   end: string
   sales: number
   sales_count: number
   average_sale: number | null
   quantity_sold: number
-  quantity_gifted: number
   cost_of_goods: number
   pending_cost: boolean
   shortfall: PanelCostLine | null
@@ -40,10 +50,20 @@ export interface PanelPeriod {
   cash: number
 }
 
+/** `periods.today`: still the gifted quantity, and no gift cost. */
+export interface PanelTodayPeriod extends PanelPeriodBase {
+  quantity_gifted: number
+}
+
+/** `periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity. */
+export interface PanelClosedPeriod extends PanelPeriodBase {
+  gift_cost: PanelGiftCost
+}
+
 export interface PanelPeriods {
-  today: PanelPeriod
-  week: PanelPeriod
-  month: PanelPeriod
+  today: PanelTodayPeriod
+  week: PanelClosedPeriod
+  month: PanelClosedPeriod
 }
 
 export type PanelTab = keyof PanelPeriods
@@ -62,9 +82,12 @@ export interface PanelDebts {
   teaser: PanelDebtorTeaser[]
 }
 
-/** `ProductStockOut`'s keys but `unit`, plus `name` (plan invariant): the backend's panel row
- * carries no unit; every other field equals `GET /stock`'s own row for the same variety. */
-export type PanelVarietyOut = Omit<VarietyStock, 'unit'> & { name: string }
+/** `ProductStockOut`'s keys plus `name` (plan invariant): every other field equals
+ * `GET /stock`'s own row for the same variety. */
+export interface PanelVarietyOut extends Omit<VarietyStock, 'unit'> {
+  name: string
+  unit?: Unit
+}
 
 export interface PanelAnswer {
   periods: PanelPeriods
@@ -74,12 +97,16 @@ export interface PanelAnswer {
 
 /** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list,
  * every other field as the wire sent it. */
-export type PanelPeriodView = Omit<PanelPeriod, 'withdrawals'> & { readonly withdrawals: readonly ReasonCostView[] }
+type WithView<Wire> = Omit<Wire, 'withdrawals'> & { readonly withdrawals: readonly ReasonCostView[] }
+
+export type PanelPeriodBaseView = WithView<PanelPeriodBase>
+export type PanelTodayPeriodView = WithView<PanelTodayPeriod>
+export type PanelClosedPeriodView = WithView<PanelClosedPeriod>
 
 export interface PanelPeriodsView {
-  today: PanelPeriodView
-  week: PanelPeriodView
-  month: PanelPeriodView
+  today: PanelTodayPeriodView
+  week: PanelClosedPeriodView
+  month: PanelClosedPeriodView
 }
 
 export interface PanelAnswerView {
@@ -88,8 +115,8 @@ export interface PanelAnswerView {
   stock: PanelVarietyOut[]
 }
 
-function toPanelPeriodView(wire: PanelPeriod): PanelPeriodView {
-  return { ...wire, withdrawals: wire.withdrawals.map(toReasonCostView) }
+function withdrawalViews(withdrawals: ReasonCost[]): readonly ReasonCostView[] {
+  return withdrawals.map(toReasonCostView)
 }
 
 /** The wire `PanelAnswer` with the withdrawals of Today, Week and Month read through
@@ -98,9 +125,9 @@ function toPanelPeriodView(wire: PanelPeriod): PanelPeriodView {
 export function toPanelView(wire: PanelAnswer): PanelAnswerView {
   return {
     periods: {
-      today: toPanelPeriodView(wire.periods.today),
-      week: toPanelPeriodView(wire.periods.week),
-      month: toPanelPeriodView(wire.periods.month),
+      today: { ...wire.periods.today, withdrawals: withdrawalViews(wire.periods.today.withdrawals) },
+      week: { ...wire.periods.week, withdrawals: withdrawalViews(wire.periods.week.withdrawals) },
+      month: { ...wire.periods.month, withdrawals: withdrawalViews(wire.periods.month.withdrawals) },
     },
     debts: wire.debts,
     stock: wire.stock,

@@ -11,6 +11,7 @@
   "web/src/screens/varieties/RenameForm.tsx",
   "web/src/screens/varieties/StockActions.tsx",
   "web/src/screens/varieties/ThresholdForm.tsx",
+  "web/src/screens/varieties/stockUnits.test.tsx",
   "web/src/screens/varieties/VarietiesBehind.tsx",
   "web/src/screens/varieties/VarietyNameForm.tsx",
   "web/src/screens/varieties/VarietyNew.tsx",

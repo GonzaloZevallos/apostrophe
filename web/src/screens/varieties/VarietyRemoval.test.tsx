@@ -22,6 +22,8 @@ import { withProductsSearch } from './renderVarieties'
 import { readSegment, withSegment } from './productsSegment'
 import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
+import type { Variety } from '../Variedades'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const GONE_TEXT = 'That is gone. The list is up to date.'
@@ -29,11 +31,11 @@ const ARCHIVE_DETAIL =
   'You have 12 g left. If you archive it, they stop showing on Home and in the lists, but the stock is kept.'
 
 function variety(id: number, name: string, removal: 'delete' | 'archive' | null = 'archive') {
-  return { id, name, archived: false, removal, current_price: null }
+  return { ...aProduct({ id, name }), removal }
 }
 
 function stockOf(grams: number) {
-  const row = { product_id: 2, quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
+  const row = { product_id: 2, unit: 'gram', quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
   return { total: grams, products: [row], entries: [] }
 }
 
@@ -76,7 +78,7 @@ interface Options {
   grams?: number
   overrides?: Answers
   /** The list the left pane would have cached, as `GET /api/products` answered it. */
-  list?: unknown[]
+  list?: Variety[]
   computer?: boolean
   /** The state of the Products entry under the page: the segment the seller left it on. */
   listState?: unknown
@@ -92,7 +94,7 @@ function renderPage({ removal = 'archive', grams = 12, overrides = {}, list, com
   })
   vi.stubGlobal('fetch', fetchMock)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  if (list !== undefined) queryClient.setQueryData(keys.varieties(), list)
+  if (list !== undefined) queryClient.setQueryData<Variety[]>(keys.varieties(), list)
   const router = createMemoryRouter(
     [
       {

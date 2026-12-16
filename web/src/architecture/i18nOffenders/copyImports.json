@@ -1,6 +1,5 @@
 [
   {"file":"src/components/MarcaEstado.tsx","imports":["stock.ts"],"issue":352},
-  {"file":"src/components/QuantityStepper.tsx","imports":["stock.ts"],"issue":352},
   {"file":"src/components/ReglaInsignia.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/components/fixedSets.ts","imports":["sales.ts"],"issue":351},
   {"file":"src/components/fixedSets.ts","imports":["settings.ts"],"issue":353},
@@ -108,7 +107,7 @@
   {"file":"src/screens/varieties/VarietyRemoval.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/VarietyRows.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/VarietyStockSection.tsx","imports":["pinnedCatalog.ts","varieties.ts"],"issue":352},
-  {"file":"src/screens/varieties/VarietyThresholdSection.tsx","imports":["stock.ts","varieties.ts"],"issue":352},
+  {"file":"src/screens/varieties/VarietyThresholdSection.tsx","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/catalogFormErrors.ts","imports":["varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/priceFieldRules.ts","imports":["stock.ts","varieties.ts"],"issue":352},
   {"file":"src/screens/varieties/renderVarieties.tsx","imports":["varieties.ts"],"issue":352},

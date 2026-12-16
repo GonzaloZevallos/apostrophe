@@ -33,7 +33,7 @@
       "sales_count": 5,
       "average_sale": 8400,
       "quantity_sold": 28.0,
-      "quantity_gifted": 2.0,
+      "gift_cost": { "amount": 1200, "any_pending": false, "all_pending": false },
       "cost_of_goods": 18000,
       "pending_cost": false,
       "shortfall": {
@@ -69,7 +69,7 @@
       "sales_count": 3,
       "average_sale": 7667,
       "quantity_sold": 14.0,
-      "quantity_gifted": 0.0,
+      "gift_cost": { "amount": 0, "any_pending": false, "all_pending": false },
       "cost_of_goods": 9000,
       "pending_cost": true,
       "shortfall": null,
@@ -263,8 +263,8 @@
     "low_stock": {
       "count": 2,
       "rows": [
-        { "product_id": 2, "name": "Lavanda", "quantity": 0.0, "status": "sold_out" },
-        { "product_id": 1, "name": "Criolla", "quantity": 12.5, "status": "low" }
+        { "product_id": 2, "name": "Lavanda", "quantity": 0.0, "status": "sold_out", "unit": "gram" },
+        { "product_id": 1, "name": "Criolla", "quantity": 12.5, "status": "low", "unit": "gram" }
       ]
     },
     "best_sellers": [
@@ -310,7 +310,8 @@
       "status": "low",
       "sold_out_since": null,
       "threshold": 20.0,
-      "days_left": 6
+      "days_left": 6,
+      "unit": "gram"
     }
   ]
 }

@@ -22,13 +22,19 @@ from app.results.domain.buckets import (
     _days,
     _DayTotals,
     _line_cost,
+    _pending_by_unit,
+    _quantity_by_unit,
+    _UnitCostDayTotals,
     _VarietyDayTotals,
+    merged,
     row_cost,
 )
 from app.results.domain.costed_sales import costed_sales
 from app.results.domain.figures import (
     AmountWithPending,
     AnalysisFigures,
+    AnalysisGiftCost,
+    AverageMarginFigure,
     CostFigure,
     ExpenseBreakdown,
     ExpenseCategoryTotal,
@@ -66,11 +72,14 @@ class Buckets:
 
     day_totals: dict[date, _DayTotals] = field(default_factory=dict)
     variety_day_totals: dict[tuple[date, int], _VarietyDayTotals] = field(default_factory=dict)
-    shortfall_totals: dict[date, _CostDayTotals] = field(default_factory=dict)
-    withdrawal_totals: dict[tuple[date, int], _CostDayTotals] = field(default_factory=dict)
+    shortfall_totals: dict[date, _UnitCostDayTotals] = field(default_factory=dict)
+    withdrawal_totals: dict[tuple[date, int], _UnitCostDayTotals] = field(default_factory=dict)
     # The Gifts' own cost per day, written in the gifted branch of `_add_sale_line` beside
     # the `day_totals` write: Cost of goods sold and Profit still carry the Gifts.
     gift_totals: dict[date, _CostDayTotals] = field(default_factory=dict)
+    # The Gifts' pending quantity per day, per Product, written beside `gift_totals` from the
+    # same rows: the only place it is accumulated across Products, read by `gift_pending_by_unit`.
+    gift_pending_by_day: dict[date, dict[int, Quantity]] = field(default_factory=dict)
     # The business's reasons in list order (position, then id), as `scan` was handed
     # them: `withdrawals` answers in this order and nothing else re-orders them.
     reasons: tuple[ReasonRecord, ...] = ()
@@ -157,41 +166,61 @@ class Buckets:
                 total += totals.sales_of_costed
         return total
 
-    def pending_quantity(self, start: date, end: date) -> Quantity:
-        total = ZERO
-        for d in _days(start, end):
-            totals = self.day_totals.get(d)
-            if totals is not None:
-                total = total + totals.pending_quantity
-        return total
+    def shortfall(self, start: date, end: date, units: Mapping[int, Unit]) -> RowCost | None:
+        """The stock shortfall's costed amount and pending quantity per Unit in
+        `[start, end]`, `None` exactly when no shortfall draw falls in the window. `units` is
+        indexed strictly, never defaulted."""
+        return _line_cost(self._shortfall_days(start, end), units)
 
-    def shortfall(self, start: date, end: date) -> RowCost | None:
-        """The stock shortfall's costed amount and pending grams in `[start, end]`,
-        `None` exactly when no shortfall draw falls in the window."""
-        days = [
-            found for d in _days(start, end) if (found := self.shortfall_totals.get(d)) is not None
-        ]
-        return _line_cost(days)
-
-    def gift_cost(self, start: date, end: date) -> GiftCost:
+    def gift_cost(self, start: date, end: date, units: Mapping[int, Unit]) -> GiftCost:
         """What the Gifts in `[start, end]` cost: `GiftCost(0, False, False)` with none, no
-        amount when every gram given is pending. The only place a `GiftCost` is built."""
+        amount when every quantity given is pending. The only place a `GiftCost` is built;
+        `row_cost` decides `all_pending` from the Gifts' pending and total quantity per Unit."""
         days = [found for d in _days(start, end) if (found := self.gift_totals.get(d)) is not None]
-        line = _line_cost(days)
-        if line is None:
+        if not days:
             return GiftCost(0, False, False)
+        pending = self.gift_pending_by_unit(start, end, units)
+        line = row_cost(
+            sum(t.costed for t in days), pending, self._gift_quantity_by_unit(start, end, units)
+        )
         return GiftCost(
             amount=None if line.all_pending else line.amount,
-            any_pending=line.pending_quantity.is_positive,
+            any_pending=pending != QuantityByUnit(()),
             all_pending=line.all_pending,
         )
 
-    def withdrawals(self, start: date, end: date) -> tuple[ReasonCost, ...]:
+    def _gift_quantity_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of the Gifts in `[start, end]` per Unit, `units` indexed strictly for
+        every Product given."""
+        return QuantityByUnit(
+            (units[product_id], quantity)
+            for day in _days(start, end)
+            for product_id, quantity in self.gifted_by_day.get(day, {}).items()
+        )
+
+    def gift_pending_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of the Gifts in `[start, end]` grouped by the Unit of their
+        Product, never adding two Units, zeros dropped, in enum order. The only place it is
+        built. `units` is indexed strictly: a Product with pending Gifts and no Unit is a
+        broken read and raises, never a default Unit; `product_units` is never read."""
+        return QuantityByUnit(
+            (units[product_id], quantity)
+            for day in _days(start, end)
+            for product_id, quantity in self.gift_pending_by_day.get(day, {}).items()
+        )
+
+    def withdrawals(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> tuple[ReasonCost, ...]:
         """One cost per reason with a withdrawal in `[start, end]`, in the order of the
         business's reasons. The only place a reason's cost is worked out: Home and
         Análisis read this and never order or add anything of their own. A withdrawal
         whose reason is not in the list is a broken read and raises, never dropped."""
-        by_reason: dict[int, list[_CostDayTotals]] = {}
+        by_reason: dict[int, list[_UnitCostDayTotals]] = {}
         for (day, reason_id), totals in self.withdrawal_totals.items():
             if start <= day <= end:
                 by_reason.setdefault(reason_id, []).append(totals)
@@ -201,7 +230,7 @@ class Buckets:
             raise ValueError(f"a withdrawal is filed under an unknown reason: {sorted(unknown)}")
         costs: list[ReasonCost] = []
         for reason in self.reasons:
-            line = _line_cost(by_reason.get(reason.reason_id, []))
+            line = _line_cost(by_reason.get(reason.reason_id, []), units)
             if line is None:
                 continue
             costs.append(
@@ -209,22 +238,89 @@ class Buckets:
                     reason_id=reason.reason_id,
                     name=reason.name,
                     amount=None if line.all_pending else line.amount,
-                    pending_quantity=line.pending_quantity,
-                    pending=line.pending_quantity.is_positive,
+                    pending_quantity_by_unit=line.pending_quantity_by_unit,
+                    pending=line.pending_quantity_by_unit != QuantityByUnit(()),
                 )
             )
         return tuple(costs)
 
-    def cost_of_goods_row(self, start: date, end: date) -> RowCost:
+    def _cost_of_goods_days(self, start: date, end: date) -> list[_DayTotals]:
+        return [found for d in _days(start, end) if (found := self.day_totals.get(d)) is not None]
+
+    def _shortfall_days(self, start: date, end: date) -> list[_UnitCostDayTotals]:
+        return [
+            found for d in _days(start, end) if (found := self.shortfall_totals.get(d)) is not None
+        ]
+
+    def _reason_days(self, start: date, end: date, reason_id: int) -> list[_UnitCostDayTotals]:
+        if reason_id not in {reason.reason_id for reason in self.reasons}:
+            raise ValueError(f"a withdrawal is filed under an unknown reason: {[reason_id]}")
+        return [
+            found
+            for d in _days(start, end)
+            if (found := self.withdrawal_totals.get((d, reason_id))) is not None
+        ]
+
+    def cost_of_goods_pending_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of the sold and gifted draws in `[start, end]` per Unit, never
+        adding two Units. `units` is indexed strictly (never `.get`, never `product_units`,
+        never a default Unit) and only for a Product with a positive pending quantity."""
+        return _pending_by_unit(self._cost_of_goods_days(start, end), units)
+
+    def cost_of_goods_quantity_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of the sold and gifted draws in `[start, end]` per Unit, never adding
+        two Units. `units` is indexed strictly (never `.get`, never `product_units`, never a
+        default Unit) for every Product drawn in the window."""
+        return _quantity_by_unit(self._cost_of_goods_days(start, end), units)
+
+    def shortfall_pending_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of the stock shortfall in `[start, end]` per Unit. `units` is
+        indexed strictly (never `.get`, never `product_units`, never a default Unit) and only
+        for a Product with a positive pending quantity."""
+        return _pending_by_unit(self._shortfall_days(start, end), units)
+
+    def shortfall_quantity_by_unit(
+        self, start: date, end: date, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of the stock shortfall in `[start, end]` per Unit. `units` is indexed
+        strictly (never `.get`, never `product_units`, never a default Unit) for every Product
+        drawn in the window."""
+        return _quantity_by_unit(self._shortfall_days(start, end), units)
+
+    def withdrawal_pending_by_unit(
+        self, start: date, end: date, reason_id: int, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The pending quantity of one reason's withdrawals in `[start, end]` per Unit; a
+        listed reason with none gives an empty map, one the business does not list raises as
+        `withdrawals` does. `units` is indexed strictly (never `.get`, never `product_units`,
+        never a default Unit) and only for a Product with a positive pending quantity."""
+        return _pending_by_unit(self._reason_days(start, end, reason_id), units)
+
+    def withdrawal_quantity_by_unit(
+        self, start: date, end: date, reason_id: int, units: Mapping[int, Unit]
+    ) -> QuantityByUnit:
+        """The quantity of one reason's withdrawals in `[start, end]` per Unit; a listed reason
+        with none gives an empty map, one the business does not list raises as `withdrawals`
+        does. `units` is indexed strictly (never `.get`, never `product_units`, never a default
+        Unit) for every Product drawn in the window."""
+        return _quantity_by_unit(self._reason_days(start, end, reason_id), units)
+
+    def cost_of_goods_row(self, start: date, end: date, units: Mapping[int, Unit]) -> RowCost:
         """Cost of goods as an Análisis row reads it: the costed cost and the pending
-        grams of the sold and gifted grams in `[start, end]`, never `None`."""
+        quantity per Unit of the sold and gifted draws in `[start, end]`, never `None`."""
         return row_cost(
             self.costed_cost(start, end),
-            self.pending_quantity(start, end),
-            self.quantity(start, end),
+            self.cost_of_goods_pending_by_unit(start, end, units),
+            self.cost_of_goods_quantity_by_unit(start, end, units),
         )
 
-    def profit(self, start: date, end: date) -> AmountWithPending:
+    def profit(self, start: date, end: date, units: Mapping[int, Unit]) -> AmountWithPending:
         sales_total = self.sales(start, end)
         sales_no_shipping = self.sales_without_shipping(start, end)
         sales_costed = self.sales_of_costed(start, end)
@@ -232,14 +328,15 @@ class Buckets:
         cost = self.costed_cost(start, end)
         spent = self.expenses(start, end)
         amount = sales_total - sales_pending - cost - spent
-        pending = self.pending_quantity(start, end)
-        shortfall = self.shortfall(start, end)
-        if shortfall is not None:
-            amount -= shortfall.amount
-            pending = pending + shortfall.pending_quantity
-        for reason_cost in self.withdrawals(start, end):
-            amount -= reason_cost.amount or 0
-            pending = pending + reason_cost.pending_quantity
+        shortfall = self.shortfall(start, end, units)
+        reasons = self.withdrawals(start, end, units)
+        amount -= 0 if shortfall is None else shortfall.amount
+        amount -= sum(reason_cost.amount or 0 for reason_cost in reasons)
+        pending = merged(
+            self.cost_of_goods_pending_by_unit(start, end, units),
+            QuantityByUnit(()) if shortfall is None else shortfall.pending_quantity_by_unit,
+            *(reason_cost.pending_quantity_by_unit for reason_cost in reasons),
+        )
         return AmountWithPending(amount, pending)
 
     def cash(self, start: date, end: date) -> int:
@@ -261,6 +358,22 @@ class Buckets:
         return totals
 
 
+def _add_by_product(
+    pending: dict[int, Quantity], quantity: dict[int, Quantity], row: DrawRow
+) -> None:
+    """Adds one draw to a day's per-Product maps: its quantity always, its pending quantity
+    only when positive. Keyed by Product id: `scan` never reads a Unit."""
+    quantity[row.variety_id] = quantity.get(row.variety_id, ZERO) + row.quantity
+    if row.pending.is_positive:
+        pending[row.variety_id] = pending.get(row.variety_id, ZERO) + row.pending
+
+
+def _add_cost_draw(totals: _UnitCostDayTotals, row: DrawRow) -> None:
+    """Adds one shortfall or withdrawal draw to its day's totals, costed and per-Product."""
+    totals.costed += row.costed or 0
+    _add_by_product(totals.pending_by_product, totals.quantity_by_product, row)
+
+
 def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted"]) -> None:
     if row.line_total is None:
         raise ValueError("a sale-line draw row always carries its line total")
@@ -271,6 +384,7 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
     day = buckets.day_totals.setdefault(row.day, _DayTotals())
     day.sales_without_shipping += row.line_total
     day.quantity = day.quantity + row.quantity
+    _add_by_product(day.pending_by_product, day.quantity_by_product, row)
     match kind:
         case "sold":
             day.quantity_sold = day.quantity_sold + row.quantity
@@ -279,13 +393,15 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
             gifted_today[row.variety_id] = gifted_today.get(row.variety_id, ZERO) + row.quantity
             gift_day = buckets.gift_totals.setdefault(row.day, _CostDayTotals())
             gift_day.costed += row.costed or 0
-            gift_day.pending_quantity = gift_day.pending_quantity + row.pending
-            gift_day.quantity = gift_day.quantity + row.quantity
+            if row.pending.is_positive:
+                pending_today = buckets.gift_pending_by_day.setdefault(row.day, {})
+                pending_today[row.variety_id] = (
+                    pending_today.get(row.variety_id, ZERO) + row.pending
+                )
         case _:
             assert_never(kind)
     day.costed_cost += row.costed or 0
     day.sales_of_costed += sold_amount
-    day.pending_quantity = day.pending_quantity + row.pending
 
     vday = buckets.variety_day_totals.setdefault((row.day, row.variety_id), _VarietyDayTotals())
     vday.sales_without_shipping += row.line_total
@@ -323,21 +439,18 @@ def scan(
     for row in draws:
         match row.kind:
             case "shortfall":
-                agg = buckets.shortfall_totals.setdefault(row.day, _CostDayTotals())
-                agg.costed += row.costed or 0
-                agg.pending_quantity = agg.pending_quantity + row.pending
-                agg.quantity = agg.quantity + row.quantity
+                _add_cost_draw(
+                    buckets.shortfall_totals.setdefault(row.day, _UnitCostDayTotals()), row
+                )
             case "withdrawal":
                 # A withdrawal is neither a sale nor a shortfall: it writes only its
                 # own bucket, and its date counts as a first record.
                 if row.reason_id is None:
                     raise ValueError("a withdrawal draw always carries its reason")
                 withdrawn = buckets.withdrawal_totals.setdefault(
-                    (row.day, row.reason_id), _CostDayTotals()
+                    (row.day, row.reason_id), _UnitCostDayTotals()
                 )
-                withdrawn.costed += row.costed or 0
-                withdrawn.pending_quantity = withdrawn.pending_quantity + row.pending
-                withdrawn.quantity = withdrawn.quantity + row.quantity
+                _add_cost_draw(withdrawn, row)
                 if first_record is None or row.day < first_record:
                     first_record = row.day
             case "sold" | "gifted":
@@ -387,19 +500,6 @@ def scan(
     return buckets, first_record
 
 
-def gifted_by_unit(
-    buckets: Buckets, start: date, end: date, units: Mapping[int, Unit]
-) -> QuantityByUnit:
-    """The Gifts in `[start, end]` grouped by the Unit of their Product, never adding two
-    Units, zeros dropped, in enum order. `units` is indexed strictly: a gifted Product
-    with no Unit is a broken read and raises, never a default Unit."""
-    return QuantityByUnit(
-        (units[product_id], quantity)
-        for day in _days(start, end)
-        for product_id, quantity in buckets.gifted_by_day.get(day, {}).items()
-    )
-
-
 def gifted_all_units(buckets: Buckets, start: date, end: date) -> Quantity:
     """The Gifts in `[start, end]` summed across Products whatever their Unit: the scalar
     the wire still carries, derived from `gifted_by_day`."""
@@ -410,53 +510,35 @@ def gifted_all_units(buckets: Buckets, start: date, end: date) -> Quantity:
     return total
 
 
-def totals_between(buckets: Buckets, start: date, end: date) -> PeriodTotals:
+def totals_between(
+    buckets: Buckets, start: date, end: date, units: Mapping[int, Unit]
+) -> PeriodTotals:
     """One `[start, end]` window's figures, read off an already-`scan`ned `Buckets`
     (ADR-0013 amendment GH-70): sales, sales count, grams sold and gifted, cost of
     goods, stock shortfall, each withdrawal reason, expenses, purchases, profit and cash — the one
     computation Inicio's panel and Análisis's weeks/months/since-first-record all
     read, never a second sum of their own. Profit and cash stay written once, in
-    `Buckets.profit`/`Buckets.cash` above."""
+    `Buckets.profit`/`Buckets.cash` above. `units` is the one Unit read of the request,
+    indexed strictly for every Product drawn in the window."""
     return PeriodTotals(
         sales=buckets.sales(start, end),
         sales_count=buckets.sales_count(start, end),
         quantity_sold=buckets.quantity_sold(start, end),
         quantity_gifted_all_units=gifted_all_units(buckets, start, end),
-        gift_cost=buckets.gift_cost(start, end),
-        cost_of_goods=CostFigure(
-            costed=buckets.costed_cost(start, end),
-            pending_quantity=buckets.pending_quantity(start, end),
-        ),
-        cost_of_goods_row=buckets.cost_of_goods_row(start, end),
-        shortfall=buckets.shortfall(start, end),
-        withdrawals=buckets.withdrawals(start, end),
+        gift_cost=buckets.gift_cost(start, end, units),
+        cost_of_goods_row=buckets.cost_of_goods_row(start, end, units),
+        shortfall=buckets.shortfall(start, end, units),
+        withdrawals=buckets.withdrawals(start, end, units),
         expenses=buckets.expenses(start, end),
         purchases=buckets.purchases(start, end),
-        profit=buckets.profit(start, end),
+        profit=buckets.profit(start, end, units),
         cash=buckets.cash(start, end),
     )
 
 
-@dataclass(frozen=True)
-class AnalysisWindow:
-    """One Análisis window: its `totals` and the Gifts in it per Unit, which only
-    `/analysis` reads."""
-
-    totals: PeriodTotals
-    quantity_gifted_by_unit: QuantityByUnit
-
-
-def analysis_window(
-    buckets: Buckets, start: date, end: date, units: Mapping[int, Unit]
-) -> AnalysisWindow:
-    """`totals_between` plus the by-Unit Gifts: the only caller of `gifted_by_unit`."""
-    return AnalysisWindow(
-        totals=totals_between(buckets, start, end),
-        quantity_gifted_by_unit=gifted_by_unit(buckets, start, end, units),
-    )
-
-
-def _variety_rows(buckets: Buckets, month: Month) -> tuple[VarietyRow, ...]:
+def _variety_rows(
+    buckets: Buckets, month: Month, units: Mapping[int, Unit]
+) -> tuple[VarietyRow, ...]:
     totals_by_variety: dict[int, _VarietyDayTotals] = {}
     for (day, variety_id), vday in buckets.variety_day_totals.items():
         if not (month.first_day <= day <= month.last_day):
@@ -474,6 +556,7 @@ def _variety_rows(buckets: Buckets, month: Month) -> tuple[VarietyRow, ...]:
     rows = []
     for variety_id, totals in totals_by_variety.items():
         margin_amount = totals.sales_of_costed - totals.costed_cost
+        unit = units[variety_id]
         rows.append(
             VarietyRow(
                 variety_id=variety_id,
@@ -482,11 +565,12 @@ def _variety_rows(buckets: Buckets, month: Month) -> tuple[VarietyRow, ...]:
                 share_percent=percent(totals.sales_without_shipping, month_sales_without_shipping),
                 quantity_sold=totals.quantity_sold,
                 quantity_gifted=totals.quantity_gifted,
-                cost=CostFigure(totals.costed_cost, totals.pending_quantity),
+                cost=CostFigure(totals.costed_cost, totals.pending_quantity, unit),
                 margin=MarginFigure(
                     amount=margin_amount,
                     percent=percent(margin_amount, totals.sales_of_costed),
                     pending_quantity=totals.pending_quantity,
+                    unit=unit,
                 ),
             )
         )
@@ -501,15 +585,11 @@ def _month_figures(
     current_month: Month,
     units: Mapping[int, Unit],
 ) -> MonthFigures:
-    varieties = _variety_rows(buckets, month)
+    varieties = _variety_rows(buckets, month, units)
     total_margin = sum(v.margin.amount for v in varieties)
     total_sales_costed = sum(v.margin.amount + v.cost.costed for v in varieties)
-    pending_sold_gifted = ZERO
-    for v in varieties:
-        pending_sold_gifted = pending_sold_gifted + v.margin.pending_quantity
 
-    window = analysis_window(buckets, month.first_day, month.last_day, units)
-    totals = window.totals
+    totals = totals_between(buckets, month.first_day, month.last_day, units)
     previous = (
         None if first_month is None else (month.previous if month.previous >= first_month else None)
     )
@@ -523,17 +603,21 @@ def _month_figures(
         sales_without_shipping=sum(v.sales_without_shipping for v in varieties),
         quantity_sold=sum((v.quantity_sold for v in varieties), ZERO),
         quantity_gifted=totals.quantity_gifted_all_units,
-        quantity_gifted_by_unit=window.quantity_gifted_by_unit,
+        gift_cost=AnalysisGiftCost(
+            totals.gift_cost, buckets.gift_pending_by_unit(month.first_day, month.last_day, units)
+        ),
         average_sale=average_sale(totals.sales, totals.sales_count),
         purchases=totals.purchases,
         cash=totals.cash,
-        average_margin=MarginFigure(
+        average_margin=AverageMarginFigure(
             amount=total_margin,
             percent=percent(total_margin, total_sales_costed),
-            pending_quantity=pending_sold_gifted,
+            pending_quantity_by_unit=QuantityByUnit(
+                (v.margin.unit, v.margin.pending_quantity) for v in varieties
+            ),
         ),
-        shortfall=buckets.shortfall(month.first_day, month.last_day),
-        withdrawals=buckets.withdrawals(month.first_day, month.last_day),
+        shortfall=totals.shortfall,
+        withdrawals=totals.withdrawals,
         varieties=varieties,
     )
 
@@ -555,8 +639,7 @@ def _weeks(
 
     rows = []
     for w in span:
-        window = analysis_window(buckets, w.first_day, w.last_day, units)
-        totals = window.totals
+        totals = totals_between(buckets, w.first_day, w.last_day, units)
         rows.append(
             WeekFigures(
                 first_day=w.first_day,
@@ -566,7 +649,9 @@ def _weeks(
                 average_sale=average_sale(totals.sales, totals.sales_count),
                 quantity_sold=totals.quantity_sold,
                 quantity_gifted=totals.quantity_gifted_all_units,
-                quantity_gifted_by_unit=window.quantity_gifted_by_unit,
+                gift_cost=AnalysisGiftCost(
+                    totals.gift_cost, buckets.gift_pending_by_unit(w.first_day, w.last_day, units)
+                ),
                 purchases=totals.purchases,
                 expenses=totals.expenses,
                 cost_of_goods=totals.cost_of_goods_row,
@@ -612,8 +697,7 @@ def _months(
 
     rows = []
     for m in span:
-        window = analysis_window(buckets, m.first_day, m.last_day, units)
-        totals = window.totals
+        totals = totals_between(buckets, m.first_day, m.last_day, units)
         rows.append(
             MonthRowFigures(
                 month=m,
@@ -624,7 +708,9 @@ def _months(
                 average_sale=average_sale(totals.sales, totals.sales_count),
                 quantity_sold=totals.quantity_sold,
                 quantity_gifted=totals.quantity_gifted_all_units,
-                quantity_gifted_by_unit=window.quantity_gifted_by_unit,
+                gift_cost=AnalysisGiftCost(
+                    totals.gift_cost, buckets.gift_pending_by_unit(m.first_day, m.last_day, units)
+                ),
                 purchases=totals.purchases,
                 expenses=totals.expenses,
                 cost_of_goods=totals.cost_of_goods_row,
@@ -684,7 +770,7 @@ def analysis_figures(
     units: Mapping[int, Unit],
 ) -> AnalysisFigures:
     """Análisis's figures read off an already-`scan`ned `Buckets`: `units` holds the Unit
-    of every gifted Product, which the caller reads once after `scan`."""
+    of every drawn Product, which the caller reads once per request."""
     first_month = None if first_record is None else Month.containing(first_record)
     current_month = Month.containing(today)
 
@@ -696,7 +782,7 @@ def analysis_figures(
     since_first_record = None
     since_first_record_expenses = ExpenseBreakdown((), 0, 0)
     if first_record is not None:
-        since_totals = totals_between(buckets, first_record, today)
+        since_totals = totals_between(buckets, first_record, today, units)
         since_first_record = SinceFirstRecordFigures(
             sales=since_totals.sales,
             expenses=since_totals.expenses,

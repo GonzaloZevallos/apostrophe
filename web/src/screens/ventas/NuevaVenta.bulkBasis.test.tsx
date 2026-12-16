@@ -13,13 +13,16 @@ import { queryClient } from '../../queryClient'
 import { router } from '../../router'
 import { HOME, SALE_NEW } from '../../routes'
 import { withPaymentMethods } from '../../test-payment-methods'
+import { aProduct } from '../../test/products'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
 function product(id: number, name: string) {
   return {
+    ...aProduct(),
     id,
     name,
+    unit: 'gram',
     current_price: {
       id: 10 + id,
       effective_from: '2026-09-01',

@@ -310,6 +310,18 @@ def test_a_row_cost_reads_grams_alone_only_when_everything_behind_it_is_pending(
     assert row_cost({"amount": 0, "pending_quantity": 0, "all_pending": False}) == "$ 0"
 
 
+def test_the_gift_row_reads_money_or_without_cost_and_its_pending_flag() -> None:
+    gift_row = load_capture().gift_row
+    nothing = {"amount": None, "any_pending": True, "all_pending": True}
+    assert gift_row(nothing) == ("without cost", True)
+    # Costed at zero with nothing pending is a real $ 0, not a missing cost.
+    free = {"amount": 0, "any_pending": False, "all_pending": False}
+    assert gift_row(free) == ("$ 0", False)
+    # A partly pending Gift keeps its costed amount and still flags the pending part.
+    partly = {"amount": 2000, "any_pending": True, "all_pending": False}
+    assert gift_row(partly) == ("$ 2.000", True)
+
+
 @dataclass
 class Rewrite:
     """A call's replacement body and the calls to make right after it."""

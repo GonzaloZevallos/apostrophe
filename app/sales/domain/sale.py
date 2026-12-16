@@ -24,6 +24,7 @@ from app.sales.domain.pricing import (
 from app.shared.payment_method import PaymentMethodId, PaymentMethodLabel
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
+from app.shared.unit import QuantityByUnit, Unit
 
 NOTE_MAX_LENGTH = 200
 
@@ -159,11 +160,14 @@ class OnTheSpotPayment:
 class LineRequest:
     """One line as asked for recording, together with its already-resolved current
     price quote (`PriceBook.for_variety(...).current`, or `None` with no price that
-    day). Reference resolution (does the variety exist) happens before this is built."""
+    day). Reference resolution (does the variety exist) happens before this is built.
+    `unit` is the Unit of the Product whose pricing gave the quote and has no default: the
+    Bulk basis is per Unit, so a line without one cannot be compared with any minimum."""
 
     variety_id: int
     quantity: Quantity
     quote: PriceQuote | None
+    unit: Unit
     gift: bool = False
     special_price: int | None = None
 
@@ -246,8 +250,8 @@ class Sale:
             raise NoteTooLong()
 
         customer_type = customer.customer_type if customer is not None else None
-        # The Bulk basis is the whole Sale's, taken once over the lines as received and
-        # before any is priced; `price_line` is still the only place that refuses.
+        # The Bulk basis is the whole Sale's per Unit, taken once over the lines as received
+        # and before any is priced; `price_line` is still the only place that refuses.
         basis = bulk_basis(lines)
         priced_lines = tuple(
             cls._price(request, customer_type=customer_type, settings=settings, basis=basis)
@@ -279,7 +283,7 @@ class Sale:
         *,
         customer_type: CustomerTypeFact | None,
         settings: PricingSettings,
-        basis: Quantity,
+        basis: QuantityByUnit,
     ) -> SaleLine:
         priced = price_line(
             gift=request.gift,
@@ -288,7 +292,7 @@ class Sale:
             settings=settings,
             quote=request.quote,
             quantity=request.quantity,
-            bulk_basis=basis,
+            bulk_basis=basis.of(request.unit),
         )
         return SaleLine(
             variety_id=request.variety_id,

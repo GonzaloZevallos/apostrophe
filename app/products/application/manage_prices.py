@@ -40,6 +40,8 @@ def record_price_entry(
     switches = settings.current()
     if not switches.is_bulk_pricing:
         bulk_price, bulk_minimum = None, None
+    if bulk_minimum is not None:
+        product.unit.check(bulk_minimum)
     if not switches.is_vip_customers or vip_prices.vip_type_id() is None:
         vip_price = None
     # Amounts become domain amounts only here, checked by value against the business's

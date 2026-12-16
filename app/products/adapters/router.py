@@ -15,6 +15,7 @@ from app.products.adapters.schemas import (
     PriceEntryOut,
     ProductCostOut,
     ProductDetailOut,
+    ProductEditIn,
     ProductIn,
     ProductOut,
 )
@@ -27,17 +28,20 @@ from app.products.application.errors import (
     NameTaken,
     ProductHasHistory,
     ProductNotFound,
+    ProductUnitLocked,
 )
 from app.products.application.ports import (
     LatestCostedPurchase,
     MoneyFormatReader,
     PricingSettingsReader,
     ProductLeaving,
+    ProductThresholds,
     VipTypePrices,
 )
 from app.products.domain.product import (
     CustomerTypePriceNotBelowList,
     DuplicateEffectiveDate,
+    Product,
     ProductArchived,
     ProductRuleBroken,
     UnknownPriceEntry,
@@ -100,6 +104,17 @@ def get_latest_costed_purchase(
     return factory(session, business_id)
 
 
+def get_product_thresholds(
+    request: Request, session: SessionDep, business_id: CurrentBusinessId
+) -> ProductThresholds:
+    # Products never imports `app.stock`: `app/main.py` hangs the stock reader of the
+    # Low-stock threshold on `app.state` as a `(Session, business_id)` factory.
+    factory = cast(
+        Callable[[Session, int], ProductThresholds], request.app.state.products_thresholds
+    )
+    return factory(session, business_id)
+
+
 def get_vip_type_prices(session: SessionDep, business_id: CurrentBusinessId) -> VipTypePrices:
     return SqlVipTypePrices(session, business_id)
 
@@ -117,6 +132,7 @@ SettingsDep = Annotated[PricingSettingsReader, Depends(get_pricing_settings)]
 MoneyFormatDep = Annotated[MoneyFormatReader, Depends(get_money_format)]
 LeavingDep = Annotated[ProductLeaving, Depends(get_leaving)]
 LatestCostedPurchaseDep = Annotated[LatestCostedPurchase, Depends(get_latest_costed_purchase)]
+ProductThresholdsDep = Annotated[ProductThresholds, Depends(get_product_thresholds)]
 TodayDep = Annotated[date, Depends(get_today)]
 ClockDep = Annotated[Clock, Depends(get_clock)]
 
@@ -124,10 +140,23 @@ ClockDep = Annotated[Clock, Depends(get_clock)]
 as_http = TranslateErrors(
     [
         (404, (ProductNotFound, ProductArchived, UnknownPriceEntry)),
-        (409, (NameTaken, NameHeldByArchived, ProductHasHistory, DuplicateEffectiveDate)),
+        (
+            409,
+            (
+                NameTaken,
+                NameHeldByArchived,
+                ProductHasHistory,
+                ProductUnitLocked,
+                DuplicateEffectiveDate,
+            ),
+        ),
         (422, (ProductRuleBroken, CustomerTypePriceNotBelowList, InvalidQuantity, TooManyDecimals)),
     ]
 )
+
+
+def _unit_locked(products: SqlProducts, product: Product) -> bool:
+    return product.id in manage_products.unit_locked_ids(products, [product])
 
 
 @router.get("")
@@ -142,7 +171,8 @@ def list_all_products(
     inside the session's own business. Archived products only with `archived=true`."""
     day = on or today
     listed = manage_products.list_products(products, archived=archived)
-    return [ProductOut.of(v, day, vip_type_id) for v in listed]
+    locked = manage_products.unit_locked_ids(products, listed)
+    return [ProductOut.of(v, day, vip_type_id, unit_locked=v.id in locked) for v in listed]
 
 
 @router.post("", status_code=201)
@@ -155,7 +185,7 @@ def register_product(
 ) -> ProductOut:
     with as_http:
         product = manage_products.register_product(products, session, body.name)
-        return ProductOut.of(product, today, vip_type_id)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=False)
 
 
 @router.get("/{product_id}")
@@ -171,8 +201,9 @@ def get_product(
         product = manage_products.get_product(products, product_id=product_id)
         removal = manage_products.removal_offered(products, product)
         cost = cost_and_margins_of(product, settings.current(), purchases, today)
+        unit_locked = _unit_locked(products, product)
         return ProductDetailOut(
-            **ProductOut.of(product, today, vip_type_id).model_dump(),
+            **ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked).model_dump(),
             removal=removal,
             cost=ProductCostOut.of(cost),
         )
@@ -193,19 +224,26 @@ def delete_product(
 
 
 @router.patch("/{product_id}")
-def rename_product(
+def edit_product(
     product_id: int,
-    body: ProductIn,
+    body: ProductEditIn,
     products: ProductsDep,
+    thresholds: ProductThresholdsDep,
     session: SessionDep,
     today: TodayDep,
     vip_type_id: VipTypeIdDep,
 ) -> ProductOut:
     with as_http:
-        product = manage_products.rename_product(
-            products, session, product_id=product_id, raw_name=body.name
+        product = manage_products.edit_product(
+            products,
+            session,
+            product_id=product_id,
+            raw_name=body.name,
+            unit=body.unit,
+            thresholds=thresholds,
         )
-        return ProductOut.of(product, today, vip_type_id)
+        unit_locked = _unit_locked(products, product)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
 
 
 @router.post("/{product_id}/archive")
@@ -221,7 +259,8 @@ def archive_product(
         product = manage_products.archive_product(
             products, session, product_id=product_id, at=clock()
         )
-        return ProductOut.of(product, today, vip_type_id)
+        unit_locked = _unit_locked(products, product)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
 
 
 @router.post("/{product_id}/restore")
@@ -234,7 +273,8 @@ def restore_product(
 ) -> ProductOut:
     with as_http:
         product = manage_products.restore_product(products, session, product_id=product_id)
-        return ProductOut.of(product, today, vip_type_id)
+        unit_locked = _unit_locked(products, product)
+        return ProductOut.of(product, today, vip_type_id, unit_locked=unit_locked)
 
 
 @router.get("/{product_id}/prices")

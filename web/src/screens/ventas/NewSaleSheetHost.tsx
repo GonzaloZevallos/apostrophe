@@ -149,7 +149,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     cause: typesCauseOf(types.error, types.fetchStatus),
   }
   const view = customerViewOf(draft.state.customerId, chosen, typesRead)
-  const { reads, customer, pricing, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
+  const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
 
   function onChosen(picked: Customer | null): void {
     if (picked === null) {
@@ -267,6 +267,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         customer={customer}
         reads={reads}
         pricing={pricing}
+        lineRead={lineRead}
+        nameOf={nameOf}
         onClose={close}
         onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
         onCollect={(sale) => ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })}
@@ -279,6 +281,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           <LineDetailSheet
             line={openLine}
             title={reads.products?.find((product) => product.id === openLine.productId)?.name ?? t('common:noLongerAvailable')}
+            unit={reads.products?.find((product) => product.id === openLine.productId)?.unit ?? null}
             format={me.money}
             onDone={(edit) => {
               if (edit !== null) draft.editLine(openLine.productId, edit)

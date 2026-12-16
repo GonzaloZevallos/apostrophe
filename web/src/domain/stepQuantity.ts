@@ -1,17 +1,22 @@
 /**
- * The one-unit step of the stock quantity field. Pure: it takes the origin and what the field
- * parsed to, and says what up and down would give and whether each is allowed. A step is one
- * whole unit (`ONE_UNIT`); the result is never zero and always a safe integer.
+ * The one-unit step of a quantity field. Pure: it takes what the field parsed to (`format/quantity`'s
+ * `parseQuantityInput`) and the floor the form allows, and says what up and down would give and whether
+ * each is allowed. A step is exactly one whole unit (`ONE_UNIT`, 100 hundredths) for every Unit, keeps
+ * the typed decimals, never rounds and never clamps: a step that would pass the floor is disabled, and so is a step up that
+ * would reach the quantity ceiling (14 whole digits), which the parser refuses as `too_large`.
+ * Under floor `positive` a step is allowed only when its result is above 0.
  */
 
-import { ONE_UNIT, quantityFromHundredths, type Hundredths, type QuantityParse } from './stockUnit'
+import type { QuantityParse } from '../format/quantity'
+import { ONE_UNIT, QUANTITY_CEILING_HUNDREDTHS, safeHundredths, type Hundredths } from './stockUnit'
 
-/** The origins of a stock entry. Kept equal to the API's `Origin` (the test checks it) without
- * importing from `api/`. */
-export type StockOrigin = 'purchase' | 'harvest' | 'opening_stock' | 'adjustment'
+/** `zero`: the form takes nothing below 0; `none`: it takes a negative (a stock Adjustment);
+ * `positive`: the form takes only a value above 0 (a sale line). */
+export type QuantityFloor = 'zero' | 'none' | 'positive'
 
-/** `up` and `down` are the value a step would give; a disabled step gives the value unchanged, or
- * `null` when there is no value (an invalid text, or the disabled down step of an empty field). */
+/** `up` and `down` are the value a step would give, or `null` when that step is not allowed (and when
+ * there is nothing to step from: invalid text, too many decimals, too large, a negative under floor `zero` or
+ * `positive`). */
 export type QuantityStep = {
   up: Hundredths | null
   down: Hundredths | null
@@ -21,27 +26,47 @@ export type QuantityStep = {
 
 const NO_STEP: QuantityStep = { up: null, down: null, canStepUp: false, canStepDown: false }
 
-/** `value` moved by `delta`; landing exactly on zero skips over it to the one unit on the far side. */
-function moved(value: Hundredths, delta: number): Hundredths | null {
-  const next = value + delta
-  return quantityFromHundredths(next === 0 ? Math.sign(delta) * ONE_UNIT : next)
+/** Whether a step down to `next` is allowed under `floor`. */
+function allowsDown(next: number, floor: QuantityFloor): boolean {
+  switch (floor) {
+    case 'zero':
+      return next >= 0
+    case 'none':
+      return true
+    case 'positive':
+      return next > 0
+  }
 }
 
-export function stepQuantity(origin: StockOrigin, parsed: QuantityParse): QuantityStep {
-  const isAdjustment = origin === 'adjustment'
-  if (parsed.kind === 'invalid') return NO_STEP
-  if (parsed.kind === 'empty') {
-    return {
-      up: ONE_UNIT,
-      down: isAdjustment ? quantityFromHundredths(-ONE_UNIT) : null,
-      canStepUp: true,
-      canStepDown: isAdjustment,
-    }
+function stepFrom(value: number, floor: QuantityFloor): QuantityStep {
+  const up = value + ONE_UNIT >= QUANTITY_CEILING_HUNDREDTHS ? null : safeHundredths(value + ONE_UNIT)
+  const next = value - ONE_UNIT
+  const down = allowsDown(next, floor) ? safeHundredths(next) : null
+  return { up, down, canStepUp: up !== null, canStepDown: down !== null }
+}
+
+/** Whether a typed value below the floor leaves nothing to step from. */
+function hasNoStepFrom(value: number, floor: QuantityFloor): boolean {
+  switch (floor) {
+    case 'zero':
+      return value < 0
+    case 'none':
+      return false
+    case 'positive':
+      return value <= 0
   }
-  const { value } = parsed
-  if (!isAdjustment && value <= 0) return NO_STEP
-  const up = moved(value, ONE_UNIT)
-  const downStep = moved(value, -ONE_UNIT)
-  const down = downStep !== null && (isAdjustment || downStep > 0) ? downStep : null
-  return { up: up ?? value, down: down ?? value, canStepUp: up !== null, canStepDown: down !== null }
+}
+
+export function stepQuantity(parsed: QuantityParse, floor: QuantityFloor): QuantityStep {
+  switch (parsed.kind) {
+    case 'empty':
+    case 'zero':
+      return stepFrom(0, floor)
+    case 'value':
+      return hasNoStepFrom(parsed.value, floor) ? NO_STEP : stepFrom(parsed.value, floor)
+    case 'invalid':
+    case 'too_many_decimals':
+    case 'too_large':
+      return NO_STEP
+  }
 }

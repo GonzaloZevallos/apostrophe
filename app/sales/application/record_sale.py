@@ -121,6 +121,7 @@ def _resolve_line(pricing: VarietyPricing, line: LineInput, shown: MoneyFormat) 
         variety_id=line.variety_id,
         quantity=line.quantity,
         quote=pricing.current,
+        unit=pricing.unit,
         gift=line.gift,
         special_price=(
             None if line.special_price is None else _whole_amount(line.special_price, shown)

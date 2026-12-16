@@ -22,13 +22,14 @@ import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ApiError, NetworkError, get } from '../../api/client'
+import { ApiError, NetworkError, UnreadableAnswer, get } from '../../api/client'
 import { archivedCatalogQueryOptions, catalogQueryOptions } from '../../api/catalog'
 import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
 import { readArchivedStock, readMovements, readStock } from '../../api/stock'
+import { unitOf } from '../../stock/detail'
 import type { VarietyDetail } from '../../api/varieties'
 import type { SuccessToast } from '../../components/AvisoExito'
 import ErrorGenerico from '../../components/ErrorGenerico'
@@ -160,7 +161,9 @@ function VarietyPageView({
     document.getElementById(CATALOG_SECTION_ID)?.scrollIntoView()
   }, [anchored, location.hash])
 
-  const failure = varietyQuery.error ?? pricesQuery.error ?? stockQuery.error
+  // A movements answer the front cannot read is refused whole, like a Stock answer: no row dropped, none in a guessed Unit.
+  const unreadableMovements = movementsQuery.error instanceof UnreadableAnswer ? movementsQuery.error : null
+  const failure = varietyQuery.error ?? pricesQuery.error ?? stockQuery.error ?? unreadableMovements
   if (gone || (failure instanceof ApiError && isGone(failure.code))) {
     return <GoneScreen label={COMMON_TEXT.varieties} to={VARIETIES} />
   }
@@ -183,6 +186,7 @@ function VarietyPageView({
   const variety = varietyQuery.data
   const stock = stockQuery.data
   const row = stock.products.find((candidate) => candidate.product_id === varietyId)
+  const thresholdUnit = row === undefined ? null : unitOf(row)
   const form = readForm(location.state)
 
   // The block is built only once the catalog source of this kind has settled: an unknown is
@@ -197,10 +201,11 @@ function VarietyPageView({
       const shown = archived ? archivedAttributes?.shown : catalogRow?.shown
       const hidden = sourceError !== null || shown === undefined ? null : !shown
       const state: ProductState = archived
-        ? { kind: 'archived', quantity: row.quantity, price: variety.current_price, hidden }
+        ? { kind: 'archived', quantity: row.quantity, unit: row.unit, price: variety.current_price, hidden }
         : {
             kind: 'active',
             quantity: row.quantity,
+            unit: row.unit,
             status: row.status,
             daysLeft: row.days_left,
             price: variety.current_price,
@@ -249,13 +254,14 @@ function VarietyPageView({
         />
       ),
     }
-  } else if (!archived && form === 'threshold' && row !== undefined) {
+  } else if (!archived && form === 'threshold' && row !== undefined && thresholdUnit !== null) {
     open = {
       label: VARIETIES_TEXT.avisoDeStockBajo,
       node: (
         <ThresholdForm
           varietyId={varietyId}
           threshold={row.threshold}
+          unit={thresholdUnit}
           onDone={onSaved}
           onCancel={leaveForm}
           onDirtyChange={onDirtyChange}

@@ -6,8 +6,9 @@ answers once written.
 
 from datetime import date
 
-from app.sales.adapters.price_book import PlannedPriceBook
+from app.sales.adapters.price_book import SPREADSHEET_UNIT, PlannedPriceBook
 from app.shared.quantity import Quantity
+from app.shared.unit import Unit
 from app.spreadsheet_import.domain.rows import PriceHistoryRow, SheetRef
 
 REF = SheetRef(sheet="Ajustes", row=37)
@@ -73,3 +74,22 @@ def test_a_row_that_breaks_a_varieties_rule_is_left_out_of_the_planned_history()
     assert pricing is not None
     assert pricing.current is not None
     assert pricing.current.list_price == 1_000
+
+
+def test_the_spreadsheet_sells_by_the_gram() -> None:
+    assert SPREADSHEET_UNIT is Unit.GRAM
+
+
+def test_a_priced_variety_answers_the_spreadsheet_unit() -> None:
+    book = PlannedPriceBook([_row(date(2026, 1, 1), 1_000)], KEYS, ORDINALS)
+
+    pricing = book.for_variety(1, date(2026, 6, 1))
+
+    assert pricing is not None
+    assert pricing.unit == SPREADSHEET_UNIT
+
+
+def test_the_book_answers_the_spreadsheet_unit_even_when_it_is_empty() -> None:
+    book = PlannedPriceBook([], KEYS, ORDINALS)
+
+    assert book.unit == SPREADSHEET_UNIT

@@ -103,6 +103,19 @@ def test_quantity_by_unit_adds_the_same_unit_and_never_merges_different_ones() -
     ]
 
 
+def test_quantity_by_unit_of_is_zero_for_a_unit_whose_amounts_summed_to_zero() -> None:
+    by_unit = QuantityByUnit([(Unit.GRAM, Quantity(5)), (Unit.GRAM, Quantity(-5))])
+
+    assert by_unit.of(Unit.GRAM) == Quantity(0)
+
+
+def test_quantity_by_unit_of_is_zero_for_an_absent_unit_and_exact_for_a_present_one() -> None:
+    by_unit = QuantityByUnit([(Unit.GRAM, Quantity(150))])
+
+    assert by_unit.of(Unit.KILOGRAM) == Quantity(0)
+    assert by_unit.of(Unit.GRAM) == Quantity(150)
+
+
 @pytest.mark.parametrize(
     ("unit", "text", "admitted"),
     [

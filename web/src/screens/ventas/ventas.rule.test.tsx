@@ -32,11 +32,14 @@ import NuevaVenta from './NuevaVenta'
 import VentaDetalle from './VentaDetalle'
 import Ventas from './Ventas'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { aProduct } from '../../test/products'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
+  unit: 'gram',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
 }
 const ANA = { id: 5, name: 'Ana', phone: '+5491100000000', phone_display: '+54 9 11 0000-0000', vip: false }

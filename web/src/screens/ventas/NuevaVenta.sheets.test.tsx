@@ -20,14 +20,17 @@ import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 const ROSA = {
+  ...aProduct(),
   id: 1,
   name: 'Rosa',
+  unit: 'gram',
   current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
 }
 const ANA = { id: 5, name: 'Ana', phone: '+5491100000000', phone_display: '+54 9 11 0000-0000', vip: false }
 const NUEVA = { id: 8, name: 'Luz', phone: null, phone_display: null, vip: false }
 
 import { PHONE_COUNTRIES } from '../stubFetchWithSettings'
+import { aProduct } from '../../test/products'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })

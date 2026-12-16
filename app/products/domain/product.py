@@ -12,7 +12,7 @@ from enum import Enum
 from typing import ClassVar
 
 from app.shared.names import NameProblem, collapse_spaces, name_key, name_problem
-from app.shared.quantity import Quantity
+from app.shared.quantity import Quantity, QuantityTooManyDecimals
 from app.shared.unit import Unit
 
 NAME_MAX_LENGTH = 60
@@ -179,6 +179,17 @@ class Product:
                 f"{self.name.value} already has a price effective from {entry.effective_from}"
             )
         self.price_entries = (*self.price_entries, entry)
+
+    def require_unit_fits(self, unit: Unit, threshold: Quantity | None) -> None:
+        """Refuses a `unit` that cannot hold a stored quantity: the Bulk minimum of any Price
+        entry, past ones included since entries are never edited, then the Low-stock
+        threshold. The Bulk minimum is the one reported when both misfit. The refusal names
+        the field and never the value."""
+        for entry in self.price_entries:
+            if entry.bulk is not None and not unit.admits(entry.bulk.minimum):
+                raise QuantityTooManyDecimals(field="bulk_minimum")
+        if threshold is not None and not unit.admits(threshold):
+            raise QuantityTooManyDecimals(field="low_stock_threshold")
 
     def delete_price(self, entry_id: int) -> None:
         """A mistaken entry is deleted, never rewritten (docs/adr/0003)."""

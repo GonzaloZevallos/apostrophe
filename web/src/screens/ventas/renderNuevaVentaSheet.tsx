@@ -33,8 +33,9 @@ const product = (id: number, name: string, current_price: PriceEntry | null): Va
   id,
   name,
   archived: false,
+  unit: 'gram',
   current_price,
-})
+} satisfies Variety)
 
 /** Rosa and Árbol are priced; "Sin precio" has no price on any date. */
 export const PRODUCTS: Variety[] = [product(1, 'Rosa', price(1000)), product(2, 'Árbol', price(500)), product(3, 'Sin precio', null)]
@@ -57,6 +58,8 @@ export interface SheetCase {
   held?: readonly Read[]
   /** Reads that fail with a 500. */
   broken?: readonly Read[]
+  /** The Products each date answers; `PRODUCTS` for every date unless given. */
+  productsOn?: (date: string) => readonly Variety[]
 }
 
 function json(status: number, body: unknown): Response {
@@ -102,7 +105,7 @@ export interface RenderedSheet {
 
 /** Mounts the Sheet as a phone sheet (`computer` false) with the lines of `spec` typed in the draft. */
 export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
-  const { customer = { kind: 'none' }, lines = [], shipping = '0', vip = true, held = [], broken = [] } = spec
+  const { customer = { kind: 'none' }, lines = [], shipping = '0', vip = true, held = [], broken = [], productsOn = () => PRODUCTS } = spec
   const holding = new Set<Read>(held)
   const gates = new Map<Read, () => void>()
   vi.stubGlobal(
@@ -111,6 +114,9 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
       const read = readOf(String(input))
       if (read === null) return Promise.resolve(json(404, {}))
       if (broken.includes(read)) return Promise.resolve(json(500, {}))
+      if (read === 'products' && !holding.has(read)) {
+        return Promise.resolve(json(200, productsOn(new URL(String(input), 'http://x').searchParams.get('on') ?? '')))
+      }
       if (holding.has(read)) {
         return new Promise<Response>((resolve) => {
           gates.set(read, () => resolve(answerOf(read, vip)))
@@ -127,15 +133,15 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
 
   function Host() {
     const draft = useSaleDraft({ today: TODAY })
-    const { reads, pricing } = useNewSalePricing({ state: draft.state, customer })
-    const { addProduct, typeQuantity, setShipping } = draft
+    const { reads, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer })
+    const { addProduct, writeQuantity, setShipping } = draft
     useEffect(() => {
       for (const line of lines) {
         addProduct(line.productId)
-        typeQuantity(line.productId, line.quantity)
+        writeQuantity(line.productId, line.quantity)
       }
       setShipping(shipping)
-    }, [addProduct, typeQuantity, setShipping])
+    }, [addProduct, writeQuantity, setShipping])
     useEffect(() => {
       current = draft
     }, [draft])
@@ -145,6 +151,8 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
         customer={customer}
         reads={reads}
         pricing={pricing}
+        lineRead={lineRead}
+        nameOf={nameOf}
         onClose={onClose}
         onChangeCustomer={onChangeCustomer}
         onCollect={onCollect}

@@ -2,8 +2,8 @@
 
 import MarcaEstado from '../../components/MarcaEstado'
 import PaneRowLink from '../../components/PaneRowLink'
-import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
+import { checkedQuantityText } from '../../format/quantity'
 import type { Unit } from '../../domain/units'
 import { VARIETY, pathTo } from '../../routes'
 import { detailFor, soldOutWordingFor, type StockDetailSubject, type StockSideNoteSubject } from '../../stock/detail'
@@ -15,11 +15,11 @@ import type { Variety } from '../Variedades'
 export type VarietyFigures = StockDetailSubject & StockSideNoteSubject & { quantity: number; unit: Unit }
 
 /** "135 g · 270 días", or the status' own line where there are no days to count ("0 g · Sin
- * gramos desde el 05/10"). */
+ * gramos desde el 05/10", "0 kg · Out since 05/10"): the figure in the Unit of its own Stock row. */
 function figuresOf(row: VarietyFigures, today: string): string {
-  const grams = formatGrams(row.quantity)
-  if (row.status === 'sold_out' || row.status === 'no_entries') return `${grams} · ${detailFor(row, today, soldOutWordingFor(row.unit))}`
-  return row.days_left === null ? grams : VARIETIES_TEXT.n01Dias(grams, row.days_left)
+  const figure = checkedQuantityText(row.quantity, row.unit)
+  if (row.status === 'sold_out' || row.status === 'no_entries') return `${figure} · ${detailFor(row, today, soldOutWordingFor(row.unit))}`
+  return row.days_left === null ? figure : VARIETIES_TEXT.n01Dias(figure, row.days_left)
 }
 
 export function VarietyRows({
