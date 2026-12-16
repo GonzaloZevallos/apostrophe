@@ -107,4 +107,14 @@ describe('the check itself refuses a drifted fixture', () => {
       expect.stringContaining('$.month.withdrawals[0]: keys'),
     ])
   })
+
+  test('a wrong key on month_profit', () => {
+    const clone = structuredClone(panelFixture)
+    const profit = clone.today.month_profit
+    Reflect.set(profit, 'pending_quantity', 1)
+    Reflect.deleteProperty(profit, 'pending_quantity_by_unit')
+    expect(drift(clone, responseSchema('/panel'), '$')).toEqual([
+      expect.stringContaining('$.today.month_profit: keys'),
+    ])
+  })
 })

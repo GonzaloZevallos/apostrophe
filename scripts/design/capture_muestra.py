@@ -474,6 +474,13 @@ def _cost_rows(add: Any, figures: Json, *, cost_of_goods: bool = False) -> None:
         add(reason["name"], value, pending_mark(reason["pending_quantity_by_unit"]))
 
 
+def _expenses(title: str, breakdown: Json) -> list[str]:
+    rows = [[c["name"], money(c["total"])] for c in breakdown["categories"]]
+    rows.append(["Total gastos", money(breakdown["total"])])
+    rows.append(["Compras", money(breakdown["purchases"])])
+    return [f"### {title}", "", *table(["Categoría", "Total"], rows)]
+
+
 def _analysis(api: _ClientApi) -> list[str]:
     answer = api.get("/analysis")
     month = answer["month"]
@@ -525,14 +532,8 @@ def _analysis(api: _ClientApi) -> list[str]:
         variety_rows,
     )
 
-    def expenses(title: str, breakdown: Json) -> list[str]:
-        rows = [[c["name"], money(c["total"])] for c in breakdown["categories"]]
-        rows.append(["Total gastos", money(breakdown["total"])])
-        rows.append(["Compras", money(breakdown["purchases"])])
-        return [f"### {title}", "", *table(["Categoría", "Total"], rows)]
-
-    out += expenses("Análisis · gastos del mes", answer["month_expenses"])
-    out += expenses(
+    out += _expenses("Análisis · gastos del mes", answer["month_expenses"])
+    out += _expenses(
         "Análisis · gastos desde el primer registro", answer["since_first_record_expenses"]
     )
 
