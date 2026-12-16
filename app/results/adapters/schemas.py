@@ -39,7 +39,7 @@ from app.results.application.read_panel import (
 from app.results.domain.figures import AmountWithPending, AnalysisGiftCost, GiftCost, ReasonCost
 from app.results.domain.today_ordering import AgeLevel, BestSeller, LowStock, OwedRow, OwedSummary
 from app.results.domain.today_series import MoneyIn
-from app.shared.unit import Unit
+from app.shared.unit import QuantityByUnit, Unit
 from app.stock.adapters.schemas import Status
 
 
@@ -132,6 +132,23 @@ class CostLineOut(BaseModel):
         return None if line is None else cls(amount=Decimal(line.amount), pending=line.pending)
 
 
+class PendingQuantityOut(BaseModel):
+    """What is still without a cost in one Unit: `unit` is the Unit's key, `quantity` the usual wire
+    quantity. A list of these is a figure's pending part, one entry per Unit and never two Units added."""
+
+    unit: Unit
+    quantity: QuantityOut
+
+
+def pending_by_unit(by_unit: QuantityByUnit) -> list[PendingQuantityOut]:
+    """The list form of a `QuantityByUnit`, in the enum order it already keeps; `[]` when nothing
+    is pending. The only place a wire pending list is built."""
+    return [
+        PendingQuantityOut(unit=unit, quantity=quantity.as_decimal())
+        for unit, quantity in by_unit.items()
+    ]
+
+
 class ReasonCostOut(BaseModel):
     """One withdrawal reason's cost line, in the list order `period_figures` answered
     it: Home's Week, Month and Today and every Análisis row serialise it through here
@@ -141,7 +158,7 @@ class ReasonCostOut(BaseModel):
     name: str
     amount: MoneyOut | None
     pending: bool
-    pending_quantity: QuantityOut
+    pending_quantity_by_unit: list[PendingQuantityOut]
 
     @classmethod
     def from_domain(cls, cost: ReasonCost) -> ReasonCostOut:
@@ -150,7 +167,7 @@ class ReasonCostOut(BaseModel):
             name=cost.name,
             amount=None if cost.amount is None else Decimal(cost.amount),
             pending=cost.pending,
-            pending_quantity=legacy_total(cost.pending_quantity_by_unit).as_decimal(),
+            pending_quantity_by_unit=pending_by_unit(cost.pending_quantity_by_unit),
         )
 
 
@@ -176,21 +193,13 @@ class GiftCostOut(BaseModel):
         )
 
 
-class GiftPendingUnitOut(BaseModel):
-    """The pending quantity of a Gift cost in one Unit: `unit` is the Unit's key as a plain
-    string, which the front narrows before it reads it."""
-
-    unit: str
-    quantity: QuantityOut
-
-
 class AnalysisGiftCostOut(BaseModel):
     """What the Gifts of an Análisis week, month row or month header cost. It only copies the
     domain `AnalysisGiftCost`: `amount` is `null` exactly when `all_pending`, never 0, and
     `pending_by_unit` lists each Unit with pending Gifts in enum order, never adding two."""
 
     amount: MoneyOut | None
-    pending_by_unit: list[GiftPendingUnitOut]
+    pending_by_unit: list[PendingQuantityOut]
     all_pending: bool
 
     @classmethod
@@ -198,10 +207,7 @@ class AnalysisGiftCostOut(BaseModel):
         cost = figure.cost
         return cls(
             amount=None if cost.amount is None else Decimal(cost.amount),
-            pending_by_unit=[
-                GiftPendingUnitOut(unit=unit.value, quantity=quantity.as_decimal())
-                for unit, quantity in figure.pending_by_unit.items()
-            ],
+            pending_by_unit=pending_by_unit(figure.pending_by_unit),
             all_pending=cost.all_pending,
         )
 
