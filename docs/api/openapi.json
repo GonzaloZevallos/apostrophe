@@ -363,6 +363,13 @@
             "title": "Quantity Sold",
             "type": "number"
           },
+          "quantity_sold_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Quantity Sold By Unit",
+            "type": "array"
+          },
           "sales": {
             "anyOf": [
               {
@@ -410,6 +417,7 @@
           "sales",
           "sales_without_shipping",
           "quantity_sold",
+          "quantity_sold_by_unit",
           "quantity_gifted",
           "average_sale",
           "purchases",
@@ -448,6 +456,13 @@
               "$ref": "#/components/schemas/MonthRowOut"
             },
             "title": "Months",
+            "type": "array"
+          },
+          "product_units": {
+            "items": {
+              "$ref": "#/components/schemas/Unit"
+            },
+            "title": "Product Units",
             "type": "array"
           },
           "since_first_record": {
@@ -500,7 +515,8 @@
           "since_first_record",
           "month_expenses",
           "since_first_record_expenses",
-          "stock"
+          "stock",
+          "product_units"
         ],
         "title": "AnalysisOut",
         "type": "object"
@@ -2988,6 +3004,13 @@
             "title": "Quantity Sold",
             "type": "number"
           },
+          "quantity_sold_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Quantity Sold By Unit",
+            "type": "array"
+          },
           "sales": {
             "anyOf": [
               {
@@ -3025,6 +3048,7 @@
           "quantity",
           "average_sale",
           "quantity_sold",
+          "quantity_sold_by_unit",
           "quantity_gifted",
           "purchases",
           "cost_of_goods",
@@ -3301,6 +3325,13 @@
           "periods": {
             "$ref": "#/components/schemas/PeriodsOut"
           },
+          "product_units": {
+            "items": {
+              "$ref": "#/components/schemas/Unit"
+            },
+            "title": "Product Units",
+            "type": "array"
+          },
           "stock": {
             "items": {
               "$ref": "#/components/schemas/PanelProductOut"
@@ -3316,7 +3347,8 @@
           "periods",
           "today",
           "debts",
-          "stock"
+          "stock",
+          "product_units"
         ],
         "title": "PanelOut",
         "type": "object"
@@ -3747,6 +3779,13 @@
             "title": "Quantity Sold",
             "type": "number"
           },
+          "quantity_sold_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Quantity Sold By Unit",
+            "type": "array"
+          },
           "sales": {
             "anyOf": [
               {
@@ -3792,6 +3831,7 @@
           "sales_count",
           "average_sale",
           "quantity_sold",
+          "quantity_sold_by_unit",
           "cost_of_goods",
           "pending_cost",
           "shortfall",
@@ -4632,6 +4672,9 @@
               }
             ],
             "title": "Share Percent"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -4640,6 +4683,7 @@
           "sales_without_shipping",
           "share_percent",
           "quantity_sold",
+          "unit",
           "quantity_gifted",
           "cost",
           "margin"
@@ -6469,6 +6513,13 @@
             "title": "Quantity Sold",
             "type": "number"
           },
+          "quantity_sold_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Quantity Sold By Unit",
+            "type": "array"
+          },
           "sales": {
             "anyOf": [
               {
@@ -6514,6 +6565,7 @@
           "sales_count",
           "average_sale",
           "quantity_sold",
+          "quantity_sold_by_unit",
           "cost_of_goods",
           "pending_cost",
           "shortfall",
@@ -6703,6 +6755,13 @@
             "title": "Quantity Sold",
             "type": "number"
           },
+          "quantity_sold_by_unit": {
+            "items": {
+              "$ref": "#/components/schemas/PendingQuantityOut"
+            },
+            "title": "Quantity Sold By Unit",
+            "type": "array"
+          },
           "sales": {
             "anyOf": [
               {
@@ -6739,6 +6798,7 @@
           "quantity",
           "average_sale",
           "quantity_sold",
+          "quantity_sold_by_unit",
           "quantity_gifted",
           "purchases",
           "cost_of_goods",
