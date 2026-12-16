@@ -131,9 +131,7 @@ def test_month_profit_matches_the_analysis_month_row_unit_by_unit(
     assert month_profit == month_row
 
 
-def test_profit_of_a_gram_business_reads_one_gram_entry(
-    client: TestClient, engine: Engine
-) -> None:
+def test_profit_of_a_gram_business_reads_one_gram_entry(client: TestClient, engine: Engine) -> None:
     salt = add_product(engine, CLIENT_EMAIL, "Sal", Unit.GRAM)
     _withdraw(client, salt, "Marketing", "20")
 

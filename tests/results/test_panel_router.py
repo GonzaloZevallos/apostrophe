@@ -1838,9 +1838,9 @@ def test_an_archived_product_whose_only_draw_is_a_withdrawal_still_counts_its_pe
         (e["unit"], float(e["quantity"]))
         for e in week["withdrawals"][0]["pending_quantity_by_unit"]
     ] == [("gram", 4)]
-    assert [(e["unit"], float(e["quantity"])) for e in week["profit"]["pending_quantity_by_unit"]] == [
-        ("gram", 4)
-    ]
+    assert [
+        (e["unit"], float(e["quantity"])) for e in week["profit"]["pending_quantity_by_unit"]
+    ] == [("gram", 4)]
 
 
 def test_the_window_boundary_counts_the_draw_on_the_earliest_start_not_the_day_before(
