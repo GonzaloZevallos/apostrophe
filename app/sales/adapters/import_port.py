@@ -133,6 +133,7 @@ class SalesImport:
                             variety_id=ordinal,
                             quantity=sale.quantity,
                             quote=quote,
+                            unit=pricing.unit if pricing is not None else book.unit,
                             gift=sale.gift,
                             special_price=sale.special_total,
                         )

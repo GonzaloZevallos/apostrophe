@@ -6,11 +6,13 @@ minimum) and the customer type's price (Customer types on, a customer with a typ
 price for it) — always from the variety's current price on the sale's date
 (docs/adr/0034, docs/adr/0059).
 
-The Bulk basis is the quantity of the whole Sale that can reach a bulk price: `bulk_basis`
-adds, in exact hundredths and never rounded, the lines that are not a Gift, have no
-Special price, whose quote has a bulk price and whose quantity is above 0. Each line is
-then compared with its own variety's bulk minimum; its total and special rate still use
-its own quantity.
+The Bulk basis is the quantity of the whole Sale that can reach a bulk price, per Unit:
+`bulk_basis` adds, in exact hundredths and never rounded or converted, the lines that are
+not a Gift, have no Special price, whose quote has a bulk price and whose quantity is
+above 0, grouped by the line's Unit (the owner's decision of 2026-12-08: Units never count
+toward each other's Bulk minimum). Each line is then compared with its own variety's bulk
+minimum, using the basis of its own Unit only; its total and special rate still use its
+own quantity.
 
 `line_total` and `special_rate` are the only two roundings anywhere in sales, both half
 up and both through `round_half_up_to_units`: no `round()`, `float` or `Decimal.quantize`
@@ -28,7 +30,7 @@ from typing import ClassVar, Protocol
 from app.shared.money import round_half_up_to_units
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
-from app.shared.unit import Unit
+from app.shared.unit import QuantityByUnit, Unit
 
 
 class SaleRuleBroken(ValueError):
@@ -175,13 +177,18 @@ class BulkBasisLine(Protocol):
     @property
     def quantity(self) -> Quantity: ...
 
+    @property
+    def unit(self) -> Unit: ...
 
-def bulk_basis(lines: Iterable[BulkBasisLine]) -> Quantity:
-    """The Bulk basis of a Sale: the quantities of its lines that are not a Gift, have no
-    Special price, whose quote has a bulk price and whose quantity is above 0, added in
-    exact hundredths. It ignores the pricing switches on purpose (`price_line` applies
-    them) and never raises: a line that cannot count adds nothing."""
-    total = 0
+
+def bulk_basis(lines: Iterable[BulkBasisLine]) -> QuantityByUnit:
+    """The Bulk basis of a Sale, per Unit: the quantities of its lines that are not a
+    Gift, have no Special price, whose quote has a bulk price and whose quantity is above
+    0, added in exact hundredths within each line's Unit and never converted between
+    Units. A line is compared with `basis.of(its own Unit)`. It ignores the pricing
+    switches on purpose (`price_line` applies them) and never raises: a line that cannot
+    count adds nothing."""
+    counted: list[tuple[Unit, Quantity]] = []
     for line in lines:
         quote = line.quote
         if (
@@ -191,8 +198,8 @@ def bulk_basis(lines: Iterable[BulkBasisLine]) -> Quantity:
             and quote.bulk is not None
             and line.quantity.hundredths > 0
         ):
-            total += line.quantity.hundredths
-    return Quantity(total)
+            counted.append((line.unit, line.quantity))
+    return QuantityByUnit(counted)
 
 
 def price_line(
@@ -207,7 +214,8 @@ def price_line(
 ) -> LinePricing:
     """Price one sale line. Refuses grams <= 0, a gift combined with a special price,
     a special price <= 0, and a missing quote with no special price to replace it.
-    `bulk_basis` is the whole Sale's (see `bulk_basis`); it only decides the bulk rule.
+    `bulk_basis` is the Sale's basis for this line's own Unit (`bulk_basis(...).of(unit)`);
+    it only decides the bulk rule.
 
     Otherwise the lowest applicable rule names the line; a type price that ties with the
     bulk price is stored as the customer type, and any other strictly lowest rule keeps

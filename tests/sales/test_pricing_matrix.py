@@ -33,7 +33,7 @@ from app.sales.domain.pricing import (
 from app.sales.domain.sale import CustomerFact, LineRequest, Sale
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
-from app.shared.unit import Unit
+from app.shared.unit import QuantityByUnit, Unit
 
 CUSTOMER_TYPE = CustomerTypeFact(id=1, name="VIP")
 MATRIX_PATH = (
@@ -65,9 +65,10 @@ def _quote(raw: dict[str, Any] | None) -> PriceQuote | None:
     return PriceQuote(list_price=raw["listPrice"], bulk=bulk, type_price=raw["vipPrice"])
 
 
-def _price(raw: dict[str, Any], *, basis: Quantity | None = None) -> LinePricing:
+def _price(raw: dict[str, Any], *, basis: QuantityByUnit | None = None) -> LinePricing:
     """Prices one matrix line. A `lines` case is a single line, so its basis is its own
-    quantity; a `totals` entry passes the basis `bulk_basis` gives over its lines."""
+    quantity; a `totals` entry passes the basis `bulk_basis` gives over its lines, and the
+    line is compared with the basis of its own Unit."""
     quantity = Quantity(raw["gramsHundredths"])
     return price_line(
         gift=raw["gift"],
@@ -78,7 +79,7 @@ def _price(raw: dict[str, Any], *, basis: Quantity | None = None) -> LinePricing
         ),
         quote=_quote(raw["quote"]),
         quantity=quantity,
-        bulk_basis=quantity if basis is None else basis,
+        bulk_basis=quantity if basis is None else basis.of(Unit(raw["unit"])),
     )
 
 
@@ -90,15 +91,17 @@ class _MatrixLine:
     special_price: int | None
     quote: PriceQuote | None
     quantity: Quantity
+    unit: Unit
 
 
-def _totals_basis(lines: list[dict[str, Any]]) -> Quantity:
+def _totals_basis(lines: list[dict[str, Any]]) -> QuantityByUnit:
     return bulk_basis(
         _MatrixLine(
             gift=line["gift"],
             special_price=line["specialPrice"],
             quote=_quote(line["quote"]),
             quantity=Quantity(line["gramsHundredths"]),
+            unit=Unit(line["unit"]),
         )
         for line in lines
     )
@@ -122,8 +125,8 @@ def _check_unit(case: str, where: str, row: dict[str, Any], key: str) -> None:
 def _check_units(case: str, entry: dict[str, Any]) -> None:
     """The unit a summing row carries. A sales case (it has `quotes`) names a `units` map keyed
     exactly like its quotes and covering every product its lines use; a totals entry names the
-    `unit` of each of its lines. Every refusal starts with the case name. The domain does not
-    read units yet, so the value is validated here and goes no further."""
+    `unit` of each of its lines. Every refusal starts with the case name. The value is
+    validated here, and the tests below hand it to the domain."""
     if "quotes" not in entry:
         for index, line in enumerate(entry["lines"]):
             _check_unit(case, f"line {index} unit", line, "unit")
@@ -186,6 +189,7 @@ def test_sale_record_matches_the_shared_sales_matrix(case: dict[str, Any]) -> No
                 variety_id=ids[line["product"]],
                 quantity=Quantity(line["gramsHundredths"]),
                 quote=_quote(case["quotes"][line["product"]]),
+                unit=Unit(case["units"][line["product"]]),
                 gift=line["gift"],
                 special_price=line["specialPrice"],
             )

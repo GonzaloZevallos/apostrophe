@@ -124,6 +124,7 @@ Criterios de éxito, Bulk minimum de la venta entera (parte 1 de GH-1329; la var
 71. **Ninguna cifra que salte.** Mientras cargan los precios o las Pricing settings (por ejemplo, después de un cambio de fecha), ninguna línea muestra un List price que después pasaría a Bulk price. Pendiente de #1330: la parte 1 de GH-1329 conservó las condiciones de carga de siempre, así que mientras las Pricing settings todavía no respondieron una línea puede mostrar un momento el List price antes de pasar a Bulk price.
 72. **Lo registrado no se mueve.** Las ventas registradas conservan su regla, su precio y su total: nada se vuelve a cotizar y no hay migración.
 73. **Nunca sube un precio.** Ninguna línea paga más de lo que pagaba con el mínimo medido por línea.
+74. **Cada Unit cuenta por su lado.** Con List price $14.000, Bulk price $13.000 y un mínimo de 10 en A, B y G (A y B en gram, G en unit), el Bulk minimum de una línea lo alcanzan solo las líneas de su propia Unit: 5 g de A + 5 u de G cotiza las dos a lista; 5 g de A + 5 g de B + 5 u de G cotiza A y B a Bulk price y G a lista; 10 u de G + 5 g de A cotiza G a Bulk price y A a lista. Una venta en una sola Unit (hoy, todas) se cotiza igual que antes (parte 1 de GH-1393; solo el servidor, la vista previa sigue en la parte 2).
 
 Criterios de éxito, en pantalla:
 
@@ -258,14 +259,19 @@ Criterios de éxito, Sale number:
      - **List price**: aplica siempre.
      - **Bulk price**: Bulk price está encendido, el Current price tiene Bulk price y la Bulk basis de la venta está en el **Bulk minimum** de su propio producto o por encima. El mínimo lo alcanza la venta entera, nunca cada línea por separado (decisión del dueño del 2026-12-08, parte 1 de GH-1329).
      - **Customer-type price**: Customer types está encendido, la venta tiene cliente, el cliente tiene un Customer type al momento de guardar y ese tipo tiene un Customer-type price vigente para el producto en la fecha de la venta. Cuál rige en una fecha lo dice pricing-settings.md ("Los precios por Customer type"): la fila más reciente en esa fecha o antes, y una fila guardada con una Price entry rige solo mientras esa Price entry es el Current price.
-  - **Bulk basis** (la suma de la venta, parte 1 de GH-1329):
-    - Suma las cantidades de las líneas de la venta que no son regalo, no tienen Special price, cuyo producto tiene un Current price con Bulk price en la fecha de la venta y cuya cantidad está por encima de 0.
-    - Las líneas del mismo producto suman juntas, y una línea cotizada por su Customer type suma.
-    - Es exacta en centésimos y nunca se redondea: 4,99 + 5,01 llega a un mínimo de 10.
+  - **Bulk basis** (la suma de la venta, por Unit; parte 1 de GH-1329 y parte 1 de GH-1393):
+    - Suma las cantidades de las líneas de la venta que no son regalo, no tienen Special price, cuyo producto tiene un Current price con Bulk price en la fecha de la venta y cuya cantidad está por encima de 0. La suma es **por Unit**: una cantidad por cada Unit (`QuantityByUnit`), nunca una sola cifra entre Units distintas (decisión del dueño del 2026-12-08: las Units nunca cuentan para el Bulk minimum de otra).
+    - Las líneas del mismo producto de una misma Unit suman juntas, y una línea cotizada por su Customer type suma.
+    - Es exacta en centésimos, nunca se redondea y nunca convierte entre Units (gram y kilogram quedan separados): 4,99 + 5,01 llega a un mínimo de 10.
     - Se calcula una sola vez por venta, sobre las líneas tal como llegan y antes de cotizar (`bulk_basis` en `app/sales/domain/pricing.py`, llamada una vez por `Sale.record`). No lee las Pricing settings y nunca rechaza nada; `price_line` sigue siendo el único lugar que rechaza, y el orden de los rechazos no cambia.
-    - Cada línea se compara con el Bulk minimum de su propio producto y toma el Bulk price de su propio producto. El total de la línea y su Special price siguen usando su propia cantidad.
+    - Cada línea se compara con el Bulk minimum de su propio producto, usando solo la suma de su propia Unit (`basis.of(unit)`; una Unit sin líneas que cuenten da 0), y toma el Bulk price de su propio producto. El total de la línea y su Special price siguen usando su propia cantidad.
+    - La Unit de una línea es la del producto cuya cotización dio su precio; el Spreadsheet import vende por gramo.
     - Ejemplo: con A en mínimo 10 y B en mínimo 20, 6 de cada uno dan A a Bulk price y B a lista.
-    - Límite conocido (#390): la suma supone una sola Unit; cuando un Business pueda mezclar Units hay que separarla por Unit en `bulk_basis` y `bulkBasis`, los únicos lugares que suman (docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md).
+    - Ejemplos por Unit, con List price $14.000, Bulk price $13.000 y un mínimo de 10 (1000 centésimos) en A, B y G, con A y B en gram y G en unit:
+      - 5 g de A + 5 u de G: las dos líneas a lista.
+      - 5 g de A + 5 g de B + 5 u de G: A y B a Bulk price, G a lista.
+      - 10 u de G + 5 g de A: G a Bulk price, A a lista.
+    - Límite conocido (parte 2 de GH-1393): la vista previa de New sale (`bulkBasis` en `web/`) todavía suma todas las Units juntas. Con todo Product en gram coincide con el servidor; hay que separarla por Unit antes de #1347 (docs/adr/20261208-the-bulk-minimum-is-reached-by-the-whole-sale.md; el detalle está en [bulk-basis.md](bulk-basis.md)).
   - **La Bulk basis nunca sube un precio**:
     - La cantidad de una línea que cuenta es parte de la suma, así que una línea que llegaba sola al mínimo sigue llegando.
     - La suma solo puede pasar una línea de lista a Bulk price, o una línea de Customer type cuyo precio está por encima del Bulk price a Bulk price. Un empate sigue guardándose como el Customer type.
