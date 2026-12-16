@@ -38,6 +38,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Product language](product/product-language.md)
 - [Products search](product/products-search.md)
 - [Cantidad](product/quantity.md)
+- [Quantity field](product/quantity-field.md)
 - [Reminder](product/reminder.md)
 - [Results](product/results.md)
 - [Sale bill](product/sale-bill.md)
