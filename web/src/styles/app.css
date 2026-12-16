@@ -88,6 +88,11 @@ body {
   white-space: nowrap;
 }
 
+/* An amount that never breaks inside (a Sold text's `SoldQuantity`). */
+.nowrap {
+  white-space: nowrap;
+}
+
 /* Visible to a screen reader only — the design's own technique for a label a
  * placeholder already shows visibly (`Clientes.dc.html`'s "Buscar cliente"). */
 .visualmente-oculto {
