@@ -7,9 +7,7 @@ import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
 import { parseQuantityInput } from '../format/quantity'
 import { pricedLinesOf } from '../test/pricedLines'
-import { bulkBasis, type PriceQuote } from './pricing'
 import {
-  bulkBasisOf,
   lineEditChanged,
   lineEditOf,
   lineQuantityOf,
@@ -264,31 +262,7 @@ describe('readLinesOf', () => {
   })
 })
 
-describe('the Bulk basis and the pricing inputs of priced lines', () => {
-  const quote: PriceQuote = { listPrice: 10, bulk: { minimumHundredths: 100, price: 8 }, vipPrice: null }
-  const quoteOf = (): PriceQuote | null => quote
-
-  test('a refused line adds nothing to the Bulk basis', () => {
-    const { priced, refused } = readLinesOf([line(1, '1,5'), line(2, 'abc'), line(3, '2')], () => 'kilogram')
-    expect(refused).toHaveLength(1)
-    const expected = bulkBasis(
-      priced.map((p) => ({ gift: p.gift, specialPrice: p.specialPrice, quote, gramsHundredths: p.quantityHundredths })),
-    )
-    expect(expected).toBe(350)
-    expect(bulkBasisOf(priced, quoteOf)).toBe(expected)
-  })
-
-  test('a line without a quote adds nothing, and a Gift neither', () => {
-    const priced = pricedLinesOf([line(1, '1'), line(2, '2', true), line(3, '4')], 'kilogram')
-    expect(bulkBasisOf(priced, (id) => (id === 3 ? null : quote))).toBe(100)
-  })
-
-  test('two lines at 9999999999999,99 give an exact Bulk basis', () => {
-    const priced = pricedLinesOf([line(1, '9999999999999,99'), line(2, '9999999999999,99')], 'kilogram')
-    const exact: PriceQuote = { listPrice: 1, bulk: { minimumHundredths: 100, price: 1 }, vipPrice: null }
-    expect(bulkBasisOf(priced, () => exact)).toBe(1999999999999998)
-  })
-
+describe('the pricing inputs of priced lines', () => {
   test('with the middle of three lines refused, the ids are the Products, never the positions', () => {
     const { priced } = readLinesOf([line(7, '1'), line(8, 'x'), line(9, '2')], () => 'kilogram')
     const inputs = saleLineInputsOf(priced)

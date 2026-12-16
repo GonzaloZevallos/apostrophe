@@ -12,6 +12,7 @@ import { UNITS } from '../components/fixedSets'
 import type { Variety } from '../screens/Variedades'
 import matrix from './pricing-matrix.json'
 import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
+import { isUnit, type Unit } from '../domain/units'
 import {
   LINE_STEP_HUNDREDTHS,
   GiftWithSpecialPrice,
@@ -25,6 +26,7 @@ import {
   type PricedSaleLine,
   type PricingRule,
   type SaleLineInput,
+  basisOf,
   bulkBasis,
   changeFor,
   fromHundredths,
@@ -38,6 +40,7 @@ import {
   priceLinesInputOf,
   priceSale,
   pricedWithType,
+  productUnitOf,
   quantityOfHundredths,
   quoteOf,
   rowPrices,
@@ -97,6 +100,13 @@ function checkedUnits(caseName: string, entry: UnitCarrier): void {
   }
 }
 
+/** The Unit a matrix row names, narrowed by `isUnit` and refused naming the case and the field. The one
+ * way a harness here turns a matrix string into a `Unit`: never a cast, never a default. */
+function matrixUnit(caseName: string, where: string, value: unknown): Unit {
+  if (!isUnit(value)) throw new Error(`${caseName}: ${where} is not a Unit: ${JSON.stringify(value)}`)
+  return value
+}
+
 // The pricing matrix (`pricing-matrix.json`) is shared with `tests/sales/test_pricing_matrix.py`:
 // a rule change in the domain that isn't mirrored here breaks one side or the other.
 describe('priceLine, against the shared pricing matrix', () => {
@@ -122,11 +132,12 @@ describe('saleTotals, against the shared pricing matrix', () => {
   for (const entry of matrix.totals) {
     test(entry.name, () => {
       checkedUnits(entry.name, entry)
-      const basis = bulkBasis(entry.lines)
-      const results = entry.lines.map((line) => {
-        const { unit, ...rest } = line
-        expect(UNIT_KEYS).toContain(unit)
-        return priceLine({ ...(rest as Omit<LineInput, 'bulkBasisHundredths'>), bulkBasisHundredths: basis })
+      const units = entry.lines.map((line, index) => matrixUnit(entry.name, `line ${index} unit`, line.unit))
+      const basis = bulkBasis(entry.lines.map((line, index) => ({ ...line, unit: units[index] ?? null })))
+      const results = entry.lines.map((line, index) => {
+        const { unit: _unit, ...rest } = line
+        const bulkBasisHundredths = basisOf(basis, units[index] ?? null)
+        return priceLine({ ...(rest as Omit<LineInput, 'bulkBasisHundredths'>), bulkBasisHundredths })
       })
       if ('expectRules' in entry) {
         expect(results.map((r) => r.rule)).toEqual((entry.expectRules ?? []).map(storedRule))
@@ -157,7 +168,7 @@ describe('priceLines and priceSale, against the shared sales matrix', () => {
       checkedUnits(sales.name, sales)
       const quoted = Object.entries(sales.quotes).flatMap(([name, quote]) => (quote === undefined ? [] : [[name, quote] as const]))
       const names = quoted.map(([name]) => name)
-      const products = quoted.map(([, quote], index) =>
+      const products = quoted.map(([name, quote], index) =>
         variety(
           index + 1,
           entry({
@@ -166,6 +177,7 @@ describe('priceLines and priceSale, against the shared sales matrix', () => {
             bulk_minimum: quote.bulk === null ? null : quote.bulk.minimumHundredths / 100,
             type_prices: quote.vipPrice === null ? [] : [{ customer_type_id: 1, price: quote.vipPrice }],
           }),
+          matrixUnit(sales.name, `units[${name}]`, sales.units[name]),
         ),
       )
       const saleLines = sales.lines.map((line, index) => ({
@@ -204,39 +216,120 @@ describe('bulkBasis', () => {
     bulk: bulk ? { price: 700, minimumHundredths: 1000 } : null,
     vipPrice: null,
   })
-  const line = (over: Partial<Parameters<typeof bulkBasis>[0][number]> = {}) => ({
+  const line = (over: Partial<Parameters<typeof bulkBasis>[0][number]> = {}): Parameters<typeof bulkBasis>[0][number] => ({
     gift: false,
     specialPrice: null,
     quote: quote(true),
     gramsHundredths: 500,
+    unit: 'gram',
     ...over,
   })
 
   test('adds the lines that can reach a bulk price, exactly', () => {
-    expect(bulkBasis([line({ gramsHundredths: 499 }), line({ gramsHundredths: 501 })])).toBe(1000)
+    expect(basisOf(bulkBasis([line({ gramsHundredths: 499 }), line({ gramsHundredths: 501 })]), 'gram')).toBe(1000)
   })
 
-  test('a gift, a special price, no quote, no bulk and a quantity of 0 or less add nothing', () => {
-    expect(
-      bulkBasis([
-        line(),
-        line({ gift: true }),
-        line({ specialPrice: 100 }),
-        line({ quote: null }),
-        line({ quote: quote(false) }),
-        line({ gramsHundredths: 0 }),
-        line({ gramsHundredths: -5 }),
-      ]),
-    ).toBe(500)
-    expect(bulkBasis([])).toBe(0)
+  test('a gift, a special price, no quote, no bulk, no Unit and a quantity of 0 or less add nothing', () => {
+    const basis = bulkBasis([
+      line(),
+      line({ gift: true }),
+      line({ specialPrice: 100 }),
+      line({ quote: null }),
+      line({ quote: quote(false) }),
+      line({ gramsHundredths: 0 }),
+      line({ gramsHundredths: -5 }),
+      line({ unit: null }),
+    ])
+    expect([...basis]).toEqual([['gram', 500]])
+    expect(bulkBasis([]).size).toBe(0)
+  })
+
+  test('500 gram + 500 unit gives exactly two keys, each its own sum', () => {
+    const basis = bulkBasis([line(), line({ unit: 'unit' })])
+    expect([...basis].sort()).toEqual([
+      ['gram', 500],
+      ['unit', 500],
+    ])
+  })
+
+  test('two lines at 9999999999999,99 give an exact sum', () => {
+    expect(basisOf(bulkBasis([line({ gramsHundredths: 999999999999999 }), line({ gramsHundredths: 999999999999999 })]), 'gram')).toBe(
+      1999999999999998,
+    )
+  })
+})
+
+describe('basisOf', () => {
+  test('is 0 for a null Unit and for a Unit with no sum, and the sum otherwise', () => {
+    const basis = new Map<Unit, number>([['gram', 300]])
+    expect(basisOf(basis, null)).toBe(0)
+    expect(basisOf(basis, 'liter')).toBe(0)
+    expect(basisOf(basis, 'gram')).toBe(300)
+  })
+})
+
+describe('productUnitOf', () => {
+  test('gives the Unit of a Product that has one', () => {
+    expect(productUnitOf(variety(1, null, 'liter'))).toBe('liter')
+  })
+
+  test.each([undefined, 'grams', 'constructor', 'toString', '__proto__', null, 5])('gives null for a unit of %j', (value) => {
+    expect(productUnitOf(varietyWithUnitValue(1, null, value))).toBeNull()
+  })
+
+  test('gives null for an absent Product', () => {
+    expect(productUnitOf(undefined)).toBeNull()
+  })
+})
+
+describe('priceLines, the Bulk basis per Unit', () => {
+  const BULK = entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })
+  const PRODUCTS = [
+    variety(1, BULK, 'gram'),
+    variety(2, BULK, 'unit'),
+    variety(3, BULK, 'gram'),
+    varietyWithUnitValue(4, BULK, undefined),
+    varietyWithUnitValue(5, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 0 }), 'grams'),
+  ]
+  const typed = (productId: number, gramsHundredths: number, over: Partial<PriceLinesInput> = {}): PriceLinesInput => ({
+    id: String(productId),
+    productId,
+    gramsHundredths,
+    gift: false,
+    special: { kind: 'none' },
+    ...over,
+  })
+  const rules = (lines: PriceLinesInput[]) =>
+    priceLines({ lines, products: PRODUCTS, customerTypeId: null, pricingSettings: { bulk: true, vip: true } }).map(
+      (line) => line.pricing?.rule ?? null,
+    )
+
+  test('500 g of A and 500 u of G are both list', () => {
+    expect(rules([typed(1, 500), typed(2, 500)])).toEqual(['list', 'list'])
+  })
+
+  test('adding 500 g of B makes A and B bulk while G stays list', () => {
+    expect(rules([typed(1, 500), typed(2, 500), typed(3, 500)])).toEqual(['bulk', 'list', 'bulk'])
+  })
+
+  test('a line with no valid Unit never takes bulk, and a Gift or a Special price keeps its price', () => {
+    expect(rules([typed(4, 5000), typed(1, 5000)])).toEqual(['list', 'bulk'])
+    expect(rules([typed(4, 500, { gift: true }), typed(4, 500, { special: { kind: 'amount', value: 900 } })])).toEqual([
+      'gift',
+      'special',
+    ])
+  })
+
+  test('a line with no valid Unit and a bulk minimum of 0 is list', () => {
+    expect(rules([typed(5, 500), typed(4, 500)])).toEqual(['list', 'list'])
   })
 })
 
 describe('priceLines, the lines that stay unpriced', () => {
   const PRODUCTS = [
-    variety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })),
-    variety(2, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })),
-    variety(3, null),
+    gramVariety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })),
+    gramVariety(2, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })),
+    gramVariety(3, null),
   ]
   const run = (lines: PriceLinesInput[]) =>
     priceLines({ lines, products: PRODUCTS, customerTypeId: null, pricingSettings: { bulk: true, vip: true } })
@@ -279,7 +372,7 @@ describe('priceLines, the lines that stay unpriced', () => {
 // The candidate filter `priceLines` applies to one line, as a table: it protects the routed
 // `NuevaVenta.tsx`, which builds its lines from typed text and calls `priceLines` directly.
 describe('priceLines, which lines are candidates (the shared filter)', () => {
-  const PRODUCTS = [variety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })), variety(3, null)]
+  const PRODUCTS = [gramVariety(1, entry({ list_price: 14000, bulk_price: 13000, bulk_minimum: 10 })), gramVariety(3, null)]
   const only = (over: Partial<PriceLinesInput>) =>
     priceLines({
       lines: [{ id: 'x', productId: 1, gramsHundredths: 500, gift: false, special: { kind: 'none' }, ...over }],
@@ -495,39 +588,47 @@ const entry = (over: Partial<PriceEntry> = {}): PriceEntry => ({
   vip_price: null,
   ...over,
 })
-const variety = (id: number, price: PriceEntry | null): Variety =>
-  aProduct({ id, name: `Variety ${id}`, archived: false, current_price: price })
+const variety = (id: number, price: PriceEntry | null, unit: Unit): Variety =>
+  aProduct({ id, name: `Variety ${id}`, archived: false, current_price: price, unit })
+
+/** A gram Product, spelled out: for the cases whose rows name no Unit (no matrix key carries one). */
+const gramVariety = (id: number, price: PriceEntry | null): Variety => variety(id, price, 'gram')
+
+/** A Product whose `unit` is whatever `value` is (missing, a string that is no Unit): what an API fault
+ * would leave. `Object.assign` types the result as `Variety` without a cast. */
+const varietyWithUnitValue = (id: number, price: PriceEntry | null, value: unknown): Variety =>
+  Object.assign({}, variety(id, price, 'gram'), { unit: value })
 
 describe('quoteOf', () => {
   test('no current price gives null', () => {
-    expect(quoteOf(variety(1, null), 7)).toBeNull()
+    expect(quoteOf(gramVariety(1, null), 7)).toBeNull()
   })
 
   test('a bulk price without a bulk minimum, and the reverse, give no bulk', () => {
-    expect(quoteOf(variety(1, entry({ bulk_price: 900 })), null)?.bulk).toBeNull()
-    expect(quoteOf(variety(1, entry({ bulk_minimum: 10 })), null)?.bulk).toBeNull()
+    expect(quoteOf(gramVariety(1, entry({ bulk_price: 900 })), null)?.bulk).toBeNull()
+    expect(quoteOf(gramVariety(1, entry({ bulk_minimum: 10 })), null)?.bulk).toBeNull()
   })
 
   test('a bulk price with a minimum gives the minimum in hundredths', () => {
-    expect(quoteOf(variety(1, entry({ bulk_price: 900, bulk_minimum: 10.05 })), null)?.bulk).toEqual({
+    expect(quoteOf(gramVariety(1, entry({ bulk_price: 900, bulk_minimum: 10.05 })), null)?.bulk).toEqual({
       price: 900,
       minimumHundredths: 1005,
     })
   })
 
   test('a null type gives a null vipPrice even when a type has a price', () => {
-    const v = variety(1, entry({ type_prices: [{ customer_type_id: 7, price: 800 }] }))
+    const v = gramVariety(1, entry({ type_prices: [{ customer_type_id: 7, price: 800 }] }))
     expect(quoteOf(v, null)?.vipPrice).toBeNull()
   })
 
   test('a type with no price gives a null vipPrice, with type_prices omitted or empty', () => {
-    expect(quoteOf(variety(1, entry()), 7)?.vipPrice).toBeNull()
-    expect(quoteOf(variety(1, entry({ type_prices: [] })), 7)?.vipPrice).toBeNull()
-    expect(quoteOf(variety(1, entry({ type_prices: [{ customer_type_id: 8, price: 800 }] })), 7)?.vipPrice).toBeNull()
+    expect(quoteOf(gramVariety(1, entry()), 7)?.vipPrice).toBeNull()
+    expect(quoteOf(gramVariety(1, entry({ type_prices: [] })), 7)?.vipPrice).toBeNull()
+    expect(quoteOf(gramVariety(1, entry({ type_prices: [{ customer_type_id: 8, price: 800 }] })), 7)?.vipPrice).toBeNull()
   })
 
   test('a type that has a price gives that price', () => {
-    const v = variety(1, entry({ type_prices: [{ customer_type_id: 7, price: 800 }] }))
+    const v = gramVariety(1, entry({ type_prices: [{ customer_type_id: 7, price: 800 }] }))
     expect(quoteOf(v, 7)).toEqual({ listPrice: 1000, bulk: null, vipPrice: 800 })
   })
 })
@@ -535,7 +636,7 @@ describe('quoteOf', () => {
 describe('priceSale', () => {
   const BOTH_ON = { bulk: true, vip: true }
   const PRODUCTS = [
-    variety(
+    gramVariety(
       1,
       entry({
         list_price: 1000,
@@ -598,7 +699,7 @@ describe('priceSale', () => {
   })
 
   test('a malformed bulk minimum makes it throw, not a null line', () => {
-    const bad = [variety(1, entry({ bulk_price: 900, bulk_minimum: 1e21 }))]
+    const bad = [gramVariety(1, entry({ bulk_price: 900, bulk_minimum: 1e21 }))]
     expect(() => sale([line()], { products: bad })).toThrow(Error)
     expect(() => sale([line()], { products: bad })).not.toThrow(NoPriceThatDay)
   })
@@ -712,7 +813,7 @@ describe('linesRepriced', () => {
   })
 
   test('type to list because the switch turned off is repriced', () => {
-    const product = variety(1, entry({ type_prices: [{ customer_type_id: 7, price: 800 }] }))
+    const product = gramVariety(1, entry({ type_prices: [{ customer_type_id: 7, price: 800 }] }))
     const run = (vip: boolean) =>
       priceSale({
         lines: [{ id: 'a', productId: 1, gramsHundredths: 350, gift: false, specialPrice: null }],
@@ -784,9 +885,10 @@ const CUSTOMER_TYPE_ID = 1
 
 /** An API-shaped Variety for one line: id index+1, the quote as the API would answer it. No
  * arithmetic but the bulk minimum's /100 (hundredths of a gram to API grams). */
-function varietyOf(line: MatrixLine, index: number): Variety {
+function varietyOf(caseName: string, line: MatrixLine, index: number): Variety {
   const { quote } = line
-  if (quote === null) return variety(index + 1, null)
+  const unit = matrixUnit(caseName, `line ${index} unit`, line.unit)
+  if (quote === null) return variety(index + 1, null, unit)
   return variety(
     index + 1,
     entry({
@@ -795,6 +897,7 @@ function varietyOf(line: MatrixLine, index: number): Variety {
       bulk_minimum: quote.bulk === null ? null : quote.bulk.minimumHundredths / 100,
       type_prices: quote.vipPrice === null ? [] : [{ customer_type_id: CUSTOMER_TYPE_ID, price: quote.vipPrice }],
     }),
+    unit,
   )
 }
 
@@ -811,7 +914,7 @@ function pricedEntry(entryToPrice: MatrixEntry, lines: MatrixLine[]): PricedSale
     })),
     customerTypeId: first.customerIsVip ? CUSTOMER_TYPE_ID : null,
     pricingSettings: first.settings,
-    products: lines.map(varietyOf),
+    products: lines.map((line, index) => varietyOf(entryToPrice.name, line, index)),
     shippingCharged: entryToPrice.shippingCharged,
   })
 }
@@ -1013,12 +1116,12 @@ describe('quantityOfHundredths', () => {
 describe('rowPrices', () => {
   const BOTH_ON = { bulk: true, vip: true }
   const PRODUCTS = [
-    variety(1, entry({ list_price: 1000 })),
-    variety(2, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 5 })),
-    variety(3, entry({ list_price: 1000, type_prices: [{ customer_type_id: 7, price: 800 }] })),
-    variety(4, null),
-    variety(5, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 1e-7 })),
-    variety(6, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 1 })),
+    gramVariety(1, entry({ list_price: 1000 })),
+    gramVariety(2, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 5 })),
+    gramVariety(3, entry({ list_price: 1000, type_prices: [{ customer_type_id: 7, price: 800 }] })),
+    gramVariety(4, null),
+    gramVariety(5, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 1e-7 })),
+    gramVariety(6, entry({ list_price: 1000, bulk_price: 900, bulk_minimum: 1 })),
   ]
   const rows = (over: Partial<Parameters<typeof rowPrices>[0]> = {}) =>
     rowPrices({
@@ -1097,6 +1200,47 @@ describe('rowPrices', () => {
   })
 })
 
+describe('rowPrices, the Bulk basis per Unit', () => {
+  const BOTH_ON = { bulk: true, vip: true }
+  const bulkEntry = (minimum: number) => entry({ list_price: 1000, bulk_price: 900, bulk_minimum: minimum })
+  const typed = (productId: number, gramsHundredths: number): PriceLinesInput => ({
+    id: String(productId),
+    productId,
+    gramsHundredths,
+    gift: false,
+    special: { kind: 'none' },
+  })
+  const rowRule = (products: Variety[], lines: PriceLinesInput[], id: number) =>
+    rowPrices({ lines, productIds: [id], products, customerTypeId: null, pricingSettings: BOTH_ON }).get(id)?.rule ?? null
+
+  test('a unit Product with minimum 10 prices its row at list', () => {
+    expect(rowRule([variety(1, bulkEntry(10), 'unit')], [], 1)).toBe('list')
+  })
+
+  test('a unit row over a 9,99 g draft is list', () => {
+    const products = [variety(1, bulkEntry(10), 'gram'), variety(2, bulkEntry(10), 'unit')]
+    expect(rowRule(products, [typed(1, 999)], 2)).toBe('list')
+  })
+
+  test('a 900 g draft does not lift a unit row, while a gram row at the same draft is bulk', () => {
+    const products = [variety(1, bulkEntry(10), 'gram'), variety(2, bulkEntry(10), 'unit'), variety(3, bulkEntry(10), 'gram')]
+    expect(rowRule(products, [typed(1, 900)], 2)).toBe('list')
+    expect(rowRule(products, [typed(1, 900)], 3)).toBe('bulk')
+  })
+
+  test('a row with no valid Unit and a bulk quote is list, with no step added', () => {
+    const products = [variety(1, bulkEntry(10), 'gram'), varietyWithUnitValue(2, bulkEntry(10), 'grams')]
+    expect(rowRule(products, [typed(1, 900)], 2)).toBe('list')
+    expect(rowRule([varietyWithUnitValue(2, bulkEntry(0), undefined)], [], 2)).toBe('list')
+  })
+
+  test('a unit row after 9 u of draft, at minimum 10, is bulk; with no bulk price it is list', () => {
+    const draft = [typed(1, 900)]
+    expect(rowRule([variety(1, bulkEntry(10), 'unit'), variety(2, bulkEntry(10), 'unit')], draft, 2)).toBe('bulk')
+    expect(rowRule([variety(1, bulkEntry(10), 'unit'), variety(2, entry({ list_price: 1000 }), 'unit')], draft, 2)).toBe('list')
+  })
+})
+
 describe("rowPrices, with the Sale's draft", () => {
   const BOTH_ON = { bulk: true, vip: true }
   const bulkEntry = (over: Partial<PriceEntry> = {}) =>
@@ -1112,7 +1256,7 @@ describe("rowPrices, with the Sale's draft", () => {
   const idsOf = (result: ReadonlyMap<number, unknown>) => Array.from(result, ([id]) => id)
 
   test('a row is priced on the basis of the draft plus its own step when it has a bulk price', () => {
-    const products = [variety(1, bulkEntry()), variety(2, bulkEntry()), variety(3, entry({ list_price: 1000 }))]
+    const products = [gramVariety(1, bulkEntry()), gramVariety(2, bulkEntry()), gramVariety(3, entry({ list_price: 1000 }))]
     const result = rowPrices({
       lines: [typed('1', 1, 900)],
       productIds: [1, 2, 3],
@@ -1129,7 +1273,7 @@ describe("rowPrices, with the Sale's draft", () => {
     const result = rowPrices({
       lines: [typed('1', 1, 899)],
       productIds: [2],
-      products: [variety(1, bulkEntry()), variety(2, bulkEntry())],
+      products: [gramVariety(1, bulkEntry()), gramVariety(2, bulkEntry())],
       customerTypeId: null,
       pricingSettings: BOTH_ON,
     })
@@ -1137,7 +1281,7 @@ describe("rowPrices, with the Sale's draft", () => {
   })
 
   test('a gift, a special price and a half-typed line add nothing to the basis', () => {
-    const products = [1, 2, 3, 4].map((id) => variety(id, bulkEntry()))
+    const products = [1, 2, 3, 4].map((id) => gramVariety(id, bulkEntry()))
     const lines = [
       typed('1', 1, 900, { gift: true }),
       typed('2', 2, 900, { special: { kind: 'amount', value: 500 } }),
@@ -1151,7 +1295,7 @@ describe("rowPrices, with the Sale's draft", () => {
     const result = rowPrices({
       lines: [typed('1', 1, 0)],
       productIds: [1, 2],
-      products: [variety(1, bulkEntry()), variety(2, bulkEntry())],
+      products: [gramVariety(1, bulkEntry()), gramVariety(2, bulkEntry())],
       customerTypeId: null,
       pricingSettings: BOTH_ON,
     })
@@ -1165,7 +1309,7 @@ describe("rowPrices, with the Sale's draft", () => {
       expect(rowCase.reason.trim()).not.toBe('')
       const quoted = Object.entries(rowCase.quotes).flatMap(([name, quote]) => (quote === undefined ? [] : [[name, quote] as const]))
       const names = quoted.map(([name]) => name)
-      const products = quoted.map(([, quote], index) => variety(index + 1, entry(entryOf(quote))))
+      const products = quoted.map(([, quote], index) => gramVariety(index + 1, entry(entryOf(quote))))
       const draft = rowCase.lines.map((line, index) =>
         typed(String(index), names.indexOf(line.product) + 1, line.gramsHundredths, {
           gift: line.gift,
@@ -1189,7 +1333,7 @@ describe("rowPrices, with the Sale's draft", () => {
   test('50 rows over one draft agree with a full pass over the draft plus one step of each', () => {
     const products: Variety[] = Array.from({ length: 50 }, (_, index) => {
       const id = index + 1
-      return variety(
+      return gramVariety(
         id,
         entry({
           list_price: 1000 + id,
@@ -1285,7 +1429,7 @@ describe('priceLinesInputOf', () => {
       { kind: 'amount', value: 0 },
       { kind: 'amount', value: -4 },
     ])
-    const products = [variety(1, entry({ list_price: 1000 }))]
+    const products = [gramVariety(1, entry({ list_price: 1000 }))]
     const priced = priceLines({ lines, products, customerTypeId: null, pricingSettings: { bulk: true, vip: true } })
     expect(priced.map((one) => one.pricing)).toEqual([null, null])
   })

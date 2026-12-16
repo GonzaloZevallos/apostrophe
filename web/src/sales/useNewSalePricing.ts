@@ -15,6 +15,7 @@ import { useMoney } from '../format/moneyContext'
 import type { Variety } from '../screens/Variedades'
 import { type LineRead, type NewSalePricing, pricedSaleOf } from './newSalePricing'
 import { type CustomerView, customerTypeIdOf, effectiveCustomerOf } from './newSaleView'
+import { productUnitOf } from './pricing'
 import type { DraftState } from './saleDraft'
 import { readLinesOf } from './saleLines'
 import { type NewSaleReads, useNewSaleReads } from './useNewSaleReads'
@@ -58,7 +59,7 @@ export function useNewSalePricing({
   const lineRead = useMemo(() => {
     if (products === null) return null
     const byId = new Map(products.map((product) => [product.id, product]))
-    return readLinesOf(lines, (id) => byId.get(id)?.unit ?? null)
+    return readLinesOf(lines, (id) => productUnitOf(byId.get(id)))
   }, [lines, products])
   const pricing = useMemo(
     () =>
