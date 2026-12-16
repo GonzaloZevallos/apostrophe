@@ -9,6 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import WITHDRAWAL from '../../api/fixtures/withdrawal.json'
+import type { Withdrawal } from '../../api/stock'
 import { STOCK_TEXT } from '../../copy/stock'
 import { WITHDRAWAL_LONG, WITHDRAWAL_MIXED, WITHDRAWAL_UNREADABLE } from '../../mobile-standard/withdrawalMixed'
 import {
@@ -38,6 +39,9 @@ const SAMPLES = {
   lines: [{ product_id: 1, product_name: 'Zkittlez', unit: 'gram', quantity: 12.5 }],
   note: null,
 }
+
+/** The mobile-standard literals stay in step with the API type: tsc refuses a shape that drifts. */
+const TYPED: Withdrawal[] = [WITHDRAWAL_MIXED, WITHDRAWAL_LONG]
 
 /** The Total row: the `retiro__dato` whose label is "Total". */
 function totalRow(): HTMLElement {
@@ -353,4 +357,11 @@ test('the picture behind the edit sheet shows the same lines and Total in each U
   expect(pane).toHaveTextContent('2 kg')
   expect(pane).toHaveTextContent('3 u')
   expect(pane).toHaveTextContent('Total3 u · 2 kg')
+})
+
+test('the shared mixed withdrawals have the API shape and write the total in the server order', () => {
+  expect(TYPED.map((withdrawal) => withdrawal.total_quantity_by_unit.map((entry) => entry.unit))).toEqual([
+    ['unit', 'kilogram'],
+    ['unit', 'gram', 'kilogram'],
+  ])
 })

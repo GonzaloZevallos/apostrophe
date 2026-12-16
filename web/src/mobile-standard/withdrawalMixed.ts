@@ -3,15 +3,28 @@
  * the Mobile check's states. Literals only, with a type import: no figure is computed or sorted here.
  * Each `total_quantity_by_unit` is written out in the server's enum order (unit, gram, kilogram...),
  * and `total_quantity` is the server's sum of the lines, which no screen reads.
+ *
+ * It imports nothing: `api/stock.ts` is outside this folder's module resolution (its imports carry no
+ * extension), so the shape is written here and `WithdrawalDetail.test.tsx` assigns each literal to
+ * `Withdrawal`, which keeps it in step with the API type at compile time.
  */
 
-import type { Withdrawal } from '../api/stock.ts'
+interface MixedWithdrawal {
+  id: number
+  reason_id: number
+  reason_name: string
+  date: string
+  note: string | null
+  total_quantity: number
+  total_quantity_by_unit: { unit: 'unit' | 'gram' | 'kilogram'; quantity: number }[]
+  lines: { product_id: number; product_name: string; unit: 'unit' | 'gram' | 'kilogram'; quantity: number }[]
+}
 
 /** The product name a phone cannot fit: 60 characters with no space to break at. */
 export const LONG_PRODUCT_NAME = 'Supercalifragilisticexpialidocious-Haze-Reserva-Especial-No1'
 
 /** Kilogram 2 and unit 3: the total reads "3 u · 2 kg", unit first as the server orders it. */
-export const WITHDRAWAL_MIXED: Withdrawal = {
+export const WITHDRAWAL_MIXED: MixedWithdrawal = {
   id: 1,
   reason_id: 1,
   reason_name: 'Marketing',
@@ -29,7 +42,7 @@ export const WITHDRAWAL_MIXED: Withdrawal = {
 }
 
 /** A 60-character name with no space on a line, and a three-Unit total of nine-digit quantities. */
-export const WITHDRAWAL_LONG: Withdrawal = {
+export const WITHDRAWAL_LONG: MixedWithdrawal = {
   id: 1,
   reason_id: 1,
   reason_name: 'Marketing',

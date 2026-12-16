@@ -27,6 +27,7 @@ import {
   STOCK_ENTRY_NEW,
   VARIETIES,
   VARIETY,
+  WITHDRAWAL,
   WITHDRAWAL_EDIT,
   WITHDRAWAL_NEW,
 } from '../routes.ts'
@@ -41,6 +42,7 @@ import { STOCK_TEXT } from '../copy/stock.ts'
 import { VARIETIES_TEXT } from '../copy/varieties.ts'
 import type { WalkState } from './states.ts'
 import type { Account } from '../api/payments.ts'
+import { WITHDRAWAL_LONG, WITHDRAWAL_UNREADABLE } from './withdrawalMixed.ts'
 
 /*
  * Configuración's other inner states are not walked, each for a reason: Usuarios' invite
@@ -379,12 +381,37 @@ export const RECORDS_STATES: readonly WalkState[] = [
           date: '2026-10-02',
           note: null,
           total_quantity: 5.5,
-          lines: [{ product_id: 9999, product_name: LONG_NAME, quantity: 5.5 }],
+          total_quantity_by_unit: [{ unit: 'gram', quantity: 5.5 }],
+          lines: [{ product_id: 9999, product_name: LONG_NAME, unit: 'gram', quantity: 5.5 }],
         },
       },
       { path: /^\/api\/withdrawal-reasons$/, status: 200, body: TWELVE_REASONS },
       { path: /^\/api\/products$/, status: 200, body: TWELVE_VARIETIES },
     ],
+  },
+  {
+    // A kg, g and u line, one with a 60-character name with no space, and a three-Unit nine-digit total.
+    screen: 'withdrawal/detail-long-mixed',
+    route: pathTo(WITHDRAWAL, { id: 1 }),
+    steps: [],
+    visible: STOCK_TEXT.withdrawalTotalLabel,
+    reads: [{ path: /^\/stock\/withdrawals\/1$/, status: 200, body: WITHDRAWAL_LONG }],
+  },
+  {
+    // Its delete confirmation names the same three-Unit total.
+    screen: 'withdrawal/detail-long-mixed-delete',
+    route: pathTo(WITHDRAWAL, { id: 1 }),
+    steps: [{ click: STOCK_TEXT.borrar }],
+    visible: STOCK_TEXT.antesDeBorrar,
+    reads: [{ path: /^\/stock\/withdrawals\/1$/, status: 200, body: WITHDRAWAL_LONG }],
+  },
+  {
+    // A line and a total entry whose Unit cannot be read: the shared sentence stands in for each figure.
+    screen: 'withdrawal/detail-unreadable',
+    route: pathTo(WITHDRAWAL, { id: 1 }),
+    steps: [],
+    visible: STOCK_TEXT.quantityCantBeShown,
+    reads: [{ path: /^\/stock\/withdrawals\/1$/, status: 200, body: WITHDRAWAL_UNREADABLE }],
   },
   {
     screen: 'stock-entry/edit-archived-variety',
