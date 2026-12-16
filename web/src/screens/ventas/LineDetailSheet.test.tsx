@@ -3,9 +3,11 @@
  * router, no fetch: the component takes its line, title, Money format and callbacks). It checks the
  * phone attributes of each input, the refusals under the fields, the Gift / Special price exclusion,
  * that Done and Remove line each fire once, that Close only closes, and what makes the Sheet touched.
+ * The quantity refusal shows only after a blur or Done, Done is never disabled, and a press on Close,
+ * Remove line or Done does not flash the refusal before the release.
  */
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { quantityRefusal } from '../../copy/readers/quantityRefusal'
@@ -117,12 +119,19 @@ describe('Gift and Special price exclude each other', () => {
   })
 })
 
+const GONE_TEXT = 'This product is no longer available. Remove the line.'
+const ZERO_TEXT = 'Enter a quantity above 0.'
+
 describe('the refusals', () => {
-  test('a Special price of 0 is refused with its text and Done is unavailable', async () => {
+  test('a Special price of 0 is refused live with its text, linked to its own field, and Done stays enabled', async () => {
     renderDetail()
     await userEvent.type(special(), '0')
-    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_SPECIAL)
-    expect(done()).toBeDisabled()
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(REFUSAL_SPECIAL)
+    expect(special()).toHaveAttribute('aria-invalid', 'true')
+    expect(special()).toHaveAttribute('aria-describedby', alert.id)
+    expect(quantity()).not.toHaveAttribute('aria-describedby')
+    expect(done()).toBeEnabled()
   })
 
   test.each([
@@ -130,21 +139,80 @@ describe('the refusals', () => {
     ['zero', '0'],
     ['three decimals', '1,234'],
     ['14 digits', '12345678901234'],
-  ])('a quantity that is %s is refused and Done is unavailable', async (_name, text) => {
+  ])('a quantity that is %s is refused after the field is left, and Done stays enabled', async (_name, text) => {
     renderDetail()
     await typeQuantity(text)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.tab()
     expect(screen.getByRole('alert')).toHaveTextContent(/\S/)
-    expect(done()).toBeDisabled()
+    expect(done()).toBeEnabled()
   })
 
-  test('a valid buffer shows no refusal and Done is available; fixing the field removes the refusal', async () => {
+  test('emptying the field and leaving it shows the refusal, linked to the field', async () => {
+    renderDetail()
+    await typeQuantity('')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.tab()
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(ZERO_TEXT)
+    expect(quantity()).toHaveAttribute('aria-invalid', 'true')
+    expect(quantity()).toHaveAttribute('aria-describedby', alert.id)
+  })
+
+  test('after a blur, typing 0, and then 5 shows no refusal on the way, and Done applies it', async () => {
+    const { onDone } = renderDetail()
+    await typeQuantity('')
+    await userEvent.tab()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    await userEvent.click(quantity())
+    await userEvent.type(quantity(), '0,')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.type(quantity(), '5')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(quantity()).toHaveValue('0,5')
+    await userEvent.click(done())
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ quantityText: '0,5' }))
+  })
+
+  test('a valid buffer shows no refusal; fixing the field removes the refusal', async () => {
     renderDetail()
     expect(screen.queryByRole('alert')).toBeNull()
     await typeQuantity('0')
+    await userEvent.tab()
     expect(screen.getByRole('alert')).toBeInTheDocument()
     await typeQuantity('3')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(done()).toBeEnabled()
+  })
+
+  test('a refused Special price with a valid quantity: Done keeps the Sheet open and hands nothing', async () => {
+    const { onDone, onClose } = renderDetail()
+    await userEvent.type(special(), '0')
+    await userEvent.click(done())
+    expect(onDone).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_SPECIAL)
+  })
+
+  test('an untouched bad quantity shows the live Special price refusal alone; Done shows both, each on its own id', async () => {
+    const { onDone } = renderDetail({ line: { ...draftLineOf(7), quantityText: '0' } })
+    // A change event, not a click: the Sheet focuses the quantity field on open, and a click on the
+    // Special price would be the field's own blur.
+    fireEvent.change(special(), { target: { value: '0' } })
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_SPECIAL)
+    expect(quantity()).not.toHaveAttribute('aria-invalid')
+    await userEvent.click(done())
+    expect(onDone).not.toHaveBeenCalled()
+    const alerts = screen.getAllByRole('alert')
+    expect(alerts).toHaveLength(2)
+    const quantityAlert = alerts.find((alert) => alert.textContent?.includes(ZERO_TEXT))
+    const specialAlert = alerts.find((alert) => REFUSAL_SPECIAL.test(alert.textContent ?? ''))
+    if (quantityAlert === undefined || specialAlert === undefined) throw new Error('a refusal is missing')
+    expect(quantityAlert.id).not.toBe(specialAlert.id)
+    expect(quantity()).toHaveAttribute('aria-describedby', quantityAlert.id)
+    expect(special()).toHaveAttribute('aria-describedby', specialAlert.id)
   })
 })
 
@@ -152,11 +220,13 @@ describe('the line in its Unit', () => {
   test('2,5 is refused for unit with the Unit refusal, and 1,25 is accepted for kilogram', async () => {
     renderDetail({ unit: 'unit', line: { ...draftLineOf(7), quantityText: '2' } })
     await typeQuantity('2,5')
+    await userEvent.tab()
     expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_UNIT)
-    expect(done()).toBeDisabled()
+    expect(done()).toBeEnabled()
     cleanup()
     renderDetail({ unit: 'kilogram' })
     await typeQuantity('1,25')
+    await userEvent.tab()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(done()).toBeEnabled()
   })
@@ -177,18 +247,25 @@ describe('the line in its Unit', () => {
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ quantityText: '1,50', gift: true }))
   })
 
-  test('a gone Product (unit null) shows the gone text, keeps Done unavailable and offers Remove line', () => {
-    renderDetail({ unit: null })
-    expect(screen.getByRole('alert')).toHaveTextContent('This product is no longer available. Remove the line.')
-    expect(done()).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Remove line' })).toBeEnabled()
+  test('a gone Product (unit null) is quiet on open; Done refuses 1, keeps the Sheet open and offers Remove line', async () => {
+    const { onDone, onClose } = renderDetail({ unit: null, line: { ...draftLineOf(7), quantityText: '1' } })
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(quantity()).toHaveAttribute('inputmode', 'decimal')
+    expect(screen.getByRole('button', { name: 'Remove line' })).toBeEnabled()
+    await userEvent.click(done())
+    expect(screen.getByRole('alert')).toHaveTextContent(GONE_TEXT)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove line' })).toBeEnabled()
   })
 
-  test('a quantity the Unit does not admit on a line is refused with the Unit text', () => {
-    renderDetail({ unit: 'unit', line: { ...draftLineOf(7), quantityText: '1,25' } })
+  test('a quantity the Unit does not admit on a line is quiet on open and refused after Done, with Remove line offered', async () => {
+    const { onDone } = renderDetail({ unit: 'unit', line: { ...draftLineOf(7), quantityText: '1,25' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await userEvent.click(done())
     expect(screen.getByRole('alert')).toHaveTextContent(REFUSAL_UNIT)
-    expect(done()).toBeDisabled()
+    expect(onDone).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Remove line' })).toBeInTheDocument()
   })
 })
@@ -244,6 +321,72 @@ describe('Close and Remove line', () => {
     await userEvent.click(done())
     expect(onRemove).toHaveBeenCalledTimes(1)
     expect(onDone).not.toHaveBeenCalled()
+  })
+})
+
+describe('a press on Remove line or Done before the field blurs', () => {
+  const remove = () => screen.getByRole('button', { name: 'Remove line' })
+
+  test('a press on Remove line, the blur, then the release: no refusal is rendered and onRemove is called once', async () => {
+    const { onRemove, onDone } = renderDetail()
+    const user = userEvent.setup()
+    await user.clear(quantity())
+    expect(quantity()).toHaveFocus()
+    await user.pointer({ keys: '[MouseLeft>]', target: remove() })
+    expect(quantity()).not.toHaveFocus()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.pointer({ keys: '[/MouseLeft]', target: remove() })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(onRemove).toHaveBeenCalledTimes(1)
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  test('a press on Close, the blur, then the release: no refusal and onClose is called once', async () => {
+    const { onClose } = renderDetail()
+    const user = userEvent.setup()
+    await user.clear(quantity())
+    const close = screen.getByRole('button', { name: 'Close' })
+    await user.pointer({ keys: '[MouseLeft>]', target: close })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.pointer({ keys: '[/MouseLeft]', target: close })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a press on Remove line, a move off it, a refocus of the field and a blur: the refusal shows', async () => {
+    const { onRemove } = renderDetail()
+    const user = userEvent.setup()
+    await user.clear(quantity())
+    await user.pointer({ keys: '[MouseLeft>]', target: remove() })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.pointer({ target: document.body })
+    await user.pointer({ keys: '[/MouseLeft]', target: document.body })
+    await user.click(quantity())
+    expect(quantity()).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('alert')).toHaveTextContent(ZERO_TEXT)
+    expect(onRemove).not.toHaveBeenCalled()
+  })
+
+  test('a press on Done with a refused, untouched quantity: no refusal before the release, then it shows and nothing is handed', async () => {
+    const { onDone, onClose } = renderDetail()
+    const user = userEvent.setup()
+    await user.clear(quantity())
+    await user.pointer({ keys: '[MouseLeft>]', target: done() })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.pointer({ keys: '[/MouseLeft]', target: done() })
+    expect(screen.getByRole('alert')).toHaveTextContent(ZERO_TEXT)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  test('a blur outside any exit control shows the refusal', () => {
+    renderDetail()
+    fireEvent.change(quantity(), { target: { value: '' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.blur(quantity())
+    expect(screen.getByRole('alert')).toHaveTextContent(ZERO_TEXT)
   })
 })
 

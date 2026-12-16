@@ -657,7 +657,6 @@
   {"source":"sales.ts:SALES_TEXT.dateShippingNoteTitle","args":null,"text":"Date, shipping and note"},
   {"source":"sales.ts:SALES_TEXT.dates","args":null,"text":"Dates"},
   {"source":"sales.ts:SALES_TEXT.lineDetailDone","args":null,"text":"Done"},
-  {"source":"sales.ts:SALES_TEXT.lineQuantityInvalid","args":null,"text":"Enter a quantity above 0, with up to two decimals."},
   {"source":"sales.ts:SALES_TEXT.lineQuantityLabel","args":null,"text":"Quantity"},
   {"source":"sales.ts:SALES_TEXT.newSale.addProductToCollect","args":null,"text":"Add a product to collect"},
   {"source":"sales.ts:SALES_TEXT.newSale.itemsCount","args":[0],"text":"0 items"},

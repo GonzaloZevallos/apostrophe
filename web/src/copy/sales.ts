@@ -70,13 +70,12 @@ export const SALE_BILL_TEXT = {
 const RECEIVED_HELP = "Type what they hand over to see the change. It isn't saved."
 
 /** The line detail Sheet: its fixed Done, the Remove line that sits apart from it, and the quantity
- * field's neutral label and refusal (no unit word: `enterGrams` stays with the live New sale). Their
+ * field's neutral label (no unit word: `enterGrams` stays with the live New sale). Their
  * `en.baseline.json` entries are inserted in sorted order: the baseline script never adds one. */
 const LINE_DETAIL_TEXT = {
   lineDetailDone: COMMON_TEXT.done,
   removeLineButton: 'Remove line',
   lineQuantityLabel: 'Quantity',
-  lineQuantityInvalid: 'Enter a quantity above 0, with up to two decimals.',
 } as const
 
 /** New sale's Product list. `stock` is already formatted; the step names carry the Product's own name. */
@@ -182,7 +181,6 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', text: LINE_DETAIL_TEXT.lineDetailDone },
   { kind: 'help', text: LINE_DETAIL_TEXT.removeLineButton },
   { kind: 'help', text: LINE_DETAIL_TEXT.lineQuantityLabel },
-  { kind: 'help', text: LINE_DETAIL_TEXT.lineQuantityInvalid },
 
   { kind: 'help', key: 'sales:detail.payment.unpaid' },
   { kind: 'help', key: 'sales:detail.payment.partPaid' },
