@@ -9404,3 +9404,23 @@ button:has(> .venta-en-curso) {
   align-self: stretch;
 }
 /* ===== end QuantityField ===== */
+
+/* ===== QuantityInput: the stepless quantity field's row, mounted by no screen yet ===== */
+/* The input takes the free width and may shrink (min-width 0); the Unit's abbreviation never shrinks. The suffix keeps
+ * the rule above as it is: its own padding-right sits at the row's outer edge, so nothing doubles and the row adds
+ * no colour or size of its own. Tokens only. */
+.quantity-input__row {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.quantity-input__row .campo__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quantity-input__row .quantity-field__suffix {
+  flex-shrink: 0;
+}
+/* ===== end QuantityInput ===== */
