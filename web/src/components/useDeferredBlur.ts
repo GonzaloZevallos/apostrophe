@@ -5,6 +5,12 @@
  * held until the first of `pointerup`, `click` or `pointercancel` (capture phase on `document`),
  * then one animation frame, and only then runs the callback. A keyboard blur runs at once.
  * Only `QuantityField` uses it.
+ *
+ * Unmounting while a blur is held (a release listener or a frame is pending) drops them and runs the
+ * latest callback once, synchronously, and never again: a row that remounts (it renders in two
+ * sections) must not lose the write its blur owed. That flush runs during the cleanup, so it may
+ * call the owner's handler (a dispatch) during commit, and callers must accept a write for something
+ * that is gone.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
@@ -16,7 +22,7 @@ export function useDeferredBlur(callback: () => void): () => void {
   const pointerDown = useRef(false)
   const frame = useRef<number | null>(null)
   const release = useRef<(() => void) | null>(null)
-  const stop = useRef<() => void>(() => undefined)
+  const stop = useRef<() => boolean>(() => false)
 
   useLayoutEffect(() => {
     latest.current = callback
@@ -33,15 +39,20 @@ export function useDeferredBlur(callback: () => void): () => void {
     document.addEventListener('pointerup', up, true)
     document.addEventListener('pointercancel', up, true)
 
+    /** Drops the held blur's listener and frame; true when there was one. */
     const dropHeld = () => {
+      let held = false
       if (release.current !== null) {
         for (const type of RELEASE_EVENTS) document.removeEventListener(type, release.current, true)
         release.current = null
+        held = true
       }
       if (frame.current !== null) {
         cancelAnimationFrame(frame.current)
         frame.current = null
+        held = true
       }
+      return held
     }
     stop.current = dropHeld
 
@@ -49,7 +60,7 @@ export function useDeferredBlur(callback: () => void): () => void {
       document.removeEventListener('pointerdown', down, true)
       document.removeEventListener('pointerup', up, true)
       document.removeEventListener('pointercancel', up, true)
-      dropHeld()
+      if (dropHeld()) latest.current()
     }
   }, [])
 

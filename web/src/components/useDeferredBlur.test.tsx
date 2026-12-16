@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useDeferredBlur } from './useDeferredBlur'
 
@@ -120,25 +120,90 @@ test('a callback changed while held is the one called', () => {
   expect(second).toHaveBeenCalledTimes(1)
 })
 
-test('unmounting while held calls nothing, before or after the release', () => {
+test('unmounting while held calls the callback once, now, and never again', () => {
   const callback = vi.fn()
   const { result, unmount } = renderHook(() => useDeferredBlur(callback))
   fire('pointerdown')
   result.current()
+  expect(callback).not.toHaveBeenCalled()
   unmount()
+  expect(callback).toHaveBeenCalledTimes(1)
   fire('pointerup')
   fire('click')
+  fire('pointercancel')
   flushFrames()
-  expect(callback).not.toHaveBeenCalled()
+  expect(callback).toHaveBeenCalledTimes(1)
 })
 
-test('unmounting after the release but before the frame calls nothing', () => {
+test('unmounting after the release but before the frame calls it once, and the frame adds nothing', () => {
   const callback = vi.fn()
   const { result, unmount } = renderHook(() => useDeferredBlur(callback))
   fire('pointerdown')
   result.current()
   fire('pointerup')
-  unmount()
-  flushFrames()
   expect(callback).not.toHaveBeenCalled()
+  unmount()
+  expect(callback).toHaveBeenCalledTimes(1)
+  flushFrames()
+  expect(callback).toHaveBeenCalledTimes(1)
+})
+
+test('the flush on unmount runs the latest callback', () => {
+  const first = vi.fn()
+  const second = vi.fn()
+  const { result, rerender, unmount } = renderHook(({ callback }) => useDeferredBlur(callback), {
+    initialProps: { callback: first },
+  })
+  fire('pointerdown')
+  result.current()
+  rerender({ callback: second })
+  unmount()
+  expect(first).not.toHaveBeenCalled()
+  expect(second).toHaveBeenCalledTimes(1)
+})
+
+test('unmounting with nothing held, or after the held blur ran, calls nothing', () => {
+  const callback = vi.fn()
+  const idle = renderHook(() => useDeferredBlur(callback))
+  idle.unmount()
+  expect(callback).not.toHaveBeenCalled()
+  const released = renderHook(() => useDeferredBlur(callback))
+  fire('pointerdown')
+  released.result.current()
+  fire('pointerup')
+  flushFrames()
+  expect(callback).toHaveBeenCalledTimes(1)
+  released.unmount()
+  expect(callback).toHaveBeenCalledTimes(1)
+})
+
+test('an owner and its child unmounting together flush once and nothing throws', () => {
+  const callback = vi.fn()
+  function Child() {
+    const onBlur = useDeferredBlur(callback)
+    return <input aria-label="child" onBlur={onBlur} />
+  }
+  function Owner() {
+    return (
+      <div>
+        <Child />
+      </div>
+    )
+  }
+  const { unmount } = render(<Owner />)
+  fire('pointerdown')
+  act(() => {
+    screen.getByLabelText('child').focus()
+  })
+  act(() => {
+    screen.getByLabelText('child').blur()
+  })
+  expect(callback).not.toHaveBeenCalled()
+  expect(() => {
+    unmount()
+  }).not.toThrow()
+  expect(callback).toHaveBeenCalledTimes(1)
+  flushFrames()
+  fire('pointerup')
+  expect(callback).toHaveBeenCalledTimes(1)
 })

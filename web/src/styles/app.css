@@ -9326,6 +9326,13 @@ button:has(> .venta-en-curso) {
   opacity: 0.6;
 }
 
+/* The empty place of a + the field does not offer (`decreaseOnly`): the size of a step, so the row keeps its width. */
+.quantity-field__step-empty {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .quantity-field__input {
   box-sizing: content-box;
   min-width: 4ch;

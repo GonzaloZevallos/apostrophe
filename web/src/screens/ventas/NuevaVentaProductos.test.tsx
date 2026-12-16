@@ -154,12 +154,12 @@ function List({ initialCustomer, second }: { initialCustomer: number | null | 'p
     <>
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>change date</button>
       <button type="button" onClick={() => draft.setDate(THIRD_DAY)}>change to third date</button>
-      <button type="button" onClick={() => draft.writeQuantity(1, '0,35')}>type 0.35</button>
-      <button type="button" onClick={() => draft.writeQuantity(1, '2,5')}>type 2.5</button>
-      <button type="button" onClick={() => draft.writeQuantity(1, 'abc')}>type bad</button>
-      <button type="button" onClick={() => draft.writeQuantity(1, '1,25')}>type 1.25 on a unit</button>
-      <button type="button" onClick={() => draft.writeQuantity(1, ' 2 ')}>type padded 2</button>
-      <button type="button" onClick={() => draft.writeQuantity(1, '10')}>type 10</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '0,35', false)}>type 0.35</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '2,5', false)}>type 2.5</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, 'abc', false)}>type bad</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '1,25', false)}>type 1.25 on a unit</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, ' 2 ', false)}>type padded 2</button>
+      <button type="button" onClick={() => draft.writeQuantity(1, '10', false)}>type 10</button>
       <button type="button" onClick={() => draft.removeLine(1)}>remove Rosa line</button>
       <button type="button" onClick={() => draft.removeLine(2)}>remove Árbol line</button>
       <button type="button" onClick={() => setCustomer(null)}>customer arrives</button>

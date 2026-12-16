@@ -9,7 +9,10 @@
  * Tapping a step blurs the input first, and a blur that reformats there could undo the tap, so the
  * blur goes through `useDeferredBlur`, and both the step and the released blur read the latest
  * values from one ref, refreshed after every render, never from the render they were made in.
- * A null `unit` (no Unit to read the text in) and `readOnly` make the field read-only.
+ * A null `unit` (no Unit to read the text in) and `readOnly` make the field fully fixed: read-only,
+ * both steps off. `decreaseOnly` is the half-fixed field (a line that may only go down): the input is
+ * read-only, its blur writes nothing, − steps and keeps the current `checked`, and the + is an empty
+ * slot of the same size, so the row keeps its width.
  */
 
 import { useId, useLayoutEffect, useRef } from 'react'
@@ -24,7 +27,7 @@ import { useDeferredBlur } from './useDeferredBlur'
 
 /**
  * The block class of the field's CSS (`styles/app.css`) and its tests: every class the component
- * renders is this one or an element of it (`__pill`, `__step`, `__input`, `__suffix`, `__refusal`).
+ * renders is this one or an element of it (`__pill`, `__step`, `__step-empty`, `__input`, `__suffix`, `__refusal`).
  * It is one string, not an object of classes: `react/only-export-components` accepts only a constant
  * beside a component.
  */
@@ -37,6 +40,7 @@ const CLASS = {
   input: 'quantity-field__input',
   suffix: 'quantity-field__suffix',
   refusal: 'quantity-field__refusal',
+  stepEmpty: 'quantity-field__step-empty',
 } as const
 
 /** The least width, in `ch`, the number's box takes: "0,00" fits and an empty field keeps a place to type. */
@@ -53,6 +57,8 @@ export interface QuantityFieldProps {
   checked: boolean
   floor: QuantityFloor
   readOnly: boolean
+  /** Only − works: the input is read-only and + is an empty slot. `readOnly` and a null `unit` still fix both steps. */
+  decreaseOnly?: boolean
   onTextChange: (text: string, checked: boolean) => void
   decreaseName: string
   increaseName: string
@@ -65,6 +71,7 @@ interface Latest {
   unit: Unit | null
   floor: QuantityFloor
   readOnly: boolean
+  decreaseOnly: boolean
   onTextChange: (text: string, checked: boolean) => void
 }
 
@@ -75,6 +82,7 @@ export function QuantityField({
   checked,
   floor,
   readOnly,
+  decreaseOnly = false,
   onTextChange,
   decreaseName,
   increaseName,
@@ -82,14 +90,14 @@ export function QuantityField({
 }: QuantityFieldProps) {
   const { t } = useTranslation()
   const refusalId = useId()
-  const latest = useRef<Latest>({ text, checked, unit, floor, readOnly, onTextChange })
+  const latest = useRef<Latest>({ text, checked, unit, floor, readOnly, decreaseOnly, onTextChange })
   useLayoutEffect(() => {
-    latest.current = { text, checked, unit, floor, readOnly, onTextChange }
+    latest.current = { text, checked, unit, floor, readOnly, decreaseOnly, onTextChange }
   })
 
   const onBlur = useDeferredBlur(() => {
     const current = latest.current
-    if (current.readOnly || current.unit === null) return
+    if (current.decreaseOnly || current.readOnly || current.unit === null) return
     const parse = parseQuantityInput(current.text, current.unit)
     const accepted = quantityRefusal(parse, current.unit, current.floor) === null
     const result = accepted && parse.kind === 'value' ? formatQuantityFigure(parse.value) : current.text
@@ -99,7 +107,7 @@ export function QuantityField({
 
   function step(direction: 'up' | 'down') {
     const current = latest.current
-    if (current.readOnly || current.unit === null) return
+    if (current.readOnly || current.unit === null || (current.decreaseOnly && direction === 'up')) return
     const stepped = stepQuantity(parseQuantityInput(current.text, current.unit), current.floor)
     const next = direction === 'up' ? stepped.up : stepped.down
     if (next !== null) current.onTextChange(formatQuantityFigure(next), current.checked)
@@ -139,7 +147,7 @@ export function QuantityField({
           autoComplete="off"
           inputMode={unit === null ? undefined : inputModeFor(unit)}
           enterKeyHint={enterKeyHint}
-          readOnly={fixed}
+          readOnly={fixed || decreaseOnly}
           value={text}
           aria-invalid={refusal === null ? undefined : true}
           aria-describedby={refusal === null ? undefined : refusalId}
@@ -153,17 +161,21 @@ export function QuantityField({
             {UNIT_TEXT[unit].abbr()}
           </span>
         )}
-        <button
-          type="button"
-          className={CLASS.step}
-          aria-label={increaseName}
-          disabled={stepped === null || !stepped.canStepUp}
-          onClick={() => {
-            step('up')
-          }}
-        >
-          <span aria-hidden="true">{PLUS}</span>
-        </button>
+        {decreaseOnly ? (
+          <span className={CLASS.stepEmpty} aria-hidden="true" />
+        ) : (
+          <button
+            type="button"
+            className={CLASS.step}
+            aria-label={increaseName}
+            disabled={stepped === null || !stepped.canStepUp}
+            onClick={() => {
+              step('up')
+            }}
+          >
+            <span aria-hidden="true">{PLUS}</span>
+          </button>
+        )}
       </div>
       {refusal !== null && (
         <div className={CLASS.refusal}>

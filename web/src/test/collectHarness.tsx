@@ -185,7 +185,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
       if (spec.initialChoice !== undefined) setChoice(spec.initialChoice)
       for (const line of spec.lines) {
         addProduct(line.productId)
-        writeQuantity(line.productId, line.quantity)
+        writeQuantity(line.productId, line.quantity, false)
         if (line.gift === true || line.special !== undefined) {
           const edited = lineEditOf(
             { quantityText: line.quantity, gift: line.gift === true, specialText: line.special ?? '' },
