@@ -44,14 +44,14 @@ const DRAFTS: [string, DraftAction[], { gift: boolean; specialPrice: number | nu
   ['a Gift written up then down', [
     { type: 'productAdded', productId: 1 },
     editAction(1, '1', true, ''),
-    { type: 'quantityWritten', productId: 1, text: '2' },
-    { type: 'quantityWritten', productId: 1, text: '1' },
+    { type: 'quantityWritten', productId: 1, text: '2', checked: false },
+    { type: 'quantityWritten', productId: 1, text: '1', checked: false },
   ], [{ gift: true, specialPrice: null }]],
   ['a Special price written twice', [
     { type: 'productAdded', productId: 1 },
     editAction(1, '1', false, '900'),
-    { type: 'quantityWritten', productId: 1, text: '2' },
-    { type: 'quantityWritten', productId: 1, text: '4' },
+    { type: 'quantityWritten', productId: 1, text: '2', checked: false },
+    { type: 'quantityWritten', productId: 1, text: '4', checked: false },
   ], [{ gift: false, specialPrice: 900 }]],
 ]
 

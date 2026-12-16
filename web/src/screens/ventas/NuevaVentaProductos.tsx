@@ -317,7 +317,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
                 ariaLabel={TEXT.productDecrease(name)}
                 disabled={down === null}
                 onClick={() => {
-                  if (down !== null) draft.writeQuantity(productId, down)
+                  if (down !== null) draft.writeQuantity(productId, down, line.quantityChecked)
                 }}
               >
                 <span aria-hidden="true">{MINUS}</span>
@@ -333,7 +333,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
                   ariaLabel={TEXT.productIncrease(name)}
                   disabled={up === null}
                   onClick={() => {
-                    if (up !== null) draft.writeQuantity(productId, up)
+                    if (up !== null) draft.writeQuantity(productId, up, line.quantityChecked)
                   }}
                 >
                   <span aria-hidden="true">+</span>
