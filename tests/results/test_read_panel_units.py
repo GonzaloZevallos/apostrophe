@@ -1,10 +1,10 @@
-"""`read_panel`'s one Unit read over a fake `ProductUnits` (ADR-0056): the id set handed to
-`units_of` holds the listed Products and the Products drawn from on or after the earliest
-window start, and no one else (GH-1484)."""
+"""`read_panel`'s one Unit read over a fake `ProductUnits` (ADR-0056): `units()` is called
+exactly once per request, the empty period included, and a Product drawn on or after the
+earliest window start with no Unit fails the read (GH-1484)."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -82,11 +82,11 @@ class _Debts:
 class _Units:
     def __init__(self, units: Mapping[int, Unit]) -> None:
         self._units = units
-        self.calls: list[frozenset[int]] = []
+        self.calls = 0
 
-    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]:
-        self.calls.append(frozenset(product_ids))
-        return {pid: unit for pid, unit in self._units.items() if pid in product_ids}
+    def units(self) -> Mapping[int, Unit]:
+        self.calls += 1
+        return self._units
 
 
 def _withdrawal(product_id: int, day: date) -> DrawRow:
@@ -125,7 +125,7 @@ def _read(units: _Units, draws: Sequence[DrawRow]) -> Panel:
     )
 
 
-def test_the_unit_read_excludes_a_product_drawn_only_before_every_window() -> None:
+def test_the_unit_read_is_one_call_and_a_product_drawn_in_a_window_gets_its_unit() -> None:
     units = _Units({BEFORE_WINDOW: Unit.GRAM, ON_WINDOW_START: Unit.LITER})
     draws = [
         _withdrawal(BEFORE_WINDOW, WINDOW_START - timedelta(days=1)),
@@ -134,20 +134,31 @@ def test_the_unit_read_excludes_a_product_drawn_only_before_every_window() -> No
 
     panel = _read(units, draws)
 
-    assert units.calls == [frozenset({ON_WINDOW_START})]
+    assert units.calls == 1
     [reason] = panel.month.withdrawals
     assert reason.pending_quantity_by_unit == QuantityByUnit([(Unit.LITER, Quantity.of("4"))])
+    assert panel.product_units == (Unit.GRAM, Unit.LITER)
 
 
-def test_a_product_drawn_before_every_window_needs_no_unit_at_all() -> None:
+def test_a_product_drawn_before_every_window_needs_no_unit_of_its_own() -> None:
     units = _Units({})
 
     panel = _read(units, [_withdrawal(BEFORE_WINDOW, WINDOW_START - timedelta(days=1))])
 
-    assert units.calls == []
+    assert units.calls == 1
     assert panel.month.withdrawals == ()
+    assert panel.product_units == ()
+
+
+def test_an_empty_period_still_reads_the_units_once() -> None:
+    units = _Units({1: Unit.METER, 2: Unit.GRAM})
+
+    panel = _read(units, [])
+
+    assert units.calls == 1
+    assert panel.product_units == (Unit.GRAM, Unit.METER)
 
 
 def test_a_product_drawn_in_a_window_with_no_unit_fails_the_read() -> None:
-    with pytest.raises(UnitMissing):
+    with pytest.raises(UnitMissing, match=rf"no Unit for products \[{ON_WINDOW_START}\]"):
         _read(_Units({}), [_withdrawal(ON_WINDOW_START, WINDOW_START)])
