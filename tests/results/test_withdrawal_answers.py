@@ -142,11 +142,31 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     # By hand. Week 28/09-04/10: promotion 4 g costed ($400) + B's 2 g pending; own use
     # 3 g ($300). Month October: only B's 2 g pending promotion, the same $300 own use.
     # Hoy: only B's pending promotion.
-    assert _line(week, "Marketing") == {"amount": 400, "pending": True, "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}]}
-    assert _line(week, "Own use") == {"amount": 300, "pending": False, "pending_quantity_by_unit": []}
-    assert _line(month, "Marketing") == {"amount": None, "pending": True, "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}]}
-    assert _line(month, "Own use") == {"amount": 300, "pending": False, "pending_quantity_by_unit": []}
-    assert _line(today, "Marketing") == {"amount": None, "pending": True, "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}]}
+    assert _line(week, "Marketing") == {
+        "amount": 400,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
+    assert _line(week, "Own use") == {
+        "amount": 300,
+        "pending": False,
+        "pending_quantity_by_unit": [],
+    }
+    assert _line(month, "Marketing") == {
+        "amount": None,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
+    assert _line(month, "Own use") == {
+        "amount": 300,
+        "pending": False,
+        "pending_quantity_by_unit": [],
+    }
+    assert _line(today, "Marketing") == {
+        "amount": None,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
     assert _line(today, "Own use") is None
     # The shortfall stays the adjustments' own: $200 costed on 30/09, B's pending on Hoy.
     assert week["shortfall"] == {"amount": 200, "pending": True}
@@ -209,8 +229,16 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     # -2 g on 30/09 costs $200; B's -1 g has no lot, so it is pending. Withdrawals never
     # count.
     assert since["shortfall"] == {"amount": 200, "pending_quantity": 1.0, "all_pending": False}
-    assert _line(since, "Marketing") == {"amount": 500, "pending": True, "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}]}
-    assert _line(since, "Own use") == {"amount": 300, "pending": False, "pending_quantity_by_unit": []}
+    assert _line(since, "Marketing") == {
+        "amount": 500,
+        "pending": True,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.0}],
+    }
+    assert _line(since, "Own use") == {
+        "amount": 300,
+        "pending": False,
+        "pending_quantity_by_unit": [],
+    }
 
     # A month with only one reason shows no line for the other (September: no own use).
     september = next(m for m in analysis["months"] if m["month"] == "2026-09")

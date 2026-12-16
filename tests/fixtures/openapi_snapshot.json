@@ -3628,7 +3628,7 @@
         "type": "string"
       },
       "PendingQuantityOut": {
-        "description": "What is still without a cost in one Unit: `unit` is the Unit's key, `quantity` the usual wire\nquantity. A list of these is a figure's pending part, one entry per Unit and never two Units added.",
+        "description": "What is still without a cost in one Unit: `unit` is the Unit's key, `quantity` the usual\nwire quantity. A list of these is a figure's pending part, one entry per Unit, never added.",
         "properties": {
           "quantity": {
             "title": "Quantity",

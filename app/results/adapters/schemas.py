@@ -133,8 +133,8 @@ class CostLineOut(BaseModel):
 
 
 class PendingQuantityOut(BaseModel):
-    """What is still without a cost in one Unit: `unit` is the Unit's key, `quantity` the usual wire
-    quantity. A list of these is a figure's pending part, one entry per Unit and never two Units added."""
+    """What is still without a cost in one Unit: `unit` is the Unit's key, `quantity` the usual
+    wire quantity. A list of these is a figure's pending part, one entry per Unit, never added."""
 
     unit: Unit
     quantity: QuantityOut
