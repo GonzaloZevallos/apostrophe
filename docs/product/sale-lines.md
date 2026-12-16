@@ -14,6 +14,10 @@
   2. − y + se mueven en la Unit propia del Product. Un control que no puede moverse se muestra desactivado, salvo donde la regla noPlus de siempre oculta el +. El − nunca saca una línea: una línea se saca solo con "Remove line" en el detalle de línea.
   3. Una cantidad que la Unit no admite se rechaza con el único texto de `lineQuantityOf`, y mientras alguna línea esté rechazada no hay Sale completa para guardar (`complete` es null).
   4. Nunca se supone una Unit: una línea cuyo Product ya no está (Unit null) muestra `lineProductGone` y ofrece Remove line, sin ninguna Unit por defecto.
+- Cuando tipeo la cantidad de una línea en New sale, quiero que me digan que no es válida solo cuando terminé con ella (salgo del campo o toco Done), así termino el número sin que me interrumpan a mitad de camino y nunca se aplica a la Sale una cantidad que la Unit del Product no admite. (Parte 4 de GH-1545, segunda mitad: GH-1549 parte 2. Sirve al job del BRIEF "When I hand over an order…": una interrupción a mitad de un número, o un Done desactivado, cuesta justo los segundos que ese job cuenta. Ninguna ruta monta la Sheet de New sale hasta GH-496.) Criterios de éxito propios:
+  1. Tipear pasando por estados a medio escribir (por ejemplo "0," y después "5") nunca muestra un rechazo en el camino, y cada cambio del campo de cantidad borra un rechazo que se esté mostrando.
+  2. Después de salir del campo o de tocar Done, una cantidad inválida se rechaza con el único texto de `lineQuantityOf`, la Sheet queda abierta y no se aplica nada. Done siempre está activo. Vale también para un Product que ya no está: Done lo rechaza, deja la Sheet abierta y ofrece Remove line.
+  3. Presionar Remove line o Close nunca hace parpadear el rechazo ni mueve el botón bajo el dedo.
 
 # Líneas de New sale
 
@@ -23,7 +27,9 @@ Una **Sale line** de la Sale in progress lleva un Product, el texto de su cantid
 
 Desde la parte 3 de GH-1545, la lista de Products de New sale (`NuevaVentaProductos` en el teléfono, `ProductResultsTable` en la computadora) se cotiza desde el único read de líneas, `lineRead` (`{ priced, refused }`, que da `useNewSalePricing`), y ya no desde la conversión propia del draft, que no miraba la Unit. `saleDraft.saleLineInputsOf` se borró, y el único que arma los inputs de precio es `saleLines.saleLineInputsOf`.
 
-Desde la primera mitad de la parte 4 de GH-1545 (GH-1549 parte 1), la Sale in progress guarda en cada línea el texto que tipeó o movió quien vende (`quantityText`), ya no centésimos, y la conversión temporal de `useNewSalePricing` se borró. Los pasos − / + de la fila y el detalle de línea leen a través de `saleLines` con la Unit del Product de la línea. Se borraron `saleDraft.lineEditOf` y `saleDraft.lineEditChanged` de dos argumentos, `saleDraft.isQuantityHundredths`, `stepUp`, `stepDown` y `MAX_QUANTITY_HUNDREDTHS`. sale-in-progress.md todavía describe el borrador en centésimos y los pasos viejos; lo pone de acuerdo la segunda mitad de la parte 4, y donde difiera rige este archivo. Ninguna ruta monta la Sheet de New sale hasta GH-496.
+Desde la primera mitad de la parte 4 de GH-1545 (GH-1549 parte 1), la Sale in progress guarda en cada línea el texto que tipeó o movió quien vende (`quantityText`), ya no centésimos, y la conversión temporal de `useNewSalePricing` se borró. Los pasos − / + de la fila y el detalle de línea leen a través de `saleLines` con la Unit del Product de la línea. Se borraron `saleDraft.lineEditOf` y `saleDraft.lineEditChanged` de dos argumentos, `saleDraft.isQuantityHundredths`, `stepUp`, `stepDown` y `MAX_QUANTITY_HUNDREDTHS`. sale-in-progress.md todavía describe el borrador en centésimos y los pasos viejos; ponerlo de acuerdo queda para una tarea posterior, y donde difiera rige este archivo. Ninguna ruta monta la Sheet de New sale hasta GH-496.
+
+Desde la segunda mitad de la parte 4 (GH-1549 parte 2), el detalle de línea muestra el rechazo de cantidad recién al salir del campo o al tocar Done, Done siempre está activo, y `SALES_TEXT.lineQuantityInvalid` se borró.
 
 Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía la Unit: un Product por kilogramo y uno por unidad se trataban igual, 2,5 pasaba en `unit` y los pasos ignoraban los decimales de la Unit.
 
@@ -45,8 +51,8 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - `lineEdited { productId, edit: LineEdit }` escribe `quantityText`, `gift` y `specialPrice` del `LineEdit` y marca la línea chequeada. Conserva el chequeo de Gift con Special price y el de `isSpecialPrice`.
 - `lineBufferOf` siembra el buffer del detalle con el `quantityText` tal como está guardado.
 - `quantityText` nunca se recorta ni se reformatea en ningún lugar.
-- `quantityChecked` solo se guarda en esta parte: ninguna pantalla lo lee y nada llama todavía a `attemptSave`. Su primer lector lo decide GH-496.
-- `saleDraft.ts` no importa nada de `format/quantity`, `copy/readers` ni `domain/units`, y sigue reexportando `isSpecialPrice`.
+- `quantityChecked` solo se guarda: ninguna pantalla lo lee y nada llama todavía a `attemptSave`. Su primer lector lo decide GH-496.
+- `saleDraft.ts` no importa nada de `format/quantity`, `copy/readers` ni `domain/units` (lo vigila el guard, regla 6), y sigue reexportando `isSpecialPrice`.
 - `useSaleDraft` expone `writeQuantity(productId, text)`, `attemptSave()` y `editLine(productId, LineEdit)`. No tiene acciones de paso ni de cantidad tipeada, no calcula pasos y no chequea ninguna Unit.
 
 ### Edición de una línea: `LineEdit` y `lineEditOf`
@@ -85,8 +91,31 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 - Recibe `unit: Unit | null`, y su `inputMode` es `inputModeFor(unit)`. `NewSaleSheetHost.tsx` le pasa la Unit del Product de la línea según la respuesta de products, o null, y nunca una por defecto.
 - Arma y compara con `saleLines.lineEditOf(buffer, unit, format)` y `saleLines.lineEditChanged(line, buffer, unit, format)`, y aplica con `editLine`.
-- Muestra el texto de rechazo de cantidad que da `lineEditOf`, ya no `SALES_TEXT.lineQuantityInvalid`: 2,5 se rechaza en `unit`, 1,25 pasa en `kilogram`, y una línea con Unit null muestra `lineProductGone` y ofrece Remove line.
-- El momento del rechazo y Done siguen como antes: el rechazo se ve en vivo y Done está desactivado mientras el texto está rechazado. Los cambia la segunda mitad de la parte 4.
+- Muestra el texto de rechazo de cantidad que da `lineEditOf`: 2,5 se rechaza en `unit`, 1,25 pasa en `kilogram`, y una línea con Unit null muestra `lineProductGone` y ofrece Remove line.
+- **Cuándo se ve el rechazo de cantidad** (desde GH-1549 parte 2):
+  - El rechazo (`FieldRefusal` bajo "Quantity", con `aria-invalid` y `aria-describedby`) se muestra solo mientras está puesta la marca local `quantityTouched`.
+  - La marca se pone en el `onBlur` del campo de cantidad y al tocar Done, y cada `onChange` del campo la borra. Así, tipear "0," y después "5" nunca muestra un rechazo.
+  - La marca vive solo mientras la Sheet está abierta: cada apertura del detalle arranca sin rechazo a la vista.
+  - Una línea cuyo Product ya no está (Unit null) se abre callada. Su `lineProductGone` aparece después de un blur o de Done, y Remove line siempre está en pantalla.
+- **Done**:
+  - Siempre está activo.
+  - Con cualquier rechazo (de cantidad o de Special price), pone la marca, no aplica nada, no llama a `onDone` y deja la Sheet abierta.
+  - Si no hay rechazo, aplica la edición, o se cierra con null cuando nada cambió.
+  - Después de un Done rechazado no se mueve el foco.
+  - Enter o Go del teclado no tienen ningún comportamiento nuevo.
+- **Special price**:
+  - Su rechazo se sigue mostrando en vivo, como antes.
+  - Con los dos rechazados, Done muestra el rechazo de cantidad al lado del de Special price.
+- **Salir sin parpadeo** (ref `leaving`):
+  - Close y Remove line van cada uno dentro de un span con clase `linea-detalle__salida`. El span tiene `display: contents`, en el CSS propio de la Sheet, y un `onPointerDownCapture` que pone `leaving` en true.
+  - Mientras `leaving` es true, el `onBlur` no pone la marca. Así, presionar uno de esos botones no hace parpadear el rechazo ni mueve el botón bajo el dedo.
+  - `leaving` se reinicia en el `onChange` y el `onFocus` del campo, al cerrarse la Sheet (settle) y en Done.
+  - Una presión que se va del botón, seguida de un nuevo foco en el campo y un blur, sí muestra el rechazo.
+  - `Boton` no cambia.
+- **Sin cambios**:
+  - Las etiquetas "Quantity" y "Remove line".
+  - La confirmación de descarte de Close: un buffer rechazado sigue contando como cambio.
+- **Dibujo**: el momento del rechazo y el Done siempre activo no tienen dibujo aprobado contra el cual compararse (ver "Pantalla"). Son lo que el dueño ve al aprobar el dibujo del detalle de línea antes de GH-496. Cualquier diferencia que se encuentre entonces va al dueño como desvío, y ningún rol la resuelve.
 
 ### Lista de Products de New sale, cotizada desde `lineRead`
 
@@ -116,25 +145,31 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 ### Guardar
 
-- El cuerpo de una Sale se arma solo con `pricing.complete.lines`, y `complete` es null mientras alguna línea esté rechazada, así que una Sale con una línea rechazada (una Unit null incluida) no se puede guardar hasta sacar esa línea.
+- El cuerpo de una Sale se arma solo con `pricing.complete.lines`, y `complete` es null mientras alguna línea esté rechazada, así que una Sale con una línea rechazada (una Unit null incluida) no se puede guardar hasta sacar esa línea. Es la red de seguridad: aunque un rechazo no se esté mostrando, una cantidad inválida nunca se guarda.
 - El cuerpo manda el valor leído de la cantidad (una línea tipeada `'1,50'` en `kilogram` manda 1.5), nunca el texto.
 - La Bulk basis se sigue calculando exacta en el tope: dos líneas de `9999999999999,99` dan una `bulkBasisOf` de 1999999999999998.
 
 ### Guard de arquitectura (`web/src/architecture/newSalePricingGuard.ts`)
 
-- Regla 6: en un archivo que no es de test bajo `src/sales/` o `src/screens/ventas/`, `formatQuantityFigure` aparece solo en `sales/saleLines.ts` (el texto de un paso). Desde la parte 4 `useNewSalePricing.ts` ya no tiene excepción y el guard lo marca si lo vuelve a usar.
-- Regla 7: en un archivo que no es de test bajo `src/sales/` o `src/screens/ventas/`, `parseQuantityInput` y `stepQuantity` aparecen solo en `sales/saleLines.ts`. `src/test/` queda exento.
+- **Regla 6** (desde GH-1549 parte 2):
+  - Después de `withoutComments`, `sales/saleDraft.ts` no tiene ningún especificador de módulo que termine en `/format/quantity`, `/copy/readers`, `/copy/readers/<x>` o `/domain/units`. Vale para un `import`, un `import type` y un `export … from`.
+  - Casos infractores, uno por forma: un import de `formatQuantityFigure` desde `'../format/quantity'`, un `import type` de `Unit` desde `'../domain/units'` y un export de `quantityRefusal` desde `'../copy/readers/quantityRefusal'`.
+  - Caso limpio: el código real de `saleDraft`.
+- **Regla 7**:
+  - En un archivo que no es de test bajo `src/sales/` o `src/screens/ventas/`, `parseQuantityInput`, `stepQuantity` y `formatQuantityFigure` (el texto de un paso) aparecen solo en `sales/saleLines.ts`. `src/test/` queda exento.
+  - `useNewSalePricing.ts` no tiene excepción: un código de `useNewSalePricing.ts` que nombra `formatQuantityFigure` es un caso infractor.
 - El cast `as PricedLine`, y cualquier cast a `LineEdit`, aparece solo en `sales/saleLines.ts`, tests incluidos, y `readLinesOf(` se llama fuera de los tests solo en `sales/useNewSalePricing.ts` y `sales/saleLines.ts`.
 
 ### Texto
 
 - La única oración propia de esta capacidad es `sales:newSale.lineProductGone`, "This product is no longer available. Remove the line.". Vive en los catálogos `en` y `en-XA` del Copy module y en la línea de base que el Copy module exige para las claves de `sales`. Nunca va a `copy/refusalKeys.json` ni a las líneas de base de `refusals`, porque no es un código de rechazo del backend.
 - Sigue los Writing standards. Si supera `REFUSAL_AIM`, va a `LONG_REFUSALS` con sus dos oraciones, sin acortarla.
-- Desde la parte 3 se muestra bajo la fila de un Product rechazado en la lista de Products, con el Attention icon, y la lista reusa "No price". Desde la parte 4 el detalle de línea muestra el rechazo de cantidad que da `lineQuantityOf` (`lineProductGone` incluido) en lugar de `SALES_TEXT.lineQuantityInvalid`; no se agrega ninguna oración.
+- Desde la parte 3 se muestra bajo la fila de un Product rechazado en la lista de Products, con el Attention icon, y la lista reusa "No price". El detalle de línea muestra el rechazo de cantidad que da `lineQuantityOf` (`lineProductGone` incluido).
+- Desde GH-1549 parte 2, `SALES_TEXT.lineQuantityInvalid` no existe: se borraron la clave, su entrada en la lista de ayuda de `copy/sales.ts` y su línea en `web/src/copy/en.baseline.json`, y ningún archivo que no sea de docs la nombra. No se agrega ni se cambia ninguna oración.
 
 ### Pantalla
 
-`NuevaVentaProductos` tiene `route: null` en el registro de pantallas hasta GH-496, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y van al dueño antes de GH-496, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila. El detalle de línea tampoco tiene dibujo aprobado, y su aprobación también se le debe al dueño antes de que GH-496 lo monte.
+`NuevaVentaProductos` tiene `route: null` en el registro de pantallas hasta GH-496, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y van al dueño antes de GH-496, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila. El detalle de línea tampoco tiene dibujo aprobado, y su aprobación también se le debe al dueño antes de que GH-496 lo monte. Esa aprobación incluye el momento del rechazo de cantidad (al salir del campo o con Done) y el Done siempre activo. Mientras tanto quedan sin verificar contra un dibujo.
 
 El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs/product/design-system/pantallas/NuevaVentaProductos.dc.html`:
 1. La fila imprime el texto de cantidad tal como se tipeó o se movió ("1,50", "0,"), donde el dibujo muestra una cifra formateada.
@@ -142,16 +177,17 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
 
 ## Fuera de esta capacidad
 
-- La segunda mitad de la parte 4 de GH-1545: el momento del rechazo y Done del detalle de línea, el título del detalle de línea en `NewSaleSheetHost.tsx` (que todavía usa el respaldo `noLongerAvailable`) y poner de acuerdo sale-in-progress.md.
+- El título del detalle de línea en `NewSaleSheetHost.tsx` (que todavía usa el respaldo `noLongerAvailable`) y poner de acuerdo sale-in-progress.md.
 - El primer lector de `quantityChecked` y llamar a `attemptSave`: los decide GH-496.
 - Montar la Sheet de New sale en una ruta: es de GH-496. No se agrega nada a la Navigation.
+- Cualquier comportamiento de Enter o de foco en el detalle de línea, cambios al flujo de descarte, y que el rechazo de Special price espere al blur.
 - `NuevaVenta.tsx`, `pricing.ts`, `Boton.tsx` y `web/src/mobile-standard/offenders` no cambian.
 - No hay otros casos de Unit desconocida, ni textos o controles nuevos, ni un resumen de rechazos.
 - Qué muestra la barra "Ver la venta" mientras hay una línea rechazada.
 
 ## Métricas
 
-- **Éxito del job** (se mide cuando sale la parte switch y GH-496 monta la Sheet): una Sale se sigue registrando desde el teléfono en menos de un minuto (BRIEF), y ninguna Sale line guardada tiene una cantidad que la Unit de su Product no admite.
+- **Éxito del job** (se mide cuando GH-496 monta la Sheet): una Sale se sigue registrando desde el teléfono en menos de un minuto (BRIEF), y ninguna Sale line guardada tiene una cantidad que la Unit de su Product no admite.
 - **Parte 2**: cero lugares, fuera de `sales/saleLines.ts`, que lean, rechacen o muevan una cantidad de línea bajo `src/sales/` o `src/screens/ventas/` (lo cuenta el guard, regla 7). Todos los tests de `saleLines.test.ts` y del guard en verde, y `copyLimits.test.ts` en verde con la oración nueva.
 - **Parte 3**:
   - Cero precios en la lista de Products para un Product de la Sale que no salgan de `lineRead.priced`, y cero llamadas a `readLinesOf(` fuera de `useNewSalePricing.ts` y `saleLines.ts`.
@@ -161,4 +197,12 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
   - Cero conversiones de centésimos a texto de cantidad en New sale: `quantityText` se guarda y se imprime tal cual (`saleDraft.test.ts`: `'1,50'`, `'0,'` y vacío se conservan exactos).
   - Cero formas de sacar una línea con el −, y cero formas de subir una cantidad fuera del + de la fila (`NuevaVentaProductos.test.tsx`: − desactivado en 1, + de '1' a '2'; `saleDraft.test.ts`: dos `productAdded` dejan '1' y una línea).
   - Cero textos de rechazo de cantidad fuera de `lineQuantityOf` en el detalle de línea (`LineDetailSheet.test.tsx`: 2,5 rechazado en `unit`, 1,25 aceptado en `kilogram`, Unit null con `lineProductGone` y Remove line), y cero Units por defecto en `NewSaleSheetHost.tsx`.
-  - Cero usos de `formatQuantityFigure` fuera de `sales/saleLines.ts` (lo cuenta el guard, regla 6).
+- **Parte 4, segunda mitad**:
+  - Cero rechazos de cantidad a mitad de tipeo. `LineDetailSheet.test.tsx` lo cubre con estos casos:
+    - después de un blur, "0," y después "5" no muestran rechazo y Done lo aplica;
+    - vaciar el campo y salir muestra "Enter a quantity above 0.";
+    - un Product que ya no está rechaza 1 después de Done, deja la Sheet abierta y ofrece Remove line;
+    - con un Special price rechazado, Done no llama a `onDone`.
+  - Cero parpadeos al salir: una presión de `userEvent.pointer` en Remove line, un blur y la suelta no muestran rechazo y llaman a `onRemove` una vez. Una presión que se va del botón, un nuevo foco y un blur sí lo muestran.
+  - Cero referencias a `lineQuantityInvalid` en archivos que no son de docs.
+  - Guard en verde: la regla 6 con sus tres casos infractores y el caso limpio, y la regla 7 con el caso infractor de `formatQuantityFigure` en `useNewSalePricing.ts`.
