@@ -82,7 +82,7 @@ describe('what the guard refuses', () => {
 
 describe('formatQuantityFigure', () => {
   test('the hook of sales naming it', () => {
-    expect(newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': 'const f = formatQuantityFigure(h)\n' })).toEqual([
+    expect(newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': 'productUnitOf(p)\nconst f = formatQuantityFigure(h)\n' })).toEqual([
       'src/sales/useNewSalePricing.ts: formatQuantityFigure',
     ])
   })
@@ -91,7 +91,7 @@ describe('formatQuantityFigure', () => {
     expect(
       newSalePricingOffenders({
         'src/sales/saleDraft.ts': 'formatQuantityFigure(h)\n',
-        'src/sales/useNewSalePricing.ts': 'formatQuantityFigure(h)\n',
+        'src/sales/useNewSalePricing.ts': 'productUnitOf(p)\nformatQuantityFigure(h)\n',
         'src/screens/ventas/X.tsx': "import { formatQuantityFigure } from '../../format/quantity'\n",
       }),
     ).toEqual([
@@ -154,7 +154,7 @@ describe('parseQuantityInput and stepQuantity', () => {
 
   test('the hook of sales naming parseQuantityInput', () => {
     expect(
-      newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': "import { parseQuantityInput } from '../format/quantity'\n" }),
+      newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': "productUnitOf(p)\nimport { parseQuantityInput } from '../format/quantity'\n" }),
     ).toEqual(['src/sales/useNewSalePricing.ts: parseQuantityInput or stepQuantity'])
   })
 
@@ -171,12 +171,37 @@ describe('parseQuantityInput and stepQuantity', () => {
   })
 })
 
+describe('the Unit of a Product in useNewSalePricing.ts', () => {
+  const HOOK = 'src/sales/useNewSalePricing.ts'
+
+  test('reading .unit off a Product is refused', () => {
+    expect(newSalePricingOffenders({ [HOOK]: 'productUnitOf(p)\nconst u = byId.get(id)?.unit ?? null\n' })).toEqual([
+      `${HOOK}: reads .unit`,
+    ])
+  })
+
+  test('a hook with no productUnitOf call is refused', () => {
+    expect(newSalePricingOffenders({ [HOOK]: 'readLinesOf(lines, unitOf)\n' })).toEqual([
+      `${HOOK}: no productUnitOf call`,
+    ])
+  })
+
+  test('productUnitOf with no .unit, and .unit in a comment or another file, are clean', () => {
+    expect(
+      newSalePricingOffenders({
+        [HOOK]: '// the .unit field\nproductUnitOf(byId.get(id))\n',
+        'src/sales/other.ts': 'const u = p.unit\n',
+      }),
+    ).toEqual([])
+  })
+})
+
 describe('what the guard lets through', () => {
   test('the PricedLine cast and the readLinesOf definition in saleLines.ts, the call in the hook', () => {
     expect(
       newSalePricingOffenders({
         'src/sales/saleLines.ts': `export function readLinesOf() { return x ${LINE_CAST} }\n`,
-        'src/sales/useNewSalePricing.ts': 'readLinesOf(lines, unitOf)\n',
+        'src/sales/useNewSalePricing.ts': 'readLinesOf(lines, (id) => productUnitOf(byId.get(id)))\n',
       }),
     ).toEqual([])
   })
@@ -194,7 +219,7 @@ describe('what the guard lets through', () => {
   test('the calls in useNewSalePricing.ts, and each one in its own definition file', () => {
     expect(
       newSalePricingOffenders({
-        'src/sales/useNewSalePricing.ts': 'useNewSaleReads(x)\npricedSaleOf(y)\n',
+        'src/sales/useNewSalePricing.ts': 'useNewSaleReads(x)\npricedSaleOf(y)\nproductUnitOf(p)\n',
         'src/sales/useNewSaleReads.ts': 'export function useNewSaleReads(x) {}\n',
         'src/sales/newSalePricing.ts': 'export function pricedSaleOf(x) {}\n',
       }),

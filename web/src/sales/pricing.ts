@@ -3,8 +3,9 @@
  * computed only here, in integer hundredths of a gram, with no `Math.round`,
  * `toFixed` or float multiplication on grams anywhere in this module. It mirrors
  * `app/sales/domain/pricing.py` exactly (gift, then special price, then the lowest of
- * list, bulk — reached when the whole Sale's Bulk basis (`bulkBasis`, the only sum of quantities
- * on the front) reaches the line's own minimum — and the Customer's type price; a type-bulk tie is
+ * list, bulk — reached when the Sale's Bulk basis in the line's own Unit (`bulkBasis`, one sum for
+ * each Unit and the only sum of quantities on the front, read through `basisOf`) reaches the
+ * line's own minimum — and the Customer's type price; a type-bulk tie is
  * stored as the type, a tie with list cannot arise), so a rule change there is caught here too,
  * through the one matrix both sides run (`pricing-matrix.json`, read by this module's tests and by
  * `tests/sales/test_pricing_matrix.py`).
@@ -19,6 +20,7 @@
 
 import type { PaymentMethod } from '../api/payments'
 import { noPriceMessage, OWING_HINT } from '../copy/sales'
+import { isUnit, type Unit } from '../domain/units'
 import type { MoneyFormat } from '../format/money'
 import { parseMoneyInput } from '../format/parse'
 import type { Variety } from '../screens/Variedades'
@@ -96,26 +98,43 @@ export interface LineInput {
   bulkBasisHundredths: number
 }
 
-/** The part of a line `bulkBasis` reads. */
+/** The Unit a Product is measured in, or `null` when it has none that `isUnit` accepts (missing, or a
+ * string such as `grams` or `constructor`). Never gram by default: a Product with no Unit belongs to no
+ * Unit's Bulk basis. `isUnit` (`domain/units.ts`) owns the check; `stock/detail.unitOf` is the stock
+ * row's adapter over the same predicate. */
+export function productUnitOf(product: Variety | undefined): Unit | null {
+  return product !== undefined && isUnit(product.unit) ? product.unit : null
+}
+
+/** The part of a line `bulkBasis` reads. `unit` is its Product's Unit (`productUnitOf`): a line with
+ * none adds to no sum. */
 export interface BulkBasisLine {
   gift: boolean
   specialPrice: number | null
   quote: PriceQuote | null
   gramsHundredths: number
+  unit: Unit | null
 }
 
-/** The Bulk basis of a Sale, in hundredths: the quantities of its lines that are not a Gift, have no
- * Special price, whose quote has a bulk price and whose quantity is above 0. Exact integers, never
- * rounded; it ignores the switches (`priceLine` applies them) and never throws. The only sum of
- * quantities for a Bulk minimum on the front; the domain's twin is `bulk_basis`. */
-export function bulkBasis(lines: readonly BulkBasisLine[]): number {
-  let total = 0
+/** The Bulk basis of a Sale, in hundredths, one sum for each Unit (a Unit never counts toward another
+ * Unit's Bulk minimum): the quantities of its lines that have a Unit, are not a Gift, have no Special
+ * price, whose quote has a bulk price and whose quantity is above 0. Exact integers, never rounded; it
+ * ignores the switches (`priceLine` applies them) and never throws. Read it only through `basisOf`. The
+ * only sum of quantities for a Bulk minimum on the front; the domain's twin is `bulk_basis`. */
+export function bulkBasis(lines: readonly BulkBasisLine[]): ReadonlyMap<Unit, number> {
+  const totals = new Map<Unit, number>()
   for (const line of lines) {
+    if (line.unit === null) continue
     if (!line.gift && line.specialPrice === null && line.quote !== null && line.quote.bulk !== null && line.gramsHundredths > 0) {
-      total += line.gramsHundredths
+      totals.set(line.unit, (totals.get(line.unit) ?? 0) + line.gramsHundredths)
     }
   }
-  return total
+  return totals
+}
+
+/** The one read of a Bulk basis: the sum of `unit`, 0 for a null Unit or a Unit no line added to. */
+export function basisOf(basis: ReadonlyMap<Unit, number>, unit: Unit | null): number {
+  return unit === null ? 0 : (basis.get(unit) ?? 0)
 }
 
 /** `pricePerGram x grams`, rounded to the whole peso, half up: `(price*h + 50) / 100`
@@ -337,7 +356,7 @@ function candidateOf(
   const quote = product === undefined ? null : quoteOf(product, customerTypeId)
   const specialPrice = special.kind === 'amount' ? special.value : null
   if (!gift && specialPrice === null && quote === null) return null
-  return { gift, specialPrice, quote, gramsHundredths }
+  return { gift, specialPrice, quote, gramsHundredths, unit: productUnitOf(product) }
 }
 
 /** One line as `priceLines` reads it. `productId` and `gramsHundredths` are `null` while a line is
@@ -372,16 +391,32 @@ export function pricedWithType(
     : { ...pricing, customerTypeId: pricing.rule === 'type' ? customerTypeId : null }
 }
 
-/** Prices `line` against `quote` and the Sale's basis. A broken sale rule gives `null`; any other error is
- * a data fault and propagates. A Customer with a type is `customerIsVip`. */
+/** The quote a line with `unit` is priced against: with no Unit it has no bulk price, so no Bulk minimum
+ * (0 included) can make it Bulk. */
+function quoteForUnit(quote: PriceQuote | null, unit: Unit | null): PriceQuote | null {
+  return quote === null || unit !== null ? quote : { ...quote, bulk: null }
+}
+
+/** Prices `line` against `quote` and the Sale's basis in its own Unit (`basis`, a number from `basisOf`).
+ * A broken sale rule gives `null`; any other error is a data fault and propagates. A Customer with a
+ * type is `customerIsVip`. A line with no Unit never takes Bulk. */
 function priceCandidate(
   candidate: Candidate,
   basis: number,
   customerTypeId: number | null,
   settings: PricingSettings,
 ): LinePricing | null {
+  const { gift, specialPrice, gramsHundredths, unit } = candidate
   try {
-    return priceLine({ ...candidate, customerIsVip: customerTypeId !== null, settings, bulkBasisHundredths: basis })
+    return priceLine({
+      gift,
+      specialPrice,
+      gramsHundredths,
+      quote: quoteForUnit(candidate.quote, unit),
+      customerIsVip: customerTypeId !== null,
+      settings,
+      bulkBasisHundredths: basis,
+    })
   } catch (error) {
     if (error instanceof SaleRuleBroken) return null
     throw error
@@ -392,10 +427,11 @@ const productsById = (products: readonly Variety[]): Map<number, Variety> =>
   new Map(products.map((product) => [product.id, product]))
 
 /** What a row of the Product list costs: one step of `LINE_STEP_HUNDREDTHS` of each product in `productIds`
- * on top of the Sale's Bulk basis (`bulkBasis` of `lines`, computed once), no gift, no special price. The step
- * adds to the basis only when the Product has a bulk price. A product already in `lines` is skipped (absent
- * from the map: its line has the price); `null` for a product with no price that day or one that `products`
- * does not hold. Computes no totals. */
+ * on top of the Sale's Bulk basis in that Product's own Unit (`bulkBasis` of `lines`, one sum for each Unit,
+ * computed once and read through `basisOf`), no gift, no special price. The step adds to that Unit's basis
+ * only when the Product has a bulk price and a Unit, and never to another Unit's; a row with no valid Unit
+ * never takes Bulk. A product already in `lines` is skipped (absent from the map: its line has the price);
+ * `null` for a product with no price that day or one that `products` does not hold. Computes no totals. */
 export function rowPrices(input: {
   lines: readonly PriceLinesInput[]
   productIds: readonly number[]
@@ -421,16 +457,17 @@ export function rowPrices(input: {
       rows.set(id, null)
       continue
     }
-    const candidate = { gift: false, specialPrice: null, quote, gramsHundredths: LINE_STEP_HUNDREDTHS }
-    const rowBasis = quote.bulk === null ? basis : basis + LINE_STEP_HUNDREDTHS
-    rows.set(id, priceCandidate(candidate, rowBasis, customerTypeId, pricingSettings))
+    const unit = productUnitOf(product)
+    const candidate = { gift: false, specialPrice: null, quote, gramsHundredths: LINE_STEP_HUNDREDTHS, unit }
+    const step = quote.bulk !== null && unit !== null ? LINE_STEP_HUNDREDTHS : 0
+    rows.set(id, priceCandidate(candidate, basisOf(basis, unit) + step, customerTypeId, pricingSettings))
   }
   return rows
 }
 
 /** Prices every line of a sale against `products` (the day's list, so no date here), in input order,
- * with the Sale's one Bulk basis. A line `candidateOf` refuses is left unpriced (`pricing: null`) and adds 0
- * to the basis; the others are still priced. A product `products` does not hold only means no quote. Any
+ * with the Sale's Bulk basis in each line's own Unit. A line `candidateOf` refuses is left unpriced
+ * (`pricing: null`) and adds 0 to the basis; the others are still priced. A product `products` does not hold only means no quote. Any
  * error that is not a broken sale rule is a data fault and propagates. */
 export function priceLines(input: {
   lines: readonly PriceLinesInput[]
@@ -445,7 +482,8 @@ export function priceLines(input: {
   return lines.map((line, index) => {
     const candidate = candidates[index]
     if (candidate === undefined || candidate === null) return { id: line.id, pricing: null }
-    return { id: line.id, pricing: priceCandidate(candidate, basis, customerTypeId, pricingSettings) }
+    const own = basisOf(basis, candidate.unit)
+    return { id: line.id, pricing: priceCandidate(candidate, own, customerTypeId, pricingSettings) }
   })
 }
 
