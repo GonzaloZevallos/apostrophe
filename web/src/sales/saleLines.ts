@@ -13,7 +13,7 @@ import { instanceText } from '../i18n/instanceText'
 import type { MoneyFormat } from '../format/money'
 import { parseMoneyInput } from '../format/parse'
 import { formatQuantityFigure, parseQuantityInput } from '../format/quantity'
-import { bulkBasis, type BulkBasisLine, type PriceQuote, type SaleLineInput } from './pricing'
+import type { SaleLineInput } from './pricing'
 
 declare const pricedLineBrand: unique symbol
 
@@ -96,18 +96,6 @@ export function saleLineInputsOf(priced: readonly PricedLine[]): SaleLineInput[]
     gift: line.gift,
     specialPrice: line.specialPrice,
   }))
-}
-
-/** The Bulk basis of the priced lines: each as a `BulkBasisLine` with its quote, summed by
- * `pricing.bulkBasis` and nowhere here. */
-export function bulkBasisOf(priced: readonly PricedLine[], quoteOf: (productId: number) => PriceQuote | null): number {
-  const lines: BulkBasisLine[] = priced.map((line) => ({
-    gift: line.gift,
-    specialPrice: line.specialPrice,
-    quote: quoteOf(line.productId),
-    gramsHundredths: line.quantityHundredths,
-  }))
-  return bulkBasis(lines)
 }
 
 declare const lineEditBrand: unique symbol
