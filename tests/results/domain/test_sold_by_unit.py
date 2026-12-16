@@ -22,9 +22,7 @@ EGGS = 3  # sold by the unit
 UNITS = {SALT: Unit.GRAM, RIBBON: Unit.METER, EGGS: Unit.UNIT}
 
 
-def _draw(
-    kind: Literal["sold", "gifted"], day: date, product_id: int, quantity: str
-) -> DrawRow:
+def _draw(kind: Literal["sold", "gifted"], day: date, product_id: int, quantity: str) -> DrawRow:
     return DrawRow(
         kind=kind,
         day=day,
