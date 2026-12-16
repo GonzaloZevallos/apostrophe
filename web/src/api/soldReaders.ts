@@ -1,12 +1,12 @@
 /**
  * The wire readers of the Sold figures: a Sold list, a Business's Product Units and a row's Unit. Each
  * refuses the whole reading, with a plain `Error` that carries no data, on the path `assertPendingReadable`
- * already refuses by: never a partial list, a default Unit or a clamped quantity. `panel.ts` and
- * `analysis.ts` call them; this file is a leaf over `analysis.ts` and `analysis.ts` never imports it.
+ * already refuses by: never a partial list, a default Unit or a clamped quantity. It is a reader beside
+ * `pendingReaders.ts`, over which it reads, and imports neither `analysis.ts` nor `panel.ts`.
  */
 
 import { isUnit, type Unit } from '../domain/units'
-import { readPendingList, type PendingByUnit } from './analysis'
+import { readPendingList, type PendingByUnit } from './pendingReaders'
 
 /** `quantity_sold_by_unit` as the wire sends it: every quantity readable and not negative, every Unit one
  * of the seven, in the order received. An empty list is an empty period. */

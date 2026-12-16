@@ -5,9 +5,9 @@
  * this module only mirrors that frozen shape — it computes nothing of its own.
  */
 
-import { hundredthsOfWire } from '../domain/stockUnit'
 import { isUnit, type Unit } from '../domain/units'
 import { get } from './client'
+import { assertPendingReadable, readPendingList, type PendingByUnit } from './pendingReaders'
 
 /** A Product's own Margin (`ProductMarginOut`): its pending quantity is counted in `unit`. `unit` is a
  * plain string on the wire; `toMarginFigureView` narrows it. */
@@ -173,9 +173,6 @@ export interface Analysis {
   since_first_record_expenses: ExpenseBreakdown
 }
 
-/** What is still without a cost, one entry per Unit, in the order the caller gives it. */
-export type PendingByUnit = readonly { readonly unit: Unit; readonly quantity: number }[]
-
 /** A per-Product pending figure: one quantity in the Unit the Product is measured in. */
 export interface ProductPending {
   readonly quantity: number
@@ -311,33 +308,12 @@ export interface AnalysisView {
   readonly since_first_record_expenses: ExpenseBreakdown
 }
 
-/** Refuses a pending quantity the front cannot read as one: not a number, not a whole count of
- * hundredths, or below 0. A plain `Error` with no data, so it is never taken for a network or API failure. */
-export function assertPendingReadable(quantity: unknown): asserts quantity is number {
-  if (typeof quantity !== 'number' || hundredthsOfWire(quantity) === null || quantity < 0) {
-    throw new Error('pending quantity is not a readable quantity')
-  }
-}
-
 /** A Product's own pending figure: its quantity through `assertPendingReadable` and the `unit` beside it
  * through `isUnit`. Anything else throws a plain `Error` with no data. */
 function readProductPending(quantity: unknown, unit: unknown): ProductPending {
   assertPendingReadable(quantity)
   if (!isUnit(unit)) throw new Error('pending figure has an unknown Unit')
   return { quantity, unit }
-}
-
-/** A pending list as the wire sends it (`list[PendingQuantityOut]`), each quantity read through
- * `assertPendingReadable` and each Unit narrowed by `isUnit`, in the order received: the front never
- * sorts it. Anything else throws a plain `Error` with no data, so the whole read is refused. The one
- * reader of a wire pending list. */
-export function readPendingList(wire: unknown): PendingByUnit {
-  if (!Array.isArray(wire)) throw new Error('pending list is not a list')
-  return wire.map((entry: { unit?: unknown; quantity?: unknown } | null) => {
-    assertPendingReadable(entry?.quantity)
-    if (!isUnit(entry.unit)) throw new Error('pending entry has an unknown Unit')
-    return { unit: entry.unit, quantity: entry.quantity }
-  })
 }
 
 /** A figure the backend calls all-pending must say what is pending: it never leaves a bare mark. */
