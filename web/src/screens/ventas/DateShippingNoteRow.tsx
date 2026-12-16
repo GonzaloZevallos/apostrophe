@@ -39,6 +39,8 @@ export interface DateShippingNoteRowProps {
   noteLoading?: boolean
   /** Why the shipping amount is refused, as words; `null` or absent shows nothing. */
   shippingRefusal?: string | null
+  /** The row's title; absent shows `SALES_TEXT.dateShippingNoteTitle`. */
+  title?: string
 }
 
 export default function DateShippingNoteRow({
@@ -46,6 +48,7 @@ export default function DateShippingNoteRow({
   repriceNote = null,
   noteLoading = false,
   shippingRefusal = null,
+  title = SALES_TEXT.dateShippingNoteTitle,
 }: DateShippingNoteRowProps) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -69,7 +72,7 @@ export default function DateShippingNoteRow({
   return (
     <div>
       <Boton variant="row" ariaExpanded={expanded} ariaControls={bodyId} onClick={() => setExpanded(!expanded)}>
-        <span>{SALES_TEXT.dateShippingNoteTitle}</span>
+        <span>{title}</span>
         {summary !== '' && <span className="campo__ayuda">{summary}</span>}
       </Boton>
       <div id={bodyId} className={expanded ? 'cobro__fila-extra-cuerpo' : undefined}>
