@@ -348,7 +348,7 @@ function pendingRowFixture() {
     month: { ...analysisFixture.month, shortfall: { amount: 0, pending_quantity: 2, all_pending: true } },
     since_first_record: {
       ...analysisFixture.since_first_record,
-      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 3 }],
+      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 3 }] }],
     },
     weeks: analysisFixture.weeks.map((week, index) =>
       index === 1
@@ -361,7 +361,7 @@ function pendingRowFixture() {
     ),
     months: analysisFixture.months.map((row, index) =>
       index === 1
-        ? { ...row, withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 4 }] }
+        ? { ...row, withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }] }] }
         : row,
     ),
   }
@@ -520,7 +520,7 @@ test('the history marker shows only when pending_quantity > 0, and alone when al
       ...analysisFixture.since_first_record,
       profit: { amount: 140000, pending_quantity: 0 },
       shortfall: null,
-      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity: 3 }],
+      withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 3 }] }],
     },
   }
   renderAnalisis(async () => jsonResponse(200, fixture))
@@ -585,7 +585,7 @@ describe('a pending quantity the app cannot read', () => {
     ['below 0, on a week cost', (clone) => { clone.weeks[0]!.cost_of_goods.pending_quantity = -1 }],
     ['not a whole count of hundredths, on a Product', (clone) => { clone.month.products[0]!.cost.pending_quantity = 0.001 }],
     ['below 0, on the Average margin', (clone) => { clone.month.average_margin.pending_quantity = -2.5 }],
-    ['below 0, on a withdrawal reason', (clone) => { clone.month.withdrawals[0]!.pending_quantity = -0.5 }],
+    ['below 0, on a withdrawal reason', (clone) => { clone.month.withdrawals[0]!.pending_quantity_by_unit = [{ unit: 'gram', quantity: -0.5 }] }],
   ]
 
   test.each(BAD_QUANTITIES)('%s fails the whole read with the generic error, never offline', async (_name, spoil) => {

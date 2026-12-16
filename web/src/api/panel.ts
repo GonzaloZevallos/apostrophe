@@ -120,7 +120,7 @@ function withdrawalViews(withdrawals: ReasonCost[]): readonly ReasonCostView[] {
 }
 
 /** The wire `PanelAnswer` with the withdrawals of Today, Week and Month read through
- * `toReasonCostView` (so `assertPendingReadable` and `legacyPendingByUnit`); every other field is copied
+ * `toReasonCostView` (so `readPendingList`); every other field is copied
  * as it came. Throws on the first unreadable pending quantity, so the whole read is refused. */
 export function toPanelView(wire: PanelAnswer): PanelAnswerView {
   return {

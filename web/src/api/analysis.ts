@@ -43,7 +43,7 @@ export interface ReasonCost {
   name: string
   amount: number | null
   pending: boolean
-  pending_quantity: number
+  pending_quantity_by_unit: { unit: string; quantity: number }[]
 }
 
 /** The Gift cost of a period (`AnalysisGiftCostOut`): `amount` is `null` exactly when every Gift is
@@ -329,6 +329,19 @@ function productPending(quantity: number): ProductPending {
   return legacyPendingByUnit(quantity, 'product')
 }
 
+/** A pending list as the wire sends it (`list[PendingQuantityOut]`), each quantity read through
+ * `assertPendingReadable` and each Unit narrowed by `isUnit`, in the order received: the front never
+ * sorts it. Anything else throws a plain `Error` with no data, so the whole read is refused. The one
+ * reader of a wire pending list. */
+export function readPendingList(wire: unknown): PendingByUnit {
+  if (!Array.isArray(wire)) throw new Error('pending list is not a list')
+  return wire.map((entry: { unit?: unknown; quantity?: unknown } | null) => {
+    assertPendingReadable(entry?.quantity)
+    if (!isUnit(entry.unit)) throw new Error('pending entry has an unknown Unit')
+    return { unit: entry.unit, quantity: entry.quantity }
+  })
+}
+
 /** A figure the backend calls all-pending must say what is pending: it never leaves a bare mark. */
 function assertAllPendingHasQuantity(pending: PendingByUnit): void {
   if (pending.every((entry) => entry.quantity === 0)) {
@@ -340,12 +353,7 @@ function assertAllPendingHasQuantity(pending: PendingByUnit): void {
  * `isUnit`. The backend's flags must agree: no amount exactly when all-pending, and an all-pending cost
  * names what is pending. Any disagreement throws, never a partial figure. */
 export function toGiftCostView(wire: AnalysisGiftCost): GiftCostView {
-  const pending_by_unit: { unit: Unit; quantity: number }[] = []
-  for (const entry of wire.pending_by_unit) {
-    assertPendingReadable(entry.quantity)
-    if (!isUnit(entry.unit)) throw new Error('gift cost has an unknown Unit')
-    pending_by_unit.push({ unit: entry.unit, quantity: entry.quantity })
-  }
+  const pending_by_unit = readPendingList(wire.pending_by_unit)
   if ((wire.amount === null) !== wire.all_pending) throw new Error('gift cost amount disagrees with all_pending')
   if (wire.amount === null) {
     assertAllPendingHasQuantity(pending_by_unit)
@@ -365,7 +373,7 @@ function toNullableRowCostView(wire: RowCost | null): RowCostView | null {
 }
 
 export function toReasonCostView(wire: ReasonCost): ReasonCostView {
-  const pending_by_unit = pendingList(wire.pending_quantity)
+  const pending_by_unit = readPendingList(wire.pending_quantity_by_unit)
   if (wire.amount === null) assertAllPendingHasQuantity(pending_by_unit)
   return {
     reason_id: wire.reason_id,
