@@ -138,7 +138,7 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
     useEffect(() => {
       for (const line of lines) {
         addProduct(line.productId)
-        writeQuantity(line.productId, line.quantity)
+        writeQuantity(line.productId, line.quantity, false)
       }
       setShipping(shipping)
     }, [addProduct, writeQuantity, setShipping])

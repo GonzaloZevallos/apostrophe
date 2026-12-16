@@ -251,3 +251,16 @@ test('leaving the window and coming back adds no read', async () => {
   expect(api.count()).toBe(1)
 })
 
+
+test('the popup and its parts carry the typeahead classes, and a closed listbox stays hidden', async () => {
+  const { field, listbox, options } = mount([ANA.id])
+  expect(listbox()?.hasAttribute('hidden')).toBe(true)
+  await userEvent.click(field)
+  const heading = await screen.findByRole('heading', { name: 'Recent customers' })
+  expect(listbox()?.hasAttribute('hidden')).toBe(false)
+  expect(field.parentElement?.classList.contains('customer-typeahead')).toBe(true)
+  expect(listbox()?.parentElement?.classList.contains('customer-typeahead__popup')).toBe(true)
+  expect(listbox()?.classList.contains('customer-typeahead__list')).toBe(true)
+  expect(options()[0]?.classList.contains('customer-typeahead__option')).toBe(true)
+  expect(heading.classList.contains('customer-typeahead__status')).toBe(true)
+})

@@ -3520,6 +3520,9 @@ a.ajustes-tema__opcion {
 
 .fila-entrada {
   display: flex;
+  /* When the figures and the two icon buttons cannot share the line (nine-digit costs on the narrowest
+     phone), the buttons drop under the text instead of widening the page. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-md);
   padding: var(--espacio-md) 0;
@@ -3556,6 +3559,18 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
+/* The quantity that can't be shown: the Attention icon and the sentence, on the origin's line. */
+.fila-entrada__aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  vertical-align: middle;
+}
+
+.fila-entrada__aviso svg {
+  flex: none;
+}
+
 .fila-entrada__costo {
   font-size: 16px;
   font-weight: 600;
@@ -3585,6 +3600,7 @@ a.ajustes-tema__opcion {
 
 .fila-entrada__acciones {
   display: flex;
+  margin-inline-start: auto;
   gap: var(--espacio-sm);
   white-space: nowrap;
   font-size: 14px;
@@ -9324,6 +9340,13 @@ button:has(> .venta-en-curso) {
 /* Its pressed state is the shared one in the `pressed` block above (a --papel ring on the filled step). */
 .quantity-field__step:disabled {
   opacity: 0.6;
+}
+
+/* The empty place of a + the field does not offer (`decreaseOnly`): the size of a step, so the row keeps its width. */
+.quantity-field__step-empty {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .quantity-field__input {

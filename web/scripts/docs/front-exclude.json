@@ -70,7 +70,6 @@
   "^src/domain/stepQuantity\\.ts$",
   "^src/domain/recentProducts\\.ts$",
   "^src/copy/readers/quantityRefusal\\.ts$",
-  "^src/stock/quantityText\\.ts$",
   "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/"
 ]

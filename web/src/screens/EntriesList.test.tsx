@@ -23,6 +23,7 @@ import {
   WITHDRAWAL,
   pathTo,
 } from '../routes'
+import { keys } from '../api/keys'
 import EntriesList from './EntriesList'
 import VarietyRoute from './varieties/VarietyRoute'
 import { LIMITS } from '../copy/limits'
@@ -172,7 +173,7 @@ test('"All entries" lists every entry newest first with its variety, origin, gra
   expect(within(rows[0]!).getByText('05/10 · 24K Gold')).toBeInTheDocument()
   expect(within(rows[0]!).getByText('Purchase · 30 g')).toBeInTheDocument()
   expect(within(rows[0]!).getByText('$ 150.000')).toBeInTheDocument()
-  expect(within(rows[0]!).getByText('$ 5.000 x g')).toBeInTheDocument()
+  expect(within(rows[0]!).getByText('$ 5.000/g')).toBeInTheDocument()
   expect(within(rows[1]!).getByText('26/08 · Sir Jack')).toBeInTheDocument()
   expect(within(rows[1]!).getByText('Harvest · 10 g')).toBeInTheDocument()
   expect(within(rows[1]!).getByText('No cost')).toBeInTheDocument()
@@ -379,4 +380,205 @@ test('the empty state keeps the title and the line within their limits', async (
   await screen.findByText(STOCK_EMPTY_TITLE)
   expect(document.querySelectorAll('[data-copy="emptyTitle"], [data-copy="emptyLine"]')).toHaveLength(2)
   expectIconAndTextRule(screen.getByRole('main'), { limits: LIMITS })
+})
+
+// What the API promises a row is, and what this screen shows for each way a row can break it: plain
+// objects as the wire would carry them, never a cast to a typed entry.
+const NBSP = '\u00A0'
+const GENERIC_ERROR = 'Something went wrong. Try again.'
+const CANT_BE_SHOWN = 'Quantity cannot be shown'
+
+/** A readable kg Purchase of 1,25 kg at $ 4.000 the kg, entry 21; `over` is what the test breaks. */
+function kgEntry(over: Record<string, unknown> = {}) {
+  return { ...entry(21, '2026-10-05', 3, 1.25, 5000), unit: 'kilogram', ...over }
+}
+
+function withdrawal(over: Record<string, unknown> = {}) {
+  return { kind: 'withdrawal', id: 9, date: '2026-10-06', reason_id: 7, reason_name: 'Samples', unit: 'kilogram', quantity: 0.55, ...over }
+}
+
+function stockOf(...entries: unknown[]) {
+  return () => jsonResponse(200, { total: 0, products: [], total_by_unit: [], entries })
+}
+
+function seeAllOf(...movements: unknown[]) {
+  return () => jsonResponse(200, movements)
+}
+
+async function rowsOf(path: string) {
+  renderAt(path)
+  return await screen.findAllByRole('listitem')
+}
+
+test('a kg entry reads "Purchase · 1,25 kg" with its cost per kg', async () => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry()) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  expect(within(row!).getByText('Purchase · 1,25 kg')).toBeInTheDocument()
+  expect(within(row!).getByText('$ 5.000')).toBeInTheDocument()
+  expect(within(row!).getByText('$ 4.000/kg')).toBeInTheDocument()
+  expect(within(row!).queryByText(/ g$/)).toBeNull()
+})
+
+test('a unit entry reads "Harvest · 3 u" and has no cost label without a cost', async () => {
+  fakeApi({ 'GET /stock': stockOf({ ...entry(22, '2026-10-05', 3, 3, null), unit: 'unit' }) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  expect(within(row!).getByText('Harvest · 3 u')).toBeInTheDocument()
+  expect(within(row!).getByText('No cost')).toBeInTheDocument()
+  expect(within(row!).queryByText(/^\$ [\d.]+\//)).toBeNull()
+})
+
+test('an Adjustment may be negative and keeps the ASCII minus', async () => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry({ origin: 'adjustment', quantity: -0.5, total_cost: null, cost_per_gram: null })) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  expect(within(row!).getByText('Adjustment · -0,5 kg')).toBeInTheDocument()
+})
+
+test('a withdrawal reads with the true minus and its magnitude in the Unit, and keeps its link', async () => {
+  fakeApi({ 'GET /stock/products/3/movements': seeAllOf(withdrawal()) })
+  const [row] = await rowsOf(pathTo(VARIETY_ENTRIES, { id: 3 }))
+
+  expect(within(row!).getByText('Samples · −0,55 kg')).toBeInTheDocument()
+  expect(within(row!).getByRole('link')).toHaveAttribute('href', pathTo(WITHDRAWAL, { id: 9 }))
+})
+
+test.each([
+  ['a withdrawal of 0', withdrawal({ quantity: 0 }), 'Samples'],
+  ['a withdrawal of -0.55', withdrawal({ quantity: -0.55 }), 'Samples'],
+  ['a withdrawal of 0.001', withdrawal({ quantity: 0.001 }), 'Samples'],
+])('%s shows the sentence, with no minus and no figure, and keeps its link and reason', async (_name, movement, reason) => {
+  fakeApi({ 'GET /stock/products/3/movements': seeAllOf(movement, withdrawal({ id: 10, quantity: 2 })) })
+  const rows = await rowsOf(pathTo(VARIETY_ENTRIES, { id: 3 }))
+
+  expect(within(rows[0]!).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
+  expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', pathTo(WITHDRAWAL, { id: 9 }))
+  expect(within(rows[0]!).getByText(`${reason} ·`).textContent).toBe(`${reason} · ${CANT_BE_SHOWN}`)
+  expect(within(rows[1]!).getByText('Samples · −2 kg')).toBeInTheDocument()
+  expect(screen.queryByText(GENERIC_ERROR)).toBeNull()
+})
+
+test.each([
+  ['a Purchase of -1', kgEntry({ quantity: -1 }), 'Purchase'],
+  ['a Purchase of 0', kgEntry({ quantity: 0 }), 'Purchase'],
+  ['an Adjustment of 0', kgEntry({ origin: 'adjustment', quantity: 0 }), 'Adjustment'],
+  ['a unit that is missing', kgEntry({ unit: undefined }), 'Purchase'],
+  ["a unit that is 'stone'", kgEntry({ unit: 'stone' }), 'Purchase'],
+  ["a unit that is 'constructor'", kgEntry({ unit: 'constructor' }), 'Purchase'],
+])('%s shows the sentence, no cost label and no figure, and keeps its costs, Edit and Delete', async (_name, broken, origin) => {
+  fakeApi({ 'GET /stock': stockOf(broken) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  expect(within(row!).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
+  expect(within(row!).queryByText(/^\$ [\d.]+\//)).toBeNull()
+  expect(within(row!).getByText(/^(Purchase|Adjustment) ·/).textContent).toBe(`${origin} · ${CANT_BE_SHOWN}`)
+  expect(within(row!).getByText('05/10 · 24K Gold')).toBeInTheDocument()
+  expect(within(row!).getByText('$ 5.000')).toBeInTheDocument()
+  expect(within(row!).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', pathTo(STOCK_ENTRY, { id: 21 }))
+  expect(within(row!).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+})
+
+test('an unreadable entry with no cost keeps "No cost" and its origin', async () => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry({ unit: 'stone', origin: 'harvest', total_cost: null, cost_per_gram: null })) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  expect(within(row!).getByText('No cost')).toBeInTheDocument()
+  expect(within(row!).getByText('Harvest ·').textContent).toBe(`Harvest · ${CANT_BE_SHOWN}`)
+})
+
+test.each([
+  ['a string', '1.25'],
+  ['null', null],
+  ['three decimals', 1.234],
+])('a quantity that is %s shows the sentence on its row alone, and the rest of the list reads normally', async (_name, quantity) => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry({ id: 31, quantity }), kgEntry({ id: 32 })) })
+  const rows = await rowsOf(STOCK_PATH)
+
+  expect(rows).toHaveLength(2)
+  expect(within(rows[0]!).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
+  expect(within(rows[0]!).queryByText(/^\$ [\d.]+\//)).toBeNull()
+  expect(within(rows[0]!).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', pathTo(STOCK_ENTRY, { id: 31 }))
+  expect(within(rows[1]!).getByText('Purchase · 1,25 kg')).toBeInTheDocument()
+  expect(within(rows[1]!).getByText('$ 4.000/kg')).toBeInTheDocument()
+  expect(screen.queryByText(GENERIC_ERROR)).toBeNull()
+  expect(screen.getByRole('heading', { name: 'All entries' })).toBeInTheDocument()
+})
+
+test('a body that is not a list of entries still shows the generic error', async () => {
+  fakeApi({ 'GET /stock': () => jsonResponse(200, { total: 0, products: [], entries: {} }) })
+  renderAt(STOCK_PATH)
+
+  expect(await screen.findByText(GENERIC_ERROR)).toBeInTheDocument()
+  expect(screen.queryByRole('listitem')).toBeNull()
+})
+
+test('a movement of 0.001 next to a readable withdrawal says so on its row alone', async () => {
+  fakeApi({ 'GET /stock/products/3/movements': seeAllOf({ ...kgEntry({ quantity: 0.001 }), kind: 'entry' }, withdrawal()) })
+  const rows = await rowsOf(pathTo(VARIETY_ENTRIES, { id: 3 }))
+
+  expect(within(rows[0]!).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
+  expect(within(rows[1]!).getByText('Samples · −0,55 kg')).toBeInTheDocument()
+  expect(screen.queryByText(GENERIC_ERROR)).toBeNull()
+})
+
+test('"See all" no longer reads GET /stock', async () => {
+  fakeApi({ 'GET /stock/products/3/movements': seeAllOf(withdrawal()) })
+  await rowsOf(pathTo(VARIETY_ENTRIES, { id: 3 }))
+
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+  expect(asked).not.toContain('/stock')
+})
+
+test('the delete confirmation of a readable entry names its quantity in the Unit, and deleting reaches DELETE', async () => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry()), 'DELETE /stock/entries/21': () => new Response(null, { status: 204 }) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  await userEvent.click(within(row!).getByRole('button', { name: 'Delete' }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Before deleting' })
+  expect(dialog).toHaveTextContent('Delete the 05/10 entry of 24K Gold, 1,25 kg? This can\'t be undone.')
+  expect(within(dialog).queryByText(CANT_BE_SHOWN)).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+  expect(await screen.findByText('Entry deleted')).toBeInTheDocument()
+  expect(fetch).toHaveBeenCalledWith('/stock/entries/21', expect.objectContaining({ method: 'DELETE' }))
+})
+
+test('the delete confirmation of an unreadable entry has no quantity and the attention line, and deleting is allowed', async () => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry({ unit: 'stone' })), 'DELETE /stock/entries/21': () => new Response(null, { status: 204 }) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  await userEvent.click(within(row!).getByRole('button', { name: 'Delete' }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Before deleting' })
+  expect(dialog).toHaveTextContent("Delete the 05/10 entry of 24K Gold? This can't be undone.")
+  expect(within(dialog).getByText(CANT_BE_SHOWN)).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'No, keep it' })).toBeInTheDocument()
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, delete it' }))
+  expect(await screen.findByText('Entry deleted')).toBeInTheDocument()
+  expect(fetch).toHaveBeenCalledWith('/stock/entries/21', expect.objectContaining({ method: 'DELETE' }))
+})
+
+test('a gram Business reads as before, with a no-break space before the g, on the row and the confirmation, and the cost label with a slash', async () => {
+  fakeApi({ 'GET /stock': stockOf(entry(12, '2026-10-05', 3, 30, 150000)) })
+  const [row] = await rowsOf(STOCK_PATH)
+
+  expect(within(row!).getByText(/^Purchase · /).textContent).toBe(`Purchase · 30${NBSP}g`)
+  expect(within(row!).getByText(/^\$ [\d.]+\//).textContent).toBe('$ 5.000/g')
+
+  await userEvent.click(within(row!).getByRole('button', { name: 'Delete' }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Before deleting' })
+  expect(within(dialog).getByText(/^Delete the/).textContent).toBe(
+    `Delete the 05/10 entry of 24K Gold, 30${NBSP}g? This can't be undone.`,
+  )
+})
+
+test('an unreadable figure is never cached under the strict stock key', async () => {
+  fakeApi({ 'GET /stock': stockOf(kgEntry({ quantity: 1.234 })) })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  renderAt(STOCK_PATH, client)
+  await screen.findAllByRole('listitem')
+
+  expect(client.getQueryData(keys.stock())).toBeUndefined()
+  expect(client.getQueryData(keys.stockEntryList())).toBeDefined()
 })

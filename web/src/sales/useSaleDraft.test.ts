@@ -71,11 +71,20 @@ test('writeQuantity stores the text exactly and attemptSave checks every line', 
   })
   act(() => result.current.attemptSave())
   expect(result.current.state.lines.map((line) => line.quantityChecked)).toEqual([true, true])
-  act(() => result.current.writeQuantity(3, ' 1,50 '))
+  act(() => result.current.writeQuantity(3, ' 1,50 ', false))
   expect(result.current.state.lines.map((line) => [line.quantityText, line.quantityChecked])).toEqual([
     [' 1,50 ', false],
     ['1', true],
   ])
+})
+
+test('writeQuantity passes checked through: true is stored, false clears it', () => {
+  const { result } = renderHook(() => useSaleDraft({ today: '2026-11-19' }))
+  act(() => result.current.addProduct(3))
+  act(() => result.current.writeQuantity(3, '2', true))
+  expect(result.current.state.lines[0]).toMatchObject({ quantityText: '2', quantityChecked: true })
+  act(() => result.current.writeQuantity(3, '2,', false))
+  expect(result.current.state.lines[0]).toMatchObject({ quantityText: '2,', quantityChecked: false })
 })
 
 test('the hook offers no step or typed-quantity action: the row steps through writeQuantity', () => {
