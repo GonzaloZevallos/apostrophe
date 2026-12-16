@@ -19,6 +19,7 @@ function bodiesOf(source: string, selector: string): string {
 
 const CLASS = {
   step: `${QUANTITY_FIELD_CLASS}__step`,
+  stepEmpty: `${QUANTITY_FIELD_CLASS}__step-empty`,
   input: `${QUANTITY_FIELD_CLASS}__input`,
   suffix: `${QUANTITY_FIELD_CLASS}__suffix`,
   refusal: `${QUANTITY_FIELD_CLASS}__refusal`,
@@ -38,6 +39,11 @@ function fieldProblems(source: string): string[] {
   expectIn('step', /touch-action:\s*manipulation/, 'has no touch-action: manipulation')
   expectIn('step', /user-select:\s*none/, 'has no user-select: none')
   expectIn('step', /-webkit-tap-highlight-color:\s*transparent/, 'has a tap highlight')
+  for (const side of ['min-width', 'min-height']) {
+    if (!new RegExp(`${side}:\\s*44px`).test(bodiesOf(source, `.${CLASS.stepEmpty}`))) {
+      problems.push(`stepEmpty: ${side} is not 44px, the size of a step`)
+    }
+  }
   expectIn('input', /font-size:\s*16px/, 'font-size is not 16px')
   expectIn('input', /(^|[\s;])border:\s*0/, 'has a border')
   expectIn('input', new RegExp(`min-width:\\s*${String(QUANTITY_FIELD_MIN_CH)}ch`), `min-width is not ${String(QUANTITY_FIELD_MIN_CH)}ch`)
@@ -73,5 +79,19 @@ describe('QuantityField CSS', () => {
     expect(problems).toContain('suffix: color is not var(--tinta2)')
     expect(problems).toContain('suffix: font-size is under 12px')
     expect(problems).toContain('a hex colour in the quantity-field rules')
+  })
+
+  test('the empty slot is as wide and as high as a step, and a 40px slot is refused', () => {
+    const sizeOf = (source: string, name: 'step' | 'stepEmpty') => {
+      const body = bodiesOf(source, `.${CLASS[name]}`)
+      return [/min-width:\s*(\d+px)/.exec(body)?.[1], /min-height:\s*(\d+px)/.exec(body)?.[1]]
+    }
+    expect(sizeOf(STRIPPED, 'stepEmpty')).toEqual(sizeOf(STRIPPED, 'step'))
+    expect(fieldProblems(`.${CLASS.stepEmpty} { min-width: 40px; }`)).toEqual(
+      expect.arrayContaining([
+        'stepEmpty: min-width is not 44px, the size of a step',
+        'stepEmpty: min-height is not 44px, the size of a step',
+      ]),
+    )
   })
 })

@@ -15,7 +15,7 @@ export interface SaleDraftApi {
   today: string
   addProduct: (productId: number) => void
   /** Stores `text` as the line's quantity exactly as given; the row's − and + write the text `saleLines.lineStepOf` gives. */
-  writeQuantity: (productId: number, text: string) => void
+  writeQuantity: (productId: number, text: string, checked: boolean) => void
   /** A save was tried: every line's quantity counts as checked. */
   attemptSave: () => void
   editLine: (productId: number, edit: LineEdit) => void
@@ -34,7 +34,8 @@ export function useSaleDraft(args: { today: string; customerId?: number | null }
   const actions = useMemo(
     () => ({
       addProduct: (productId: number) => dispatch({ type: 'productAdded', productId }),
-      writeQuantity: (productId: number, text: string) => dispatch({ type: 'quantityWritten', productId, text }),
+      writeQuantity: (productId: number, text: string, checked: boolean) =>
+        dispatch({ type: 'quantityWritten', productId, text, checked }),
       attemptSave: () => dispatch({ type: 'saveAttempted' }),
       editLine: (productId: number, edit: LineEdit) => dispatch({ type: 'lineEdited', productId, edit }),
       removeLine: (productId: number) => dispatch({ type: 'lineRemoved', productId }),

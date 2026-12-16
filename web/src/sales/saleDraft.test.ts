@@ -65,8 +65,32 @@ describe('lines', () => {
   test.each([' 2 ', '1,50', '0,', '', '1.5', 'abc'])('quantityWritten keeps %j exactly and clears checked', (text) => {
     const checked = run([{ type: 'productAdded', productId: 3 }, { type: 'saveAttempted' }])
     expect(checked.lines[0]?.quantityChecked).toBe(true)
-    const written = saleDraftReducer(checked, { type: 'quantityWritten', productId: 3, text })
+    const written = saleDraftReducer(checked, { type: 'quantityWritten', productId: 3, text, checked: false })
     expect(written.lines).toEqual([{ ...draftLineOf(3), quantityText: text, quantityChecked: false }])
+  })
+
+  test('quantityWritten with checked true stores it, and false clears it', () => {
+    const base = run([{ type: 'productAdded', productId: 3 }])
+    const checked = saleDraftReducer(base, { type: 'quantityWritten', productId: 3, text: '2', checked: true })
+    expect(checked.lines).toEqual([{ ...draftLineOf(3), quantityText: '2', quantityChecked: true }])
+    const typed = saleDraftReducer(checked, { type: 'quantityWritten', productId: 3, text: '2,', checked: false })
+    expect(typed.lines).toEqual([{ ...draftLineOf(3), quantityText: '2,', quantityChecked: false }])
+  })
+
+  test('a step passing the line current checked keeps it, after a blur or not, and typing clears it', () => {
+    const unchecked = run([{ type: 'productAdded', productId: 3 }])
+    const stepped = saleDraftReducer(unchecked, { type: 'quantityWritten', productId: 3, text: '2', checked: false })
+    expect(stepped.lines[0]?.quantityChecked).toBe(false)
+    const blurred = saleDraftReducer(stepped, { type: 'quantityWritten', productId: 3, text: '2', checked: true })
+    const steppedAfterBlur = saleDraftReducer(blurred, {
+      type: 'quantityWritten',
+      productId: 3,
+      text: '3',
+      checked: blurred.lines[0]?.quantityChecked ?? false,
+    })
+    expect(steppedAfterBlur.lines[0]).toEqual({ ...draftLineOf(3), quantityText: '3', quantityChecked: true })
+    const typed = saleDraftReducer(steppedAfterBlur, { type: 'quantityWritten', productId: 3, text: '3,5', checked: false })
+    expect(typed.lines[0]?.quantityChecked).toBe(false)
   })
 
   test('quantityWritten touches only its own line and keeps its Gift and Special price', () => {
@@ -74,14 +98,14 @@ describe('lines', () => {
       ...initialDraft({ today: TODAY }),
       lines: [{ ...draftLineOf(3), specialPrice: 5000 }, { ...draftLineOf(4), gift: true }],
     }
-    const written = saleDraftReducer(base, { type: 'quantityWritten', productId: 3, text: '7' })
+    const written = saleDraftReducer(base, { type: 'quantityWritten', productId: 3, text: '7', checked: false })
     expect(written.lines).toEqual([{ ...draftLineOf(3), quantityText: '7', specialPrice: 5000 }, base.lines[1]])
     expect(written.lines[1]).toBe(base.lines[1])
   })
 
   test('quantityWritten for a product not in the sale changes nothing', () => {
     const base = run([{ type: 'productAdded', productId: 3 }])
-    expect(saleDraftReducer(base, { type: 'quantityWritten', productId: 9, text: '2' })).toBe(base)
+    expect(saleDraftReducer(base, { type: 'quantityWritten', productId: 9, text: '2', checked: false })).toBe(base)
   })
 
   test('saveAttempted checks every line and nothing else', () => {
@@ -103,7 +127,7 @@ describe('lines', () => {
       { type: 'productAdded', productId: 3 },
       { type: 'productAdded', productId: 4 },
       { type: 'saveAttempted' },
-      { type: 'quantityWritten', productId: 3, text: '2' },
+      { type: 'quantityWritten', productId: 3, text: '2', checked: false },
     ])
     expect(state.lines.map((line) => line.quantityChecked)).toEqual([false, true])
   })
@@ -347,7 +371,7 @@ describe('dates and free text', () => {
   test('every action keeps openedOn', () => {
     const actions: DraftAction[] = [
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityWritten', productId: 1, text: '3' },
+      { type: 'quantityWritten', productId: 1, text: '3', checked: false },
       { type: 'saveAttempted' },
       { type: 'customerChosen', customerId: 2 },
       { type: 'customerRemoved' },

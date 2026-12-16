@@ -21,8 +21,9 @@ export interface DraftLine {
   productId: number
   /** The quantity exactly as typed or stepped: never trimmed, rounded or reformatted. */
   quantityText: string
-  /** Whether the seller has confirmed the quantity: set by a save attempt or a line edit, cleared by any
-   * write of the text. Only stored here; no screen reads it yet. */
+  /** Whether the seller has confirmed the quantity: set by a save attempt, a line edit, or a write the
+   * field marks checked (its blur, or a step taken after one); cleared by a typed write. Only stored
+   * here; no screen reads it yet. */
   quantityChecked: boolean
   gift: boolean
   /** The line's typed total, already parsed; never together with `gift`. */
@@ -118,7 +119,7 @@ export function isDirty(state: DraftState): boolean {
 
 export type DraftAction =
   | { type: 'productAdded'; productId: number }
-  | { type: 'quantityWritten'; productId: number; text: string }
+  | { type: 'quantityWritten'; productId: number; text: string; checked: boolean }
   | { type: 'saveAttempted' }
   | { type: 'customerChosen'; customerId: number }
   | { type: 'customerRemoved' }
@@ -142,7 +143,7 @@ export function saleDraftReducer(state: DraftState, action: DraftAction): DraftS
       return {
         ...state,
         lines: state.lines.map((line) =>
-          line.productId === action.productId ? { ...line, quantityText: action.text, quantityChecked: false } : line,
+          line.productId === action.productId ? { ...line, quantityText: action.text, quantityChecked: action.checked } : line,
         ),
       }
     case 'saveAttempted':

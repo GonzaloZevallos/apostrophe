@@ -111,13 +111,13 @@ describe('pricedRows', () => {
     const wholesale = product(1, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
     const inSale = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityWritten', productId: 1, text: '2' },
+      { type: 'quantityWritten', productId: 1, text: '2', checked: false },
     )
     const [row] = rowsOf([wholesale], { draft: inSale, pricingSettings: SETTINGS_ON })
     expect(row?.pricing).toMatchObject({ rule: 'list', pricePerGram: 100, lineTotal: 200 })
     const atMinimum = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityWritten', productId: 1, text: '3' },
+      { type: 'quantityWritten', productId: 1, text: '3', checked: false },
     )
     const [bulk] = rowsOf([wholesale], { draft: atMinimum, pricingSettings: SETTINGS_ON })
     expect(bulk?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 240 })
@@ -127,7 +127,7 @@ describe('pricedRows', () => {
     const wholesale = (id: number) => product(id, {}, { list_price: 100, bulk_price: 80, bulk_minimum: 3 })
     const draft = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityWritten', productId: 1, text: '2' },
+      { type: 'quantityWritten', productId: 1, text: '2', checked: false },
     )
     const [, outside] = rowsOf([wholesale(1), wholesale(2)], { draft, pricingSettings: SETTINGS_ON })
     expect(outside?.pricing).toMatchObject({ rule: 'bulk', pricePerGram: 80, lineTotal: 80 })
@@ -202,7 +202,7 @@ describe('pricedRows', () => {
   it('prices a line at the cap at exactly that quantity', () => {
     const atCap = draftWith(
       { type: 'productAdded', productId: 1 },
-      { type: 'quantityWritten', productId: 1, text: '9999999999999,99' },
+      { type: 'quantityWritten', productId: 1, text: '9999999999999,99', checked: false },
     )
     expect(atCap.lines[0]?.quantityText).toBe('9999999999999,99')
     expect(QUANTITY_CEILING_HUNDREDTHS - 1).toBe(999_999_999_999_999)
@@ -272,6 +272,7 @@ describe('pricedRows with a refused line', () => {
           type: 'quantityWritten',
           productId: id,
           text: String(grams),
+          checked: false,
         }),
       EMPTY,
     )
