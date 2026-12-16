@@ -926,10 +926,12 @@ describe('the preview structure rules', () => {
     edit(copy)
     return () => checkedPreviewCase('a case', copy)
   }
-  const lineOf = (copy: Record<string, unknown>): Record<string, unknown> => {
+  const lineOf = (copy: Record<string, unknown>): object => {
     const lines = copy['lines']
     if (!Array.isArray(lines)) throw new Error('lines is not a list')
-    return lines[0]
+    const first: unknown = lines[0]
+    if (typeof first !== 'object' || first === null) throw new Error('the first line is not an object')
+    return first
   }
 
   test('the first case passes', () => {
