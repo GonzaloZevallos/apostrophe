@@ -96,6 +96,6 @@ describe('EntriesList', () => {
     expect(source).toBeDefined()
     expect(moneyQuantityImports(source ?? '')).toEqual([])
     expect(source).not.toContain('formatGrams')
-    expect(source).not.toContain('COMMON_TEXT.perGram')
+    expect(source).not.toMatch(/\bperGram\b/)
   })
 })
