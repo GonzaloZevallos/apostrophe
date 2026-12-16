@@ -48,22 +48,23 @@ El **Quantity field** (`QuantityField`, en `web/src/components/`) es el único c
 - Las filas de línea, de Most sold y de búsqueda muestran el Stock del Product en la abreviatura de su Unit ("1,25 kg"), escrito con `formatQuantity`. Un Stock negativo conserva el signo.
 - La lectura de stock se mapea por Product a `{quantity, unit}`.
 - No hay pista cuando falta la fila de stock, cuando el Product no tiene Unit, cuando la Unit de la fila no es la del Product o cuando la respuesta de stock no se puede leer. Nunca se convierte entre Units ni se supone gram, y la Sheet sigue funcionando.
+- Son dos casos distintos: una Unit que no coincide da una fila sin pista, y una respuesta ilegible (una cantidad que el front no puede leer exacta o una Unit desconocida) hace fallar la lectura de Stock (ver la entrada Unit de `CONTEXT.md`, no se repite acá), así que ninguna fila muestra pista. En los dos casos la Sheet agrega, cotiza y guarda líneas igual.
 - La pista es solo información: una cantidad por encima del Stock (5 kg contra "1,25 kg") se cotiza y se guarda normalmente, sin color de aviso ni rechazo (Stock puede quedar negativo). Un aviso de cantidad por encima del Stock sería otra capacidad.
 
 ### Disposición
 
 - El orden del DOM es nombre, precio y campo.
-- En la fila de línea, el nombre va en una sola línea y se acorta con puntos suspensivos. Las demás filas de la lista conservan su corte de siempre.
-- La fila se puede partir: cuando no hay lugar, el bloque de nombre y precio pasa a su propia línea arriba del campo antes de que el nombre desaparezca.
+- En la fila de línea, el nombre se parte en todas las líneas que necesite y nunca se corta: no hay puntos suspensivos, ni `nowrap`, ni `overflow: hidden`, ni `line-clamp` sobre el nombre ni sobre el título del detalle. El precio va debajo del nombre. Las demás filas de la lista conservan su corte de siempre.
+- La fila se puede partir: cuando no hay lugar (un nombre largo o un precio de 9 cifras), el bloque de nombre y precio pasa a su propia línea arriba del campo, que queda al final.
 - El campo queda al final de la fila, centrado en vertical, sin estirarse.
-- Un nombre de 60 caracteres en `kilogram` nunca saca el campo de la fila ni corta el valor tipeado.
+- Un nombre de 60 caracteres en `kilogram` queda entero, nunca saca el campo de la fila ni corta el valor tipeado.
 - El nombre completo se ve tocando el nombre o el precio, que abren el detalle de línea. No hay control nuevo ni toque de más.
 
 ## A cargo del flip de GH-496
 
 - El WalkState del rechazo de la fila de línea.
-- El chequeo en el teléfono, antes de que la Sheet salga: a 320 px y a 246 px no hay scroll lateral, el nombre se acorta pero nunca desaparece, y las cifras largas quedan enteras.
-- No hay un dibujo aprobado de la fila de línea. Los puntos suspensivos y el corte de la fila son chequeos de dibujo sin verificar, no desviaciones. Esta parte no declara coincidencia con el dibujo en el teléfono, y su Design capture se informa "not compared", nunca como un pase. No tiene Screen image.
+- El chequeo en el teléfono, antes de que la Sheet salga: a 360 px un nombre de 12 caracteres con un precio de 6 cifras comparte la línea con el campo; a 320 px sigue en una línea; a 246 px la fila se parte y el campo queda al final; un precio de 9 cifras nunca pisa el campo; un nombre de 60 caracteres queda entero y no hay scroll lateral. Las cifras largas quedan enteras.
+- No hay un dibujo aprobado de la fila de línea. La partición del nombre y la disposición de la fila son chequeos de dibujo sin verificar, no desviaciones. Esta parte no declara coincidencia con el dibujo en el teléfono, y su Design capture se informa "not compared", nunca como un pase. No tiene Screen image.
 
 ## Fuera de esta capacidad
 

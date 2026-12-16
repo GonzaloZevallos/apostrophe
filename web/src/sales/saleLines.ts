@@ -6,13 +6,12 @@
  * no sum of quantities is computed here: the Bulk basis is `pricing.bulkBasis`'s.
  */
 
-import { stepQuantity } from '../domain/stepQuantity'
 import type { Unit } from '../domain/units'
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { instanceText } from '../i18n/instanceText'
 import type { MoneyFormat } from '../format/money'
 import { parseMoneyInput } from '../format/parse'
-import { formatQuantityFigure, parseQuantityInput } from '../format/quantity'
+import { parseQuantityInput } from '../format/quantity'
 import type { SaleLineInput } from './pricing'
 
 declare const pricedLineBrand: unique symbol
@@ -167,16 +166,4 @@ export function lineEditChanged(
     result.edit.gift !== line.gift ||
     result.edit.specialPrice !== line.specialPrice
   )
-}
-
-/** The text a − or + would give, or `null` when that step is not allowed. Both are `null` when
- * `lineQuantityOf` refuses (a null Unit, empty text, 0). A step is one whole unit, keeps the typed
- * decimals and is written by `formatQuantityFigure`. */
-export function lineStepOf(text: string, unit: Unit | null): { up: string | null; down: string | null } {
-  if (unit === null || !lineQuantityOf({ quantityText: text }, unit).ok) return { up: null, down: null }
-  const step = stepQuantity(parseQuantityInput(text, unit), 'positive')
-  return {
-    up: step.up === null ? null : formatQuantityFigure(step.up),
-    down: step.down === null ? null : formatQuantityFigure(step.down),
-  }
 }
