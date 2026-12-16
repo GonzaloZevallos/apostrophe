@@ -1,5 +1,5 @@
-/** The by-Unit pending views of `GET /analysis`: the mappers, the gate on every pending quantity and
- * the legacy lift, against the frozen `fixtures/analysis.json` (cloned, never edited). */
+/** The by-Unit pending views of `GET /analysis`: the mappers, the gate on every pending quantity,
+ * against the frozen `fixtures/analysis.json` (cloned, never edited). */
 
 import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
