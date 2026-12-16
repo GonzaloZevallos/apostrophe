@@ -919,7 +919,8 @@ describe('priceLines, against the shared preview matrix', () => {
 })
 
 describe('the preview structure rules', () => {
-  const base = matrix.preview[0]
+  const base = matrix.preview.find((candidate) => candidate.name === 'a no-Unit line at its Bulk minimum stays list')
+  if (base === undefined) throw new Error('the preview matrix lost its first case')
   const broken = (edit: (copy: Record<string, unknown>) => void): (() => void) => {
     const copy: Record<string, unknown> = structuredClone(base)
     edit(copy)
