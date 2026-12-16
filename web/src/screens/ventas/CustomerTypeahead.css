@@ -66,6 +66,13 @@
   }
 }
 
+/* The highlighted option (keyboard): a token surface plus an inset bar, so it never relies on colour alone.
+   After the hover block so it wins over the hover surface; no hover or :active rule draws the bar. */
+.customer-typeahead__option--active {
+  background: var(--acento-suave);
+  box-shadow: inset var(--espacio-xs) 0 0 var(--acento);
+}
+
 /* Qualified by the root so they win over the Sheet's rules whichever stylesheet loads last. */
 .customer-typeahead .customer-typeahead__status {
   padding-inline: var(--espacio-md);
