@@ -6646,12 +6646,11 @@ a.ajustes-tema__opcion {
   font-size: 17px;
 }
 
-/* A long name is cut with an ellipsis; the figure never shrinks, so it stays whole. */
+/* A long name is never cut: it wraps in full onto more lines, even inside a word with no spaces;
+   the figure never shrinks, so it stays whole. */
 .retiro__linea > :first-child {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .retiro__linea > :last-child {

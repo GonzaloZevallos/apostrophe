@@ -66,7 +66,7 @@ Criterios de éxito:
     - cada línea se lee en la Unit de su Product ("2 kg", "3 u"), y un retiro que mezcla Units muestra un total con un grupo por Unit, en el orden en que lo manda el servidor ("3 u · 2 kg"); ninguna cifra mezcla Units ni vuelve a gramos;
     - la confirmación de eliminación nombra el mismo total que muestra el detalle;
     - una cantidad que no se puede leer nunca se muestra como 0 ni en gramos: muestra la oración compartida de cantidad ilegible con el Attention icon, y el retiro se puede eliminar igual;
-    - en el teléfono, hasta 246 px, cada cifra queda entera y legible: un nombre de Product largo se corta con puntos suspensivos, y una cifra nunca se corta ni se achica.
+    - en el teléfono, hasta 246 px, cada cifra queda entera y legible: un nombre de Product largo pasa a más líneas, entero, y una cifra nunca se corta ni se achica.
 
 # Stock
 
@@ -234,7 +234,7 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
   - **Una sola lectura del total**: `totalText` se llama una vez por dibujo y ese mismo resultado alimenta la fila Total y la confirmación de eliminación; `WithdrawalDetailBehind.tsx` hace su propia única llamada. `totalText` nunca lanza un error.
   - **Cada cifra sola**: una línea cuya cantidad o Unit no se puede leer (Unit faltante o desconocida, cantidad que no es un número exacto de centésimos) muestra, solo ella, el `QuantityCantBeShown` compartido (`STOCK_TEXT.quantityCantBeShown`, con el Attention icon) en lugar de su cifra, y se marca como línea sin cifra (`retiro__linea--sin-cifra`). Un total ilegible muestra lo mismo en la fila Total. Las cifras legibles quedan; el total nunca se deduce de las líneas ni una línea del total, y ninguna se muestra como 0 ni en gramos. A diferencia de las lecturas de Stock, la lectura de un retiro no se rechaza entera.
   - **Total ilegible y eliminación**: el aviso del detalle es `STOCK_TEXT.quantityCantBeShown` con el Attention icon, "Delete" sigue disponible, y la confirmación (`deleteWithdrawalWithoutQuantity`) nombra el motivo y la fecha y dice que lo sacado vuelve al stock sin ninguna cifra ni la palabra "grams".
-  - **En el teléfono** (solo `.retiro__linea`): el nombre del Product se corta con puntos suspensivos y la cifra nunca se achica; una línea sin cifra puede pasar a una segunda línea; un total con varias Units se parte entre grupos, cada grupo entero ("2 kg" nunca se separa) y ninguno cortado con "…". Vale hasta 246 px.
+  - **En el teléfono** (solo `.retiro__linea`): el nombre del Product pasa a más líneas, entero, también partido dentro de una palabra sin espacios, y nunca se corta con "…"; la cifra nunca se achica; una línea sin cifra puede pasar a una segunda línea; un total con varias Units se parte entre grupos, cada grupo entero ("2 kg" nunca se separa) y ninguno cortado con "…". Vale hasta 246 px.
   - Ningún parámetro ni texto del Copy module de este detalle lleva el nombre de los gramos, y no tiene parte "without cost".
 - **Settings → Withdrawal reasons** (`/settings/withdrawal-reasons`):
   - **Entrada**: una fila "Withdrawal reasons" en el grupo Business de Settings, debajo del nombre del Business, con su ícono, la etiqueta y una flecha, hecha con la fila de entrada común de Settings. La pantalla tiene "Close" y el regreso del teléfono sigue el historial.
