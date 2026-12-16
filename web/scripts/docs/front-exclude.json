@@ -26,6 +26,7 @@
   "^src/components/Selector\\.tsx$",
   "^src/components/selectorSearch\\.ts$",
   "^src/components/QuantityField\\.tsx$",
+  "^src/components/useQuantityText\\.ts$",
   "^src/components/useDeferredBlur\\.ts$",
   "^src/phone/served\\.fixture\\.ts$",
   "^src/sales/useSaleDraft\\.ts$",
