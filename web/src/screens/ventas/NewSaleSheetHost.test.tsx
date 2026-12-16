@@ -240,7 +240,7 @@ describe('with a line', () => {
     await m.user.click(closeButton())
     await m.user.click(await screen.findByRole('button', { name: 'No, keep entering' }))
     await waitFor(() => expect(question()).toBeNull())
-    expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeInTheDocument()
     await m.user.click(closeButton())
     expect(await screen.findByText('Discard the sale?')).toBeInTheDocument()
   })
@@ -280,7 +280,7 @@ describe('stacked Sheets', () => {
     expect(question()).toBeNull()
     expect(path(m)).toBe(SALE_NEW)
     expect(sheetDepth(m.router.state.location.state)).toBe(0)
-    expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeInTheDocument()
   })
 
   test('closing the customer search never asks and keeps the line', async () => {
@@ -290,7 +290,7 @@ describe('stacked Sheets', () => {
     await m.user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement)
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull())
     expect(question()).toBeNull()
-    expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeInTheDocument()
   })
 
   test('closing Create customer goes back to the search, never asks and keeps the line', async () => {
@@ -303,7 +303,7 @@ describe('stacked Sheets', () => {
     await act(() => m.router.navigate(-1))
     await waitFor(() => expect(sheetDepth(m.router.state.location.state)).toBe(1))
     expect(question()).toBeNull()
-    expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeInTheDocument()
   })
 
   test('Collect, back, then the chooser: Collect is not drawn', async () => {
@@ -443,7 +443,7 @@ describe('one source of truth', () => {
     expect(question()).toBeNull()
     await m.user.click(screen.getByRole('button', { name: 'Edit Rosa' }))
     await m.user.click(await screen.findByRole('button', { name: 'Remove line' }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeNull())
     await m.user.click(backdrop)
     await waitFor(() => expect(path(m)).toBe(SALES))
   })
@@ -459,7 +459,7 @@ describe('one source of truth', () => {
     await waitFor(() => expect(question()).toBeNull())
     await m.user.click(screen.getByRole('button', { name: 'Edit Rosa' }))
     await m.user.click(await screen.findByRole('button', { name: 'Remove line' }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeNull())
     await m.user.click(closeButton())
     await waitFor(() => expect(path(m)).toBe(SALES))
     expect(question()).toBeNull()
@@ -484,9 +484,9 @@ describe('the line detail', () => {
     const m = mount()
     await addLine(m)
     await m.user.click(screen.getByRole('button', { name: 'Add one Rosa' }))
-    expect(within(screen.getByRole('group', { name: 'Rosa' })).getByText('2')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toHaveValue('2')
     await m.user.click(screen.getByRole('button', { name: 'Remove one Rosa' }))
-    expect(within(screen.getByRole('group', { name: 'Rosa' })).getByText('1')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toHaveValue('1')
     expect(screen.queryByRole('dialog', { name: 'Rosa' })).toBeNull()
     expect(sheetDepth(m.router.state.location.state)).toBe(0)
   })
@@ -513,7 +513,7 @@ describe('the line detail', () => {
     expect(question()).toBeNull()
     expect(path(m)).toBe(SALE_NEW)
     expect(sheetDepth(m.router.state.location.state)).toBe(0)
-    expect(screen.getByRole('group', { name: 'Rosa' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeInTheDocument()
   })
 
   test('Done with a changed quantity updates the line and closes the detail', async () => {
@@ -525,7 +525,7 @@ describe('the line detail', () => {
     await m.user.type(quantity, '3')
     await m.user.click(inDetail().getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rosa' })).toBeNull())
-    expect(within(screen.getByRole('group', { name: 'Rosa' })).getByText('3')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toHaveValue('3')
     expect(question()).toBeNull()
   })
 
@@ -536,7 +536,7 @@ describe('the line detail', () => {
     await detail()
     await m.user.click(inDetail().getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rosa' })).toBeNull())
-    expect(within(screen.getByRole('group', { name: 'Rosa' })).getByText('1')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toHaveValue('1')
   })
 
   test('Remove line on the last line returns to a clean draft and keeps the customer', async () => {
@@ -565,7 +565,7 @@ describe('the line detail', () => {
     expect(after.shipping).toBe('250')
     expect(after.note).toBe('Leave at the door')
     expect(question()).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Rosa' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: /^Quantity of Rosa( |$)/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Collect' })).toBeNull()
     expect(within(sheet()).getByText('Add a product to collect')).toBeInTheDocument()
     expect(within(sheet()).getByText('Ana')).toBeInTheDocument()

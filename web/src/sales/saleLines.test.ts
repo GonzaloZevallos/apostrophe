@@ -11,7 +11,6 @@ import {
   lineEditChanged,
   lineEditOf,
   lineQuantityOf,
-  lineStepOf,
   readLinesOf,
   saleLineInputsOf,
 } from './saleLines'
@@ -215,24 +214,6 @@ describe('lineEditChanged', () => {
     expect(lineEditChanged(same, buffer('1,5', true, '500'), null, FORMAT)).toBe(true)
     const special = { ...same, specialPrice: 500 }
     expect(lineEditChanged(special, buffer('1,5', false, '500'), null, FORMAT)).toBe(false)
-  })
-})
-
-describe('lineStepOf', () => {
-  test("'1' on unit steps up to 2 and has no step down", () => {
-    expect(lineStepOf('1', 'unit')).toEqual({ up: '2', down: null })
-  })
-
-  test('the typed decimals are kept and a step down above 0 is written', () => {
-    expect(lineStepOf('2,5', 'kilogram')).toEqual({ up: '3,5', down: '1,5' })
-  })
-
-  test.each(['', '0', 'abc', '2,5'])('%j on unit has no step', (text) => {
-    expect(lineStepOf(text, 'unit')).toEqual({ up: null, down: null })
-  })
-
-  test('a null Unit has no step, whatever the text', () => {
-    expect(lineStepOf('1', null)).toEqual({ up: null, down: null })
   })
 })
 
