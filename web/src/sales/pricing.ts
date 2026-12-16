@@ -427,10 +427,11 @@ const productsById = (products: readonly Variety[]): Map<number, Variety> =>
   new Map(products.map((product) => [product.id, product]))
 
 /** What a row of the Product list costs: one step of `LINE_STEP_HUNDREDTHS` of each product in `productIds`
- * on top of the Sale's Bulk basis (`bulkBasis` of `lines`, computed once), no gift, no special price. The step
- * adds to the basis only when the Product has a bulk price. A product already in `lines` is skipped (absent
- * from the map: its line has the price); `null` for a product with no price that day or one that `products`
- * does not hold. Computes no totals. */
+ * on top of the Sale's Bulk basis in that Product's own Unit (`bulkBasis` of `lines`, one sum for each Unit,
+ * computed once and read through `basisOf`), no gift, no special price. The step adds to that Unit's basis
+ * only when the Product has a bulk price and a Unit, and never to another Unit's; a row with no valid Unit
+ * never takes Bulk. A product already in `lines` is skipped (absent from the map: its line has the price);
+ * `null` for a product with no price that day or one that `products` does not hold. Computes no totals. */
 export function rowPrices(input: {
   lines: readonly PriceLinesInput[]
   productIds: readonly number[]
@@ -465,8 +466,8 @@ export function rowPrices(input: {
 }
 
 /** Prices every line of a sale against `products` (the day's list, so no date here), in input order,
- * with the Sale's one Bulk basis. A line `candidateOf` refuses is left unpriced (`pricing: null`) and adds 0
- * to the basis; the others are still priced. A product `products` does not hold only means no quote. Any
+ * with the Sale's Bulk basis in each line's own Unit. A line `candidateOf` refuses is left unpriced
+ * (`pricing: null`) and adds 0 to the basis; the others are still priced. A product `products` does not hold only means no quote. Any
  * error that is not a broken sale rule is a data fault and propagates. */
 export function priceLines(input: {
   lines: readonly PriceLinesInput[]

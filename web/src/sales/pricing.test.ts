@@ -216,12 +216,12 @@ describe('bulkBasis', () => {
     bulk: bulk ? { price: 700, minimumHundredths: 1000 } : null,
     vipPrice: null,
   })
-  const line = (over: Partial<Parameters<typeof bulkBasis>[0][number]> = {}) => ({
+  const line = (over: Partial<Parameters<typeof bulkBasis>[0][number]> = {}): Parameters<typeof bulkBasis>[0][number] => ({
     gift: false,
     specialPrice: null,
     quote: quote(true),
     gramsHundredths: 500,
-    unit: 'gram' as Unit | null,
+    unit: 'gram',
     ...over,
   })
 
