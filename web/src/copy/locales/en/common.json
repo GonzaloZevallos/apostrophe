@@ -25,6 +25,7 @@
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
   "gramsSold": "{{grams}} sold",
+  "soldZero": "0",
   "variety": "Product",
   "sales": "Sales",
   "grams": "Grams",
