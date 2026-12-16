@@ -123,6 +123,7 @@ classDiagram
   }
   class QuantityByUnit {
     items() Iterator~tuple~Unit, Quantity~~
+    of(unit: Unit) Quantity
   }
   class QuantityTooManyDecimals {
     MESSAGE : ClassVar~str~
