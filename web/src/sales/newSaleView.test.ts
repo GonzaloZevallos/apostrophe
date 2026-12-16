@@ -12,6 +12,7 @@ import {
   customerViewOf,
   effectiveCustomerOf,
   isRealCustomerChange,
+  lineStateOf,
   priceLineOf,
   pricingKeyOf,
   repricingLatchStep,
@@ -23,7 +24,7 @@ import {
   type CustomerView,
   type TypesRead,
 } from './newSaleView'
-import { saleTotals, type PricedSale, type PricedSaleLine } from './pricing'
+import { saleTotals, type LinePricing, type PricedSale, type PricedSaleLine } from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
 import { lineReadOf as readOf } from '../test/pricedLines'
 import type { NewSaleStatus } from './useNewSaleReads'
@@ -585,5 +586,84 @@ describe('repricingLatchStep', () => {
 
   test('A to a pending B to C: the before captured at the second change is null, so none', () => {
     expect(step(waiting(null), { customer: KNOWN_NO_TYPE })).toEqual({ kind: 'none' })
+  })
+})
+
+describe('lineStateOf', () => {
+  const FIGURE: LinePricing = { rule: 'list', pricePerGram: 12, lineTotal: 24 }
+  const TYPE_PENDING_SALE: NewSalePricing = { kind: 'typePending', fixed: new Map() }
+  const PRICED_SALE = pricing(PRICED_LINES, '0')
+  const state = (over: Partial<Parameters<typeof lineStateOf>[0]>) =>
+    lineStateOf({ status: 'ready', pricing: PRICED_SALE, linePricing: FIGURE, refusal: undefined, unit: 'gram', ...over })
+
+  test('type pending with no price computed yet is loading', () => {
+    expect(state({ pricing: TYPE_PENDING_SALE, linePricing: undefined })).toEqual({
+      price: { kind: 'loading' },
+      refused: null,
+      refusalShown: false,
+      decreaseOnly: false,
+    })
+  })
+
+  test('type pending with no price on the date is loading, never No price', () => {
+    expect(state({ pricing: TYPE_PENDING_SALE, linePricing: null }).price).toEqual({ kind: 'loading' })
+  })
+
+  test('type pending with a figure shows the figure', () => {
+    expect(state({ pricing: TYPE_PENDING_SALE, linePricing: FIGURE })).toEqual({
+      price: { kind: 'price', pricePerGram: 12 },
+      refused: null,
+      refusalShown: false,
+      decreaseOnly: false,
+    })
+  })
+
+  test('priced with no price computed yet is loading', () => {
+    expect(state({ linePricing: undefined }).price).toEqual({ kind: 'loading' })
+  })
+
+  test('priced with no price on the date is No price and decrease only', () => {
+    expect(state({ linePricing: null })).toEqual({
+      price: { kind: 'noPrice' },
+      refused: null,
+      refusalShown: false,
+      decreaseOnly: true,
+    })
+  })
+
+  test('priced with a figure shows the figure and is not decrease only', () => {
+    expect(state({ linePricing: FIGURE })).toEqual({
+      price: { kind: 'price', pricePerGram: 12 },
+      refused: null,
+      refusalShown: false,
+      decreaseOnly: false,
+    })
+  })
+
+  test('a refused text is No price from the first keystroke, typable, with no row sentence', () => {
+    expect(state({ refusal: 'Too many decimals', linePricing: null })).toEqual({
+      price: { kind: 'noPrice' },
+      refused: 'text',
+      refusalShown: false,
+      decreaseOnly: false,
+    })
+  })
+
+  test('a Product gone before ready is loading with no sentence', () => {
+    expect(state({ refusal: 'Gone', unit: null, status: 'refreshing', linePricing: undefined })).toEqual({
+      price: { kind: 'loading' },
+      refused: 'gone',
+      refusalShown: false,
+      decreaseOnly: false,
+    })
+  })
+
+  test('a Product gone when ready is No price with its sentence', () => {
+    expect(state({ refusal: 'Gone', unit: null, linePricing: undefined })).toEqual({
+      price: { kind: 'noPrice' },
+      refused: 'gone',
+      refusalShown: true,
+      decreaseOnly: false,
+    })
   })
 })

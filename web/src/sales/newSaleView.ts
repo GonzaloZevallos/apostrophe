@@ -4,11 +4,12 @@
  * this module before then.
  */
 
-import { linesRepriced, type PricedSale, type PricingSettings } from './pricing'
+import { linesRepriced, type LinePricing, type PricedSale, type PricingSettings } from './pricing'
 import type { CompleteSale, NewSalePricing } from './newSalePricing'
 import type { DraftState } from './saleDraft'
 import type { PricedLine } from './saleLines'
 import type { NewSaleStatus } from './useNewSaleReads'
+import type { Unit } from '../domain/units'
 
 /** The sale's Customer as the Customer row and the price need it. `typeId` and `typeName` are both set or
  * the Customer counts as having no type. */
@@ -307,4 +308,55 @@ export function repricingLatchStep(
   if (latch.before === null) return { kind: 'none' }
   const note = repricingNoteOf({ before: latch.before, after: pricing.sale, sameLines: true, customer, customerTypesOn })
   return note === null ? { kind: 'none' } : { kind: 'shown', note }
+}
+
+/** What a line row's price cell shows: the No price mark, the Loading mark, or the price per gram. */
+export type LinePriceShown = { kind: 'noPrice' } | { kind: 'loading' } | { kind: 'price'; pricePerGram: number }
+
+/** A line's state, decided here and nowhere else (the line row and its field only draw it). */
+export interface LineState {
+  price: LinePriceShown
+  /** `text`: refused with a known Unit (typable, the sentence is the field's); `gone`: refused with no Unit. */
+  refused: 'text' | 'gone' | null
+  /** The row's own refusal sentence: a gone Product, once the Products are in (`ready`). */
+  refusalShown: boolean
+  /** Only − is allowed: not refused, the sale is priced and this line has no price. */
+  decreaseOnly: boolean
+}
+
+/**
+ * The one decision of a line's price shown, refusal and `decreaseOnly`. `linePricing` is the line's price from
+ * the sale's one price result: `undefined` when it is not computed yet, `null` when the Product has no price on
+ * the sale's date. A refused line is decided first; a Product gone shows No price only once `status` is
+ * `ready`, never while a date's answer is still coming. While the Customer's type is pending a figure shown is
+ * settled (a Gift or a Special price) and `null` is still the Loading mark, never No price.
+ */
+export function lineStateOf(input: {
+  status: NewSaleStatus
+  pricing: NewSalePricing
+  linePricing: LinePricing | null | undefined
+  refusal: string | undefined
+  unit: Unit | null
+}): LineState {
+  const { status, pricing, linePricing, refusal, unit } = input
+  const refused = refusal === undefined ? null : unit === null ? 'gone' : 'text'
+  const refusalShown = refused === 'gone' && status === 'ready'
+  const decreaseOnly = refused === null && pricing.kind === 'priced' && linePricing === null
+  return { price: priceShownOf(pricing, linePricing, refused, refusalShown), refused, refusalShown, decreaseOnly }
+}
+
+function priceShownOf(
+  pricing: NewSalePricing,
+  linePricing: LinePricing | null | undefined,
+  refused: 'text' | 'gone' | null,
+  refusalShown: boolean,
+): LinePriceShown {
+  if (refused === 'text' || refusalShown) return { kind: 'noPrice' }
+  if (refused === 'gone' || linePricing === undefined) return { kind: 'loading' }
+  if (pricing.kind === 'typePending') {
+    return linePricing === null ? { kind: 'loading' } : { kind: 'price', pricePerGram: linePricing.pricePerGram }
+  }
+  if (pricing.kind === 'priced' && linePricing === null) return { kind: 'noPrice' }
+  // `notReady` leaves no price computed, so it never reaches here with a figure; a null is the Loading mark.
+  return linePricing === null ? { kind: 'loading' } : { kind: 'price', pricePerGram: linePricing.pricePerGram }
 }
