@@ -30,7 +30,7 @@ Estado del typeahead (GH-871 parte 2, #1432, GH-1437, GH-1428 parte 2 y GH-1429)
   - las filas y la elección con un clic.
 - GH-1437 le suma la lectura fallida con "Try again" y la guarda de foco de ventana, con sus dos reglas puras `armedAfterBlur` y `focusReads` en `web/src/sales/customerTypeahead.ts`.
 - La parte 2 de GH-1428 le da sus estilos en `web/src/screens/ventas/CustomerTypeahead.css`, con clases `customer-typeahead__*` (ver Customer typeahead: estilos), sin cambiar ningún comportamiento.
-- GH-1429 (parte 2 de GH-1421) le suma el teclado: el resaltado, las flechas, Enter y Escape, con `aria-activedescendant` (ver Customer typeahead: teclado), usando las reglas puras `resolveHighlight` y `moveHighlight`.
+- GH-1429 (parte 2 de GH-1421, entregada) le suma el teclado: el resaltado, las flechas, Enter y Escape, con `aria-activedescendant` (ver Customer typeahead: teclado), usando las reglas puras `resolveHighlight` y `moveHighlight`.
 
 El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404), que quita esa entrada. Lo vigila el test de guarda `web/src/architecture/customerTypeaheadUnrouted.test.ts`, que falla si alguna ruta lo monta antes.
 
@@ -146,17 +146,17 @@ El resaltado nunca es una elección: un Customer se elige solo con un clic en su
 
 **Resaltado**
 - Se guarda como un `HighlightKey` (`null` es ninguno) y se resuelve en cada render con `resolveHighlight(options, key)`. Una relectura que deja afuera al Customer resaltado deja sin resaltado.
-- Lo borran abrir una lista cerrada, cualquier cambio de texto y Escape.
+- Lo borran abrir una lista cerrada, cualquier cambio de texto y Escape. Solo se resuelve con la lista abierta, y todo cierre (una elección, Create, Escape, un blur que sale de la raíz) lo borra por un único `close()`; Enter con la lista cerrada no hace nada.
 - Pasar el mouse por encima nunca mueve el resaltado ni cuenta como elección; el hover sigue igual.
 - Ningún elemento lleva `aria-selected`, y el id de cada opción se arma con su `HighlightKey`.
 - El campo lleva `aria-activedescendant` con el id de la opción solo mientras un resaltado se resuelve.
 - Un efecto atado a la clave resuelta llama a `scrollIntoView({ block: 'nearest' })` sobre la opción resaltada, así que se desplaza a la vista solo cuando quedaría afuera.
 
 **Teclas (en el campo)**
-- Mientras se compone un carácter (`isComposing`), toda tecla se ignora.
+- Mientras se compone un carácter, toda tecla se ignora antes de cualquier otra cosa y no se previene nada: cuenta como composición `isComposing` y también `keyCode` 229 (así lo informa Safari). Vale en el campo y en la raíz.
 - ArrowDown y ArrowUp siempre hacen `preventDefault`. Con la lista cerrada, ArrowDown solo la abre y ArrowUp no hace nada. Con la lista abierta, `moveHighlight` mueve el resaltado: se detiene en los dos extremos y nunca da la vuelta; ArrowDown sin resaltado va a la primera opción y ArrowUp sin resaltado sigue sin ninguno.
 - Enter siempre hace `preventDefault` y actúa solo sobre la opción resaltada resuelta, exactamente como un clic en ella: un Customer o "No customer" llama a `onChosen`, cierra la lista y borra el texto; "Create «query»" llama a `onCreate(prefillOf(trimmed))`, cierra la lista y conserva el texto. Sin resaltado resuelto, no hace nada.
-- Escape, solo con la lista abierta, hace `preventDefault`, cierra la lista, conserva el texto y borra el resaltado. Con la lista cerrada no se previene, así que le llega al padre.
+- Escape, solo con la lista abierta, hace `preventDefault`, cierra la lista, conserva el texto y borra el resaltado. Con la lista cerrada no se previene, así que le llega al padre. Se maneja una sola vez, en la raíz del componente, así que también funciona desde "Try again": el foco vuelve al campo sin reabrir la lista y sin leer.
 - Tab conserva su trabajo normal (pasar al siguiente) y nunca elige, aun con un resaltado.
 - Home, End, PageUp y PageDown no se manejan: Home y End siguen moviendo el cursor en el texto.
 - No se agrega ninguna regla de abrir o cerrar al ganar o perder el foco: siguen las de la parte 1 para la raíz del componente.
@@ -169,8 +169,13 @@ Las teclas funcionan igual en todos los estados, también con "Customers did not
 - Escape cierra el popup y conserva el texto; nunca reintenta la lectura ni descarta el aviso para siempre: al volver a abrir se ve el mismo aviso.
 - "Try again" sigue siendo un botón al que se llega con Tab.
 
+**Riesgo conocido: durante la carga**
+El teclado alcanza exactamente las opciones que muestra el listbox, en todos los estados, también mientras una lectura está en curso. Con la lectura en vuelo se puede elegir "Create «query»" o "No customer" antes de que llegue un Customer existente con ese nombre. Se acepta: hace falta bajar con la flecha y pulsar Enter sobre una fila que se ve, Create solo abre un formulario y un clic ya permite lo mismo. Si llega un Customer que coincide mientras Create está resaltado, el resaltado sigue en Create.
+
 **Aspecto del resaltado**
-La opción con la clase `customer-typeahead__option--active` lleva una superficie de un token existente y una barra de acento a la izquierda como `prt__mark` de `ProductResultsTable` (`--espacio-xs` de ancho, en `--acento`), así que el resaltado nunca depende solo del color. No se agrega ningún token, componente ni elemento visual.
+La opción con la clase `customer-typeahead__option--active` lleva una superficie de un token existente y una barra de acento a la izquierda como `prt__mark` de `ProductResultsTable` (`--espacio-xs` de ancho, en `--acento`), así que el resaltado nunca depende solo del color: la superficie es `--acento-suave` y la barra es una sombra interior (`inset`) de `--espacio-xs` en `--acento`; ninguna regla de hover ni de `:active` dibuja la barra. No se agrega ningún token, componente ni elemento visual.
+
+Antes de que #1404 monte el typeahead hace falta revisar en un navegador real el teclado (el `keyCode` 229 de Safari, el regreso del foco desde "Try again" y el contraste del resaltado), porque ningún job de CI corre un navegador contra este componente sin ruta.
 
 #### Lectura fallida sin datos (GH-1437)
 
