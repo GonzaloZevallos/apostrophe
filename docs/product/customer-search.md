@@ -30,9 +30,9 @@ Estado del typeahead (GH-871 parte 2, #1432, GH-1437, GH-1428 parte 2 y GH-1429)
   - las filas y la elección con un clic.
 - GH-1437 le suma la lectura fallida con "Try again" y la guarda de foco de ventana, con sus dos reglas puras `armedAfterBlur` y `focusReads` en `web/src/sales/customerTypeahead.ts`.
 - La parte 2 de GH-1428 le da sus estilos en `web/src/screens/ventas/CustomerTypeahead.css`, con clases `customer-typeahead__*` (ver Customer typeahead: estilos), sin cambiar ningún comportamiento.
-- GH-1429 (parte 2 de GH-1421, entregada) le suma el teclado: el resaltado, las flechas, Enter y Escape, con `aria-activedescendant` (ver Customer typeahead: teclado), usando las reglas puras `resolveHighlight` y `moveHighlight`.
+- GH-1429 (parte 2 de GH-1421, entregada) le suma el teclado: el resaltado, las flechas, Enter y Escape, con `aria-activedescendant` (ver Customer typeahead: teclado), usando las reglas puras `resolveHighlight` y `moveHighlight`, y `keyOf` y `optionId` del mismo módulo para la clave y el id de cada opción.
 
-El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404), que quita esa entrada. Lo vigila el test de guarda `web/src/architecture/customerTypeaheadUnrouted.test.ts`, que falla si alguna ruta lo monta antes.
+El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404), que quita esa entrada. Lo vigila el test de guarda `web/src/architecture/customerTypeaheadUnrouted.test.ts`, que falla si alguna ruta lo monta antes. Por eso el typeahead no tiene imagen de pantalla.
 
 Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
@@ -142,25 +142,25 @@ El typeahead lee los Customers (`refetch({ cancelRefetch: false })`) solo al gan
 
 #### Teclado (GH-1429, parte 2 de GH-1421)
 
-El resaltado nunca es una elección: un Customer se elige solo con un clic en su opción o con Enter sobre la opción que devuelve `resolveHighlight`.
+El resaltado nunca es una elección: un Customer se elige solo con un clic en su opción o con Enter sobre la opción que devuelve `resolveHighlight`. Después de tipear no queda nada resaltado: quien vende baja con ArrowDown para resaltar una fila y elige con Enter, así que Enter justo después de tipear no hace nada y nunca se elige a nadie por accidente (decisión del dueño, Design 1: A en GH-1429; se aparta a propósito del dibujo, que resalta la primera coincidencia al llegar).
 
 **Resaltado**
 - Se guarda como un `HighlightKey` (`null` es ninguno) y se resuelve en cada render con `resolveHighlight(options, key)`. Una relectura que deja afuera al Customer resaltado deja sin resaltado.
 - Lo borran abrir una lista cerrada, cualquier cambio de texto y Escape. Solo se resuelve con la lista abierta, y todo cierre (una elección, Create, Escape, un blur que sale de la raíz) lo borra por un único `close()`; Enter con la lista cerrada no hace nada.
 - Pasar el mouse por encima nunca mueve el resaltado ni cuenta como elección; el hover sigue igual.
-- Ningún elemento lleva `aria-selected`, y el id de cada opción se arma con su `HighlightKey`.
-- El campo lleva `aria-activedescendant` con el id de la opción solo mientras un resaltado se resuelve.
+- Ningún elemento lleva `aria-selected`, y el id de cada opción se arma con su `HighlightKey` (`keyOf` y `optionId`, con los sufijos `-c-<id>`, `-create` y `-none`).
+- El campo lleva `aria-activedescendant` con el id de la opción solo mientras un resaltado se resuelve; si no, el atributo no está.
 - Un efecto atado a la clave resuelta llama a `scrollIntoView({ block: 'nearest' })` sobre la opción resaltada, así que se desplaza a la vista solo cuando quedaría afuera.
 
 **Teclas (en el campo)**
 - Mientras se compone un carácter, toda tecla se ignora antes de cualquier otra cosa y no se previene nada: cuenta como composición `isComposing` y también `keyCode` 229 (así lo informa Safari). Vale en el campo y en la raíz.
-- ArrowDown y ArrowUp siempre hacen `preventDefault`. Con la lista cerrada, ArrowDown solo la abre y ArrowUp no hace nada. Con la lista abierta, `moveHighlight` mueve el resaltado: se detiene en los dos extremos y nunca da la vuelta; ArrowDown sin resaltado va a la primera opción y ArrowUp sin resaltado sigue sin ninguno.
-- Enter siempre hace `preventDefault` y actúa solo sobre la opción resaltada resuelta, exactamente como un clic en ella: un Customer o "No customer" llama a `onChosen`, cierra la lista y borra el texto; "Create «query»" llama a `onCreate(prefillOf(trimmed))`, cierra la lista y conserva el texto. Sin resaltado resuelto, no hace nada.
+- ArrowDown y ArrowUp siempre hacen `preventDefault`. Con la lista cerrada, ArrowDown solo la abre, sin resaltado, y ArrowUp no hace nada. Con la lista abierta, `moveHighlight` mueve el resaltado: se detiene en los dos extremos y nunca da la vuelta; ArrowDown sin resaltado va a la primera opción y ArrowUp sin resaltado sigue sin ninguno.
+- Enter siempre hace `preventDefault` y actúa solo sobre la opción resaltada resuelta, con el mismo manejador que un clic en ella: un Customer o "No customer" llama a `onChosen`, cierra la lista y borra el texto; "Create «query»" llama a `onCreate(prefillOf(trimmed))`, cierra la lista y conserva el texto, y un segundo Enter no crea nada más. Sin resaltado resuelto, no hace nada.
 - Escape, solo con la lista abierta, hace `preventDefault`, cierra la lista, conserva el texto y borra el resaltado. Con la lista cerrada no se previene, así que le llega al padre. Se maneja una sola vez, en la raíz del componente, así que también funciona desde "Try again": el foco vuelve al campo sin reabrir la lista y sin leer.
 - Tab conserva su trabajo normal (pasar al siguiente) y nunca elige, aun con un resaltado.
 - Home, End, PageUp y PageDown no se manejan: Home y End siguen moviendo el cursor en el texto.
 - No se agrega ninguna regla de abrir o cerrar al ganar o perder el foco: siguen las de la parte 1 para la raíz del componente.
-- La tabla de qué tecla o evento abre la lista, la cierra o no hace ninguna de las dos va en el encabezado del componente.
+- La tabla de qué tecla o evento abre la lista, la cierra o no hace ninguna de las dos va en el encabezado del componente: abren el foco, el clic, tipear y ArrowDown con la lista cerrada; cierran una elección, Create, Escape con la lista abierta y un blur que sale de la raíz; no hacen ninguna de las dos ArrowUp con la lista cerrada, las flechas con la lista abierta, Enter sin resaltado y Tab dentro de la raíz.
 
 **Con el aviso de falla**
 Las teclas funcionan igual en todos los estados, también con "Customers did not load.":
@@ -173,9 +173,13 @@ Las teclas funcionan igual en todos los estados, también con "Customers did not
 El teclado alcanza exactamente las opciones que muestra el listbox, en todos los estados, también mientras una lectura está en curso. Con la lectura en vuelo se puede elegir "Create «query»" o "No customer" antes de que llegue un Customer existente con ese nombre. Se acepta: hace falta bajar con la flecha y pulsar Enter sobre una fila que se ve, Create solo abre un formulario y un clic ya permite lo mismo. Si llega un Customer que coincide mientras Create está resaltado, el resaltado sigue en Create.
 
 **Aspecto del resaltado**
-La opción con la clase `customer-typeahead__option--active` lleva una superficie de un token existente y una barra de acento a la izquierda como `prt__mark` de `ProductResultsTable` (`--espacio-xs` de ancho, en `--acento`), así que el resaltado nunca depende solo del color: la superficie es `--acento-suave` y la barra es una sombra interior (`inset`) de `--espacio-xs` en `--acento`; ninguna regla de hover ni de `:active` dibuja la barra. No se agrega ningún token, componente ni elemento visual.
+La opción con la clase `customer-typeahead__option--active` lleva una superficie de un token existente y una barra de acento a la izquierda como `prt__mark` de `ProductResultsTable` (`--espacio-xs` de ancho, en `--acento`), así que el resaltado nunca depende solo del color: la superficie es `--acento-suave`, el tinte del dibujo en claro y oscuro, y la barra es una sombra interior (`inset`) de `--espacio-xs` en `--acento`, así que la fila no necesita `position: relative`. Ninguna regla de hover ni de `:active` dibuja la barra. No se agrega ningún token, componente ni elemento visual.
 
-Antes de que #1404 monte el typeahead hace falta revisar en un navegador real el teclado (el `keyCode` 229 de Safari, el regreso del foco desde "Try again" y el contraste del resaltado), porque ningún job de CI corre un navegador contra este componente sin ruta.
+- El hover (`--superficie`) se distingue del resaltado por la superficie y por la barra.
+- Una fila presionada (`:active`) tiene la misma superficie `--acento-suave` que el resaltado; solo la barra las distingue.
+- Con el mouse apoyado sobre la fila resaltada, la regla de hover (`.customer-typeahead__option:hover`, más específica que la del resaltado) pone su superficie `--superficie` en lugar del tinte, aunque el comentario del CSS diga lo contrario; la barra sigue marcando la fila, así que el resaltado se sigue viendo.
+
+Antes de que #1404 monte el typeahead hace falta revisar en un navegador real el teclado (el `keyCode` 229 de Safari, el regreso del foco desde "Try again") y el aspecto del resaltado (contraste y hover sobre la fila resaltada), porque ningún job de CI corre un navegador contra este componente sin ruta y nadie lo vio dibujado todavía.
 
 #### Lectura fallida sin datos (GH-1437)
 
@@ -262,8 +266,8 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
 - El nivel de la Sheet sale solo de `SheetLevel`: Close es la entrada `level + 1` y el contenido queda `inert` mientras la entrada `level + 2` está abierta.
 - La coincidencia, la resolución de recientes, la lista de filas (`customerRows`), los rangos resaltados y la decisión de estado (`searchView`) viven solo en `web/src/sales/customerSearch.ts`.
 - `customerRows` es la única regla que decide las filas, para la Sheet y para el typeahead: con una búsqueda tipeada devuelve todas las coincidencias, sin límite; con la búsqueda vacía devuelve los recientes resueltos, descartando antes del corte los ids sin Customer y limitando después a `recentLimit`. Ningún componente importa `matchCustomers` ni `resolveRecent`.
-- Las reglas de la guarda de foco de ventana del typeahead (`armedAfterBlur`, `focusReads`) y las del teclado (`resolveHighlight`, `moveHighlight`) viven solo en `web/src/sales/customerTypeahead.ts`, junto a `typeaheadOptions`; el componente no las vuelve a implementar.
-- Enter y el clic sobre una opción usan el mismo manejador, así que nunca difieren.
+- Las reglas de la guarda de foco de ventana del typeahead (`armedAfterBlur`, `focusReads`) y las del teclado (`resolveHighlight`, `moveHighlight`, `keyOf`, `optionId`) viven solo en `web/src/sales/customerTypeahead.ts`, junto a `typeaheadOptions`; el componente no las vuelve a implementar.
+- Enter y el clic sobre una opción usan el mismo manejador (`activate`), así que nunca difieren.
 - La única llamada de relectura en `CustomerTypeahead.tsx` pasa `{ cancelRefetch: false }` y lee solo a través de `saleFormCustomersQuery()`.
 - Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
 - GH-1352, GH-1437, la parte 2 de GH-1428 y GH-1429 no agregan ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`; el aviso de falla del typeahead reusa `SALES_TEXT.customerSearch`.
@@ -297,16 +301,23 @@ Todavía esperan la aprobación del dueño (regla del 2026-12-03), sin dibujo en
 
 - el formulario de Create customer como Sheet de nivel 2 sobre la búsqueda (el único dibujo, `ClienteNuevo.dc.html`, lo pone en línea y con la paleta vieja);
 - la pregunta "Discard the customer?", que reutiliza el patrón de la pregunta de salida de la venta y no agrega ningún elemento;
-- el aviso de falla dentro del popup del typeahead (GH-1437): falta que el dueño confirme que la aprobación de GH-1013 para la Sheet cubre también ese lugar, antes de que #1404 monte el typeahead;
-- los estilos del popup del typeahead (GH-1428 parte 2: superficie, filas de opción, hover y press) y el aspecto de la opción resaltada (GH-1429: superficie de token y barra de acento a la izquierda), que no tienen dibujo. Como no hay dibujo, nada queda registrado como desvío; #1404 los lleva al dueño junto con el aviso de falla antes de montar el typeahead, y si después se aprueba un dibujo del popup, el resaltado se compara con él.
+- el aviso de falla dentro del popup del typeahead (GH-1437): falta que el dueño confirme que la aprobación de GH-1013 para la Sheet cubre también ese lugar, antes de que #1404 monte el typeahead.
 
 ### Pendiente de decidir con el dibujo
 
 UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet no está montada. Quedan como desvíos que decide el dueño:
 
 - qué muestra una fila: el dibujo lleva una etiqueta de tipo y un ícono de reloj que acá no están, y sus filas miden unos 60 px;
-- la primera coincidencia, que el dibujo muestra ya marcada como elegida y acá no se marca (ninguna fila lleva `aria-selected`, y en el typeahead tampoco queda resaltada sola);
+- la primera coincidencia, que el dibujo muestra ya marcada como elegida y acá no se marca (ninguna fila lleva `aria-selected`);
 - que Create aparezca con una coincidencia exacta de nombre, caso que el dibujo no muestra.
+
+El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.html` y su versión oscura (filas `NuevaVentaClienteCompu` y `NuevaVentaClienteCompuOscuro` del registro de pantallas, que todavía capturan la Sheet porque el typeahead no está montado). UI Lead lo comparó con el código, sin captura. Sus estilos (GH-1428 parte 2: superficie, filas de opción, hover y press) y el resaltado (GH-1429) llevan estos desvíos, que #1404 le lleva al dueño junto con el aviso de falla antes de montar el typeahead:
+
+1. el resaltado no aparece al llegar: el dueño ya lo decidió (Design 1: A en GH-1429), así que no se vuelve a preguntar;
+2. la barra de acento a la izquierda que se suma al resaltado solo de tinte del dibujo;
+3. la línea de ayuda del pie ("↑ ↓ para elegir · Enter elige · Esc cierra") no se construye, porque esta parte no agrega texto; sin ella nada en pantalla dice que el teclado funciona;
+4. la línea de consecuencia bajo un Customer que coincide queda para #1404;
+5. las filas conservan el orden que da `customerRows`, mientras que el dibujo pone "No customer" al final.
 
 ## Métricas
 
@@ -320,8 +331,8 @@ UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet n
 - **Typeahead, foco de ventana (GH-1437):** salir de la ventana (`document.hasFocus` en falso) y volver suma 0 lecturas; ir a otro elemento de la app y volver al campo suma exactamente una, aun con `document.hasFocus` en falso, y después de volver a la ventana la próxima llegada desde un elemento vuelve a leer. Lo verifican `CustomerTypeahead.test.tsx`, `CustomerTypeahead.reads.test.tsx` y la tabla de `armedAfterBlur` y `focusReads` en `customerTypeahead.test.ts`.
 - **Typeahead, clases del popup (GH-1428 parte 2):** el popup y cada opción llevan su clase `customer-typeahead__*`, así el popup se apoya sobre el formulario sin empujarlo y se desplaza adentro. Lo verifica una aserción en `CustomerTypeahead.test.tsx`; los tests de lectura y de foco del typeahead siguen en verde sin cambios, lo que muestra que los estilos no cambiaron ningún comportamiento.
 - **Typeahead, elegir solo con el teclado (GH-1429):** tipear, bajar con las flechas y Enter elige un Customer; Enter sobre "No customer" llama a `onChosen` y borra el texto, y Enter sobre "Create «query»" llama a `onCreate(prefillOf(trimmed))` y conserva el texto. Lo verifica `CustomerTypeahead.test.tsx`.
-- **Typeahead, un resaltado nunca es una elección (GH-1429):** las flechas resaltan sin llamar a `onChosen`; Enter sin resaltado, Enter mientras se compone y Enter después de una relectura que dejó afuera al Customer resaltado no eligen nada. Lo verifica `CustomerTypeahead.test.tsx`.
-- **Typeahead, Escape y lecturas (GH-1429):** Escape y las flechas quedan con `defaultPrevented`, Escape conserva el texto y, con la lista cerrada, Escape no se previene; Escape y las flechas suman 0 lecturas. Con una lectura fallida sin datos, ArrowDown llega a "No customer" y Enter lo elige. Lo verifica `CustomerTypeahead.test.tsx`.
+- **Typeahead, un resaltado nunca es una elección (GH-1429):** las flechas resaltan sin llamar a `onChosen`; Enter sin resaltado, Enter mientras se compone (`isComposing` o `keyCode` 229) y Enter después de una relectura que dejó afuera al Customer resaltado no eligen nada; el hover no mueve el resaltado. Lo verifica `CustomerTypeahead.test.tsx`.
+- **Typeahead, Escape y lecturas (GH-1429):** Escape y las flechas quedan con `defaultPrevented`, Escape conserva el texto y, con la lista cerrada, Escape no se previene; Escape y las flechas suman 0 lecturas. Con una lectura fallida sin datos, ArrowDown llega a "No customer" y Enter lo elige, y Escape desde "Try again" cierra el popup, conserva el texto, devuelve el foco al campo y suma 0 lecturas. Lo verifica `CustomerTypeahead.test.tsx`.
 - **Typeahead, resaltado visible y anunciado (GH-1429):** `aria-activedescendant` está solo mientras hay una opción resaltada, y la última llamada a `scrollIntoView` es con `{ block: 'nearest' }`. Lo verifica `CustomerTypeahead.test.tsx`; el aspecto (superficie y barra de acento) se revisa en un navegador real cuando #1404 lo monte.
 - **Typeahead sin montar:** ninguna ruta monta `CustomerTypeahead.tsx` hasta #1404. Lo verifica `web/src/architecture/customerTypeaheadUnrouted.test.ts`.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
