@@ -92,10 +92,10 @@ describe('EntriesList', () => {
     '../screens/EntriesList.tsx'
   ]
 
-  test('keeps exactly one formatGrams import and one call, at the delete confirmation (#1376)', () => {
+  test('imports no money quantity writer: the delete confirmation was the last formatGrams use (GH-1466, #1376)', () => {
     expect(source).toBeDefined()
-    expect(moneyQuantityImports(source ?? '')).toEqual(['formatGrams'])
-    expect(source?.match(/formatGrams\(/g)).toHaveLength(1)
-    expect(source).toContain('formatGrams(confirming.quantity)')
+    expect(moneyQuantityImports(source ?? '')).toEqual([])
+    expect(source).not.toContain('formatGrams')
+    expect(source).not.toContain('COMMON_TEXT.perGram')
   })
 })
