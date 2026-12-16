@@ -22,6 +22,11 @@
   1. Ninguna regla retirada queda en sale-lines.md, sale-in-progress.md ni quantity.md: el agregado repetido que sube la cantidad, los pasos de una unidad entera con − que saca la línea desde 1, `typedQuantity`, el tope de 13 dígitos en el borrador y `lineEdited` con `quantityHundredths`.
   2. Cada regla vigente está una sola vez, en el doc que la posee: el `too_large` del parse, el paso que no sube más allá y el orden de `quantityRefusal` en quantity.md, "Helpers de un campo de cantidad (front)"; `lineEditOf` y `lineEditChanged` en `saleLines.ts` y las acciones `quantityWritten`, `saveAttempted` y `lineEdited` con `quantityText` en sale-in-progress.md, "Reglas → Líneas"; el resto de la cantidad de una línea, en este archivo. Los demás docs remiten al dueño en lugar de copiar.
   3. Los docs generados quedan sin tocar, y `web` y `vitest` pasan.
+- Cuando armo una Sale in progress en el teléfono y ajusto la cantidad de una línea, tipeándola o moviéndola con − / +, quiero que lo que ingresé se conserve exactamente como lo ingresé y se chequee contra la Unit de ese Product, así guardo la venta confiando en la cantidad sin volver a ingresarla, aunque la fila se vuelva a dibujar mientras trabajo. (GH-1527 parte 1, base para cablear el `QuantityField` en la fila de una línea. Sirve al job del BRIEF "When I hand over an order…", juzgado por una Sale registrada desde el teléfono en menos de un minuto: una cantidad perdida o reformateada bajo el pulgar lo rompe. Ninguna pantalla monta el `QuantityField` y la Sheet de New sale no tiene ruta, así que el vendedor no ve nada nuevo hasta GH-1527 parte 2 y el flip de GH-496.) Criterios de éxito propios:
+  1. Una cantidad ingresada en una línea sobrevive a que la fila se vuelva a dibujar (por ejemplo, al pasar entre la sección de la venta y los resultados de búsqueda), y la escritura de salir del campo ocurre exactamente una vez: nunca dos y nunca se pierde.
+  2. Una línea que solo puede bajar se mueve solo con −: su cifra no se puede tipear ni se reformatea al salir, y el lugar vacío donde iría + deja la fila del mismo tamaño que una fila normal.
+  3. Una cantidad cuenta como chequeada solo después de un intento de guardar, una edición de línea o una escritura que el campo marca como chequeada (salir del campo, o un paso dado después de eso); una escritura tipeada borra la marca. La Sale in progress nunca conoce Units ni hace cuentas con cantidades.
+  4. Sin la opción nueva, el Quantity field se comporta exactamente como hoy; "todo fijo" (readOnly, o Unit null) conserva los dos pasos desactivados y nunca se supone una Unit.
 
 # Líneas de New sale
 
@@ -37,7 +42,9 @@ Desde la segunda mitad de la parte 4 (GH-1549 parte 2), el detalle de línea mue
 
 Desde la parte 5 de GH-1545, sale-in-progress.md y quantity.md están de acuerdo con este archivo: sale-in-progress.md, "Reglas → Líneas", nombra las acciones del borrador y remite acá para leer, rechazar y mover la cantidad, y quantity.md, "Helpers de un campo de cantidad (front)", es el dueño del `too_large` del parse, del paso que no sube más allá y del orden de `quantityRefusal`.
 
-Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía la Unit: un Product por kilogramo y uno por unidad se trataban igual, 2,5 pasaba en `unit` y los pasos ignoraban los decimales de la Unit.
+Desde GH-1527 parte 1, la Sale in progress guarda la marca de chequeado que trae cada escritura de cantidad (`quantityWritten` con `checked`), el `QuantityField` tiene el modo `decreaseOnly` y `useDeferredBlur` corre una sola vez, al desmontar, el blur que tenía retenido. Es la base para montar el `QuantityField` en la fila de una línea (GH-1527 parte 2); todavía ninguna pantalla lo monta, y el vendedor no ve nada distinto.
+
+Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía la Unit: un Product por kilogramo y uno por unidad se trataban igual, 2,5 pasaba en `unit` y los pasos ignoraban los decimales de la Unit. Antes de GH-1527 parte 1, toda escritura de cantidad dejaba la línea sin chequear, así que la fila cableada habría mostrado una marca de chequeado siempre borrada o vieja, y una fila que se volvía a montar perdía la escritura de su blur.
 
 ## Reglas
 
@@ -52,14 +59,16 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 - `DraftLine` es `{ productId, quantityText, quantityChecked, gift, specialPrice }`. `draftLineOf(productId)` es el único que la arma: siembra `'1'`, sin chequear, sin Gift ni Special price.
 - `productAdded` agrega esa línea y no hace nada si el Product ya está en la Sale. El + de la fila es la única forma de subir una cantidad; agregar de nuevo el Product ya no la sube.
-- `quantityWritten { productId, text }` guarda el texto exactamente como llega (por ejemplo `'1,50'`, `'0,'` o vacío) y deja la línea sin chequear. No hay otra acción que escriba una cantidad.
+- `quantityWritten { productId, text, checked }` guarda el texto exactamente como llega (por ejemplo `'1,50'`, `'0,'` o vacío) y guarda `quantityChecked: checked` (desde GH-1527 parte 1; antes siempre la dejaba sin chequear). No hay otra acción que escriba una cantidad, y no hay acción `typeQuantity`.
+- **`quantityChecked`**: lo pone un intento de guardar, una edición de línea o una escritura que el campo marca como chequeada (su blur, o un paso dado después de uno); lo borra una escritura tipeada. El reducer solo guarda lo que le llega: no decide la marca, no importa ninguna Unit y no hace cuentas con cantidades.
 - `saveAttempted` marca chequeadas todas las líneas.
 - `lineEdited { productId, edit: LineEdit }` escribe `quantityText`, `gift` y `specialPrice` del `LineEdit` y marca la línea chequeada. Conserva el chequeo de Gift con Special price y el de `isSpecialPrice`.
 - `lineBufferOf` siembra el buffer del detalle con el `quantityText` tal como está guardado.
 - `quantityText` nunca se recorta ni se reformatea en ningún lugar.
 - `quantityChecked` solo se guarda: ninguna pantalla lo lee y nada llama todavía a `attemptSave`. Su primer lector lo decide GH-496.
 - `saleDraft.ts` no importa nada de `format/quantity`, `copy/readers` ni `domain/units` (lo vigila el guard, regla 6), y sigue reexportando `isSpecialPrice`.
-- `useSaleDraft` expone `writeQuantity(productId, text)`, `attemptSave()` y `editLine(productId, LineEdit)`. No tiene acciones de paso ni de cantidad tipeada, no calcula pasos y no chequea ninguna Unit.
+- `useSaleDraft` expone `writeQuantity(productId, text, checked)`, `attemptSave()` y `editLine(productId, LineEdit)`. `writeQuantity` despacha `quantityWritten` con los tres valores. No tiene acciones de paso ni de cantidad tipeada, no calcula pasos y no chequea ninguna Unit.
+- **Quién pasa qué `checked`**: un llamador que da un paso (el − o el + de la fila) pasa el `quantityChecked` actual de la línea, así un paso nunca pone ni borra la marca por su cuenta; una escritura tipeada pasa false. No queda ningún llamador ni test con la forma de dos argumentos (tsc).
 
 ### Edición de una línea: `LineEdit` y `lineEditOf`
 
@@ -88,11 +97,27 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 ### Fila de una línea en el teléfono (`NuevaVentaProductos`, lineRow)
 
 - La Unit de la fila es la del Product en la respuesta de products, o null si ya no viene; `lineStepOf(line.quantityText, unit)` se llama una vez por render.
-- **−**: siempre está. Se desactiva exactamente cuando `down` es null (por ejemplo en 1 o en una línea rechazada) y, activo, escribe `down` con `writeQuantity`. Nunca saca una línea.
-- **+**: la regla noPlus de siempre (línea sin precio o rechazada) lo oculta y deja el espacio vacío `nv-productos__paso-vacio`. Donde se muestra, se desactiva exactamente cuando `up` es null y, activo, escribe `up` con `writeQuantity`.
+- **−**: siempre está. Se desactiva exactamente cuando `down` es null (por ejemplo en 1 o en una línea rechazada) y, activo, escribe `down` con `writeQuantity(productId, down, line.quantityChecked)`. Nunca saca una línea.
+- **+**: la regla noPlus de siempre (línea sin precio o rechazada) lo oculta y deja el espacio vacío `nv-productos__paso-vacio`. Donde se muestra, se desactiva exactamente cuando `up` es null y, activo, escribe `up` con `writeQuantity(productId, up, line.quantityChecked)`.
 - **Cifra**: la fila imprime `line.quantityText` exactamente como está guardado ("1,50", "0,"), sin recortar, redondear ni reformatear, dentro de `cifra-n` para que siga en Tabular figures.
 - La línea de rechazo de la parte 3 bajo una fila rechazada no cambia.
 - Ejemplo: después de un + que deja "2" y un cambio de fecha que saca el Product de la respuesta, el − queda desactivado, el lugar del + queda vacío y la fila sigue imprimiendo "2".
+
+### Base para el `QuantityField` en la fila (GH-1527 parte 1)
+
+Las reglas generales del `QuantityField` y de `useDeferredBlur` viven en quantity.md, "QuantityField (front)". Esta parte les suma dos cosas que la fila de una línea necesita, sin que ninguna pantalla las monte todavía.
+
+- **`decreaseOnly`** (prop opcional de `QuantityField`, false por defecto). Con la prop puesta:
+  - el input es readOnly y el blur no hace nada: la cifra no se puede tipear ni se reformatea al salir;
+  - − se activa según `stepQuantity(parse, floor).down` y escribe por `onTextChange`, conservando el checked actual;
+  - + se reemplaza por `<span className="quantity-field__step-empty" aria-hidden="true" />`, del mismo tamaño de 44x44 que un paso; su regla vive en `web/src/styles/app.css` junto a `.quantity-field__step`, solo con tokens, así la fila mide lo mismo que una fila normal y nada se corre bajo el pulgar.
+  - `readOnly` conserva su sentido (todo fijo, los dos pasos desactivados) y una Unit null sigue todo fija; nunca se supone una Unit.
+  - Sin la prop, el `QuantityField` se comporta exactamente como antes.
+  - El componente sigue siendo genérico: no importa nada de `web/src/sales` ni de `web/src/screens`.
+  - Qué línea recibe el modo y por qué lo decide la parte que lo conecta, contra esta definición.
+- **Flush de `useDeferredBlur` al desmontar**: si al desmontar hay un blur retenido (un listener de liberación o un frame pendiente), los descarta y corre una sola vez, de forma sincrónica, el último callback; nunca lo vuelve a correr después. Antes solo los descartaba, así que una fila que se vuelve a montar (se dibuja en la sección de la venta y en los resultados de búsqueda) perdía la escritura de su blur.
+- **front-exclude**: `QuantityField` conserva su entrada en `web/scripts/docs/front-exclude.json`; la saca la parte que lo conecta (D-62e6dc23).
+- **Dibujo**: el lugar vacío de 44x44 es una regla del componente y no se ve en ninguna pantalla. La primera pantalla que lo muestre lleva el chequeo contra el dibujo, y cualquier diferencia va al dueño entonces.
 
 ### Detalle de línea (`LineDetailSheet`)
 
@@ -177,6 +202,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - Sigue los Writing standards. Si supera `REFUSAL_AIM`, va a `LONG_REFUSALS` con sus dos oraciones, sin acortarla.
 - Desde la parte 3 se muestra bajo la fila de un Product rechazado en la lista de Products, con el Attention icon, y la lista reusa "No price". El detalle de línea muestra el rechazo de cantidad que da `lineQuantityOf` (`lineProductGone` incluido).
 - Desde GH-1549 parte 2, `SALES_TEXT.lineQuantityInvalid` no existe: se borraron la clave, su entrada en la lista de ayuda de `copy/sales.ts` y su línea en `web/src/copy/en.baseline.json`, y ningún archivo que no sea de docs la nombra. No se agrega ni se cambia ninguna oración.
+- GH-1527 parte 1 no agrega ni cambia ninguna clave de copy: el lugar vacío de `decreaseOnly` es `aria-hidden` y no tiene texto.
 
 ### Pantalla
 
@@ -186,10 +212,13 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
 1. La fila imprime el texto de cantidad tal como se tipeó o se movió ("1,50", "0,"), donde el dibujo muestra una cifra formateada.
 2. El − siempre se muestra, desactivado cuando no puede moverse y sin sacar nunca la línea; el + queda detrás de un espacio vacío en una línea sin precio o rechazada y, donde se muestra, se desactiva cuando no puede moverse.
 
+El lugar vacío de `decreaseOnly` (GH-1527 parte 1) no se ve en ninguna pantalla; la primera que lo muestre lleva el chequeo contra el dibujo.
+
 ## Fuera de esta capacidad
 
 - El título del detalle de línea en `NewSaleSheetHost.tsx`, que todavía usa el respaldo `noLongerAvailable`.
 - El primer lector de `quantityChecked` y llamar a `attemptSave`: los decide GH-496.
+- Montar el `QuantityField` en la fila de una línea y decidir qué línea recibe `decreaseOnly`: GH-1527 parte 2.
 - Montar la Sheet de New sale en una ruta: es de GH-496. No se agrega nada a la Navigation.
 - Cualquier comportamiento de Enter o de foco en el detalle de línea, cambios al flujo de descarte, y que el rechazo de Special price espere al blur.
 - `NuevaVenta.tsx`, `pricing.ts`, `Boton.tsx` y `web/src/mobile-standard/offenders` no cambian.
@@ -222,3 +251,9 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
   - Cero menciones de las reglas retiradas en sale-lines.md, sale-in-progress.md y quantity.md: `typedQuantity`, `quantityTyped`, `stepUp`, `stepDown`, `quantityHundredths` en `lineEdited`, el agregado repetido que sube la cantidad, el − que saca la línea desde 1 y el tope de 13 dígitos en el borrador.
   - Cada regla de la cantidad de una línea aparece una sola vez, en su doc dueño; los demás remiten.
   - Cero cambios en `docs/architecture/generated/**`, `docs/api/**` y `docs/architecture/decisiones.md`, y `web` y `vitest` en verde.
+- **GH-1527 parte 1** (base, sin montar), medida con vitest, Testing Library, tsc y búsqueda en el repositorio:
+  - criterio 1: con un blur retenido bajo un puntero y después un desmontaje, llamadas al callback durante el desmontaje: exactamente 1; llamadas posteriores (después de `pointerup`, `click`, `pointercancel` o del frame pendiente): 0 (test de `useDeferredBlur`);
+  - criterio 2, con `decreaseOnly`: botones + en el DOM: 0; lugares `quantity-field__step-empty`: 1; inputs no readOnly: 0; blurs que reformatean la cifra: 0; el − mueve según `stepQuantity(parse, floor).down` y conserva el checked actual (`QuantityField.test.tsx`); diferencias de ancho o alto entre el lugar vacío y un paso: 0 (`QuantityField.css.test.ts`);
+  - criterio 3: tests del reducer en verde (checked true se guarda, false lo borra, pasar el checked actual lo conserva); imports de Unit o de módulos de cantidad en `saleDraft.ts`: 0 (guard, regla 6); llamadores o tests de `writeQuantity` con dos argumentos: 0 (tsc);
+  - criterio 4: tests de `QuantityField` existentes cambiados por esta parte: 0, todos en verde; campos readOnly o con Unit null con algún paso activo: 0; imports desde `web/src/sales` o `web/src/screens` en `QuantityField.tsx` o `useDeferredBlur.ts`: 0;
+  - alcance: archivos cambiados en `NuevaVenta.tsx`, `web/src/mobile-standard/offenders`, docs generados y claves de copy: 0; entradas de `QuantityField` sacadas de `front-exclude.json`: 0; pantallas que montan `QuantityField`: 0.
