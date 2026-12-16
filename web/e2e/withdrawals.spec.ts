@@ -13,7 +13,7 @@ import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
 import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
-import { HOME, VARIETIES, WITHDRAWAL_NEW } from '../src/routes.js'
+import { HOME, VARIETIES, WITHDRAWAL, WITHDRAWAL_NEW, pathTo } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { openAnalysis, openTakeFromStock } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -157,7 +157,7 @@ test('a withdrawal of 2 kg and 3 u reads each line in its Unit, the Total "3 u Â
   expect(recorded.status()).toBe(201)
   const { id: withdrawalId } = (await recorded.json()) as { id: number }
 
-  await page.goto(`/withdrawals/${withdrawalId}`)
+  await page.goto(pathTo(WITHDRAWAL, { id: withdrawalId }))
   const lines = page.getByRole('list', { name: 'Products' })
   await expect(lines.getByRole('listitem').filter({ hasText: 'Harina' })).toContainText(/2\skg/)
   await expect(lines.getByRole('listitem').filter({ hasText: 'Velas' })).toContainText(/3\su/)
