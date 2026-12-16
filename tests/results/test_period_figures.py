@@ -11,9 +11,9 @@ import pytest
 from app.results.domain.figures import (
     AmountWithPending,
     AnalysisFigures,
-    CostFigure,
     MonthRowFigures,
     ReasonCost,
+    RowCost,
     WeekFigures,
 )
 from app.results.domain.ledger import (
@@ -28,7 +28,8 @@ from app.results.domain.period_figures import Buckets, scan, totals_between
 from app.shared.average import average_sale
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
-from tests.results.factories import ALL_GRAM, period_figures, sale_record
+from app.shared.unit import QuantityByUnit
+from tests.results.factories import ALL_GRAM, grams_by_unit, period_figures, sale_record
 
 TODAY = date(2026, 10, 4)  # a Sunday
 MONTH = Month.containing(TODAY)
@@ -50,8 +51,10 @@ def _reason(figure: _HasWithdrawals, reason_id: int) -> ReasonCost | None:
 
 
 def _cost(reason_id: int, amount: int | None, pending: str) -> ReasonCost:
-    quantity = Quantity.of(pending)
-    return ReasonCost(reason_id, _NAMES[reason_id], amount, quantity, quantity.is_positive)
+    pending_by_unit = grams_by_unit(pending)
+    return ReasonCost(
+        reason_id, _NAMES[reason_id], amount, pending_by_unit, pending_by_unit != QuantityByUnit(())
+    )
 
 
 def _figures(
@@ -409,9 +412,9 @@ def test_profit_s_pending_n_counts_sold_gifted_and_shortfall_grams_in_its_own_we
     )
 
     [week] = [w for w in figures.weeks if w.first_day <= TODAY <= w.last_day]
-    assert week.profit.pending_quantity == Quantity.of("6")
+    assert week.profit.pending_quantity_by_unit == grams_by_unit("6")
     assert figures.month.shortfall is not None
-    assert figures.month.shortfall.pending_quantity == Quantity.of("2")
+    assert figures.month.shortfall.pending_quantity_by_unit == grams_by_unit("2")
 
 
 # --- Best and ties (docs/product/analysis.md: Best week y Best weekday) ---
@@ -527,13 +530,13 @@ def test_totals_between_splits_sold_and_gifted_grams_and_counts_sales() -> None:
         units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert totals.sales == 10_000
     assert totals.sales_count == 2
     assert totals.quantity_sold == Quantity.of("10")
     assert totals.quantity_gifted_all_units == Quantity.of("2")
-    assert totals.cost_of_goods.costed == 3_600
+    assert totals.cost_of_goods_row.amount == 3_600
     assert totals.shortfall is None
     assert totals.profit.amount == 10_000 - 3_600
 
@@ -553,7 +556,7 @@ def test_totals_between_excludes_a_day_outside_the_window() -> None:
         units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert totals.sales == 0
     assert totals.sales_count == 0
@@ -580,7 +583,7 @@ def test_totals_between_answers_shortfall_none_with_no_negative_adjustment() -> 
         units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert totals.shortfall is None
 
@@ -597,11 +600,11 @@ def test_totals_between_carries_the_shortfall_s_own_amount_and_pending_grams() -
         units=ALL_GRAM,
     )
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert totals.shortfall is not None
     assert totals.shortfall.amount == 1_000
-    assert totals.shortfall.pending_quantity == Quantity.of("2")
+    assert totals.shortfall.pending_quantity_by_unit == grams_by_unit("2")
 
 
 def test_the_domain_time_guard_runs_a_year_of_history_in_under_a_second() -> None:
@@ -684,8 +687,8 @@ def test_a_promotion_and_an_own_use_each_lower_profit_by_their_costed_amount_on_
     own_use = _withdrawal(kind="own_use", day=TODAY, quantity="1", costed=300, pending="0")
     buckets, _ = _scan([sold, promotion, own_use], [sale_record(1, TODAY, total=10_000)], TODAY)
 
-    on_yesterday = totals_between(buckets, YESTERDAY, YESTERDAY)
-    on_today = totals_between(buckets, TODAY, TODAY)
+    on_yesterday = totals_between(buckets, YESTERDAY, YESTERDAY, ALL_GRAM)
+    on_today = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert on_yesterday.profit.amount == -600
     assert _reason(on_yesterday, MARKETING) == _cost(MARKETING, 600, "0")
@@ -714,10 +717,10 @@ def test_a_withdrawal_leaves_cost_of_goods_shortfall_sales_and_grams_sold_untouc
     ]
     with_them, _ = _scan([sold, *withdrawals], sales, TODAY)
 
-    before = totals_between(without, TODAY, TODAY)
-    after = totals_between(with_them, TODAY, TODAY)
+    before = totals_between(without, TODAY, TODAY, ALL_GRAM)
+    after = totals_between(with_them, TODAY, TODAY, ALL_GRAM)
 
-    assert after.cost_of_goods == before.cost_of_goods
+    assert after.cost_of_goods_row == before.cost_of_goods_row
     assert after.shortfall is None
     assert after.sales == before.sales
     assert after.sales_count == before.sales_count
@@ -759,11 +762,11 @@ def test_a_pending_only_withdrawal_gives_profit_a_pending_count_and_cost_of_good
     promotion = _withdrawal(kind="promotion", day=TODAY, quantity="4", costed=None, pending="4")
     buckets, _ = _scan([promotion], earliest_entry_day=TODAY)
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
-    assert totals.profit == AmountWithPending(0, Quantity.of("4"))
+    assert totals.profit == AmountWithPending(0, grams_by_unit("4"))
     assert _reason(totals, MARKETING) == _cost(MARKETING, None, "4")
-    assert totals.cost_of_goods == CostFigure(0, Quantity.of("0"))
+    assert totals.cost_of_goods_row == RowCost(0, grams_by_unit("0"), False)
 
 
 def test_each_reason_counts_only_its_own_pending_grams_and_profit_adds_every_one() -> None:
@@ -781,11 +784,11 @@ def test_each_reason_counts_only_its_own_pending_grams_and_profit_adds_every_one
     own_use = _withdrawal(kind="own_use", day=TODAY, quantity="2", costed=None, pending="2")
     buckets, _ = _scan([sold, promotion, own_use], [sale_record(1, TODAY, total=1_000)], TODAY)
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert _reason(totals, MARKETING) == _cost(MARKETING, None, "4")
     assert _reason(totals, OWN_USE) == _cost(OWN_USE, None, "2")
-    assert totals.profit.pending_quantity == Quantity.of("7")
+    assert totals.profit.pending_quantity_by_unit == grams_by_unit("7")
 
 
 def test_a_withdrawal_dated_before_every_other_record_moves_the_first_record() -> None:
@@ -811,7 +814,7 @@ def test_a_window_with_no_withdrawal_of_a_reason_answers_none_for_it() -> None:
     promotion = _withdrawal(kind="promotion", day=YESTERDAY, quantity="1", costed=100, pending="0")
     buckets, _ = _scan([promotion], earliest_entry_day=YESTERDAY)
 
-    totals = totals_between(buckets, TODAY, TODAY)
+    totals = totals_between(buckets, TODAY, TODAY, ALL_GRAM)
 
     assert _reason(totals, MARKETING) is None
     assert _reason(totals, OWN_USE) is None
@@ -852,12 +855,12 @@ def test_a_week_and_a_month_row_carry_the_lines_and_profit_equals_totals_between
 
     [week] = [w for w in figures.weeks if w.first_day <= TODAY <= w.last_day]
     [month_row] = [m for m in figures.months if m.month == MONTH]
-    week_totals = totals_between(buckets, week.first_day, week.last_day)
-    month_totals = totals_between(buckets, month_row.first_day, month_row.last_day)
+    week_totals = totals_between(buckets, week.first_day, week.last_day, ALL_GRAM)
+    month_totals = totals_between(buckets, month_row.first_day, month_row.last_day, ALL_GRAM)
 
     assert _reason(week, MARKETING) == _cost(MARKETING, 600, "0")
     assert _reason(week, OWN_USE) == _cost(OWN_USE, None, "3")
-    assert week.profit == week_totals.profit == AmountWithPending(-600, Quantity.of("3"))
+    assert week.profit == week_totals.profit == AmountWithPending(-600, grams_by_unit("3"))
     assert month_row.withdrawals == week.withdrawals
     assert month_row.profit == month_totals.profit
 
@@ -874,7 +877,7 @@ def test_since_the_first_record_carries_both_lines() -> None:
     assert figures.since_first_record is not None
     assert _reason(figures.since_first_record, MARKETING) == _cost(MARKETING, 100, "0")
     assert _reason(figures.since_first_record, OWN_USE) == _cost(OWN_USE, 300, "0")
-    assert figures.since_first_record.profit == AmountWithPending(-400, Quantity.of("0"))
+    assert figures.since_first_record.profit == AmountWithPending(-400, grams_by_unit("0"))
 
 
 def test_a_withdrawal_as_the_only_record_starts_the_history_with_zero_sales() -> None:
@@ -884,10 +887,10 @@ def test_a_withdrawal_as_the_only_record_starts_the_history_with_zero_sales() ->
     assert figures.first_record == YESTERDAY
     assert figures.since_first_record is not None
     assert figures.since_first_record.sales == 0
-    assert figures.since_first_record.profit == AmountWithPending(-600, Quantity.of("0"))
+    assert figures.since_first_record.profit == AmountWithPending(-600, grams_by_unit("0"))
     assert figures.weeks[0].first_day <= YESTERDAY <= figures.weeks[0].last_day
     assert figures.months[0].month == Month.containing(YESTERDAY)
-    assert figures.weeks[-1].profit == AmountWithPending(-600, Quantity.of("0"))
+    assert figures.weeks[-1].profit == AmountWithPending(-600, grams_by_unit("0"))
 
 
 def test_a_withdrawal_moves_no_variety_row_share_average_margin_best_week_or_weekday() -> None:
@@ -937,7 +940,7 @@ def test_a_week_with_7_g_sold_2_g_promoted_and_1_g_own_use_pending_reads_exactly
     [week] = [w for w in figures.weeks if w.first_day <= TODAY <= w.last_day]
     assert _reason(week, MARKETING) == _cost(MARKETING, None, "2")
     assert _reason(week, OWN_USE) == _cost(OWN_USE, None, "1")
-    assert week.profit.pending_quantity == Quantity.of("10")
+    assert week.profit.pending_quantity_by_unit == grams_by_unit("10")
 
 
 # --- One cost line per reason, in list order (the `withdrawals` seam) ---
@@ -973,19 +976,19 @@ def test_withdrawals_answer_the_reasons_in_list_order_renamed_and_without_empty_
     ]
     buckets, _ = scan(draws, [], [], [], [], TODAY, reasons, units=ALL_GRAM)
 
-    assert buckets.withdrawals(TODAY, TODAY) == (
-        ReasonCost(OWN_USE, "Own use", None, Quantity.of("3"), True),
-        ReasonCost(MARKETING, "Ads", 700, Quantity.of("0"), False),
+    assert buckets.withdrawals(TODAY, TODAY, ALL_GRAM) == (
+        ReasonCost(OWN_USE, "Own use", None, grams_by_unit("3"), True),
+        ReasonCost(MARKETING, "Ads", 700, grams_by_unit("0"), False),
     )
-    assert buckets.withdrawals(YESTERDAY, YESTERDAY) == ()
-    assert buckets.profit(TODAY, TODAY) == AmountWithPending(-700, Quantity.of("3"))
+    assert buckets.withdrawals(YESTERDAY, YESTERDAY, ALL_GRAM) == ()
+    assert buckets.profit(TODAY, TODAY, ALL_GRAM) == AmountWithPending(-700, grams_by_unit("3"))
 
 
 def test_a_withdrawal_under_a_reason_missing_from_the_list_is_refused_not_dropped() -> None:
     buckets, _ = scan([_filed(9, "1", 100, "0")], [], [], [], [], TODAY, REASONS, units=ALL_GRAM)
 
     with pytest.raises(ValueError, match="unknown reason"):
-        buckets.withdrawals(TODAY, TODAY)
+        buckets.withdrawals(TODAY, TODAY, ALL_GRAM)
 
 
 def test_a_withdrawal_draw_needs_a_reason_and_no_other_draw_has_one() -> None:
@@ -1057,7 +1060,7 @@ def test_average_sale_of_a_past_week_is_that_week_s_own() -> None:
     buckets, _ = _scan([], sales)
 
     for week in figures.weeks:
-        totals = totals_between(buckets, week.first_day, week.last_day)
+        totals = totals_between(buckets, week.first_day, week.last_day, ALL_GRAM)
         assert week.average_sale == average_sale(totals.sales, totals.sales_count)
         assert week.purchases == totals.purchases
         assert week.quantity_sold == totals.quantity_sold
@@ -1136,7 +1139,7 @@ def test_a_past_month_header_reads_that_month_s_own_totals() -> None:
     purchases = [PurchaseRecord(day=date(2026, 9, 12), total_cost=250)]
     figures = _figures(month=september, sales=sales, purchases=purchases)
     buckets, _ = _scan([], sales)
-    totals = totals_between(buckets, september.first_day, september.last_day)
+    totals = totals_between(buckets, september.first_day, september.last_day, ALL_GRAM)
 
     assert figures.month.average_sale == totals.sales // totals.sales_count == 800
     assert figures.month.purchases == 250
