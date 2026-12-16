@@ -177,7 +177,7 @@ def test_in_an_all_gram_business_the_single_gram_entry_equals_the_scalar_everywh
     assert same(figures.month.quantity_sold, figures.month.quantity_sold_by_unit)
 
 
-def test_the_wire_carries_neither_the_sold_list_nor_the_product_units(
+def test_the_wire_carries_the_sold_list_and_the_product_units(
     client: TestClient, engine: Engine, clock: MovableClock
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
@@ -213,5 +213,9 @@ def test_the_wire_carries_neither_the_sold_list_nor_the_product_units(
     for path in ("/panel", "/analysis"):
         response = client.get(path)
         assert response.status_code == 200, response.text
-        assert "quantity_sold_by_unit" not in response.text
-        assert "product_units" not in response.text
+        body = response.json()
+        assert body["product_units"] == ["gram", "meter"]
+    assert client.get("/panel").json()["periods"]["today"]["quantity_sold_by_unit"] == [
+        {"unit": "gram", "quantity": 2},
+        {"unit": "meter", "quantity": 2},
+    ]

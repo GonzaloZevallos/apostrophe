@@ -7,6 +7,7 @@
       "sales_count": 2,
       "average_sale": 7500,
       "quantity_sold": 10.0,
+      "quantity_sold_by_unit": [{ "unit": "gram", "quantity": 10.0 }],
       "quantity_gifted": 0.0,
       "cost_of_goods": 6000,
       "pending_cost": false,
@@ -33,6 +34,7 @@
       "sales_count": 5,
       "average_sale": 8400,
       "quantity_sold": 28.0,
+      "quantity_sold_by_unit": [{ "unit": "gram", "quantity": 28.0 }],
       "gift_cost": { "amount": 1200, "any_pending": false, "all_pending": false },
       "cost_of_goods": 18000,
       "pending_cost": false,
@@ -69,6 +71,7 @@
       "sales_count": 3,
       "average_sale": 7667,
       "quantity_sold": 14.0,
+      "quantity_sold_by_unit": [{ "unit": "gram", "quantity": 14.0 }],
       "gift_cost": { "amount": 0, "any_pending": false, "all_pending": false },
       "cost_of_goods": 9000,
       "pending_cost": true,
@@ -313,5 +316,6 @@
       "days_left": 6,
       "unit": "gram"
     }
-  ]
+  ],
+  "product_units": ["gram"]
 }
