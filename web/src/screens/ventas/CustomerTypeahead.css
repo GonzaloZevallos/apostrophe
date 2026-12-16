@@ -1,0 +1,77 @@
+/* The computer register's Customer typeahead: the popup sits over the form under the field, using the
+   surface of the Selector dropdown (`.selector-desplegable`). Tokens only. */
+
+.customer-typeahead {
+  position: relative;
+}
+
+.customer-typeahead__popup {
+  position: absolute;
+  top: calc(100% + var(--espacio-xs));
+  left: 0;
+  right: 0;
+  z-index: 10;
+  max-height: calc(var(--alto-tocable) * 7);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--espacio-xs);
+  border-radius: var(--radio-campo);
+  background: var(--papel);
+  border: thin solid var(--linea);
+}
+
+/* A closed popup draws nothing; the listbox keeps its `hidden` and no rule sets `display` on it. */
+.customer-typeahead__popup:has(> [role='listbox'][hidden]) {
+  display: none;
+}
+
+.customer-typeahead [hidden] {
+  display: none;
+}
+
+.customer-typeahead__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customer-typeahead__option {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: var(--alto-tocable);
+  padding: var(--espacio-sm) var(--espacio-md);
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A Customer option stacks its name over its phone. */
+.customer-typeahead__option:has(> .customer-search__name) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--espacio-xs) / 2);
+}
+
+.customer-typeahead__option:active {
+  background: var(--acento-suave);
+}
+
+@media (hover: hover) {
+  .customer-typeahead__option:hover {
+    background: var(--superficie);
+  }
+}
+
+/* Qualified by the root so they win over the Sheet's rules whichever stylesheet loads last. */
+.customer-typeahead .customer-typeahead__status {
+  padding-inline: var(--espacio-md);
+}
+
+.customer-typeahead .customer-search__heading.customer-typeahead__status,
+.customer-typeahead .customer-search__failed.customer-typeahead__status {
+  padding-block: var(--espacio-sm);
+}

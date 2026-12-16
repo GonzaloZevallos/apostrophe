@@ -125,7 +125,7 @@ El typeahead (`CustomerTypeahead.tsx`, de #1432) es la forma de la computadora: 
 - **status block**: lo que el popup muestra arriba de las opciones: el título "Recent customers", las filas esqueleto, el aviso de falla con Try again y la línea "No customer matches «query».";
 - **listbox**: solo el `ul role="listbox"` con sus opciones (`li role="option"`), que son los Customers, "Create «query»" y "No customer".
 
-El status block va en el popup, fuera del listbox, arriba de él: el listbox contiene solo opciones. Mientras el popup está cerrado, el listbox sigue en el DOM con `hidden` y el status block no se dibuja. Con la búsqueda vacía muestra hasta `RECENT_LIMIT` (8) Customers recientes. Un `onMouseDown` del popup evita que un clic le saque el foco al campo. La decisión de qué se muestra sigue siendo solo de `searchView`; el componente no tiene una regla de estado propia.
+El status block va en el popup, fuera del listbox, arriba de él: el listbox contiene solo opciones. Mientras el popup está cerrado, el listbox sigue en el DOM con `hidden` y el status block no se dibuja. Con la búsqueda vacía muestra hasta `RECENT_LIMIT` (8) Customers recientes. Un `onMouseDown` del popup evita que un clic le saque el foco al campo. Un popup cerrado no se dibuja. Mientras el componente no esté montado lo vigila el test de guarda `web/src/architecture/customerTypeaheadUnrouted.test.ts`. La decisión de qué se muestra sigue siendo solo de `searchView`; el componente no tiene una regla de estado propia.
 
 #### Cuándo lee
 
