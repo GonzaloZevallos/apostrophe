@@ -218,6 +218,7 @@ class PeriodBaseOut(BaseModel):
     sales_count: int
     average_sale: MoneyOut | None
     quantity_sold: QuantityOut
+    quantity_sold_by_unit: list[PendingQuantityOut]
     cost_of_goods: MoneyOut
     pending_cost: bool
     shortfall: CostLineOut | None
@@ -243,6 +244,7 @@ class TodayPeriodOut(PeriodBaseOut):
             sales_count=figures.sales_count,
             average_sale=(None if figures.average_sale is None else Decimal(figures.average_sale)),
             quantity_sold=figures.quantity_sold.as_decimal(),
+            quantity_sold_by_unit=pending_by_unit(figures.quantity_sold_by_unit),
             cost_of_goods=Decimal(figures.cost_of_goods),
             pending_cost=figures.pending_cost,
             shortfall=CostLineOut.of(figures.shortfall),
@@ -270,6 +272,7 @@ class PeriodOut(PeriodBaseOut):
             sales_count=figures.sales_count,
             average_sale=(None if figures.average_sale is None else Decimal(figures.average_sale)),
             quantity_sold=figures.quantity_sold.as_decimal(),
+            quantity_sold_by_unit=pending_by_unit(figures.quantity_sold_by_unit),
             cost_of_goods=Decimal(figures.cost_of_goods),
             pending_cost=figures.pending_cost,
             shortfall=CostLineOut.of(figures.shortfall),
@@ -485,6 +488,7 @@ class PanelOut(BaseModel):
     today: TodayOut
     debts: DebtsOut
     stock: list[PanelProductOut]
+    product_units: list[Unit]
 
     @classmethod
     def of(cls, panel: Panel) -> PanelOut:
@@ -500,6 +504,7 @@ class PanelOut(BaseModel):
                 PanelProductOut.of_row(row, panel.stock_units[row.variety_id])
                 for row in panel.stock
             ],
+            product_units=list(panel.product_units),
         )
 
 
@@ -547,6 +552,7 @@ class ProductRowOut(BaseModel):
     sales_without_shipping: MoneyOut
     share_percent: int | None
     quantity_sold: QuantityOut
+    unit: Unit
     quantity_gifted: QuantityOut
     cost: CostOut
     margin: ProductMarginOut
@@ -559,6 +565,7 @@ class AnalysisMonthOut(BaseModel):
     sales: MoneyOut
     sales_without_shipping: MoneyOut
     quantity_sold: QuantityOut
+    quantity_sold_by_unit: list[PendingQuantityOut]
     quantity_gifted: QuantityOut
     average_sale: MoneyOut | None
     purchases: MoneyOut
@@ -577,6 +584,7 @@ class WeekOut(BaseModel):
     quantity: QuantityOut
     average_sale: MoneyOut | None
     quantity_sold: QuantityOut
+    quantity_sold_by_unit: list[PendingQuantityOut]
     quantity_gifted: QuantityOut
     purchases: MoneyOut
     cost_of_goods: RowCostOut
@@ -597,6 +605,7 @@ class MonthRowOut(BaseModel):
     quantity: QuantityOut
     average_sale: MoneyOut | None
     quantity_sold: QuantityOut
+    quantity_sold_by_unit: list[PendingQuantityOut]
     quantity_gifted: QuantityOut
     purchases: MoneyOut
     cost_of_goods: RowCostOut
@@ -651,3 +660,4 @@ class AnalysisOut(BaseModel):
     month_expenses: ExpenseBreakdownOut
     since_first_record_expenses: ExpenseBreakdownOut
     stock: list[AnalysisProductOut]
+    product_units: list[Unit]

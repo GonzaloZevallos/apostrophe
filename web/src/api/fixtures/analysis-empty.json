@@ -8,6 +8,7 @@
     "sales": 0,
     "sales_without_shipping": 0,
     "quantity_sold": 0.0,
+    "quantity_sold_by_unit": [],
     "quantity_gifted": 0.0,
     "gift_cost": { "amount": 0, "pending_by_unit": [], "all_pending": false },
     "average_sale": null,
@@ -24,5 +25,6 @@
   "since_first_record": null,
   "month_expenses": { "categories": [], "total": 0, "purchases": 0 },
   "since_first_record_expenses": { "categories": [], "total": 0, "purchases": 0 },
-  "stock": []
+  "stock": [],
+  "product_units": []
 }
