@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const rosa = () => screen.getByRole('group', { name: 'Rosa' })
+const rosa = () => screen.getByRole('textbox', { name: /^Quantity of Rosa( |$)/ })
 
 describe('an untyped or only-prefilled form', () => {
   test('Create, then back, closes at once with no question', async () => {
