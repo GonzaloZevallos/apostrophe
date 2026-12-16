@@ -970,3 +970,28 @@ def test_a_business_with_no_gifts_reads_the_money_zero_on_every_figure(
     zero = {"amount": 0, "pending_by_unit": [], "all_pending": False}
     for figure in (*analysis["weeks"], *analysis["months"], analysis["month"]):
         assert figure["gift_cost"] == zero
+
+
+def test_the_average_margin_s_pending_is_the_plain_sum_of_a_gram_and_a_liter_product_s(
+    client: TestClient, engine: Engine
+) -> None:
+    grams = _priced_product(client, engine, "Flor", Unit.GRAM)
+    liters = _priced_product(client, engine, "Aceite", Unit.LITER)
+    _stock_entry(client, grams, quantity="4", total_cost=400, date=TODAY.isoformat())
+    _stock_entry(client, liters, quantity="2", total_cost=400, date=TODAY.isoformat())
+    # Each sells beyond every Lot: 6 g pending of Flor, 3 L pending of Aceite.
+    for product_id, quantity in ((grams, "10"), (liters, "5")):
+        sale = client.post(
+            "/sales",
+            json={
+                "payment": {"kind": "paid", "payment_method_id": 1},
+                "lines": [{"product_id": product_id, "quantity": quantity}],
+            },
+        )
+        assert sale.status_code == 201, sale.text
+
+    month = client.get("/analysis").json()["month"]
+
+    pending = {row["product_id"]: row["margin"]["pending_quantity"] for row in month["products"]}
+    assert pending == {grams: 6, liters: 3}
+    assert month["average_margin"]["pending_quantity"] == sum(pending.values())

@@ -34,6 +34,7 @@ from app.results.domain.figures import (
     AmountWithPending,
     AnalysisFigures,
     AnalysisGiftCost,
+    AverageMarginFigure,
     CostFigure,
     ExpenseBreakdown,
     ExpenseCategoryTotal,
@@ -535,7 +536,9 @@ def totals_between(
     )
 
 
-def _variety_rows(buckets: Buckets, month: Month) -> tuple[VarietyRow, ...]:
+def _variety_rows(
+    buckets: Buckets, month: Month, units: Mapping[int, Unit]
+) -> tuple[VarietyRow, ...]:
     totals_by_variety: dict[int, _VarietyDayTotals] = {}
     for (day, variety_id), vday in buckets.variety_day_totals.items():
         if not (month.first_day <= day <= month.last_day):
@@ -553,6 +556,7 @@ def _variety_rows(buckets: Buckets, month: Month) -> tuple[VarietyRow, ...]:
     rows = []
     for variety_id, totals in totals_by_variety.items():
         margin_amount = totals.sales_of_costed - totals.costed_cost
+        unit = units[variety_id]
         rows.append(
             VarietyRow(
                 variety_id=variety_id,
@@ -561,11 +565,12 @@ def _variety_rows(buckets: Buckets, month: Month) -> tuple[VarietyRow, ...]:
                 share_percent=percent(totals.sales_without_shipping, month_sales_without_shipping),
                 quantity_sold=totals.quantity_sold,
                 quantity_gifted=totals.quantity_gifted,
-                cost=CostFigure(totals.costed_cost, totals.pending_quantity),
+                cost=CostFigure(totals.costed_cost, totals.pending_quantity, unit),
                 margin=MarginFigure(
                     amount=margin_amount,
                     percent=percent(margin_amount, totals.sales_of_costed),
                     pending_quantity=totals.pending_quantity,
+                    unit=unit,
                 ),
             )
         )
@@ -580,12 +585,9 @@ def _month_figures(
     current_month: Month,
     units: Mapping[int, Unit],
 ) -> MonthFigures:
-    varieties = _variety_rows(buckets, month)
+    varieties = _variety_rows(buckets, month, units)
     total_margin = sum(v.margin.amount for v in varieties)
     total_sales_costed = sum(v.margin.amount + v.cost.costed for v in varieties)
-    pending_sold_gifted = ZERO
-    for v in varieties:
-        pending_sold_gifted = pending_sold_gifted + v.margin.pending_quantity
 
     totals = totals_between(buckets, month.first_day, month.last_day, units)
     previous = (
@@ -607,10 +609,12 @@ def _month_figures(
         average_sale=average_sale(totals.sales, totals.sales_count),
         purchases=totals.purchases,
         cash=totals.cash,
-        average_margin=MarginFigure(
+        average_margin=AverageMarginFigure(
             amount=total_margin,
             percent=percent(total_margin, total_sales_costed),
-            pending_quantity=pending_sold_gifted,
+            pending_quantity_by_unit=QuantityByUnit(
+                (v.margin.unit, v.margin.pending_quantity) for v in varieties
+            ),
         ),
         shortfall=totals.shortfall,
         withdrawals=totals.withdrawals,
