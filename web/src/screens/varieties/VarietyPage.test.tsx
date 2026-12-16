@@ -550,6 +550,59 @@ describe("an archived variety's four sections, read-only", () => {
   })
 })
 
+describe('the price rows in the Product\'s own Unit', () => {
+  const BULK_ROW = (minimum: number | null) => [
+    { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: minimum, vip_price: null },
+  ]
+  function pricesFor(unit: string, minimum: number | null): Answers {
+    return {
+      'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit }),
+      'GET /api/products/1/prices': () => json(200, BULK_ROW(minimum)),
+    }
+  }
+
+  test.each([
+    ['kilogram', 1.5, 'From 1,5 kg · $ 10.000'],
+    ['unit', 6, 'From 6 u · $ 10.000'],
+    ['gram', 1250, 'From 1.250 g · $ 10.000'],
+  ])('a Product in %s with a Bulk minimum of %s reads "%s"', async (unit, minimum, line) => {
+    renderPage(VARIETY_ONE, pricesFor(unit, minimum))
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText(line)).toBeInTheDocument()
+  })
+
+  test('a Product with an unknown Unit reads Bulk price: <price>, with no minimum and no gram', async () => {
+    renderPage(VARIETY_ONE, pricesFor('pound', 1250))
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText('Bulk price: $ 10.000')).toBeInTheDocument()
+    expect(prices.queryByText(/^From /)).not.toBeInTheDocument()
+    expect(prices.queryByText(/1\.250|\bg\b/)).not.toBeInTheDocument()
+  })
+
+  test('a known Unit with no Bulk minimum shows no Bulk line', async () => {
+    renderPage(VARIETY_ONE, pricesFor('kilogram', null))
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText('$ 11.000')).toBeInTheDocument()
+    expect(prices.queryByText(/^From |^Bulk price/)).not.toBeInTheDocument()
+  })
+
+  test('the Archived product page writes the minimum in the Product\'s Unit too', async () => {
+    renderPage(VARIETY_ONE, {
+      ...pricesFor('kilogram', 1.5),
+      'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit: 'kilogram', archived: true, removal: null }),
+      'GET /stock?archived=true': () => json(200, stockOf({ ...STOCK_ROW, unit: 'kilogram' })),
+      'GET /catalog/archived': () => json(200, [archivedRow(false)]),
+    })
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText('From 1,5 kg · $ 10.000')).toBeInTheDocument()
+    expect(prices.queryByRole('button', { name: 'Delete this price' })).toBeNull()
+  })
+})
+
 describe('the actions and the sections', () => {
   test('"+ Entry" opens the entry form with this variety, "New price" its price form', async () => {
     renderPage(VARIETY_ONE)

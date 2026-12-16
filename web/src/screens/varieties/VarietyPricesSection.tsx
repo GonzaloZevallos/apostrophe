@@ -13,11 +13,14 @@ export default function VarietyPricesSection({
   varietyId,
   history,
   currentPriceId,
+  unit,
   readOnly = false,
 }: {
   varietyId: number
   history: PriceRow[]
   currentPriceId: number | null
+  /** The Product's Unit, as the page read it: the Bulk minimum of each row is in it. */
+  unit: unknown
   readOnly?: boolean
 }) {
   return (
@@ -26,7 +29,7 @@ export default function VarietyPricesSection({
         <h2 className="seccion-variedad__titulo">{COMMON_TEXT.prices}</h2>
         <BotonLink variant="link" to={pathTo(VARIETY_PRICES, { id: varietyId })}>{VARIETIES_TEXT.verTodas}</BotonLink>
       </div>
-      <PriceRows varietyId={varietyId} history={history} currentPriceId={currentPriceId} limit={3} readOnly={readOnly} />
+      <PriceRows varietyId={varietyId} history={history} currentPriceId={currentPriceId} limit={3} unit={unit} readOnly={readOnly} />
     </section>
   )
 }

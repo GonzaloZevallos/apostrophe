@@ -69,6 +69,8 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'VARIETIES_TEXT.siLaArchivas0': [['the rest goes to Archived.']],
   'VARIETIES_TEXT.tieneUnFaltanteDe': [[G, 'the rest goes to Archived.']],
   'VARIETIES_TEXT.teQuedan0Si': [[G, 'the rest goes to Archived.']],
+  'VARIETIES_TEXT.stillHasStock': [['the rest goes to Archived.']],
+  'VARIETIES_TEXT.hasShortfall': [['the rest goes to Archived.']],
 })
 
 /** Every text a person reads in this area that is not a named message above, by key. */
@@ -134,8 +136,11 @@ export const VARIETIES_TEXT = {
   precioEliminado: 'Price deleted',
   dejanDeVerseEn: `they stop showing on ${COMMON_TEXT.home} and in the lists, but the stock is kept.`,
   siLaArchivas0: (tail: string | number) => `If you archive it, ${tail}`,
-  tieneUnFaltanteDe: (grams: string | number, tail: string | number) => `It has a shortfall of ${grams}. If you archive it, ${tail}`,
-  teQuedan0Si: (grams: string | number, tail: string | number) => `You have ${grams} left. If you archive it, ${tail}`,
+  tieneUnFaltanteDe: (quantity: string | number, tail: string | number) => `It has a shortfall of ${quantity}. If you archive it, ${tail}`,
+  teQuedan0Si: (quantity: string | number, tail: string | number) => `You have ${quantity} left. If you archive it, ${tail}`,
+  stillHasStock: (tail: string | number) => `It still has stock. If you archive it, ${tail}`,
+  hasShortfall: (tail: string | number) => `It has a shortfall. If you archive it, ${tail}`,
+  bulkPriceLabel: 'Bulk price: ',
   variedadEliminada: 'Product deleted',
   variedadArchivada: 'Product archived',
   poneExactamenteUnEmoji: 'Enter exactly one emoji',

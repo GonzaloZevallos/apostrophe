@@ -31,6 +31,33 @@ test('lists every price newest first with "Effective from", the one in force and
   expect(screen.getByText('Each sale uses the price in force that day, even if you change it later.')).toBeInTheDocument()
 })
 
+test('writes each Bulk minimum in the Unit of its own Product read, and never reads Stock', async () => {
+  const { fetchMock } = renderVarieties(
+    [pathTo(VARIETY_PRICES, { id: 1 })],
+    api({
+      'GET /api/products/1': () => jsonResponse(200, { ...VARIETY_ROW, unit: 'kilogram' }),
+      'GET /api/products/1/prices': () =>
+        jsonResponse(200, [{ ...HISTORY[0], bulk_minimum: 1.5 }, HISTORY[1], HISTORY[2]]),
+    }),
+  )
+
+  expect(await screen.findByText('From 1,5 kg · $ 10.000')).toBeInTheDocument()
+  expect(screen.queryByText(/\bg\b/)).not.toBeInTheDocument()
+  const urls = fetchMock.mock.calls.map(([url]) => url as string)
+  expect(urls).toContain('/api/products/1')
+  expect(urls.filter((url) => url.startsWith('/stock'))).toEqual([])
+})
+
+test('a Product with an unknown Unit reads Bulk price: <price> on its rows', async () => {
+  renderVarieties(
+    [pathTo(VARIETY_PRICES, { id: 1 })],
+    api({ 'GET /api/products/1': () => jsonResponse(200, { ...VARIETY_ROW, unit: 'pound' }) }),
+  )
+
+  expect(await screen.findByText('Bulk price: $ 10.000')).toBeInTheDocument()
+  expect(screen.queryByText(/^From /)).not.toBeInTheDocument()
+})
+
 test('back goes by history to where the seller came from', async () => {
   const user = userEvent.setup()
   const { router } = renderVarieties([pathTo(VARIETY, { id: 1 })], api())

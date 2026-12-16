@@ -34,8 +34,8 @@ function variety(id: number, name: string, removal: 'delete' | 'archive' | null 
   return { ...aProduct({ id, name }), removal }
 }
 
-function stockOf(grams: number) {
-  const row = { product_id: 2, unit: 'gram', quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
+function stockOf(grams: number, unit = 'gram') {
+  const row = { product_id: 2, unit, quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
   return { total: grams, products: [row], entries: [] }
 }
 
@@ -215,6 +215,38 @@ describe('archiving', () => {
     await user.click(await screen.findByRole('button', { name: 'Archive product' }))
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent('It has a shortfall of 5 g.')
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('You have')
+  })
+
+  test.each([
+    ['kilogram', 2, 'You have 2 kg left.'],
+    ['kilogram', -1.5, 'It has a shortfall of 1,5 kg.'],
+    ['unit', 5, 'You have 5 u left.'],
+    ['unit', -3, 'It has a shortfall of 3 u.'],
+    ['gram', 1250, 'You have 1.250 g left.'],
+    ['gram', -500, 'It has a shortfall of 500 g.'],
+  ])('a Product in %s with %s on hand reads "%s"', async (unit, quantity, sentence) => {
+    const user = userEvent.setup()
+    renderPage({ overrides: { 'GET /stock': () => json(200, stockOf(quantity, unit)) } })
+
+    await user.click(await screen.findByRole('button', { name: 'Archive product' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(`${sentence} If you archive it, they stop showing on Home and in the lists, but the stock is kept.`)
+    if (unit !== 'gram') expect(dialog).not.toHaveTextContent(/\d g\b/)
+  })
+
+  test('a stock answer without the Product\'s row asks with the generic sentence, with Archive enabled', async () => {
+    const user = userEvent.setup()
+    renderPage({ overrides: { 'GET /stock': () => json(200, { total: 0, products: [], entries: [] }) } })
+
+    const archive = await screen.findByRole('button', { name: 'Archive product' })
+    expect(archive).toBeEnabled()
+    await user.click(archive)
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'If you archive it, they stop showing on Home and in the lists, but the stock is kept.',
+    )
     expect(screen.getByRole('alertdialog')).not.toHaveTextContent('You have')
   })
 

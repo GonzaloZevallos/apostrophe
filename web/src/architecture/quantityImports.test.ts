@@ -2,7 +2,8 @@
  * The Products screens write a stock figure only through `format/quantity.ts`: no file under
  * `screens/varieties/` imports `formatGrams` or `formatQuantity` from `format/money` (the gram-only
  * writers), except the files in `ALLOWED_UNTIL`, which keep it until the part that moves them ships.
- * The checker is tried on input it must reject and input it must accept, then over the real files.
+ * The files in `QUANTITY_FILES` also hold no literal that is a unit abbreviation, so none writes a unit
+ * of its own. Each checker is tried on input it must reject and input it must accept, then over the real files.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -10,14 +11,11 @@ import { describe, expect, test } from 'vitest'
 /** The names `format/money` writes a quantity with, and the only ones this rule is about. */
 const MONEY_QUANTITY_NAMES = ['formatGrams', 'formatQuantity']
 
-/** Files that read the Unit of their own Stock row through `checkedQuantityText`; the list can only grow. */
-const QUANTITY_FILES = ['VarietyRows', 'VarietyStockSection', 'ProductStateBlock']
+/** Files that write a quantity only through the Product's Unit (`checkedQuantityText`, `quantityText`); the list can only grow. */
+const QUANTITY_FILES = ['VarietyRows', 'VarietyStockSection', 'ProductStateBlock', 'productQuantityLines', 'VarietyRemoval', 'PriceRows']
 
 /** Files still on the gram-only writers, each with what releases it; the list can only shrink. */
-const ALLOWED_UNTIL: Record<string, string> = {
-  VarietyRemoval: 'no owner after #1377 part 2',
-  PriceRows: 'GH-390',
-}
+const ALLOWED_UNTIL: Record<string, string> = {}
 const STARTED_WITH = new Set(['VarietyThresholdSection', 'VarietyRemoval', 'PriceRows'])
 
 const IMPORT_RE = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g
@@ -35,6 +33,42 @@ function moneyQuantityImports(source: string): string[] {
   }
   return found
 }
+
+/** A unit abbreviation, alone or after a space or U+00A0, at the end of a literal. */
+const UNIT_LITERAL_RE = /^(?:.*[\s\u00a0])?(?:u|g|kg|l|ml|m|cm)$/
+const COMMENT_RE = /\/\*[\s\S]*?\*\/|(?<![:'"`])\/\/[^\n]*/g
+const LITERAL_RE = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\]*)`/g
+
+/** The string and template literals of a source that are, or end in, a unit abbreviation. */
+function unitLiterals(source: string): string[] {
+  const found: string[] = []
+  for (const match of source.replace(COMMENT_RE, '').matchAll(LITERAL_RE)) {
+    const text = match[1] ?? match[2] ?? match[3] ?? ''
+    if (UNIT_LITERAL_RE.test(text)) found.push(text)
+  }
+  return found
+}
+
+describe('the literal checker', () => {
+  test('refuses a literal that is an abbreviation alone or after a space or U+00A0', () => {
+    expect(unitLiterals("const a = 'g'")).toEqual(['g'])
+    expect(unitLiterals('const a = "kg"')).toEqual(['kg'])
+    expect(unitLiterals("const a = ' g'")).toEqual([' g'])
+    expect(unitLiterals('const a = `${n}\u00a0ml`')).toEqual(['${n}\u00a0ml'])
+    expect(unitLiterals('const a = `${n} cm`')).toEqual(['${n} cm'])
+    expect(unitLiterals("const a = '1.250 u'")).toEqual(['1.250 u'])
+  })
+
+  test('accepts words and comments that merely contain or end in those letters', () => {
+    expect(unitLiterals("const a = 'From '")).toEqual([])
+    expect(unitLiterals("const a = 'Bulk price: '")).toEqual([])
+    expect(unitLiterals("const a = 'gram'")).toEqual([])
+    expect(unitLiterals("const a = 'volume'")).toEqual([])
+    expect(unitLiterals("const a = 'item'")).toEqual([])
+    expect(unitLiterals("// the Product's g and 'kg' stay in a comment\nconst a = 1")).toEqual([])
+    expect(unitLiterals("/** 'm' in a doc comment */ const a = 1")).toEqual([])
+  })
+})
 
 describe('the checker', () => {
   test('refuses formatQuantity from format/money, aliased or not, and formatGrams too', () => {
@@ -61,15 +95,21 @@ function baseName(path: string): string {
 
 const files = Object.entries(sources)
   .filter(([path]) => !/\.test\.tsx?$/.test(path))
-  .map(([path, source]) => ({ name: baseName(path), imports: moneyQuantityImports(source) }))
+  .map(([path, source]) => ({ name: baseName(path), imports: moneyQuantityImports(source), literals: unitLiterals(source) }))
 
 describe('screens/varieties', () => {
-  test('QUANTITY_FILES names at least the three Unit-aware files, each present and importing no money writer', () => {
-    expect(QUANTITY_FILES).toEqual(expect.arrayContaining(['VarietyRows', 'VarietyStockSection', 'ProductStateBlock']))
+  test('QUANTITY_FILES names at least the Unit-aware files, each present and importing no money writer', () => {
+    expect(QUANTITY_FILES).toEqual(expect.arrayContaining(['VarietyRows', 'VarietyStockSection', 'ProductStateBlock', 'productQuantityLines', 'VarietyRemoval', 'PriceRows']))
     for (const name of QUANTITY_FILES) {
       const file = files.find((candidate) => candidate.name === name)
       expect(file, `${name} is under screens/varieties`).toBeDefined()
       expect(file?.imports, `${name} imports a gram-only writer from format/money`).toEqual([])
+    }
+  })
+
+  test('QUANTITY_FILES hold no literal that is a unit abbreviation', () => {
+    for (const name of QUANTITY_FILES) {
+      expect(files.find((candidate) => candidate.name === name)?.literals, `${name} writes a unit literal`).toEqual([])
     }
   })
 
