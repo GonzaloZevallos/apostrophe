@@ -49,6 +49,8 @@ import SinConexion from '../../components/SinConexion'
 import { formatQuantity } from '../../format/quantity'
 import { useMoney } from '../../format/moneyContext'
 import { NO_PRICE_HINT, SALES_TEXT } from '../../copy/sales'
+import SaleLineRow from './SaleLineRow'
+import { lineStateOf } from '../../sales/newSaleView'
 import { nothingSellable } from '../../sales/nothingSellable'
 import FieldRefusal from '../../components/FieldRefusal'
 import { QuantityField } from '../../components/QuantityField'
@@ -236,20 +238,6 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     return hundredths === null ? null : TEXT.productStock(formatQuantity(hundredths, row.unit))
   }
 
-  const noPriceMark = (
-    <span className="nv-productos__precio nv-productos__precio--sin cifra-n">
-      <span className="aviso-ambar__icono">
-        <Icono nombre="atencion" />
-      </span>
-      {TEXT.lineNoPrice}
-    </span>
-  )
-  const loadingMark = (
-    <span className="nv-productos__precio cifra-n">
-      <Loading compacto />
-    </span>
-  )
-
   function priceCell(figure: LinePricing | null | undefined) {
     return (
       <span className="nv-productos__precio cifra-n">
@@ -264,8 +252,13 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     )
   }
 
+  /** The highlighted part of a name: only while searching and the Product is known. */
+  function nameRangeOf(name: string, known: boolean): readonly [number, number] | null {
+    return searching && known ? matchRange(name, query) : null
+  }
+
   function nameCell(name: string, known: boolean) {
-    const range = searching && known ? matchRange(name, query) : null
+    const range = nameRangeOf(name, known)
     if (range === null) return name
     return (
       <>
@@ -303,37 +296,22 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     // Product gone (no Unit) has the row's own sentence, only once the Products are in (`ready`), never while a
     // date's answer is still coming, since the read may change with it.
     const refusal = lineRead?.refused.find((refused) => refused.productId === productId)?.refusal
-    const textRefused = refusal !== undefined && unit !== null
-    const goneRefused = refusal !== undefined && unit === null
-    const refused = textRefused || goneRefused
     // While the Customer's type is pending only the lines it cannot change have a price (`fixed`); the
     // rest are `undefined`, which draws the Loading mark.
     const linePricing = pricing.kind === 'typePending' ? pricing.fixed.get(productId)?.pricing : pricedLines.get(String(productId))
-    // A line with no price on the sale's date may only go down; never a refused line, never stored.
-    const decreaseOnly = !refused && pricing.kind === 'priced' && linePricing === null
+    const state = lineStateOf({ status, pricing, linePricing, refusal, unit })
+    const stockLabel = product === undefined ? null : stockText(productId, unit)
     return (
       <li key={productId} ref={rowRef(productId)} className="nv-productos__fila nv-productos__fila--linea">
         {/* The row proper (name, price, field) is its own flex line; a refusal of the Product goes below it. */}
         <div className="nv-productos__linea">
-          <span className="nv-productos__abrir">
-            <Boton variant="row" ariaLabel={TEXT.lineOpenDetail(name)} onClick={() => onOpenLine(productId)}>
-              {datos(name, productId, unit, product !== undefined)}
-              {textRefused || (goneRefused && status === 'ready') ? (
-                noPriceMark
-              ) : goneRefused || linePricing === undefined ? (
-                loadingMark
-              ) : pricing.kind === 'typePending' ? (
-                // A fixed line's price is settled even while the type is not: shown as it is, never "No price".
-                <span className="nv-productos__precio cifra-n">
-                  {linePricing === null ? <Loading compacto /> : money.money(linePricing.pricePerGram)}
-                </span>
-              ) : pricing.kind === 'priced' && linePricing === null ? (
-                noPriceMark
-              ) : (
-                priceCell(linePricing)
-              )}
-            </Boton>
-          </span>
+          <SaleLineRow
+            name={name}
+            nameRange={nameRangeOf(name, product !== undefined)}
+            stock={stockLabel}
+            price={state.price}
+            onOpenLine={() => onOpenLine(productId)}
+          />
           <QuantityField
             unit={unit}
             productName={name}
@@ -341,7 +319,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             checked={line.quantityChecked}
             floor="positive"
             readOnly={false}
-            decreaseOnly={decreaseOnly}
+            decreaseOnly={state.decreaseOnly}
             decreaseName={TEXT.productDecrease(name)}
             increaseName={TEXT.productIncrease(name)}
             onTextChange={(text, checked) => {
@@ -349,7 +327,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             }}
           />
         </div>
-        {goneRefused && status === 'ready' ? <FieldRefusal id={`${refusalId}-${productId}`}>{refusal}</FieldRefusal> : null}
+        {state.refusalShown ? <FieldRefusal id={`${refusalId}-${productId}`}>{refusal}</FieldRefusal> : null}
       </li>
     )
   }
