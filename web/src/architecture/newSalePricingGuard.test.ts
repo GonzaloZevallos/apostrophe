@@ -82,7 +82,7 @@ describe('what the guard refuses', () => {
 
 describe('formatQuantityFigure', () => {
   test('the hook of sales naming it', () => {
-    expect(newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': 'const f = formatQuantityFigure(h)\n' })).toEqual([
+    expect(newSalePricingOffenders({ 'src/sales/useNewSalePricing.ts': 'productUnitOf(p)\nconst f = formatQuantityFigure(h)\n' })).toEqual([
       'src/sales/useNewSalePricing.ts: formatQuantityFigure',
     ])
   })
