@@ -359,6 +359,14 @@ describe('decreaseOnly', () => {
     expect(log).toEqual([])
   })
 
+  test('a checked refused text still shows the refusal, aria-invalid and aria-describedby', () => {
+    render(<Host unit="unit" text="1,5" checked decreaseOnly />)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Units take whole numbers only.')
+    expect(input()).toHaveAttribute('aria-invalid', 'true')
+    expect(input().getAttribute('aria-describedby')).toBe(alert.id)
+  })
+
   test('readOnly or a null unit keeps − off even with decreaseOnly', () => {
     const { unmount } = render(<Host unit="unit" text="3" readOnly decreaseOnly />)
     expect(minus()).toBeDisabled()
