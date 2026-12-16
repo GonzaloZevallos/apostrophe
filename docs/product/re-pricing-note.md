@@ -55,6 +55,7 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale ni la Sheet
 
 - `NuevaVentaSheet` recibe la prop opcional `repricingNote` y la dibuja como un solo `<p class="nv-cliente__aviso" role="status">`, justo después de la fila de Customer, debajo de la línea de precios propia de la fila y sin reemplazarla nunca.
 - Va a todo el ancho debajo de la fila, no en la columna de texto junto a "Change".
+- Justo después del aviso van, cuando corresponden, los avisos de la lectura de Customer types de la fila: sin conexión (`SinConexion`) o error del servidor (`ErrorGenerico`). El Re-pricing note nunca los reemplaza ni los contiene; los dos juntos todavía no se vieron en un teléfono.
 - Estilo: 14 px en `var(--tinta2)`, el mismo tamaño y token que la línea de precios de la fila, con `margin: 0`; solo tokens de diseño, igual en claro y oscuro.
 - Es texto simple: sin pill, chip, ícono, Attention icon, botón, borde ni tarjeta; no recibe foco y no se puede tocar.
 - Sin aviso no hay marcador ni hueco reservado: la fila se ve exactamente como antes. Mientras espera, también.
