@@ -158,6 +158,12 @@ class VarietyRow:
         if self.cost.unit != self.margin.unit:
             raise ValueError("a row's cost and margin share one Unit")
 
+    @property
+    def unit(self) -> Unit:
+        """The Product's own Unit, the strict `units[variety_id]` that built `cost` and
+        `margin`."""
+        return self.cost.unit
+
 
 @dataclass(frozen=True)
 class MonthFigures:
@@ -167,6 +173,7 @@ class MonthFigures:
     sales: int
     sales_without_shipping: int
     quantity_sold: Quantity
+    quantity_sold_by_unit: QuantityByUnit
     quantity_gifted: Quantity
     gift_cost: AnalysisGiftCost
     average_sale: int | None
@@ -186,6 +193,7 @@ class WeekFigures:
     quantity: Quantity
     average_sale: int | None
     quantity_sold: Quantity
+    quantity_sold_by_unit: QuantityByUnit
     quantity_gifted: Quantity
     gift_cost: AnalysisGiftCost
     purchases: int
@@ -207,6 +215,7 @@ class MonthRowFigures:
     quantity: Quantity
     average_sale: int | None
     quantity_sold: Quantity
+    quantity_sold_by_unit: QuantityByUnit
     quantity_gifted: Quantity
     gift_cost: AnalysisGiftCost
     purchases: int
@@ -261,6 +270,7 @@ class PeriodTotals:
     sales: int
     sales_count: int
     quantity_sold: Quantity
+    quantity_sold_by_unit: QuantityByUnit
     quantity_gifted_all_units: Quantity
     gift_cost: GiftCost
     cost_of_goods_row: RowCost

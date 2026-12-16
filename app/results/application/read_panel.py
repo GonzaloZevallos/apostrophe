@@ -36,6 +36,7 @@ from app.results.domain.figures import (
     RowCost,
 )
 from app.results.domain.ledger import drawn_product_ids
+from app.results.domain.period_figures import product_units as distinct_units
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
 from app.results.domain.sorting import oldest, sorted_by_name, teaser
@@ -81,6 +82,7 @@ class PeriodFigures:
     sales_count: int
     average_sale: int | None
     quantity_sold: Quantity
+    quantity_sold_by_unit: QuantityByUnit
     quantity_gifted: Quantity
     gift_cost: GiftCost
     cost_of_goods: int
@@ -132,6 +134,7 @@ class Panel:
     debts: DebtsSummary
     stock: tuple[StockRow, ...]
     stock_units: Mapping[int, Unit]
+    product_units: tuple[Unit, ...]
     today_block: TodayFigures
 
 
@@ -203,6 +206,7 @@ def read_panel(
             sales_count=totals.sales_count,
             average_sale=average_sale(totals.sales, totals.sales_count),
             quantity_sold=totals.quantity_sold,
+            quantity_sold_by_unit=totals.quantity_sold_by_unit,
             quantity_gifted=totals.quantity_gifted_all_units,
             gift_cost=totals.gift_cost,
             cost_of_goods=totals.cost_of_goods_row.amount,
@@ -257,5 +261,6 @@ def read_panel(
         debts=debts_summary,
         stock=sorted_by_name(stock_answer.rows),
         stock_units={row.variety_id: units[row.variety_id] for row in stock_answer.rows},
+        product_units=distinct_units(units),
         today_block=today_block,
     )

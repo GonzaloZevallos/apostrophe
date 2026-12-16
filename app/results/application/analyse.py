@@ -23,9 +23,12 @@ from app.results.application.ports import (
 from app.results.application.units_for import units_for
 from app.results.domain.figures import AnalysisFigures
 from app.results.domain.ledger import drawn_product_ids
-from app.results.domain.period_figures import analysis_figures, scan
+from app.results.domain.period_figures import analysis_figures
+from app.results.domain.period_figures import product_units as distinct_units
+from app.results.domain.period_figures import scan
 from app.results.domain.sorting import sorted_by_name
 from app.shared.calendar import Month
+from app.shared.unit import Unit
 
 
 class AnalysisRuleBroken(ValueError):
@@ -53,6 +56,7 @@ class Analysis:
 
     figures: AnalysisFigures
     stock: tuple[StockRow, ...]
+    product_units: tuple[Unit, ...]
 
 
 def analyse(
@@ -102,4 +106,6 @@ def analyse(
     if requested < lower_bound or requested > current_month:
         raise MonthOutOfRange()
 
-    return Analysis(figures=figures, stock=sorted_by_name(answer.rows))
+    return Analysis(
+        figures=figures, stock=sorted_by_name(answer.rows), product_units=distinct_units(units)
+    )
