@@ -11,7 +11,8 @@ import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { instanceText } from '../i18n/instanceText'
 import type { MoneyFormat } from '../format/money'
 import { parseMoneyInput } from '../format/parse'
-import { parseQuantityInput } from '../format/quantity'
+import { stepQuantity } from '../domain/stepQuantity'
+import { formatQuantityFigure, parseQuantityInput } from '../format/quantity'
 import type { SaleLineInput } from './pricing'
 
 declare const pricedLineBrand: unique symbol
@@ -59,6 +60,16 @@ export function lineQuantityOf(line: { quantityText: string }, unit: Unit | null
   // `quantityRefusal` accepts only a value, so this narrows the type and never refuses.
   if (parse.kind !== 'value') throw new Error('quantityRefusal accepted a parse that is not a value')
   return { ok: true, quantityHundredths: parse.value }
+}
+
+/** The text a New sale line takes when its + is tapped: the + of `QuantityField` under floor
+ * `positive`, the only floor `NuevaVentaProductos.tsx` mounts (a caller needing another floor adds the
+ * argument). Null when the Unit is unknown or the + does nothing for this text. Lives here because the
+ * pricing guard allows `stepQuantity`, `parseQuantityInput` and `formatQuantityFigure` only in this file. */
+export function raisedQuantityText(text: string, unit: Unit | null): string | null {
+  if (unit === null) return null
+  const up = stepQuantity(parseQuantityInput(text, unit), 'positive').up
+  return up === null ? null : formatQuantityFigure(up)
 }
 
 /** Every line read in the Unit `unitOf` gives its Product, in line order: the accepted ones as
