@@ -1,30 +1,65 @@
 /** The wire readers of a Sold list, a Business's Product Units and a row's Unit: each refuses the whole reading. */
 
 import { describe, expect, test } from 'vitest'
-import { readProductUnits, readRowUnit, readSoldByUnit } from './soldReaders'
+import analysis from './fixtures/analysis.json'
+import analysisEmpty from './fixtures/analysis-empty.json'
+import { readProductUnits, readRowUnit, readSold, readSoldByUnit } from './soldReaders'
+
+const analysisList = analysis.month.quantity_sold_by_unit
+const weekList = analysis.weeks.find((week) => week.quantity_sold === 12.5)?.quantity_sold_by_unit
+const [entry = { unit: 'gram', quantity: 0 }] = analysisList
+
+/** The fixture entry with one named field replaced: the only way a test here builds a refusal. */
+const withField = (field: 'unit' | 'quantity', value: unknown) => [{ ...entry, [field]: value }]
 
 describe('readSoldByUnit', () => {
-  test('keeps the order received', () => {
-    const wire = [
-      { unit: 'unit', quantity: 3 },
-      { unit: 'kilogram', quantity: 1.5 },
-    ]
-    expect(readSoldByUnit(wire)).toEqual(wire)
+  test('brands the quantity of a fixture list as hundredths, keeping the order received', () => {
+    expect(readSoldByUnit(analysisList)).toEqual([{ unit: 'gram', quantity: 2800 }])
+    expect(readSoldByUnit(weekList)).toEqual([{ unit: 'gram', quantity: 1250 }])
   })
 
   test('an empty list is a valid empty period', () => {
-    expect(readSoldByUnit([])).toEqual([])
+    expect(readSoldByUnit(analysisEmpty.month.quantity_sold_by_unit)).toEqual([])
+  })
+
+  test('a zero quantity is kept: it is not refused by being falsy', () => {
+    expect(readSoldByUnit(withField('quantity', 0))).toEqual([{ unit: 'gram', quantity: 0 }])
   })
 
   test.each([
-    ['a non-number quantity', [{ unit: 'gram', quantity: '12' }], 'pending quantity is not a readable quantity'],
-    ['a quantity not in hundredths', [{ unit: 'gram', quantity: 1.005 }], 'pending quantity is not a readable quantity'],
-    ['a negative quantity', [{ unit: 'gram', quantity: -1 }], 'pending quantity is not a readable quantity'],
-    ['an unknown Unit', [{ unit: 'pound', quantity: 1 }], 'pending entry has an unknown Unit'],
-    ['a non-list', { unit: 'gram', quantity: 1 }, 'pending list is not a list'],
-    ['one bad entry among good ones', [{ unit: 'gram', quantity: 1 }, { unit: 'gram', quantity: -1 }], 'pending quantity is not a readable quantity'],
+    ['a non-number quantity', withField('quantity', '12'), 'sold quantity is not a readable quantity'],
+    ['a null quantity', withField('quantity', null), 'sold quantity is not a readable quantity'],
+    ['a quantity not in hundredths', withField('quantity', 1.005), 'sold quantity is not a readable quantity'],
+    ['a negative quantity', withField('quantity', -0.01), 'sold quantity is not a readable quantity'],
+    ['an unknown Unit', withField('unit', 'pound'), 'sold entry has an unknown Unit'],
+    ['a non-list', entry, 'sold list is not a list'],
+    ['null', null, 'sold list is not a list'],
+    ['one bad entry among good ones', [entry, ...withField('quantity', -1)], 'sold quantity is not a readable quantity'],
   ])('refuses %s', (_label, wire, message) => {
     expect(() => readSoldByUnit(wire)).toThrow(new Error(message))
+  })
+
+  test('a refusal carries no value', () => {
+    expect(() => readSoldByUnit(withField('quantity', 1.005))).not.toThrow(/1\.005/)
+  })
+})
+
+describe('readSold', () => {
+  test('composes the branded list with the Product Units of the same fixture', () => {
+    expect(readSold(analysis.month.quantity_sold_by_unit, analysis.product_units)).toEqual({
+      byUnit: [{ unit: 'gram', quantity: 2800 }],
+      productUnits: ['gram'],
+    })
+  })
+
+  test('an empty period of a Business with no Products is empty on both sides', () => {
+    expect(readSold(analysisEmpty.month.quantity_sold_by_unit, analysisEmpty.product_units)).toEqual({ byUnit: [], productUnits: [] })
+  })
+
+  test('refuses an unreadable list, and unreadable Product Units', () => {
+    expect(() => readSold(withField('quantity', -0.01), analysis.product_units)).toThrow(new Error('sold quantity is not a readable quantity'))
+    expect(() => readSold(analysisList, ['gram', 'pound'])).toThrow(new Error('product units have an unknown Unit'))
+    expect(() => readSold(analysisList, null)).toThrow(new Error('product units are not a list'))
   })
 })
 

@@ -26,6 +26,7 @@ subgraph src["src"]
     src_api_panel_ts["panel.ts"]
     src_api_paymentMethods_ts["paymentMethods.ts"]
     src_api_payments_ts["payments.ts"]
+    src_api_pendingReaders_ts["pendingReaders.ts"]
     src_api_phoneCountries_ts["phoneCountries.ts"]
     src_api_pinnedCatalog_ts["pinnedCatalog.ts"]
     src_api_pricingSettings_ts["pricingSettings.ts"]
@@ -38,6 +39,7 @@ subgraph src["src"]
 end
 src_api_amountRefusal_ts-->src_api_refusals_ts
 src_api_analysis_ts-->src_api_client_ts
+src_api_analysis_ts-->src_api_pendingReaders_ts
 src_api_business_ts-->src_api_client_ts
 src_api_business_ts-->src_api_keys_ts
 src_api_business_ts-->src_api_language_ts
