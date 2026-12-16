@@ -160,3 +160,151 @@ def test_a_costed_business_reads_an_empty_profit_list_in_every_figure(
     assert analysis["weeks"][-1]["profit"]["pending_quantity_by_unit"] == []
     assert analysis["months"][-1]["profit"]["pending_quantity_by_unit"] == []
     assert analysis["since_first_record"]["profit"]["pending_quantity_by_unit"] == []
+
+
+def _sell(client: TestClient, product_id: int, quantity: str) -> None:
+    sale = client.post(
+        "/sales",
+        json={
+            "payment": {"kind": "paid", "payment_method_id": 1},
+            "lines": [{"product_id": product_id, "quantity": quantity}],
+        },
+    )
+    assert sale.status_code == 201, sale.text
+
+
+def _adjust(client: TestClient, product_id: int, quantity: str) -> None:
+    response = client.post(
+        "/stock/entries",
+        json={"product_id": product_id, "origin": "adjustment", "quantity": quantity},
+    )
+    assert response.status_code == 201, response.text
+
+
+def _priced(client: TestClient, engine: Engine, name: str, unit: Unit) -> int:
+    product_id = add_product(engine, CLIENT_EMAIL, name, unit)
+    prices = client.post(
+        f"/api/products/{product_id}/prices",
+        json={"effective_from": "2026-01-01", "list_price": 1_000},
+    )
+    assert prices.status_code in (200, 201), prices.text
+    return product_id
+
+
+def _sold_mixed_business(client: TestClient, engine: Engine) -> tuple[int, int]:
+    """3 units and 6 g sold beyond every Lot: pending in both Units."""
+    eggs = _priced(client, engine, "Huevos", Unit.UNIT)
+    salt = _priced(client, engine, "Sal", Unit.GRAM)
+    _entry(client, eggs, quantity="2", total_cost=200)
+    _entry(client, salt, quantity="4", total_cost=400)
+    _sell(client, eggs, "5")
+    _sell(client, salt, "10")
+    return eggs, salt
+
+
+def test_cost_of_goods_of_a_mixed_business_reads_one_entry_per_unit_in_enum_order(
+    client: TestClient, engine: Engine
+) -> None:
+    _sold_mixed_business(client, engine)
+
+    analysis = client.get("/analysis").json()
+
+    cost_of_goods = [
+        analysis["weeks"][-1]["cost_of_goods"],
+        analysis["months"][-1]["cost_of_goods"],
+    ]
+    for cost in cost_of_goods:
+        assert cost["pending_quantity_by_unit"] == [
+            {"unit": "unit", "quantity": 3.0},
+            {"unit": "gram", "quantity": 6.0},
+        ]
+
+
+def test_shortfall_of_a_mixed_business_reads_one_entry_per_unit_in_enum_order(
+    client: TestClient, engine: Engine
+) -> None:
+    eggs = _priced(client, engine, "Huevos", Unit.UNIT)
+    salt = _priced(client, engine, "Sal", Unit.GRAM)
+    _adjust(client, eggs, "-4")
+    _adjust(client, salt, "-8")
+
+    analysis = client.get("/analysis").json()
+
+    for row in (analysis["month"], analysis["weeks"][-1], analysis["months"][-1]):
+        assert "pending_quantity" not in row["shortfall"]
+        assert row["shortfall"]["pending_quantity_by_unit"] == [
+            {"unit": "unit", "quantity": 4.0},
+            {"unit": "gram", "quantity": 8.0},
+        ]
+
+
+def test_average_margin_of_a_mixed_business_reads_one_entry_per_unit(
+    client: TestClient, engine: Engine
+) -> None:
+    _sold_mixed_business(client, engine)
+
+    margin = client.get("/analysis").json()["month"]["average_margin"]
+
+    assert "pending_quantity" not in margin
+    assert margin["pending_quantity_by_unit"] == [
+        {"unit": "unit", "quantity": 3.0},
+        {"unit": "gram", "quantity": 6.0},
+    ]
+
+
+def test_a_product_row_s_margin_and_cost_carry_that_product_s_unit(
+    client: TestClient, engine: Engine
+) -> None:
+    eggs, salt = _sold_mixed_business(client, engine)
+
+    rows = {row["product_id"]: row for row in client.get("/analysis").json()["month"]["products"]}
+
+    assert (rows[eggs]["margin"]["unit"], rows[eggs]["cost"]["unit"]) == ("unit", "unit")
+    assert (rows[salt]["margin"]["unit"], rows[salt]["cost"]["unit"]) == ("gram", "gram")
+    assert rows[eggs]["margin"]["pending_quantity"] == 3.0
+    assert rows[salt]["cost"]["pending_quantity"] == 6.0
+
+
+def test_a_gram_business_reads_its_row_costs_and_average_margin_in_one_gram_entry(
+    client: TestClient, engine: Engine
+) -> None:
+    salt = _priced(client, engine, "Sal", Unit.GRAM)
+    _entry(client, salt, quantity="4", total_cost=400)
+    _sell(client, salt, "10")
+
+    month = client.get("/analysis").json()["month"]
+
+    gram = [{"unit": "gram", "quantity": 6.0}]
+    assert month["average_margin"]["pending_quantity_by_unit"] == gram
+    assert month["products"][0]["margin"]["unit"] == "gram"
+
+
+def test_a_line_pending_in_one_unit_and_costed_in_another_shows_amount_and_that_unit(
+    client: TestClient, engine: Engine
+) -> None:
+    eggs = _priced(client, engine, "Huevos", Unit.UNIT)
+    salt = _priced(client, engine, "Sal", Unit.GRAM)
+    _entry(client, eggs, quantity="5", total_cost=500)
+    _sell(client, eggs, "5")
+    _sell(client, salt, "10")
+
+    cost = client.get("/analysis").json()["months"][-1]["cost_of_goods"]
+
+    assert cost == {
+        "amount": 500,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 10.0}],
+        "all_pending": False,
+    }
+
+
+def test_nothing_pending_reads_empty_row_costs_and_average_margin(
+    client: TestClient, engine: Engine
+) -> None:
+    salt = _priced(client, engine, "Sal", Unit.GRAM)
+    _entry(client, salt, quantity="40", total_cost=4_000)
+    _sell(client, salt, "10")
+
+    analysis = client.get("/analysis").json()
+
+    assert analysis["month"]["average_margin"]["pending_quantity_by_unit"] == []
+    assert analysis["months"][-1]["cost_of_goods"]["pending_quantity_by_unit"] == []

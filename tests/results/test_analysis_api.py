@@ -972,7 +972,7 @@ def test_a_business_with_no_gifts_reads_the_money_zero_on_every_figure(
         assert figure["gift_cost"] == zero
 
 
-def test_the_average_margin_s_pending_is_the_plain_sum_of_a_gram_and_a_liter_product_s(
+def test_the_average_margin_s_pending_lists_a_gram_and_a_liter_entry_never_added(
     client: TestClient, engine: Engine
 ) -> None:
     grams = _priced_product(client, engine, "Flor", Unit.GRAM)
@@ -994,4 +994,8 @@ def test_the_average_margin_s_pending_is_the_plain_sum_of_a_gram_and_a_liter_pro
 
     pending = {row["product_id"]: row["margin"]["pending_quantity"] for row in month["products"]}
     assert pending == {grams: 6, liters: 3}
-    assert month["average_margin"]["pending_quantity"] == sum(pending.values())
+    assert "pending_quantity" not in month["average_margin"]
+    assert month["average_margin"]["pending_quantity_by_unit"] == [
+        {"unit": "gram", "quantity": 6.0},
+        {"unit": "liter", "quantity": 3.0},
+    ]

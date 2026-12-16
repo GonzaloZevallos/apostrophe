@@ -6,7 +6,6 @@ import analysisFixture from './fixtures/analysis.json'
 import { ApiError, NetworkError } from './client'
 import {
   assertPendingReadable,
-  legacyPendingByUnit,
   toAnalysisView,
   toReasonCostView,
   type Analysis,
@@ -34,7 +33,7 @@ describe('toAnalysisView', () => {
       wire.weeks.map((w) => w.profit.pending_quantity_by_unit),
     )
     expect(view.weeks.map((w) => w.cost_of_goods.pending_by_unit)).toEqual(
-      wire.weeks.map((w) => grams(w.cost_of_goods.pending_quantity)),
+      wire.weeks.map((w) => w.cost_of_goods.pending_quantity_by_unit),
     )
     expect(view.months.map((m) => m.profit.pending_by_unit)).toEqual(
       wire.months.map((m) => m.profit.pending_quantity_by_unit),
@@ -71,16 +70,42 @@ describe('toAnalysisView', () => {
     ["'3.5'", '3.5'],
   ]
 
-  /** Each path names the object that holds a `pending_quantity` in a fresh clone. */
+  /** Each path names the object that holds a `pending_quantity` (a Product's own figure) in a fresh clone. */
   const PATHS: readonly (readonly [string, (wire: Analysis) => object | null | undefined])[] = [
-    ['cost of goods', (w) => w.weeks[0]?.cost_of_goods],
-    ['shortfall', (w) => w.month.shortfall],
-    ['average margin', (w) => w.month.average_margin],
     ["a Product's cost", (w) => w.month.products[0]?.cost],
     ["a Product's margin", (w) => w.month.products[0]?.margin],
   ]
 
+  /** Each path names the object that holds a `pending_quantity_by_unit` list in a fresh clone. */
+  const LIST_PATHS: readonly (readonly [string, (wire: Analysis) => object | null | undefined])[] = [
+    ['cost of goods', (w) => w.weeks[0]?.cost_of_goods],
+    ['shortfall', (w) => w.month.shortfall],
+    ['average margin', (w) => w.month.average_margin],
+  ]
+
+  describe.each(LIST_PATHS)('%s', (_path, holder) => {
+    test.each([
+      ['a negative quantity', [{ unit: 'gram', quantity: -1 }]],
+      ['a non-numeric quantity', [{ unit: 'gram', quantity: '3.5' }]],
+      ['an unknown Unit', [{ unit: 'furlong', quantity: 1 }]],
+    ])('%s fails the whole read', (_label, bad) => {
+      const wire = fresh()
+      const target = holder(wire)
+      if (target === null || target === undefined) throw new Error('fixture lacks the path')
+      Reflect.set(target, 'pending_quantity_by_unit', bad)
+      expectPlainReadError(() => toAnalysisView(wire))
+    })
+  })
+
   describe.each(PATHS)('%s', (_path, holder) => {
+    test('an unknown unit beside the figure fails the whole read', () => {
+      const wire = fresh()
+      const target = holder(wire)
+      if (target === null || target === undefined) throw new Error('fixture lacks the path')
+      Reflect.set(target, 'unit', 'furlong')
+      expectPlainReadError(() => toAnalysisView(wire))
+    })
+
     test.each(BAD)('%s is refused with the plain error', (_label, value) => {
       const wire = fresh()
       const target = holder(wire)
@@ -188,7 +213,7 @@ describe('the average margin figure', () => {
     expect(view.month.average_margin).toEqual({
       amount: wire.month.average_margin.amount,
       percent: wire.month.average_margin.percent,
-      pending_by_unit: grams(wire.month.average_margin.pending_quantity),
+      pending_by_unit: wire.month.average_margin.pending_quantity_by_unit,
     })
   })
 })
@@ -199,7 +224,7 @@ describe('an all-pending figure without a pending quantity', () => {
     const shortfall = wire.month.shortfall
     if (shortfall === null) throw new Error('fixture has no shortfall')
     shortfall.all_pending = true
-    shortfall.pending_quantity = 0
+    shortfall.pending_quantity_by_unit = []
     expectPlainReadError(() => toAnalysisView(wire))
   })
 
@@ -281,18 +306,6 @@ describe('toReasonCostView', () => {
       Reflect.set(line, 'pending_quantity_by_unit', bad)
       expectPlainReadError(() => toAnalysisView(wire))
     }
-  })
-})
-
-describe('legacyPendingByUnit', () => {
-  test('lifts a scalar to grams, as a list or as a Product figure', () => {
-    expect(legacyPendingByUnit(2.5)).toEqual(grams(2.5))
-    expect(legacyPendingByUnit(2.5, 'product')).toEqual({ quantity: 2.5, unit: 'gram' })
-  })
-
-  test('never throws, not even on NaN', () => {
-    expect(() => legacyPendingByUnit(Number.NaN)).not.toThrow()
-    expect(() => legacyPendingByUnit(Number.NaN, 'product')).not.toThrow()
   })
 })
 

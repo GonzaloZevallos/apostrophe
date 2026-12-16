@@ -9,15 +9,26 @@ import { hundredthsOfWire } from '../domain/stockUnit'
 import { isUnit, type Unit } from '../domain/units'
 import { get } from './client'
 
+/** A Product's own Margin (`ProductMarginOut`): its pending quantity is counted in `unit`. `unit` is a
+ * plain string on the wire; `toMarginFigureView` narrows it. */
 export interface MarginFigure {
   amount: number
   percent: number | null
   pending_quantity: number
+  unit: string
+}
+
+/** The month's Average margin (`AverageMarginOut`): its pending part is a list by Unit. */
+export interface AverageMargin {
+  amount: number
+  percent: number | null
+  pending_quantity_by_unit: { unit: string; quantity: number }[]
 }
 
 export interface CostFigure {
   costed: number
   pending_quantity: number
+  unit: string
 }
 
 /** Profit (`AmountWithPendingOut`): the amount and what is still pending behind it, one entry per
@@ -32,7 +43,7 @@ export interface AmountWithPending {
  * pending. The front never works that out itself. */
 export interface RowCost {
   amount: number
-  pending_quantity: number
+  pending_quantity_by_unit: { unit: string; quantity: number }[]
   all_pending: boolean
 }
 
@@ -77,7 +88,7 @@ export interface AnalysisMonth {
   quantity_sold: number
   quantity_gifted: number
   gift_cost: AnalysisGiftCost
-  average_margin: MarginFigure
+  average_margin: AverageMargin
   average_sale: number | null
   purchases: number
   cash: number
@@ -300,19 +311,6 @@ export interface AnalysisView {
   readonly since_first_record_expenses: ExpenseBreakdown
 }
 
-/**
- * Today's wire sends one scalar of grams per pending figure; the by-Unit shape that replaces it
- * (#1483) is a list. This lifts the scalar into that list as grams, and, asked for the `'product'`
- * form, a per-Product scalar into a `{ quantity, unit }` figure. Pure and total: it never reads,
- * rounds or refuses the number (that is `assertPendingReadable`'s job). #1483 deletes it, when the
- * wire itself carries the Units.
- */
-export function legacyPendingByUnit(quantity: number): PendingByUnit
-export function legacyPendingByUnit(quantity: number, form: 'product'): ProductPending
-export function legacyPendingByUnit(quantity: number, form?: 'product'): PendingByUnit | ProductPending {
-  return form === 'product' ? { quantity, unit: 'gram' } : [{ unit: 'gram', quantity }]
-}
-
 /** Refuses a pending quantity the front cannot read as one: not a number, not a whole count of
  * hundredths, or below 0. A plain `Error` with no data, so it is never taken for a network or API failure. */
 export function assertPendingReadable(quantity: unknown): asserts quantity is number {
@@ -321,14 +319,12 @@ export function assertPendingReadable(quantity: unknown): asserts quantity is nu
   }
 }
 
-function pendingList(quantity: number): PendingByUnit {
+/** A Product's own pending figure: its quantity through `assertPendingReadable` and the `unit` beside it
+ * through `isUnit`. Anything else throws a plain `Error` with no data. */
+function readProductPending(quantity: unknown, unit: unknown): ProductPending {
   assertPendingReadable(quantity)
-  return legacyPendingByUnit(quantity)
-}
-
-function productPending(quantity: number): ProductPending {
-  assertPendingReadable(quantity)
-  return legacyPendingByUnit(quantity, 'product')
+  if (!isUnit(unit)) throw new Error('pending figure has an unknown Unit')
+  return { quantity, unit }
 }
 
 /** A pending list as the wire sends it (`list[PendingQuantityOut]`), each quantity read through
@@ -365,7 +361,7 @@ export function toGiftCostView(wire: AnalysisGiftCost): GiftCostView {
 }
 
 function toRowCostView(wire: RowCost): RowCostView {
-  const pending_by_unit = pendingList(wire.pending_quantity)
+  const pending_by_unit = readPendingList(wire.pending_quantity_by_unit)
   if (wire.all_pending) assertAllPendingHasQuantity(pending_by_unit)
   return { amount: wire.amount, pending_by_unit, all_pending: wire.all_pending }
 }
@@ -391,15 +387,23 @@ export function toAmountWithPendingView(wire: AmountWithPending): AmountWithPend
 }
 
 function toMarginFigureView(wire: MarginFigure): MarginFigureView {
-  return { amount: wire.amount, percent: wire.percent, pending: productPending(wire.pending_quantity) }
+  return {
+    amount: wire.amount,
+    percent: wire.percent,
+    pending: readProductPending(wire.pending_quantity, wire.unit),
+  }
 }
 
-function toAverageMarginView(wire: MarginFigure): AverageMarginView {
-  return { amount: wire.amount, percent: wire.percent, pending_by_unit: pendingList(wire.pending_quantity) }
+function toAverageMarginView(wire: AverageMargin): AverageMarginView {
+  return {
+    amount: wire.amount,
+    percent: wire.percent,
+    pending_by_unit: readPendingList(wire.pending_quantity_by_unit),
+  }
 }
 
 function toCostFigureView(wire: CostFigure): CostFigureView {
-  return { costed: wire.costed, pending: productPending(wire.pending_quantity) }
+  return { costed: wire.costed, pending: readProductPending(wire.pending_quantity, wire.unit) }
 }
 
 function toVarietyRowView(wire: VarietyRow): VarietyRowView {
@@ -486,8 +490,8 @@ function toSinceFirstRecordView(wire: SinceFirstRecord): SinceFirstRecordView {
   }
 }
 
-/** The wire `Analysis` with every pending quantity read through `assertPendingReadable` and lifted
- * by `legacyPendingByUnit`; every other field is copied as it came. Throws on the first unreadable one. */
+/** The wire `Analysis` with every pending quantity read through `assertPendingReadable` and every
+ * Unit through `isUnit`; every other field is copied as it came. Throws on the first unreadable one. */
 export function toAnalysisView(wire: Analysis): AnalysisView {
   return {
     today: wire.today,

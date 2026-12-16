@@ -110,11 +110,8 @@ def _line(figure: dict[str, Any], name: str) -> dict[str, Any] | None:
 
 
 def _has_pending(line: dict[str, Any]) -> bool:
-    """Whether an Análisis line carries pending: a reason line lists its Units, a shortfall
-    line (still one scalar here) carries one quantity."""
-    if "pending_quantity_by_unit" in line:
-        return bool(line["pending_quantity_by_unit"])
-    return bool(line["pending_quantity"] > 0)
+    """Whether an Análisis line carries pending: every line lists its Units."""
+    return bool(line["pending_quantity_by_unit"])
 
 
 def _same_line(panel_line: dict[str, Any] | None, analysis_line: dict[str, Any] | None) -> bool:
@@ -210,7 +207,11 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     header = analysis["month"]
     assert _line(header, "Marketing") == _line(month_row, "Marketing")
     assert _line(header, "Own use") == _line(month_row, "Own use")
-    assert header["shortfall"] == {"amount": 0, "pending_quantity": 1.0, "all_pending": True}
+    assert header["shortfall"] == {
+        "amount": 0,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+        "all_pending": True,
+    }
     assert sum(v["cost"]["costed"] for v in header["products"]) == month["cost_of_goods"] == 500
     # The panel's month shortfall is the header's, amount and pending flag.
     assert _same_line(month["shortfall"], header["shortfall"])
@@ -221,14 +222,18 @@ def test_the_panel_and_analysis_agree_on_every_withdrawal_figure(client: TestCli
     # B's row holds the sale's 1 g only: its 2 g promotion is not a sale (ADR-0031), so
     # it must not add to the variety's pending cost (that would read 3.0).
     b_row = next(v for v in header["products"] if v["name"] == "B")
-    assert b_row["cost"] == {"costed": 0, "pending_quantity": 1.0}
+    assert b_row["cost"] == {"costed": 0, "pending_quantity": 1.0, "unit": "gram"}
 
     # Since the first record: every promotion ($100 + $400, B's 2 g pending) and own use.
     since = analysis["since_first_record"]
     # The shortfall is the adjustments' own: A's lot is 100 g for $10.000 = $100/g, so the
     # -2 g on 30/09 costs $200; B's -1 g has no lot, so it is pending. Withdrawals never
     # count.
-    assert since["shortfall"] == {"amount": 200, "pending_quantity": 1.0, "all_pending": False}
+    assert since["shortfall"] == {
+        "amount": 200,
+        "pending_quantity_by_unit": [{"unit": "gram", "quantity": 1.0}],
+        "all_pending": False,
+    }
     assert _line(since, "Marketing") == {
         "amount": 500,
         "pending": True,

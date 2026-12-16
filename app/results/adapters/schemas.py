@@ -503,30 +503,41 @@ class PanelOut(BaseModel):
         )
 
 
-class MarginOut(BaseModel):
-    """A margin in pesos, worked out over costed grams only (ADR-0020): a product's own
-    margin, or the chosen month's average margin. `percent` is `null` when the sales it
-    is taken over are $0; `pending_quantity` is the sold-or-gifted grams behind it that are
-    not costed yet."""
+class ProductMarginOut(BaseModel):
+    """A Product's own margin in pesos, worked out over costed quantity only (ADR-0020).
+    `percent` is `null` when the sales it is taken over are $0; `pending_quantity` is the
+    sold-or-gifted quantity behind it that is not costed yet, counted in the Product's `unit`."""
 
     amount: MoneyOut
     percent: int | None
     pending_quantity: QuantityOut
+    unit: Unit
+
+
+class AverageMarginOut(BaseModel):
+    """The chosen month's average margin in pesos, over costed quantity only (ADR-0020).
+    `pending_quantity_by_unit` lists what is still without a cost, one entry per Unit, never
+    added; `[]` when nothing is pending."""
+
+    amount: MoneyOut
+    percent: int | None
+    pending_quantity_by_unit: list[PendingQuantityOut]
 
 
 class CostOut(BaseModel):
     costed: MoneyOut
     pending_quantity: QuantityOut
+    unit: Unit
 
 
 class RowCostOut(BaseModel):
-    """One Análisis cost line (cost of goods or stock shortfall): its
-    costed `amount` and its own `pending_quantity` (a positive magnitude). `all_pending` is
-    the domain's answer (`row_cost`) that every gram behind the line is pending, so the
+    """One Análisis cost line (cost of goods or stock shortfall): its costed `amount` and
+    what is still pending, one entry per Unit in `pending_quantity_by_unit`. `all_pending` is
+    the domain's answer (`row_cost`) that everything behind the line is pending, so the
     screen says "N g sin costo" and never "$ 0"."""
 
     amount: MoneyOut
-    pending_quantity: QuantityOut
+    pending_quantity_by_unit: list[PendingQuantityOut]
     all_pending: bool
 
 
@@ -538,7 +549,7 @@ class ProductRowOut(BaseModel):
     quantity_sold: QuantityOut
     quantity_gifted: QuantityOut
     cost: CostOut
-    margin: MarginOut
+    margin: ProductMarginOut
 
 
 class AnalysisMonthOut(BaseModel):
@@ -552,7 +563,7 @@ class AnalysisMonthOut(BaseModel):
     average_sale: MoneyOut | None
     purchases: MoneyOut
     cash: MoneyOut
-    average_margin: MarginOut
+    average_margin: AverageMarginOut
     shortfall: RowCostOut | None
     withdrawals: list[ReasonCostOut]
     products: list[ProductRowOut]

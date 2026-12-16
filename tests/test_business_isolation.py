@@ -1661,7 +1661,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
             "average_sale": None,
             "purchases": 0,
             "cash": 0,
-            "average_margin": {"amount": 0, "percent": None, "pending_quantity": 0.0},
+            "average_margin": {"amount": 0, "percent": None, "pending_quantity_by_unit": []},
             "shortfall": None,
             "withdrawals": [],
             "products": [],

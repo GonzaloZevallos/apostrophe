@@ -78,10 +78,8 @@ def amounts(line: dict[str, Any] | None) -> tuple[int, bool] | None:
         return None
     if "pending" in line:
         pending = line["pending"]
-    elif "pending_quantity_by_unit" in line:
-        pending = bool(line["pending_quantity_by_unit"])
     else:
-        pending = line["pending_quantity"] > 0
+        pending = bool(line["pending_quantity_by_unit"])
     return line["amount"], bool(pending)
 
 
@@ -150,7 +148,7 @@ def assert_seed_states(client: TestClient) -> None:
 
     # The shortfall is 24K Gold's costed 2 g adjustment, and nobody else's.
     for where in (analysis["month"], analysis["since_first_record"]):
-        costed = {"amount": SHORTFALL_AMOUNT, "pending_quantity": 0, "all_pending": False}
+        costed = {"amount": SHORTFALL_AMOUNT, "pending_quantity_by_unit": [], "all_pending": False}
         assert where["shortfall"] == costed, HINT
     for name in ("today", "week", "month"):
         assert amounts(periods[name]["shortfall"]) == (SHORTFALL_AMOUNT, False), name + HINT
@@ -280,7 +278,7 @@ def test_the_panel_and_the_analysis_agree_on_the_current_week_and_month(
         assert row["profit"]["amount"] == panel["profit"]
         assert bool(row["profit"]["pending_quantity_by_unit"]) == panel["profit_pending"]
         assert row["cost_of_goods"]["amount"] == panel["cost_of_goods"]
-        assert (row["cost_of_goods"]["pending_quantity"] > 0) == panel["pending_cost"]
+        assert bool(row["cost_of_goods"]["pending_quantity_by_unit"]) == panel["pending_cost"]
         assert amounts(row["shortfall"]) == amounts(panel["shortfall"])
         assert [amounts(line) for line in row["withdrawals"]] == [
             amounts(line) for line in panel["withdrawals"]
@@ -313,11 +311,35 @@ def test_every_analysis_week_and_month_row_prints_its_cost_of_goods() -> None:
 
 def test_a_row_cost_reads_grams_alone_only_when_everything_behind_it_is_pending() -> None:
     row_cost = load_capture().row_cost
-    assert row_cost({"amount": 0, "pending_quantity": 4.0, "all_pending": True}) == "4 g sin costo"
+    assert (
+        row_cost(
+            {
+                "amount": 0,
+                "pending_quantity_by_unit": [{"unit": "gram", "quantity": 4.0}],
+                "all_pending": True,
+            }
+        )
+        == "4 g sin costo"
+    )
     # A partly pending figure keeps its amount; its grams are the Pendiente column.
-    assert row_cost({"amount": 9000, "pending_quantity": 2.5, "all_pending": False}) == "$ 9.000"
+    assert (
+        row_cost(
+            {
+                "amount": 9000,
+                "pending_quantity_by_unit": [{"unit": "gram", "quantity": 2.5}],
+                "all_pending": False,
+            }
+        )
+        == "$ 9.000"
+    )
     # Costed at zero with nothing pending is a real $ 0, not a missing cost.
-    assert row_cost({"amount": 0, "pending_quantity": 0, "all_pending": False}) == "$ 0"
+    assert row_cost({"amount": 0, "pending_quantity_by_unit": [], "all_pending": False}) == "$ 0"
+
+
+def test_a_product_s_pending_cell_reads_its_scalar_in_the_unit_beside_it() -> None:
+    product_pending_mark = load_capture().product_pending_mark
+    assert product_pending_mark({"pending_quantity": 2.5, "unit": "gram"}) == "y 2,5 g sin costo"
+    assert product_pending_mark({"pending_quantity": 0.0, "unit": "gram"}) == "no"
 
 
 def test_a_profit_pending_cell_reads_its_list_by_unit_and_no_when_empty() -> None:
