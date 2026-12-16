@@ -392,6 +392,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   {
     // A kg, g and u line, one with a 60-character name with no space, and a three-Unit nine-digit total.
     screen: 'withdrawal/detail-long-mixed',
+    offendersAs: 'RetiroDetalle',
     route: pathTo(WITHDRAWAL, { id: 1 }),
     steps: [],
     visible: STOCK_TEXT.withdrawalTotalLabel,
@@ -408,6 +409,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
   {
     // A line and a total entry whose Unit cannot be read: the shared sentence stands in for each figure.
     screen: 'withdrawal/detail-unreadable',
+    offendersAs: 'RetiroDetalle',
     route: pathTo(WITHDRAWAL, { id: 1 }),
     steps: [],
     visible: STOCK_TEXT.quantityCantBeShown,

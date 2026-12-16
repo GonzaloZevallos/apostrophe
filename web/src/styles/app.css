@@ -6663,6 +6663,11 @@ a.ajustes-tema__opcion {
   flex-wrap: wrap;
 }
 
+/* The sentence is wider than a 246 px line: it stays whole by wrapping inside its own line, never past it. */
+.retiro__linea--sin-cifra > :last-child {
+  max-width: 100%;
+}
+
 .retiro__acciones {
   display: flex;
   flex-direction: column;
