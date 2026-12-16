@@ -18,6 +18,10 @@
   1. Tipear pasando por estados a medio escribir (por ejemplo "0," y después "5") nunca muestra un rechazo en el camino, y cada cambio del campo de cantidad borra un rechazo que se esté mostrando.
   2. Después de salir del campo o de tocar Done, una cantidad inválida se rechaza con el único texto de `lineQuantityOf`, la Sheet queda abierta y no se aplica nada. Done siempre está activo. Vale también para un Product que ya no está: Done lo rechaza, deja la Sheet abierta y ofrece Remove line.
   3. Presionar Remove line o Close nunca hace parpadear el rechazo ni mueve el botón bajo el dedo.
+- Cuando construyo, pruebo o reviso cómo toma su cantidad una línea de New sale, quiero que los docs funcionales en español describan lo que hace el código hoy, así confío en los docs por encima del código y nunca vuelvo a traer una regla que se sacó. (Parte 5 de GH-1545. La leen los roles agénticos que construyen, prueban o revisan New sale, y el dueño cuando juzga un cambio. Es solo de documentación: no cambia nada en pantalla.) Criterios de éxito propios:
+  1. Ninguna regla retirada queda en sale-lines.md, sale-in-progress.md ni quantity.md: el agregado repetido que sube la cantidad, los pasos de una unidad entera con − que saca la línea desde 1, `typedQuantity`, el tope de 13 dígitos en el borrador y `lineEdited` con `quantityHundredths`.
+  2. Cada regla vigente está una sola vez, en el doc que la posee: el `too_large` del parse, el paso que no sube más allá y el orden de `quantityRefusal` en quantity.md, "Helpers de un campo de cantidad (front)"; `lineEditOf` y `lineEditChanged` en `saleLines.ts` y las acciones `quantityWritten`, `saveAttempted` y `lineEdited` con `quantityText` en sale-in-progress.md, "Reglas → Líneas"; el resto de la cantidad de una línea, en este archivo. Los demás docs remiten al dueño en lugar de copiar.
+  3. Los docs generados quedan sin tocar, y `web` y `vitest` pasan.
 
 # Líneas de New sale
 
@@ -27,9 +31,11 @@ Una **Sale line** de la Sale in progress lleva un Product, el texto de su cantid
 
 Desde la parte 3 de GH-1545, la lista de Products de New sale (`NuevaVentaProductos` en el teléfono, `ProductResultsTable` en la computadora) se cotiza desde el único read de líneas, `lineRead` (`{ priced, refused }`, que da `useNewSalePricing`), y ya no desde la conversión propia del draft, que no miraba la Unit. `saleDraft.saleLineInputsOf` se borró, y el único que arma los inputs de precio es `saleLines.saleLineInputsOf`.
 
-Desde la primera mitad de la parte 4 de GH-1545 (GH-1549 parte 1), la Sale in progress guarda en cada línea el texto que tipeó o movió quien vende (`quantityText`), ya no centésimos, y la conversión temporal de `useNewSalePricing` se borró. Los pasos − / + de la fila y el detalle de línea leen a través de `saleLines` con la Unit del Product de la línea. Se borraron `saleDraft.lineEditOf` y `saleDraft.lineEditChanged` de dos argumentos, `saleDraft.isQuantityHundredths`, `stepUp`, `stepDown` y `MAX_QUANTITY_HUNDREDTHS`. sale-in-progress.md todavía describe el borrador en centésimos y los pasos viejos; ponerlo de acuerdo queda para una tarea posterior, y donde difiera rige este archivo. Ninguna ruta monta la Sheet de New sale hasta GH-496.
+Desde la primera mitad de la parte 4 de GH-1545 (GH-1549 parte 1), la Sale in progress guarda en cada línea el texto que tipeó o movió quien vende (`quantityText`), ya no centésimos, y la conversión temporal de `useNewSalePricing` se borró. Los pasos − / + de la fila y el detalle de línea leen a través de `saleLines` con la Unit del Product de la línea. Se borraron `saleDraft.lineEditOf` y `saleDraft.lineEditChanged` de dos argumentos, `saleDraft.isQuantityHundredths`, `stepUp`, `stepDown` y `MAX_QUANTITY_HUNDREDTHS`. Ninguna ruta monta la Sheet de New sale hasta GH-496.
 
 Desde la segunda mitad de la parte 4 (GH-1549 parte 2), el detalle de línea muestra el rechazo de cantidad recién al salir del campo o al tocar Done, Done siempre está activo, y `SALES_TEXT.lineQuantityInvalid` se borró.
+
+Desde la parte 5 de GH-1545, sale-in-progress.md y quantity.md están de acuerdo con este archivo: sale-in-progress.md, "Reglas → Líneas", nombra las acciones del borrador y remite acá para leer, rechazar y mover la cantidad, y quantity.md, "Helpers de un campo de cantidad (front)", es el dueño del `too_large` del parse, del paso que no sube más allá y del orden de `quantityRefusal`.
 
 Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía la Unit: un Product por kilogramo y uno por unidad se trataban igual, 2,5 pasaba en `unit` y los pasos ignoraban los decimales de la Unit.
 
@@ -39,7 +45,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 - Es el único lugar que arma el texto de rechazo de la cantidad de una línea. Lee el texto con `parseQuantityInput(text, unit)` y lo rechaza con `quantityRefusal(parse, unit, 'positive')`, que le pasa `too_large` tal cual. Ningún componente ni hook arma o cambia ese texto.
 - **Unit null**: una línea cuya Unit es null es una línea cuyo Product ya no se ofrece, por ejemplo porque se archivó, se eliminó o un cambio de fecha lo dejó afuera de la respuesta de products. Nunca es un Product sin Unit, porque todo Product tiene una Unit obligatoria (glosario: Unit). Se rechaza con la clave `sales:newSale.lineProductGone`, "This product is no longer available. Remove the line.", leída con `instanceText`. A esa línea nunca se le da una Unit por defecto, y `inputModeFor(null)` sigue siendo `'decimal'`.
-- **Tope de tamaño**: no hay un chequeo propio de tamaño. Lo cubre el `too_large` del parse compartido (13 dígitos enteros, quantity.md, "Tope de 13 dígitos enteros"). Un rechazo por tamaño se lee "Enter a smaller quantity.". `MAX_QUANTITY_HUNDREDTHS` se borró en la parte 4; los tests usan `QUANTITY_CEILING_HUNDREDTHS - 1` de `domain/stockUnit` como la mayor cantidad admitida.
+- **Tope de tamaño**: no hay un chequeo propio de tamaño en la línea ni en el borrador. Lo cubre el `too_large` del parse compartido, con su texto y su lugar en el orden de `quantityRefusal` (quantity.md, "Helpers de un campo de cantidad (front)"). `MAX_QUANTITY_HUNDREDTHS` se borró en la parte 4; los tests usan `QUANTITY_CEILING_HUNDREDTHS - 1` de `domain/stockUnit` como la mayor cantidad admitida.
 - Un estrechamiento de tipo inalcanzable (un parse que `quantityRefusal` aceptó y que no es un valor) tira `Error('quantityRefusal accepted a parse that is not a value')`; nunca muestra un texto.
 
 ### Borrador: `DraftLine`
@@ -77,7 +83,7 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 
 - `lineStepOf(text, unit: Unit | null)` da `{ up: string | null; down: string | null }`.
 - Los dos son null cuando `lineQuantityOf` rechaza el texto: eso cubre una Unit null, un texto vacío y 0.
-- Si no, usa `stepQuantity(parse, 'positive')` y escribe cada resultado permitido con `formatQuantityFigure`. Un paso mueve exactamente una unidad entera y nunca deja una línea en 0 ni la saca: `lineStepOf('1', 'unit')` da `{ up: '2', down: null }`.
+- Si no, usa `stepQuantity(parse, 'positive')` y escribe cada resultado permitido con `formatQuantityFigure`. Un paso mueve exactamente 1 en la Unit del Product y nunca deja una línea en 0 ni la saca: `lineStepOf('1', 'unit')` da `{ up: '2', down: null }`. Un + que pasaría el tope del parse no da paso (quantity.md, "Helpers de un campo de cantidad (front)").
 
 ### Fila de una línea en el teléfono (`NuevaVentaProductos`, lineRow)
 
@@ -182,7 +188,7 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
 
 ## Fuera de esta capacidad
 
-- El título del detalle de línea en `NewSaleSheetHost.tsx` (que todavía usa el respaldo `noLongerAvailable`) y poner de acuerdo sale-in-progress.md, que todavía nombra `lineQuantityInvalid`.
+- El título del detalle de línea en `NewSaleSheetHost.tsx`, que todavía usa el respaldo `noLongerAvailable`.
 - El primer lector de `quantityChecked` y llamar a `attemptSave`: los decide GH-496.
 - Montar la Sheet de New sale en una ruta: es de GH-496. No se agrega nada a la Navigation.
 - Cualquier comportamiento de Enter o de foco en el detalle de línea, cambios al flujo de descarte, y que el rechazo de Special price espere al blur.
@@ -212,3 +218,7 @@ El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs
   - Cero parpadeos al salir: una presión de `userEvent.pointer` en Remove line, un blur y la suelta no muestran rechazo y llaman a `onRemove` una vez. Una presión que se va del botón, un nuevo foco y un blur sí lo muestran. Una presión en Done con una cantidad rechazada no muestra nada antes de soltar y, al soltar, muestra el rechazo sin llamar a `onDone`.
   - Cero referencias a `lineQuantityInvalid` en archivos que no son de docs.
   - Guard en verde: la regla 6 con sus casos infractores y el caso limpio, y la regla 7 con el caso infractor de `formatQuantityFigure` en `useNewSalePricing.ts`.
+- **Parte 5** (solo docs):
+  - Cero menciones de las reglas retiradas en sale-lines.md, sale-in-progress.md y quantity.md: `typedQuantity`, `quantityTyped`, `stepUp`, `stepDown`, `quantityHundredths` en `lineEdited`, el agregado repetido que sube la cantidad, el − que saca la línea desde 1 y el tope de 13 dígitos en el borrador.
+  - Cada regla de la cantidad de una línea aparece una sola vez, en su doc dueño; los demás remiten.
+  - Cero cambios en `docs/architecture/generated/**`, `docs/api/**` y `docs/architecture/decisiones.md`, y `web` y `vitest` en verde.
