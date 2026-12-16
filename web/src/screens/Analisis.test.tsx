@@ -518,7 +518,7 @@ test('the history marker shows only when pending_quantity > 0, and alone when al
     ...analysisFixture,
     since_first_record: {
       ...analysisFixture.since_first_record,
-      profit: { amount: 140000, pending_quantity: 0 },
+      profit: { amount: 140000, pending_quantity_by_unit: [] },
       shortfall: null,
       withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 3 }] }],
     },
