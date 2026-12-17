@@ -12,6 +12,7 @@ import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
 import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, VARIETIES } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { openTakeFromStock } from './helpers/openScreens.js'
@@ -40,8 +41,8 @@ test('a seller adds a withdrawal reason, records a withdrawal with it and reads 
   await page.goto(VARIETIES)
   await openStockSegment(page)
   await page.getByRole('link', { name: '+ Stock entry' }).click()
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('20000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 

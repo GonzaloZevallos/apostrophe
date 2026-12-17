@@ -76,8 +76,8 @@ test('a seller does everything the backend offers today, from the front alone', 
   await page.goto(VARIETIES)
   await openStockSegment(page); await page.getByRole('link', { name: '+ Stock entry' }).click()
   await expectPath(page, STOCK_ENTRY_NEW)
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('45000')
   await expect(page.getByText('It comes to $ 900 per gram')).toBeVisible()
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
@@ -88,8 +88,8 @@ test('a seller does everything the backend offers today, from the front alone', 
   // Edit it: editing confirms before saving (stock.md).
   await page.getByRole('link', { name: 'Edit' }).click()
   await expectPath(page, STOCK_ENTRY)
-  await expect(page.getByLabel('Grams', { exact: true })).toHaveValue('50')
-  await page.getByLabel('Grams', { exact: true }).fill('60')
+  await expect(await stockEntryQuantity(page, 'Rosa')).toHaveValue('50')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('60')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Save the changes?')).toBeVisible()
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Yes, save' }).click())
@@ -208,5 +208,6 @@ test('a seller does everything the backend offers today, from the front alone', 
 })
 
 import { pickStockVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'

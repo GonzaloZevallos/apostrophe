@@ -29,6 +29,7 @@ import {
   withdrawalNewFor,
 } from '../../routes'
 import { iconAndTextProblems } from '../../test/iconAndTextRule'
+import ThresholdForm from './ThresholdForm'
 import VarietyPage from './VarietyPage'
 import VarietyRoute from './VarietyRoute'
 import { ERROR_GENERICO_MENSAJE, SIN_CONEXION_MENSAJE } from '../../copy/common'
@@ -550,6 +551,59 @@ describe("an archived variety's four sections, read-only", () => {
   })
 })
 
+describe('the price rows in the Product\'s own Unit', () => {
+  const BULK_ROW = (minimum: number | null) => [
+    { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: 10000, bulk_minimum: minimum, vip_price: null },
+  ]
+  function pricesFor(unit: string, minimum: number | null): Answers {
+    return {
+      'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit }),
+      'GET /api/products/1/prices': () => json(200, BULK_ROW(minimum)),
+    }
+  }
+
+  test.each([
+    ['kilogram', 1.5, 'From 1,5 kg · $ 10.000'],
+    ['unit', 6, 'From 6 u · $ 10.000'],
+    ['gram', 1250, 'From 1.250 g · $ 10.000'],
+  ])('a Product in %s with a Bulk minimum of %s reads "%s"', async (unit, minimum, line) => {
+    renderPage(VARIETY_ONE, pricesFor(unit, minimum))
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText(line)).toBeInTheDocument()
+  })
+
+  test('a Product with an unknown Unit reads Bulk price: <price>, with no minimum and no gram', async () => {
+    renderPage(VARIETY_ONE, pricesFor('pound', 1250))
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText('Bulk price: $ 10.000')).toBeInTheDocument()
+    expect(prices.queryByText(/^From /)).not.toBeInTheDocument()
+    expect(prices.queryByText(/1\.250|\bg\b/)).not.toBeInTheDocument()
+  })
+
+  test('a known Unit with no Bulk minimum shows no Bulk line', async () => {
+    renderPage(VARIETY_ONE, pricesFor('kilogram', null))
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText('$ 11.000')).toBeInTheDocument()
+    expect(prices.queryByText(/^From |^Bulk price/)).not.toBeInTheDocument()
+  })
+
+  test('the Archived product page writes the minimum in the Product\'s Unit too', async () => {
+    renderPage(VARIETY_ONE, {
+      ...pricesFor('kilogram', 1.5),
+      'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit: 'kilogram', archived: true, removal: null }),
+      'GET /stock?archived=true': () => json(200, stockOf({ ...STOCK_ROW, unit: 'kilogram' })),
+      'GET /catalog/archived': () => json(200, [archivedRow(false)]),
+    })
+
+    const prices = within((await screen.findByRole('heading', { name: 'Prices' })).closest('section')!)
+    expect(await prices.findByText('From 1,5 kg · $ 10.000')).toBeInTheDocument()
+    expect(prices.queryByRole('button', { name: 'Delete this price' })).toBeNull()
+  })
+})
+
 describe('the actions and the sections', () => {
   test('"+ Entry" opens the entry form with this variety, "New price" its price form', async () => {
     renderPage(VARIETY_ONE)
@@ -994,31 +1048,31 @@ describe('Low stock warning: the form', () => {
     expect(await screen.findByRole('switch')).toBeChecked()
   })
 
-  test('a refused amount shows under the field and keeps what was typed', async () => {
+  test('a server-refused amount shows in the form message and keeps what was typed', async () => {
     const user = userEvent.setup()
     renderPage(VARIETY_ONE, { 'PUT /stock/products/1/threshold': () => json(422, { code: 'stock.threshold_invalid' }) })
     await user.click(await screen.findByRole('button', { name: 'Edit warning' }))
-    const field = await screen.findByLabelText('Warn when below')
+    const field = await screen.findByRole('textbox', { name: 'Warn when below' })
     await user.clear(field)
     await user.type(field, '5')
     await user.click(screen.getByRole('button', { name: 'Save the warning' }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Check the threshold entered')
-    expect(alert.closest('label')).toHaveTextContent('Warn when below')
-    expect(screen.getByLabelText(/^Warn when below/)).toHaveValue('5')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('textbox', { name: 'Warn when below' })).toHaveValue('5')
   })
 
   test('text that is no amount is refused under the field without asking the server', async () => {
     const user = userEvent.setup()
     const { fetchMock } = renderPage(VARIETY_ONE)
     await user.click(await screen.findByRole('button', { name: 'Edit warning' }))
-    const field = await screen.findByLabelText('Warn when below')
+    const field = await screen.findByRole('textbox', { name: 'Warn when below' })
     await user.clear(field)
     await user.type(field, 'mucho')
     await user.click(screen.getByRole('button', { name: 'Save the warning' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a quantity above 0.')
+    expect(field).toHaveAccessibleDescription('Enter a quantity above 0.')
     expect(writes(fetchMock)).toEqual([])
   })
 
@@ -1293,50 +1347,287 @@ describe('Low stock warning in the Product\'s own Unit', () => {
     expect(field).toHaveValue('2,5')
   })
 
-  test('gram refuses 1,234 with the threshold text and the decimal keyboard', async () => {
+  test('gram refuses 1,234 in its own words and keeps the decimal keyboard', async () => {
     const user = userEvent.setup()
     renderPage(VARIETY_ONE, {}, { form: 'threshold' })
-    const field = await screen.findByLabelText('Warn when below')
+    const field = await screen.findByRole('textbox', { name: 'Warn when below' })
     expect(field).toHaveAttribute('inputmode', 'decimal')
     await user.clear(field)
     await user.type(field, '1,234{Enter}')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Grams allow up to 2 decimals.')
     expect(field).toHaveValue('1,234')
   })
 
-  test('empty, zero and invalid text are the threshold text in every Unit', async () => {
+  test('empty, zero and invalid text are refused above zero in every Unit', async () => {
     const user = userEvent.setup()
     renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(KILO)) }, { form: 'threshold' })
-    const field = await screen.findByLabelText('Warn when below')
+    const field = await screen.findByRole('textbox', { name: 'Warn when below' })
     for (const text of ['0', 'abc']) {
       await user.clear(field)
       await user.type(field, `${text}{Enter}`)
-      expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a quantity above 0.')
     }
     await user.clear(field)
     await user.type(field, '{Enter}')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a quantity above 0.')
+  })
+
+  test('the suffix shows the Unit abbreviation and is not part of the name', async () => {
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(KILO)) }, { form: 'threshold' })
+    const field = await screen.findByRole('textbox', { name: 'Warn when below' })
+    expect(screen.getByText('kg')).toBeInTheDocument()
+    expect(field).toHaveAccessibleName('Warn when below')
+  })
+})
+
+describe('Low stock warning: what is refused in the field and what is sent', () => {
+  const KILO = { ...STOCK_ROW, unit: 'kilogram', quantity: 0.5, threshold: 1.5, status: 'ok', days_left: 9 }
+  const UNIT = { ...STOCK_ROW, unit: 'unit', quantity: 12, threshold: 3, status: 'low' }
+  const OFF_UNIT = { ...UNIT, threshold: null, status: 'ok' }
+  const save = () => screen.getByRole('button', { name: 'Save the warning' })
+  const fieldOf = () => screen.findByRole('textbox', { name: 'Warn when below' })
+
+  test.each([
+    ['empty', '', 'Enter a quantity above 0.'],
+    ['0', '0', 'Enter a quantity above 0.'],
+    ['2,5', '2,5', 'Units take whole numbers only.'],
+  ])('%s is refused in unit with its own text and no request', async (_name, typed, text) => {
+    const user = userEvent.setup()
+    const { fetchMock } = renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(OFF_UNIT)) }, { form: 'threshold' })
+    const field = await fieldOf()
+    if (typed !== '') await user.type(field, typed)
+    await user.click(save())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(field).toHaveAccessibleDescription(text)
+    expect(writes(fetchMock)).toEqual([])
   })
 
   test.each([
-    ['kilogram', KILO, 'Kilos allow up to 2 decimals.'],
-    ['gram', STOCK_ROW, 'Check the threshold entered'],
-  ])('an API quantity.too_many_decimals on %s is worded by the Unit, never by detail', async (_name, row, text) => {
+    ['1,25 in kilogram', 'kilogram', '1,25', 1.25],
+    ['12,5 in gram', 'gram', '12,5', 12.5],
+    ['0,07 in gram', 'gram', '0,07', 0.07],
+    ['1250 in gram', 'gram', '1250', 1250],
+  ])('%s sends the typed quantity exactly', async (_name, unit, typed, quantity) => {
     const user = userEvent.setup()
-    renderPage(
+    const row = { ...STOCK_ROW, unit, threshold: null, status: 'ok' }
+    const { fetchMock } = renderPage(
       VARIETY_ONE,
-      {
-        'GET /stock': () => json(200, stockOf(row)),
-        'PUT /stock/products/1/threshold': () => json(422, { code: 'quantity.too_many_decimals', detail: 'API words' }),
-      },
+      { 'GET /stock': () => json(200, stockOf(row)), 'PUT /stock/products/1/threshold': () => json(200, row) },
       { form: 'threshold' },
     )
-    const field = await screen.findByLabelText('Warn when below')
-    await user.clear(field)
-    await user.type(field, '1,25{Enter}')
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(text)
-    expect(alert).not.toHaveTextContent('API words')
+    await user.type(await fieldOf(), typed)
+    await user.click(save())
+
+    await waitFor(() => expect(putOf(fetchMock).body).toEqual({ quantity }))
+  })
+
+  test('a blur on a refused amount shows it once, and typing does not show it', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'GET /stock': () => json(200, stockOf(OFF_UNIT)) }, { form: 'threshold' })
+    const field = await fieldOf()
+    await user.type(field, '2,5')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.tab()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Units take whole numbers only.')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
+  describe('after stock.threshold_invalid', () => {
+    async function refused(typed: string) {
+      const user = userEvent.setup()
+      const rendered = renderPage(
+        VARIETY_ONE,
+        {
+          'GET /stock': () => json(200, stockOf(KILO)),
+          'PUT /stock/products/1/threshold': () => json(422, { code: 'stock.threshold_invalid' }),
+        },
+        { form: 'threshold' },
+      )
+      const field = await fieldOf()
+      await user.clear(field)
+      await user.type(field, typed)
+      await user.click(save())
+      expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+      return { user, field, ...rendered }
+    }
+
+    test('a blur with no change keeps the message', async () => {
+      const { user, field } = await refused('3')
+      await user.click(field)
+      await user.tab()
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Check the threshold entered')
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+    })
+
+    test('a blur that only reformats 1,50 to 1,5 keeps the message', async () => {
+      const { user, field } = await refused('1,50')
+      await user.click(field)
+      await user.tab()
+
+      expect(field).toHaveValue('1,5')
+      expect(screen.getByRole('alert')).toHaveTextContent('Check the threshold entered')
+    })
+
+    test('typing clears the message', async () => {
+      const { user, field } = await refused('3')
+      await user.type(field, '1')
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    test('a later reread that makes the field refuse leaves one message, the field\'s', async () => {
+      const user = userEvent.setup()
+      let stock = stockOf(KILO)
+      renderPage(
+        VARIETY_ONE,
+        {
+          'GET /stock': () => json(200, stock),
+          'PUT /stock/products/1/threshold': () => json(422, { code: 'stock.threshold_invalid' }),
+        },
+        { form: 'threshold' },
+      )
+      const field = await fieldOf()
+      await user.clear(field)
+      await user.type(field, '2,5')
+      await user.click(save())
+      expect(await screen.findByRole('alert')).toHaveTextContent('Check the threshold entered')
+
+      stock = stockOf(UNIT)
+      await act(async () => {
+        window.dispatchEvent(new Event('visibilitychange'))
+      })
+
+      expect(await screen.findByText('Units take whole numbers only.')).toBeInTheDocument()
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      expect(screen.queryByText('Check the threshold entered')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('quantity.too_many_decimals', () => {
+    const REFUSED = () => json(422, { code: 'quantity.too_many_decimals', detail: 'API words' })
+
+    test('with the second GET /stock held open: Save is disabled, nothing is sent or shown, and on release the field refuses in the new Unit', async () => {
+      const user = userEvent.setup()
+      let reads = 0
+      let release: (response: Response) => void = () => undefined
+      const { fetchMock } = renderPage(
+        VARIETY_ONE,
+        {
+          'GET /stock': () => {
+            reads += 1
+            return reads === 1 ? json(200, stockOf(KILO)) : new Promise<Response>((resolve) => { release = resolve })
+          },
+          'PUT /stock/products/1/threshold': REFUSED,
+        },
+        { form: 'threshold' },
+      )
+      const field = await fieldOf()
+      await user.clear(field)
+      await user.type(field, '2,5')
+      await user.click(save())
+
+      await waitFor(() => expect(save()).toBeDisabled())
+      expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(writes(fetchMock)).toEqual(['PUT /stock/products/1/threshold'])
+      expect(field).toHaveValue('2,5')
+
+      release(json(200, stockOf(UNIT)))
+
+      expect(await screen.findByText('Units take whole numbers only.')).toBeInTheDocument()
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      expect(screen.getByText('u')).toBeInTheDocument()
+      expect(save()).toBeEnabled()
+      expect(field).toHaveValue('2,5')
+      expect(writes(fetchMock)).toEqual(['PUT /stock/products/1/threshold'])
+    })
+
+    test('with the same Unit: no message, Save is enabled again and a second tap sends a second PUT', async () => {
+      const user = userEvent.setup()
+      const { fetchMock } = renderPage(
+        VARIETY_ONE,
+        { 'GET /stock': () => json(200, stockOf(KILO)), 'PUT /stock/products/1/threshold': REFUSED },
+        { form: 'threshold' },
+      )
+      const field = await fieldOf()
+      await user.clear(field)
+      await user.type(field, '1,25')
+      await user.click(save())
+
+      await waitFor(() => expect(writes(fetchMock)).toHaveLength(1))
+      await waitFor(() => expect(save()).toBeEnabled())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(field).toHaveValue('1,25')
+
+      await user.click(save())
+      await waitFor(() => expect(writes(fetchMock)).toHaveLength(2))
+      await waitFor(() => expect(save()).toBeEnabled())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('what counts as a change', () => {
+    test('an untouched form whose threshold changes under it never reports dirty', async () => {
+      const user = userEvent.setup()
+      const onDirtyChange = vi.fn()
+      const client = new QueryClient()
+      const view = (threshold: number | null) => (
+        <QueryClientProvider client={client}>
+          <ThresholdForm
+            varietyId={1}
+            threshold={threshold}
+            unit="gram"
+            onDone={() => undefined}
+            onCancel={() => undefined}
+            onDirtyChange={onDirtyChange}
+            onGone={() => undefined}
+          />
+        </QueryClientProvider>
+      )
+      const { rerender } = render(view(12.5))
+      rerender(view(30))
+
+      expect(screen.getByRole('textbox', { name: 'Warn when below' })).toHaveValue('12,5')
+      expect(onDirtyChange).not.toHaveBeenCalledWith(true)
+      await user.type(screen.getByRole('textbox', { name: 'Warn when below' }), '1')
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    })
+
+    test('12,50 over a saved 12,5 is not dirty, and saving it calls nothing after onDone', async () => {
+      const user = userEvent.setup()
+      const onDirtyChange = vi.fn()
+      const onDone = vi.fn()
+      const onGone = vi.fn()
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json(200, { ...STOCK_ROW, threshold: 12.5 }))))
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ThresholdForm
+            varietyId={1}
+            threshold={12.5}
+            unit="gram"
+            onDone={onDone}
+            onCancel={() => undefined}
+            onDirtyChange={onDirtyChange}
+            onGone={onGone}
+          />
+        </QueryClientProvider>,
+      )
+      const field = screen.getByRole('textbox', { name: 'Warn when below' })
+      await user.clear(field)
+      await user.type(field, '12,50')
+      await user.click(screen.getByRole('button', { name: 'Save the warning' }))
+
+      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+      expect(onGone).not.toHaveBeenCalled()
+      const calls = onDirtyChange.mock.calls.length
+      await act(async () => undefined)
+      expect(onDirtyChange.mock.calls.length).toBe(calls)
+    })
   })
 })
 

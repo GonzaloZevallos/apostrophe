@@ -12,6 +12,7 @@ import { watchConsole } from './console.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { expectPath } from './helpers/url.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, ONBOARDING, ONBOARDING_STOCK, SALE_NEW, SETTINGS_CATALOG_MESSAGE } from '../src/routes.js'
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 375, height: 812 } })
@@ -35,7 +36,7 @@ test('a new business goes from the invitation to Nueva venta from "Done"', async
 
   await expect(page.getByRole('heading', { name: 'Add what you have today' })).toBeVisible()
   await expect(page.getByText('Rosa', { exact: true })).toBeVisible()
-  await page.getByLabel('Grams', { exact: true }).fill('500')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('500')
   await page.getByRole('button', { name: 'Save the entry' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
 
@@ -79,7 +80,7 @@ test('the catalog message saved in step 3 reads the same in Configuración', asy
   await priceAVariety(page, 'Jazmín')
   await expect(page.getByRole('heading', { name: 'Add what you have today' })).toBeVisible()
   await expect(page.getByText('Jazmín', { exact: true })).toBeVisible()
-  await page.getByLabel('Grams', { exact: true }).fill('300')
+  await (await stockEntryQuantity(page, 'Jazmín')).fill('300')
   await page.getByRole('button', { name: 'Save the entry' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
 

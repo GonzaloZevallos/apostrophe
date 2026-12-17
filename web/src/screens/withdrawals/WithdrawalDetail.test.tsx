@@ -34,7 +34,6 @@ const SAMPLES = {
   ...WITHDRAWAL,
   reason_id: 7,
   reason_name: 'Samples for friends',
-  total_quantity: 12.5,
   total_quantity_by_unit: [{ unit: 'gram', quantity: 12.5 }],
   lines: [{ product_id: 1, product_name: 'Zkittlez', unit: 'gram', quantity: 12.5 }],
   note: null,
