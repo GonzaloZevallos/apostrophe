@@ -65,10 +65,10 @@ test('the notice for a gone record is announced like a toast, with no Deshacer a
 })
 
 test('a plain success toast is a status with its fixed text, never an action and never data', () => {
-  const { container } = render(<Notice kind="toast" message="common:saleDeletedGramsBack" />)
+  const { container } = render(<Notice kind="toast" message="common:saleDeletedStockBack" />)
 
   expect(screen.getByRole('status')).toHaveTextContent(
-    'Sale deleted · the grams go back to stock',
+    'Sale deleted · its stock goes back',
   )
   expect(screen.queryAllByRole('button')).toHaveLength(0)
   expect(screen.queryByText(/Deshacer/)).toBeNull()

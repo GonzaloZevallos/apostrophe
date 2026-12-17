@@ -180,7 +180,6 @@ interface DetailPayment {
 interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
   customer: { id: number; name: string; vip: boolean }
   lines: (StubSale['lines'][number] & { cost: { costed: number | null; pending_quantity: number } })[]
-  total_quantity: number
   total_quantity_by_unit: { unit: StubUnit; quantity: number }[]
   bill: null
 }
@@ -205,7 +204,6 @@ function detailWith(payment: DetailPayment, withLine = true, lines: StubSale['li
     still_owed: payment.still_owed,
     paid: payment.paid,
     payment_method: payment.payment_method,
-    total_quantity: 1000,
     total_quantity_by_unit: [{ unit: 'gram', quantity: 1000 }],
     bill: null,
   }
@@ -254,7 +252,6 @@ export const DETAIL_LINES_UNITS_LONG: DetailStub = {
       ORDINARY_LINE,
     ],
   ),
-  total_quantity: 1000,
   total_quantity_by_unit: [
     { unit: 'gram', quantity: 1000 },
     { unit: 'kilogram', quantity: 1234.5 },

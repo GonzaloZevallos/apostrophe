@@ -20,7 +20,7 @@ export default function UndoResultToast({ result }: { result: UndoResult }): Rea
   const { t } = useTranslation()
   switch (result) {
     case 'deleted':
-      return <AvisoExito texto="common:saleDeletedGramsBack" />
+      return <AvisoExito texto="common:saleDeletedStockBack" />
     case 'gone':
       return <Notice kind="notice" refusal={GONE_NOTICE} />
     case 'offline':
