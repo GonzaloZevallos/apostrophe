@@ -7,6 +7,7 @@
 
 import { describe, expect, test } from 'vitest'
 import analysisFixture from '../api/fixtures/analysis.json'
+import { analysisMixed } from '../api/fixtures/unitVariants'
 import {
   type AnalysisMonthRowView,
   type AnalysisWeekView,
@@ -526,5 +527,26 @@ describe('monthCard', () => {
     for (const month of toAnalysisView(analysisFixture).months) {
       expect(monthCard(month, figuresOf(month), money).rows.length).toBeGreaterThanOrEqual(8)
     }
+  })
+})
+
+describe('the Sold figure of a period', () => {
+  const [mixedWeek] = toAnalysisView(structuredClone(analysisMixed)).weeks.slice(-1)
+  if (mixedWeek === undefined) throw new Error('variant has no week')
+
+  test('carries the period Sold as read, and isAmountFigure refuses it', () => {
+    const figures = periodFigures(mixedWeek, money)
+    const sold = figures.find((entry) => entry.kind === 'sold')
+    expect(sold).toEqual({ kind: 'sold', sold: mixedWeek.sold })
+    expect(sold !== undefined && isAmountFigure(sold)).toBe(false)
+    expect(figures.filter(isAmountFigure)).toHaveLength(figures.length - 1)
+  })
+
+  test('withNoSales leaves it alone and the card row carries the same Sold', () => {
+    const figures = periodFigures(mixedWeek, money)
+    expect(withNoSales(figures, NO_SALES)).toEqual(figures)
+    const card = weekCard(mixedWeek, withNoSales(figures, NO_SALES), false, money)
+    expect(card.rows[1]).toEqual({ kind: 'sold', sold: mixedWeek.sold })
+    expect(monthCard({ ...mixedWeek, month: '2026-10' }, figures, money).rows[1]).toEqual(card.rows[1])
   })
 })
