@@ -55,7 +55,6 @@ interface PeriodBase {
 type Status = 'no_entries' | 'sold_out' | 'low' | 'ok'
 
 interface PanelAnswer {
-  product_units: string[]
   periods: { today: TodayPeriod; week: ClosedPeriod; month: ClosedPeriod }
   debts: {
     total_owed: number
@@ -90,12 +89,6 @@ function signedPesos(amount: number): string {
 
 function grams(value: number): string {
   return `${value.toLocaleString('es-AR', { maximumFractionDigits: 2 })} g`
-}
-
-/** The zero of a Unit as Home writes it; the e2e Business sells in gram only. */
-function zero(unit: string): string {
-  if (unit !== 'gram') throw new Error(`the e2e fixture has only gram, not ${unit}`)
-  return grams(0)
 }
 
 function countLabel(count: number): string {
@@ -285,7 +278,7 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
   // `GET /panel`, read in this same run: the one answer Inicio must agree with,
   // figure for figure, never recomputed here (plan invariant).
   const panel = await page.evaluate(() =>
-    fetch('/panel', { credentials: 'include' }).then((response) => response.json() as Promise<PanelAnswer>),
+    fetch('/panel', { credentials: 'include' }).then((response) => response.json() as Promise<PanelAnswer & { product_units: string[] }>),
   )
 
   await page.goto(HOME)
@@ -338,6 +331,11 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
     // "Vendiste ..."'s own subtitle: count, average (absent with no sales) and each Unit sold,
     // in the order the server sends them (`PeriodFigures.tsx` through `SoldQuantity`).
     const count = countLabel(period.sales_count)
+    // The zero of a Unit as Home writes it; the e2e Business sells in gram only.
+    const zero = (unit: string): string => {
+      if (unit !== 'gram') throw new Error(`the e2e fixture has only gram, not ${unit}`)
+      return grams(0)
+    }
     // An empty period reads one zero per entry of `product_units`, in the order the server sends them.
     const soldTexts =
       period.quantity_sold_by_unit.length === 0
