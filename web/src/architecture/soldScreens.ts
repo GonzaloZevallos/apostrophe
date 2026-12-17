@@ -17,7 +17,7 @@ const FORBIDDEN_NAMES: ReadonlySet<string> = new Set(['quantity_sold_by_unit', '
 
 const abbreviations = (): ReadonlySet<string> => new Set(Object.values(UNIT_TEXT).map((unit) => unit.abbr()))
 
-function isReadText(node: ts.Node): boolean {
+function isReadText(node: ts.Node): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.TemplateLiteralToken | ts.JsxText {
   return (
     ts.isStringLiteral(node) ||
     ts.isNoSubstitutionTemplateLiteral(node) ||

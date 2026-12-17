@@ -151,15 +151,17 @@ function subtitle(): HTMLElement {
   return pies[0] as HTMLElement
 }
 
-const TABS = [
+type TabName = 'Today' | 'Week' | 'Month'
+
+const TABS: readonly (readonly [TabName, string])[] = [
   ['Today', 'You sold today'],
   ['Week', 'You sold this week'],
   ['Month', 'You sold this month'],
-] as const
+]
 
-async function openTab(tab: (typeof TABS)[number]) {
-  if (tab[0] !== 'Today') screen.getByRole('button', { name: tab[0] }).click()
-  await screen.findByText(tab[1])
+async function openTab(name: TabName, heading: string) {
+  if (name !== 'Today') screen.getByRole('button', { name }).click()
+  await screen.findByText(heading)
 }
 
 test('switching to Semana shows the week\'s figures, including a negative Caja', async () => {
@@ -710,11 +712,11 @@ const ALL_GRAM = {
 }
 
 describe('the sales subtitle writes the Sold quantity per Unit', () => {
-  test.each(TABS)('%s of a mixed Business reads each Unit in the server order, with one subtitle element', async (...tab) => {
+  test.each(TABS)('%s of a mixed Business reads each Unit in the server order, with one subtitle element', async (name, heading) => {
     stubFetch(panelMixed)
     renderInicio()
     await screen.findByText('You sold today')
-    await openTab(tab)
+    await openTab(name, heading)
 
     const pie = subtitle()
     expect(pie.textContent).toMatch(/^\d+ sales · average \$ [\d.]+ · 3 u · 1,5 kg$/)
@@ -724,13 +726,13 @@ describe('the sales subtitle writes the Sold quantity per Unit', () => {
     expect(pie.querySelectorAll('.pie')).toHaveLength(0)
   })
 
-  test.each(TABS)('%s of an all-gram Business keeps the text it always had', async (...tab) => {
+  test.each(TABS)('%s of an all-gram Business keeps the text it always had', async (name, heading) => {
     stubFetch(PANEL)
     renderInicio()
     await screen.findByText('You sold today')
-    await openTab(tab)
+    await openTab(name, heading)
 
-    expect(subtitle().textContent).toBe(ALL_GRAM[tab[0]])
+    expect(subtitle().textContent).toBe(ALL_GRAM[name])
     expect(subtitle().textContent).toMatch(/ · [\d.,]+ g$/)
     expect(subtitle().textContent).not.toContain('\u00a0')
   })
@@ -740,11 +742,11 @@ describe('the sales subtitle writes the Sold quantity per Unit', () => {
     ['several Units', panelEmptySeveralUnits, '0 sales · 0 g · 0 kg'],
     ['no Unit', panelEmptyNoUnits, '0 sales'],
   ])('an empty period with %s', async (_name, answer, expected) => {
-    for (const tab of TABS) {
+    for (const [name, heading] of TABS) {
       stubFetch(answer)
       const { unmount } = renderInicio()
       await screen.findByText('You sold today')
-      await openTab(tab)
+      await openTab(name, heading)
       expect(subtitle().textContent).toBe(expected)
       expect(screen.queryByText(/average/)).not.toBeInTheDocument()
       unmount()

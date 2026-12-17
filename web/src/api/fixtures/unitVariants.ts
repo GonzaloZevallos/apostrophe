@@ -92,7 +92,9 @@ export const analysisEmptySeveralUnits: Analysis = analysisEmpty(['gram', 'kilog
 /** The panel with no Sale in Today, Week or Month: the Sold list is empty and the period reads one zero per
  * entry of `productUnits`. Only the sales figures that the subtitle reads are emptied. */
 function panelEmpty(productUnits: string[]): PanelAnswer {
-  const empty = <Period extends PanelAnswer['periods']['today']>(period: Period): Period => ({
+  const empty = <Period extends { quantity_sold: number; quantity_sold_by_unit: { unit: string; quantity: number }[]; sales: number; sales_count: number; average_sale: number | null }>(
+    period: Period,
+  ): Period => ({
     ...emptyPeriod(period),
     sales: 0,
     sales_count: 0,
