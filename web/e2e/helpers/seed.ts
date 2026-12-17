@@ -25,7 +25,8 @@ import { newBusinessInvitationUrl } from '../backend.js'
 import { expectPath } from './url.js'
 import { expectToast } from './toast.js'
 import { fillSaleLine } from './sale.js'
-import { pickWithdrawalReason } from './stockVariety.js'
+import { pickStockVariety, pickWithdrawalReason } from './stockVariety.js'
+import { stockEntryQuantity } from './stockEntryQuantity.js'
 import { leaveOnboarding } from './signup.js'
 import { uniqueTag } from './unique.js'
 
@@ -82,8 +83,8 @@ export async function seedRecords(page: Page, customerName: string): Promise<Rec
   const sale = await idAt(page, SALE)
 
   await page.goto(STOCK_ENTRY_NEW)
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('45000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
   await page.goto(STOCK)
@@ -100,5 +101,3 @@ export async function seedRecords(page: Page, customerName: string): Promise<Rec
 
   return { variety, customer, sale, entry, withdrawal, customerName }
 }
-
-import { pickStockVariety } from './stockVariety.js'
