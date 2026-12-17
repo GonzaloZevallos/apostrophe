@@ -11,6 +11,7 @@ import panelFixture from '../../api/fixtures/panel.json'
 import { toPanelView, type PanelAnswer, type PanelClosedPeriodView } from '../../api/panel'
 import { GIFT_COSTS, closedPeriod } from '../../test-panelBuilders'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { panelEmptySeveralUnits } from '../../api/fixtures/unitVariants'
 import PeriodPanel, { PeriodFigures } from './PeriodFigures'
 
 function Business({ children }: { children: ReactNode }) {
@@ -283,4 +284,25 @@ test('Hoy draws no You gave away', () => {
   render(<PeriodPanel tab="today" period={PANEL.periods.today} />)
 
   expect(screen.queryByRole('group', { name: 'You gave away' })).toBeNull()
+})
+
+/** The sales subtitle: the last child of the block that holds the period's headline. */
+function salesSubtitle(headline: string): Element {
+  const subtitle = screen.getByText(headline).parentElement?.lastElementChild
+  if (subtitle === null || subtitle === undefined) throw new Error('no sales subtitle')
+  return subtitle
+}
+
+test('the Home sales subtitle keeps today\'s markup for an all-gram period and an empty period', () => {
+  render(<PeriodFigures tab="week" period={WEEK} />)
+  expect(salesSubtitle('You sold this week').innerHTML).toBe(
+    '<span class="nowrap">5 sales · average $ 8.400</span> · <span class="nowrap cifra-n">28 g</span>',
+  )
+})
+
+test('the Home sales subtitle of an empty period with several Units keeps today\'s markup', () => {
+  render(<PeriodFigures tab="week" period={toPanelView(panelEmptySeveralUnits).periods.week} />)
+  expect(salesSubtitle('You sold this week').innerHTML).toBe(
+    '<span class="nowrap">0 sales</span> · <span class="nowrap cifra-n">0 g</span> · <span class="nowrap cifra-n">0 kg</span>',
+  )
 })
