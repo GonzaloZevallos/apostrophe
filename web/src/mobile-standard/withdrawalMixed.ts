@@ -1,8 +1,8 @@
 /**
  * Withdrawals in more than one Unit, as the server sends them, for the withdrawal detail's tests and
  * the Mobile check's states. Literals only, with a type import: no figure is computed or sorted here.
- * Each `total_quantity_by_unit` is written out in the server's enum order (unit, gram, kilogram...),
- * and `total_quantity` is the server's sum of the lines, which no screen reads.
+ * Each `total_quantity_by_unit` is written out in the server's enum order (unit, gram, kilogram...):
+ * it is the withdrawal's only total.
  *
  * It imports nothing: `api/stock.ts` is outside this folder's module resolution (its imports carry no
  * extension), so the shape is written here and `WithdrawalDetail.test.tsx` assigns each literal to
@@ -15,7 +15,6 @@ interface MixedWithdrawal {
   reason_name: string
   date: string
   note: string | null
-  total_quantity: number
   total_quantity_by_unit: { unit: 'unit' | 'gram' | 'kilogram'; quantity: number }[]
   lines: { product_id: number; product_name: string; unit: 'unit' | 'gram' | 'kilogram'; quantity: number }[]
 }
@@ -30,7 +29,6 @@ export const WITHDRAWAL_MIXED: MixedWithdrawal = {
   reason_name: 'Marketing',
   date: '2026-10-02',
   note: null,
-  total_quantity: 5,
   total_quantity_by_unit: [
     { unit: 'unit', quantity: 3 },
     { unit: 'kilogram', quantity: 2 },
@@ -48,7 +46,6 @@ export const WITHDRAWAL_LONG: MixedWithdrawal = {
   reason_name: 'Marketing',
   date: '2026-10-02',
   note: null,
-  total_quantity: 999999999.99,
   total_quantity_by_unit: [
     { unit: 'unit', quantity: 123456789 },
     { unit: 'gram', quantity: 234567890.12 },
@@ -68,7 +65,6 @@ export const WITHDRAWAL_UNREADABLE = {
   reason_name: 'Marketing',
   date: '2026-10-02',
   note: null,
-  total_quantity: 5,
   total_quantity_by_unit: [{ unit: 'stone', quantity: 5 }],
   lines: [
     { product_id: 1, product_name: LONG_PRODUCT_NAME, unit: 'stone', quantity: 5 },

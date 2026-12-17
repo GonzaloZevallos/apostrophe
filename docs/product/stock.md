@@ -57,7 +57,7 @@ Criterios de éxito:
     - dos Units distintas nunca se suman, y dos líneas en la misma Unit se suman en una entrada;
     - un Product archivado después del retiro sigue contando en su propia Unit;
     - una línea cuya Unit no se encuentra es un error (`UnitMissing`), nunca gram ni otra Unit por defecto;
-    - `total_quantity` sigue en la respuesta hasta una parte posterior.
+    - `total_quantity` ya no está en la respuesta: la parte 4 de GH-1376 lo retiró y `total_quantity_by_unit` es el único total del retiro.
 23. **Cada cifra de stock, en la Unit de su Product** (GH-1378 parte 3):
     - en la lista de Products (vista Stock del celular y computadora), en el bloque de estado de la página de un Product (también la de un Archived product), en su "Stock and entries", en "See all" y en "All entries", un Product en `kilogram` y uno en `unit` muestran su propia abreviatura en cada cifra de stock y nunca "g", el Stock negativo y en cero incluidos. La abreviatura sola alcanza para leer la cifra;
     - un Product en `gram` no muestra ninguna diferencia visible ("No grams", "No grams since dd/mm", el signo de un Stock negativo y el signo menos de los retiros incluidos); el único cambio es que el espacio entre la cifra y "g" pasa a ser no separable, lo que no se ve;
@@ -125,7 +125,7 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
   - Dos líneas en la misma Unit se suman en una entrada; una línea cuyo Product se archivó después cuenta igual, en su propia Unit.
   - Si no se encuentra la Unit del Product de una línea, el caso de uso lanza `UnitMissing`: nunca se toma gram ni ninguna otra Unit por defecto.
   - `WithdrawalView` lleva `units` (la Unit de cada Product de las líneas) y `total_quantity_by_unit`; `WithdrawalOut.of(view)` los lee de la vista, así que las tres respuestas tienen la misma forma.
-  - `total_quantity`, la suma vieja entre Products, sigue en la respuesta y en el tipo del front (`Withdrawal` en `web/src/api/stock.ts`) hasta que una parte posterior de GH-1376 la retire; ninguna pantalla la lee. Desde GH-1467 parte 2 el detalle de un retiro muestra `total_quantity_by_unit` (ver "El detalle de un retiro" en En pantalla).
+  - `total_quantity`, la suma vieja entre Products, la retiró la parte 4 de GH-1376 de la respuesta, del dominio y del tipo del front (`Withdrawal` en `web/src/api/stock.ts`); `total_quantity_by_unit` es el único total del retiro. Desde GH-1467 parte 2 el detalle de un retiro muestra `total_quantity_by_unit` (ver "El detalle de un retiro" en En pantalla).
 - **Archived products** (varieties.md, ADR-0032):
   - un retiro nuevo con alguna línea que nombra un Archived product se rechaza entero como que ya no está (`variety.archived`, 404, tipo `gone`); no se registra nada;
   - una edición se rechaza igual cuando una línea nombra un Archived product que el retiro guardado no tenía ya en alguna de sus líneas (una línea agregada sobre él, o una línea cuyo Product se cambió a él);
@@ -308,7 +308,7 @@ Lo que entra a un **Business** (**Stock entries**), lo que sale de él sin una v
 - **M11, el formulario nuevo (criterios 6, 19, 20; GH-1049 parte 4)**: una Stock entry, una Purchase incluida, se registra desde el teléfono en menos de 60 s con el formulario nuevo; "That is $X each" no se dibuja mientras carga la lectura del stock o del Product; una edición con fecha futura nunca se guarda.
 - **M12, el total de un retiro por Unit (criterio 22; GH-1376 parte 1)**: pruebas con TestClient, 100% de aprobación:
   - en registrar (POST), leer (GET) y editar (PUT), `total_quantity_by_unit` da lo esperado para un retiro solo en gramos; una línea en kilogramos y otra en unidades (dos entradas en el orden del enum, nunca sumadas); una línea cuyo Product se archivó después (cuenta en su propia Unit); y dos líneas en la misma Unit (sumadas en una entrada);
-  - cada respuesta coincide con el fixture `withdrawal` mediante `assert_matches_fixture`, y `total_quantity` sigue en ella;
+  - cada respuesta coincide con el fixture `withdrawal` mediante `assert_matches_fixture`, y ninguna lleva `total_quantity` (la parte 4 de GH-1376 lo retiró);
   - con la Unit del Product de una línea faltante, `_viewed` lanza `UnitMissing` y nunca devuelve una Unit por defecto;
   - la lista de movimientos que lee "All entries", con una Stock entry en kilogramos, coincide con el fixture `movements`;
   - `cost_per_gram` responde 4000 para una Purchase en kilogramos de costo 5000 y cantidad 1,25, y 300 para una en unidades de costo 900 y cantidad 3.
