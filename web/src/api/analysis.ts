@@ -245,9 +245,7 @@ export interface AnalysisMonthView {
   readonly next: string | null
   readonly sales: number
   readonly sales_without_shipping: number
-  readonly quantity_sold: number
   readonly sold: Sold
-  readonly quantity_gifted: number
   readonly gift_cost: GiftCostView
   readonly average_margin: AverageMarginView
   readonly average_sale: number | null
@@ -263,9 +261,7 @@ export interface AnalysisWeekView {
   readonly last_day: string
   readonly sales: number
   readonly average_sale: number | null
-  readonly quantity_sold: number
   readonly sold: Sold
-  readonly quantity_gifted: number
   readonly gift_cost: GiftCostView
   readonly purchases: number
   readonly expenses: number
@@ -283,9 +279,7 @@ export interface AnalysisMonthRowView {
   readonly last_day: string
   readonly sales: number
   readonly average_sale: number | null
-  readonly quantity_sold: number
   readonly sold: Sold
-  readonly quantity_gifted: number
   readonly gift_cost: GiftCostView
   readonly purchases: number
   readonly expenses: number
@@ -411,9 +405,7 @@ function toAnalysisMonthView(wire: AnalysisMonth, units: readonly Unit[]): Analy
     next: wire.next,
     sales: wire.sales,
     sales_without_shipping: wire.sales_without_shipping,
-    quantity_sold: wire.quantity_sold,
     sold: readSold(wire.quantity_sold_by_unit, units),
-    quantity_gifted: wire.quantity_gifted,
     gift_cost: toGiftCostView(wire.gift_cost),
     average_margin: toAverageMarginView(wire.average_margin),
     average_sale: wire.average_sale,
@@ -431,9 +423,7 @@ function toAnalysisWeekView(wire: AnalysisWeek, units: readonly Unit[]): Analysi
     last_day: wire.last_day,
     sales: wire.sales,
     average_sale: wire.average_sale,
-    quantity_sold: wire.quantity_sold,
     sold: readSold(wire.quantity_sold_by_unit, units),
-    quantity_gifted: wire.quantity_gifted,
     gift_cost: toGiftCostView(wire.gift_cost),
     purchases: wire.purchases,
     expenses: wire.expenses,
@@ -453,9 +443,7 @@ function toAnalysisMonthRowView(wire: AnalysisMonthRow, units: readonly Unit[]):
     last_day: wire.last_day,
     sales: wire.sales,
     average_sale: wire.average_sale,
-    quantity_sold: wire.quantity_sold,
     sold: readSold(wire.quantity_sold_by_unit, units),
-    quantity_gifted: wire.quantity_gifted,
     gift_cost: toGiftCostView(wire.gift_cost),
     purchases: wire.purchases,
     expenses: wire.expenses,

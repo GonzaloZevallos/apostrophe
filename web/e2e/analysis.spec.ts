@@ -13,6 +13,7 @@
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { ANALYSIS, SALE_NEW, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, WITHDRAWAL_NEW } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
+import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
 import { expectToast } from './helpers/toast.js'
 import { expectPath } from './helpers/url.js'
 import type { Page } from '@playwright/test'
@@ -522,13 +523,14 @@ test('Análisis shows the Gift cost under "given away", its marker on its own li
 
   // The month header line and, inside it, the wrapper of "given away" (a direct child, whether or
   // not a marker gives it an aria-describedby).
-  const header = page.locator('.pie', { hasText: /sold · .*given away/ })
+  const header = page.locator('.pie').filter({ hasText: ANALYSIS_TEXT.regalados.trim() })
   const givenAway = header.locator(':scope > span', { hasText: 'given away' })
 
   for (const width of [320, 246]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto(ANALYSIS)
     await expect(page.getByText('You sold in the month')).toBeVisible()
+    await expect(header).toHaveCount(1)
 
     const money = givenAway.locator('.analisis__monto-cifra')
     const marker = header.locator('.analisis__regalados-marca')
