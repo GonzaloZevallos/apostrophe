@@ -8,7 +8,7 @@
  * times 400: the promotion ends at 4 g ($ 1.600) and the own use at 2 g ($ 800).
  */
 
-import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { PRODUCT_LABEL, STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
@@ -57,7 +57,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await expect(page.getByText(/−5\sg/)).toBeVisible()
   // The variety's own "Take from stock" (the list beside it carries one with no product).
   await page.locator(`a[href*="${WITHDRAWAL_NEW}?variety="]`, { hasText: 'Take from stock' }).click()
-  await expect(page.getByRole('group', { name: 'Product', exact: true }).getByRole('button')).toContainText('Rosa')
+  await expect(page.getByRole('group', { name: PRODUCT_LABEL, exact: true }).getByRole('button')).toContainText('Rosa')
   await pickWithdrawalReason(page, 'Own use')
   await page.getByLabel('Grams 1', { exact: true }).fill('2')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())

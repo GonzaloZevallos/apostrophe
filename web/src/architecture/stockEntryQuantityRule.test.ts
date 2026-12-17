@@ -2,7 +2,7 @@
 /**
  * The Stock entry quantity rule (GH-1635, D-69509906): every e2e locator for the quantity goes
  * through `stockEntryQuantity(page, product)` (`web/e2e/helpers/stockEntryQuantity.ts`), so the
- * form's label is spelled in one file. This guard reads every `web/e2e/**\/*.ts` as raw text and
+ * form's label is spelled in one file. This guard reads every `web/e2e/**\/*.ts(x)` as raw text and
  * fails on the word "Grams" anywhere else, except the numbered Withdrawal labels ("Grams 1").
  * It is case-sensitive on purpose: lowercase identifiers such as `entry.grams` stay allowed.
  */
@@ -31,7 +31,7 @@ function tsFilesUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(directory, entry.name)
     if (entry.isDirectory()) return tsFilesUnder(full)
-    return entry.name.endsWith('.ts') ? [full] : []
+    return /\.tsx?$/.test(entry.name) ? [full] : []
   })
 }
 
