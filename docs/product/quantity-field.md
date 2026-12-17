@@ -23,7 +23,7 @@ El **Quantity field** (`QuantityField`, en `web/src/components/`) es el único c
 ## Dónde está montado
 
 - **Fila de línea de la lista de Products de la Sheet de New sale** (`web/src/screens/ventas/NuevaVentaProductos.tsx`, desde la parte 4 de GH-1517): el `QuantityField`. Reemplaza al grupo hecho a mano de − / +, a la cantidad de solo lectura y al lugar vacío del paso; `lineStepOf` ya no existe. La Sheet de New sale sigue sin ruta hasta el flip de GH-496, y la ruta en vivo sale-new conserva `NuevaVenta.tsx`, que no cambia.
-- **Formulario del Low-stock threshold** (`web/src/screens/varieties/ThresholdForm.tsx`, desde la parte 2 de GH-1614): el `QuantityInput`. Es la primera pantalla con ruta que monta un control de cantidad compartido, así que salen de `web/scripts/docs/front-exclude.json` `useQuantityText.ts`, `QuantityInput.tsx` y `useDeferredBlur.ts` (D-62e6dc23).
+- **Formulario del Low-stock threshold** (`web/src/screens/varieties/ThresholdForm.tsx`, desde la parte 2 de GH-1614): el `QuantityInput`. Es la primera pantalla con ruta que monta un control de cantidad compartido, así que salen de `web/scripts/docs/front-exclude.json` `useQuantityText.ts`, `QuantityInput.tsx`, `useDeferredBlur.ts` y `copy/readers/quantityRefusal.ts` (D-62e6dc23).
 - La Stock entry y el Opening stock del Onboarding (#1515) y el retiro (#1516) todavía no montan ninguno. `front-exclude.json` conserva la entrada de `QuantityField.tsx` hasta que lo monte una pantalla con ruta, porque quien lo importa sigue excluido hasta que New sale tenga ruta (D-62e6dc23).
 
 ## Fila de línea de New sale

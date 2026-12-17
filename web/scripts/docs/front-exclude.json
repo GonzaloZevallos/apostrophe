@@ -70,7 +70,6 @@
   "^src/screens/clientes/debtorAge\\.ts$",
   "^src/domain/stepQuantity\\.ts$",
   "^src/domain/recentProducts\\.ts$",
-  "^src/copy/readers/quantityRefusal\\.ts$",
   "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/",
   "^src/results/soldQuantity\\.ts$",
