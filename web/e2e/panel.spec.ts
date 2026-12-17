@@ -195,8 +195,8 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
 
   // A purchase: the "Origen" pill defaults to "Purchase" (`EntradaStock.tsx`).
   await page.goto(STOCK_ENTRY_NEW)
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await expect(page.getByRole('button', { name: 'Purchase' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('45000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
@@ -425,6 +425,7 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
 })
 
 import { pickStockVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 
 interface GiftCost {

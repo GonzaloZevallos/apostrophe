@@ -36,7 +36,6 @@ export function perGramPreview(perGram: string): string {
 
 export const LONG_REFUSALS: readonly string[] = []
 
-
 const { money: M, zero: Z, date: D, grams: G } = FIXTURE
 
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */
@@ -115,7 +114,7 @@ export const STOCK_TEXT = {
   unAjusteNegativoNo: 'A negative adjustment carries no cost',
   retiroEliminado: 'Withdrawal deleted',
   borrasElRetiroDel: (reason: string | number, date: string | number, quantity: string | number) => `Delete the ${reason} withdrawal from ${date}? ${quantity} go back to stock.`,
-  deleteWithdrawalWithoutQuantity: (reason: string | number, date: string | number) => `Delete the ${reason} withdrawal from ${date}?`,
+  deleteWithdrawalWithoutQuantity: (reason: string | number, date: string | number) => `Delete the ${reason} withdrawal from ${date}? What it took goes back to stock.`,
   withdrawalTotalLabel: 'Total',
   retiroGuardado: 'Withdrawal saved',
   oneLess: 'One less',

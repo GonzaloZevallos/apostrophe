@@ -23,6 +23,7 @@ export interface UnitText {
   readonly plural: () => string
   readonly pluralCapitalized: () => string
   readonly abbr: () => string
+  readonly nameLower: () => string
 }
 
 export const UNIT_TEXT: Readonly<Record<UnitKey, UnitText>> = {
@@ -31,42 +32,49 @@ export const UNIT_TEXT: Readonly<Record<UnitKey, UnitText>> = {
     plural: () => instanceText('products:unit.unit.plural'),
     pluralCapitalized: () => instanceText('products:unit.unit.pluralCapitalized'),
     abbr: () => instanceText('products:unit.unit.abbr'),
+    nameLower: () => instanceText('products:unit.unit.nameLower'),
   },
   gram: {
     name: () => instanceText('products:unit.gram.name'),
     plural: () => instanceText('products:unit.gram.plural'),
     pluralCapitalized: () => instanceText('products:unit.gram.pluralCapitalized'),
     abbr: () => instanceText('products:unit.gram.abbr'),
+    nameLower: () => instanceText('products:unit.gram.nameLower'),
   },
   kilogram: {
     name: () => instanceText('products:unit.kilogram.name'),
     plural: () => instanceText('products:unit.kilogram.plural'),
     pluralCapitalized: () => instanceText('products:unit.kilogram.pluralCapitalized'),
     abbr: () => instanceText('products:unit.kilogram.abbr'),
+    nameLower: () => instanceText('products:unit.kilogram.nameLower'),
   },
   liter: {
     name: () => instanceText('products:unit.liter.name'),
     plural: () => instanceText('products:unit.liter.plural'),
     pluralCapitalized: () => instanceText('products:unit.liter.pluralCapitalized'),
     abbr: () => instanceText('products:unit.liter.abbr'),
+    nameLower: () => instanceText('products:unit.liter.nameLower'),
   },
   milliliter: {
     name: () => instanceText('products:unit.milliliter.name'),
     plural: () => instanceText('products:unit.milliliter.plural'),
     pluralCapitalized: () => instanceText('products:unit.milliliter.pluralCapitalized'),
     abbr: () => instanceText('products:unit.milliliter.abbr'),
+    nameLower: () => instanceText('products:unit.milliliter.nameLower'),
   },
   meter: {
     name: () => instanceText('products:unit.meter.name'),
     plural: () => instanceText('products:unit.meter.plural'),
     pluralCapitalized: () => instanceText('products:unit.meter.pluralCapitalized'),
     abbr: () => instanceText('products:unit.meter.abbr'),
+    nameLower: () => instanceText('products:unit.meter.nameLower'),
   },
   centimeter: {
     name: () => instanceText('products:unit.centimeter.name'),
     plural: () => instanceText('products:unit.centimeter.plural'),
     pluralCapitalized: () => instanceText('products:unit.centimeter.pluralCapitalized'),
     abbr: () => instanceText('products:unit.centimeter.abbr'),
+    nameLower: () => instanceText('products:unit.centimeter.nameLower'),
   },
 }
 

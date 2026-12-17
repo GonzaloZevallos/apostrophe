@@ -50,6 +50,7 @@ src_api-->src_i18n
 src_api-->src_sales
 src_components-->src_api
 src_components-->src_copy
+src_components-->src_domain
 src_components-->src_format
 src_components-->src_i18n
 src_components-->src_paymentReturn_ts
@@ -58,6 +59,7 @@ src_components-->src_sales
 src_components-->src_shell
 src_copy-->src_api
 src_copy-->src_domain
+src_copy-->src_format
 src_copy-->src_i18n
 src_customerTypes-->src_api
 src_customerTypes-->src_copy

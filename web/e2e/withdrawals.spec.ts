@@ -8,12 +8,13 @@
  * times 400: the promotion ends at 4 g ($ 1.600) and the own use at 2 g ($ 800).
  */
 
-import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { PRODUCT_LABEL, STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
 import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
-import { HOME, VARIETIES, WITHDRAWAL_NEW } from '../src/routes.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
+import { HOME, VARIETIES, WITHDRAWAL, WITHDRAWAL_NEW, pathTo } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { openAnalysis, openTakeFromStock } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -37,8 +38,8 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await page.goto(VARIETIES)
   await openStockSegment(page)
   await page.getByRole('link', { name: '+ Stock entry' }).click()
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('20000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 
@@ -53,14 +54,14 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   // From the variety's page: an own use of 2 g, with the variety already chosen.
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: /Rosa/ }).click()
-  await expect(page.getByText('−5 g')).toBeVisible()
+  await expect(page.getByText(/−5\sg/)).toBeVisible()
   // The variety's own "Take from stock" (the list beside it carries one with no product).
   await page.locator(`a[href*="${WITHDRAWAL_NEW}?variety="]`, { hasText: 'Take from stock' }).click()
-  await expect(page.getByRole('group', { name: 'Product', exact: true }).getByRole('button')).toContainText('Rosa')
+  await expect(page.getByRole('group', { name: PRODUCT_LABEL, exact: true }).getByRole('button')).toContainText('Rosa')
   await pickWithdrawalReason(page, 'Own use')
   await page.getByLabel('Grams 1', { exact: true }).fill('2')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
-  await expect(page.getByText('−2 g')).toBeVisible()
+  await expect(page.getByText(/−2\sg/)).toBeVisible()
 
   // A third one, a promotion of 1 g, to delete.
   await openTakeFromStock(page)
@@ -76,7 +77,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await expect(page).toHaveURL(/\/withdrawals\/\d+$/)
   await page.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('Before deleting')).toBeVisible()
-  await expect(page.getByText(/1 g go back to stock\./)).toBeVisible()
+  await expect(page.getByText(/1\sg go back to stock\./)).toBeVisible()
   await expectToast(page, 'Withdrawal deleted', () => page.getByRole('button', { name: 'Yes, delete it' }).click())
 
   // Edit the 5 g promotion down to 4 g; saving is confirmed first.
@@ -117,3 +118,52 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   expect(consoleMessages).toEqual([])
 })
 
+
+test('a withdrawal of 2 kg and 3 u reads each line in its Unit, the Total "3 u · 2 kg" and the same total in the confirmation', async ({
+  page,
+}) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, { email: `duena-unidades-${uniqueTag()}@example.com` })
+
+  // Two fresh Products; their Units are set before any Stock entry (after one, the API answers product.unit_locked).
+  const ids: number[] = []
+  for (const [name, unit] of [
+    ['Harina', 'kilogram'],
+    ['Velas', 'unit'],
+  ] as const) {
+    const registered = await page.request.post('/api/products', { data: { name } })
+    expect(registered.status()).toBe(201)
+    const { id } = (await registered.json()) as { id: number }
+    const edited = await page.request.patch(`/api/products/${id}`, { data: { name, unit } })
+    expect(edited.status()).toBe(200)
+    const opening = await page.request.post('/stock/entries', {
+      data: { product_id: id, origin: 'opening_stock', quantity: '10' },
+    })
+    expect(opening.status()).toBe(201)
+    ids.push(id)
+  }
+  const reasons = (await (await page.request.get('/api/withdrawal-reasons')).json()) as { id: number }[]
+  const reason = reasons[0]
+  if (reason === undefined) throw new Error('a new business has no withdrawal reasons')
+  const recorded = await page.request.post('/stock/withdrawals', {
+    data: {
+      reason_id: reason.id,
+      lines: [
+        { product_id: ids[0], quantity: '2' },
+        { product_id: ids[1], quantity: '3' },
+      ],
+    },
+  })
+  expect(recorded.status()).toBe(201)
+  const { id: withdrawalId } = (await recorded.json()) as { id: number }
+
+  await page.goto(pathTo(WITHDRAWAL, { id: withdrawalId }))
+  const lines = page.getByRole('list', { name: 'Products' })
+  await expect(lines.getByRole('listitem').filter({ hasText: 'Harina' })).toContainText(/2\skg/)
+  await expect(lines.getByRole('listitem').filter({ hasText: 'Velas' })).toContainText(/3\su/)
+  await expect(page.getByText(/^3\su · 2\skg$/)).toBeVisible()
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText(/3\su · 2\skg go back to stock\./)).toBeVisible()
+  expect(consoleMessages).toEqual([])
+})

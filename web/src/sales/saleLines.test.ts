@@ -10,7 +10,9 @@ import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
 import { UNIT_DECIMALS, type Unit } from '../domain/units'
 import { parseQuantityInput } from '../format/quantity'
 import { pricedLinesOf } from '../test/pricedLines'
+import { draftLineOf, initialDraft, type DraftLine } from './saleDraft'
 import {
+  addOrRaise,
   lineEditChanged,
   lineEditOf,
   lineQuantityOf,
@@ -268,6 +270,57 @@ describe('pricedLinesOf', () => {
 
   test('returns the lines when all are accepted', () => {
     expect(pricedLinesOf([line(1, '1,5')], 'kilogram').map((p) => p.quantityHundredths)).toEqual([150])
+  })
+})
+
+describe('addOrRaise', () => {
+  /** The draft's three members `addOrRaise` reads, with the two actions recorded. */
+  function draftOf(lines: DraftLine[]) {
+    const addProduct = vi.fn<(productId: number) => void>()
+    const writeQuantity = vi.fn<(productId: number, text: string, checked: boolean) => void>()
+    const state = { ...initialDraft({ today: '2026-09-01' }), lines }
+    return { draft: { state, addProduct, writeQuantity }, addProduct, writeQuantity }
+  }
+  const held = (productId: number, quantityText: string, quantityChecked: boolean): DraftLine => ({
+    ...draftLineOf(productId),
+    quantityText,
+    quantityChecked,
+  })
+
+  test('a Product with no line is added and nothing is written', () => {
+    const { draft, addProduct, writeQuantity } = draftOf([held(2, '1', false)])
+    addOrRaise(draft, 1, 'gram')
+    expect(addProduct).toHaveBeenCalledExactlyOnceWith(1)
+    expect(writeQuantity).not.toHaveBeenCalled()
+  })
+
+  test('a gram Product is raised one step, with the line\'s own checked flag', () => {
+    const { draft, addProduct, writeQuantity } = draftOf([held(1, '100', true)])
+    addOrRaise(draft, 1, 'gram')
+    expect(writeQuantity).toHaveBeenCalledExactlyOnceWith(1, raisedQuantityText('100', 'gram'), true)
+    expect(raisedQuantityText('100', 'gram')).not.toBe('100')
+    expect(addProduct).not.toHaveBeenCalled()
+  })
+
+  test('a Unit that is not gram, with 2 decimals, is raised one step in its own text', () => {
+    const { draft, writeQuantity } = draftOf([held(1, '1,5', false)])
+    addOrRaise(draft, 1, 'kilogram')
+    expect(writeQuantity).toHaveBeenCalledExactlyOnceWith(1, raisedQuantityText('1,5', 'kilogram'), false)
+    expect(raisedQuantityText('1,5', 'kilogram')).toBe('2,5')
+  })
+
+  test('a refused text is left as it is: nothing is added or written', () => {
+    const { draft, addProduct, writeQuantity } = draftOf([held(1, 'abc', false)])
+    addOrRaise(draft, 1, 'gram')
+    expect(addProduct).not.toHaveBeenCalled()
+    expect(writeQuantity).not.toHaveBeenCalled()
+  })
+
+  test('a null Unit on an existing line changes nothing', () => {
+    const { draft, addProduct, writeQuantity } = draftOf([held(1, '1,5', true)])
+    addOrRaise(draft, 1, null)
+    expect(addProduct).not.toHaveBeenCalled()
+    expect(writeQuantity).not.toHaveBeenCalled()
   })
 })
 

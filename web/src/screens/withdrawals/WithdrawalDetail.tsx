@@ -4,7 +4,8 @@
  * (history, or Variedades with none; `useBackOr` serves the delete's exit), and no "+ Nueva venta" (a `card`
  * in `routes.ts`). It shows the date, the reason by word, every line and the note, with
  * "Editar" (the same form, filled in) and "Borrar" ("Antes de borrar", naming the reason,
- * the date and the total grams: `stock.md`).
+ * the date and the total per Unit: `stock.md`; a total that cannot be read leaves the figure out and
+ * adds the "can't be shown" notice, and Delete stays available).
  *
  * A withdrawal that is gone shows "Eso ya no está." with "Volver a Variedades"; a delete
  * that finds it gone leaves by the gone exit (`useGoneExit`) to Variedades with "Eso ya no
@@ -30,7 +31,7 @@ import { useBackOr } from '../../components/useBackOr'
 import { useGoneExit } from '../../components/useGoneExit'
 import { useFlash } from '../../flash/useFlash'
 import { formatDate } from '../../format/dates'
-import { formatGrams } from '../../format/money'
+import { totalText } from '../../stock/quantityText'
 import { VARIETIES, WITHDRAWAL_EDIT, pathTo } from '../../routes'
 import WithdrawalFacts from './WithdrawalFacts'
 import { COMMON_TEXT } from '../../copy/common'
@@ -121,16 +122,17 @@ export default function WithdrawalDetail() {
 
   const withdrawal = query.data
   const date = formatDate(withdrawal.date, me.today)
-  const confirmation = STOCK_TEXT.borrasElRetiroDel(
-    withdrawal.reason_name,
-    date,
-    formatGrams(withdrawal.total_quantity),
-  )
+  // One reading per render: the Total row and the confirmation both take this text.
+  const total = totalText(withdrawal.total_quantity_by_unit)
+  const confirmation =
+    total === null
+      ? STOCK_TEXT.deleteWithdrawalWithoutQuantity(withdrawal.reason_name, date)
+      : STOCK_TEXT.borrasElRetiroDel(withdrawal.reason_name, date, total)
 
   return (
     <ContentArea as="main" className="pantalla">
       <div className="cuerpo">
-        <WithdrawalFacts withdrawal={withdrawal} today={me.today} />
+        <WithdrawalFacts withdrawal={withdrawal} today={me.today} total={total} />
         {offline && <SinConexion />}
         {deleteError !== null && (
           <span className="campo__error" role="alert">
@@ -148,6 +150,7 @@ export default function WithdrawalDetail() {
         <ConfirmDialog
           title={STOCK_TEXT.antesDeBorrar}
           detail={confirmation}
+          attention={total === null ? STOCK_TEXT.quantityCantBeShown : undefined}
           confirmText={COMMON_TEXT.yesDelete}
           cancelText={COMMON_TEXT.noKeep}
           onConfirm={() => {

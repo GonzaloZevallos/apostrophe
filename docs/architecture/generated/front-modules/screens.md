@@ -167,6 +167,7 @@ subgraph src["src"]
       src_screens_varieties_fieldIds_ts["fieldIds.ts"]
       src_screens_varieties_isStillCurrent_ts["isStillCurrent.ts"]
       src_screens_varieties_priceFieldRules_ts["priceFieldRules.ts"]
+      src_screens_varieties_productQuantityLines_ts["productQuantityLines.ts"]
       src_screens_varieties_productsSearchOutcome_ts["productsSearchOutcome.ts"]
       src_screens_varieties_productsSearch_ts["productsSearch.ts"]
       src_screens_varieties_productsSegment_ts["productsSegment.ts"]
@@ -466,6 +467,7 @@ src_screens_varieties_PriceNew_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_PriceNew_tsx-->src_screens_varieties_PriceForm_tsx
 src_screens_varieties_PriceNew_tsx-->src_screens_varieties_PriceFrame_tsx
 src_screens_varieties_PriceRows_tsx-->src_screens_priceDeleteNotice_ts
+src_screens_varieties_PriceRows_tsx-->src_screens_varieties_productQuantityLines_ts
 src_screens_varieties_ProductStateBlock_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_ProductsBody_tsx-->src_screens_varieties_ProductsEmpty_tsx
@@ -525,12 +527,14 @@ src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_useRestore_tsx
 src_screens_varieties_VarietyPage_tsx-->src_screens_varieties_varietyForms_ts
 src_screens_varieties_VarietyPricesSection_tsx-->src_screens_varieties_PriceRows_tsx
 src_screens_varieties_VarietyRemoval_tsx-->src_screens_Variedades_tsx
+src_screens_varieties_VarietyRemoval_tsx-->src_screens_varieties_productQuantityLines_ts
 src_screens_varieties_VarietyRemoval_tsx-->src_screens_varieties_varietiesByName_ts
 src_screens_varieties_VarietyRows_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_VarietyStockSection_tsx-->src_screens_originLabel_ts
 src_screens_varieties_VarietyThresholdSection_tsx-->src_screens_Variedades_tsx
 src_screens_varieties_VarietyThresholdSection_tsx-->src_screens_varieties_varietyForms_ts
 src_screens_varieties_archivedVarieties_ts-->src_screens_Variedades_tsx
+src_screens_varieties_productQuantityLines_ts-->src_screens_varieties_PriceRows_tsx
 src_screens_varieties_productsSearchOutcome_ts-->src_screens_varieties_ProductsBody_tsx
 src_screens_varieties_productsSearchOutcome_ts-->src_screens_varieties_showsData_ts
 src_screens_varieties_restoreLanding_ts-->src_screens_Variedades_tsx
