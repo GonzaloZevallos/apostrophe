@@ -173,7 +173,7 @@
   {"source":"common.ts:COMMON_TEXT.recordPayment","args":null,"text":"Record payment"},
   {"source":"common.ts:COMMON_TEXT.returnsTo","args":["$ 11.000","28/09"],"text":"Back to $ 11.000 x g from 28/09"},
   {"source":"common.ts:COMMON_TEXT.saleDeleted","args":null,"text":"Sale deleted"},
-  {"source":"common.ts:COMMON_TEXT.saleDeletedGramsBack","args":null,"text":"Sale deleted · the grams go back to stock"},
+  {"source":"common.ts:COMMON_TEXT.saleDeletedStockBack","args":null,"text":"Sale deleted · its stock goes back"},
   {"source":"common.ts:COMMON_TEXT.saleSaved","args":null,"text":"Sale saved"},
   {"source":"common.ts:COMMON_TEXT.sales","args":null,"text":"Sales"},
   {"source":"common.ts:COMMON_TEXT.save","args":null,"text":"Save"},

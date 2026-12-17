@@ -265,7 +265,7 @@ test('"No, keep it" closes the void confirmation and keeps the sale', async () =
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
-test('right after a save, Deshacer deletes the sale with no confirmation and names the grams going back to stock', async () => {
+test('right after a save, Deshacer deletes the sale with no confirmation and shows that its stock goes back', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, SALE))
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, DELETED))
   renderDetalle(saleJustSaved())
@@ -280,8 +280,37 @@ test('right after a save, Deshacer deletes the sale with no confirmation and nam
   )
   expect(await screen.findByText('lista de ventas')).toBeInTheDocument()
   expect(
-    screen.getByText('Sale deleted · the grams go back to stock'),
+    screen.getByText('Sale deleted · its stock goes back'),
   ).toBeInTheDocument()
+})
+
+test('Deshacer on a sale with lines in kilogram, unit and gram shows the same notice, naming no measure', async () => {
+  const line = SALE.lines[0] as (typeof SALE.lines)[number]
+  const mixed = {
+    ...SALE,
+    lines: [
+      { ...line, product_id: 1, product_name: 'Flor K', unit: 'kilogram' },
+      { ...line, product_id: 2, product_name: 'Flor U', unit: 'unit' },
+      { ...line, product_id: 3, product_name: 'Flor G', unit: 'gram' },
+    ],
+  }
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, mixed))
+  vi.mocked(fetch).mockResolvedValueOnce(
+    jsonResponse(200, {
+      returned: [
+        { product_id: 1, quantity: 2 },
+        { product_id: 2, quantity: 4 },
+        { product_id: 3, quantity: 3.5 },
+      ],
+    }),
+  )
+  renderDetalle(saleJustSaved())
+  await screen.findByText('Sale #2')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+  expect(await screen.findByText('lista de ventas')).toBeInTheDocument()
+  expect(screen.getByText('Sale deleted · its stock goes back')).toBeInTheDocument()
 })
 
 test('opening the detail without the just-saved marker never shows Deshacer', async () => {
