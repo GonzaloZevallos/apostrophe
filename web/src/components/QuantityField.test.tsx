@@ -439,3 +439,37 @@ describe('decreaseOnly', () => {
     })
   })
 })
+
+describe('the accessible name with no Product name', () => {
+  function Bare({ unit, productName }: { unit: Unit | null; productName: string }) {
+    return (
+      <QuantityField
+        unit={unit}
+        productName={productName}
+        text=""
+        checked={false}
+        floor="positive"
+        readOnly={false}
+        onTextChange={() => undefined}
+        decreaseName="One less"
+        increaseName="One more"
+      />
+    )
+  }
+
+  test.each<[string, Unit | null, string]>([
+    ['an empty name with a Unit', 'kilogram', ''],
+    ['a blank name with a Unit', 'kilogram', '   '],
+    ['an empty name with no Unit', null, ''],
+  ])('%s is named "Quantity", with no Unit word', (_label, unit, productName) => {
+    render(<Bare unit={unit} productName={productName} />)
+    expect(screen.getByRole('textbox', { name: 'Quantity', exact: true })).toBeInTheDocument()
+  })
+
+  test('a real name keeps its own name, with and without a Unit', () => {
+    const { rerender } = render(<Bare unit="kilogram" productName="Lemon Haze" />)
+    expect(screen.getByRole('textbox', { name: 'Quantity of Lemon Haze in kilos' })).toBeInTheDocument()
+    rerender(<Bare unit={null} productName="Lemon Haze" />)
+    expect(screen.getByRole('textbox', { name: 'Quantity of Lemon Haze' })).toBeInTheDocument()
+  })
+})

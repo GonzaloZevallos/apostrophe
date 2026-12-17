@@ -62,9 +62,13 @@ test('an empty successful list is ready with no options', () => {
   expect(entryVarietyChoice(undefined, done([]), pending)).toEqual({ kind: 'ready', options: [] })
 })
 
-const rows = (data: UnitRows['data']): UnitRows => ({ status: 'success', data })
-const unitFailed: UnitRows = { status: 'error', data: undefined }
-const unitPending: UnitRows = { status: 'pending', data: undefined }
+const rows = (data: UnitRows['data']): UnitRows => ({ status: 'success', data, fetchStatus: 'idle' })
+const refetching = (data: UnitRows['data']): UnitRows => ({ status: 'success', data, fetchStatus: 'fetching' })
+const offline = (data: UnitRows['data']): UnitRows => ({ status: 'success', data, fetchStatus: 'paused' })
+const unitFailed: UnitRows = { status: 'error', data: undefined, fetchStatus: 'idle' }
+const unitPending: UnitRows = { status: 'pending', data: undefined, fetchStatus: 'fetching' }
+/** A pending query that is disabled: it never fetches, so it has no rows and nothing to wait for. */
+const unitDisabled: UnitRows = { status: 'pending', data: undefined, fetchStatus: 'idle' }
 
 test('quantityUnitOf: no Product chosen yet is none', () => {
   expect(quantityUnitOf(undefined, rows([{ id: 1, unit: 'kilogram' }]), unitPending)).toEqual({ kind: 'none' })
@@ -78,7 +82,7 @@ test('quantityUnitOf: a listed Product with a valid unit is ready with that unit
 })
 
 test('quantityUnitOf: a listed query in error is failed even when stale data holds the row', () => {
-  const stale: UnitRows = { status: 'error', data: [{ id: 1, unit: 'kilogram' }] }
+  const stale: UnitRows = { status: 'error', data: [{ id: 1, unit: 'kilogram' }], fetchStatus: 'idle' }
   expect(quantityUnitOf(1, stale, unitPending)).toEqual({ kind: 'failed' })
   expect(quantityUnitOf(1, unitFailed, unitPending)).toEqual({ kind: 'failed' })
 })
@@ -105,4 +109,40 @@ test('quantityUnitOf: an unlisted Product waits for the archived query, fails wi
   expect(quantityUnitOf(9, rows([]), unitPending)).toEqual({ kind: 'loading' })
   expect(quantityUnitOf(9, rows([]), unitFailed)).toEqual({ kind: 'failed' })
   expect(quantityUnitOf(9, rows([]), rows([{ id: 3, unit: 'gram' }]))).toEqual({ kind: 'notFound' })
+})
+
+test('quantityUnitOf: the list loaded, the Product absent and the archived query disabled is notFound, not loading', () => {
+  expect(quantityUnitOf(9, rows([{ id: 1, unit: 'gram' }]), unitDisabled)).toEqual({ kind: 'notFound' })
+})
+
+test('quantityUnitOf: a disabled list and a disabled archived query are no rows, so notFound', () => {
+  expect(quantityUnitOf(9, unitDisabled, unitDisabled)).toEqual({ kind: 'notFound' })
+})
+
+test('quantityUnitOf: a Product absent while the list is fetching is loading', () => {
+  expect(quantityUnitOf(9, refetching([{ id: 1, unit: 'gram' }]), unitDisabled)).toEqual({ kind: 'loading' })
+})
+
+test('quantityUnitOf: a Product absent while the list is paused (offline) is loading', () => {
+  expect(quantityUnitOf(9, offline([{ id: 1, unit: 'gram' }]), unitDisabled)).toEqual({ kind: 'loading' })
+})
+
+test('quantityUnitOf: a refetch that is done with the Product present is ready', () => {
+  const unit = { id: 9, unit: 'liter' }
+  expect(quantityUnitOf(9, rows([unit]), unitDisabled)).toEqual({ kind: 'ready', unit: 'liter' })
+})
+
+test('quantityUnitOf: a Product present while the list is refetching stays ready', () => {
+  expect(quantityUnitOf(9, refetching([{ id: 9, unit: 'liter' }]), unitDisabled)).toEqual({
+    kind: 'ready',
+    unit: 'liter',
+  })
+})
+
+test('quantityUnitOf: the archived query succeeded and is fetching, the Product absent everywhere, is loading', () => {
+  expect(quantityUnitOf(9, rows([]), refetching([{ id: 3, unit: 'gram' }]))).toEqual({ kind: 'loading' })
+})
+
+test('quantityUnitOf: an archived Product found while the archived query is refetching is ready', () => {
+  expect(quantityUnitOf(9, rows([]), refetching([{ id: 9, unit: 'liter' }]))).toEqual({ kind: 'ready', unit: 'liter' })
 })
