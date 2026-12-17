@@ -109,8 +109,8 @@ test('Copiar still works through the execCommand fallback on a plain-http, non-l
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
 
   await page.goto(`${INSECURE_ORIGIN}${STOCK_ENTRY_NEW}`)
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('45000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 
@@ -129,3 +129,4 @@ test('Copiar still works through the execCommand fallback on a plain-http, non-l
 })
 
 import { pickStockVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'

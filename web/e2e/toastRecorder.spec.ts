@@ -142,8 +142,8 @@ test('real screens: a flash toast, a toast on its own timer and the card\'s hist
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.goto(VARIETIES)
   await openStockSegment(page); await page.getByRole('link', { name: '+ Stock entry' }).click()
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('20000')
   // FlashProvider: 2.5 s on the flash toast.
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
@@ -166,5 +166,6 @@ test('real screens: a flash toast, a toast on its own timer and the card\'s hist
 })
 
 import { pickStockVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
