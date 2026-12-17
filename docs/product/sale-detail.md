@@ -4,6 +4,7 @@
 - Cuando abro una Sale que registré, quiero ver de un vistazo quién la compró, cuándo, si está paga y qué se debe todavía, y exactamente qué Products, cantidades, precios y total tuvo, para poder contestarle al Customer, compartirle la Sale o asignarle el Customer que le faltaba, sin abrir nada más.
 - Cuando abro una de mis Sales, muchas veces con el Customer esperando o su chat abierto, quiero ver de un vistazo si está saldada y, si no, cuánto falta de ella y cuánto ya está cubierto, para darle la cifra exacta o cobrarle sin abrir su cuenta ni hacer cuentas. (GH-1279 parte 2. Las situaciones principales son un Customer que pregunta por una Sale pagada en parte y la vendedora que está por cobrar o recordar la deuda. Revisar una Sale vieja buscando un error es secundario, y este cambio no lo ayuda ni lo perjudica).
 - Cuando abro una Sale registrada para revisar qué se llevó un Customer (para contestarle, para confirmar antes de compartir el Sale bill o para corregir un error), quiero que la cantidad de cada línea se vea en la Unit propia de su Product ("1,25 kg", "3 u"), para leerla bien sin tener que acordarme de cómo vendo cada Product. (GH-1394, parte de GH-390; es el criterio 4, "Assume nothing", aplicado a una pantalla que la vendedora ya usa en el teléfono).
+- Cuando anulo una Sale que cargué por error o que se cayó, quiero que la confirmación me diga qué vuelve al Stock, en la Unit propia de cada Product, para comprobar que estoy anulando la Sale correcta antes de confirmar y confiar en que mi Stock queda bien. (Parte 2 de GH-1596, parte de GH-390. Sirve al trabajo del Brief "stock per variety to stay right" y al criterio 4, "Assume nothing". El trabajo es comprobar la Sale antes de algo que no se puede deshacer, no aprender cantidades: las líneas de arriba ya muestran cada cantidad en su Unit).
 
 # Detalle de una Sale
 
@@ -19,11 +20,11 @@ El detalle de una Sale (`/sales/:id`, `web/src/screens/ventas/VentaDetalle.tsx`)
 - el total;
 - la Note.
 
-Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez.
+Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez. La Sale se anula con Void, siempre a través de su confirmación (ver "La confirmación de Void").
 
 El detalle no ofrece cobrar. Record payment se abre con "Collect" desde una fila de deudor de Customers o de Home, o desde la ficha del Customer, nunca desde una Sale.
 
-GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy.
+GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy.
 
 ## La pantalla, de arriba hacia abajo
 
@@ -54,7 +55,7 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - la Note como párrafo sin etiqueta, solo cuando no está en blanco.
 5. **Los avisos y los errores**: "Customer assigned", "Bill copied", sin conexión y el error de asignar, como antes.
 6. **El bloque del Sale bill** (`SaleBillButton`, presentacional, con las props `share` y `hasBill`): un grupo con el nombre "Sharing the bill" (`sales:bill.actionsName`), nunca "Sale bill". Su única acción es Copy, con ícono y texto, y nunca ofrece Share. Detalle en `sale-bill.md`.
-7. **La fila de Void**: igual que antes, la última de la pantalla (ver `sales.md`, Void).
+7. **La fila de Void**: igual que antes, la última de la pantalla (ver `sales.md`, Void). Su confirmación se describe en "La confirmación de Void".
 
 Ya no existen en el detalle:
 - la línea de resumen (gramos · Customer · cómo se pagó), `summaryLine` y `paymentSummary`;
@@ -62,7 +63,8 @@ Ya no existen en el detalle:
 - la fecha dd/mm bajo el título;
 - el bloque del total arriba de las líneas;
 - el chip de pago;
-- la cantidad de una línea sin su unidad.
+- la cantidad de una línea sin su unidad;
+- la cifra de gramos de la confirmación de Void, leída de `total_quantity` (parte 2 de GH-1596).
 
 ## El bloque de pago
 
@@ -94,14 +96,28 @@ Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, co
 - desde los cuerpos de `ReadStub` de un solo builder tipado (`detailWith`, verificado con `satisfies readonly SaleDetail[]` en `states.test.ts`): sin pagar, pagada con medio, pagada en parte con un medio de 60 caracteres, pagada sin medio, desconocida, y pagada en parte con el Money format `ABCD` con 2 decimales;
 - `sale/lines-units-long`: tres líneas, una en kilogramos con un nombre de 60 caracteres, "1.234,5 kg" y montos de nueve dígitos, una en unidades y una en gramos.
 - Por decisión del dueño, el Total, lo que falta y lo cubierto de esos cuerpos tienen como máximo siete dígitos, para que el Total de 54 px del detalle entre a 320 px (#1396). Las líneas de `sale/lines-units-long` sí llevan montos de nueve dígitos, y su Total tiene siete. El cuerpo `ABCD` no dibuja ninguna Sale line, porque la fila de línea no entra con un símbolo de cuatro letras y decimales a 246 px.
+- Desde la parte 2 de GH-1596, `StubSaleDetail` y sus dos stubs ya no llevan `total_quantity`; `total_quantity_by_unit` sigue obligatorio.
 
 `web/e2e/saleDetailFigure.spec.ts`, en el proyecto `mobile`, comprueba a 320, 375, 430 y 246 px, en claro y en oscuro, que cada cifra sin cortes del bloque queda en una sola línea dentro del bloque, con Geist cargada, y que la cifra de lo que falta no baja de 12 px.
+
+## La confirmación de Void
+
+Void nunca anula de un toque: siempre abre una confirmación (ver `sales.md`, Void, criterios 66 a 68). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit).
+
+- La pregunta nunca lee `total_quantity` ni `formatGrams`; ese campo ya no existe en el tipo `SaleDetail` de `web/src/api/sales.ts`. Lee `total_quantity_by_unit`, que sigue obligatorio en el tipo.
+- `stockBackText(value: unknown): string | null`, privada del módulo de `VentaDetalle.tsx`, devuelve null salvo que `value` sea una lista en la que cada entrada es un objeto con una `quantity` numérica y una `unit` que es una de las siete claves de Unit. El chequeo de la clave sale de una sola fuente (un guard exportado del dominio o las claves de `UNIT_TEXT` de `web/src/format/quantity.ts`); las siete claves nunca se vuelven a tipear.
+- Cuando el chequeo pasa, devuelve `formatQuantityByUnit(value)`: el orden del servidor, unidas con el " · " del propio formateador, nunca sumadas. `formatQuantityByUnit` no cambia, porque lo usa la lista de Sales (#1345).
+- Con una cifra legible, la pregunta es `SALES_TEXT.deleteSaleConfirm(money, day, quantity)`: "Delete the sale of $X from dd/mm? {quantity} go back to stock." Por ejemplo "1,5 kg go back to stock.", "5 u go back to stock.", "2 g go back to stock." (con espacio sin corte entre cifra y abreviatura) y, con varias Units, "1,5 kg · 3 u go back to stock.".
+- Cuando el resultado es null o vacío (lista vacía, cifra ilegible, campo faltante o una Unit que no es una de las siete), la pregunta es `SALES_TEXT.deleteSaleConfirmNoQuantity(money, day)`: "Delete the sale of $X from dd/mm? Its stock goes back.", sin ninguna cifra.
+- "This can't be undone", "Yes, void" y "No, keep it" no cambian. "Yes, void" está siempre habilitado: el Stock vuelve se muestre o no la cifra. No es un mapeador que rechaza: la pantalla nunca falla por la cifra.
+- El borrado, su resultado y su aviso quedan como estaban.
 
 ### Estados
 
 - **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
 - **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md).
 - **Unidad cambiada después de la Sale**: la línea muestra la Unit actual del Product, tal como la traen las lecturas de Sales. Es una fricción aceptada.
+- **Cifra de Void ilegible**: la confirmación muestra "Its stock goes back." y se puede anular igual.
 
 ### Diferencias con el dibujo aceptadas por el dueño (de #1116, publicadas el 2026-11-27)
 
@@ -126,6 +142,12 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 
 1. **Cantidad con unidad**: el dibujo aprobado `VentaDetalle.dc.html` muestra la cantidad como un número seguido de " ×" ("10 ×") para todos los Products. La pantalla muestra la abreviatura de la Unit en cada línea, gramos incluidos ("10 g ×", "1,25 kg ×", "3 u ×"). Decidido por el dueño el 2026-12-12 (hora de Argentina, Departure #1: accept). El texto escrito gana sobre el dibujo, y `VentaDetalle.webp` se vuelve a tomar más adelante (ver "Pendiente").
 
+### Diferencia con el dibujo aceptada por el dueño (parte 2 de GH-1596)
+
+1. **Confirmación de Void sin cifra**: el dibujo aprobado `EstadosConfirmar` ("Antes de borrar", `docs/product/design-system/pantallas/Estados.dc.html`) siempre muestra la cifra de gramos que vuelven al Stock. Cuando no se puede leer ninguna cantidad, la pantalla dice "Delete the sale of $X from dd/mm? Its stock goes back.", sin cifra, con "Yes, void" habilitado. Decidido por el dueño el 2026-12-16 (Drawing 1: accept).
+
+No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to stock."); escribir cada cifra en su Unit aplica la regla escrita del glosario, que gana sobre el dibujo; y una Sale con varias Units, que el dibujo no muestra, escribe una cifra por Unit unidas con " · ", el separador que la app ya usa para cifras por Unit (lista de Sales, marcas de Analysis).
+
 ## Pendiente
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok. Tampoco hubo captura ni recorrido de la app en marcha en GH-1394: la línea con unidad se juzgó leyendo el código, y la línea partida a 320 px con el texto al 130 % la cubren el estado `sale/lines-units-long` y el Mobile check.
@@ -141,6 +163,8 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 - Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea.
 - Escribir el precio de una línea por Unit, en una parte posterior de GH-390 si el dueño lo pide.
 - GH-1279 parte 3.
+- El aviso después de anular, "Sale deleted · the grams go back to stock" (`common:saleDeletedGramsBack`), sigue diciendo gramos hasta que llegue la parte que renombra el aviso de Undo. Mientras tanto la confirmación puede decir "kg" y el aviso "grams": es una fricción aceptada y breve.
+- La confirmación de eliminación de una Stock withdrawal y su cifra siguen en gramos hasta #1376.
 
 ## Métricas
 
@@ -160,3 +184,6 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 - **Sin regresión** (GH-1394): el detalle de un Business en gramos solo cambia por la " g" después de cada cantidad; los tests de `SaleDetailCard` de antes siguen en verde con esa única edición en lo que esperan.
 - **Se lee a 320 px** (GH-1394): a 320 px con el texto al 130 %, la cantidad con su unidad nunca se corta ni se achica y nunca provoca scroll horizontal (estado `sale/lines-units-long` del Mobile check, sin infractores nuevos).
 - Ninguna cantidad del detalle se muestra sin la abreviatura de su Unit, gramos incluidos, y ningún precio muestra una unidad, "per gram" ni un símbolo de moneda que no sea el del Money format del Business.
+- **Una cifra por Unit al anular** (parte 2 de GH-1596): el 100 % de las confirmaciones de Void de una Sale con cantidades legibles escribe una cifra por Unit, en el orden del servidor y unidas con " · ", sin sumar nunca Units distintas (Testing Library: "1,5 kg", unidades, exactamente "2 g go back to stock." y dos Units en orden del servidor).
+- **Ninguna cifra inventada al anular** (parte 2 de GH-1596): en cada uno de los cuatro casos ilegibles (lista vacía, cifra ilegible, campo faltante, Unit desconocida) la confirmación dice "Its stock goes back.", sin cifra, con "Yes, void" habilitado y sin error en pantalla.
+- **Nada más cambia al anular** (parte 2 de GH-1596): "This can't be undone", "Yes, void", "No, keep it", el borrado y su aviso quedan iguales; en un Business en gramos la pregunta solo cambia por el espacio sin corte entre cifra y "g", y los e2e cambian solo por `NBSP`.
