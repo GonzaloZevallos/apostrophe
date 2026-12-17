@@ -160,7 +160,11 @@ def test_each_withdrawal_line_carries_its_own_unit_and_the_total_stays(
             (pieces, "unit"),
             (kilos, "kilogram"),
         ]
-        assert response.json()["total_quantity"] == 3.5
+        assert "total_quantity" not in response.json()
+        assert response.json()["total_quantity_by_unit"] == [
+            {"unit": "unit", "quantity": 2},
+            {"unit": "kilogram", "quantity": 1.5},
+        ]
 
 
 def test_the_threshold_answers_with_the_products_unit(client: TestClient, engine: Engine) -> None:

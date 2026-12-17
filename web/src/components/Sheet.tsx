@@ -47,6 +47,9 @@ export interface SheetProps {
   onClose: () => void
   /** The control that takes focus on a phone, instead of the first one. */
   initialFocus?: RefObject<HTMLElement | null>
+  /** For a computer frame sitting behind something else: the frame takes the `inert` attribute. Ignored on
+   * a phone, where the frame holds the dialog body and `inert` would break the first focus. */
+  inert?: boolean
   /** The form (inside the dialog). */
   children?: ReactNode
   /** What sits beside the dialog. */
@@ -98,6 +101,7 @@ export default function Sheet({
   touched,
   onClose,
   initialFocus,
+  inert = false,
   children,
   aside,
 }: SheetProps) {
@@ -156,6 +160,7 @@ export default function Sheet({
       owner={computer && Frame === 'main'}
       className={computer ? computerClass : 'pantalla sheet'}
       role={computer ? computerFrameRole : undefined}
+      inert={computer && inert ? true : undefined}
     >
       <ContentArea
         as="div"

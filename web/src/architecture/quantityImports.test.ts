@@ -127,6 +127,25 @@ describe('screens/varieties', () => {
   })
 })
 
+describe('the withdrawal screens', () => {
+  const withdrawalSources = import.meta.glob(
+    '../screens/withdrawals/{WithdrawalDetail,WithdrawalFacts,WithdrawalDetailBehind}.tsx',
+    { query: '?raw', import: 'default', eager: true },
+  ) as Record<string, string>
+
+  test('WithdrawalDetail, WithdrawalFacts and WithdrawalDetailBehind import no money quantity writer', () => {
+    expect(Object.keys(withdrawalSources).map(baseName).sort()).toEqual([
+      'WithdrawalDetail',
+      'WithdrawalDetailBehind',
+      'WithdrawalFacts',
+    ])
+    for (const [path, source] of Object.entries(withdrawalSources)) {
+      expect(moneyQuantityImports(source), `${baseName(path)} imports a gram-only writer from format/money`).toEqual([])
+      expect(source, `${baseName(path)} names formatGrams`).not.toContain('formatGrams')
+    }
+  })
+})
+
 describe('EntriesList', () => {
   const source = (import.meta.glob('../screens/EntriesList.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[
     '../screens/EntriesList.tsx'

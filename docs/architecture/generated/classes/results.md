@@ -133,6 +133,7 @@ classDiagram
     sales_by_day : dict~date, int~
     sales_count_by_day : dict~date, int~
     shortfall_totals : dict~date, _UnitCostDayTotals~
+    sold_by_day : dict~date, dict~int, Quantity~~
     variety_day_totals : dict~tuple~date, int~, _VarietyDayTotals~
     variety_names : dict~int, str~
     weekday_counts : dict~int, int~
@@ -153,6 +154,7 @@ classDiagram
     purchases(start: date, end: date) int
     quantity(start: date, end: date) Quantity
     quantity_sold(start: date, end: date) Quantity
+    quantity_sold_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
     sales(start: date, end: date) int
     sales_count(start: date, end: date) int
     sales_of_costed(start: date, end: date) int
@@ -242,6 +244,7 @@ classDiagram
     purchases : int
     quantity_gifted : Quantity
     quantity_sold : Quantity
+    quantity_sold_by_unit : QuantityByUnit
     sales : int
     sales_without_shipping : int
     shortfall : RowCost #124; None
@@ -262,6 +265,7 @@ classDiagram
     quantity : Quantity
     quantity_gifted : Quantity
     quantity_sold : Quantity
+    quantity_sold_by_unit : QuantityByUnit
     sales : int
     shortfall : RowCost #124; None
     withdrawals : tuple~ReasonCost, ...~
@@ -306,6 +310,7 @@ classDiagram
     purchases : int
     quantity_gifted_all_units : Quantity
     quantity_sold : Quantity
+    quantity_sold_by_unit : QuantityByUnit
     sales : int
     sales_count : int
     shortfall : RowCost #124; None
@@ -360,6 +365,7 @@ classDiagram
     quantity_sold : Quantity
     sales_without_shipping : int
     share_percent : int #124; None
+    unit : Unit
     variety_id : int
   }
   class WeekFigures {
@@ -376,6 +382,7 @@ classDiagram
     quantity : Quantity
     quantity_gifted : Quantity
     quantity_sold : Quantity
+    quantity_sold_by_unit : QuantityByUnit
     sales : int
     shortfall : RowCost #124; None
     withdrawals : tuple~ReasonCost, ...~
@@ -469,6 +476,7 @@ classDiagram
 classDiagram
   class Analysis {
     figures : AnalysisFigures
+    product_units : tuple~Unit, ...~
     stock : tuple~StockRow, ...~
   }
   class AnalysisRuleBroken {
@@ -511,6 +519,7 @@ classDiagram
   class Panel {
     debts
     month
+    product_units : tuple~Unit, ...~
     stock : tuple~StockRow, ...~
     stock_units : Mapping~int, Unit~
     today
@@ -536,13 +545,14 @@ classDiagram
     purchases : int
     quantity_gifted : Quantity
     quantity_sold : Quantity
+    quantity_sold_by_unit : QuantityByUnit
     sales : int
     sales_count : int
     shortfall : CostLineFigures #124; None
     withdrawals : tuple~ReasonCost, ...~
   }
   class ProductUnits {
-    units_of(product_ids: Collection~int~) Mapping~int, Unit~
+    units() Mapping~int, Unit~
   }
   class Purchases {
     earliest_entry_day() date #124; None
@@ -624,6 +634,7 @@ classDiagram
     purchases
     quantity_gifted
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     sales_without_shipping
     shortfall : RowCostOut #124; None
@@ -634,6 +645,7 @@ classDiagram
     month
     month_expenses
     months : list~MonthRowOut~
+    product_units : list~Unit~
     since_first_record : SinceFirstRecordOut #124; None
     since_first_record_expenses
     stock : list~AnalysisProductOut~
@@ -741,6 +753,7 @@ classDiagram
     quantity
     quantity_gifted
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     shortfall : RowCostOut #124; None
     withdrawals : list~ReasonCostOut~
@@ -765,6 +778,7 @@ classDiagram
   class PanelOut {
     debts
     periods
+    product_units : list~Unit~
     stock : list~PanelProductOut~
     today
     of(panel: Panel) PanelOut
@@ -788,6 +802,7 @@ classDiagram
     profit_pending : bool
     purchases
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     sales_count : int
     shortfall : CostLineOut #124; None
@@ -818,6 +833,7 @@ classDiagram
     quantity_sold
     sales_without_shipping
     share_percent : int #124; None
+    unit : Unit
   }
   class ReasonCostOut {
     amount : MoneyOut #124; None
@@ -875,6 +891,7 @@ classDiagram
     quantity
     quantity_gifted
     quantity_sold
+    quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     shortfall : RowCostOut #124; None
     withdrawals : list~ReasonCostOut~

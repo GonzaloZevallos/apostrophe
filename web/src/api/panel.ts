@@ -18,7 +18,9 @@ import {
   type ReasonCostView,
 } from './analysis'
 import type { VarietyStock } from './stock'
+import type { Sold } from '../domain/sold'
 import type { Unit } from '../domain/units'
+import { readProductUnits, readSold } from './soldReaders'
 
 /** A period's stock shortfall cost (CONTEXT.md), `null` exactly
  * when the period has none of that line's records. `pending` is decided from that
@@ -46,6 +48,7 @@ export interface PanelPeriodBase {
   sales_count: number
   average_sale: number | null
   quantity_sold: number
+  quantity_sold_by_unit: { unit: string; quantity: number }[]
   cost_of_goods: number
   pending_cost: boolean
   shortfall: PanelCostLine | null
@@ -107,11 +110,15 @@ export interface PanelAnswer {
   periods: PanelPeriods
   debts: PanelDebts
   stock: PanelVarietyOut[]
+  product_units: string[]
 }
 
-/** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list,
- * every other field as the wire sent it. */
-type WithView<Wire> = Omit<Wire, 'withdrawals'> & { readonly withdrawals: readonly ReasonCostView[] }
+/** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list, its Sold
+ * built by `readSold`, every other field as the wire sent it. */
+type WithView<Wire> = Omit<Wire, 'withdrawals'> & {
+  readonly withdrawals: readonly ReasonCostView[]
+  readonly sold: Sold
+}
 
 export type PanelPeriodBaseView = WithView<PanelPeriodBase>
 export type PanelTodayPeriodView = WithView<PanelTodayPeriod>
@@ -130,20 +137,26 @@ export interface PanelAnswerView {
   stock: PanelVarietyOut[]
 }
 
-function withdrawalViews(withdrawals: ReasonCost[]): readonly ReasonCostView[] {
-  return withdrawals.map(toReasonCostView)
+function periodView<Wire extends PanelPeriodBase>(period: Wire, units: readonly Unit[]): WithView<Wire> {
+  return {
+    ...period,
+    withdrawals: period.withdrawals.map(toReasonCostView),
+    sold: readSold(period.quantity_sold_by_unit, units),
+  }
 }
 
-/** The wire `PanelAnswer` with the withdrawals of Today, Week and Month read through
- * `toReasonCostView` (so `readPendingList`); every other field is copied
- * as it came. Throws on the first unreadable pending quantity, so the whole read is refused. */
+/** The wire `PanelAnswer` with `product_units` read once, first, and the withdrawals of Today, Week and
+ * Month read through `toReasonCostView` (so `readPendingList`), each period's Sold through `readSold`;
+ * every other field is copied as it came. Throws on the first unreadable entry, so the whole read is
+ * refused. */
 export function toPanelView(wire: PanelAnswer): PanelAnswerView {
+  const units = readProductUnits(wire.product_units)
   return {
     today: { month_profit: toAmountWithPendingView(wire.today.month_profit) },
     periods: {
-      today: { ...wire.periods.today, withdrawals: withdrawalViews(wire.periods.today.withdrawals) },
-      week: { ...wire.periods.week, withdrawals: withdrawalViews(wire.periods.week.withdrawals) },
-      month: { ...wire.periods.month, withdrawals: withdrawalViews(wire.periods.month.withdrawals) },
+      today: periodView(wire.periods.today, units),
+      week: periodView(wire.periods.week, units),
+      month: periodView(wire.periods.month, units),
     },
     debts: wire.debts,
     stock: wire.stock,

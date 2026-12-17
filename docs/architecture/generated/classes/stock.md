@@ -317,7 +317,6 @@ classDiagram
     note : str #124; None
     reason_id : int
     recorded_at : datetime
-    total_quantity : Quantity
     withdrawn_on : date
     of(reason_id: int #124; None, withdrawn_on: date, note: str #124; None, lines: tuple~WithdrawalLine, ...~, today: date, recorded_at: datetime, id: int #124; None) Withdrawal
   }
@@ -691,7 +690,6 @@ classDiagram
     note : str #124; None
     reason_id : int
     reason_name : str
-    total_quantity
     total_quantity_by_unit : list~QuantityByUnitItemOut~
     of(view: WithdrawalView) 'WithdrawalOut'
   }

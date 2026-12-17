@@ -74,6 +74,16 @@ class SqlProducts:
         ).all()
         return {row.id: Unit(row.unit) for row in rows}
 
+    def all_units(self) -> dict[int, Unit]:
+        """The Unit of every product of this business, archived ones included, in one query.
+        Another business's products are never in it."""
+        rows = self._session.execute(
+            select(ProductRow.id, ProductRow.unit).where(
+                ProductRow.business_id == self._business_id
+            )
+        ).all()
+        return {row.id: Unit(row.unit) for row in rows}
+
     def listed(self) -> list[Product]:
         return self._by_name(ProductRow.archived_at.is_(None))
 

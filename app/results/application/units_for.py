@@ -19,13 +19,11 @@ class UnitMissing(LookupError):
 
 
 def units_for(product_ids: Collection[int], port: ProductUnits) -> Mapping[int, Unit]:
-    """The Unit of each of `product_ids`, in one `units_of` call; no call at all when
-    there are none. Raises `UnitMissing` if any of them has none."""
+    """Every Product's Unit, in one `units()` call, even when `product_ids` is empty. Raises
+    `UnitMissing` if any of `product_ids` has none; answers the whole map."""
     ids = frozenset(product_ids)
-    if not ids:
-        return {}
-    units = port.units_of(ids)
-    missing = ids - units.keys()
+    units = port.units()
+    missing = ids - set(units)
     if missing:
         raise UnitMissing(frozenset(missing))
     return units

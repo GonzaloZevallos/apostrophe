@@ -125,6 +125,8 @@
   {"file":"src/screens/ventas/NuevaVentaProductos.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/NuevaVentaSheet.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/ProductResultsTable.tsx","imports":["sales.ts"],"issue":351},
+  {"file":"src/screens/ventas/SaleBar.tsx","imports":["sales.ts"],"issue":351},
+  {"file":"src/screens/ventas/SaleLineRow.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/VentaDetalle.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/Ventas.tsx","imports":["sales.ts"],"issue":351},
   {"file":"src/screens/ventas/leaveQuestion.ts","imports":["customers.ts","expenses.ts","sales.ts"],"issue":351},

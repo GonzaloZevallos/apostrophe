@@ -22,6 +22,7 @@ export type InstanceTextKey =
   | 'common:homeSegmentAnalysis'
   | 'common:customerSegmentAll'
   | 'common:owedToYou'
+  | 'common:soldZero'
   | 'common:newSaleFabDescription'
   | 'sales:newSale.lineProductGone'
   | 'payments:savePayment'

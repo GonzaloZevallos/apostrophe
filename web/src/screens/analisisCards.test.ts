@@ -54,7 +54,12 @@ function reason(id: number, name: string, amount: number): ReasonCostView {
   return { reason_id: id, name, amount, pending: false, pending_by_unit: [] }
 }
 
+/** A week the fixture's own reading gives, so its Sold is built by the reader; the figures below override it. */
+const [fixtureWeek] = toAnalysisView(analysisFixture).weeks
+if (fixtureWeek === undefined) throw new Error('fixture has no week')
+
 const week: AnalysisWeekView = {
+  ...fixtureWeek,
   first_day: '2026-09-28',
   last_day: '2026-10-04',
   sales: 120000,

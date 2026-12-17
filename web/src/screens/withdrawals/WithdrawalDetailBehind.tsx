@@ -12,6 +12,7 @@ import { useOutletContext } from 'react-router'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { getWithdrawal } from '../../api/stock'
+import { totalText } from '../../stock/quantityText'
 import WithdrawalFacts from './WithdrawalFacts'
 
 export default function WithdrawalDetailBehind({ withdrawalId }: { withdrawalId: string }) {
@@ -24,10 +25,12 @@ export default function WithdrawalDetailBehind({ withdrawalId }: { withdrawalId:
 
   if (data === undefined) return null
 
+  const total = totalText(data.total_quantity_by_unit)
+
   return (
     <div className="pantalla">
       <div className="cuerpo">
-        <WithdrawalFacts withdrawal={data} today={me.today} />
+        <WithdrawalFacts withdrawal={data} today={me.today} total={total} />
       </div>
     </div>
   )
