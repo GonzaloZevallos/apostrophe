@@ -463,7 +463,7 @@ describe('the accessible name with no Product name', () => {
     ['an empty name with no Unit', null, ''],
   ])('%s is named "Quantity", with no Unit word', (_label, unit, productName) => {
     render(<Bare unit={unit} productName={productName} />)
-    expect(screen.getByRole('textbox', { name: 'Quantity', exact: true })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toBeInTheDocument()
   })
 
   test('a real name keeps its own name, with and without a Unit', () => {
