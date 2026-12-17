@@ -147,14 +147,24 @@ export const analysisEmptySeveralUnits: Analysis = analysisEmpty([
 export const analysisEmptyNoUnits: Analysis = analysisEmpty([]);
 
 /** `analysisMixed` with the last week and the last month row that overlap the Analysis month set to an
- * empty period; `product_units` stays the mixed list, so each empty period reads one zero per Unit. */
+ * empty period, and the week and the month row just before them set to the mixed Sold, so one reading holds
+ * an empty card next to a mixed one; `product_units` stays the mixed list, so each empty period reads one
+ * zero per Unit. */
 export const analysisMixedWithEmptyPeriods: Analysis = {
   ...analysisMixed,
   weeks: analysisMixed.weeks.map((week, index, weeks) =>
-    index === weeks.length - 1 ? emptyPeriod(week) : week,
+    index === weeks.length - 1
+      ? emptyPeriod(week)
+      : index === weeks.length - 2
+        ? mixedPeriod(week)
+        : week,
   ),
   months: analysisMixed.months.map((row, index, rows) =>
-    index === rows.length - 1 ? emptyPeriod(row) : row,
+    index === rows.length - 1
+      ? emptyPeriod(row)
+      : index === rows.length - 2
+        ? mixedPeriod(row)
+        : row,
   ),
 };
 
