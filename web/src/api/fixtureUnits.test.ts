@@ -11,9 +11,12 @@ import analysisEmptyFixture from './fixtures/analysis-empty.json'
 import panelFixture from './fixtures/panel.json'
 import type { Analysis } from './analysis'
 import {
+  analysisEmptyNoUnits,
   analysisEmptyOneUnit,
   analysisEmptySeveralUnits,
+  analysisGramWithEmptyWeek,
   analysisMixed,
+  analysisMixedWithEmptyPeriods,
   panelEmptyNoUnits,
   panelEmptyOneUnit,
   panelEmptySeveralUnits,
@@ -127,6 +130,9 @@ describe('the Unit variants agree with themselves about Units', () => {
     ['analysisMixed', analysisMixed],
     ['analysisEmptyOneUnit', analysisEmptyOneUnit],
     ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits],
+    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek],
   ])('%s', (_name, variant) => {
     expect(analysisViolations(docOf(variant))).toEqual([])
   })
