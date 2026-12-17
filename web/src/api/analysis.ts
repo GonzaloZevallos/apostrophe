@@ -478,12 +478,26 @@ function toSinceFirstRecordView(wire: SinceFirstRecord): SinceFirstRecordView {
   }
 }
 
+/** Every Unit of every Sold list of the month, the weeks and the month rows must be one the Business has
+ * in `product_units`. This is not in `readSold` on purpose: `/panel` shares that reader and keeps its
+ * behaviour, so only Analysis refuses a list the server's own rule would never send. Throws a plain `Error`
+ * with no data, so the whole reading fails and no screen shows a partial figure. */
+function refuseSoldUnitOutsideProductUnits(view: AnalysisView, units: readonly Unit[]): void {
+  const periods = [view.month, ...view.weeks, ...view.months]
+  for (const period of periods) {
+    if (period.sold.byUnit.some((entry) => !units.includes(entry.unit))) {
+      throw new Error('sold entry Unit is not in product units')
+    }
+  }
+}
+
 /** The wire `Analysis` with `product_units` read once, first, every pending quantity read through
- * `assertPendingReadable`, every Unit through `isUnit` and every period's Sold through `readSold`; every
- * other field is copied as it came. Throws on the first unreadable one. */
+ * `assertPendingReadable`, every Unit through `isUnit` and every period's Sold through `readSold`, then
+ * every Sold Unit checked against `product_units`; every other field is copied as it came. Throws on the
+ * first unreadable one. */
 export function toAnalysisView(wire: Analysis): AnalysisView {
   const units = readProductUnits(wire.product_units)
-  return {
+  const view: AnalysisView = {
     today: wire.today,
     first_record: wire.first_record,
     month: toAnalysisMonthView(wire.month, units),
@@ -494,6 +508,8 @@ export function toAnalysisView(wire: Analysis): AnalysisView {
     month_expenses: wire.month_expenses,
     since_first_record_expenses: wire.since_first_record_expenses,
   }
+  refuseSoldUnitOutsideProductUnits(view, units)
+  return view
 }
 
 /** `month` is always sent explicitly (`"YYYY-MM"`) — the screen always knows which

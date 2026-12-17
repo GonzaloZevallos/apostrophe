@@ -4,8 +4,16 @@
 import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
 import { ApiError, NetworkError } from './client'
-import { analysisEmptyOneUnit, analysisEmptySeveralUnits, analysisMixed } from './fixtures/unitVariants'
+import {
+  analysisEmptyNoUnits,
+  analysisEmptyOneUnit,
+  analysisEmptySeveralUnits,
+  analysisGramWithEmptyWeek,
+  analysisMixed,
+  analysisMixedWithEmptyPeriods,
+} from './fixtures/unitVariants'
 import { toAnalysisView, toReasonCostView, type Analysis } from './analysis'
+import { readSold } from './soldReaders'
 
 const fresh = (): Analysis => structuredClone(analysisFixture)
 const grams = (quantity: number) => [{ unit: 'gram', quantity }]
@@ -410,5 +418,101 @@ describe('a Sold that cannot be read fails the whole Analysis read with a plain 
     wire.product_units = ['unit', 'unit']
     wire.month.quantity_sold_by_unit = [{ unit: 'unit', quantity: -1 }]
     expect(() => toAnalysisView(wire)).toThrow('product units repeat a Unit')
+  })
+})
+
+describe('the productUnits of every period', () => {
+  test.each([
+    ['analysisMixed', analysisMixed],
+    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek],
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits],
+  ])('%s: the month, every week and every month row carry the reading\'s product_units', (_name, variant) => {
+    const view = toAnalysisView(structuredClone(variant))
+    const periods = [view.month, ...view.weeks, ...view.months]
+    expect(periods).toHaveLength(1 + variant.weeks.length + variant.months.length)
+    for (const period of periods) expect(period.sold.productUnits).toEqual(variant.product_units)
+  })
+
+  test('an empty week of a mixed Business keeps the Business\'s Units and an empty list', () => {
+    const view = toAnalysisView(structuredClone(analysisMixedWithEmptyPeriods))
+    expect(view.weeks.at(-1)?.sold).toEqual({ byUnit: [], productUnits: ['unit', 'gram', 'kilogram'] })
+    expect(view.months.at(-1)?.sold).toEqual({ byUnit: [], productUnits: ['unit', 'gram', 'kilogram'] })
+    expect(view.month.sold.byUnit).toHaveLength(2)
+  })
+})
+
+describe('the Sold of every period is refused as a whole', () => {
+  type Period = { quantity_sold_by_unit: unknown }
+  const overlaps = (firstDay: string, lastDay: string, month: string) => firstDay.slice(0, 7) <= month && month <= lastDay.slice(0, 7)
+
+  /** The month, the first week and the first month row that overlap it, each as the holder of a Sold list. */
+  const PERIODS: readonly (readonly [string, (wire: Analysis) => Period | undefined])[] = [
+    ['the month', (wire) => wire.month],
+    ['the first overlapping week', (wire) => wire.weeks.find((week) => overlaps(week.first_day, week.last_day, wire.month.month))],
+    ['the first overlapping month row', (wire) => wire.months.find((row) => overlaps(row.first_day, row.last_day, wire.month.month))],
+  ]
+
+  /** One named mutation of the first entry of a checked variant's list: the field it changes and the value. */
+  const FIELDS: readonly (readonly [string, (period: Period) => void, string])[] = [
+    ['the Sold list is not a list', (period) => Reflect.set(period, 'quantity_sold_by_unit', { unit: 'gram', quantity: 1 }), 'sold list is not a list'],
+    ['the Sold list is null', (period) => Reflect.set(period, 'quantity_sold_by_unit', null), 'sold list is not a list'],
+    ['an entry quantity is a string', (period) => setEntry(period, 'quantity', '3'), 'sold quantity is not a readable quantity'],
+    ['an entry quantity is negative', (period) => setEntry(period, 'quantity', -1), 'sold quantity is not a readable quantity'],
+    ['an entry quantity is finer than hundredths', (period) => setEntry(period, 'quantity', 1.234), 'sold quantity is not a readable quantity'],
+    ['an entry Unit is not one of the seven', (period) => setEntry(period, 'unit', 'furlong'), 'sold entry has an unknown Unit'],
+    ['an entry Unit is valid but not in product_units', (period) => setEntry(period, 'unit', 'liter'), 'sold entry Unit is not in product units'],
+  ]
+
+  function setEntry(period: Period, field: 'unit' | 'quantity', value: unknown): void {
+    const [entry] = period.quantity_sold_by_unit as object[]
+    if (entry === undefined) throw new Error('variant period has no entry')
+    Reflect.set(entry, field, value)
+  }
+
+  test.each(PERIODS.flatMap(([where, pick]) => FIELDS.map(([name, mutate, message]) => [where, name, pick, mutate, message] as const)))(
+    'in %s, %s',
+    (_where, _name, pick, mutate, message) => {
+      const wire = structuredClone(analysisMixed)
+      const period = pick(wire)
+      if (period === undefined) throw new Error('variant has no such period')
+      mutate(period)
+      expectPlainReadError(() => toAnalysisView(wire))
+      expect(() => toAnalysisView(wire)).toThrow(new Error(message))
+    },
+  )
+
+  test('every period of the matrix is a different one', () => {
+    const wire = structuredClone(analysisMixed)
+    const picked = PERIODS.map(([, pick]) => pick(wire))
+    expect(new Set(picked).size).toBe(3)
+    expect(picked.map((period) => period?.quantity_sold_by_unit)).toEqual([expect.any(Array), expect.any(Array), expect.any(Array)])
+  })
+
+  test.each([
+    ['not a list', 'unit'],
+    ['an unknown Unit', ['gram', 'furlong']],
+    ['a repeated Unit', ['gram', 'gram']],
+  ] as const)('a product_units that is %s throws with every Sold list all-gram', (_name, units) => {
+    const wire = fresh()
+    Reflect.set(wire, 'product_units', units)
+    expectPlainReadError(() => toAnalysisView(wire))
+  })
+
+  test('a valid Unit missing from product_units: readSold (Home) accepts it and the Analysis reading throws', () => {
+    const wire = structuredClone(analysisMixed)
+    wire.product_units = ['unit', 'gram']
+    const list = wire.month.quantity_sold_by_unit
+    expect(list.map((entry) => entry.unit)).toEqual(['unit', 'kilogram'])
+    expect(readSold(list, wire.product_units)).toEqual({
+      byUnit: [
+        { unit: 'unit', quantity: 300 },
+        { unit: 'kilogram', quantity: 150 },
+      ],
+      productUnits: ['unit', 'gram'],
+    })
+    expect(() => toAnalysisView(wire)).toThrow(new Error('sold entry Unit is not in product units'))
   })
 })
