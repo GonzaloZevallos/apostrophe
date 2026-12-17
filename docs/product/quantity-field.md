@@ -83,7 +83,7 @@ Desde la parte 2 de GH-1614. Solo front: el servidor ya chequea el umbral contra
 - El nombre accesible del campo es exactamente su etiqueta; el sufijo de la Unit es `aria-hidden` y el rechazo llega por `aria-describedby`.
 - La cifra guardada es `quantityFieldTextOf(threshold) ?? ''`; un umbral nulo abre el campo vacío. `typedFrom`, `tooManyDecimals` y el import de `unitRefusal` ya no existen en el formulario.
 - El estado es `text`, `checked` y `error`, el mensaje del formulario.
-- **Cambio pendiente (dirty)**: no hay cambio cuando el texto es igual al texto guardado, o cuando los centésimos leídos son iguales a los guardados (12,50 sobre un 12,5 guardado no es un cambio).
+- **Cambio pendiente (dirty)**: no hay cambio cuando el texto es igual al texto guardado, o cuando los centésimos leídos son iguales a los guardados (12,50 sobre un 12,5 guardado no es un cambio). La cifra guardada se toma una sola vez al abrir el formulario, así que una relectura nunca vuelve modificado un formulario sin tocar.
 - `onTextChange` fija `text` y `checked`, y borra `error` solo cuando el texto cambió, nunca en un blur.
 
 ### Rechazos del campo
@@ -102,8 +102,8 @@ Save está desactivado solo mientras se manda el PUT del propio formulario, o mi
 
 ### Rechazos del servidor
 
-- **`quantity.too_many_decimals`**: `invalidateResource(queryClient, 'stock')`, marca `checked`, conserva el texto y no fija ningún `error`. Mientras se relee, Save está desactivado, no sale ningún pedido y no se ve ningún mensaje. Si la Unit cambió, al llegar la relectura el campo muestra su propio rechazo en la nueva Unit y el sufijo se actualiza; el lugar del formulario queda vacío. Si la Unit es la misma, no se ve ningún mensaje, Save vuelve a estar activo y un segundo toque manda otro pedido.
-- **`stock.threshold_invalid`**: "Check the threshold entered" (`THRESHOLD_INVALID_MESSAGE`) en el lugar de mensajes del formulario, dentro de `SheetActions`. Es su único uso. Un blur sin cambios lo conserva y tipear lo borra.
+- **`quantity.too_many_decimals`**: `invalidateResource(queryClient, 'stock')`, espera la relectura del Stock, marca `checked`, conserva el texto y no fija ningún `error`. Mientras se relee, Save está desactivado, no sale ningún pedido y no se ve ningún mensaje. Si la Unit cambió, al llegar la relectura el campo muestra su propio rechazo en la nueva Unit y el sufijo se actualiza; el lugar del formulario queda vacío. Si la Unit es la misma, no se ve ningún mensaje, Save vuelve a estar activo y un segundo toque manda otro pedido.
+- **`stock.threshold_invalid`**: "Check the threshold entered" (`THRESHOLD_INVALID_MESSAGE`) en el lugar de mensajes del formulario, dentro de `SheetActions`, y solo mientras el campo no muestra un rechazo propio. Es su único uso. Un blur sin cambios lo conserva y tipear lo borra.
 - Gone, sin conexión y los demás rechazos: como antes.
 - **Riesgo aceptado por el PM**: si las tablas de decimales del front y del servidor llegan a diferir para la misma Unit, cada Save se rechaza sin mensaje. El criterio es "nunca un mensaje genérico o equivocado", no "nunca en silencio".
 
@@ -113,6 +113,7 @@ Save está desactivado solo mientras se manda el PUT del propio formulario, o mi
 - El e2e de flow (`flow.spec.ts`) sigue encontrando el campo por "Warn when below" (exacto). Ningún elemento viejo se vuelve a poner (D-69509906).
 - Las listas de `quantityImports.test.ts` nunca crecen. No se agrega ninguna clave de copy.
 - La Design capture es "not compared". El encaje a 320 px y con texto al 130 % se chequea a ojo, y el proyecto e2e móvil chequea el scroll lateral en VariedadUmbral. La computadora conserva el mismo formulario, sin pulido dedicado.
+- El sufijo, la línea de rechazo y Save desactivado durante la relectura no tienen dibujo aprobado: siguen "el mismo estilo más una línea" y todavía no pasaron por la aprobación del dueño (regla del 2026-12-03).
 
 ## A cargo del flip de GH-496
 
