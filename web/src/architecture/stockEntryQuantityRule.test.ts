@@ -3,7 +3,8 @@
  * The Stock entry quantity rule (GH-1635, D-69509906): every e2e locator for the quantity goes
  * through `stockEntryQuantity(page, product)` (`web/e2e/helpers/stockEntryQuantity.ts`), so the
  * form's label is spelled in one file. This guard reads every `web/e2e/**\/*.ts(x)` as raw text and
- * fails on the word "Grams" anywhere else, except the numbered Withdrawal labels ("Grams 1").
+ * fails on the word "Grams" anywhere else, numbered or not (the Withdrawal lines went to
+ * `fillWithdrawalQuantity` in GH-1615, so no numbered label is left to allow).
  * It is case-sensitive on purpose: lowercase identifiers such as `entry.grams` stay allowed.
  */
 
@@ -15,10 +16,10 @@ import { describe, expect, it } from 'vitest'
 const E2E_DIR = path.join(process.cwd(), 'e2e')
 const HELPER = path.join('helpers', 'stockEntryQuantity.ts')
 
-/** The word "Grams" not followed by a space and a digit (the numbered Withdrawal labels). */
-const GRAMS_WORD = /\bGrams\b(?! \d)/
+/** The word "Grams", with or without a number after it. */
+const GRAMS_WORD = /\bGrams\b/
 
-/** The 1-based lines of `source` that spell the Grams label outside a numbered Withdrawal label. */
+/** The 1-based lines of `source` that spell the Grams label. */
 export function findGramsLabels(source: string): number[] {
   const lines: number[] = []
   source.split('\n').forEach((line, index) => {
@@ -42,20 +43,21 @@ describe('the Stock entry quantity rule', () => {
     ['getByLabel(/^Grams/)'],
     ["getByRole('textbox', { name: 'Grams' })"],
     ["const L = 'Grams'"],
+    [`getByLabel('Grams ${1}', { exact: true })`],
+    [`getByLabel('Grams ${2}', { exact: true })`],
   ])('rejects %s', (source) => {
     expect(findGramsLabels(source)).toEqual([1])
   })
 
   it.each([
-    ["getByLabel('Grams 1', { exact: true })"],
-    ["getByLabel('Grams 2', { exact: true })"],
     ['await fill(entry.grams)'],
+    ["fillWithdrawalQuantity(page, 1, '5')"],
   ])('accepts %s', (source) => {
     expect(findGramsLabels(source)).toEqual([])
   })
 
   it('reports the line of each hit', () => {
-    expect(findGramsLabels("a\nb('Grams')\nc\nd('Grams 3')\ne('Grams')")).toEqual([2, 5])
+    expect(findGramsLabels("a\nb('Grams')\nc\nd('Grams')\ne('Grams')")).toEqual([2, 4, 5])
   })
 
   it('finds no Grams label in web/e2e outside the helper', () => {

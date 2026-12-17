@@ -8,8 +8,11 @@
  * choices are the business's own list (`GET /api/withdrawal-reasons`), in its order; an edit
  * starts on its own reason. A reason deleted meanwhile (`stock.withdrawal_reason_not_found`)
  * keeps the form open, re-reads the list and clears the field, which says so.
- * Grams are typed text and travel as the decimal string `parseGrams` returns, never as a
- * JS number. Editing confirms before saving. The form saves, but never navigates or toasts.
+ * Each line's quantity is a `QuantityField` in its Product's own Unit (`unitOfLine`): typed text
+ * that travels as `quantityToWire` of the parsed hundredths, never as a JS number, and is refused only
+ * through `quantityRefusal`. Submit checks every line before any re-read, confirmation or request; a
+ * line with no readable Unit is read-only and never sent. Editing confirms before saving. The form
+ * saves, but never navigates or toasts.
  */
 
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
@@ -40,12 +43,15 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
-import { parseGrams } from '../../format/parse'
-import { guiltyKeys, lineChoice, preselected } from './goneLines'
+import { QuantityField } from '../../components/QuantityField'
+import { quantityRefusal } from '../../copy/readers/quantityRefusal'
+import type { Unit } from '../../domain/units'
+import { parseQuantityInput, quantityFieldTextOf, quantityToWire } from '../../format/quantity'
+import { guiltyKeys, lineChoice, preselected, unitOfLine } from './goneLines'
 import Selector from '../../components/Selector'
 import type { Variety } from '../Variedades'
 import Boton from '../../components/Boton'
-import { GRAMS_INVALID, STOCK_TEXT } from '../../copy/stock'
+import { STOCK_TEXT } from '../../copy/stock'
 import { COMMON_TEXT } from '../../copy/common'
 import { GENERIC_REFUSAL_MESSAGE } from '../../copy/settings'
 import { useTranslation } from 'react-i18next'
@@ -62,7 +68,10 @@ interface LineState {
   varietyId: string
   /** The name the line shows its Variety by: the stored one, or the picked option's. Never read from a list. */
   varietyName: string
-  grams: string
+  /** What was typed, in the line's Unit (`QuantityField` reads and refuses it). */
+  quantityText: string
+  /** Whether the text has been left once (or carried over from another Product): only then is a refusal shown. */
+  quantityChecked: boolean
 }
 
 interface FormState {
@@ -84,7 +93,7 @@ function initialState(target: WithdrawalTarget, today: string, varietyId: string
     return {
       reasonId: null,
       date: today,
-      lines: [{ key: 0, varietyId, varietyName: '', grams: '' }],
+      lines: [{ key: 0, varietyId, varietyName: '', quantityText: '', quantityChecked: false }],
       note: '',
       gone: NONE,
       suspect: NONE,
@@ -97,7 +106,8 @@ function initialState(target: WithdrawalTarget, today: string, varietyId: string
       key: index,
       varietyId: String(line.product_id),
       varietyName: line.product_name,
-      grams: String(line.quantity),
+      quantityText: quantityFieldTextOf(line.quantity) ?? String(line.quantity),
+      quantityChecked: false,
     })),
     note: target.note ?? '',
     gone: NONE,
@@ -109,6 +119,12 @@ function initialState(target: WithdrawalTarget, today: string, varietyId: string
 function storedIdsOf(target: WithdrawalTarget): ReadonlySet<string> {
   if (target === 'new') return new Set()
   return new Set(target.lines.map((line) => String(line.product_id)))
+}
+
+/** The Unit the stored withdrawal had on each Product's line: the fallback of a Product no longer listed. */
+function storedUnitsOf(target: WithdrawalTarget): ReadonlyMap<string, Unit> {
+  if (target === 'new') return new Map()
+  return new Map(target.lines.map((line) => [String(line.product_id), line.unit]))
 }
 
 function without(keys: ReadonlySet<number>, key: number): ReadonlySet<number> {
@@ -147,7 +163,7 @@ function sameForm(a: FormState, b: FormState): boolean {
     a.lines.length === b.lines.length &&
     a.lines.every((line, index) => {
       const other = b.lines[index]
-      return other !== undefined && line.varietyId === other.varietyId && line.grams === other.grams
+      return other !== undefined && line.varietyId === other.varietyId && line.quantityText === other.quantityText
     })
   )
 }
@@ -184,6 +200,7 @@ export default function WithdrawalForm({
   const [initial, setInitial] = useState<FormState>(() => initialState(target, me.today, initialVarietyId))
   const [form, setForm] = useState<FormState>(initial)
   const [storedIds] = useState(() => storedIdsOf(target))
+  const [storedUnits] = useState(() => storedUnitsOf(target))
   // A refusal's re-read keeps its Selector mounted: it is busy meanwhile, never re-keyed.
   const [refreshingReasons, setRefreshingReasons] = useState(false)
   const [refreshingVarieties, setRefreshingVarieties] = useState(false)
@@ -253,7 +270,7 @@ export default function WithdrawalForm({
 
   const complete =
     form.reasonId !== null &&
-    form.lines.every((line) => line.varietyId !== '' && line.grams.trim() !== '')
+    form.lines.every((line) => line.varietyId !== '' && line.quantityText.trim() !== '')
   const canSubmit =
     complete && loaded !== undefined && reasonsQuery.data !== undefined && form.gone.size === 0 && !sending
 
@@ -261,9 +278,15 @@ export default function WithdrawalForm({
     setForm((previous) => {
       const before = previous.lines.find((line) => line.key === key)
       const moved = change.varietyId !== undefined && before?.varietyId !== change.varietyId
+      // A Product change keeps the text as typed, and shows the new Unit's refusal at once (only
+      // when something was typed: a first pick on an empty line shows none).
+      const carried =
+        moved && before !== undefined
+          ? { quantityChecked: before.quantityChecked || before.quantityText.trim() !== '' }
+          : {}
       return {
         ...previous,
-        lines: previous.lines.map((line) => (line.key === key ? { ...line, ...change } : line)),
+        lines: previous.lines.map((line) => (line.key === key ? { ...line, ...carried, ...change } : line)),
         ...(moved ? { gone: without(previous.gone, key), suspect: without(previous.suspect, key) } : {}),
       }
     })
@@ -352,10 +375,12 @@ export default function WithdrawalForm({
     if (form.reasonId === null) return null
     const lines: WithdrawalInput['lines'] = []
     for (const line of form.lines) {
-      const grams = parseGrams(line.grams)
+      const unit = unitOf(line)
       const varietyId = Number(line.varietyId)
-      if (!grams.ok || !Number.isInteger(varietyId)) return null
-      lines.push({ product_id: varietyId, quantity: grams.value })
+      if (unit === null || !Number.isInteger(varietyId)) return null
+      const parse = parseQuantityInput(line.quantityText, unit)
+      if (quantityRefusal(parse, unit, 'positive') !== null || parse.kind !== 'value') return null
+      lines.push({ product_id: varietyId, quantity: quantityToWire(parse.value) })
     }
     const note = form.note.trim()
     return {
@@ -370,7 +395,7 @@ export default function WithdrawalForm({
     setConfirmingSave(false)
     const body = buildBody()
     if (body === null) {
-      setFormError(GRAMS_INVALID)
+      setFormError(ERROR_GENERICO_MENSAJE)
       return
     }
     setFormError(null)
@@ -429,9 +454,28 @@ export default function WithdrawalForm({
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     if (!canSubmit) return
+    // Before any re-read, confirmation or request: every line's refusal, then a line with no Unit.
+    const refused = form.lines.some((line) => {
+      const unit = unitOf(line)
+      return unit !== null && quantityRefusal(parseQuantityInput(line.quantityText, unit), unit, 'positive') !== null
+    })
+    if (refused) {
+      setFormError(null)
+      setForm((previous) => ({
+        ...previous,
+        lines: previous.lines.map((line) => ({ ...line, quantityChecked: true })),
+      }))
+      return
+    }
+    if (form.lines.some((line) => unitOf(line) === null)) {
+      setFormError(ERROR_GENERICO_MENSAJE)
+      return
+    }
     if (form.suspect.size > 0) void recheckThenSend()
     else proceed()
   }
+
+  const unitOf = (line: LineState): Unit | null => unitOfLine(line.varietyId, storedUnits, varieties)
 
   const marked = (key: number): boolean => form.gone.has(key) || form.suspect.has(key)
 
@@ -526,15 +570,17 @@ export default function WithdrawalForm({
                 {refusalText(t, GONE_DETAIL)}
               </span>
             )}
-            <input
-              className="campo__input"
-              aria-label={STOCK_TEXT.gramos0(index + 1)}
-              inputMode="decimal"
-              autoComplete="off"
+            <QuantityField
+              unit={unitOf(line)}
+              productName={line.varietyName}
+              text={line.quantityText}
+              checked={line.quantityChecked}
+              floor="positive"
+              readOnly={false}
+              decreaseName={STOCK_TEXT.oneLess}
+              increaseName={STOCK_TEXT.oneMore}
               enterKeyHint={index === form.lines.length - 1 ? 'done' : 'next'}
-              value={line.grams}
-              onChange={(event) => setLine(line.key, { grams: event.target.value })}
-              required
+              onTextChange={(quantityText, quantityChecked) => setLine(line.key, { quantityText, quantityChecked })}
             />
             {form.lines.length > 1 && (
               <Boton
@@ -561,7 +607,7 @@ export default function WithdrawalForm({
             nextKey.current += 1
             setForm((previous) => ({
               ...previous,
-              lines: [...previous.lines, { key, varietyId: '', varietyName: '', grams: '' }],
+              lines: [...previous.lines, { key, varietyId: '', varietyName: '', quantityText: '', quantityChecked: false }],
             }))
           }}
         >

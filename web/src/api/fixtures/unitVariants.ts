@@ -88,3 +88,34 @@ export const analysisEmptyOneUnit: Analysis = analysisEmpty(['gram'])
 
 /** Every period empty, a Business with gram and kilogram Products: the zero follows both. */
 export const analysisEmptySeveralUnits: Analysis = analysisEmpty(['gram', 'kilogram'])
+
+/** The panel with no Sale in Today, Week or Month: the Sold list is empty and the period reads one zero per
+ * entry of `productUnits`. Only the sales figures that the subtitle reads are emptied. */
+function panelEmpty(productUnits: string[]): PanelAnswer {
+  const empty = <Period extends { quantity_sold: number; quantity_sold_by_unit: { unit: string; quantity: number }[]; sales: number; sales_count: number; average_sale: number | null }>(
+    period: Period,
+  ): Period => ({
+    ...emptyPeriod(period),
+    sales: 0,
+    sales_count: 0,
+    average_sale: null,
+  })
+  return {
+    ...panelBase,
+    periods: {
+      today: empty(panelBase.periods.today),
+      week: empty(panelBase.periods.week),
+      month: empty(panelBase.periods.month),
+    },
+    product_units: productUnits,
+  }
+}
+
+/** Every panel period empty, a Business whose Products are all in gram: the zero is `0 g`. */
+export const panelEmptyOneUnit: PanelAnswer = panelEmpty(['gram'])
+
+/** Every panel period empty, a Business with gram and kilogram Products: one zero each, in this order. */
+export const panelEmptySeveralUnits: PanelAnswer = panelEmpty(['gram', 'kilogram'])
+
+/** Every panel period empty, a Business with no Product: no Unit, so no quantity part. */
+export const panelEmptyNoUnits: PanelAnswer = panelEmpty([])

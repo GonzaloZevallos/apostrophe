@@ -42,8 +42,8 @@ const CLASS = {
   stepEmpty: 'quantity-field__step-empty',
 } as const
 
-/** The least width, in `ch`, the number's box takes: "0,00" fits and an empty field keeps a place to type. */
-export const QUANTITY_FIELD_MIN_CH = 4
+/** The least width, in `ch`, the number's box takes: "0,00" fits, an empty field keeps a place to type, and the box stays 44 px wide (touch target). */
+export const QUANTITY_FIELD_MIN_CH = 6
 
 const MINUS = '−'
 const PLUS = '+'

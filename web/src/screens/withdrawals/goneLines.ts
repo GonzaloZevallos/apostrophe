@@ -5,6 +5,7 @@
  */
 
 import type { SelectorOption } from '../../components/Selector'
+import { isUnit, type Unit } from '../../domain/units'
 import { varietiesByName } from '../varieties/varietiesByName'
 
 export interface LineRef {
@@ -62,4 +63,21 @@ export function lineChoice(line: NamedLineRef, listed: readonly ListedVariety[])
 /** The variety `?variety=` chooses, or `''` when it is not offered (archived or unknown). */
 export function preselected(initialId: string, listedIds: ReadonlySet<string>): string {
   return listedIds.has(initialId) ? initialId : ''
+}
+
+/**
+ * The Unit a line's quantity is typed in: the products list's Unit when the Product is listed (the
+ * list wins, even when its Unit is unreadable: then null), otherwise the Unit of the stored
+ * withdrawal line for the same Product id, otherwise null. A Unit is read only through `isUnit`, and
+ * none is ever assumed: a line with no Unit is read-only and never sent.
+ */
+export function unitOfLine(
+  productId: string,
+  storedUnits: ReadonlyMap<string, unknown>,
+  products: readonly { id: number; unit: unknown }[],
+): Unit | null {
+  if (productId === '') return null
+  const listed = products.find((product) => String(product.id) === productId)
+  const unit = listed !== undefined ? listed.unit : storedUnits.get(productId)
+  return isUnit(unit) ? unit : null
 }

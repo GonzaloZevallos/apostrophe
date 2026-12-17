@@ -88,6 +88,8 @@ export interface WithdrawalReasonItem {
 export interface WithdrawalLine {
   product_id: number
   product_name: string
+  /** The Unit the line's quantity is in, as the server stored it. Required since GH-1467; the form reads it
+   * only through `isUnit` and takes it only for a Product no longer listed (`unitOfLine`), never defaulting it. */
   unit: Unit
   quantity: number
 }
