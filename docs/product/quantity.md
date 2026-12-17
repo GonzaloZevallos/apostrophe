@@ -695,9 +695,9 @@ Todo esto queda para otras partes:
 - **QuantityField (#1517, #1515, #1516)**, medido con Testing Library, e2e y búsqueda en el repositorio cuando se monte:
   - criterio 1: una cantidad de línea de New sale llega a 3 desde vacío con 3 toques de + y a 1,25 con 4 teclas; el e2e de registrar una Sale en el teléfono sigue pasando sin pasos de más;
   - criterio 2: pedidos enviados desde los cuatro formularios con una cantidad que su Unit no admite (2,5 en `unit`): 0, con el rechazo bajo el campo y lo tipeado conservado; 1,25 en `kilogram` se envía sin cambios; pedidos enviados con una parte entera de más de 13 dígitos: 0;
-  - criterio 3: formularios cuyo texto de rechazo, abreviatura o `inputmode` no siguen la Unit del Product del campo: 0 (el umbral de `gram` conserva "Check the threshold entered" por decisión); `inputMode` fijado fuera de `inputModeFor(unit)`: 0;
+  - criterio 3: formularios cuyo texto de rechazo, abreviatura o `inputmode` no siguen la Unit del Product del campo: 0; `inputMode` fijado fuera de `inputModeFor(unit)`: 0;
   - criterio 4: usos de `formatGrams`, `formatGramsInput` o `parseGrams` en los cuatro formularios: 0; usos nuevos de esos helpers en cualquier otro lugar: 0;
-  - textos de rechazo en estos cuatro campos que nombran una Unit con palabras fuera del rechazo por decimales de `copy/units.ts`: 0; un número con decimales de más muestra el texto de la Unit y no el neutro, salvo en el umbral de `gram`;
+  - textos de rechazo en estos cuatro campos que nombran una Unit con palabras fuera del rechazo por decimales de `copy/units.ts`: 0; un número con decimales de más muestra el texto de la Unit y no el neutro;
   - − por debajo de 0 fuera de un Adjustment: 0; líneas de New sale que un − deja en 0 o saca: 0; cifras de 1000 o más escritas por el campo con separador de miles: 0; cifras que el campo escribe y que él mismo rechaza al salir: 0;
   - rechazos que aparecen mientras se tipea: 0; campos de cantidad visibles sin Product elegido: 0;
   - WalkStates del rechazo en el Mobile check: 3 (New sale, Stock entry, retiro); infractores nuevos: 0;

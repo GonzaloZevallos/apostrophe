@@ -98,7 +98,7 @@ Desde la parte 2 de GH-1614. Solo front: el servidor ya chequea el umbral contra
 2. Si `quantityRefusal(parse, unit, 'positive')` no es null, marca `checked` y no manda nada.
 3. Si no, manda `setThreshold(id, parse.value / 100)`; la división actúa sobre el entero leído (1,25 en `kilogram` manda 1.25, 12,5 en `gram` manda 12.5, 0,07 manda 0.07, 1250 manda 1250).
 
-Save está desactivado mientras se manda y mientras `useIsFetching({queryKey: keys.stock(), exact: true}) > 0`.
+Save está desactivado solo mientras se manda el PUT del propio formulario, o mientras se relee el Stock que ese PUT provocó (`quantity.too_many_decimals`); Close sigue activo. No se usa `useIsFetching`: una cuenta global desactivaría Save durante lecturas ajenas sin decir por qué.
 
 ### Rechazos del servidor
 
