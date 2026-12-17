@@ -312,12 +312,6 @@
     "issue": 47
   },
   {
-    "screen": "VariedadUmbral",
-    "rule": "autocomplete",
-    "target": "textbox:Warn when below",
-    "issue": 47
-  },
-  {
     "screen": "VentaAsignarCliente",
     "rule": "autocomplete",
     "target": "textbox:Search",

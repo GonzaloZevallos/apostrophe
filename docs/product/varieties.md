@@ -232,7 +232,7 @@ Criterios de éxito:
 - **Eliminar una Price entry** (`DELETE /api/products/{id}/prices/{entry_id}`, ADR-0003): cualquier Price entry se puede eliminar, incluida la que rige hoy. En la misma escritura se eliminan las filas de Customer-type price atadas a ella. Vuelve a regir la anterior, con su propio VIP price.
 - La representación propia de un Product lleva su Current price de **hoy**, `null` cuando no tiene. Hoy es el día del negocio en hora de Argentina. Las respuestas llevan lo guardado, junto con los interruptores del Business; las pantallas ocultan lo desactivado.
 - El historial de precios lista primero la Price entry más nueva.
-- **Low-stock threshold**: gramos opcionales, mayores que cero, de hasta dos decimales, que se fijan o se desactivan por Product. Desactivado significa que el Product no tiene ninguno; no se conserva ningún monto anterior. Sus reglas y el **Stock status** están en `stock.md`.
+- **Low-stock threshold**: una cantidad opcional, mayor que cero, en la Unit del Product, con los decimales que esa Unit admite, que se fijan o se desactivan por Product. Desactivado significa que el Product no tiene ninguno; no se conserva ningún monto anterior. Sus reglas y el **Stock status** están en `stock.md`.
 
 ### Eliminar y archivar un Product
 
@@ -475,7 +475,7 @@ La parte 1 de GH-846 agrega el modelo puro de una fila de la vista Catalog del c
   - **Low stock warning**: el aviso actual, de solo lectura, con un interruptor de encendido y apagado y un
     link "Edit", y nada más (sin "See all"):
     - dice "Warn me below 15 g", "Warning: 18,5 g left" o "Warning off";
-    - "Edit" abre un formulario chico: "Warn when below" en gramos, "Save the warning" y "Close". Un monto rechazado se muestra bajo el campo y conserva lo tipeado;
+    - "Edit" abre un formulario chico: "Warn when below" en la Unit del Product, con los decimales que esa Unit admite, "Save the warning" y "Close". Un monto rechazado se muestra bajo el campo y conserva lo tipeado;
     - activar el interruptor abre ese mismo formulario (un aviso desactivado no conserva ningún monto); cerrarlo sin guardar deja el aviso desactivado;
     - desactivar el interruptor guarda de inmediato;
     - cada guardado, incluido el de desactivar, muestra el toast "Warning saved".
