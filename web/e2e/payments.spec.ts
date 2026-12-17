@@ -32,7 +32,6 @@ import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { fillSaleLine } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
-import { NBSP } from './helpers/text.js'
 import { uniqueTag } from './helpers/unique.js'
 
 function shortDate(iso: string): string {
@@ -273,3 +272,4 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   ).toBeVisible()
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { NBSP } from './helpers/text.js'
