@@ -84,8 +84,6 @@ const week: AnalysisWeekView = {
   last_day: '2026-10-04',
   sales: 120000,
   average_sale: 30000,
-  quantity_sold: 38,
-  quantity_gifted: 2,
   gift_cost: { all_pending: false, amount: 1200, pending_by_unit: [] },
   purchases: 15000,
   expenses: 5000,

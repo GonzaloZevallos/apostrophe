@@ -56,7 +56,6 @@ export const ANALYSIS_TEXT = {
   vendisteEnElMes: 'You sold in the month',
   ventaPromedio: 'Average sale',
   compras: 'Purchases',
-  vendidos: ' sold · ',
   regalados: ' given away',
   /** The same words as Home's (`copyOwnership`: one home per value); read, never edited here. */
   regalaste: INICIO_TEXT.regalaste,

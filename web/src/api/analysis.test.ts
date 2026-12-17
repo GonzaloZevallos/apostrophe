@@ -350,12 +350,11 @@ describe('the Sold of every period', () => {
     ])
   })
 
-  test('the Product rows and the old scalar are left as the wire sent them', () => {
+  test('the Product rows are left as the wire sent them', () => {
     const view = toAnalysisView(structuredClone(analysisMixed))
     expect(view.month.products).toHaveLength(1)
     expect(view.month.products[0]).not.toHaveProperty('sold')
     expect(view.month.products[0]?.quantity_sold).toBe(1.25)
-    expect(view.month.quantity_sold).toBe(4.5)
   })
 
   test.each([

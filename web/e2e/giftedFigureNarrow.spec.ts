@@ -97,7 +97,6 @@ async function fakeReads(page: Page, part: Part): Promise<void> {
 }
 
 const normal = (text: string | null): string => (text ?? '').replace(/\s+/g, ' ').trim()
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Where a gifted figure is drawn: its container, the money figure (none when all is pending), its
  * neighbouring money figure and the mark (none on Home). */
@@ -226,7 +225,7 @@ function cardSite(page: Page, name: string, title: string): Site {
 }
 
 function headerSite(page: Page): Site {
-  const line = page.getByText(new RegExp(`${escape(ANALYSIS_TEXT.vendidos.trim())}.*${escape(ANALYSIS_TEXT.regalados.trim())}`))
+  const line = page.locator('.pie').filter({ hasText: ANALYSIS_TEXT.regalados.trim() })
   return {
     name: 'month header',
     container: line,
@@ -242,10 +241,9 @@ function labelOf(site: Site): string {
 }
 
 async function analysisPhone(page: Page, part: Part): Promise<Site[]> {
-  const sites = [
-    cardSite(page, 'week card row', WEEK_TITLE),
-    headerSite(page),
-  ]
+  const header = headerSite(page)
+  await expect(header.container).toHaveCount(1)
+  const sites = [cardSite(page, 'week card row', WEEK_TITLE), header]
   // All pending has no money figure and so no neighbour to compare with: the mark stands alone.
   return part === 'all' ? sites.map((site) => ({ ...site, figure: null, neighbour: null })) : sites
 }

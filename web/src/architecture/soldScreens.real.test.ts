@@ -6,7 +6,11 @@ import { describe, expect, test } from 'vitest'
 import { findSoldScreenBreaks } from './soldScreens'
 
 /** Paths under `src/`. A screen that shows a Sold quantity is added here. */
-export const SOLD_SCREENS = ['screens/inicio/PeriodFigures.tsx', 'screens/AnalisisTarjeta.tsx'] as const
+export const SOLD_SCREENS = [
+  'screens/inicio/PeriodFigures.tsx',
+  'screens/AnalisisTarjeta.tsx',
+  'screens/Analisis.tsx',
+] as const
 
 const SRC = join(import.meta.dirname, '..')
 

@@ -1333,7 +1333,7 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
       `28 g sold · given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
     )
     expect(line.textContent).not.toContain('$')
-    expect(Array.from(line.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)).toEqual(['28 g', '55%'])
+    expect(Array.from(line.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)).toEqual(['28 g sold', '55%'])
   })
 
   test('with two markers, "given away" is described by the Gift marker and not the margin one', async () => {
@@ -1501,6 +1501,43 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
       expect(cells.map((cell) => `${text(cell)} sold`).sort()).toEqual([...onPhone].sort())
     },
   )
+
+  const header = async (): Promise<HTMLElement> => screen.findByText(/average margin/)
+  const TAIL = ' · $ 5.000 given away · average margin 55% and 2,5 g without cost'
+
+  test.each([
+    ['analysisMixed', analysisMixed, '3 u · 1,5 kg sold'],
+    ['analysisMixedLong', analysisMixedLong, '3 u · 123.456.789 g · 1.250,5 kg sold'],
+    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods, '3 u · 1,5 kg sold'],
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit, '0 g sold'],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits, '0 sold'],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits, '0 sold'],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek, '28 g sold'],
+  ])('%s: the month header reads the Sold text of the card, then the Gift cost', async (_name, variant, sold) => {
+    renderAnalisis(async () => jsonResponse(200, variant), 'phone')
+    const line = await header()
+    expect(text(line).replace(/\s+/g, ' ').trim()).toBe(`${sold}${TAIL}`)
+    const amounts = Array.from(line.children).filter((child) => child.classList.contains('nowrap'))
+    expect(amounts.length).toBeGreaterThan(0)
+    for (const amount of amounts) expect(amount).toHaveClass('nowrap', 'analisis__monto-cifra', 'cifra-n')
+    if (variant !== analysisGramWithEmptyWeek) expect(soldRowsOnPhone().map(text)).toContain(sold)
+    cleanup()
+    renderAnalisis(async () => jsonResponse(200, variant), 'computer')
+    expect(text(await header()).replace(/\s+/g, ' ').trim()).toBe(`${sold}${TAIL}`)
+  })
+
+  test('the Gift marker below the header stays referenced by "given away" with a mixed Sold', async () => {
+    const clone = structuredClone(analysisMixed)
+    Object.assign(clone.month, {
+      gift_cost: { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: 3 }], all_pending: false },
+    })
+    renderAnalisis(async () => jsonResponse(200, clone), 'phone')
+    const line = await header()
+    const given = within(line).getByText(/given away/)
+    expect(given.parentElement).toBe(line)
+    expect(given).toHaveAccessibleDescription(/^and 3\su without cost$/)
+    expect(text(line)).toContain('3 u · 1,5 kg sold · $ 1.200 given away')
+  })
 
   /** A deep clone of the checked variant with one named field of its Sold spoiled. */
   function spoiled(change: (clone: Analysis) => void): Analysis {
