@@ -1,6 +1,9 @@
 /** `saleLines.ts`: a line's quantity text read in its Unit, the lines split into priced and refused. */
 
-import { describe, expect, test } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { createElement } from 'react'
+import { describe, expect, test, vi } from 'vitest'
+import { QuantityField } from '../components/QuantityField'
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { instanceText } from '../i18n/instanceText'
 import { QUANTITY_CEILING_HUNDREDTHS } from '../domain/stockUnit'
@@ -11,7 +14,7 @@ import {
   lineEditChanged,
   lineEditOf,
   lineQuantityOf,
-  lineStepOf,
+  raisedQuantityText,
   readLinesOf,
   saleLineInputsOf,
 } from './saleLines'
@@ -218,24 +221,6 @@ describe('lineEditChanged', () => {
   })
 })
 
-describe('lineStepOf', () => {
-  test("'1' on unit steps up to 2 and has no step down", () => {
-    expect(lineStepOf('1', 'unit')).toEqual({ up: '2', down: null })
-  })
-
-  test('the typed decimals are kept and a step down above 0 is written', () => {
-    expect(lineStepOf('2,5', 'kilogram')).toEqual({ up: '3,5', down: '1,5' })
-  })
-
-  test.each(['', '0', 'abc', '2,5'])('%j on unit has no step', (text) => {
-    expect(lineStepOf(text, 'unit')).toEqual({ up: null, down: null })
-  })
-
-  test('a null Unit has no step, whatever the text', () => {
-    expect(lineStepOf('1', null)).toEqual({ up: null, down: null })
-  })
-})
-
 describe('readLinesOf', () => {
   const unitOf = (productId: number): Unit | null => (productId === 3 ? null : 'kilogram')
 
@@ -283,5 +268,57 @@ describe('pricedLinesOf', () => {
 
   test('returns the lines when all are accepted', () => {
     expect(pricedLinesOf([line(1, '1,5')], 'kilogram').map((p) => p.quantityHundredths)).toEqual([150])
+  })
+})
+
+describe('raisedQuantityText', () => {
+  const INCREASE = 'One more Lemon Haze'
+
+  /** What the mounted QuantityField's + does for this text and Unit under floor `positive`. */
+  function plusOf(text: string, unit: Unit | null): { enabled: boolean; written: string[] } {
+    const onTextChange = vi.fn()
+    const { unmount } = render(
+      createElement(QuantityField, {
+        unit,
+        productName: 'Lemon Haze',
+        text,
+        checked: false,
+        floor: 'positive',
+        readOnly: false,
+        onTextChange,
+        decreaseName: 'One less Lemon Haze',
+        increaseName: INCREASE,
+      }),
+    )
+    const plus = screen.getByRole('button', { name: INCREASE })
+    const enabled = !(plus as HTMLButtonElement).disabled
+    fireEvent.click(plus)
+    const written = onTextChange.mock.calls.map((call) => call[0] as string)
+    unmount()
+    return { enabled, written }
+  }
+
+  const cases: { name: string; text: string; unit: Unit | null; expected: string | null }[] = [
+    { name: 'kilogram 1,5', text: '1,5', unit: 'kilogram', expected: '2,5' },
+    { name: 'unit 2', text: '2', unit: 'unit', expected: '3' },
+    { name: 'empty text', text: '', unit: 'kilogram', expected: '1' },
+    { name: 'zero', text: '0', unit: 'kilogram', expected: '1' },
+    { name: 'text that is not a number', text: 'abc', unit: 'kilogram', expected: null },
+    { name: 'too many decimals for the Unit', text: '1,555', unit: 'kilogram', expected: null },
+    { name: 'decimals on a whole-number Unit', text: '2,5', unit: 'unit', expected: null },
+    { name: 'a null Unit', text: '1,5', unit: null, expected: null },
+  ]
+
+  test.each(cases)('$name: the helper and the field + agree', ({ text, unit, expected }) => {
+    const raised = raisedQuantityText(text, unit)
+    const plus = plusOf(text, unit)
+    if (raised === null) {
+      expect(plus.enabled).toBe(false)
+      expect(plus.written).toEqual([])
+    } else {
+      expect(plus.enabled).toBe(true)
+      expect(plus.written).toEqual([raised])
+    }
+    expect(raised).toBe(expected)
   })
 })

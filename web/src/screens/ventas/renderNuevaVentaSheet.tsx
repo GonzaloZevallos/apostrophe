@@ -60,6 +60,8 @@ export interface SheetCase {
   broken?: readonly Read[]
   /** The Products each date answers; `PRODUCTS` for every date unless given. */
   productsOn?: (date: string) => readonly Variety[]
+  /** The `products` of the Stock answer, as the API sends them (a test may send a row the front cannot read). */
+  stock?: readonly unknown[]
 }
 
 function json(status: number, body: unknown): Response {
@@ -74,12 +76,12 @@ function readOf(path: string): Read | null {
   return null
 }
 
-function answerOf(read: Read, vip: boolean): Response {
+function answerOf(read: Read, vip: boolean, stock: readonly unknown[]): Response {
   switch (read) {
     case 'settings':
       return json(200, { is_bulk_pricing: true, is_vip_customers: vip })
     case 'stock':
-      return json(200, { total: 0, entries: [], products: [] })
+      return json(200, { total: 0, entries: [], products: stock })
     case 'suggestions':
       return json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null })
     case 'products':
@@ -105,7 +107,7 @@ export interface RenderedSheet {
 
 /** Mounts the Sheet as a phone sheet (`computer` false) with the lines of `spec` typed in the draft. */
 export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
-  const { customer = { kind: 'none' }, lines = [], shipping = '0', vip = true, held = [], broken = [], productsOn = () => PRODUCTS } = spec
+  const { customer = { kind: 'none' }, lines = [], shipping = '0', vip = true, held = [], broken = [], productsOn = () => PRODUCTS, stock = [] } = spec
   const holding = new Set<Read>(held)
   const gates = new Map<Read, () => void>()
   vi.stubGlobal(
@@ -119,10 +121,10 @@ export function renderNuevaVentaSheet(spec: SheetCase = {}): RenderedSheet {
       }
       if (holding.has(read)) {
         return new Promise<Response>((resolve) => {
-          gates.set(read, () => resolve(answerOf(read, vip)))
+          gates.set(read, () => resolve(answerOf(read, vip, stock)))
         })
       }
-      return Promise.resolve(answerOf(read, vip))
+      return Promise.resolve(answerOf(read, vip, stock))
     }),
   )
   const onClose = vi.fn<() => void>()

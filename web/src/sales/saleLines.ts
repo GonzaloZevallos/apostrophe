@@ -6,12 +6,12 @@
  * no sum of quantities is computed here: the Bulk basis is `pricing.bulkBasis`'s.
  */
 
-import { stepQuantity } from '../domain/stepQuantity'
 import type { Unit } from '../domain/units'
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { instanceText } from '../i18n/instanceText'
 import type { MoneyFormat } from '../format/money'
 import { parseMoneyInput } from '../format/parse'
+import { stepQuantity } from '../domain/stepQuantity'
 import { formatQuantityFigure, parseQuantityInput } from '../format/quantity'
 import type { SaleLineInput } from './pricing'
 
@@ -60,6 +60,16 @@ export function lineQuantityOf(line: { quantityText: string }, unit: Unit | null
   // `quantityRefusal` accepts only a value, so this narrows the type and never refuses.
   if (parse.kind !== 'value') throw new Error('quantityRefusal accepted a parse that is not a value')
   return { ok: true, quantityHundredths: parse.value }
+}
+
+/** The text a New sale line takes when its + is tapped: the + of `QuantityField` under floor
+ * `positive`, the only floor `NuevaVentaProductos.tsx` mounts (a caller needing another floor adds the
+ * argument). Null when the Unit is unknown or the + does nothing for this text. Lives here because the
+ * pricing guard allows `stepQuantity`, `parseQuantityInput` and `formatQuantityFigure` only in this file. */
+export function raisedQuantityText(text: string, unit: Unit | null): string | null {
+  if (unit === null) return null
+  const up = stepQuantity(parseQuantityInput(text, unit), 'positive').up
+  return up === null ? null : formatQuantityFigure(up)
 }
 
 /** Every line read in the Unit `unitOf` gives its Product, in line order: the accepted ones as
@@ -167,16 +177,4 @@ export function lineEditChanged(
     result.edit.gift !== line.gift ||
     result.edit.specialPrice !== line.specialPrice
   )
-}
-
-/** The text a − or + would give, or `null` when that step is not allowed. Both are `null` when
- * `lineQuantityOf` refuses (a null Unit, empty text, 0). A step is one whole unit, keeps the typed
- * decimals and is written by `formatQuantityFigure`. */
-export function lineStepOf(text: string, unit: Unit | null): { up: string | null; down: string | null } {
-  if (unit === null || !lineQuantityOf({ quantityText: text }, unit).ok) return { up: null, down: null }
-  const step = stepQuantity(parseQuantityInput(text, unit), 'positive')
-  return {
-    up: step.up === null ? null : formatQuantityFigure(step.up),
-    down: step.down === null ? null : formatQuantityFigure(step.down),
-  }
 }

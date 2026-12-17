@@ -8,6 +8,7 @@ Only edges between files inside `stock/` are drawn; edges between folders are in
 flowchart LR
 subgraph src["src"]
   subgraph src_stock["stock"]
+    src_stock_QuantityCantBeShown_tsx["QuantityCantBeShown.tsx"]
     src_stock_detail_ts["detail.ts"]
     src_stock_quantityText_ts["quantityText.ts"]
     src_stock_summaryLine_ts["summaryLine.ts"]

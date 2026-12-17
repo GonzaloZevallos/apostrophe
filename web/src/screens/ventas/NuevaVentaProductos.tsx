@@ -1,23 +1,33 @@
 /**
  * New sale's Product list (`docs/product/sale-in-progress.md`, "Lista de Products de New sale"):
- * the lines of the sale with their steppers, then the Most sold rows, then the hint when nothing
+ * the lines of the sale with their `QuantityField`, then the Most sold rows, then the hint when nothing
  * is sellable. Not mounted by any route until the flip part of GH-496.
  *
  * Every figure is `pricing.ts`'s: the lines' price per unit comes from the parent's `NewSalePricing`
  * (`newSalePricing.ts`, the one `priceSale` over `lineRead.priced`; shipping reaches only its
  * totals, so no line price depends on it), every other row's is `rowPrices` over `saleLineInputsOf` of
  * `lineRead.priced`, so it is priced on the Bulk basis of the priced lines plus one step; "No price"
- * renders exactly when that pricing is `null`. A line in `lineRead.refused` has no price and no "+" in
- * any status, never the Loading mark once the reads are ready, and shows its `refusal` as it is under
- * its row (`FieldRefusal`) once `status` is `ready`. The component computes no money and no quantity, and reads
+ * renders exactly when that pricing is `null`. The component computes no money and no quantity, and reads
  * `current_price` nowhere (`nothingSellable` does, for the hint).
  *
+ * A line's quantity is a `QuantityField` in its Product's Unit (`docs/product/quantity-field.md`). A line in
+ * `lineRead.refused` is decided first, by cause: a refused text (the Unit is known) shows the No price mark from
+ * the first keystroke and stays typable with the steps `stepQuantity` allows, and the one refusal sentence is
+ * `QuantityField`'s own, after a blur; a line whose Product is gone (no Unit) shows No price and the row's own
+ * `lineProductGone` sentence only once `status` is `ready`, and the Loading mark before. The field is
+ * `decreaseOnly` (only −) exactly when the line is not refused, the sale is priced and this line has no
+ * price: derived each render, never stored.
+ *
  * What shows is decided by `status` (`useNewSaleReads`) alone: `loading` is `MOST_SOLD_ROWS` skeleton
- * rows with no text, `refreshing` (and a `'pending'` Customer) keeps the names and the line steppers
+ * rows with no text, `refreshing` (and a `'pending'` Customer) keeps the names and the line fields
  * and puts the compact loading mark where a price goes, `failed` is SinConexion for a `NetworkError`
  * and ErrorGenerico for any other error, and `ready` is the list. `rowPrices` runs on
  * no other render, and the lines' prices are read only from a `priced` result. The busy state goes through `LoadingWhile` on the screen's `ContentArea`, which
  * the list counts on and never renders. No state here reads or writes the draft's lines.
+ *
+ * The stock hint is in the Product's own Unit (`stockText`): none when the Product has no row, no Unit, or the row's
+ * Unit is another one; never converted and never defaulting to grams. A Stock answer the front cannot read fails
+ * `readStock`, so `stock` is `null` and no row shows a hint.
  *
  * The search field always shows, in every status, and keeps its text (local state, carried nowhere).
  * While it holds text and the list shows its names (`listed`), "Results · N" and the matches in name
@@ -36,11 +46,14 @@ import Icono from '../../components/Icono'
 import { byFoldedName, matchesQuery, matchRange } from '../../components/selectorSearch'
 import Loading, { LoadingWhile } from '../../components/Loading'
 import SinConexion from '../../components/SinConexion'
-import { formatQuantity } from '../../format/money'
+import { formatQuantity } from '../../format/quantity'
 import { useMoney } from '../../format/moneyContext'
 import { NO_PRICE_HINT, SALES_TEXT } from '../../copy/sales'
+import SaleLineRow from './SaleLineRow'
+import { lineStateOf } from '../../sales/newSaleView'
 import { nothingSellable } from '../../sales/nothingSellable'
 import FieldRefusal from '../../components/FieldRefusal'
+import { QuantityField } from '../../components/QuantityField'
 import { newSaleReady, type LineRead, type NewSalePricing } from '../../sales/newSalePricing'
 import {
   priceLinesInputOf,
@@ -49,13 +62,14 @@ import {
   type LinePricing,
 } from '../../sales/pricing'
 import { MOST_SOLD_ROWS, mostSoldRows } from '../../sales/productList'
-import { lineStepOf, saleLineInputsOf } from '../../sales/saleLines'
+import { saleLineInputsOf } from '../../sales/saleLines'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
+import { safeHundredths } from '../../domain/stockUnit'
+import type { Unit } from '../../domain/units'
 import type { Variety } from '../Variedades'
 
 const TEXT = SALES_TEXT.newSale
-const MINUS = '−'
 
 interface NuevaVentaProductosProps extends Pick<NewSaleReads, 'status' | 'products' | 'settings' | 'mostSoldIds' | 'stock' | 'failed'> {
   /** The sale's Customer type id, `null` for none, or `'pending'` while the Customer read is in flight
@@ -213,12 +227,15 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   const pricedLines = new Map(
     (pricing.kind === 'priced' ? pricing.sale.lines : []).map((line) => [line.id, line.pricing]),
   )
-  const stockOf = new Map((stock ?? []).map((row) => [row.product_id, row.quantity]))
+  const stockOf = new Map((stock ?? []).map((row) => [row.product_id, { quantity: row.quantity, unit: row.unit }]))
   const hint = ready ? nothingSellable(products) : null
 
-  function stockText(productId: number): string | null {
-    const quantity = stockOf.get(productId)
-    return quantity === undefined ? null : TEXT.productStock(formatQuantity(signedHundredthsOfApiGrams(quantity)))
+  /** The Stock in the Product's own Unit: none for no row, no Unit or another Unit, never converted. */
+  function stockText(productId: number, productUnit: Unit | null): string | null {
+    const row = stockOf.get(productId)
+    if (row === undefined || productUnit === null || row.unit !== productUnit) return null
+    const hundredths = safeHundredths(signedHundredthsOfApiGrams(row.quantity))
+    return hundredths === null ? null : TEXT.productStock(formatQuantity(hundredths, row.unit))
   }
 
   function priceCell(figure: LinePricing | null | undefined) {
@@ -235,8 +252,13 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     )
   }
 
+  /** The highlighted part of a name: only while searching and the Product is known. */
+  function nameRangeOf(name: string, known: boolean): readonly [number, number] | null {
+    return searching && known ? matchRange(name, query) : null
+  }
+
   function nameCell(name: string, known: boolean) {
-    const range = searching && known ? matchRange(name, query) : null
+    const range = nameRangeOf(name, known)
     if (range === null) return name
     return (
       <>
@@ -247,8 +269,8 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     )
   }
 
-  function datos(name: string, productId: number, known: boolean) {
-    const stockLabel = known ? stockText(productId) : null
+  function datos(name: string, productId: number, productUnit: Unit | null, known: boolean) {
+    const stockLabel = known ? stockText(productId, productUnit) : null
     return (
       <span className="nv-productos__datos">
         <span className="nv-productos__nombre">{nameCell(name, known)}</span>
@@ -268,81 +290,44 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     const line = lines.find((candidate) => candidate.productId === productId)
     if (line === undefined) return null
     const name = nameOf(productId)
-    // A refused line has no "+" whatever the status; its reason shows only once the Products are in
-    // (`ready`), never while a date's answer is still coming, since the read may change with it.
+    // A Product no longer offered has no Unit, never a default one.
+    const unit = product?.unit ?? null
+    // Refused is decided first. A refused text (Unit known) is typable and its sentence is QuantityField's; a
+    // Product gone (no Unit) has the row's own sentence, only once the Products are in (`ready`), never while a
+    // date's answer is still coming, since the read may change with it.
     const refusal = lineRead?.refused.find((refused) => refused.productId === productId)?.refusal
-    const shownRefusal = status === 'ready' ? refusal : undefined
     // While the Customer's type is pending only the lines it cannot change have a price (`fixed`); the
     // rest are `undefined`, which draws the Loading mark.
     const linePricing = pricing.kind === 'typePending' ? pricing.fixed.get(productId)?.pricing : pricedLines.get(String(productId))
-    // "No price" exactly when the sale is priced and this line's result is `null`. While the figures come
-    // (`notReady`, or no result for the line yet) the price is the Loading mark and the "+" stays.
-    const unpriced = shownRefusal !== undefined || (pricing.kind === 'priced' && linePricing === null)
-    const noPlus = unpriced || refusal !== undefined
-    // A Product no longer offered has no Unit, never a default one: its steps are both null.
-    const unit = product?.unit ?? null
-    const { up, down } = lineStepOf(line.quantityText, unit)
+    const state = lineStateOf({ status, pricing, linePricing, refusal, unit })
+    const stockLabel = product === undefined ? null : stockText(productId, unit)
     return (
       <li key={productId} ref={rowRef(productId)} className="nv-productos__fila nv-productos__fila--linea">
-        {/* The row proper (name, price, stepper) is its own flex line; a refusal goes below it, never beside it. */}
+        {/* The row proper (name, price, field) is its own flex line; a refusal of the Product goes below it. */}
         <div className="nv-productos__linea">
-          <span className="nv-productos__abrir">
-            <Boton variant="row" ariaLabel={TEXT.lineOpenDetail(name)} onClick={() => onOpenLine(productId)}>
-              {datos(name, productId, product !== undefined)}
-              {unpriced ? (
-                <span className="nv-productos__precio nv-productos__precio--sin cifra-n">
-                  <span className="aviso-ambar__icono">
-                    <Icono nombre="atencion" />
-                  </span>
-                  {TEXT.lineNoPrice}
-                </span>
-              ) : refusal !== undefined || linePricing === undefined ? (
-                <span className="nv-productos__precio cifra-n">
-                  <Loading compacto />
-                </span>
-              ) : pricing.kind === 'typePending' ? (
-                // A fixed line's price is settled even while the type is not: shown as it is, never "No price".
-                <span className="nv-productos__precio cifra-n">
-                  {linePricing === null ? <Loading compacto /> : money.money(linePricing.pricePerGram)}
-                </span>
-              ) : (
-                priceCell(linePricing)
-              )}
-            </Boton>
-          </span>
-          <div role="group" aria-label={name} className="nv-productos__pasos">
-            <span className="nv-productos__paso">
-              <Boton
-                variant="row"
-                ariaLabel={TEXT.productDecrease(name)}
-                disabled={down === null}
-                onClick={() => {
-                  if (down !== null) draft.writeQuantity(productId, down, line.quantityChecked)
-                }}
-              >
-                <span aria-hidden="true">{MINUS}</span>
-              </Boton>
-            </span>
-            <span className="nv-productos__cantidad cifra-n">{line.quantityText}</span>
-            {noPlus ? (
-              <span className="nv-productos__paso-vacio" aria-hidden="true" />
-            ) : (
-              <span className="nv-productos__paso">
-                <Boton
-                  variant="row"
-                  ariaLabel={TEXT.productIncrease(name)}
-                  disabled={up === null}
-                  onClick={() => {
-                    if (up !== null) draft.writeQuantity(productId, up, line.quantityChecked)
-                  }}
-                >
-                  <span aria-hidden="true">+</span>
-                </Boton>
-              </span>
-            )}
-          </div>
+          <SaleLineRow
+            name={name}
+            nameRange={nameRangeOf(name, product !== undefined)}
+            stock={stockLabel}
+            price={state.price}
+            onOpenLine={() => onOpenLine(productId)}
+          />
+          <QuantityField
+            unit={unit}
+            productName={name}
+            text={line.quantityText}
+            checked={line.quantityChecked}
+            floor="positive"
+            readOnly={false}
+            decreaseOnly={state.decreaseOnly}
+            decreaseName={TEXT.productDecrease(name)}
+            increaseName={TEXT.productIncrease(name)}
+            onTextChange={(text, checked) => {
+              draft.writeQuantity(productId, text, checked)
+            }}
+          />
         </div>
-        {shownRefusal === undefined ? null : <FieldRefusal id={`${refusalId}-${productId}`}>{shownRefusal}</FieldRefusal>}
+        {state.refusalShown ? <FieldRefusal id={`${refusalId}-${productId}`}>{refusal}</FieldRefusal> : null}
       </li>
     )
   }
@@ -355,7 +340,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   function addRow(product: Variety, figure: LinePricing | null | undefined) {
     return (
       <li key={product.id} ref={rowRef(product.id)} className="nv-productos__fila">
-        {datos(product.name, product.id, true)}
+        {datos(product.name, product.id, product.unit, true)}
         {priceCell(figure)}
         {!ready || figure === null || figure === undefined ? null : (
           <span className="nv-productos__paso">

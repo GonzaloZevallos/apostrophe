@@ -4,7 +4,7 @@
  * reformats the text there would undo the tap. So a blur that happens while a pointer is down is
  * held until the first of `pointerup`, `click` or `pointercancel` (capture phase on `document`),
  * then one animation frame, and only then runs the callback. A keyboard blur runs at once.
- * Only `QuantityField` uses it.
+ * Only `useQuantityText` uses it.
  *
  * Unmounting while a blur is held (a release listener or a frame is pending) drops them and runs the
  * latest callback once, synchronously, and never again: a row that remounts (it renders in two

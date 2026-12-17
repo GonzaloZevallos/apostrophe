@@ -29,7 +29,6 @@ import Loading from '../../components/Loading'
 import Sheet, { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
 import { SALES_TEXT } from '../../copy/sales'
-import { useMoney } from '../../format/moneyContext'
 import type { CompleteSale, LineRead, NewSalePricing } from '../../sales/newSalePricing'
 import {
   type CustomerView,
@@ -38,13 +37,13 @@ import {
   type PriceLine,
   type RepricingNote,
   saleBarState,
-  type SaleBarState,
   typesNoticeOf,
 } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import NuevaVentaProductos from './NuevaVentaProductos'
+import SaleBar from './SaleBar'
 
 const TEXT = SALES_TEXT.newSale
 
@@ -106,39 +105,6 @@ function PriceLineText({ line }: { line: PriceLine }) {
   }
 }
 
-/** The status region's content: the copy text, with the total's figure in a figure element that never splits. */
-function BarText({ bar, lineCount, figure }: { bar: SaleBarState; lineCount: number; figure: string | null }) {
-  switch (bar.kind) {
-    case 'empty':
-      return <>{TEXT.addProductToCollect}</>
-    case 'count':
-      return <>{TEXT.itemsCount(lineCount)}</>
-    case 'counting':
-      return (
-        <>
-          {TEXT.itemsCount(lineCount)}
-          <Loading compacto />
-        </>
-      )
-    case 'total': {
-      const shown = figure ?? ''
-      const text = TEXT.itemsTotal(bar.n, shown)
-      const at = text.lastIndexOf(shown)
-      return (
-        <>
-          {text.slice(0, at)}
-          <span className="cifra-m sale-bar__cifra">{shown}</span>
-          {text.slice(at + shown.length)}
-        </>
-      )
-    }
-    default: {
-      const unreachable: never = bar
-      return unreachable
-    }
-  }
-}
-
 export default function NuevaVentaSheet({
   draft,
   customer,
@@ -156,7 +122,6 @@ export default function NuevaVentaSheet({
   computerDialog,
 }: NuevaVentaSheetProps) {
   const { t } = useTranslation()
-  const money = useMoney()
   const titleId = useId()
   const { state } = draft
   const { status, settings } = reads
@@ -208,20 +173,7 @@ export default function NuevaVentaSheet({
         onOpenLine={onOpenLine}
       />
       <SheetActions>
-        <div className="sale-bar">
-          <div className="sale-bar__estado" role="status">
-            <BarText
-              bar={bar}
-              lineCount={lines.length}
-              figure={bar.kind === 'total' ? money.money(bar.sale.totals.total) : null}
-            />
-          </div>
-          {bar.kind === 'total' && (
-            <Boton textOnly="submit" type="submit" onClick={() => onCollect(bar.sale)}>
-              {SALES_TEXT.collectShort}
-            </Boton>
-          )}
-        </div>
+        <SaleBar bar={bar} lineCount={lines.length} onCollect={onCollect} />
       </SheetActions>
     </Sheet>
   )

@@ -418,3 +418,17 @@ describe('touched, seen on the computer backdrop', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('the quantity refusal on open follows the line`s checked flag', () => {
+  const refusedLine = (quantityChecked: boolean): DraftLine => ({ ...draftLineOf(7), quantityText: '2,5', quantityChecked })
+
+  test('a checked line with a refused text shows the sentence exactly once on open', () => {
+    renderDetail({ line: refusedLine(true), unit: 'unit' })
+    expect(screen.getAllByText(REFUSAL_UNIT)).toHaveLength(1)
+  })
+
+  test('an unchecked line with the same text shows no sentence on open', () => {
+    renderDetail({ line: refusedLine(false), unit: 'unit' })
+    expect(screen.queryByText(REFUSAL_UNIT)).toBeNull()
+  })
+})

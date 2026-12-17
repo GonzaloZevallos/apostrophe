@@ -88,6 +88,11 @@ body {
   white-space: nowrap;
 }
 
+/* An amount that never breaks inside (a Sold text's `SoldQuantity`). */
+.nowrap {
+  white-space: nowrap;
+}
+
 /* Visible to a screen reader only — the design's own technique for a label a
  * placeholder already shows visibly (`Clientes.dc.html`'s "Buscar cliente"). */
 .visualmente-oculto {
@@ -6007,8 +6012,8 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
 }
 
-/* A line's row holds its own flex line (name, price, stepper) and, when refused, its refusal below that
- * line: the refusal wraps freely and never shares a line with the name. */
+/* A line's row holds its own flex line (name, price, field) and, when its Product is gone, the row's
+ * sentence below that line: it wraps freely and never shares a line with the name. */
 .nv-productos__fila--linea {
   flex-direction: column;
   align-items: stretch;
@@ -6017,6 +6022,7 @@ a.ajustes-tema__opcion {
 
 .nv-productos__linea {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-md);
   min-height: var(--alto-tocable);
@@ -6050,17 +6056,6 @@ a.ajustes-tema__opcion {
   color: var(--tinta2);
 }
 
-.nv-productos__pasos {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-xs);
-}
-
-.nv-productos__cantidad {
-  min-width: var(--alto-tocable);
-  text-align: center;
-}
-
 .nv-productos__paso {
   display: flex;
   flex-shrink: 0;
@@ -6080,8 +6075,9 @@ a.ajustes-tema__opcion {
   font-size: 20px;
 }
 
-/* A line's name and price are one tappable `Boton` row beside the stepper, with no mark of their own:
- * reshaped here into a side-by-side, at least 44 px target that keeps the name's ellipsis. */
+/* A line's name and price are one tappable `Boton` row beside the field, with no mark of their own:
+ * reshaped here into a side-by-side, at least 44 px target. The name wraps whole (overflow-wrap) and is
+ * never cut: no ellipsis, no nowrap, no overflow. */
 .nv-productos__abrir {
   display: flex;
   flex: 1;
@@ -6097,6 +6093,30 @@ a.ajustes-tema__opcion {
   border-bottom: 0;
 }
 
+/* The line row (Human Design 1 = A): the name block takes what is left but never less than its longest
+ * word, the price goes under the name, and the field sits at the row's end, centred. When even that does
+ * not fit, `.nv-productos__linea` wraps and the field takes its own line, still at the end. */
+.nv-productos__fila--linea .nv-productos__abrir {
+  flex: 1 1 6rem;
+  min-width: min-content;
+}
+
+.nv-productos__fila--linea .nv-productos__abrir .boton--fila {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-xs);
+}
+
+.nv-productos__fila--linea .nv-productos__datos {
+  flex: 0 1 auto;
+}
+
+.nv-productos__fila--linea .quantity-field {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-inline-start: auto;
+}
+
 .nv-productos__precio {
   flex-shrink: 0;
   white-space: nowrap;
@@ -6106,11 +6126,6 @@ a.ajustes-tema__opcion {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-xs);
-}
-
-.nv-productos__paso-vacio {
-  width: var(--alto-tocable);
-  height: var(--alto-tocable);
 }
 
 /* ===== Owed summary ===== */
@@ -9410,3 +9425,23 @@ button:has(> .venta-en-curso) {
   align-self: stretch;
 }
 /* ===== end QuantityField ===== */
+
+/* ===== QuantityInput: the stepless quantity field's row, mounted by no screen yet ===== */
+/* The input takes the free width and may shrink (min-width 0); the Unit's abbreviation never shrinks. The suffix keeps
+ * the rule above as it is: its own padding-right sits at the row's outer edge, so nothing doubles and the row adds
+ * no colour or size of its own. Tokens only. */
+.quantity-input__row {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.quantity-input__row .campo__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quantity-input__row .quantity-field__suffix {
+  flex-shrink: 0;
+}
+/* ===== end QuantityInput ===== */

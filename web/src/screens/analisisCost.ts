@@ -5,7 +5,8 @@
  * Profit, margin and the average margin read `pendingMark` in `Analisis.tsx`.
  */
 
-import type { GiftCostView, PendingByUnit, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
+import type { GiftCostView, ProductPending, ReasonCostView, RowCostView } from '../api/analysis'
+import type { PendingByUnit } from '../api/pendingReaders'
 import type { MoneyFormatter } from '../format/money'
 import { noCostMark, pendingMark, productPendingMark } from './analisis/pendingSuffix'
 

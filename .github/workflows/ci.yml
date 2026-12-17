@@ -99,6 +99,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm --prefix web ci --no-fund --no-audit
+      - run: |-
+          { sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -0r sudo rm -fv
       - run: npx --prefix web playwright install --with-deps chromium
       - run: npm --prefix web run typecheck
       - run: npm --prefix web run lint
@@ -162,6 +164,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm --prefix web ci --no-fund --no-audit
+      - run: |-
+          { sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -0r sudo rm -fv
       - run: npx --prefix web playwright install --with-deps chromium
       - env:
           BASE_REF: ${{ needs.changes.outputs.base_ref }}
@@ -278,6 +282,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm --prefix web ci --no-fund --no-audit
+      - run: |-
+          { sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -0r sudo rm -fv
       - run: npx --prefix web playwright install --with-deps chromium
       - run: npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS
         env:
