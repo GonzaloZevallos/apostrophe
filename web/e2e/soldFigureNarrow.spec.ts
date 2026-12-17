@@ -13,6 +13,7 @@
 import type { Locator, Page, Route } from '@playwright/test'
 import { ANALYSIS } from '../src/routes.js'
 import analysisFixture from '../src/api/fixtures/analysis.json' with { type: 'json' }
+import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
 import { ERROR_GENERICO_MENSAJE } from '../src/copy/common.js'
 import { expect, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -67,11 +68,13 @@ interface Reading {
   body: unknown
   /** What each Sold line must read: the texts the page must hold, with and without "sold". */
   texts: readonly string[]
+  /** What the month header's Sold reads, "sold" included: the same amounts as the card of the same period. */
+  header: string
 }
 
 const READINGS: readonly Reading[] = [
-  { name: 'analysisMixedLong', body: reading(LONG, null), texts: ['3 u · 123.456.789 g · 1.250,5 kg'] },
-  { name: 'analysisMixedWithEmptyPeriods', body: reading([], MIXED), texts: ['0', '3 u · 1,5 kg'] },
+  { name: 'analysisMixedLong', body: reading(LONG, null), texts: ['3 u · 123.456.789 g · 1.250,5 kg'], header: '3 u · 123.456.789 g · 1.250,5 kg sold' },
+  { name: 'analysisMixedWithEmptyPeriods', body: reading([], MIXED), texts: ['0', '3 u · 1,5 kg'], header: '0 sold' },
 ]
 
 async function fakeAnalysis(page: Page, body: unknown): Promise<void> {
@@ -89,6 +92,8 @@ async function openAnalysis(page: Page, body: unknown, size: { width: number; he
   await page.setViewportSize(size)
   await page.goto(ANALYSIS)
   await expect(page.getByText(ERROR_GENERICO_MENSAJE)).toHaveCount(0)
+  // The reading draws at once: wait for it, so no row is read before the tables and cards exist.
+  await expect(page.getByText(ANALYSIS_TEXT.vendisteEnElMes)).toBeVisible()
 }
 
 async function expectNoSidewaysScroll(page: Page, where: string): Promise<void> {
@@ -138,7 +143,8 @@ async function expectAmountsWhole(
   suffix: string,
   where: string,
 ): Promise<void> {
-  const read = await readAmounts(row)
+  // A line that holds other spans after its amounts (the month header) is read only as far as its amounts go.
+  const read = (await readAmounts(row)).slice(0, amounts.length)
   expect(
     read.map((amount) => amount.text),
     `${where}: the amounts`,
@@ -168,7 +174,8 @@ for (const size of PHONES) {
     for (const reading of READINGS) {
       test(`${reading.name}: every card Sold row fits, each amount whole`, async ({ page }) => {
         await openAnalysis(page, reading.body, size)
-        const rows = page.getByText(SOLD_LAST_AMOUNT).locator('..')
+        // The cards are named groups; the month header's own Sold line is read below, apart from them.
+        const rows = page.getByRole('group').getByText(SOLD_LAST_AMOUNT).locator('..')
         const count = await rows.count()
         const seen: string[] = []
         for (let index = 0; index < count; index += 1) {
@@ -182,6 +189,13 @@ for (const size of PHONES) {
         }
         expect(seen.length, 'the week and month cards show Sold rows').toBeGreaterThan(0)
         for (const text of reading.texts) expect(seen, `${reading.name}: a card reads it`).toContain(`${text} sold`)
+
+        // The month header is a Sold line of its own, followed by the Gift cost, so it is read as far as its amounts.
+        const header = page.locator('.pie').filter({ hasText: ANALYSIS_TEXT.regalados.trim() })
+        await expect(header).toHaveCount(1)
+        await expect(header).toContainText(reading.header)
+        await expectAmountsWhole(header, amountsOf(reading.header.replace(/ sold$/, '')), ' sold', `${reading.name} header`)
+        await expectNoSidewaysScroll(page, `${reading.name} header`)
       })
     }
   })
