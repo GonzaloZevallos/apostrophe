@@ -9,6 +9,8 @@ import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
 import analysisEmptyFixture from './fixtures/analysis-empty.json'
 import panelFixture from './fixtures/panel.json'
+import type { Analysis } from './analysis'
+import { analysisEmptyOneUnit, analysisEmptySeveralUnits, analysisMixed, panelMixed } from './fixtures/unitVariants'
 
 interface UnitQuantity {
   unit: string
@@ -84,6 +86,36 @@ describe('the front fixtures agree with themselves about Units', () => {
     const doc = analysisEmptyFixture as AnalysisDoc
     expect(doc.product_units).toEqual([])
     expect(analysisViolations(doc)).toEqual([])
+  })
+})
+
+/** A typed variant as the check reads it: `VarietyRow` does not declare the `unit` the wire carries on a
+ * Product row, so it is read off the row, and a row without a text `unit` stays out of the doc as a throw. */
+function docOf(variant: Analysis): AnalysisDoc {
+  return {
+    ...variant,
+    month: {
+      ...variant.month,
+      products: variant.month.products.map((row) => {
+        const unit: unknown = Reflect.get(row, 'unit')
+        if (typeof unit !== 'string') throw new Error(`product ${row.product_id} has no unit`)
+        return { unit }
+      }),
+    },
+  }
+}
+
+describe('the Unit variants agree with themselves about Units', () => {
+  test('panelMixed', () => {
+    expect(panelViolations(panelMixed)).toEqual([])
+  })
+
+  test.each([
+    ['analysisMixed', analysisMixed],
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
+  ])('%s', (_name, variant) => {
+    expect(analysisViolations(docOf(variant))).toEqual([])
   })
 })
 
