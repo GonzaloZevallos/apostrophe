@@ -10,7 +10,7 @@ import { UNIT_TEXT } from '../copy/units'
 import type { Sold } from '../domain/sold'
 import { formatQuantity } from '../format/quantity'
 
-/** What sits between two amounts of a Sold text. */
+/** What sits between two amounts of a Sold text, and between a screen's lead and the first amount; `SoldQuantity` is the only one that writes it. */
 export const SOLD_SEPARATOR = ' · '
 
 const NO_BREAK_SPACE = / /g
