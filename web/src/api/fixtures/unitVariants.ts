@@ -89,6 +89,23 @@ export const analysisEmptyOneUnit: Analysis = analysisEmpty(['gram'])
 /** Every period empty, a Business with gram and kilogram Products: the zero follows both. */
 export const analysisEmptySeveralUnits: Analysis = analysisEmpty(['gram', 'kilogram'])
 
+/** Every period empty, a Business with no Product: no Unit, so no quantity part. */
+export const analysisEmptyNoUnits: Analysis = analysisEmpty([])
+
+/** `analysisMixed` with the last week and the last month row that overlap the Analysis month set to an
+ * empty period; `product_units` stays the mixed list, so each empty period reads one zero per Unit. */
+export const analysisMixedWithEmptyPeriods: Analysis = {
+  ...analysisMixed,
+  weeks: analysisMixed.weeks.map((week, index, weeks) => (index === weeks.length - 1 ? emptyPeriod(week) : week)),
+  months: analysisMixed.months.map((row, index, rows) => (index === rows.length - 1 ? emptyPeriod(row) : row)),
+}
+
+/** `analysis.json` with its first week set to an empty period: a gram Business with a week that sold nothing. */
+export const analysisGramWithEmptyWeek: Analysis = {
+  ...analysisBase,
+  weeks: analysisBase.weeks.map((week, index) => (index === 0 ? emptyPeriod(week) : week)),
+}
+
 /** The panel with no Sale in Today, Week or Month: the Sold list is empty and the period reads one zero per
  * entry of `productUnits`. Only the sales figures that the subtitle reads are emptied. */
 function panelEmpty(productUnits: string[]): PanelAnswer {

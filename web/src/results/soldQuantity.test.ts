@@ -3,7 +3,20 @@
 import { describe, expect, test } from 'vitest'
 import type { Sold } from '../domain/sold'
 import { gramsToHundredths, type Hundredths } from '../domain/stockUnit'
+import { toAnalysisView } from '../api/analysis'
+import {
+  analysisEmptyNoUnits,
+  analysisEmptyOneUnit,
+  analysisEmptySeveralUnits,
+  analysisMixed,
+  panelEmptyNoUnits,
+  panelEmptyOneUnit,
+  panelEmptySeveralUnits,
+  panelMixed,
+} from '../api/fixtures/unitVariants'
+import { toPanelView } from '../api/panel'
 import { formatGrams } from '../format/money'
+import { soldZero } from '../copy/common'
 import { SOLD_SEPARATOR, soldText } from './soldQuantity'
 
 const NBSP = '\u00a0'
@@ -61,5 +74,39 @@ describe('soldText', () => {
     const [text = ''] = soldText(soldOf([{ unit, quantity: at('1234,5') }], [unit]))
     expect(text).not.toContain(NBSP)
     expect(soldText(soldOf([], [unit])).join('')).not.toContain(NBSP)
+  })
+})
+
+const panelSold = (answer: Parameters<typeof toPanelView>[0]): Sold => toPanelView(structuredClone(answer)).periods.week.sold
+const analysisSold = (answer: Parameters<typeof toAnalysisView>[0]): Sold => toAnalysisView(structuredClone(answer)).month.sold
+
+describe('the zero of an empty period', () => {
+  test.each([
+    ['panelEmptyOneUnit', panelSold(panelEmptyOneUnit), ['0 g']],
+    ['panelEmptySeveralUnits', panelSold(panelEmptySeveralUnits), ['0 g', '0 kg']],
+    ['panelEmptyNoUnits', panelSold(panelEmptyNoUnits), []],
+  ])('the default mode reads %s as Home does', (_name, sold, expected) => {
+    expect(soldText(sold)).toEqual(expected)
+    expect(soldText(sold, 'perUnit')).toEqual(expected)
+  })
+
+  test.each([
+    ['analysisEmptyOneUnit', analysisSold(analysisEmptyOneUnit), ['0 g']],
+    ['analysisEmptySeveralUnits', analysisSold(analysisEmptySeveralUnits), ['0']],
+    ['analysisEmptyNoUnits', analysisSold(analysisEmptyNoUnits), ['0']],
+  ])("'collapsed' reads %s as one amount", (_name, sold, expected) => {
+    expect(soldText(sold, 'collapsed')).toEqual(expected)
+  })
+
+  test('the collapsed zero is the soldZero copy, never a Unit of its own', () => {
+    expect(soldText(analysisSold(analysisEmptySeveralUnits), 'collapsed')).toEqual([soldZero()])
+  })
+
+  test.each([
+    ['panelMixed', panelSold(panelMixed)],
+    ['analysisMixed', analysisSold(analysisMixed)],
+  ])('a mixed list reads the same in both modes: %s', (_name, sold) => {
+    expect(soldText(sold)).toEqual(['3 u', '1,5 kg'])
+    expect(soldText(sold, 'collapsed')).toEqual(['3 u', '1,5 kg'])
   })
 })

@@ -2,13 +2,15 @@
  * A `Sold` as text: each amount of `soldText` in an inline span that never breaks inside (`nowrap` plus the caller's class, when it
  * gives one), the spans joined by `SOLD_SEPARATOR` as plain text. An optional `lead` (a screen's own count and
  * average) goes first in its own `nowrap` span, and the separator after it is written only when an amount
- * follows. The optional suffix sits inside the last amount. The plain space `soldText` writes keeps an
- * all-gram `textContent` byte-identical to what a screen shows today. This is the only place that writes the
- * separator between a lead and the amounts.
+ * follows. The optional suffix sits inside the last amount. An optional `tail` (a screen's own closing node)
+ * goes last, as a sibling of the amount spans, and the separator before it is written only when a lead or an
+ * amount precedes it. `zero` says how an empty period reads (`soldText`). The plain space `soldText` writes
+ * keeps an all-gram `textContent` byte-identical to what a screen shows today. This is the only place that
+ * writes the separator: between amounts, after a lead and before a tail.
  */
 
-import { Fragment } from 'react'
-import { SOLD_SEPARATOR, soldText } from './soldQuantity'
+import { Fragment, type ReactNode } from 'react'
+import { SOLD_SEPARATOR, soldText, type SoldZero } from './soldQuantity'
 import type { Sold } from '../domain/sold'
 
 interface Props {
@@ -18,10 +20,14 @@ interface Props {
   readonly lead?: string
   /** The class of the figure element this amount replaces; every amount also gets `nowrap`. */
   readonly amountClassName?: string
+  /** How an empty period reads; Home's `'perUnit'` unless a screen asks for `'collapsed'`. */
+  readonly zero?: SoldZero
+  /** What comes last, after the amounts: a sibling of the amount spans, set off by the separator when something precedes it. */
+  readonly tail?: ReactNode
 }
 
-export function SoldQuantity({ sold, suffix = '', lead, amountClassName }: Props) {
-  const amounts = soldText(sold)
+export function SoldQuantity({ sold, suffix = '', lead, amountClassName, zero = 'perUnit', tail }: Props) {
+  const amounts = soldText(sold, zero)
   const className = amountClassName === undefined ? 'nowrap' : `nowrap ${amountClassName}`
   return (
     <>
@@ -35,6 +41,12 @@ export function SoldQuantity({ sold, suffix = '', lead, amountClassName }: Props
           </span>
         </Fragment>
       ))}
+      {tail === undefined ? null : (
+        <>
+          {lead !== undefined || amounts.length > 0 ? SOLD_SEPARATOR : null}
+          {tail}
+        </>
+      )}
     </>
   )
 }
