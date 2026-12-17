@@ -19,13 +19,14 @@ import type { Account } from '../../api/payments'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { screenRoute } from '../../test/screenRoute'
 import type { PanelAnswer, PanelDebts } from '../../api/panel'
+import { panelEmptyNoUnits, panelEmptyOneUnit, panelEmptySeveralUnits, panelMixed } from '../../api/fixtures/unitVariants'
 import FlashProvider from '../../flash/FlashProvider'
 import { CUSTOMER, CUSTOMER_PAYMENT, CUSTOMERS, HOME, VARIETY, pathTo } from '../../routes'
 import { chooseTheme } from '../../theme'
 import CobroRoute from '../clientes/CobroRoute'
 import Inicio from '../Inicio'
 import { stubFetchWithSettings } from '../stubFetchWithSettings'
-import { baselineText } from '../../i18n/testing'
+import { baselineText, testT } from '../../i18n/testing'
 import { METHODS_ANSWER } from '../../test-payment-methods'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { aProduct } from '../../test/products'
@@ -186,6 +187,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The sales subtitle: the one `.pie` of Hoy's headline. */
+function subtitle(): HTMLElement {
+  const pies = screen.getByText('You sold today').parentElement?.querySelectorAll<HTMLElement>('.pie') ?? []
+  expect(pies).toHaveLength(1)
+  return pies[0] as HTMLElement
+}
+
 for (const theme of ['claro', 'oscuro'] as const) {
   test(`Hoy draws sold today, Owed to you and What you have left in that order, and no result figure (${theme})`, async () => {
     chooseTheme(theme)
@@ -199,7 +207,7 @@ for (const theme of ['claro', 'oscuro'] as const) {
     })
     expect(order[0]?.compareDocumentPosition(order[1] as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(order[1]?.compareDocumentPosition(order[2] as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(screen.getByText('2 sales · average $ 7.500 · 10 g')).toBeInTheDocument()
+    expect(subtitle().textContent).toBe('2 sales · average $ 7.500 · 10 g')
     for (const label of RESULT_LABELS) expect(screen.queryByText(label)).not.toBeInTheDocument()
     for (const label of RESULT_LABELS) expect(screen.queryByRole('group', { name: label })).toBeNull()
     expect(container.querySelector('.panel-cifras')).toBeNull()
@@ -211,17 +219,11 @@ for (const theme of ['claro', 'oscuro'] as const) {
 }
 
 test('Hoy shows the average only when there were sales, and real zeros otherwise', async () => {
-  panelNow = {
-    ...PANEL,
-    periods: {
-      ...PANEL.periods,
-      today: { ...PANEL.periods.today, sales: 0, sales_count: 0, average_sale: null, quantity_sold: 0 },
-    },
-  }
+  panelNow = panelEmptyOneUnit
   renderInicio()
   await screen.findByText('You sold today')
 
-  expect(screen.getByText('0 sales · 0 g')).toBeInTheDocument()
+  expect(subtitle().textContent).toBe('0 sales · 0 g')
   expect(screen.queryByText(/promedio/)).not.toBeInTheDocument()
 })
 
@@ -569,5 +571,51 @@ describe('What you have left in each Product own Unit', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(container.querySelector('.lista-stock')).toBeNull()
     expect(screen.queryByText('Mora')).toBeNull()
+  })
+})
+
+describe('Hoy writes the Sold quantity per Unit', () => {
+  test('a mixed Business reads each Unit in its own nowrap span, the lead first, with plain-text separators', async () => {
+    panelNow = panelMixed
+    renderInicio()
+    await screen.findByText('You sold today')
+
+    const pie = subtitle()
+    expect(pie.textContent).toBe('2 sales · average $ 7.500 · 3 u · 1,5 kg')
+    expect(pie.textContent).not.toContain('\u00a0')
+    expect([...pie.children].map((child) => [child.textContent, child.className])).toEqual([
+      ['2 sales · average $ 7.500', 'nowrap'],
+      ['3 u', 'nowrap'],
+      ['1,5 kg', 'nowrap'],
+    ])
+    expect([...pie.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent)).toEqual([' · ', ' · '])
+  })
+
+  test.each([
+    ['one Unit', panelEmptyOneUnit, '0 sales · 0 g'],
+    ['several Units', panelEmptySeveralUnits, '0 sales · 0 g · 0 kg'],
+    ['no Unit', panelEmptyNoUnits, '0 sales'],
+  ])('an empty period with %s', async (_name, answer, expected) => {
+    panelNow = answer
+    renderInicio()
+    await screen.findByText('You sold today')
+
+    expect(subtitle().textContent).toBe(expected)
+  })
+
+  test.each([
+    ['a Sold list that is not a list', (clone: PanelAnswer) => { Reflect.set(clone.periods.today, 'quantity_sold_by_unit', 7) }],
+    ['an unknown Unit in product_units', (clone: PanelAnswer) => { clone.product_units = ['furlong'] }],
+    ['an unknown Unit in a Sold row', (clone: PanelAnswer) => { clone.periods.today.quantity_sold_by_unit = [{ unit: 'furlong', quantity: 1 }] }],
+    ['a negative quantity in a Sold row', (clone: PanelAnswer) => { clone.periods.today.quantity_sold_by_unit = [{ unit: 'unit', quantity: -1 }] }],
+  ])('%s shows the generic error and never the Offline notice', async (_name, mutate) => {
+    const clone = structuredClone(panelMixed)
+    mutate(clone)
+    panelNow = clone
+    renderInicio()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+    expect(document.body).not.toHaveTextContent("You're offline")
+    expect(screen.queryByText('You sold today')).not.toBeInTheDocument()
   })
 })
