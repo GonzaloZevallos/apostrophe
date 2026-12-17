@@ -637,7 +637,7 @@ describe('the strip line of grams and average margin', () => {
     expect(node.textContent).toBe(`${line} · average margin 55% and 2,5 g without cost`)
     // Each figure is its own nowrap element.
     const figures = Array.from(node.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)
-    expect(figures).toEqual(['28 g', '$ 5.000', '55%'])
+    expect(figures).toEqual(['28 g sold', '$ 5.000', '55%'])
   })
 
   test('percent null with pending grams', async () => {
