@@ -1,0 +1,50 @@
+/* The New sale register (computer layout): the Products table on the left, the Sale in progress panel on
+   the right. Two plain columns, design tokens only. */
+
+.nv-register {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  gap: var(--espacio-xxl);
+  align-items: start;
+}
+
+.nv-register__products {
+  min-width: 0;
+}
+
+.nv-register__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 100%;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-campo);
+  background: var(--superficie);
+}
+
+.nv-register__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-md);
+  padding: var(--espacio-lg);
+}
+
+.nv-register__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-md);
+  min-height: 0;
+  padding: 0 var(--espacio-lg);
+  overflow-y: auto;
+}
+
+.nv-register__empty {
+  margin: 0;
+  color: var(--tinta);
+}
+
+.nv-register__bar {
+  padding: var(--espacio-lg);
+  border-top: 1px solid var(--linea);
+}

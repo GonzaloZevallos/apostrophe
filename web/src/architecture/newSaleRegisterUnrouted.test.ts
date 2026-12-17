@@ -109,15 +109,16 @@ test('the checker does not name a glob that reaches the module only through a wi
 
 test('only NewSaleRegister imports ProductResultsTable', () => {
   expect(realFiles.some(({ path }) => path === 'src/screens/ventas/ProductResultsTable.tsx')).toBe(true)
-  expect(importersOf('ProductResultsTable', realFiles).filter((path) => path !== REGISTER)).toEqual([])
+  expect(importersOf('ProductResultsTable', realFiles)).toEqual([REGISTER])
 })
 
 test('only NewSaleRegister imports CustomerTypeahead', () => {
   expect(realFiles.some(({ path }) => path === 'src/screens/ventas/CustomerTypeahead.tsx')).toBe(true)
-  expect(importersOf('CustomerTypeahead', realFiles).filter((path) => path !== REGISTER)).toEqual([])
+  expect(importersOf('CustomerTypeahead', realFiles)).toEqual([REGISTER])
 })
 
 test('no non-test module other than NewSaleSheetHost imports NewSaleRegister', () => {
+  expect(realFiles.some(({ path }) => path === REGISTER)).toBe(true)
   expect(importersOf('NewSaleRegister', realFiles).filter((path) => path !== HOST)).toEqual([])
 })
 

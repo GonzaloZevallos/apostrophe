@@ -123,6 +123,11 @@ const CUSTOMER_SEARCH_TEXT = {
 /** The computer register's own words (`CustomerTypeahead.tsx`); `customerLabel` is the visible label of its field. */
 const NEW_SALE_REGISTER_TEXT = {
   customerLabel: 'Customer',
+  panelTitle: 'Sale',
+  panelName: 'Sale in progress',
+  tableName: 'Products',
+  linesEmpty: 'Products you add show up here.',
+  moreDetails: 'Date, shipping and note',
 }
 
 /** The computer register's Product results table (`ProductResultsTable.tsx`). The Add header
