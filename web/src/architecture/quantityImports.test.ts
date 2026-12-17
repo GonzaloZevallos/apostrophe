@@ -92,10 +92,28 @@ describe('EntriesList', () => {
     '../screens/EntriesList.tsx'
   ]
 
-  test('imports no money quantity writer: the delete confirmation was the last formatGrams use (GH-1466, #1376)', () => {
+  test('imports no money quantity writer, formatGrams or perGram (GH-1466)', () => {
     expect(source).toBeDefined()
     expect(moneyQuantityImports(source ?? '')).toEqual([])
     expect(source).not.toContain('formatGrams')
     expect(source).not.toMatch(/\bperGram\b/)
+  })
+})
+
+describe('VentaDetalle', () => {
+  const source = (
+    import.meta.glob('../screens/ventas/VentaDetalle.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+  )['../screens/ventas/VentaDetalle.tsx']
+
+  test('the delete confirmation reads no money quantity writer and never total_quantity', () => {
+    expect(source).toBeDefined()
+    expect(moneyQuantityImports(source ?? '')).toEqual([])
+    expect(source).not.toContain('formatGrams')
+    expect(source).not.toMatch(/total_quantity\b/)
+  })
+
+  test('the guard refuses a source that reads total_quantity', () => {
+    expect('sale.total_quantity').toMatch(/total_quantity\b/)
+    expect('sale.total_quantity_by_unit').not.toMatch(/total_quantity\b/)
   })
 })

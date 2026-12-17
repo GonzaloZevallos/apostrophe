@@ -32,6 +32,7 @@ import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { fillSaleLine } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
+import { NBSP } from './helpers/text.js'
 import { uniqueTag } from './helpers/unique.js'
 
 function shortDate(iso: string): string {
@@ -174,7 +175,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.getByRole('button', { name: 'Void' }).click()
   await expect(
     page.getByRole('alertdialog', {
-      name: `Delete the sale of $ 8.000 from ${today}? 8 g go back to stock.`,
+      name: `Delete the sale of $ 8.000 from ${today}? 8${NBSP}g go back to stock.`,
     }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Yes, void' }).click()

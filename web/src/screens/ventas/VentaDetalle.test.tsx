@@ -516,3 +516,69 @@ test('a recorded type line shows the type name copied when it was saved', async 
   expect(await screen.findByText('Sale #2')).toBeInTheDocument()
   expect(screen.getByText('Mayoristas')).toBeInTheDocument()
 })
+
+/** The no-break space the app puts between a figure and its Unit. */
+const NBSP = '\u00A0'
+
+/** The fixture's sale, as the confirmation opens its question (the money formatter also puts a no-break space after the symbol). */
+const ASKS = `Delete the sale of $${NBSP}11.000 from 14/09?`
+
+/** Opens the Void confirmation of the fixture's sale, answered with `total_quantity_by_unit` replaced by `figures`
+ * (or without the field at all when `figures` is `undefined`), and returns the sentence it asks. */
+async function openVoidConfirmation(figures: unknown): Promise<string> {
+  const { total_quantity_by_unit: _kept, ...withoutField } = SALE
+  const body = figures === undefined ? withoutField : { ...SALE, total_quantity_by_unit: figures }
+  vi.mocked(fetch).mockResolvedValue(jsonResponse(200, body))
+  renderDetalle()
+  await screen.findByText('Sale #2')
+  await userEvent.click(screen.getByRole('button', { name: 'Void' }))
+  const dialog = await screen.findByRole('alertdialog')
+  const sentence = within(dialog).getByText(/^Delete the sale of/)
+  return sentence.textContent ?? ''
+}
+
+test.each([
+  ['kilograms', [{ unit: 'kilogram', quantity: 1.5 }], `1,5${NBSP}kg`],
+  ['units', [{ unit: 'unit', quantity: 5 }], `5${NBSP}u`],
+  ['grams', [{ unit: 'gram', quantity: 2 }], `2${NBSP}g`],
+  [
+    'two Units, in server order',
+    [
+      { unit: 'unit', quantity: 3 },
+      { unit: 'kilogram', quantity: 1.5 },
+    ],
+    `3${NBSP}u · 1,5${NBSP}kg`,
+  ],
+  [
+    'a zero entry next to a real one',
+    [
+      { unit: 'kilogram', quantity: 0 },
+      { unit: 'gram', quantity: 2 },
+    ],
+    `2${NBSP}g`,
+  ],
+])('the Void confirmation names what goes back to stock in %s', async (_name, figures, expected) => {
+  const sentence = await openVoidConfirmation(figures)
+
+  expect(sentence).toBe(`${ASKS} ${expected} go back to stock.`)
+  expect(screen.getByRole('button', { name: 'Yes, void' })).toBeEnabled()
+})
+
+test.each([
+  ['an empty list', []],
+  ['only zeros', [{ unit: 'gram', quantity: 0 }]],
+  ['an unreadable figure', [{ unit: 'kilogram', quantity: 1.234 }]],
+  ['a string quantity', [{ unit: 'gram', quantity: '2' }]],
+  ['the field missing', undefined],
+  ['an unknown Unit', [{ unit: 'furlong', quantity: 2 }]],
+  ['an unknown Unit next to a readable one', [{ unit: 'gram', quantity: 2 }, { unit: 'constructor', quantity: 1 }]],
+  ['a null entry', [null]],
+  ['a field that is not a list', { unit: 'gram', quantity: 2 }],
+])('the Void confirmation falls back to "Its stock goes back." with %s, and Yes, void stays enabled', async (_name, figures) => {
+  const sentence = await openVoidConfirmation(figures)
+
+  expect(sentence).toBe(`${ASKS} Its stock goes back.`)
+  expect(screen.getByRole('button', { name: 'Yes, void' })).toBeEnabled()
+  expect(screen.getByText("This can't be undone.")).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})

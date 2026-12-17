@@ -46,9 +46,11 @@ import GoneScreen from '../../components/GoneScreen'
 import SinConexion from '../../components/SinConexion'
 import Loading from '../../components/Loading'
 import { SheetStackProvider, useSheet } from '../../components/useSheetStack'
+import { isUnit, type Unit } from '../../domain/units'
 import { formatDateShort } from '../../format/dates'
-import { formatGrams, type MoneyFormatter } from '../../format/money'
+import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
+import { formatQuantityByUnit } from '../../format/quantity'
 import { GENERIC_REFUSAL } from './NuevaVenta'
 import NuevaVentaCliente from './NuevaVentaCliente'
 import SaleBillButton from './SaleBillButton'
@@ -73,11 +75,27 @@ const ASSIGN_OVERRIDES: Partial<Record<RefusalCode, { message: string; refetch: 
 
 export const UNDO_WINDOW_MS = 5000
 
+/** What goes back to Stock, one figure per Unit in server order, or null when any entry cannot be
+ * read (not an object, a quantity that is not a number, a Unit that is not one of the seven):
+ * the confirmation then says it without a figure rather than invent one. Never throws. */
+function stockBackText(value: unknown): string | null {
+  if (!Array.isArray(value)) return null
+  const entries: { unit: Unit; quantity: number }[] = []
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) return null
+    const { quantity, unit } = entry as Record<string, unknown>
+    if (typeof quantity !== 'number' || !isUnit(unit)) return null
+    entries.push({ unit, quantity })
+  }
+  return formatQuantityByUnit(entries)
+}
+
 function deleteTitle(sale: SaleDetail, money: MoneyFormatter): string {
   const total = money.money(sale.total)
   const day = formatDateShort(sale.date)
-  const grams = formatGrams(sale.total_quantity)
-  return SALES_TEXT.deleteSaleConfirm(total, day, grams)
+  const quantity = stockBackText(sale.total_quantity_by_unit)
+  if (quantity === null || quantity === '') return SALES_TEXT.deleteSaleConfirmNoQuantity(total, day)
+  return SALES_TEXT.deleteSaleConfirm(total, day, quantity)
 }
 
 const DELETE_TOAST = 'common:saleDeleted'
