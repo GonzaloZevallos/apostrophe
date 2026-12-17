@@ -16,6 +16,7 @@ export type InstanceTextKey =
   | Extract<CopyKey, `products:unit.${string}`>
   | Extract<CopyKey, `products:unitRefusal.${string}`>
   | Extract<CopyKey, `products:quantityRefusal.${string}`>
+  | 'products:openingStockIntro'
   | 'common:paid'
   | 'common:owing'
   | 'common:homeSegmentHome'
@@ -32,7 +33,7 @@ export type InstanceTextKey =
  * refusal takes the Unit's `name` in the plural and, for the one that counts, the `count` that picks its form). */
 export function instanceText(
   key: InstanceTextKey,
-  args?: { amount: string } | { name: string; count?: number },
+  args?: { amount: string } | { name: string; count?: number } | { unitPluralLower: string },
 ): string {
   if (args === undefined) return i18n.t(key)
   return 'amount' in args ? i18n.t(key, { amount: args.amount }) : i18n.t(key, args)

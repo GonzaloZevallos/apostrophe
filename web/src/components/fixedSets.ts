@@ -139,6 +139,26 @@ export const STOCK_ENTRY_ORIGINS = fixedSet(ORIGINS_REASON, [
   { value: 'adjustment', label: () => COMMON_TEXT.adjustment },
 ])
 
+/** The origins of a Stock entry, derived from the set above. */
+export type StockEntryOrigin = FixedValue<typeof STOCK_ENTRY_ORIGINS>
+
+/**
+ * The floor of the quantity a Stock entry of this origin takes: an Adjustment may be negative
+ * (`none`), every other origin takes only a value above 0 (`positive`). The result is a
+ * `QuantityFloor` of `domain/stepQuantity`; it is spelled out here because this module may import
+ * only from `src/copy/`. No default branch: a fifth origin fails the type check here.
+ */
+export function floorFor(origin: StockEntryOrigin): 'none' | 'positive' {
+  switch (origin) {
+    case 'adjustment':
+      return 'none'
+    case 'purchase':
+    case 'harvest':
+    case 'opening_stock':
+      return 'positive'
+  }
+}
+
 /** New sale's Paid · Owing: the state of how it was paid. The Payment method is not here. */
 export const PAYMENT_STATES = fixedSet(PAYMENT_STATE_REASON, [
   { value: 'paid', label: PAYMENT_STATE_NAME.paid },
