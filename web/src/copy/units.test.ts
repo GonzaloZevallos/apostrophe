@@ -27,6 +27,18 @@ test('name, plural and abbreviation of all seven units in English', () => {
   }
 })
 
+test('the lowercase word of all seven units in English', () => {
+  expect(Object.fromEntries(Object.entries(UNIT_TEXT).map(([unit, text]) => [unit, text.nameLower()]))).toEqual({
+    unit: 'unit',
+    gram: 'gram',
+    kilogram: 'kilo',
+    liter: 'liter',
+    milliliter: 'milliliter',
+    meter: 'meter',
+    centimeter: 'centimeter',
+  })
+})
+
 test('the Fixed set labels each option with its unit name', () => {
   expect(UNITS.map((option) => option.label())).toEqual([
     'Unit',

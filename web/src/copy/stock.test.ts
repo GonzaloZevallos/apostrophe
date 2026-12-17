@@ -1,7 +1,16 @@
 /** The Units texts of `STOCK_TEXT`: the cost line, the entry delete sentence and the refusal. */
 
 import { expect, test } from 'vitest'
-import { STOCK_TEXT } from './stock'
+import { perGramPreview, STOCK_TEXT, unitCostPreview } from './stock'
+
+test('unitCostPreview words the gram cost exactly as perGramPreview does', () => {
+  expect(unitCostPreview('$ 8.500', 'gram')).toBe('It comes to $ 8.500 per gram')
+  expect(unitCostPreview('$ 8.500', 'gram')).toBe(perGramPreview('$ 8.500'))
+})
+
+test('unitCostPreview words a kilogram cost per kilo', () => {
+  expect(unitCostPreview('$ 8.500', 'kilogram')).toContain('per kilo')
+})
 
 test('costPerUnit joins the price and the abbreviation with a slash', () => {
   expect(STOCK_TEXT.costPerUnit('$ 11.000', 'g')).toBe('$ 11.000/g')

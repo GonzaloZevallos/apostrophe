@@ -7,6 +7,8 @@ import { baselineArgs } from './baselineArgs.ts'
 import type * as Self from './onboarding.ts'
 import type { LimitedCopy } from './limits.ts'
 import { STOCK_TEXT } from './stock.ts'
+import { instanceText } from '../i18n/instanceText.ts'
+import { UNIT_TEXT, type UnitKey } from './units.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 
@@ -21,8 +23,25 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
 
 export const LONG_REFUSALS: readonly string[] = []
 
+/**
+ * The intro of the opening-stock step: it asks for the quantity in the Product's own Unit, in its
+ * lowercase plural. Backed by the i18next instance (`i18n/instanceText.ts`), so a caller reads it in render.
+ */
+export function openingStockIntro(unit: UnitKey): string {
+  return instanceText('products:openingStockIntro', { unitPluralLower: UNIT_TEXT[unit].plural() })
+}
+
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */
 export const BASELINE_ARGS = baselineArgs<typeof Self>()({
+  openingStockIntro: [
+    ['unit'],
+    ['gram'],
+    ['kilogram'],
+    ['liter'],
+    ['milliliter'],
+    ['meter'],
+    ['centimeter'],
+  ],
   'ONBOARDING_TEXT.stepsCount': [['2', '5']],
   'ONBOARDING_TEXT.missing': [['Rosa']],
   'ONBOARDING_TEXT.stepOf': [['2', '5']],
