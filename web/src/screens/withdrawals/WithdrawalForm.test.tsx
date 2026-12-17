@@ -368,11 +368,12 @@ test.each(WITHDRAWAL_REFUSALS)('%s shows its fixed text inline, naming nothing t
   expect(lineQuantity(1)).toHaveValue('2,5')
 })
 
-const PRODUCTS = [
+// The wire body, not the front type: the Unit of Mystery is one the front cannot read.
+const PRODUCTS: unknown[] = [
   aProduct({ id: 1, name: 'Zkittlez', unit: 'gram' }),
   aProduct({ id: 2, name: 'Gelato', unit: 'kilogram' }),
   aProduct({ id: 3, name: 'Seedling', unit: 'unit' }),
-  aProduct({ id: 4, name: 'Mystery', unit: 'furlong' as never }),
+  { ...aProduct({ id: 4, name: 'Mystery' }), unit: 'furlong' },
 ]
 
 function renderNew(posts: unknown[]) {
@@ -475,7 +476,7 @@ test('a Product whose Unit the front cannot read gives a read-only field and the
   const field = screen.getByRole('textbox', { name: 'Quantity of Mystery' })
   expect(field).toHaveAttribute('readonly')
   const group = screen.getByRole('group', { name: /^Product and quantity/ })
-  expect(within(group).getAllByRole('button', { name: /quantity of Mystery/ }).every((step) => step.hasAttribute('disabled'))).toBe(true)
+  expect(within(group).getAllByRole('button', { name: /^One (less|more)$/ }).every((step) => step.hasAttribute('disabled'))).toBe(true)
   expect(group).not.toHaveTextContent(/\b(g|kg|u)\b/)
   await userEvent.type(field, '3')
   expect(field).toHaveValue('')

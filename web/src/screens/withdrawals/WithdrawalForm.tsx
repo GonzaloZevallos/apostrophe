@@ -577,8 +577,8 @@ export default function WithdrawalForm({
               checked={line.quantityChecked}
               floor="positive"
               readOnly={false}
-              decreaseName={STOCK_TEXT.bajarCantidadDe(line.varietyName)}
-              increaseName={STOCK_TEXT.subirCantidadDe(line.varietyName)}
+              decreaseName={STOCK_TEXT.oneLess}
+              increaseName={STOCK_TEXT.oneMore}
               enterKeyHint={index === form.lines.length - 1 ? 'done' : 'next'}
               onTextChange={(quantityText, quantityChecked) => setLine(line.key, { quantityText, quantityChecked })}
             />
