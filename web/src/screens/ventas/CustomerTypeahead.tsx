@@ -1,7 +1,7 @@
 /**
  * The computer register's Customer typeahead (`docs/product/sale-in-progress.md`): a combobox that
  * chooses the Customer of the Sale in progress. Not mounted by any route until the part that mounts it
- * (`architecture/customerTypeaheadUnrouted.test.ts` guards it).
+ * (`architecture/newSaleRegisterUnrouted.test.ts` guards it: only `NewSaleRegister` imports it).
  *
  * - The Customers are read (`GET /api/customers`) only when the field gains focus from outside this
  *   component: mounting, typing and choosing never read. The popup keeps showing the rows a

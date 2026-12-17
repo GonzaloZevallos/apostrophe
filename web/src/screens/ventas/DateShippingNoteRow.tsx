@@ -1,6 +1,7 @@
 /**
  * `DateShippingNoteRow`: the Collect Sheet's one collapsed row for the date, the shipping and the
- * note (drawing `NuevaVentaCobrar`). Not routed: it is mounted only by `CollectSheet`.
+ * note (drawing `NuevaVentaCobrar`). It is mounted by `CollectSheet` on the phone and by `NewSaleRegister`
+ * on the computer, and neither is routed yet.
  *
  * Collapsed, it shows its title and, joined with " · " and in this order, only what is not at its
  * default: the date as dd/mm when it is not the Business's today, "Shipping {amount}" when above 0,
