@@ -46,7 +46,10 @@ export const INICIO_TEXT = {
   vendisteEsteMes: 'You sold this month',
   regalaste: 'You gave away',
   giftsWithoutCost: 'without cost',
-  n0Promedio12: (count: string | number, average_sale: string | number, grams: string | number) => `${count} · average ${average_sale} · ${grams}`,
+  /** The sales subtitle's count and average. Home gives it no amount: `SoldQuantity` writes those after it. Amounts
+   * given here follow each after " · " (the shape `en.baseline.json` records, which never changes). */
+  n0Promedio12: (count: string | number, average_sale: string | number, ...sold: (string | number)[]) =>
+    [`${count} · average ${average_sale}`, ...sold].join(' · '),
   pendingCostNote: 'includes pending cost',
   /** The weekday words of the date line, index 0 = Monday (the order `formatDateLine` reads). */
   weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
