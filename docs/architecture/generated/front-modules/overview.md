@@ -23,6 +23,7 @@ subgraph src["src"]
   src_paymentReturn_ts["paymentReturn.ts"]
   src_phone["phone"]
   src_queryClient_ts["queryClient.ts"]
+  src_results["results"]
   src_router_tsx["router.tsx"]
   src_routes_ts["routes.ts"]
   src_sales["sales"]
@@ -80,6 +81,8 @@ src_main_tsx-->src_theme_ts
 src_queryClient_ts-->src_api
 src_queryClient_ts-->src_routes_ts
 src_queryClient_ts-->src_session_ts
+src_results-->src_copy
+src_results-->src_format
 src_router_tsx-->src_Root_tsx
 src_router_tsx-->src_routes_ts
 src_router_tsx-->src_screens
@@ -101,6 +104,7 @@ src_screens-->src_format
 src_screens-->src_i18n
 src_screens-->src_paymentReturn_ts
 src_screens-->src_phone
+src_screens-->src_results
 src_screens-->src_routes_ts
 src_screens-->src_sales
 src_screens-->src_session_ts
