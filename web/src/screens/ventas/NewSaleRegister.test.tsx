@@ -46,14 +46,14 @@ let productsOn: (date: string) => unknown
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-function answerOf(path: string): Response {
-  if (path === '/pricing-settings') return json(200, { is_bulk_pricing: true, is_vip_customers: false })
-  if (path === '/stock') return json(200, { total: 0, entries: [], products: [] })
-  if (path.startsWith('/api/sales/suggestions')) {
+function answerOf(url: string): Response {
+  if (url === '/pricing-settings') return json(200, { is_bulk_pricing: true, is_vip_customers: false })
+  if (url === '/stock') return json(200, { total: 0, entries: [], products: [] })
+  if (url.startsWith('/api/sales/suggestions')) {
     return json(200, { recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null })
   }
-  if (path.startsWith('/api/products')) return json(200, productsOn(new URL(path, 'http://x').searchParams.get('on') ?? ''))
-  if (path.startsWith('/customers')) return json(200, [])
+  if (url.startsWith('/api/products')) return json(200, productsOn(new URL(url, 'http://x').searchParams.get('on') ?? ''))
+  if (url.startsWith('/customers')) return json(200, [])
   return json(404, {})
 }
 
@@ -66,12 +66,12 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
-      const path = String(input)
-      const day = new URL(path, 'http://x').searchParams.get('on')
-      if (path.startsWith('/api/products') && day !== null && held.has(day)) {
-        return new Promise<Response>((resolve) => gates.set(day, () => resolve(answerOf(path))))
+      const url = String(input)
+      const day = new URL(url, 'http://x').searchParams.get('on')
+      if (url.startsWith('/api/products') && day !== null && held.has(day)) {
+        return new Promise<Response>((resolve) => gates.set(day, () => resolve(answerOf(url))))
       }
-      return Promise.resolve(answerOf(path))
+      return Promise.resolve(answerOf(url))
     }),
   )
 })
