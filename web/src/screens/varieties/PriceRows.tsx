@@ -20,11 +20,10 @@ import GoneNotice from '../../components/GoneNotice'
 import SinConexion from '../../components/SinConexion'
 import { useFlash } from '../../flash/useFlash'
 import { formatDateShort } from '../../format/dates'
-import { formatGrams } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { deleteNotice } from '../priceDeleteNotice'
+import { bulkLineText } from './productQuantityLines'
 import { VARIETIES_TEXT } from '../../copy/varieties'
-import { OUT_OF_DATE_JOINER } from '../../copy/pinnedCatalog'
 import { COMMON_TEXT } from '../../copy/common'
 
 export interface PriceRow {
@@ -40,12 +39,14 @@ interface Props {
   varietyId: number
   history: PriceRow[]
   currentPriceId: number | null
+  /** The Product's Unit: the Bulk minimum of each row is written in it. */
+  unit: unknown
   limit?: number
   /** An archived variety's price rows: no delete beside any of them. */
   readOnly?: boolean
 }
 
-export default function PriceRows({ varietyId, history, currentPriceId, limit, readOnly = false }: Props) {
+export default function PriceRows({ varietyId, history, currentPriceId, unit, limit, readOnly = false }: Props) {
   const money = useMoney()
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -91,28 +92,27 @@ export default function PriceRows({ varietyId, history, currentPriceId, limit, r
       {offline && <SinConexion />}
       {failed && <ErrorGenerico />}
       <div className="historial">
-        {rows.map((entry) => (
-          <div key={entry.id} className="historial-fila">
-            <span className="historial-fila__fecha">
-              {VARIETIES_TEXT.rigeDesde2}{formatDateShort(entry.effective_from)}
-              {currentPriceId === entry.id && <span className="historial-fila__vigente">{VARIETIES_TEXT.vigenteHoy}</span>}
-            </span>
-            <span>
-              <span className="historial-fila__precio cifra-s">{money.keepTogether(money.money(entry.list_price))}</span>
-              {showBulk && entry.bulk_price !== null && entry.bulk_minimum !== null && (
-                <span className="historial-fila__detalle">
-                  {VARIETIES_TEXT.desde}{formatGrams(entry.bulk_minimum)}{OUT_OF_DATE_JOINER}{money.keepTogether(money.money(entry.bulk_price))}
-                </span>
+        {rows.map((entry) => {
+          const bulkLine = showBulk ? bulkLineText(entry, unit, money) : null
+          return (
+            <div key={entry.id} className="historial-fila">
+              <span className="historial-fila__fecha">
+                {VARIETIES_TEXT.rigeDesde2}{formatDateShort(entry.effective_from)}
+                {currentPriceId === entry.id && <span className="historial-fila__vigente">{VARIETIES_TEXT.vigenteHoy}</span>}
+              </span>
+              <span>
+                <span className="historial-fila__precio cifra-s">{money.keepTogether(money.money(entry.list_price))}</span>
+                {bulkLine !== null && <span className="historial-fila__detalle">{bulkLine}</span>}
+                {showVip && entry.vip_price !== null && (
+                  <span className="historial-fila__detalle">{VARIETIES_TEXT.precioVip2}{money.keepTogether(money.money(entry.vip_price))}</span>
+                )}
+              </span>
+              {!readOnly && (
+                <Boton variant="icon" action="delete" ariaLabel={VARIETIES_TEXT.borrarEstePrecio} onClick={() => setDeleting(entry)} />
               )}
-              {showVip && entry.vip_price !== null && (
-                <span className="historial-fila__detalle">{VARIETIES_TEXT.precioVip2}{money.keepTogether(money.money(entry.vip_price))}</span>
-              )}
-            </span>
-            {!readOnly && (
-              <Boton variant="icon" action="delete" ariaLabel={VARIETIES_TEXT.borrarEstePrecio} onClick={() => setDeleting(entry)} />
-            )}
-          </div>
-        ))}
+            </div>
+          )
+        })}
       </div>
       {deleting !== null && (
         <ConfirmDialog

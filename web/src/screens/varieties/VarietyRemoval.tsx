@@ -8,7 +8,7 @@
  * A stale page can still meet `variety.has_history` on delete: the dialog closes and the
  * page is read again, so it then offers "Archivar variedad" (no toast). A variety that is
  * gone or already archived closes the dialog, refreshes the lists and says the generic gone
- * notice. Toasts and dialogs carry no name; the grams on hand are the stock row's own.
+ * notice. Toasts and dialogs carry no name; the quantity on hand is the stock row's own, in its Unit.
  *
  * On success the page leaves: a phone returns to Variedades; a computer selects the next
  * variety by name, else the previous one, else shows Variedades with no selection.
@@ -27,23 +27,15 @@ import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneNotice from '../../components/GoneNotice'
 import SinConexion from '../../components/SinConexion'
 import { useFlash } from '../../flash/useFlash'
-import { formatGrams } from '../../format/money'
 import { VARIETIES, VARIETY, pathTo } from '../../routes'
 import { useViewport } from '../../shell/useViewport'
 import type { Variety } from '../Variedades'
+import { archiveDetail } from './productQuantityLines'
 import { varietiesByName } from './varietiesByName'
 import { VARIETIES_TEXT } from '../../copy/varieties'
 import { COMMON_TEXT } from '../../copy/common'
 
 const HAS_HISTORY_CODE = 'variety.has_history'
-
-/** The detail line of the archive confirmation: the grams on hand when there are any. */
-function archiveDetail(grams: number | null): string {
-  const tail = VARIETIES_TEXT.dejanDeVerseEn
-  if (grams === null || grams === 0) return VARIETIES_TEXT.siLaArchivas0(tail)
-  if (grams < 0) return VARIETIES_TEXT.tieneUnFaltanteDe(formatGrams(-grams), tail)
-  return VARIETIES_TEXT.teQuedan0Si(formatGrams(grams), tail)
-}
 
 /** Where a computer goes once `varietyId` leaves the list: the next by name, else the
  * previous one, else the list with nothing selected. */
@@ -57,11 +49,11 @@ function neighbourOf(list: readonly Variety[], varietyId: number): number | null
 interface Props {
   varietyId: number
   removal: Removal | null
-  /** The grams on hand from `GET /stock`, or `null` while that row is not there. */
-  grams: number | null
+  /** The quantity and Unit on hand from `GET /stock`, or `null` while that row is not there. */
+  stock: { quantity: unknown; unit: unknown } | null
 }
 
-export default function VarietyRemoval({ varietyId, removal, grams }: Props) {
+export default function VarietyRemoval({ varietyId, removal, stock }: Props) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const flash = useFlash()
@@ -141,7 +133,7 @@ export default function VarietyRemoval({ varietyId, removal, grams }: Props) {
           detail={
             deleting
               ? VARIETIES_TEXT.noTieneVentasNi
-              : archiveDetail(grams)
+              : archiveDetail(stock)
           }
           confirmText={deleting ? VARIETIES_TEXT.siEliminala : VARIETIES_TEXT.siArchivala}
           cancelText={COMMON_TEXT.noKeep}
