@@ -6661,6 +6661,27 @@ a.ajustes-tema__opcion {
   font-size: 17px;
 }
 
+/* A long name is never cut: it wraps in full onto more lines, even inside a word with no spaces;
+   the figure never shrinks, so it stays whole. */
+.retiro__linea > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.retiro__linea > :last-child {
+  flex-shrink: 0;
+}
+
+/* A line with no figure carries the sentence: it may wrap instead of squeezing the name. */
+.retiro__linea--sin-cifra {
+  flex-wrap: wrap;
+}
+
+/* The sentence is wider than a 246 px line: it stays whole by wrapping inside its own line, never past it. */
+.retiro__linea--sin-cifra > :last-child {
+  max-width: 100%;
+}
+
 .retiro__acciones {
   display: flex;
   flex-direction: column;
