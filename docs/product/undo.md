@@ -45,7 +45,7 @@ Cada resultado es un aviso corto, temporizado, con la duración habitual de la a
 | Falló (cualquier otro rechazo) | "The sale is still saved. Delete it from its detail in Sales." (`common:undoSaleFailed`, `AvisoAmbar`), sin dar el motivo | Sí |
 | 401 | Nada propio: se hace cargo el manejo de sesión que ya existe (`MutationCache.onError`) | No |
 
-El aviso de eliminada es el mismo, con la misma clave, que muestra un Void desde el detalle de la Sale (`UNDO_TOAST` en `VentaDetalle.tsx`): una sola redacción, que no nombra ninguna medida, sea cual sea la Unit de los Products de la Sale (GH-1596 parte 1). `common:saleDeleted` ("Sale deleted") no cambia.
+El aviso de eliminada es el mismo, con la misma clave, que muestra el Undo del aviso "Sale saved" del detalle de la Sale, justo después de guardarla (`UNDO_TOAST` en `VentaDetalle.tsx`, que vuelve a Sales): una sola redacción, que no nombra ninguna medida, sea cual sea la Unit de los Products de la Sale (GH-1596 parte 1). Un Void confirmado con "Yes, void" en el detalle sigue mostrando "Sale deleted" (`common:saleDeleted`, `DELETE_TOAST`), sin cambios: tampoco nombra ninguna medida.
 
 Un resultado que llega tarde nunca tapa un aviso que todavía importa: si en pantalla hay un aviso con acción (como el aviso de guardado de otra Sale) o un resultado Sin conexión o Falló, el resultado nuevo espera su turno, en orden de llegada, y se muestra con su propia duración cuando ese aviso termina. Por eso un resultado puede verse después de los 5 s de una Sale guardada más tarde; es tardío pero cierto, y no nombra ninguna Sale.
 
@@ -55,7 +55,7 @@ Los textos viven en el Copy module, en inglés, y siguen WRITING_STANDARDS.md y 
 
 - Reabrir New sale con la Sale eliminada para corregirla y volver a guardarla.
 - Reintentar un Undo fallido.
-- Cualquier cambio en la eliminación desde el detalle de la Sale, salvo la redacción compartida del aviso de eliminada (GH-1596 parte 1). La confirmación de eliminación de una Sale es otra parte de GH-1596.
+- Cualquier cambio en la eliminación desde el detalle de la Sale, salvo la redacción compartida del aviso de eliminada tras Undo (GH-1596 parte 1). La confirmación de eliminación de una Sale es otra parte de GH-1596, y el aviso "Sale deleted" de un Void confirmado no cambia.
 - Cambios en el backend.
 - Un estado de "eliminando" mientras el pedido está en curso: un pedido colgado no muestra nada hasta que el navegador lo da por perdido.
 
@@ -69,6 +69,6 @@ En el código es `useUndoSale` (`web/src/sales/useUndoSale.ts`), con `undoOutcom
 - **M2:** tras un Undo exitoso, se vuelven a pedir cada una de las lecturas montadas de Sales, Stock y la cuenta del Customer, y se invalidan las suggestions.
 - **M3:** cada uno de los cinco finales (éxito, 404, falla de red, otro rechazo, 401) muestra su propio resultado, incluso después de los 5 s y con el host desmontado. "Deleted" nunca aparece sin una respuesta exitosa.
 - **M4:** con la consulta del Panel de Home montada, la cantidad de pedidos del Panel no cambia tras Undo y un nuevo render, y sube en uno cuando Home se vuelve a montar.
-- **M5 (GH-1596 parte 1):** en un test de Testing Library con la API simulada en fetch, el aviso tras un Undo y el aviso tras un Void dicen exactamente "Sale deleted · its stock goes back", con una Sale de líneas en `kilogram`, `unit` y `gram`.
-- **M6 (GH-1596 parte 1):** una búsqueda en `web/src` y `web/e2e` de la clave anterior del aviso y de su texto anterior da 0 resultados; los dos avisos leen la única clave `common:saleDeletedStockBack`.
+- **M5 (GH-1596 parte 1):** en tests de Testing Library con la API simulada en fetch, el aviso tras un Undo desde New sale y el aviso tras el Undo del aviso "Sale saved" del detalle de la Sale dicen exactamente "Sale deleted · its stock goes back", este último con una Sale de líneas en `kilogram`, `unit` y `gram`. Un Void confirmado sigue terminando en "Sale deleted".
+- **M6 (GH-1596 parte 1):** una búsqueda en `web/src` y `web/e2e` de la clave anterior del aviso y de su texto anterior da 0 resultados; los dos caminos de Undo leen la única clave `common:saleDeletedStockBack`.
 - **M7 (GH-1596 parte 1):** los tests de Undo y de Void que ya existían siguen en verde con solo el texto o la clave esperados cambiados: 5 s, sin confirmación, la misma eliminación, y un Home montado conserva sus cifras.
