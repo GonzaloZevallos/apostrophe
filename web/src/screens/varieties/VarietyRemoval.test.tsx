@@ -240,7 +240,8 @@ describe('archiving', () => {
   test('a Stock answer with a Unit outside the seven is refused whole: the page offers no Archive and writes no figure', async () => {
     renderPage({ overrides: { 'GET /stock': () => json(200, stockOf(3, 'pound')) } })
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Archive product' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archive product' })).not.toBeInTheDocument()
     expect(screen.queryByText(/\d g\b/)).not.toBeInTheDocument()
   })
 
