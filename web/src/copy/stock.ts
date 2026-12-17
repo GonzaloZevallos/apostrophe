@@ -115,7 +115,7 @@ export const STOCK_TEXT = {
   unAjusteNegativoNo: 'A negative adjustment carries no cost',
   retiroEliminado: 'Withdrawal deleted',
   borrasElRetiroDel: (reason: string | number, date: string | number, quantity: string | number) => `Delete the ${reason} withdrawal from ${date}? ${quantity} go back to stock.`,
-  deleteWithdrawalWithoutQuantity: (reason: string | number, date: string | number) => `Delete the ${reason} withdrawal from ${date}?`,
+  deleteWithdrawalWithoutQuantity: (reason: string | number, date: string | number) => `Delete the ${reason} withdrawal from ${date}? What it took goes back to stock.`,
   withdrawalTotalLabel: 'Total',
   retiroGuardado: 'Withdrawal saved',
   oneLess: 'One less',

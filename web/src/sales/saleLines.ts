@@ -14,6 +14,7 @@ import { parseMoneyInput } from '../format/parse'
 import { stepQuantity } from '../domain/stepQuantity'
 import { formatQuantityFigure, parseQuantityInput } from '../format/quantity'
 import type { SaleLineInput } from './pricing'
+import type { SaleDraftApi } from './useSaleDraft'
 
 declare const pricedLineBrand: unique symbol
 
@@ -70,6 +71,24 @@ export function raisedQuantityText(text: string, unit: Unit | null): string | nu
   if (unit === null) return null
   const up = stepQuantity(parseQuantityInput(text, unit), 'positive').up
   return up === null ? null : formatQuantityFigure(up)
+}
+
+/** What the row's + does: no line for the Product adds it; a line is raised one step in `unit`, written with
+ * the line's own `quantityChecked`. A text the + does nothing for (refused, or a null Unit) writes nothing,
+ * with no message and no throw. It raises from `draft.state` as given, the snapshot of the current render,
+ * the same semantics as the phone row's +. */
+export function addOrRaise(
+  draft: Pick<SaleDraftApi, 'state' | 'addProduct' | 'writeQuantity'>,
+  productId: number,
+  unit: Unit | null,
+): void {
+  const line = draft.state.lines.find((candidate) => candidate.productId === productId)
+  if (line === undefined) {
+    draft.addProduct(productId)
+    return
+  }
+  const next = raisedQuantityText(line.quantityText, unit)
+  if (next !== null) draft.writeQuantity(productId, next, line.quantityChecked)
 }
 
 /** Every line read in the Unit `unitOf` gives its Product, in line order: the accepted ones as

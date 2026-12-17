@@ -448,12 +448,12 @@ test('a dropped network shows Sin conexión, never the empty-list text', async (
   ).not.toBeInTheDocument()
 })
 
-test('arriving back from Void or Deshacer shows "Sale deleted · the grams go back to stock"', async () => {
+test('arriving back from Void or Deshacer shows "Sale deleted · its stock goes back"', async () => {
   api.mockResolvedValue(jsonResponse(200, []))
-  renderVentas({ toast: 'common:saleDeletedGramsBack' })
+  renderVentas({ toast: 'common:saleDeletedStockBack' })
 
   expect(
-    await screen.findByText('Sale deleted · the grams go back to stock'),
+    await screen.findByText('Sale deleted · its stock goes back'),
   ).toBeInTheDocument()
 })
 

@@ -46,11 +46,12 @@ import Icono from '../../components/Icono'
 import { byFoldedName, matchesQuery, matchRange } from '../../components/selectorSearch'
 import Loading, { LoadingWhile } from '../../components/Loading'
 import SinConexion from '../../components/SinConexion'
+import { instanceText } from '../../i18n/instanceText'
 import { formatQuantity } from '../../format/quantity'
 import { useMoney } from '../../format/moneyContext'
 import { NO_PRICE_HINT, SALES_TEXT } from '../../copy/sales'
 import SaleLineRow from './SaleLineRow'
-import { lineStateOf } from '../../sales/newSaleView'
+import { saleLineStateOf } from '../../sales/newSaleView'
 import { nothingSellable } from '../../sales/nothingSellable'
 import FieldRefusal from '../../components/FieldRefusal'
 import { QuantityField } from '../../components/QuantityField'
@@ -224,9 +225,6 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   }
 
   const byId = new Map(products.map((product) => [product.id, product]))
-  const pricedLines = new Map(
-    (pricing.kind === 'priced' ? pricing.sale.lines : []).map((line) => [line.id, line.pricing]),
-  )
   const stockOf = new Map((stock ?? []).map((row) => [row.product_id, { quantity: row.quantity, unit: row.unit }]))
   const hint = ready ? nothingSellable(products) : null
 
@@ -294,12 +292,9 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     const unit = product?.unit ?? null
     // Refused is decided first. A refused text (Unit known) is typable and its sentence is QuantityField's; a
     // Product gone (no Unit) has the row's own sentence, only once the Products are in (`ready`), never while a
-    // date's answer is still coming, since the read may change with it.
-    const refusal = lineRead?.refused.find((refused) => refused.productId === productId)?.refusal
-    // While the Customer's type is pending only the lines it cannot change have a price (`fixed`); the
-    // rest are `undefined`, which draws the Loading mark.
-    const linePricing = pricing.kind === 'typePending' ? pricing.fixed.get(productId)?.pricing : pricedLines.get(String(productId))
-    const state = lineStateOf({ status, pricing, linePricing, refusal, unit })
+    // date's answer is still coming, since the read may change with it. While the Customer's type is pending
+    // only the lines it cannot change have a price (`fixed`); the rest draw the Loading mark.
+    const state = saleLineStateOf({ status, pricing, lineRead, productId, unit })
     const stockLabel = product === undefined ? null : stockText(productId, unit)
     return (
       <li key={productId} ref={rowRef(productId)} className="nv-productos__fila nv-productos__fila--linea">
@@ -327,7 +322,7 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
             }}
           />
         </div>
-        {state.refusalShown ? <FieldRefusal id={`${refusalId}-${productId}`}>{refusal}</FieldRefusal> : null}
+        {state.refusalShown ? <FieldRefusal id={`${refusalId}-${productId}`}>{instanceText('sales:newSale.lineProductGone')}</FieldRefusal> : null}
       </li>
     )
   }

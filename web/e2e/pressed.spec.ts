@@ -466,7 +466,7 @@ test.describe('Undo', () => {
       expect(effectiveRatio(pressed, backdrop), 'Deshacer while pressed').toBeGreaterThanOrEqual(4.5)
 
       await expect(page.getByText('Sale saved')).toBeVisible()
-      await expect(page.getByText('Sale deleted · the grams go back to stock')).toHaveCount(0)
+      await expect(page.getByText('Sale deleted · its stock goes back')).toHaveCount(0)
     })
   }
 })

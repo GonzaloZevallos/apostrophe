@@ -7033,10 +7033,6 @@
             "title": "Reason Name",
             "type": "string"
           },
-          "total_quantity": {
-            "title": "Total Quantity",
-            "type": "number"
-          },
           "total_quantity_by_unit": {
             "items": {
               "$ref": "#/components/schemas/QuantityByUnitItemOut"
@@ -7051,7 +7047,6 @@
           "reason_name",
           "date",
           "note",
-          "total_quantity",
           "total_quantity_by_unit",
           "lines"
         ],
