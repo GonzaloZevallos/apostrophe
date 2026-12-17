@@ -47,7 +47,7 @@ export const INICIO_TEXT = {
   regalaste: 'You gave away',
   giftsWithoutCost: 'without cost',
   /** The sales subtitle's count and average. Home gives it no amount: `SoldQuantity` writes those after it. Amounts
-   * given here follow each after " · " (the shape `en.baseline.json` records, which never changes). */
+   * given here follow after " · ", only to render the shape `en.baseline.json` records (it never changes). */
   n0Promedio12: (count: string | number, average_sale: string | number, ...sold: (string | number)[]) =>
     [`${count} · average ${average_sale}`, ...sold].join(' · '),
   pendingCostNote: 'includes pending cost',
