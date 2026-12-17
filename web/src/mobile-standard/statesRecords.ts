@@ -380,7 +380,6 @@ export const RECORDS_STATES: readonly WalkState[] = [
           reason_name: 'Motivo 1',
           date: '2026-10-02',
           note: null,
-          total_quantity: 5.5,
           total_quantity_by_unit: [{ unit: 'gram', quantity: 5.5 }],
           lines: [{ product_id: 9999, product_name: LONG_NAME, unit: 'gram', quantity: 5.5 }],
         },
