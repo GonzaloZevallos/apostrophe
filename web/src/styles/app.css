@@ -9396,7 +9396,7 @@ button:has(> .venta-en-curso) {
 
 .quantity-field__input {
   box-sizing: content-box;
-  min-width: 4ch;
+  min-width: 6ch;
   min-height: 44px;
   padding: 0;
   border: 0;
