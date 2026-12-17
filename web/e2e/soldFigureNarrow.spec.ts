@@ -143,6 +143,13 @@ async function expectAmountsWhole(
 /** The last amount of every card's Sold line ("... sold"); its parent is the line. */
 const SOLD_LAST_AMOUNT = /^[\d.,]+( (g|kg|u|l|ml|m|cm))? sold$/
 
+/** A Sold line holds only amount spans. The regex also matches the product cards' "20 g sold" row, a `div` of
+ * the card (its parent is the card, whose children are `div`s): those are not period Sold lines. */
+const isSoldLine = (row: Locator): Promise<boolean> =>
+  row.evaluate(
+    (element) => element.children.length > 0 && Array.from(element.children).every((child) => child.tagName === 'SPAN'),
+  )
+
 /** The amounts a Sold line holds, read off its text, in order. */
 const amountsOf = (text: string): string[] => text.split(' · ')
 
@@ -153,16 +160,17 @@ for (const size of PHONES) {
         await openAnalysis(page, reading.body, size)
         const rows = page.getByText(SOLD_LAST_AMOUNT).locator('..')
         const count = await rows.count()
-        expect(count, 'the cards show Sold rows').toBeGreaterThan(0)
         const seen: string[] = []
         for (let index = 0; index < count; index += 1) {
           const row = rows.nth(index)
+          if (!(await isSoldLine(row))) continue
           await row.scrollIntoViewIfNeeded()
           const text = ((await row.textContent()) ?? '').replace(/\s+/g, ' ').trim()
           seen.push(text)
           await expectAmountsWhole(row, amountsOf(text.replace(/ sold$/, '')), ' sold', `${reading.name} card ${index}`)
           await expectNoSidewaysScroll(page, `${reading.name} card ${index}`)
         }
+        expect(seen.length, 'the week and month cards show Sold rows').toBeGreaterThan(0)
         for (const text of reading.texts) expect(seen, `${reading.name}: a card reads it`).toContain(`${text} sold`)
       })
     }
