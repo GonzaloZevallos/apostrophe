@@ -10,6 +10,7 @@ import { SAMPLES, type KeyedCopy, type LimitedCopy } from './limits.ts'
 import { COMMON_TEXT } from './common.ts'
 import { CUSTOMERS_TEXT } from './customers.ts'
 import { ONBOARDING_TEXT } from './onboarding.ts'
+import { SHELL_TEXT } from './shell.ts'
 import { STOCK_TEXT } from './stock.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
@@ -123,9 +124,9 @@ const CUSTOMER_SEARCH_TEXT = {
 /** The computer register's own words (`CustomerTypeahead.tsx`); `customerLabel` is the visible label of its field. */
 const NEW_SALE_REGISTER_TEXT = {
   customerLabel: 'Customer',
-  panelTitle: 'Sale',
+  panelTitle: SHELL_TEXT.sale,
   panelName: 'Sale in progress',
-  tableName: 'Products',
+  tableName: COMMON_TEXT.varieties,
   linesEmpty: 'Products you add show up here.',
   moreDetails: 'Date, shipping and note',
 }
