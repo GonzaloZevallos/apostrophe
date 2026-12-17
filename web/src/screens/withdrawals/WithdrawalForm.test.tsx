@@ -475,7 +475,7 @@ test('a Product whose Unit the front cannot read gives a read-only field and the
   const field = screen.getByRole('textbox', { name: 'Quantity of Mystery' })
   expect(field).toHaveAttribute('readonly')
   const group = screen.getByRole('group', { name: /^Product and quantity/ })
-  expect(within(group).getAllByRole('button', { name: /one Mystery/ }).every((step) => step.hasAttribute('disabled'))).toBe(true)
+  expect(within(group).getAllByRole('button', { name: /quantity of Mystery/ }).every((step) => step.hasAttribute('disabled'))).toBe(true)
   expect(group).not.toHaveTextContent(/\b(g|kg|u)\b/)
   await userEvent.type(field, '3')
   expect(field).toHaveValue('')

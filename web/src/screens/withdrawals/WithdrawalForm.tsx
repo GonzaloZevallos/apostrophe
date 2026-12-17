@@ -45,7 +45,6 @@ import { SheetActions } from '../../components/Sheet'
 import SinConexion from '../../components/SinConexion'
 import { QuantityField } from '../../components/QuantityField'
 import { quantityRefusal } from '../../copy/readers/quantityRefusal'
-import { SALES_TEXT } from '../../copy/sales'
 import type { Unit } from '../../domain/units'
 import { parseQuantityInput, quantityFieldTextOf, quantityToWire } from '../../format/quantity'
 import { guiltyKeys, lineChoice, preselected, unitOfLine } from './goneLines'
@@ -578,8 +577,8 @@ export default function WithdrawalForm({
               checked={line.quantityChecked}
               floor="positive"
               readOnly={false}
-              decreaseName={SALES_TEXT.newSale.productDecrease(line.varietyName)}
-              increaseName={SALES_TEXT.newSale.productIncrease(line.varietyName)}
+              decreaseName={STOCK_TEXT.bajarCantidadDe(line.varietyName)}
+              increaseName={STOCK_TEXT.subirCantidadDe(line.varietyName)}
               enterKeyHint={index === form.lines.length - 1 ? 'done' : 'next'}
               onTextChange={(quantityText, quantityChecked) => setLine(line.key, { quantityText, quantityChecked })}
             />
