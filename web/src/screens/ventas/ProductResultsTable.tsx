@@ -1,8 +1,8 @@
 /**
  * The computer register's Product results table (`docs/product/sale-in-progress.md`, "Tabla de
  * resultados de Products de la computadora"): a search box and a grid of Products with the price
- * each would be sold at. Not mounted by any route until the flip part of GH-496
- * (`architecture/productResultsUnrouted.test.ts` guards it).
+ * each would be sold at. Not mounted by any route until the part that mounts the register
+ * (`architecture/newSaleRegisterUnrouted.test.ts` guards it: only `NewSaleRegister` imports it).
  *
  * Every figure is `productRows.pricedRows`'s and the order is `productRows.visibleRows`'s; this
  * component names no pricing function and computes no money. The Stock figure is the phone list's

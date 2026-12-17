@@ -49,6 +49,8 @@ export function entryVarietyChoice(
 /** The part of a query `quantityUnitOf` reads; `unit` is what the server sent, not yet checked. */
 export interface UnitRows {
   status: 'pending' | 'error' | 'success'
+  /** Whether the query is reading now (`fetching`), waiting for the network (`paused`) or neither (`idle`: a disabled query is idle). */
+  fetchStatus: 'fetching' | 'paused' | 'idle'
   data: readonly { id: number; unit: unknown }[] | undefined
 }
 
@@ -68,6 +70,18 @@ function readyOrNotFound(unit: unknown): QuantityUnit {
   return isUnit(unit) ? { kind: 'ready', unit } : { kind: 'notFound' }
 }
 
+/** A query with nothing left to wait for: it is not reading and not waiting (a disabled one included), or it failed. */
+function isSettled(query: UnitRows): boolean {
+  return query.fetchStatus === 'idle' || query.status === 'error'
+}
+
+/**
+ * In order: no Product is `none`; a listed query in error is `failed`; a Product found in the listed
+ * rows, or else the archived rows, is `ready` (or `notFound` for a Unit `isUnit` refuses), even while
+ * a refetch runs; an archived query in error is `failed`; a Product found in neither while a query is
+ * still reading or waiting is `loading`; otherwise `notFound`. A pending query that is idle (disabled)
+ * has no rows and nothing to wait for, so it never holds the answer at `loading`.
+ */
 export function quantityUnitOf(
   productId: number | undefined,
   listed: UnitRows,
@@ -75,12 +89,11 @@ export function quantityUnitOf(
 ): QuantityUnit {
   if (productId === undefined) return { kind: 'none' }
   if (listed.status === 'error') return { kind: 'failed' }
-  if (listed.data === undefined) return { kind: 'loading' }
-  const inListed = listed.data.find((row) => row.id === productId)
+  const inListed = listed.data?.find((row) => row.id === productId)
   if (inListed !== undefined) return readyOrNotFound(inListed.unit)
   const inArchived = archived.data?.find((row) => row.id === productId)
   if (inArchived !== undefined) return readyOrNotFound(inArchived.unit)
   if (archived.status === 'error') return { kind: 'failed' }
-  if (archived.status === 'pending') return { kind: 'loading' }
+  if (!isSettled(listed) || !isSettled(archived)) return { kind: 'loading' }
   return { kind: 'notFound' }
 }

@@ -39,6 +39,7 @@
   "^src/screens/ventas/NuevaVentaProductos\\.tsx$",
   "^src/screens/ventas/ProductResultsTable\\.tsx$",
   "^src/screens/ventas/CustomerTypeahead\\.tsx$",
+  "^src/screens/ventas/NewSaleRegister\\.tsx$",
   "^src/sales/newSalePricing\\.ts$",
   "^src/sales/useNewSalePricing\\.ts$",
   "^src/sales/newSaleView\\.ts$",
@@ -73,5 +74,7 @@
   "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/",
   "^src/domain/sold\\.ts$",
-  "^src/api/fixtures/unitVariants\\.ts$"
+  "^src/api/fixtures/unitVariants\\.ts$",
+  "^src/screens/stockEntryQuantity\\.ts$",
+  "^src/screens/useStockEntryQuantity\\.ts$"
 ]
