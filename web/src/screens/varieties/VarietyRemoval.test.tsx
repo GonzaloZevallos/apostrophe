@@ -15,7 +15,7 @@ import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import FlashProvider from '../../flash/FlashProvider'
-import { VARIETIES, VARIETY, pathTo, relative } from '../../routes'
+import { HOME, VARIETIES, VARIETY, pathTo, relative } from '../../routes'
 import VarietyPage from './VarietyPage'
 import VarietyRemoval from './VarietyRemoval'
 import VarietyRoute from './VarietyRoute'
@@ -293,7 +293,7 @@ describe('archiving a Product whose Unit cannot be read', () => {
     const router = createMemoryRouter(
       [
         {
-          path: '/',
+          path: HOME,
           element: (
             <QueryClientProvider client={queryClient}>
               <FlashProvider>
@@ -305,7 +305,7 @@ describe('archiving a Product whose Unit cannot be read', () => {
           ),
         },
       ],
-      { initialEntries: ['/'] },
+      { initialEntries: [HOME] },
     )
     render(<RouterProvider router={router} />)
   }
