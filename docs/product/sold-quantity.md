@@ -22,8 +22,8 @@ Las cifras salen del servidor: el `quantity_sold_by_unit` de cada período y `pr
 - **Período sin ventas, modo `'perUnit'`** (el de Home, por defecto): un cero por cada Unit de `product_units`, tal como lo manda el servidor y en su orden ("0 kg · 0 u"; en gramos, "0 g"); sin ninguna Unit, no hay parte de cantidad (`soldText` devuelve una lista vacía).
 - **Período sin ventas, modo `'collapsed'`** (el de Analysis): una sola cantidad, el cero de la Unit cuando `product_units` tiene exactamente una ("0 g") y un "0" suelto cuando no tiene ninguna o tiene varias. Nunca un lugar vacío.
 - La opción `zero` (`SoldZero`, cerrada: `'perUnit'` | `'collapsed'`) decide solo cómo se escribe un período sin ventas; una lista con ventas se lee igual en los dos modos. Es el único lugar que decide el cero: ninguna pantalla lee `product_units` ni cuenta Units.
-- **Cómo se dibuja**: `SoldQuantity` pone cada cantidad en su propio `<span>` con la clase `nowrap`, más la clase que le pasa la pantalla cuando le pasa una (`amountClassName`). Puede recibir un `lead`, lo que la pantalla escribe antes de las cantidades, en su propio `<span class="nowrap">`. Puede recibir un `tail`, lo que la pantalla escribe después de las cantidades, como hermano directo de los `<span>` de las cantidades. El separador " · " es texto común, lo escribe solo `SoldQuantity` (ningún módulo de pantalla ni clave de copy lo guarda) y va entre dos cantidades, entre el `lead` y la primera cantidad solo cuando hay al menos una cantidad, y antes del `tail` solo cuando lo precede un `lead` o al menos una cantidad (un `tail` solo no lleva separador). Un sufijo opcional (`suffix`) va dentro de la última cantidad.
-- **Ubicación del sufijo (condicional, parte 1 de GH-1657)**: si la spec angosta de Analysis falla en un lugar de Sold, `SoldQuantity` gana la opción cerrada `suffixAt: 'insideLast' | 'after'` (`'insideLast'` por defecto, el comportamiento de arriba), con sus casos en `SoldQuantity.test.tsx`, y solo el lugar que falla pasa `'after'`. Si la spec pasa sin ella, la opción no existe.
+- **Cómo se dibuja**: `SoldQuantity` pone cada cantidad en su propio `<span>` con la clase `nowrap`, más la clase que le pasa la pantalla cuando le pasa una (`amountClassName`). Puede recibir un `lead`, lo que la pantalla escribe antes de las cantidades, en su propio `<span class="nowrap">`. Puede recibir un `tail`, lo que la pantalla escribe después de las cantidades, como hermano directo de los `<span>` de las cantidades. El separador " · " es texto común, lo escribe solo `SoldQuantity` (ningún módulo de pantalla ni clave de copy lo guarda) y va entre dos cantidades, entre el `lead` y la primera cantidad solo cuando hay al menos una cantidad, y antes del `tail` solo cuando lo precede un `lead` o al menos una cantidad (un `tail` solo no lleva separador). Un sufijo opcional (`suffix`) va siempre dentro de la última cantidad, así que nunca queda solo en una línea.
+- **Ubicación del sufijo**: `SoldQuantity` no tiene opción para ubicar el sufijo en otro lugar. En la parte 1 de GH-1657, la spec angosta de Analysis (`soldFigureNarrow.spec.ts`) pasó en los dos lugares de Sold con el sufijo dentro de la última cantidad, así que la opción condicional `suffixAt` no se agregó. Si un lugar futuro no entra, agregarla es una decisión de esa tarea.
 - **Ilegible**: una lista `Sold`, un `product_units`, una Unit o una cantidad de fila que no se pueden leer hacen fallar toda la lectura con un Error común que no lleva datos; nunca una cifra a medias. Solo en Analysis (`toAnalysisView`), una entrada de un `Sold` cuya Unit no está en `product_units` también hace fallar toda la lectura, con el mismo tipo de Error (`readSold` no la rechaza, y Home sigue leyéndola igual).
 
 ### Home: el subtítulo de ventas (Today, Week y Month)
@@ -39,7 +39,9 @@ Las cifras salen del servidor: el `quantity_sold_by_unit` de cada período y `pr
 
 ### Analysis: las tarjetas de semana y de mes y la columna Sold (parte 1 de GH-1657)
 
-- **Dónde**: la fila Sold de cada tarjeta de semana y de mes del teléfono, y la celda de la columna Sold de las tablas de semanas y de meses de la computadora. Las dos se escriben solo con `SoldQuantity` y `zero="collapsed"`.
+![Analysis en el teléfono](../assets/screens/Analisis.webp)
+
+- **Dónde**: la fila Sold de cada tarjeta de semana y de mes del teléfono, y la celda de la columna Sold de las tablas de semanas y de meses de la computadora. Las dos se escriben solo con `SoldQuantity` y `zero="collapsed"`. Se llega igual que antes: con el segmento Home | Analysis en el teléfono (1 toque) o desde la barra lateral en la computadora (1 clic), y leer la cifra no pide ningún toque más.
 - **Qué lee el vendedor**:
 
   | Situación | Tarjetas | Columna de la computadora |
@@ -49,17 +51,17 @@ Las cifras salen del servidor: el `quantity_sold_by_unit` de cada período y `pr
   | Vacío, una Unit en `product_units` | 0 g sold | 0 g |
   | Vacío, varias Units o ninguna | 0 sold | 0 |
 
-  En cada lectura, el texto de la tarjeta es el de la columna más " sold". Una misma lectura puede tener una tarjeta "0 sold" al lado de una mezclada, y "0" en la columna. La celda nunca queda en blanco.
+  En cada lectura, el texto de la tarjeta es el de la columna más " sold". Cada tarjeta y cada fila salen de su propio período, así que una misma lectura puede tener una tarjeta "0 sold" al lado de una mezclada, y "0" en la columna. La celda nunca queda en blanco.
 - **Un Business en gramos** ve exactamente el mismo texto que antes ("1.250 g sold").
 - **Cómo se dibuja**:
-  - en la tarjeta, `<SoldQuantity zero="collapsed" suffix={COMMON_TEXT.soldSuffix} amountClassName="analisis__tarjeta-cifra cifra-n" />`, directo dentro de `.analisis__tarjeta-fila`, sin envoltorio;
-  - en la celda, `<SoldQuantity zero="collapsed" amountClassName="cifra-n" />`; si `figures.test.ts` marca el `cifra-n` anidado, se saca del span, nunca del `td`.
-  - Cada span de cantidad lleva `nowrap` más la clase de la cifra que reemplaza; el separador es texto común.
-- **Modelo de presentación**: en `web/src/screens/analisisCards.ts`, `PeriodFigure` y `CardRow` son uniones discriminadas por `kind` (`{kind: 'sold'; sold: Sold}` o la forma de monto, con `before`, `after` y `parts`). El guardia `isAmountFigure` es la única forma en que `CostSubRow`, `AmountRow` y `CostLines` leen `parts`. `gramsParts` ya no existe, y `withNoSales` conserva su firma. En `AnalisisTablas.tsx`, `FigureCell` distingue por `kind`.
-- **En el teléfono**: "1.250,5 kg · 3 u" con una cantidad de nueve dígitos entra a 320 px y a 246 px, sin desplazamiento lateral ni puntos suspensivos, y la lista corta solo entre cantidades. Phone first: si un lugar no entra, el arreglo sirve a ese lugar (ver "Ubicación del sufijo"), y la computadora no recibe pulido propio.
-- **Ilegible**: toda la lectura de Analysis falla con su error genérico ("Something went wrong. Try again."), nunca con el Offline notice ni con una cifra a medias.
-- **Lo que sigue igual en esta parte**: la cabecera del mes, "vendidos" y `quantity_sold` / `quantity_gifted` en los tipos de vista (los retira la parte 2 de GH-1657); las filas de Product en gramos con `formatGrams` (parte 5). Mientras tanto, una tarjeta puede decir "1,5 kg · 3 u sold" al lado de una fila de Product en gramos.
-- **Ante el dueño**: ningún dibujo aprobado muestra las lecturas mezcladas ni el "0 sold". La Design capture las informa como "not compared".
+  - en la tarjeta (`web/src/screens/AnalisisTarjeta.tsx`), `<SoldQuantity sold={row.sold} zero="collapsed" suffix={COMMON_TEXT.soldSuffix} amountClassName="analisis__tarjeta-cifra cifra-n" />`, directo dentro de `.analisis__tarjeta-fila`, sin envoltorio; las demás filas de la tarjeta conservan su marcado;
+  - en la celda (`web/src/screens/AnalisisTablas.tsx`), `<SoldQuantity sold={figure.sold} zero="collapsed" amountClassName="cifra-n" />` dentro del `td.analisis__num.cifra-n` de siempre, sin sufijo; `cifra-n` queda en el span y en el `td`, así que las Tabular figures no dependen de la herencia.
+  - Cada span de cantidad lleva `nowrap` más la clase de la cifra que reemplaza; el separador es texto común. No hay ícono, chip, color, token ni control nuevo.
+- **Modelo de presentación**: en `web/src/screens/analisisCards.ts`, `PeriodFigure` y `CardRow` son uniones discriminadas por `kind` (`{kind: 'sold'; sold: Sold}` o la forma de monto, con `before`, `after` y `parts`). El guardia `isAmountFigure` es la única forma en que `CostSubRow`, `AmountRow` y `CostLines` leen `parts`. `gramsParts` ya no existe, `periodFigures(period, money)` y `withNoSales` conservan su firma, y la cifra Sold lleva el `period.sold` que ya arma `toAnalysisView`. En `AnalisisTablas.tsx`, `FigureCell` distingue por `kind`.
+- **En el teléfono**: "1.250,5 kg · 3 u sold" con una cantidad de nueve dígitos (fixture `analysisMixedLong`) entra a 320 px y a 246 px, sin desplazamiento lateral ni puntos suspensivos, y la lista corta solo entre cantidades, con el sufijo dentro de la última. Phone first: la computadora no recibe pulido propio.
+- **Ilegible**: toda la lectura de Analysis falla con su error genérico ("Something went wrong. Try again."), nunca con el Offline notice ni con una cifra a medias. No hay control de reintento: se sale dejando Analysis y volviendo. Solo un NetworkError muestra "You're offline".
+- **Lo que sigue igual en esta parte**: la cabecera del mes, "vendidos" y `quantity_sold` / `quantity_gifted` en los tipos de vista (los retira la parte 2 de GH-1657); las filas de Product en gramos con `formatGrams` (parte 5). Mientras tanto, una tarjeta puede decir "1,5 kg · 3 u sold" al lado de una fila de Product en gramos, y un mes con varias Units puede tener la tarjeta por Unit junto a una cabecera en gramos.
+- **Ante el dueño**: ningún dibujo aprobado muestra la cifra Sold de las tarjetas ni de la columna (`Analisis.dc.html` y `AnalisisCompu.dc.html` solo muestran la pestaña "Semana"). Las lecturas mezcladas, el "0 sold" y el "0" siguen el mismo estilo con otro texto, la Design capture las informa como "not compared" y esperan la aprobación a ojo del dueño.
 
 ### La prueba de bloqueo `soldScreens`
 
@@ -67,7 +69,7 @@ Las cifras salen del servidor: el `quantity_sold_by_unit` de cada período y `pr
   - un import que nombre `formatGrams`;
   - el identificador `quantity_sold_by_unit` o `product_units`, como nombre o como propiedad;
   - una palabra, separada por espacios, igual a la abreviatura de una Unit tomada en ejecución de `UNIT_TEXT[*].abbr()`, dentro de un string literal, el texto de un template o texto JSX.
-- La lista tiene `screens/inicio/PeriodFigures.tsx`, y `screens/Analisis.tsx` cuando `Analisis.tsx` dibuja Sold. `analisisCards.ts` y `AnalisisTablas.tsx` entran recién cuando ya no tengan `formatGrams` en las líneas de filas de Product (parte 5). Hasta entonces, ahí `formatGrams` queda solo en líneas que leen una `VarietyRowView`. La regla (`soldScreens.ts`) no se edita.
+- La lista tiene `screens/inicio/PeriodFigures.tsx` y, desde la parte 1 de GH-1657, `screens/AnalisisTarjeta.tsx`. `analisisCards.ts` y `AnalisisTablas.tsx` (que también dibuja la celda Sold) entran recién cuando ya no tengan `formatGrams` en las líneas de filas de Product (parte 5); hasta entonces, la celda la cuidan `figures.test.ts`, las pruebas de `Analisis.test.tsx` y la spec angosta, y ahí `formatGrams` queda solo en líneas que leen una `VarietyRowView`. La regla (`soldScreens.ts`) no se edita.
 - No lee comentarios, paths de import ni tipos literales, y no guarda ninguna abreviatura propia.
 - Un archivo de la lista que falta hace fallar la prueba con su nombre.
 - Una pantalla de la lista escribe la cantidad vendida solo mediante `soldText` / `SoldQuantity`.
@@ -81,7 +83,7 @@ Las cifras salen del servidor: el `quantity_sold_by_unit` de cada período y `pr
 - Los tipos de vista de los períodos de `web/src/api/panel.ts` ya no tienen `quantity_sold`, `quantity_sold_by_unit` (que en la vista es `sold`) ni el `quantity_gifted` de Today, y `periodView` los saca también en ejecución. La respuesta del servidor y sus tipos de cable no cambian.
 - `soldQuantity.ts` y `SoldQuantity.tsx` ya no están en `web/scripts/docs/front-exclude.json`, porque ahora una pantalla los usa (D-62e6dc23).
 - No se agrega ningún infractor al Mobile check: ningún archivo de `web/src/mobile-standard/offenders` cambia, y un quiebre nuevo se arregla en el mismo cambio.
-- El e2e `web/e2e/panel.spec.ts` arma el subtítulo esperado desde `quantity_sold_by_unit`. Los usos en `analysis.spec.ts` y `giftedFigureNarrow.spec.ts` del texto o del índice de span de Sold se migran en la parte 1 de GH-1657. No se repone ningún elemento (D-69509906).
+- El e2e `web/e2e/panel.spec.ts` arma el subtítulo esperado desde `quantity_sold_by_unit`. Los usos en `analysis.spec.ts` y `giftedFigureNarrow.spec.ts` del texto o del índice de span de Sold se revisaron en la parte 1 de GH-1657 y se migran los que cambian. No se repone ningún elemento (D-69509906).
 
 ## Métricas
 
