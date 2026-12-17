@@ -25,7 +25,7 @@ import { newBusinessInvitationUrl } from '../backend.js'
 import { expectPath } from './url.js'
 import { expectToast } from './toast.js'
 import { fillSaleLine } from './sale.js'
-import { pickWithdrawalReason } from './stockVariety.js'
+import { fillWithdrawalQuantity, pickWithdrawalReason } from './stockVariety.js'
 import { leaveOnboarding } from './signup.js'
 import { uniqueTag } from './unique.js'
 
@@ -91,7 +91,7 @@ export async function seedRecords(page: Page, customerName: string): Promise<Rec
   const entry = await idAt(page, STOCK_ENTRY)
 
   await page.goto(withdrawalNewFor(variety))
-  await page.getByLabel('Grams 1', { exact: true }).fill('1')
+  await fillWithdrawalQuantity(page, 1, '1')
   await pickWithdrawalReason(page, 'Marketing')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
   await page.goto(pathTo(VARIETY, { id: variety }))

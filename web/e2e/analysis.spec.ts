@@ -170,7 +170,7 @@ async function recordWithdrawal(
   await page.goto(WITHDRAWAL_NEW)
   await page.getByLabel('Date', { exact: true }).fill(withdrawal.date)
   await pickWithdrawalVariety(page, withdrawal.variety)
-  await page.getByLabel('Grams 1', { exact: true }).fill(withdrawal.grams)
+  await fillWithdrawalQuantity(page, 1, withdrawal.grams)
   await pickWithdrawalReason(page, withdrawal.reason)
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
 }
@@ -594,4 +594,4 @@ async function tallerMoves(page: Page): Promise<string[]> {
   return outgrown ? [...moved, 'documento-mas-alto-que-la-ventana'] : moved
 }
 
-import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'

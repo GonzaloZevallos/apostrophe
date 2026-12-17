@@ -29,3 +29,15 @@ export async function pickWithdrawalVariety(page: Page, variety: string): Promis
 export async function pickWithdrawalReason(page: Page, reason: string): Promise<void> {
   await pickSelectorOption(page, 'Reason', reason)
 }
+
+/**
+ * Types the n-th line's quantity of the Take from stock form (1-based): the line's group is named
+ * "Product and quantity…" and its input "Quantity of …". A line with no Product yet is read-only,
+ * so the line's Product is picked first and the input is waited on until it is editable.
+ */
+export async function fillWithdrawalQuantity(page: Page, n: number, text: string): Promise<void> {
+  const group = page.getByRole('group', { name: /^Product and quantity/ }).nth(n - 1)
+  const input = group.getByRole('textbox', { name: /^Quantity of / })
+  await expect(input).toBeEditable()
+  await input.fill(text)
+}
