@@ -207,6 +207,8 @@ test('a refused quantity is left as it is, on a single line', async () => {
 test('Add on a Product missing from the reads changes nothing and throws nothing', async () => {
   const user = userEvent.setup()
   await ready({ lines: [{ productId: ROSA, quantity: '5' }], missingFromReads: ROSA })
+  // The table still lists Rosa, so the Add below is a real one that the missing Unit stops.
+  expect(await screen.findByRole('button', { name: 'Add Rosa' })).toBeTruthy()
   await add(user, 'Rosa')
   expect(lineTexts()).toEqual([expect.objectContaining({ productId: ROSA, quantityText: '5' })])
 })
