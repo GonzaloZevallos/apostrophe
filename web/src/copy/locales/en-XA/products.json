@@ -36,43 +36,50 @@
       "name": "⟦Ûňìť·~⟧",
       "plural": "⟦ûňìťš·~⟧",
       "pluralCapitalized": "⟦Ûňìťš·~⟧",
-      "abbr": "⟦û·⟧"
+      "abbr": "⟦û·⟧",
+      "nameLower": "⟦ûňìť·~⟧"
     },
     "gram": {
       "name": "⟦Ĝřåṁ·~⟧",
       "plural": "⟦ĝřåṁš·~⟧",
       "pluralCapitalized": "⟦Ĝřåṁš·~⟧",
-      "abbr": "⟦ĝ·⟧"
+      "abbr": "⟦ĝ·⟧",
+      "nameLower": "⟦ĝřåṁ·~⟧"
     },
     "kilogram": {
       "name": "⟦Ķìłö·~⟧",
       "plural": "⟦ķìłöš·~⟧",
       "pluralCapitalized": "⟦Ķìłöš·~⟧",
-      "abbr": "⟦ķĝ·⟧"
+      "abbr": "⟦ķĝ·⟧",
+      "nameLower": "⟦ķìłö·~⟧"
     },
     "liter": {
       "name": "⟦Ŀìťèř·~⟧",
       "plural": "⟦łìťèřš·~·⟧",
       "pluralCapitalized": "⟦Ŀìťèřš·~·⟧",
-      "abbr": "⟦ł·⟧"
+      "abbr": "⟦ł·⟧",
+      "nameLower": "⟦łìťèř·~⟧"
     },
     "milliliter": {
       "name": "⟦Ṁìłłìłìťèř·~·~⟧",
       "plural": "⟦ṁìłłìłìťèřš·~·~⟧",
       "pluralCapitalized": "⟦Ṁìłłìłìťèřš·~·~⟧",
-      "abbr": "⟦ṁł·⟧"
+      "abbr": "⟦ṁł·⟧",
+      "nameLower": "⟦ṁìłłìłìťèř·~·~⟧"
     },
     "meter": {
       "name": "⟦Ṁèťèř·~⟧",
       "plural": "⟦ṁèťèřš·~·⟧",
       "pluralCapitalized": "⟦Ṁèťèřš·~·⟧",
-      "abbr": "⟦ṁ·⟧"
+      "abbr": "⟦ṁ·⟧",
+      "nameLower": "⟦ṁèťèř·~⟧"
     },
     "centimeter": {
       "name": "⟦Çèňťìṁèťèř·~·~⟧",
       "plural": "⟦çèňťìṁèťèřš·~·~⟧",
       "pluralCapitalized": "⟦Çèňťìṁèťèřš·~·~⟧",
-      "abbr": "⟦çṁ·⟧"
+      "abbr": "⟦çṁ·⟧",
+      "nameLower": "⟦çèňťìṁèťèř·~·~⟧"
     }
   },
   "unitRefusal": {
@@ -85,8 +92,10 @@
     "otherThanZero": "⟦Èňťèř å ǫûåňťìťý öťĥèř ťĥåň 0.·~·~·~·~·~·⟧",
     "tooLarge": "⟦Èňťèř å šṁåłłèř ǫûåňťìťý.·~·~·~·~·⟧"
   },
+  "openingStockIntro": "⟦Ťèłł ûš ĥöŵ ṁåňý {{unitPluralLower}} ýöû ĥåṽè řìĝĥť ňöŵ.·~·~·~·~·~·~·⟧",
   "quantityField": {
     "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
-    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧"
+    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧",
+    "nameWithoutProduct": "⟦Ǫûåňťìťý·~·⟧"
   }
 }

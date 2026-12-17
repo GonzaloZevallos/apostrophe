@@ -85,7 +85,3 @@ class Withdrawal:
             recorded_at=recorded_at,
             id=id,
         )
-
-    @property
-    def total_quantity(self) -> Quantity:
-        return Quantity(sum(line.quantity.hundredths for line in self.lines))

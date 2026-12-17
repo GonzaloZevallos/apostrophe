@@ -114,8 +114,9 @@ export interface PanelAnswer {
 }
 
 /** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list, its Sold
- * built by `readSold`, every other field as the wire sent it. */
-type WithView<Wire> = Omit<Wire, 'withdrawals'> & {
+ * built by `readSold`, every other field as the wire sent it. The wire's scalar sold, its by-Unit list
+ * (now `sold`) and Today's gifted quantity are not in the view: no screen reads them. */
+type WithView<Wire> = Omit<Wire, 'withdrawals' | 'quantity_sold' | 'quantity_sold_by_unit' | 'quantity_gifted'> & {
   readonly withdrawals: readonly ReasonCostView[]
   readonly sold: Sold
 }
@@ -137,12 +138,12 @@ export interface PanelAnswerView {
   stock: PanelVarietyOut[]
 }
 
-function periodView<Wire extends PanelPeriodBase>(period: Wire, units: readonly Unit[]): WithView<Wire> {
-  return {
-    ...period,
-    withdrawals: period.withdrawals.map(toReasonCostView),
-    sold: readSold(period.quantity_sold_by_unit, units),
-  }
+function periodView<Wire extends PanelPeriodBase & { quantity_gifted?: number }>(
+  period: Wire,
+  units: readonly Unit[],
+): WithView<Wire> {
+  const { quantity_sold: _scalar, quantity_sold_by_unit: list, quantity_gifted: _gifted, withdrawals, ...rest } = period
+  return { ...rest, withdrawals: withdrawals.map(toReasonCostView), sold: readSold(list, units) }
 }
 
 /** The wire `PanelAnswer` with `product_units` read once, first, and the withdrawals of Today, Week and

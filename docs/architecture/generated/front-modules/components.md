@@ -41,6 +41,8 @@ subgraph src["src"]
     src_components_PasswordField_tsx["PasswordField.tsx"]
     src_components_PaymentMethodGlyph_tsx["PaymentMethodGlyph.tsx"]
     src_components_Pestanas_tsx["Pestanas.tsx"]
+    src_components_QuantityField_tsx["QuantityField.tsx"]
+    src_components_QuantityInput_tsx["QuantityInput.tsx"]
     src_components_ReglaInsignia_tsx["ReglaInsignia.tsx"]
     src_components_SearchField_tsx["SearchField.tsx"]
     src_components_SegmentedChoice_tsx["SegmentedChoice.tsx"]
@@ -58,9 +60,11 @@ subgraph src["src"]
     src_components_paymentMethodIcons_ts["paymentMethodIcons.ts"]
     src_components_typeEquals_ts["typeEquals.ts"]
     src_components_useBackOr_ts["useBackOr.ts"]
+    src_components_useDeferredBlur_ts["useDeferredBlur.ts"]
     src_components_useGoneExit_ts["useGoneExit.ts"]
     src_components_useLeaveGuard_ts["useLeaveGuard.ts"]
     src_components_useLoading_ts["useLoading.ts"]
+    src_components_useQuantityText_ts["useQuantityText.ts"]
     src_components_useReturnToPlace_ts["useReturnToPlace.ts"]
     src_components_useSheetStack_ts["useSheetStack.ts"]
     src_components_useVisualViewport_ts["useVisualViewport.ts"]
@@ -97,6 +101,10 @@ src_components_PaymentMethodGlyph_tsx-->src_components_Icono_tsx
 src_components_PaymentMethodGlyph_tsx-->src_components_paymentMethodIcons_ts
 src_components_Pestanas_tsx-->src_components_botonVisual_tsx
 src_components_Pestanas_tsx-->src_components_fixedSets_ts
+src_components_QuantityField_tsx-->src_components_FieldRefusal_tsx
+src_components_QuantityField_tsx-->src_components_useQuantityText_ts
+src_components_QuantityInput_tsx-->src_components_FieldRefusal_tsx
+src_components_QuantityInput_tsx-->src_components_useQuantityText_ts
 src_components_ReglaInsignia_tsx-->src_components_Insignia_tsx
 src_components_SearchField_tsx-->src_components_Icono_tsx
 src_components_SegmentedChoice_tsx-->src_components_fixedSets_ts
@@ -116,6 +124,7 @@ src_components_paymentMethodIcons_ts-->src_components_Icono_tsx
 src_components_useGoneExit_ts-->src_components_feedback_ts
 src_components_useGoneExit_ts-->src_components_goneExit_ts
 src_components_useLeaveGuard_ts-->src_components_useSheetStack_ts
+src_components_useQuantityText_ts-->src_components_useDeferredBlur_ts
 src_components_useSheetStack_ts-->src_components_goneExit_ts
 src_components_useVisualViewport_ts-->src_components_keyboard_ts
 ```

@@ -88,14 +88,16 @@ export interface WithdrawalReasonItem {
 export interface WithdrawalLine {
   product_id: number
   product_name: string
+  /** The Unit the line's quantity is in, as the server stored it. Required since GH-1467; the form reads it
+   * only through `isUnit` and takes it only for a Product no longer listed (`unitOfLine`), never defaulting it. */
   unit: Unit
   quantity: number
 }
 
 /**
  * `GET/POST/PUT /stock/withdrawals…`'s answer; matches `fixtures/withdrawal.json`.
- * `total_quantity_by_unit` is one entry per Unit in the server's enum order; no screen reads
- * `total_quantity`, which adds different Units together.
+ * The total crosses only per Unit, as `total_quantity_by_unit`: one entry per Unit in the server's
+ * enum order.
  */
 export interface Withdrawal {
   id: number
@@ -104,7 +106,6 @@ export interface Withdrawal {
   reason_name: string
   date: string
   note: string | null
-  total_quantity: number
   total_quantity_by_unit: { unit: Unit; quantity: number }[]
   lines: WithdrawalLine[]
 }

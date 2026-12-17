@@ -13,3 +13,6 @@ export const VARIETY_NAME_LABEL = `${COMMON_TEXT.name}${VARIETY_NAME_HELP}`
 
 /** The cost field of the stock entry form that is not locked (a purchase needs it). */
 export const STOCK_COST_LABEL = `${STOCK_TEXT.costoTotal}${COST_REQUIRED_HELP}`
+
+/** The Product selector's label: the only place e2e spells it. */
+export const PRODUCT_LABEL = 'Product'

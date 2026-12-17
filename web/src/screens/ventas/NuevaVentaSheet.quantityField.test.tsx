@@ -131,7 +131,7 @@ test('2,5 in line 1 then line 2\'s + leaves line 2 at 2 and line 1 refused', asy
   await userEvent.click(within(dialog()).getByRole('button', { name: 'Add one Árbol' }))
   expect(await field('Árbol')).toHaveValue('2')
   expect(first).toHaveValue('2,5')
-  expect(within(dialog()).getAllByText(REFUSAL)).toHaveLength(1)
+  await waitFor(() => expect(within(dialog()).getAllByText(REFUSAL)).toHaveLength(1))
 })
 
 test('2,5, then the search field typed in and cleared: the refusal still shows exactly once', async () => {

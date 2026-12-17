@@ -70,8 +70,8 @@ test('a seller edits a variety, the header and footer, then copies and shares to
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
 
   await page.goto(STOCK_ENTRY_NEW)
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('45000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 
@@ -133,3 +133,4 @@ test('a seller edits a variety, the header and footer, then copies and shares to
 })
 
 import { pickStockVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'

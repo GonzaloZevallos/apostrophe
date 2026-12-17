@@ -87,7 +87,8 @@ def test_a_withdrawal_is_recorded_and_answers_with_its_lines(client: TestClient)
     )
     assert withdrawal["date"] == TODAY
     assert withdrawal["note"] == "para mí"
-    assert withdrawal["total_quantity"] == 3.5
+    assert "total_quantity" not in withdrawal
+    assert withdrawal["total_quantity_by_unit"] == [{"unit": "gram", "quantity": 3.5}]
     assert [line["product_name"] for line in withdrawal["lines"]] == ["Zkittlez", "Gelato"]
     assert "recorded_at" not in withdrawal
     assert client.get(f"/stock/withdrawals/{withdrawal['id']}").json() == withdrawal

@@ -19,7 +19,7 @@ import {
   pathTo,
 } from '../../routes'
 import { behindPane, expectBehindPane } from '../../test/behindPane'
-import { jsonResponse, reasonField, renderWithdrawals, type FetchImpl } from './renderWithdrawals'
+import { jsonResponse, lineQuantity, reasonField, renderWithdrawals, type FetchImpl } from './renderWithdrawals'
 import { LIMITS } from '../../copy/limits'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 
@@ -34,7 +34,6 @@ const SAMPLES = {
   ...WITHDRAWAL,
   reason_id: 7,
   reason_name: 'Samples for friends',
-  total_quantity: 12.5,
   total_quantity_by_unit: [{ unit: 'gram', quantity: 12.5 }],
   lines: [{ product_id: 1, product_name: 'Zkittlez', unit: 'gram', quantity: 12.5 }],
   note: null,
@@ -155,11 +154,11 @@ test('Editar opens the form filled in; saving is confirmed first and toasts "Wit
   )
   await userEvent.click(await screen.findByRole('link', { name: 'Edit' }))
 
-  expect(await screen.findByLabelText('Grams 1')).toHaveValue('5.5')
+  await waitFor(() => expect(lineQuantity(1)).toHaveValue('5,5'))
   expect(screen.getByLabelText('Note')).toHaveValue('Para la fiesta')
   expect(await reasonField()).toHaveTextContent('Marketing')
-  await userEvent.clear(screen.getByLabelText('Grams 1'))
-  await userEvent.type(screen.getByLabelText('Grams 1'), '6')
+  await userEvent.clear(lineQuantity(1))
+  await userEvent.type(lineQuantity(1), '6')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(puts).toEqual([])
 

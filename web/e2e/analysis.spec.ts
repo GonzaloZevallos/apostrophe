@@ -51,8 +51,8 @@ test('a seller opens Análisis from the Home segment, moves back a month and rea
   await page.goto(STOCK_ENTRY_NEW)
   const todayIso = await page.getByLabel('Date', { exact: true }).inputValue()
   await page.getByLabel('Date', { exact: true }).fill(firstOfMonth(todayIso, 1))
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('20000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 
@@ -156,8 +156,8 @@ async function recordEntry(
 ): Promise<void> {
   await page.goto(STOCK_ENTRY_NEW)
   await page.getByLabel('Date', { exact: true }).fill(entry.date)
-  await page.getByLabel('Grams', { exact: true }).fill(entry.grams)
   await pickStockVariety(page, entry.variety)
+  await (await stockEntryQuantity(page, entry.variety)).fill(entry.grams)
   await page.getByRole('button', { name: entry.origin, exact: true }).click()
   if (entry.cost !== undefined) await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill(entry.cost)
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
@@ -170,7 +170,7 @@ async function recordWithdrawal(
   await page.goto(WITHDRAWAL_NEW)
   await page.getByLabel('Date', { exact: true }).fill(withdrawal.date)
   await pickWithdrawalVariety(page, withdrawal.variety)
-  await page.getByLabel('Grams 1', { exact: true }).fill(withdrawal.grams)
+  await fillWithdrawalQuantity(page, 1, withdrawal.grams)
   await pickWithdrawalReason(page, withdrawal.reason)
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
 }
@@ -594,4 +594,5 @@ async function tallerMoves(page: Page): Promise<string[]> {
   return outgrown ? [...moved, 'documento-mas-alto-que-la-ventana'] : moved
 }
 
-import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'

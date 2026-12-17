@@ -3,8 +3,20 @@
 import { describe, expect, test } from 'vitest'
 import type { Sold } from '../domain/sold'
 import { gramsToHundredths, type Hundredths } from '../domain/stockUnit'
-import type { Unit } from '../domain/units'
+import { toAnalysisView } from '../api/analysis'
+import {
+  analysisEmptyNoUnits,
+  analysisEmptyOneUnit,
+  analysisEmptySeveralUnits,
+  analysisMixed,
+  panelEmptyNoUnits,
+  panelEmptyOneUnit,
+  panelEmptySeveralUnits,
+  panelMixed,
+} from '../api/fixtures/unitVariants'
+import { toPanelView } from '../api/panel'
 import { formatGrams } from '../format/money'
+import { soldZero } from '../copy/common'
 import { SOLD_SEPARATOR, soldText } from './soldQuantity'
 
 const NBSP = '\u00a0'
@@ -41,18 +53,16 @@ describe('soldText', () => {
     expect(soldText(soldOf(list, ['gram', 'unit']))).toEqual(['0 g', '3 u'])
   })
 
-  test.each([
-    ['gram', '0 g'],
-    ['kilogram', '0 kg'],
-  ] as const)('an empty period with only %s is "%s"', (unit, expected) => {
-    expect(soldText(soldOf([], [unit]))).toEqual([expected])
+  test('an empty period with one Unit is its zero in that Unit', () => {
+    expect(soldText(soldOf([], ['gram']))).toEqual(['0 g'])
   })
 
-  test.each([
-    ['no Product Unit', []],
-    ['several Product Units', ['gram', 'unit']],
-  ] as const)('an empty period with %s is a bare "0"', (_label, units) => {
-    expect(soldText(soldOf([], units as readonly Unit[]))).toEqual(['0'])
+  test('an empty period with several Units is one zero per Unit, in the order received', () => {
+    expect(soldText(soldOf([], ['kilogram', 'unit']))).toEqual(['0 kg', '0 u'])
+  })
+
+  test('an empty period with no Unit has no amount at all', () => {
+    expect(soldText(soldOf([], []))).toEqual([])
   })
 
   test.each(['0', '0,01', '12', '3,5', '1250', '1250,5'])('an all-gram figure %s is byte-identical to formatGrams', (typed) => {
@@ -64,5 +74,39 @@ describe('soldText', () => {
     const [text = ''] = soldText(soldOf([{ unit, quantity: at('1234,5') }], [unit]))
     expect(text).not.toContain(NBSP)
     expect(soldText(soldOf([], [unit])).join('')).not.toContain(NBSP)
+  })
+})
+
+const panelSold = (answer: Parameters<typeof toPanelView>[0]): Sold => toPanelView(structuredClone(answer)).periods.week.sold
+const analysisSold = (answer: Parameters<typeof toAnalysisView>[0]): Sold => toAnalysisView(structuredClone(answer)).month.sold
+
+describe('the zero of an empty period', () => {
+  test.each([
+    ['panelEmptyOneUnit', panelSold(panelEmptyOneUnit), ['0 g']],
+    ['panelEmptySeveralUnits', panelSold(panelEmptySeveralUnits), ['0 g', '0 kg']],
+    ['panelEmptyNoUnits', panelSold(panelEmptyNoUnits), []],
+  ])('the default mode reads %s as Home does', (_name, sold, expected) => {
+    expect(soldText(sold)).toEqual(expected)
+    expect(soldText(sold, 'perUnit')).toEqual(expected)
+  })
+
+  test.each([
+    ['analysisEmptyOneUnit', analysisSold(analysisEmptyOneUnit), ['0 g']],
+    ['analysisEmptySeveralUnits', analysisSold(analysisEmptySeveralUnits), ['0']],
+    ['analysisEmptyNoUnits', analysisSold(analysisEmptyNoUnits), ['0']],
+  ])("'collapsed' reads %s as one amount", (_name, sold, expected) => {
+    expect(soldText(sold, 'collapsed')).toEqual(expected)
+  })
+
+  test('the collapsed zero is the soldZero copy, never a Unit of its own', () => {
+    expect(soldText(analysisSold(analysisEmptySeveralUnits), 'collapsed')).toEqual([soldZero()])
+  })
+
+  test.each([
+    ['panelMixed', panelSold(panelMixed)],
+    ['analysisMixed', analysisSold(analysisMixed)],
+  ])('a mixed list reads the same in both modes: %s', (_name, sold) => {
+    expect(soldText(sold)).toEqual(['3 u', '1,5 kg'])
+    expect(soldText(sold, 'collapsed')).toEqual(['3 u', '1,5 kg'])
   })
 })

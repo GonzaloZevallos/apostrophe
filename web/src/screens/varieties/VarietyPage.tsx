@@ -341,6 +341,7 @@ function VarietyPageView({
           varietyId={varietyId}
           history={pricesQuery.data}
           currentPriceId={variety.current_price?.id ?? null}
+          unit={variety.unit}
           readOnly={archived}
         />
         {archived ? (
@@ -359,7 +360,7 @@ function VarietyPageView({
           />
         )}
         {sourceError !== null && (sourceError instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />)}
-        {!archived && <VarietyRemoval varietyId={varietyId} removal={variety.removal} grams={row?.quantity ?? null} />}
+        {!archived && <VarietyRemoval varietyId={varietyId} removal={variety.removal} stock={row === undefined ? null : { quantity: row.quantity, unit: row.unit }} />}
       </div>
       {open === null && leaveConfirm}
     </ContentArea>

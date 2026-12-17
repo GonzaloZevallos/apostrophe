@@ -36,7 +36,6 @@ export function perGramPreview(perGram: string): string {
 
 export const LONG_REFUSALS: readonly string[] = []
 
-
 const { money: M, zero: Z, date: D, grams: G } = FIXTURE
 
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */
@@ -53,7 +52,6 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'STOCK_TEXT.borrasLaEntradaDel': [[D, 'Rosa', G]],
   'STOCK_TEXT.variedadYGramos0': [['2']],
   'STOCK_TEXT.variedad0': [['2']],
-  'STOCK_TEXT.gramos0': [['2']],
   'STOCK_TEXT.quitarVariedad0': [['2']],
   'STOCK_TEXT.borrasElRetiroDel': [['Marketing', D, '3\u00a0u · 2\u00a0kg']],
   'STOCK_TEXT.deleteWithdrawalWithoutQuantity': [['Marketing', D]],
@@ -102,10 +100,9 @@ export const STOCK_TEXT = {
   guardaLaEntrada: 'Save the entry',
   borrarEntrada: 'Delete entry',
   motivo: 'Reason',
-  variedadYGramos: 'Product and grams',
-  variedadYGramos0: (arg1: string | number) => `Product and grams ${arg1}`,
+  variedadYGramos: 'Product and quantity',
+  variedadYGramos0: (arg1: string | number) => `Product and quantity ${arg1}`,
   variedad0: (arg1: string | number) => `Product ${arg1}`,
-  gramos0: (arg1: string | number) => `Grams ${arg1}`,
   quitarVariedad0: (arg1: string | number) => `Remove product ${arg1}`,
   guardaElRetiro: 'Save the withdrawal',
   estoActualizaElRetiro: 'This updates the withdrawal and the lots after it.',

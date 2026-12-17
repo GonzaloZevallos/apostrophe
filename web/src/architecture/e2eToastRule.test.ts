@@ -52,7 +52,7 @@ export const SUCCESS_TOASTS = [
   { key: 'common:customerSaved' },
   { key: 'common:entrySaved' },
   { key: 'common:entryDeleted' },
-  { key: 'common:saleDeletedGramsBack' },
+  { key: 'common:saleDeletedStockBack' },
   VARIETIES_TEXT.variedadGuardada,
   VARIETIES_TEXT.variedadEliminada,
   VARIETIES_TEXT.variedadArchivada,

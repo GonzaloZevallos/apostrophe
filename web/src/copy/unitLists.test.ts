@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest'
 import { UNITS } from '../components/fixedSets'
 import type { Unit } from '../domain/units'
 import { unitRefusal } from './readers/unitRefusal'
+import { UNIT_KEYS, UNIT_TEXT } from './units'
 
 type ListName = 'openapi' | 'fixedSet' | 'locale'
 
@@ -27,15 +28,21 @@ function unitListGaps(lists: Readonly<Record<ListName, readonly string[]>>): Uni
   )
 }
 
-const WORDS = ['name', 'plural', 'pluralCapitalized', 'abbr'] as const
+const WORDS = ['name', 'plural', 'pluralCapitalized', 'abbr', 'nameLower'] as const
 
-/** Every Unit entry that lacks (or leaves empty) a word a refusal or a line needs. */
+/**
+ * Both directions: every Unit entry that lacks (or leaves empty) a word a refusal or a line needs,
+ * and every word an entry holds that `WORDS` does not list, which nothing reads.
+ */
 function unitWordGaps(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): string[] {
-  return Object.entries(entries).flatMap(([unit, entry]) =>
-    WORDS.filter((word) => typeof entry[word] !== 'string' || entry[word] === '').map(
+  return Object.entries(entries).flatMap(([unit, entry]) => [
+    ...WORDS.filter((word) => typeof entry[word] !== 'string' || entry[word] === '').map(
       (word) => `Unit "${unit}" is missing its ${word}`,
     ),
-  )
+    ...Object.keys(entry)
+      .filter((word) => !(WORDS as readonly string[]).includes(word))
+      .map((word) => `Unit "${unit}" has a word nothing reads: ${word}`),
+  ])
 }
 
 function describeGaps(gaps: readonly UnitGap[]): string[] {
@@ -61,7 +68,7 @@ describe('unitListGaps', () => {
 })
 
 describe('unitWordGaps', () => {
-  const complete = { name: 'Unit', plural: 'units', pluralCapitalized: 'Units', abbr: 'u' }
+  const complete = { name: 'Unit', plural: 'units', pluralCapitalized: 'Units', abbr: 'u', nameLower: 'unit' }
 
   test('a complete entry has no gaps', () => {
     expect(unitWordGaps({ unit: complete })).toEqual([])
@@ -75,6 +82,12 @@ describe('unitWordGaps', () => {
 
   test('an empty word counts as missing', () => {
     expect(unitWordGaps({ gram: { ...complete, abbr: '' } })).toEqual(['Unit "gram" is missing its abbr'])
+  })
+
+  test('a word the entry holds and WORDS does not list is named', () => {
+    expect(unitWordGaps({ unit: { ...complete, shout: 'UNIT' } })).toEqual([
+      'Unit "unit" has a word nothing reads: shout',
+    ])
   })
 })
 
@@ -98,6 +111,12 @@ describe('the real Unit lists', () => {
 
   test('every Unit has all its words', () => {
     expect(unitWordGaps(products.unit)).toEqual([])
+  })
+
+  test('UNIT_TEXT reads exactly the words the locale holds', () => {
+    for (const unit of UNIT_KEYS) {
+      expect([unit, Object.keys(UNIT_TEXT[unit])]).toEqual([unit, [...WORDS]])
+    }
   })
 
   test('every Unit has a refusal that resolves', () => {

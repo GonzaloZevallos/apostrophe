@@ -380,13 +380,28 @@ export const RECORDS_STATES: readonly WalkState[] = [
           reason_name: 'Motivo 1',
           date: '2026-10-02',
           note: null,
-          total_quantity: 5.5,
           total_quantity_by_unit: [{ unit: 'gram', quantity: 5.5 }],
           lines: [{ product_id: 9999, product_name: LONG_NAME, unit: 'gram', quantity: 5.5 }],
         },
       },
       { path: /^\/api\/withdrawal-reasons$/, status: 200, body: TWELVE_REASONS },
       { path: /^\/api\/products$/, status: 200, body: TWELVE_VARIETIES },
+    ],
+  },
+  {
+    // A Product in `unit` with 2,5 typed and left: the quantity field shows its refusal under the pill.
+    screen: 'withdrawal/line-quantity-refused',
+    route: WITHDRAWAL_NEW,
+    steps: [
+      { press: common('common:variety') },
+      { press: 'Plantín' },
+      { fill: { label: 'Quantity of Plantín in units', value: '2,5' } },
+      { click: common('common:note') },
+    ],
+    visible: 'Units take whole numbers only.',
+    reads: [
+      { path: /^\/api\/withdrawal-reasons$/, status: 200, body: TWELVE_REASONS },
+      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'unit' }] },
     ],
   },
   {

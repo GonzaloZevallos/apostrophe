@@ -10,6 +10,7 @@ import { STOCK_COST_LABEL } from './helpers/labels.js'
 import { seedRecords, signUp } from './helpers/seed.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { pickStockVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { expectToast } from './helpers/toast.js'
 import { expectPath } from './helpers/url.js'
 
@@ -27,8 +28,8 @@ test('a seller saves a stock entry from Stock and is still on Stock with "Entry 
 
   await openStockSegment(page)
   await page.getByRole('link', { name: '+ Stock entry' }).click()
-  await page.getByLabel('Grams', { exact: true }).fill('20')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('20')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('9000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 

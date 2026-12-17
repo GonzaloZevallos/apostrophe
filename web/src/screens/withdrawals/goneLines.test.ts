@@ -5,7 +5,7 @@
  */
 
 import { expect, test } from 'vitest'
-import { guiltyKeys, lineChoice, preselected } from './goneLines'
+import { guiltyKeys, lineChoice, preselected, unitOfLine } from './goneLines'
 
 const LISTED = [
   { id: 1, name: 'Zkittlez' },
@@ -97,4 +97,29 @@ test('preselected: a listed id stays, an unlisted or unknown one becomes empty',
   expect(preselected('9', ids)).toBe('')
   expect(preselected('', ids)).toBe('')
   expect(preselected('2', new Set())).toBe('')
+})
+
+test('unitOfLine: a listed Product gives the list\'s Unit', () => {
+  expect(unitOfLine('2', new Map(), [{ id: 2, unit: 'kilogram' }])).toBe('kilogram')
+})
+
+test('unitOfLine: a Product only on the stored withdrawal gives the stored Unit', () => {
+  expect(unitOfLine('3', new Map([['3', 'gram']]), [{ id: 2, unit: 'kilogram' }])).toBe('gram')
+})
+
+test('unitOfLine: a Product in neither, or no Product yet, gives null', () => {
+  expect(unitOfLine('9', new Map([['3', 'gram']]), [{ id: 2, unit: 'kilogram' }])).toBeNull()
+  expect(unitOfLine('', new Map([['', 'gram']]), [{ id: 2, unit: 'kilogram' }])).toBeNull()
+})
+
+test('unitOfLine: in both with different Units, the list wins', () => {
+  expect(unitOfLine('2', new Map([['2', 'gram']]), [{ id: 2, unit: 'unit' }])).toBe('unit')
+})
+
+test('unitOfLine: a listed Product whose Unit is unreadable gives null, not the stored Unit', () => {
+  expect(unitOfLine('2', new Map([['2', 'gram']]), [{ id: 2, unit: 'furlong' }])).toBeNull()
+})
+
+test('unitOfLine: an unreadable stored Unit gives null', () => {
+  expect(unitOfLine('3', new Map([['3', 'furlong']]), [])).toBeNull()
 })

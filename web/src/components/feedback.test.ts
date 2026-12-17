@@ -21,7 +21,7 @@ import {
 const TOAST_KEYS = [
   'common:customerSaved',
   'common:saleDeleted',
-  'common:saleDeletedGramsBack',
+  'common:saleDeletedStockBack',
   'common:entrySaved',
   'common:entryDeleted',
 ] as const

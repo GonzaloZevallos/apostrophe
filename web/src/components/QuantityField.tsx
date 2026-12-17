@@ -42,8 +42,8 @@ const CLASS = {
   stepEmpty: 'quantity-field__step-empty',
 } as const
 
-/** The least width, in `ch`, the number's box takes: "0,00" fits and an empty field keeps a place to type. */
-export const QUANTITY_FIELD_MIN_CH = 4
+/** The least width, in `ch`, the number's box takes: "0,00" fits, an empty field keeps a place to type, and the box stays 44 px wide (touch target). */
+export const QUANTITY_FIELD_MIN_CH = 6
 
 const MINUS = '−'
 const PLUS = '+'
@@ -94,10 +94,13 @@ export function QuantityField({
   // purpose. Empty and 0 are not refused for a step (+ gives 1) yet `quantityRefusal` refuses them
   // after a blur, and a step down to "0" under floor `zero` is allowed and then shows the refusal.
   const stepped = parse === null || fixed ? null : stepQuantity(parse, floor)
+  // With no Product name there is no Product slot to fill and no Unit worth naming: the bare noun.
   const name =
-    unit === null
-      ? t('products:quantityField.nameWithoutUnit', { product: productName })
-      : t('products:quantityField.name', { product: productName, unitPluralLower: UNIT_TEXT[unit].plural() })
+    productName.trim() === ''
+      ? t('products:quantityField.nameWithoutProduct')
+      : unit === null
+        ? t('products:quantityField.nameWithoutUnit', { product: productName })
+        : t('products:quantityField.name', { product: productName, unitPluralLower: UNIT_TEXT[unit].plural() })
 
   return (
     <div className={CLASS.root}>
