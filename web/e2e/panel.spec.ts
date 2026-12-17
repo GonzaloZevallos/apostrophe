@@ -42,7 +42,7 @@ interface PeriodBase {
   sales: number
   sales_count: number
   average_sale: number | null
-  quantity_sold: number
+  quantity_sold_by_unit: { unit: string; quantity: number }[]
   cost_of_goods: number
   pending_cost: boolean
   expenses: number
@@ -278,7 +278,7 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
   // `GET /panel`, read in this same run: the one answer Inicio must agree with,
   // figure for figure, never recomputed here (plan invariant).
   const panel = await page.evaluate(() =>
-    fetch('/panel', { credentials: 'include' }).then((response) => response.json() as Promise<PanelAnswer>),
+    fetch('/panel', { credentials: 'include' }).then((response) => response.json() as Promise<PanelAnswer & { product_units: string[] }>),
   )
 
   await page.goto(HOME)
@@ -328,14 +328,21 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
       await expect(page.getByText('includes pending cost')).toHaveCount(0)
     }
 
-    // "Vendiste ..."'s own subtitle: count, average (absent with no sales) and
-    // grams sold (`Inicio.tsx`'s own `salesSubtitle`).
+    // "Vendiste ..."'s own subtitle: count, average (absent with no sales) and each Unit sold,
+    // in the order the server sends them (`PeriodFigures.tsx` through `SoldQuantity`).
     const count = countLabel(period.sales_count)
-    const gramsSoldText = grams(period.quantity_sold)
-    const subtitle =
-      period.average_sale === null
-        ? `${count} · ${gramsSoldText}`
-        : `${count} · average ${pesos(period.average_sale)} · ${gramsSoldText}`
+    // The zero of a Unit as Home writes it; the e2e Business sells in gram only.
+    const zero = (unit: string): string => {
+      if (unit !== 'gram') throw new Error(`the e2e fixture has only gram, not ${unit}`)
+      return grams(0)
+    }
+    // An empty period reads one zero per entry of `product_units`, in the order the server sends them.
+    const soldTexts =
+      period.quantity_sold_by_unit.length === 0
+        ? panel.product_units.map((unit) => zero(unit))
+        : period.quantity_sold_by_unit.map((entry) => grams(entry.quantity))
+    const lead = period.average_sale === null ? count : `${count} · average ${pesos(period.average_sale)}`
+    const subtitle = [lead, ...soldTexts].join(' · ')
     await expect(page.locator('.panel-ventas .pie')).toHaveText(subtitle)
   }
 

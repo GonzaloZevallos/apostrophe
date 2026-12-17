@@ -10,7 +10,15 @@ import analysisFixture from './fixtures/analysis.json'
 import analysisEmptyFixture from './fixtures/analysis-empty.json'
 import panelFixture from './fixtures/panel.json'
 import type { Analysis } from './analysis'
-import { analysisEmptyOneUnit, analysisEmptySeveralUnits, analysisMixed, panelMixed } from './fixtures/unitVariants'
+import {
+  analysisEmptyOneUnit,
+  analysisEmptySeveralUnits,
+  analysisMixed,
+  panelEmptyNoUnits,
+  panelEmptyOneUnit,
+  panelEmptySeveralUnits,
+  panelMixed,
+} from './fixtures/unitVariants'
 
 interface UnitQuantity {
   unit: string
@@ -106,8 +114,13 @@ function docOf(variant: Analysis): AnalysisDoc {
 }
 
 describe('the Unit variants agree with themselves about Units', () => {
-  test('panelMixed', () => {
-    expect(panelViolations(panelMixed)).toEqual([])
+  test.each([
+    ['panelMixed', panelMixed],
+    ['panelEmptyOneUnit', panelEmptyOneUnit],
+    ['panelEmptySeveralUnits', panelEmptySeveralUnits],
+    ['panelEmptyNoUnits', panelEmptyNoUnits],
+  ])('%s', (_name, variant) => {
+    expect(panelViolations(variant)).toEqual([])
   })
 
   test.each([

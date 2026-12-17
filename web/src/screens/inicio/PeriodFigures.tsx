@@ -8,7 +8,7 @@
  * Every figure is a `role="group"` named by its own label (`aria-labelledby`, an id from
  * `useId`), so a screen reader and a test reach a figure by its name, with its pending note
  * inside it. Nothing here computes, compares or sign-tests an amount: Ganancia and Caja
- * go through `money.signed`, the rest through `money.money` / `formatGrams`.
+ * go through `money.signed`, the rest through `money.money`; the Sold amounts only through `SoldQuantity`.
  */
 
 import type { TFunction } from 'i18next'
@@ -22,12 +22,13 @@ import type {
   PanelTodayPeriodView,
 } from '../../api/panel'
 import { salesCount } from '../../format/counts'
-import { formatGrams, type MoneyFormatter } from '../../format/money'
+import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import { COMMON_TEXT } from '../../copy/common'
 import { SHORTFALL_LABEL, COST_OF_GOODS_LABEL } from '../../copy/analysis'
 import { reasonCostParts } from '../analisisCost'
 import { INICIO_TEXT } from '../../copy/inicio'
+import { SoldQuantity } from '../../results/SoldQuantity'
 
 const PENDING_NOTE = INICIO_TEXT.pendingCostNote
 
@@ -92,12 +93,10 @@ function listFigures(period: PanelClosedPeriodView, money: MoneyFormatter): List
   ]
 }
 
-function salesSubtitle(period: PanelPeriodBaseView, money: MoneyFormatter, t: TFunction): string {
+/** The count of Sales, and their average when there are Sales: what leads the subtitle, ahead of the Sold amounts. */
+function salesLead(period: PanelPeriodBaseView, money: MoneyFormatter, t: TFunction): string {
   const count = salesCount(t, period.sales_count)
-  const grams = formatGrams(period.quantity_sold)
-  return period.average_sale === null
-    ? `${count} · ${grams}`
-    : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale), grams)
+  return period.average_sale === null ? count : INICIO_TEXT.n0Promedio12(count, money.money(period.average_sale))
 }
 
 function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView }) {
@@ -107,7 +106,9 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView 
     <div className="panel-ventas">
       <span className="rotulo">{SALES_HEADING[tab]}</span>
       <span className="cifra-xl">{money.money(period.sales)}</span>
-      <span className="pie">{salesSubtitle(period, money, t)}</span>
+      <span className="pie">
+        <SoldQuantity lead={salesLead(period, money, t)} sold={period.sold} amountClassName="cifra-n" />
+      </span>
     </div>
   )
 }
