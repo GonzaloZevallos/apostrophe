@@ -40,7 +40,7 @@ const GRAMS_HIT = `${COMMON}.grams`
 const FORBIDDEN_MODULE = 'stockEntryChoice'
 
 function lastSegment(specifier: string): string {
-  return specifier.split('/').pop() ?? ''
+  return /[^/]*$/.exec(specifier)?.[0] ?? ''
 }
 
 function isCommonText(node: ts.Node): boolean {
