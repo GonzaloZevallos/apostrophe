@@ -148,7 +148,7 @@ test('Undo sends one DELETE for the sale and shows that it was deleted', async (
   expect(calls('DELETE', 'sales/7')).toBe(1)
 })
 
-test('Undo of a sale returning kilogram, unit and gram lines shows the notice with no measure in it', async () => {
+test('Undo of a sale that returns three products shows the stock-back notice, naming no measure', async () => {
   deleteAnswers(() =>
     Promise.resolve(
       json(200, {
