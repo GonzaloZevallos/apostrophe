@@ -3,7 +3,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Sold } from '../domain/sold'
 import { gramsToHundredths, type Hundredths } from '../domain/stockUnit'
-import type { Unit } from '../domain/units'
 import { formatGrams } from '../format/money'
 import { SOLD_SEPARATOR, soldText } from './soldQuantity'
 
@@ -41,18 +40,16 @@ describe('soldText', () => {
     expect(soldText(soldOf(list, ['gram', 'unit']))).toEqual(['0 g', '3 u'])
   })
 
-  test.each([
-    ['gram', '0 g'],
-    ['kilogram', '0 kg'],
-  ] as const)('an empty period with only %s is "%s"', (unit, expected) => {
-    expect(soldText(soldOf([], [unit]))).toEqual([expected])
+  test('an empty period with one Unit is its zero in that Unit', () => {
+    expect(soldText(soldOf([], ['gram']))).toEqual(['0 g'])
   })
 
-  test.each([
-    ['no Product Unit', []],
-    ['several Product Units', ['gram', 'unit']],
-  ] as const)('an empty period with %s is a bare "0"', (_label, units) => {
-    expect(soldText(soldOf([], units as readonly Unit[]))).toEqual(['0'])
+  test('an empty period with several Units is one zero per Unit, in the order received', () => {
+    expect(soldText(soldOf([], ['kilogram', 'unit']))).toEqual(['0 kg', '0 u'])
+  })
+
+  test('an empty period with no Unit has no amount at all', () => {
+    expect(soldText(soldOf([], []))).toEqual([])
   })
 
   test.each(['0', '0,01', '12', '3,5', '1250', '1250,5'])('an all-gram figure %s is byte-identical to formatGrams', (typed) => {

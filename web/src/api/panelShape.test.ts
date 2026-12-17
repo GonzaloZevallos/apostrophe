@@ -113,10 +113,14 @@ describe('the Sold of every period', () => {
     }
   })
 
-  test('the old scalar and the gifted quantity stay beside it', () => {
+  test('the scalar sold, the list it came from and the gifted quantity are absent from every view period', () => {
     const view = toPanelView(structuredClone(panelMixed))
-    expect(view.periods.week.quantity_sold).toBe(4.5)
-    expect(view.periods.today.quantity_gifted).toBe(panelMixed.periods.today.quantity_gifted)
+    for (const period of [view.periods.today, view.periods.week, view.periods.month]) {
+      const keys = Object.keys(period)
+      expect(keys).not.toContain('quantity_sold')
+      expect(keys).not.toContain('quantity_sold_by_unit')
+      expect(keys).not.toContain('quantity_gifted')
+    }
   })
 })
 

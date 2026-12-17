@@ -20,9 +20,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Outlet, RouterProvider, useLocation, useParams } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import panelFixture from '../api/fixtures/panel.json'
 import type { PanelAnswer } from '../api/panel'
+import { panelEmptyNoUnits, panelEmptyOneUnit, panelEmptySeveralUnits, panelMixed } from '../api/fixtures/unitVariants'
 import type { Me } from '../api/me'
 import { SHOWN_EN } from '../test/shownLanguage'
 import { homeLayoutRoute } from '../test/homeLayoutRoute'
@@ -142,6 +143,27 @@ test('the business avatar at the top opens Configuración in one tap, carrying i
   expect(screen.getByText('Configuración inApp=true')).toBeInTheDocument()
 })
 
+/** The sales subtitle (the `.pie` of the headline) of the tab on screen. */
+function subtitle(): HTMLElement {
+  const headline = screen.getByText(/^You sold /).parentElement
+  const pies = headline?.querySelectorAll<HTMLElement>('.pie') ?? []
+  expect(pies).toHaveLength(1)
+  return pies[0] as HTMLElement
+}
+
+type TabName = 'Today' | 'Week' | 'Month'
+
+const TABS: readonly (readonly [TabName, string])[] = [
+  ['Today', 'You sold today'],
+  ['Week', 'You sold this week'],
+  ['Month', 'You sold this month'],
+]
+
+async function openTab(name: TabName, heading: string) {
+  if (name !== 'Today') screen.getByRole('button', { name }).click()
+  await screen.findByText(heading)
+}
+
 test('switching to Semana shows the week\'s figures, including a negative Caja', async () => {
   stubFetch(PANEL)
   renderInicio()
@@ -152,7 +174,7 @@ test('switching to Semana shows the week\'s figures, including a negative Caja',
   expect(await screen.findByText('You sold this week')).toBeInTheDocument()
   expect(screen.getByText('28/09 – 04/10')).toBeInTheDocument()
   expect(screen.getByText('$ 42.000')).toBeInTheDocument()
-  expect(screen.getByText('5 sales · average $ 8.400 · 28 g')).toBeInTheDocument()
+  expect(subtitle().textContent).toBe('5 sales · average $ 8.400 · 28 g')
   expect(screen.getByText('−$ 12.000')).toBeInTheDocument() // cash is negative
 })
 
@@ -296,16 +318,16 @@ test('no sales shows no average, and the range reads with no year', async () => 
   // which has sales, so it can never itself read 0 sales).
   const noSalesThisMonth: PanelAnswer = {
     ...PANEL,
+    product_units: panelEmptyOneUnit.product_units,
     periods: {
       ...PANEL.periods,
       month: {
+        ...panelEmptyOneUnit.periods.month,
         start: '2026-10-01',
         end: '2026-10-31',
         sales: 0,
         sales_count: 0,
         average_sale: null,
-        quantity_sold: 0,
-        quantity_sold_by_unit: [],
         gift_cost: { amount: 0, any_pending: false, all_pending: false },
         cost_of_goods: 0,
         pending_cost: false,
@@ -327,7 +349,7 @@ test('no sales shows no average, and the range reads with no year', async () => 
 
   expect(await screen.findByText('You sold this month')).toBeInTheDocument()
   expect(screen.getByText('01/10 – 31/10')).toBeInTheDocument()
-  expect(screen.getByText('0 sales · 0 g')).toBeInTheDocument()
+  expect(subtitle().textContent).toBe('0 sales · 0 g')
   expect(screen.queryByText(/promedio/)).not.toBeInTheDocument()
   expect(screen.getAllByText('−$ 5.000')).toHaveLength(2) // profit and cash
   expect(screen.getByRole('group', { name: 'Profit' })).toBeInTheDocument()
@@ -442,8 +464,8 @@ test('shows "Sin conexión" when the panel fetch fails, with no figures', async 
 })
 
 /** The wire answer with one pending quantity spoiled, cloned in memory: the fixture is never edited. */
-function spoiled(spoil: (clone: PanelAnswer) => void): PanelAnswer {
-  const clone = structuredClone(PANEL)
+function spoiled(spoil: (clone: PanelAnswer) => void, base: PanelAnswer = PANEL): PanelAnswer {
+  const clone = structuredClone(base)
   spoil(clone)
   return clone
 }
@@ -681,4 +703,72 @@ test('the computer header keeps the business name above the visible title', asyn
   const name = screen.getByText('La Huerta')
   expect(name.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.queryByRole('img', { name: 'apostrophe' })).not.toBeInTheDocument()
+})
+
+const ALL_GRAM = {
+  Today: '2 sales · average $ 7.500 · 10 g',
+  Week: '5 sales · average $ 8.400 · 28 g',
+  Month: '3 sales · average $ 7.667 · 14 g',
+}
+
+describe('the sales subtitle writes the Sold quantity per Unit', () => {
+  test.each(TABS)('%s of a mixed Business reads each Unit in the server order, with one subtitle element', async (name, heading) => {
+    stubFetch(panelMixed)
+    renderInicio()
+    await screen.findByText('You sold today')
+    await openTab(name, heading)
+
+    const pie = subtitle()
+    expect(pie.textContent).toMatch(/^\d+ sales · average \$ [\d.]+ · 3 u · 1,5 kg$/)
+    expect(pie.textContent).not.toContain('\u00a0')
+    for (const amount of ['3 u', '1,5 kg']) expect(within(pie).getByText(amount).className).toBe('nowrap cifra-n')
+    expect(pie.querySelectorAll('span.nowrap')).toHaveLength(3)
+    expect(pie.querySelectorAll('.pie')).toHaveLength(0)
+  })
+
+  test.each(TABS)('%s of an all-gram Business keeps the text it always had', async (name, heading) => {
+    stubFetch(PANEL)
+    renderInicio()
+    await screen.findByText('You sold today')
+    await openTab(name, heading)
+
+    expect(subtitle().textContent).toBe(ALL_GRAM[name])
+    expect(subtitle().textContent).toMatch(/ · [\d.,]+ g$/)
+    expect(subtitle().textContent).not.toContain('\u00a0')
+  })
+
+  test.each([
+    ['one Unit', panelEmptyOneUnit, '0 sales · 0 g'],
+    ['several Units', panelEmptySeveralUnits, '0 sales · 0 g · 0 kg'],
+    ['no Unit', panelEmptyNoUnits, '0 sales'],
+  ])('an empty period with %s', async (_name, answer, expected) => {
+    for (const [name, heading] of TABS) {
+      stubFetch(answer)
+      const { unmount } = renderInicio()
+      await screen.findByText('You sold today')
+      await openTab(name, heading)
+      expect(subtitle().textContent).toBe(expected)
+      expect(screen.queryByText(/average/)).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+})
+
+/** One named mutation of the checked mixed variant. */
+const UNREADABLE: [string, (clone: PanelAnswer) => void][] = [
+  ['a Sold list that is not a list', (clone) => { Reflect.set(clone.periods.week, 'quantity_sold_by_unit', 'none') }],
+  ['an unknown Unit in product_units', (clone) => { clone.product_units = ['unit', 'furlong'] }],
+  ['an unknown Unit in a Sold row', (clone) => { clone.periods.month.quantity_sold_by_unit = [{ unit: 'furlong', quantity: 1 }] }],
+  ['a negative quantity in a Sold row', (clone) => { clone.periods.today.quantity_sold_by_unit = [{ unit: 'unit', quantity: -3 }] }],
+]
+
+test.each(UNREADABLE)('%s fails the whole read with the generic error, never offline', async (_name, mutate) => {
+  stubFetch(spoiled(mutate, panelMixed))
+  renderInicio()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+  expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent("You're offline")
+  expect(screen.queryByText('You sold today')).not.toBeInTheDocument()
+  expect(screen.queryByText(/ g$| u$| kg$/)).not.toBeInTheDocument()
 })

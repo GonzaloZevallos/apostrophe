@@ -74,8 +74,6 @@
   "^src/copy/readers/openingStockIntro\\.ts$",
   "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/",
-  "^src/results/soldQuantity\\.ts$",
-  "^src/results/SoldQuantity\\.tsx$",
   "^src/domain/sold\\.ts$",
   "^src/api/fixtures/unitVariants\\.ts$"
 ]
