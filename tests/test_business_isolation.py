@@ -1442,6 +1442,7 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
             "sales_count": 0,
             "average_sale": None,
             "quantity_sold": 0,
+            "quantity_sold_by_unit": [],
             "cost_of_goods": 0,
             "pending_cost": False,
             "shortfall": None,
@@ -1470,6 +1471,7 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
         "teaser": [],
     }
     assert b_panel["stock"] == []
+    assert b_panel["product_units"] == []
     assert b_panel["today"]["last_7_days"] is None
     assert b_panel["today"]["owed"] == {
         "total_owed": 0,
@@ -1657,6 +1659,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
             "sales": 0,
             "sales_without_shipping": 0,
             "quantity_sold": 0.0,
+            "quantity_sold_by_unit": [],
             "quantity_gifted": 0.0,
             "average_sale": None,
             "purchases": 0,
@@ -1676,7 +1679,49 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
         "month_expenses": {"categories": [], "total": 0, "purchases": 0},
         "since_first_record_expenses": {"categories": [], "total": 0, "purchases": 0},
         "stock": [],
+        "product_units": [],
     }
+
+
+def test_another_business_s_kilogram_product_never_reaches_a_s_units(
+    business_a: TestClient, business_b: TestClient
+) -> None:
+    """Business B sells a Product measured in kilograms today; A, all in grams, never shows
+    "kilogram" in `product_units` or in any `quantity_sold_by_unit` of `/panel` or `/analysis`."""
+    today = TODAY.isoformat()
+    for client, name, unit in (
+        (business_a, f"{MARKER} gram product", "gram"),
+        (business_b, "B kilogram product", "kilogram"),
+    ):
+        product = client.post("/api/products", json={"name": name}).json()
+        if unit != "gram":
+            patched = client.patch(
+                f"/api/products/{product['id']}", json={"name": name, "unit": unit}
+            )
+            assert patched.status_code == 200, patched.text
+        client.post(
+            f"/api/products/{product['id']}/prices",
+            json={"effective_from": "2026-01-01", "list_price": 10_000},
+        )
+        method_id = client.get("/api/payment-methods").json()[0]["id"]
+        sold = client.post(
+            "/sales",
+            json={
+                "date": today,
+                "payment": {"kind": "paid", "payment_method_id": method_id},
+                "lines": [{"product_id": product["id"], "quantity": "3", "gift": False}],
+            },
+        )
+        assert sold.status_code == 201, sold.text
+
+    b_panel = business_b.get("/panel").json()
+    assert b_panel["product_units"] == ["kilogram"]
+    assert b_panel["periods"]["today"]["quantity_sold_by_unit"] == [
+        {"unit": "kilogram", "quantity": 3}
+    ]
+    for body in (business_a.get("/panel").json(), business_a.get("/analysis").json()):
+        assert body["product_units"] == ["gram"]
+        assert "kilogram" not in str(body)
 
 
 def test_each_business_has_its_own_onboarding_row_and_reads_no_other(

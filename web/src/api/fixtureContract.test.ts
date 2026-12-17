@@ -12,6 +12,7 @@ import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
 import analysisEmptyFixture from './fixtures/analysis-empty.json'
 import panelFixture from './fixtures/panel.json'
+import { analysisEmptyOneUnit, analysisEmptySeveralUnits, analysisMixed, panelMixed } from './fixtures/unitVariants'
 
 interface Schema {
   $ref?: string
@@ -78,6 +79,10 @@ const FIXTURES: readonly (readonly [string, string, unknown])[] = [
   ['analysis.json', '/analysis', analysisFixture],
   ['analysis-empty.json', '/analysis', analysisEmptyFixture],
   ['panel.json', '/panel', panelFixture],
+  ['panelMixed', '/panel', panelMixed],
+  ['analysisMixed', '/analysis', analysisMixed],
+  ['analysisEmptyOneUnit', '/analysis', analysisEmptyOneUnit],
+  ['analysisEmptySeveralUnits', '/analysis', analysisEmptySeveralUnits],
 ]
 
 describe('every fixture matches the 200 response schema of its route, key for key', () => {

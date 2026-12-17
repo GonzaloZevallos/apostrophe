@@ -18,6 +18,8 @@
  *   under the finger. It is reset on the field's change and focus, in `settle` and in Done. Known and
  *   accepted: tabbing from the field to Remove line shows the refusal and moves the button; focus moves
  *   with it.
+ * - `quantityTouched` starts as the line's `quantityChecked`, so the detail shows the refusal on open exactly
+ *   when the row's `QuantityField` does.
  */
 
 import { useId, useRef, useState } from 'react'
@@ -73,7 +75,7 @@ export default function LineDetailSheet({
   const quantityRefusalId = useId()
   const specialRefusalId = useId()
   const [buffer, setBuffer] = useState<LineBuffer>(() => lineBufferOf(line, format))
-  const [quantityTouched, setQuantityTouched] = useState(false)
+  const [quantityTouched, setQuantityTouched] = useState(() => line.quantityChecked)
   const settled = useRef(false)
   const leaving = useRef(false)
   const result = saleLines.lineEditOf(buffer, unit, format)

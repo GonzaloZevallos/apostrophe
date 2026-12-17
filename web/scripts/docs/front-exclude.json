@@ -26,7 +26,6 @@
   "^src/components/Selector\\.tsx$",
   "^src/components/selectorSearch\\.ts$",
   "^src/components/QuantityField\\.tsx$",
-  "^src/components/useDeferredBlur\\.ts$",
   "^src/phone/served\\.fixture\\.ts$",
   "^src/sales/useSaleDraft\\.ts$",
   "^src/sales/useUndoSale\\.ts$",
@@ -47,6 +46,8 @@
   "^src/screens/ventas/CollectSheet\\.tsx$",
   "^src/screens/ventas/CustomerSearchSheet\\.tsx$",
   "^src/screens/ventas/NuevaVentaSheet\\.tsx$",
+  "^src/screens/ventas/SaleBar\\.tsx$",
+  "^src/screens/ventas/SaleLineRow\\.tsx$",
   "^src/screens/ventas/LineDetailSheet\\.tsx$",
   "^src/screens/ventas/renderNuevaVentaSheet\\.tsx$",
   "^src/screens/varieties/catalogRow\\.ts$",
@@ -69,7 +70,10 @@
   "^src/screens/clientes/debtorAge\\.ts$",
   "^src/domain/stepQuantity\\.ts$",
   "^src/domain/recentProducts\\.ts$",
-  "^src/copy/readers/quantityRefusal\\.ts$",
   "^src/sales/saleLines\\.ts$",
-  "^src/screens/inicio/today/"
+  "^src/screens/inicio/today/",
+  "^src/results/soldQuantity\\.ts$",
+  "^src/results/SoldQuantity\\.tsx$",
+  "^src/domain/sold\\.ts$",
+  "^src/api/fixtures/unitVariants\\.ts$"
 ]

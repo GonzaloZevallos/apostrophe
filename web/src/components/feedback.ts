@@ -39,7 +39,7 @@ import type { Refusal } from '../i18n/refusalKeys'
 export const TOAST_MESSAGES = [
   'common:customerSaved',
   'common:saleDeleted',
-  'common:saleDeletedGramsBack',
+  'common:saleDeletedStockBack',
   'common:entrySaved',
   'common:entryDeleted',
 ] as const

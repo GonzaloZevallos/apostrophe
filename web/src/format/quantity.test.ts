@@ -11,6 +11,7 @@ import {
   formatQuantityFigure,
   inputModeFor,
   parseQuantityInput,
+  quantityFieldTextOf,
   quantityToWire,
 } from './quantity'
 
@@ -258,5 +259,23 @@ describe('the threshold field figure is the grams field figure', () => {
     const parsed = parseQuantityInput(typed, 'gram')
     expect(parsed).toEqual({ kind: 'value', value: hundredths })
     expect(hundredths / 100).toBe(grams)
+  })
+})
+
+describe('quantityFieldTextOf', () => {
+  test.each([
+    [1000, '1000'],
+    [3.5, '3,5'],
+    [4.05, '4,05'],
+    [0.5, '0,5'],
+    [12, '12'],
+    [0.05, '0,05'],
+    [0, '0'],
+  ])('%s is typed as %s', (wire, text) => {
+    expect(quantityFieldTextOf(wire)).toBe(text)
+  })
+
+  test.each([1.005, Number.NaN, Number.POSITIVE_INFINITY, 1e21])('%s is off the hundredths grid: null', (wire) => {
+    expect(quantityFieldTextOf(wire)).toBeNull()
   })
 })

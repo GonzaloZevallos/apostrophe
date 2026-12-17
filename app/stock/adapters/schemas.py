@@ -165,7 +165,6 @@ class WithdrawalOut(BaseModel):
     reason_name: str
     date: EntryDate
     note: str | None
-    total_quantity: QuantityOut
     total_quantity_by_unit: list[QuantityByUnitItemOut]
     lines: list[WithdrawalLineOut]
 
@@ -179,7 +178,6 @@ class WithdrawalOut(BaseModel):
             reason_name=view.reason_name,
             date=withdrawal.withdrawn_on,
             note=withdrawal.note,
-            total_quantity=withdrawal.total_quantity.as_decimal(),
             total_quantity_by_unit=[
                 QuantityByUnitItemOut(unit=unit, quantity=quantity.as_decimal())
                 for unit, quantity in view.total_quantity_by_unit.items()

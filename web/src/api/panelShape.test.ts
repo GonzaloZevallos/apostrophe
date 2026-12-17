@@ -4,8 +4,10 @@
  * and every `gift_cost` is a valid flag combination.
  */
 
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import panelFixture from './fixtures/panel.json'
+import { NetworkError } from './client'
+import { panelMixed } from './fixtures/unitVariants'
 import { toPanelView, type PanelAnswer, type PanelGiftCost } from './panel'
 import { GIFT_COSTS } from '../test-panelBuilders'
 
@@ -88,4 +90,95 @@ test.each([
   const wire = freshPanel()
   Reflect.set(wire.today.month_profit, 'pending_quantity_by_unit', bad)
   expect(() => toPanelView(wire)).toThrow(Error)
+})
+
+describe('the Sold of every period', () => {
+  test('the real fixture builds one gram entry in hundredths per period, productUnits as sent', () => {
+    const view = toPanelView(freshPanel())
+    expect(view.periods.today.sold).toEqual({ byUnit: [{ unit: 'gram', quantity: 1000 }], productUnits: ['gram'] })
+    expect(view.periods.week.sold).toEqual({ byUnit: [{ unit: 'gram', quantity: 2800 }], productUnits: ['gram'] })
+    expect(view.periods.month.sold).toEqual({ byUnit: [{ unit: 'gram', quantity: 1400 }], productUnits: ['gram'] })
+  })
+
+  test('panelMixed keeps the mixed list in the order it came, in Today, Week and Month', () => {
+    const view = toPanelView(structuredClone(panelMixed))
+    for (const period of [view.periods.today, view.periods.week, view.periods.month]) {
+      expect(period.sold).toEqual({
+        byUnit: [
+          { unit: 'unit', quantity: 300 },
+          { unit: 'kilogram', quantity: 150 },
+        ],
+        productUnits: ['unit', 'gram', 'kilogram'],
+      })
+    }
+  })
+
+  test('the old scalar and the gifted quantity stay beside it', () => {
+    const view = toPanelView(structuredClone(panelMixed))
+    expect(view.periods.week.quantity_sold).toBe(4.5)
+    expect(view.periods.today.quantity_gifted).toBe(panelMixed.periods.today.quantity_gifted)
+  })
+})
+
+describe('a Sold that cannot be read refuses the whole read with a plain Error', () => {
+  const fresh = (): PanelAnswer => structuredClone(panelMixed)
+
+  function refusal(wire: PanelAnswer): Error {
+    try {
+      toPanelView(wire)
+    } catch (error) {
+      if (error instanceof Error) return error
+    }
+    throw new Error('toPanelView did not refuse')
+  }
+
+  test.each(['today', 'week', 'month'] as const)('an unreadable Sold quantity in %s', (period) => {
+    const wire = fresh()
+    wire.periods[period].quantity_sold_by_unit = [{ unit: 'unit', quantity: -7.77 }]
+    const error = refusal(wire)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error.message).toBe('sold quantity is not a readable quantity')
+    expect(error.message).not.toContain('7.77')
+  })
+
+  test('an unknown Unit in a Sold list', () => {
+    const wire = fresh()
+    wire.periods.month.quantity_sold_by_unit = [{ unit: 'furlong', quantity: 1 }]
+    const error = refusal(wire)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error.message).toBe('sold entry has an unknown Unit')
+    expect(error.message).not.toContain('furlong')
+  })
+
+  test('an unknown Unit in product_units', () => {
+    const wire = fresh()
+    wire.product_units = ['unit', 'furlong']
+    const error = refusal(wire)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error.message).toBe('product units have an unknown Unit')
+    expect(error.message).not.toContain('furlong')
+  })
+
+  test('a repeated Unit in product_units', () => {
+    const wire = fresh()
+    wire.product_units = ['unit', 'unit']
+    const error = refusal(wire)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error.message).toBe('product units repeat a Unit')
+  })
+
+  test('a missing product_units', () => {
+    const wire = fresh()
+    Reflect.deleteProperty(wire, 'product_units')
+    const error = refusal(wire)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error.message).toBe('product units are not a list')
+  })
+
+  test('a repeated product_units Unit with a bad Sold quantity refuses on product_units first', () => {
+    const wire = fresh()
+    wire.product_units = ['unit', 'unit']
+    wire.periods.today.quantity_sold_by_unit = [{ unit: 'unit', quantity: -1 }]
+    expect(refusal(wire).message).toBe('product units repeat a Unit')
+  })
 })

@@ -305,6 +305,7 @@ test('no sales shows no average, and the range reads with no year', async () => 
         sales_count: 0,
         average_sale: null,
         quantity_sold: 0,
+        quantity_sold_by_unit: [],
         gift_cost: { amount: 0, any_pending: false, all_pending: false },
         cost_of_goods: 0,
         pending_cost: false,

@@ -14,7 +14,7 @@ export interface SaleDraftApi {
   /** The Business's today the hook was built with: the one value `setDate` guards with and a date control's `max`. */
   today: string
   addProduct: (productId: number) => void
-  /** Stores `text` as the line's quantity exactly as given; the row's − and + write the text `saleLines.lineStepOf` gives. */
+  /** Stores `text` as the line's quantity exactly as given; the row's − and + write the text `QuantityField`'s `stepQuantity` gives. */
   writeQuantity: (productId: number, text: string, checked: boolean) => void
   /** A save was tried: every line's quantity counts as checked. */
   attemptSave: () => void

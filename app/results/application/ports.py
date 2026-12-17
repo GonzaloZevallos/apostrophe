@@ -27,7 +27,7 @@ answers is a domain type.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal, Protocol
@@ -174,8 +174,7 @@ class Purchases(Protocol):
 
 
 class ProductUnits(Protocol):
-    """The current Unit of each Product asked for, archived Products included, in one
-    read. An id the business does not have is left out of the answer. Built for one
-    business."""
+    """The current Unit of every Product of the business, archived Products included, in one
+    read. Built for one business."""
 
-    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]: ...
+    def units(self) -> Mapping[int, Unit]: ...

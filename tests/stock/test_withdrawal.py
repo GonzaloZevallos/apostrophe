@@ -97,7 +97,6 @@ def test_the_same_variety_in_several_lines_is_kept_unmerged() -> None:
     withdrawal = _withdrawal(lines=lines)
 
     assert withdrawal.lines == lines
-    assert withdrawal.total_quantity == Quantity.of("6.5")
 
 
 def test_a_line_of_one_hundredth_of_a_gram_is_accepted() -> None:

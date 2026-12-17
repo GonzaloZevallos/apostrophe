@@ -23,9 +23,8 @@ import { UnreadableAnswer, del, get, post, put } from './client'
  */
 
 /*
- * `WithdrawalLine.unit` and `StockView.total_by_unit` are optional only until the parts that show
- * them (#1376, #1377) wire them and drop the `?` in their own diff. No code reads a missing `unit`
- * as gram.
+ * `StockView.total_by_unit` is optional only until the part that shows it (#1377) wires it and drops
+ * the `?` in its own diff. No code reads a missing `unit` as gram.
  *
  * `readStock`, `readArchivedStock` and `readMovements` refuse an answer with a quantity the front
  * cannot read exactly or a Unit that is not one of the seven (`UnreadableAnswer`); the screens'
@@ -89,11 +88,15 @@ export interface WithdrawalReasonItem {
 export interface WithdrawalLine {
   product_id: number
   product_name: string
-  unit?: Unit
+  unit: Unit
   quantity: number
 }
 
-/** `GET/POST/PUT /stock/withdrawals…`'s answer; matches `fixtures/withdrawal.json`. */
+/**
+ * `GET/POST/PUT /stock/withdrawals…`'s answer; matches `fixtures/withdrawal.json`.
+ * The total crosses only per Unit, as `total_quantity_by_unit`: one entry per Unit in the server's
+ * enum order.
+ */
 export interface Withdrawal {
   id: number
   reason_id: number
@@ -101,7 +104,7 @@ export interface Withdrawal {
   reason_name: string
   date: string
   note: string | null
-  total_quantity: number
+  total_quantity_by_unit: { unit: Unit; quantity: number }[]
   lines: WithdrawalLine[]
 }
 
