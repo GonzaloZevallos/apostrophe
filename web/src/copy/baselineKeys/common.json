@@ -81,7 +81,7 @@
   "common.ts:COMMON_TEXT.returnsTo": { "key": "common:returnsTo", "params": ["amount", "date"] },
   "common.ts:COMMON_TEXT.sales": { "key": "common:sales" },
   "common.ts:COMMON_TEXT.saleDeleted": { "key": "common:saleDeleted" },
-  "common.ts:COMMON_TEXT.saleDeletedGramsBack": { "key": "common:saleDeletedGramsBack" },
+  "common.ts:COMMON_TEXT.saleDeletedStockBack": { "key": "common:saleDeletedStockBack" },
   "common.ts:COMMON_TEXT.saleSaved": { "key": "common:saleSaved" },
   "common.ts:COMMON_TEXT.save": { "key": "common:save" },
   "common.ts:COMMON_TEXT.saveTheName": { "key": "common:saveTheName" },

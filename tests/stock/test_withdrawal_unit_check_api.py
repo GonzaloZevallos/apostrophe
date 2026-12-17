@@ -56,7 +56,7 @@ def test_a_half_on_a_kilogram_line_is_accepted(client: TestClient, engine: Engin
     response = _post(client, (kilos, "2.5"))
 
     assert response.status_code == 201, response.text
-    assert response.json()["total_quantity"] == 2.5
+    assert response.json()["total_quantity_by_unit"] == [{"unit": "kilogram", "quantity": 2.5}]
 
 
 def test_a_whole_number_on_a_unit_line_is_accepted(client: TestClient, engine: Engine) -> None:
@@ -110,7 +110,7 @@ def test_a_gram_line_takes_two_decimals_on_record_and_on_edit_and_refuses_three(
     assert (refused.status_code, refused.json()["code"]) == (422, TOO_PRECISE)
     assert edited.status_code == 200, edited.text
     assert (edit_refused.status_code, edit_refused.json()["code"]) == (422, TOO_PRECISE)
-    assert client.get(path).json()["total_quantity"] == 3.25
+    assert client.get(path).json()["total_quantity_by_unit"] == [{"unit": "gram", "quantity": 3.25}]
 
 
 def test_the_other_rules_still_answer_before_the_unit_check(

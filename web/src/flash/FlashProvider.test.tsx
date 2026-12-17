@@ -283,7 +283,7 @@ function renderUndoRaiser() {
 }
 
 const UNDO_RESULTS = [
-  { result: 'deleted', role: 'status', text: 'Sale deleted · the grams go back to stock' },
+  { result: 'deleted', role: 'status', text: 'Sale deleted · its stock goes back' },
   { result: 'gone', role: 'status', text: 'That is gone. The list is up to date.' },
   { result: 'offline', role: 'status', text: 'No connection. The sale is still saved: delete it from its detail in Sales.' },
   { result: 'failed', role: 'alert', text: 'The sale is still saved. Delete it from its detail in Sales.' },

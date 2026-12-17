@@ -15,8 +15,9 @@ import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import FlashProvider from '../../flash/FlashProvider'
-import { VARIETIES, VARIETY, pathTo, relative } from '../../routes'
+import { HOME, VARIETIES, VARIETY, pathTo, relative } from '../../routes'
 import VarietyPage from './VarietyPage'
+import VarietyRemoval from './VarietyRemoval'
 import VarietyRoute from './VarietyRoute'
 import { withProductsSearch } from './renderVarieties'
 import { readSegment, withSegment } from './productsSegment'
@@ -34,8 +35,8 @@ function variety(id: number, name: string, removal: 'delete' | 'archive' | null 
   return { ...aProduct({ id, name }), removal }
 }
 
-function stockOf(grams: number) {
-  const row = { product_id: 2, unit: 'gram', quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
+function stockOf(grams: number, unit = 'gram') {
+  const row = { product_id: 2, unit, quantity: grams, status: 'ok', sold_out_since: null, threshold: null, days_left: null }
   return { total: grams, products: [row], entries: [] }
 }
 
@@ -218,6 +219,46 @@ describe('archiving', () => {
     expect(screen.getByRole('alertdialog')).not.toHaveTextContent('You have')
   })
 
+  test.each([
+    ['kilogram', 2, 'You have 2 kg left.'],
+    ['kilogram', -1.5, 'It has a shortfall of 1,5 kg.'],
+    ['unit', 5, 'You have 5 u left.'],
+    ['unit', -3, 'It has a shortfall of 3 u.'],
+    ['gram', 1250, 'You have 1.250 g left.'],
+    ['gram', -500, 'It has a shortfall of 500 g.'],
+  ])('a Product in %s with %s on hand reads "%s"', async (unit, quantity, sentence) => {
+    const user = userEvent.setup()
+    renderPage({ overrides: { 'GET /stock': () => json(200, stockOf(quantity, unit)) } })
+
+    await user.click(await screen.findByRole('button', { name: 'Archive product' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(`${sentence} If you archive it, they stop showing on Home and in the lists, but the stock is kept.`)
+    if (unit !== 'gram') expect(dialog).not.toHaveTextContent(/\d g\b/)
+  })
+
+  test('a Stock answer with a Unit outside the seven is refused whole: the page offers no Archive and writes no figure', async () => {
+    renderPage({ overrides: { 'GET /stock': () => json(200, stockOf(3, 'pound')) } })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archive product' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/\d g\b/)).not.toBeInTheDocument()
+  })
+
+  test('a stock answer without the Product\'s row asks with the generic sentence, with Archive enabled', async () => {
+    const user = userEvent.setup()
+    renderPage({ overrides: { 'GET /stock': () => json(200, { total: 0, products: [], entries: [] }) } })
+
+    const archive = await screen.findByRole('button', { name: 'Archive product' })
+    expect(archive).toBeEnabled()
+    await user.click(archive)
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'If you archive it, they stop showing on Home and in the lists, but the stock is kept.',
+    )
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('You have')
+  })
+
   test('"No, keep it" closes the dialog and sends nothing', async () => {
     const user = userEvent.setup()
     const { fetchMock } = renderPage()
@@ -239,6 +280,54 @@ describe('archiving', () => {
     expect(await screen.findByText('Products screen')).toBeInTheDocument()
     expect(await screen.findByText('Product archived')).toBeInTheDocument()
     expect(writes(fetchMock)).toEqual(['POST /api/products/2/archive'])
+  })
+})
+
+/**
+ * `readStock` refuses a Unit outside the seven for the whole answer (see the test above), so the page never
+ * holds such a row and the unknown-Unit sentences cannot be reached through `VarietyPage`: they are shown
+ * here with `VarietyRemoval` mounted as the page mounts it, the stock prop being the one thing it is given.
+ */
+describe('archiving a Product whose Unit cannot be read', () => {
+  function renderRemoval(stock: { quantity: unknown; unit: unknown }) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createMemoryRouter(
+      [
+        {
+          path: HOME,
+          element: (
+            <QueryClientProvider client={queryClient}>
+              <FlashProvider>
+                <MoneyFormatProvider format={ME.money}>
+                  <VarietyRemoval varietyId={2} removal="archive" stock={stock} />
+                </MoneyFormatProvider>
+              </FlashProvider>
+            </QueryClientProvider>
+          ),
+        },
+      ],
+      { initialEntries: [HOME] },
+    )
+    render(<RouterProvider router={router} />)
+  }
+
+  test.each([
+    [3, 'pound', 'It still has stock.'],
+    [-4, 'pound', 'It has a shortfall.'],
+    [3, null, 'It still has stock.'],
+    [-4, undefined, 'It has a shortfall.'],
+    [Number.POSITIVE_INFINITY, 'kilogram', 'It still has stock.'],
+  ])('%s of Unit %s reads "%s", with no figure and no unit', async (quantity, unit, sentence) => {
+    const user = userEvent.setup()
+    renderRemoval({ quantity, unit })
+
+    await user.click(await screen.findByRole('button', { name: 'Archive product' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(`${sentence} If you archive it, they stop showing on Home and in the lists, but the stock is kept.`)
+    expect(dialog).not.toHaveTextContent(/\d/)
+    expect(dialog).not.toHaveTextContent(/\bg\b/)
+    expect(dialog).not.toHaveTextContent('You have')
   })
 })
 

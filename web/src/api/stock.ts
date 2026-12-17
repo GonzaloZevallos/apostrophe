@@ -94,8 +94,8 @@ export interface WithdrawalLine {
 
 /**
  * `GET/POST/PUT /stock/withdrawals…`'s answer; matches `fixtures/withdrawal.json`.
- * `total_quantity_by_unit` is one entry per Unit in the server's enum order; no screen reads
- * `total_quantity`, which adds different Units together.
+ * The total crosses only per Unit, as `total_quantity_by_unit`: one entry per Unit in the server's
+ * enum order.
  */
 export interface Withdrawal {
   id: number
@@ -104,7 +104,6 @@ export interface Withdrawal {
   reason_name: string
   date: string
   note: string | null
-  total_quantity: number
   total_quantity_by_unit: { unit: Unit; quantity: number }[]
   lines: WithdrawalLine[]
 }

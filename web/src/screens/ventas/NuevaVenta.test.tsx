@@ -170,7 +170,7 @@ test('a customer with no phone shows no phone element in Pick a customer nor the
 test('a successful save opens the sale the API answered with, replacing history', async () => {
   const user = userEvent.setup()
   // The API's own detail shape (`sale-detail.json`), not a hand-written stand-in:
-  // `VentaDetalle` renders `GET /sales/42`'s own answer, `total_quantity` included.
+  // `VentaDetalle` renders `GET /sales/42`'s own answer, `total_quantity_by_unit` included.
   const savedSale = { ...SALE_DETAIL, id: 42 }
   await openForm({
     'GET /auth/me': () => jsonResponse(200, ME),
