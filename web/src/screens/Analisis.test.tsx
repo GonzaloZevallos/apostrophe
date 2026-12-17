@@ -32,6 +32,16 @@ import Analisis, {
 } from './Analisis'
 import { baselineText, testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
+import {
+  analysisEmptyNoUnits,
+  analysisEmptyOneUnit,
+  analysisEmptySeveralUnits,
+  analysisGramWithEmptyWeek,
+  analysisMixed,
+  analysisMixedLong,
+  analysisMixedWithEmptyPeriods,
+} from '../api/fixtures/unitVariants'
+import type { Analysis } from '../api/analysis'
 import enEmptyStates from '../copy/locales/en/emptyStates.json'
 
 const fixture = analysisFixture
@@ -98,9 +108,17 @@ function renderAnalisis(
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider
-        router={createMemoryRouter([{ element: <Provide />, children: [homeLayoutRoute([screenRoute('analysis', <Analisis />)])] }], {
-          initialEntries: [ANALYSIS],
-        })}
+        router={createMemoryRouter(
+          [
+            {
+              element: <Provide />,
+              children: [homeLayoutRoute([screenRoute('analysis', <Analisis />)])],
+            },
+          ],
+          {
+            initialEntries: [ANALYSIS],
+          },
+        )}
       />
     </QueryClientProvider>,
   )
@@ -191,7 +209,9 @@ test('month navigation requests the previous month and disables at the bounds', 
     return jsonResponse(200, analysisFixture)
   })
 
-  await screen.findByText('October 2026', { selector: '.gastos__mes-etiqueta' })
+  await screen.findByText('October 2026', {
+    selector: '.gastos__mes-etiqueta',
+  })
   // The fixture's `next` is null: October is the current month, nothing comes after.
   expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
 
@@ -297,7 +317,9 @@ test('month navigation disables "Previous month" when there is no earlier month'
   }
   renderAnalisis(async () => jsonResponse(200, firstMonthFixture))
 
-  await screen.findByText('October 2026', { selector: '.gastos__mes-etiqueta' })
+  await screen.findByText('October 2026', {
+    selector: '.gastos__mes-etiqueta',
+  })
   expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled()
 })
 
@@ -341,11 +363,26 @@ const FIXTURE_FIRST_WEEK = analysisFixture.weeks[0]!
 const FIXTURE_LAST_WEEK = analysisFixture.weeks.at(-1)!
 
 function pendingRowFixture() {
-  const fullyPending = { amount: 0, pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }], all_pending: true }
-  const partlyPending = { amount: 7000, pending_quantity_by_unit: [{ unit: 'gram', quantity: 1.5 }], all_pending: false }
+  const fullyPending = {
+    amount: 0,
+    pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }],
+    all_pending: true,
+  }
+  const partlyPending = {
+    amount: 7000,
+    pending_quantity_by_unit: [{ unit: 'gram', quantity: 1.5 }],
+    all_pending: false,
+  }
   return {
     ...analysisFixture,
-    month: { ...analysisFixture.month, shortfall: { amount: 0, pending_quantity_by_unit: [{ unit: 'gram', quantity: 2 }], all_pending: true } },
+    month: {
+      ...analysisFixture.month,
+      shortfall: {
+        amount: 0,
+        pending_quantity_by_unit: [{ unit: 'gram', quantity: 2 }],
+        all_pending: true,
+      },
+    },
     since_first_record: {
       ...analysisFixture.since_first_record,
       withdrawals: [{ reason_id: 1, name: 'Marketing', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 3 }] }],
@@ -356,7 +393,14 @@ function pendingRowFixture() {
         : index === 2
           ? { ...week, cost_of_goods: fullyPending }
           : index === 3
-            ? { ...week, cost_of_goods: { amount: 0, pending_quantity_by_unit: [], all_pending: false } }
+            ? {
+                ...week,
+                cost_of_goods: {
+                  amount: 0,
+                  pending_quantity_by_unit: [],
+                  all_pending: false,
+                },
+              }
             : week,
     ),
     months: analysisFixture.months.map((row, index) =>
@@ -416,7 +460,9 @@ test('a row with an amount and pending grams reads label, amount, marker in that
   renderAnalisis(async () => jsonResponse(200, pendingRowFixture()))
   await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-  const card = screen.getByRole('group', { name: formatDateShort(analysisFixture.weeks[1]!.first_day) })
+  const card = screen.getByRole('group', {
+    name: formatDateShort(analysisFixture.weeks[1]!.first_day),
+  })
   const cost = Array.from(card.querySelectorAll('.analisis__tarjeta-fila')).find((node) =>
     node.textContent?.startsWith('Cost of goods sold'),
   )!
@@ -538,7 +584,9 @@ test('the hero is a group named "You sold in the month" holding the amount in on
   renderAnalisis(async () => jsonResponse(200, analysisFixture))
   await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-  const hero = screen.getByRole('group', { name: ANALYSIS_TEXT.vendisteEnElMes })
+  const hero = screen.getByRole('group', {
+    name: ANALYSIS_TEXT.vendisteEnElMes,
+  })
   const amount = within(hero).getByText('$ 83.818')
   expect(amount).toHaveClass('cifra-xl')
   expect(amount).toHaveClass('analisis__monto-cifra')
@@ -546,13 +594,27 @@ test('the hero is a group named "You sold in the month" holding the amount in on
 
 describe('the strip line of grams and average margin', () => {
   const line = '28 g sold · $ 5.000 given away'
-  function withMargin(average_margin: { amount: number; percent: number | null; pending_quantity_by_unit: { unit: string; quantity: number }[] }) {
-    return { ...analysisFixture, month: { ...analysisFixture.month, average_margin } }
+  function withMargin(average_margin: {
+    amount: number
+    percent: number | null
+    pending_quantity_by_unit: { unit: string; quantity: number }[]
+  }) {
+    return {
+      ...analysisFixture,
+      month: { ...analysisFixture.month, average_margin },
+    }
   }
 
   test('percent with nothing pending', async () => {
     renderAnalisis(async () =>
-      jsonResponse(200, withMargin({ amount: 41000, percent: 55, pending_quantity_by_unit: [] })),
+      jsonResponse(
+        200,
+        withMargin({
+          amount: 41000,
+          percent: 55,
+          pending_quantity_by_unit: [],
+        }),
+      ),
     )
     expect(await screen.findByText(/average margin/)).toHaveTextContent(
       `${line} · average margin 55%`,
@@ -562,7 +624,14 @@ describe('the strip line of grams and average margin', () => {
 
   test('percent with pending grams', async () => {
     renderAnalisis(async () =>
-      jsonResponse(200, withMargin({ amount: 41000, percent: 55, pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.5 }] })),
+      jsonResponse(
+        200,
+        withMargin({
+          amount: 41000,
+          percent: 55,
+          pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.5 }],
+        }),
+      ),
     )
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin 55% and 2,5 g without cost`)
@@ -573,7 +642,14 @@ describe('the strip line of grams and average margin', () => {
 
   test('percent null with pending grams', async () => {
     renderAnalisis(async () =>
-      jsonResponse(200, withMargin({ amount: 0, percent: null, pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.5 }] })),
+      jsonResponse(
+        200,
+        withMargin({
+          amount: 0,
+          percent: null,
+          pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.5 }],
+        }),
+      ),
     )
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin and 2,5 g without cost`)
@@ -612,7 +688,14 @@ describe('an Average margin with nothing pending', () => {
   test('percent null and every quantity 0 shows no average margin and no mark', async () => {
     const body = {
       ...analysisFixture,
-      month: { ...analysisFixture.month, average_margin: { amount: 0, percent: null, pending_quantity_by_unit: [] } },
+      month: {
+        ...analysisFixture.month,
+        average_margin: {
+          amount: 0,
+          percent: null,
+          pending_quantity_by_unit: [],
+        },
+      },
     }
     renderAnalisis(async () => jsonResponse(200, body))
     expect(await screen.findByText(/28 g/)).toBeInTheDocument()
@@ -674,7 +757,10 @@ describe('one layout in the DOM, chosen by the viewport', () => {
 
     const height = window.innerHeight
     try {
-      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height + 3000 })
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: height + 3000,
+      })
       act(() => {
         window.dispatchEvent(new Event('resize'))
       })
@@ -686,7 +772,10 @@ describe('one layout in the DOM, chosen by the viewport', () => {
       expect(screen.queryByRole('table')).toBeNull()
       expect(vi.mocked(fetch).mock.calls).toHaveLength(fetches)
     } finally {
-      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: height,
+      })
     }
   })
 
@@ -758,7 +847,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
       expect(figuresOf(card)).toEqual([
         money.money(week.sales),
         ...(week.average_sale === null ? [] : [money.money(week.average_sale)]),
-        formatGrams(week.quantity_sold),
+        `${formatGrams(week.quantity_sold)} sold`,
         money.money(week.gift_cost.amount),
         money.money(week.cost_of_goods.amount),
         ...withdrawals,
@@ -814,7 +903,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
       expect(figuresOf(card)).toEqual([
         money.money(row.sales),
         ...(row.average_sale === null ? [] : [money.money(row.average_sale)]),
-        formatGrams(row.quantity_sold),
+        `${formatGrams(row.quantity_sold)} sold`,
         money.money(row.gift_cost.amount),
         money.money(row.cost_of_goods.amount),
         ...withdrawals,
@@ -860,7 +949,12 @@ describe('the phone renders cards, one per row, month selector first', () => {
           {
             ...first!,
             cost: { costed: 5000, pending_quantity: 2.5, unit: 'gram' },
-            margin: { amount: 9000, percent: null, pending_quantity: 2.5, unit: 'gram' },
+            margin: {
+              amount: 9000,
+              percent: null,
+              pending_quantity: 2.5,
+              unit: 'gram',
+            },
           },
           ...rest,
         ],
@@ -1004,9 +1098,17 @@ test('a business with no records shows no month summary lines and no "What you h
 
 describe('a week or month row shows Average sale, Sold, You gave away and Purchases', () => {
   const quiet = {
-    ...analysisFixture,
-    weeks: analysisFixture.weeks.map((week, index) =>
-      index === 0 ? { ...week, sales: 0, average_sale: null, quantity_sold: 0, quantity_gifted: 0, purchases: 0 } : week,
+    ...analysisGramWithEmptyWeek,
+    weeks: analysisGramWithEmptyWeek.weeks.map((week, index) =>
+      index === 0
+        ? {
+            ...week,
+            sales: 0,
+            average_sale: null,
+            quantity_gifted: 0,
+            purchases: 0,
+          }
+        : week,
     ),
   }
 
@@ -1135,7 +1237,11 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
   const MARK_ALL = '1,5 kg · 3 u without cost'
   const collapsed = (node: HTMLElement) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
 
-  type WireGift = { amount: number | null; pending_by_unit: { unit: string; quantity: number }[]; all_pending: boolean }
+  type WireGift = {
+    amount: number | null
+    pending_by_unit: { unit: string; quantity: number }[]
+    all_pending: boolean
+  }
 
   /** The fixture with one Gift cost on the header, the first week and the first month row. */
   function withGift(gift_cost: WireGift, extra: Record<string, unknown> = {}) {
@@ -1146,8 +1252,16 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     return clone
   }
 
-  const PARTLY: WireGift = { amount: 1200, pending_by_unit: KG_AND_UNIT, all_pending: false }
-  const WHOLLY: WireGift = { amount: null, pending_by_unit: KG_AND_UNIT, all_pending: true }
+  const PARTLY: WireGift = {
+    amount: 1200,
+    pending_by_unit: KG_AND_UNIT,
+    all_pending: false,
+  }
+  const WHOLLY: WireGift = {
+    amount: null,
+    pending_by_unit: KG_AND_UNIT,
+    all_pending: true,
+  }
   const ZERO: WireGift = { amount: 0, pending_by_unit: [], all_pending: false }
 
   /** The "You gave away" cell of a table's first row, found by its column header. */
@@ -1246,9 +1360,30 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
   })
 
   const BAD_GIFTS: [string, WireGift][] = [
-    ['an unknown Unit', { amount: 1200, pending_by_unit: [{ unit: 'furlong', quantity: 1 }], all_pending: false }],
-    ['a negative quantity', { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: -1 }], all_pending: false }],
-    ['a quantity that is not a whole count of hundredths', { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: 0.001 }], all_pending: false }],
+    [
+      'an unknown Unit',
+      {
+        amount: 1200,
+        pending_by_unit: [{ unit: 'furlong', quantity: 1 }],
+        all_pending: false,
+      },
+    ],
+    [
+      'a negative quantity',
+      {
+        amount: 1200,
+        pending_by_unit: [{ unit: 'unit', quantity: -1 }],
+        all_pending: false,
+      },
+    ],
+    [
+      'a quantity that is not a whole count of hundredths',
+      {
+        amount: 1200,
+        pending_by_unit: [{ unit: 'unit', quantity: 0.001 }],
+        all_pending: false,
+      },
+    ],
     ['an amount with every Gift pending', { amount: 0, pending_by_unit: KG_AND_UNIT, all_pending: true }],
     ['no amount without all_pending', { amount: null, pending_by_unit: KG_AND_UNIT, all_pending: false }],
     ['all_pending with nothing pending', { amount: null, pending_by_unit: [], all_pending: true }],
@@ -1260,5 +1395,139 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
     expect(screen.queryByText(/You gave away/)).not.toBeInTheDocument()
     expect(screen.queryByText(/without cost/)).not.toBeInTheDocument()
+  })
+})
+
+describe('the period Sold per Unit on the cards and in the computer column', () => {
+  /** Every Sold line of the week and month cards, as the seller reads it, in document order. */
+  const soldRowsOnPhone = (): HTMLElement[] =>
+    [...cardsIn('.analisis__semanas'), ...cardsIn('.analisis__meses')].map(
+      (card) => within(card).getByText(SOLD_AMOUNT).parentElement as HTMLElement,
+    )
+
+  /** The Sold cell of every body row of the week and month tables, in document order. */
+  const soldCellsOnComputer = (): HTMLElement[] =>
+    screen
+      .getAllByRole('row')
+      .map((row) => within(row).queryAllByRole('cell'))
+      .filter((cells) => cells.length === 9)
+      .map((cells) => cells[3] as HTMLElement)
+
+  /** The last amount of a Sold line with its suffix: a number and its Unit, then " sold" (not "Cost of goods sold"). */
+  const SOLD_AMOUNT = /^[\d.,]+( (g|kg|u|l|ml|m|cm))? sold$/
+
+  const text = (node: HTMLElement): string => node.textContent ?? ''
+  const MIXED = '3 u · 1,5 kg'
+
+  test('a mixed period lists each Unit on its own with "sold" after the last, never summed', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixed))
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(soldRowsOnPhone().map(text)).toContain(`${MIXED} sold`)
+  })
+
+  test('an all-gram period keeps the text it always had, byte for byte', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture))
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const week = analysisFixture.weeks[1]!
+    expect(
+      text(
+        cardsIn('.analisis__semanas').map(
+          (card) => within(card).getByText(SOLD_AMOUNT).parentElement as HTMLElement,
+        )[1]!,
+      ),
+    ).toBe(`${formatGrams(week.quantity_sold)} sold`)
+  })
+
+  test.each([
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit, '0 g'],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits, '0'],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits, '0'],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek, '0 g'],
+  ])('%s: an empty period is never blank, on the card and in the column', async (_name, variant, zero) => {
+    renderAnalisis(async () => jsonResponse(200, variant), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(soldRowsOnPhone().map(text)).toContain(`${zero} sold`)
+    cleanup()
+    renderAnalisis(async () => jsonResponse(200, variant), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(soldCellsOnComputer().map(text)).toContain(zero)
+    expect(soldCellsOnComputer().every((cell) => text(cell).trim() !== '')).toBe(true)
+  })
+
+  test('analysisMixedWithEmptyPeriods reads "0 sold" next to a mixed card, and "0" in the column', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixedWithEmptyPeriods), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const rows = soldRowsOnPhone().map(text)
+    expect(rows).toContain('0 sold')
+    expect(rows).toContain(`${MIXED} sold`)
+    cleanup()
+    renderAnalisis(async () => jsonResponse(200, analysisMixedWithEmptyPeriods), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const cells = soldCellsOnComputer().map(text)
+    expect(cells).toContain('0')
+    expect(cells).toContain(MIXED)
+  })
+
+  test.each([
+    ['analysisMixed', analysisMixed],
+    ['analysisMixedLong', analysisMixedLong],
+    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods],
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek],
+  ])(
+    '%s: the card text is the column text plus " sold", and every amount span keeps its class',
+    async (_name, variant) => {
+      renderAnalisis(async () => jsonResponse(200, variant), 'phone')
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      const rows = soldRowsOnPhone()
+      for (const row of rows) {
+        const amounts = Array.from(row.children)
+        expect(amounts.length).toBeGreaterThan(0)
+        for (const amount of amounts) {
+          expect(amount).toHaveClass('nowrap', 'analisis__tarjeta-cifra', 'cifra-n')
+        }
+        expect(text(row).replace(/ · /g, '')).toBe(amounts.map((amount) => amount.textContent ?? '').join(''))
+      }
+      const onPhone = rows.map((row) => text(row))
+      cleanup()
+      renderAnalisis(async () => jsonResponse(200, variant), 'computer')
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      const cells = soldCellsOnComputer()
+      for (const cell of cells) {
+        for (const amount of Array.from(cell.children)) expect(amount).toHaveClass('nowrap', 'cifra-n')
+      }
+      expect(cells.map((cell) => `${text(cell)} sold`).sort()).toEqual([...onPhone].sort())
+    },
+  )
+
+  /** A deep clone of the checked variant with one named field of its Sold spoiled. */
+  function spoiled(change: (clone: Analysis) => void): Analysis {
+    const clone = structuredClone(analysisMixed)
+    change(clone)
+    return clone
+  }
+  const lastWeek = (clone: Analysis) => clone.weeks[clone.weeks.length - 1]!
+
+  const UNREADABLE: [string, (clone: Analysis) => void][] = [
+    ['product_units that is not a list', (clone) => Reflect.set(clone, 'product_units', 'unit')],
+    [
+      'an entry Unit nobody knows',
+      (clone) => Reflect.set(lastWeek(clone).quantity_sold_by_unit[0]!, 'unit', 'furlong'),
+    ],
+    [
+      'an entry quantity that is not a number',
+      (clone) => Reflect.set(lastWeek(clone).quantity_sold_by_unit[0]!, 'quantity', 'many'),
+    ],
+    ['a Sold list that is not a list', (clone) => Reflect.set(lastWeek(clone), 'quantity_sold_by_unit', null)],
+    ['an entry Unit missing from product_units', (clone) => Reflect.set(clone, 'product_units', ['unit', 'gram'])],
+  ]
+
+  test.each(UNREADABLE)('%s fails the whole reading with the generic error, never offline', async (_name, change) => {
+    renderAnalisis(async () => jsonResponse(200, spoiled(change)))
+    expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+    expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+    expect(screen.queryByText(SOLD_AMOUNT)).not.toBeInTheDocument()
   })
 })

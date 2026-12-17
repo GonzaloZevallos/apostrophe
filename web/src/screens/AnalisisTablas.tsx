@@ -11,14 +11,10 @@ import { formatGrams } from '../format/money'
 import { useMoney } from '../format/moneyContext'
 import { ANALYSIS_TEXT } from '../copy/analysis'
 import { COMMON_TEXT } from '../copy/common'
+import { SoldQuantity } from '../results/SoldQuantity'
 import { BEST_WEEK_TABLE_MARK } from './analisis/marks'
 import AmountRow from './analisis/AmountRow'
-import {
-  type PeriodFigure,
-  type PeriodFigureKind,
-  periodFigures,
-  withNoSales,
-} from './analisisCards'
+import { isAmountFigure, type PeriodFigure, type PeriodFigureKind, periodFigures, withNoSales } from './analisisCards'
 import { productPendingMark } from './analisis/pendingSuffix'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
 
@@ -56,6 +52,14 @@ function PeriodHeaders({ periodHeader }: { periodHeader: string }) {
 
 /** One figure cell: the amount, or the "No sales" words, then the pending marker. */
 function FigureCell({ figure, children }: { figure: PeriodFigure | undefined; children?: ReactNode }) {
+  if (figure?.kind === 'sold') {
+    return (
+      <td className="analisis__num cifra-n">
+        <SoldQuantity sold={figure.sold} zero="collapsed" amountClassName="cifra-n" />
+        {children}
+      </td>
+    )
+  }
   return (
     <td className="analisis__num cifra-n">
       {figure?.parts.amount}
@@ -108,6 +112,7 @@ function CostSubRow({
       <td colSpan={PERIOD_COLUMNS.length + 2}>
         <div role="group" aria-labelledby={labelId} className="analisis__costos">
           {figures
+            .filter(isAmountFigure)
             .filter((entry) => COST_KINDS.includes(entry.kind))
             .map((entry, index) => (
               <AmountRow key={index} variant="compact" label={entry.before.trimEnd()} value={entry.parts} />
