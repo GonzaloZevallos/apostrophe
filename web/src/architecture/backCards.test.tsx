@@ -38,7 +38,6 @@ const SALE = {
   payment: 'paid',
   total: 11000,
   still_owing: false,
-  total_quantity: 1,
   bill: null,
   lines: [
     {

@@ -111,10 +111,50 @@ describe('EntriesList', () => {
     '../screens/EntriesList.tsx'
   ]
 
-  test('imports no money quantity writer: the delete confirmation was the last formatGrams use (GH-1466, #1376)', () => {
+  test('imports no money quantity writer, formatGrams or perGram (GH-1466)', () => {
     expect(source).toBeDefined()
     expect(moneyQuantityImports(source ?? '')).toEqual([])
     expect(source).not.toContain('formatGrams')
     expect(source).not.toMatch(/\bperGram\b/)
+  })
+})
+
+describe('VentaDetalle', () => {
+  const source = (
+    import.meta.glob('../screens/ventas/VentaDetalle.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+  )['../screens/ventas/VentaDetalle.tsx']
+
+  test('the delete confirmation reads no money quantity writer and never total_quantity', () => {
+    expect(source).toBeDefined()
+    expect(moneyQuantityImports(source ?? '')).toEqual([])
+    expect(source).not.toContain('formatGrams')
+    expect(source).not.toMatch(/total_quantity\b/)
+  })
+
+  test('the guard refuses a source that reads total_quantity', () => {
+    expect('sale.total_quantity').toMatch(/total_quantity\b/)
+    expect('sale.total_quantity_by_unit').not.toMatch(/total_quantity\b/)
+  })
+})
+
+describe('the e2e NBSP', () => {
+  const NO_BREAK_SPACE = new RegExp(String.fromCharCode(0xa0))
+  const sources = import.meta.glob(['../../e2e/helpers/text.ts', '../../e2e/sales.spec.ts', '../../e2e/payments.spec.ts'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>
+
+  test('the checker refuses the character itself and accepts the escape', () => {
+    expect(`export const NBSP = '${String.fromCharCode(0xa0)}'`).toMatch(NO_BREAK_SPACE)
+    expect("export const NBSP = '\\u00A0'").not.toMatch(NO_BREAK_SPACE)
+  })
+
+  test('the helper and the specs that use it write the no-break space as an escape, never as the character', () => {
+    expect(Object.entries(sources)).toHaveLength(3)
+    for (const [path, source] of Object.entries(sources)) {
+      expect(source, `${path} holds a literal no-break space`).not.toMatch(NO_BREAK_SPACE)
+    }
+    expect(sources['../../e2e/helpers/text.ts']).toContain("NBSP = '\\u00A0'")
   })
 })

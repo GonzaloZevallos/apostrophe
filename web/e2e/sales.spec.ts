@@ -60,6 +60,7 @@ import { watchConsole } from './console.js'
 import { fillSaleLine } from './helpers/sale.js'
 import { whilePressed } from './helpers/pressed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
+import { NBSP } from './helpers/text.js'
 import { uniqueTag } from './helpers/unique.js'
 import { bottomBarItems, openNewSaleFromChrome } from './helpers/chrome.js'
 
@@ -296,7 +297,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await page.getByRole('button', { name: 'Void' }).click()
   await expect(
     page.getByRole('alertdialog', {
-      name: `Delete the sale of $ 1.000 from ${shortDate(todayIso)}? 2 g go back to stock.`,
+      name: `Delete the sale of $ 1.000 from ${shortDate(todayIso)}? 2${NBSP}g go back to stock.`,
     }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Yes, void' }).click()

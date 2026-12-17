@@ -174,7 +174,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.getByRole('button', { name: 'Void' }).click()
   await expect(
     page.getByRole('alertdialog', {
-      name: `Delete the sale of $ 8.000 from ${today}? 8 g go back to stock.`,
+      name: `Delete the sale of $ 8.000 from ${today}? 8${NBSP}g go back to stock.`,
     }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Yes, void' }).click()
@@ -272,3 +272,4 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   ).toBeVisible()
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { NBSP } from './helpers/text.js'
