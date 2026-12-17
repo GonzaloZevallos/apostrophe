@@ -64,7 +64,7 @@ Ya no existen en el detalle:
 - el bloque del total arriba de las líneas;
 - el chip de pago;
 - la cantidad de una línea sin su unidad;
-- la cifra de gramos de la confirmación de Void, leída de `total_quantity` (parte 2 de GH-1596).
+- la cifra de gramos de la confirmación de Void, leída de `total_quantity` con `formatGrams` (parte 2 de GH-1596).
 
 ## El bloque de pago
 
@@ -102,15 +102,21 @@ Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, co
 
 ## La confirmación de Void
 
-Void nunca anula de un toque: siempre abre una confirmación (ver `sales.md`, Void, criterios 66 a 68). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit).
+![EstadosConfirmar](../assets/screens/EstadosConfirmar.webp)
 
-- La pregunta nunca lee `total_quantity` ni `formatGrams`; ese campo ya no existe en el tipo `SaleDetail` de `web/src/api/sales.ts`. Lee `total_quantity_by_unit`, que sigue obligatorio en el tipo.
-- `stockBackText(value: unknown): string | null`, privada del módulo de `VentaDetalle.tsx`, devuelve null salvo que `value` sea una lista en la que cada entrada es un objeto con una `quantity` numérica y una `unit` que es una de las siete claves de Unit. El chequeo de la clave sale de una sola fuente (un guard exportado del dominio o las claves de `UNIT_TEXT` de `web/src/format/quantity.ts`); las siete claves nunca se vuelven a tipear.
-- Cuando el chequeo pasa, devuelve `formatQuantityByUnit(value)`: el orden del servidor, unidas con el " · " del propio formateador, nunca sumadas. `formatQuantityByUnit` no cambia, porque lo usa la lista de Sales (#1345).
-- Con una cifra legible, la pregunta es `SALES_TEXT.deleteSaleConfirm(money, day, quantity)`: "Delete the sale of $X from dd/mm? {quantity} go back to stock." Por ejemplo "1,5 kg go back to stock.", "5 u go back to stock.", "2 g go back to stock." (con espacio sin corte entre cifra y abreviatura) y, con varias Units, "1,5 kg · 3 u go back to stock.".
-- Cuando el resultado es null o vacío (lista vacía, cifra ilegible, campo faltante o una Unit que no es una de las siete), la pregunta es `SALES_TEXT.deleteSaleConfirmNoQuantity(money, day)`: "Delete the sale of $X from dd/mm? Its stock goes back.", sin ninguna cifra.
-- "This can't be undone", "Yes, void" y "No, keep it" no cambian. "Yes, void" está siempre habilitado: el Stock vuelve se muestre o no la cifra. No es un mapeador que rechaza: la pantalla nunca falla por la cifra.
-- El borrado, su resultado y su aviso quedan como estaban.
+(La imagen puede mostrar todavía la pregunta de antes, con la cifra en gramos; gana el texto).
+
+Void nunca anula de un toque: siempre abre una confirmación, el `ConfirmDialog` compartido de siempre (ver `sales.md`, Void, criterios 66 a 68, y `confirmation.md`). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit).
+
+- La pregunta nunca lee `total_quantity` ni `formatGrams`; ese campo ya no existe en el tipo `SaleDetail` de `web/src/api/sales.ts`. Lee `total_quantity_by_unit`, que sigue obligatorio en el tipo; los fixtures JSON del detalle no cambiaron.
+- `stockBackText(value: unknown): string | null`, privada del módulo de `VentaDetalle.tsx`, devuelve null salvo que `value` sea una lista en la que cada entrada es un objeto no nulo con una `quantity` de tipo número y una `unit` que es una de las siete claves de Unit. El chequeo de la clave es `isUnit` de `web/src/domain/units.ts`, la única fuente; las siete claves nunca se vuelven a tipear y no se exportó nada nuevo. Nunca lanza un error.
+- Cuando el chequeo pasa, devuelve `formatQuantityByUnit(entries)` de `web/src/format/quantity.ts`, sin aserción de tipo: el orden del servidor, unidas con el " · " del propio formateador, nunca sumadas. El formateador salta las entradas en 0 (con [0 kg, 2 g] se lee solo "2 g") y devuelve null ante una cifra que no es un número exacto de centésimos. `formatQuantityByUnit` no cambió, porque lo usa la lista de Sales (#1345).
+- Con una cifra legible, la pregunta es `SALES_TEXT.deleteSaleConfirm(money, day, quantity)`: "Delete the sale of $X from dd/mm? {quantity} go back to stock." Por ejemplo "1,5 kg go back to stock.", "5 u go back to stock.", "2 g go back to stock." (con espacio sin corte entre cifra y abreviatura) y, con varias Units, "1,5 kg · 3 u go back to stock.". El tercer parámetro de `deleteSaleConfirm` se llama `quantity`.
+- Cuando el resultado es null o vacío, la pregunta es `SALES_TEXT.deleteSaleConfirmNoQuantity(money, day)`: "Delete the sale of $X from dd/mm? Its stock goes back.", sin ninguna cifra. Pasa con una lista vacía, una lista de solo ceros, una cifra ilegible (1.234), una cantidad mandada como texto, el campo faltante, una Unit que no es una de las siete (sola o junto a una legible), una entrada nula o un valor que no es una lista.
+- "This can't be undone", "Yes, void" y "No, keep it" no cambian, ni su orden dibujado. "Yes, void" está siempre habilitado: el Stock vuelve se muestre o no la cifra. No es un mapeador que rechaza: la pantalla nunca falla ni muestra un error por la cifra.
+- "No, keep it" cierra la confirmación sin tocar la Sale. El borrado, su resultado y su aviso quedan como estaban.
+- En el teléfono, una pregunta larga con varias Units se parte dentro de la tarjeta, que crece en alto; el espacio sin corte mantiene cada cifra entera con su abreviatura.
+- Lo cubren los tests de Testing Library de `VentaDetalle.test.tsx`, a través de la pantalla con la API falsa en `fetch`, y un guard en `web/src/architecture/quantityImports.test.ts` que lee el código de `VentaDetalle.tsx` y exige que no importe cantidades del módulo de dinero ni contenga `formatGrams` ni `total_quantity`. En los e2e, la confirmación en gramos se busca con la constante `NBSP` de `web/e2e/helpers/text.ts` (`sales.spec.ts`, `payments.spec.ts`).
 
 ### Estados
 
@@ -146,11 +152,12 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 
 1. **Confirmación de Void sin cifra**: el dibujo aprobado `EstadosConfirmar` ("Antes de borrar", `docs/product/design-system/pantallas/Estados.dc.html`) siempre muestra la cifra de gramos que vuelven al Stock. Cuando no se puede leer ninguna cantidad, la pantalla dice "Delete the sale of $X from dd/mm? Its stock goes back.", sin cifra, con "Yes, void" habilitado. Decidido por el dueño el 2026-12-16 (Drawing 1: accept).
 
-No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to stock."); escribir cada cifra en su Unit aplica la regla escrita del glosario, que gana sobre el dibujo; y una Sale con varias Units, que el dibujo no muestra, escribe una cifra por Unit unidas con " · ", el separador que la app ya usa para cifras por Unit (lista de Sales, marcas de Analysis).
+No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to stock."); escribir cada cifra en su Unit aplica la regla escrita del glosario, que gana sobre el dibujo; y una Sale con varias Units, que el dibujo no muestra, escribe una cifra por Unit unidas con " · ", el separador que la app ya usa para cifras por Unit (lista de Sales, marcas de Analysis). El separador y el orden del servidor son una decisión de PM, no del dueño, que el dueño puede revisar.
 
 ## Pendiente
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok. Tampoco hubo captura ni recorrido de la app en marcha en GH-1394: la línea con unidad se juzgó leyendo el código, y la línea partida a 320 px con el texto al 130 % la cubren el estado `sale/lines-units-long` y el Mobile check.
+- Parte 2 de GH-1596: no hubo recorrido de la app en marcha ni Design capture de `EstadosConfirmar`; la confirmación se juzgó leyendo el código y los tests. Falta mirar en un teléfono a 390 px cómo se parte una pregunta larga con varias Units.
 - El nombre del Product en una línea del detalle todavía se corta con puntos suspensivos en un teléfono angosto. El diseño validado de GH-1394 y la decisión del dueño de GH-1345 (Design 1: A) dicen que el nombre pasa completo a otra línea y nunca se corta. El corte ya existía antes de GH-1394; queda para una tarea posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264:
@@ -160,7 +167,7 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
   - alinear `sales.md` con esta definición.
 - #1396: que el Total del detalle entre a 320 px con un monto de nueve dígitos, y que la fila de una Sale line entre con un símbolo de cuatro letras y decimales. Va primero al dueño como pregunta de diseño.
 - Las diferencias con el dibujo de GH-1279 parte 2, que decide el dueño.
-- Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea.
+- Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea, y `EstadosConfirmar.webp` con la pregunta por Unit.
 - Escribir el precio de una línea por Unit, en una parte posterior de GH-390 si el dueño lo pide.
 - GH-1279 parte 3.
 - El aviso después de anular, "Sale deleted · the grams go back to stock" (`common:saleDeletedGramsBack`), sigue diciendo gramos hasta que llegue la parte que renombra el aviso de Undo. Mientras tanto la confirmación puede decir "kg" y el aviso "grams": es una fricción aceptada y breve.
@@ -184,6 +191,6 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 - **Sin regresión** (GH-1394): el detalle de un Business en gramos solo cambia por la " g" después de cada cantidad; los tests de `SaleDetailCard` de antes siguen en verde con esa única edición en lo que esperan.
 - **Se lee a 320 px** (GH-1394): a 320 px con el texto al 130 %, la cantidad con su unidad nunca se corta ni se achica y nunca provoca scroll horizontal (estado `sale/lines-units-long` del Mobile check, sin infractores nuevos).
 - Ninguna cantidad del detalle se muestra sin la abreviatura de su Unit, gramos incluidos, y ningún precio muestra una unidad, "per gram" ni un símbolo de moneda que no sea el del Money format del Business.
-- **Una cifra por Unit al anular** (parte 2 de GH-1596): el 100 % de las confirmaciones de Void de una Sale con cantidades legibles escribe una cifra por Unit, en el orden del servidor y unidas con " · ", sin sumar nunca Units distintas (Testing Library: "1,5 kg", unidades, exactamente "2 g go back to stock." y dos Units en orden del servidor).
-- **Ninguna cifra inventada al anular** (parte 2 de GH-1596): en cada uno de los cuatro casos ilegibles (lista vacía, cifra ilegible, campo faltante, Unit desconocida) la confirmación dice "Its stock goes back.", sin cifra, con "Yes, void" habilitado y sin error en pantalla.
+- **Una cifra por Unit al anular** (parte 2 de GH-1596): el 100 % de las confirmaciones de Void de una Sale con cantidades legibles escribe una cifra por Unit, en el orden del servidor y unidas con " · ", sin sumar nunca Units distintas (Testing Library: "1,5 kg", unidades, exactamente "2 g go back to stock.", dos Units en orden del servidor y [0 kg, 2 g] que muestra solo "2 g").
+- **Ninguna cifra inventada al anular** (parte 2 de GH-1596): en cada caso ilegible (lista vacía, solo ceros, cifra ilegible, cantidad como texto, campo faltante, Unit desconocida) la confirmación dice "Its stock goes back.", sin cifra, con "Yes, void" habilitado y sin error en pantalla.
 - **Nada más cambia al anular** (parte 2 de GH-1596): "This can't be undone", "Yes, void", "No, keep it", el borrado y su aviso quedan iguales; en un Business en gramos la pregunta solo cambia por el espacio sin corte entre cifra y "g", y los e2e cambian solo por `NBSP`.
