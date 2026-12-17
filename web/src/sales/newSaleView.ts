@@ -5,7 +5,7 @@
  */
 
 import { linesRepriced, type LinePricing, type PricedSale, type PricingSettings } from './pricing'
-import type { CompleteSale, NewSalePricing } from './newSalePricing'
+import type { CompleteSale, LineRead, NewSalePricing } from './newSalePricing'
 import type { DraftState } from './saleDraft'
 import type { PricedLine } from './saleLines'
 import type { NewSaleStatus } from './useNewSaleReads'
@@ -343,6 +343,30 @@ export function lineStateOf(input: {
   const refusalShown = refused === 'gone' && status === 'ready'
   const decreaseOnly = refused === null && pricing.kind === 'priced' && linePricing === null
   return { price: priceShownOf(pricing, linePricing, refused, refusalShown), refused, refusalShown, decreaseOnly }
+}
+
+/**
+ * The one derivation of a line's state from the sale's price result and the line read: the refusal is the
+ * line read's for this Product, and the line's price is the sale's own (`priced`) or the fixed one (`typePending`).
+ * An absent price stays `undefined` (the Loading mark), never `null` (No price). The lookups are linear per
+ * row, which is fine for a Sale in progress.
+ */
+export function saleLineStateOf(input: {
+  status: NewSaleStatus
+  pricing: NewSalePricing
+  lineRead: LineRead | null | undefined
+  productId: number
+  unit: Unit | null
+}): LineState {
+  const { status, pricing, lineRead, productId, unit } = input
+  const refusal = lineRead?.refused.find((refused) => refused.productId === productId)?.refusal
+  const linePricing =
+    pricing.kind === 'typePending'
+      ? pricing.fixed.get(productId)?.pricing
+      : pricing.kind === 'priced'
+        ? pricing.sale.lines.find((line) => line.id === String(productId))?.pricing
+        : undefined
+  return lineStateOf({ status, pricing, linePricing, refusal, unit })
 }
 
 function priceShownOf(
