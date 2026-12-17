@@ -7,11 +7,16 @@
  */
 
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
-import { GENERIC_REFUSAL_MESSAGE as GENERIC_REFUSAL } from '../copy/settings'
 import type { QuantityFloor } from '../domain/stepQuantity'
 import { hundredthsOfWire, type Hundredths } from '../domain/stockUnit'
 import type { Unit } from '../domain/units'
 import { formatQuantityFigure, parseQuantityInput, quantityToWire } from '../format/quantity'
+import { instanceText } from '../i18n/instanceText'
+
+/** The refusal when there is no Unit to judge a quantity in: the shared generic one, in the field's own module. */
+export function genericRefusal(): string {
+  return instanceText('refusals:generic')
+}
 
 /** The server codes that mean "the quantity itself was refused". */
 const QUANTITY_SERVER_CODES: readonly string[] = ['quantity.too_many_decimals', 'stock.grams_invalid']
@@ -25,7 +30,7 @@ export function seedText(initialQuantity?: number): string {
 
 /** What refuses `text` before saving, or `null` when it can be sent; no Unit is the generic refusal. */
 export function refusalBeforeSave(text: string, unit: Unit | null, floor: QuantityFloor): string | null {
-  if (unit === null) return GENERIC_REFUSAL
+  if (unit === null) return genericRefusal()
   return quantityRefusal(parseQuantityInput(text, unit), unit, floor)
 }
 
@@ -54,6 +59,6 @@ export function isQuantityDirty(text: string, seed: string): boolean {
  */
 export function quantityServerRefusal(code: string, unit: Unit | null, floor: QuantityFloor): string | null {
   if (!QUANTITY_SERVER_CODES.includes(code)) return null
-  if (unit === null) return GENERIC_REFUSAL
+  if (unit === null) return genericRefusal()
   return quantityRefusal({ kind: 'too_many_decimals', decimals: 0 }, unit, floor)
 }

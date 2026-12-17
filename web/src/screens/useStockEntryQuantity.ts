@@ -13,11 +13,11 @@
  */
 
 import { useState } from 'react'
-import { GENERIC_REFUSAL_MESSAGE as GENERIC_REFUSAL } from '../copy/settings'
 import type { QuantityFloor } from '../domain/stepQuantity'
 import type { QuantityUnit } from './stockEntryChoice'
 import {
   costHundredths,
+  genericRefusal,
   isQuantityDirty,
   quantityServerRefusal,
   refusalBeforeSave,
@@ -50,7 +50,7 @@ export function useStockEntryQuantity({ quantityUnit, floor, initialQuantity }: 
 
   let refusal: string | null = null
   if (checked && quantityUnit.kind !== 'ready') {
-    refusal = GENERIC_REFUSAL
+    refusal = genericRefusal()
   } else if (record !== null && record.text === text && record.key === key) {
     refusal = quantityServerRefusal(record.code, unit, floor)
   }

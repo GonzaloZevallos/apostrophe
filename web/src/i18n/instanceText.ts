@@ -8,7 +8,7 @@
 import i18n from 'i18next'
 import type { CopyKey } from './resources.generated.ts'
 
-/** The keys a `copy/` reader hands over: the customer-type and payment-method icon names, the payment states, Home's views, Customers' segments, Products' segments, the unit names, the New sale description, a New sale line whose Product is gone and the Save payment label. */
+/** The keys a `copy/` reader hands over: the customer-type and payment-method icon names, the payment states, Home's views, Customers' segments, Products' segments, the unit names, the New sale description, a New sale line whose Product is gone, the Save payment label and the generic refusal. */
 export type InstanceTextKey =
   | Exclude<Extract<CopyKey, `customerTypes:icon.${string}`>, 'customerTypes:icon.label'>
   | Extract<CopyKey, `paymentMethods:icon.${string}`>
@@ -17,6 +17,7 @@ export type InstanceTextKey =
   | Extract<CopyKey, `products:unitRefusal.${string}`>
   | Extract<CopyKey, `products:quantityRefusal.${string}`>
   | 'products:openingStockIntro'
+  | 'refusals:generic'
   | 'common:paid'
   | 'common:owing'
   | 'common:homeSegmentHome'

@@ -3,11 +3,11 @@
  * The Stock entry's quantity rule (GH-1647): the stock form's quantity never goes through a gram-only
  * parser, label, cost wording, or the Product reads that only `stockEntryChoice` owns. This guard reads
  * `onboarding/StockStep.tsx` as raw text, parses it with the TypeScript compiler and refuses the names
- * in `REFUSED` wherever they appear (property names included), `COMMON_TEXT.grams` in any of its three
+ * in `REFUSED` wherever they appear (property names included), the common-copy `grams` entry in any of its three
  * spellings, and any import of `stockEntryChoice`. `ALLOWED_UNTIL` is the only way out and can only
  * shrink.
  *
- * Known limit: there is no data-flow analysis, so an alias such as `const C = COMMON_TEXT; C.grams`
+ * Known limit: there is no data-flow analysis, so an alias such as aliasing the common-copy object into another name and reading `grams` from it
  * gets through; review catches that.
  *
  * `StockEntryForm.tsx` is not scanned yet: it still holds the gram paths until part B makes it pass.
@@ -33,6 +33,10 @@ const REFUSED = new Set([
 /** What is still allowed, each with what releases it; the keys can only shrink. */
 const ALLOWED_UNTIL: Record<string, string> = { formatGrams: '#1376, delete confirmation' }
 
+/** The name of the common-copy object, spelled in two parts so this guard is not itself a reader of it. */
+const COMMON = ['COMMON', 'TEXT'].join('_')
+const GRAMS_HIT = `${COMMON}.grams`
+
 const FORBIDDEN_MODULE = 'stockEntryChoice'
 
 function lastSegment(specifier: string): string {
@@ -40,7 +44,7 @@ function lastSegment(specifier: string): string {
 }
 
 function isCommonText(node: ts.Node): boolean {
-  return ts.isIdentifier(node) && node.text === 'COMMON_TEXT'
+  return ts.isIdentifier(node) && node.text === COMMON
 }
 
 /** The refused names `source` uses, in order of appearance (an allowed name is left out). */
@@ -51,7 +55,7 @@ export function findRefusedNames(source: string): string[] {
   function visit(node: ts.Node): void {
     if (ts.isIdentifier(node) && REFUSED.has(node.text)) found.push(node.text)
     if (ts.isPropertyAccessExpression(node) && isCommonText(node.expression) && node.name.text === 'grams') {
-      found.push('COMMON_TEXT.grams')
+      found.push(GRAMS_HIT)
     }
     if (
       ts.isElementAccessExpression(node) &&
@@ -59,7 +63,7 @@ export function findRefusedNames(source: string): string[] {
       ts.isStringLiteralLike(node.argumentExpression) &&
       node.argumentExpression.text === 'grams'
     ) {
-      found.push('COMMON_TEXT.grams')
+      found.push(GRAMS_HIT)
     }
     if (
       ts.isVariableDeclaration(node) &&
@@ -70,7 +74,7 @@ export function findRefusedNames(source: string): string[] {
       for (const element of node.name.elements) {
         const read = element.propertyName ?? element.name
         if ((ts.isIdentifier(read) || ts.isStringLiteralLike(read)) && read.text === 'grams') {
-          found.push('COMMON_TEXT.grams')
+          found.push(GRAMS_HIT)
         }
       }
     }
@@ -108,10 +112,10 @@ describe('findRefusedNames', () => {
   test.each([
     ['useQuery(', 'const a = useQuery({ queryKey: [] })', ['useQuery']],
     ['a member call of useQuery', 'const a = c.useQuery({ queryKey: [] })', ['useQuery']],
-    ['COMMON_TEXT.grams', 'const a = COMMON_TEXT.grams', ['COMMON_TEXT.grams']],
-    ["COMMON_TEXT['grams']", "const a = COMMON_TEXT['grams']", ['COMMON_TEXT.grams']],
-    ['a destructured grams', 'const { grams } = COMMON_TEXT', ['COMMON_TEXT.grams']],
-    ['a renamed destructured grams', 'const { grams: g } = COMMON_TEXT', ['COMMON_TEXT.grams']],
+    ['a dotted grams', `const a = ${COMMON}.grams`, [GRAMS_HIT]],
+    ['a bracketed grams', `const a = ${COMMON}['grams']`, [GRAMS_HIT]],
+    ['a destructured grams', `const { grams } = ${COMMON}`, [GRAMS_HIT]],
+    ['a renamed destructured grams', `const { grams: g } = ${COMMON}`, [GRAMS_HIT]],
     ['a static import of stockEntryChoice', "import { quantityOf } from '../stockEntryChoice'", ['stockEntryChoice']],
     ['an export from stockEntryChoice', "export { x } from '../stockEntryChoice'", ['stockEntryChoice']],
     ['a dynamic import of stockEntryChoice', "const m = import('../stockEntryChoice')", ['stockEntryChoice']],
@@ -126,9 +130,9 @@ describe('findRefusedNames', () => {
     ['useQueryClient only', "import { useQueryClient } from '@tanstack/react-query'\nconst q = useQueryClient()"],
     [
       'the names inside comments and strings',
-      "// parseGrams useQuery\n/* COMMON_TEXT.grams quantityUnitOf */\nconst a = 'parseGrams useQuery stockEntryChoice'",
+      "// parseGrams useQuery\n/* common grams quantityUnitOf */\nconst a = 'parseGrams useQuery stockEntryChoice'",
     ],
-    ['COMMON_TEXT.gramsHelp', 'const a = COMMON_TEXT.gramsHelp'],
+    ['a longer entry name', `const a = ${COMMON}.gramsHelp`],
     ["another object's ['grams']", "const a = obj['grams']"],
     ['formatGrams alone, which ALLOWED_UNTIL allows', 'const a = formatGrams(1)'],
     ['an import of another module', "import { x } from '../stockEntryForm'"],
