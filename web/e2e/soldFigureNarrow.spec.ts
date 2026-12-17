@@ -104,6 +104,16 @@ async function readAmounts(row: Locator) {
   return row.evaluate((element) => {
     const spans = Array.from(element.querySelectorAll(':scope > span'))
     return spans.map((span) => {
+      // The amount and the suffix are two text nodes, so a one-line span has two rects: count the lines, not the rects.
+      const linesOf = (rects: DOMRect[]): number => {
+        let lines = 0
+        let bottom = Number.NEGATIVE_INFINITY
+        for (const rect of [...rects].sort((left, right) => left.top - right.top)) {
+          if (rect.top >= bottom - 1) lines += 1
+          bottom = Math.max(bottom, rect.bottom)
+        }
+        return lines
+      }
       const range = document.createRange()
       range.selectNodeContents(span)
       const ellipsis: string[] = []
@@ -113,7 +123,7 @@ async function readAmounts(row: Locator) {
       }
       return {
         text: (span.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        lines: range.getClientRects().length,
+        lines: linesOf(Array.from(range.getClientRects())),
         whiteSpace: getComputedStyle(span).whiteSpace,
         ellipsis,
       }
