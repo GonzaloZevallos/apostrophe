@@ -11,7 +11,7 @@ import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
-import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, VARIETIES } from '../src/routes.js'
 import { watchConsole } from './console.js'
@@ -72,7 +72,7 @@ test('a seller adds a withdrawal reason, records a withdrawal with it and reads 
 
   // Record 3 g with it.
   await pickWithdrawalVariety(page, 'Rosa')
-  await page.getByLabel('Grams 1', { exact: true }).fill('3')
+  await fillWithdrawalQuantity(page, 1, '3')
   await expect(page.getByRole('button', { name: 'Save the withdrawal' })).toBeDisabled()
   await pickWithdrawalReason(page, 'Gifts')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())

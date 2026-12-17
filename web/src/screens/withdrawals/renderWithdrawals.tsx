@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter } from 'react-router'
 import { expect, vi } from 'vitest'
@@ -143,4 +143,11 @@ export async function pickVariety(position: number, name: string): Promise<void>
 
 export async function pickReason(name: string): Promise<void> {
   await pickFrom(await reasonField(), name)
+}
+
+/** The n-th line's quantity input: its group is named "Product and quantity…", its input "Quantity of …". */
+export function lineQuantity(position: number): HTMLElement {
+  const group = screen.getAllByRole('group', { name: /^Product and quantity/ })[position - 1]
+  if (group === undefined) throw new Error(`no line ${position}`)
+  return within(group).getByRole('textbox', { name: /^Quantity of / })
 }

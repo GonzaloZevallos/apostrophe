@@ -12,7 +12,7 @@ import { PRODUCT_LABEL, STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/l
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
-import { pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, VARIETIES, WITHDRAWAL, WITHDRAWAL_NEW, pathTo } from '../src/routes.js'
 import { watchConsole } from './console.js'
@@ -46,7 +46,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   // From Products' "Take from stock": a promotion of 5 g. The reason has no default, so saving waits for it.
   await openTakeFromStock(page)
   await pickWithdrawalVariety(page, 'Rosa')
-  await page.getByLabel('Grams 1', { exact: true }).fill('5')
+  await fillWithdrawalQuantity(page, 1, '5')
   await expect(page.getByRole('button', { name: 'Save the withdrawal' })).toBeDisabled()
   await pickWithdrawalReason(page, 'Marketing')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
@@ -59,14 +59,14 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await page.locator(`a[href*="${WITHDRAWAL_NEW}?variety="]`, { hasText: 'Take from stock' }).click()
   await expect(page.getByRole('group', { name: PRODUCT_LABEL, exact: true }).getByRole('button')).toContainText('Rosa')
   await pickWithdrawalReason(page, 'Own use')
-  await page.getByLabel('Grams 1', { exact: true }).fill('2')
+  await fillWithdrawalQuantity(page, 1, '2')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
   await expect(page.getByText(/−2\sg/)).toBeVisible()
 
   // A third one, a promotion of 1 g, to delete.
   await openTakeFromStock(page)
   await pickWithdrawalVariety(page, 'Rosa')
-  await page.getByLabel('Grams 1', { exact: true }).fill('1')
+  await fillWithdrawalQuantity(page, 1, '1')
   await pickWithdrawalReason(page, 'Marketing')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())
 
@@ -86,7 +86,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await expect(page.getByRole('link', { name: /−1\sg/ })).toHaveCount(0)
   await page.getByRole('link', { name: /−5\sg/ }).click()
   await page.getByRole('link', { name: 'Edit' }).click()
-  await page.getByLabel('Grams 1', { exact: true }).fill('4')
+  await fillWithdrawalQuantity(page, 1, '4')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Yes, save' }).click())
 

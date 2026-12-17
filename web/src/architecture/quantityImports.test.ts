@@ -80,7 +80,7 @@ describe('the checker', () => {
   test('accepts formatQuantity from format/quantity and the other names of format/money', () => {
     expect(moneyQuantityImports("import { formatQuantity } from '../../format/quantity'")).toEqual([])
     expect(moneyQuantityImports("import { checkedQuantityText } from '../../format/quantity'")).toEqual([])
-    expect(moneyQuantityImports("import { formatGramsInput, type MoneyFormat } from '../../format/money'")).toEqual([])
+    expect(moneyQuantityImports("import { moneyFormatter, type MoneyFormat } from '../../format/money'")).toEqual([])
   })
 })
 

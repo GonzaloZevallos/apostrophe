@@ -22,7 +22,7 @@ import {
 } from '../../routes'
 import { SheetRouterProvider, SheetStackProvider } from '../../components/useSheetStack'
 import WithdrawalForm from './WithdrawalForm'
-import { ME, REASONS, jsonResponse, pickReason, pickVariety, renderWithdrawals, varietyField } from './renderWithdrawals'
+import { ME, REASONS, jsonResponse, lineQuantity, pickReason, pickVariety, renderWithdrawals, varietyField } from './renderWithdrawals'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { Variety } from '../Variedades'
 import { aProduct } from '../../test/products'
@@ -123,7 +123,7 @@ async function fillNew(names: string[]) {
   for (const [index, name] of names.entries()) {
     if (index > 0) await userEvent.click(screen.getByRole('button', { name: 'Add another product' }))
     await pickVariety(index + 1, name)
-    await userEvent.type(screen.getByLabelText(`Grams ${index + 1}`), '2')
+    await userEvent.type(lineQuantity(index + 1), '2')
   }
 }
 
@@ -200,7 +200,7 @@ test('a stale save keeps the guilty line\'s variety and name, says it is gone an
 
   expect(await within(lineOf(1)).findByText(GONE)).toBeInTheDocument()
   expect(variety(1)).toHaveTextContent('Zkittlez')
-  expect(screen.getByLabelText('Grams 1')).toHaveValue('2')
+  expect(lineQuantity(1)).toHaveValue('2')
   expect(screen.getByRole('button', { name: SUBMIT_NEW })).toBeDisabled()
   expect(router.state.location.pathname).toBe(WITHDRAWAL_NEW)
   expect(screen.queryByText('That is gone. The list is up to date.')).not.toBeInTheDocument()
@@ -238,7 +238,7 @@ test('removing the guilty line clears its message and frees the save; the health
   expect(screen.getByRole('button', { name: SUBMIT_NEW })).toBeEnabled()
 })
 
-test('the list changing twice before the save still leaves the guilty line named', async () => {
+test('a line whose variety left the list has no Unit: save shows the generic error and sends nothing, and another variety frees it', async () => {
   const state = world([ZKITTLEZ, GELATO])
   render_([WITHDRAWAL_NEW], state)
   await fillNew(['Zkittlez'])
@@ -249,21 +249,17 @@ test('the list changing twice before the save still leaves the guilty line named
   await waitFor(() => expect(variety(1)).toHaveTextContent('no longer available'))
   expect(variety(1)).toHaveTextContent('Zkittlez')
   expect(screen.queryByText(GONE)).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: SUBMIT_NEW })).toBeEnabled()
-  state.archiveOnNextWrite = []
+  expect(lineQuantity(1)).toHaveAttribute('readonly')
 
   await userEvent.click(screen.getByRole('button', { name: SUBMIT_NEW }))
 
-  expect(await within(lineOf(1)).findByText(GONE)).toBeInTheDocument()
-  expect(variety(1)).toHaveTextContent('Zkittlez')
-  expect(screen.getByRole('button', { name: SUBMIT_NEW })).toBeDisabled()
+  expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
+  expect(state.writes).toEqual([])
 
   await pickVariety(1, 'Gelato')
-  expect(within(lineOf(1)).queryByText(GONE)).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: SUBMIT_NEW })).toBeEnabled()
   await userEvent.click(screen.getByRole('button', { name: SUBMIT_NEW }))
-  await waitFor(() => expect(state.writes).toHaveLength(2))
-  expect(state.writes[1]?.body).toEqual({
+  await waitFor(() => expect(state.writes).toHaveLength(1))
+  expect(state.writes[0]?.body).toEqual({
     reason_id: 1,
     date: '2026-10-06',
     lines: [{ product_id: 2, quantity: '2' }],
@@ -276,7 +272,7 @@ test('a line preselected through ?variety= keeps its name with the mark when a s
   await varietyField(1)
   await waitFor(() => expect(variety(1)).toHaveTextContent('Zkittlez'))
   await pickReason('Marketing')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '2')
+  await userEvent.type(lineQuantity(1), '2')
   state.archiveOnNextWrite = [1]
 
   await userEvent.click(screen.getByRole('button', { name: SUBMIT_NEW }))
@@ -298,7 +294,7 @@ async function editWithTwoAddedLines(state: World) {
   ] as const) {
     await userEvent.click(screen.getByRole('button', { name: 'Add another product' }))
     await pickVariety(position, name)
-    await userEvent.type(screen.getByLabelText(`Grams ${position}`), '1')
+    await userEvent.type(lineQuantity(position), '1')
   }
 }
 

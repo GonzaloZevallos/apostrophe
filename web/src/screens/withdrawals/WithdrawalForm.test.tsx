@@ -12,7 +12,7 @@ import contract from '../../api/contract.json'
 import WITHDRAWAL from '../../api/fixtures/withdrawal.json'
 import { VARIETIES as VARIETIES_PATH, WITHDRAWAL as WITHDRAWAL_PATH, WITHDRAWAL_EDIT, WITHDRAWAL_NEW, pathTo, withdrawalNewFor } from '../../routes'
 import { tapStock } from '../varieties/renderVarieties'
-import { REASONS, jsonResponse, pickReason, pickVariety, reasonField, renderWithdrawals, varietyField } from './renderWithdrawals'
+import { REASONS, jsonResponse, lineQuantity, pickReason, pickVariety, reasonField, renderWithdrawals, varietyField } from './renderWithdrawals'
 import { LIMITS } from '../../copy/limits'
 import emptyStates from '../../copy/locales/en/emptyStates.json'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
@@ -69,7 +69,7 @@ test('closing it with something typed asks first, and discarding leaves', async 
 test('the reason has no default: saving stays off until one is chosen', async () => {
   await openFromVariedades()
   await pickVariety(1, 'Zkittlez')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '5')
+  await userEvent.type(lineQuantity(1), '5')
 
   expect(await reasonField()).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getByRole('button', { name: 'Save the withdrawal' })).toBeDisabled()
@@ -103,7 +103,7 @@ test('offers the business\'s reasons in the order received, none chosen, and Rea
 
   // Everything else filled in: only the missing reason keeps saving off.
   await pickVariety(1, 'Zkittlez')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '5')
+  await userEvent.type(lineQuantity(1), '5')
   expect(screen.getByRole('button', { name: 'Save the withdrawal' })).toBeDisabled()
   await pickReason('Samples')
   expect(screen.getByRole('button', { name: 'Save the withdrawal' })).toBeEnabled()
@@ -126,7 +126,7 @@ test('recording sends the chosen reason by its id', async () => {
   )
   await pickReason('Samples')
   await pickVariety(1, 'Gelato')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '2')
+  await userEvent.type(lineQuantity(1), '2')
 
   await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
 
@@ -185,11 +185,11 @@ test.each([
     if (method === 'POST') {
       await pickReason('Own use')
       await pickVariety(1, 'Gelato')
-      await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+      await userEvent.type(lineQuantity(1), '2,5')
     } else {
       expect(await reasonField()).toHaveTextContent('Own use')
-      await userEvent.clear(screen.getByLabelText('Grams 1'))
-      await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+      await userEvent.clear(lineQuantity(1))
+      await userEvent.type(lineQuantity(1), '2,5')
     }
     await userEvent.type(screen.getByLabelText('Note'), 'mía')
     const readsBefore = reasonReads
@@ -210,7 +210,7 @@ test.each([
     await waitFor(() => expect(reasonReads).toBeGreaterThan(readsBefore))
     await waitFor(() => expect(field).not.toHaveTextContent('Own use'))
     expect(await reasonField()).toBe(field)
-    expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
+    expect(lineQuantity(1)).toHaveValue('2,5')
     expect(screen.getByLabelText('Note')).toHaveValue(method === 'POST' ? 'mía' : 'Para la fiestamía')
     expect(screen.getByRole('button', { name: method === 'POST' ? 'Save the withdrawal' : 'Save' })).toBeDisabled()
 
@@ -220,10 +220,11 @@ test.each([
   },
 )
 
-test('grams ask for the decimal keypad and the date never goes past today', async () => {
+test('a gram line asks for the decimal keypad and the date never goes past today', async () => {
   await openFromVariedades()
+  await pickVariety(1, 'Zkittlez')
 
-  expect(screen.getByLabelText('Grams 1')).toHaveAttribute('inputmode', 'decimal')
+  expect(lineQuantity(1)).toHaveAttribute('inputmode', 'decimal')
   expect(screen.getByLabelText('Date')).toHaveValue('2026-10-06')
   expect(screen.getByLabelText('Date')).toHaveAttribute('max', '2026-10-06')
 })
@@ -249,10 +250,10 @@ test('saves with every line, a trimmed note, then shows "Withdrawal saved" where
   await userEvent.click(await screen.findByRole('link', { name: 'Take from stock' }))
   await pickReason('Marketing')
   await pickVariety(1, 'Zkittlez')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '5,5')
+  await userEvent.type(lineQuantity(1), '5,5')
   await userEvent.click(screen.getByRole('button', { name: 'Add another product' }))
   await pickVariety(2, 'Zkittlez')
-  await userEvent.type(screen.getByLabelText('Grams 2'), '1')
+  await userEvent.type(lineQuantity(2), '1')
   await userEvent.type(screen.getByLabelText('Note'), '  Para la fiesta ')
 
   await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
@@ -287,7 +288,7 @@ test('a refusal shows inline by its code and keeps everything typed', async () =
   await userEvent.click(await screen.findByRole('link', { name: 'Take from stock' }))
   await pickReason('Own use')
   await pickVariety(1, 'Gelato')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+  await userEvent.type(lineQuantity(1), '2,5')
   await userEvent.type(screen.getByLabelText('Note'), 'mía')
 
   await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
@@ -295,7 +296,7 @@ test('a refusal shows inline by its code and keeps everything typed', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent('The note allows up to 200 characters')
   expect(await reasonField()).toHaveTextContent('Own use')
   expect(await varietyField(1)).toHaveTextContent('Gelato')
-  expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
+  expect(lineQuantity(1)).toHaveValue('2,5')
   expect(screen.getByLabelText('Note')).toHaveValue('mía')
 })
 
@@ -310,7 +311,7 @@ test('quantity.too_many_decimals shows the shared refusal at form level, keeps e
   await userEvent.click(await screen.findByRole('link', { name: 'Take from stock' }))
   await pickReason('Own use')
   await pickVariety(1, 'Gelato')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+  await userEvent.type(lineQuantity(1), '2,5')
   await userEvent.type(screen.getByLabelText('Note'), 'mía')
 
   await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
@@ -319,8 +320,8 @@ test('quantity.too_many_decimals shows the shared refusal at form level, keeps e
   expect(screen.getAllByRole('alert')).toHaveLength(1)
   expect(await reasonField()).toHaveTextContent('Own use')
   expect(await varietyField(1)).toHaveTextContent('Gelato')
-  expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
-  expect(screen.getByLabelText('Grams 1')).not.toHaveAttribute('aria-invalid', 'true')
+  expect(lineQuantity(1)).toHaveValue('2,5')
+  expect(lineQuantity(1)).not.toHaveAttribute('aria-invalid', 'true')
   expect(screen.getByLabelText('Note')).toHaveValue('mía')
 })
 
@@ -355,7 +356,7 @@ test.each(WITHDRAWAL_REFUSALS)('%s shows its fixed text inline, naming nothing t
   })
   await pickReason('Marketing')
   await pickVariety(1, 'Gelato')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '2,5')
+  await userEvent.type(lineQuantity(1), '2,5')
   await userEvent.type(screen.getByLabelText('Note'), 'secreta')
 
   await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
@@ -364,23 +365,149 @@ test.each(WITHDRAWAL_REFUSALS)('%s shows its fixed text inline, naming nothing t
   expect(alert).toHaveTextContent(text)
   expect(alert).not.toHaveTextContent('2,5')
   expect(alert).not.toHaveTextContent('secreta')
-  expect(screen.getByLabelText('Grams 1')).toHaveValue('2,5')
+  expect(lineQuantity(1)).toHaveValue('2,5')
 })
 
-test('grams the front cannot read are refused inline without calling the API', async () => {
-  const writes = vi.fn()
-  renderWithdrawals([WITHDRAWAL_NEW], async (_url, init) => {
-    if (init?.method === 'POST') writes()
-    return jsonResponse(404, {})
-  })
+// The wire body, not the front type: the Unit of Mystery is one the front cannot read.
+const PRODUCTS: unknown[] = [
+  aProduct({ id: 1, name: 'Zkittlez', unit: 'gram' }),
+  aProduct({ id: 2, name: 'Gelato', unit: 'kilogram' }),
+  aProduct({ id: 3, name: 'Seedling', unit: 'unit' }),
+  { ...aProduct({ id: 4, name: 'Mystery' }), unit: 'furlong' },
+]
+
+function renderNew(posts: unknown[]) {
+  return renderWithdrawals(
+    [WITHDRAWAL_NEW],
+    async (url, init) => {
+      if (url === '/stock/withdrawals' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return jsonResponse(201, WITHDRAWAL)
+      }
+      return jsonResponse(404, {})
+    },
+    async () => jsonResponse(200, PRODUCTS),
+  )
+}
+
+const SAVE = 'Save the withdrawal'
+const GENERIC_ERROR = 'Something went wrong. Try again.'
+const ABOVE_ZERO = 'Enter a quantity above 0.'
+
+test('a quantity the front refuses is shown under the field on blur and nothing is sent', async () => {
+  const posts: unknown[] = []
+  renderNew(posts)
   await pickReason('Marketing')
   await pickVariety(1, 'Zkittlez')
-  await userEvent.type(screen.getByLabelText('Grams 1'), '0')
+  await userEvent.type(lineQuantity(1), '0')
+  await userEvent.tab()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Save the withdrawal' }))
+  expect(await screen.findByText(ABOVE_ZERO)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Check the grams entered')
-  expect(writes).not.toHaveBeenCalled()
+  expect(screen.getByText(ABOVE_ZERO)).toBeInTheDocument()
+  expect(posts).toEqual([])
+})
+
+test('2,5 in a unit line is refused with the Unit text, and nothing is sent', async () => {
+  const posts: unknown[] = []
+  renderNew(posts)
+  await pickReason('Marketing')
+  await pickVariety(1, 'Seedling')
+  await userEvent.type(lineQuantity(1), '2,5')
+
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
+
+  expect(await screen.findByText(/take whole numbers only/)).toBeInTheDocument()
+  expect(posts).toEqual([])
+})
+
+test('1,25 in kilograms is sent as "1.25" and 12,5 in grams as "12.5"', async () => {
+  const posts: unknown[] = []
+  renderNew(posts)
+  await pickReason('Marketing')
+  await pickVariety(1, 'Gelato')
+  await userEvent.type(lineQuantity(1), '1,25')
+  await userEvent.click(screen.getByRole('button', { name: 'Add another product' }))
+  await pickVariety(2, 'Zkittlez')
+  await userEvent.type(lineQuantity(2), '12,5')
+
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
+
+  await waitFor(() => expect(posts).toHaveLength(1))
+  expect(posts[0]).toMatchObject({
+    lines: [
+      { product_id: 2, quantity: '1.25' },
+      { product_id: 1, quantity: '12.5' },
+    ],
+  })
+})
+
+test('switching a line from kilograms to unit refuses the typed 1,25 at once and sends nothing', async () => {
+  const posts: unknown[] = []
+  renderNew(posts)
+  await pickReason('Marketing')
+  await pickVariety(1, 'Gelato')
+  await userEvent.type(lineQuantity(1), '1,25')
+  await userEvent.tab()
+  expect(screen.queryByText(/take whole numbers only/)).not.toBeInTheDocument()
+
+  await pickVariety(1, 'Seedling')
+
+  expect(await screen.findByText(/take whole numbers only/)).toBeInTheDocument()
+  expect(lineQuantity(1)).toHaveValue('1,25')
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
+  expect(posts).toEqual([])
+})
+
+test('a first pick on an empty line shows no refusal', async () => {
+  renderNew([])
+  await pickVariety(1, 'Seedling')
+
+  expect(screen.queryByText(ABOVE_ZERO)).not.toBeInTheDocument()
+  expect(lineQuantity(1)).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+test('a Product whose Unit the front cannot read gives a read-only field and the generic error on save', async () => {
+  const posts: unknown[] = []
+  renderNew(posts)
+  await pickReason('Marketing')
+  await pickVariety(1, 'Mystery')
+  const field = screen.getByRole('textbox', { name: 'Quantity of Mystery' })
+  expect(field).toHaveAttribute('readonly')
+  const group = screen.getByRole('group', { name: /^Product and quantity/ })
+  expect(within(group).getAllByRole('button', { name: /^One (less|more)$/ }).every((step) => step.hasAttribute('disabled'))).toBe(true)
+  expect(group).not.toHaveTextContent(/\b(g|kg|u)\b/)
+  await userEvent.type(field, '3')
+  expect(field).toHaveValue('')
+  // it cannot be filled, so the form cannot even be sent; the line is empty-and-unreadable
+  expect(screen.getByRole('button', { name: SAVE })).toBeDisabled()
+  expect(posts).toEqual([])
+})
+
+test('a line left with no readable Unit after typing shows the generic error and sends nothing', async () => {
+  const posts: unknown[] = []
+  renderNew(posts)
+  await pickReason('Marketing')
+  await pickVariety(1, 'Zkittlez')
+  await userEvent.type(lineQuantity(1), '3')
+  await pickVariety(1, 'Mystery')
+
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
+
+  expect(await screen.findByText(GENERIC_ERROR)).toBeInTheDocument()
+  expect(posts).toEqual([])
+})
+
+test('the suffix and the keypad follow the Unit', async () => {
+  renderNew([])
+  await pickVariety(1, 'Seedling')
+  expect(lineQuantity(1)).toHaveAttribute('inputmode', 'numeric')
+  expect(within(screen.getByRole('group', { name: /^Product and quantity/ })).getByText('u')).toBeInTheDocument()
+
+  await pickVariety(1, 'Gelato')
+  expect(lineQuantity(1)).toHaveAttribute('inputmode', 'decimal')
+  expect(within(screen.getByRole('group', { name: /^Product and quantity/ })).getByText('kg')).toBeInTheDocument()
 })
 
 test('a send that finds the withdrawal gone goes to Variedades with the fixed notice', async () => {
@@ -599,4 +726,102 @@ describe.each([
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.getByLabelText('Note')).toBeInTheDocument()
   })
+})
+
+const STORED = {
+  ...WITHDRAWAL,
+  lines: [{ product_id: 1, product_name: 'Zkittlez', unit: 'gram', quantity: 5.5 }],
+}
+
+function renderEdit(stored: unknown, puts: unknown[], listed: unknown = PRODUCTS) {
+  return renderWithdrawals(
+    [pathTo(WITHDRAWAL_EDIT, { id: 1 })],
+    async (url, init) => {
+      if (url === '/stock/withdrawals/1' && init?.method === 'PUT') {
+        puts.push(JSON.parse(String(init.body)))
+        return jsonResponse(200, WITHDRAWAL)
+      }
+      if (url === '/stock/withdrawals/1') return jsonResponse(200, stored)
+      return jsonResponse(404, {})
+    },
+    async () => jsonResponse(200, listed),
+  )
+}
+
+test('an edit reads a stored 5.5 gram line back as 5,5, is not dirty, and confirming sends "5.5"', async () => {
+  const puts: unknown[] = []
+  renderEdit(STORED, puts)
+
+  await waitFor(() => expect(lineQuantity(1)).toHaveValue('5,5'))
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test('confirming an unchanged edit sends the stored quantity "5.5"', async () => {
+  const puts: unknown[] = []
+  renderEdit(STORED, puts)
+  await waitFor(() => expect(lineQuantity(1)).toHaveValue('5,5'))
+  await userEvent.type(screen.getByLabelText('Note'), '!')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, save' }))
+
+  await waitFor(() => expect(puts).toHaveLength(1))
+  expect(puts[0]).toMatchObject({ lines: [{ product_id: 1, quantity: '5.5' }] })
+})
+
+test('an edit with a refused line shows no confirmation and makes no request', async () => {
+  const puts: unknown[] = []
+  const { fetchMock } = renderEdit(
+    { ...STORED, lines: [{ product_id: 3, product_name: 'Seedling', unit: 'unit', quantity: 2 }] },
+    puts,
+  )
+  await waitFor(() => expect(lineQuantity(1)).toHaveValue('2'))
+  await userEvent.clear(lineQuantity(1))
+  await userEvent.type(lineQuantity(1), '2,5')
+  const calls = fetchMock.mock.calls.length
+
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText(/take whole numbers only/)).toBeInTheDocument()
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(fetchMock.mock.calls).toHaveLength(calls)
+  expect(puts).toEqual([])
+})
+
+test('a refused line that is also suspect does not re-read the products', async () => {
+  const posts: unknown[] = []
+  let listReads = 0
+  let listFails = false
+  renderWithdrawals(
+    [WITHDRAWAL_NEW],
+    async (url, init) => {
+      if (url === '/stock/withdrawals' && init?.method === 'POST') {
+        posts.push(init.body)
+        listFails = true
+        return jsonResponse(404, { code: 'variety.archived' })
+      }
+      return jsonResponse(404, {})
+    },
+    async () => {
+      listReads += 1
+      if (listFails) throw new TypeError('offline')
+      return jsonResponse(200, PRODUCTS)
+    },
+  )
+  await pickReason('Marketing')
+  await pickVariety(1, 'Seedling')
+  await userEvent.type(lineQuantity(1), '2')
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
+  await waitFor(() => expect(listReads).toBeGreaterThanOrEqual(2))
+  await waitFor(() => expect(screen.getByRole('button', { name: SAVE })).toBeEnabled())
+  const readsAfterRefusal = listReads
+  await userEvent.clear(lineQuantity(1))
+  await userEvent.type(lineQuantity(1), '2,5')
+
+  await userEvent.click(screen.getByRole('button', { name: SAVE }))
+
+  expect(await screen.findByText(/take whole numbers only/)).toBeInTheDocument()
+  expect(listReads).toBe(readsAfterRefusal)
+  expect(posts).toHaveLength(1)
 })
