@@ -67,6 +67,15 @@ export function formatQuantityFigure(hundredths: Hundredths): string {
 }
 
 /**
+ * A quantity as the API sends it, as the text a quantity field opens with (`formatQuantityFigure` of
+ * `hundredthsOfWire`): `3.5` → `"3,5"`. `null` only off the hundredths grid, where no figure is exact.
+ */
+export function quantityFieldTextOf(wire: number): string | null {
+  const hundredths = hundredthsOfWire(wire)
+  return hundredths === null ? null : formatQuantityFigure(hundredths)
+}
+
+/**
  * The string the API takes for a quantity: a dot decimal, no grouping, only its own decimals
  * (`115` → `"1.15"`, `125050` → `"1250.5"`, `300` → `"3"`). Integer arithmetic only, so no float
  * error enters; `hundredthsOfWire` reads it back to the same hundredths.
