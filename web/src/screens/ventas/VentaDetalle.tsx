@@ -80,10 +80,12 @@ export const UNDO_WINDOW_MS = 5000
  * the confirmation then says it without a figure rather than invent one. Never throws. */
 function stockBackText(value: unknown): string | null {
   if (!Array.isArray(value)) return null
+  const list: readonly unknown[] = value
   const entries: { unit: Unit; quantity: number }[] = []
-  for (const entry of value as unknown[]) {
+  for (const entry of list) {
     if (typeof entry !== 'object' || entry === null) return null
-    const { quantity, unit } = entry as Record<string, unknown>
+    if (!('quantity' in entry) || !('unit' in entry)) return null
+    const { quantity, unit } = entry
     if (typeof quantity !== 'number' || !isUnit(unit)) return null
     entries.push({ unit, quantity })
   }
