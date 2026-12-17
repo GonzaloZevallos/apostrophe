@@ -585,8 +585,8 @@ describe('Hoy writes the Sold quantity per Unit', () => {
     expect(pie.textContent).not.toContain('\u00a0')
     expect([...pie.children].map((child) => [child.textContent, child.className])).toEqual([
       ['2 sales · average $ 7.500', 'nowrap'],
-      ['3 u', 'nowrap'],
-      ['1,5 kg', 'nowrap'],
+      ['3 u', 'nowrap cifra-n'],
+      ['1,5 kg', 'nowrap cifra-n'],
     ])
     expect([...pie.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent)).toEqual([' · ', ' · '])
   })

@@ -721,7 +721,7 @@ describe('the sales subtitle writes the Sold quantity per Unit', () => {
     const pie = subtitle()
     expect(pie.textContent).toMatch(/^\d+ sales · average \$ [\d.]+ · 3 u · 1,5 kg$/)
     expect(pie.textContent).not.toContain('\u00a0')
-    for (const amount of ['3 u', '1,5 kg']) expect(within(pie).getByText(amount).className).toBe('nowrap')
+    for (const amount of ['3 u', '1,5 kg']) expect(within(pie).getByText(amount).className).toBe('nowrap cifra-n')
     expect(pie.querySelectorAll('span.nowrap')).toHaveLength(3)
     expect(pie.querySelectorAll('.pie')).toHaveLength(0)
   })

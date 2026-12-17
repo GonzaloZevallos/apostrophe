@@ -107,7 +107,7 @@ function Headline({ tab, period }: { tab: PanelTab; period: PanelPeriodBaseView 
       <span className="rotulo">{SALES_HEADING[tab]}</span>
       <span className="cifra-xl">{money.money(period.sales)}</span>
       <span className="pie">
-        <SoldQuantity lead={salesLead(period, money, t)} sold={period.sold} />
+        <SoldQuantity lead={salesLead(period, money, t)} sold={period.sold} amountClassName="cifra-n" />
       </span>
     </div>
   )
