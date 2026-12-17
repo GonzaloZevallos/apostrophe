@@ -4,7 +4,9 @@ import {
   armedAfterBlur,
   focusReads,
   type HighlightKey,
+  keyOf,
   moveHighlight,
+  optionId,
   resolveHighlight,
   type TypeaheadOption,
   typeaheadOptions,
@@ -64,6 +66,22 @@ describe('resolveHighlight', () => {
   test('the highlight follows the customer when the order changes', () => {
     const reordered = typeaheadOptions([beto, ana], 'a')
     expect(resolveHighlight(reordered, { kind: 'customer', id: 2 })).toBe(0)
+  })
+})
+
+describe('keyOf and optionId', () => {
+  const options = typeaheadOptions([ana, beto], 'a')
+
+  test('resolveHighlight finds every option by its own key', () => {
+    options.forEach((option, index) => {
+      expect(resolveHighlight(options, keyOf(option))).toBe(index)
+    })
+  })
+
+  test('optionId is distinct for each kind and each customer id, under the list id', () => {
+    const ids = options.map((option) => optionId('list', keyOf(option)))
+    expect(ids).toEqual(['list-c-1', 'list-c-2', 'list-create', 'list-none'])
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })
 

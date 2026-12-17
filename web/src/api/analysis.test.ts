@@ -4,12 +4,8 @@
 import { describe, expect, test } from 'vitest'
 import analysisFixture from './fixtures/analysis.json'
 import { ApiError, NetworkError } from './client'
-import {
-  assertPendingReadable,
-  toAnalysisView,
-  toReasonCostView,
-  type Analysis,
-} from './analysis'
+import { analysisEmptyOneUnit, analysisEmptySeveralUnits, analysisMixed } from './fixtures/unitVariants'
+import { toAnalysisView, toReasonCostView, type Analysis } from './analysis'
 
 const fresh = (): Analysis => structuredClone(analysisFixture)
 const grams = (quantity: number) => [{ unit: 'gram', quantity }]
@@ -309,21 +305,110 @@ describe('toReasonCostView', () => {
   })
 })
 
-describe('assertPendingReadable', () => {
-  test.each([0, 0.01, 2.5, 1234567.89])('accepts %s', (n) => {
-    expect(() => assertPendingReadable(n)).not.toThrow()
+describe('the Sold of every period', () => {
+  test('the real fixture builds a gram entry in hundredths for the month, each week and each month row', () => {
+    const wire = fresh()
+    const view = toAnalysisView(wire)
+    expect(view.month.sold).toEqual({ byUnit: [{ unit: 'gram', quantity: 2800 }], productUnits: ['gram'] })
+    expect(view.weeks).toHaveLength(wire.weeks.length)
+    expect(view.months).toHaveLength(wire.months.length)
+    for (const [i, week] of view.weeks.entries()) {
+      expect(week.sold.byUnit).toEqual([{ unit: 'gram', quantity: Math.round((wire.weeks[i]?.quantity_sold ?? 0) * 100) }])
+      expect(week.sold.productUnits).toEqual(['gram'])
+    }
+    for (const [i, row] of view.months.entries()) {
+      expect(row.sold.byUnit).toEqual([{ unit: 'gram', quantity: Math.round((wire.months[i]?.quantity_sold ?? 0) * 100) }])
+    }
   })
 
-  test('refuses with a plain Error that carries no data', () => {
-    let caught: unknown
-    try {
-      assertPendingReadable(-1)
-    } catch (error) {
-      caught = error
+  test('analysisMixed keeps the mixed list in order where it overlaps the month, gram elsewhere', () => {
+    const view = toAnalysisView(structuredClone(analysisMixed))
+    const mixed = {
+      byUnit: [
+        { unit: 'unit', quantity: 300 },
+        { unit: 'kilogram', quantity: 150 },
+      ],
+      productUnits: ['unit', 'gram', 'kilogram'],
     }
-    expect(caught).toBeInstanceOf(Error)
-    expect(Object.getPrototypeOf(caught)).toBe(Error.prototype)
-    expect(caught).toHaveProperty('message', UNREADABLE)
-    expect(caught).not.toHaveProperty('cause')
+    expect(view.month.sold).toEqual(mixed)
+    expect(view.weeks.at(-1)?.sold).toEqual(mixed)
+    expect(view.weeks[0]?.sold.byUnit).toEqual([
+      { unit: 'gram', quantity: Math.round((analysisFixture.weeks[0]?.quantity_sold ?? 0) * 100) },
+    ])
+    expect(view.weeks[0]?.sold.productUnits).toEqual(mixed.productUnits)
+    expect(view.months.at(-1)?.sold).toEqual(mixed)
+    expect(view.months[0]?.sold.byUnit).toEqual([
+      { unit: 'gram', quantity: Math.round((analysisFixture.months[0]?.quantity_sold ?? 0) * 100) },
+    ])
+  })
+
+  test('the Product rows and the old scalar are left as the wire sent them', () => {
+    const view = toAnalysisView(structuredClone(analysisMixed))
+    expect(view.month.products).toHaveLength(1)
+    expect(view.month.products[0]).not.toHaveProperty('sold')
+    expect(view.month.products[0]?.quantity_sold).toBe(1.25)
+    expect(view.month.quantity_sold).toBe(4.5)
+  })
+
+  test.each([
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit, ['gram']],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits, ['gram', 'kilogram']],
+  ])('%s gives an empty list and productUnits exactly as sent in every period', (_name, variant, units) => {
+    const view = toAnalysisView(structuredClone(variant))
+    const sold = [view.month, ...view.weeks, ...view.months].map((period) => period.sold)
+    expect(sold.length).toBeGreaterThan(1)
+    for (const one of sold) expect(one).toEqual({ byUnit: [], productUnits: units })
+  })
+})
+
+describe('a Sold that cannot be read fails the whole Analysis read with a plain Error', () => {
+  const freshMixed = (): Analysis => structuredClone(analysisMixed)
+
+  test.each([
+    ['month', (wire: Analysis) => wire.month],
+    ['a week', (wire: Analysis) => wire.weeks[3]],
+    ['a month row', (wire: Analysis) => wire.months[2]],
+  ])('an unreadable Sold quantity in %s', (_label, pick) => {
+    const wire = freshMixed()
+    const period = pick(wire)
+    if (period === undefined) throw new Error('variant has no such period')
+    period.quantity_sold_by_unit = [{ unit: 'unit', quantity: -7.77 }]
+    expectPlainReadError(() => toAnalysisView(wire))
+    expect(() => toAnalysisView(wire)).toThrow('sold quantity is not a readable quantity')
+  })
+
+  test('an unknown Unit in a Sold list', () => {
+    const wire = freshMixed()
+    wire.month.quantity_sold_by_unit = [{ unit: 'furlong', quantity: 1 }]
+    expectPlainReadError(() => toAnalysisView(wire))
+    expect(() => toAnalysisView(wire)).toThrow('sold entry has an unknown Unit')
+  })
+
+  test('an unknown Unit in product_units', () => {
+    const wire = freshMixed()
+    wire.product_units = ['unit', 'furlong']
+    expectPlainReadError(() => toAnalysisView(wire))
+    expect(() => toAnalysisView(wire)).toThrow('product units have an unknown Unit')
+  })
+
+  test('a repeated Unit in product_units', () => {
+    const wire = freshMixed()
+    wire.product_units = ['unit', 'unit']
+    expectPlainReadError(() => toAnalysisView(wire))
+    expect(() => toAnalysisView(wire)).toThrow('product units repeat a Unit')
+  })
+
+  test('a missing product_units', () => {
+    const wire = freshMixed()
+    Reflect.deleteProperty(wire, 'product_units')
+    expectPlainReadError(() => toAnalysisView(wire))
+    expect(() => toAnalysisView(wire)).toThrow('product units are not a list')
+  })
+
+  test('a repeated product_units Unit with a bad Sold quantity refuses on product_units first', () => {
+    const wire = freshMixed()
+    wire.product_units = ['unit', 'unit']
+    wire.month.quantity_sold_by_unit = [{ unit: 'unit', quantity: -1 }]
+    expect(() => toAnalysisView(wire)).toThrow('product units repeat a Unit')
   })
 })

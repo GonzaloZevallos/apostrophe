@@ -5,9 +5,11 @@
  * this module only mirrors that frozen shape — it computes nothing of its own.
  */
 
-import { hundredthsOfWire } from '../domain/stockUnit'
+import type { Sold } from '../domain/sold'
 import { isUnit, type Unit } from '../domain/units'
 import { get } from './client'
+import { assertPendingReadable, readPendingList, type PendingByUnit } from './pendingReaders'
+import { readProductUnits, readSold } from './soldReaders'
 
 /** A Product's own Margin (`ProductMarginOut`): its pending quantity is counted in `unit`. `unit` is a
  * plain string on the wire; `toMarginFigureView` narrows it. */
@@ -86,6 +88,7 @@ export interface AnalysisMonth {
   sales: number
   sales_without_shipping: number
   quantity_sold: number
+  quantity_sold_by_unit: { unit: string; quantity: number }[]
   quantity_gifted: number
   gift_cost: AnalysisGiftCost
   average_margin: AverageMargin
@@ -103,6 +106,7 @@ export interface AnalysisWeek {
   sales: number
   average_sale: number | null
   quantity_sold: number
+  quantity_sold_by_unit: { unit: string; quantity: number }[]
   quantity_gifted: number
   gift_cost: AnalysisGiftCost
   purchases: number
@@ -122,6 +126,7 @@ export interface AnalysisMonthRow {
   sales: number
   average_sale: number | null
   quantity_sold: number
+  quantity_sold_by_unit: { unit: string; quantity: number }[]
   quantity_gifted: number
   gift_cost: AnalysisGiftCost
   purchases: number
@@ -171,10 +176,8 @@ export interface Analysis {
   since_first_record: SinceFirstRecord | null
   month_expenses: ExpenseBreakdown
   since_first_record_expenses: ExpenseBreakdown
+  product_units: string[]
 }
-
-/** What is still without a cost, one entry per Unit, in the order the caller gives it. */
-export type PendingByUnit = readonly { readonly unit: Unit; readonly quantity: number }[]
 
 /** A per-Product pending figure: one quantity in the Unit the Product is measured in. */
 export interface ProductPending {
@@ -243,6 +246,7 @@ export interface AnalysisMonthView {
   readonly sales: number
   readonly sales_without_shipping: number
   readonly quantity_sold: number
+  readonly sold: Sold
   readonly quantity_gifted: number
   readonly gift_cost: GiftCostView
   readonly average_margin: AverageMarginView
@@ -260,6 +264,7 @@ export interface AnalysisWeekView {
   readonly sales: number
   readonly average_sale: number | null
   readonly quantity_sold: number
+  readonly sold: Sold
   readonly quantity_gifted: number
   readonly gift_cost: GiftCostView
   readonly purchases: number
@@ -279,6 +284,7 @@ export interface AnalysisMonthRowView {
   readonly sales: number
   readonly average_sale: number | null
   readonly quantity_sold: number
+  readonly sold: Sold
   readonly quantity_gifted: number
   readonly gift_cost: GiftCostView
   readonly purchases: number
@@ -311,33 +317,12 @@ export interface AnalysisView {
   readonly since_first_record_expenses: ExpenseBreakdown
 }
 
-/** Refuses a pending quantity the front cannot read as one: not a number, not a whole count of
- * hundredths, or below 0. A plain `Error` with no data, so it is never taken for a network or API failure. */
-export function assertPendingReadable(quantity: unknown): asserts quantity is number {
-  if (typeof quantity !== 'number' || hundredthsOfWire(quantity) === null || quantity < 0) {
-    throw new Error('pending quantity is not a readable quantity')
-  }
-}
-
 /** A Product's own pending figure: its quantity through `assertPendingReadable` and the `unit` beside it
  * through `isUnit`. Anything else throws a plain `Error` with no data. */
 function readProductPending(quantity: unknown, unit: unknown): ProductPending {
   assertPendingReadable(quantity)
   if (!isUnit(unit)) throw new Error('pending figure has an unknown Unit')
   return { quantity, unit }
-}
-
-/** A pending list as the wire sends it (`list[PendingQuantityOut]`), each quantity read through
- * `assertPendingReadable` and each Unit narrowed by `isUnit`, in the order received: the front never
- * sorts it. Anything else throws a plain `Error` with no data, so the whole read is refused. The one
- * reader of a wire pending list. */
-export function readPendingList(wire: unknown): PendingByUnit {
-  if (!Array.isArray(wire)) throw new Error('pending list is not a list')
-  return wire.map((entry: { unit?: unknown; quantity?: unknown } | null) => {
-    assertPendingReadable(entry?.quantity)
-    if (!isUnit(entry.unit)) throw new Error('pending entry has an unknown Unit')
-    return { unit: entry.unit, quantity: entry.quantity }
-  })
 }
 
 /** A figure the backend calls all-pending must say what is pending: it never leaves a bare mark. */
@@ -419,7 +404,7 @@ function toVarietyRowView(wire: VarietyRow): VarietyRowView {
   }
 }
 
-function toAnalysisMonthView(wire: AnalysisMonth): AnalysisMonthView {
+function toAnalysisMonthView(wire: AnalysisMonth, units: readonly Unit[]): AnalysisMonthView {
   return {
     month: wire.month,
     previous: wire.previous,
@@ -427,6 +412,7 @@ function toAnalysisMonthView(wire: AnalysisMonth): AnalysisMonthView {
     sales: wire.sales,
     sales_without_shipping: wire.sales_without_shipping,
     quantity_sold: wire.quantity_sold,
+    sold: readSold(wire.quantity_sold_by_unit, units),
     quantity_gifted: wire.quantity_gifted,
     gift_cost: toGiftCostView(wire.gift_cost),
     average_margin: toAverageMarginView(wire.average_margin),
@@ -439,13 +425,14 @@ function toAnalysisMonthView(wire: AnalysisMonth): AnalysisMonthView {
   }
 }
 
-function toAnalysisWeekView(wire: AnalysisWeek): AnalysisWeekView {
+function toAnalysisWeekView(wire: AnalysisWeek, units: readonly Unit[]): AnalysisWeekView {
   return {
     first_day: wire.first_day,
     last_day: wire.last_day,
     sales: wire.sales,
     average_sale: wire.average_sale,
     quantity_sold: wire.quantity_sold,
+    sold: readSold(wire.quantity_sold_by_unit, units),
     quantity_gifted: wire.quantity_gifted,
     gift_cost: toGiftCostView(wire.gift_cost),
     purchases: wire.purchases,
@@ -459,7 +446,7 @@ function toAnalysisWeekView(wire: AnalysisWeek): AnalysisWeekView {
   }
 }
 
-function toAnalysisMonthRowView(wire: AnalysisMonthRow): AnalysisMonthRowView {
+function toAnalysisMonthRowView(wire: AnalysisMonthRow, units: readonly Unit[]): AnalysisMonthRowView {
   return {
     month: wire.month,
     first_day: wire.first_day,
@@ -467,6 +454,7 @@ function toAnalysisMonthRowView(wire: AnalysisMonthRow): AnalysisMonthRowView {
     sales: wire.sales,
     average_sale: wire.average_sale,
     quantity_sold: wire.quantity_sold,
+    sold: readSold(wire.quantity_sold_by_unit, units),
     quantity_gifted: wire.quantity_gifted,
     gift_cost: toGiftCostView(wire.gift_cost),
     purchases: wire.purchases,
@@ -490,15 +478,17 @@ function toSinceFirstRecordView(wire: SinceFirstRecord): SinceFirstRecordView {
   }
 }
 
-/** The wire `Analysis` with every pending quantity read through `assertPendingReadable` and every
- * Unit through `isUnit`; every other field is copied as it came. Throws on the first unreadable one. */
+/** The wire `Analysis` with `product_units` read once, first, every pending quantity read through
+ * `assertPendingReadable`, every Unit through `isUnit` and every period's Sold through `readSold`; every
+ * other field is copied as it came. Throws on the first unreadable one. */
 export function toAnalysisView(wire: Analysis): AnalysisView {
+  const units = readProductUnits(wire.product_units)
   return {
     today: wire.today,
     first_record: wire.first_record,
-    month: toAnalysisMonthView(wire.month),
-    weeks: wire.weeks.map(toAnalysisWeekView),
-    months: wire.months.map(toAnalysisMonthRowView),
+    month: toAnalysisMonthView(wire.month, units),
+    weeks: wire.weeks.map((week) => toAnalysisWeekView(week, units)),
+    months: wire.months.map((row) => toAnalysisMonthRowView(row, units)),
     weekdays: wire.weekdays,
     since_first_record: wire.since_first_record === null ? null : toSinceFirstRecordView(wire.since_first_record),
     month_expenses: wire.month_expenses,

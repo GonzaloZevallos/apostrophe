@@ -9,6 +9,7 @@
  * key; `common.deprecated.test.ts` keeps each equal to its key. Delete them with the last reader.
  */
 
+import { instanceText } from '../i18n/instanceText.ts'
 import { baselineArgs, FIXTURE } from './baselineArgs.ts'
 import type * as Self from './common.ts'
 import type { KeyedCopy } from './limits.ts'
@@ -23,6 +24,11 @@ export const MOVED_TO_KEYS = ['COMMON_TEXT', 'SIN_CONEXION_MENSAJE', 'ERROR_GENE
 export const SIN_CONEXION_MENSAJE = "You're offline"
 /** @deprecated read `common:genericError` */
 export const ERROR_GENERICO_MENSAJE = 'Something went wrong. Try again.'
+
+/** The bare zero of an empty Sold period, `common:soldZero`: a getter read in render, next to `COMMON_TEXT.soldSuffix`. */
+export function soldZero(): string {
+  return instanceText('common:soldZero')
+}
 
 export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'notice', key: 'common:offline' },
@@ -45,6 +51,7 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   'COMMON_TEXT.returnsTo': [[M, D]],
   'COMMON_TEXT.noPriceBefore': [[D]],
   'COMMON_TEXT.backArrow': [['Customers']],
+  soldZero: [[]],
 })
 
 /**

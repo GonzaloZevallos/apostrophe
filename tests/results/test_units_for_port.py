@@ -1,14 +1,14 @@
 """The Unit of Products read through results' `ProductUnits` port (ADR-0056).
 Seams: `units_for`, `analyse`, `read_panel`, `GET /panel` and `GET /analysis`.
 
-Covers: one call and none for an empty set, `UnitMissing` and the 500 it ends as on
-`/analysis` and `/panel`, `/panel`'s one read of its listed and gifted Products, a flat
-statement count and an Archived product's Gift.
+Covers: exactly one `units()` call, the empty set included, `UnitMissing` and the 500 it
+ends as on `/analysis` and `/panel`, `/panel`'s one read, a flat statement count, an Archived
+product's Gift and the adapter's isolation between Businesses.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -22,7 +22,7 @@ from app.accounts.adapters.sql_accounts import SqlAccounts
 from app.accounts.domain.account import Email
 from app.clock import BUSINESS_TIMEZONE
 from app.products.adapters.results_units import SqlResultsProductUnits
-from app.results.application.read_panel import read_panel
+from app.results.application.read_panel import Panel, read_panel
 from app.results.application.units_for import UnitMissing, units_for
 from app.results.domain.ledger import DrawKind, DrawRow, drawn_product_ids
 from app.results.domain.period_figures import scan
@@ -37,28 +37,28 @@ DAY = date(2026, 10, 21)  # a Wednesday: Mon 19th starts the week, the month sta
 
 class _FakePort:
     def __init__(self, units: Mapping[int, Unit]) -> None:
-        self.units = units
-        self.calls: list[frozenset[int]] = []
+        self.known = units
+        self.calls = 0
 
-    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]:
-        self.calls.append(frozenset(product_ids))
-        return {pid: unit for pid, unit in self.units.items() if pid in product_ids}
+    def units(self) -> Mapping[int, Unit]:
+        self.calls += 1
+        return self.known
 
 
-def test_units_for_makes_exactly_one_call_for_a_non_empty_set() -> None:
+def test_units_for_makes_exactly_one_call_and_answers_the_whole_map() -> None:
     port = _FakePort({1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM})
 
     units = units_for({1, 2}, port)
 
-    assert port.calls == [frozenset({1, 2})]
-    assert units == {1: Unit.GRAM, 2: Unit.UNIT}
+    assert port.calls == 1
+    assert units == {1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM}
 
 
-def test_units_for_does_not_call_the_port_for_an_empty_set() -> None:
+def test_units_for_reads_the_port_once_even_for_an_empty_set() -> None:
     port = _FakePort({1: Unit.GRAM})
 
-    assert units_for(set(), port) == {}
-    assert port.calls == []
+    assert units_for(set(), port) == {1: Unit.GRAM}
+    assert port.calls == 1
 
 
 def test_units_for_raises_unit_missing_for_a_product_the_port_leaves_out() -> None:
@@ -68,22 +68,13 @@ def test_units_for_raises_unit_missing_for_a_product_the_port_leaves_out() -> No
         units_for({1, 7}, port)
 
 
-class _RecordingPort:
-    def __init__(self) -> None:
-        self.calls: list[list[int]] = []
+def test_units_for_names_a_missing_id_once_for_a_list_with_a_duplicate() -> None:
+    port = _FakePort({1: Unit.GRAM})
 
-    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]:
-        self.calls.append(sorted(product_ids))
-        return {1: Unit.GRAM}
+    with pytest.raises(UnitMissing, match=r"no Unit for products \[7\]$"):
+        units_for([1, 7, 7], port)
 
-
-def test_units_for_hands_the_port_each_id_once_for_a_list_with_a_duplicate() -> None:
-    port = _RecordingPort()
-
-    with pytest.raises(UnitMissing, match=r"\[7\]"):
-        units_for([1, 1, 7], port)
-
-    assert port.calls == [[1, 7]]
+    assert port.calls == 1
 
 
 def _gift(day: date, product_id: int, quantity: str) -> DrawRow:
@@ -127,8 +118,8 @@ def test_units_for_the_drawn_products_makes_one_call_over_every_kind_of_draw() -
 
     units = units_for(drawn_product_ids(rows), port)
 
-    assert port.calls == [frozenset({1, 2, 3, 4})]
-    assert units == {1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM, 4: Unit.METER}
+    assert port.calls == 1
+    assert units == {1: Unit.GRAM, 2: Unit.UNIT, 3: Unit.KILOGRAM, 4: Unit.METER, 5: Unit.LITER}
 
 
 def test_a_drawn_product_the_port_leaves_out_raises_unit_missing() -> None:
@@ -169,7 +160,7 @@ def _sold(product_id: int) -> DrawRow:
 
 
 class _LeavesEveryIdOut:
-    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]:
+    def units(self) -> Mapping[int, Unit]:
         return {}
 
 
@@ -257,14 +248,13 @@ def _count(engine: Engine, client: TestClient, path: str) -> int:
     return len(statements)
 
 
-@pytest.mark.parametrize(("path", "unit_reads"), [("/panel", 0), ("/analysis", 1)])
-def test_gifts_cost_the_unit_reads_of_the_route_and_the_count_stays_flat(
+@pytest.mark.parametrize("path", ["/panel", "/analysis"])
+def test_gifts_add_no_statement_and_the_count_stays_flat(
     client: TestClient,
     other_client: TestClient,
     engine: Engine,
     clock: MovableClock,
     path: str,
-    unit_reads: int,
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
     plain = _gram_product(other_client, "Sal")
@@ -296,25 +286,24 @@ def test_gifts_cost_the_unit_reads_of_the_route_and_the_count_stays_flat(
         _gift_sale(client, product_id, "1", date.fromordinal(DAY.toordinal() - 7 * weeks_back))
     many_gifts = _count(engine, client, path)
 
-    # `/analysis` reads the Units of what was drawn in one `units_of` statement, and more
-    # Products, Units and gifts add none. `/panel` reads the Units of its listed and gifted
-    # Products in one statement too, but the business without gifts already has a listed
-    # Product and pays it: the first Gift adds none, and more add none either.
-    assert one_gift == without_gifts + unit_reads
+    # Both routes read every Product's Unit in one `units()` statement whatever was drawn, so
+    # the first Gift adds none, and more Products, Units and Gifts add none either.
+    assert one_gift == without_gifts
     assert many_gifts == one_gift
 
 
-def test_a_panel_business_with_no_products_makes_no_units_query(
-    client: TestClient, engine: Engine, clock: MovableClock
+@pytest.mark.parametrize("path", ["/panel", "/analysis"])
+def test_a_business_with_no_products_makes_one_units_query(
+    client: TestClient, engine: Engine, clock: MovableClock, path: str
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
     with captured_statements(engine) as statements:
-        assert client.get("/panel").status_code == 200
+        assert client.get(path).status_code == 200
 
     units_reads = [
-        sql for sql, _ in statements if sql.startswith("SELECT product.id, product.unit")
+        sql for sql, _ in statements if sql.startswith("SELECT variety.id, variety.unit")
     ]
-    assert units_reads == []
+    assert len(units_reads) == 1
 
 
 class _CountingPort:
@@ -323,15 +312,17 @@ class _CountingPort:
     def __init__(self, real: Any, omit: frozenset[int] = frozenset()) -> None:
         self.real = real
         self.omit = omit
-        self.calls: list[frozenset[int]] = []
+        self.calls = 0
 
-    def units_of(self, product_ids: Collection[int]) -> Mapping[int, Unit]:
-        self.calls.append(frozenset(product_ids))
-        units = self.real.units_of(product_ids)
+    def units(self) -> Mapping[int, Unit]:
+        self.calls += 1
+        units: Mapping[int, Unit] = self.real.units()
         return {pid: unit for pid, unit in units.items() if pid not in self.omit}
 
 
-def _read_panel_with(app: FastAPI, engine: Engine, omit: frozenset[int] = frozenset()) -> Any:
+def _read_panel_with(
+    app: FastAPI, engine: Engine, omit: frozenset[int] = frozenset()
+) -> tuple[Panel, int]:
     with Session(engine) as session:
         user = SqlAccounts(session).user_by_email(Email.of(CLIENT_EMAIL))
         assert user is not None
@@ -357,7 +348,7 @@ def _read_panel_with(app: FastAPI, engine: Engine, omit: frozenset[int] = frozen
         return panel, port.calls
 
 
-def test_read_panel_reads_the_units_of_the_stocked_products_in_one_call(
+def test_read_panel_reads_the_units_in_one_call_for_stocked_products(
     app: FastAPI, client: TestClient, engine: Engine, clock: MovableClock
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
@@ -366,11 +357,11 @@ def test_read_panel_reads_the_units_of_the_stocked_products_in_one_call(
 
     panel, calls = _read_panel_with(app, engine)
 
-    assert calls == [frozenset({salt, flour})]
+    assert calls == 1
     assert panel.stock_units == {salt: Unit.GRAM, flour: Unit.KILOGRAM}
 
 
-def test_read_panel_reads_a_gifted_archived_product_with_the_stocked_ones_in_one_call(
+def test_read_panel_reads_a_gifted_archived_product_and_the_stocked_ones_in_one_call(
     app: FastAPI, client: TestClient, engine: Engine, clock: MovableClock
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
@@ -381,11 +372,11 @@ def test_read_panel_reads_a_gifted_archived_product_with_the_stocked_ones_in_one
 
     panel, calls = _read_panel_with(app, engine)
 
-    assert calls == [frozenset({salt, old})]
+    assert calls == 1
     assert panel.stock_units == {salt: Unit.GRAM}
 
 
-def test_read_panel_reads_the_units_of_gifted_products_only_when_nothing_is_listed(
+def test_read_panel_reads_the_units_once_when_nothing_is_listed(
     app: FastAPI, client: TestClient, engine: Engine, clock: MovableClock
 ) -> None:
     clock.set(datetime(2026, 10, 21, 18, 0, tzinfo=UTC))
@@ -395,7 +386,7 @@ def test_read_panel_reads_the_units_of_gifted_products_only_when_nothing_is_list
 
     panel, calls = _read_panel_with(app, engine)
 
-    assert calls == [frozenset({old})]
+    assert calls == 1
     assert panel.stock_units == {}
 
 
@@ -408,7 +399,7 @@ def test_read_panel_reads_a_product_both_stocked_and_gifted_once(
 
     panel, calls = _read_panel_with(app, engine)
 
-    assert calls == [frozenset({salt})]
+    assert calls == 1
     assert panel.stock_units == {salt: Unit.GRAM}
 
 
@@ -422,7 +413,7 @@ def test_read_panel_raises_unit_missing_for_a_stock_row_the_port_leaves_out(
         _read_panel_with(app, engine, omit=frozenset({salt}))
 
 
-def test_the_port_resolves_an_archived_product_and_leaves_another_business_out(
+def test_the_port_answers_every_product_of_the_business_archived_included_and_no_other(
     client: TestClient, other_client: TestClient, engine: Engine
 ) -> None:
     mine = add_product(engine, CLIENT_EMAIL, "Mia", Unit.LITER)
@@ -433,6 +424,7 @@ def test_the_port_resolves_an_archived_product_and_leaves_another_business_out(
     with Session(engine) as session:
         user = SqlAccounts(session).user_by_email(Email.of(CLIENT_EMAIL))
         assert user is not None
-        units = SqlResultsProductUnits(session, user.business_id).units_of({mine, old, theirs})
+        units = SqlResultsProductUnits(session, user.business_id).units()
 
     assert units == {mine: Unit.LITER, old: Unit.METER}
+    assert theirs not in units

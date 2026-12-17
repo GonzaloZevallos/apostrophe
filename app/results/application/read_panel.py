@@ -36,6 +36,7 @@ from app.results.domain.figures import (
     RowCost,
 )
 from app.results.domain.ledger import drawn_product_ids
+from app.results.domain.period_figures import product_units as distinct_units
 from app.results.domain.period_figures import scan, totals_between
 from app.results.domain.periods import Period, periods
 from app.results.domain.sorting import oldest, sorted_by_name, teaser
@@ -81,6 +82,7 @@ class PeriodFigures:
     sales_count: int
     average_sale: int | None
     quantity_sold: Quantity
+    quantity_sold_by_unit: QuantityByUnit
     quantity_gifted: Quantity
     gift_cost: GiftCost
     cost_of_goods: int
@@ -132,6 +134,7 @@ class Panel:
     debts: DebtsSummary
     stock: tuple[StockRow, ...]
     stock_units: Mapping[int, Unit]
+    product_units: tuple[Unit, ...]
     today_block: TodayFigures
 
 
@@ -143,6 +146,28 @@ def _cost_line(figure: RowCost | None) -> CostLineFigures | None:
             amount=figure.amount,
             pending=figure.pending_quantity_by_unit != QuantityByUnit(()),
         )
+    )
+
+
+def _figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
+    return PeriodFigures(
+        period=period,
+        sales=totals.sales,
+        sales_count=totals.sales_count,
+        average_sale=average_sale(totals.sales, totals.sales_count),
+        quantity_sold=totals.quantity_sold,
+        quantity_sold_by_unit=totals.quantity_sold_by_unit,
+        quantity_gifted=totals.quantity_gifted_all_units,
+        gift_cost=totals.gift_cost,
+        cost_of_goods=totals.cost_of_goods_row.amount,
+        pending_cost=totals.cost_of_goods_row.pending_quantity_by_unit != QuantityByUnit(()),
+        shortfall=_cost_line(totals.shortfall),
+        withdrawals=totals.withdrawals,
+        expenses=totals.expenses,
+        purchases=totals.purchases,
+        profit=totals.profit.amount,
+        profit_pending=totals.profit.pending_quantity_by_unit != QuantityByUnit(()),
+        cash=totals.cash,
     )
 
 
@@ -196,28 +221,8 @@ def read_panel(
         units=units,
     )
 
-    def figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
-        return PeriodFigures(
-            period=period,
-            sales=totals.sales,
-            sales_count=totals.sales_count,
-            average_sale=average_sale(totals.sales, totals.sales_count),
-            quantity_sold=totals.quantity_sold,
-            quantity_gifted=totals.quantity_gifted_all_units,
-            gift_cost=totals.gift_cost,
-            cost_of_goods=totals.cost_of_goods_row.amount,
-            pending_cost=totals.cost_of_goods_row.pending_quantity_by_unit != QuantityByUnit(()),
-            shortfall=_cost_line(totals.shortfall),
-            withdrawals=totals.withdrawals,
-            expenses=totals.expenses,
-            purchases=totals.purchases,
-            profit=totals.profit.amount,
-            profit_pending=totals.profit.pending_quantity_by_unit != QuantityByUnit(()),
-            cash=totals.cash,
-        )
-
     def figures_for(period: Period) -> PeriodFigures:
-        return figures_of(period, totals_between(buckets, period.start, period.end, units))
+        return _figures_of(period, totals_between(buckets, period.start, period.end, units))
 
     debts_answer = debts.read(today)
     debts_summary = DebtsSummary(
@@ -253,9 +258,10 @@ def read_panel(
     return Panel(
         today=today_figures,
         week=figures_for(the_periods.week),
-        month=figures_of(the_periods.month, month_totals),
+        month=_figures_of(the_periods.month, month_totals),
         debts=debts_summary,
         stock=sorted_by_name(stock_answer.rows),
         stock_units={row.variety_id: units[row.variety_id] for row in stock_answer.rows},
+        product_units=distinct_units(units),
         today_block=today_block,
     )
