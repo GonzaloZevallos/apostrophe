@@ -53,6 +53,7 @@
   "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
   "quantityField": {
     "name": "Quantity of {{product}} in {{unitPluralLower}}",
-    "nameWithoutUnit": "Quantity of {{product}}"
+    "nameWithoutUnit": "Quantity of {{product}}",
+    "nameWithoutProduct": "Quantity"
   }
 }

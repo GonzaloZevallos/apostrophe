@@ -95,6 +95,7 @@
   "openingStockIntro": "⟦Ťèłł ûš ĥöŵ ṁåňý {{unitPluralLower}} ýöû ĥåṽè řìĝĥť ňöŵ.·~·~·~·~·~·~·⟧",
   "quantityField": {
     "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
-    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧"
+    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧",
+    "nameWithoutProduct": "⟦Ǫûåňťìťý·~·⟧"
   }
 }
