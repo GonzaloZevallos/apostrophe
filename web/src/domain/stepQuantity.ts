@@ -11,7 +11,7 @@ import type { QuantityParse } from '../format/quantity'
 import { ONE_UNIT, QUANTITY_CEILING_HUNDREDTHS, safeHundredths, type Hundredths } from './stockUnit'
 
 /** `zero`: the form takes nothing below 0; `none`: it takes a negative (a stock Adjustment);
- * `positive`: the form takes only a value above 0 (a sale line). */
+ * `positive`: the form takes only a value above 0 (a sale line, a stock entry that is not an Adjustment). */
 export type QuantityFloor = 'zero' | 'none' | 'positive'
 
 /** `up` and `down` are the value a step would give, or `null` when that step is not allowed (and when

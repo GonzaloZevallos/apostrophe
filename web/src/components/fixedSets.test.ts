@@ -12,6 +12,7 @@ import * as registry from './fixedSets'
 import {
   CUSTOMER_TYPE_ICON_SET,
   FIXED_SETS,
+  floorFor,
   HOME_PERIODS,
   PAYMENT_STATES,
   RAW_CHIP_SITES,
@@ -61,6 +62,13 @@ test('the Stock entry origins are Purchase, Harvest, Initial stock, Adjustment i
   expect(values(STOCK_ENTRY_ORIGINS)).toEqual(['purchase', 'harvest', 'opening_stock', 'adjustment'])
   expect(labels(STOCK_ENTRY_ORIGINS)).toEqual(['Purchase', 'Harvest', 'Initial stock', 'Adjustment'])
   expect(STOCK_ENTRY_ORIGINS.every((option) => option.icon === undefined)).toBe(true)
+})
+
+test('floorFor takes a negative only for an Adjustment and a value above 0 for every other origin', () => {
+  expect(floorFor('adjustment')).toBe('none')
+  expect(floorFor('purchase')).toBe('positive')
+  expect(floorFor('harvest')).toBe('positive')
+  expect(floorFor('opening_stock')).toBe('positive')
 })
 
 test('the payment states are Paid and Owing, and never a method', () => {
