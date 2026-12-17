@@ -32,13 +32,13 @@
     "nothingToOffer": "Add a product with a price and its stock"
   },
   "unit": {
-    "unit": { "name": "Unit", "plural": "units", "pluralCapitalized": "Units", "abbr": "u" },
-    "gram": { "name": "Gram", "plural": "grams", "pluralCapitalized": "Grams", "abbr": "g" },
-    "kilogram": { "name": "Kilo", "plural": "kilos", "pluralCapitalized": "Kilos", "abbr": "kg" },
-    "liter": { "name": "Liter", "plural": "liters", "pluralCapitalized": "Liters", "abbr": "l" },
-    "milliliter": { "name": "Milliliter", "plural": "milliliters", "pluralCapitalized": "Milliliters", "abbr": "ml" },
-    "meter": { "name": "Meter", "plural": "meters", "pluralCapitalized": "Meters", "abbr": "m" },
-    "centimeter": { "name": "Centimeter", "plural": "centimeters", "pluralCapitalized": "Centimeters", "abbr": "cm" }
+    "unit": { "name": "Unit", "plural": "units", "pluralCapitalized": "Units", "abbr": "u", "nameLower": "unit" },
+    "gram": { "name": "Gram", "plural": "grams", "pluralCapitalized": "Grams", "abbr": "g", "nameLower": "gram" },
+    "kilogram": { "name": "Kilo", "plural": "kilos", "pluralCapitalized": "Kilos", "abbr": "kg", "nameLower": "kilo" },
+    "liter": { "name": "Liter", "plural": "liters", "pluralCapitalized": "Liters", "abbr": "l", "nameLower": "liter" },
+    "milliliter": { "name": "Milliliter", "plural": "milliliters", "pluralCapitalized": "Milliliters", "abbr": "ml", "nameLower": "milliliter" },
+    "meter": { "name": "Meter", "plural": "meters", "pluralCapitalized": "Meters", "abbr": "m", "nameLower": "meter" },
+    "centimeter": { "name": "Centimeter", "plural": "centimeters", "pluralCapitalized": "Centimeters", "abbr": "cm", "nameLower": "centimeter" }
   },
   "unitRefusal": {
     "wholeNumbers": "{{name}} take whole numbers only.",
@@ -50,6 +50,7 @@
     "otherThanZero": "Enter a quantity other than 0.",
     "tooLarge": "Enter a smaller quantity."
   },
+  "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
   "quantityField": {
     "name": "Quantity of {{product}} in {{unitPluralLower}}",
     "nameWithoutUnit": "Quantity of {{product}}"

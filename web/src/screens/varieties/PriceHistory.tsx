@@ -58,6 +58,7 @@ export default function PriceHistory({ varietyId }: { varietyId: number }) {
           varietyId={varietyId}
           history={history}
           currentPriceId={variety.current_price?.id ?? null}
+          unit={variety.unit}
           readOnly={variety.archived}
         />
         <span className="campo__ayuda" data-copy="help">{PRICE_HISTORY_HELP}</span>

@@ -12,9 +12,9 @@ import { del, get, put } from './client'
 import type { Unit } from '../domain/units'
 import type { PricingRule } from '../sales/pricing'
 
-/** The quantity the sale's lines hold, gifts included (plan, "Contract":
- * `SaleDetailOut` adds `total_quantity`) — read for the delete confirmation's
- * "Vuelven N g al stock" (sales.md), never summed here from the lines. */
+/** A quantity the API sends, in the Unit of the entry that carries it
+ * (`total_quantity_by_unit`) — read for the delete confirmation's one figure per
+ * Unit (sales.md), never summed here across Units. */
 export type QuantityOut = number
 
 export type Payment = 'paid' | 'owing' | 'none'
@@ -157,10 +157,8 @@ export const BILL_RULES = ['bulk', 'gift'] as const satisfies readonly BillRule[
 export interface SaleDetail extends Omit<Sale, 'lines' | 'customer'> {
   customer: SaleCustomer | null
   lines: SaleDetailLine[]
-  /** Every line's quantity summed, gifts included (sales.md: named in the delete
-   * confirmation, "Vuelven N g al stock" — the front never adds this up itself). */
-  total_quantity: QuantityOut
-  /** Each Unit's quantity apart, in Unit order, never added across Units. */
+  /** Each Unit's quantity apart, in Unit order, never added across Units; the delete
+   * confirmation names each one (sales.md). */
   total_quantity_by_unit: { unit: Unit; quantity: QuantityOut }[]
   /** The sale bill, or `null` when the server could not build one. */
   bill: SaleBill | null

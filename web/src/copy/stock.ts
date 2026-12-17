@@ -36,7 +36,6 @@ export function perGramPreview(perGram: string): string {
 
 export const LONG_REFUSALS: readonly string[] = []
 
-
 const { money: M, zero: Z, date: D, grams: G } = FIXTURE
 
 /** The fixture arguments of this file's functions, for `en.baseline.json` (`./baselineArgs.ts`). */

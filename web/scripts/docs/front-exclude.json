@@ -68,6 +68,8 @@
   "^src/screens/clientes/ReminderControl\\.tsx$",
   "^src/screens/clientes/debtorAge\\.ts$",
   "^src/domain/recentProducts\\.ts$",
+  "^src/copy/readers/unitCostPreview\\.ts$",
+  "^src/copy/readers/openingStockIntro\\.ts$",
   "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/",
   "^src/results/soldQuantity\\.ts$",

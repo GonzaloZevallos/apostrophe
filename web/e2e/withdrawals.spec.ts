@@ -8,11 +8,12 @@
  * times 400: the promotion ends at 4 g ($ 1.600) and the own use at 2 g ($ 800).
  */
 
-import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { PRODUCT_LABEL, STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { expectToast } from './helpers/toast.js'
 import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, VARIETIES, WITHDRAWAL, WITHDRAWAL_NEW, pathTo } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { openAnalysis, openTakeFromStock } from './helpers/openScreens.js'
@@ -37,8 +38,8 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await page.goto(VARIETIES)
   await openStockSegment(page)
   await page.getByRole('link', { name: '+ Stock entry' }).click()
-  await page.getByLabel('Grams', { exact: true }).fill('50')
   await pickStockVariety(page, 'Rosa')
+  await (await stockEntryQuantity(page, 'Rosa')).fill('50')
   await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('20000')
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 
@@ -56,7 +57,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await expect(page.getByText(/−5\sg/)).toBeVisible()
   // The variety's own "Take from stock" (the list beside it carries one with no product).
   await page.locator(`a[href*="${WITHDRAWAL_NEW}?variety="]`, { hasText: 'Take from stock' }).click()
-  await expect(page.getByRole('group', { name: 'Product', exact: true }).getByRole('button')).toContainText('Rosa')
+  await expect(page.getByRole('group', { name: PRODUCT_LABEL, exact: true }).getByRole('button')).toContainText('Rosa')
   await pickWithdrawalReason(page, 'Own use')
   await fillWithdrawalQuantity(page, 1, '2')
   await expectToast(page, 'Withdrawal saved', () => page.getByRole('button', { name: 'Save the withdrawal' }).click())

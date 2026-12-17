@@ -224,7 +224,8 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
     ['1 product', null],
   ],
   'SALES_TEXT.saleNumber': [[1284]],
-  'SALES_TEXT.deleteSaleConfirm': [[M, D, G]],
+  'SALES_TEXT.deleteSaleConfirm': [[M, D, '1,5 kg']],
+  'SALES_TEXT.deleteSaleConfirmNoQuantity': [[M, D]],
   'SALES_TEXT.newSale.productsInSale': [[2]],
   'SALES_TEXT.newSale.productStock': [['1,5']],
   'SALES_TEXT.newSale.productAdd': [['Rosa']],
@@ -293,8 +294,10 @@ export const SALES_TEXT = {
   noteTooLong: 'The note is too long',
   noVariety: 'No product',
   saleHasCustomer: 'This sale already has a customer.',
-  deleteSaleConfirm: (money: string | number, day: string | number, grams: string | number) =>
-    `Delete the sale of ${money} from ${day}? ${grams} go back to stock.`,
+  deleteSaleConfirm: (money: string | number, day: string | number, quantity: string | number) =>
+    `Delete the sale of ${money} from ${day}? ${quantity} go back to stock.`,
+  deleteSaleConfirmNoQuantity: (money: string | number, day: string | number) =>
+    `Delete the sale of ${money} from ${day}? Its stock goes back.`,
   dates: 'Dates',
   otherThingsToRecord: 'Other things to record',
   expense: 'Expense',

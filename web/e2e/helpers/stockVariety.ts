@@ -6,6 +6,7 @@
 
 import type { Page } from '@playwright/test'
 import { expect } from '../fixtures.js'
+import { PRODUCT_LABEL } from './labels.js'
 
 export async function pickSelectorOption(page: Page, label: string, option: string): Promise<void> {
   const field = page.getByRole('group', { name: label, exact: true }).getByRole('button')
@@ -18,12 +19,12 @@ export async function pickSelectorOption(page: Page, label: string, option: stri
 }
 
 export async function pickStockVariety(page: Page, variety: string): Promise<void> {
-  await pickSelectorOption(page, 'Product', variety)
+  await pickSelectorOption(page, PRODUCT_LABEL, variety)
 }
 
 /** The first line's Variety and the Reason of the Take from stock form. */
 export async function pickWithdrawalVariety(page: Page, variety: string): Promise<void> {
-  await pickSelectorOption(page, 'Product', variety)
+  await pickSelectorOption(page, PRODUCT_LABEL, variety)
 }
 
 export async function pickWithdrawalReason(page: Page, reason: string): Promise<void> {

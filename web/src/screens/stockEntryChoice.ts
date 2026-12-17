@@ -7,6 +7,7 @@
  */
 
 import type { SelectorOption } from '../components/Selector'
+import { isUnit, type Unit } from '../domain/units'
 import type { Variety } from './Variedades'
 import { varietiesByName } from './varieties/varietiesByName'
 
@@ -43,4 +44,43 @@ export function entryVarietyChoice(
   if (archived.status === 'error') return { kind: 'failed', options }
   if (archived.status === 'pending') return { kind: 'loading', options }
   return { kind: 'ready', options }
+}
+
+/** The part of a query `quantityUnitOf` reads; `unit` is what the server sent, not yet checked. */
+export interface UnitRows {
+  status: 'pending' | 'error' | 'success'
+  data: readonly { id: number; unit: unknown }[] | undefined
+}
+
+/**
+ * The Unit a Stock entry's quantity is in. `ready` carries a value that passed `isUnit`; a missing
+ * or unknown unit is `notFound`, never gram. `failed` is a query that errored, so the form never
+ * saves against a Unit it could not confirm.
+ */
+export type QuantityUnit =
+  | { kind: 'loading' }
+  | { kind: 'none' }
+  | { kind: 'notFound' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; unit: Unit }
+
+function readyOrNotFound(unit: unknown): QuantityUnit {
+  return isUnit(unit) ? { kind: 'ready', unit } : { kind: 'notFound' }
+}
+
+export function quantityUnitOf(
+  productId: number | undefined,
+  listed: UnitRows,
+  archived: UnitRows,
+): QuantityUnit {
+  if (productId === undefined) return { kind: 'none' }
+  if (listed.status === 'error') return { kind: 'failed' }
+  if (listed.data === undefined) return { kind: 'loading' }
+  const inListed = listed.data.find((row) => row.id === productId)
+  if (inListed !== undefined) return readyOrNotFound(inListed.unit)
+  const inArchived = archived.data?.find((row) => row.id === productId)
+  if (inArchived !== undefined) return readyOrNotFound(inArchived.unit)
+  if (archived.status === 'error') return { kind: 'failed' }
+  if (archived.status === 'pending') return { kind: 'loading' }
+  return { kind: 'notFound' }
 }
