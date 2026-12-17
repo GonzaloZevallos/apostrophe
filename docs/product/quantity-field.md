@@ -13,6 +13,11 @@
   3. Un solo mensaje por vez: "Check the threshold entered" aparece solo cuando el servidor rechaza el umbral en sí; salir del campo sin cambiar nada lo conserva y tipear lo borra.
   4. El campo entra a 320 px y con texto al 130 %, sin scroll lateral (Phone first).
   5. La misma cantidad escrita de otra forma (12,50 sobre un 12,5 guardado) no es un cambio, así que nunca se le pide al vendedor guardar algo que no cambió.
+- **Cuando** saco Products de mi stock sin venderlos, bajo uno de mis propios Withdrawal reasons, **quiero** tipear la cantidad de cada línea en la Unit en que se mide ese Product, **para** que lo que registro sea exactamente lo que salió, sin convertir ni adivinar, y mi Stock, mi Pending cost y mi Profit queden bien. (Parte 2 de GH-1516: monta el `QuantityField` en cada línea del formulario de retiro, "Take from stock". Afina el job de stock y el de resultados del BRIEF; no es un job nuevo. Vale para cualquier Business, cualquier Withdrawal reason y las siete Units: Assume nothing. Antes, cada línea decía "Grams N" y se leía en gramos, el vendedor convertía de cabeza para un Product en `unit` o `kilogram`, y una cantidad que la Unit no admite recién la rechazaba el servidor después de enviar, con un mensaje de gramos. Registrar un retiro sigue siendo igual de rápido: lo único nuevo que se ve es la etiqueta de la línea y un rechazo más temprano). Criterios de éxito propios:
+  1. La cantidad de cada línea se tipea en la Unit propia de su Product, y el campo muestra la abreviatura de esa Unit. Al salir del campo, una cantidad que la Unit no admite (2,5 en `unit`) se rechaza una sola vez, con la oración compartida de todo campo de cantidad.
+  2. Un retiro nunca se manda mientras alguna línea esté rechazada o no tenga una Unit legible: al tocar guardar se chequean primero todas las líneas, antes de cualquier relectura, confirmación o pedido, y cada línea rechazada muestra su rechazo.
+  3. Lo que se guarda es lo que se tipeó: 1,25 en `kilogram` se guarda como 1,25 kg y 12,5 en `gram` como 12,5 g. Nada se convierte y nunca se suponen gramos.
+  4. Al editar un retiro, cada línea vuelve en su propia Unit. Cambiar el Product de una línea conserva el texto tipeado y lo chequea en el acto contra la nueva Unit.
 
 # Quantity field
 
@@ -24,7 +29,8 @@ El **Quantity field** (`QuantityField`, en `web/src/components/`) es el único c
 
 - **Fila de línea de la lista de Products de la Sheet de New sale** (`web/src/screens/ventas/NuevaVentaProductos.tsx`, desde la parte 4 de GH-1517): el `QuantityField`. Reemplaza al grupo hecho a mano de − / +, a la cantidad de solo lectura y al lugar vacío del paso; `lineStepOf` ya no existe. La Sheet de New sale sigue sin ruta hasta el flip de GH-496, y la ruta en vivo sale-new conserva `NuevaVenta.tsx`, que no cambia.
 - **Formulario del Low-stock threshold** (`web/src/screens/varieties/ThresholdForm.tsx`, desde la parte 2 de GH-1614): el `QuantityInput`. Es la primera pantalla con ruta que monta un control de cantidad compartido, así que salen de `web/scripts/docs/front-exclude.json` `useQuantityText.ts`, `QuantityInput.tsx`, `useDeferredBlur.ts` y `copy/readers/quantityRefusal.ts` (D-62e6dc23).
-- La Stock entry y el Opening stock del Onboarding (#1515) y el retiro (#1516) todavía no montan ninguno. `front-exclude.json` conserva la entrada de `QuantityField.tsx` hasta que lo monte una pantalla con ruta, porque quien lo importa sigue excluido hasta que New sale tenga ruta (D-62e6dc23).
+- **Cada línea del formulario de retiro, "Take from stock"** (`web/src/screens/withdrawals/WithdrawalForm.tsx`, desde la parte 2 de GH-1516): el `QuantityField`. Es la primera pantalla con ruta que monta el `QuantityField`, así que sale de `web/scripts/docs/front-exclude.json` su entrada (`QuantityField.tsx`), junto con las de `stepQuantity`, `quantityRefusal` y `useDeferredBlur` que el formulario ahora alcanza; la lista no gana ninguna entrada (D-62e6dc23).
+- La Stock entry y el Opening stock del Onboarding (#1515) todavía no montan ninguno.
 
 ## Fila de línea de New sale
 
@@ -115,6 +121,72 @@ Save está desactivado solo mientras se manda el PUT del propio formulario, o mi
 - La Design capture es "not compared". El encaje a 320 px y con texto al 130 % se chequea a ojo, y el proyecto e2e móvil chequea el scroll lateral en VariedadUmbral. La computadora conserva el mismo formulario, sin pulido dedicado.
 - El sufijo, la línea de rechazo y Save desactivado durante la relectura no tienen dibujo aprobado: siguen "el mismo estilo más una línea" y todavía no pasaron por la aprobación del dueño (regla del 2026-12-03).
 
+## Formulario de retiro
+
+Desde la parte 2 de GH-1516. Solo front: el servidor ya manda la `unit` de cada línea de retiro y la chequea con `Unit.check`. Esta sección rige sobre lo que todavía diga stock.md de "líneas de Product y gramos" en el formulario de retiro: cada línea es un Product y una cantidad en la Unit de ese Product.
+
+### Estado de una línea
+
+- `LineState` lleva `quantityText` (antes `grams`) y `quantityChecked`. `sameForm` compara `quantityText`, así que la confirmación al salir y el chequeo de cambios siguen leyendo el texto tal como se tipeó.
+
+### Props
+
+- `QuantityField` con piso `positive`, `readOnly={false}` y sin `decreaseOnly`: la cantidad se tipea o se mueve con − / +, y tiene que ser mayor que 0.
+- `productName` es el nombre de la línea; los nombres de los pasos salen de textos que ya existen en el Copy module.
+- `enterKeyHint` sigue la regla que el formulario ya tenía.
+- `unit` es la de `unitOfLine` (abajo). El sufijo sale de la abreviatura de esa Unit y el teclado de `inputModeFor(unit)` (`numeric` en `unit`); ningún literal de Unit se escribe.
+
+### Etiquetas
+
+- El encabezado de las líneas dice "Product and quantity" y cada línea "Product and quantity N" (antes "Product and grams" y "Grams N"). En `copy/stock.ts` las claves `variedadYGramos` y `variedadYGramos0` conservan su nombre y solo cambian su texto (decisión del PM). `gramos0` y su entrada de `baselineArgs` se eliminan, y `copy/en.baseline.json` se regenera.
+- El nombre accesible del campo es el del `QuantityField`, "Quantity of {product} in {unit plural}".
+
+### La Unit de una línea
+
+- La da la función pura `unitOfLine(productId, storedUnits, products): Unit | null`, en `goneLines.ts`: la Unit de la lista de Products cuando el Product está en ella; si no, la Unit guardada en la línea del retiro editado para el mismo id de Product; si no, null. Con las dos y distintas, gana la lista.
+- `storedUnits` se arma una sola vez a partir del retiro que se edita.
+- Así, una línea cuyo Product se archivó después conserva una Unit legible (la guardada) y sigue siendo editable, de acuerdo con stock.md ("Editar un retiro que toca un Product archivado después").
+- Con Unit null el campo queda de solo lectura, con la cifra a la vista, sin pasos y sin rechazo. Esa línea nunca se manda y guardar muestra el error genérico que ya existe. Nunca se suponen gramos.
+
+### Cambiar el Product de una línea
+
+- El texto queda exactamente como se tipeó, nunca recortado ni reformateado, y `quantityChecked` pasa a `quantityChecked || text.trim() !== ''`. Así el rechazo para la nueva Unit (1,25 al pasar de `kilogram` a `unit`) se muestra en el acto y una sola vez.
+
+### Guardar
+
+1. `onSubmit` chequea cada línea con `quantityRefusal` antes de cualquier relectura, confirmación o pedido.
+2. Con algún rechazo, marca todas las líneas como chequeadas y se detiene: cada línea rechazada muestra su oración, no hay confirmación, ni relectura de `/api/products`, ni pedido.
+3. Una línea con Unit null fija el error genérico que ya existe y se detiene.
+4. Solo entonces corre el camino de siempre, `recheckThenSend` / `proceed`, con su relectura de líneas sospechosas y su confirmación de edición.
+
+- Una línea rechazada que además es sospechosa nunca dispara una relectura de `/api/products`.
+- Una edición con una línea rechazada no muestra confirmación ni manda ningún pedido.
+
+### Cuerpo del pedido
+
+- `buildBody` manda cada cantidad como `quantityToWire(parse.value)`: 1,25 en `kilogram` sale como "1.25" y 12,5 en `gram` como "12.5". Nada se convierte entre Units.
+- Devuelve null ante un rechazo o una Unit null, y `save()` muestra entonces el error genérico en lugar del viejo `GRAMS_INVALID`. El formulario ya no importa `parseGrams`.
+
+### Edición
+
+- Al editar, cada línea se lee de vuelta con `quantityFieldTextOf(line.quantity)`, y con `String(line.quantity)` cuando el valor cae fuera de la grilla de centésimos.
+- La lógica de Products que ya no están ("That is gone.") y de líneas sospechosas no cambia.
+
+### Mensajes
+
+- Cada campo muestra un solo mensaje por vez: la oración compartida de `quantityRefusal`, al salir del campo o al tocar guardar, nunca mientras se tipea.
+
+### Tipos y fixtures
+
+- `WithdrawalLine.unit` en `api/stock.ts` es obligatorio desde GH-1467 parte 2; esta parte actualiza su comentario y da `unit` a todo fixture que todavía no la tenga, sin agregar un segundo fixture (stock.md, "Restricciones").
+
+### Listas, e2e y Mobile check
+
+- D-69509906: el helper de prueba `lineQuantity(n)` toma el n-ésimo grupo llamado /^Product and quantity/ y dentro el campo llamado /^Quantity of /; el helper de e2e `fillWithdrawalQuantity(page, n, text)`, en `e2e/helpers/stockVariety.ts`, hace lo mismo y lo usan `withdrawals.spec.ts`, `withdrawalReasons.spec.ts`, `analysis.spec.ts` y `helpers/seed.ts`. No queda ningún 'Grams N' ni 'Product and grams' bajo `web/`, y ningún elemento viejo se vuelve a poner.
+- El Mobile check gana el WalkState `withdrawal/line-quantity-refused` (un Product en `unit`, 2,5 tipeado y con blur, el rechazo a la vista) y ningún infractor nuevo.
+- Las listas de `quantityImports.test.ts` nunca crecen; solo cambia la cadena de fixture de su línea 49. `formatGramsInput` se elimina de `format/money.ts` con su prueba, y su caso de paridad en `format/quantity.test.ts` se reescribe contra cifras literales.
+- La Design capture es "not compared": el formulario de retiro no tiene dibujo aprobado. La etiqueta nueva, el sufijo, el rechazo más temprano y el campo de solo lectura siguen "el mismo estilo más una línea" y todavía no pasaron por la aprobación del dueño (regla del 2026-12-03). La computadora conserva el mismo formulario, sin pulido dedicado.
+
 ## A cargo del flip de GH-496
 
 - El WalkState del rechazo de la fila de línea.
@@ -125,9 +197,11 @@ Save está desactivado solo mientras se manda el PUT del propio formulario, o mi
 
 - La ruta de la Sheet de New sale y cualquier cambio a `NuevaVenta.tsx` (flip de GH-496).
 - `VarietyPage.tsx` y las cifras de stock de la página de un Product.
-- Las cantidades que todavía se muestran en gramos en otros lugares: la confirmación de borrado de una Stock entry (#1376), el texto de borrado de un Product, Home y "Warn me below 15 g" (#1377).
+- Las cantidades que todavía se muestran en gramos en otros lugares, con `formatGrams`: la confirmación de borrado de una Stock entry (#1376), el texto de borrado de un Product, Home y "Warn me below 15 g" (#1377), y los seguimientos posteriores.
+- La Stock entry y el Opening stock del Onboarding (#1515).
+- El servidor de los retiros, que ya manda y chequea la `unit` de cada línea.
 - Un aviso de cantidad por encima del Stock.
 - Un botón para sacar una línea desde la fila.
 - Convertir cantidades entre Units, o cualquier gram por defecto.
-- Las claves del Copy module: estas partes reutilizan las que ya existen.
-- Los localizadores de e2e: hoy ninguno usa `nv-productos`. Si aparece uno, se migra en la misma tarea y el elemento nunca se vuelve a poner (D-69509906).
+- Elegir la Unit de un Product desde una pantalla.
+- Los localizadores de e2e de New sale: hoy ninguno usa `nv-productos`. Si aparece uno, se migra en la misma tarea y el elemento nunca se vuelve a poner (D-69509906).
