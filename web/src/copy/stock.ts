@@ -7,7 +7,6 @@ import { baselineArgs, FIXTURE } from './baselineArgs.ts'
 import type * as Self from './stock.ts'
 import { SAMPLES, type LimitedCopy } from './limits.ts'
 import { COMMON_TEXT } from './common.ts'
-import { UNIT_TEXT, type UnitKey } from './units.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
 
@@ -35,15 +34,6 @@ export function perGramPreview(perGram: string): string {
   return `It comes to ${perGram} per gram`
 }
 
-/**
- * The cost of one `unit` of a Product previewed while typing; `amount` is the front's preview,
- * already formatted. The Unit's lowercase word comes only from `UNIT_TEXT[unit].nameLower()`:
- * the reader takes a Unit, never a bare word.
- */
-export function unitCostPreview(amount: string, unit: UnitKey): string {
-  return `It comes to ${amount} per ${UNIT_TEXT[unit].nameLower()}`
-}
-
 export const LONG_REFUSALS: readonly string[] = []
 
 const { money: M, zero: Z, date: D, grams: G } = FIXTURE
@@ -53,15 +43,6 @@ export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   onHandHelp: [[G]],
   openingCostHint: [[Z]],
   perGramPreview: [[M]],
-  unitCostPreview: [
-    [M, 'unit'],
-    [M, 'gram'],
-    [M, 'kilogram'],
-    [M, 'liter'],
-    [M, 'milliliter'],
-    [M, 'meter'],
-    [M, 'centimeter'],
-  ],
   'STOCK_TEXT.noGramsSince': [[D]],
   'STOCK_TEXT.outSince': [[D]],
   'STOCK_TEXT.warnBelow': [[G]],
