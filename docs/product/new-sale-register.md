@@ -141,7 +141,7 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
   - En pantalla lo verifica el e2e de la parte que lo monta.
 - **Búsqueda a la vista.** Al mismo tamaño, el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
   - En esta parte lo verifica el test de fuente:
-    - `--nv-register-search-block` está declarado en `.pantalla.nv-register` y lo usan tanto `scroll-padding-top` como el `min-height` de la etiqueta;
+    - `--nv-register-search-block` está declarado en `.pantalla.nv-register` con el valor `var(--alto-boton)` y lo usan tanto `scroll-padding-top` como el `min-height` de la etiqueta;
     - `.nv-register .prt__label` lleva `position: sticky`, `top: 0` y `box-sizing: border-box`.
   - En pantalla lo verifica el e2e de la parte que lo monta.
 - **Agregar sin duplicar.** Lo verifican los tests de NewSaleRegister.test.tsx:
