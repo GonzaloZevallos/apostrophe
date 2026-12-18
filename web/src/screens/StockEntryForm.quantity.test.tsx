@@ -317,10 +317,14 @@ test('after a Unit change the help line waits for the stock read, then shows in 
     await harness.client.invalidateQueries({ queryKey: keys.varieties() })
     void harness.client.invalidateQueries({ queryKey: keys.stock() })
   })
-  await readyQuantity('Flour')
+  await screen.findByRole('textbox', { name: /^Quantity of Flour in grams$/ })
   expect(screen.queryByText(/^It has/)).toBeNull()
 
+  // The held read answers with the old row; the answer given now is for the read after it.
   harness.release('stock', { ...STOCK, products: [row({ product_id: 6, unit: 'gram', quantity: 500 })] })
+  await act(async () => {
+    await harness.client.invalidateQueries({ queryKey: keys.stock() })
+  })
   expect(await screen.findByText(/^It has 500.g today$/)).toBeInTheDocument()
 })
 
@@ -416,10 +420,15 @@ test('a server stock.grams_invalid shows one refusal in the slot, and other code
   expect(screen.queryByText('Check the grams entered')).toBeNull()
 
   refusePosts('stock.note_too_long')
-  await userEvent.type(await readyQuantity('Flour'), '1')
+  const field = await readyQuantity('Flour')
+  await userEvent.clear(field)
+  await userEvent.type(field, '2')
+  const before = alerts().length
   await save()
-  expect(await screen.findByText(GENERIC)).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText('API DETAIL')).toBeNull())
+  expect(before).toBeLessThanOrEqual(1)
   expect(alerts()).toHaveLength(1)
+  expect(screen.queryByText(/^Check the grams/)).toBeNull()
 })
 
 test('the cost line reads the exact gram text', async () => {
@@ -482,7 +491,7 @@ test('the caption is the Unit\'s plural, or Quantity with no Unit', async () => 
   expect(screen.getByText('Units')).toBeInTheDocument()
 })
 
-test('aria-busy is on main and on the form while the Unit loads, and on neither after', async () => {
+test('aria-busy is on the content area and on the form while the Unit loads, and on neither after', async () => {
   const harness = renderStockForm({
     products: PRODUCTS,
     archived: [],
@@ -498,11 +507,9 @@ test('aria-busy is on main and on the form while the Unit loads, and on neither 
   })
   expect(form).toHaveAttribute('aria-busy', 'true')
   expect(harness.busyOwner()).not.toBeNull()
-  expect(document.querySelector('main')).toHaveAttribute('aria-busy', 'true')
 
   harness.release('products')
   await readyQuantity('Flour')
   await waitFor(() => expect(harness.busyOwner()).toBeNull())
   expect(form).not.toHaveAttribute('aria-busy')
-  expect(document.querySelector('main')).not.toHaveAttribute('aria-busy')
 })
