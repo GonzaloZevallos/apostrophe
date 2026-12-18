@@ -1,17 +1,14 @@
 // @vitest-environment node
 /**
- * The Stock entry's quantity rule (GH-1647): the stock form's quantity never goes through a gram-only
+ * The Stock entry's quantity rule (GH-1647, GH-1664): the stock form's quantity never goes through a gram-only
  * parser, label, cost wording, or the Product reads that only `stockEntryChoice` owns. This guard reads
- * `onboarding/StockStep.tsx` as raw text, parses it with the TypeScript compiler and refuses the names
- * in `REFUSED` wherever they appear (property names included), the common-copy `grams` entry in any of its three
- * spellings, and any import of `stockEntryChoice`. `ALLOWED_UNTIL` is the only way out and can only
- * shrink.
+ * `StockEntryForm.tsx` and `onboarding/StockStep.tsx` as raw text, parses them with the TypeScript compiler and
+ * refuses the names in `GRAM_PATHS` in both (and `STEP_ONLY` in the step alone) wherever they appear (property
+ * names included), the common-copy `grams` entry in any of its three spellings, and, in the step alone, any
+ * import of `stockEntryChoice`. `ALLOWED_UNTIL` is the only way out and can only shrink.
  *
  * Known limit: there is no data-flow analysis, so an alias such as aliasing the common-copy object into another name and reading `grams` from it
  * gets through; review catches that.
- *
- * `StockEntryForm.tsx` is not scanned yet: it still holds the gram paths until part B makes it pass.
- * `ALLOWED_UNTIL` is never widened for it.
  */
 
 import { readFileSync } from 'node:fs'
@@ -19,16 +16,14 @@ import * as path from 'node:path'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 
-const REFUSED = new Set([
-  'gramsToHundredths',
-  'parseGrams',
-  'parseSignedGrams',
-  'costPerGram',
-  'perGramPreview',
-  'formatGrams',
-  'quantityUnitOf',
-  'useQuery',
-])
+/** The gram-only paths neither the form nor the Onboarding step may use. */
+const GRAM_PATHS = new Set(['gramsToHundredths', 'parseGrams', 'parseSignedGrams', 'costPerGram', 'perGramPreview', 'formatGrams'])
+
+/** What only the form owns: the step never decides the Unit nor reads Products. */
+const STEP_ONLY = new Set(['quantityUnitOf', 'useQuery'])
+
+/** The two screens the guard reads: the step is the one that also refuses `STEP_ONLY` and `stockEntryChoice`. */
+export type Scope = 'form' | 'step'
 
 /** What is still allowed, each with what releases it; the keys can only shrink. */
 const ALLOWED_UNTIL: Record<string, string> = { formatGrams: '#1376, delete confirmation' }
@@ -48,12 +43,14 @@ function isCommonText(node: ts.Node): boolean {
 }
 
 /** The refused names `source` uses, in order of appearance (an allowed name is left out). */
-export function findRefusedNames(source: string): string[] {
+export function findRefusedNames(source: string, scope: Scope): string[] {
   const file = ts.createSourceFile('input.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: string[] = []
 
   function visit(node: ts.Node): void {
-    if (ts.isIdentifier(node) && REFUSED.has(node.text)) found.push(node.text)
+    if (ts.isIdentifier(node) && (GRAM_PATHS.has(node.text) || (scope === 'step' && STEP_ONLY.has(node.text)))) {
+      found.push(node.text)
+    }
     if (ts.isPropertyAccessExpression(node) && isCommonText(node.expression) && node.name.text === 'grams') {
       found.push(GRAMS_HIT)
     }
@@ -79,6 +76,7 @@ export function findRefusedNames(source: string): string[] {
       }
     }
     if (
+      scope === 'step' &&
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier !== undefined &&
       ts.isStringLiteralLike(node.moduleSpecifier) &&
@@ -86,7 +84,7 @@ export function findRefusedNames(source: string): string[] {
     ) {
       found.push(FORBIDDEN_MODULE)
     }
-    if (ts.isCallExpression(node)) {
+    if (scope === 'step' && ts.isCallExpression(node)) {
       const callee = node.expression
       const loads = callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === 'require')
       const [argument] = node.arguments
@@ -123,7 +121,7 @@ describe('findRefusedNames', () => {
     ['parseGrams(', 'const n = parseGrams(text)', ['parseGrams']],
     ['quantityUnitOf as a property name', 'const a = { quantityUnitOf: 1 }', ['quantityUnitOf']],
   ])('refuses %s', (_label, source, expected) => {
-    expect(findRefusedNames(source)).toEqual(expected)
+    expect(findRefusedNames(source, 'step')).toEqual(expected)
   })
 
   test.each([
@@ -137,13 +135,38 @@ describe('findRefusedNames', () => {
     ['formatGrams alone, which ALLOWED_UNTIL allows', 'const a = formatGrams(1)'],
     ['an import of another module', "import { x } from '../stockEntryForm'"],
   ])('accepts %s', (_label, source) => {
-    expect(findRefusedNames(source)).toEqual([])
+    expect(findRefusedNames(source, 'step')).toEqual([])
   })
 })
 
-describe('onboarding/StockStep.tsx', () => {
+describe('the form scope', () => {
+  test.each([
+    ['parseGrams', 'const n = parseGrams(text)', ['parseGrams']],
+    ['parseSignedGrams', 'const n = parseSignedGrams(text)', ['parseSignedGrams']],
+    ['gramsToHundredths', 'const n = gramsToHundredths(1)', ['gramsToHundredths']],
+    ['costPerGram', 'const n = costPerGram(1, 2)', ['costPerGram']],
+    ['perGramPreview', 'const n = perGramPreview(1)', ['perGramPreview']],
+    ['the common-copy grams', `const a = ${COMMON}.grams`, [GRAMS_HIT]],
+  ])('refuses %s', (_label, source, expected) => {
+    expect(findRefusedNames(source, 'form')).toEqual(expected)
+  })
+
+  test.each([
+    ['quantityUnitOf', 'const unit = quantityUnitOf(rows, id)'],
+    ['useQuery', 'const q = useQuery({ queryKey: [] })'],
+    ['an import of stockEntryChoice', "import { quantityUnitOf } from './stockEntryChoice'"],
+    ['formatGrams, which ALLOWED_UNTIL allows', 'const a = formatGrams(1)'],
+  ])('lets the form use %s', (_label, source) => {
+    expect(findRefusedNames(source, 'form')).toEqual([])
+  })
+})
+
+describe.each([
+  ['StockEntryForm.tsx', ['screens', 'StockEntryForm.tsx'], 'form'],
+  ['onboarding/StockStep.tsx', ['screens', 'onboarding', 'StockStep.tsx'], 'step'],
+] as const)('%s', (_name, segments, scope) => {
   test('uses none of the refused names', () => {
-    const file = path.join(process.cwd(), 'src', 'screens', 'onboarding', 'StockStep.tsx')
-    expect(findRefusedNames(readFileSync(file, 'utf-8'))).toEqual([])
+    const file = path.join(process.cwd(), 'src', ...segments)
+    expect(findRefusedNames(readFileSync(file, 'utf-8'), scope)).toEqual([])
   })
 })

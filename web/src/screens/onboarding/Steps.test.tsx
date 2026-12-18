@@ -26,6 +26,7 @@ import { CHECKLIST_DONE } from '../../copy/inicio'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { aProduct } from '../../test/products'
+import { readyQuantity } from '../../test/stockEntryFormHarness'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
@@ -249,7 +250,7 @@ test('step 2 saves the opening stock of the stock target through the owner, then
     'Optional · if you leave it out, the lot costs $ 0',
   )
   expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
-  await user.type(screen.getByLabelText('Grams'), '500')
+  await user.type(await readyQuantity('Mango Bomb'), '500')
   await user.click(screen.getByRole('button', { name: 'Save the entry' }))
 
   expect(await screen.findByRole('button', { name: 'Add another product' })).toBeInTheDocument()
@@ -285,16 +286,18 @@ test('step 2 with grams typed: back by history asks to discard, and keeping them
   })
   const user = userEvent.setup()
   const router = renderAt([HOME, ONBOARDING_STOCK])
-  await user.type(await screen.findByLabelText('Grams'), '500')
+  await user.type(await readyQuantity('Mango Bomb'), '500')
 
-  await act(async () => {
-    await router.navigate(-1)
+  // The discard question takes the focus from the field, so the field's blur lands while the question
+  // is found, which Testing Library's own wait covers; only the navigation is wrapped in act.
+  act(() => {
+    void router.navigate(-1)
   })
 
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(DISCARD_QUESTION)
   await user.click(screen.getByRole('button', { name: 'No, keep typing' }))
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Grams')).toHaveValue('500')
+  expect(await readyQuantity('Mango Bomb')).toHaveValue('500')
   expect(screen.queryByText('pantalla inicio')).not.toBeInTheDocument()
 })
 
