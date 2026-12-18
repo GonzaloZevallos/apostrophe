@@ -182,9 +182,11 @@ for (const size of PHONES) {
     test('the kilogram Product card reads "1,25 kg sold" whole on one line', async ({ page }) => {
       await openAnalysis(page, withKilogramRow(), size)
       const card = page.getByRole('group', { name: analysisFixture.month.products[0]?.name ?? '' })
-      const row = card.getByText('1,25 kg sold').locator('..')
+      // A Product card row is a div: the figure span, then " sold" as text beside it (not inside the span).
+      const row = card.getByText('1,25 kg sold')
       await row.scrollIntoViewIfNeeded()
-      await expectAmountsWhole(row, ['1,25 kg'], ' sold', `${size.width} px kilogram Product card`)
+      await expect(row).toHaveText('1,25 kg sold')
+      await expectAmountsWhole(row, ['1,25 kg'], '', `${size.width} px kilogram Product card`)
       await expectNoSidewaysScroll(page, `${size.width} px kilogram Product card`)
     })
 
