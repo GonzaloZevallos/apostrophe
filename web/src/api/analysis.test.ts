@@ -515,3 +515,37 @@ describe('the Sold of every period is refused as a whole', () => {
     expect(() => toAnalysisView(wire)).toThrow(new Error('sold entry Unit is not in product units'))
   })
 })
+
+describe('the Product rows', () => {
+  const firstRow = (wire: Analysis) => {
+    const row = wire.month.products[0]
+    if (row === undefined) throw new Error('fixture has no Product row')
+    return row
+  }
+
+  test('a gram row reads its quantities as hundredths and keeps its Unit', () => {
+    const wire = fresh()
+    const row = toAnalysisView(wire).month.products[0]
+    expect(row).toMatchObject({ quantity_sold: 2000, quantity_gifted: 0, unit: 'gram' })
+  })
+
+  test('the kilogram row of analysisMixed reads 1,25 kilograms in hundredths', () => {
+    expect(toAnalysisView(structuredClone(analysisMixed)).month.products[0]).toMatchObject({
+      quantity_sold: 125,
+      unit: 'kilogram',
+    })
+  })
+
+  test.each([
+    ['an unknown Unit', 'unit', 'furlong'],
+    ['a missing Unit', 'unit', undefined],
+    ['a negative quantity_sold', 'quantity_sold', -1],
+    ['an unreadable quantity_gifted', 'quantity_gifted', '3'],
+    ['a quantity_sold off the hundredths grid', 'quantity_sold', 1.005],
+    ['a null quantity_gifted', 'quantity_gifted', null],
+  ] as const)('%s fails the whole read with the plain error', (_label, field, value) => {
+    const wire = fresh()
+    Reflect.set(firstRow(wire), field, value)
+    expectPlainReadError(() => toAnalysisView(wire))
+  })
+})
