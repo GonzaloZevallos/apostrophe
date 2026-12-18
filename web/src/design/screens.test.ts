@@ -36,7 +36,9 @@ const copyFiles = import.meta.glob<CopyFile>(['/src/copy/*.ts', '!/src/copy/limi
 // The sample's own names (scripts/design/sample_app.py), seller data a step may name. 'Packaging' is the
 // expense category the sample makes (sample_app.py, `category("Packaging")`), which VentaVuelve picks. The
 // customers are the sample's own (sample_app.py, `customer("Nico Parra" ...)`), which the Customers search rows wait on.
-const SAMPLE_NAMES = ['Blue Dream', 'Gelato', 'Sir Jack', 'Packaging', 'Nico Parra', 'Tincho Aguirre', 'Mica Solano']
+// 'Mango Bomb' is the sample's Product with no entries (sample_app.py, `variety("Mango Bomb", ...)`), the Onboarding stock
+// step's target, whose quantity field is named after it (GH-1664).
+const SAMPLE_NAMES = ['Blue Dream', 'Gelato', 'Sir Jack', 'Packaging', 'Nico Parra', 'Tincho Aguirre', 'Mica Solano', 'Mango Bomb']
 const HOLE = '\u0001'
 /** Stands for the business's currency symbol, so the check names no symbol of its own: a Money format
  * value is built with it and `moneyFormatter` writes the figure around it. */
@@ -71,6 +73,8 @@ const HOLE_VOCABULARY: readonly string[] = [
   ...shapesOf([5, 3.5, 1234, 1234.25].map((grams) => formatGrams(grams))),
   // A count or a quantity, written by `formatQuantity` (format/money.ts) from whole hundredths: a line number, a unit count.
   ...shapesOf([100, 350, 123450].map((hundredths) => formatQuantity(hundredths))),
+  // The plural of the Unit a quantity field is named in (`Quantity of {product} in {unit}`), here the sample's gram (GH-1664).
+  'grams',
   // A `dd/mm` date, written by `formatDateShort` (format/dates.ts).
   ...shapesOf([formatDateShort('2026-10-09')]),
 ]
