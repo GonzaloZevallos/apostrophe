@@ -166,13 +166,17 @@ def test_an_all_gram_business_has_one_gram_entry_equal_to_quantity_sold_or_an_em
         *analysis["weeks"],
         *analysis["months"],
     ]
-    for figure in figures:
-        if figure["quantity_sold"] == 0:
-            assert figure["quantity_sold_by_unit"] == []
-        else:
-            assert figure["quantity_sold_by_unit"] == [
-                {"unit": "gram", "quantity": figure["quantity_sold"]}
-            ]
+    # Panel today, week, month; the month header; then the weeks and the months of Analysis.
+    assert [figure["quantity_sold_by_unit"] for figure in figures] == [
+        [_entry("gram", 5)],
+        [_entry("gram", 5)],
+        [_entry("gram", 9)],
+        [_entry("gram", 9)],
+        [_entry("gram", 4)],
+        [],
+        [_entry("gram", 5)],
+        [_entry("gram", 9)],
+    ]
     places = _places(panel, analysis)
     assert places["panel today"]["quantity_sold_by_unit"] == [_entry("gram", 5)]
     assert places["analysis month header"]["quantity_sold_by_unit"] == [_entry("gram", 9)]

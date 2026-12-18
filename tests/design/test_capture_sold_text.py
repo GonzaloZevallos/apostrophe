@@ -130,8 +130,6 @@ def test_a_known_unit_reads_its_abbreviation() -> None:
 
 # --- every reader of a Unit or quantity on the wire ------------------------------------
 
-GOOD_PENDING = [entry("gram", 1.5)]
-
 
 def good_margin() -> dict[str, Any]:
     return {"percent": 50, "pending_quantity_by_unit": [entry("gram", 1.5)]}
@@ -177,9 +175,6 @@ def good_variety() -> dict[str, Any]:
 
 def corrupt_first(figure: dict[str, Any], list_key: str, key: str, value: object) -> None:
     figure[list_key][0][key] = value
-
-
-Site = tuple[str, Callable[[ModuleType], Callable[[Any], Any]], Callable[[], Any]]
 
 
 def site_cases() -> list[Any]:
@@ -306,7 +301,8 @@ def test_every_reader_names_the_field_it_read_and_nothing_else(
 ) -> None:
     run(function, make())  # the good input reads
 
-    for bad in ("pound", None, [], 3):
+    bad_units: list[object] = ["pound", None, [], 3]
+    for bad in bad_units:
         figure = make()
         break_unit(figure, bad)
         with pytest.raises(CAPTURE_MODULE.UnreadableUnit) as unit_error:
@@ -315,7 +311,8 @@ def test_every_reader_names_the_field_it_read_and_nothing_else(
         assert unit_error.value.__cause__ is None
         assert unit_error.value.__suppress_context__ is True
 
-    for bad in (None, True, "3", -1):
+    bad_quantities: list[object] = [None, True, "3", -1]
+    for bad in bad_quantities:
         figure = make()
         break_quantity(figure, bad)
         with pytest.raises(CAPTURE_MODULE.UnreadableQuantity) as quantity_error:

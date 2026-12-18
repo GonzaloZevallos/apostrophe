@@ -638,17 +638,15 @@ def test_this_week_and_this_month_carry_the_figures_home_shows(client: TestClien
     assert panel["week"]["purchases"] == 5_000
     for analysis_figures, home in ((week, panel["week"]), (month_row, panel["month"])):
         assert analysis_figures["average_sale"] == home["average_sale"] == 2_333
-        assert analysis_figures["quantity_sold"] == home["quantity_sold"] == 7
-        assert analysis_figures["quantity_gifted"] == 2
+        sold = [{"unit": "gram", "quantity": 7}]
+        assert analysis_figures["quantity_sold_by_unit"] == home["quantity_sold_by_unit"] == sold
+        assert analysis_figures["gift_cost"]["amount"] == 200
         assert analysis_figures["purchases"] == home["purchases"]
         # Figures Analysis already had keep Home's value.
         assert analysis_figures["cash"] == home["cash"]
         assert analysis_figures["sales"] == home["sales"]
         assert analysis_figures["expenses"] == home["expenses"]
         assert analysis_figures["profit"]["amount"] == home["profit"]
-        assert analysis_figures["quantity"] == (
-            analysis_figures["quantity_sold"] + analysis_figures["quantity_gifted"]
-        )
         assert [w["amount"] for w in analysis_figures["withdrawals"]] == [
             w["amount"] for w in home["withdrawals"]
         ]
@@ -656,8 +654,11 @@ def test_this_week_and_this_month_carry_the_figures_home_shows(client: TestClien
 
     home_month = panel["month"]
     assert header["average_sale"] == home_month["average_sale"]
-    assert header["quantity_sold"] == home_month["quantity_sold"]
-    assert header["quantity_gifted"] == 2
+    assert header["quantity_sold_by_unit"] == home_month["quantity_sold_by_unit"]
+    assert header["gift_cost"]["amount"] == 200
+    # The gifted grams are on the Product rows, which keep their own Unit-bearing figures.
+    gifted_rows = [row for row in header["products"] if row["quantity_gifted"] > 0]
+    assert [(row["quantity_gifted"], row["unit"]) for row in gifted_rows] == [(2, "gram")]
     assert header["purchases"] == home_month["purchases"] == analysis["month_expenses"]["purchases"]
     assert header["cash"] == home_month["cash"]
     assert header["sales"] == home_month["sales"]
@@ -698,8 +699,8 @@ def test_an_empty_period_has_no_average_sale_and_a_real_zero_elsewhere(client: T
     empty_week = next(w for w in analysis["weeks"] if w["sales"] == 0)
 
     assert empty_week["average_sale"] is None
-    assert empty_week["quantity_sold"] == 0
-    assert empty_week["quantity_gifted"] == 0
+    assert empty_week["quantity_sold_by_unit"] == []
+    assert empty_week["gift_cost"] == {"amount": 0, "pending_by_unit": [], "all_pending": False}
     assert empty_week["purchases"] == 0
     assert empty_week["cash"] == 0
 
@@ -765,8 +766,8 @@ def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_an
     for figures, home in ((week, home_week), (month_row, home_month), (header, home_month)):
         assert figures["sales"] == home["sales"]
         assert figures["average_sale"] == home["average_sale"]
-        assert figures["quantity_sold"] == home["quantity_sold"]
-        assert figures["quantity_gifted"] == 0
+        assert figures["quantity_sold_by_unit"] == home["quantity_sold_by_unit"]
+        assert figures["gift_cost"]["amount"] == 0
         assert home["gift_cost"] == {"amount": 0, "any_pending": False, "all_pending": False}
         assert figures["purchases"] == home["purchases"]
         assert figures["cash"] == home["cash"]
@@ -911,9 +912,9 @@ def test_a_mixed_unit_business_with_an_archived_gift_gives_home_s_cost_and_pendi
         assert wire["amount"] == figure["amount"]
         assert wire["all_pending"] == figure["all_pending"]
         assert bool(wire["pending_by_unit"]) == figure["any_pending"]
-    # The scalar stays on the wire: the three Gifts summed across Units.
-    assert rows["week"]["quantity_gifted"] == 15
-    assert rows["header"]["quantity_gifted"] == 15
+    # The gifted quantities stay on the Product rows, each in its own Unit.
+    gifted = {r["name"]: (r["quantity_gifted"], r["unit"]) for r in rows["header"]["products"]}
+    assert gifted == {"Flor": (4, "gram"), "Harina": (5, "kilogram"), "Maceta": (6, "unit")}
 
 
 def test_a_wholly_pending_gift_cost_has_no_amount_and_lists_its_pending_units(
