@@ -17,6 +17,15 @@
  *   question, about the sale, stays the one for leaving the screen. A save that lands while the form is open
  *   chooses the new Customer and closes both Sheets with no question and no toast; one that lands after the
  *   form was left (a stale opening `token`, or level 2 closed) is ignored.
+ * - Width: `NewSaleRegister` at computer width, `NuevaVentaSheet` below it; both get the same shared props, and
+ *   no effect reads the viewport (an open entry's rules come from `createEntryOf(over)`, never from the width).
+ *   Create customer on the computer is the first Sheet over the register (`over.kind === 'create'`, floor 1,
+ *   closing one step); the phone's stays at level 2 and closes both. A save counts only for the current
+ *   `token` with the history at or above that entry's floor. While anything is over the register, or the
+ *   leave question shows, the register is `inert` (set only here, through its Sheet).
+ * - The register's focus requests are made only in the level-1 closing render edge of a create entry: the
+ *   Products search after a save, the Customer typeahead after a plain close. The typeahead's text is host
+ *   state, cleared by every `onChosen`; only a counted Create save remounts it (`queryEpoch`).
  * - Escape is one bubble-phase listener on `document`; it yields to anything that already handled the key.
  *   It pops one entry while any Sheet is open, closes the sale at the floor, and does nothing while the
  *   question is showing or a save (Collect's or the form's) is in flight. Close and back are never blocked.
@@ -42,7 +51,7 @@ import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
-import { prefillOf } from '../../sales/customerSearch'
+import { type CustomerPrefill, prefillOf } from '../../sales/customerSearch'
 import {
   type ChosenCustomer,
   customerViewOf,
@@ -53,6 +62,7 @@ import {
   type TypesRead,
   typesReadNeedsRetry,
 } from '../../sales/newSaleView'
+import type { CompleteSale } from '../../sales/newSalePricing'
 import type { PricedSale } from '../../sales/pricing'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
@@ -66,24 +76,15 @@ import CollectSheet from './CollectSheet'
 import CustomerSearchSheet from './CustomerSearchSheet'
 import LineDetailSheet from './LineDetailSheet'
 import { useLeaveQuestion } from './leaveQuestion'
+import NewSaleRegister, { type FocusRequest } from './NewSaleRegister'
 import NuevaVentaSheet from './NuevaVentaSheet'
+import { createEntryOf, type Over } from './createEntry'
 
 /**
  * The Sheet is its route's own entry (depth 0), so a path change is the only way out and this floor never
  * fires. It is passed, with `sheetDirty`, because the brief asks the guard for both.
  */
 const SALE_SHEET_FLOOR = 0
-
-/** Create customer's own entry: a sheet-only back below it closes the form, so it is the guard's floor while creating. */
-const CREATE_CUSTOMER_FLOOR = 2
-
-type Over =
-  | { kind: 'none' }
-  /** `creating`: the Create form is the sheet over the search; `token` names that opening; `saved`: it saved while open. */
-  | { kind: 'customer'; creating: boolean; saved: boolean; token: number }
-  /** `opened.total` is the goods total (`sale.totals.goods`, no shipping) at the tap that opened Collect. */
-  | { kind: 'collect'; opened: { date: string; total: number } }
-  | { kind: 'line'; productId: number }
 
 /** Why the types read failed, by the test `useNewSaleReads` uses: the network (a `NetworkError`, or a paused
  * fetch) or the server for any other error; `null` when it did not fail. */
@@ -130,18 +131,22 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
 
   // Create customer: its state lives here so the one guard reads `dirty` from it, derived against the prefill.
   const form = useCustomerFormState({ name: '', phone: '', typeId: '' })
-  const creating = over.kind === 'customer' && over.creating
-  const saved = over.kind === 'customer' && over.saved
-  const { blocker, disarm } = useLeaveGuard(saleDirty || (creating && form.dirty), {
-    sheetFloor: creating ? CREATE_CUSTOMER_FLOOR : SALE_SHEET_FLOOR,
-    sheetDirty: creating && form.dirty && !saved,
+  const entry = createEntryOf(over)
+  const { blocker, disarm } = useLeaveGuard(saleDirty || (entry !== null && form.dirty), {
+    sheetFloor: entry?.floor ?? SALE_SHEET_FLOOR,
+    sheetDirty: entry !== null && form.dirty && !entry.saved,
   })
   const words = useLeaveQuestion(blocker, { touched: saleDirty, strip: false, onTop: 'customer' })
   const [wasOpen, setWasOpen] = useState(sheet.isOpen)
+  // The register's one-shot focus ask, made only here: a closing level 1 that held a create entry.
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
   if (sheet.isOpen && !wasOpen) {
     setWasOpen(true)
   } else if (!sheet.isOpen && wasOpen) {
     setWasOpen(false)
+    if (over.kind === 'create') {
+      setFocusRequest({ target: over.saved ? 'search' : 'customer', n: (focusRequest?.n ?? 0) + 1 })
+    }
     setOver({ kind: 'none' })
   }
   // The form's own edge: only a true-to-false edge of level 2 ends `creating` (the push is not open yet).
@@ -189,7 +194,13 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   })
   if (nextLatch !== latch) setLatch(nextLatch)
 
+  // The typeahead's text is the host's, so a width flip never empties it; every choice clears it.
+  const [customerQuery, setCustomerQuery] = useState('')
+  // Bumped only by a counted Create save: the typeahead remounts empty (and takes no focus).
+  const [queryEpoch, setQueryEpoch] = useState(0)
+
   function onChosen(picked: Customer | null): void {
+    setCustomerQuery('')
     const committed = committedRef.current
     if (isRealCustomerChange(committed.customerId, picked === null ? null : picked.id)) {
       setLatch({ kind: 'waiting', before: committed.before, key: committed.key })
@@ -219,23 +230,37 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     setOver({ kind: 'customer', creating: true, saved: false, token: tokenRef.current })
     formSheet.open()
   }
+  function onCreatePrefilled(prefill: CustomerPrefill): void {
+    tokenRef.current += 1
+    form.reset({ ...prefill, typeId: '' })
+    ask({ kind: 'create', prefill, token: tokenRef.current, saved: false })
+  }
 
   // Chooses the saved Customer only if the form that saved is still the one on screen: the opening is the
-  // current one and level 2 is open now (read from the router, since a late save runs from an old render).
-  const formToken = over.kind === 'customer' ? over.token : null
+  // current one and the entry's own level is open now (read from the router, since a late save runs from an
+  // old render). The floor comes from this render's entry, whose `over` is the one the form was drawn for.
   function onFormSaved(customer: Customer): void {
-    if (formToken === null || formToken !== tokenRef.current || readDepth() < CREATE_CUSTOMER_FLOOR) return
+    if (entry === null || entry.token !== tokenRef.current || readDepth() < entry.floor) return
+    const { token } = entry
     onChosen(customer)
-    setOver((current) => (current.kind === 'customer' && current.token === formToken ? { ...current, saved: true } : current))
+    setQueryEpoch((epoch) => epoch + 1)
+    setOver((current) => {
+      if (current.kind === 'customer' && current.token === token) return { ...current, saved: true }
+      if (current.kind === 'create' && current.token === token) return { ...current, saved: true }
+      return current
+    })
   }
-  // After the render where `sheetDirty` is already false, both Sheets close in one traversal.
+  // After the render where `sheetDirty` is already false, the entry closes in one traversal.
   const { closeAll } = sheet
   const closedFor = useRef<number | null>(null)
+  const closeToken = entry !== null && entry.saved ? entry.token : null
+  const closeKind = entry === null ? null : entry.close
   useEffect(() => {
-    if (!saved || formToken === null || closedFor.current === formToken) return
-    closedFor.current = formToken
-    closeAll()
-  }, [saved, formToken, closeAll])
+    if (closeToken === null || closeKind === null || closedFor.current === closeToken) return
+    closedFor.current = closeToken
+    if (closeKind === 'one') sheet.close()
+    else closeAll()
+  }, [closeToken, closeKind, closeAll, sheet])
 
   // Written by Collect's and the form's `onSavingChange`; read by the Escape listener, so it is never state.
   const savingRef = useRef(false)
@@ -301,23 +326,44 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
       ? draft.state.lines.find((line) => line.productId === over.productId)
       : undefined
 
+  // Something is over the register, or the leave question is showing: the register is inert.
+  const covered = (over.kind !== 'none' && sheet.isOpen) || words !== null
+
   const frame = { computer, computerClass: 'pantalla cobro-modal', computerDialog: true }
+  const shared = {
+    draft,
+    customer,
+    reads,
+    pricing,
+    repricingNote: latch.kind === 'shown' ? latch.note : undefined,
+    lineRead,
+    nameOf,
+    onOpenLine: (productId: number) => ask({ kind: 'line', productId }),
+    onCollect: (sale: CompleteSale) =>
+      ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } }),
+    onClose: close,
+  }
   return (
     <>
-      <NuevaVentaSheet
-        draft={draft}
-        customer={customer}
-        reads={reads}
-        pricing={pricing}
-        repricingNote={latch.kind === 'shown' ? latch.note : undefined}
-        lineRead={lineRead}
-        nameOf={nameOf}
-        onClose={close}
-        onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
-        onCollect={(sale) => ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })}
-        onOpenLine={(productId) => ask({ kind: 'line', productId })}
-        {...frame}
-      />
+      {computer ? (
+        <NewSaleRegister
+          {...shared}
+          recentCustomerIds={reads.recentCustomerIds ?? []}
+          onChosen={onChosen}
+          onCreate={onCreatePrefilled}
+          inert={covered}
+          focusRequest={focusRequest}
+          customerQuery={customerQuery}
+          onCustomerQueryChange={setCustomerQuery}
+          queryEpoch={queryEpoch}
+        />
+      ) : (
+        <NuevaVentaSheet
+          {...shared}
+          onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
+          {...frame}
+        />
+      )}
       {openLine !== undefined && (
         // The line detail is the first Sheet over the form, like Collect: one history entry while it is open.
         <SheetLevel.Provider value={1}>
@@ -352,6 +398,23 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           }}
           onCreate={onCreate}
         />
+      )}
+      {over.kind === 'create' && sheet.isOpen && (
+        // The computer's Create customer is the first Sheet over the register, with the same frame.
+        <SheetLevel.Provider value={1}>
+          <CustomerFormCore
+            mode="nuevo"
+            customerId=""
+            state={form}
+            onSaved={onFormSaved}
+            onGone={() => undefined}
+            onClose={sheet.close}
+            onSavingChange={(saving) => {
+              savingRef.current = saving
+            }}
+            {...frame}
+          />
+        </SheetLevel.Provider>
       )}
       {over.kind === 'customer' && over.creating && formSheet.isOpen && (
         // Create customer is the second Sheet over the form: the search stays mounted beneath it.
