@@ -7,8 +7,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useEffect } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { useEffect, useState } from 'react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { CompleteSale } from '../../sales/newSalePricing'
 import { raisedQuantityText } from '../../sales/saleLines'
@@ -16,7 +16,7 @@ import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import { stubViewport } from '../../test-viewport'
 import { aProduct } from '../../test/products'
-import NewSaleRegister from './NewSaleRegister'
+import NewSaleRegister, { type FocusRequest } from './NewSaleRegister'
 
 const TODAY = '2026-10-02'
 const OTHER_DAY = '2026-09-28'
@@ -93,11 +93,18 @@ interface Case {
   /** A Product the `reads` prop does not list, though the table and the pricing read it. */
   missingFromReads?: number
   inert?: boolean
+  /** A focus request already present at mount. */
+  focusAtMount?: FocusRequest
+  /** Draws buttons that ask for focus and cover or uncover the register. */
+  controls?: boolean
 }
 
 const NO_LINES: readonly Seed[] = []
 
-function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = false }: Case) {
+function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = false, focusAtMount, controls = false }: Case) {
+  const [request, setRequest] = useState<FocusRequest | null>(focusAtMount ?? null)
+  const [covered, setCovered] = useState(inert)
+  const ask = (target: FocusRequest['target']) => setRequest((current) => ({ target, n: (current?.n ?? 0) + 1 }))
   const draft = useSaleDraft({ today: TODAY })
   const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: { kind: 'none' } })
   const { addProduct, writeQuantity, setShipping } = draft
@@ -120,6 +127,22 @@ function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = f
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>
         change date
       </button>
+      {controls && (
+        <>
+          <button type="button" onClick={() => ask('customer')}>
+            ask customer focus
+          </button>
+          <button type="button" onClick={() => ask('search')}>
+            ask search focus
+          </button>
+          <button type="button" onClick={() => setCovered(true)}>
+            cover
+          </button>
+          <button type="button" onClick={() => setCovered(false)}>
+            uncover
+          </button>
+        </>
+      )}
       <output aria-label="lines">{JSON.stringify(draft.state.lines)}</output>
       <NewSaleRegister
         draft={draft}
@@ -134,7 +157,8 @@ function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = f
         onOpenLine={onOpenLine}
         onCollect={onCollect}
         onClose={onClose}
-        inert={inert}
+        inert={covered}
+        focusRequest={request}
       />
     </>
   )
@@ -305,4 +329,52 @@ test('on a date change the bar shows no old total and no Collect until the new p
   await waitFor(() => expect(region()).toHaveTextContent(/1 item · .*1[.,]?400/))
   expect(collectButtons()).toHaveLength(1)
   expect(screen.queryByText(/Prices updated/)).toBeNull()
+})
+
+describe('the focus request', () => {
+  const customer = () => screen.getByRole('combobox', { name: 'Customer' })
+  const press = (name: string) => act(async () => screen.getByRole('button', { name }).click())
+
+  test('a request is acted on once: the field takes focus, and a later render does not take it back', async () => {
+    await ready({ controls: true })
+    await press('ask customer focus')
+    await waitFor(() => expect(customer()).toHaveFocus())
+    search().focus()
+    await act(async () => screen.getByRole('button', { name: 'change date' }).click())
+    expect(search()).toHaveFocus()
+  })
+
+  test('the search target focuses the Products search', async () => {
+    await ready({ controls: true })
+    await press('ask search focus')
+    await waitFor(() => expect(search()).toHaveFocus())
+  })
+
+  test('covering and uncovering does not refocus a request that was already handled', async () => {
+    await ready({ controls: true })
+    await press('ask customer focus')
+    await waitFor(() => expect(customer()).toHaveFocus())
+    search().focus()
+    await press('cover')
+    await press('uncover')
+    expect(search()).toHaveFocus()
+  })
+
+  test('a request present at mount does not fire', async () => {
+    await ready({ controls: true, focusAtMount: { target: 'customer', n: 1 } })
+    expect(customer()).not.toHaveFocus()
+  })
+
+  test('a request made while inert fires once, after inert clears', async () => {
+    await ready({ controls: true })
+    await press('cover')
+    await press('ask customer focus')
+    expect(customer()).not.toHaveFocus()
+    await press('uncover')
+    await waitFor(() => expect(customer()).toHaveFocus())
+    search().focus()
+    await press('cover')
+    await press('uncover')
+    expect(search()).toHaveFocus()
+  })
 })
