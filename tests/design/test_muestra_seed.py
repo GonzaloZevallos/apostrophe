@@ -344,10 +344,11 @@ def test_a_product_s_pending_cell_reads_its_scalar_in_the_unit_beside_it() -> No
 
 def test_a_profit_pending_cell_reads_its_list_by_unit_and_no_when_empty() -> None:
     pending_mark = load_capture().pending_mark
+    field = "profit pending_quantity_by_unit"
     mixed = [{"unit": "unit", "quantity": 3.0}, {"unit": "gram", "quantity": 20.0}]
-    assert pending_mark(mixed) == "y 3 u · 20 g sin costo"
-    assert pending_mark([{"unit": "gram", "quantity": 1.0}]) == "y 1 g sin costo"
-    assert pending_mark([]) == "no"
+    assert pending_mark(mixed, field) == "y 3 u · 20 g sin costo"
+    assert pending_mark([{"unit": "gram", "quantity": 1.0}], field) == "y 1 g sin costo"
+    assert pending_mark([], field) == "no"
 
 
 def test_the_gift_row_reads_money_or_without_cost_and_its_pending_flag() -> None:

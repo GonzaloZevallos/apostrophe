@@ -4,6 +4,7 @@ matches a small `muestra.md` and fails, naming the screen, on a page that does n
 import pytest
 
 from tests.design.muestra_guard import (
+    Muestra,
     MuestraError,
     check_screen,
     date_problems,
@@ -639,3 +640,39 @@ def test_a_muestra_without_the_archived_table_fails_naming_the_screen() -> None:
     problems = check_screen("archived", "Pantalla", page("x"), muestra, ())
 
     assert any(p.startswith("Pantalla: muestra.md has no table") for p in problems)
+
+
+def week_grams_muestra() -> Muestra:
+    """The fixture's muestra with the week 05/10 – 11/10 also holding a 'Gramos vendidos' row,
+    as the generated tables do."""
+    wanted = (
+        "| Semana | 05/10 – 11/10 | Ventas | $ 206.000 | no |\n"
+        "| Semana | 05/10 – 11/10 | Consumo propio |"
+    )
+    given = (
+        "| Semana | 05/10 – 11/10 | Ventas | $ 206.000 | no |\n"
+        "| Semana | 05/10 – 11/10 | Gramos vendidos | 18 g | no |\n"
+        "| Semana | 05/10 – 11/10 | Consumo propio |"
+    )
+    text = muestra_text()
+    assert text.count(wanted) == 1
+    return parse_muestra(text.replace(wanted, given))
+
+
+def week_grams_screen(figure: str) -> list[str]:
+    at = ANALISIS.index("$ 206.000")
+    return [*ANALISIS[: at + 1], "Gramos vendidos", figure, *ANALISIS[at + 1 :]]
+
+
+def test_a_week_row_gramos_vendidos_with_the_figure_muestra_has_passes() -> None:
+    items = week_grams_screen("18 g")
+
+    assert check_screen("analisis", "Analisis", page(*items), week_grams_muestra(), ()) == []
+
+
+def test_a_week_row_gramos_vendidos_with_another_figure_is_reported() -> None:
+    items = week_grams_screen("19 g")
+
+    problems = check_screen("analisis", "Analisis", page(*items), week_grams_muestra(), ())
+
+    assert any("week 05/10 – 11/10: 'Gramos vendidos' reads 19 g" in p for p in problems)

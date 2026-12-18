@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import sys
 from datetime import UTC, date, datetime, time
 from pathlib import Path
@@ -106,35 +107,92 @@ def yes_no(flag: bool) -> str:
     return "sí" if flag else "no"
 
 
-def pending_mark(entries: list[Json]) -> str:
-    """The Pendiente cell of a pending list: its quantities by Unit, or "no" when empty."""
-    return f"y {pending_units(entries)} sin costo" if entries else "no"
+class UnreadableUnit(ValueError):
+    """A Unit the capture cannot read: missing, not a text, or not one the app knows. The
+    message is the wire field only, never an index or the value found."""
+
+
+class UnreadableQuantity(ValueError):
+    """A quantity the capture cannot read: missing, not a number, or negative. The message
+    is the wire field only, never an index or the value found."""
+
+
+def unit_abbreviation(unit: object, field: str) -> str:
+    """A Unit's abbreviation, read from the one copy key per Unit the screen reads. `field`
+    is the whole message of the error for a Unit the capture cannot read: the wire field
+    that held it, never its index or its value."""
+    path = REPO / "web" / "src" / "copy" / "locales" / "en" / "products.json"
+    words: Json = json.loads(path.read_text(encoding="utf-8"))
+    known: dict[str, Json] = words["unit"]
+    if not isinstance(unit, str) or unit not in known:
+        raise UnreadableUnit(field) from None
+    return str(known[unit]["abbr"])
+
+
+def read_quantity(entry: Json, field: str, key: str = "quantity") -> float:
+    """The non-negative number `entry` holds under `key`. The error names `field` and `key`
+    only, never the value."""
+    value = entry.get(key)
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        raise UnreadableQuantity(f"{field} {key}") from None
+    return value
+
+
+def quantity_text(quantity: float, abbreviation: str) -> str:
+    """A quantity in its Unit as the screen writes it: `grams` for a gram, so "1250 g" has no
+    thousands dot, and "1,5 kg" for any other Unit."""
+    return grams(quantity).removesuffix(" g") + " " + abbreviation
+
+
+def sold_text(by_unit: list[Json], product_units: list[Json]) -> str:
+    """A Sold list as the screen writes it (`soldText`): each entry in the order received,
+    never added, sorted or converted, joined by " · ". An empty list is one zero per Unit of
+    `product_units`, and nothing when there is none."""
+    if by_unit:
+        return " · ".join(
+            quantity_text(
+                read_quantity(entry, "quantity_sold_by_unit"),
+                unit_abbreviation(entry.get("unit"), "quantity_sold_by_unit unit"),
+            )
+            for entry in by_unit
+        )
+    return " · ".join(
+        quantity_text(0, unit_abbreviation(unit, "product_units")) for unit in product_units
+    )
+
+
+def pending_mark(entries: list[Json], field: str) -> str:
+    """The Pendiente cell of a pending list: its quantities by Unit, or "no" when empty.
+    `field` is the wire key the list was read from."""
+    return f"y {pending_units(entries, field)} sin costo" if entries else "no"
 
 
 def product_pending_mark(figure: Json) -> str:
     """A Product's own pending cell: its scalar `pending_quantity`, counted in the `unit`
-    beside it, read as a one-entry list."""
-    entries = [{"unit": figure["unit"], "quantity": figure["pending_quantity"]}]
-    return pending_mark(entries if figure["pending_quantity"] > 0 else [])
+    beside it. Nothing pending reads "no"."""
+    quantity = read_quantity(figure, "margin", key="pending_quantity")
+    abbreviation = unit_abbreviation(figure.get("unit"), "margin unit")
+    return f"y {quantity_text(quantity, abbreviation)} sin costo" if quantity > 0 else "no"
 
 
 def average_margin_cells(margin: Json) -> tuple[str, str]:
     """The Average margin as (Valor, Pendiente): its percent and its pending list by Unit."""
-    return f"{margin['percent']}%", pending_mark(margin["pending_quantity_by_unit"])
+    field = "average_margin pending_quantity_by_unit"
+    return f"{margin['percent']}%", pending_mark(margin["pending_quantity_by_unit"], field)
 
 
-def unit_abbreviation(unit: str) -> str:
-    """A Unit's abbreviation, read from the one copy key per Unit the screen reads."""
-    path = REPO / "web" / "src" / "copy" / "locales" / "en" / "products.json"
-    words: Json = json.loads(path.read_text(encoding="utf-8"))
-    return str(words["unit"][unit]["abbr"])
-
-
-def pending_units(entries: list[Json]) -> str:
+def pending_units(entries: list[Json], field: str) -> str:
     """What is still without a cost, one quantity per Unit as the screen writes it
-    ("1,5 kg · 3 u"), joined by " · "."""
+    ("1,5 kg · 3 u"), joined by " · ". `field` is the wire key the list was read from."""
     return " · ".join(
-        grams(entry["quantity"]).removesuffix(" g") + " " + unit_abbreviation(entry["unit"])
+        quantity_text(
+            read_quantity(entry, field), unit_abbreviation(entry.get("unit"), f"{field} unit")
+        )
         for entry in entries
     )
 
@@ -142,10 +200,13 @@ def pending_units(entries: list[Json]) -> str:
 def gift_cost(cost: Json) -> tuple[str, str]:
     """The Gift cost as (Valor, Pendiente): wholly pending reads as its quantities alone,
     never `$ 0`; otherwise the money, with a partly pending cost's quantities apart."""
-    pending = pending_units(cost["pending_by_unit"])
+    pending = pending_units(cost["pending_by_unit"], "gift_cost pending_by_unit")
     if cost["all_pending"]:
         return f"{pending} sin costo", "no"
     return money(cost["amount"]), f"y {pending} sin costo" if pending else "no"
+
+
+_COST_LINE = "cost line pending_quantity_by_unit"
 
 
 def row_cost(line: Json) -> str:
@@ -153,8 +214,48 @@ def row_cost(line: Json) -> str:
     quantities by Unit alone (`formatRowCost`), never `$ 0`; otherwise the amount, with a
     partly pending figure's quantities in the Pendiente column."""
     if line["all_pending"]:
-        return f"{pending_units(line['pending_quantity_by_unit'])} sin costo"
+        return f"{pending_units(line['pending_quantity_by_unit'], _COST_LINE)} sin costo"
     return money(line["amount"])
+
+
+def cost_line_cells(line: Json) -> tuple[str, str]:
+    """An Análisis cost line as (Valor, Pendiente)."""
+    return row_cost(line), pending_mark(line["pending_quantity_by_unit"], _COST_LINE)
+
+
+def reason_cells(reason: Json) -> tuple[str, str]:
+    """A withdrawal reason as (Valor, Pendiente): wholly without cost reads as its
+    quantities alone."""
+    field = "withdrawals pending_quantity_by_unit"
+    entries = reason["pending_quantity_by_unit"]
+    if reason["amount"] is None:
+        value = f"{pending_units(entries, field)} sin costo"
+    else:
+        value = money(reason["amount"])
+    return value, pending_mark(entries, field)
+
+
+def profit_cells(profit: Json) -> tuple[str, str]:
+    """The Ganancia of a week, a month or the whole record as (Valor, Pendiente)."""
+    return money(profit["amount"]), pending_mark(
+        profit["pending_quantity_by_unit"], "profit pending_quantity_by_unit"
+    )
+
+
+def variety_row(variety: Json) -> list[str]:
+    """A Product row of the month: its own quantities, each in the row's own Unit."""
+    abbreviation = unit_abbreviation(variety.get("unit"), "products unit")
+    return [
+        variety["name"],
+        money(variety["sales_without_shipping"]),
+        quantity_text(read_quantity(variety, "products", "quantity_sold"), abbreviation),
+        quantity_text(read_quantity(variety, "products", "quantity_gifted"), abbreviation),
+        money(variety["cost"]["costed"]),
+        money(variety["margin"]["amount"]),
+        f"{variety['margin']['percent']}%",
+        product_pending_mark(variety["margin"]),
+        f"{variety['share_percent']}%",
+    ]
 
 
 def gift_row(gift_cost: Json) -> tuple[str, bool]:
@@ -359,7 +460,8 @@ def _debtors(api: _ClientApi) -> list[str]:
 
 
 def _panel(api: _ClientApi) -> list[str]:
-    periods = api.get("/panel")["periods"]
+    answer = api.get("/panel")
+    periods, product_units = answer["periods"], answer["product_units"]
     rows = []
     for key, name in (("today", "Hoy"), ("week", "Semana"), ("month", "Mes")):
         p = periods[key]
@@ -378,7 +480,7 @@ def _panel(api: _ClientApi) -> list[str]:
         add("Vendiste", money(p["sales"]))
         add("Ventas", str(p["sales_count"]))
         add("Promedio", money(p["average_sale"]))
-        add("Gramos vendidos", grams(p["quantity_sold"]))
+        add("Gramos vendidos", sold_text(p["quantity_sold_by_unit"], product_units))
         if key == "today":
             continue
         value, pending = gift_row(p["gift_cost"])
@@ -469,14 +571,9 @@ def _cost_rows(add: Any, figures: Json, *, cost_of_goods: bool = False) -> None:
         fields.insert(0, ("cost_of_goods", "Costo de lo vendido"))
     for field, label in fields:
         if figures.get(field) is not None:
-            line = figures[field]
-            add(label, row_cost(line), pending_mark(line["pending_quantity_by_unit"]))
+            add(label, *cost_line_cells(figures[field]))
     for reason in figures["withdrawals"]:
-        if reason["amount"] is None:
-            value = f"{pending_units(reason['pending_quantity_by_unit'])} sin costo"
-        else:
-            value = money(reason["amount"])
-        add(reason["name"], value, pending_mark(reason["pending_quantity_by_unit"]))
+        add(reason["name"], *reason_cells(reason))
 
 
 def _expenses(title: str, breakdown: Json) -> list[str]:
@@ -498,27 +595,14 @@ def _analysis(api: _ClientApi) -> list[str]:
         header_rows.append([label, value, pending])
 
     head("Vendiste en el mes", money(month["sales"]))
-    head("Gramos vendidos", grams(month["quantity_sold"]))
+    head("Gramos vendidos", sold_text(month["quantity_sold_by_unit"], answer["product_units"]))
     head("Regalados", *gift_cost(month["gift_cost"]))
     head("Margen promedio", *average_margin_cells(month["average_margin"]))
     _cost_rows(head, month)
     out += table(["Etiqueta", "Valor", "Pendiente"], header_rows)
 
     out += ["### Análisis · variedades del mes", ""]
-    variety_rows = [
-        [
-            v["name"],
-            money(v["sales_without_shipping"]),
-            grams(v["quantity_sold"]),
-            grams(v["quantity_gifted"]),
-            money(v["cost"]["costed"]),
-            money(v["margin"]["amount"]),
-            f"{v['margin']['percent']}%",
-            product_pending_mark(v["margin"]),
-            f"{v['share_percent']}%",
-        ]
-        for v in month["products"]
-    ]
+    variety_rows = [variety_row(v) for v in month["products"]]
     out += table(
         [
             "Variedad",
@@ -546,12 +630,11 @@ def _analysis(api: _ClientApi) -> list[str]:
             into.append([name, rango, label, value, pending])
 
         add("Ventas", money(row["sales"]))
-        add("Gramos", grams(row["quantity"]))
+        add("Gramos vendidos", sold_text(row["quantity_sold_by_unit"], answer["product_units"]))
         add("Regalaste", *gift_cost(row["gift_cost"]))
         _cost_rows(add, row, cost_of_goods=True)
         add("Gastos", money(row["expenses"]))
-        profit = row["profit"]
-        add("Ganancia", money(profit["amount"]), pending_mark(profit["pending_quantity_by_unit"]))
+        add("Ganancia", *profit_cells(row["profit"]))
         add("Caja", money(row["cash"]))
         if best:
             add("Mejor semana", "sí")
@@ -588,8 +671,7 @@ def _analysis(api: _ClientApi) -> list[str]:
         total("Ventas", money(since["sales"]))
         _cost_rows(total, since)
         total("Gastos", money(since["expenses"]))
-        profit = since["profit"]
-        total("Ganancia", money(profit["amount"]), pending_mark(profit["pending_quantity_by_unit"]))
+        total("Ganancia", *profit_cells(since["profit"]))
         total("Caja", money(since["cash"]))
     out += ["### Análisis · desde el primer registro", "", *table(_PERIOD_HEADER, total_rows)]
     return out
