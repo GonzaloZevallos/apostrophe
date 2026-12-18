@@ -9,9 +9,10 @@
 import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import type { QuantityFloor } from '../domain/stepQuantity'
 import { hundredthsOfWire, type Hundredths } from '../domain/stockUnit'
-import type { Unit } from '../domain/units'
+import { isUnit, type Unit } from '../domain/units'
 import { formatQuantityFigure, parseQuantityInput, quantityToWire } from '../format/quantity'
 import { instanceText } from '../i18n/instanceText'
+import type { QuantityUnit } from './stockEntryChoice'
 
 /** The refusal when there is no Unit to judge a quantity in: the shared generic one, in the field's own module. */
 export function genericRefusal(): string {
@@ -61,4 +62,44 @@ export function quantityServerRefusal(code: string, unit: Unit | null, floor: Qu
   if (!QUANTITY_SERVER_CODES.includes(code)) return null
   if (unit === null) return genericRefusal()
   return quantityRefusal({ kind: 'too_many_decimals', decimals: 0 }, unit, floor)
+}
+
+/** What `formSlotRefusal` reads: the form's Unit state, whether the field is checked and the two refusals. */
+export interface FormSlotInput {
+  quantityUnitKind: QuantityUnit['kind']
+  unit: Unit | null
+  /** Whether the field shows its own refusal (it has been checked: blurred or a save was tried). */
+  checked: boolean
+  /** The refusal the quantity hook computed for the form's slot. */
+  hookRefusal: string | null
+  /** What refuses the typed text before saving, as `refusalBeforeSave` gives it. */
+  refusalBeforeSave: string | null
+}
+
+/**
+ * The refusal the form's slot shows for the quantity, or `null`. Nothing while the Unit loads, and
+ * nothing when the field already shows its own refusal (checked, with a Unit, and the text refused
+ * before saving), so one message is shown. Otherwise the hook's refusal.
+ */
+export function formSlotRefusal(input: FormSlotInput): string | null {
+  if (input.quantityUnitKind === 'loading') return null
+  if (input.checked && input.unit !== null && input.refusalBeforeSave !== null) return null
+  return input.hookRefusal
+}
+
+/**
+ * The help line's quantity (hundredths of a Product row), only when the stock list is settled
+ * (`idle`), the row's Unit passes `isUnit` and equals the Unit the field is ready with. It builds no
+ * text, and a missing Unit is never gram.
+ */
+export function productStockHelp(
+  stockFetchStatus: 'fetching' | 'paused' | 'idle',
+  rowUnit: unknown,
+  rowQuantity: number,
+  quantityUnit: QuantityUnit,
+): Hundredths | null {
+  if (stockFetchStatus !== 'idle') return null
+  if (!isUnit(rowUnit)) return null
+  if (quantityUnit.kind !== 'ready' || quantityUnit.unit !== rowUnit) return null
+  return hundredthsOfWire(rowQuantity)
 }
