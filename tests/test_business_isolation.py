@@ -68,17 +68,9 @@ from tests.conftest import (
 from tests.fakes.archive import archive_by_hand
 from tests.fakes.telegram import FakeTelegram
 from tests.payment_body import payment_body
+from tests.summed_keys import without_summed
 
 MARKER = "zz-isolation-marker"
-
-# The summed quantities the wire still carries while consumers move off them.
-SUMMED_PERIOD_KEYS = {"quantity", "quantity_sold", "quantity_gifted"}
-
-
-def _without_summed(container: dict[str, Any]) -> dict[str, Any]:
-    """A panel period, analysis month header or week/month row without its summed quantities;
-    what a Product row inside holds is left whole."""
-    return {key: value for key, value in container.items() if key not in SUMMED_PERIOD_KEYS}
 
 
 # The day `seed_sales` records its Sales, and the `on` the suggestions route is swept with.
@@ -1466,11 +1458,11 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
 
     no_gifts = {"gift_cost": {"amount": 0, "any_pending": False, "all_pending": False}}
     bounds = compute_periods(TODAY)
-    assert _without_summed(b_panel["periods"]["today"]) == _fresh(today, today, {})
-    assert _without_summed(b_panel["periods"]["week"]) == _fresh(
+    assert without_summed(b_panel["periods"]["today"]) == _fresh(today, today, {})
+    assert without_summed(b_panel["periods"]["week"]) == _fresh(
         bounds.week.start.isoformat(), bounds.week.end.isoformat(), no_gifts
     )
-    assert _without_summed(b_panel["periods"]["month"]) == _fresh(
+    assert without_summed(b_panel["periods"]["month"]) == _fresh(
         bounds.month.start.isoformat(), bounds.month.end.isoformat(), no_gifts
     )
     assert b_panel["debts"] == {
@@ -1661,7 +1653,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
     assert MARKER not in str(b_analysis)
 
     current_month = str(Month.containing(TODAY))
-    assert {**b_analysis, "month": _without_summed(b_analysis["month"])} == {
+    assert {**b_analysis, "month": without_summed(b_analysis["month"])} == {
         "today": TODAY.isoformat(),
         "first_record": None,
         "month": {

@@ -36,10 +36,7 @@ from tests.contract_shapes import assert_matches_fixture
 from tests.fakes.archive import archive_by_hand
 from tests.payment_body import payment_body
 from tests.statement_log import captured_statements
-
-# The summed quantities the wire still carries while consumers move off them: a key-set check
-# subtracts this one set instead of listing the keys.
-SUMMED_PERIOD_KEYS = {"quantity", "quantity_sold", "quantity_gifted"}
+from tests.summed_keys import SUMMED_PERIOD_KEYS
 
 
 def _variety(client: TestClient, name: str, price: int = 10_000) -> int:

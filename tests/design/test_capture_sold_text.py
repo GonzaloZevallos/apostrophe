@@ -378,3 +378,153 @@ def test_a_negative_pending_quantity_of_a_product_is_refused() -> None:
         CAPTURE_MODULE.product_pending_mark(figure)
 
     assert str(caught.value) == "margin pending_quantity"
+
+
+# --- the readers of the stock, archived, movement and sale-line rows -------------------
+
+
+class FakeApi:
+    """The capture's reader over canned answers, one per path."""
+
+    def __init__(self, answers: dict[str, Any]) -> None:
+        self.answers = answers
+
+    def get(self, path: str) -> Any:
+        return self.answers[path]
+
+    def call(self, method: str, path: str, body: object | None = None) -> None:
+        return None
+
+
+def good_answers() -> dict[str, Any]:
+    stock_row = {
+        "product_id": 1,
+        "unit": "gram",
+        "quantity": -1,
+        "status": "low",
+        "threshold": 5,
+        "days_left": None,
+    }
+    return {
+        "/api/products": [{"id": 1, "name": "Sir Jack", "current_price": {"list_price": 11000}}],
+        "/stock": {"products": [stock_row]},
+        "/stock?archived=true": {"products": [{**stock_row, "quantity": 4}]},
+        "/api/products?archived=true": [
+            {"id": 1, "name": "Old Kush", "current_price": {"list_price": 9000}}
+        ],
+        "/catalog": {"products": [{"product_id": 1, "shown": True}]},
+        "/stock/products/1/movements": [
+            {
+                "kind": "withdrawal",
+                "reason_name": "Own use",
+                "date": "2026-10-07",
+                "unit": "gram",
+                "quantity": 2,
+            },
+            {
+                "kind": "entry",
+                "origin": "adjustment",
+                "date": "2026-10-07",
+                "unit": "gram",
+                "quantity": -3,
+            },
+        ],
+        "/sales": [
+            {
+                "date": "2026-10-07",
+                "customer": None,
+                "total": 1000,
+                "shipping_charged": 0,
+                "still_owing": False,
+                "payment": "paid",
+                "payment_method": {"name": "Cash"},
+                "lines": [
+                    {
+                        "product_name": "Sir Jack",
+                        "unit": "gram",
+                        "quantity": 2,
+                        "price_per_gram": 500,
+                        "pricing_rule": "list",
+                        "line_total": 1000,
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def stock_threshold(answers: dict[str, Any]) -> dict[str, Any]:
+    first: dict[str, Any] = answers["/stock"]["products"][0]
+    return first
+
+
+ROW_SITES = [
+    pytest.param("_varieties", lambda a: stock_threshold(a), "quantity", "stock", id="stock"),
+    pytest.param("_varieties", lambda a: stock_threshold(a), "threshold", "stock", id="threshold"),
+    pytest.param(
+        "_archived",
+        lambda a: a["/stock?archived=true"]["products"][0],
+        "quantity",
+        "archived stock",
+        id="archived",
+    ),
+    pytest.param(
+        "_movements",
+        lambda a: a["/stock/products/1/movements"][0],
+        "quantity",
+        "movements",
+        id="withdrawal-movement",
+    ),
+    pytest.param(
+        "_movements",
+        lambda a: a["/stock/products/1/movements"][1],
+        "quantity",
+        "movements",
+        id="entry-movement",
+    ),
+    pytest.param(
+        "_sales", lambda a: a["/sales"][0]["lines"][0], "quantity", "sale lines", id="sale-line"
+    ),
+]
+
+
+@pytest.mark.parametrize(("part", "pick", "key", "field"), ROW_SITES)
+def test_the_row_readers_take_the_unit_and_quantity_off_the_row_and_name_the_field_only(
+    part: str, pick: Callable[[dict[str, Any]], dict[str, Any]], key: str, field: str
+) -> None:
+    getattr(CAPTURE_MODULE, part)(FakeApi(good_answers()))  # the good answers read
+
+    bad_units: list[object] = ["pound", None, [], 3]
+    for bad in bad_units:
+        answers = good_answers()
+        pick(answers)["unit"] = bad
+        with pytest.raises(CAPTURE_MODULE.UnreadableUnit) as unit_error:
+            getattr(CAPTURE_MODULE, part)(FakeApi(answers))
+        assert str(unit_error.value) == f"{field} unit"
+        assert unit_error.value.__cause__ is None
+        assert unit_error.value.__suppress_context__ is True
+
+    answers = good_answers()
+    del pick(answers)["unit"]
+    with pytest.raises(CAPTURE_MODULE.UnreadableUnit) as missing:
+        getattr(CAPTURE_MODULE, part)(FakeApi(answers))
+    assert str(missing.value) == f"{field} unit"
+
+    bad_quantities: list[object] = [None, True, "3"]
+    for bad in bad_quantities:
+        answers = good_answers()
+        pick(answers)[key] = bad
+        with pytest.raises(CAPTURE_MODULE.UnreadableQuantity) as quantity_error:
+            getattr(CAPTURE_MODULE, part)(FakeApi(answers))
+        assert str(quantity_error.value) == f"{field} {key}"
+        assert quantity_error.value.__cause__ is None
+        assert quantity_error.value.__suppress_context__ is True
+
+
+def test_a_row_in_another_unit_is_written_in_that_unit_and_a_signed_stock_keeps_its_minus() -> None:
+    answers = good_answers()
+    stock_threshold(answers)["unit"] = "kilogram"
+
+    rows = CAPTURE_MODULE._varieties(FakeApi(answers))
+
+    assert "| Sir Jack | \N{MINUS SIGN}1 kg | baja | Avisás abajo de 5 kg |" in "\n".join(rows)

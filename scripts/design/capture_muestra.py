@@ -129,15 +129,15 @@ def unit_abbreviation(unit: object, field: str) -> str:
     return str(known[unit]["abbr"])
 
 
-def read_quantity(entry: Json, field: str, key: str = "quantity") -> float:
-    """The non-negative number `entry` holds under `key`. The error names `field` and `key`
-    only, never the value."""
+def read_quantity(entry: Json, field: str, key: str = "quantity", *, signed: bool = False) -> float:
+    """The number `entry` holds under `key`, non-negative unless `signed` (a stock figure or
+    an adjustment can be below zero). The error names `field` and `key` only, never the value."""
     value = entry.get(key)
     if (
         isinstance(value, bool)
         or not isinstance(value, int | float)
         or not math.isfinite(value)
-        or value < 0
+        or (value < 0 and not signed)
     ):
         raise UnreadableQuantity(f"{field} {key}") from None
     return value
@@ -147,6 +147,13 @@ def quantity_text(quantity: float, abbreviation: str) -> str:
     """A quantity in its Unit as the screen writes it: `grams` for a gram, so "1250 g" has no
     thousands dot, and "1,5 kg" for any other Unit."""
     return grams(quantity).removesuffix(" g") + " " + abbreviation
+
+
+def row_quantity(row: Json, field: str, key: str = "quantity", *, signed: bool = False) -> str:
+    """A quantity of a row that also carries its own `unit`, written in that Unit. The Unit is
+    read from the row and never assumed to be grams; the errors name `field` only."""
+    abbreviation = unit_abbreviation(row.get("unit"), f"{field} unit")
+    return quantity_text(read_quantity(row, field, key, signed=signed), abbreviation)
 
 
 def sold_text(by_unit: list[Json], product_units: list[Json]) -> str:
@@ -363,7 +370,7 @@ def _varieties(api: _ClientApi) -> list[str]:
         variety = names[row["product_id"]]
         status = row["status"]
         if status == "low":
-            detail = f"Avisás abajo de {grams(row['threshold'])}"
+            detail = f"Avisás abajo de {row_quantity(row, 'stock', 'threshold')}"
         elif status == "sold_out":
             detail = f"Sin gramos desde el {day_month(row['sold_out_since'])}"
         elif status == "no_entries":
@@ -373,7 +380,7 @@ def _varieties(api: _ClientApi) -> list[str]:
         rows.append(
             [
                 variety["name"],
-                grams(row["quantity"]),
+                row_quantity(row, "stock", signed=True),
                 _STATUS[status],
                 detail,
                 days(row["days_left"]),
@@ -405,7 +412,7 @@ def _archived(api: _ClientApi) -> list[str]:
         rows.append(
             [
                 variety["name"],
-                grams(stock[variety["id"]]["quantity"]),
+                row_quantity(stock[variety["id"]], "archived stock", signed=True),
                 f"{money(price['list_price'])} x g" if price else "Sin precio",
                 yes_no(not shown[variety["id"]]),
             ]
@@ -422,10 +429,11 @@ def _movements(api: _ClientApi) -> list[str]:
             if move["kind"] == "withdrawal":
                 kind, amount = (
                     _WITHDRAWAL_KIND[move["reason_name"]],
-                    f"{_MINUS}{grams(move['quantity'])}",
+                    f"{_MINUS}{row_quantity(move, 'movements')}",
                 )
             else:
-                kind, amount = _ENTRY_KIND[move["origin"]], grams(move["quantity"])
+                kind = _ENTRY_KIND[move["origin"]]
+                amount = row_quantity(move, "movements", signed=True)
             rows.append([names[row["product_id"]], day_month(move["date"]), kind, amount])
     return ["### Movimientos", "", *table(["Variedad", "Fecha", "Tipo", "Gramos"], rows)]
 
@@ -520,7 +528,7 @@ def _sales(api: _ClientApi) -> list[str]:
             [
                 key,
                 line["product_name"],
-                grams(line["quantity"]),
+                row_quantity(line, "sale lines"),
                 f"{money(line['price_per_gram'])} x g",
                 _rule_label(line),
                 money(line["line_total"]),
