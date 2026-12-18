@@ -350,11 +350,11 @@ describe('the Sold of every period', () => {
     ])
   })
 
-  test('the Product rows are left as the wire sent them', () => {
+  test('the Product rows keep their own Unit and carry no period Sold', () => {
     const view = toAnalysisView(structuredClone(analysisMixed))
     expect(view.month.products).toHaveLength(1)
     expect(view.month.products[0]).not.toHaveProperty('sold')
-    expect(view.month.products[0]?.quantity_sold).toBe(1.25)
+    expect(view.month.products[0]).toMatchObject({ quantity_sold: 125, unit: 'kilogram' })
   })
 
   test.each([
