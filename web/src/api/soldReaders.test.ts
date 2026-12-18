@@ -6,7 +6,9 @@ import analysisEmpty from './fixtures/analysis-empty.json'
 import { readProductUnits, readRowQuantity, readRowUnit, readSold, readSoldByUnit } from './soldReaders'
 
 const analysisList = analysis.month.quantity_sold_by_unit
-const weekList = analysis.weeks.find((week) => week.quantity_sold === 12.5)?.quantity_sold_by_unit
+const weekList = analysis.weeks.find(
+  (week) => week.quantity_sold_by_unit.length === 1 && week.quantity_sold_by_unit[0]?.unit === 'gram' && week.quantity_sold_by_unit[0].quantity === 12.5,
+)?.quantity_sold_by_unit
 const [entry = { unit: 'gram', quantity: 0 }] = analysisList
 
 /** The fixture entry with one named field replaced: the only way a test here builds a refusal. */

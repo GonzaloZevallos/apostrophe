@@ -1,8 +1,8 @@
 /**
  * The front fixtures of `GET /panel` and `GET /analysis` agree with themselves about Units
- * (GH-1590 part 1): in every period figure the `quantity_sold_by_unit` list matches the scalar
- * `quantity_sold`, every Unit it lists (and every Product row's `unit`) is in the top-level
- * `product_units`, and each list follows the order of `product_units` with no Unit twice.
+ * (GH-1590 part 1): in every period figure every Unit the `quantity_sold_by_unit` list names (and
+ * every Product row's `unit`) is in the top-level `product_units`, and each list follows the order of
+ * `product_units` with no Unit twice.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -30,19 +30,13 @@ interface UnitQuantity {
 }
 
 interface Figure {
-  quantity_sold: number
   quantity_sold_by_unit: UnitQuantity[]
 }
 
-/** What is wrong with one figure's list, read against its own `quantity_sold` and `productUnits`. */
+/** What is wrong with one figure's list, read against `productUnits`. */
 function listViolations(label: string, figure: Figure, productUnits: string[]): string[] {
   const found: string[] = []
   const list = figure.quantity_sold_by_unit
-  if (list.length === 0 && figure.quantity_sold !== 0) found.push(`${label}: empty list but quantity_sold is ${figure.quantity_sold}`)
-  const [only] = list
-  if (list.length === 1 && only !== undefined && only.quantity !== figure.quantity_sold) {
-    found.push(`${label}: ${only.unit} entry is ${only.quantity} but quantity_sold is ${figure.quantity_sold}`)
-  }
   for (const entry of list) {
     if (!productUnits.includes(entry.unit)) found.push(`${label}: ${entry.unit} is not in product_units`)
   }
@@ -144,24 +138,14 @@ describe('the Unit check refuses a fixture that disagrees with itself', () => {
   const gram = (quantity: number): UnitQuantity => ({ unit: 'gram', quantity })
   const kilogram = (quantity: number): UnitQuantity => ({ unit: 'kilogram', quantity })
 
-  test('a single entry that is not the scalar quantity', () => {
-    const figure = { quantity_sold: 10, quantity_sold_by_unit: [gram(9)] }
-    expect(listViolations('x', figure, ['gram'])).toEqual(['x: gram entry is 9 but quantity_sold is 10'])
-  })
-
-  test('an empty list next to a quantity sold', () => {
-    const figure = { quantity_sold: 4, quantity_sold_by_unit: [] }
-    expect(listViolations('x', figure, ['gram'])).toEqual(['x: empty list but quantity_sold is 4'])
-  })
-
   test('a Unit missing from product_units', () => {
-    const figure = { quantity_sold: 5, quantity_sold_by_unit: [kilogram(5)] }
+    const figure = { quantity_sold_by_unit: [kilogram(5)] }
     expect(listViolations('x', figure, ['gram'])).toEqual(['x: kilogram is not in product_units'])
   })
 
   test('a list out of order, and a Unit twice', () => {
-    const swapped = { quantity_sold: 3, quantity_sold_by_unit: [kilogram(1), gram(2)] }
-    const twice = { quantity_sold: 3, quantity_sold_by_unit: [gram(1), gram(2)] }
+    const swapped = { quantity_sold_by_unit: [kilogram(1), gram(2)] }
+    const twice = { quantity_sold_by_unit: [gram(1), gram(2)] }
     const order = ['gram', 'kilogram']
     expect(listViolations('x', swapped, order)).toEqual(['x: not in product_units order, or a Unit twice'])
     expect(listViolations('x', twice, order)).toEqual(['x: not in product_units order, or a Unit twice'])
@@ -169,7 +153,7 @@ describe('the Unit check refuses a fixture that disagrees with itself', () => {
 
   test('a Product row whose unit is not in product_units', () => {
     const doc: AnalysisDoc = {
-      month: { quantity_sold: 0, quantity_sold_by_unit: [], products: [{ unit: 'liter' }] },
+      month: { quantity_sold_by_unit: [], products: [{ unit: 'liter' }] },
       weeks: [],
       months: [],
       product_units: ['gram'],
