@@ -37,7 +37,7 @@ Antes de esta capacidad, en la computadora New sale se abre desde el "+ New sale
 
 ### Props
 
-- `draft`, `customer`, `reads`, `pricing`, `repricingNote`, `lineRead`, `nameOf`, `recentCustomerIds`, `onChosen(customer|null)`, `onCreate(prefill: CustomerPrefill)`, `onOpenLine(productId)`, `onCollect(sale)`, `onClose` e `inert`. Usan los mismos tipos que NewSaleSheetHost y NuevaVentaSheet.
+- `draft`, `customer`, `reads`, `pricing`, `repricingNote`, `lineRead`, `nameOf`, `recentCustomerIds`, `onChosen(customer|null)`, `onCreate(prefill: CustomerPrefill)`, `onOpenLine(productId)`, `onCollect(sale)`, `onClose` e `inert`. Usan los mismos tipos que NewSaleSheetHost y NuevaVentaSheet. Además, opcionales: `focusRequest` (`{ target: 'customer' | 'search'; n }`), `customerQuery`, `onCustomerQueryChange` y `queryEpoch`.
 - El register lee `draft`, `customer`, `reads` y `pricing` solo de sus props. Su único estado local es si su fila "Date, shipping and note" está abierta. No calcula ningún precio, total, aviso ni rechazo: toda cifra sale de `pricing` y de las funciones puras existentes (`saleBarState`, `saleLineStateOf`, `collectStateOf`, `shippingRefusalOf`).
 - La barra de la venta y cada fila de línea las dibujan solo `SaleBar` y `SaleLineRow`, compartidos con la Sheet de New sale del teléfono.
 
@@ -99,7 +99,7 @@ Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta
 
 - `NewSaleSheetBody` dibuja `NewSaleRegister` cuando `useViewport()` es `'computer'` y `NuevaVentaSheet` si no.
 - Los dos reciben el mismo `draft`, `customer`, `reads`, `pricing`, `repricingNote`, `lineRead`, `nameOf`, `onOpenLine`, `onCollect` y `onClose={close}`. El register recibe además `recentCustomerIds`, `onChosen` y `onCreate={onCreatePrefilled}`.
-- Ningún efecto lee el ancho para reescribir la entrada abierta (`over`), el borrador ni la pila de Sheets. Collect y el detalle de línea siguen montados por el anfitrión.
+- Ningún efecto lee el ancho para reescribir la entrada abierta (`over`), el borrador ni la pila de Sheets. Collect y el detalle de línea siguen montados por el anfitrión. El único efecto del register es el de foco: actúa sobre un `focusRequest` a lo sumo una vez (por su `n`), ignora el que ya estaba al montar y nunca actúa mientras `inert`; el anfitrión lo emite solo en el borde de cierre del nivel 1 de una entrada `create` (al campo de búsqueda de Products si guardó, al typeahead si no).
 
 ### Create customer en el nivel 1
 
@@ -127,7 +127,7 @@ Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta
 
 - Vale para la búsqueda de Customer, la búsqueda con un formulario tipeado, Create sin tipear y Create tipeado.
 - La entrada toma la forma del ancho nuevo: debajo de 900 px la Sheet a pantalla completa, y a 900 px o más el marco propio de la computadora.
-- Las líneas, el Customer y lo tipeado quedan igual, la misma entrada sigue abierta, no se manda ningún pedido y un Escape da el resultado propio de esa entrada.
+- Las líneas, el Customer y lo tipeado quedan igual, la misma entrada sigue abierta, no se manda ningún pedido y un Escape da el resultado propio de esa entrada. El texto del typeahead es del anfitrión (`customerQuery`) y sobrevive al cambio de ancho; el estado abierto de la lista y de la fila Date, shipping and note no. Solo un guardado de Create contado remonta el typeahead (`queryEpoch`), y un remonte nunca toma el foco.
 
 ### Teléfono
 
