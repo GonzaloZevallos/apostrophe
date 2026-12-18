@@ -169,8 +169,25 @@ const isSoldLine = (row: Locator): Promise<boolean> =>
 /** The amounts a Sold line holds, read off its text, in order. */
 const amountsOf = (text: string): string[] => text.split(' · ')
 
+/** The fixture reading with its first Product row in kilograms, as `analysisMixed` has it: 1,25 kg sold. */
+function withKilogramRow() {
+  const base = reading(MIXED, null)
+  const [first, ...others] = base.month.products
+  if (first === undefined) throw new Error('fixture has no Product row')
+  return { ...base, month: { ...base.month, products: [{ ...first, unit: 'kilogram', quantity_sold: 1.25 }, ...others] } }
+}
+
 for (const size of PHONES) {
   test.describe(`${size.width} px phone`, () => {
+    test('the kilogram Product card reads "1,25 kg sold" whole on one line', async ({ page }) => {
+      await openAnalysis(page, withKilogramRow(), size)
+      const card = page.getByRole('group', { name: analysisFixture.month.products[0]?.name ?? '' })
+      const row = card.getByText('1,25 kg sold').locator('..')
+      await row.scrollIntoViewIfNeeded()
+      await expectAmountsWhole(row, ['1,25 kg'], ' sold', `${size.width} px kilogram Product card`)
+      await expectNoSidewaysScroll(page, `${size.width} px kilogram Product card`)
+    })
+
     for (const reading of READINGS) {
       test(`${reading.name}: every card Sold row fits, each amount whole`, async ({ page }) => {
         await openAnalysis(page, reading.body, size)
