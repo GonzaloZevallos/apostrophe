@@ -3,7 +3,7 @@
  * `NewSaleSheetHost` rendered at a width (`renderWithViewport`, `flipViewport`) with `fetch` faked.
  */
 
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flipViewport, renderWithViewport } from '../../test-viewport'
 import {
@@ -118,16 +118,57 @@ describe('covering and later reads', () => {
     expect(await screen.findByRole('option', { name: /^Marta/ })).toBeInTheDocument()
   })
 
-  test('a flip with the date row open draws it closed, the lines unchanged', async () => {
+  test('a flip with the date row open draws it closed, with the date and shipping unchanged', async () => {
     const h = mountComputer()
     await addLine(h)
-    const row = () => within(screen.getByRole('region', { name: 'Sale in progress' })).getByRole('button', { name: /^Date/ })
+    const region = () => within(screen.getByRole('region', { name: 'Sale in progress' }))
+    const row = () => region().getByRole('button', { name: /^Date/ })
     await h.user.click(row())
     expect(row()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.change(region().getByLabelText('Date'), { target: { value: '2026-10-01' } })
+    await h.user.type(region().getByLabelText('Shipping charged'), '150')
     flipViewport('phone')
     flipViewport('computer')
     expect(row()).toHaveAttribute('aria-expanded', 'false')
     expect(rosaRow()).toBeInTheDocument()
+    await h.user.click(row())
+    expect(region().getByLabelText('Date')).toHaveValue('2026-10-01')
+    expect(region().getByLabelText('Shipping charged')).toHaveDisplayValue(/150/)
+  })
+
+  test('a Create save re-prices row, line total and bar total with the Customer types switch on, and shows the note', async () => {
+    const entry = (list: number, typePrice: number) => ({
+      id: 1,
+      effective_from: '2026-09-01',
+      list_price: list,
+      bulk_price: null,
+      bulk_minimum: null,
+      vip_price: null,
+      type_prices: [{ customer_type_id: 7, price: typePrice }],
+    })
+    const products = [{ id: 1, name: 'Rosa', archived: false, unit: 'gram', current_price: entry(1000, 800) }]
+    const h = mountComputer({
+      create: () => json(201, { ...NEW_CUSTOMER, customer_type_id: 7 }),
+      serve: (url, init) => {
+        if (url === '/pricing-settings') return json(200, { is_bulk_pricing: true, is_vip_customers: true })
+        if (url.startsWith('/api/products')) return json(200, products)
+        if (url === '/api/customer-types') return json(200, [{ id: 7, name: 'Regulars', icon: 'star', is_vip: false }])
+        if (url.startsWith('/customers') && init?.method !== 'POST') return json(200, [ANA])
+        return undefined
+      },
+    })
+    await addLine(h)
+    expect(rosaRow()).toHaveTextContent(/1\.?000/)
+    await createFromTypeahead(h, 'Lu')
+    await h.user.type(nameField(), 'cía')
+    await h.user.click(saveButton())
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    const panel = within(screen.getByRole('region', { name: 'Sale in progress' }))
+    expect(await panel.findByText('Prices for Regulars applied')).toBeInTheDocument()
+    expect(rosaRow()).toHaveTextContent(/800/)
+    expect(rosaRow()).not.toHaveTextContent(/1\.?000/)
+    expect(screen.getByRole('region', { name: 'Sale in progress' })).toHaveTextContent(/1 item · .*800/)
+    expect(screen.getByRole('region', { name: 'Sale in progress' })).not.toHaveTextContent(/1\.?000/)
   })
 })
 
@@ -159,7 +200,7 @@ describe('a typed form', () => {
     await h.user.click(saveButton())
     await waitFor(() => expect(depthOf(h)).toBe(0))
     expect(h.creates).toHaveLength(1)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(typeahead()).toHaveValue('')
     await waitFor(() => expect(productsSearch()).toHaveFocus())
     // The new Customer (id 77) is the sale's: Collect sends it.
@@ -185,7 +226,7 @@ describe('a typed form', () => {
     await waitFor(() => expect(depthOf(h)).toBe(0))
     await act(async () => h.answerCreate(new Response(JSON.stringify({ id: 77, name: 'Lucía' }), { status: 201 })))
     expect(depthOf(h)).toBe(0)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(typeahead()).toHaveValue('Lu')
     expect(rosaRow()).toBeInTheDocument()
   })
