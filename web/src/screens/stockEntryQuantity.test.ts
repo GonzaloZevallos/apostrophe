@@ -4,11 +4,17 @@
  */
 
 import { describe, expect, test } from 'vitest'
+import { quantityRefusal } from '../copy/readers/quantityRefusal'
 import { GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
 import type { QuantityFloor } from '../domain/stepQuantity'
+import type { Hundredths } from '../domain/stockUnit'
+import type { Unit } from '../domain/units'
+import type { QuantityUnit } from './stockEntryChoice'
 import {
   costHundredths,
+  formSlotRefusal,
   isQuantityDirty,
+  productStockHelp,
   quantityServerRefusal,
   refusalBeforeSave,
   seedText,
@@ -117,5 +123,144 @@ describe('quantityServerRefusal', () => {
         expect(text === null || !text.includes('api detail')).toBe(true)
       }
     }
+  })
+})
+
+const KINDS: QuantityUnit['kind'][] = ['loading', 'none', 'notFound', 'failed', 'ready']
+const HOOK = 'hook refusal'
+const OWN = 'own refusal'
+
+describe('formSlotRefusal', () => {
+  const rowsOfTable = KINDS.flatMap((quantityUnitKind) =>
+    [null, 'kilogram' as const].flatMap((unit) =>
+      [false, true].flatMap((checked) =>
+        [null, OWN].map((refusal) => ({
+          quantityUnitKind,
+          unit,
+          checked,
+          refusalBeforeSave: refusal,
+        })),
+      ),
+    ),
+  )
+
+  test.each(rowsOfTable)(
+    '%o gives null while loading or when the field shows its own, else the hook refusal',
+    (row) => {
+      const fieldShows = row.checked && row.unit !== null && row.refusalBeforeSave !== null
+      const expected = row.quantityUnitKind === 'loading' || fieldShows ? null : HOOK
+      expect(formSlotRefusal({ ...row, hookRefusal: HOOK })).toBe(expected)
+    },
+  )
+
+  test('a null hook refusal stays null whatever else holds', () => {
+    for (const row of rowsOfTable) expect(formSlotRefusal({ ...row, hookRefusal: null })).toBeNull()
+  })
+
+  test('for every row the result is null, or the field shows nothing of its own', () => {
+    for (const row of rowsOfTable) {
+      const result = formSlotRefusal({ ...row, hookRefusal: HOOK })
+      expect(result === null || row.refusalBeforeSave === null || !row.checked || row.unit === null).toBe(true)
+    }
+  })
+
+  test('the slot is null while loading, with a Unit or without, checked or not', () => {
+    for (const unit of [null, 'gram' as const]) {
+      for (const checked of [false, true]) {
+        expect(
+          formSlotRefusal({
+            quantityUnitKind: 'loading',
+            unit,
+            checked,
+            hookRefusal: HOOK,
+            refusalBeforeSave: null,
+          }),
+        ).toBeNull()
+      }
+    }
+  })
+
+  test('with no Unit the slot shows the hook refusal even when checked and refused before save', () => {
+    expect(
+      formSlotRefusal({
+        quantityUnitKind: 'notFound',
+        unit: null,
+        checked: true,
+        hookRefusal: GENERIC_REFUSAL_MESSAGE,
+        refusalBeforeSave: GENERIC_REFUSAL_MESSAGE,
+      }),
+    ).toBe(GENERIC_REFUSAL_MESSAGE)
+  })
+
+  describe.each(['zero', 'negative'] as const)('floor %s', (name) => {
+    const floor: QuantityFloor = name === 'zero' ? 'positive' : 'zero'
+    const text = name === 'zero' ? '0' : '-2'
+    const unit: Unit = 'kilogram'
+
+    test.each(['field', 'before save', 'server'] as const)(
+      'the field’s refusal and the slot’s never both show (%s)',
+      (source) => {
+        const before = refusalBeforeSave(text, unit, floor)
+        const server = quantityServerRefusal('quantity.too_many_decimals', unit, floor)
+        const hookRefusal = source === 'server' ? server : before
+        for (const checked of [false, true]) {
+          const slot = formSlotRefusal({
+            quantityUnitKind: 'ready',
+            unit,
+            checked,
+            hookRefusal,
+            refusalBeforeSave: source === 'server' ? null : before,
+          })
+          const fieldShows = checked && before !== null && source !== 'server'
+          expect(fieldShows && slot !== null).toBe(false)
+          if (source === 'field') expect(slot).toBe(checked ? null : before)
+          if (source === 'server') expect(slot).toBe(server)
+        }
+      },
+    )
+
+    test('a server refusal’s text equals quantityRefusal for the current Unit and floor', () => {
+      for (const u of ['unit', 'gram', 'kilogram'] as const) {
+        expect(quantityServerRefusal('stock.grams_invalid', u, floor)).toBe(
+          quantityRefusal({ kind: 'too_many_decimals', decimals: 0 }, u, floor),
+        )
+      }
+    })
+  })
+})
+
+describe('productStockHelp', () => {
+  const ready: QuantityUnit = { kind: 'ready', unit: 'kilogram' }
+
+  test('a settled row in the ready Unit gives its hundredths, typed Hundredths | null', () => {
+    const help: Hundredths | null = productStockHelp('idle', 'kilogram', 1.25, ready)
+    expect(help).toBe(125)
+  })
+
+  test.each(['fetching', 'paused'] as const)('a stale row (%s) gives null', (status) => {
+    expect(productStockHelp(status, 'kilogram', 1.25, ready)).toBeNull()
+  })
+
+  test('an unknown Unit gives null, never gram', () => {
+    for (const rowUnit of ['yard', undefined, null, 'constructor', 5]) {
+      expect(productStockHelp('idle', rowUnit, 1.25, ready)).toBeNull()
+    }
+  })
+
+  test('mismatched Units give null', () => {
+    expect(productStockHelp('idle', 'gram', 1.25, ready)).toBeNull()
+  })
+
+  test.each<QuantityUnit>([{ kind: 'loading' }, { kind: 'none' }, { kind: 'notFound' }, { kind: 'failed' }])(
+    'a Unit that is not ready (%o) gives null',
+    (quantityUnit) => {
+      expect(productStockHelp('idle', 'kilogram', 1.25, quantityUnit)).toBeNull()
+    },
+  )
+
+  test('a quantity off the hundredths grid or not finite gives null', () => {
+    expect(productStockHelp('idle', 'kilogram', 1.234, ready)).toBeNull()
+    expect(productStockHelp('idle', 'kilogram', Number.NaN, ready)).toBeNull()
+    expect(productStockHelp('idle', 'kilogram', 1e21, ready)).toBeNull()
   })
 })
