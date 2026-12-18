@@ -1,22 +1,70 @@
 /* The New sale register (computer layout): the Products table on the left, the Sale in progress panel on
-   the right. Two plain columns, design tokens only. */
+   the right. Design tokens only, and dvh units, never the older viewport height. The page never scrolls:
+   the total and Collect stay pinned at the bottom of the panel, and only the lines area and the Products
+   table scroll.
 
-.nv-register {
+   Every link of the height chain (frame, .cuerpo, panel, both scrollers) sets min-height: 0 itself, so a
+   long sale shrinks the lines area first. These selectors rank above the shell's (.pantalla, .cuerpo and
+   .disposicion .pantalla in app.css), so stylesheet order never decides. */
+
+.pantalla.nv-register {
+  /* A floor for the sticky search block: the input's --espacio-md padding top and bottom, its 1px border
+     and its inherited 16px x 1.5 line fit inside the button height. */
+  --nv-register-search-block: var(--alto-boton);
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: clip;
+}
+
+.disposicion .pantalla.nv-register {
+  box-sizing: border-box;
+  height: calc(100dvh - var(--inset-arriba));
+  min-height: 0;
+  padding: 0;
+  overflow: clip;
+  /* The shell's flex: 1 in .columna-principal would otherwise beat the height. */
+  flex: none;
+}
+
+.pantalla.nv-register > .cuerpo {
   display: grid;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
   grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
   gap: var(--espacio-xxl);
-  align-items: start;
+  padding: var(--espacio-lg);
 }
 
 .nv-register__products {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: var(--nv-register-search-block);
+  /* Room for the search field's focus ring, which the scroller would otherwise clip. */
+  padding-inline: var(--espacio-xs);
+}
+
+/* The block is a floor covering the input; z-index keeps the selected row's .prt__mark below the label. */
+.nv-register .prt__label {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--superficie);
+  min-height: var(--nv-register-search-block);
 }
 
 .nv-register__panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: 100%;
+  min-height: 0;
   border: 1px solid var(--linea);
   border-radius: var(--radio-campo);
   background: var(--superficie);
@@ -24,6 +72,7 @@
 
 .nv-register__head {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--espacio-md);
@@ -37,6 +86,7 @@
   min-height: 0;
   padding: 0 var(--espacio-lg);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .nv-register__empty {
@@ -45,6 +95,7 @@
 }
 
 .nv-register__bar {
+  flex-shrink: 0;
   padding: var(--espacio-lg);
   border-top: 1px solid var(--linea);
 }

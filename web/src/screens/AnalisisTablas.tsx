@@ -7,11 +7,11 @@
 import { Fragment, type ReactNode } from 'react'
 import type { AnalysisView } from '../api/analysis'
 import { formatDateShort, formatMonthLong } from '../format/dates'
-import { formatGrams } from '../format/money'
 import { useMoney } from '../format/moneyContext'
 import { ANALYSIS_TEXT } from '../copy/analysis'
 import { COMMON_TEXT } from '../copy/common'
 import { SoldQuantity } from '../results/SoldQuantity'
+import { rowQuantityText } from '../results/soldQuantity'
 import { BEST_WEEK_TABLE_MARK } from './analisis/marks'
 import AmountRow from './analisis/AmountRow'
 import { isAmountFigure, type PeriodFigure, type PeriodFigureKind, periodFigures, withNoSales } from './analisisCards'
@@ -149,8 +149,8 @@ export function TablaVariedades({ products }: { products: AnalysisView['month'][
               <td className="analisis__num cifra-n">
                 {variety.share_percent !== null ? `${variety.share_percent}%` : ''}
               </td>
-              <td className="analisis__num cifra-n">{formatGrams(variety.quantity_sold)}</td>
-              <td className="analisis__num cifra-n">{formatGrams(variety.quantity_gifted)}</td>
+              <td className="analisis__num cifra-n">{rowQuantityText(variety.quantity_sold, variety.unit)}</td>
+              <td className="analisis__num cifra-n">{rowQuantityText(variety.quantity_gifted, variety.unit)}</td>
               <td className="analisis__num cifra-n">
                 {money.money(variety.cost.costed)}
                 {productPendingMark(variety.cost.pending)}

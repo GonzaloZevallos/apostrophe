@@ -1,6 +1,7 @@
 /**
- * The one builder of a Sold text: each amount of a Sold list written by `formatQuantity`, in the list's
- * order, and the zeros of an empty period. It is the only place that turns `formatQuantity`'s
+ * The builders of a Sold text: `soldText` writes each amount of a Sold list with `formatQuantity`, in the
+ * list's order, and the zeros of an empty period; `rowQuantityText` writes one Product row's quantity in the
+ * row's own Unit. They are the only places that turn `formatQuantity`'s
  * non-breaking space into a plain one, so an all-gram text stays byte-identical to `formatGrams`.
  * Nothing here reads the API: a screen hands it the `Sold` value.
  */
@@ -8,6 +9,8 @@
 import { soldZero } from '../copy/common'
 import { UNIT_TEXT } from '../copy/units'
 import type { Sold } from '../domain/sold'
+import type { Hundredths } from '../domain/stockUnit'
+import type { Unit } from '../domain/units'
 import { formatQuantity } from '../format/quantity'
 
 /** What sits between two amounts of a Sold text, after a screen's lead when something follows it, and before a
@@ -35,4 +38,10 @@ export function soldText({ byUnit, productUnits }: Sold, zero: SoldZero = 'perUn
   const [only, ...others] = productUnits
   if (zero === 'collapsed') return [only !== undefined && others.length === 0 ? `${soldZero()} ${UNIT_TEXT[only].abbr()}` : soldZero()]
   return productUnits.map((unit) => `${soldZero()} ${UNIT_TEXT[unit].abbr()}`)
+}
+
+/** A Product row's Sold or Given away: `quantity` in the row's own `unit`, a zero too ("0 kg"), with a plain
+ * space so a gram figure stays byte-identical to `formatGrams`. The only writer of a row's quantity text. */
+export function rowQuantityText(quantity: Hundredths, unit: Unit): string {
+  return formatQuantity(quantity, unit).replace(NO_BREAK_SPACE, ' ')
 }

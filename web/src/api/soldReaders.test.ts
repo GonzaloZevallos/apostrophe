@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import analysis from './fixtures/analysis.json'
 import analysisEmpty from './fixtures/analysis-empty.json'
-import { readProductUnits, readRowUnit, readSold, readSoldByUnit } from './soldReaders'
+import { readProductUnits, readRowQuantity, readRowUnit, readSold, readSoldByUnit } from './soldReaders'
 
 const analysisList = analysis.month.quantity_sold_by_unit
 const weekList = analysis.weeks.find((week) => week.quantity_sold === 12.5)?.quantity_sold_by_unit
@@ -94,5 +94,29 @@ describe('readRowUnit', () => {
     ['a number', 1],
   ])('refuses %s', (_label, wire) => {
     expect(() => readRowUnit(wire)).toThrow(new Error('row has an unknown Unit'))
+  })
+})
+
+describe('readRowQuantity', () => {
+  test.each([
+    [0, 0],
+    [-0, 0],
+    [1.25, 125],
+    [1250, 125000],
+  ])('reads %s as %s hundredths', (wire, hundredths) => {
+    expect(readRowQuantity(wire)).toBe(hundredths)
+    expect(Object.is(readRowQuantity(wire), -0)).toBe(false)
+  })
+
+  test.each([
+    ['a negative', -0.01],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['a string', '1'],
+    ['a figure off the hundredths grid', 1.255],
+    ['undefined', undefined],
+    ['null', null],
+  ])('refuses %s with a fixed message that carries no value', (_label, wire) => {
+    expect(() => readRowQuantity(wire)).toThrow(new Error('row quantity is not a readable quantity'))
   })
 })

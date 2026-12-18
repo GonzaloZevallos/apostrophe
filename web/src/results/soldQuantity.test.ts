@@ -17,7 +17,7 @@ import {
 import { toPanelView } from '../api/panel'
 import { formatGrams } from '../format/money'
 import { soldZero } from '../copy/common'
-import { SOLD_SEPARATOR, soldText } from './soldQuantity'
+import { rowQuantityText, SOLD_SEPARATOR, soldText } from './soldQuantity'
 
 const NBSP = '\u00a0'
 const at = (text: string): Hundredths => gramsToHundredths(text)
@@ -108,5 +108,28 @@ describe('the zero of an empty period', () => {
   ])('a mixed list reads the same in both modes: %s', (_name, sold) => {
     expect(soldText(sold)).toEqual(['3 u', '1,5 kg'])
     expect(soldText(sold, 'collapsed')).toEqual(['3 u', '1,5 kg'])
+  })
+})
+
+describe('rowQuantityText', () => {
+  test('writes a row quantity in its own Unit with a plain space', () => {
+    expect(rowQuantityText(at('1,25'), 'kilogram')).toBe('1,25 kg')
+    expect(rowQuantityText(at('5'), 'unit')).toBe('5 u')
+  })
+
+  test.each([
+    ['kilogram', '0 kg'],
+    ['unit', '0 u'],
+    ['gram', '0 g'],
+  ] as const)('a zero in %s reads %s', (unit, text) => {
+    expect(rowQuantityText(at('0'), unit)).toBe(text)
+  })
+
+  test.each(['0', '0,01', '12', '3,5', '999', '1000', '1250', '1250,5', '1234567'])('a gram figure %s is byte-identical to formatGrams', (typed) => {
+    expect(rowQuantityText(at(typed), 'gram')).toBe(formatGrams(Number(typed.replace(',', '.'))))
+  })
+
+  test.each(['gram', 'kilogram', 'unit'] as const)('no non-breaking space in %s', (unit) => {
+    expect(rowQuantityText(at('1234,5'), unit)).not.toContain(NBSP)
   })
 })

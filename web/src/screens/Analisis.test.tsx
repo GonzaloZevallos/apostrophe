@@ -1568,3 +1568,56 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     expect(screen.queryByText(SOLD_AMOUNT)).not.toBeInTheDocument()
   })
 })
+
+describe('a Product row in its own Unit', () => {
+  const productName = analysisMixed.month.products[0]!.name
+  const cellsOf = (name: string): string[] =>
+    within(screen.getByRole('row', { name: new RegExp(name) }))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent ?? '')
+
+  test('the kilogram row of analysisMixed reads 1,25 kg on the card', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixed), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const card = cardsIn('.analisis__variedades')[0]!
+    expect(rowsOf(card)).toContain('1,25 kg sold')
+    expect(rowsOf(card)).toContain('0 kg given away')
+    expect(figuresOf(card)).toContain('1,25 kg')
+  })
+
+  test('the kilogram row of analysisMixed reads 1,25 kg in the table', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixed), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(cellsOf(productName)).toContain('1,25 kg')
+    expect(cellsOf(productName)).toContain('0 kg')
+  })
+
+  test.each(['phone', 'computer'] as const)('an all-gram row keeps its text byte for byte, with a plain space, at %s width', async (viewport) => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const gifted = analysisFixture.month.products[2]!
+    const wanted = [formatGrams(gifted.quantity_sold), formatGrams(gifted.quantity_gifted)]
+    expect(wanted).toEqual(['0 g', '15 g'])
+    if (viewport === 'phone') {
+      expect(figuresOf(cardsIn('.analisis__variedades')[2]!)).toEqual(expect.arrayContaining(wanted))
+    } else {
+      expect(cellsOf(gifted.name)).toEqual(expect.arrayContaining(wanted))
+    }
+    expect(document.body.textContent).not.toMatch(/\d g\b/)
+  })
+
+  const BAD_ROWS: [string, string, unknown][] = [
+    ['an unknown Unit', 'unit', 'furlong'],
+    ['a negative quantity_sold', 'quantity_sold', -1],
+    ['an unreadable quantity_gifted', 'quantity_gifted', '3'],
+  ]
+
+  test.each(BAD_ROWS)('%s on a row fails the whole read with the generic error, never offline', async (_name, field, value) => {
+    const clone = structuredClone(analysisFixture)
+    Reflect.set(clone.month.products[0]!, field, value)
+    renderAnalisis(async () => jsonResponse(200, clone))
+    expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+    expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/Flor A/)).not.toBeInTheDocument()
+  })
+})

@@ -15,7 +15,8 @@ import {
 import { COMMON_TEXT } from '../copy/common'
 import type { Sold } from '../domain/sold'
 import { formatDateShort, formatMonthLong } from '../format/dates'
-import { formatGrams, type MoneyFormatter } from '../format/money'
+import type { MoneyFormatter } from '../format/money'
+import { rowQuantityText } from '../results/soldQuantity'
 import { BEST_WEEK_MARK } from './analisis/marks'
 import { type AmountParts, amountParts, giftCostParts, productAmountParts, reasonCostParts, rowCostParts } from './analisisCost'
 
@@ -71,8 +72,8 @@ export function varietyCard(variety: VarietyRowView, money: MoneyFormatter): Car
     rows.push(plain(String(variety.share_percent), '', ANALYSIS_TEXT.delMes))
   }
   rows.push(
-    plain(formatGrams(variety.quantity_sold), '', COMMON_TEXT.soldSuffix),
-    plain(formatGrams(variety.quantity_gifted), '', ANALYSIS_TEXT.regalados),
+    plain(rowQuantityText(variety.quantity_sold, variety.unit), '', COMMON_TEXT.soldSuffix),
+    plain(rowQuantityText(variety.quantity_gifted, variety.unit), '', ANALYSIS_TEXT.regalados),
     row(ANALYSIS_TEXT.costo, productAmountParts(variety.cost.costed, variety.cost.pending, money)),
     row(
       ANALYSIS_TEXT.margen,
