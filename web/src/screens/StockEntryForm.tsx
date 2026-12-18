@@ -248,7 +248,7 @@ export default function StockEntryForm({
     const next =
       fixedVarietyId !== undefined
         ? costRef.current?.querySelector('input')
-        : originRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+        : Array.from(originRef.current?.querySelectorAll('button') ?? []).find((chip) => chip.ariaPressed === 'true')
     next?.focus()
   }
 
