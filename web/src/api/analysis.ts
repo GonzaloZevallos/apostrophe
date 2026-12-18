@@ -6,10 +6,11 @@
  */
 
 import type { Sold } from '../domain/sold'
+import type { Hundredths } from '../domain/stockUnit'
 import { isUnit, type Unit } from '../domain/units'
 import { get } from './client'
 import { assertPendingReadable, readPendingList, type PendingByUnit } from './pendingReaders'
-import { readProductUnits, readSold } from './soldReaders'
+import { readProductUnits, readRowQuantity, readRowUnit, readSold } from './soldReaders'
 
 /** A Product's own Margin (`ProductMarginOut`): its pending quantity is counted in `unit`. `unit` is a
  * plain string on the wire; `toMarginFigureView` narrows it. */
@@ -77,6 +78,7 @@ export interface VarietyRow {
   share_percent: number | null
   quantity_sold: number
   quantity_gifted: number
+  unit: string
   cost: CostFigure
   margin: MarginFigure
 }
@@ -233,8 +235,9 @@ export interface VarietyRowView {
   readonly name: string
   readonly sales_without_shipping: number
   readonly share_percent: number | null
-  readonly quantity_sold: number
-  readonly quantity_gifted: number
+  readonly quantity_sold: Hundredths
+  readonly quantity_gifted: Hundredths
+  readonly unit: Unit
   readonly cost: CostFigureView
   readonly margin: MarginFigureView
 }
@@ -391,8 +394,9 @@ function toVarietyRowView(wire: VarietyRow): VarietyRowView {
     name: wire.name,
     sales_without_shipping: wire.sales_without_shipping,
     share_percent: wire.share_percent,
-    quantity_sold: wire.quantity_sold,
-    quantity_gifted: wire.quantity_gifted,
+    quantity_sold: readRowQuantity(wire.quantity_sold),
+    quantity_gifted: readRowQuantity(wire.quantity_gifted),
+    unit: readRowUnit(wire.unit),
     cost: toCostFigureView(wire.cost),
     margin: toMarginFigureView(wire.margin),
   }

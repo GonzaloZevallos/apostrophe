@@ -10,6 +10,8 @@ export const SOLD_SCREENS = [
   'screens/inicio/PeriodFigures.tsx',
   'screens/AnalisisTarjeta.tsx',
   'screens/Analisis.tsx',
+  'screens/analisisCards.ts',
+  'screens/AnalisisTablas.tsx',
 ] as const
 
 const SRC = join(import.meta.dirname, '..')
