@@ -9,11 +9,15 @@ import { flipViewport, renderWithViewport } from '../../test-viewport'
 import {
   addLine,
   back,
+  createFrom,
   customerQuestion,
   depthOf,
   formDialog,
   type Harness,
+  json,
   mountHost,
+  ANA,
+  NEW_CUSTOMER,
   nameField,
   openSearch,
   saleQuestion,
@@ -66,6 +70,64 @@ describe('an untouched form', () => {
     await closeForm(h)
     await waitFor(() => expect(typeahead()).toHaveFocus())
     expect(typeahead()).toHaveValue('Lu')
+  })
+})
+
+describe('covering and later reads', () => {
+  test('the frame is inert while Create is open, and the form is outside it', async () => {
+    const h = mountComputer()
+    await createFromTypeahead(h, 'Lu')
+    const frame = typeahead().closest('main') as HTMLElement
+    expect(frame).toHaveAttribute('inert')
+    expect(frame.contains(formDialog())).toBe(false)
+    await closeForm(h)
+    await waitFor(() => expect(frame).not.toHaveAttribute('inert'))
+  })
+
+  test('a typeahead pick keeps focus in its field and empties it', async () => {
+    const h = mountComputer()
+    await h.user.click(typeahead())
+    await h.user.click(await screen.findByRole('option', { name: /^Ana/ }))
+    expect(typeahead()).toHaveValue('')
+    expect(typeahead()).toHaveFocus()
+  })
+
+  test('after a save, a later focus and "Mar" send exactly one customers read, which lists the new Customer', async () => {
+    const MARTA = { ...NEW_CUSTOMER, name: 'Marta' }
+    const reads: string[] = []
+    const h = mountComputer({
+      serve: (url, init) => {
+        if (url.startsWith('/customers') && init?.method !== 'POST') {
+          reads.push(url)
+          return json(200, [ANA, MARTA])
+        }
+        return undefined
+      },
+    })
+    await createFromTypeahead(h, 'Lu')
+    await h.user.type(nameField(), 'cía')
+    await h.user.click(saveButton())
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    await waitFor(() => expect(productsSearch()).toHaveFocus())
+    const before = reads.length
+    await h.user.click(typeahead())
+    await h.user.type(typeahead(), 'Mar')
+    await waitFor(() => expect(reads.length).toBeGreaterThan(before))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 60)))
+    expect(reads.length - before).toBe(1)
+    expect(await screen.findByRole('option', { name: /^Marta/ })).toBeInTheDocument()
+  })
+
+  test('a flip with the date row open draws it closed, the lines unchanged', async () => {
+    const h = mountComputer()
+    await addLine(h)
+    const row = () => within(screen.getByRole('region', { name: 'Sale in progress' })).getByRole('button', { name: /^Date/ })
+    await h.user.click(row())
+    expect(row()).toHaveAttribute('aria-expanded', 'true')
+    flipViewport('phone')
+    flipViewport('computer')
+    expect(row()).toHaveAttribute('aria-expanded', 'false')
+    expect(rosaRow()).toBeInTheDocument()
   })
 })
 
@@ -143,6 +205,38 @@ describe('a resize with an entry open', () => {
     await waitFor(() => expect(depthOf(h)).toBe(0))
     expect(saleQuestion()).toBeNull()
     expect(rosaRow()).toBeInTheDocument()
+  })
+
+  test('an untouched Create keeps its entry across a flip to the phone, sends nothing, and one Escape closes it with no question', async () => {
+    const h = mountComputer()
+    await addLine(h)
+    await createFromTypeahead(h, 'Lu')
+    flipViewport('phone')
+    expect(formDialog()).toBeInTheDocument()
+    expect(depthOf(h)).toBe(1)
+    expect(h.creates).toHaveLength(0)
+    expect(h.saves).toHaveLength(0)
+    await h.user.keyboard('{Escape}')
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    expect(customerQuestion()).toBeNull()
+    expect(saleQuestion()).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'New sale' })).toBeInTheDocument()
+  })
+
+  test('the customer search with a typed form keeps its level 2 across a flip to the computer, and one Escape asks the customer question', async () => {
+    const h = renderWithViewport('phone', () => mountHost())
+    await addLine(h)
+    await createFrom(h, 'Lu')
+    await h.user.type(nameField(), 'cía')
+    flipViewport('computer')
+    expect(nameField()).toHaveValue('Lucía')
+    expect(depthOf(h)).toBe(2)
+    expect(rosaRow()).toBeInTheDocument()
+    expect(h.creates).toHaveLength(0)
+    expect(h.saves).toHaveLength(0)
+    await h.user.keyboard('{Escape}')
+    expect(await screen.findByText('Discard the customer?')).toBeInTheDocument()
+    expect(saleQuestion()).toBeNull()
   })
 
   test('a typed Create on the computer survives a flip to the phone and asks the customer question', async () => {

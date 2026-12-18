@@ -131,7 +131,7 @@ Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta
 
 ### Teléfono
 
-El teléfono conserva su New sale tal cual: la misma Sheet, Create customer en el nivel 2 y las mismas preguntas. Los tests `NewSaleSheetHost.test/.create/.leave/.note/.refused/.undo` no se editan y siguen en verde.
+El teléfono conserva su New sale tal cual: la misma Sheet, Create customer en el nivel 2 y las mismas preguntas. De los seis tests `NewSaleSheetHost.test/.create/.leave/.note/.refused/.undo`, cuatro quedan sin editar; en `.test` se salteó el caso del backdrop a ancho computadora (el registro no tiene backdrop ni diálogo) y en `.leave` el caso de cruzar 900 px afirma ahora el registro tras el cambio de ancho.
 
 ## Copy
 
@@ -178,7 +178,7 @@ El teléfono conserva su New sale tal cual: la misma Sheet, Create customer en e
   - El minuto cronometrado en la computadora (la vara de BRIEF: menos de un minuto) se mide en el flip.
 - **Misma venta que en el teléfono (parte 3 de GH-1605).** Una venta de varios Products con un Customer elegido o recién creado se guarda con exactamente un `POST /api/sales`, cuyo cuerpo es igual a `saleBodyOf`, con los precios de Customer type cuando el interruptor está encendido, y nunca con Received ni Change. Lo verifica `NewSaleSheetHost.register.test.tsx`.
 - **Nada tipeado se pierde (parte 3 de GH-1605).** Ni un Close, ni un Escape, ni un guardado fallido, ni un cambio de ancho pierden lo tipeado; "Discard the sale?" o "Discard the customer?" se pregunta solo por lo que se perdería, y solo la pregunta de eso. Lo verifican los casos Escape, Create, Collect y cambio de ancho de `NewSaleSheetHost.register.test.tsx`.
-- **Sin cambio para la vendedora y teléfono intacto (parte 3 de GH-1605).** `newSaleRegisterUnrouted.test.ts` sigue en verde y los tests `NewSaleSheetHost.test/.create/.leave/.note/.refused/.undo` no se editan y siguen en verde.
+- **Sin cambio para la vendedora y teléfono intacto (parte 3 de GH-1605).** `newSaleRegisterUnrouted.test.ts` sigue en verde y de los seis tests del host, cuatro quedan sin editar; `.test` (un caso salteado) y `.leave` (un caso editado) cambian por el ancho computadora, como en la línea de Teléfono.
 - **Total y Collect siempre a la vista.** A 1280x600 con una venta larga se ven el total y Collect y la página no scrollea: solo scrollean las líneas y la tabla de Products.
   - Lo verifica `NewSaleRegister.css.test.ts`, que lee el CSS crudo (sin comentarios) y afirma:
     - ningún `@media`, `@supports` ni `@container`;

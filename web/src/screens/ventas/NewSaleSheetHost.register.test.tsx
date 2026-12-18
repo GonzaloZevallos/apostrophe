@@ -162,6 +162,17 @@ describe('inert', () => {
     expect(await screen.findByRole('button', { name: 'Edit Árbol' })).toBeInTheDocument()
   })
 
+  test('the frame is inert while the line detail is open, and the dialog is outside it', async () => {
+    const h = mountComputer()
+    await addLine(h)
+    await h.user.click(await screen.findByRole('button', { name: 'Edit Rosa' }))
+    const detail = await screen.findByRole('dialog', { name: 'Rosa' })
+    expect(frame()).toHaveAttribute('inert')
+    expect(frame().contains(detail)).toBe(false)
+    await h.user.click(within(detail).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(frame()).not.toHaveAttribute('inert'))
+  })
+
   test('the leave question covers the register too', async () => {
     const h = mountComputer()
     await addLine(h)
