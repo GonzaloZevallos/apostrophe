@@ -16,6 +16,7 @@ import {
   analysisEmptySeveralUnits,
   analysisGramWithEmptyWeek,
   analysisMixed,
+  analysisMixedLong,
   analysisMixedWithEmptyPeriods,
   panelEmptyNoUnits,
   panelEmptyOneUnit,
@@ -128,6 +129,7 @@ describe('the Unit variants agree with themselves about Units', () => {
 
   test.each([
     ['analysisMixed', analysisMixed],
+    ['analysisMixedLong', analysisMixedLong],
     ['analysisEmptyOneUnit', analysisEmptyOneUnit],
     ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
     ['analysisEmptyNoUnits', analysisEmptyNoUnits],

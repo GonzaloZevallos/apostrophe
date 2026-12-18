@@ -34,7 +34,6 @@
   {"source":"analysis.ts:ANALYSIS_TEXT.sab","args":null,"text":"Sat"},
   {"source":"analysis.ts:ANALYSIS_TEXT.semanaASemanaUltimas","args":null,"text":"Week by week · last 8"},
   {"source":"analysis.ts:ANALYSIS_TEXT.vendido","args":null,"text":"Sold"},
-  {"source":"analysis.ts:ANALYSIS_TEXT.vendidos","args":null,"text":" sold · "},
   {"source":"analysis.ts:ANALYSIS_TEXT.vendisteEnElMes","args":null,"text":"You sold in the month"},
   {"source":"analysis.ts:ANALYSIS_TEXT.ventaPromedio","args":null,"text":"Average sale"},
   {"source":"analysis.ts:ANALYSIS_TEXT.ventas","args":null,"text":" sales"},

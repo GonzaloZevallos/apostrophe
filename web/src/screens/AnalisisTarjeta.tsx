@@ -8,6 +8,8 @@
  */
 
 import { useId, type ReactNode } from 'react'
+import { COMMON_TEXT } from '../copy/common'
+import { SoldQuantity } from '../results/SoldQuantity'
 import type { CardProps } from './analisisCards'
 
 export default function AnalisisTarjeta({
@@ -33,17 +35,26 @@ export default function AnalisisTarjeta({
       </div>
       {bar}
       {card.mark !== undefined && <span className="analisis__marca-mejor">{card.mark}</span>}
-      {card.rows.map((row, index) => (
-        <div key={index} className="analisis__tarjeta-fila">
-          {row.before}
-          {row.figure !== null && <span className="analisis__tarjeta-cifra cifra-n">{row.figure}</span>}
-          {row.none}
-          {row.after}
-          {row.pending !== null && (
-            <div className="analisis__tarjeta-pendiente">{row.pending}</div>
-          )}
-        </div>
-      ))}
+      {card.rows.map((row, index) =>
+        row.kind === 'sold' ? (
+          <div key={index} className="analisis__tarjeta-fila">
+            <SoldQuantity
+              sold={row.sold}
+              zero="collapsed"
+              suffix={COMMON_TEXT.soldSuffix}
+              amountClassName="analisis__tarjeta-cifra cifra-n"
+            />
+          </div>
+        ) : (
+          <div key={index} className="analisis__tarjeta-fila">
+            {row.before}
+            {row.figure !== null && <span className="analisis__tarjeta-cifra cifra-n">{row.figure}</span>}
+            {row.none}
+            {row.after}
+            {row.pending !== null && <div className="analisis__tarjeta-pendiente">{row.pending}</div>}
+          </div>
+        ),
+      )}
     </div>
   )
 }

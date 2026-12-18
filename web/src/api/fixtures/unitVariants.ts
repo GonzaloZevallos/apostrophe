@@ -12,8 +12,8 @@
 
 import type { Analysis } from '../analysis'
 import type { PanelAnswer } from '../panel'
-import analysisFixture from './analysis.json'
-import panelFixture from './panel.json'
+import analysisFixture from './analysis.json' with { type: 'json' }
+import panelFixture from './panel.json' with { type: 'json' }
 
 const MIXED_SOLD = [
   { unit: 'unit', quantity: 3 },
@@ -73,6 +73,41 @@ export const analysisMixed: Analysis = {
   product_units: MIXED_UNITS,
 }
 
+/** The long mixed Sold the narrow-phone check reads: `3 u`, a nine-digit gram amount and `1.250,5 kg`, in
+ * `product_units` order. */
+const LONG_SOLD = [
+  { unit: 'unit', quantity: 3 },
+  { unit: 'gram', quantity: 123456789 },
+  { unit: 'kilogram', quantity: 1250.5 },
+]
+
+/** The legacy scalar of `LONG_SOLD`, the raw sum of its three Units. */
+const LONG_SCALAR = 123458042.5
+
+const longPeriod = <
+  Period extends {
+    quantity_sold: number
+    quantity_sold_by_unit: { unit: string; quantity: number }[]
+  },
+>(
+  period: Period,
+): Period =>
+  period.quantity_sold_by_unit === MIXED_SOLD
+    ? {
+        ...period,
+        quantity_sold: LONG_SCALAR,
+        quantity_sold_by_unit: LONG_SOLD,
+      }
+    : period
+
+/** `analysisMixed` with the Sold of every mixed period set to the long reading `3 u · 123.456.789 g · 1.250,5 kg`. */
+export const analysisMixedLong: Analysis = {
+  ...analysisMixed,
+  month: longPeriod(analysisMixed.month),
+  weeks: analysisMixed.weeks.map(longPeriod),
+  months: analysisMixed.months.map(longPeriod),
+}
+
 function analysisEmpty(productUnits: string[]): Analysis {
   return {
     ...analysisBase,
@@ -93,11 +128,17 @@ export const analysisEmptySeveralUnits: Analysis = analysisEmpty(['gram', 'kilog
 export const analysisEmptyNoUnits: Analysis = analysisEmpty([])
 
 /** `analysisMixed` with the last week and the last month row that overlap the Analysis month set to an
- * empty period; `product_units` stays the mixed list, so each empty period reads one zero per Unit. */
+ * empty period, and the week and the month row just before them set to the mixed Sold, so one reading holds
+ * an empty card next to a mixed one; `product_units` stays the mixed list, so each empty period reads one
+ * zero per Unit. */
 export const analysisMixedWithEmptyPeriods: Analysis = {
   ...analysisMixed,
-  weeks: analysisMixed.weeks.map((week, index, weeks) => (index === weeks.length - 1 ? emptyPeriod(week) : week)),
-  months: analysisMixed.months.map((row, index, rows) => (index === rows.length - 1 ? emptyPeriod(row) : row)),
+  weeks: analysisMixed.weeks.map((week, index, weeks) =>
+    index === weeks.length - 1 ? emptyPeriod(week) : index === weeks.length - 2 ? mixedPeriod(week) : week,
+  ),
+  months: analysisMixed.months.map((row, index, rows) =>
+    index === rows.length - 1 ? emptyPeriod(row) : index === rows.length - 2 ? mixedPeriod(row) : row,
+  ),
 }
 
 /** `analysis.json` with its first week set to an empty period: a gram Business with a week that sold nothing. */
