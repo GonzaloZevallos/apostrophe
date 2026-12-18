@@ -20,25 +20,21 @@ const MIXED_SOLD = [
   { unit: 'kilogram', quantity: 1.5 },
 ]
 
-/** The legacy scalar is the server's raw sum of two Units (`period_figures.py:405`, summed over the
- * window by `Buckets.quantity_sold`); it stays only until a later part removes the field. */
-const MIXED_SCALAR = 4.5
-
 const MIXED_UNITS = ['unit', 'gram', 'kilogram']
 
 const panelBase = panelFixture as PanelAnswer
 const analysisBase = analysisFixture as Analysis
 
-function mixedPeriod<Period extends { quantity_sold: number; quantity_sold_by_unit: { unit: string; quantity: number }[] }>(
+function mixedPeriod<Period extends { quantity_sold_by_unit: { unit: string; quantity: number }[] }>(
   period: Period,
 ): Period {
-  return { ...period, quantity_sold: MIXED_SCALAR, quantity_sold_by_unit: MIXED_SOLD }
+  return { ...period, quantity_sold_by_unit: MIXED_SOLD }
 }
 
-function emptyPeriod<Period extends { quantity_sold: number; quantity_sold_by_unit: { unit: string; quantity: number }[] }>(
+function emptyPeriod<Period extends { quantity_sold_by_unit: { unit: string; quantity: number }[] }>(
   period: Period,
 ): Period {
-  return { ...period, quantity_sold: 0, quantity_sold_by_unit: [] }
+  return { ...period, quantity_sold_by_unit: [] }
 }
 
 /** The panel with kilogram 1,5 and unit 3 sold in Today, Week and Month. Gram stays in
@@ -81,12 +77,8 @@ const LONG_SOLD = [
   { unit: 'kilogram', quantity: 1250.5 },
 ]
 
-/** The legacy scalar of `LONG_SOLD`, the raw sum of its three Units. */
-const LONG_SCALAR = 123458042.5
-
 const longPeriod = <
   Period extends {
-    quantity_sold: number
     quantity_sold_by_unit: { unit: string; quantity: number }[]
   },
 >(
@@ -95,7 +87,6 @@ const longPeriod = <
   period.quantity_sold_by_unit === MIXED_SOLD
     ? {
         ...period,
-        quantity_sold: LONG_SCALAR,
         quantity_sold_by_unit: LONG_SOLD,
       }
     : period
@@ -150,7 +141,7 @@ export const analysisGramWithEmptyWeek: Analysis = {
 /** The panel with no Sale in Today, Week or Month: the Sold list is empty and the period reads one zero per
  * entry of `productUnits`. Only the sales figures that the subtitle reads are emptied. */
 function panelEmpty(productUnits: string[]): PanelAnswer {
-  const empty = <Period extends { quantity_sold: number; quantity_sold_by_unit: { unit: string; quantity: number }[]; sales: number; sales_count: number; average_sale: number | null }>(
+  const empty = <Period extends { quantity_sold_by_unit: { unit: string; quantity: number }[]; sales: number; sales_count: number; average_sale: number | null }>(
     period: Period,
   ): Period => ({
     ...emptyPeriod(period),

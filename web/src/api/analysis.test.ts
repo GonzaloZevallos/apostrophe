@@ -313,6 +313,10 @@ describe('toReasonCostView', () => {
   })
 })
 
+/** A wire Sold list the way the reader brands it: each entry's quantity on the hundredths grid, same order. */
+const inHundredths = (list: { unit: string; quantity: number }[]) =>
+  list.map((entry) => ({ unit: entry.unit, quantity: Math.round(entry.quantity * 100) }))
+
 describe('the Sold of every period', () => {
   test('the real fixture builds a gram entry in hundredths for the month, each week and each month row', () => {
     const wire = fresh()
@@ -321,11 +325,11 @@ describe('the Sold of every period', () => {
     expect(view.weeks).toHaveLength(wire.weeks.length)
     expect(view.months).toHaveLength(wire.months.length)
     for (const [i, week] of view.weeks.entries()) {
-      expect(week.sold.byUnit).toEqual([{ unit: 'gram', quantity: Math.round((wire.weeks[i]?.quantity_sold ?? 0) * 100) }])
+      expect(week.sold.byUnit).toEqual(inHundredths(wire.weeks[i]?.quantity_sold_by_unit ?? []))
       expect(week.sold.productUnits).toEqual(['gram'])
     }
     for (const [i, row] of view.months.entries()) {
-      expect(row.sold.byUnit).toEqual([{ unit: 'gram', quantity: Math.round((wire.months[i]?.quantity_sold ?? 0) * 100) }])
+      expect(row.sold.byUnit).toEqual(inHundredths(wire.months[i]?.quantity_sold_by_unit ?? []))
     }
   })
 
@@ -340,14 +344,10 @@ describe('the Sold of every period', () => {
     }
     expect(view.month.sold).toEqual(mixed)
     expect(view.weeks.at(-1)?.sold).toEqual(mixed)
-    expect(view.weeks[0]?.sold.byUnit).toEqual([
-      { unit: 'gram', quantity: Math.round((analysisFixture.weeks[0]?.quantity_sold ?? 0) * 100) },
-    ])
+    expect(view.weeks[0]?.sold.byUnit).toEqual(inHundredths(analysisFixture.weeks[0]?.quantity_sold_by_unit ?? []))
     expect(view.weeks[0]?.sold.productUnits).toEqual(mixed.productUnits)
     expect(view.months.at(-1)?.sold).toEqual(mixed)
-    expect(view.months[0]?.sold.byUnit).toEqual([
-      { unit: 'gram', quantity: Math.round((analysisFixture.months[0]?.quantity_sold ?? 0) * 100) },
-    ])
+    expect(view.months[0]?.sold.byUnit).toEqual(inHundredths(analysisFixture.months[0]?.quantity_sold_by_unit ?? []))
   })
 
   test('the Product rows keep their own Unit and carry no period Sold', () => {
