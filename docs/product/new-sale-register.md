@@ -45,14 +45,14 @@ Antes de esta parte, en la computadora New sale se abre desde el "+ New sale" de
 
 Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total y Collect quedan fijos abajo del panel derecho, siempre a la vista, por larga que sea la venta. `NewSaleRegister.css` usa solo tokens de diseño y nunca `100vh`.
 
-- **Marco de página.** `.pantalla.nv-register` lleva `box-sizing: border-box`, `height: 100dvh` y `overflow: clip`.
-- **Marco dentro de la disposición.** `.disposicion .pantalla.nv-register` lleva `box-sizing: border-box`, `height: calc(100dvh - var(--inset-arriba))`, `min-height: 0`, `padding: 0` y `overflow: clip`. Estos selectores ganan sobre los del Shell por especificidad, así que el orden de las hojas de estilo nunca decide. `--inset-arriba` está en `styles/tokens.css`.
-- **Cuerpo.** `.pantalla.nv-register > .cuerpo` reinicia su gap y su padding y es una grilla de dos columnas con `min-height: 0` y `overflow: clip`.
-- **Panel.** `.nv-register__panel` es una columna flex con `min-height: 0`. La cabecera y `.nv-register__bar` no se achican, así que el total y Collect siempre se ven.
-- **Scroll.** Solo `.nv-register__scroll` (las líneas) y `.nv-register__products` (la tabla) scrollean, cada uno por su cuenta, con `overflow-y: auto`, `min-height: 0` y `overscroll-behavior: contain`. La página nunca scrollea.
-- **Búsqueda fija.** `.nv-register .prt__label` es `position: sticky` con `top: 0`, sobre el token de superficie y con `min-height: var(--nv-register-search-block)`. Así el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
+- **Marco de página.** `.pantalla.nv-register` lleva `box-sizing: border-box`, `height: 100dvh` y `overflow: clip`, y declara `--nv-register-search-block`.
+- **Marco dentro de la disposición.** `.disposicion .pantalla.nv-register` lleva `box-sizing: border-box`, `height: calc(100dvh - var(--inset-arriba))`, `min-height: 0`, `padding: 0`, `overflow: clip` y `flex: none`. El `flex: none` deja que el alto gane sobre el `flex: 1` del Shell en `.columna-principal`. Estos selectores ganan sobre los del Shell por especificidad, así que el orden de las hojas de estilo nunca decide. `--inset-arriba` está en `styles/tokens.css`.
+- **Cuerpo.** `.pantalla.nv-register > .cuerpo` declara a propósito su `display: grid`, `flex: 1`, `gap` y `padding` (reemplaza los del Shell) y es una grilla de dos columnas (`minmax(0, 1fr) minmax(0, 24rem)`) con una sola fila `minmax(0, 1fr)`, `align-items: stretch`, `min-height: 0` y `overflow: clip`. La regla suelta `.nv-register { display: grid }` y el `max-height: 100%` del panel ya no existen.
+- **Panel.** `.nv-register__panel` es una columna flex con `min-height: 0`. La cabecera y `.nv-register__bar` llevan `flex-shrink: 0` y no se achican, así que el total y Collect siempre se ven.
+- **Scroll.** Solo `.nv-register__scroll` (las líneas) y `.nv-register__products` (la tabla) scrollean, cada uno por su cuenta, con `overflow-y: auto`, `min-height: 0` y `overscroll-behavior: contain`. `.nv-register__products` suma `padding-inline` para dejar lugar al aro de foco del campo de búsqueda, que el scroller si no recortaría. La página nunca scrollea.
+- **Búsqueda fija.** `.nv-register .prt__label` es `position: sticky` con `top: 0`, `box-sizing: border-box`, `z-index: 1` (así el `.prt__mark` de la fila elegida no se pinta encima), sobre el token de superficie y con `min-height: var(--nv-register-search-block)`. Así el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
 - **Sin Product tapado.** `.nv-register__products` lleva `scroll-padding-top: var(--nv-register-search-block)`, así que un Product al que se llega con el teclado nunca queda tapado por la búsqueda.
-- **Altura del bloque de búsqueda.** `--nv-register-search-block` se define solo con tokens existentes.
+- **Altura del bloque de búsqueda.** `--nv-register-search-block` vale `var(--alto-boton)` y se declara en `.pantalla.nv-register`. Es un piso: cubre el padding de `--espacio-md` arriba y abajo del input, su borde de 1px y su línea heredada de 16px por 1,5.
 - **Ventanas bajas.** No hay caso especial: el contrato vale a cualquier alto y, en una ventana baja, el área de líneas cede primero. 1280x600 es el alto más chico que cubre el chequeo e2e de la parte que lo monta.
 - **Línea nueva en una venta larga.** Agregar una línea a una venta larga no scrollea el área de líneas hasta ella: el total fijo muestra que la venta cambió.
 
@@ -104,8 +104,16 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 
 ## Pendiente para la parte que lo monta
 
-- **Montaje.** El register se monta como la página entera, o como la pantalla directa de `.disposicion`, sin nada apilado arriba. Así el contrato de alto vale tal como está escrito.
-- **Chequeo e2e.** La barra fija y la búsqueda fija se verifican por e2e a 1280x600 con una venta larga: el total y Collect a la vista, la página sin scroll y el campo de búsqueda a la vista mientras la tabla scrollea.
+- **Montaje.** El register se monta como la página entera, o como la pantalla directa de `.columna-principal` dentro de `.disposicion`, sin wrapper ni scrim y sin nada apilado arriba. Así el contrato de alto vale tal como está escrito.
+- **Sin `aside`.** El register no lleva `aside`: la confirmación de salida y cada Sheet se dibujan fuera del marco, como hoy hace `NewSaleSheetHost`, porque el marco es `overflow: clip`.
+- **Aviso sin conexión.** El aviso en el flujo (`.aviso-sin-conexion`) suma alto arriba del marco, así que el anfitrión tiene que mantener el total y Collect a la vista mientras se muestra.
+- **Chequeo e2e.** La barra fija y la búsqueda fija se verifican por e2e a 1280x600 con una venta larga, antes de sacar la entrada de `front-exclude.json`. Chequea:
+  - el total y Collect a la vista;
+  - la página sin scroll;
+  - el campo de búsqueda a la vista mientras la tabla scrollea;
+  - la fila elegida con ArrowDown nunca tapada por la etiqueta;
+  - cada coincidencia de Customer (hasta 7) legible con la venta vacía;
+  - lo mismo con el aviso sin conexión a la vista.
 - **Marco distinto del dibujo.** El marco de página del register difiere del dibujo, que muestra un panel de 880 px sobre un fondo oscurecido (scrim). Se registra al montarlo.
 - **Nota de fecha en la computadora.** Una nota de fecha en la computadora necesitaría una instantánea que guarde el anfitrión, nunca el register, que no tiene estado.
 - **Scroll a la línea nueva.** Scrollear hasta una línea recién agregada en una venta larga es un punto abierto para evaluar, no un requisito.
@@ -119,15 +127,22 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
   - Se cumple por estructura: el register no calcula ninguna cifra y la venta se arma y se cobra sin salir de la pantalla.
   - El minuto cronometrado en la computadora (la vara de BRIEF: menos de un minuto) se mide en la parte que lo monta.
 - **Total y Collect siempre a la vista.** A 1280x600 con una venta larga se ven el total y Collect y la página no scrollea: solo scrollean las líneas y la tabla de Products.
-  - En esta parte lo verifica `NewSaleRegister.css.test.ts`, que lee el CSS crudo y afirma:
-    - los dos selectores de marco tal como están escritos, cada uno con `box-sizing`;
-    - `100dvh` presente y `100vh` ausente;
-    - `overflow: clip` en el marco y en `.cuerpo`;
-    - `overflow-y: auto` solo en los dos scrollers;
-    - `min-height: 0` en `.cuerpo`, el panel y los scrollers.
+  - En esta parte lo verifica `NewSaleRegister.css.test.ts`, que lee el CSS crudo (sin comentarios) y afirma:
+    - ningún `@media`, `@supports` ni `@container`;
+    - `.pantalla.nv-register` y `.disposicion .pantalla.nv-register` existen tal como están escritos, cada uno con `box-sizing: border-box`, `100dvh` y `overflow: clip`;
+    - el marco dentro de la disposición lleva además `calc(100dvh - var(--inset-arriba))`, `min-height: 0`, `padding: 0` y `flex: none`;
+    - `100vh` ausente;
+    - `.pantalla.nv-register > .cuerpo` lleva `display: grid`, `flex: 1`, `min-height: 0` y `overflow: clip`;
+    - ninguna regla con el selector exacto `.nv-register` declara `display: grid`;
+    - `min-height: 0` en el panel y en los dos scrollers;
+    - `flex-shrink: 0` en `.nv-register__head` y `.nv-register__bar`;
+    - `overflow-y: auto` aparece exactamente dos veces, una en `.nv-register__scroll` y otra en `.nv-register__products`, y cada una con `overscroll-behavior: contain`;
+    - `.nv-register__products` declara `padding-inline`.
   - En pantalla lo verifica el e2e de la parte que lo monta.
 - **Búsqueda a la vista.** Al mismo tamaño, el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
-  - En esta parte lo verifica el test de fuente: `--nv-register-search-block` está declarado y lo usan tanto `scroll-padding-top` como el `min-height` de la etiqueta.
+  - En esta parte lo verifica el test de fuente:
+    - `--nv-register-search-block` está declarado en `.pantalla.nv-register` y lo usan tanto `scroll-padding-top` como el `min-height` de la etiqueta;
+    - `.nv-register .prt__label` lleva `position: sticky`, `top: 0` y `box-sizing: border-box`.
   - En pantalla lo verifica el e2e de la parte que lo monta.
 - **Agregar sin duplicar.** Lo verifican los tests de NewSaleRegister.test.tsx:
   - un Product repetido en gram y en una Unit de 2 decimales (texto de `raisedQuantityText`);
