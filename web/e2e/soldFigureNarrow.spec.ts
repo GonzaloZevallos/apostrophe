@@ -47,12 +47,11 @@ const PRODUCT_UNITS = ['unit', 'gram', 'kilogram']
 /** The fixture's last week and month row hold `last`; the ones before them hold `before` (the gram list stays when null). */
 function reading(last: Sold, before: Sold | null) {
   const base = structuredClone(analysisFixture)
-  const set = <Period extends { quantity_sold: number }>(period: Period, list: Sold): Period => ({
+  const set = <Period extends { quantity_sold_by_unit: Sold }>(period: Period, list: Sold): Period => ({
     ...period,
-    quantity_sold: list.reduce((sum, entry) => sum + entry.quantity, 0),
     quantity_sold_by_unit: list,
   })
-  const at = <Period extends { quantity_sold: number }>(periods: Period[]): Period[] =>
+  const at = <Period extends { quantity_sold_by_unit: Sold }>(periods: Period[]): Period[] =>
     periods.map((period, index) =>
       index === periods.length - 1
         ? set(period, last)
