@@ -40,8 +40,8 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
 
 ### Aviso de falla
 
-- `typesNoticeOf(customer, status)`, exportada desde `web/src/sales/newSaleView.ts`, es el único lugar que decide el aviso. Da la causa de una forma `failed` (`'network'` o `'server'`) solo cuando la lista de Products está en `ready` o `refreshing`, y `null` en cualquier otro caso. `refreshing` es una lista cargada que se vuelve a pedir tras un cambio de fecha, así que el aviso no parpadea.
-- La Sheet de New sale (`NuevaVentaSheet.tsx`) dibuja lo que da `typesNoticeOf` justo debajo de la fila de Customer (`.nv-cliente`), arriba de la búsqueda y del filtro de categoría (`NuevaVentaProductos`). No hace ninguna comparación propia con `failed`.
+- `customerNoticeOf(customer, status)`, exportada desde `web/src/sales/newSaleView.ts`, es el único lugar que decide el aviso. Da la causa de una forma `failed` (`'network'` o `'server'`) solo cuando la lista de Products está en `ready` o `refreshing`, y `null` en cualquier otro caso. `refreshing` es una lista cargada que se vuelve a pedir tras un cambio de fecha, así que el aviso no parpadea.
+- La Sheet de New sale (`NuevaVentaSheet.tsx`) dibuja lo que da `customerNoticeOf` justo debajo de la fila de Customer (`.nv-cliente`), arriba de la búsqueda y del filtro de categoría (`NuevaVentaProductos`). No hace ninguna comparación propia con `failed`.
 - Para `'network'` dibuja SinConexion (el Offline notice); para `'server'`, ErrorGenerico. Los dos se usan tal como ya existen, con su Attention icon y su estilo, sin botón, sin texto nuevo y sin CSS nuevo.
 - SinConexion no va envuelto en `div.aviso-sin-conexion`, así que la pantalla sigue teniendo un solo banner global.
 - Nunca hay más de un aviso de falla a la vez en toda la Sheet de New sale.
@@ -111,7 +111,7 @@ Cada caso tiene su test, que pasa en el Gate (vitest).
     - datos sin el tipo con causa `'network'`;
     - coincide con la forma `failed` de `customerViewOf`.
   - `customerViewOf` con datos asentados sin el tipo y una nueva lectura fallida por red da `failed` con causa `'network'`.
-  - `typesNoticeOf`: una tabla de estados de la lista por formas del Customer.
+  - `customerNoticeOf`: una tabla de estados de la lista por formas del Customer.
 - En `productRows.test.ts`:
   - con `'pending'`, cada fila da `'pending'` y ninguna cifra de precio, sin Products archivados;
   - no se cotiza nada, así que un Bulk minimum mal formado no rompe;
