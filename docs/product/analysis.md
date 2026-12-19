@@ -237,7 +237,7 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
   9. Profit;
   10. Cash.
 
-  Es el orden propio de Analysis, y difiere a propósito del de Week y Month de Home (results.md), que pone los costos primero y lo regalado después de las Expenses. Sold y You gave away son dos cifras, nunca una sola línea. Los gramos retirados y ajustados nunca están en ninguna de las dos. La cifra única de gramos (`quantity`) y la cantidad regalada (`quantity_gifted`) ya no existen en una fila de semana, en una fila de mes ni en la cabecera del mes de la respuesta de `/analysis` (desde GH-1673), y ninguna pantalla las lee ni las muestra; la regla de lo vendido por Unit está en `docs/product/sold-quantity.md`.
+  Es el orden propio de Analysis, y difiere a propósito del de Week y Month de Home (results.md), que pone los costos primero y lo regalado después de las Expenses. Sold y You gave away son dos cifras, nunca una sola línea. Los gramos retirados y ajustados nunca están en ninguna de las dos. La cifra única de gramos (`quantity`) y la cantidad regalada (`quantity_gifted`) ya no existen en una fila de semana, en una fila de mes ni en la cabecera del mes de la respuesta de `/analysis` (desde GH-1673), y ninguna pantalla las lee ni las muestra; `month.products[*]` conserva `quantity_sold`, `quantity_gifted` y `unit`; la regla de lo vendido por Unit está en `docs/product/sold-quantity.md`.
 - **El Cost of goods sold** de una fila es el Cost of goods sold del período, también en los períodos pasados. Un período sin ventas muestra un $0 real. Nunca incluye un Stock shortfall ni un Stock withdrawal.
 - **El Stock shortfall** de una fila es el Stock shortfall del período, una cifra aparte que nunca entra en el Cost of goods sold. Un período sin Adjustment negativo no tiene línea de Stock shortfall.
 - **Cantidades pendientes en una fila**:
@@ -320,7 +320,7 @@ La Decisión 3 del humano, Dibujo 9, dice que Week y Month de Analysis conservan
 
 Lo que lleva la API:
 
-- **Dónde**: cada fila de semana, cada fila de mes y la cabecera del mes, más una lista `stock` en la raíz de la respuesta. Las filas y la cabecera llevan `average_sale` (ausente como `null`), `quantity_sold_by_unit` y `purchases`, y desde la parte 2 de GH-1438 el Gift cost; ninguna fila de semana, fila de mes ni cabecera del mes lleva `quantity_sold`, `quantity_gifted` ni la `quantity` de la fila (desde GH-1673; la regla de lo vendido por Unit está en `docs/product/sold-quantity.md`); la cabecera suma `cash`.
+- **Dónde**: cada fila de semana, cada fila de mes y la cabecera del mes, más una lista `stock` en la raíz de la respuesta. Las filas y la cabecera llevan `average_sale` (ausente como `null`), `quantity_sold_by_unit` y `purchases`, y desde la parte 2 de GH-1438 el Gift cost; ninguna fila de semana, fila de mes ni cabecera del mes lleva `quantity_sold`, `quantity_gifted` ni la `quantity` de la fila (desde GH-1673); `month.products[*]` conserva `quantity_sold`, `quantity_gifted` y `unit` (la regla de lo vendido por Unit está en `docs/product/sold-quantity.md`); la cabecera suma `cash`.
 - **Las cifras que sumó el Dibujo 9**:
   - **Average sale**: el total de Sales del período, envío incluido, dividido por la cantidad de Sales (no de líneas), redondeado con mitad hacia arriba, tal como lo calcula el Panel (CONTEXT.md, Average sale). No está cuando el período no tiene Sales; nunca es 0.
   - **Cantidad vendida** y **cantidad regalada**: dos cifras aparte. Las filas de Product de `/analysis` (`month.products[*]`) las llevan como `quantity_sold` y `quantity_gifted`, junto a su `unit`; la API las llama "quantity sold" y "quantity gifted", no "grams", en línea con Assume nothing y la Unit planificada (ADR-0056). Las filas de semana, las filas de mes y la cabecera del mes ya no llevan ni la cifra única de gramos ni la cantidad regalada (desde GH-1673), y un período sin ventas lleva `quantity_sold_by_unit` vacía (la regla de lo vendido por Unit está en `docs/product/sold-quantity.md`).
@@ -334,7 +334,7 @@ Lo que lleva la API:
   - Un Stock negativo se muestra, nunca se oculta.
   - Los Days left no están donde el glosario lo dice: Stock en cero o menos, o nada salido en los últimos 30 días.
   - Un Archived product nunca aparece.
-- **Superposiciones**: nada de lo que Analysis ya informaba cambia. Una cifra que ya informaba con el mismo significado para el mismo período no se agrega de nuevo, y una prueba verifica que es igual a la de Home. Esas cifras son, en las filas, las ventas, la cantidad vendida por Unit (`quantity_sold_by_unit`, desde GH-1673; ver `docs/product/sold-quantity.md`), el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason, las Expenses, el Profit y el Cash.
+- **Superposiciones**: nada de lo que Analysis ya informaba cambia. Una cifra que ya informaba con el mismo significado para el mismo período no se agrega de nuevo, y una prueba verifica que es igual a la de Home. Esas cifras son, en las filas, las ventas, la cantidad vendida por Unit (`quantity_sold_by_unit`, desde GH-1673; la regla de lo vendido por Unit está en `docs/product/sold-quantity.md`), el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason, las Expenses, el Profit y el Cash.
 
 ### Por día de la semana, desde el First record
 
