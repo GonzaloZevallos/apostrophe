@@ -10,6 +10,7 @@ import {
   clearSaleJustSaved,
   gone,
   newSaleFor,
+  openingCustomerIdOf,
   readFeedback,
   readNewSaleState,
   SALE_SAVED,
@@ -17,6 +18,7 @@ import {
   TOAST_MESSAGES,
   toast,
 } from './feedback'
+import { inAppState } from './inAppState'
 
 const TOAST_KEYS = [
   'common:customerSaved',
@@ -91,4 +93,34 @@ test('readNewSaleState rejects a missing, empty, non-string or absent-object id'
   expect(readNewSaleState({ customerId: 42 })).toBeNull()
   expect(readNewSaleState(null)).toBeNull()
   expect(readNewSaleState('cust-1')).toBeNull()
+})
+
+test('openingCustomerIdOf reads a plain positive integer id from the entry state', () => {
+  expect(openingCustomerIdOf(newSaleFor('7'))).toBe(7)
+  expect(openingCustomerIdOf({ ...inAppState({ pathname: '/sales' }), ...newSaleFor('120') })).toBe(120)
+})
+
+test.each([
+  ['zero', '0'],
+  ['negative', '-3'],
+  ['trailing letters', '7x'],
+  ['letters', 'abc'],
+  ['exponent', '1e1'],
+  ['leading space', ' 7'],
+  ['decimal', '7.0'],
+  ['hex', '0x7'],
+  ['leading zero', '07'],
+  ['above the safe integers', String(Number.MAX_SAFE_INTEGER) + '0'],
+  ['empty', ''],
+])('openingCustomerIdOf opens with no Customer for %s', (_name, id) => {
+  expect(openingCustomerIdOf(newSaleFor(id))).toBeNull()
+})
+
+test.each([
+  ['no state', undefined],
+  ['null', null],
+  ['a number id', { customerId: 7 }],
+  ['no id', inAppState({ pathname: '/sales' })],
+])('openingCustomerIdOf opens with no Customer for %s', (_name, state) => {
+  expect(openingCustomerIdOf(state)).toBeNull()
 })

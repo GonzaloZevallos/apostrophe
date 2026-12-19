@@ -4,9 +4,11 @@
  * that (`architecture/newSaleRegisterUnrouted.test.ts`). It is in `front-exclude.json` until then.
  *
  * Left, the Products table, unchanged. Right, the Sale in progress panel with exactly three children: the
- * head (title and Close), the scroll area (Customer typeahead, the re-pricing note, one row per line, the
+ * head (title and Close), the scroll area (the Customer line, only once the sale has a Customer, then the Customer typeahead, the re-pricing note, one row per line, the
  * empty text, the date/shipping/note row) and the bar, outside the scroll area so Collect never scrolls away.
- * The panel is not a dialog.
+ * The panel is not a dialog. With nobody chosen there is no Customer line at all: the empty search box is how the
+ * register says so. The line is the Sheet's `CustomerLine` with no `action` (the search box below it changes
+ * the Customer), and a failed Customer read's notice sits right under it, outside `customerWrap`.
  *
  * It reads the draft, the Customer, the reads, the pricing and the typeahead's text only from props; its only
  * state is the Date, shipping and note row's open state (inside `DateShippingNoteRow`). It runs one effect, for
@@ -41,6 +43,7 @@ import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import type { Customer } from '../../api/customers'
 import type { CustomerPrefill } from '../../sales/customerSearch'
+import CustomerLine from './CustomerLine'
 import CustomerTypeahead from './CustomerTypeahead'
 import DateShippingNoteRow from './DateShippingNoteRow'
 import ProductResultsTable from './ProductResultsTable'
@@ -151,6 +154,9 @@ export default function NewSaleRegister({
           <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={onClose} />
         </div>
         <div className="nv-register__scroll">
+          {customer.kind !== 'none' && (
+            <CustomerLine customer={customer} status={reads.status} settings={reads.settings} />
+          )}
           <div ref={customerWrap}>
             <CustomerTypeahead
               key={queryEpoch}

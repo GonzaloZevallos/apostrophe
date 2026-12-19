@@ -124,3 +124,13 @@ export function readNewSaleState(state: unknown): string | null {
     ? record.customerId
     : null
 }
+
+/** The opening Customer of New sale's host: the id `readNewSaleState` reads, only when it is plain digits
+ * (no sign, no leading zero, no exponent, decimal or space) and a safe integer; anything else opens with no
+ * Customer. The one parser of the opening id: no screen reads `location.state` fields itself. */
+export function openingCustomerIdOf(state: unknown): number | null {
+  const raw = readNewSaleState(state)
+  if (raw === null || !/^[1-9][0-9]*$/.test(raw)) return null
+  const id = Number(raw)
+  return Number.isSafeInteger(id) ? id : null
+}

@@ -15,33 +15,28 @@
  *   `role="status"` region, never inside it.
  * - The re-pricing note is the host's `repricingNote` prop: one muted `role="status"` line right under the
  *   row, never in place of its price line and absent (no gap) when there is none.
- * - The Customer row's price line is `customerPriceLineOf` alone: a failed read never shows a label.
- * - A failed Customer types read has one notice under the Customer row, the one `customerNoticeOf` says: the
- *   existing `SinConexion` or `ErrorGenerico`, unwrapped, no button.
+ * - The Customer row is `CustomerLine` (always mounted, `none` included) with Change as its `action`: its price
+ *   line is `customerPriceLineOf` alone (a failed read never shows a label) and a failed Customer read has one
+ *   notice under it, the one `customerNoticeOf` says, unwrapped, no button.
  * - The Sheet is touched exactly when the draft has a line (`isDirty`), and its Close leaves at once.
  */
 
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
-import ErrorGenerico from '../../components/ErrorGenerico'
-import Loading from '../../components/Loading'
 import Sheet, { SheetActions } from '../../components/Sheet'
-import SinConexion from '../../components/SinConexion'
 import { SALES_TEXT } from '../../copy/sales'
 import type { CompleteSale, LineRead, NewSalePricing } from '../../sales/newSalePricing'
 import {
   type CustomerView,
-  customerPriceLineOf,
   customerTypeIdOf,
-  type PriceLine,
   type RepricingNote,
   saleBarState,
-  customerNoticeOf,
 } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
+import CustomerLine from './CustomerLine'
 import NuevaVentaProductos from './NuevaVentaProductos'
 import SaleBar from './SaleBar'
 
@@ -69,43 +64,6 @@ export interface NuevaVentaSheetProps {
   computerDialog: boolean
 }
 
-/** The Customer row's first line: the name, "No customer", or the Loading mark where the name is not known. */
-function nameOf(customer: CustomerView): string | null {
-  switch (customer.kind) {
-    case 'none':
-      return SALES_TEXT.noCustomer
-    case 'known':
-    case 'typePending':
-      return customer.name
-    case 'failed':
-      return customer.name
-    case 'namePending':
-    case 'nameFailed':
-      return null
-    default: {
-      const unreachable: never = customer
-      return unreachable
-    }
-  }
-}
-
-function PriceLineText({ line }: { line: PriceLine }) {
-  switch (line.kind) {
-    case 'list':
-      return <span className="nv-cliente__linea">{TEXT.listPrices}</span>
-    case 'type':
-      return <span className="nv-cliente__linea">{TEXT.pricesFor(line.name)}</span>
-    case 'loading':
-      return <Loading compacto />
-    case 'none':
-      return null
-    default: {
-      const unreachable: never = line
-      return unreachable
-    }
-  }
-}
-
 export default function NuevaVentaSheet({
   draft,
   customer,
@@ -129,9 +87,6 @@ export default function NuevaVentaSheet({
   const customerTypeId = customerTypeIdOf(customer)
   const { lines } = state
   const bar = saleBarState({ status, customer, pricing, lineCount: lines.length })
-  const line = customerPriceLineOf({ customer, status, settings })
-  const name = nameOf(customer)
-  const notice = customerNoticeOf(customer, status)
 
   return (
     <Sheet
@@ -148,22 +103,21 @@ export default function NuevaVentaSheet({
         </span>
         <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={onClose} />
       </div>
-      <div className="nv-cliente">
-        <div className="nv-cliente__texto">
-          <span className="nv-cliente__nombre">{name ?? <Loading compacto />}</span>
-          <PriceLineText line={line} />
-        </div>
-        <Boton variant="link" onClick={onChangeCustomer}>
-          {t('common:change')}
-        </Boton>
-      </div>
+      <CustomerLine
+        customer={customer}
+        status={status}
+        settings={settings}
+        action={
+          <Boton variant="link" onClick={onChangeCustomer}>
+            {t('common:change')}
+          </Boton>
+        }
+      />
       {repricingNote !== undefined && (
         <p className="nv-cliente__aviso" role="status">
           {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
         </p>
       )}
-      {notice === 'network' && <SinConexion />}
-      {notice === 'server' && <ErrorGenerico />}
       <NuevaVentaProductos
         {...reads}
         customerTypeId={customerTypeId}
