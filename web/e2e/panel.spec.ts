@@ -33,7 +33,6 @@ import { setPriceDate } from './helpers/priceDate.js'
 import { watchConsole } from './console.js'
 import { openGastos } from './helpers/openScreens.js'
 import { OWING } from './helpers/paymentMethod.js'
-import { businessToday, idAt, seedSale } from './helpers/seed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
@@ -207,8 +206,9 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
   await page.getByLabel('Phone', { exact: true }).fill('+5491155550077')
   await page.getByLabel('Name', { exact: true }).fill('Carla Pérez')
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
-  const carlaId = await idAt(page, CUSTOMER)
+  await expectPath(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
+  const carlaId = await idAt(page, CUSTOMER)
   const todayIso = await businessToday(page)
 
   // A sale left owing, to Carla.
@@ -406,6 +406,7 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
 import { pickStockVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { businessToday, idAt, seedSale } from './helpers/seed.js'
 
 interface GiftCost {
   amount: number | null

@@ -15,8 +15,7 @@ import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, VARIETIES } from '
 import { watchConsole } from './console.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
-import { OWING } from './helpers/paymentMethod.js'
-import { businessToday, idAt, seedSale } from './helpers/seed.js'
+import { OWING, businessToday, idAt, seedSale } from './helpers/seed.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
@@ -34,7 +33,6 @@ function aYearBefore(iso: string): string {
   return `${String(Number(year) - 1)}-${month}-${day}`
 }
 
-/** Registers the customer and returns its id. */
 async function registerCustomer(page: Page, name: string): Promise<number> {
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill(name)

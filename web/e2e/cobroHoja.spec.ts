@@ -11,8 +11,7 @@ import type { Page } from '@playwright/test'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, HOME, VARIETIES } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { newSaleEntry } from './helpers/chrome.js'
-import { OWING } from './helpers/paymentMethod.js'
-import { idAt, seedSale } from './helpers/seed.js'
+import { OWING, idAt, seedSale } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectPath } from './helpers/url.js'
 
@@ -50,8 +49,14 @@ async function makeDebtor(page: Page): Promise<void> {
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill('Carla Cobrar')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expectPath(page, CUSTOMER)
+  // The debt, through the session's own requests: five thousand pesos of roses owed.
   const customerId = await idAt(page, CUSTOMER)
-  await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
+  await seedSale(page, {
+    customerId,
+    lines: [{ product: 'Rosa', quantity: '5' }],
+    payment: OWING,
+  })
 }
 
 /** Goes to the origin and taps the control that opens Record payment. */

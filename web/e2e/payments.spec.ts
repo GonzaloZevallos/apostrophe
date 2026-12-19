@@ -31,7 +31,6 @@ import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { OWING } from './helpers/paymentMethod.js'
-import { businessToday, idAt, seedSale } from './helpers/seed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
@@ -237,3 +236,4 @@ test('a seller records, settles, undoes and traces payments, from the front alon
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { NBSP } from './helpers/text.js'
+import { businessToday, idAt, seedSale } from './helpers/seed.js'

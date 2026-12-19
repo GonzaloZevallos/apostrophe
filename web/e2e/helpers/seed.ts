@@ -44,6 +44,8 @@ export interface Records {
 }
 
 /** One line of a seeded sale: `quantity` is a decimal string in the product's Unit (`LineIn`). */
+export { OWING }
+
 export interface SeededLine {
   product: string
   quantity: string
