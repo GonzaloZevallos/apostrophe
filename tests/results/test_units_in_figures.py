@@ -147,11 +147,11 @@ def test_a_mixed_unit_business_lists_one_entry_per_unit_in_enum_order_never_summ
     assert analysis["product_units"] == ["gram", "kilogram"]
 
 
-def test_an_all_gram_business_has_one_gram_entry_equal_to_quantity_sold_or_an_empty_list(
+def test_an_all_gram_business_has_one_gram_entry_per_period_or_an_empty_list(
     client: TestClient, clock: MovableClock
 ) -> None:
-    """Id rule: the same totals as the scalar `quantity_sold`, so a gram Business reads the
-    same figure twice; `[]` where nothing sold."""
+    """Id rule: a gram Business reads one gram entry in each period; `[]` where nothing
+    sold."""
     _at_today(clock)
     salt = _product(client, "Sal")
     _sell(client, salt, "4", EARLIER_THIS_MONTH)

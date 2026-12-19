@@ -1,6 +1,6 @@
 /**
  * The cost of one gram (one stock unit) from what an entry cost in minor units and its
- * quantity in hundredths: `costPerGram`'s half-up rule, with every product checked to be a
+ * quantity in hundredths: the half-up rule of the backend's `cost_per_gram`, with every product checked to be a
  * safe integer before it is computed. This is the only place a cost per unit is computed from
  * `MinorUnits` and `Hundredths`, and the guard `toMinorUnits` leaves to it.
  */

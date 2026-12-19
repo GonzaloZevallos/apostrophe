@@ -7,18 +7,22 @@
 import { expect, test } from 'vitest'
 import { parseMoneyInput, toMinorUnits } from '../format/parse'
 import { parseQuantityInput } from '../format/quantity'
-import { costPerGram } from './costPerGram'
-import vectors from './costPerGram.vectors.json'
 import { gramsToHundredths } from './stockUnit'
 import { unitCost } from './unitCost'
+
+const VECTORS: readonly { totalCost: number; grams: string; expected: number }[] = [
+  { totalCost: 10000, grams: '10', expected: 1000 },
+  { totalCost: 1000, grams: '3', expected: 333 },
+  { totalCost: 85000, grams: '11.5', expected: 7391 },
+  { totalCost: 5, grams: '2', expected: 3 },
+]
 
 /** The last cost whose numerator `2 * cost * 100 + q` is still a safe integer, for q = 100. */
 const LAST_SAFE_COST = Math.floor((Number.MAX_SAFE_INTEGER - 100) / 200)
 
-for (const vector of vectors) {
-  test(`unit cost of ${vector.totalCost} over ${vector.grams} g agrees with costPerGram (${vector.expected})`, () => {
+for (const vector of VECTORS) {
+  test(`unit cost of ${vector.totalCost} over ${vector.grams} g is ${vector.expected}`, () => {
     expect(unitCost(toMinorUnits(vector.totalCost, 0), gramsToHundredths(vector.grams))).toBe(vector.expected)
-    expect(costPerGram(vector.totalCost, gramsToHundredths(vector.grams))).toBe(vector.expected)
   })
 }
 

@@ -30,6 +30,7 @@ import { expectIconAndTextRule } from '../test/iconAndTextRule'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import { withProductsSearch } from './varieties/renderVarieties'
 import { aProduct } from '../test/products'
+import { readyQuantity } from '../test/stockEntryFormHarness'
 import type { Variety } from './Variedades'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
@@ -195,8 +196,8 @@ test('records an entry and lands back on the list with the saved toast', async (
   )
   renderForm(STOCK_ENTRY_NEW)
 
-  await userEvent.type(screen.getByLabelText('Grams'), '30')
   await pickVariety('Sir Jack')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
 
   expect(await screen.findByText('la lista de varieties')).toBeInTheDocument()
@@ -228,8 +229,8 @@ test('an adjustment can carry negative grams, sent through to the API as typed',
   )
   renderForm(STOCK_ENTRY_NEW)
 
-  await userEvent.type(screen.getByLabelText('Grams'), '-4,5')
   await pickVariety('Sir Jack')
+  await userEvent.type(await readyQuantity('Sir Jack'), '-4,5')
   await userEvent.click(screen.getByRole('button', { name: 'Adjustment' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
 
@@ -275,7 +276,7 @@ test('re-saving an existing negative adjustment keeps its negative grams through
   )
   renderForm(pathTo(STOCK_ENTRY, { id: 12 }))
 
-  expect(await screen.findByLabelText('Grams')).toHaveValue('-4.5')
+  expect(await readyQuantity('Sir Jack')).toHaveValue('-4,5')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Yes, save' }))
 
@@ -295,12 +296,12 @@ test('a purchase refused for missing cost shows the refusal on its own field, ke
   )
   renderForm(STOCK_ENTRY_NEW)
 
-  await userEvent.type(screen.getByLabelText('Grams'), '30')
   await pickVariety('Sir Jack')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('A purchase needs a total cost')
-  expect(screen.getByLabelText('Grams')).toHaveValue('30')
+  expect(await readyQuantity('Sir Jack')).toHaveValue('30')
 })
 
 test('editing an entry confirms before saving', async () => {
@@ -340,9 +341,9 @@ test('editing an entry confirms before saving', async () => {
   )
   renderForm(pathTo(STOCK_ENTRY, { id: 10 }))
 
-  expect(await screen.findByLabelText('Grams')).toHaveValue('25')
-  await userEvent.clear(screen.getByLabelText('Grams'))
-  await userEvent.type(screen.getByLabelText('Grams'), '28')
+  expect(await readyQuantity('Sir Jack')).toHaveValue('25')
+  await userEvent.clear(await readyQuantity('Sir Jack'))
+  await userEvent.type(await readyQuantity('Sir Jack'), '28')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alertdialog')).toHaveTextContent('Save the changes?')
@@ -564,7 +565,7 @@ test('a save goes back by history too, and says "Entry saved" there', async () =
   })
   await renderFromVariety()
 
-  await userEvent.type(await screen.findByLabelText('Grams'), '30')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
   expect(await screen.findByText('la página de la variety')).toBeInTheDocument()
   expect(await screen.findByText('Entry saved')).toBeInTheDocument()
@@ -598,8 +599,8 @@ test('a save marks the catalog stale, since stock changes what it says', async (
   client.setQueryData(catalogQueryOptions().queryKey, { text: null, header: '', footer: '', products: [] })
   renderForm(STOCK_ENTRY_NEW, client)
 
-  await userEvent.type(await screen.findByLabelText('Grams'), '30')
   await pickVariety('Sir Jack')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
   await screen.findByText('la lista de varieties')
   expect(client.getQueryState(catalogQueryOptions().queryKey)?.isInvalidated).toBe(true)
@@ -609,13 +610,13 @@ test('Cerrar with something typed asks before discarding, and leaving is refused
   fakeFor(stockOf([]))
   await renderFromVariety()
 
-  await userEvent.type(await screen.findByLabelText('Grams'), '30')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(await screen.findByRole('alertdialog')).toHaveTextContent('Discard the entry?')
   expect(screen.queryByText('la página de la variety')).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'No, keep entering' }))
-  expect(screen.getByLabelText('Grams')).toHaveValue('30')
+  expect(await readyQuantity('Sir Jack')).toHaveValue('30')
 
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Yes, discard it' }))
@@ -904,7 +905,7 @@ test('while the Varieties load the field is busy and says nothing about an empty
   expect(emptyStates.selectorNoVarieties).toMatch(/^No products yet/)
 })
 
-test('an edited entry whose archived name cannot be read shows the failure and a retry, and still saves its stored Variety', async () => {
+test('an edited entry whose archived name cannot be read shows the failure and a retry, and saves nothing against a Unit it could not confirm', async () => {
   fakeVarieties(VARIETIES, {
     'GET /stock/entries/10': () =>
       jsonResponse(200, {
@@ -924,22 +925,19 @@ test('an edited entry whose archived name cannot be read shows the failure and a
 
   expect(await screen.findByRole('button', { name: 'Something went wrong. Try again.' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Product/ })).toBeNull()
-  await userEvent.type(screen.getByLabelText('Grams'), '1')
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Quantity' }), '1')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Yes, save' }))
-  await waitFor(() =>
-    expect(fetch).toHaveBeenCalledWith(
-      '/stock/entries/10',
-      expect.objectContaining({ body: expect.stringContaining('"product_id":8') }),
-    ),
-  )
+  expect(await screen.findByText('Check the details and try again.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Yes, save' })).toBeNull()
+  expect(fetch).not.toHaveBeenCalledWith('/stock/entries/10', expect.objectContaining({ method: 'PUT' }))
 })
 
 test('back with the list open closes only the list and keeps what was typed; the second back asks to discard', async () => {
   fakeVarieties(MANY)
   const { router } = await openFromVarietyPage()
 
-  await userEvent.type(await screen.findByLabelText('Grams'), '12')
+  await pickVariety('Cepa 01')
+  await userEvent.type(await readyQuantity('Cepa 01'), '12')
   await userEvent.click(await varietyField())
   expect(await screen.findByRole('dialog', { name: 'Product options' })).toBeInTheDocument()
   expect(router.state.location.state).toMatchObject({ sheet: 1 })
@@ -948,7 +946,7 @@ test('back with the list open closes only the list and keeps what was typed; the
     await router.navigate(-1)
   })
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Product options' })).toBeNull())
-  expect(screen.getByLabelText('Grams')).toHaveValue('12')
+  expect(await readyQuantity('Cepa 01')).toHaveValue('12')
   expect(router.state.location.pathname).toBe(STOCK_ENTRY_NEW)
 
   await act(async () => {
@@ -977,7 +975,7 @@ test('on the computer Escape with the dropdown open closes only the dropdown', a
   expect(await screen.findByRole('listbox', { name: 'Product options' })).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
   await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
-  expect(screen.getByLabelText('Grams')).toBeInTheDocument()
+  expect(await screen.findByRole('textbox', { name: 'Quantity' })).toBeInTheDocument()
   expect(screen.queryByRole('alertdialog')).toBeNull()
 })
 
@@ -1008,8 +1006,8 @@ test('a negative Adjustment is typed with a minus and a cost on it is refused on
   })
   renderForm(STOCK_ENTRY_NEW)
 
-  await userEvent.type(screen.getByLabelText('Grams'), '-4,5')
   await pickVariety('Sir Jack')
+  await userEvent.type(await readyQuantity('Sir Jack'), '-4,5')
   await userEvent.click(screen.getByRole('button', { name: 'Adjustment' }))
   await userEvent.type(screen.getByLabelText(/^Total cost/), '1000')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
@@ -1022,21 +1020,22 @@ test('negative grams on an Adjustment show no per-gram preview, whatever the cos
   fakeVarieties(VARIETIES)
   renderForm(STOCK_ENTRY_NEW)
 
+  await pickVariety('Sir Jack')
   await userEvent.click(screen.getByRole('button', { name: 'Adjustment' }))
   await userEvent.type(screen.getByLabelText(/^Total cost/), '1000')
-  await userEvent.type(screen.getByLabelText('Grams'), '3')
+  await userEvent.type(await readyQuantity('Sir Jack'), '3')
   expect(await screen.findByText(/^It comes to .* per gram$/)).toBeInTheDocument()
 
-  await userEvent.clear(screen.getByLabelText('Grams'))
-  await userEvent.type(screen.getByLabelText('Grams'), '-3,5')
+  await userEvent.clear(await readyQuantity('Sir Jack'))
+  await userEvent.type(await readyQuantity('Sir Jack'), '-3,5')
   expect(screen.queryByText(/per gram/)).not.toBeInTheDocument()
 
-  await userEvent.clear(screen.getByLabelText('Grams'))
-  await userEvent.type(screen.getByLabelText('Grams'), '-0,05')
+  await userEvent.clear(await readyQuantity('Sir Jack'))
+  await userEvent.type(await readyQuantity('Sir Jack'), '-0,05')
   expect(screen.queryByText(/per gram/)).not.toBeInTheDocument()
 })
 
-test('with the archived name still loading the field is busy and saving the edit still sends the stored Variety', async () => {
+test('with the archived name still loading the field is busy and saving the edit sends nothing until the Unit is known', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: string | URL | Request, init?: RequestInit) => {
@@ -1052,11 +1051,11 @@ test('with the archived name still loading the field is busy and saving the edit
   renderForm(pathTo(STOCK_ENTRY, { id: 10 }))
 
   expect(await screen.findByRole('button', { name: /^Product/ })).toHaveAttribute('aria-busy', 'true')
-  await userEvent.type(await screen.findByLabelText('Grams'), '1')
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Quantity' }), '1')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Yes, save' }))
 
-  await waitFor(() => expect(storedBody()).toContain('"product_id":8'))
+  expect(screen.queryByRole('button', { name: 'Yes, save' })).toBeNull()
+  expect(fetch).not.toHaveBeenCalledWith('/stock/entries/10', expect.objectContaining({ method: 'PUT' }))
 })
 
 test('after a failed archived read the retry names the stored Variety with the "no longer available" mark', async () => {
@@ -1087,7 +1086,7 @@ test('an edit of an archived Variety, mark shown, saves the stored product_id', 
   renderForm(pathTo(STOCK_ENTRY, { id: 10 }))
 
   expect(await varietyField()).toHaveTextContent('no longer available')
-  await userEvent.type(screen.getByLabelText('Grams'), '1')
+  await userEvent.type(await readyQuantity('Vieja'), '1')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Yes, save' }))
 
@@ -1142,7 +1141,7 @@ test('EntradaStock edit, dirty: back asks to discard the changes and keeping the
   fakeVarieties(VARIETIES, { 'GET /stock/entries/10': () => jsonResponse(200, entryOf(3)) })
   const { router } = renderApp(EDIT_PATH_STATE())
   await varietyField()
-  await userEvent.type(screen.getByLabelText('Grams'), '1')
+  await userEvent.type(await readyQuantity('Sir Jack'), '1')
 
   await act(async () => {
     await router.navigate(-1)
@@ -1151,7 +1150,7 @@ test('EntradaStock edit, dirty: back asks to discard the changes and keeping the
   expect(await screen.findByRole('alertdialog')).toHaveTextContent('Discard the changes?')
   await userEvent.click(screen.getByRole('button', { name: 'No, keep entering' }))
   expect(screen.queryByRole('alertdialog')).toBeNull()
-  expect(screen.getByLabelText('Grams')).toHaveValue('251')
+  expect(await readyQuantity('Sir Jack')).toHaveValue('251')
 })
 
 test('EntradaStock edit with the list open: back closes only the list, the next back asks to discard', async () => {
@@ -1159,7 +1158,7 @@ test('EntradaStock edit with the list open: back closes only the list, the next 
     'GET /stock/entries/10': () => jsonResponse(200, entryOf(3)),
   })
   const { router } = renderApp(EDIT_PATH_STATE())
-  await userEvent.type(await screen.findByLabelText('Grams'), '1')
+  await userEvent.type(await readyQuantity('Sir Jack'), '1')
   await userEvent.click(await varietyField())
   expect(await screen.findByRole('dialog', { name: 'Product options' })).toBeInTheDocument()
 
@@ -1167,7 +1166,7 @@ test('EntradaStock edit with the list open: back closes only the list, the next 
     await router.navigate(-1)
   })
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Product options' })).toBeNull())
-  expect(screen.getByLabelText('Grams')).toHaveValue('251')
+  expect(await readyQuantity('Sir Jack')).toHaveValue('251')
   expect(router.state.location.pathname).toBe(ENTRY_PATH)
   expect(screen.queryByRole('alertdialog')).toBeNull()
 

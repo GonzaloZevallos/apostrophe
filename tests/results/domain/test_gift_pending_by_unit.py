@@ -11,9 +11,7 @@ from app.results.domain.figures import AnalysisGiftCost, GiftCost
 from app.results.domain.ledger import DrawRow
 from app.results.domain.period_figures import (
     Buckets,
-    gifted_all_units,
     scan,
-    totals_between,
 )
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
@@ -134,7 +132,6 @@ def test_a_sold_line_pending_is_not_a_gift_pending() -> None:
     buckets = _scan([_sold(TODAY, SALT, "5", pending="5")])
 
     assert buckets.gift_pending_by_unit(TODAY, TODAY, {}) == QuantityByUnit(())
-    assert gifted_all_units(buckets, TODAY, TODAY) == Quantity.of("0")
 
 
 def test_only_the_days_of_the_window_count() -> None:
@@ -181,58 +178,6 @@ def test_gifted_product_ids_lists_every_product_with_a_gift() -> None:
 
     assert buckets.gifted_product_ids() == frozenset({SALT, EGGS})
     assert _scan([]).gifted_product_ids() == frozenset()
-
-
-def test_gifted_all_units_sums_across_products() -> None:
-    buckets = _scan([_gift(TODAY, SALT, "3.5"), _gift(YESTERDAY, EGGS, "2")])
-
-    assert gifted_all_units(buckets, YESTERDAY, TODAY) == Quantity.of("5.5")
-    assert gifted_all_units(buckets, TODAY, TODAY) == Quantity.of("3.5")
-
-
-def test_a_gram_only_business_keeps_its_scalar_on_every_week_month_and_header() -> None:
-    draws = [_gift(TODAY, SALT, "2", sale_id=2), _gift(YESTERDAY, SALT, "1.5", sale_id=3)]
-    sales = [sale_record(2, TODAY, total=0), sale_record(3, YESTERDAY, total=0)]
-
-    figures = period_figures(
-        today=TODAY,
-        month=Month.containing(TODAY),
-        draws=draws,
-        sales=sales,
-        payments=[],
-        expenses=[],
-        purchases=[],
-        earliest_entry_day=YESTERDAY,
-    )
-
-    assert figures.weeks[-1].quantity_gifted == Quantity.of("3.5")
-    assert figures.months[-1].quantity_gifted == Quantity.of("3.5")
-    assert figures.month.quantity_gifted == Quantity.of("3.5")
-
-
-def test_the_month_header_reads_the_months_totals_not_the_rows() -> None:
-    draws = [_gift(TODAY, SALT, "2", sale_id=2), _gift(TODAY, EGGS, "1", sale_id=3)]
-    buckets = _scan(draws)
-    month = Month.containing(TODAY)
-
-    figures = period_figures(
-        today=TODAY,
-        month=month,
-        draws=draws,
-        sales=[],
-        payments=[],
-        expenses=[],
-        purchases=[],
-        earliest_entry_day=YESTERDAY,
-    )
-
-    assert (
-        figures.month.quantity_gifted
-        == totals_between(
-            buckets, month.first_day, month.last_day, ALL_GRAM
-        ).quantity_gifted_all_units
-        == Quantity.of("3")
-    )
 
 
 def test_gift_costs_in_two_units_one_archived_reach_the_week_the_month_row_and_the_header() -> None:
