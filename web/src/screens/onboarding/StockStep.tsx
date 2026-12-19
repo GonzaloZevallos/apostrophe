@@ -19,6 +19,7 @@ import StepSubmit from './StepSubmit'
 import { useOnboardingWrite } from './useOnboardingWrite'
 import type { StepBodyProps } from './stepBodies'
 import { ONBOARDING_TEXT } from '../../copy/onboarding'
+import { openingStockIntro } from '../../copy/readers/openingStockIntro'
 import { COMMON_TEXT } from '../../copy/common'
 
 export default function StockStep({ me, progress, onDirtyChange, onProgress }: StepBodyProps) {
@@ -89,6 +90,8 @@ export default function StockStep({ me, progress, onDirtyChange, onProgress }: S
         today={me.today}
         fixedVarietyId={target.id}
         fixedOrigin="opening_stock"
+        fixedVarietyName={target.name}
+        lockedIntro={(unit) => <p className="onboarding__porque">{openingStockIntro(unit)}</p>}
         onSaved={() => void stockSaved()}
         onDirtyChange={onDirtyChange}
       />

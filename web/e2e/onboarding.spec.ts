@@ -37,6 +37,8 @@ test('a new business goes from the invitation to Nueva venta from "Done"', async
   await expect(page.getByRole('heading', { name: 'Add what you have today' })).toBeVisible()
   await expect(page.getByText('Rosa', { exact: true })).toBeVisible()
   await (await stockEntryQuantity(page, 'Rosa')).fill('500')
+  // The intro slot holds all seven Units' lines in one cell; only the Product's Unit is visible.
+  await expect(page.getByText(/^Tell us how many .* you have right now\.$/).filter({ visible: true })).toHaveCount(1)
   await page.getByRole('button', { name: 'Save the entry' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
 
