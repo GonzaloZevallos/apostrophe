@@ -193,7 +193,7 @@ describe('a recorded save refreshes what it changed', () => {
       sales: <SalesList />,
       serve: (url, init) => {
         if (url === '/sales?list' && (init?.method ?? 'GET') === 'GET') {
-          return new Promise<Response>((resolve) => (release = resolve)) as unknown as Response
+          return new Promise<Response>((resolve) => (release = resolve))
         }
         return undefined
       },
