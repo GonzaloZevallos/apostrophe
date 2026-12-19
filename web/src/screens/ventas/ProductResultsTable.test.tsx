@@ -563,6 +563,8 @@ test('with a pending Customer type every Add is aria-disabled and a click adds n
   expect(input()).toHaveFocus()
 })
 
+// The two `addWhilePending` tests live here, not at the host seam: the prop belongs to this table, and the host's
+// fixtures never show a No price row for a known Customer, which is the input the second test must reject.
 test('with addWhilePending and a pending Customer type Add and Enter add a row, and no row says No price', async () => {
   const user = userEvent.setup()
   renderTable('pending', true)
