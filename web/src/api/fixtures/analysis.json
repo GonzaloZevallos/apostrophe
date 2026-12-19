@@ -328,6 +328,7 @@
     {
       "product_id": 1,
       "name": "Criolla",
+      "quantity": 18.0,
       "status": "low",
       "sold_out_since": null,
       "threshold": 20.0,

@@ -129,6 +129,7 @@ describe('the Sold of every period', () => {
       'cost_of_goods',
       'end',
       'expenses',
+      'pending_cost',
       'profit',
       'profit_pending',
       'purchases',
