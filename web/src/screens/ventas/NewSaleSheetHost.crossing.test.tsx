@@ -39,28 +39,33 @@ const mountAt = (viewport: Viewport, options: Options = {}): Harness =>
 const other = (viewport: Viewport): Viewport => (viewport === 'phone' ? 'computer' : 'phone')
 
 const OTHER_DAY = '2026-10-01'
+const NOTE = 'Leave at the door'
 const typeahead = () => screen.getByRole('combobox', { name: 'Customer' })
-const dateRow = () => screen.findByRole('button', { name: /^Date/ })
 const collectDialog = () => screen.findByRole('dialog', { name: /^The sale/ })
 
-/** The Sale in progress on either layout: its lines, the Customer, the date and the note, once more opened. */
-async function expectSale(h: Harness, viewport: Viewport, typedDate: boolean): Promise<void> {
+/**
+ * The Sale in progress on either layout after a crossing: nothing stacked is left, the line is there, and
+ * Collect, which draws the Customer, the date and the note on both layouts, reads them back as `prepare`
+ * set them. Reading them opens and closes Collect, which is why this runs last.
+ */
+async function expectSale(h: Harness): Promise<void> {
   expect(h.router.state.location.pathname).toBe(SALE_NEW)
   expect(depthOf(h)).toBe(0)
-  // The phone's Sheet has no Date row (it lives in Collect), so the date and the note are read on the computer.
-  if (viewport === 'computer' && typedDate) {
-    const row = await dateRow()
-    if (row.getAttribute('aria-expanded') !== 'true') await h.user.click(row)
-    expect(screen.getByLabelText('Date')).toHaveValue(OTHER_DAY)
-    expect(screen.getByLabelText('Note')).toHaveValue('Leave at the door')
-  }
   expect(screen.getByRole('button', { name: 'Edit Rosa' })).toBeInTheDocument()
   expect(saleQuestion()).toBeNull()
   expect(customerQuestion()).toBeNull()
   expect(screen.queryByRole('dialog', { name: /^(Choose a customer|New customer|The sale|Rosa)/ })).toBeNull()
+  const dialog = await openCollect(h)
+  expect(within(dialog).getByText('Ana')).toBeInTheDocument()
+  const row = within(dialog).getByRole('button', { name: /^Date, shipping and note/ })
+  if (row.getAttribute('aria-expanded') !== 'true') await h.user.click(row)
+  expect(within(dialog).getByLabelText('Date')).toHaveValue(OTHER_DAY)
+  expect(within(dialog).getByLabelText('Note')).toHaveValue(NOTE)
+  await h.user.click(within(dialog).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(depthOf(h)).toBe(0))
 }
 
-/** A line, Ana as the Customer, a date and a note, on the layout the test starts in. */
+/** A line, Ana as the Customer, a date and a note (set in Collect, where both layouts have them). */
 async function prepare(h: Harness, viewport: Viewport): Promise<void> {
   await addLine(h)
   if (viewport === 'phone') {
@@ -71,10 +76,12 @@ async function prepare(h: Harness, viewport: Viewport): Promise<void> {
     await h.user.click(typeahead())
     await h.user.click(await screen.findByRole('option', { name: /^Ana/ }))
   }
-  if (viewport === 'phone') return
-  await h.user.click(await dateRow())
-  fireEvent.change(screen.getByLabelText('Date'), { target: { value: OTHER_DAY } })
-  await h.user.type(screen.getByLabelText('Note'), 'Leave at the door')
+  const dialog = await openCollect(h)
+  await h.user.click(within(dialog).getByRole('button', { name: /^Date, shipping and note/ }))
+  fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: OTHER_DAY } })
+  await h.user.type(within(dialog).getByLabelText('Note'), NOTE)
+  await h.user.click(within(dialog).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(depthOf(h)).toBe(0))
 }
 
 /** Types `query` in the register's Customer field and picks its Create option: the form opens at level 1. */
@@ -106,8 +113,8 @@ async function payCash(h: Harness): Promise<void> {
   await h.user.click(screen.queryByRole('option', { name: 'Cash' }) ?? (await screen.findByRole('button', { name: 'Cash' })))
 }
 
-/** The location changes the router makes while `run` runs. */
-function navigations(h: Harness, run: () => void): number {
+/** The location changes the router makes while `run` runs and for a moment after it. */
+async function navigations(h: Harness, run: () => void): Promise<number> {
   let count = 0
   let last = h.router.state.location
   const stop = h.router.subscribe((state) => {
@@ -116,6 +123,7 @@ function navigations(h: Harness, run: () => void): number {
     count += 1
   })
   run()
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 30)))
   stop()
   return count
 }
@@ -155,7 +163,7 @@ describe('each stacked form at a crossing', () => {
     flipViewport(other(from))
     await waitFor(() => expect(depthOf(h)).toBe(0))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^(Choose a customer|New customer|The sale|Rosa)/ })).toBeNull())
-    await expectSale(h, other(from), from === 'phone' ? false : true)
+    await expectSale(h)
     expect(h.creates).toHaveLength(0)
     expect(h.saves).toHaveLength(0)
   })
@@ -195,11 +203,10 @@ describe('one crossing from any depth', () => {
   test('a crossing at depth 0 issues no navigation, there and back', async () => {
     const h = mountAt('phone')
     await addLine(h)
-    const changes = navigations(h, () => {
+    const changes = await navigations(h, () => {
       flipViewport('computer')
       flipViewport('phone')
     })
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 30)))
     expect(changes).toBe(0)
     expect(depthOf(h)).toBe(0)
     expect(h.router.state.location.pathname).toBe(SALE_NEW)
@@ -244,7 +251,7 @@ describe('Collect while it saves', () => {
     const h = mountAt('phone', {
       serve: (url, init) =>
         url === '/sales' && init?.method === 'POST'
-          ? (new Promise<Response>((resolve) => posts.push(resolve)) as never)
+          ? new Promise<Response>((resolve) => posts.push(resolve))
           : undefined,
     })
     await addLine(h)
@@ -252,8 +259,7 @@ describe('Collect while it saves', () => {
     await payCash(h)
     await h.user.click(within(dialog).getByRole('button', { name: /^Collect/ }))
     await waitFor(() => expect(posts).toHaveLength(1))
-    const changes = navigations(h, () => flipViewport('computer'))
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 30)))
+    const changes = await navigations(h, () => flipViewport('computer'))
     expect(changes).toBe(0)
     expect(depthOf(h)).toBe(1)
     expect(screen.getByRole('dialog', { name: /^The sale/ })).toBeInTheDocument()
@@ -299,7 +305,7 @@ describe('a Create save cut off by a crossing', () => {
       answers,
       serve: (url: string, init?: RequestInit) =>
         url === '/customers' && init?.method === 'POST'
-          ? (new Promise<Response>((resolve) => answers.push(resolve)) as never)
+          ? new Promise<Response>((resolve) => answers.push(resolve))
           : undefined,
     }
   }
