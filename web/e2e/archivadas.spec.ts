@@ -8,12 +8,12 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { openStockSegment } from './helpers/stockSegment.js'
-import { expect, test } from './fixtures.js'
+import { expect, paidInCash, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { expectPath } from './helpers/url.js'
-import { SALE_NEW, VARIETIES, VARIETY_NEW } from '../src/routes.js'
+import { VARIETIES, VARIETY_NEW } from '../src/routes.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { seedSale } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
 
@@ -62,10 +62,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('link', { name: 'New price' }).click()
       await page.getByLabel(/^List price/).fill('9000')
       await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
-      await page.goto(SALE_NEW)
-      await fillSaleLine(page, 1, { variety: 'Rosa', grams: '4', gift: true })
-      await page.getByRole('button', { name: 'Save sale' }).click()
-      await expect(page.getByText('Sale saved')).toBeVisible()
+      await seedSale(page, { customerId: null, lines: [{ product: 'Rosa', quantity: '4', gift: true }], payment: await paidInCash(page) })
       await page.goto(VARIETIES)
       await page.getByRole('link', { name: /Rosa/ }).click()
       await expect(page.getByRole('button', { name: 'Delete product' })).toHaveCount(0)
