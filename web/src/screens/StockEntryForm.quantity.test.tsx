@@ -297,7 +297,8 @@ test('the help line is absent when the row\'s Unit differs from the Product\'s',
 })
 
 test('the help line is absent for a row whose Unit is unknown', async () => {
-  const unknown = { ...row({ product_id: 6 }), unit: 'stone' } as unknown as VarietyStock
+  // A row as the API could write it, a Unit this front does not know: read from JSON, so it is typed as the reader types it.
+  const unknown: VarietyStock = JSON.parse(JSON.stringify({ ...row({ product_id: 6 }), unit: 'stone' }))
   const harness = renderStockForm({ products: PRODUCTS, archived: [], stock: { ...STOCK, products: [unknown] }, host: 'open' })
   await pick('Flour')
   await readyQuantity('Flour')

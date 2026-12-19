@@ -7,11 +7,16 @@
  * names included), the common-copy `grams` entry in any of its three spellings, and, in the step alone, any
  * import of `stockEntryChoice`. `ALLOWED_UNTIL` is the only way out and can only shrink.
  *
+ * Three more rules keep the quantity field's accessible name whole (D-69509906): no `<label>` wraps the
+ * quantity row in `StockEntryForm.tsx` (`findLabelWrappingQuantity`), no e2e locator reads the Stock entry's
+ * quantity by the old `Grams` label (`findGramsLabelLocators`; the withdrawal's `Grams 1` is another label),
+ * and the `Quantity of` name is written only by the e2e helper (`findQuantityNameOutsideHelpers`).
+ *
  * Known limit: there is no data-flow analysis, so an alias such as aliasing the common-copy object into another name and reading `grams` from it
  * gets through; review catches that.
  */
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
@@ -99,6 +104,77 @@ export function findRefusedNames(source: string, scope: Scope): string[] {
   return found.filter((name) => !Object.hasOwn(ALLOWED_UNTIL, name))
 }
 
+function parse(source: string): ts.SourceFile {
+  return ts.createSourceFile('input.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+}
+
+function tagOf(node: ts.Node): string | null {
+  if (ts.isJsxElement(node)) return node.openingElement.tagName.getText()
+  if (ts.isJsxSelfClosingElement(node)) return node.tagName.getText()
+  return null
+}
+
+/** The `label` elements of `source` that have a `QuantityField` somewhere inside, one entry per label. */
+export function findLabelWrappingQuantity(source: string): string[] {
+  const found: string[] = []
+  function visit(node: ts.Node): void {
+    if (ts.isJsxElement(node) && tagOf(node) === 'label') {
+      let holdsField = false
+      const look = (inner: ts.Node): void => {
+        if (tagOf(inner) === 'QuantityField') holdsField = true
+        ts.forEachChild(inner, look)
+      }
+      ts.forEachChild(node, look)
+      if (holdsField) found.push('<label> around QuantityField')
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parse(source))
+  return found
+}
+
+/** The `getByLabel('Grams')` calls of an e2e file, with or without options; `Grams 1` and kin are other labels. */
+export function findGramsLabelLocators(source: string): string[] {
+  const found: string[] = []
+  function visit(node: ts.Node): void {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'getByLabel') {
+      const [label] = node.arguments
+      if (label !== undefined && ts.isStringLiteralLike(label) && label.text === 'Grams') found.push("getByLabel('Grams')")
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parse(source))
+  return found
+}
+
+const QUANTITY_NAME = 'Quantity of'
+
+/** The strings, templates and regular expressions of a file that spell the quantity field's name `Quantity of`. */
+export function findQuantityNameOutsideHelpers(source: string): string[] {
+  const found: string[] = []
+  function visit(node: ts.Node): void {
+    const spells =
+      (ts.isStringLiteralLike(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node) ||
+        ts.isRegularExpressionLiteral(node)) &&
+      node.text.includes(QUANTITY_NAME)
+    if (spells) found.push(QUANTITY_NAME)
+    ts.forEachChild(node, visit)
+  }
+  visit(parse(source))
+  return found
+}
+
+/** Every `.ts` file under `web/e2e`, as a path relative to it. */
+function e2eFiles(): string[] {
+  const root = path.join(process.cwd(), 'e2e')
+  return readdirSync(root, { recursive: true, encoding: 'utf-8' })
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => file.split(path.sep).join('/'))
+}
+
 describe('the allowance list', () => {
   test('only shrinks: its keys are a subset of formatGrams', () => {
     const allowedKeys = new Set(['formatGrams'])
@@ -168,5 +244,69 @@ describe.each([
   test('uses none of the refused names', () => {
     const file = path.join(process.cwd(), 'src', ...segments)
     expect(findRefusedNames(readFileSync(file, 'utf-8'), scope)).toEqual([])
+  })
+})
+
+describe('findLabelWrappingQuantity', () => {
+  test('refuses a label that wraps the quantity field', () => {
+    const source = '<label><span>Grams</span><QuantityField unit="gram" /></label>'
+    expect(findLabelWrappingQuantity(source)).toEqual(['<label> around QuantityField'])
+  })
+
+  test('refuses a label that wraps it deeper down', () => {
+    expect(findLabelWrappingQuantity('<label><div><QuantityField /></div></label>')).toEqual(['<label> around QuantityField'])
+  })
+
+  test('accepts a div row beside the field and a label around another control', () => {
+    const source = '<div><span>Grams</span><QuantityField /></div><label>Total cost<input /></label>'
+    expect(findLabelWrappingQuantity(source)).toEqual([])
+  })
+
+  test('StockEntryForm.tsx wraps its quantity row in no label', () => {
+    const file = path.join(process.cwd(), 'src', 'screens', 'StockEntryForm.tsx')
+    expect(findLabelWrappingQuantity(readFileSync(file, 'utf-8'))).toEqual([])
+  })
+})
+
+describe('findGramsLabelLocators', () => {
+  test.each([
+    ['getByLabel with the bare label', "await page.getByLabel('Grams')"],
+    ['getByLabel with exact', "await page.getByLabel('Grams', { exact: true })"],
+  ])('refuses %s', (_label, source) => {
+    expect(findGramsLabelLocators(source)).toEqual(["getByLabel('Grams')"])
+  })
+
+  test.each([
+    ["the withdrawal's Grams 1", "await page.getByLabel('Grams 1', { exact: true })"],
+    ['a Grams role name', "await page.getByRole('columnheader', { name: 'Grams' })"],
+    ['a quantity locator', "await page.getByLabel('Total cost')"],
+  ])('accepts %s', (_label, source) => {
+    expect(findGramsLabelLocators(source)).toEqual([])
+  })
+
+  test('no e2e file reads the quantity by the Grams label', () => {
+    const offenders = e2eFiles().filter((file) => findGramsLabelLocators(readFileSync(path.join(process.cwd(), 'e2e', file), 'utf-8')).length > 0)
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('findQuantityNameOutsideHelpers', () => {
+  test.each([
+    ['a string', "page.getByRole('textbox', { name: 'Quantity of Sir Jack in grams' })"],
+    ['a template', 'page.getByLabel(`Quantity of ${product} in grams`)'],
+    ['a regular expression', 'page.getByRole("textbox", { name: /^Quantity of Sir Jack / })'],
+  ])('refuses %s', (_label, source) => {
+    expect(findQuantityNameOutsideHelpers(source)).toEqual([QUANTITY_NAME])
+  })
+
+  test('accepts code that never spells the name', () => {
+    expect(findQuantityNameOutsideHelpers("const q = await stockEntryQuantity(page, 'Sir Jack')")).toEqual([])
+  })
+
+  test('only e2e/helpers spells the name', () => {
+    const offenders = e2eFiles()
+      .filter((file) => !file.startsWith('helpers/'))
+      .filter((file) => findQuantityNameOutsideHelpers(readFileSync(path.join(process.cwd(), 'e2e', file), 'utf-8')).length > 0)
+    expect(offenders).toEqual([])
   })
 })

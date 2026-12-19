@@ -2,7 +2,7 @@
  * `StockEntryForm`: the body of `EntradaStock` (`stock.md`, "On screen") as a component of its
  * own, so another screen can host the same form under the same rules: date, variety with
  * "It has N today", the quantity in the Product's own Unit (`QuantityField`), origin, total cost with
- * "Obligatorio cuando es una compra", note, the cost-per-unit preview, the owner's refusals, the edit confirmation and the delete
+ * "Required for a purchase", note, the cost-per-unit preview, the owner's refusals, the edit confirmation and the delete
  * confirmation, all through the owner's routes (`api/stock`). It owns no chrome and no
  * navigation: the host learns what happened through `onSaved`, `onDeleted`, `onGone` and
  * `onDirtyChange`. A `fixedVarietyId` with a `fixedOrigin` is the locked form (only a new
