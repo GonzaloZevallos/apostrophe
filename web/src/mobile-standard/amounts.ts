@@ -22,14 +22,15 @@ function escapeSource(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** Longest first, so `kg` is never cut to `g`; ties keep the list order (the sort is stable). */
-const ABBREVIATIONS = UNIT_KEYS.map((unit) => resolveKey(ENGLISH_STATIC, `products:unit.${unit}.abbr`))
-  .sort((a, b) => b.length - a.length)
-  .map(escapeSource)
-  .join('|')
+/** The source, resolved when called: reading a bundle is never done at module scope. */
+function amountSource(): string {
+  // Longest first, so `kg` is never cut to `g`; ties keep the list order (the sort is stable).
+  const abbreviations = UNIT_KEYS.map((unit) => resolveKey(ENGLISH_STATIC, `products:unit.${unit}.abbr`))
+    .sort((a, b) => b.length - a.length)
+    .map(escapeSource)
+    .join('|')
+  const suffix = escapeSource(resolveKey(ENGLISH_STATIC, 'common:gramsSold', { grams: '' }))
+  return `^-?(?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,\\d{1,2})?[ \\u00a0](?:${abbreviations})(?:${suffix})?$`
+}
 
-const SUFFIX = escapeSource(resolveKey(ENGLISH_STATIC, 'common:gramsSold', { grams: '' }))
-
-export const AMOUNT_SOURCES: readonly string[] = [
-  `^-?(?:\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,\\d{1,2})?[ \\u00a0](?:${ABBREVIATIONS})(?:${SUFFIX})?$`,
-]
+export const AMOUNT_SOURCES: readonly string[] = [amountSource()]
