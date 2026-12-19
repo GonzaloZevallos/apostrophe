@@ -16,7 +16,7 @@
  * gets through; review catches that.
  */
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
@@ -308,5 +308,93 @@ describe('findQuantityNameOutsideHelpers', () => {
       .filter((file) => !file.startsWith('helpers/'))
       .filter((file) => findQuantityNameOutsideHelpers(readFileSync(path.join(process.cwd(), 'e2e', file), 'utf-8')).length > 0)
     expect(offenders).toEqual([])
+  })
+})
+
+/** The deleted per-gram preview reader (GH-1666): nothing under `src` declares, imports, exports or keys it again. */
+const PER_GRAM_PREVIEW = 'perGramPreview'
+
+/** Where the deleted grams-only cost helper lived (GH-1664), relative to `web/`. */
+const DELETED_PATHS = ['src/domain/costPerGram.ts', 'src/domain/costPerGram.test.ts']
+
+/** The places `source` defines, imports, exports or keys `perGramPreview`; strings and comments are never hits. */
+export function findPerGramPreviewUses(source: string): string[] {
+  const file = ts.createSourceFile('input.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: string[] = []
+
+  function visit(node: ts.Node): void {
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isVariableDeclaration(node)) &&
+      node.name !== undefined &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === PER_GRAM_PREVIEW
+    ) {
+      found.push(`declaration of ${PER_GRAM_PREVIEW}`)
+    }
+    if ((ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) && (node.name.text === PER_GRAM_PREVIEW || node.propertyName?.text === PER_GRAM_PREVIEW)) {
+      found.push(`${ts.isImportSpecifier(node) ? 'import' : 'export'} of ${PER_GRAM_PREVIEW}`)
+    }
+    if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && ts.isIdentifier(node.name) && node.name.text === PER_GRAM_PREVIEW) {
+      found.push(`property ${PER_GRAM_PREVIEW}`)
+    }
+    ts.forEachChild(node, visit)
+  }
+
+  visit(file)
+  return found
+}
+
+/** The paths of `paths` for which `exists` answers true. */
+export function presentOf(paths: readonly string[], exists: (candidate: string) => boolean): string[] {
+  return paths.filter((candidate) => exists(candidate))
+}
+
+describe('findPerGramPreviewUses', () => {
+  test.each([
+    ['a function', 'export function perGramPreview(x: string) { return x }'],
+    ['a const', 'const perGramPreview = (x: string) => x'],
+    ['an import', "import { perGramPreview } from '../stock'"],
+    ['a renamed import', "import { perGramPreview as p } from '../stock'"],
+    ['an export', 'export { perGramPreview }'],
+    ['an object key', 'const args = { perGramPreview: [[M]] }'],
+  ])('finds %s', (_label, source) => {
+    expect(findPerGramPreviewUses(source)).toHaveLength(1)
+  })
+
+  test.each([
+    ['a string', "const text = 'perGramPreview'"],
+    ['a comment', '// perGramPreview was deleted\n/* perGramPreview */\nconst a = 1'],
+  ])('does not find %s', (_label, source) => {
+    expect(findPerGramPreviewUses(source)).toEqual([])
+  })
+
+  test('no file under web/src defines, imports or keys perGramPreview', () => {
+    const root = path.join(process.cwd(), 'src')
+    const self = path.join(root, 'architecture', 'stockFormQuantity.test.ts')
+    const offenders = readdirSync(root, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => file.endsWith('.ts') || file.endsWith('.tsx'))
+      .map((file) => path.join(root, file))
+      .filter((file) => file !== self)
+      .filter((file) => findPerGramPreviewUses(readFileSync(file, 'utf-8')).length > 0)
+      .map((file) => path.relative(root, file))
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('the deleted grams-only cost helper', () => {
+  test('presentOf reports every path when everything exists', () => {
+    expect(presentOf(DELETED_PATHS, () => true)).toEqual(DELETED_PATHS)
+  })
+
+  test('presentOf reports nothing when nothing exists', () => {
+    expect(presentOf(DELETED_PATHS, () => false)).toEqual([])
+  })
+
+  test('costPerGram.ts and costPerGram.test.ts do not exist', () => {
+    expect(presentOf(DELETED_PATHS, (candidate) => existsSync(path.join(process.cwd(), candidate)))).toEqual([])
+  })
+
+  test('the domain folder is the right one: unitCost.ts exists', () => {
+    expect(existsSync(path.join(process.cwd(), 'src/domain/unitCost.ts'))).toBe(true)
   })
 })

@@ -228,7 +228,7 @@ Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y 
 - `unitCostPreview` con `unitCost(toMinorUnits(cost, money.format.decimals), costHundredths)`, redactada con `UNIT_TEXT[unit].nameLower()`: "It comes to $ 8.500 per gram" en gram, "… per kilogram" en kilogram, a los decimales del Money format.
 - Va en el pie de acciones, junto a Save, en el mismo lugar que tenía la línea por gramo. La pantalla aprobada la pone debajo de Total cost: es una diferencia visible que decide el dueño.
 - No hay línea con un resultado null, sin Unit, sin costo, con un costo demasiado chico o con una cantidad rechazada o que no supera 0.
-- El formulario deja de usar `costPerGram`, `perGramPreview` y `GRAMS_INVALID`. `costPerGram.ts` y sus tests se eliminaron en esta parte (GH-1664, decisión humana); `perGramPreview` y `GRAMS_INVALID` siguen en `copy/stock.ts`, sin uso en el formulario.
+- El formulario deja de usar `costPerGram`, `perGramPreview` y `GRAMS_INVALID`. `costPerGram.ts` y sus tests se eliminaron en GH-1664 (decisión humana) y `perGramPreview` en GH-1666, junto con `costPerGram.vectors.json`; `stockFormQuantity.test.ts` vigila que ninguno vuelva (`findPerGramPreviewUses` y `presentOf`). `GRAMS_INVALID` sigue en `copy/stock.ts` para el formulario de precio (el rechazo del mínimo del Bulk), no para el de stock.
 
 ### Línea de ayuda
 

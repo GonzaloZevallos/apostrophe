@@ -610,8 +610,8 @@ def test_totals_between_splits_sold_and_gifted_grams_and_counts_sales() -> None:
 
     assert totals.sales == 10_000
     assert totals.sales_count == 2
-    assert totals.quantity_sold == Quantity.of("10")
-    assert totals.quantity_gifted_all_units == Quantity.of("2")
+    assert totals.quantity_sold_by_unit == QuantityByUnit([(Unit.GRAM, Quantity.of("10"))])
+    assert buckets.gifted_by_day[TODAY] == {2: Quantity.of("2")}
     assert totals.cost_of_goods_row.amount == 3_600
     assert totals.shortfall is None
     assert totals.profit.amount == 10_000 - 3_600
@@ -800,8 +800,8 @@ def test_a_withdrawal_leaves_cost_of_goods_shortfall_sales_and_grams_sold_untouc
     assert after.shortfall is None
     assert after.sales == before.sales
     assert after.sales_count == before.sales_count
-    assert after.quantity_sold == before.quantity_sold
-    assert after.quantity_gifted_all_units == before.quantity_gifted_all_units
+    assert after.quantity_sold_by_unit == before.quantity_sold_by_unit
+    assert with_them.gifted_by_day == without.gifted_by_day
     assert with_them.variety_day_totals == without.variety_day_totals
     assert with_them.day_totals == without.day_totals
     assert with_them.sales_by_day == without.sales_by_day
@@ -987,11 +987,12 @@ def test_a_withdrawal_moves_no_variety_row_share_average_margin_best_week_or_wee
 
     assert with_withdrawal.month.varieties == alone.month.varieties
     assert with_withdrawal.month.average_margin == alone.month.average_margin
-    assert with_withdrawal.month.quantity_sold == alone.month.quantity_sold
-    assert with_withdrawal.month.quantity_gifted == alone.month.quantity_gifted
+    assert with_withdrawal.month.quantity_sold_by_unit == alone.month.quantity_sold_by_unit
     assert with_withdrawal.weekdays == alone.weekdays
     assert [w.best for w in with_withdrawal.weeks] == [w.best for w in alone.weeks]
-    assert [w.quantity for w in with_withdrawal.weeks] == [w.quantity for w in alone.weeks]
+    assert [w.quantity_sold_by_unit for w in with_withdrawal.weeks] == [
+        w.quantity_sold_by_unit for w in alone.weeks
+    ]
 
 
 def test_a_week_with_7_g_sold_2_g_promoted_and_1_g_own_use_pending_reads_exactly_so() -> None:
@@ -1139,14 +1140,13 @@ def test_average_sale_of_a_past_week_is_that_week_s_own() -> None:
         totals = totals_between(buckets, week.first_day, week.last_day, ALL_GRAM)
         assert week.average_sale == average_sale(totals.sales, totals.sales_count)
         assert week.purchases == totals.purchases
-        assert week.quantity_sold == totals.quantity_sold
-        assert week.quantity_gifted == totals.quantity_gifted_all_units
+        assert week.quantity_sold_by_unit == totals.quantity_sold_by_unit
     past = [w for w in figures.weeks if w.first_day <= last_week <= w.last_day][0]
     assert past.average_sale == 900
     assert figures.weeks[-1].average_sale == 300
 
 
-def test_quantity_sold_and_gifted_are_counted_separately_and_zero_when_none() -> None:
+def test_quantity_sold_by_unit_leaves_the_gifts_out_and_is_empty_when_none() -> None:
     draws = [
         _sold(
             day=TODAY,
@@ -1166,14 +1166,11 @@ def test_quantity_sold_and_gifted_are_counted_separately_and_zero_when_none() ->
     week, month_row = _week_and_month_row(figures)
 
     for row in (week, month_row):
-        assert row.quantity_sold == Quantity.of("3")
-        assert row.quantity_gifted == Quantity.of("2")
-        assert row.quantity == row.quantity_sold + row.quantity_gifted
+        assert row.quantity_sold_by_unit == QuantityByUnit([(Unit.GRAM, Quantity.of("3"))])
 
     empty_week, empty_month_row = _week_and_month_row(_figures(earliest_entry_day=TODAY))
     for row in (empty_week, empty_month_row):
-        assert row.quantity_sold == Quantity.of("0")
-        assert row.quantity_gifted == Quantity.of("0")
+        assert row.quantity_sold_by_unit == QuantityByUnit(())
 
 
 def test_purchases_are_a_real_zero_when_none_and_never_inside_expenses() -> None:

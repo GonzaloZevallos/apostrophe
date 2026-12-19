@@ -19,19 +19,13 @@ export function openingCostHint(zero: string): string {
   return `Optional · if you leave it out, the lot costs ${zero}`
 }
 
-/** The refusal of a bad grams amount, shared by the price, stock entry and withdrawal forms. */
+/** The price form's Bulk minimum refusal: a bad grams amount. */
 export const GRAMS_INVALID = 'Check the grams entered'
 
 /** The grams on hand under the variety picker; `grams` is already formatted from what
  * the API answered (`formatGrams`), so the registry can measure it with `SAMPLES.grams`. */
 export function onHandHelp(grams: string): string {
   return `It has ${grams} today`
-}
-
-/** The per-gram cost previewed while typing; `perGram` is the front's preview, already
- * formatted (`money.money`), so the registry can measure it with `SAMPLES.amount`. */
-export function perGramPreview(perGram: string): string {
-  return `It comes to ${perGram} per gram`
 }
 
 export const LONG_REFUSALS: readonly string[] = []
@@ -42,7 +36,6 @@ const { money: M, zero: Z, date: D, grams: G } = FIXTURE
 export const BASELINE_ARGS = baselineArgs<typeof Self>()({
   onHandHelp: [[G]],
   openingCostHint: [[Z]],
-  perGramPreview: [[M]],
   'STOCK_TEXT.noGramsSince': [[D]],
   'STOCK_TEXT.outSince': [[D]],
   'STOCK_TEXT.warnBelow': [[G]],
@@ -153,7 +146,6 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
   { kind: 'help', text: openingCostHint(SAMPLES.amount) },
   { kind: 'help', text: GRAMS_INVALID },
   { kind: 'help', text: onHandHelp(SAMPLES.grams) },
-  { kind: 'help', text: perGramPreview(SAMPLES.amount) },
   { kind: 'help', text: STOCK_TEXT.entryTitle },
   { kind: 'help', text: STOCK_TEXT.entryTitleEditing },
   { kind: 'help', text: STOCK_TEXT.labelWhatCame },

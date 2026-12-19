@@ -80,7 +80,6 @@ def test_a_mixed_unit_window_gives_one_entry_per_unit_in_enum_order_with_no_zero
         (Unit.GRAM, Quantity.of("7")),
         (Unit.METER, Quantity.of("2")),
     ]
-    assert totals.quantity_sold == Quantity.of("9")  # the old scalar is unchanged
     assert Unit.UNIT not in [unit for unit, _ in totals.quantity_sold_by_unit.items()]
 
 
