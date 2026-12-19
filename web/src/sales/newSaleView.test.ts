@@ -20,11 +20,15 @@ import {
   type RepricingLatch,
   saleBarState,
   saleLineStateOf,
-  typesNoticeOf,
+  customerNoticeOf,
+  nameCauseOf,
+  openingReadOf,
   typesReadNeedsRetry,
   type CustomerView,
   type TypesRead,
 } from './newSaleView'
+import { ApiError, NetworkError } from '../api/client'
+import type { Customer } from '../api/customers'
 import { saleTotals, type LinePricing, type PricedSale, type PricedSaleLine } from './pricing'
 import { draftLineOf, type DraftLine } from './saleDraft'
 import { lineReadOf as readOf } from '../test/pricedLines'
@@ -69,6 +73,7 @@ const ID_ONLY: CustomerView = { kind: 'known', name: 'Ana', typeId: 7, typeName:
 const NAME_PENDING: CustomerView = { kind: 'namePending' }
 const TYPE_PENDING: CustomerView = { kind: 'typePending', name: 'Ana' }
 const FAILED: CustomerView = { kind: 'failed', name: 'Ana', cause: 'server' }
+const NAME_FAILED: CustomerView = { kind: 'nameFailed', cause: 'network' }
 
 describe('the fixtures', () => {
   test('are the price results the table needs', () => {
@@ -94,6 +99,9 @@ describe('saleBarState', () => {
     ['failed status over a name pending Customer', 'failed', NAME_PENDING, NOT_READY, 1, 'counting'],
     ['failed status over a type pending Customer', 'failed', TYPE_PENDING, NOT_READY, 1, 'counting'],
     ['loading status over a failed Customer', 'loading', FAILED, NOT_READY, 1, 'counting'],
+    ['name failed Customer over a loading status', 'loading', NAME_FAILED, NOT_READY, 1, 'counting'],
+    ['name failed Customer with a ready status', 'ready', NAME_FAILED, COMPLETE, 1, 'count'],
+    ['empty over a name failed Customer', 'ready', NAME_FAILED, COMPLETE, 0, 'empty'],
     ['failed status', 'failed', NONE, NOT_READY, 1, 'count'],
     ['failed status over a complete price', 'failed', KNOWN, COMPLETE, 1, 'count'],
     ['failed Customer with a ready status', 'ready', FAILED, NOT_READY, 1, 'count'],
@@ -136,6 +144,8 @@ describe('priceLineOf', () => {
     ['type pending, switch off', TYPE_PENDING, false, { kind: 'loading' }],
     ['failed, switch on', FAILED, true, { kind: 'none' }],
     ['failed, switch off', FAILED, false, { kind: 'none' }],
+    ['name failed, switch on', NAME_FAILED, true, { kind: 'none' }],
+    ['name failed, switch off', NAME_FAILED, false, { kind: 'none' }],
   ])('%s', (_name, view, on, expected) => {
     expect(priceLineOf(view, on)).toEqual(expected)
   })
@@ -151,6 +161,7 @@ describe('customerTypeIdOf', () => {
     ['name pending', NAME_PENDING, 'pending'],
     ['type pending', TYPE_PENDING, 'pending'],
     ['failed', FAILED, 'pending'],
+    ['name failed', NAME_FAILED, 'pending'],
   ])('%s', (_name, view, expected) => {
     expect(customerTypeIdOf(view)).toBe(expected)
   })
@@ -173,6 +184,8 @@ describe('customerPriceLineOf', () => {
     ['no Customer with settings pending', NONE, 'loading', null, { kind: 'loading' }],
     ['name pending with the settings in', NAME_PENDING, 'ready', SWITCHES_ON, { kind: 'loading' }],
     ['type pending with the settings in', TYPE_PENDING, 'ready', SWITCHES_ON, { kind: 'loading' }],
+    ['name failed Customer read with settings pending', NAME_FAILED, 'loading', null, { kind: 'none' }],
+    ['name failed Customer read with the settings in', NAME_FAILED, 'ready', SWITCHES_ON, { kind: 'none' }],
   ])('%s', (_name, customer, status, settings, expected) => {
     expect(customerPriceLineOf({ customer, status, settings })).toEqual(expected)
   })
@@ -320,9 +333,11 @@ describe('typesReadNeedsRetry', () => {
   })
 })
 
-describe('typesNoticeOf', () => {
+describe('customerNoticeOf', () => {
   const FAILED_NETWORK: CustomerView = { kind: 'failed', name: 'Ana', cause: 'network' }
   const FAILED_SERVER: CustomerView = { kind: 'failed', name: 'Ana', cause: 'server' }
+  const NAME_FAILED_NETWORK: CustomerView = { kind: 'nameFailed', cause: 'network' }
+  const NAME_FAILED_SERVER: CustomerView = { kind: 'nameFailed', cause: 'server' }
   const STATUSES: NewSaleStatus[] = ['loading', 'refreshing', 'failed', 'ready']
 
   test.each<[string, CustomerView, NewSaleStatus, 'network' | 'server' | null]>([
@@ -334,8 +349,16 @@ describe('typesNoticeOf', () => {
     ['failed server, refreshing', FAILED_SERVER, 'refreshing', 'server'],
     ['failed server, loading', FAILED_SERVER, 'loading', null],
     ['failed server, failed', FAILED_SERVER, 'failed', null],
+    ['name failed network, ready', NAME_FAILED_NETWORK, 'ready', 'network'],
+    ['name failed network, refreshing', NAME_FAILED_NETWORK, 'refreshing', 'network'],
+    ['name failed network, loading', NAME_FAILED_NETWORK, 'loading', null],
+    ['name failed network, failed', NAME_FAILED_NETWORK, 'failed', null],
+    ['name failed server, ready', NAME_FAILED_SERVER, 'ready', 'server'],
+    ['name failed server, refreshing', NAME_FAILED_SERVER, 'refreshing', 'server'],
+    ['name failed server, loading', NAME_FAILED_SERVER, 'loading', null],
+    ['name failed server, failed', NAME_FAILED_SERVER, 'failed', null],
   ])('%s', (_name, customer, status, expected) => {
-    expect(typesNoticeOf(customer, status)).toBe(expected)
+    expect(customerNoticeOf(customer, status)).toBe(expected)
   })
 
   test.each<[string, CustomerView]>([
@@ -345,7 +368,94 @@ describe('typesNoticeOf', () => {
     ['name pending', NAME_PENDING],
     ['none', NONE],
   ])('%s never has a notice, whatever the status', (_name, customer) => {
-    for (const status of STATUSES) expect(typesNoticeOf(customer, status)).toBeNull()
+    for (const status of STATUSES) expect(customerNoticeOf(customer, status)).toBeNull()
+  })
+})
+
+describe('nameCauseOf', () => {
+  test.each<[string, Error | null, 'fetching' | 'paused' | 'idle', 'gone' | 'network' | 'server' | null]>([
+    ['a 404 ApiError', new ApiError(404, 'customer.not_found'), 'idle', 'gone'],
+    ['a 404 ApiError while paused', new ApiError(404, 'customer.not_found'), 'paused', 'gone'],
+    ['a 500 ApiError', new ApiError(500, 'server_error'), 'idle', 'server'],
+    ['a 403 ApiError', new ApiError(403, 'forbidden'), 'idle', 'server'],
+    ['a NetworkError', new NetworkError(), 'idle', 'network'],
+    ['a plain Error', new Error('unreadable'), 'idle', 'server'],
+    ['a paused fetch with no error', null, 'paused', 'network'],
+    ['a paused fetch with a server error', new ApiError(500, 'server_error'), 'paused', 'network'],
+    ['no error while idle', null, 'idle', null],
+    ['no error while fetching', null, 'fetching', null],
+  ])('%s', (_name, error, fetchStatus, expected) => {
+    expect(nameCauseOf(error, fetchStatus)).toBe(expected)
+  })
+})
+
+describe('openingReadOf', () => {
+  const RECORD: Customer = {
+    id: 7,
+    name: 'Ana',
+    phone: null,
+    phone_display: null,
+    vip: false,
+    customer_type_id: 3,
+    balance: 0,
+    owing_since: null,
+    standing: 'settled',
+  }
+  type Input = Parameters<typeof openingReadOf>[0]
+  const read = (over: Partial<Input> = {}) =>
+    openingReadOf({ openingId: 7, draftId: 7, data: undefined, error: null, fetchStatus: 'idle', ...over })
+
+  const ERRORS: [string, Error | null, Input['fetchStatus'], string][] = [
+    ['no error', null, 'idle', 'none'],
+    ['404', new ApiError(404, 'customer.not_found'), 'idle', 'gone'],
+    ['network', new NetworkError(), 'idle', 'network'],
+    ['server', new ApiError(500, 'server_error'), 'idle', 'server'],
+    ['paused', null, 'paused', 'network'],
+  ]
+
+  describe.each<[string, Customer | undefined]>([
+    ['no data', undefined],
+    ['data', RECORD],
+  ])('with %s', (_label, data) => {
+    test.each(ERRORS)('error %s', (_name, error, fetchStatus, cause) => {
+      const got = read({ data, error, fetchStatus })
+      if (cause === 'gone') expect(got).toEqual({ kind: 'gone' })
+      else if (data !== undefined) expect(got).toEqual({ kind: 'known', record: RECORD })
+      else if (cause === 'none') expect(got).toEqual({ kind: 'reading' })
+      else expect(got).toEqual({ kind: 'failed', cause })
+    })
+  })
+
+  test('a fetch in flight with no data and no error is reading', () => {
+    expect(read({ fetchStatus: 'fetching' })).toEqual({ kind: 'reading' })
+  })
+
+  test('known keeps the very record, whatever the refetch did', () => {
+    const got = read({ data: RECORD, error: new ApiError(500, 'server_error'), fetchStatus: 'fetching' })
+    expect(got.kind === 'known' && got.record).toBe(RECORD)
+  })
+
+  test.each<[string, Partial<Input>]>([
+    ['a draft Customer other than the opening one, with data', { draftId: 8, data: RECORD }],
+    ['a draft Customer other than the opening one, with a 404', { draftId: 8, error: new ApiError(404, 'customer.not_found') }],
+    ['a cleared draft Customer, with data', { draftId: null, data: RECORD }],
+    ['no opening Customer', { openingId: null, draftId: null, data: RECORD }],
+    ['no opening Customer with a draft Customer', { openingId: null, draftId: 7, data: RECORD }],
+  ])('%s is idle', (_name, over) => {
+    expect(read(over)).toEqual({ kind: 'idle' })
+  })
+
+  test('data of another id is treated as no data', () => {
+    const other = { ...RECORD, id: 9 }
+    expect(read({ data: other })).toEqual({ kind: 'reading' })
+    expect(read({ data: other, error: new NetworkError() })).toEqual({ kind: 'failed', cause: 'network' })
+    expect(read({ data: other, error: new ApiError(404, 'customer.not_found') })).toEqual({ kind: 'gone' })
+  })
+
+  test('has no memory: data with another customer_type_id is known with that record', () => {
+    const retyped = { ...RECORD, customer_type_id: 5 }
+    expect(read({ data: RECORD })).toEqual({ kind: 'known', record: RECORD })
+    expect(read({ data: retyped })).toEqual({ kind: 'known', record: retyped })
   })
 })
 
@@ -362,6 +472,7 @@ describe('effectiveCustomerOf', () => {
   test.each<[string, CustomerView]>([
     ['none', NONE],
     ['name pending', NAME_PENDING],
+    ['name failed', NAME_FAILED],
     ['known without a type', KNOWN_NO_TYPE],
   ])('switch off leaves %s', (_name, view) => {
     expect(effectiveCustomerOf(view, false)).toBe(view)
@@ -372,6 +483,7 @@ describe('effectiveCustomerOf', () => {
     ['failed', FAILED],
     ['a typed known view', KNOWN],
     ['name pending', NAME_PENDING],
+    ['name failed', NAME_FAILED],
   ])('settings not in (null) or switch on leave %s unchanged', (_name, view) => {
     expect(effectiveCustomerOf(view, null)).toBe(view)
     expect(effectiveCustomerOf(view, true)).toBe(view)
@@ -483,6 +595,7 @@ describe('repricingNoteOf', () => {
     ['a name still pending', NAME_PENDING],
     ['a type still pending', TYPE_PENDING],
     ['a failed read', FAILED],
+    ['a failed name read', NAME_FAILED],
   ])('%s gives no note', (_name, customer) => {
     expect(repricingNoteOf(input({ customer }))).toBeNull()
   })
@@ -531,6 +644,7 @@ describe('repricingLatchStep', () => {
   test.each<[string, Partial<Parameters<typeof repricingLatchStep>[1]>]>([
     ['a type still pending', { customer: TYPE_PENDING }],
     ['a failed read', { customer: FAILED }],
+    ['a failed name read', { customer: NAME_FAILED }],
     ['a name still pending', { customer: NAME_PENDING }],
     ['a pricing not priced', { pricing: { kind: 'notReady' } }],
     ['the settings not in', { customerTypesOn: null }],
@@ -556,6 +670,16 @@ describe('repricingLatchStep', () => {
     const before = sale(line({ rule: 'type', pricePerGram: 800, customerTypeId: 7 }))
     expect(step(waiting(before), { customer: KNOWN_NO_TYPE, pricing: list })).toEqual({ kind: 'shown', note: { kind: 'list' } })
     expect(step(waiting(before), { customer: NONE, pricing: list })).toEqual({ kind: 'shown', note: { kind: 'list' } })
+  })
+
+  test('waiting with a null before, a known Customer, a priced sale and the switch on gives none', () => {
+    expect(step(waiting(null), { customer: KNOWN, pricing: priced(TYPE_SALE), customerTypesOn: true })).toEqual({ kind: 'none' })
+  })
+
+  test('a failed name read stays waiting and decides on recovery with the same key', () => {
+    const latch = waiting()
+    expect(step(latch, { customer: NAME_FAILED })).toBe(latch)
+    expect(step(latch)).toEqual({ kind: 'shown', note: { kind: 'type', name: 'Mayorista' } })
   })
 
   test('a key other than the waiting key cancels', () => {
