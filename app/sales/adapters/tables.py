@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.customer_types.domain.customer_type import NAME_MAX_LENGTH as CUSTOMER_TYPE_NAME_MAX
@@ -19,6 +19,7 @@ from app.db import Base, UtcDateTime, money_column
 from app.sales.domain.sale import NOTE_MAX_LENGTH
 
 PRICING_RULE_MAX_LENGTH = 10
+SAVE_KEY_MAX_LENGTH = 128
 
 
 class SaleRow(Base):
@@ -57,3 +58,20 @@ class SaleLineRow(Base):
     # No foreign key: deleting a type never touches a recorded line (docs/adr/0059).
     customer_type_id: Mapped[int | None]
     customer_type_name: Mapped[str | None] = mapped_column(String(CUSTOMER_TYPE_NAME_MAX))
+
+
+class SaleSaveKeyRow(Base):
+    __tablename__ = "sale_save_key"
+    __table_args__ = (UniqueConstraint("business_id", "save_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("business.id"))
+    save_key: Mapped[str] = mapped_column(String(SAVE_KEY_MAX_LENGTH))
+    content_fingerprint: Mapped[str] = mapped_column(String)
+    first_answer: Mapped[str] = mapped_column(Text)
+    # A plain foreign key, like `sale_line.sale_id`: the database does not check that the
+    # Sale belongs to the key's Business. Whoever writes this column takes the id from a
+    # Sale it has just inserted for the session's Business, never from a request.
+    sale_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sale.id", ondelete="SET NULL"), index=True
+    )
