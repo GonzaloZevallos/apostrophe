@@ -68,7 +68,6 @@ from tests.conftest import (
 from tests.fakes.archive import archive_by_hand
 from tests.fakes.telegram import FakeTelegram
 from tests.payment_body import payment_body
-from tests.summed_keys import without_summed
 
 MARKER = "zz-isolation-marker"
 
@@ -1458,11 +1457,11 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
 
     no_gifts = {"gift_cost": {"amount": 0, "any_pending": False, "all_pending": False}}
     bounds = compute_periods(TODAY)
-    assert without_summed(b_panel["periods"]["today"]) == _fresh(today, today, {})
-    assert without_summed(b_panel["periods"]["week"]) == _fresh(
+    assert b_panel["periods"]["today"] == _fresh(today, today, {})
+    assert b_panel["periods"]["week"] == _fresh(
         bounds.week.start.isoformat(), bounds.week.end.isoformat(), no_gifts
     )
-    assert without_summed(b_panel["periods"]["month"]) == _fresh(
+    assert b_panel["periods"]["month"] == _fresh(
         bounds.month.start.isoformat(), bounds.month.end.isoformat(), no_gifts
     )
     assert b_panel["debts"] == {
@@ -1653,7 +1652,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
     assert MARKER not in str(b_analysis)
 
     current_month = str(Month.containing(TODAY))
-    assert {**b_analysis, "month": without_summed(b_analysis["month"])} == {
+    assert b_analysis == {
         "today": TODAY.isoformat(),
         "first_record": None,
         "month": {

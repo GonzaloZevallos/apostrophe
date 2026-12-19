@@ -50,19 +50,21 @@ export interface DraftState {
   choice: DraftChoice
 }
 
-export function initialDraft({
-  today,
-  customerId = null,
-}: {
+/** How a draft opens: the Business's today, an opening Customer, and the Shipping charged text
+ * (`'0'` unless the opening says otherwise). */
+export interface DraftOpening {
   today: string
   customerId?: number | null
-}): DraftState {
+  shipping?: string
+}
+
+export function initialDraft({ today, customerId = null, shipping = '0' }: DraftOpening): DraftState {
   return {
     customerId,
     lines: [],
     date: today,
     openedOn: today,
-    shipping: '',
+    shipping,
     note: '',
     proposedMethodId: null,
     choice: { kind: 'unset' },

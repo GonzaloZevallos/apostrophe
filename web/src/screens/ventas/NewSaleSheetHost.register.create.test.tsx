@@ -124,6 +124,7 @@ describe('covering and later reads', () => {
     await h.user.click(row())
     expect(row()).toHaveAttribute('aria-expanded', 'true')
     fireEvent.change(region().getByLabelText('Date'), { target: { value: '2026-10-01' } })
+    await h.user.clear(region().getByLabelText('Shipping charged'))
     await h.user.type(region().getByLabelText('Shipping charged'), '150')
     flipViewport('phone')
     flipViewport('computer')
@@ -131,7 +132,7 @@ describe('covering and later reads', () => {
     expect(rosaRow()).toBeInTheDocument()
     await h.user.click(row())
     expect(region().getByLabelText('Date')).toHaveValue('2026-10-01')
-    expect(region().getByLabelText('Shipping charged')).toHaveDisplayValue(/150/)
+    expect(region().getByLabelText('Shipping charged')).toHaveDisplayValue('150')
   })
 
   test('a Create save re-prices row, line total and bar total with the Customer types switch on, and shows the note', async () => {

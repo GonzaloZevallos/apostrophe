@@ -6,7 +6,7 @@
 
 import { useCallback, useMemo, useReducer } from 'react'
 import type { PaymentMethod } from '../api/payments'
-import { initialDraft, saleDraftReducer, type DraftChoice, type DraftState } from './saleDraft'
+import { initialDraft, saleDraftReducer, type DraftChoice, type DraftOpening, type DraftState } from './saleDraft'
 import type { LineEdit } from './saleLines'
 
 export interface SaleDraftApi {
@@ -29,7 +29,7 @@ export interface SaleDraftApi {
   setNote: (text: string) => void
 }
 
-export function useSaleDraft(args: { today: string; customerId?: number | null }): SaleDraftApi {
+export function useSaleDraft(args: DraftOpening): SaleDraftApi {
   const [state, dispatch] = useReducer(saleDraftReducer, args, initialDraft)
   const actions = useMemo(
     () => ({
