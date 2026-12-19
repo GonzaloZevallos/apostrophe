@@ -12,8 +12,11 @@ within its Business. Nothing writes the table yet. Every name is spelled with `o
 The downgrade refuses, before any write, while any row exists: a held key is a recorded
 fact, the very thing that tells a retry from a new Sale, and dropping the table would
 lose it (0036 is the precedent). The refusal names only the table, never a key, a
-fingerprint or an answer. On an empty table it drops the index and the table. Nothing
-points at this table, so nothing is rebuilt and no pragma is touched.
+fingerprint or an answer. On an empty table it drops the index and the table; nothing
+points at this table, so nothing is rebuilt. As the head, it turns foreign key enforcement
+off before its first write and leaves it off for the rest of the chain, the way 0037's
+downgrade does: the steps below rebuild `sale` (0023), and SQLite ignores the pragma once a
+write transaction is open.
 """
 
 from collections.abc import Sequence
@@ -61,5 +64,8 @@ def downgrade() -> None:
     held = op.get_bind().execute(sa.text("SELECT COUNT(*) FROM sale_save_key")).scalar_one()
     if held:
         raise SaleSaveKeysHeld("sale_save_key holds rows that have no place to be kept before 0038")
+    raw = op.get_bind().connection.dbapi_connection
+    assert raw is not None
+    raw.execute("PRAGMA foreign_keys=OFF")
     op.drop_index(op.f("ix_sale_save_key_sale_id"), table_name="sale_save_key")
     op.drop_table("sale_save_key")
