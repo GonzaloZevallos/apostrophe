@@ -146,6 +146,7 @@ export default function NewSaleRegister({
           customerTypeId={customerTypeIdOf(customer)}
           lineRead={lineRead}
           nameOf={nameOf}
+          addWhilePending
         />
       </div>
       <section aria-label={REGISTER_TEXT.panelName} className="nv-register__panel">

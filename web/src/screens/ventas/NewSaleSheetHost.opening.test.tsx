@@ -129,13 +129,15 @@ describe('opening with the entry Customer', () => {
 })
 
 describe.each([false, true])('a 404 on the opening Customer (strict: %s)', (strict) => {
-  test('while pending: nobody chosen, a line added after it is at list price, no note, Collect reachable', async () => {
+  test('after a line added while the name is pending: nobody chosen, the line at list price, no note, Collect reachable', async () => {
     const w = world()
     const h = mountOpening(w, { strict })
+    await addLine(h)
+    expect(priceShown(LIST_PRICE)).toBe(false)
+    expect(priceShown(TYPE_PRICE)).toBe(false)
+    expect(collect()).toBeNull()
     await w.answer(GONE())
     expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
-    expect(collect()).toBeNull()
-    await addLine(h)
     await waitFor(() => expect(priceShown(LIST_PRICE)).toBe(true))
     await settle()
     expect(note()).toBeNull()
@@ -157,13 +159,25 @@ describe.each([false, true])('a 404 on the opening Customer (strict: %s)', (stri
 })
 
 describe('while the name is pending', () => {
-  test('no Product can be added (the Products components price nothing for an unknown Customer)', async () => {
+  test('a Product can be added: its price is the Loading mark until the Customer is known, then the type price', async () => {
     const w = world()
-    mountOpening(w)
-    await screen.findByRole('heading', { name: 'Most sold' })
-    await settle()
-    expect(screen.queryByRole('button', { name: 'Add Rosa' })).toBeNull()
-    expect(screen.getByText('Add a product to collect')).toBeInTheDocument()
+    const h = mountOpening(w)
+    await addLine(h)
+    expect(screen.queryByText('Add a product to collect')).toBeNull()
+    expect(priceShown(LIST_PRICE)).toBe(false)
+    expect(priceShown(TYPE_PRICE)).toBe(false)
+    await w.answer(json(200, BRUNO))
+    await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
+  })
+
+  test('on the register a Product can be added too, and the 404 then prices it at list', async () => {
+    const w = world()
+    const h = mountRegister(w)
+    await addLine(h)
+    expect(priceShown(LIST_PRICE)).toBe(false)
+    await w.answer(GONE())
+    await waitFor(() => expect(priceShown(LIST_PRICE)).toBe(true))
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
   })
 })
 
@@ -177,13 +191,12 @@ describe.each([
     await fails(w)
     expect(await within(sale()).findByText(words)).toBeInTheDocument()
     expect(within(sale()).queryByText('No customer')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add Rosa' })).toBeNull()
+    await addLine(h)
     expect(collect()).toBeNull()
     const search = await openSearch(h)
     await h.user.click(within(search).getByRole('button', { name: 'Continue without a customer' }))
     expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
     expect(within(sale()).queryByText(words)).toBeNull()
-    await addLine(h)
     expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
   })
 

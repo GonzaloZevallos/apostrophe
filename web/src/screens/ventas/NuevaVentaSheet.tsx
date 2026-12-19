@@ -128,6 +128,7 @@ export default function NuevaVentaSheet({
         lineRead={lineRead}
         nameOf={productNameOf}
         onOpenLine={onOpenLine}
+        addWhilePending
       />
       <SheetActions>
         <SaleBar bar={bar} lineCount={lines.length} onCollect={onCollect} />

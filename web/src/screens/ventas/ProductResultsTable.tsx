@@ -16,7 +16,8 @@
  * the selected Product that has a price, Escape clears the text. An Add button does what Enter does on its
  * row and hands the focus back to the search box. While the Customer type is unknown
  * (`customerTypeId === 'pending'`) every row shows the compact loading mark where its price goes and
- * adds nothing: Enter does nothing and Add is aria-disabled, as for No price.
+ * adds nothing: Enter does nothing and Add is aria-disabled, as for No price. With `addWhilePending` (the host's
+ * register) such a row adds like a priced one and keeps the loading mark until the type is known.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -61,6 +62,9 @@ interface ProductResultsTableProps {
   lineRead: LineRead | null
   /** A Product's last known name, for the rows of the Sale; safe only for a Product the list has shown. */
   nameOf: (id: number) => string
+  /** New sale's host sets it: a row whose price is still the Loading mark (the Customer type unknown) can be added,
+   * and is priced once the Customer is known. Off, such a row adds nothing, as for No price. */
+  addWhilePending?: boolean
 }
 
 type ResultRowProps = ComponentPropsWithoutRef<'tr'> & { rowRef: Ref<HTMLTableRowElement> | undefined }
@@ -95,7 +99,13 @@ function priceCell(pricing: ProductRow['pricing'], money: ReturnType<typeof useM
   return unreachable
 }
 
-export default function ProductResultsTable({ draft, customerTypeId, lineRead, nameOf }: ProductResultsTableProps) {
+export default function ProductResultsTable({
+  draft,
+  customerTypeId,
+  lineRead,
+  nameOf,
+  addWhilePending = false,
+}: ProductResultsTableProps) {
   const money = useMoney()
   const { t } = useTranslation()
   const gridId = useId()
@@ -157,9 +167,12 @@ export default function ProductResultsTable({ draft, customerTypeId, lineRead, n
     selectedRowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [activeId])
 
+  /** A row with a price, or (with `addWhilePending`) one whose price is the Loading mark. No price never adds. */
+  const addable = (row: ProductRow) => isAddable(row) || (addWhilePending && row.pricing === 'pending')
+
   /** The one add: Enter and an Add click both come here. A row with no price adds nothing. */
   function addRow(row: ProductRow) {
-    if (!isAddable(row)) return
+    if (!addable(row)) return
     draft.addProduct(row.id)
     setQuery('')
     setSelectedId(null)
@@ -174,7 +187,7 @@ export default function ProductResultsTable({ draft, customerTypeId, lineRead, n
       const next = shown[event.key === 'ArrowDown' ? Math.min(at + 1, shown.length - 1) : Math.max(at - 1, 0)]
       if (next !== undefined) setSelectedId(next.id)
     } else if (event.key === 'Enter') {
-      if (selected === null || !isAddable(selected)) return
+      if (selected === null || !addable(selected)) return
       event.preventDefault()
       addRow(selected)
     } else if (event.key === 'Escape') {
@@ -286,7 +299,7 @@ export default function ProductResultsTable({ draft, customerTypeId, lineRead, n
                     action="add"
                     ariaLabel={TEXT.addProduct(row.name)}
                     tabIndex={-1}
-                    ariaDisabled={!isAddable(row)}
+                    ariaDisabled={!addable(row)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={(event) => {
                       event.stopPropagation()
