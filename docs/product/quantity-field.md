@@ -39,7 +39,7 @@ Desde la parte 1 de GH-1647: con un `productName` vacío, el campo del `Quantity
 - **Fila de línea de la lista de Products de la Sheet de New sale** (`web/src/screens/ventas/NuevaVentaProductos.tsx`, desde la parte 4 de GH-1517): el `QuantityField`. Reemplaza al grupo hecho a mano de − / +, a la cantidad de solo lectura y al lugar vacío del paso; `lineStepOf` ya no existe. La Sheet de New sale sigue sin ruta hasta el flip de GH-496, y la ruta en vivo sale-new conserva `NuevaVenta.tsx`, que no cambia.
 - **Formulario del Low-stock threshold** (`web/src/screens/varieties/ThresholdForm.tsx`, desde la parte 2 de GH-1614): el `QuantityInput`. Es la primera pantalla con ruta que monta un control de cantidad compartido, así que salen de `web/scripts/docs/front-exclude.json` `useQuantityText.ts`, `QuantityInput.tsx`, `useDeferredBlur.ts` y `copy/readers/quantityRefusal.ts` (D-62e6dc23).
 - **Cada línea del formulario de retiro, "Take from stock"** (`web/src/screens/withdrawals/WithdrawalForm.tsx`, desde la parte 2 de GH-1516): el `QuantityField`. Es la primera pantalla con ruta que monta el `QuantityField`, así que salen de `web/scripts/docs/front-exclude.json` exactamente dos entradas, `QuantityField.tsx` y `domain/stepQuantity.ts` (`quantityRefusal` y `useDeferredBlur` ya habían salido con la parte 2 de GH-1614); esta parte no le agrega ninguna entrada a la lista (D-62e6dc23).
-- **Formulario de Stock entry, en sus dos ramas** (`web/src/screens/StockEntryForm.tsx`, desde la parte 2 de GH-1649): el `QuantityField`, en la Sheet de Stock entry (`EntradaStock`) y en el paso de stock del Onboarding (`onboarding/StockStep.tsx`, que monta el mismo formulario con su Product fijo). Reemplaza a los dos campos "Grams". Salen de `front-exclude.json` las entradas que esta parte monta y que todavía estén en la lista: `stockEntryQuantity.ts`, `useStockEntryQuantity.ts`, `unitCost.ts` y `unitCostPreview.ts`; una entrada que ya salió antes no se vuelve a agregar (D-62e6dc23). Ver "Formulario de Stock entry".
+- **Formulario de Stock entry, en sus dos ramas** (`web/src/screens/StockEntryForm.tsx`, desde la parte 2 de GH-1649): el `QuantityField`, en la Sheet de Stock entry (`EntradaStock`) y en el paso de stock del Onboarding (`onboarding/StockStep.tsx`, que monta el mismo formulario con su Product fijo). Reemplaza a los dos campos "Grams". Salieron de `front-exclude.json` exactamente las cuatro entradas que esta parte monta y que todavía estaban en la lista: `stockEntryQuantity.ts`, `useStockEntryQuantity.ts`, `domain/unitCost.ts` y `copy/readers/unitCostPreview.ts`; no se agregó ninguna (D-62e6dc23). Ver "Formulario de Stock entry".
 - El ancho mínimo del campo es de 6 `ch` desde la parte 2 de GH-1516 (antes 4), para que la caja llegue a los 44 px del objetivo táctil. Es el componente compartido, así que también la fila de línea de New sale tiene una caja más ancha y un nombre largo ahí se parte un poco antes; el campo sigue al final de la fila (GH-1575). Lo sigue la regla del estándar móvil, no un dibujo, pero el dueño debe saber que alcanza más allá del formulario de retiro.
 
 ## Fila de línea de New sale
@@ -172,7 +172,7 @@ Un módulo sin React. Cada función recibe la Unit (o null) y el piso como argum
 
 ## Formulario de Stock entry
 
-Desde la parte 2 de GH-1649. Solo front: el servidor ya chequea la cantidad de una Stock entry contra la Unit de su Product. Esta sección rige sobre lo que todavía diga stock.md del formulario de Stock entry ("gramos", "It has N g today", el costo por gramo "siempre que haya un costo", Enter): la cantidad es la del Product en su propia Unit.
+Desde la parte 2 de GH-1649. Solo front: el servidor ya chequea la cantidad de una Stock entry contra la Unit de su Product. Esta sección rige sobre lo que todavía digan stock.md del formulario de Stock entry ("gramos", "It has N g today", el costo por gramo "siempre que haya un costo", Enter) y onboarding.md del paso 2, "Its opening stock" ("gramos"): la cantidad es la del Product en su propia Unit. Ninguno de los dos archivos se reescribe en esta parte.
 
 ![Stock entry en el teléfono](../assets/screens/EntradaStock.webp)
 
@@ -186,17 +186,18 @@ Desde la parte 2 de GH-1649. Solo front: el servidor ya chequea la cantidad de u
 
 ### La fila
 
-- Un `div.campo` con su leyenda en un `span.campo__rotulo` aparte, nunca dentro de un label. La leyenda es `UNIT_TEXT[unit].pluralCapitalized()` ("Grams", "Kilograms", "Units"), o "Quantity" sin Unit. Tocar la leyenda nunca cambia la cifra.
-- Adentro, `QuantityField` con `unit`, `text`, `checked`, `floor`, `readOnly={false}` y `enterKeyHint="next"`, y su `inputMode` según la Unit. El `QuantityField` no recibe ninguna prop nueva.
-- Reemplaza a los dos campos "Grams" (formulario abierto y Product fijo). El orden de los campos no cambia; lo cambia una parte posterior de GH-1649.
+- Un `div.campo` con su leyenda en un `span.campo__rotulo` aparte, nunca dentro de un label. La leyenda es `UNIT_TEXT[unit].pluralCapitalized()` ("Grams", "Kilograms", "Units"), o "Quantity" sin Unit, con la misma clave del nombre accesible sin Product (`products:quantityField.nameWithoutProduct`). Tocar la leyenda nunca cambia la cifra ni da el foco.
+- Adentro, `QuantityField` con `unit`, `productName`, `text`, `checked`, `floor`, `readOnly={false}` y `enterKeyHint="next"`, y su `inputMode` según la Unit. Los nombres de − y + son los textos que ya existen (`STOCK_TEXT.oneLess`, `STOCK_TEXT.oneMore`). El `QuantityField` no recibe ninguna prop nueva.
+- Reemplaza a los dos campos "Grams" (formulario abierto y Product fijo). El orden de los campos no cambia; lo cambia una parte posterior de GH-1649. En la Sheet: Date, cantidad, Product, Origin, Total cost, Note y Save; en el paso del Onboarding: el Product de solo lectura con su línea de ayuda, cantidad, el origen fijo "Stock inicial", Total cost y Save, sin Date.
 - Bajo Adjustment, − desde vacío da -1. Un negativo se rechaza fuera de Adjustment, y el 0 siempre.
 - Cambiar el Product o el origen vuelve a chequear el texto que ya estaba contra la nueva Unit o el nuevo piso, y borra el mensaje del formulario y el rechazo del servidor. Lo tipeado nunca se reescribe.
-- Al editar, una entrada de 1,25 kg que se deja sin cambiar y se sale del campo no cuenta como cambio.
+- Al editar, una entrada de 1,25 kg que se deja sin cambiar y se sale del campo no cuenta como cambio: el cambio pendiente de la cantidad es solo el `dirty` del hook (texto contra su siembra).
 
 ### El lugar del rechazo
 
 - Un solo lugar bajo el campo, que se dibuja solo cuando `formSlotRefusal` no es null, con a lo sumo un nodo de rechazo. Su texto sale solo de `quantityRefusal` o del rechazo genérico, nunca del detalle de la API ni del mensaje del formulario.
 - Un rechazo de cantidad nunca va al mensaje del formulario (`formError`).
+- Hay dos aspectos: el rechazo propio del campo (2,5 en `unit`, 0, un negativo fuera de Adjustment) es la `FieldRefusal` del `QuantityField`, con el Attention icon; el del lugar del formulario (sin Product, Unit faltante o no encontrada, rechazo del servidor) es un `span.campo__error` con `role="alert"`, sin ícono. Nunca se ven los dos a la vez. La diferencia de aspecto no está dibujada y la decide el dueño (regla del 2026-12-03).
 
 ### Carga
 
@@ -209,7 +210,7 @@ Desde la parte 2 de GH-1649. Solo front: el servidor ya chequea la cantidad de u
 2. Después el costo: `tooManyDecimalsMessage` o `GENERIC_REFUSAL` van a `formError`, solo cuando la cantidad pasó.
 3. Después se manda. La cantidad del cuerpo sale solo del valor de envío del hook (1,25 en `kilogram` sale "1.25"), y sin Unit lista no se arma ningún cuerpo; `buildBody` ya no tiene la rama del Product faltante.
 
-Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y con 2,5 tipeado, se ve un solo rechazo, en el lugar del campo, sin `formError` y sin pedido.
+Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y con 2,5 tipeado, se ve un solo rechazo, en el lugar del campo, sin `formError` y sin pedido. En el paso del Onboarding, sin Unit lista no se guarda nada y no se llega a "Paso 2 hecho".
 
 ### Rechazos del servidor
 
@@ -219,33 +220,36 @@ Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y 
 
 ### Enter
 
-- El `onKeyDown` de la fila actúa solo cuando el destino del evento es el campo de la cantidad y no hay una composición en curso: llama a `preventDefault` y pasa el foco a la opción marcada de Origin en el formulario abierto, o a Total cost con el Product fijo. Enter en la cifra nunca guarda.
-- Enter sobre − o + los sigue apretando.
+- El `onKeyDown` de la fila actúa solo cuando el destino del evento es el campo de la cantidad y no hay una composición en curso: llama a `preventDefault` y pasa el foco a la opción marcada de Origin en el formulario abierto, o a Total cost con el Product fijo. Enter en la cifra nunca guarda; quien guardaba con Enter ahora toca Save.
+- Enter sobre − o + los sigue apretando, y Enter en Total cost se comporta como antes.
 
 ### Línea de costo
 
 - `unitCostPreview` con `unitCost(toMinorUnits(cost, money.format.decimals), costHundredths)`, redactada con `UNIT_TEXT[unit].nameLower()`: "It comes to $ 8.500 per gram" en gram, "… per kilogram" en kilogram, a los decimales del Money format.
+- Va en el pie de acciones, junto a Save, en el mismo lugar que tenía la línea por gramo. La pantalla aprobada la pone debajo de Total cost: es una diferencia visible que decide el dueño.
 - No hay línea con un resultado null, sin Unit, sin costo, con un costo demasiado chico o con una cantidad rechazada o que no supera 0.
-- El formulario deja de usar `costPerGram`, `perGramPreview` y `GRAMS_INVALID`. `costPerGram.ts` y sus tests se eliminan en esta parte (GH-1664, decisión humana); `perGramPreview` y `GRAMS_INVALID` no se eliminan.
+- El formulario deja de usar `costPerGram`, `perGramPreview` y `GRAMS_INVALID`. `costPerGram.ts` y sus tests se eliminaron en esta parte (GH-1664, decisión humana); `perGramPreview` y `GRAMS_INVALID` siguen en `copy/stock.ts`, sin uso en el formulario.
 
 ### Línea de ayuda
 
-- `productStock` (antes `varietyGrams`), calculada por `productStockHelp(stockQuery.fetchStatus, …)`: "It has {formatQuantity} today" en la Unit de la fila.
+- `productStock` (antes `varietyGrams`), calculada por `productStockHelp(stockQuery.fetchStatus, …)`: "It has {formatQuantity} today" (`onHandHelp`) en la Unit de la fila, debajo del Product (el Selector, o el Product de solo lectura del Onboarding).
 - Se muestra solo cuando la lectura de Stock está en reposo y la Unit de su fila pasa `isUnit` y es igual a la Unit lista del campo. No se muestra con Units distintas, con una Unit de fila desconocida ni mientras el Stock está retenido después de un cambio de Unit; aparece después.
-- Toda etiqueta que repite la cantidad la escribe con `formatQuantity` en la Unit del Product.
+- Toda etiqueta que repite la cantidad la escribe con `formatQuantity` en la Unit del Product. La confirmación de borrado de una Stock entry sigue en gramos con `formatGrams` hasta #1376.
 
 ### Copy
 
-- Lo nuevo va solo a las fuentes en inglés; en-XA y `en.baseline.json` salen solo de sus scripts. Ninguna redacción fija un tipo de Business (Assume nothing).
+- Esta parte no agrega ninguna clave: la leyenda "Quantity" reutiliza `products:quantityField.nameWithoutProduct`, la línea de costo `unitCostPreview`, la de ayuda `onHandHelp` y las palabras de la Unit `UNIT_TEXT`. Una clave nueva iría solo a las fuentes en inglés; en-XA y `en.baseline.json` salen solo de sus scripts. Ninguna redacción fija un tipo de Business (Assume nothing).
 
 ### Listas, e2e y Mobile check
 
-- D-69509906: todo localizador de Testing Library "Grams" pasa al nombre accesible del campo (`EntradaStock.test.tsx`, `StockEntryForm.test.tsx`, `StockEntrySheet.test.tsx` y las pruebas de stock del Onboarding). `web/e2e/helpers/stockEntryQuantity.ts` espera el Product y devuelve el textbox llamado `^Quantity of {product} `; los specs llegan a la cantidad solo por él, después de elegir el Product. "Grams" nunca vuelve; las etiquetas "Grams N" del formulario de retiro no se tocan.
+- D-69509906: todo localizador de Testing Library "Grams" pasa al nombre accesible del campo (`EntradaStock.test.tsx`, `StockEntryForm.test.tsx`, `StockEntrySheet.test.tsx` y las pruebas de stock del Onboarding), por medio de `readyQuantity(product)` del arnés `stockEntryFormHarness.tsx`, que espera el campo llamado `^Quantity of {product} `. `web/e2e/helpers/stockEntryQuantity.ts` espera el Product y devuelve el textbox llamado `^Quantity of {product} `; los specs llegan a la cantidad solo por él, después de elegir el Product. "Grams" nunca vuelve; las etiquetas "Grams N" del formulario de retiro no se tocan.
+- En el registro de pantallas, el paso de `OnboardingVariedad` llena el campo "Quantity of Mango Bomb in grams" en lugar de "Grams", y "Mango Bomb" pasa a los nombres de muestra de `web/src/design/screens.test.ts` (decisión humana); `ENTRIES` de `screenImagesLabels.real.test.tsx` no cambia.
 - El PR muestra la cantidad de infractores del e2e móvil de la Sheet de stock, antes y después.
 
 ### Dibujo y aprobación del dueño
 
-- No se pudo chequear el dibujo aprobado de la Sheet de Stock entry ni del paso del Onboarding. Si la Design capture muestra un campo simple donde ahora hay − / + y sufijo de Unit, o una redacción distinta, es una diferencia visible que decide el dueño, no un rol. Mientras tanto gana la definición escrita del Quantity field (Drawing as guide). La Design capture se informa como comparada o "not compared", nunca como un pase.
+- La Design capture de la Sheet de Stock entry y del paso del Onboarding es "not compared": `compare.sh` se detuvo antes de capturar porque la app de muestra no estuvo lista, así que el aspecto no está verificado. Nunca cuenta como un pase.
+- Quedan para el dueño, no para un rol: el campo simple de los dibujos convertido en − / cifra / + con sufijo de Unit; la Sheet a pantalla completa contra la hoja inferior del dibujo; la línea de costo en el pie y no bajo Total cost; los dos aspectos del rechazo; y los estados sin dibujo (rechazo, carga, sin conexión, rechazo del servidor, Unit faltante, falla de la lista), que siguen "el mismo estilo más una línea" (regla del 2026-12-03). Mientras tanto gana la definición escrita del Quantity field (Drawing as guide).
 
 ### Métricas
 
@@ -345,11 +349,12 @@ Desde la parte 2 de GH-1516. Solo front: el servidor ya manda la `unit` de cada 
 - `VarietyPage.tsx` y las cifras de stock de la página de un Product.
 - Las cantidades que todavía se muestran en gramos en otros lugares, con `formatGrams`: la confirmación de borrado de una Stock entry (#1376), Home y "Warn me below 15 g" (#1377), Analysis (seguimientos de GH-1376 / #1377) y New sale (seguimientos posteriores). El texto de borrado de un Product y el Bulk minimum de las filas de precio ya se escriben en la Unit del Product desde la parte 2 de GH-1582.
 - El orden de los campos del formulario de Stock entry (una parte posterior de GH-1649).
+- Reescribir stock.md y onboarding.md para la Stock entry en la Unit del Product: mientras tanto rige "Formulario de Stock entry" de este archivo.
 - El servidor de los retiros y de las Stock entries, que ya chequean la cantidad contra la Unit del Product.
 - Las etiquetas "Grams N" del formulario de retiro (ya son "Product and quantity N").
 - Un aviso de cantidad por encima del Stock.
 - Un botón para sacar una línea desde la fila.
 - Convertir cantidades entre Units, o cualquier gram por defecto.
-- Las claves del Copy module, salvo `products:quantityField.nameWithoutProduct` ("Quantity"), que agrega la parte 1 de GH-1647 solo en inglés, y las que la parte 2 de GH-1649 agrega solo en inglés para la leyenda, la línea de costo y la línea de ayuda de la Stock entry; las demás partes reutilizan las que ya existen.
+- Las claves del Copy module, salvo `products:quantityField.nameWithoutProduct` ("Quantity"), que agrega la parte 1 de GH-1647 solo en inglés; las demás partes, la parte 2 de GH-1649 incluida, reutilizan las que ya existen.
 - Elegir la Unit de un Product desde una pantalla (GH-390); el Onboarding nunca pide una Unit.
 - Los localizadores de e2e de New sale: hoy ninguno usa `nv-productos`. Si aparece uno, se migra en la misma tarea y el elemento nunca se vuelve a poner (D-69509906).
