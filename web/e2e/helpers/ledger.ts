@@ -7,7 +7,7 @@
  */
 
 import { VARIETY_NAME_LABEL } from './labels.js'
-import { CUSTOMER, CUSTOMER_NEW, VARIETIES, VARIETY_NEW, pathTo } from '../../src/routes.js'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, VARIETIES, VARIETY_NEW, pathTo } from '../../src/routes.js'
 import { expect } from '../fixtures.js'
 import type { Page } from '@playwright/test'
 import { expectPath } from './url.js'
@@ -41,6 +41,9 @@ export async function seedLedger(page: Page, customerName: string, sales: number
     await seedSale(page, { customerId: Number(id), lines: [{ product: variety, quantity: String(sale) }], payment: OWING })
   }
 
+  // The card still carries the "Customer saved" notice a reload keeps; it was the form's own
+  // navigation that used to clear it. Leave the card, then come back to it.
+  await page.goto(CUSTOMERS)
   await page.goto(pathTo(CUSTOMER, { id }))
   await expect(page.locator('.cuenta-cliente__fila')).toHaveCount(sales)
 }

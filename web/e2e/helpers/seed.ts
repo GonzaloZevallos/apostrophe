@@ -88,7 +88,7 @@ async function postSale(page: Page, sale: SeededSale): Promise<number> {
       product_id: await productIdByName(page, line.product),
       quantity: line.quantity,
       gift: line.gift ?? false,
-      special_price: line.specialPrice ?? null,
+      special_price: line.specialPrice === undefined ? null : Number(line.specialPrice),
     })
   }
   const response = await page.request.post('/sales', {
