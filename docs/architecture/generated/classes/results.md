@@ -152,8 +152,6 @@ classDiagram
     payments(start: date, end: date) int
     profit(start: date, end: date, units: Mapping~int, Unit~) AmountWithPending
     purchases(start: date, end: date) int
-    quantity(start: date, end: date) Quantity
-    quantity_sold(start: date, end: date) Quantity
     quantity_sold_by_unit(start: date, end: date, units: Mapping~int, Unit~) QuantityByUnit
     sales(start: date, end: date) int
     sales_count(start: date, end: date) int
@@ -242,8 +240,6 @@ classDiagram
     next : Month #124; None
     previous : Month #124; None
     purchases : int
-    quantity_gifted : Quantity
-    quantity_sold : Quantity
     quantity_sold_by_unit : QuantityByUnit
     sales : int
     sales_without_shipping : int
@@ -262,9 +258,6 @@ classDiagram
     month : Month
     profit
     purchases : int
-    quantity : Quantity
-    quantity_gifted : Quantity
-    quantity_sold : Quantity
     quantity_sold_by_unit : QuantityByUnit
     sales : int
     shortfall : RowCost #124; None
@@ -308,8 +301,6 @@ classDiagram
     gift_cost
     profit
     purchases : int
-    quantity_gifted_all_units : Quantity
-    quantity_sold : Quantity
     quantity_sold_by_unit : QuantityByUnit
     sales : int
     sales_count : int
@@ -379,9 +370,6 @@ classDiagram
     last_day : date
     profit
     purchases : int
-    quantity : Quantity
-    quantity_gifted : Quantity
-    quantity_sold : Quantity
     quantity_sold_by_unit : QuantityByUnit
     sales : int
     shortfall : RowCost #124; None
@@ -399,9 +387,7 @@ classDiagram
   class _DayTotals {
     costed_cost : int
     pending_by_product : dict~int, Quantity~
-    quantity : Quantity
     quantity_by_product : dict~int, Quantity~
-    quantity_sold : Quantity
     sales_of_costed : int
     sales_without_shipping : int
   }
@@ -543,8 +529,6 @@ classDiagram
     profit : int
     profit_pending : bool
     purchases : int
-    quantity_gifted : Quantity
-    quantity_sold : Quantity
     quantity_sold_by_unit : QuantityByUnit
     sales : int
     sales_count : int
