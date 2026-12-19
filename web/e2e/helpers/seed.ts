@@ -1,15 +1,16 @@
 /**
  * The records the navigation specs need to reach a detail by its id: one priced variety, one
- * customer owing a sale, one stock entry and one stock withdrawal, all made through the built front, never through
- * the API. `signUp` opens a fresh business; `seedRecords` returns the ids it read from the
- * address bar after each save.
+ * customer owing a sale, one stock entry and one stock withdrawal. The variety, customer, stock
+ * entry and withdrawal are made through the built front; the sale is seeded through the session's
+ * own requests (`seedSale`), as every spec whose subject is not New sale does. `signUp` opens a
+ * fresh business; `seedRecords` returns the ids it read from the address bar after each save, and
+ * the sale's from the response.
  */
 
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './labels.js'
 import {
   CUSTOMER,
   CUSTOMER_NEW,
-  SALE,
   STOCK,
   STOCK_ENTRY,
   STOCK_ENTRY_NEW,
@@ -20,11 +21,12 @@ import {
   pathTo,
   withdrawalNewFor,
 } from '../../src/routes.js'
+import { expect } from '../fixtures.js'
+import { OWING, paidInCash } from './paymentMethod.js'
 import type { Page } from '@playwright/test'
 import { newBusinessInvitationUrl } from '../backend.js'
 import { expectPath } from './url.js'
 import { expectToast } from './toast.js'
-import { fillSaleLine } from './sale.js'
 import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason } from './stockVariety.js'
 import { stockEntryQuantity } from './stockEntryQuantity.js'
 import { leaveOnboarding } from './signup.js'
@@ -39,6 +41,73 @@ export interface Records {
   entry: number
   withdrawal: number
   customerName: string
+}
+
+/** One line of a seeded sale: `quantity` is a decimal string in the product's Unit (`LineIn`). */
+export interface SeededLine {
+  product: string
+  quantity: string
+  gift?: boolean
+  /** A money amount in currency units, as `LineIn.special_price`. */
+  specialPrice?: string
+}
+
+export interface SeededSale {
+  customerId: number | null
+  /** ISO date; the business's own `today` when absent. */
+  date?: string
+  lines: SeededLine[]
+  payment: typeof OWING | Awaited<ReturnType<typeof paidInCash>>
+}
+
+/** The id of the product named `name`, read from `GET /api/products` on the business's own today. */
+export async function productIdByName(page: Page, name: string): Promise<number> {
+  const me: { today: string } = await (await page.request.get('/auth/me')).json()
+  const products: { id: number; name: string }[] = await (await page.request.get(`/api/products?on=${me.today}`)).json()
+  const found = products.find((product) => product.name === name)
+  if (found === undefined) throw new Error(`${name} missing from GET /api/products`)
+  return found.id
+}
+
+// One seed at a time per page: two sales saved together can claim the same Sale number and one fails
+// with a 500 (the race noted in `scrollSeed.ts`). Each call waits for the previous one on its page.
+const seeding = new WeakMap<Page, Promise<unknown>>()
+
+async function postSale(page: Page, sale: SeededSale): Promise<number> {
+  const me: { today: string } = await (await page.request.get('/auth/me')).json()
+  const lines = []
+  for (const line of sale.lines) {
+    lines.push({
+      product_id: await productIdByName(page, line.product),
+      quantity: line.quantity,
+      gift: line.gift ?? false,
+      special_price: line.specialPrice ?? null,
+    })
+  }
+  const response = await page.request.post('/sales', {
+    data: {
+      date: sale.date ?? me.today,
+      customer_id: sale.customerId,
+      shipping_charged: 0,
+      note: null,
+      payment: sale.payment,
+      lines,
+    },
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  const saved: { id: number } = await response.json()
+  return saved.id
+}
+
+/** Seeds a sale through the session's own `POST /sales` and returns its id. */
+export async function seedSale(page: Page, sale: SeededSale): Promise<number> {
+  const previous = seeding.get(page) ?? Promise.resolve()
+  const turn = previous.then(
+    () => postSale(page, sale),
+    () => postSale(page, sale),
+  )
+  seeding.set(page, turn)
+  return turn
 }
 
 export async function signUp(page: Page, label: string): Promise<void> {
@@ -76,11 +145,7 @@ export async function seedRecords(page: Page, customerName: string): Promise<Rec
   await page.getByLabel('Name', { exact: true }).fill(customerName)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const customer = await idAt(page, CUSTOMER)
-  await page.getByRole('link', { name: `New sale to ${customerName}` }).click()
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  const sale = await idAt(page, SALE)
+  const sale = await seedSale(page, { customerId: customer, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
 
   await page.goto(STOCK_ENTRY_NEW)
   await pickStockVariety(page, 'Rosa')
