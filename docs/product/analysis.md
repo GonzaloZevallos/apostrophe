@@ -410,7 +410,7 @@ Lo que lleva la API:
   - El selector de mes, los títulos de las secciones, la cabecera del mes y la columna lateral son los mismos elementos en las dos disposiciones.
   - Ninguna cifra queda expuesta dos veces a la tecnología de asistencia.
   - Analysis no tiene formularios, así que cruzar los 900 px no pierde nada.
-- **Tarjeta de producto**: el nombre, después las ventas, la participación en el mes, los gramos vendidos, los gramos regalados ("given away"), el Cost of goods sold y el Margin con su Margin percentage. La participación y el Margin percentage aparecen con las mismas reglas que en la computadora.
+- **Tarjeta de producto**: el nombre, después las ventas, la participación en el mes, la cantidad vendida y la regalada ("given away"), cada una en la Unit del Product (ver `docs/product/sold-quantity.md`), el Cost of goods sold y el Margin con su Margin percentage. La participación y el Margin percentage aparecen con las mismas reglas que en la computadora.
 - **Tarjeta de semana y tarjeta de mes**: la etiqueta del período, las ventas como cifra principal y después las cifras de la fila en el orden de la fila (ver Semana por semana, más arriba): Average sale, Sold, You gave away (el Gift cost, en plata), Cost of goods sold, Stock shortfall, cada Withdrawal reason, Expenses, Purchases, Profit y Cash. El Stock shortfall y la línea de cada Withdrawal reason aparecen solo cuando el período los tiene; ninguna otra línea se oculta.
 - **Mismas cifras, mismo orden, mismas etiquetas**: cada tarjeta lleva cada cifra de la fila que reemplaza, en el orden de esa fila, con las etiquetas del Copy module (y, para un Withdrawal reason, su nombre). Nada se reordena, se esconde detrás de un toque ni se pliega, y no hay saltos entre secciones.
 - **Cifra principal**: las ventas son la cifra principal de una tarjeta. Entran en una línea, y su "$" nunca se separa de su número.
@@ -652,10 +652,7 @@ Cada pasaje nombra el ADR que lo decide, la parte que lo va a entregar y la orac
 
 ### Unidades: cantidades vendidas y regaladas por unidad
 
-Decidido en docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md; lo entrega la parte de unidades. Las marcas "without cost" por Unit de Analysis ya las entregó la parte 1 de GH-1487 (ver "Marcas de pendiente por Unit"), las de Home la parte 2 (results.md), y la cantidad pendiente por Unit en la respuesta de la API GH-1483 (ver "Lo pendiente en la respuesta de la API").
-
-- Los gramos vendidos de una semana, de un mes y de un producto, y los gramos regalados de un producto, van a pasar a ser un monto por unidad, cada uno con su etiqueta (la línea y la columna Sold de las filas incluidas). Lo regalado de las filas de semana y de mes y de la cabecera del mes no entra: desde la parte 2 de GH-1438 es el Gift cost en plata, por decisión del dueño del 2026-12-13.
-- Va a reemplazar: "**Gramos**: gramos vendidos y gramos regalados, como dos cifras."
+Entregado: lo vendido de una semana, de un mes y del mes de la cabecera se escribe por Unit (GH-1616, GH-1657 y GH-1673) y lo vendido y regalado de cada Product, en la Unit de su fila; la regla está en `docs/product/sold-quantity.md`. Ya no queda ningún pasaje de gramos por reemplazar en "Gramos" ni en la línea y la columna Sold. Las marcas "without cost" por Unit de Analysis las entregó la parte 1 de GH-1487 (ver "Marcas de pendiente por Unit"), las de Home la parte 2 (results.md), y la cantidad pendiente por Unit en la respuesta de la API GH-1483 (ver "Lo pendiente en la respuesta de la API").
 
 ### Plata
 
