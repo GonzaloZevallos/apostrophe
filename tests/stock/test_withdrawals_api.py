@@ -439,7 +439,7 @@ def test_a_withdrawal_is_never_a_sale_a_debt_or_money(client: TestClient) -> Non
         "sales",
         "sales_count",
         "average_sale",
-        "quantity_sold",
+        "quantity_sold_by_unit",
         "cost_of_goods",
         "shortfall",
         "expenses",
@@ -454,7 +454,6 @@ def test_a_withdrawal_is_never_a_sale_a_debt_or_money(client: TestClient) -> Non
             client.get(f"/customers/{customer['id']}/account").json(),
             client.get("/payments/debtors").json(),
             [[periods[name][key] for key in unchanged] for name in ("today", "week", "month")],
-            periods["today"]["quantity_gifted"],
             periods["week"]["gift_cost"],
             periods["month"]["gift_cost"],
         )

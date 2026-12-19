@@ -682,7 +682,7 @@ _ANALYSIS_WORDS = {
     "Expenses": "Gastos",
     "Profit": "Ganancia",
     "Cash": "Caja",
-    "Grams": "Gramos",
+    "Grams": "Gramos vendidos",
     "Mon": "Lun",
     "Tue": "Mar",
     "Wed": "Mié",
@@ -751,7 +751,7 @@ def in_spanish(screen: Screen) -> Screen:
 
 HEADER_LABELS = ("Vendiste en el mes", "Faltante de stock", "Promoción", "Consumo propio")
 COST_LINES = ("Faltante de stock", "Promoción", "Consumo propio")
-ROW_LABELS = ("Ventas", "Gramos", "Gastos", "Ganancia", "Caja", *COST_LINES)
+ROW_LABELS = ("Ventas", "Gramos vendidos", "Gastos", "Ganancia", "Caja", *COST_LINES)
 
 
 def _analysis_header_heading(muestra: Muestra) -> str:
