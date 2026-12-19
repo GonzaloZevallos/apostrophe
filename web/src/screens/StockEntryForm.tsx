@@ -456,6 +456,18 @@ export default function StockEntryForm({
     />
   )
 
+  const lockedChip = (
+    <div className="campo">
+      <div className="origen-pildoras">
+        {STOCK_ENTRY_ORIGINS.filter((option) => option.value === 'opening_stock').map((option) => (
+          <span key={option.value} className="pildora pildora--activa pildora--fija">
+            {option.label()}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+
   const lockedCost = (
     <label className="campo" ref={costRef}>
       <span className="campo__rotulo">{STOCK_TEXT.costoTotal}</span>
@@ -490,6 +502,7 @@ export default function StockEntryForm({
               productHelp={productHelp}
               quantityRow={quantityRow}
               today={today}
+              originChip={lockedChip}
               cost={lockedCost}
             />
           )

@@ -8,7 +8,6 @@
 
 import type { ReactNode } from 'react'
 import UnitIntroSlot from '../components/UnitIntroSlot'
-import { STOCK_ENTRY_ORIGINS } from '../components/fixedSets'
 import { COMMON_TEXT } from '../copy/common'
 import type { Unit } from '../domain/units'
 import { formatDate } from '../format/dates'
@@ -25,11 +24,13 @@ interface Props {
   /** The quantity row, full width. */
   quantityRow: ReactNode
   today: string
+  /** The fixed Opening stock chip, drawn by the form that owns the origin set. */
+  originChip: ReactNode
   /** The total cost row, with its hint. */
   cost: ReactNode
 }
 
-export default function LockedStockFields({ unit, lockedIntro, productName, productHelp, quantityRow, today, cost }: Props) {
+export default function LockedStockFields({ unit, lockedIntro, productName, productHelp, quantityRow, today, originChip, cost }: Props) {
   return (
     <>
       {lockedIntro !== undefined && <UnitIntroSlot unit={unit} render={lockedIntro} />}
@@ -43,15 +44,7 @@ export default function LockedStockFields({ unit, lockedIntro, productName, prod
         <span className="campo__rotulo">{COMMON_TEXT.date}</span>
         <span className="campo__valor">{formatDate(today, today)}</span>
       </div>
-      <div className="campo">
-        <div className="origen-pildoras">
-          {STOCK_ENTRY_ORIGINS.filter((option) => option.value === 'opening_stock').map((option) => (
-            <span key={option.value} className="pildora pildora--activa pildora--fija">
-              {option.label()}
-            </span>
-          ))}
-        </div>
-      </div>
+      {originChip}
       {cost}
     </>
   )
