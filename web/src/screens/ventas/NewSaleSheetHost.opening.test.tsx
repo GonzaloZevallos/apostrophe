@@ -7,6 +7,7 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { newSaleFor } from '../../components/feedback'
+import { SALES } from '../../routes'
 import { renderWithViewport } from '../../test-viewport'
 import { addLine, type Harness, json, mountHost, openSearch, sale } from '../../test/newSaleHost'
 
@@ -93,7 +94,7 @@ describe('opening with the entry Customer', () => {
     await fresh.answer(json(200, BRUNO))
     await within(sale()).findByText('Bruno')
     await h2.user.click(within(sale()).getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(h2.router.state.location.pathname).toBe('/sales'))
+    await waitFor(() => expect(h2.router.state.location.pathname).toBe(SALES))
     expect(screen.queryByText('Discard the sale?')).toBeNull()
   })
 

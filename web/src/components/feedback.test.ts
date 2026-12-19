@@ -18,6 +18,7 @@ import {
   TOAST_MESSAGES,
   toast,
 } from './feedback'
+import { SALES } from '../routes'
 import { inAppState } from './inAppState'
 
 const TOAST_KEYS = [
@@ -97,7 +98,7 @@ test('readNewSaleState rejects a missing, empty, non-string or absent-object id'
 
 test('openingCustomerIdOf reads a plain positive integer id from the entry state', () => {
   expect(openingCustomerIdOf(newSaleFor('7'))).toBe(7)
-  expect(openingCustomerIdOf({ ...inAppState({ pathname: '/sales' }), ...newSaleFor('120') })).toBe(120)
+  expect(openingCustomerIdOf({ ...inAppState({ pathname: SALES }), ...newSaleFor('120') })).toBe(120)
 })
 
 test.each([
@@ -120,7 +121,7 @@ test.each([
   ['no state', undefined],
   ['null', null],
   ['a number id', { customerId: 7 }],
-  ['no id', inAppState({ pathname: '/sales' })],
+  ['no id', inAppState({ pathname: SALES })],
 ])('openingCustomerIdOf opens with no Customer for %s', (_name, state) => {
   expect(openingCustomerIdOf(state)).toBeNull()
 })
