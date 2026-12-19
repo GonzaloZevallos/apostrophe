@@ -498,6 +498,8 @@ export default function StockEntryForm({
             <LockedStockFields
               unit={unit}
               lockedIntro={lockedIntro}
+              productLabel={COMMON_TEXT.variety}
+              dateLabel={COMMON_TEXT.date}
               productName={fixedVarietyName ?? varietyName}
               productHelp={productHelp}
               quantityRow={quantityRow}

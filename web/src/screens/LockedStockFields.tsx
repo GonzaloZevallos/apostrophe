@@ -8,7 +8,6 @@
 
 import type { ReactNode } from 'react'
 import UnitIntroSlot from '../components/UnitIntroSlot'
-import { COMMON_TEXT } from '../copy/common'
 import type { Unit } from '../domain/units'
 import { formatDate } from '../format/dates'
 
@@ -17,6 +16,9 @@ interface Props {
   unit: Unit | null
   /** The host's intro for a Unit; with none, no slot is drawn. */
   lockedIntro?: (unit: Unit) => ReactNode
+  /** The captions of the name row and of the date row. */
+  productLabel: string
+  dateLabel: string
   /** The Product's name: what the step fixed, or the list's. Never empty. */
   productName: string
   /** The "It has {quantity} today" line, or false when it does not show. */
@@ -30,18 +32,18 @@ interface Props {
   cost: ReactNode
 }
 
-export default function LockedStockFields({ unit, lockedIntro, productName, productHelp, quantityRow, today, originChip, cost }: Props) {
+export default function LockedStockFields({ unit, lockedIntro, productLabel, dateLabel, productName, productHelp, quantityRow, today, originChip, cost }: Props) {
   return (
     <>
       {lockedIntro !== undefined && <UnitIntroSlot unit={unit} render={lockedIntro} />}
       <div className="campo">
-        <span className="campo__rotulo">{COMMON_TEXT.variety}</span>
+        <span className="campo__rotulo">{productLabel}</span>
         <span className="campo__valor">{productName}</span>
         {productHelp}
       </div>
       {quantityRow}
       <div className="campo">
-        <span className="campo__rotulo">{COMMON_TEXT.date}</span>
+        <span className="campo__rotulo">{dateLabel}</span>
         <span className="campo__valor">{formatDate(today, today)}</span>
       </div>
       {originChip}
