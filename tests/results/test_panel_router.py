@@ -35,8 +35,9 @@ from tests.conftest import (
 from tests.contract_shapes import assert_matches_fixture
 from tests.fakes.archive import archive_by_hand
 from tests.payment_body import payment_body
+from tests.results.factories import seed_week_with_a_gift_a_purchase_an_expense_and_a_payment
+from tests.results.removed_figure_keys import assert_removed_keys_absent_from_panel
 from tests.statement_log import captured_statements
-from tests.summed_keys import SUMMED_PERIOD_KEYS
 
 
 def _variety(client: TestClient, name: str, price: int = 10_000) -> int:
@@ -727,7 +728,7 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
         "all_pending": False,
     }
     # The row order is the PRD's.
-    assert [key for key in week_row if key not in SUMMED_PERIOD_KEYS][:11] == [
+    assert list(week_row)[:11] == [
         "first_day",
         "last_day",
         "sales",
@@ -1597,12 +1598,18 @@ _PERIOD_BASE_KEYS = {
 }
 
 
+def test_no_period_serves_the_summed_quantities(client: TestClient) -> None:
+    seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
+
+    assert_removed_keys_absent_from_panel(client.get("/panel").json())
+
+
 def test_each_period_has_its_own_gift_figure_and_not_the_other(client: TestClient) -> None:
     periods = client.get("/panel").json()["periods"]
 
-    assert set(periods["today"]) - SUMMED_PERIOD_KEYS == _PERIOD_BASE_KEYS
-    assert set(periods["week"]) - SUMMED_PERIOD_KEYS == _PERIOD_BASE_KEYS | {"gift_cost"}
-    assert set(periods["month"]) - SUMMED_PERIOD_KEYS == _PERIOD_BASE_KEYS | {"gift_cost"}
+    assert set(periods["today"]) == _PERIOD_BASE_KEYS
+    assert set(periods["week"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
+    assert set(periods["month"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
     for period in ("week", "month"):
         assert set(periods[period]["gift_cost"]) == {"amount", "any_pending", "all_pending"}
 

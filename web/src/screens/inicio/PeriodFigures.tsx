@@ -19,7 +19,6 @@ import type {
   PanelGiftCost,
   PanelPeriodBaseView,
   PanelTab,
-  PanelTodayPeriodView,
 } from '../../api/panel'
 import { salesCount } from '../../format/counts'
 import type { MoneyFormatter } from '../../format/money'
@@ -122,7 +121,7 @@ function giftCostValue(gift: PanelGiftCost, money: MoneyFormatter): string {
 
 /** Hoy's period or one of the closed periods, told apart by `tab`. */
 export type PeriodPanelProps =
-  | { tab: 'today'; period: PanelTodayPeriodView }
+  | { tab: 'today'; period: PanelPeriodBaseView }
   | { tab: Exclude<PanelTab, 'today'>; period: PanelClosedPeriodView }
 
 /** The headline of any tab, with the figures beside it on Semana and Mes. */

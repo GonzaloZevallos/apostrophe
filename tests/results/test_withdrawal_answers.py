@@ -381,7 +381,7 @@ def test_a_withdrawal_moves_none_of_the_sale_shortfall_or_cash_figures(
         after_analysis["weeks"] + after_analysis["months"],
         strict=True,
     ):
-        for key in ("sales", "quantity", "expenses", "cash"):
+        for key in ("sales", "quantity_sold_by_unit", "expenses", "cash"):
             assert row_after[key] == row_before[key], key
     assert (
         after_analysis["since_first_record"]["cash"]
