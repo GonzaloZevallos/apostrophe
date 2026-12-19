@@ -78,7 +78,6 @@ import LineDetailSheet from './LineDetailSheet'
 import { useLeaveQuestion } from './leaveQuestion'
 import NewSaleRegister, { type FocusRequest } from './NewSaleRegister'
 import NuevaVentaSheet from './NuevaVentaSheet'
-import { createEntryOf, type Over } from './createEntry'
 
 /**
  * The Sheet is its route's own entry (depth 0), so a path change is the only way out and this floor never
@@ -91,6 +90,44 @@ const SALE_SHEET_FLOOR = 0
 function typesCauseOf(error: Error | null, fetchStatus: 'fetching' | 'paused' | 'idle'): TypesRead['cause'] {
   if (error instanceof NetworkError || fetchStatus === 'paused') return 'network'
   return error === null ? null : 'server'
+}
+
+/*
+ * What New sale's host has stacked over the sale, and the one pure decision about Create customer's entry
+ * (`createEntryOf`). The guard's floor, the stale-save token and the way the entry closes come only from
+ * here, never from the viewport: a Create opened on the phone keeps its level-2 rules after a resize to the
+ * computer, and one opened on the computer keeps its level-1 rules after a resize to the phone.
+ */
+
+/** Create customer's own entry on the phone: a sheet-only back below it closes the form. */
+const CREATE_CUSTOMER_FLOOR = 2
+
+type Over =
+  | { kind: 'none' }
+  /** `creating`: the Create form is the sheet over the search; `token` names that opening; `saved`: it saved while open. */
+  | { kind: 'customer'; creating: boolean; saved: boolean; token: number }
+  /** The computer's Create customer: the first Sheet over the register; same `token` and `saved` meaning. */
+  | { kind: 'create'; prefill: CustomerPrefill; token: number; saved: boolean }
+  /** `opened.total` is the goods total (`sale.totals.goods`, no shipping) at the tap that opened Collect. */
+  | { kind: 'collect'; opened: { date: string; total: number } }
+  | { kind: 'line'; productId: number }
+
+interface CreateEntry {
+  /** The history depth of the Create form's own entry. */
+  floor: number
+  token: number
+  saved: boolean
+  /** `'one'`: `sheet.close()`; `'all'`: `closeAll()` (the phone's search and form together). */
+  close: 'one' | 'all'
+}
+
+/** The Create customer entry `over` holds, or null when it holds none. */
+function createEntryOf(over: Over): CreateEntry | null {
+  if (over.kind === 'create') return { floor: 1, token: over.token, saved: over.saved, close: 'one' }
+  if (over.kind === 'customer' && over.creating) {
+    return { floor: CREATE_CUSTOMER_FLOOR, token: over.token, saved: over.saved, close: 'all' }
+  }
+  return null
 }
 
 export interface NewSaleSheetHostProps {
