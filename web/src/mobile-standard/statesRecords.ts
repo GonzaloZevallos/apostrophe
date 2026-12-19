@@ -14,6 +14,7 @@ import {
   EXPENSE_CATEGORIES,
   EXPENSE_NEW,
   EXPENSES,
+  HOME,
   pathTo,
   SETTINGS,
   SETTINGS_ACCOUNT,
@@ -44,7 +45,7 @@ import { VARIETIES_TEXT } from '../copy/varieties.ts'
 import type { WalkState } from './states.ts'
 import type { Account } from '../api/payments.ts'
 import { LONG_PRODUCT_NAME, WITHDRAWAL_LONG, WITHDRAWAL_UNREADABLE } from './withdrawalMixed.ts'
-import { ANALYSIS_MIXED_LONG } from './resultsMixed.ts'
+import { ANALYSIS_MIXED_LONG, PANEL_MIXED } from './resultsMixed.ts'
 
 /*
  * Configuración's other inner states are not walked, each for a reason: Usuarios' invite
@@ -441,6 +442,25 @@ export const RECORDS_STATES: readonly WalkState[] = [
     steps: [],
     visible: LONG_PRODUCT_NAME,
     reads: [{ path: /^\/analysis$/, status: 200, body: ANALYSIS_MIXED_LONG }],
+  },
+  {
+    // Home's Week tab with sales in three Units. The gram figure (nine digits) is on the Week panel; the
+    // click is proved by the walker, which reports a tab it cannot reach as unreachable.
+    screen: 'home/mixed-units-week',
+    offendersAs: 'InicioHoy',
+    route: HOME,
+    steps: [{ click: common('common:week') }],
+    visible: `123.456.789 ${products('products:unit.gram.abbr')}`,
+    reads: [{ path: /^\/panel$/, status: 200, body: PANEL_MIXED }],
+  },
+  {
+    // The same on Home's Month tab.
+    screen: 'home/mixed-units-month',
+    offendersAs: 'InicioHoy',
+    route: HOME,
+    steps: [{ click: common('common:month') }],
+    visible: `123.456.789 ${products('products:unit.gram.abbr')}`,
+    reads: [{ path: /^\/panel$/, status: 200, body: PANEL_MIXED }],
   },
   {
     screen: 'stock-entry/edit-archived-variety',
