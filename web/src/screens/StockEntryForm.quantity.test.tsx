@@ -514,3 +514,21 @@ test('aria-busy is on the content area and on the form while the Unit loads, and
   await waitFor(() => expect(harness.busyOwner()).toBeNull())
   expect(form).not.toHaveAttribute('aria-busy')
 })
+
+test.each<Host>(['open', 'sheet'])('%s: the fields come in the order Date, Product, Quantity, Origin, Total cost, Note', async (host) => {
+  renderStockForm({ products: PRODUCTS, archived: [], stock: STOCK, host })
+  const quantity = await screen.findByRole('textbox', { name: 'Quantity' })
+  const date = screen.getByLabelText('Date')
+  const product = screen.getByRole('button', { name: /^Product/ })
+  const origin = screen.getByRole('group', { name: 'Origin' })
+  const cost = costField()
+  const note = screen.getByLabelText('Note')
+  const ordered = [date, product, quantity, origin, cost, note]
+
+  for (let index = 1; index < ordered.length; index += 1) {
+    const before = ordered[index - 1]
+    const after = ordered[index]
+    if (before === undefined || after === undefined) throw new Error('a field is missing')
+    expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
+})

@@ -9347,6 +9347,20 @@ button:has(> .venta-en-curso) {
 /* ===== end ajustes-inicio: the heading slot ===== */
 
 
+/* The Unit intro slot: the intro of all seven Units in one grid cell, so the slot is as tall as the tallest
+ * and nothing moves when the Unit becomes known. aria-hidden alone hides the six that are not the Unit's. */
+.unit-intro {
+  display: grid;
+}
+
+.unit-intro > * {
+  grid-area: 1 / 1;
+}
+
+.unit-intro > [aria-hidden='true'] {
+  visibility: hidden;
+}
+
 /* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
 /* Colours and spacing are tokens. The 14px suffix and 20px step glyph are literal because the token set has no such size;
  * the input's 16px is the one the field's CSS test pins. */

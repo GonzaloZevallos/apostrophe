@@ -15,7 +15,7 @@
  * actions, the delete above the main action (ADR-0062); a computer form keeps the order it had.
  */
 
-import { type FormEvent, Fragment, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, Fragment, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import { invalidateResource, keys } from '../api/keys'
 import { isGone, resolveOverride, type RefusalCode } from '../api/refusals'
 import { type Origin, type StockEntry, deleteEntry, editEntry, readStock, recordEntry } from '../api/stock'
 import { unitCost } from '../domain/unitCost'
+import type { Unit } from '../domain/units'
 import ConfirmDialog from '../components/ConfirmDialog'
 import MoneyInput from '../components/MoneyInput'
 import { QuantityField } from '../components/QuantityField'
@@ -43,6 +44,7 @@ import type { Variety } from './Variedades'
 import { entryVarietyChoice, quantityUnitOf } from './stockEntryChoice'
 import { formSlotRefusal, productStockHelp, quantityServerRefusal } from './stockEntryQuantity'
 import { useStockEntryQuantity } from './useStockEntryQuantity'
+import LockedStockFields from './LockedStockFields'
 import Boton from '../components/Boton'
 import { floorFor, STOCK_ENTRY_ORIGINS } from '../components/fixedSets'
 import { COST_REQUIRED_HELP, openingCostHint, onHandHelp, STOCK_TEXT } from '../copy/stock'
@@ -94,6 +96,8 @@ interface OpenProps extends CommonProps {
   initial?: StockEntry
   fixedVarietyId?: undefined
   fixedOrigin?: undefined
+  fixedVarietyName?: undefined
+  lockedIntro?: undefined
 }
 
 /** The locked form: only a new entry, with no starting entry, can lock its variety and origin. */
@@ -104,6 +108,10 @@ interface LockedProps extends CommonProps {
   fixedVarietyId: number
   /** The origin is a static chip, not offered. */
   fixedOrigin: 'opening_stock'
+  /** The name the host fixed the Product by; the list's name when absent. */
+  fixedVarietyName?: string
+  /** The intro line for a Unit, drawn above the Product's name once the Unit is known. */
+  lockedIntro?: (unit: Unit) => ReactNode
 }
 
 export type StockEntryFormProps = OpenProps | LockedProps
@@ -117,6 +125,8 @@ export default function StockEntryForm({
   preselectedOrigin,
   fixedVarietyId,
   fixedOrigin,
+  fixedVarietyName,
+  lockedIntro,
   onSaved,
   onDeleted,
   onGone,
@@ -188,6 +198,9 @@ export default function StockEntryForm({
   const quantity = useStockEntryQuantity({ quantityUnit, floor, initialQuantity: initial?.quantity })
   const unitLoading = quantityUnit.kind === 'loading'
   useLoading(unitLoading)
+  // A locked form whose Product is gone (not in either list) or whose list failed shows only a notice.
+  const lockedGone =
+    fixedVarietyId !== undefined && (quantityUnit.kind === 'notFound' || quantityUnit.kind === 'failed')
 
   // Something typed (or changed, on an edit) is what the host asks about before discarding.
   const dirty = quantity.dirty || totalCost !== initialCost || note !== (initial?.note ?? '')
@@ -381,7 +394,7 @@ export default function StockEntryForm({
       </span>
       <QuantityField
         unit={unit}
-        productName={varietyName}
+        productName={fixedVarietyId !== undefined ? (fixedVarietyName ?? varietyName) : varietyName}
         text={quantity.text}
         checked={quantity.checked}
         floor={floor}
@@ -443,39 +456,58 @@ export default function StockEntryForm({
     />
   )
 
+  const lockedChip = (
+    <div className="campo">
+      <div className="origen-pildoras">
+        {STOCK_ENTRY_ORIGINS.filter((option) => option.value === 'opening_stock').map((option) => (
+          <span key={option.value} className="pildora pildora--activa pildora--fija">
+            {option.label()}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+
+  const lockedCost = (
+    <label className="campo" ref={costRef}>
+      <span className="campo__rotulo">{STOCK_TEXT.costoTotal}</span>
+      <MoneyInput className="campo__input" autoComplete="off" value={totalCost} onChange={setTotalCost} />
+      <span className="campo__ayuda" data-copy="help">
+        {openingCostHint(money.money(0))}
+      </span>
+    </label>
+  )
+
+  const failedRead = varietiesQuery.status === 'error' ? varietiesQuery : archivedQuery
+  const goneNotice =
+    quantityUnit.kind === 'failed' ? (
+      <Boton variant="notice" onClick={() => void failedRead.refetch()}>
+        {failedRead.error instanceof NetworkError ? t('common:offlineRetry') : t('common:genericError')}
+      </Boton>
+    ) : (
+      <ErrorGenerico />
+    )
+
   return (
     <>
       <form className="formulario" onSubmit={onSubmit} aria-busy={unitLoading ? true : undefined}>
         {fixedVarietyId !== undefined ? (
-          <>
-            <div className="campo">
-              <span className="campo__rotulo">{COMMON_TEXT.variety}</span>
-              <span className="campo__valor">{varietyName}</span>
-              {productHelp}
-            </div>
-            {quantityRow}
-            <div className="campo">
-              <div className="origen-pildoras">
-                {STOCK_ENTRY_ORIGINS.filter((option) => option.value === 'opening_stock').map((option) => (
-                  <span key={option.value} className="pildora pildora--activa pildora--fija">
-                    {option.label()}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <label className="campo" ref={costRef}>
-              <span className="campo__rotulo">{STOCK_TEXT.costoTotal}</span>
-              <MoneyInput
-                className="campo__input"
-                autoComplete="off"
-                value={totalCost}
-                onChange={setTotalCost}
-              />
-              <span className="campo__ayuda" data-copy="help">
-                {openingCostHint(money.money(0))}
-              </span>
-            </label>
-          </>
+          lockedGone ? (
+            goneNotice
+          ) : (
+            <LockedStockFields
+              unit={unit}
+              lockedIntro={lockedIntro}
+              productLabel={COMMON_TEXT.variety}
+              dateLabel={COMMON_TEXT.date}
+              productName={fixedVarietyName ?? varietyName}
+              productHelp={productHelp}
+              quantityRow={quantityRow}
+              today={today}
+              originChip={lockedChip}
+              cost={lockedCost}
+            />
+          )
         ) : (
           <>
             <label className="campo">
@@ -489,7 +521,6 @@ export default function StockEntryForm({
                 required
               />
             </label>
-            {quantityRow}
             {choice.kind === 'failed' ? (
               <div className="campo">
                 <span className="campo__rotulo">{COMMON_TEXT.variety}</span>
@@ -513,6 +544,7 @@ export default function StockEntryForm({
                 {productHelp}
               </div>
             )}
+            {quantityRow}
             {fixedOrigin === undefined && (
               <fieldset className="campo" ref={originRef}>
                 <legend className="campo__rotulo">{STOCK_TEXT.origen}</legend>
@@ -533,12 +565,7 @@ export default function StockEntryForm({
             )}
             <label className="campo">
               <span className="campo__rotulo">{STOCK_TEXT.costoTotal}</span>
-              <MoneyInput
-                className="campo__input"
-                autoComplete="off"
-                value={totalCost}
-                onChange={setTotalCost}
-              />
+              <MoneyInput className="campo__input" autoComplete="off" value={totalCost} onChange={setTotalCost} />
               <span className="campo__ayuda" data-copy="help">
                 {COST_REQUIRED_HELP}
               </span>
@@ -555,24 +582,26 @@ export default function StockEntryForm({
             </label>
           </>
         )}
-        <Actions>
-          {formError !== null && (
-            <span className="campo__error" role="alert">
-              {formError}
-            </span>
-          )}
-          {offline && <SinConexion />}
-          {unit !== null && perUnit !== null && (
-            <span className="pie" data-copy="help">
-              {unitCostPreview(money.money(money.fromMinor(perUnit)), unit)}
-            </span>
-          )}
-          {pinned && phone && deleteButton}
-          <Boton textOnly="submit" type="submit" disabled={sending}>
-            {mode === 'nuevo' ? STOCK_TEXT.guardaLaEntrada : COMMON_TEXT.save}
-          </Boton>
-          {!(pinned && phone) && deleteButton}
-        </Actions>
+        {!lockedGone && (
+          <Actions>
+            {formError !== null && (
+              <span className="campo__error" role="alert">
+                {formError}
+              </span>
+            )}
+            {offline && <SinConexion />}
+            {unit !== null && perUnit !== null && (
+              <span className="pie" data-copy="help">
+                {unitCostPreview(money.money(money.fromMinor(perUnit)), unit)}
+              </span>
+            )}
+            {pinned && phone && deleteButton}
+            <Boton textOnly="submit" type="submit" disabled={sending}>
+              {mode === 'nuevo' ? STOCK_TEXT.guardaLaEntrada : COMMON_TEXT.save}
+            </Boton>
+            {!(pinned && phone) && deleteButton}
+          </Actions>
+        )}
       </form>
       {dialogHost ? createPortal(dialogs, dialogHost) : dialogs}
     </>
