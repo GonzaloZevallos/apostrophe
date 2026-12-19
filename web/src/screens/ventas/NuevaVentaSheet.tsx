@@ -16,7 +16,7 @@
  * - The re-pricing note is the host's `repricingNote` prop: one muted `role="status"` line right under the
  *   row, never in place of its price line and absent (no gap) when there is none.
  * - The Customer row's price line is `customerPriceLineOf` alone: a failed read never shows a label.
- * - A failed Customer types read has one notice under the Customer row, the one `typesNoticeOf` says: the
+ * - A failed Customer types read has one notice under the Customer row, the one `customerNoticeOf` says: the
  *   existing `SinConexion` or `ErrorGenerico`, unwrapped, no button.
  * - The Sheet is touched exactly when the draft has a line (`isDirty`), and its Close leaves at once.
  */
@@ -37,7 +37,7 @@ import {
   type PriceLine,
   type RepricingNote,
   saleBarState,
-  typesNoticeOf,
+  customerNoticeOf,
 } from '../../sales/newSaleView'
 import { isDirty } from '../../sales/saleDraft'
 import type { NewSaleReads } from '../../sales/useNewSaleReads'
@@ -80,6 +80,7 @@ function nameOf(customer: CustomerView): string | null {
     case 'failed':
       return customer.name
     case 'namePending':
+    case 'nameFailed':
       return null
     default: {
       const unreachable: never = customer
@@ -130,7 +131,7 @@ export default function NuevaVentaSheet({
   const bar = saleBarState({ status, customer, pricing, lineCount: lines.length })
   const line = customerPriceLineOf({ customer, status, settings })
   const name = nameOf(customer)
-  const notice = typesNoticeOf(customer, status)
+  const notice = customerNoticeOf(customer, status)
 
   return (
     <Sheet
