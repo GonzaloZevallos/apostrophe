@@ -1,3 +1,4 @@
 [
-  "web/src/components/ErrorGenerico.tsx"
+  "web/src/components/ErrorGenerico.tsx",
+  "web/src/mobile-standard/amounts.test.ts"
 ]

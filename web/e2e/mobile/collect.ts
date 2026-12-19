@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test'
 import type { CellId } from '../../src/mobile-standard/targets.ts'
 import type { Rule, Violation } from '../../src/mobile-standard/violation.ts'
+import { AMOUNT_SOURCES, SOLD_AMOUNT_SOURCES } from '../../src/mobile-standard/amounts.ts'
 import { FIGURE_SOURCES } from '../../src/mobile-standard/figures.ts'
 import { LOGIN } from '../../src/routes.ts'
 import { collectGeometry } from './collectGeometry.js'
@@ -31,17 +32,23 @@ export interface Collector {
   run: (page: Page, cell: CellId) => Promise<Violation[]>
 }
 
+/** What `collectGeometry` is handed for `cell`: the walk and any spec that drives the collector send the same. */
+export function geometryArgs(cell: CellId): Parameters<typeof collectGeometry>[0] {
+  return {
+    cell,
+    loginPath: LOGIN,
+    figures: FIGURE_SOURCES,
+    amounts: AMOUNT_SOURCES,
+    soldAmounts: SOLD_AMOUNT_SOURCES,
+    bar: `nav${BOTTOM_BAR}`,
+  }
+}
+
 /** The registered collectors; later subtasks append, one per line. */
 export const GEOMETRY_COLLECTOR: Collector = {
   name: 'geometry',
   phase: 'loaded',
-  run: (page, cell) =>
-    page.evaluate(collectGeometry, {
-      cell,
-      loginPath: LOGIN,
-      figures: FIGURE_SOURCES,
-      bar: `nav${BOTTOM_BAR}`,
-    }),
+  run: (page, cell) => page.evaluate(collectGeometry, geometryArgs(cell)),
 }
 
 export const COLLECTORS: readonly Collector[] = [

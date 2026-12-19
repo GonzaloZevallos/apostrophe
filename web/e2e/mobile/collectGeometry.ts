@@ -23,11 +23,17 @@ export function collectGeometry({
   cell,
   loginPath,
   figures,
+  amounts,
+  soldAmounts,
   bar,
 }: {
   cell: CellId
   loginPath: string
   figures: readonly string[]
+  /** `mobile-standard/amounts.ts`'s `AMOUNT_SOURCES`: a whole Unit amount, the sold suffix optional. */
+  amounts: readonly string[]
+  /** Its `SOLD_AMOUNT_SOURCES`: a whole Unit amount followed by the sold suffix. */
+  soldAmounts: readonly string[]
   /** The phone bar's selector with its `nav` qualifier. */
   bar: string
 }): Violation[] {
@@ -204,6 +210,25 @@ export function collectGeometry({
   for (const element of all('*')) {
     if (element.children.length < 2 || element.querySelectorAll('*').length > 6) continue
     if (!/^[−-]?\$\s?\d[\d.]*$/.test(squash(element.textContent))) continue
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    if (lineCount(range) > 1) add('figure-split', element)
+  }
+  // A Unit amount is judged in two shapes. (a) An element with no element children whose whole text is
+  // an amount. (b) An element of at most six descendants whose whole text is an amount followed by the
+  // sold suffix, whatever its child count: a suffix that fell out of its amount's span still belongs
+  // to the amount. Only the innermost such element is judged, so one broken line is one violation.
+  // Known blind spot: a suffix outside the last span of a line with several amounts is not judged,
+  // as the whole line is not one amount; `SoldQuantity` keeps the suffix inside its last span.
+  const amountPatterns = amounts.map((source) => new RegExp(source))
+  const soldPatterns = soldAmounts.map((source) => new RegExp(source))
+  const isSold = (element: Element): boolean => soldPatterns.some((pattern) => pattern.test(squash(element.textContent)))
+  for (const element of all('*')) {
+    const text = squash(element.textContent)
+    const plain = element.childElementCount === 0 && amountPatterns.some((pattern) => pattern.test(text))
+    const sold =
+      element.querySelectorAll('*').length <= 6 && isSold(element) && !Array.from(element.children).some(isSold)
+    if (!plain && !sold) continue
     const range = document.createRange()
     range.selectNodeContents(element)
     if (lineCount(range) > 1) add('figure-split', element)
