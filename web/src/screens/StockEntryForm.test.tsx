@@ -20,6 +20,7 @@ import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
 import StockEntryForm, { type StockEntryFormProps } from './StockEntryForm'
 import type { Variety } from './Variedades'
 import { aProduct } from '../test/products'
+import { readyQuantity } from '../test/stockEntryFormHarness'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -109,7 +110,7 @@ test('with a fixed variety and origin it posts the opening stock and offers no o
   expect(screen.queryByLabelText('Product')).not.toBeInTheDocument()
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
 
-  await userEvent.type(screen.getByLabelText('Grams'), '30')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
 
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
@@ -138,10 +139,9 @@ test('the locked form asks only for grams and the optional cost, and the no-cost
   await screen.findByText('Sir Jack')
   expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Note')).not.toBeInTheDocument()
-  expect(screen.getAllByRole('textbox').map((box) => box.closest('label')?.textContent)).toEqual([
-    expect.stringContaining('Grams'),
-    expect.stringContaining('Total cost'),
-  ])
+  expect(await readyQuantity('Sir Jack')).toBeInTheDocument()
+  expect(screen.getAllByRole('textbox')).toHaveLength(2)
+  expect(screen.getByLabelText(/^Total cost/)).toBeInTheDocument()
   const costField = screen.getByLabelText(/^Total cost/).closest('label')
   expect(costField).toHaveTextContent('Optional · if you leave it out, the lot costs $ 0')
   expect(screen.queryByText('Required for a purchase')).not.toBeInTheDocument()
@@ -160,7 +160,7 @@ test('with a cost typed, the locked form posts it', async () => {
   renderForm(onSaved)
 
   await screen.findByText('Sir Jack')
-  await userEvent.type(screen.getByLabelText('Grams'), '30')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.type(screen.getByLabelText(/^Total cost/), '9000')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
@@ -221,7 +221,7 @@ test('the owner refuses the entry inline and the form does not report it saved',
   renderForm(onSaved)
 
   await screen.findByText('Sir Jack')
-  await userEvent.type(screen.getByLabelText('Grams'), '30')
+  await userEvent.type(await readyQuantity('Sir Jack'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
 
   expect(await screen.findByText('The date cannot be in the future')).toBeInTheDocument()

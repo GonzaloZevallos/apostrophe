@@ -21,6 +21,7 @@ import { STOCK_TEXT } from '../copy/stock'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../test/behindPane'
 import { flipViewport, renderWithViewport } from '../test-viewport'
 import { aProduct } from '../test/products'
+import { readyQuantity } from '../test/stockEntryFormHarness'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
 const VARIETIES = [
@@ -191,14 +192,18 @@ describe('on a phone, a direct address', () => {
   test('a flip across 900 px keeps what was typed in the form', async () => {
     renderApp([{ pathname: STOCK_ENTRY_NEW }], 'phone')
 
-    const grams = await screen.findByLabelText(COMMON_TEXT.grams)
-    await userEvent.type(grams, '25')
+    const field = await screen.findByRole('button', { name: /^Product/ })
+    await waitFor(() => expect(field).not.toHaveAttribute('aria-busy'))
+    await userEvent.click(field)
+    await userEvent.click(await screen.findByRole('button', { name: '24K Gold' }))
+    const quantity = await readyQuantity('24K Gold')
+    await userEvent.type(quantity, '25')
     flipViewport('computer')
-    expect(screen.getByLabelText(COMMON_TEXT.grams)).toBe(grams)
-    expect(grams).toHaveValue('25')
+    expect(await readyQuantity('24K Gold')).toBe(quantity)
+    expect(quantity).toHaveValue('25')
     flipViewport('phone')
-    expect(screen.getByLabelText(COMMON_TEXT.grams)).toBe(grams)
-    expect(grams).toHaveValue('25')
+    expect(await readyQuantity('24K Gold')).toBe(quantity)
+    expect(quantity).toHaveValue('25')
   })
 })
 
@@ -206,7 +211,7 @@ describe('on a computer', () => {
   test('the form is the page it always was: no pane, no sheet', async () => {
     renderApp([{ pathname: STOCK_ENTRY_NEW }], 'computer')
 
-    await screen.findByLabelText(COMMON_TEXT.grams)
+    await screen.findByRole('textbox', { name: 'Quantity' })
     expect(document.querySelector('.behind-pane')).toBeNull()
     expect(document.querySelector('.sheet')).toBeNull()
     expect(document.querySelector('.sheet__actions')).toBeNull()

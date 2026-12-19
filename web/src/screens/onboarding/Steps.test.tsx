@@ -26,6 +26,7 @@ import { CHECKLIST_DONE } from '../../copy/inicio'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { aProduct } from '../../test/products'
+import { readyQuantity } from '../../test/stockEntryFormHarness'
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 const ORDER: StepSlug[] = ['variety', 'stock', 'header_footer', 'bot', 'partner', 'categories']
@@ -224,6 +225,40 @@ test('step 1 with no target saves the variety and its price with one action; a r
   expect(calls.filter((call) => call === 'POST /api/products')).toHaveLength(1)
 })
 
+test('a Product created in step 1 reaches step 2 with its Unit known: the quantity is typed through readyQuantity, saved, and no refusal shows', async () => {
+  const bodies: unknown[] = []
+  let created = false
+  const start = answer(NONE)
+  const next = answer(['done', 'pending', 'pending', 'pending', 'pending', 'pending'], { stock_target: MANGO })
+  stubFetch(start, {
+    'GET /onboarding-progress': () => json(created ? next : start),
+    'POST /api/products': () => {
+      created = true
+      return json({ id: 7, name: 'Mango Bomb', current_price: null }, 201)
+    },
+    'POST /api/products/7/prices': () => json({}),
+    'GET /api/products': () => json(created ? [aProduct({ id: 7, name: 'Mango Bomb', current_price: null })] : []),
+    'GET /stock': () => json({ total: 0, products: [], entries: [] }),
+    'POST /stock/entries': (body) => {
+      bodies.push(body)
+      return json({}, 201)
+    },
+  })
+  const user = userEvent.setup()
+  renderAt(ONBOARDING_VARIETY)
+
+  await user.type(await screen.findByLabelText(/^Name/), 'Mango Bomb')
+  await user.type(screen.getByLabelText(/^List price/), '12000')
+  await user.click(screen.getByRole('button', { name: 'Save the product' }))
+
+  await user.type(await readyQuantity('Mango Bomb'), '500')
+  await user.click(screen.getByRole('button', { name: 'Save the entry' }))
+
+  expect(await screen.findByRole('button', { name: 'Add another product' })).toBeInTheDocument()
+  expect(bodies).toEqual([{ date: '2026-10-03', product_id: 7, origin: 'opening_stock', quantity: '500' }])
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 test('step 2 saves the opening stock of the stock target through the owner, then offers Seguir (advance) and Agregar otra variedad', async () => {
   const bodies: unknown[] = []
   const before = answer(['done', 'pending', 'pending', 'pending', 'pending', 'pending'], {
@@ -249,7 +284,7 @@ test('step 2 saves the opening stock of the stock target through the owner, then
     'Optional · if you leave it out, the lot costs $ 0',
   )
   expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
-  await user.type(screen.getByLabelText('Grams'), '500')
+  await user.type(await readyQuantity('Mango Bomb'), '500')
   await user.click(screen.getByRole('button', { name: 'Save the entry' }))
 
   expect(await screen.findByRole('button', { name: 'Add another product' })).toBeInTheDocument()
@@ -285,16 +320,18 @@ test('step 2 with grams typed: back by history asks to discard, and keeping them
   })
   const user = userEvent.setup()
   const router = renderAt([HOME, ONBOARDING_STOCK])
-  await user.type(await screen.findByLabelText('Grams'), '500')
+  await user.type(await readyQuantity('Mango Bomb'), '500')
 
-  await act(async () => {
-    await router.navigate(-1)
+  // The discard question takes the focus from the field, so the field's blur lands while the question
+  // is found, which Testing Library's own wait covers; only the navigation is wrapped in act.
+  act(() => {
+    void router.navigate(-1)
   })
 
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(DISCARD_QUESTION)
   await user.click(screen.getByRole('button', { name: 'No, keep typing' }))
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Grams')).toHaveValue('500')
+  expect(await readyQuantity('Mango Bomb')).toHaveValue('500')
   expect(screen.queryByText('pantalla inicio')).not.toBeInTheDocument()
 })
 

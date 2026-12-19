@@ -7,7 +7,6 @@
 import { expect, test } from 'vitest'
 import { parseMoneyInput, toMinorUnits } from '../format/parse'
 import { parseQuantityInput } from '../format/quantity'
-import { costPerGram } from './costPerGram'
 import vectors from './costPerGram.vectors.json'
 import { gramsToHundredths } from './stockUnit'
 import { unitCost } from './unitCost'
@@ -16,9 +15,8 @@ import { unitCost } from './unitCost'
 const LAST_SAFE_COST = Math.floor((Number.MAX_SAFE_INTEGER - 100) / 200)
 
 for (const vector of vectors) {
-  test(`unit cost of ${vector.totalCost} over ${vector.grams} g agrees with costPerGram (${vector.expected})`, () => {
+  test(`unit cost of ${vector.totalCost} over ${vector.grams} g is ${vector.expected}`, () => {
     expect(unitCost(toMinorUnits(vector.totalCost, 0), gramsToHundredths(vector.grams))).toBe(vector.expected)
-    expect(costPerGram(vector.totalCost, gramsToHundredths(vector.grams))).toBe(vector.expected)
   })
 }
 

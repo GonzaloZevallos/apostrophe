@@ -35,6 +35,7 @@ import { EMPTY_DETAIL, EMPTY_TITLE } from '../copy/varieties'
 import { LIMITS, SAMPLES } from '../copy/limits'
 import { chooseTheme } from '../theme'
 import { aProduct } from '../test/products'
+import { readyQuantity } from '../test/stockEntryFormHarness'
 
 const ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', money: { symbol: '$', decimals: 0 } }
 
@@ -1033,11 +1034,11 @@ describe('the Catalog | Stock pills on the phone', () => {
     const { router } = renderApp(VARIETIES_PATH, { answers: { 'POST /stock/entries': () => json(201, entry) } })
     await tapStock()
     await userEvent.click(await screen.findByRole('link', { name: '+ Stock entry' }))
-    await userEvent.type(await screen.findByLabelText('Grams'), '30')
     const field = await screen.findByRole('button', { name: /^Product/ })
     await waitFor(() => expect(field).not.toHaveAttribute('aria-busy'))
     await userEvent.click(field)
     await userEvent.click(await screen.findByRole('button', { name: 'Sir Jack' }))
+    await userEvent.type(await readyQuantity('Sir Jack'), '30')
     await userEvent.click(screen.getByRole('button', { name: 'Save the entry' }))
 
     expect(await screen.findByText('Entry saved')).toBeInTheDocument()

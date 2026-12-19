@@ -1,13 +1,13 @@
 /**
  * `StockEntryForm`: the body of `EntradaStock` (`stock.md`, "On screen") as a component of its
  * own, so another screen can host the same form under the same rules: date, variety with
- * "Hoy tiene N g", grams, origin, total cost with "Obligatorio cuando es una compra", note, the
- * cost-per-gram preview, the owner's refusals, the edit confirmation and the delete
+ * "It has N today", the quantity in the Product's own Unit (`QuantityField`), origin, total cost with
+ * "Required for a purchase", note, the cost-per-unit preview, the owner's refusals, the edit confirmation and the delete
  * confirmation, all through the owner's routes (`api/stock`). It owns no chrome and no
  * navigation: the host learns what happened through `onSaved`, `onDeleted`, `onGone` and
  * `onDirtyChange`. A `fixedVarietyId` with a `fixedOrigin` is the locked form (only a new
  * entry can be locked: the types say so): the variety is named, the origin is a static chip,
- * the date is `today` and implied, and only the grams and the optional total cost are asked.
+ * the date is `today` and implied, and only the quantity and the optional total cost are asked.
  * A host that only wants a starting point passes the `preselected*` ones.
  * Its dialogs sit inline after the form, or in `dialogHost` when the host wants them
  * elsewhere in its own markup. A host that draws the form in a `Sheet` says `pinned`: on a phone
@@ -15,7 +15,7 @@
  * actions, the delete above the main action (ADR-0062); a computer form keeps the order it had.
  */
 
-import { type FormEvent, Fragment, useEffect, useState } from 'react'
+import { type FormEvent, Fragment, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,10 +24,11 @@ import { ApiError, NetworkError, UNKNOWN_CODE, get } from '../api/client'
 import { invalidateResource, keys } from '../api/keys'
 import { isGone, resolveOverride, type RefusalCode } from '../api/refusals'
 import { type Origin, type StockEntry, deleteEntry, editEntry, readStock, recordEntry } from '../api/stock'
-import { gramsToHundredths } from '../domain/stockUnit'
-import { costPerGram } from '../domain/costPerGram'
+import { unitCost } from '../domain/unitCost'
 import ConfirmDialog from '../components/ConfirmDialog'
 import MoneyInput from '../components/MoneyInput'
+import { QuantityField } from '../components/QuantityField'
+import { useLoading } from '../components/useLoading'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
 import { SheetActions } from '../components/Sheet'
 import Selector from '../components/Selector'
@@ -36,19 +37,17 @@ import { useViewport } from '../shell/useViewport'
 import { formatDate } from '../format/dates'
 import { formatGrams, type MoneyFormat } from '../format/money'
 import { useMoney } from '../format/moneyContext'
-import { formatMoneyInput, parseMoneyInput, parseSignedGrams } from '../format/parse'
+import { formatMoneyInput, parseMoneyInput, toMinorUnits } from '../format/parse'
+import { formatQuantity } from '../format/quantity'
 import type { Variety } from './Variedades'
-import { entryVarietyChoice } from './stockEntryChoice'
+import { entryVarietyChoice, quantityUnitOf } from './stockEntryChoice'
+import { formSlotRefusal, productStockHelp, quantityServerRefusal } from './stockEntryQuantity'
+import { useStockEntryQuantity } from './useStockEntryQuantity'
 import Boton from '../components/Boton'
-import { STOCK_ENTRY_ORIGINS } from '../components/fixedSets'
-import {
-  COST_REQUIRED_HELP,
-  GRAMS_INVALID,
-  openingCostHint,
-  onHandHelp,
-  perGramPreview,
-  STOCK_TEXT,
-} from '../copy/stock'
+import { floorFor, STOCK_ENTRY_ORIGINS } from '../components/fixedSets'
+import { COST_REQUIRED_HELP, openingCostHint, onHandHelp, STOCK_TEXT } from '../copy/stock'
+import { unitCostPreview } from '../copy/readers/unitCostPreview'
+import { UNIT_TEXT } from '../copy/units'
 import { COMMON_TEXT } from '../copy/common'
 import { GENERIC_REFUSAL_MESSAGE } from '../copy/settings'
 
@@ -62,7 +61,6 @@ function fieldOverrides(format: MoneyFormat): Partial<Record<RefusalCode, string
     'stock.cost_required': COST_REQUIRED,
     'stock.cost_on_negative_adjustment': COST_ON_NEGATIVE,
     'stock.date_in_future': DATE_IN_FUTURE,
-    'stock.grams_invalid': GRAMS_INVALID,
     'stock.cost_invalid': GENERIC_REFUSAL,
     'money.too_many_decimals': tooManyDecimalsMessage(format),
     'stock.note_too_long': GENERIC_REFUSAL,
@@ -138,18 +136,18 @@ export default function StockEntryForm({
   // An entry of an archived variety keeps it: editing may keep that variety but the picker
   // offers no other archived one. Its name comes from the archived list, asked only then.
   const listedVarieties = varietiesQuery.data
+  const entryProductId = initial?.product_id ?? fixedVarietyId
   const entryVarietyIsListed =
-    initial === undefined || listedVarieties === undefined || listedVarieties.some((v) => v.id === initial.product_id)
+    entryProductId === undefined || listedVarieties === undefined || listedVarieties.some((v) => v.id === entryProductId)
   const archivedQuery = useQuery({
     queryKey: keys.archivedVarieties(),
     queryFn: () => get<Variety[]>('/api/products?archived=true'),
     enabled: !entryVarietyIsListed,
   })
-  const choice = entryVarietyChoice(initial?.product_id, varietiesQuery, archivedQuery)
+  const choice = entryVarietyChoice(entryProductId, varietiesQuery, archivedQuery)
   const { t } = useTranslation()
 
   const [date, setDate] = useState(initial?.date ?? today)
-  const [grams, setGrams] = useState(initial !== undefined ? String(initial.quantity) : '')
   const [varietyId, setVarietyId] = useState(
     initial !== undefined
       ? String(initial.product_id)
@@ -171,11 +169,28 @@ export default function StockEntryForm({
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  // A starting choice (`?variety=`) that is not a listed Variety is no choice at all.
+  const startedUnlisted =
+    initial === undefined &&
+    fixedVarietyId === undefined &&
+    varietyId !== '' &&
+    choice.kind === 'ready' &&
+    !choice.options.some((option) => option.value === varietyId)
+  const chosenId = startedUnlisted ? '' : varietyId
+  const chosenNumber = Number(chosenId)
+  const productId = fixedVarietyId ?? (chosenId !== '' && Number.isInteger(chosenNumber) ? chosenNumber : undefined)
+
+  // The Unit and the floor are computed once per render; the field, the save check, the server
+  // refusal, the cost line and the help line all read these two.
+  const quantityUnit = quantityUnitOf(productId, varietiesQuery, archivedQuery)
+  const floor = floorFor(origin)
+  const unit = quantityUnit.kind === 'ready' ? quantityUnit.unit : null
+  const quantity = useStockEntryQuantity({ quantityUnit, floor, initialQuantity: initial?.quantity })
+  const unitLoading = quantityUnit.kind === 'loading'
+  useLoading(unitLoading)
+
   // Something typed (or changed, on an edit) is what the host asks about before discarding.
-  const dirty =
-    grams !== (initial !== undefined ? String(initial.quantity) : '') ||
-    totalCost !== initialCost ||
-    note !== (initial?.note ?? '')
+  const dirty = quantity.dirty || totalCost !== initialCost || note !== (initial?.note ?? '')
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
@@ -186,32 +201,58 @@ export default function StockEntryForm({
     onGone?.()
   }
 
-  const previewGrams = parseSignedGrams(grams)
+  // The per-unit cost, only for a cost and an accepted quantity above 0 (a negative adjustment carries none).
   const previewCost = parseMoneyInput(totalCost, money.format)
-  // A negative adjustment carries no cost (stock.md): the preview only ever shows for
-  // positive grams, the only case `cost_per_gram` (and its front mirror) accepts.
-  const preview =
-    previewGrams.ok && previewCost.ok && Number(previewGrams.value) > 0
-      ? costPerGram(previewCost.value, gramsToHundredths(previewGrams.value))
+  const perUnit =
+    previewCost.ok && quantity.costHundredths !== null
+      ? unitCost(toMinorUnits(previewCost.value, money.format.decimals), quantity.costHundredths)
       : null
 
-  // A starting choice (`?variety=`) that is not a listed Variety is no choice at all.
-  const startedUnlisted =
-    initial === undefined &&
-    fixedVarietyId === undefined &&
-    varietyId !== '' &&
-    choice.kind === 'ready' &&
-    !choice.options.some((option) => option.value === varietyId)
-  const chosenId = startedUnlisted ? '' : varietyId
+  const slotRefusal = formSlotRefusal({
+    quantityUnitKind: quantityUnit.kind,
+    unit,
+    checked: quantity.checked,
+    hookRefusal: quantity.refusal,
+    refusalBeforeSave: quantity.refusalBeforeSave,
+  })
 
-  const varietyGrams = (() => {
-    const variety = Number(chosenId)
-    if (chosenId === '' || !Number.isInteger(variety)) return null
-    const found = stockQuery.data?.products.find((row) => row.product_id === variety)
-    return found?.quantity ?? null
+  const productStock = (() => {
+    const found = stockQuery.data?.products.find((candidate) => candidate.product_id === productId)
+    if (found === undefined || unit === null) return null
+    const hundredths = productStockHelp(stockQuery.fetchStatus, found.unit, found.quantity, quantityUnit)
+    return hundredths === null ? null : formatQuantity(hundredths, unit)
   })()
 
-  function buildBody(): {
+  const originRef = useRef<HTMLFieldSetElement>(null)
+  const costRef = useRef<HTMLLabelElement>(null)
+
+  // What the request takes from the quantity: only with a ready Unit, an accepted text and a Product.
+  const sendable = quantity.wire !== null && productId !== undefined ? { wire: quantity.wire, productId } : null
+
+  function pickProduct(next: string): void {
+    setVarietyId(next)
+    setFormError(null)
+    quantity.clearServerRefusal()
+  }
+
+  function pickOrigin(next: Origin): void {
+    setOrigin(next)
+    setFormError(null)
+    quantity.clearServerRefusal()
+  }
+
+  // Enter in the quantity never submits: it moves on to Origin (open) or Total cost (locked).
+  function onQuantityKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement) || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    const next =
+      fixedVarietyId !== undefined
+        ? costRef.current?.querySelector('input')
+        : Array.from(originRef.current?.querySelectorAll('button') ?? []).find((chip) => chip.ariaPressed === 'true')
+    next?.focus()
+  }
+
+  function buildBody(target: NonNullable<typeof sendable>): {
     date: string
     product_id: number
     origin: Origin
@@ -219,23 +260,24 @@ export default function StockEntryForm({
     total_cost?: number
     note?: string
   } | null {
-    if (!previewGrams.ok) return null
-    const variety = Number(chosenId)
-    if (!Number.isInteger(variety) || chosenId === '') return null
     const parsedCost = totalCost.trim() === '' ? undefined : parseMoneyInput(totalCost, money.format)
     if (parsedCost !== undefined && !parsedCost.ok) return null
     return {
       date,
-      product_id: variety,
+      product_id: target.productId,
       origin,
-      quantity: previewGrams.value,
+      quantity: target.wire,
       total_cost: parsedCost?.ok ? parsedCost.value : undefined,
       note: note.trim() === '' ? undefined : note.trim(),
     }
   }
 
   async function save(): Promise<void> {
-    const body = buildBody()
+    if (sendable === null) {
+      quantity.markChecked()
+      return
+    }
+    const body = buildBody(sendable)
     if (body === null) {
       const cost = totalCost.trim() === '' ? undefined : parseMoneyInput(totalCost, money.format)
       setFormError(cost?.ok === false && cost.tooManyDecimals ? tooManyDecimalsMessage(money.format) : GENERIC_REFUSAL)
@@ -259,7 +301,17 @@ export default function StockEntryForm({
         entryIsGone()
         return
       }
-      if (caught instanceof ApiError) {
+      if (caught instanceof ApiError && quantityServerRefusal(caught.code, unit, floor) !== null) {
+        // The quantity itself was refused: its one refusal is the field's, in its own words.
+        quantity.markChecked()
+        quantity.setServerRefusal(caught.code)
+        if (caught.code === 'quantity.too_many_decimals') {
+          // The Unit the form judged in may be out of date: read the Products and the Stock again.
+          void queryClient.invalidateQueries({ queryKey: keys.varieties() })
+          void queryClient.invalidateQueries({ queryKey: keys.archivedVarieties() })
+          void queryClient.invalidateQueries({ queryKey: keys.stock() })
+        }
+      } else if (caught instanceof ApiError) {
         const message = resolveOverride(fieldOverrides(money.format), caught.code)
         setFormError(message ?? (caught.code !== UNKNOWN_CODE ? GENERIC_REFUSAL : ERROR_GENERICO_MENSAJE))
       } else if (caught instanceof NetworkError) {
@@ -275,6 +327,12 @@ export default function StockEntryForm({
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    // The quantity first: a refusal shows in the quantity row only, and nothing else is checked or asked.
+    if (quantity.refusalBeforeSave !== null || quantityUnit.kind !== 'ready' || sendable === null) {
+      setFormError(null)
+      quantity.markChecked()
+      return
+    }
     if (mode === 'editar') {
       setConfirmingSave(true)
       return
@@ -308,10 +366,37 @@ export default function StockEntryForm({
     return choice.selected?.value === chosenId ? choice.selected.label : ''
   })()
 
-  const varietyHelp = varietyGrams !== null && (
+  const productHelp = productStock !== null && (
     <span className="campo__ayuda" data-copy="help">
-      {onHandHelp(formatGrams(varietyGrams))}
+      {onHandHelp(productStock)}
     </span>
+  )
+
+  // The quantity row, shared by both branches: a caption (never a label), the field in the Product's
+  // own Unit, and the one slot for a refusal the field does not show itself.
+  const quantityRow = (
+    <div className="campo" onKeyDown={onQuantityKeyDown}>
+      <span className="campo__rotulo">
+        {unit === null ? t('products:quantityField.nameWithoutProduct') : UNIT_TEXT[unit].pluralCapitalized()}
+      </span>
+      <QuantityField
+        unit={unit}
+        productName={varietyName}
+        text={quantity.text}
+        checked={quantity.checked}
+        floor={floor}
+        readOnly={false}
+        decreaseName={STOCK_TEXT.oneLess}
+        increaseName={STOCK_TEXT.oneMore}
+        enterKeyHint="next"
+        onTextChange={quantity.setText}
+      />
+      {slotRefusal !== null && (
+        <span className="campo__error" role="alert">
+          {slotRefusal}
+        </span>
+      )}
+    </div>
   )
 
   const dialogs = (
@@ -360,29 +445,15 @@ export default function StockEntryForm({
 
   return (
     <>
-      <form className="formulario" onSubmit={onSubmit}>
+      <form className="formulario" onSubmit={onSubmit} aria-busy={unitLoading ? true : undefined}>
         {fixedVarietyId !== undefined ? (
           <>
             <div className="campo">
               <span className="campo__rotulo">{COMMON_TEXT.variety}</span>
               <span className="campo__valor">{varietyName}</span>
-              {varietyGrams !== null && (
-                <span className="campo__ayuda" data-copy="help">
-                  {onHandHelp(formatGrams(varietyGrams))}
-                </span>
-              )}
+              {productHelp}
             </div>
-            <label className="campo">
-              <span className="campo__rotulo">{COMMON_TEXT.grams}</span>
-              <input
-                className="campo__input"
-                autoComplete="off"
-                inputMode="decimal"
-                value={grams}
-                onChange={(event) => setGrams(event.target.value)}
-                required
-              />
-            </label>
+            {quantityRow}
             <div className="campo">
               <div className="origen-pildoras">
                 {STOCK_ENTRY_ORIGINS.filter((option) => option.value === 'opening_stock').map((option) => (
@@ -392,7 +463,7 @@ export default function StockEntryForm({
                 ))}
               </div>
             </div>
-            <label className="campo">
+            <label className="campo" ref={costRef}>
               <span className="campo__rotulo">{STOCK_TEXT.costoTotal}</span>
               <MoneyInput
                 className="campo__input"
@@ -418,24 +489,14 @@ export default function StockEntryForm({
                 required
               />
             </label>
-            <label className="campo">
-              <span className="campo__rotulo">{COMMON_TEXT.grams}</span>
-              <input
-                className="campo__input"
-                autoComplete="off"
-                inputMode="decimal"
-                value={grams}
-                onChange={(event) => setGrams(event.target.value)}
-                required
-              />
-            </label>
+            {quantityRow}
             {choice.kind === 'failed' ? (
               <div className="campo">
                 <span className="campo__rotulo">{COMMON_TEXT.variety}</span>
                 <Boton variant="notice" onClick={() => void archivedQuery.refetch()}>
                   {archivedQuery.error instanceof NetworkError ? t('common:offlineRetry') : t('common:genericError')}
                 </Boton>
-                {varietyHelp}
+                {productHelp}
               </div>
             ) : (
               <div className="campo">
@@ -445,15 +506,15 @@ export default function StockEntryForm({
                   options={choice.options}
                   selected={choice.selected}
                   value={chosenId === '' ? null : chosenId}
-                  onChange={(next) => setVarietyId(next ?? '')}
+                  onChange={(next) => pickProduct(next ?? '')}
                   loading={choice.kind === 'loading'}
                   emptySetMessage={t('emptyStates:selectorNoVarieties')}
                 />
-                {varietyHelp}
+                {productHelp}
               </div>
             )}
             {fixedOrigin === undefined && (
-              <fieldset className="campo">
+              <fieldset className="campo" ref={originRef}>
                 <legend className="campo__rotulo">{STOCK_TEXT.origen}</legend>
                 <div className="origen-pildoras">
                   {STOCK_ENTRY_ORIGINS.map((option) => (
@@ -462,7 +523,7 @@ export default function StockEntryForm({
                       type="button"
                       className={origin === option.value ? 'pildora pildora--activa' : 'pildora'}
                       aria-pressed={origin === option.value}
-                      onClick={() => setOrigin(option.value)}
+                      onClick={() => pickOrigin(option.value)}
                     >
                       {option.label()}
                     </button>
@@ -501,9 +562,9 @@ export default function StockEntryForm({
             </span>
           )}
           {offline && <SinConexion />}
-          {preview !== null && (
+          {unit !== null && perUnit !== null && (
             <span className="pie" data-copy="help">
-              {perGramPreview(money.money(preview))}
+              {unitCostPreview(money.money(money.fromMinor(perUnit)), unit)}
             </span>
           )}
           {pinned && phone && deleteButton}

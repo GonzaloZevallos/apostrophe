@@ -53,7 +53,6 @@
   "^src/screens/varieties/catalogRow\\.ts$",
   "^src/api/businessLogo\\.ts$",
   "^src/settings/logoRefusal\\.ts$",
-  "^src/domain/unitCost\\.ts$",
   "^src/screens/clientes/cobroLabels\\.ts$",
   "^src/screens/clientes/CobroPreviewLine\\.tsx$",
   "^src/components/charts/load\\.ts$",
@@ -69,12 +68,9 @@
   "^src/screens/clientes/ReminderControl\\.tsx$",
   "^src/screens/clientes/debtorAge\\.ts$",
   "^src/domain/recentProducts\\.ts$",
-  "^src/copy/readers/unitCostPreview\\.ts$",
   "^src/copy/readers/openingStockIntro\\.ts$",
   "^src/sales/saleLines\\.ts$",
   "^src/screens/inicio/today/",
   "^src/domain/sold\\.ts$",
-  "^src/api/fixtures/unitVariants\\.ts$",
-  "^src/screens/stockEntryQuantity\\.ts$",
-  "^src/screens/useStockEntryQuantity\\.ts$"
+  "^src/api/fixtures/unitVariants\\.ts$"
 ]

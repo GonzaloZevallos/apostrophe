@@ -20,6 +20,7 @@ import { COMPUTER_MIN_WIDTH } from '../shell/useViewport'
 import screens from '../../../scripts/design/screens.json'
 import { TEXT_SCALE } from '../../../scripts/design/textScale.mjs'
 import { textsOf } from './copyTexts'
+import productsEn from '../copy/locales/en/products.json'
 import { formatDateShort } from '../format/dates'
 import { formatGrams, formatQuantity, moneyFormatter } from '../format/money'
 import { isKeyShaped } from '../i18n/keyShape'
@@ -35,8 +36,8 @@ const copyFiles = import.meta.glob<CopyFile>(['/src/copy/*.ts', '!/src/copy/limi
 
 // The sample's own names (scripts/design/sample_app.py), seller data a step may name. 'Packaging' is the
 // expense category the sample makes (sample_app.py, `category("Packaging")`), which VentaVuelve picks. The
-// customers are the sample's own (sample_app.py, `customer("Nico Parra" ...)`), which the Customers search rows wait on.
-const SAMPLE_NAMES = ['Blue Dream', 'Gelato', 'Sir Jack', 'Packaging', 'Nico Parra', 'Tincho Aguirre', 'Mica Solano']
+// customers are the sample's own (sample_app.py, `customer("Nico Parra" ...)`), which the Customers search rows wait on. 'Mango Bomb' is the sample Product the Onboarding stock step saves an opening entry to (its quantity field is named after it).
+const SAMPLE_NAMES = ['Blue Dream', 'Gelato', 'Sir Jack', 'Packaging', 'Nico Parra', 'Tincho Aguirre', 'Mica Solano', 'Mango Bomb']
 const HOLE = '\u0001'
 /** Stands for the business's currency symbol, so the check names no symbol of its own: a Money format
  * value is built with it and `moneyFormatter` writes the figure around it. */
@@ -71,6 +72,8 @@ const HOLE_VOCABULARY: readonly string[] = [
   ...shapesOf([5, 3.5, 1234, 1234.25].map((grams) => formatGrams(grams))),
   // A count or a quantity, written by `formatQuantity` (format/money.ts) from whole hundredths: a line number, a unit count.
   ...shapesOf([100, 350, 123450].map((hundredths) => formatQuantity(hundredths))),
+  // A Unit's plural, as `unitPluralLower` writes it into the quantity field's name (products:unit.*.plural).
+  ...Object.values(productsEn.unit).map((unit) => escapeRegExp(unit.plural)),
   // A `dd/mm` date, written by `formatDateShort` (format/dates.ts).
   ...shapesOf([formatDateShort('2026-10-09')]),
 ]
@@ -511,6 +514,13 @@ describe('the registry step rule', () => {
         'A: step 0 wait "Setup 5" is no copy value',
         'A: step 1 wait "Setup 12.345" is no copy value',
       ])
+    })
+
+    it('takes the Unit plural the quantity field names and a sample Product, and refuses another word in their place', () => {
+      const copy = { name: (product: string, unit: string) => `Quantity of ${product} in ${unit}` }
+      expect(one([{ fill: { label: 'Quantity of Mango Bomb in grams', value: '1' } }], copy)).toEqual([])
+      expect(one([{ fill: { label: 'Quantity of Mango Bomb in ounces', value: '1' } }], copy)).toEqual(['A: step 0 fill.label is no copy value'])
+      expect(one([{ fill: { label: 'Quantity of Mango in grams', value: '1' } }], copy)).toEqual(['A: step 0 fill.label is no copy value'])
     })
 
     it('takes grams and a dd/mm date in the front\'s own shapes, and refuses a unit alone or a year', () => {
