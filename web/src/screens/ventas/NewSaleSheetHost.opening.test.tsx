@@ -9,14 +9,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { newSaleFor } from '../../components/feedback'
 import { SALES } from '../../routes'
 import { renderWithViewport } from '../../test-viewport'
-import { addLine, type Harness, json, mountHost, openSearch, sale } from '../../test/newSaleHost'
+import { QueryClient } from '@tanstack/react-query'
+import { customerQueryOptions, type Customer } from '../../api/customers'
+import { addLine, back, createFrom, type Harness, json, mountHost, openSearch, sale } from '../../test/newSaleHost'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
-const BRUNO = {
+const BRUNO: Customer = {
   id: 7,
   name: 'Bruno',
   phone: null,
@@ -25,7 +27,7 @@ const BRUNO = {
   customer_type_id: 7,
   balance: 0,
   owing_since: null,
-  standing: 'ok',
+  standing: 'settled',
 }
 const entry = (listPrice: number, typePrice: number) => ({
   id: 1,
@@ -43,6 +45,9 @@ function world() {
   let answer: (response: Response) => void = () => undefined
   let fail: () => void = () => undefined
   const requests: string[] = []
+  /** The bodies `POST /sales` received, and what it answers. */
+  const posts: unknown[] = []
+  let saveAnswer: () => Response = () => json(201, { id: 55 })
   const serve = (url: string, init?: RequestInit): Response | Promise<Response> | undefined => {
     if (url === '/pricing-settings') return json(200, { is_bulk_pricing: true, is_vip_customers: true })
     if (url.startsWith('/api/products')) return json(200, PRODUCTS)
@@ -54,15 +59,29 @@ function world() {
         fail = () => reject(new TypeError('Failed to fetch'))
       })
     }
-    void init
+    if (url === '/sales' && init?.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)))
+      return saveAnswer()
+    }
     return undefined
   }
   return {
     serve,
     requests,
+    posts,
+    saveWith: (answer: () => Response) => {
+      saveAnswer = answer
+    },
     answer: (response: Response) => act(async () => answer(response)),
     fail: () => act(async () => fail()),
   }
+}
+
+type World = ReturnType<typeof world>
+const cachedBruno = (): QueryClient => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(customerQueryOptions('7').queryKey, BRUNO)
+  return client
 }
 
 const mountOpening = (w: ReturnType<typeof world>, options: Parameters<typeof mountHost>[0] = {}): Harness =>
@@ -74,6 +93,8 @@ const collect = () => screen.queryByRole('button', { name: 'Collect' })
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 60)))
 /** A seller sees a Rosa line at this price (the line row and the bar both show it). */
 const TYPE_PRICE = /^\$ 800$/
+const LIST_PRICE = /^\$ 1[.,]?000$/
+const escape = () => act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
 const priceShown = (pattern: RegExp) => screen.queryAllByText(pattern).length > 0
 const mountRegister = (w: ReturnType<typeof world>, options: Parameters<typeof mountHost>[0] = {}): Harness =>
   renderWithViewport('computer', () => mountOpening(w, options))
@@ -108,14 +129,142 @@ describe('opening with the entry Customer', () => {
 })
 
 describe.each([false, true])('a 404 on the opening Customer (strict: %s)', (strict) => {
-  test('on the Sheet with no line yet: nobody chosen and Collect has nothing to collect', async () => {
+  test('while pending: nobody chosen, a line added after it is at list price, no note, Collect reachable', async () => {
     const w = world()
-    mountOpening(w, { strict })
+    const h = mountOpening(w, { strict })
     await w.answer(GONE())
     expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
     expect(collect()).toBeNull()
+    await addLine(h)
+    await waitFor(() => expect(priceShown(LIST_PRICE)).toBe(true))
+    await settle()
+    expect(note()).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
   })
 
+  test('with the Customer cached: the line goes to list price, List prices applied shows, Collect is reachable', async () => {
+    const w = world()
+    const h = mountOpening(w, { client: cachedBruno(), strict })
+    expect(await within(sale()).findByText('Bruno')).toBeInTheDocument()
+    await addLine(h)
+    await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
+    await w.answer(GONE())
+    expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
+    expect(await within(sale()).findByText('List prices applied')).toBeInTheDocument()
+    await waitFor(() => expect(priceShown(LIST_PRICE)).toBe(true))
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+  })
+})
+
+describe('while the name is pending', () => {
+  test('no Product can be added (the Products components price nothing for an unknown Customer)', async () => {
+    const w = world()
+    mountOpening(w)
+    await screen.findByRole('heading', { name: 'Most sold' })
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Add Rosa' })).toBeNull()
+    expect(screen.getByText('Add a product to collect')).toBeInTheDocument()
+  })
+})
+
+describe.each([
+  ['network', (w: World) => w.fail(), "You're offline"],
+  ['server', (w: World) => w.answer(json(500, {})), 'Something went wrong. Try again.'],
+] as const)('a %s failure on the opening Customer', (_name, fails, words) => {
+  test('the notice shows under the Customer row, the Customer stays pending, and Change then No customer brings Collect back', async () => {
+    const w = world()
+    const h = mountOpening(w)
+    await fails(w)
+    expect(await within(sale()).findByText(words)).toBeInTheDocument()
+    expect(within(sale()).queryByText('No customer')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add Rosa' })).toBeNull()
+    expect(collect()).toBeNull()
+    const search = await openSearch(h)
+    await h.user.click(within(search).getByRole('button', { name: 'Continue without a customer' }))
+    expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
+    expect(within(sale()).queryByText(words)).toBeNull()
+    await addLine(h)
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeInTheDocument()
+  })
+
+  test('cached data wins: the Customer and its type price stay, with no notice', async () => {
+    const w = world()
+    const h = mountOpening(w, { client: cachedBruno() })
+    await within(sale()).findByText('Bruno')
+    await addLine(h)
+    await fails(w)
+    await settle()
+    expect(within(sale()).getByText('Bruno')).toBeInTheDocument()
+    expect(within(sale()).queryByText(words)).toBeNull()
+    expect(priceShown(TYPE_PRICE)).toBe(true)
+  })
+
+  test('on the register Enter in the Customer box and in the product search sends no sale', async () => {
+    const w = world()
+    const h = mountRegister(w)
+    await fails(w)
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    await h.user.type(screen.getByRole('combobox', { name: 'Customer' }), '{Enter}')
+    await h.user.type(screen.getByRole('combobox', { name: 'Search products' }), 'Rosa{Enter}')
+    await settle()
+    expect(w.posts).toEqual([])
+    expect(h.saves).toEqual([])
+  })
+})
+
+describe('the 404 waits while something covers the sale', () => {
+  test('Collect open: the Customer stays, saving answers 404 once, and closing Collect clears with the note', async () => {
+    const w = world()
+    w.saveWith(() => json(404, { code: 'sale.customer_not_found' }))
+    const h = mountOpening(w, { client: cachedBruno() })
+    await within(sale()).findByText('Bruno')
+    await addLine(h)
+    await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
+    await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
+    const dialog = await screen.findByRole('dialog', { name: /^The sale/ })
+    await w.answer(GONE())
+    await settle()
+    expect(within(dialog).getByText(/Bruno/)).toBeInTheDocument()
+    await h.user.click(await screen.findByRole('button', { name: /^How they pay/ }))
+    await h.user.click(await screen.findByRole('button', { name: 'Cash' }))
+    await h.user.click(within(await screen.findByRole('dialog', { name: /^The sale/ })).getByRole('button', { name: /^Collect/ }))
+    expect(await screen.findByText('The sale was not saved. Your lines are kept, so try again.')).toBeInTheDocument()
+    expect(w.posts).toHaveLength(1)
+    expect(screen.getAllByText(/Bruno/).length).toBeGreaterThan(0)
+    escape()
+    expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
+    expect(await within(sale()).findByText('List prices applied')).toBeInTheDocument()
+  })
+
+  test('the line detail open: the clear waits, then the line is at list price and the note follows', async () => {
+    const w = world()
+    const h = mountOpening(w, { client: cachedBruno() })
+    await within(sale()).findByText('Bruno')
+    await addLine(h)
+    await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
+    await h.user.click(await within(sale()).findByRole('button', { name: 'Edit Rosa' }))
+    await screen.findByRole('dialog', { name: 'Rosa' })
+    await w.answer(GONE())
+    await settle()
+    expect(screen.getByText('Bruno')).toBeInTheDocument()
+    escape()
+    expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
+    expect(await within(sale()).findByText('List prices applied')).toBeInTheDocument()
+    await waitFor(() => expect(priceShown(LIST_PRICE)).toBe(true))
+  })
+
+  test('the Create customer form open, closed without saving: the clear waits, then runs', async () => {
+    const w = world()
+    const h = mountOpening(w, { client: cachedBruno() })
+    await within(sale()).findByText('Bruno')
+    await createFrom(h, 'Zed')
+    await w.answer(GONE())
+    await settle()
+    expect(screen.getByText('Bruno')).toBeInTheDocument()
+    await back(h)
+    await back(h)
+    expect(await within(sale()).findByText('No customer')).toBeInTheDocument()
+  })
 })
 
 describe('the seller moves first', () => {

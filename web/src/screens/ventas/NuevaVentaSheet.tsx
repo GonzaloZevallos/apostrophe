@@ -112,12 +112,14 @@ export default function NuevaVentaSheet({
             {t('common:change')}
           </Boton>
         }
+        between={
+          repricingNote !== undefined && (
+            <p className="nv-cliente__aviso" role="status">
+              {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
+            </p>
+          )
+        }
       />
-      {repricingNote !== undefined && (
-        <p className="nv-cliente__aviso" role="status">
-          {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
-        </p>
-      )}
       <NuevaVentaProductos
         {...reads}
         customerTypeId={customerTypeId}

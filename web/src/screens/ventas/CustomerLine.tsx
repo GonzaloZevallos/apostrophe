@@ -3,7 +3,8 @@
  * register's line above its search box: the name (or "No customer", or the Loading mark where the name is not
  * known), the price line, and the failure notice `customerNoticeOf` says (`SinConexion` or `ErrorGenerico`,
  * unwrapped, no button). It derives nothing from the reads: it draws only the `CustomerView`, `status` and
- * `settings` it is given. `action` is the caller's own control (the Sheet's Change link); the register passes none.
+ * `settings` it is given. `action` is the caller's own control (the Sheet's Change link); the register passes none. `between` is what the
+ * Sheet draws between the row and the notice (its Re-pricing note).
  * Not routed: it is only mounted by the Sheet and the register, which are unrouted until the flip.
  */
 
@@ -59,9 +60,11 @@ export interface CustomerLineProps {
   status: NewSaleReads['status']
   settings: NewSaleReads['settings']
   action?: ReactNode
+  /** Drawn between the row and the failure notice: the Sheet's Re-pricing note keeps its place there. */
+  between?: ReactNode
 }
 
-export default function CustomerLine({ customer, status, settings, action }: CustomerLineProps) {
+export default function CustomerLine({ customer, status, settings, action, between }: CustomerLineProps) {
   const line = customerPriceLineOf({ customer, status, settings })
   const name = nameOf(customer)
   const notice = customerNoticeOf(customer, status)
@@ -74,6 +77,7 @@ export default function CustomerLine({ customer, status, settings, action }: Cus
         </div>
         {action}
       </div>
+      {between}
       {notice === 'network' && <SinConexion />}
       {notice === 'server' && <ErrorGenerico />}
     </>
