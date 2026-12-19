@@ -96,6 +96,8 @@ interface OpenProps extends CommonProps {
   initial?: StockEntry
   fixedVarietyId?: undefined
   fixedOrigin?: undefined
+  fixedVarietyName?: undefined
+  lockedIntro?: undefined
 }
 
 /** The locked form: only a new entry, with no starting entry, can lock its variety and origin. */
