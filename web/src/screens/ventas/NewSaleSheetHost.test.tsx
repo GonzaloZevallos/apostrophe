@@ -433,7 +433,9 @@ describe('a direct address', () => {
 })
 
 describe('one source of truth', () => {
-  test('on a computer the backdrop does nothing once a line is added, and works again after Remove line', async () => {
+  // The host draws the register (a page, no backdrop) at computer width, so the Sheet's computer backdrop is no longer
+  // reachable through it; the Sheet's own tests keep that rule.
+  test.skip('on a computer the backdrop does nothing once a line is added, and works again after Remove line', async () => {
     stubViewport('computer')
     const m = mount()
     await addLine(m)

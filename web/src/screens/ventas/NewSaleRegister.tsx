@@ -8,12 +8,18 @@
  * empty text, the date/shipping/note row) and the bar, outside the scroll area so Collect never scrolls away.
  * The panel is not a dialog.
  *
- * It holds no state and runs no effect, and it computes no price, total, note or refusal: they come from
+ * It reads the draft, the Customer, the reads, the pricing and the typeahead's text only from props; its only
+ * state is the Date, shipping and note row's open state (inside `DateShippingNoteRow`). It runs one effect, for
+ * focus: the host's `focusRequest` is acted on at most once (`handledRef`), a request present at mount is
+ * ignored, and nothing is acted on while `inert`, so a request made under a covering fires once when it
+ * clears. The typeahead's text is the host's (`customerQuery`, `onCustomerQueryChange`); `queryEpoch` remounts
+ * the typeahead (a remount never takes focus). It computes no price, total, note or refusal: they come from
  * `pricing`, `saleBarState`, `saleLineStateOf`, `collectStateOf` and `shippingRefusalOf`. A Unit is read only
  * through `productUnitOf` and a quantity is raised only through `addOrRaise`; the table's Add goes through the
  * original `draft`, never the copy handed to the table, so the raise reads the draft's own snapshot.
  */
 
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import Sheet from '../../components/Sheet'
@@ -66,6 +72,18 @@ export interface NewSaleRegisterProps {
   onClose: () => void
   /** True while something is over the register: the main frame takes `inert`. */
   inert: boolean
+  /** The host's one-shot ask to focus the Customer typeahead or the Products search; `n` names the request. */
+  focusRequest?: FocusRequest | null
+  /** The typeahead's text, which the host keeps; it seeds the field when it mounts. */
+  customerQuery?: string
+  onCustomerQueryChange?: (query: string) => void
+  /** Changing it remounts the typeahead (empty or seeded again). */
+  queryEpoch?: number
+}
+
+export interface FocusRequest {
+  target: 'customer' | 'search'
+  n: number
 }
 
 export default function NewSaleRegister({
@@ -83,6 +101,10 @@ export default function NewSaleRegister({
   onCollect,
   onClose,
   inert,
+  focusRequest = null,
+  customerQuery = '',
+  onCustomerQueryChange,
+  queryEpoch = 0,
 }: NewSaleRegisterProps) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -94,6 +116,15 @@ export default function NewSaleRegister({
     ...draft,
     addProduct: (id: number) => addOrRaise(draft, id, productUnitOf(productOf(id))),
   }
+  const customerWrap = useRef<HTMLDivElement>(null)
+  const productsWrap = useRef<HTMLDivElement>(null)
+  const handledRef = useRef<number | null>(focusRequest === null ? null : focusRequest.n)
+  useEffect(() => {
+    if (focusRequest === null || focusRequest.n === handledRef.current || inert) return
+    handledRef.current = focusRequest.n
+    const wrap = focusRequest.target === 'customer' ? customerWrap.current : productsWrap.current
+    wrap?.querySelector('input')?.focus()
+  }, [focusRequest, inert])
   const bar = saleBarState({ status: reads.status, customer, pricing, lineCount: lines.length })
 
   return (
@@ -106,7 +137,7 @@ export default function NewSaleRegister({
       onClose={onClose}
       inert={inert}
     >
-      <div className="nv-register__products" role="group" aria-label={REGISTER_TEXT.tableName}>
+      <div className="nv-register__products" ref={productsWrap} role="group" aria-label={REGISTER_TEXT.tableName}>
         <ProductResultsTable
           draft={tableDraft}
           customerTypeId={customerTypeIdOf(customer)}
@@ -120,7 +151,16 @@ export default function NewSaleRegister({
           <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={onClose} />
         </div>
         <div className="nv-register__scroll">
-          <CustomerTypeahead recentIds={recentCustomerIds} onChosen={onChosen} onCreate={onCreate} />
+          <div ref={customerWrap}>
+            <CustomerTypeahead
+              key={queryEpoch}
+              recentIds={recentCustomerIds}
+              onChosen={onChosen}
+              onCreate={onCreate}
+              defaultQuery={customerQuery}
+              onQueryChange={onCustomerQueryChange}
+            />
+          </div>
           {repricingNote !== undefined && (
             <p className="nv-cliente__aviso" role="status">
               {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}

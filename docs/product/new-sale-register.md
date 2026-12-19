@@ -2,44 +2,55 @@
 
 **Cuando** estoy en la computadora y me llega por chat el pedido de un cliente, **quiero** agregar los Products, elegir el Customer (o ninguno) y cobrar la Sale desde una sola pantalla, con cada precio sacado de los precios vigentes en la fecha de la venta y con el total y Collect siempre a la vista por larga que sea la venta, **para** registrarla en menos de un minuto y nunca cotizar de memoria. (Parte 2 de GH-1630 y parte 2 de GH-1628: la sirve el **New sale register**, la disposición de New sale para la computadora. Es el primer trabajo de BRIEF, "registrar un pedido en pocos toques con el total calculado", llevado a la computadora, que es secundaria (Phone first): no agrega ninguna capacidad que el teléfono no tenga. Que el total y Collect queden fijos es una decisión del dueño del 2026-12-16, tomada del dibujo aprobado `NuevaVentaCompu.dc.html`, así que es un requisito y no pulido. Ninguna vendedora lo ve hasta la parte que lo monta).
 
+**Cuando** registro un pedido en la computadora, **quiero** agregar sus Products, elegir o crear el Customer y cobrar sin salir de la venta ni perder lo que tipeé, **para** que cada venta quede registrada tan completa, tan segura y a los mismos precios que en el teléfono. (Parte 3 de GH-1605: la sirve el **Anfitrión de New sale** que elige el register por ancho, con Create customer en el nivel 1 y el register inerte mientras algo lo tapa. Vale para una sola venta y para varias seguidas, que es el caso común. La meta es paridad con el teléfono, no velocidad: cualquier ganancia por ver la tabla y el panel juntos es un efecto, no una promesa. Ninguna vendedora lo ve hasta el flip de GH-496).
+
+**Cuando** estoy armando una venta y el ancho de la pantalla pasa los 900 px (giro una tablet o un teléfono grande, o cambio el tamaño de la ventana), **quiero** que cualquier formulario que tenía abierto sobre la venta se cierre y me deje en la venta misma, con todo lo que ya había cargado, **para** seguir sin empezar de nuevo. (Parte 4 de GH-871: la sirve el cierre de las Sheets apiladas en el cruce de 900 px del **Anfitrión de New sale**. Protege la primera historia de BRIEF, "una venta se registra desde el teléfono en menos de un minuto": un cruce nunca le cuesta a la vendedora la Sale in progress. No es un trabajo nuevo, y ninguna vendedora lo ve hasta el flip de GH-496).
+
 ## Qué es
 
 El **New sale register** es la disposición de New sale para la computadora. A la izquierda va la Tabla de resultados de Products de la computadora y a la derecha el panel de la **Sale in progress**: Customer, líneas, fecha, Shipping charged, Note y la barra con el total y Collect fija abajo. Es el componente `web/src/screens/ventas/NewSaleRegister.tsx`, con su `NewSaleRegister.css`, que usa solo tokens de diseño. No tiene pulido dedicado y nunca gana una decisión contra el teléfono (Phone first). Está construido a partir de los dibujos aprobados `NuevaVentaClienteCompu` y `NuevaVentaCompu`.
 
-Las reglas de la Sale in progress (líneas, sin guardar, cómo se paga, fecha, dinero), de la Tabla de resultados de Products de la computadora, de la fila Date, shipping and note y de la barra de la venta están en sale-in-progress.md. El Re-pricing note está en re-pricing-note.md y la búsqueda de Customer en customer-search.md. Esta capacidad no las repite: dice solo cómo el register las arma en una pantalla.
+El register es una página, nunca un diálogo: no tiene `role=dialog`, ni fondo oscurecido, ni overlay, y su Close está en la fila del título "Sale".
+
+Las reglas de la Sale in progress (líneas, sin guardar, cómo se paga, fecha, dinero), de la Tabla de resultados de Products de la computadora, de la fila Date, shipping and note y de la barra de la venta están en sale-in-progress.md. El Re-pricing note está en re-pricing-note.md y la búsqueda de Customer en customer-search.md. Esta capacidad no las repite: dice solo cómo el register las arma en una pantalla y cómo lo monta el Anfitrión de New sale, el cruce de 900 px incluido.
 
 En el teléfono, agregar un Product que ya está no hace nada y solo el + de su fila lo sube; en el New sale register, Add o Enter sube su línea el mismo paso que su +.
 
-Antes de esta parte, en la computadora New sale se abre desde el "+ New sale" de la barra lateral y usa el mismo formulario en su propio marco (Sheet). Si no, la vendedora usa el teléfono. Que no haya otro arreglo que valga la pena diseñar (como anotar el pedido y cargarlo después) es un supuesto de la entrevista. Si fuera distinto, esta parte no cambiaría.
+Antes de esta capacidad, en la computadora New sale se abre desde el "+ New sale" de la barra lateral y usa el mismo formulario en su propio marco (Sheet). Si no, la vendedora usa el teléfono. Que no haya otro arreglo que valga la pena diseñar (como anotar el pedido y cargarlo después) es un supuesto de la entrevista. Si fuera distinto, no cambiaría lo que se construye.
+
+Antes de la parte 4 de GH-871, un formulario apilado abierto (búsqueda de Customer, Create customer, Collect o detalle de línea) seguía abierto en un cruce de 900 px y tomaba la forma del ancho nuevo (parte 3 de GH-1605). Desde la parte 4 de GH-871 se cierra y deja a la vendedora en la venta.
 
 ## Sin ruta
 
-- Hasta la parte que lo monta, ninguna ruta, entrada de navegación, bandera ni hook `data-*` llega al register. Se prueba solo con tests de componente (`NewSaleRegister.test.tsx`), con la API falseada a nivel de fetch y los anchos de `web/src/test-viewport.ts`, y con el test de fuente de su CSS (`NewSaleRegister.css.test.ts`).
+- Hasta el flip de GH-496, ninguna ruta, entrada de navegación, bandera ni hook `data-*` llega al register ni a `NewSaleSheetHost`. Se prueban solo con tests de componente (`NewSaleRegister.test.tsx`, `NewSaleSheetHost.register.test.tsx`, `NewSaleSheetHost.register.create.test.tsx` y, desde la parte 4 de GH-871, `NewSaleSheetHost.crossing.test.tsx`), con la API falseada a nivel de fetch y los anchos de `web/src/test-viewport.ts` (`renderWithViewport`, `flipViewport`; nunca un stub de `matchMedia`), y con el test de fuente del CSS (`NewSaleRegister.css.test.ts`).
 - Figura en `web/scripts/docs/front-exclude.json` como `^src/screens/ventas/NewSaleRegister\.tsx$` (D-62e6dc23), junto a la entrada de CustomerTypeahead.
 - La guarda `web/src/architecture/newSaleRegisterUnrouted.test.ts` tiene un solo checker, `importersOf(moduleName, files)`, que lee el árbol real de `src/` sin los comentarios. Tiene estas reglas, y cada una afirma primero que el archivo del módulo existe:
   1. El único importador que no es de test de ProductResultsTable es NewSaleRegister.
   2. El único importador que no es de test de CustomerTypeahead es NewSaleRegister.
-  3. Ningún módulo que no es de test, salvo NewSaleSheetHost, importa NewSaleRegister.
+  3. Ningún módulo que no es de test, salvo NewSaleSheetHost, importa NewSaleRegister. Desde la parte 3 de GH-1605, NewSaleSheetHost lo importa.
   4. NewSaleSheetHost no tiene ningún importador que no sea de test.
 - Qué cuenta el checker:
   - Cuenta un import estático (con o sin .tsx), un `export * [as x] from`, un `import()` dinámico y un `import.meta.glob` que nombra el módulo. En todos los casos tiene que haber un separador de path antes del nombre.
   - No cuentan un import de CSS, los módulos de test (`\.test\.tsx?$` o los que empiezan con `src/test/`), el módulo puro `sales/customerTypeahead` ni el nombre escrito dentro de un comentario.
   - Un glob que llega al módulo solo por un comodín tampoco cuenta.
   - El autotest tiene un caso por cada una de estas formas.
-- Esta guarda reemplaza a `productResultsUnrouted.test.ts` y a `customerTypeaheadUnrouted.test.ts`, que se eliminaron en el mismo cambio. La parte que monta el register saca las dos entradas de front-exclude y la guarda.
+- Esta guarda reemplaza a `productResultsUnrouted.test.ts` y a `customerTypeaheadUnrouted.test.ts`, que se eliminaron en el mismo cambio. El flip de GH-496 saca las dos entradas de front-exclude y la guarda.
 - No tiene entrada en WalkState ni en `scripts/design/screens.json`. Por eso todavía no tiene Design capture ni Screen image, y la fila `NuevaVentaClienteCompu` del registro sigue capturando `NuevaVentaSheet`. Para la vendedora no cambia nada en pantalla.
 
 ## Reglas
 
 ### Props
 
-- `draft`, `customer`, `reads`, `pricing`, `repricingNote`, `lineRead`, `nameOf`, `recentCustomerIds`, `onChosen(customer|null)`, `onCreate(prefill: CustomerPrefill)`, `onOpenLine(productId)`, `onCollect(sale)`, `onClose` e `inert`. Usan los mismos tipos que NewSaleSheetHost y NuevaVentaSheet.
-- El componente no tiene `useState`, `useReducer` ni `useEffect`, y no calcula ningún precio, total, aviso ni rechazo. Toda cifra sale de `pricing` y de las funciones puras existentes (`saleBarState`, `saleLineStateOf`, `collectStateOf`, `shippingRefusalOf`).
+- `draft`, `customer`, `reads`, `pricing`, `repricingNote`, `lineRead`, `nameOf`, `recentCustomerIds`, `onChosen(customer|null)`, `onCreate(prefill: CustomerPrefill)`, `onOpenLine(productId)`, `onCollect(sale)`, `onClose` e `inert`. Usan los mismos tipos que NewSaleSheetHost y NuevaVentaSheet. Además, opcionales: `focusRequest` (`{ target: 'customer' | 'search'; n }`), `customerQuery`, `onCustomerQueryChange` y `queryEpoch`.
+- El register lee `draft`, `customer`, `reads` y `pricing` solo de sus props. Su único estado local es si su fila "Date, shipping and note" está abierta. No calcula ningún precio, total, aviso ni rechazo: toda cifra sale de `pricing` y de las funciones puras existentes (`saleBarState`, `saleLineStateOf`, `collectStateOf`, `shippingRefusalOf`).
+- La barra de la venta y cada fila de línea las dibujan solo `SaleBar` y `SaleLineRow`, compartidos con la Sheet de New sale del teléfono.
+- Su único efecto es el de foco: actúa sobre un `focusRequest` a lo sumo una vez (por su `n`), ignora el que ya estaba al montar, nunca actúa mientras `inert` (uno pedido mientras está inerte actúa una vez cuando se va `inert`) y enfoca el primer campo dentro de su destino: el envoltorio del CustomerTypeahead (`'customer'`) o `.nv-register__products` (`'search'`).
+- El CustomerTypeahead recibe `key={queryEpoch}`, `defaultQuery={customerQuery}` (siembra su texto una sola vez al montar) y `onQueryChange={onCustomerQueryChange}` (avisa cada cambio de su texto, el vaciado después de elegir incluido).
 
 ### Marco
 
 - Usa la Sheet compartida con `computer`, `computerDialog={false}`, frame main, `computerClass="pantalla nv-register"`, `touched={isDirty(draft.state)}` (la única regla de "sin guardar"), `onClose` e `inert`. `inert` llega al frame main.
-- No tiene `role=dialog` ni overlay.
+- No tiene `role=dialog` ni overlay: desde su primer render hasta que se abre Collect no existe ningún `role="dialog"`, y con Collect abierto existe exactamente uno.
 
 ### Disposición y contrato de alto
 
@@ -53,7 +64,7 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 - **Búsqueda fija.** `.nv-register .prt__label` es `position: sticky` con `top: 0`, `box-sizing: border-box`, `z-index: 1` (así el `.prt__mark` de la fila elegida no se pinta encima), sobre el token de superficie y con `min-height: var(--nv-register-search-block)`. Así el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
 - **Sin Product tapado.** `.nv-register__products` lleva `scroll-padding-top: var(--nv-register-search-block)`, así que un Product al que se llega con el teclado nunca queda tapado por la búsqueda.
 - **Altura del bloque de búsqueda.** `--nv-register-search-block` vale `var(--alto-boton)` y se declara en `.pantalla.nv-register`. Es un piso: cubre el padding de `--espacio-md` arriba y abajo del input, su borde de 1px y su línea heredada de 16px por 1,5.
-- **Ventanas bajas.** No hay caso especial: el contrato vale a cualquier alto y, en una ventana baja, el área de líneas cede primero. 1280x600 es el alto más chico que cubre el chequeo e2e de la parte que lo monta.
+- **Ventanas bajas.** No hay caso especial: el contrato vale a cualquier alto y, en una ventana baja, el área de líneas cede primero. 1280x600 es el alto más chico que cubre el chequeo e2e del flip.
 - **Línea nueva en una venta larga.** Agregar una línea a una venta larga no scrollea el área de líneas hasta ella: el total fijo muestra que la venta cambió.
 
 ### Izquierda: Products
@@ -71,12 +82,12 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 
 `<section aria-label="Sale in progress" className="nv-register__panel">` tiene exactamente tres hijos:
 
-1. **Cabecera** (`div.nv-register__head`): el título `h2` "Sale" (`panelTitle`), sin cantidad de artículos, y el botón redondo de ícono Close (`common:close`, D-8ecb8c1d), que llama a `onClose`. El dibujo lleva la cantidad ("La venta · 10 artículos"); el dueño aceptó esa desviación (desviación de dibujo #1 de GH-1630) y la cantidad puede sumarse en la parte que monta el register. La pregunta antes de tirar las líneas es del anfitrión, nunca del register.
+1. **Cabecera** (`div.nv-register__head`): el título `h2` "Sale" (`panelTitle`), sin cantidad de artículos, y el botón redondo de ícono Close (`common:close`, D-8ecb8c1d), que llama a `onClose`. El dibujo lleva la cantidad ("La venta · 10 artículos"); el dueño aceptó esa desviación (desviación de dibujo #1 de GH-1630) y la cantidad puede sumarse en el flip. La pregunta antes de tirar las líneas es del anfitrión, nunca del register.
 2. **Área con scroll** (`div.nv-register__scroll`), que scrollea por su cuenta. Lleva, en este orden:
-   - el CustomerTypeahead, con `onChosen`, `onCreate` y `recentCustomerIds`, tal como está construido (sus salidas "Create «query»" y "No customer" incluidas);
+   - el CustomerTypeahead, con `onChosen`, `onCreate` y `recentCustomerIds`, tal como está construido (sus salidas "Create «query»" y "No customer" incluidas). Elegir una coincidencia deja el foco en su campo y lo vacía;
    - `<p className="nv-cliente__aviso" role="status">` con "Prices for {type} applied" o "List prices applied", según `repricingNote`. Si se muestra lo decide el anfitrión (re-pricing-note.md); sin nota no se dibuja nada ni se reserva lugar;
-   - una SaleLineRow por línea, con el precio de `saleLineStateOf(...).price`, `stock={null}` y `nameRange={null}`. Un clic llama a `onOpenLine` con el id de su Product. No hay −/+, Quantity field ni oración de rechazo: la línea se corrige en el detalle de línea (desviación escrita del dibujo, GH-868);
-   - "Products you add show up here." (`linesEmpty`) mientras no hay líneas;
+   - una SaleLineRow por línea, con el precio de `saleLineStateOf(...).price`, `stock={null}` y `nameRange={null}`. Es un botón de fila "Edit «Product»": un clic llama a `onOpenLine` con el id de su Product. No hay −/+, Quantity field ni oración de rechazo: la línea se corrige en el detalle de línea (desviación escrita del dibujo, GH-868);
+   - la línea guía "Products you add show up here." (`linesEmpty`) mientras no hay líneas;
    - la fila Date, shipping and note, con el título "Date, shipping and note" (`moreDetails`) y sin repriceNote. Reemplaza al link "Más datos" del dibujo.
      - Su `noteLoading` sale de `collectStateOf(pricing, nameOf).kind === 'loading'`.
      - Su `shippingRefusal` sale de `shippingRefusalOf(draft.state.shipping, money.format)`.
@@ -86,7 +97,70 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
    - Cómo se paga se elige en el paso de cobro existente, no en el panel (desviación escrita del dibujo).
    - En el register no hay ninguna oración de re-cotización por fecha: mientras cargan los precios de una fecha nueva no se muestra ningún total viejo, y después se muestra el total nuevo sin ninguna oración.
 
-### Copy
+## Anfitrión: elegir el register por ancho
+
+Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta el register. Sigue sin ruta hasta el flip de GH-496 (ver Sin ruta). Las reglas generales del anfitrión (guarda de salida, Escape, salidas, Collect, detalle de línea) están en sale-in-progress.md, "Anfitrión de New sale"; acá va solo lo que agregan el register y el cruce de 900 px.
+
+### Ancho
+
+- `NewSaleSheetBody` dibuja `NewSaleRegister` cuando `useViewport()` es `'computer'` y `NuevaVentaSheet` si no.
+- Los dos reciben el mismo `draft`, `customer`, `reads`, `pricing`, `repricingNote`, `lineRead`, `nameOf`, `onOpenLine`, `onCollect` y `onClose={close}`. El register recibe además `recentCustomerIds` (`reads.recentCustomerIds ?? []`), `onChosen`, `onCreate={onCreatePrefilled}`, `inert={covered}`, `focusRequest`, `customerQuery`, `onCustomerQueryChange` y `queryEpoch`. El teléfono conserva su `onChangeCustomer`, que abre la búsqueda de Customer.
+- El único efecto que lee el ancho es el del cruce de 900 px (ver "Cruce de 900 px con un formulario apilado"). Nunca reescribe por su cuenta la entrada abierta (`over`), el borrador ni la pila de Sheets: solo llama a `closeStacked()`. Collect y el detalle de línea siguen montados por el anfitrión.
+- El anfitrión emite un `focusRequest` solo en el borde de cierre del nivel 1 de una entrada `create` que no cerró un cruce: al campo de búsqueda de Products si guardó, al CustomerTypeahead si no. Un cierre por un cruce no enfoca nada.
+
+### Create customer en el nivel 1
+
+- `Over` suma la clase `{ kind: 'create'; prefill: CustomerPrefill; token: number; saved: boolean }`.
+- `createEntryOf(over)`, pura y local del anfitrión (vive en `NewSaleSheetHost.tsx`), da `{ floor, token, saved, close }` o null: `create` da el piso 1 y `close: 'one'`; el `customer` del teléfono con `creating` da el piso 2 (`CREATE_CUSTOMER_FLOOR`) y `close: 'all'`; cualquier otra cosa da null. Es la única fuente del piso de la guarda, del token contra guardados viejos y del paso de cierre de Create customer; nunca el ancho ni las constantes del nivel 2 del teléfono. Como un cruce cierra cualquiera de las dos entradas, sus reglas nunca llegan a la otra disposición.
+- La guarda de salida la lee: `sheetFloor = entry?.floor ?? SALE_SHEET_FLOOR`, `sheetDirty = entry !== null && form.dirty && !entry.saved && crossing === null`, y queda armada por `saleDirty || (entry !== null && form.dirty)`. `crossing` es el id del cruce cuyo único cierre está pendiente, o null (ver el cruce de 900 px).
+- `onCreatePrefilled(prefill)` sube el token, pone `savingRef` en false, hace `form.reset({ ...prefill, typeId: '' })` y abre `{ kind: 'create', ... }`. El `onCreate(query: string)` del teléfono conserva su firma y también arranca `savingRef` en false.
+- `CustomerFormCore` se dibuja en `SheetLevel` 1 mientras `over.kind === 'create' && sheet.isOpen`. En la computadora usa el marco que ya tiene el formulario de Customer, sin diseño nuevo ni pulido dedicado. Su `onSavingChange` (en las dos formas de montarlo) escribe `savingRef` solo mientras el token de su apertura es el actual (`savingOf(token)`), así que el `finally` de un guardado viejo nunca suelta la retención de uno más nuevo.
+- **Cierre.** Un formulario sin tipear cierra de inmediato con Close, Escape y volver. Uno tipeado pregunta una vez "Discard the customer?", nunca "Discard the sale?"; las dos respuestas conservan las líneas. Después de un Close, el CustomerTypeahead conserva su texto y tiene el foco. Un cruce de 900 px es la excepción: cierra sin preguntar y sin enfocar (ver abajo).
+- **Guardado.** `onFormSaved` ignora un guardado salvo que `token === tokenRef.current` y `readDepth() >= entry.floor`. Si no lo ignora, llama a `onChosen(customer)`, sube `queryEpoch` y marca `saved`; después un efecto, atado al token, saca la entrada según `close`: `sheet.close()` para `create` (un paso, el register queda en pantalla) y `closeAll()` para el camino del teléfono. Con el interruptor Customer types encendido, las líneas se recotizan. El typeahead se remonta vacío y el foco va al campo de búsqueda de Products del register, para agregar la línea siguiente. La siguiente lectura de Customers del typeahead (al volver a enfocarlo) ya lista al Customer nuevo; el anfitrión no invalida nada.
+- **Guardado tardío.** Uno que llega después de cerrar (con Close o por un cruce) se ignora y no se muestra nada: la venta queda como la dejó la vendedora, y el Customer existe en el Business y se encuentra en Customer search como cualquier otro.
+
+### Tapado
+
+- `covered = (over.kind !== 'none' && sheet.isOpen) || <la pregunta de salida en pantalla>` es el `inert` del register. Lo pone solo el anfitrión, mediante la prop `inert` de la Sheet.
+- Mientras Collect, el detalle de línea, Create customer o la pregunta de salida están abiertos, el `main` del register lleva `inert` y el diálogo queda fuera de él. Al cerrarse, `inert` se va y Add vuelve a funcionar.
+
+### Collect y detalle de línea
+
+- Un guardado rechazado conserva las líneas y el medio elegido; el reintento manda exactamente un `POST /api/sales`, cuyo cuerpo es igual a `saleBodyOf`, sin Received ni Change.
+- Una falla de red deja abierta la Collect Sheet con su propia oración "The sale was not saved"; no se pierde nada y la vendedora reintenta desde ahí.
+- Sin Customer, "Owes it" no se ofrece, así que no se manda ningún pedido.
+- El detalle de línea se abre con un clic en el botón de fila "Edit «Product»"; cerrarlo conserva todas las líneas y no pregunta nada.
+- Abrir Collect pone `savingRef` en false antes de abrirla; solo el `onSavingChange` de Collect lo vuelve a escribir.
+
+### Escape
+
+- Con la lista del typeahead abierta, cierra solo la lista.
+- Con la lista cerrada y líneas en la venta, pregunta "Discard the sale?".
+- Close sin líneas sale de inmediato.
+
+### Cruce de 900 px con un formulario apilado
+
+(Parte 4 de GH-871. Reemplaza la regla de la parte 3 de GH-1605, según la cual la entrada abierta seguía abierta y tomaba la forma del ancho nuevo).
+
+- **Qué se cierra.** La búsqueda de Customer, Create customer (sin tipear o tipeado, en el nivel 1 de la computadora o en el nivel 2 del teléfono), Collect y el detalle de línea. Cualquiera de ellos abierto en un cruce de 900 px, en cualquier sentido, se cierra, a profundidad 1 o 2 (Collect con su Selector de medio abierto incluido). Un solo cruce deja la profundidad del router en 0.
+- **Dónde queda la vendedora.** En la venta tal como está, en la disposición nueva: el register a 900 px o más, la Sheet de New sale debajo. No se scrollea, enfoca ni resalta nada: después de un cruce que cierra Create customer en la computadora, el CustomerTypeahead no recibe el foco. El path no cambia.
+- **Qué se conserva.** Las líneas, el Customer, la Note y la fecha de la Sale in progress quedan intactos, y no se crea ni se guarda nada. Un Customer que Create customer ya guardó sigue guardado, y sigue en la venta si ya estaba puesto en ella.
+- **Qué se descarta, sin preguntar.** Lo tipeado en el formulario que se cierra y no confirmado se descarta: un Create customer a medio tipear, el texto de la búsqueda de Customer del teléfono y Received (que nunca se guarda). En el detalle de línea, un cruce se comporta como su Close y no confirma la edición: un cambio de cantidad no confirmado se pierde. Un cruce nunca muestra "Discard the sale?" ni "Discard the customer?", ni ningún aviso; si "Discard the customer?" ya estaba en pantalla en el cruce, se descarta y no queda ningún diálogo sobre la venta. Después del cruce, la guarda vuelve a ser la de siempre: abrir de nuevo Create, tipear y tocar Close pregunta "Discard the customer?". El CustomerTypeahead del register no es un formulario apilado: su texto (`customerQuery`, del anfitrión, que vacía todo `onChosen`) sigue su regla y sobrevive al cruce, ida y vuelta; el estado abierto de su lista y de la fila Date, shipping and note no (la fila se dibuja cerrada, con la fecha y el envío del borrador intactos).
+- **Collect guardando.** Mientras Collect guarda (`over.kind === 'collect' && savingRef.current`), un cruce no hace nada y Collect queda abierta: la Sale nunca queda a medio guardar ni se guarda dos veces. Si el guardado sale bien, la vendedora recibe el resultado de siempre ("Sale to {name} saved" con Undo, y la venta vacía), sin ningún cierre extra después. Si falla, Collect queda abierta con su error normal en la disposición nueva; desde ahí Close funciona como siempre y un cruce posterior la cierra como a cualquier otro formulario.
+- **Cómo cierra, una vez por cruce real.**
+  - Un solo efecto atado a `useViewport()` lee el ancho, con un pestillo `lastViewport`: si el pestillo ya es igual al ancho, vuelve; si no, escribe el pestillo primero y después llama a `closeStacked()` (mediante una referencia que un `useLayoutEffect` mantiene al día).
+  - `closeStacked()` vuelve sin hacer nada mientras Collect guarda o cuando la profundidad ya es 0 (`readDepth() === SALE_SHEET_FLOOR`): sin estado y sin navegación. Si no, cuando la guarda retiene un cierre que solo cambia la Sheet (`blocker.state === 'blocked' && onlySheetChanges(location, blocker.location)`, es decir "Discard the customer?"), llama a `blocker.reset()`; un cambio de path retenido nunca se toca. Después sube el id del cruce (`crossing`), que apaga `sheetDirty` para ese único cierre.
+  - Un segundo efecto, atado a `crossing` y con su pestillo `poppedFor`, hace el cierre en el commit siguiente: vuelve a mirar si Collect empezó a guardar o si la profundidad ya es 0, y en ese caso termina el cruce (`crossing` en null); si no, llama a `closeAll()`.
+  - El borde de cierre del nivel 1 (`wasOpen`) limpia `crossing` y `over` como en cualquier cierre. Ningún efecto del cruce escribe `over` ni el borrador.
+  - `useLeaveGuard` no cambia: Close, Escape y el gesto de volver conservan sus preguntas.
+  - Así un cruce cierra una sola vez, aun bajo Strict Mode; un cruce sin formulario abierto no navega; ir y volver cierra de nuevo un formulario en el segundo cruce.
+- **Sin texto nuevo.** No hay ninguna clave nueva en el Copy module.
+
+### Teléfono
+
+El teléfono conserva su New sale tal cual: la misma Sheet, Create customer en el nivel 2 (`CREATE_CUSTOMER_FLOOR`), que al guardar cierra las dos Sheets con `closeAll()`, y las mismas preguntas, salvo el cierre de lo apilado en un cruce de 900 px. De los seis tests `NewSaleSheetHost.test/.create/.leave/.note/.refused/.undo`, cuatro quedan sin editar; en `.test` se salteó el caso del backdrop a ancho computadora (el registro no tiene backdrop ni diálogo), y el caso de cruzar 900 px de `.leave` pasó, desde la parte 4 de GH-871, a `NewSaleSheetHost.crossing.test.tsx` con la regla nueva, igual que el bloque de cambio de ancho con una entrada abierta y el caso "Mar" de `NewSaleSheetHost.register.create.test.tsx`.
+
+## Copy
 
 - `NEW_SALE_REGISTER_TEXT` en `web/src/copy/sales.ts`:
 
@@ -99,13 +173,14 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
   | `moreDetails` | 'Date, shipping and note' |
 
 - `linesEmpty` vive en `sales.ts` y no en `emptyStates.ts`, porque describe un borrador en memoria y nunca una lista leída.
+- El anfitrión no agrega ninguna clave: reusa "Discard the sale?" y "Discard the customer?" (`CUSTOMERS_TEXT.discardTheCustomer`). El cruce de 900 px no agrega ninguna.
 - El baseline de i18n se regenera con `npm --prefix web run i18n:baseline -- --update` y nunca se edita a mano.
 - El import de `sales.ts` figura en `web/src/architecture/i18nOffenders/copyImports.json` (issue 351).
 
-## Pendiente para la parte que lo monta
+## Pendiente para el flip de GH-496
 
 - **Montaje.** El register se monta como la página entera, o como la pantalla directa de `.columna-principal` dentro de `.disposicion`, sin wrapper ni scrim y sin nada apilado arriba. Así el contrato de alto vale tal como está escrito.
-- **Sin `aside`.** El register no lleva `aside`: la confirmación de salida y cada Sheet se dibujan fuera del marco, como hoy hace `NewSaleSheetHost`, porque el marco es `overflow: clip`.
+- **Sin `aside`.** El register no lleva `aside`: la confirmación de salida y cada Sheet se dibujan fuera del marco, como hace `NewSaleSheetHost`, porque el marco es `overflow: clip`.
 - **Aviso sin conexión.** El aviso en el flujo (`.aviso-sin-conexion`) suma alto arriba del marco, así que el anfitrión tiene que mantener el total y Collect a la vista mientras se muestra.
 - **Chequeo e2e.** La barra fija y la búsqueda fija se verifican por e2e a 1280x600 con una venta larga, antes de sacar la entrada de `front-exclude.json`. Chequea:
   - el total y Collect a la vista;
@@ -115,20 +190,32 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
   - cada coincidencia de Customer (hasta 7) legible con la venta vacía;
   - lo mismo con el aviso sin conexión a la vista.
 - **Marco distinto del dibujo.** El marco de página del register difiere del dibujo, que muestra un panel de 880 px sobre un fondo oscurecido (scrim). Se registra al montarlo.
-- **Nota de fecha en la computadora.** Una nota de fecha en la computadora necesitaría una instantánea que guarde el anfitrión, nunca el register, que no tiene estado.
+- **Nota de fecha en la computadora.** Una nota de fecha en la computadora necesitaría una instantánea que guarde el anfitrión, nunca el register.
 - **Scroll a la línea nueva.** Scrollear hasta una línea recién agregada en una venta larga es un punto abierto para evaluar, no un requisito.
 - **Fila Date, shipping and note en una venta larga.** Es la última fila del área de líneas, así que en una venta larga hay que scrollear para llegar a ella; el dibujo la muestra como un link arriba de Collect. Es un roce para evaluar al montarlo.
 - **Estilo del panel.** El panel construido es una caja de 24rem con borde completo y radio `--radio-campo`, ahora una columna flex con el total y Collect fijos abajo. El dibujo `NuevaVentaCompu.dc.html` lo muestra como una columna de alto completo, de 340 px, separada de la tabla de Products solo por una línea a la izquierda (`border-left`). El dueño aceptó esa desviación el 2026-12-18 (marcada, parte 2 de GH-1628), y la forma final del panel se decide al montarlo.
 - **Estados sin dibujo aprobado.** Van al dueño antes de montar, por la regla del 2026-12-03: el panel vacío, la barra cargando, la línea sin precio, la fila de detalles abierta en la computadora y el detalle de línea en la computadora.
-- **Desviaciones del dibujo para registrar al montar.** El pago se elige en el paso de cobro, no en el panel. La cabecera puede sumar la cantidad de artículos.
+- **Respuestas visibles sin chequear contra un dibujo (parte 3 de GH-1605 y parte 4 de GH-871).** Dónde va el foco después de un guardado, el marco de Create customer en la computadora, la pregunta de salida a ancho computadora, lo que muestra la computadora después de guardar una venta y lo que ve la vendedora después de un cruce de 900 px (la venta, sin formulario apilado). No hay dibujo aprobado de un cruce; si uno difiere, decide el dueño.
+- **Cruce en la app en marcha.** El cierre en el cruce de 900 px no se recorrió en la app en marcha ni en un dispositivo; queda sin verificar, no fallado, hasta el flip.
+- **Lo descartado en un cruce, en silencio.** Una edición de línea no confirmada, un Create customer a medio tipear o un texto de búsqueda se pierden sin aviso, y rehacerlos puede costar más que un toque. Es una observación: si resulta un problema, el arreglo es del Close propio de cada formulario, no del cruce.
+- **Desviaciones del dibujo para registrar al montar.** El pago se elige en el paso de cobro, no en el panel (el dibujo pone Paid/Owing y el medio en el panel; dónde va lo decide el dueño). La cabecera puede sumar la cantidad de artículos. Una falla de red en Collect muestra la oración propia de la Collect Sheet, no el Offline notice.
 
 ## Métricas
 
 - **Registro en una sola pantalla y sin cotizar de memoria.**
   - Se cumple por estructura: el register no calcula ninguna cifra y la venta se arma y se cobra sin salir de la pantalla.
-  - El minuto cronometrado en la computadora (la vara de BRIEF: menos de un minuto) se mide en la parte que lo monta.
+  - El minuto cronometrado en la computadora (la vara de BRIEF: menos de un minuto) se mide en el flip.
+- **Misma venta que en el teléfono (parte 3 de GH-1605).** Una venta de varios Products con un Customer elegido o recién creado se guarda con exactamente un `POST /api/sales`, cuyo cuerpo es igual a `saleBodyOf`, con los precios de Customer type cuando el interruptor está encendido, y nunca con Received ni Change. Lo verifican `NewSaleSheetHost.register.test.tsx` y `NewSaleSheetHost.register.create.test.tsx`.
+- **Nada tipeado se pierde salvo en un cruce (parte 3 de GH-1605, acotada por la parte 4 de GH-871).** Ni un Close, ni un Escape, ni un guardado fallido pierden lo tipeado; "Discard the sale?" o "Discard the customer?" se pregunta solo por lo que se perdería, y solo la pregunta de eso. Un cruce de 900 px descarta sin preguntar solo lo no confirmado del formulario apilado que cierra, nunca lo que está en la Sale in progress. Lo verifican los casos Escape y Collect de `NewSaleSheetHost.register.test.tsx` y los de Create de `NewSaleSheetHost.register.create.test.tsx`.
+- **Un cruce nunca cuesta la venta (parte 4 de GH-871).** Con cada formulario apilado abierto en el cruce (búsqueda de Customer, Create customer sin tipear y tipeado en el teléfono y en la computadora, Collect y detalle de línea), el formulario se cierra, la profundidad del router queda en 0, el path, las líneas, el Customer, la Note y la fecha quedan intactos, y ni "Discard the sale?" ni "Discard the customer?" aparecen, tampoco cuando "Discard the customer?" ya estaba en pantalla. Lo verifica `NewSaleSheetHost.crossing.test.tsx`, bajo `<StrictMode>` y con `renderWithViewport`/`flipViewport`.
+- **Un cruce vuelve a la venta desde cualquier profundidad (parte 4 de GH-871).** Collect con su Selector de medio abierto (profundidad 2) vuelve a 0 en un solo cruce, e ir y volver cierra de nuevo en el segundo cruce. Lo verifica `NewSaleSheetHost.crossing.test.tsx`.
+- **Un guardado nunca se interrumpe (parte 4 de GH-871).** Un cruce durante un guardado de Collect deja Collect abierta; si el guardado falla, Close funciona y un cruce posterior cierra una Collect reabierta. Un guardado de Create cortado por un cruce no elige al Customer cuando llega, y su `finally` viejo no suelta la retención de un guardado nuevo. Lo verifica `NewSaleSheetHost.crossing.test.tsx`.
+- **Un cruce sin formulario no cambia nada (parte 4 de GH-871).** Un cruce a profundidad 0 no hace ninguna navegación, en ningún sentido. Lo verifica `NewSaleSheetHost.crossing.test.tsx`.
+- **La guarda sigue igual fuera del cruce (parte 4 de GH-871).** Después de un cruce, reabrir Create, tipear y tocar Close pregunta "Discard the customer?"; un cruce no enfoca el CustomerTypeahead, y su texto ("Mar") sobrevive al cruce. Lo verifica `NewSaleSheetHost.crossing.test.tsx`.
+- **Foco de una sola vez.** Lo verifica `NewSaleRegister.test.tsx`: un pedido actúa una vez, tapar y destapar no vuelve a enfocar, uno presente al montar no actúa y uno pedido mientras está inerte actúa una vez al irse `inert`.
+- **Sin cambio para la vendedora y teléfono intacto (parte 3 de GH-1605).** `newSaleRegisterUnrouted.test.ts` sigue en verde y de los seis tests del host, cuatro quedan sin editar; `.test` (un caso salteado) cambia por el ancho computadora y `.leave` perdió su caso de cruce, que pasó a `NewSaleSheetHost.crossing.test.tsx`, como en la línea de Teléfono.
 - **Total y Collect siempre a la vista.** A 1280x600 con una venta larga se ven el total y Collect y la página no scrollea: solo scrollean las líneas y la tabla de Products.
-  - En esta parte lo verifica `NewSaleRegister.css.test.ts`, que lee el CSS crudo (sin comentarios) y afirma:
+  - Lo verifica `NewSaleRegister.css.test.ts`, que lee el CSS crudo (sin comentarios) y afirma:
     - ningún `@media`, `@supports` ni `@container`;
     - `.pantalla.nv-register` y `.disposicion .pantalla.nv-register` existen tal como están escritos, cada uno con `box-sizing: border-box`, `100dvh` y `overflow: clip`;
     - el marco dentro de la disposición lleva además `calc(100dvh - var(--inset-arriba))`, `min-height: 0`, `padding: 0` y `flex: none`;
@@ -139,12 +226,12 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
     - `flex-shrink: 0` en `.nv-register__head` y `.nv-register__bar`;
     - `overflow-y: auto` aparece exactamente dos veces, una en `.nv-register__scroll` y otra en `.nv-register__products`, y cada una con `overscroll-behavior: contain`;
     - `.nv-register__products` declara `padding-inline`.
-  - En pantalla lo verifica el e2e de la parte que lo monta.
+  - En pantalla lo verifica el e2e del flip.
 - **Búsqueda a la vista.** Al mismo tamaño, el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
-  - En esta parte lo verifica el test de fuente:
+  - Lo verifica el test de fuente:
     - `--nv-register-search-block` está declarado en `.pantalla.nv-register` con el valor `var(--alto-boton)` y lo usan tanto `scroll-padding-top` como el `min-height` de la etiqueta;
     - `.nv-register .prt__label` lleva `position: sticky`, `top: 0` y `box-sizing: border-box`.
-  - En pantalla lo verifica el e2e de la parte que lo monta.
+  - En pantalla lo verifica el e2e del flip.
 - **Agregar sin duplicar.** Lo verifican los tests de NewSaleRegister.test.tsx:
   - un Product repetido en gram y en una Unit de 2 decimales (texto de `raisedQuantityText`);
   - dos Add seguidos;
@@ -157,8 +244,10 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 
 ## Fuera de esta capacidad
 
-- Montar el register o darle ruta, y sacar sus entradas de front-exclude y la guarda.
+- Darle ruta al register y sacar sus entradas de front-exclude y la guarda (el flip de GH-496).
 - Cualquier cambio en precios, totales, avisos o rechazos.
-- El flujo del teléfono, que no cambia.
+- El flujo del teléfono, que no cambia salvo el cierre de lo apilado en un cruce de 900 px.
 - Cambiar la forma del panel.
-- Pulido de la computadora más allá de las dos columnas, la barra fija y la búsqueda fija, que son decisión del dueño.
+- Un aviso para un guardado tardío de Create customer.
+- Conservar el scroll, el foco o lo tipeado y no confirmado de un formulario apilado de una disposición a la otra, y cualquier aviso o texto sobre el cierre en un cruce.
+- Dibujos nuevos o pulido de la computadora más allá de las dos columnas, la barra fija y la búsqueda fija, que son decisión del dueño.

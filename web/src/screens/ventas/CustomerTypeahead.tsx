@@ -84,6 +84,10 @@ export interface CustomerTypeaheadProps {
   /** A Customer, or `null` for No customer. */
   onChosen: (customer: Customer | null) => void
   onCreate: (prefill: CustomerPrefill) => void
+  /** The text the field starts with; read once, at mount (the host remounts the field to change it). */
+  defaultQuery?: string
+  /** Called with the new text wherever the field's own text changes, the clear after a choice included. */
+  onQueryChange?: (query: string) => void
 }
 
 /** `text` with the `[start, end)` range in a `<mark>`; the range comes from `customerSearch.ts`. */
@@ -128,8 +132,12 @@ function SkeletonRow() {
   )
 }
 
-export default function CustomerTypeahead({ recentIds, onChosen, onCreate }: CustomerTypeaheadProps) {
-  const [query, setQuery] = useState('')
+export default function CustomerTypeahead({ recentIds, onChosen, onCreate, defaultQuery = '', onQueryChange }: CustomerTypeaheadProps) {
+  const [query, setQueryState] = useState(defaultQuery)
+  const setQuery = (next: string) => {
+    setQueryState(next)
+    onQueryChange?.(next)
+  }
   const [open, setOpen] = useState(false)
   const [key, setKey] = useState<HighlightKey>(null)
   const root = useRef<HTMLDivElement>(null)
