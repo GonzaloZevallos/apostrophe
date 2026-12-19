@@ -5,6 +5,18 @@ import { useSaleDraft } from './useSaleDraft'
 
 const FORMAT = { symbol: '$', decimals: 0 }
 
+test('the draft opens with shipping 0 and an empty note', () => {
+  const { result } = renderHook(() => useSaleDraft({ today: '2026-11-19' }))
+  expect(result.current.state.shipping).toBe('0')
+  expect(result.current.state.note).toBe('')
+})
+
+test('the shipping option opens the draft at that text and the note stays empty', () => {
+  const { result } = renderHook(() => useSaleDraft({ today: '2026-11-19', shipping: '5' }))
+  expect(result.current.state.shipping).toBe('5')
+  expect(result.current.state.note).toBe('')
+})
+
 test('rerendering with another today keeps openedOn and date, and the dispatchers drive the reducer', () => {
   const { result, rerender } = renderHook((props: { today: string }) => useSaleDraft(props), {
     initialProps: { today: '2026-11-19' },

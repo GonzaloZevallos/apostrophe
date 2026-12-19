@@ -121,7 +121,7 @@ function json(status: number, body: unknown): Response {
 }
 
 export function renderCollect(spec: CollectSpec): RenderedCollect {
-  const { decimals = 0, customerId = null, proposal = null, shipping = '', note = '', broken = [] } = spec
+  const { decimals = 0, customerId = null, proposal = null, shipping = '0', note = '', broken = [] } = spec
   const customerName = spec.customerName === undefined ? 'Ana Paz' : spec.customerName
   const requests: string[] = []
   const calls = new Map<string, number>()
@@ -175,11 +175,11 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
   let reopen: () => void = () => undefined
 
   function Host() {
-    const draft = useSaleDraft({ today: TODAY, customerId })
+    const draft = useSaleDraft({ today: TODAY, customerId, shipping })
     const customer: CustomerView =
       customerId === null ? { kind: 'none' } : { kind: 'known', name: 'Ana Paz', typeId: null, typeName: null }
     const { pricing, nameOf } = useNewSalePricing({ state: draft.state, customer })
-    const { proposeMethod, setChoice, addProduct, writeQuantity, editLine, setShipping, setNote } = draft
+    const { proposeMethod, setChoice, addProduct, writeQuantity, editLine, setNote } = draft
     useEffect(() => {
       proposeMethod(proposal)
       if (spec.initialChoice !== undefined) setChoice(spec.initialChoice)
@@ -196,9 +196,8 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
           editLine(line.productId, edited.edit)
         }
       }
-      setShipping(shipping)
       setNote(note)
-    }, [proposeMethod, setChoice, addProduct, writeQuantity, editLine, setShipping, setNote])
+    }, [proposeMethod, setChoice, addProduct, writeQuantity, editLine, setNote])
     useEffect(() => {
       current = draft
       spec.onDraft?.(draft)
