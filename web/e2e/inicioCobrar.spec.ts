@@ -9,12 +9,13 @@
  */
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
-import { CUSTOMER, CUSTOMER_NEW, HOME, SALE, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMER_NEW, HOME, VARIETIES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { OWING } from './helpers/paymentMethod.js'
+import { idAt, seedSale } from './helpers/seed.js'
 import { watchConsole } from './console.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
@@ -49,14 +50,8 @@ for (const viewport of VIEWPORTS) {
     await page.goto(CUSTOMER_NEW)
     await page.getByLabel('Name', { exact: true }).fill('Carla Cobrar')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expectPath(page, CUSTOMER)
-    await page.getByRole('link', { name: 'New sale to Carla Cobrar' }).click()
-    await expectPath(page, SALE_NEW)
-    await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-    await page.getByRole('radio', { name: 'Owing' }).check()
-    await page.getByRole('button', { name: 'Save sale' }).click()
-    await expectPath(page, SALE)
-    await expect(page.getByText('Sale saved')).toBeVisible()
+    const customerId = await idAt(page, CUSTOMER)
+    await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
 
     // Hoy: the debtor's row and its Cobrar.
     await page.goto(HOME)

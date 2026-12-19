@@ -11,8 +11,8 @@
  */
 
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
-import { ANALYSIS, SALE_NEW, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, WITHDRAWAL_NEW } from '../src/routes.js'
-import { choosePaymentMethod, expect, test } from './fixtures.js'
+import { ANALYSIS, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, WITHDRAWAL_NEW } from '../src/routes.js'
+import { expect, paidInCash, test } from './fixtures.js'
 import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
 import { expectToast } from './helpers/toast.js'
 import { expectPath } from './helpers/url.js'
@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { openAnalysis, openGastos } from './helpers/openScreens.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { seedSale } from './helpers/seed.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, NEW_SALE_BUTTON } from './helpers/chrome.js'
@@ -58,11 +58,7 @@ test('a seller opens Análisis from the Home segment, moves back a month and rea
   await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
 
   // A cash sale, today.
-  await page.goto(SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '10' })
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId: null, lines: [{ product: 'Rosa', quantity: '10' }], payment: await paidInCash(page) })
 
   // An expense, today, with a category created inline.
   await openGastos(page)
@@ -218,12 +214,7 @@ test('Análisis reads Cost of goods sold, Stock shortfall, Marketing and Own use
   await recordWithdrawal(page, { date: lastMonth, grams: '2', variety: 'Rosa', reason: 'Marketing' })
   await recordWithdrawal(page, { date: today, grams: '1', variety: 'Rosa', reason: 'Own use' })
 
-  await page.goto(SALE_NEW)
-  await page.getByLabel('Date', { exact: true }).fill(twoWeeksAgo)
-  await fillSaleLine(page, 1, { variety: 'Lirio', grams: '15' })
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId: null, date: twoWeeksAgo, lines: [{ product: 'Lirio', quantity: '15' }], payment: await paidInCash(page) })
 
   // The computer: the week and month tables carry one cost sub-row under each row.
   await page.setViewportSize({ width: 1280, height: 920 })
@@ -330,11 +321,7 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   await page.goto(STOCK_ENTRY_NEW)
   const today = await page.getByLabel('Date', { exact: true }).inputValue()
   await recordEntry(page, { date: daysFrom(today, -14), grams: '10', variety: longName, origin: 'Purchase', cost: '100000000' })
-  await page.goto(SALE_NEW)
-  await fillSaleLine(page, 1, { variety: longName, grams: '500' })
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId: null, lines: [{ product: longName, quantity: '500' }], payment: await paidInCash(page) })
 
   // An expense with a 60-character category name and a nine-digit amount.
   const longCategory = `Categoría ${'Larguísimo'.repeat(6)}`.slice(0, 60)
@@ -515,11 +502,7 @@ test('Análisis shows the Gift cost under "given away", its marker on its own li
   await page.goto(STOCK_ENTRY_NEW)
   const today = await page.getByLabel('Date', { exact: true }).inputValue()
   await recordEntry(page, { date: firstOfMonth(today, 1), grams: '10', variety: 'Peonia', origin: 'Purchase', cost: '100000000' })
-  await page.goto(SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Peonia', grams: '500', gift: true })
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId: null, lines: [{ product: 'Peonia', quantity: '500', gift: true }], payment: await paidInCash(page) })
 
   // The month header line and, inside it, the wrapper of "given away" (a direct child, whether or
   // not a marker gives it an aria-describedby).
