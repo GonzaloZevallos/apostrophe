@@ -1,34 +1,34 @@
 // @vitest-environment node
 /**
- * The Stock entry's quantity rule (GH-1647): the stock form's quantity never goes through a gram-only
+ * The Stock entry's quantity rule (GH-1647, GH-1664): the stock form's quantity never goes through a gram-only
  * parser, label, cost wording, or the Product reads that only `stockEntryChoice` owns. This guard reads
- * `onboarding/StockStep.tsx` as raw text, parses it with the TypeScript compiler and refuses the names
- * in `REFUSED` wherever they appear (property names included), the common-copy `grams` entry in any of its three
- * spellings, and any import of `stockEntryChoice`. `ALLOWED_UNTIL` is the only way out and can only
- * shrink.
+ * `StockEntryForm.tsx` and `onboarding/StockStep.tsx` as raw text, parses them with the TypeScript compiler and
+ * refuses the names in `GRAM_PATHS` in both (and `STEP_ONLY` in the step alone) wherever they appear (property
+ * names included), the common-copy `grams` entry in any of its three spellings, and, in the step alone, any
+ * import of `stockEntryChoice`. `ALLOWED_UNTIL` is the only way out and can only shrink.
+ *
+ * Three more rules keep the quantity field's accessible name whole (D-69509906): no `<label>` wraps the
+ * quantity row in `StockEntryForm.tsx` (`findLabelWrappingQuantity`), no e2e locator reads the Stock entry's
+ * quantity by the old `Grams` label (`findGramsLabelLocators`; the withdrawal's `Grams 1` is another label),
+ * and the `Quantity of` name is written only by the e2e helper (`findQuantityNameOutsideHelpers`).
  *
  * Known limit: there is no data-flow analysis, so an alias such as aliasing the common-copy object into another name and reading `grams` from it
  * gets through; review catches that.
- *
- * `StockEntryForm.tsx` is not scanned yet: it still holds the gram paths until part B makes it pass.
- * `ALLOWED_UNTIL` is never widened for it.
  */
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 
-const REFUSED = new Set([
-  'gramsToHundredths',
-  'parseGrams',
-  'parseSignedGrams',
-  'costPerGram',
-  'perGramPreview',
-  'formatGrams',
-  'quantityUnitOf',
-  'useQuery',
-])
+/** The gram-only paths neither the form nor the Onboarding step may use. */
+const GRAM_PATHS = new Set(['gramsToHundredths', 'parseGrams', 'parseSignedGrams', 'costPerGram', 'perGramPreview', 'formatGrams'])
+
+/** What only the form owns: the step never decides the Unit nor reads Products. */
+const STEP_ONLY = new Set(['quantityUnitOf', 'useQuery'])
+
+/** The two screens the guard reads: the step is the one that also refuses `STEP_ONLY` and `stockEntryChoice`. */
+export type Scope = 'form' | 'step'
 
 /** What is still allowed, each with what releases it; the keys can only shrink. */
 const ALLOWED_UNTIL: Record<string, string> = { formatGrams: '#1376, delete confirmation' }
@@ -48,12 +48,14 @@ function isCommonText(node: ts.Node): boolean {
 }
 
 /** The refused names `source` uses, in order of appearance (an allowed name is left out). */
-export function findRefusedNames(source: string): string[] {
+export function findRefusedNames(source: string, scope: Scope): string[] {
   const file = ts.createSourceFile('input.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: string[] = []
 
   function visit(node: ts.Node): void {
-    if (ts.isIdentifier(node) && REFUSED.has(node.text)) found.push(node.text)
+    if (ts.isIdentifier(node) && (GRAM_PATHS.has(node.text) || (scope === 'step' && STEP_ONLY.has(node.text)))) {
+      found.push(node.text)
+    }
     if (ts.isPropertyAccessExpression(node) && isCommonText(node.expression) && node.name.text === 'grams') {
       found.push(GRAMS_HIT)
     }
@@ -79,6 +81,7 @@ export function findRefusedNames(source: string): string[] {
       }
     }
     if (
+      scope === 'step' &&
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier !== undefined &&
       ts.isStringLiteralLike(node.moduleSpecifier) &&
@@ -86,7 +89,7 @@ export function findRefusedNames(source: string): string[] {
     ) {
       found.push(FORBIDDEN_MODULE)
     }
-    if (ts.isCallExpression(node)) {
+    if (scope === 'step' && ts.isCallExpression(node)) {
       const callee = node.expression
       const loads = callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === 'require')
       const [argument] = node.arguments
@@ -99,6 +102,77 @@ export function findRefusedNames(source: string): string[] {
 
   visit(file)
   return found.filter((name) => !Object.hasOwn(ALLOWED_UNTIL, name))
+}
+
+function parse(source: string): ts.SourceFile {
+  return ts.createSourceFile('input.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+}
+
+function tagOf(node: ts.Node): string | null {
+  if (ts.isJsxElement(node)) return node.openingElement.tagName.getText()
+  if (ts.isJsxSelfClosingElement(node)) return node.tagName.getText()
+  return null
+}
+
+/** The `label` elements of `source` that have a `QuantityField` somewhere inside, one entry per label. */
+export function findLabelWrappingQuantity(source: string): string[] {
+  const found: string[] = []
+  function visit(node: ts.Node): void {
+    if (ts.isJsxElement(node) && tagOf(node) === 'label') {
+      let holdsField = false
+      const look = (inner: ts.Node): void => {
+        if (tagOf(inner) === 'QuantityField') holdsField = true
+        ts.forEachChild(inner, look)
+      }
+      ts.forEachChild(node, look)
+      if (holdsField) found.push('<label> around QuantityField')
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parse(source))
+  return found
+}
+
+/** The `getByLabel('Grams')` calls of an e2e file, with or without options; `Grams 1` and kin are other labels. */
+export function findGramsLabelLocators(source: string): string[] {
+  const found: string[] = []
+  function visit(node: ts.Node): void {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'getByLabel') {
+      const [label] = node.arguments
+      if (label !== undefined && ts.isStringLiteralLike(label) && label.text === 'Grams') found.push("getByLabel('Grams')")
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(parse(source))
+  return found
+}
+
+const QUANTITY_NAME = 'Quantity of'
+
+/** The strings, templates and regular expressions of a file that spell the quantity field's name `Quantity of`. */
+export function findQuantityNameOutsideHelpers(source: string): string[] {
+  const found: string[] = []
+  function visit(node: ts.Node): void {
+    const spells =
+      (ts.isStringLiteralLike(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node) ||
+        ts.isRegularExpressionLiteral(node)) &&
+      node.text.includes(QUANTITY_NAME)
+    if (spells) found.push(QUANTITY_NAME)
+    ts.forEachChild(node, visit)
+  }
+  visit(parse(source))
+  return found
+}
+
+/** Every `.ts` file under `web/e2e`, as a path relative to it. */
+function e2eFiles(): string[] {
+  const root = path.join(process.cwd(), 'e2e')
+  return readdirSync(root, { recursive: true, encoding: 'utf-8' })
+    .filter((file) => file.endsWith('.ts'))
+    .map((file) => file.split(path.sep).join(path.posix.sep))
 }
 
 describe('the allowance list', () => {
@@ -123,7 +197,7 @@ describe('findRefusedNames', () => {
     ['parseGrams(', 'const n = parseGrams(text)', ['parseGrams']],
     ['quantityUnitOf as a property name', 'const a = { quantityUnitOf: 1 }', ['quantityUnitOf']],
   ])('refuses %s', (_label, source, expected) => {
-    expect(findRefusedNames(source)).toEqual(expected)
+    expect(findRefusedNames(source, 'step')).toEqual(expected)
   })
 
   test.each([
@@ -137,13 +211,102 @@ describe('findRefusedNames', () => {
     ['formatGrams alone, which ALLOWED_UNTIL allows', 'const a = formatGrams(1)'],
     ['an import of another module', "import { x } from '../stockEntryForm'"],
   ])('accepts %s', (_label, source) => {
-    expect(findRefusedNames(source)).toEqual([])
+    expect(findRefusedNames(source, 'step')).toEqual([])
   })
 })
 
-describe('onboarding/StockStep.tsx', () => {
+describe('the form scope', () => {
+  test.each([
+    ['parseGrams', 'const n = parseGrams(text)', ['parseGrams']],
+    ['parseSignedGrams', 'const n = parseSignedGrams(text)', ['parseSignedGrams']],
+    ['gramsToHundredths', 'const n = gramsToHundredths(1)', ['gramsToHundredths']],
+    ['costPerGram', 'const n = costPerGram(1, 2)', ['costPerGram']],
+    ['perGramPreview', 'const n = perGramPreview(1)', ['perGramPreview']],
+    ['the common-copy grams', `const a = ${COMMON}.grams`, [GRAMS_HIT]],
+  ])('refuses %s', (_label, source, expected) => {
+    expect(findRefusedNames(source, 'form')).toEqual(expected)
+  })
+
+  test.each([
+    ['quantityUnitOf', 'const unit = quantityUnitOf(rows, id)'],
+    ['useQuery', 'const q = useQuery({ queryKey: [] })'],
+    ['an import of stockEntryChoice', "import { quantityUnitOf } from './stockEntryChoice'"],
+    ['formatGrams, which ALLOWED_UNTIL allows', 'const a = formatGrams(1)'],
+  ])('lets the form use %s', (_label, source) => {
+    expect(findRefusedNames(source, 'form')).toEqual([])
+  })
+})
+
+describe.each([
+  ['StockEntryForm.tsx', ['screens', 'StockEntryForm.tsx'], 'form'],
+  ['onboarding/StockStep.tsx', ['screens', 'onboarding', 'StockStep.tsx'], 'step'],
+] as const)('%s', (_name, segments, scope) => {
   test('uses none of the refused names', () => {
-    const file = path.join(process.cwd(), 'src', 'screens', 'onboarding', 'StockStep.tsx')
-    expect(findRefusedNames(readFileSync(file, 'utf-8'))).toEqual([])
+    const file = path.join(process.cwd(), 'src', ...segments)
+    expect(findRefusedNames(readFileSync(file, 'utf-8'), scope)).toEqual([])
+  })
+})
+
+describe('findLabelWrappingQuantity', () => {
+  test('refuses a label that wraps the quantity field', () => {
+    const source = '<label><span>Grams</span><QuantityField unit="gram" /></label>'
+    expect(findLabelWrappingQuantity(source)).toEqual(['<label> around QuantityField'])
+  })
+
+  test('refuses a label that wraps it deeper down', () => {
+    expect(findLabelWrappingQuantity('<label><div><QuantityField /></div></label>')).toEqual(['<label> around QuantityField'])
+  })
+
+  test('accepts a div row beside the field and a label around another control', () => {
+    const source = '<div><span>Grams</span><QuantityField /></div><label>Total cost<input /></label>'
+    expect(findLabelWrappingQuantity(source)).toEqual([])
+  })
+
+  test('StockEntryForm.tsx wraps its quantity row in no label', () => {
+    const file = path.join(process.cwd(), 'src', 'screens', 'StockEntryForm.tsx')
+    expect(findLabelWrappingQuantity(readFileSync(file, 'utf-8'))).toEqual([])
+  })
+})
+
+describe('findGramsLabelLocators', () => {
+  test.each([
+    ['getByLabel with the bare label', "await page.getByLabel('Grams')"],
+    ['getByLabel with exact', "await page.getByLabel('Grams', { exact: true })"],
+  ])('refuses %s', (_label, source) => {
+    expect(findGramsLabelLocators(source)).toEqual(["getByLabel('Grams')"])
+  })
+
+  test.each([
+    ["the withdrawal's Grams 1", "await page.getByLabel('Grams 1', { exact: true })"],
+    ['a Grams role name', "await page.getByRole('columnheader', { name: 'Grams' })"],
+    ['a quantity locator', "await page.getByLabel('Total cost')"],
+  ])('accepts %s', (_label, source) => {
+    expect(findGramsLabelLocators(source)).toEqual([])
+  })
+
+  test('no e2e file reads the quantity by the Grams label', () => {
+    const offenders = e2eFiles().filter((file) => findGramsLabelLocators(readFileSync(path.join(process.cwd(), 'e2e', file), 'utf-8')).length > 0)
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('findQuantityNameOutsideHelpers', () => {
+  test.each([
+    ['a string', "page.getByRole('textbox', { name: 'Quantity of Sir Jack in grams' })"],
+    ['a template', 'page.getByLabel(`Quantity of ${product} in grams`)'],
+    ['a regular expression', 'page.getByRole("textbox", { name: /^Quantity of Sir Jack / })'],
+  ])('refuses %s', (_label, source) => {
+    expect(findQuantityNameOutsideHelpers(source)).toEqual([QUANTITY_NAME])
+  })
+
+  test('accepts code that never spells the name', () => {
+    expect(findQuantityNameOutsideHelpers("const q = await stockEntryQuantity(page, 'Sir Jack')")).toEqual([])
+  })
+
+  test('only e2e/helpers spells the name', () => {
+    const offenders = e2eFiles()
+      .filter((file) => !file.startsWith('helpers/'))
+      .filter((file) => findQuantityNameOutsideHelpers(readFileSync(path.join(process.cwd(), 'e2e', file), 'utf-8')).length > 0)
+    expect(offenders).toEqual([])
   })
 })

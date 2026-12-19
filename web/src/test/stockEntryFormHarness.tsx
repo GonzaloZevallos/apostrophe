@@ -13,7 +13,7 @@
  */
 
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, expect, vi } from 'vitest'
 import type { Me } from '../api/me'
@@ -33,6 +33,17 @@ import type { Variety } from '../screens/Variedades'
 import { SHOWN_EN } from './shownLanguage'
 
 export const TODAY = '2026-10-03'
+
+/**
+ * The Stock entry quantity input once its Product is chosen and its Unit is known: the field's own
+ * accessible name starts `Quantity of {product} ` only then (D-69509906). A test types or reads a
+ * figure only through this wait, never through the bare name `Quantity` (the pending field).
+ */
+export async function readyQuantity(product: string): Promise<HTMLElement> {
+  const escaped = product.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return screen.findByRole('textbox', { name: new RegExp(`^Quantity of ${escaped} `) })
+}
+
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: TODAY, shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
 export type Host = 'open' | 'sheet' | 'step'
@@ -58,6 +69,10 @@ export interface StockFormSpec {
   progress?: OnboardingProgress
   /** Reads held from the first request, until `release`. */
   held?: readonly Read[]
+  /** The business's Money format; two decimals are the only other the form's cost line needs. */
+  money?: Me['money']
+  /** What the form's `onDirtyChange` is given, on `open`. */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 export interface RecordedRequest {
@@ -125,6 +140,7 @@ afterEach(() => {
 })
 
 export function renderStockForm(spec: StockFormSpec): StockFormHarness {
+  const me: Me = { ...ME, money: spec.money ?? ME.money }
   const answers: Answers = {
     products: spec.products,
     archived: spec.archived,
@@ -194,9 +210,9 @@ export function renderStockForm(spec: StockFormSpec): StockFormHarness {
   function Provide() {
     return (
       <FlashProvider>
-        <MoneyFormatProvider format={ME.money}>
+        <MoneyFormatProvider format={me.money}>
           <ProductsSearchProvider>
-            <Outlet context={ME} />
+            <Outlet context={me} />
           </ProductsSearchProvider>
         </MoneyFormatProvider>
       </FlashProvider>
@@ -211,11 +227,11 @@ export function renderStockForm(spec: StockFormSpec): StockFormHarness {
             path: HOME,
             element: (
               <SheetStackProvider>
-                <MoneyFormatProvider format={ME.money}>
+                <MoneyFormatProvider format={me.money}>
                   {initial === undefined ? (
-                    <StockEntryForm mode="nuevo" today={TODAY} onSaved={vi.fn()} />
+                    <StockEntryForm mode="nuevo" today={TODAY} onSaved={vi.fn()} onDirtyChange={spec.onDirtyChange} />
                   ) : (
-                    <StockEntryForm mode="editar" initial={initial} entryId={String(initial.id)} today={TODAY} onSaved={vi.fn()} />
+                    <StockEntryForm mode="editar" initial={initial} entryId={String(initial.id)} today={TODAY} onSaved={vi.fn()} onDirtyChange={spec.onDirtyChange} />
                   )}
                 </MoneyFormatProvider>
               </SheetStackProvider>
