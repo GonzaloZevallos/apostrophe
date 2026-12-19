@@ -13,6 +13,7 @@ subgraph src["src"]
       src_copy_readers_customerTypeIcons_ts["customerTypeIcons.ts"]
       src_copy_readers_homeViews_ts["homeViews.ts"]
       src_copy_readers_newSaleDescription_ts["newSaleDescription.ts"]
+      src_copy_readers_openingStockIntro_ts["openingStockIntro.ts"]
       src_copy_readers_paymentMethodIcons_ts["paymentMethodIcons.ts"]
       src_copy_readers_paymentStates_ts["paymentStates.ts"]
       src_copy_readers_productsSegments_ts["productsSegments.ts"]
@@ -86,6 +87,7 @@ src_copy_payments_ts-->src_copy_limits_ts
 src_copy_payments_ts-->src_copy_payments_ts
 src_copy_pinnedCatalog_ts-->src_copy_limits_ts
 src_copy_productsPublish_ts-->src_copy_limits_ts
+src_copy_readers_openingStockIntro_ts-->src_copy_units_ts
 src_copy_readers_quantityRefusal_ts-->src_copy_readers_unitRefusal_ts
 src_copy_readers_unitCostPreview_ts-->src_copy_units_ts
 src_copy_readers_unitRefusal_ts-->src_copy_units_ts

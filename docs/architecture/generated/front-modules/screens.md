@@ -224,6 +224,7 @@ subgraph src["src"]
     src_screens_Gastos_tsx["Gastos.tsx"]
     src_screens_Inicio_tsx["Inicio.tsx"]
     src_screens_Invitacion_tsx["Invitacion.tsx"]
+    src_screens_LockedStockFields_tsx["LockedStockFields.tsx"]
     src_screens_PinPublish_tsx["PinPublish.tsx"]
     src_screens_Reset_tsx["Reset.tsx"]
     src_screens_StockEntryForm_tsx["StockEntryForm.tsx"]
@@ -272,6 +273,7 @@ src_screens_Gastos_tsx-->src_screens_expenses_ExpensesMonth_tsx
 src_screens_Gastos_tsx-->src_screens_expenses_ExpensesTitleRow_tsx
 src_screens_Inicio_tsx-->src_screens_inicio_InicioPanel_tsx
 src_screens_PinPublish_tsx-->src_screens_usePublishCatalog_ts
+src_screens_StockEntryForm_tsx-->src_screens_LockedStockFields_tsx
 src_screens_StockEntryForm_tsx-->src_screens_Variedades_tsx
 src_screens_StockEntryForm_tsx-->src_screens_stockEntryChoice_ts
 src_screens_StockEntryForm_tsx-->src_screens_stockEntryQuantity_ts

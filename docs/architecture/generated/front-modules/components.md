@@ -50,6 +50,7 @@ subgraph src["src"]
     src_components_SettingsAvatar_tsx["SettingsAvatar.tsx"]
     src_components_Sheet_tsx["Sheet.tsx"]
     src_components_SinConexion_tsx["SinConexion.tsx"]
+    src_components_UnitIntroSlot_tsx["UnitIntroSlot.tsx"]
     src_components_botonVisual_tsx["botonVisual.tsx"]
     src_components_confirmLayerContext_ts["confirmLayerContext.ts"]
     src_components_feedback_ts["feedback.ts"]
@@ -116,6 +117,7 @@ src_components_SettingsAvatar_tsx-->src_components_InAppLink_tsx
 src_components_Sheet_tsx-->src_components_ContentArea_tsx
 src_components_Sheet_tsx-->src_components_useVisualViewport_ts
 src_components_SinConexion_tsx-->src_components_AvisoAmbar_tsx
+src_components_UnitIntroSlot_tsx-->src_components_fixedSets_ts
 src_components_botonVisual_tsx-->src_components_Boton_tsx
 src_components_botonVisual_tsx-->src_components_Icono_tsx
 src_components_fixedSets_ts-->src_components_Icono_tsx
