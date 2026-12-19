@@ -22,7 +22,7 @@
  * forbids there.
  */
 
-import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALE, SALES, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALE, SALES, VARIETIES, pathTo } from '../src/routes.js'
 import type { Page } from '@playwright/test'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
@@ -30,7 +30,8 @@ import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { OWING } from './helpers/paymentMethod.js'
+import { businessToday, idAt, seedSale } from './helpers/seed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
@@ -75,17 +76,11 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   await expectPath(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
+  const customerId = await idAt(page, CUSTOMER)
 
   // Sale 1: 5 g of Rosa, left owing — $5.000.
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
-  await expectPath(page, SALE_NEW)
-  const todayIso = await page.getByLabel('Date', { exact: true }).inputValue()
-  const today = shortDate(todayIso)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  const today = shortDate(await businessToday(page))
+  await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
 
   // The card shows the debt, straight from the API.
   await page.goto(CUSTOMERS)
@@ -117,13 +112,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await expect(page.getByText(/On account of/)).toHaveCount(0)
 
   // Sale 2: 8 g of Rosa, also left owing — $8.000.
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
-  await expectPath(page, SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '8' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '8' }], payment: OWING })
 
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)
@@ -194,14 +183,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   // collect it later, delete the sale (the cobro becomes a credit), then delete
   // that cobro (payments.md: a credit that should not exist is fixed by deleting
   // the mistaken payment). The card still holds the first sale and its cobro. ---
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
-  await expectPath(page, SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
-  const creditSaleUrl = page.url()
+  const creditSale = await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
+  const creditSaleUrl = pathTo(SALE, { id: creditSale })
 
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)
@@ -244,27 +227,8 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   // --- The plural form: two more sales left owing bring the count to "2 ventas
   // debiendo", and Te deben's header total is their sum (payments.md, Métricas
   // "Who-owes totals" and "No curl"). ---
-  await page.goto(CUSTOMERS)
-  await openAllCustomers(page)
-  await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
-  await expectPath(page, SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
-
-  await page.goto(CUSTOMERS)
-  await openAllCustomers(page)
-  await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
-  await expectPath(page, SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '3' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '2' }], payment: OWING })
+  await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '3' }], payment: OWING })
 
   await page.goto(CUSTOMERS)
   await expect(

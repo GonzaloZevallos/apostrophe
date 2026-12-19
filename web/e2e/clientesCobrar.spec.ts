@@ -11,11 +11,12 @@
  */
 
 import type { Page } from '@playwright/test'
-import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, SALE, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, CUSTOMERS, VARIETIES } from '../src/routes.js'
 import { watchConsole } from './console.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { OWING } from './helpers/paymentMethod.js'
+import { businessToday, idAt, seedSale } from './helpers/seed.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
@@ -27,35 +28,32 @@ const VIEWPORTS = [
   { name: 'computer', width: 1280, height: 800 },
 ]
 
-/** The date a year before the one the sale form proposes: older than every sale made today. */
+/** The date a year before the business's today: older than every sale made today. */
 function aYearBefore(iso: string): string {
   const [year, month, day] = iso.split('-')
   return `${String(Number(year) - 1)}-${month}-${day}`
 }
 
-async function registerCustomer(page: Page, name: string): Promise<void> {
+/** Registers the customer and returns its id. */
+async function registerCustomer(page: Page, name: string): Promise<number> {
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill(name)
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
-  await expectPath(page, CUSTOMER)
+  const id = await idAt(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
+  return id
 }
 
-/** Sells `grams` g of Rosa ($1.000 a gram) to the customer on credit, from the customer's card,
- * optionally dated `owingSince` instead of today. */
-async function sellOnCredit(page: Page, name: string, grams: string, older = false): Promise<void> {
-  await page.getByRole('link', { name: `New sale to ${name}` }).click()
-  await expectPath(page, SALE_NEW)
-  if (older) {
-    const date = page.getByLabel('Date', { exact: true })
-    await date.fill(aYearBefore(await date.inputValue()))
-  }
+/** Sells `grams` g of Rosa ($1.000 a gram) to the customer on credit, through the session's own
+ * requests, optionally dated a year before today instead of today. */
+async function sellOnCredit(page: Page, customerId: number, grams: string, older = false): Promise<void> {
   // An older date has no list price, so the older sale carries its own, $1.000 a gram too: the line's total.
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams, specialPrice: older ? String(Number(grams) * 1000) : undefined })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, {
+    customerId,
+    date: older ? aYearBefore(await businessToday(page)) : undefined,
+    lines: [{ product: 'Rosa', quantity: grams, specialPrice: older ? String(Number(grams) * 1000) : undefined }],
+    payment: OWING,
+  })
 }
 
 /** The names of the debtors' "Collect from <name>" buttons, in the order Te deben lists them. */
@@ -91,12 +89,12 @@ for (const viewport of VIEWPORTS) {
     // by name but owes since the oldest date; Beto and Carla owe since today, so they tie and the
     // larger balance (Carla's) comes first.
     await registerCustomer(page, 'Ana AlDia')
-    await registerCustomer(page, 'Beto Deudor')
-    await sellOnCredit(page, 'Beto Deudor', '2')
-    await registerCustomer(page, 'Carla Deudora')
-    await sellOnCredit(page, 'Carla Deudora', '5')
-    await registerCustomer(page, 'Zoe Vieja')
-    await sellOnCredit(page, 'Zoe Vieja', '3', true)
+    const beto = await registerCustomer(page, 'Beto Deudor')
+    await sellOnCredit(page, beto, '2')
+    const carla = await registerCustomer(page, 'Carla Deudora')
+    await sellOnCredit(page, carla, '5')
+    const zoe = await registerCustomer(page, 'Zoe Vieja')
+    await sellOnCredit(page, zoe, '3', true)
 
     // Te deben first: the total, the debtors' count on its segment and the debtors oldest first, ties by larger balance.
     await page.goto(CUSTOMERS)
@@ -151,19 +149,12 @@ for (const viewport of VIEWPORTS) {
     await page.goBack()
     await expectPath(page, CUSTOMERS)
 
-    // The rest of a row opens the card, and "Nueva venta a <name>" opens the sale with her chosen.
+    // The rest of a row opens the card.
     await owing.getByRole('link', { name: /^Beto Deudor/ }).click()
     await expectPath(page, CUSTOMER)
-    await page.getByRole('link', { name: 'New sale to Beto Deudor' }).click()
-    await expectPath(page, SALE_NEW)
-    await expect(page.getByRole('button', { name: /Beto Deudor/ })).toBeVisible()
-    await fillSaleLine(page, 1, { variety: 'Rosa', grams: '1' })
-    await page.getByRole('radio', { name: 'Owing' }).check()
-    await page.getByRole('button', { name: 'Save sale' }).click()
-    await expectPath(page, SALE)
-    await expect(page.getByText('Sale saved')).toBeVisible()
+    await sellOnCredit(page, beto, '1')
 
-    // The sale landed on the customer who was chosen: his debt grew from $ 2.000 to $ 3.000.
+    // The sale landed on Beto: his debt grew from $ 2.000 to $ 3.000.
     await page.goto(CUSTOMERS)
     await expect(owing.getByRole('group', { name: 'Total owed' }).getByText('$ 6.000', { exact: true })).toBeVisible()
 

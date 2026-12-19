@@ -60,10 +60,16 @@ export interface SeededSale {
   payment: typeof OWING | Awaited<ReturnType<typeof paidInCash>>
 }
 
+/** The business's own `today` (ISO), read from `GET /auth/me`. */
+export async function businessToday(page: Page): Promise<string> {
+  const me: { today: string } = await (await page.request.get('/auth/me')).json()
+  return me.today
+}
+
 /** The id of the product named `name`, read from `GET /api/products` on the business's own today. */
 export async function productIdByName(page: Page, name: string): Promise<number> {
-  const me: { today: string } = await (await page.request.get('/auth/me')).json()
-  const products: { id: number; name: string }[] = await (await page.request.get(`/api/products?on=${me.today}`)).json()
+  const today = await businessToday(page)
+  const products: { id: number; name: string }[] = await (await page.request.get(`/api/products?on=${today}`)).json()
   const found = products.find((product) => product.name === name)
   if (found === undefined) throw new Error(`${name} missing from GET /api/products`)
   return found.id
@@ -74,7 +80,6 @@ export async function productIdByName(page: Page, name: string): Promise<number>
 const seeding = new WeakMap<Page, Promise<unknown>>()
 
 async function postSale(page: Page, sale: SeededSale): Promise<number> {
-  const me: { today: string } = await (await page.request.get('/auth/me')).json()
   const lines = []
   for (const line of sale.lines) {
     lines.push({
@@ -86,7 +91,7 @@ async function postSale(page: Page, sale: SeededSale): Promise<number> {
   }
   const response = await page.request.post('/sales', {
     data: {
-      date: sale.date ?? me.today,
+      date: sale.date ?? (await businessToday(page)),
       customer_id: sale.customerId,
       shipping_charged: 0,
       note: null,

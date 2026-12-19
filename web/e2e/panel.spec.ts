@@ -24,15 +24,16 @@
  * several amounts through the panel alone.
  */
 
-import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, HOME, SALES, SALE_NEW, STOCK_ENTRY_NEW, VARIETIES, pathTo } from '../src/routes.js'
+import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, HOME, STOCK_ENTRY_NEW, VARIETIES, pathTo } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expectToast } from './helpers/toast.js'
-import { choosePaymentMethod, expect, paidInCash, test } from './fixtures.js'
+import { expect, paidInCash, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { watchConsole } from './console.js'
 import { openGastos } from './helpers/openScreens.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { OWING } from './helpers/paymentMethod.js'
+import { businessToday, idAt, seedSale } from './helpers/seed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
@@ -206,25 +207,15 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
   await page.getByLabel('Phone', { exact: true }).fill('+5491155550077')
   await page.getByLabel('Name', { exact: true }).fill('Carla Pérez')
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
-  await expectPath(page, CUSTOMER)
+  const carlaId = await idAt(page, CUSTOMER)
   await expect(page.getByText('Customer saved')).toBeVisible()
+  const todayIso = await businessToday(page)
 
   // A sale left owing, to Carla.
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
-  await expectPath(page, SALE_NEW)
-  const todayIso = await page.getByLabel('Date', { exact: true }).inputValue()
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId: carlaId, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
 
   // A sale paid on the spot, no customer.
-  await page.goto(SALES)
-  await page.getByRole('link', { name: 'New sale' }).click()
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '3' })
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await seedSale(page, { customerId: null, lines: [{ product: 'Rosa', quantity: '3' }], payment: await paidInCash(page) })
 
   // Two more sales, dated at the start of this week and the start of this month —
   // so Hoy, Semana and Mes can differ by more than their range label, whatever day
@@ -237,33 +228,21 @@ test('a seller sees the panel agree with GET /panel, across periods, from the fr
   // today is early in the month) widens Semana past Mes; whichever falls outside
   // the current week widens Mes past Semana — between the two, at least one real
   // difference from Hoy's own figures is guaranteed.
-  // Seeded directly, through the same session's own `page.request` (`sales.spec.ts`
-  // already seeds this way for its own period checks) — this is the panel's own
+  // Seeded, like the two above, through the same session's own `page.request` (`seedSale`;
+  // `sales.spec.ts` already seeds this way for its own period checks) — this is the panel's own
   // seam, "the end-to-end front run", not a `curl` shortcut: same browser, same
   // cookies, no second process.
   const monthStartIso = `${todayIso.slice(0, 7)}-01`
   const mondayOffset = weekdayOf(todayIso) === 0 ? -6 : 1 - weekdayOf(todayIso)
   const mondayIso = addDays(todayIso, mondayOffset)
   const extraDatesIso = [...new Set([mondayIso, monthStartIso])].filter((iso) => iso !== todayIso)
-  if (extraDatesIso.length > 0) {
-    const varietiesAnswer: { id: number; name: string }[] = await (
-      await page.request.get(`/api/products?on=${todayIso}`)
-    ).json()
-    const rosaId = varietiesAnswer.find((variety) => variety.name === 'Rosa')?.id
-    if (rosaId === undefined) throw new Error('Rosa missing from GET /api/products?on=')
-    for (const dateIso of extraDatesIso) {
-      const extraResponse = await page.request.post('/sales', {
-        data: {
-          date: dateIso,
-          customer_id: null,
-          shipping_charged: 0,
-          note: null,
-          payment: await paidInCash(page),
-          lines: [{ product_id: rosaId, quantity: '1', gift: false, special_price: null }],
-        },
-      })
-      expect(extraResponse.ok()).toBe(true)
-    }
+  for (const dateIso of extraDatesIso) {
+    await seedSale(page, {
+      customerId: null,
+      date: dateIso,
+      lines: [{ product: 'Rosa', quantity: '1' }],
+      payment: await paidInCash(page),
+    })
   }
 
   // An expense, in the business's own default "Other" category.
