@@ -1,5 +1,3 @@
-# Customer search
-
 ## Jobs
 
 - **Cuando** registro una venta para alguien que acaba de hacer un pedido, **quiero** elegirlo entre las personas a las que les vendí más recientemente, o encontrarlo tipeando unas letras de su nombre o de su teléfono, **para** que la venta caiga en la cuenta correcta en un par de toques y una misma persona nunca pase a ser dos Customers.
@@ -116,6 +114,7 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
 - Lo tipeado sobrevive a Create y vuelve vacío en la próxima apertura.
 - Un Customer guardado desde Create no aparece en esta lista hasta la próxima apertura: el anfitrión lo elige directamente y cierra la Sheet (ver Create customer).
 - Cerrar, volver, Create y No customer nunca pierden las líneas de la Sale in progress.
+- Desde la parte 4 de GH-871, un cruce de 900 px cierra la búsqueda (y Create customer encima de ella, si está abierto) de una sola vez, sin preguntar nada: la venta queda con todas sus líneas, su Customer, su Note y su fecha, y lo tipeado en la búsqueda se descarta. La regla completa está en new-sale-register.md, "Cruce de 900 px con un formulario apilado".
 - Escape es del padre: ni esta Sheet ni la pila de Sheets lo escuchan. Desde GH-1352, el Anfitrión de New sale tiene un solo listener de Escape que cede ante un `defaultPrevented` (el Selector reclama el suyo) y cierra un nivel por toque: en la búsqueda, vuelve a la Sheet de New sale.
 - Cada apertura vuelve a leer los Customers (`keys.saleFormCustomers()`, `gcTime` 0, `staleTime` Infinity, `refetchOnMount` true). No se vuelven a leer al recuperar el foco, al reconectar ni cuando se invalida 'customers'. Solo "Try again" los vuelve a pedir dentro de una apertura.
 
@@ -129,6 +128,8 @@ El typeahead (`CustomerTypeahead.tsx`, de #1432) es la forma de la computadora: 
 - **resaltado**: la opción sobre la que está el teclado, que nunca es una elección.
 
 El status block va en el popup, fuera del listbox, arriba de él: el listbox contiene solo opciones. Mientras el popup está cerrado, el listbox sigue en el DOM con `hidden` y el status block no se dibuja. Con la búsqueda vacía muestra hasta `RECENT_LIMIT` (8) Customers recientes. Un `onMouseDown` del popup evita que un clic le saque el foco al campo. Un popup cerrado no se dibuja. Mientras el componente no esté montado lo vigila el test de guarda `web/src/architecture/newSaleRegisterUnrouted.test.ts`. La decisión de qué se muestra sigue siendo solo de `searchView`; el componente no tiene una regla de estado propia.
+
+El typeahead no es un formulario apilado: un cruce de 900 px no lo cierra, y su texto (`customerQuery`, del anfitrión) sobrevive al cruce, ida y vuelta (new-sale-register.md).
 
 #### Cuándo lee
 
@@ -239,8 +240,11 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
 - Muestra solo el rechazo que ya existe.
 - Después de Close, un Create desde otra búsqueda no muestra ningún rechazo.
 
-**Cruzar 900 px**
-- Lo tipeado en el formulario y las líneas de la venta se conservan.
+**Cruzar 900 px** (desde la parte 4 de GH-871; reemplaza la regla anterior, que conservaba el formulario abierto con lo tipeado)
+- Un cruce cierra el formulario y la búsqueda de una sola vez y deja la venta con todas sus líneas, su Customer, su Note y su fecha.
+- Lo tipeado en el formulario y no guardado se descarta sin preguntar: nunca aparece "Discard the customer?" ni "Discard the sale?", y si "Discard the customer?" ya estaba en pantalla, se descarta.
+- Un guardado que llega después del cruce se ignora, como cualquier guardado tardío.
+- La regla completa está en new-sale-register.md, "Cruce de 900 px con un formulario apilado".
 
 **Salir del formulario**
 - Sin nada tipeado más allá de la precarga, Close, Escape y el gesto de volver vuelven a la búsqueda sin preguntar, aunque la venta tenga líneas.
@@ -249,13 +253,13 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
   - "Yes, discard it" vuelve a la búsqueda.
   - Las dos conservan todas las líneas.
 - Nunca se pregunta "Discard the sale?" por salir del formulario.
-- New sale tiene una sola guarda de salida, la del anfitrión: mientras el formulario está abierto su piso es 2 y `sheetDirty` es `creating && form.dirty && !saved`. El formulario no monta ninguna guarda, confirmación ni `navigate` propios.
+- New sale tiene una sola guarda de salida, la del anfitrión: mientras el formulario está abierto su piso es 2 y `sheetDirty` es `creating && form.dirty && !saved`, apagado solo durante el único cierre de un cruce de 900 px (`crossing === null`). El formulario no monta ninguna guarda, confirmación ni `navigate` propios.
 - Escape cierra un nivel por toque: en un formulario tipeado pregunta, en uno sin tipear vuelve a la búsqueda, y con la lista del Phone country abierta cierra solo esa lista. Mientras la pregunta está en pantalla, Escape no hace nada.
 
 **Mientras guarda**
-- Escape se ignora (una referencia que alimentan los `onSavingChange` del formulario y de Collect). Esa referencia se limpia recién cuando el pedido termina, así que si quien vende sale del formulario durante un guardado, Escape en la búsqueda no hace nada hasta que vuelva la respuesta.
+- Escape se ignora (una referencia que alimentan los `onSavingChange` del formulario y de Collect). Esa referencia se limpia recién cuando el pedido termina, así que si quien vende sale del formulario durante un guardado, Escape en la búsqueda no hace nada hasta que vuelva la respuesta. Desde la parte 4 de GH-871, cada apertura de Create o de Collect la arranca en falso, y el formulario la escribe solo mientras el token de su apertura es el actual, así que el final de un guardado viejo nunca suelta la retención de uno más nuevo.
 - Close y el gesto de volver siguen funcionando siempre, así que una vendedora con mala conexión nunca queda atrapada. Volver durante un guardado no pregunta ni cierra un segundo nivel.
-- Un guardado que llega después de salir del formulario se ignora (su token ya no es el actual o el nivel 2 ya no está abierto): el Customer existe pero no queda elegido, nada lo anuncia y una búsqueda lo encuentra. Volver a tipear el mismo teléfono recibe el rechazo de teléfono repetido, así que nunca se crea un duplicado.
+- Un guardado que llega después de salir del formulario (con Close, volver o un cruce de 900 px) se ignora (su token ya no es el actual o el nivel 2 ya no está abierto): el Customer existe pero no queda elegido, nada lo anuncia y una búsqueda lo encuentra. Volver a tipear el mismo teléfono recibe el rechazo de teléfono repetido, así que nunca se crea un duplicado.
 
 **Guardado exitoso**
 - El nuevo Customer pasa a ser el de la Sale in progress, con su `customer_type_id`.
@@ -270,7 +274,7 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
 - Enter y el clic sobre una opción usan el mismo manejador (`activate`), así que nunca difieren.
 - La única llamada de relectura en `CustomerTypeahead.tsx` pasa `{ cancelRefetch: false }` y lee solo a través de `saleFormCustomersQuery()`.
 - Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again".
-- GH-1352, GH-1437, la parte 2 de GH-1428 y GH-1429 no agregan ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`; el aviso de falla del typeahead reusa `SALES_TEXT.customerSearch`.
+- GH-1352, GH-1437, la parte 2 de GH-1428, GH-1429 y la parte 4 de GH-871 no agregan ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`; el aviso de falla del typeahead reusa `SALES_TEXT.customerSearch`.
 - Solo tokens: ningún texto literal ni valor hex en el componente, y ningún hex ni px sueltos en `CustomerTypeahead.css`.
 - Las clases propias del typeahead son `customer-typeahead__*`; el nombre, el teléfono, la marca, las filas esqueleto, el aviso de falla y la línea sin coincidencias reusan las `customer-search__*` de la Sheet.
 - Los estados de carga y de falla reusan los patrones de fila esqueleto y de aviso que ya existen: ningún elemento visual nuevo.
@@ -292,6 +296,7 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
 - Montar el typeahead, el diseño del registro de New sale en la computadora y qué muestra el campo después de elegir. Todo eso es de la parte del registro (#1404).
 - En el teclado del typeahead: dar la vuelta en los extremos, las teclas Home, End y Page, y cualquier regla nueva de abrir o cerrar con el foco.
 - Un ícono en las opciones de Customer del typeahead, o cualquier token, componente o elemento visual nuevo.
+- Conservar lo tipeado en la búsqueda o en Create customer de una disposición a la otra en un cruce de 900 px, y cualquier aviso sobre ese cierre.
 
 ### Estados aprobados sin dibujo
 
@@ -323,7 +328,7 @@ El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.ht
 
 - **Elegir un reciente:** un Customer reciente se elige con un toque en su fila, sin tipear. Lo verifica el test "choosing sets the draft customer".
 - **Buscar:** unas letras del nombre, con o sin acentos, o unos dígitos del teléfono encuentran al Customer, resaltado. Lo verifica el test de coincidencia sin acentos.
-- **No perder líneas:** cerrar, volver, Create y No customer nunca pierden líneas de la Sale in progress. Lo verifican los tests de Close/back y de Create.
+- **No perder líneas:** cerrar, volver, Create, No customer y un cruce de 900 px nunca pierden líneas de la Sale in progress. Lo verifican los tests de Close/back y de Create, y `NewSaleSheetHost.crossing.test.tsx` para el cruce.
 - **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan; con una búsqueda tipeada, las coincidencias se muestran aunque las sugerencias sigan cargando. Una nueva apertura vuelve a mostrar las filas esqueleto, nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.
 - **Typeahead, reintento (GH-1437):** después de una primera lectura fallida, se ven "Customers did not load." y "Try again", con "No customer" y, si hay algo tipeado, "Create «query»". Un toque en Try again, con el mouse o con el teclado, suma exactamente una lectura, deja el foco en el campo, muestra la carga mientras lee y termina en la lista o en el mismo aviso, nunca en un campo en blanco ni en una carga que no termina. Lo verifica `CustomerTypeahead.test.tsx`.
@@ -343,7 +348,7 @@ El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.ht
   - guardado tardío ignorado, con Close y con el gesto de volver;
   - cierre sin tipear, aun con líneas;
   - pregunta única;
-  - Escape por capa, incluido el Selector abierto;
-  - cruce de 900 px.
+  - Escape por capa, incluido el Selector abierto.
+- **Cruce de 900 px con la búsqueda o Create abiertos (parte 4 de GH-871):** la búsqueda y Create customer, sin tipear o tipeado, se cierran en un solo cruce, la profundidad queda en 0, la venta queda intacta y no aparece ninguna pregunta; un guardado de Create cortado por el cruce no elige al Customer cuando llega, y Escape sigue funcionando después. Lo verifica `NewSaleSheetHost.crossing.test.tsx`, bajo `<StrictMode>` y con `renderWithViewport`/`flipViewport`.
 - **Una sola regla:** la Sheet y el typeahead muestran las mismas coincidencias en el mismo orden, porque los dos usan `customerRows`. Los tests de `CustomerSearchSheet` siguen en verde tras la extracción, y los tests unitarios de `customerRows` están en `customerSearch.test.ts`.
 - **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora, también eligiendo el Customer solo con el teclado.
