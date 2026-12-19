@@ -355,14 +355,6 @@
             ],
             "title": "Purchases"
           },
-          "quantity_gifted": {
-            "title": "Quantity Gifted",
-            "type": "number"
-          },
-          "quantity_sold": {
-            "title": "Quantity Sold",
-            "type": "number"
-          },
           "quantity_sold_by_unit": {
             "items": {
               "$ref": "#/components/schemas/PendingQuantityOut"
@@ -416,9 +408,7 @@
           "next",
           "sales",
           "sales_without_shipping",
-          "quantity_sold",
           "quantity_sold_by_unit",
-          "quantity_gifted",
           "average_sale",
           "purchases",
           "cash",
@@ -2992,18 +2982,6 @@
             ],
             "title": "Purchases"
           },
-          "quantity": {
-            "title": "Quantity",
-            "type": "number"
-          },
-          "quantity_gifted": {
-            "title": "Quantity Gifted",
-            "type": "number"
-          },
-          "quantity_sold": {
-            "title": "Quantity Sold",
-            "type": "number"
-          },
           "quantity_sold_by_unit": {
             "items": {
               "$ref": "#/components/schemas/PendingQuantityOut"
@@ -3045,11 +3023,8 @@
           "first_day",
           "last_day",
           "sales",
-          "quantity",
           "average_sale",
-          "quantity_sold",
           "quantity_sold_by_unit",
-          "quantity_gifted",
           "purchases",
           "cost_of_goods",
           "shortfall",
@@ -3688,7 +3663,7 @@
         "type": "object"
       },
       "PeriodOut": {
-        "description": "`periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity.",
+        "description": "`periods.week` and `periods.month`: the base period plus the Gifts' cost.",
         "properties": {
           "average_sale": {
             "anyOf": [
@@ -3775,10 +3750,6 @@
             ],
             "title": "Purchases"
           },
-          "quantity_sold": {
-            "title": "Quantity Sold",
-            "type": "number"
-          },
           "quantity_sold_by_unit": {
             "items": {
               "$ref": "#/components/schemas/PendingQuantityOut"
@@ -3830,7 +3801,6 @@
           "sales",
           "sales_count",
           "average_sale",
-          "quantity_sold",
           "quantity_sold_by_unit",
           "cost_of_goods",
           "pending_cost",
@@ -6421,7 +6391,7 @@
         "type": "object"
       },
       "TodayPeriodOut": {
-        "description": "`periods.today`: keeps the gifted quantity and carries no `gift_cost`.",
+        "description": "`periods.today`: the base period alone, with no `gift_cost`.",
         "properties": {
           "average_sale": {
             "anyOf": [
@@ -6505,14 +6475,6 @@
             ],
             "title": "Purchases"
           },
-          "quantity_gifted": {
-            "title": "Quantity Gifted",
-            "type": "number"
-          },
-          "quantity_sold": {
-            "title": "Quantity Sold",
-            "type": "number"
-          },
           "quantity_sold_by_unit": {
             "items": {
               "$ref": "#/components/schemas/PendingQuantityOut"
@@ -6564,7 +6526,6 @@
           "sales",
           "sales_count",
           "average_sale",
-          "quantity_sold",
           "quantity_sold_by_unit",
           "cost_of_goods",
           "pending_cost",
@@ -6574,8 +6535,7 @@
           "purchases",
           "profit",
           "profit_pending",
-          "cash",
-          "quantity_gifted"
+          "cash"
         ],
         "title": "TodayPeriodOut",
         "type": "object"
@@ -6743,18 +6703,6 @@
             ],
             "title": "Purchases"
           },
-          "quantity": {
-            "title": "Quantity",
-            "type": "number"
-          },
-          "quantity_gifted": {
-            "title": "Quantity Gifted",
-            "type": "number"
-          },
-          "quantity_sold": {
-            "title": "Quantity Sold",
-            "type": "number"
-          },
           "quantity_sold_by_unit": {
             "items": {
               "$ref": "#/components/schemas/PendingQuantityOut"
@@ -6795,11 +6743,8 @@
           "first_day",
           "last_day",
           "sales",
-          "quantity",
           "average_sale",
-          "quantity_sold",
           "quantity_sold_by_unit",
-          "quantity_gifted",
           "purchases",
           "cost_of_goods",
           "shortfall",
