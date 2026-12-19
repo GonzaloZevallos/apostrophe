@@ -18,6 +18,7 @@ subgraph src["src"]
       src_copy_readers_productsSegments_ts["productsSegments.ts"]
       src_copy_readers_quantityRefusal_ts["quantityRefusal.ts"]
       src_copy_readers_shippedLanguages_ts["shippedLanguages.ts"]
+      src_copy_readers_unitCostPreview_ts["unitCostPreview.ts"]
       src_copy_readers_unitRefusal_ts["unitRefusal.ts"]
     end
     src_copy_analysis_ts["analysis.ts"]
@@ -86,6 +87,7 @@ src_copy_payments_ts-->src_copy_payments_ts
 src_copy_pinnedCatalog_ts-->src_copy_limits_ts
 src_copy_productsPublish_ts-->src_copy_limits_ts
 src_copy_readers_quantityRefusal_ts-->src_copy_readers_unitRefusal_ts
+src_copy_readers_unitCostPreview_ts-->src_copy_units_ts
 src_copy_readers_unitRefusal_ts-->src_copy_units_ts
 src_copy_sales_ts-->src_copy_baselineArgs_ts
 src_copy_sales_ts-->src_copy_common_ts
