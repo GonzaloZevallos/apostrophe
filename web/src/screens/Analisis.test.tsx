@@ -45,6 +45,15 @@ import type { Analysis } from '../api/analysis'
 import enEmptyStates from '../copy/locales/en/emptyStates.json'
 
 const fixture = analysisFixture
+
+/** The grams a period of `analysisFixture` sold: the quantity of the single gram entry of its list, a throw on any other shape. */
+function gramsSold(period: { quantity_sold_by_unit: { unit: string; quantity: number }[] }): number {
+  const [only, ...rest] = period.quantity_sold_by_unit
+  if (only === undefined || rest.length > 0 || only.unit !== 'gram') {
+    throw new Error('expected a Sold list of exactly one gram entry')
+  }
+  return only.quantity
+}
 const emptyFixture = analysisEmptyFixture
 
 const EMPTY_MONTH_LINE = baselineText('analysis.ts:EMPTY_MONTH_LINE')
@@ -847,7 +856,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
       expect(figuresOf(card)).toEqual([
         money.money(week.sales),
         ...(week.average_sale === null ? [] : [money.money(week.average_sale)]),
-        `${formatGrams(week.quantity_sold)} sold`,
+        `${formatGrams(gramsSold(week))} sold`,
         money.money(week.gift_cost.amount),
         money.money(week.cost_of_goods.amount),
         ...withdrawals,
@@ -903,7 +912,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
       expect(figuresOf(card)).toEqual([
         money.money(row.sales),
         ...(row.average_sale === null ? [] : [money.money(row.average_sale)]),
-        `${formatGrams(row.quantity_sold)} sold`,
+        `${formatGrams(gramsSold(row))} sold`,
         money.money(row.gift_cost.amount),
         money.money(row.cost_of_goods.amount),
         ...withdrawals,
@@ -1028,8 +1037,6 @@ describe.each(['phone', 'computer'] as const)('the month summary lines at %s wid
         ...fixture.month,
         sales: 0,
         sales_without_shipping: 0,
-        quantity_sold: 0,
-        quantity_gifted: 0,
         products: [],
         average_sale: null,
         purchases,
@@ -1105,7 +1112,6 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
             ...week,
             sales: 0,
             average_sale: null,
-            quantity_gifted: 0,
             purchases: 0,
           }
         : week,
@@ -1128,7 +1134,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     const busyRows = rowsOf(busy!)
     const week = analysisFixture.weeks[1]!
     expect(busyRows[0]).toBe(`Average sale ${money.money(week.average_sale!)}`)
-    expect(busyRows[1]).toBe(`${formatGrams(week.quantity_sold)} sold`)
+    expect(busyRows[1]).toBe(`${formatGrams(gramsSold(week))} sold`)
     expect(busyRows[2]).toBe(`You gave away ${money.money(week.gift_cost.amount)}`)
     expect(busyRows.some((text) => text.startsWith('Grams'))).toBe(false)
   })
@@ -1435,7 +1441,7 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
           (card) => within(card).getByText(SOLD_AMOUNT).parentElement as HTMLElement,
         )[1]!,
       ),
-    ).toBe(`${formatGrams(week.quantity_sold)} sold`)
+    ).toBe(`${formatGrams(gramsSold(week))} sold`)
   })
 
   test.each([
