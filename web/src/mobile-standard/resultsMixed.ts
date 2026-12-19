@@ -416,3 +416,123 @@ export const ANALYSIS_MIXED_LONG = {
   ],
   product_units: ['unit', 'gram', 'kilogram'],
 }
+
+/** Unit 3, gram 123456789 and kilogram 1.5, in the server's enum order: the Sold Home draws on three lines. */
+const PANEL_SOLD = [
+  { unit: 'unit', quantity: 3 },
+  { unit: 'gram', quantity: 123456789 },
+  { unit: 'kilogram', quantity: 1.5 },
+]
+
+/**
+ * `GET /panel` answering a Business that sells in three Units, for the Mobile check's
+ * `home/mixed-units-week` and `home/mixed-units-month`. Literals only: it is `api/fixtures/panel.json`
+ * written out (same periods, debts and stock) with the Sold of Today, Week and Month set to `PANEL_SOLD`
+ * and `product_units` listing the three Units in the server's enum order. The gram entry is the
+ * deliberate difference from `unitVariants.panelMixed`, which sells only unit and kilogram: it is there so
+ * that Home draws a three-Unit line. `today` keeps only `month_profit`, the one field the front's reader
+ * names. `resultsMixed.test.ts` reads it with the real reader and ties its unit and kilogram entries to
+ * `panelMixed`.
+ */
+export const PANEL_MIXED = {
+  today: { month_profit: { amount: 52000, pending_quantity_by_unit: [] } },
+  periods: {
+    today: {
+      start: '2026-10-03',
+      end: '2026-10-03',
+      sales: 15000,
+      sales_count: 2,
+      average_sale: 7500,
+      quantity_sold_by_unit: PANEL_SOLD,
+      cost_of_goods: 6000,
+      pending_cost: false,
+      shortfall: null,
+      expenses: 0,
+      purchases: 0,
+      profit: 9000,
+      profit_pending: false,
+      cash: 15000,
+      withdrawals: [
+        {
+          reason_id: 1,
+          name: 'Marketing',
+          amount: null,
+          pending: true,
+          pending_quantity_by_unit: [{ unit: 'gram', quantity: 1.0 }],
+        },
+      ],
+    },
+    week: {
+      start: '2026-09-28',
+      end: '2026-10-04',
+      sales: 42000,
+      sales_count: 5,
+      average_sale: 8400,
+      quantity_sold_by_unit: PANEL_SOLD,
+      gift_cost: { amount: 1200, any_pending: false, all_pending: false },
+      cost_of_goods: 18000,
+      pending_cost: false,
+      shortfall: { amount: 3000, pending: true },
+      expenses: 12000,
+      purchases: 30000,
+      profit: 9000,
+      profit_pending: true,
+      cash: -12000,
+      withdrawals: [
+        {
+          reason_id: 1,
+          name: 'Marketing',
+          amount: 2000,
+          pending: true,
+          pending_quantity_by_unit: [{ unit: 'gram', quantity: 3.0 }],
+        },
+        { reason_id: 2, name: 'Own use', amount: 1000, pending: false, pending_quantity_by_unit: [] },
+      ],
+    },
+    month: {
+      start: '2026-10-01',
+      end: '2026-10-31',
+      sales: 23000,
+      sales_count: 3,
+      average_sale: 7667,
+      quantity_sold_by_unit: PANEL_SOLD,
+      gift_cost: { amount: 0, any_pending: false, all_pending: false },
+      cost_of_goods: 9000,
+      pending_cost: true,
+      shortfall: null,
+      expenses: 5000,
+      purchases: 0,
+      profit: 9000,
+      profit_pending: true,
+      cash: 15000,
+      withdrawals: [
+        {
+          reason_id: 1,
+          name: 'Marketing',
+          amount: null,
+          pending: true,
+          pending_quantity_by_unit: [{ unit: 'gram', quantity: 2.0 }],
+        },
+      ],
+    },
+  },
+  debts: {
+    total_owed: 37000,
+    sales_owing_count: 4,
+    oldest: '2026-09-14',
+    teaser: [{ customer_id: 1, name: 'Ana Pérez', balance: 15000, owing_since: '2026-09-14' }],
+  },
+  stock: [
+    {
+      product_id: 1,
+      name: 'Criolla',
+      quantity: 18.0,
+      status: 'low' as const,
+      sold_out_since: null,
+      threshold: 20.0,
+      days_left: 6,
+      unit: 'gram' as const,
+    },
+  ],
+  product_units: ['unit', 'gram', 'kilogram'],
+}
