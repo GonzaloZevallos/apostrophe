@@ -35,12 +35,17 @@ describe('opening', () => {
       lines: [],
       date: TODAY,
       openedOn: TODAY,
-      shipping: '',
+      shipping: '0',
       note: '',
       proposedMethodId: null,
       choice: { kind: 'unset' },
     })
     expect(initialDraft({ today: TODAY, customerId: 7 }).customerId).toBe(7)
+  })
+
+  test('an explicit shipping option opens the draft with that text, a blank one included', () => {
+    expect(initialDraft({ today: TODAY, shipping: '5' }).shipping).toBe('5')
+    expect(initialDraft({ today: TODAY, shipping: '' }).shipping).toBe('')
   })
 })
 
