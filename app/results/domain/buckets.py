@@ -77,11 +77,9 @@ def _days(start: date, end_inclusive: date) -> list[date]:
 @dataclass
 class _DayTotals:
     sales_without_shipping: int = 0
-    quantity: Quantity = ZERO
-    quantity_sold: Quantity = ZERO
     costed_cost: int = 0
     sales_of_costed: int = 0
-    # Per Product, written from the same draws as the scalars above: read per Unit at read
+    # Per Product, written from the same draws as the totals above: read per Unit at read
     # time, where the Unit of each Product is indexed strictly (`Buckets.*_by_unit`).
     pending_by_product: dict[int, Quantity] = field(default_factory=dict)
     quantity_by_product: dict[int, Quantity] = field(default_factory=dict)

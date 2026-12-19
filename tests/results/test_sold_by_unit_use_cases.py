@@ -1,6 +1,5 @@
 """The Sold quantity per Unit through `analyse`, the panel's figures and the wire (ADR-0056).
-Seams: `analyse` over a fake `ProductUnits`, `totals_between` parity and `GET /panel` and
-`GET /analysis`. The parity test is deleted by the cleanup part."""
+Seams: `analyse` over a fake `ProductUnits`, and `GET /panel` and `GET /analysis`."""
 
 from __future__ import annotations
 
@@ -22,13 +21,10 @@ from app.results.domain.ledger import (
     ReasonRecord,
     SaleRecord,
 )
-from app.results.domain.period_figures import scan, totals_between
-from app.shared.calendar import Month
 from app.shared.quantity import Quantity
 from app.shared.unit import QuantityByUnit, Unit
 from tests.conftest import CLIENT_EMAIL, MovableClock, add_product
 from tests.fakes.archive import archive_by_hand
-from tests.results.factories import ALL_GRAM, period_figures
 
 TODAY = date(2026, 10, 14)
 
@@ -131,50 +127,6 @@ def test_analyse_with_no_records_reads_the_units_once() -> None:
 def test_analyse_fails_on_a_drawn_product_with_no_unit() -> None:
     with pytest.raises(UnitMissing, match=r"no Unit for products \[9\]"):
         _analyse(_Units({1: Unit.GRAM}), [_sold(TODAY, 9, "3")])
-
-
-def test_in_an_all_gram_business_the_single_gram_entry_equals_the_scalar_everywhere() -> None:
-    draws = [
-        _sold(date(2026, 10, 1), 1, "3"),
-        _sold(TODAY, 2, "4.5"),
-        _sold(date(2026, 9, 3), 1, "2"),
-    ]
-    figures = period_figures(
-        today=TODAY,
-        month=Month.containing(TODAY),
-        draws=draws,
-        sales=[],
-        payments=[],
-        expenses=[],
-        purchases=[],
-        earliest_entry_day=date(2026, 9, 1),
-    )
-    buckets, _ = scan(
-        draws=draws,
-        sales=[],
-        payments=[],
-        expenses=[],
-        purchases=[],
-        earliest_entry_day=None,
-        units=ALL_GRAM,
-    )
-    windows = [
-        (TODAY, TODAY),
-        (date(2026, 10, 12), date(2026, 10, 18)),
-        (date(2026, 10, 1), date(2026, 10, 31)),
-    ]
-
-    def same(scalar: Quantity, by_unit: QuantityByUnit) -> bool:
-        return by_unit == QuantityByUnit([(Unit.GRAM, scalar)])
-
-    for start, end in windows:
-        totals = totals_between(buckets, start, end, ALL_GRAM)
-        assert same(totals.quantity_sold, totals.quantity_sold_by_unit)
-    for week in figures.weeks:
-        assert same(week.quantity_sold, week.quantity_sold_by_unit)
-    for row in figures.months:
-        assert same(row.quantity_sold, row.quantity_sold_by_unit)
-    assert same(figures.month.quantity_sold, figures.month.quantity_sold_by_unit)
 
 
 def test_the_wire_carries_the_sold_list_and_the_product_units(
