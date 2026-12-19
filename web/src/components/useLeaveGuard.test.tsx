@@ -1,5 +1,5 @@
 import { EXPENSES, EXPENSE_NEW, HOME } from '../routes'
-import { cleanup, render as renderBare, screen } from '@testing-library/react'
+import { act, cleanup, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ReactElement, type ReactNode, useLayoutEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router'
@@ -515,6 +515,44 @@ describe('hold', () => {
     await user.click(screen.getByRole('button', { name: 'Salir' }))
 
     expect(router.state.location.pathname).toBe(HOME)
+    expect(screen.getAllByRole('alertdialog', { name: 'Discard the changes?' })).toHaveLength(1)
+  })
+
+  // A back pop returns the stored entry, so it carries the same location key every time.
+  test('after a held back is released, a back to the same entry is judged by the old rules and asks once', async () => {
+    const probe: HoldProbe = { holding: true, states: [] }
+    const router = createMemoryRouter(
+      [
+        { path: HOME, element: <h1>Inicio</h1> },
+        {
+          path: '/otro',
+          element: (
+            <SheetStackProvider>
+              <HoldForm dirty probe={probe} />
+            </SheetStackProvider>
+          ),
+        },
+      ],
+      { initialEntries: [HOME, '/otro'], initialIndex: 1 },
+    )
+    render(
+      <SheetRouterProvider router={router}>
+        <RouterProvider router={router} />
+      </SheetRouterProvider>,
+    )
+
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    expect(router.state.location.pathname).toBe('/otro')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    probe.holding = false
+    await act(async () => {
+      await router.navigate(-1)
+    })
+
+    expect(router.state.location.pathname).toBe('/otro')
     expect(screen.getAllByRole('alertdialog', { name: 'Discard the changes?' })).toHaveLength(1)
   })
 

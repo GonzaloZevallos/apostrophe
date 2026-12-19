@@ -53,9 +53,11 @@ const UNBLOCKED: Blocker = { state: 'unblocked', location: undefined, proceed: u
 /**
  * The key of the navigation `shouldBlock` held. It is an external store, not state: `shouldBlock`
  * runs inside the router's navigation, and a render that shows the router's `blocked` must already
- * read the key, or the question would paint for one frame before the reset. The key is never
- * cleared: location keys are unique, so a stale one matches no later navigation, and clearing it
- * would re-render with the raw `blocked` before the router has applied the reset.
+ * read the key, or the question would paint for one frame before the reset. The key is cleared
+ * only by the next navigation `shouldBlock` judges without the hold, never by the reset's own
+ * effect: clearing there would re-render with the raw `blocked` before the router has applied the
+ * reset. It must be cleared by then, because a back pop returns the stored entry with the same
+ * key, so a stale key would swallow a later back to that entry that the old rules block.
  */
 function createHeldStore() {
   let key: string | null = null
@@ -111,6 +113,7 @@ export function useLeaveGuard(dirty: boolean, { sheetFloor, sheetDirty, hold }: 
       held.set(nextLocation.key)
       return true
     }
+    held.set(null)
     if (!onlySheetChanges(currentLocation, nextLocation)) return dirtyRef.current
     const floor = sheetFloorRef.current
     if (floor !== undefined && sheetDepth(nextLocation.state) < floor) return sheetDirtyRef.current
