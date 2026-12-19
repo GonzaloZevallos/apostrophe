@@ -115,6 +115,10 @@ describe('the projects of the e2e run', () => {
     expect(projectsRunning(config, 'saleDetailFigure.spec.ts')).toEqual(['mobile'])
   })
 
+  it('runs the sold figure-split spec in the mobile project only', () => {
+    expect(projectsRunning(config, 'soldFigureSplit.spec.ts')).toEqual(['mobile'])
+  })
+
   it('rejects a config that keeps a spec out of every project, or in two', () => {
     const none = { projects: [{ name: 'a', testMatch: /^nothing$/ }] }
     const twice = { projects: [{ name: 'a' }, { name: 'b' }] }

@@ -5,7 +5,7 @@ import type { Hundredths } from '../domain/stockUnit'
 import { formatQuantity } from '../format/quantity'
 import { ENGLISH_STATIC } from '../i18n/englishStatic.ts'
 import { resolveKey } from '../i18n/resolve.ts'
-import { AMOUNT_SOURCES } from './amounts.ts'
+import { AMOUNT_SOURCES, SOLD_AMOUNT_SOURCES } from './amounts.ts'
 
 const AMOUNT = new RegExp(AMOUNT_SOURCES[0] ?? '')
 const NO_BREAK_SPACE = String.fromCharCode(0xa0)
@@ -62,5 +62,36 @@ describe('AMOUNT_SOURCES', () => {
     expect(AMOUNT.test(`${grams}x`)).toBe(false)
     expect(AMOUNT.test(`${grams}${SUFFIX}x`)).toBe(false)
     expect(AMOUNT.test(`x${grams}`)).toBe(false)
+  })
+})
+
+const SOLD_AMOUNT = new RegExp(SOLD_AMOUNT_SOURCES[0] ?? '')
+
+describe('SOLD_AMOUNT_SOURCES', () => {
+  test('has one source', () => {
+    expect(SOLD_AMOUNT_SOURCES).toHaveLength(1)
+  })
+
+  test('matches every quantity in every Unit with the sold suffix appended', () => {
+    for (const unit of UNIT_KEYS) {
+      for (const hundredths of QUANTITIES) {
+        const text = `${formatQuantity(hundredths, unit)}${SUFFIX}`
+        expect(SOLD_AMOUNT.test(text), text).toBe(true)
+      }
+    }
+  })
+
+  test('refuses the bare amount and the suffix on its own', () => {
+    for (const unit of UNIT_KEYS) {
+      const bare = formatQuantity(125 as Hundredths, unit)
+      expect(SOLD_AMOUNT.test(bare), bare).toBe(false)
+    }
+    expect(SOLD_AMOUNT.test(SUFFIX)).toBe(false)
+    expect(SOLD_AMOUNT.test(SUFFIX.trim())).toBe(false)
+  })
+
+  test('refuses money and a trailing character after the suffix', () => {
+    expect(SOLD_AMOUNT.test(`$ 11.000${SUFFIX}`)).toBe(false)
+    expect(SOLD_AMOUNT.test(`${formatQuantity(125 as Hundredths, 'gram')}${SUFFIX}x`)).toBe(false)
   })
 })
