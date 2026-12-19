@@ -58,6 +58,7 @@
   "sale.grams_invalid": "refusals:generic",
   "sale.gift_with_special_price": "refusals:generic",
   "sale.special_price_invalid": "refusals:generic",
+  "sale.save_key_invalid": "refusals:generic",
   "sale.no_price_that_day": "refusals:generic",
   "sale.lines_missing": "refusals:generic",
   "sale.date_in_future": "refusals:generic",
