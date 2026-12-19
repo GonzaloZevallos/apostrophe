@@ -55,20 +55,11 @@ const cost = (amount: number, pending = 0, all = false): RowCostView => ({
   all_pending: all,
 })
 
-const variety: VarietyRowView = {
-  product_id: 1,
-  name: 'Flor A',
-  sales_without_shipping: 90000,
-  share_percent: 40,
-  quantity_sold: 30,
-  quantity_gifted: 2,
-  cost: { costed: 20000, pending: { quantity: 0, unit: 'gram' } },
-  margin: {
-    amount: 70000,
-    percent: 77,
-    pending: { quantity: 0, unit: 'gram' },
-  },
-}
+/** The rows of the fixture's own reading, built by the reader: the first is a gram row with 20 g sold. */
+const [gramVariety, , giftVariety] = toAnalysisView(analysisFixture).month.products
+const [mixedVariety] = toAnalysisView(analysisMixed).month.products
+if (gramVariety === undefined || giftVariety === undefined || mixedVariety === undefined) throw new Error('fixture has no Product row')
+const variety: VarietyRowView = gramVariety
 
 function reason(id: number, name: string, amount: number): ReasonCostView {
   return { reason_id: id, name, amount, pending: false, pending_by_unit: [] }
@@ -99,26 +90,26 @@ describe('varietyCard', () => {
   test('rows follow the table row: share, sold, gifted, cost, margin', () => {
     const card = varietyCard(variety, money)
     expect(card.title).toBe('Flor A')
-    expect(card.headline).toBe(money.money(90000))
+    expect(card.headline).toBe(money.money(60000))
     expect(card.rows).toEqual([
       {
         kind: 'amount',
         before: '',
-        figure: '40',
+        figure: '73',
         after: ANALYSIS_TEXT.delMes,
         pending: null,
       },
       {
         kind: 'amount',
         before: '',
-        figure: formatGrams(30),
+        figure: formatGrams(20),
         after: COMMON_TEXT.soldSuffix,
         pending: null,
       },
       {
         kind: 'amount',
         before: '',
-        figure: formatGrams(2),
+        figure: formatGrams(0),
         after: ANALYSIS_TEXT.regalados,
         pending: null,
       },
@@ -132,8 +123,8 @@ describe('varietyCard', () => {
       {
         kind: 'amount',
         before: ANALYSIS_TEXT.margen,
-        figure: money.money(70000),
-        after: ' (77%)',
+        figure: money.money(40000),
+        after: ' (67%)',
         pending: null,
       },
     ])
@@ -180,6 +171,23 @@ describe('varietyCard', () => {
     expect(card.rows[3]).toMatchObject({ figure: money.money(20000), pending })
     expect(card.rows[4]).toMatchObject({ figure: money.money(70000), pending })
     expect(amountRowsOf(card)[2]?.pending).toBeNull()
+  })
+})
+
+describe('a Product card in its own Unit', () => {
+  const soldRows = (card: CardProps) => amountRowsOf(card).filter((row) => row.after === COMMON_TEXT.soldSuffix || row.after === ANALYSIS_TEXT.regalados)
+
+  test('the kilogram row of analysisMixed reads 1,25 kg sold and 0 kg given away', () => {
+    const rows = soldRows(varietyCard(mixedVariety, money))
+    expect(rows.map((row) => `${row.figure}${row.after}`)).toEqual([`1,25 kg${COMMON_TEXT.soldSuffix}`, `0 kg${ANALYSIS_TEXT.regalados}`])
+  })
+
+  test('a gram row is byte-identical to formatGrams: a plain space, never a hard one', () => {
+    const [sold, gifted] = soldRows(varietyCard(giftVariety, money))
+    expect(sold?.figure).toBe(formatGrams(0))
+    expect(gifted?.figure).toBe(formatGrams(15))
+    expect(gifted?.figure).toBe('15 g')
+    expect(`${sold?.figure}${gifted?.figure}`).not.toContain('\u00a0')
   })
 })
 

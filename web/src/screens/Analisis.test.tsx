@@ -45,6 +45,15 @@ import type { Analysis } from '../api/analysis'
 import enEmptyStates from '../copy/locales/en/emptyStates.json'
 
 const fixture = analysisFixture
+
+/** The grams a period of `analysisFixture` sold: the quantity of the single gram entry of its list, a throw on any other shape. */
+function gramsSold(period: { quantity_sold_by_unit: { unit: string; quantity: number }[] }): number {
+  const [only, ...rest] = period.quantity_sold_by_unit
+  if (only === undefined || rest.length > 0 || only.unit !== 'gram') {
+    throw new Error('expected a Sold list of exactly one gram entry')
+  }
+  return only.quantity
+}
 const emptyFixture = analysisEmptyFixture
 
 const EMPTY_MONTH_LINE = baselineText('analysis.ts:EMPTY_MONTH_LINE')
@@ -847,7 +856,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
       expect(figuresOf(card)).toEqual([
         money.money(week.sales),
         ...(week.average_sale === null ? [] : [money.money(week.average_sale)]),
-        `${formatGrams(week.quantity_sold)} sold`,
+        `${formatGrams(gramsSold(week))} sold`,
         money.money(week.gift_cost.amount),
         money.money(week.cost_of_goods.amount),
         ...withdrawals,
@@ -903,7 +912,7 @@ describe('the phone renders cards, one per row, month selector first', () => {
       expect(figuresOf(card)).toEqual([
         money.money(row.sales),
         ...(row.average_sale === null ? [] : [money.money(row.average_sale)]),
-        `${formatGrams(row.quantity_sold)} sold`,
+        `${formatGrams(gramsSold(row))} sold`,
         money.money(row.gift_cost.amount),
         money.money(row.cost_of_goods.amount),
         ...withdrawals,
@@ -1028,8 +1037,6 @@ describe.each(['phone', 'computer'] as const)('the month summary lines at %s wid
         ...fixture.month,
         sales: 0,
         sales_without_shipping: 0,
-        quantity_sold: 0,
-        quantity_gifted: 0,
         products: [],
         average_sale: null,
         purchases,
@@ -1105,7 +1112,6 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
             ...week,
             sales: 0,
             average_sale: null,
-            quantity_gifted: 0,
             purchases: 0,
           }
         : week,
@@ -1128,7 +1134,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     const busyRows = rowsOf(busy!)
     const week = analysisFixture.weeks[1]!
     expect(busyRows[0]).toBe(`Average sale ${money.money(week.average_sale!)}`)
-    expect(busyRows[1]).toBe(`${formatGrams(week.quantity_sold)} sold`)
+    expect(busyRows[1]).toBe(`${formatGrams(gramsSold(week))} sold`)
     expect(busyRows[2]).toBe(`You gave away ${money.money(week.gift_cost.amount)}`)
     expect(busyRows.some((text) => text.startsWith('Grams'))).toBe(false)
   })
@@ -1435,7 +1441,7 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
           (card) => within(card).getByText(SOLD_AMOUNT).parentElement as HTMLElement,
         )[1]!,
       ),
-    ).toBe(`${formatGrams(week.quantity_sold)} sold`)
+    ).toBe(`${formatGrams(gramsSold(week))} sold`)
   })
 
   test.each([
@@ -1566,5 +1572,58 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
     expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
     expect(screen.queryByText(SOLD_AMOUNT)).not.toBeInTheDocument()
+  })
+})
+
+describe('a Product row in its own Unit', () => {
+  const productName = analysisMixed.month.products[0]!.name
+  const cellsOf = (name: string): string[] =>
+    within(screen.getByRole('row', { name: new RegExp(name) }))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent ?? '')
+
+  test('the kilogram row of analysisMixed reads 1,25 kg on the card', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixed), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const card = cardsIn('.analisis__variedades')[0]!
+    expect(rowsOf(card)).toContain('1,25 kg sold')
+    expect(rowsOf(card)).toContain('0 kg given away')
+    expect(figuresOf(card)).toContain('1,25 kg')
+  })
+
+  test('the kilogram row of analysisMixed reads 1,25 kg in the table', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixed), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(cellsOf(productName)).toContain('1,25 kg')
+    expect(cellsOf(productName)).toContain('0 kg')
+  })
+
+  test.each(['phone', 'computer'] as const)('an all-gram row keeps its text byte for byte, with a plain space, at %s width', async (viewport) => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    const gifted = analysisFixture.month.products[2]!
+    const wanted = [formatGrams(gifted.quantity_sold), formatGrams(gifted.quantity_gifted)]
+    expect(wanted).toEqual(['0 g', '15 g'])
+    if (viewport === 'phone') {
+      expect(figuresOf(cardsIn('.analisis__variedades')[2]!)).toEqual(expect.arrayContaining(wanted))
+    } else {
+      expect(cellsOf(gifted.name)).toEqual(expect.arrayContaining(wanted))
+    }
+    expect(document.body.textContent).not.toMatch(/\d g\b/)
+  })
+
+  const BAD_ROWS: [string, string, unknown][] = [
+    ['an unknown Unit', 'unit', 'furlong'],
+    ['a negative quantity_sold', 'quantity_sold', -1],
+    ['an unreadable quantity_gifted', 'quantity_gifted', '3'],
+  ]
+
+  test.each(BAD_ROWS)('%s on a row fails the whole read with the generic error, never offline', async (_name, field, value) => {
+    const clone = structuredClone(analysisFixture)
+    Reflect.set(clone.month.products[0]!, field, value)
+    renderAnalisis(async () => jsonResponse(200, clone))
+    expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
+    expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/Flor A/)).not.toBeInTheDocument()
   })
 })

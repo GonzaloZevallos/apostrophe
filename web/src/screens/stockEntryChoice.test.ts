@@ -146,3 +146,52 @@ test('quantityUnitOf: the archived query succeeded and is fetching, the Product 
 test('quantityUnitOf: an archived Product found while the archived query is refetching is ready', () => {
   expect(quantityUnitOf(9, rows([]), refetching([{ id: 9, unit: 'liter' }]))).toEqual({ kind: 'ready', unit: 'liter' })
 })
+
+test('quantityUnitOf: the archived query paused with the Product absent is loading', () => {
+  expect(quantityUnitOf(9, rows([{ id: 1, unit: 'gram' }]), offline([{ id: 3, unit: 'gram' }]))).toEqual({
+    kind: 'loading',
+  })
+})
+
+test('quantityUnitOf: a stale cached list that lacks the Product, paused, is loading', () => {
+  expect(quantityUnitOf(9, offline([{ id: 1, unit: 'gram' }]), unitPending)).toEqual({ kind: 'loading' })
+  expect(quantityUnitOf(9, offline([{ id: 1, unit: 'gram' }]), rows([]))).toEqual({ kind: 'loading' })
+})
+
+test('quantityUnitOf: pending with no data, paused, is loading', () => {
+  const pausedPending: UnitRows = {
+    status: 'pending',
+    data: undefined,
+    fetchStatus: 'paused',
+  }
+  expect(quantityUnitOf(9, pausedPending, unitDisabled)).toEqual({
+    kind: 'loading',
+  })
+  expect(quantityUnitOf(9, rows([]), pausedPending)).toEqual({
+    kind: 'loading',
+  })
+})
+
+test('quantityUnitOf: a stale cached list that holds the Product, paused, is ready (intended)', () => {
+  expect(quantityUnitOf(9, offline([{ id: 9, unit: 'liter' }]), unitDisabled)).toEqual({ kind: 'ready', unit: 'liter' })
+})
+
+test('quantityUnitOf: no combination where every query is idle ever returns loading', () => {
+  const idle = (status: UnitRows['status'], data: UnitRows['data']): UnitRows => ({ status, data, fetchStatus: 'idle' })
+  const states: UnitRows[] = [
+    idle('pending', undefined),
+    idle('error', undefined),
+    idle('error', [{ id: 9, unit: 'liter' }]),
+    idle('success', []),
+    idle('success', [{ id: 1, unit: 'gram' }]),
+    idle('success', [{ id: 9, unit: 'liter' }]),
+    idle('success', [{ id: 9, unit: 'yard' }]),
+  ]
+  for (const productId of [undefined, 1, 9]) {
+    for (const listed of states) {
+      for (const archived of states) {
+        expect(quantityUnitOf(productId, listed, archived).kind).not.toBe('loading')
+      }
+    }
+  }
+})

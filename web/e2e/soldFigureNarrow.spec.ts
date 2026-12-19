@@ -47,12 +47,11 @@ const PRODUCT_UNITS = ['unit', 'gram', 'kilogram']
 /** The fixture's last week and month row hold `last`; the ones before them hold `before` (the gram list stays when null). */
 function reading(last: Sold, before: Sold | null) {
   const base = structuredClone(analysisFixture)
-  const set = <Period extends { quantity_sold: number }>(period: Period, list: Sold): Period => ({
+  const set = <Period extends { quantity_sold_by_unit: Sold }>(period: Period, list: Sold): Period => ({
     ...period,
-    quantity_sold: list.reduce((sum, entry) => sum + entry.quantity, 0),
     quantity_sold_by_unit: list,
   })
-  const at = <Period extends { quantity_sold: number }>(periods: Period[]): Period[] =>
+  const at = <Period extends { quantity_sold_by_unit: Sold }>(periods: Period[]): Period[] =>
     periods.map((period, index) =>
       index === periods.length - 1
         ? set(period, last)
@@ -169,8 +168,27 @@ const isSoldLine = (row: Locator): Promise<boolean> =>
 /** The amounts a Sold line holds, read off its text, in order. */
 const amountsOf = (text: string): string[] => text.split(' · ')
 
+/** The fixture reading with its first Product row in kilograms, as `analysisMixed` has it: 1,25 kg sold. */
+function withKilogramRow() {
+  const base = reading(MIXED, null)
+  const [first, ...others] = base.month.products
+  if (first === undefined) throw new Error('fixture has no Product row')
+  return { ...base, month: { ...base.month, products: [{ ...first, unit: 'kilogram', quantity_sold: 1.25 }, ...others] } }
+}
+
 for (const size of PHONES) {
   test.describe(`${size.width} px phone`, () => {
+    test('the kilogram Product card reads "1,25 kg sold" whole on one line', async ({ page }) => {
+      await openAnalysis(page, withKilogramRow(), size)
+      const card = page.getByRole('group', { name: analysisFixture.month.products[0]?.name ?? '' })
+      // A Product card row is a div: the figure span, then " sold" as text beside it (not inside the span).
+      const row = card.getByText('1,25 kg sold')
+      await row.scrollIntoViewIfNeeded()
+      await expect(row).toHaveText('1,25 kg sold')
+      await expectAmountsWhole(row, ['1,25 kg'], '', `${size.width} px kilogram Product card`)
+      await expectNoSidewaysScroll(page, `${size.width} px kilogram Product card`)
+    })
+
     for (const reading of READINGS) {
       test(`${reading.name}: every card Sold row fits, each amount whole`, async ({ page }) => {
         await openAnalysis(page, reading.body, size)

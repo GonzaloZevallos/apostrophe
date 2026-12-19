@@ -83,6 +83,7 @@ src_queryClient_ts-->src_api
 src_queryClient_ts-->src_routes_ts
 src_queryClient_ts-->src_session_ts
 src_results-->src_copy
+src_results-->src_domain
 src_results-->src_format
 src_router_tsx-->src_Root_tsx
 src_router_tsx-->src_routes_ts

@@ -68,8 +68,11 @@ from tests.conftest import (
 from tests.fakes.archive import archive_by_hand
 from tests.fakes.telegram import FakeTelegram
 from tests.payment_body import payment_body
+from tests.summed_keys import without_summed
 
 MARKER = "zz-isolation-marker"
+
+
 # The day `seed_sales` records its Sales, and the `on` the suggestions route is swept with.
 SEEDED_ON = TODAY.isoformat()
 
@@ -1424,7 +1427,6 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
     a_panel = business_a.get("/panel").json()
     today_figures = a_panel["periods"]["today"]
     assert today_figures["sales"] > 0
-    assert today_figures["quantity_gifted"] > 0
     assert today_figures["expenses"] > 0
     assert today_figures["purchases"] > 0
     assert today_figures["shortfall"] is not None
@@ -1441,7 +1443,6 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
             "sales": 0,
             "sales_count": 0,
             "average_sale": None,
-            "quantity_sold": 0,
             "quantity_sold_by_unit": [],
             "cost_of_goods": 0,
             "pending_cost": False,
@@ -1457,11 +1458,11 @@ def test_another_business_reads_the_panel_as_zero_while_a_has_every_figure(
 
     no_gifts = {"gift_cost": {"amount": 0, "any_pending": False, "all_pending": False}}
     bounds = compute_periods(TODAY)
-    assert b_panel["periods"]["today"] == _fresh(today, today, {"quantity_gifted": 0})
-    assert b_panel["periods"]["week"] == _fresh(
+    assert without_summed(b_panel["periods"]["today"]) == _fresh(today, today, {})
+    assert without_summed(b_panel["periods"]["week"]) == _fresh(
         bounds.week.start.isoformat(), bounds.week.end.isoformat(), no_gifts
     )
-    assert b_panel["periods"]["month"] == _fresh(
+    assert without_summed(b_panel["periods"]["month"]) == _fresh(
         bounds.month.start.isoformat(), bounds.month.end.isoformat(), no_gifts
     )
     assert b_panel["debts"] == {
@@ -1641,15 +1642,18 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
     assert a_analysis["month"]["average_sale"] is not None
     assert any(MARKER in variety["name"] for variety in a_analysis["month"]["products"])
     # The new period figures and What you have left carry A's own records only.
-    assert a_analysis["month"]["quantity_sold"] > 0
-    assert a_analysis["weeks"][0]["quantity_sold"] > 0
+    assert a_analysis["month"]["quantity_sold_by_unit"] != []
+    assert a_analysis["weeks"][0]["quantity_sold_by_unit"] != []
     assert a_analysis["weeks"][0]["average_sale"] is not None
-    assert a_analysis["months"][0]["quantity_sold"] == a_analysis["month"]["quantity_sold"]
+    assert (
+        a_analysis["months"][0]["quantity_sold_by_unit"]
+        == a_analysis["month"]["quantity_sold_by_unit"]
+    )
     assert [row["name"] for row in a_analysis["stock"]] == [f"{MARKER} sales variety"]
     assert MARKER not in str(b_analysis)
 
     current_month = str(Month.containing(TODAY))
-    assert b_analysis == {
+    assert {**b_analysis, "month": without_summed(b_analysis["month"])} == {
         "today": TODAY.isoformat(),
         "first_record": None,
         "month": {
@@ -1658,9 +1662,7 @@ def test_another_business_s_analysis_is_exactly_the_empty_shape(
             "next": None,
             "sales": 0,
             "sales_without_shipping": 0,
-            "quantity_sold": 0.0,
             "quantity_sold_by_unit": [],
-            "quantity_gifted": 0.0,
             "average_sale": None,
             "purchases": 0,
             "cash": 0,

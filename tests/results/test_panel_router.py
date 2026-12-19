@@ -36,6 +36,7 @@ from tests.contract_shapes import assert_matches_fixture
 from tests.fakes.archive import archive_by_hand
 from tests.payment_body import payment_body
 from tests.statement_log import captured_statements
+from tests.summed_keys import SUMMED_PERIOD_KEYS
 
 
 def _variety(client: TestClient, name: str, price: int = 10_000) -> int:
@@ -136,7 +137,7 @@ def test_an_empty_business_answers_real_zeros(client: TestClient) -> None:
         assert figures["sales"] == 0
         assert figures["sales_count"] == 0
         assert figures["average_sale"] is None
-        assert figures["quantity_sold"] == 0
+        assert figures["quantity_sold_by_unit"] == []
         assert figures["cost_of_goods"] == 0
         assert figures["pending_cost"] is False
         assert figures["shortfall"] is None  # no negative adjustment: no Faltante de stock
@@ -145,7 +146,6 @@ def test_an_empty_business_answers_real_zeros(client: TestClient) -> None:
         assert figures["profit"] == 0
         assert figures["profit_pending"] is False
         assert figures["cash"] == 0
-    assert answer["periods"]["today"]["quantity_gifted"] == 0
     for period in ("week", "month"):
         assert answer["periods"][period]["gift_cost"] == {
             "amount": 0,
@@ -482,8 +482,7 @@ def test_the_panel_agrees_with_analysis_on_shortfall_and_pending_grams(
     assert today_figures["sales"] == 6_000  # 3g * $2.000/g, Y
     assert today_figures["sales_count"] == 1  # the Y sale only; the adjustment is not a sale
     assert today_figures["average_sale"] == 6_000  # one sale, so the average is its own total
-    assert today_figures["quantity_sold"] == 3.0
-    assert today_figures["quantity_gifted"] == 0.0
+    assert today_figures["quantity_sold_by_unit"] == [{"unit": "gram", "quantity": 3.0}]
     assert today_figures["cost_of_goods"] == 0  # Y has no entry: wholly pending, nothing costed
     assert today_figures["pending_cost"] is True
     assert today_figures["shortfall"] == {"amount": 0, "pending": True}  # X's lot is empty
@@ -728,15 +727,12 @@ def test_the_analysis_rows_carry_cost_of_goods_and_shortfall_that_agree_with_the
         "all_pending": False,
     }
     # The row order is the PRD's.
-    assert list(week_row)[:14] == [
+    assert [key for key in week_row if key not in SUMMED_PERIOD_KEYS][:11] == [
         "first_day",
         "last_day",
         "sales",
-        "quantity",
         "average_sale",
-        "quantity_sold",
         "quantity_sold_by_unit",
-        "quantity_gifted",
         "purchases",
         "cost_of_goods",
         "shortfall",
@@ -1588,7 +1584,6 @@ _PERIOD_BASE_KEYS = {
     "sales",
     "sales_count",
     "average_sale",
-    "quantity_sold",
     "quantity_sold_by_unit",
     "cost_of_goods",
     "pending_cost",
@@ -1605,9 +1600,9 @@ _PERIOD_BASE_KEYS = {
 def test_each_period_has_its_own_gift_figure_and_not_the_other(client: TestClient) -> None:
     periods = client.get("/panel").json()["periods"]
 
-    assert set(periods["today"]) == _PERIOD_BASE_KEYS | {"quantity_gifted"}
-    assert set(periods["week"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
-    assert set(periods["month"]) == _PERIOD_BASE_KEYS | {"gift_cost"}
+    assert set(periods["today"]) - SUMMED_PERIOD_KEYS == _PERIOD_BASE_KEYS
+    assert set(periods["week"]) - SUMMED_PERIOD_KEYS == _PERIOD_BASE_KEYS | {"gift_cost"}
+    assert set(periods["month"]) - SUMMED_PERIOD_KEYS == _PERIOD_BASE_KEYS | {"gift_cost"}
     for period in ("week", "month"):
         assert set(periods[period]["gift_cost"]) == {"amount", "any_pending", "all_pending"}
 
@@ -1660,7 +1655,6 @@ def test_a_gift_wholly_without_cost_answers_a_null_amount_never_zero(client: Tes
             "any_pending": True,
             "all_pending": True,
         }
-    assert periods["today"]["quantity_gifted"] == 3.0
 
 
 def test_deleting_a_gift_that_is_the_last_draw_over_two_lots_lowers_cost_of_goods_by_its_cost(
