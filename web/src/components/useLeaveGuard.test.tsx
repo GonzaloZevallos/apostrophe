@@ -1,5 +1,5 @@
 import { EXPENSES, EXPENSE_NEW, HOME } from '../routes'
-import { cleanup, render as renderBare, screen } from '@testing-library/react'
+import { act, cleanup, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ReactElement, type ReactNode, useLayoutEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router'
@@ -398,5 +398,171 @@ describe('onlySheetChanges', () => {
 
   test('the same path and search with no state on either side is not', () => {
     expect(onlySheetChanges(at(EXPENSES, ''), at(EXPENSES, ''))).toBe(false)
+  })
+})
+
+interface HoldProbe {
+  holding: boolean
+  states: string[]
+}
+
+/** A form with a `hold` read from a probe, that records the blocker state of every render. */
+function HoldForm({ dirty, probe }: { dirty: boolean; probe: HoldProbe }) {
+  const { blocker, disarm } = useLeaveGuard(dirty, { hold: () => probe.holding })
+  const first = useSheet(1)
+  const navigate = useNavigate()
+  probe.states.push(blocker.state)
+  return (
+    <ContentArea as="main">
+      <h1>Formulario</h1>
+      <button type="button" onClick={first.open}>
+        Abrir
+      </button>
+      <button type="button" onClick={first.close}>
+        Cerrar
+      </button>
+      <button type="button" onClick={() => navigate('/afuera')}>
+        Salir
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          disarm()
+          navigate('/afuera')
+        }}
+      >
+        Guardar y salir
+      </button>
+      {blocker.state === 'blocked' && (
+        <LeaveConfirm
+          blocker={blocker}
+          question="Discard the changes?"
+          detail="No vas a poder recuperarlos."
+          keepLabel="No, keep editing"
+          discardLabel="Sí, descartalos"
+        />
+      )}
+    </ContentArea>
+  )
+}
+
+function renderHoldForm(dirty: boolean, holding: boolean) {
+  const probe: HoldProbe = { holding, states: [] }
+  const router = createMemoryRouter(
+    [
+      {
+        path: HOME,
+        element: (
+          <SheetStackProvider>
+            <HoldForm dirty={dirty} probe={probe} />
+          </SheetStackProvider>
+        ),
+      },
+      { path: '/afuera', element: <h1>Afuera</h1> },
+    ],
+    { initialEntries: [HOME] },
+  )
+  render(
+    <SheetRouterProvider router={router}>
+      <RouterProvider router={router} />
+    </SheetRouterProvider>,
+  )
+  return { router, probe, depth: () => sheetDepth(router.state.location.state) }
+}
+
+describe('hold', () => {
+  test('a held sheet-only back and a held path change leave the location and never render blocked', async () => {
+    const user = userEvent.setup()
+    const { router, probe, depth } = renderHoldForm(true, false)
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    expect(depth()).toBe(1)
+    probe.holding = true
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(depth()).toBe(1)
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+    expect(router.state.location.pathname).toBe(HOME)
+    expect(depth()).toBe(1)
+
+    expect(probe.states).not.toContain('blocked')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  test('a held navigation is reset, so the next one is judged again', async () => {
+    const user = userEvent.setup()
+    const { router, probe, depth } = renderHoldForm(true, false)
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    probe.holding = true
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(depth()).toBe(1)
+
+    probe.holding = false
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(depth()).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+
+    expect(router.state.location.pathname).toBe(HOME)
+    expect(screen.getAllByRole('alertdialog', { name: 'Discard the changes?' })).toHaveLength(1)
+  })
+
+  test('once the hold is released a dirty path change blocks and asks once', async () => {
+    const user = userEvent.setup()
+    const { router, probe } = renderHoldForm(true, true)
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    probe.holding = false
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+
+    expect(router.state.location.pathname).toBe(HOME)
+    expect(screen.getAllByRole('alertdialog', { name: 'Discard the changes?' })).toHaveLength(1)
+  })
+
+  // A back pop returns the stored entry, so it carries the same location key every time.
+  test('after a held back is released, a back to the same entry is judged by the old rules and asks once', async () => {
+    const probe: HoldProbe = { holding: true, states: [] }
+    const router = createMemoryRouter(
+      [
+        { path: HOME, element: <h1>Inicio</h1> },
+        {
+          path: '/otro',
+          element: (
+            <SheetStackProvider>
+              <HoldForm dirty probe={probe} />
+            </SheetStackProvider>
+          ),
+        },
+      ],
+      { initialEntries: [HOME, '/otro'], initialIndex: 1 },
+    )
+    render(
+      <SheetRouterProvider router={router}>
+        <RouterProvider router={router} />
+      </SheetRouterProvider>,
+    )
+
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    expect(router.state.location.pathname).toBe('/otro')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    probe.holding = false
+    await act(async () => {
+      await router.navigate(-1)
+    })
+
+    expect(router.state.location.pathname).toBe('/otro')
+    expect(screen.getAllByRole('alertdialog', { name: 'Discard the changes?' })).toHaveLength(1)
+  })
+
+  test('disarm lets a navigation through even while the hold is on', async () => {
+    const user = userEvent.setup()
+    const { router } = renderHoldForm(true, true)
+
+    await user.click(screen.getByRole('button', { name: 'Guardar y salir' }))
+
+    expect(router.state.location.pathname).toBe('/afuera')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })

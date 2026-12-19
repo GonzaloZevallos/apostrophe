@@ -2,6 +2,7 @@
 
 - Cuando estoy trabajando en el teléfono y la app no puede llegar al servidor, sea al abrirla o al guardar algo como una Sale, un Customer o una configuración, quiero que el aviso me diga claramente que estoy sin conexión y que la app necesita conexión, así sé que el problema es mi señal y no la app, y no pienso que algo que guardé se perdió sin enterarme.
 - **Cuando** se corta la conexión mientras trabajo en la computadora, **quiero** que me avisen que estoy sin conexión sin perder de vista dónde estoy ni qué puedo hacer después, **para poder** conservar mi lugar, saber que lo que veo puede estar desactualizado y decidir si espero o vuelvo a intentar.
+- **Cuando** toco Collect en una venta que acabo de armar en el teléfono, **quiero** que el guardado termine o falle a la vista, sin perder nada de lo que tipeé, **para** entregar el pedido sabiendo si la venta quedó registrada. (Parte 2 de GH-872, antes del flip de GH-496: la sirven la retención del volver mientras Collect guarda, el Offline notice en un guardado fallido por red y el refresco de las listas tras un guardado exitoso. Viene del trabajo de BRIEF "When I hand over an order…", juzgado por una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo, y ninguna vendedora lo ve hasta el flip).
 
 # Offline notice
 
@@ -10,15 +11,28 @@
 El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con una sola excepción con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
 
 - **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
-- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale y Settings → Business → Withdrawal reasons al eliminar un motivo. #1420 suma la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types; la parte 1 de GH-871 todavía no lo dibuja (decisión 1 del humano en GH-1402): con esa lectura fallida, la Sheet solo deja las marcas de precio y no ofrece Collect.
+- **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale, Settings → Business → Withdrawal reasons al eliminar un motivo y, desde la parte 2 de GH-872, el lugar de rechazo en línea de la Collect Sheet cuando el guardado de la Sale falla con `NetworkError` (ver "Collect Sheet"). #1420 suma la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types; la parte 1 de GH-871 todavía no lo dibuja (decisión 1 del humano en GH-1402): con esa lectura fallida, la Sheet solo deja las marcas de precio y no ofrece Collect.
 
 En todos los lugares dice exactamente lo mismo. El formulario queda abierto y conserva lo tipeado, así que se puede volver a guardar cuando vuelve la conexión; una solicitud posterior que sale bien saca el aviso, y uno que vuelve a fallar sin red muestra el mismo aviso, sin apilarse.
 
-"Uno solo" se refiere al banner global: nunca hay dos banners en pantalla (ver "Dónde se muestra", criterio 4). Un aviso en línea es el segundo lugar del mismo aviso, no un segundo banner ni una excepción: puede verse junto al banner mientras falta la red, y se dibuja sin el envoltorio del banner (`div.aviso-sin-conexion`), así que el conteo del banner sigue siendo exactamente uno. Cómo se apilan en el teléfono el banner y los avisos en línea de New sale se mira cuando la parte flip de GH-496 monte la Sheet (aclaración del PM en la parte 1 de GH-871).
+"Uno solo" se refiere al banner global: nunca hay dos banners en pantalla (ver "Dónde se muestra", criterio 4). Un aviso en línea es el segundo lugar del mismo aviso, no un segundo banner ni una excepción: puede verse junto al banner mientras falta la red, y se dibuja sin el envoltorio del banner (`div.aviso-sin-conexion`), así que el conteo del banner sigue siendo exactamente uno. Cómo se apilan en el teléfono el banner y los avisos en línea de New sale (la Collect Sheet incluida) se mira cuando la parte flip de GH-496 monte la Sheet (aclaración del PM en la parte 1 de GH-871).
 
 En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechazo o cualquier otro error sigue mostrando su propia fila de texto con `role=alert`.
 
 ![Offline notice en el teléfono](../assets/screens/EstadosSinConexion.webp)
+
+## Collect Sheet (parte 2 de GH-872)
+
+La Collect Sheet (`CollectSheet.tsx`) y el Anfitrión de New sale siguen sin ruta (`web/scripts/docs/front-exclude.json`, D-62e6dc23) hasta que la parte flip de GH-496 los monte; el formulario viejo de New sale no cambia. Para la vendedora no cambia nada en pantalla hasta el flip.
+
+- **Qué falla muestra el aviso.** Solo un guardado que no recibió respuesta del servidor (`NetworkError`) muestra el Offline notice, con el Attention icon, en el lugar de rechazo en línea de la Collect Sheet, arriba de Collect y sin el envoltorio del banner. Todo otro rechazo que sí tuvo respuesta (un 4xx que no es el rechazo del Payment method, o un 5xx) sigue mostrando `sales:saleNotSaved`, y el rechazo del Payment method no cambia. Decir "You're offline" cuando el servidor respondió sería falso.
+- **Uno solo a la vez.** Un único estado de falla decide cuál se ve, así que nunca se ven el Offline notice y "sale not saved" juntos. El aviso de la falla anterior se va en el momento en que se vuelve a tocar Collect, al elegir otro medio o con un guardado exitoso, y si el reintento falla aparece el que corresponde a la nueva falla.
+- **Nada se pierde.** Tras un guardado fallido se conservan las líneas, el Payment method, la fecha, el Shipping charged, la Note y el Received; Collect se puede volver a tocar y el volver vuelve a estar permitido: como la Sale in progress sigue sin guardar, el siguiente volver pregunta "Discard the sale?" una sola vez.
+- **Mientras guarda.** Mientras el guardado de Collect está en curso, ni Close, ni Escape, ni el volver del sistema salen de New sale ni descartan la Sale in progress. Close y Escape ya no actuaban durante un guardado; el volver del sistema lo retiene `useLeaveGuard` con su `hold` opcional, que el anfitrión arma como `() => collectSavingRef.current`: una referencia propia del anfitrión que alimentan solo el `onSavingChange` de Collect y `onCollect`, no la que comparte Create customer, así que el guardado de Create customer no retiene el volver. Mientras `hold` da true, la navegación bloqueada se resetea en el acto (`blocker.reset()`), antes de pintar y sin pregunta. Si Collect se desmonta en medio del guardado, pone esa referencia en falso, así que la retención nunca queda pegada. No hay mensaje ni texto nuevo que lo explique: el estado en curso de Collect es la explicación. Los demás usuarios de `useLeaveGuard`, sin `hold`, no cambian.
+- **Tras un guardado exitoso.** La vendedora vuelve al origen con el aviso "Sale to {name} saved" y Undo, como hoy, y se refrescan Sales, Customers (y el Balance), Payments, la búsqueda, el Stock y las New sale suggestions (`invalidateResource(qc, 'sales')`, que por CROSS_INVALIDATES cubre customers, payments y search; `invalidateResource(qc, 'stock')`; `keys.saleFormSuggestionsAll()`), sin esperar esas lecturas ni retrasar el aviso ni la salida. Un guardado fallido no refresca nada.
+- **Límites, dichos y no prometidos.** El Panel de Home no se refresca (`keys.panel()` nunca se invalida), igual que Undo deja a un Home en pantalla con sus cifras; queda para la parte flip. La app no sabe si un guardado que perdió la conexión llegó al servidor: un fallo de red se trata como no registrado, y nada garantiza que un reintento no cree una segunda Sale; esa protección es #1686, que bloquea el flip #1683. Collect no tiene tiempo límite: un guardado que ni responde ni falla retiene el volver hasta que el navegador se rinde y aparece el Offline notice (sale-in-progress.md, Collect Sheet, Huecos conocidos).
+
+Antes de esta parte, en el anfitrión sin ruta un volver del sistema durante un guardado lento podía salir de New sale y tirar la venta, un fallo de red mostraba el genérico "sale not saved" y las listas quedaban viejas tras guardar.
 
 ## Excepciones
 
@@ -42,6 +56,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - Hoy es el botón del campo Product del formulario de Stock entry cuando no se pudo leer la lista de Archived products por falta de red; tocarlo la vuelve a leer. Ante otro error, el mismo botón sigue diciendo el reintento genérico.
 - Cualquier otro lugar que use el texto sin red como rótulo de una acción sigue la misma regla; un lugar que solo muestra el estado usa el título.
 - Excepción: el "Try again" del aviso de falla de la Customer search conserva su propio rótulo ante cualquier falla, la de red incluida, porque no usa el texto sin red y la oración de su aviso ya dice qué falló (decisión del dueño del 2026-12-08, GH-1013).
+- El Collect de la Collect Sheet no es un botón de reintento sin red: conserva su propio rótulo, y el Offline notice queda como estado en el lugar de rechazo.
 
 ## Cómo se ve
 
@@ -59,6 +74,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - No cambia la única excepción que ya existe: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
 - No reemplaza el aviso de falla de la Customer search, que es de esa Sheet (arriba, "Excepciones").
 - No depende del service worker ni del origen (accounts.md, Sin red).
+- En la Collect Sheet no dice si un guardado que perdió la conexión llegó al servidor ni evita una segunda Sale en un reintento.
 
 ## Métricas (parte 1)
 
@@ -67,6 +83,17 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
 - **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
 - **Aviso en línea fuera del conteo del banner** (aclaración del PM en la parte 1 de GH-871): avisos en línea dibujados dentro de `div.aviso-sin-conexion`: 0.
+
+## Métricas (Collect Sheet, parte 2 de GH-872)
+
+Vitest con Testing Library mediante `web/src/test/newSaleHost.tsx` y la Collect Sheet, con fetch simulado:
+
+- **Retención mientras guarda (criterio 1)**: con el POST retenido, un volver del sistema deja la ubicación igual y muestra 0 diálogos "Discard the sale?"; al liberarlo con 201 hay exactamente una navegación al origen y un aviso "Sale to {name} saved".
+- **Guardado fallido sin red (criterio 2)**: ante un `NetworkError`, exactamente un Offline notice y 0 `saleNotSaved`; cada campo de la Sale in progress queda igual que antes del guardado; el volver siguiente muestra "Discard the sale?" exactamente una vez.
+- **Otro rechazo**: ante un 422 que no es del Payment method, exactamente un `saleNotSaved` y 0 Offline notices.
+- **Refresco (criterio 3)**: tras un 201 desde Sales, GET /sales se vuelve a pedir y la fila nueva está en la lista; `keys.panel()` nunca se invalida por el guardado.
+- **Los demás usuarios de la guarda**: un usuario de `useLeaveGuard` sin `hold` sigue bloqueando y preguntando exactamente como antes.
+- vitest y web en verde.
 
 ## Dónde se muestra (parte 2 de GH-1073)
 

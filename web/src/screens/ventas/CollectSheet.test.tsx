@@ -396,7 +396,6 @@ test('a 401 on save shows no Sheet text, releases the Sheet and lets Close work'
 test.each([
   ['a 500 with words of its own', () => json(500, { detail: 'secret server words' })],
   ['a refusal that is not the method', () => json(422, { code: 'sale.rule_broken', detail: 'secret server words' })],
-  ['a network failure', 'rejected' as const],
   ['a malformed response', () => new Response('<html>', { status: 201, headers: { 'Content-Type': 'application/json' } })],
 ])('a failed save (%s) says it was not saved, keeps everything, and a retry is one more request', async (_name, failure) => {
   stubFetch({ replies: [failure, 'held'] })
@@ -450,8 +449,91 @@ test('a save that fails while offline rejects instead of pausing', async () => {
   await ready()
   onlineManager.setOnline(false)
   await user.click(collect())
-  expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
+  expect(await screen.findByText(OFFLINE)).toBeInTheDocument()
   expect(onSavingChange.mock.calls).toEqual([[true], [false]])
+})
+
+const OFFLINE = "You're offline"
+const OFFLINE_DETAIL = 'apostrophe needs a connection.'
+
+test('a save that fails on the network shows the Offline notice, not the not-saved text, keeps everything and a retry is one more request', async () => {
+  stubFetch({ replies: ['rejected', 'held'] })
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  const onSavingChange = vi.fn()
+  mount({ priced: pricedOf(3000), proposal: 2, onClose, onSavingChange })
+  await ready()
+  await user.click(collect())
+  expect(await screen.findByText(OFFLINE)).toBeInTheDocument()
+  expect(screen.getByText(OFFLINE_DETAIL)).toBeInTheDocument()
+  const notice = screen.getAllByRole('status').find((status) => status.textContent?.includes(OFFLINE))
+  expect(notice?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument()
+  expect(onSavingChange.mock.calls).toEqual([[true], [false]])
+  expect(field()).toHaveTextContent('Transfer')
+  expect(collect('Collect $ 3.000')).toBeEnabled()
+
+  await user.click(collect())
+  expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument()
+  expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument()
+  expect(sent).toHaveLength(2)
+  await act(async () => answerSave?.(json(201, { id: 55 })))
+  await waitFor(() => expect(onSavingChange).toHaveBeenLastCalledWith(false))
+})
+
+test('a non-method 422 shows the not-saved text and not the Offline notice', async () => {
+  stubFetch({ reply: () => json(422, { code: 'sale.rule_broken' }) })
+  const user = userEvent.setup()
+  mount({ priced: pricedOf(3000), proposal: 2 })
+  await ready()
+  await user.click(collect())
+  expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
+  expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument()
+  expect(screen.queryByText(OFFLINE_DETAIL)).not.toBeInTheDocument()
+})
+
+test('a retry that fails another way replaces the Offline notice: one notice at a time', async () => {
+  stubFetch({ replies: ['rejected', () => json(500, {})] })
+  const user = userEvent.setup()
+  mount({ priced: pricedOf(3000), proposal: 2 })
+  await ready()
+  await user.click(collect())
+  await screen.findByText(OFFLINE)
+  await user.click(collect())
+  expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
+  expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument()
+})
+
+test('a Sheet that unmounts mid-save tells the host the save is over, so the host\'s hold cannot stick', async () => {
+  stubFetch({ reply: 'held' })
+  const user = userEvent.setup()
+  const onSavingChange = vi.fn()
+  const view = mount({ priced: pricedOf(3000), proposal: 2, onSavingChange })
+  await ready()
+  await user.click(collect())
+  await screen.findByRole('button', { name: 'Saving…' })
+  expect(onSavingChange.mock.calls).toEqual([[true]])
+  view.unmount()
+  expect(onSavingChange.mock.calls).toEqual([[true], [false]])
+})
+
+test('a Sheet that unmounts with no save in flight tells the host nothing more', async () => {
+  const onSavingChange = vi.fn()
+  const view = mount({ priced: pricedOf(3000), proposal: 2, onSavingChange })
+  await ready()
+  view.unmount()
+  expect(onSavingChange).not.toHaveBeenCalled()
+})
+
+test('picking another method clears the Offline notice', async () => {
+  stubFetch({ reply: 'rejected' })
+  const user = userEvent.setup()
+  mount({ priced: pricedOf(3000), proposal: 1 })
+  await ready()
+  await user.click(collect())
+  await screen.findByText(OFFLINE)
+  await pickMethod(user, 'Transfer')
+  expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument()
 })
 
 test('picking another method clears the not-saved text', async () => {

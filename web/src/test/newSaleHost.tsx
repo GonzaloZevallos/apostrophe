@@ -1,8 +1,10 @@
 /**
  * Test harness for the New sale host's screen tests: `NewSaleSheetHost` in a memory data router under
  * the gated layout's providers, `fetch` faked (the reads, the customers, `POST /customers` that a test
- * can answer or hold, `POST /sales` recorded, and the Products read a test can answer per date or hold).
- * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx` and `.refused.test.tsx`.
+ * can answer or hold, `POST /sales` recorded and answered 201 unless a test makes it fail on the network or holds
+ * it until `answerSave`, and the Products read a test can answer per date or hold). A test can also replace the
+ * Sales list the host leaves to, and reads the one `QueryClient`.
+ * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx`, `.refused.test.tsx` and `.saving.test.tsx`.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -51,6 +53,10 @@ export interface Harness {
   answerCreate: (response: Response) => void
   /** The bodies `POST /sales` received. */
   saves: unknown[]
+  /** Answers the held `POST /sales` (when mounted with `save: 'held'`); `'network'` rejects as a lost connection does. */
+  answerSave: (response: Response | 'network') => void
+  /** The one client the host and the list share. */
+  client: QueryClient
   /** Holds the Products answer of one date from now on (a request already answered is not undone). */
   hold: (date: string) => void
   /** Answers the held Products read of that date with these products. */
@@ -66,12 +72,18 @@ export function mountHost({
   create = () => json(201, NEW_CUSTOMER),
   productsOn = () => PRODUCTS,
   holdProducts = [],
+  save = 'created',
+  sales = <h1>Sales list</h1>,
   serve,
   strict = false,
 }: {
   /** Renders under `<StrictMode>`, as the crossing tests do. */
   strict?: boolean
   holdCreate?: boolean
+  /** What `POST /sales` does: answers 201, fails on the network, or never answers until `answerSave`. */
+  save?: 'created' | 'network' | 'held'
+  /** What the Sales route draws, where the host leaves to: a test's list that reads `GET /sales`. */
+  sales?: ReactNode
   create?: () => Response
   /** Answers first: a request it returns nothing for falls through to the defaults below. */
   serve?: (url: string, init?: RequestInit) => Response | Promise<Response> | undefined
@@ -85,6 +97,7 @@ export function mountHost({
   const held = new Set<string>(holdProducts)
   const gates = new Map<string, (products?: readonly Variety[]) => void>()
   let answer: (response: Response) => void = () => undefined
+  let answerSavePost: (response: Response | 'network') => void = () => undefined
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
@@ -97,6 +110,12 @@ export function mountHost({
       }
       if (url === '/sales' && init?.method === 'POST') {
         saves.push(JSON.parse(String(init.body)))
+        if (save === 'network') return Promise.reject(new TypeError('network down'))
+        if (save === 'held') {
+          return new Promise<Response>((resolve, reject) => {
+            answerSavePost = (response) => (response === 'network' ? reject(new TypeError('network down')) : resolve(response))
+          })
+        }
         return Promise.resolve(json(201, { id: 55 }))
       }
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
@@ -122,22 +141,25 @@ export function mountHost({
   )
   const router = createMemoryRouter(
     [
-      { path: SALES, element: <h1>Sales list</h1> },
       {
         element: (
           <FlashProvider>
             <Outlet context={ME} />
           </FlashProvider>
         ),
-        children: [{ path: SALE_NEW, element: <NewSaleSheetHost /> }],
+        children: [
+          { path: SALES, element: sales },
+          { path: SALE_NEW, element: <NewSaleSheetHost /> },
+        ],
       },
     ],
     { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }) }] as never, initialIndex: 1 },
   )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const Mode = ({ children }: { children: ReactNode }) => (strict ? <StrictMode>{children}</StrictMode> : children)
   render(
     <Mode>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <MoneyFormatProvider format={FORMAT}>
           <SheetRouterProvider router={router}>
             <RouterProvider router={router} />
@@ -152,6 +174,8 @@ export function mountHost({
     creates,
     answerCreate: (response) => answer(response),
     saves,
+    answerSave: (response) => answerSavePost(response),
+    client,
     hold: (date) => held.add(date),
     release: (date, products) => {
       held.delete(date)

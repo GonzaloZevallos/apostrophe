@@ -43,9 +43,17 @@
  * shows nothing. The refusal that the chosen method is no longer available (`isMethodUnavailable`,
  * the same predicate New sale uses) marks the method in the Selector, reads the list again, and
  * from then on that method counts as no method. Any other cause shows `SALES_TEXT.saleNotSaved`
- * above Collect, never the API's `detail`. A failed methods list never blocks a $0 sale: Collect
+ * above Collect, never the API's `detail`; the one exception is a `NetworkError` (no answer from the
+ * server), which shows the existing Offline notice (`SinConexion`, with the Attention icon) in that same
+ * place. Only one of the two is ever drawn, and Collect, a method change or a success clears it. A failed
+ * methods list never blocks a $0 sale: Collect
  * is disabled only while the list is being read, the browser is online and the total is above $0.
  * The save never pauses offline (`networkMode: 'always'`), so it always ends.
+ *
+ * A save that succeeds refreshes, in `onSuccess`, what it changed: Sales (and through the cross
+ * invalidation Customers, Payments and search), Stock and the New sale suggestions. It never touches
+ * the Panel (a known limit, handed to the flip part), and a failed save invalidates nothing. The
+ * refetches are not awaited, so they never delay the toast or the exit.
  */
 
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -60,14 +68,15 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { ApiError, post } from '../../api/client'
-import { keys } from '../../api/keys'
+import { ApiError, NetworkError, post } from '../../api/client'
+import { invalidateResource, keys } from '../../api/keys'
 import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
 import FieldRefusal from '../../components/FieldRefusal'
 import Loading from '../../components/Loading'
 import MoneyInput from '../../components/MoneyInput'
 import Selector from '../../components/Selector'
+import SinConexion from '../../components/SinConexion'
 import Sheet, { SheetActions } from '../../components/Sheet'
 import { useTranslation } from 'react-i18next'
 import { COMMON_TEXT } from '../../copy/common'
@@ -149,7 +158,10 @@ export default function CollectSheet({
   // Every id this Sheet was refused for, kept for its whole life: never offered and never sent again,
   // whether or not the list was read again (the mark above clears on another pick, this does not).
   const [refusedIds, setRefusedIds] = useState<readonly number[]>([])
-  const [notSaved, setNotSaved] = useState(false)
+  // Why the last save failed, when it did: one state, so only one notice is ever drawn. A network failure
+  // (no answer from the server) is the Offline notice; any other failure that is not the method refusal is
+  // `saleNotSaved`.
+  const [failure, setFailure] = useState<'offline' | 'notSaved' | null>(null)
   const [saving, setSaving] = useState(false)
   // The guard is a ref set before the request: two taps in one frame still make one request.
   const savingRef = useRef(false)
@@ -160,8 +172,29 @@ export default function CollectSheet({
       mountedRef.current = false
     }
   }, [])
+  // The host's hold on the system back follows `onSavingChange`: if this Sheet unmounts mid-save, `send`'s
+  // `finally` no longer tells it (it is behind `mountedRef`), so the cleanup does, through the latest callback.
+  const onSavingChangeRef = useRef(onSavingChange)
+  useLayoutEffect(() => {
+    onSavingChangeRef.current = onSavingChange
+  }, [onSavingChange])
+  useEffect(
+    () => () => {
+      if (savingRef.current) onSavingChangeRef.current(false)
+    },
+    [],
+  )
   // `networkMode: 'always'`: offline the request fails and the save ends, instead of pausing with the Sheet locked.
-  const save = useMutation({ mutationFn: (body: SaleBody) => post<SavedSale>('/sales', body), networkMode: 'always' })
+  // Only a save that succeeded refreshes what it changed; Home's Panel is left to Home's own rules.
+  const save = useMutation({
+    mutationFn: (body: SaleBody) => post<SavedSale>('/sales', body),
+    networkMode: 'always',
+    onSuccess: () => {
+      invalidateResource(queryClient, 'sales')
+      invalidateResource(queryClient, 'stock')
+      void queryClient.invalidateQueries({ queryKey: keys.saleFormSuggestionsAll() })
+    },
+  })
 
   const { state } = draft
   // The snapshot is the opening's, kept for the Sheet's whole life.
@@ -226,7 +259,7 @@ export default function CollectSheet({
           }
           void queryClient.invalidateQueries({ queryKey: keys.paymentMethods() })
         } else {
-          setNotSaved(true)
+          setFailure(caught instanceof NetworkError ? 'offline' : 'notSaved')
         }
       }
     } finally {
@@ -238,7 +271,7 @@ export default function CollectSheet({
     }
     if (sale !== null && mountedRef.current) {
       setMethodGone(null)
-      setNotSaved(false)
+      setFailure(null)
       onSaved(sale)
     }
   }
@@ -278,7 +311,7 @@ export default function CollectSheet({
     savingRef.current = true
     setSaving(true)
     setRefusal(null)
-    setNotSaved(false)
+    setFailure(null)
     onSavingChange(true)
     void send(body, effective?.kind === 'paid' ? effective.payment_method_id : null)
   }
@@ -390,7 +423,7 @@ export default function CollectSheet({
               onChange={(value) => {
                 draft.setChoice(choiceOfValue(value))
                 setRefusal(null)
-                setNotSaved(false)
+                setFailure(null)
                 if (methodGone !== null && value !== String(methodGone.id)) setMethodGone(null)
               }}
               fieldRef={fieldRef}
@@ -428,7 +461,8 @@ export default function CollectSheet({
             </>
           )}
         </div>
-        {notSaved && <FieldRefusal id={notSavedId}>{SALES_TEXT.saleNotSaved}</FieldRefusal>}
+        {failure === 'offline' && <SinConexion />}
+        {failure === 'notSaved' && <FieldRefusal id={notSavedId}>{SALES_TEXT.saleNotSaved}</FieldRefusal>}
         <SheetActions>
           <Boton
             textOnly="submit"

@@ -91,7 +91,7 @@ describe('Collect', () => {
     expect(JSON.stringify(h.saves[0])).not.toMatch(/received|change/i)
   })
 
-  test('a network failure keeps Collect open with the not-saved text', async () => {
+  test('a network failure keeps Collect open with the Offline notice', async () => {
     const h = mountComputer({
       serve: (url, init) =>
         url === '/sales' && init?.method === 'POST' ? (Promise.reject(new TypeError('offline')) as never) : undefined,
@@ -99,7 +99,8 @@ describe('Collect', () => {
     await addLine(h)
     const dialog = await openCollectPaying(h)
     await h.user.click(within(dialog).getByRole('button', { name: /^Collect/ }))
-    expect(await within(dialog).findByText(/The sale was not saved/)).toBeInTheDocument()
+    expect(await within(dialog).findByText("You're offline")).toBeInTheDocument()
+    expect(within(dialog).queryByText(/The sale was not saved/)).toBeNull()
   })
 
   test('Owes it is not offered without a Customer, and nothing is sent', async () => {
