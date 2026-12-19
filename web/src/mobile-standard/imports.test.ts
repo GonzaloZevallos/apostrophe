@@ -112,7 +112,7 @@ describe('the mobile-standard folder', () => {
       './j.ts': "import registry from '../../../scripts/design/screens.json' with { type: 'json' }",
       './k.ts': "import i18next from 'i18next'",
       './l.ts': "import { UNIT_TEXT } from '../copy/units.ts'",
-      './sub/m.ts': "import { COMMON_TEXT } from '../../copy/common'",
+      './sub/m.ts': "import { shared } from '../../copy/common'",
       './n.test.ts': "import { UNIT_TEXT } from '../copy/units.ts'",
     }
     expect(importViolations(bad)).toEqual([
