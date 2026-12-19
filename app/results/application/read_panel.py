@@ -60,7 +60,6 @@ from app.results.domain.today_series import (
 )
 from app.shared.average import average_sale
 from app.shared.calendar import local_day
-from app.shared.quantity import Quantity
 from app.shared.unit import QuantityByUnit, Unit
 
 
@@ -81,9 +80,7 @@ class PeriodFigures:
     sales: int
     sales_count: int
     average_sale: int | None
-    quantity_sold: Quantity
     quantity_sold_by_unit: QuantityByUnit
-    quantity_gifted: Quantity
     gift_cost: GiftCost
     cost_of_goods: int
     pending_cost: bool
@@ -155,9 +152,7 @@ def _figures_of(period: Period, totals: PeriodTotals) -> PeriodFigures:
         sales=totals.sales,
         sales_count=totals.sales_count,
         average_sale=average_sale(totals.sales, totals.sales_count),
-        quantity_sold=totals.quantity_sold,
         quantity_sold_by_unit=totals.quantity_sold_by_unit,
-        quantity_gifted=totals.quantity_gifted_all_units,
         gift_cost=totals.gift_cost,
         cost_of_goods=totals.cost_of_goods_row.amount,
         pending_cost=totals.cost_of_goods_row.pending_quantity_by_unit != QuantityByUnit(()),
