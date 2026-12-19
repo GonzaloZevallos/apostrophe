@@ -231,6 +231,14 @@ def seeded(
                 "ON customer_type.business_id = price_entry.business_id"
             )
         )
+        # One Save key each, tied to the business's Sale (no route writes one yet).
+        connection.execute(
+            text(
+                "INSERT INTO sale_save_key (business_id, save_key, content_fingerprint, "
+                "first_answer, sale_id) "
+                "SELECT business_id, 'key-' || id, 'fingerprint', 'answer', id FROM sale"
+            )
+        )
     return {"leaving": leaving_records, "staying": staying_records}
 
 

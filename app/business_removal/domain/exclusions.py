@@ -43,5 +43,9 @@ EXCLUDED_COLUMNS: frozenset[tuple[str, str]] = frozenset(
         (PINNED_CATALOG_TABLE, "token_fingerprint"),
         (PINNED_CATALOG_TABLE, "message_token_fingerprint"),
         (PINNED_CATALOG_TABLE, "token_saved_on"),
+        # A Save key's content fingerprint and the answer first given to it: neither is
+        # a name or a date, and the answer holds the Sale's content as it was posted.
+        ("sale_save_key", "content_fingerprint"),
+        ("sale_save_key", "first_answer"),
     }
 )

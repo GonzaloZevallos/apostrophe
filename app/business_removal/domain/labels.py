@@ -25,6 +25,7 @@ LABEL_COLUMN: dict[str, str] = {
     "customer_type_price": "effective_on",
     "expense": "spent_on",
     "app_user": "email",
+    "sale_save_key": "save_key",
 }
 
 # table -> the foreign-key column whose target's label (recursively) names this row.
