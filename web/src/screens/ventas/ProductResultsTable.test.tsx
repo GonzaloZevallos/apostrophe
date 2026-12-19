@@ -90,15 +90,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function Harness({ customerTypeId = null }: { customerTypeId?: number | null | 'pending' }) {
+function Harness({
+  customerTypeId = null,
+  addWhilePending = false,
+}: {
+  customerTypeId?: number | null | 'pending'
+  addWhilePending?: boolean
+}) {
   return (
     <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
-      <HarnessBody customerTypeId={customerTypeId} />
+      <HarnessBody customerTypeId={customerTypeId} addWhilePending={addWhilePending} />
     </MoneyFormatProvider>
   )
 }
 
-function HarnessBody({ customerTypeId }: { customerTypeId: number | null | 'pending' }) {
+function HarnessBody({
+  customerTypeId,
+  addWhilePending,
+}: {
+  customerTypeId: number | null | 'pending'
+  addWhilePending: boolean
+}) {
   const draft = useSaleDraft({ today: TODAY })
   // The table prices from the one line read, as the host gives it.
   const { lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: { kind: 'none' } })
@@ -108,16 +120,22 @@ function HarnessBody({ customerTypeId }: { customerTypeId: number | null | 'pend
         change date
       </button>
       <output aria-label="lines">{JSON.stringify(draft.state.lines)}</output>
-      <ProductResultsTable draft={draft} customerTypeId={customerTypeId} lineRead={lineRead} nameOf={nameOf} />
+      <ProductResultsTable
+        draft={draft}
+        customerTypeId={customerTypeId}
+        lineRead={lineRead}
+        nameOf={nameOf}
+        addWhilePending={addWhilePending}
+      />
     </>
   )
 }
 
-function renderTable(customerTypeId: number | null | 'pending' = null) {
+function renderTable(customerTypeId: number | null | 'pending' = null, addWhilePending = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <Harness customerTypeId={customerTypeId} />
+      <Harness customerTypeId={customerTypeId} addWhilePending={addWhilePending} />
     </QueryClientProvider>,
   )
 }
@@ -543,6 +561,28 @@ test('with a pending Customer type every Add is aria-disabled and a click adds n
   await user.click(addButton('Rosa'))
   expect(lines()).toEqual([])
   expect(input()).toHaveFocus()
+})
+
+test('with addWhilePending and a pending Customer type Add and Enter add a row, and no row says No price', async () => {
+  const user = userEvent.setup()
+  renderTable('pending', true)
+  await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+  expect(addButton('Rosa')).not.toHaveAttribute('aria-disabled', 'true')
+  await user.click(addButton('Rosa'))
+  expect(lines()).toHaveLength(1)
+  await user.type(input(), 'tul{Enter}')
+  expect(lines()).toHaveLength(2)
+  expect(within(grid()).queryByText('No price')).toBeNull()
+})
+
+test('with addWhilePending a row that has no price for a known Customer type still refuses to add', async () => {
+  const user = userEvent.setup()
+  renderTable(null, true)
+  await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+  expect(addButton('Sin precio')).toHaveAttribute('aria-disabled', 'true')
+  await user.click(addButton('Sin precio'))
+  expect(lines()).toEqual([])
+  expect(addButton('Rosa')).not.toHaveAttribute('aria-disabled', 'true')
 })
 
 test('the Add buttons are out of the tab order: Tab from the search leaves the table', async () => {
