@@ -172,9 +172,7 @@ class MonthFigures:
     next: Month | None
     sales: int
     sales_without_shipping: int
-    quantity_sold: Quantity
     quantity_sold_by_unit: QuantityByUnit
-    quantity_gifted: Quantity
     gift_cost: AnalysisGiftCost
     average_sale: int | None
     purchases: int
@@ -190,11 +188,8 @@ class WeekFigures:
     first_day: date
     last_day: date
     sales: int
-    quantity: Quantity
     average_sale: int | None
-    quantity_sold: Quantity
     quantity_sold_by_unit: QuantityByUnit
-    quantity_gifted: Quantity
     gift_cost: AnalysisGiftCost
     purchases: int
     expenses: int
@@ -212,11 +207,8 @@ class MonthRowFigures:
     first_day: date
     last_day: date
     sales: int
-    quantity: Quantity
     average_sale: int | None
-    quantity_sold: Quantity
     quantity_sold_by_unit: QuantityByUnit
-    quantity_gifted: Quantity
     gift_cost: AnalysisGiftCost
     purchases: int
     expenses: int
@@ -269,9 +261,7 @@ class PeriodTotals:
 
     sales: int
     sales_count: int
-    quantity_sold: Quantity
     quantity_sold_by_unit: QuantityByUnit
-    quantity_gifted_all_units: Quantity
     gift_cost: GiftCost
     cost_of_goods_row: RowCost
     shortfall: RowCost | None

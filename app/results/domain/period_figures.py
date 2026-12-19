@@ -131,22 +131,6 @@ class Buckets:
                 total += totals.sales_without_shipping
         return total
 
-    def quantity(self, start: date, end: date) -> Quantity:
-        total = ZERO
-        for d in _days(start, end):
-            totals = self.day_totals.get(d)
-            if totals is not None:
-                total = total + totals.quantity
-        return total
-
-    def quantity_sold(self, start: date, end: date) -> Quantity:
-        total = ZERO
-        for d in _days(start, end):
-            totals = self.day_totals.get(d)
-            if totals is not None:
-                total = total + totals.quantity_sold
-        return total
-
     def quantity_sold_by_unit(
         self, start: date, end: date, units: Mapping[int, Unit]
     ) -> QuantityByUnit:
@@ -398,11 +382,9 @@ def _add_sale_line(buckets: Buckets, row: DrawRow, kind: Literal["sold", "gifted
 
     day = buckets.day_totals.setdefault(row.day, _DayTotals())
     day.sales_without_shipping += row.line_total
-    day.quantity = day.quantity + row.quantity
     _add_by_product(day.pending_by_product, day.quantity_by_product, row)
     match kind:
         case "sold":
-            day.quantity_sold = day.quantity_sold + row.quantity
             sold_today = buckets.sold_by_day.setdefault(row.day, {})
             sold_today[row.variety_id] = sold_today.get(row.variety_id, ZERO) + row.quantity
         case "gifted":
@@ -517,16 +499,6 @@ def scan(
     return buckets, first_record
 
 
-def gifted_all_units(buckets: Buckets, start: date, end: date) -> Quantity:
-    """The Gifts in `[start, end]` summed across Products whatever their Unit: the scalar
-    the wire still carries, derived from `gifted_by_day`."""
-    total = ZERO
-    for day in _days(start, end):
-        for quantity in buckets.gifted_by_day.get(day, {}).values():
-            total = total + quantity
-    return total
-
-
 def product_units(units: Mapping[int, Unit]) -> tuple[Unit, ...]:
     """The distinct Units of a Business's Products in `Unit` enum order, empty with no
     Products. The only place it is derived, from the one Unit read of the request."""
@@ -547,9 +519,7 @@ def totals_between(
     return PeriodTotals(
         sales=buckets.sales(start, end),
         sales_count=buckets.sales_count(start, end),
-        quantity_sold=buckets.quantity_sold(start, end),
         quantity_sold_by_unit=buckets.quantity_sold_by_unit(start, end, units),
-        quantity_gifted_all_units=gifted_all_units(buckets, start, end),
         gift_cost=buckets.gift_cost(start, end, units),
         cost_of_goods_row=buckets.cost_of_goods_row(start, end, units),
         shortfall=buckets.shortfall(start, end, units),
@@ -626,9 +596,7 @@ def _month_figures(
         next=following,
         sales=buckets.sales(month.first_day, month.last_day),
         sales_without_shipping=sum(v.sales_without_shipping for v in varieties),
-        quantity_sold=sum((v.quantity_sold for v in varieties), ZERO),
         quantity_sold_by_unit=totals.quantity_sold_by_unit,
-        quantity_gifted=totals.quantity_gifted_all_units,
         gift_cost=AnalysisGiftCost(
             totals.gift_cost, buckets.gift_pending_by_unit(month.first_day, month.last_day, units)
         ),
@@ -671,11 +639,8 @@ def _weeks(
                 first_day=w.first_day,
                 last_day=w.last_day,
                 sales=totals.sales,
-                quantity=totals.quantity_sold + totals.quantity_gifted_all_units,
                 average_sale=average_sale(totals.sales, totals.sales_count),
-                quantity_sold=totals.quantity_sold,
                 quantity_sold_by_unit=totals.quantity_sold_by_unit,
-                quantity_gifted=totals.quantity_gifted_all_units,
                 gift_cost=AnalysisGiftCost(
                     totals.gift_cost, buckets.gift_pending_by_unit(w.first_day, w.last_day, units)
                 ),
@@ -731,11 +696,8 @@ def _months(
                 first_day=m.first_day,
                 last_day=m.last_day,
                 sales=totals.sales,
-                quantity=totals.quantity_sold + totals.quantity_gifted_all_units,
                 average_sale=average_sale(totals.sales, totals.sales_count),
-                quantity_sold=totals.quantity_sold,
                 quantity_sold_by_unit=totals.quantity_sold_by_unit,
-                quantity_gifted=totals.quantity_gifted_all_units,
                 gift_cost=AnalysisGiftCost(
                     totals.gift_cost, buckets.gift_pending_by_unit(m.first_day, m.last_day, units)
                 ),
