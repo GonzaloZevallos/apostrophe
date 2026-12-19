@@ -7,10 +7,11 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import type { Page } from '@playwright/test'
-import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, HOME, SALE, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, HOME, VARIETIES } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { OWING } from './helpers/paymentMethod.js'
+import { idAt, seedSale } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectPath } from './helpers/url.js'
 
@@ -33,14 +34,8 @@ async function openCobroModal(page: Page, origin: Origin = 'customers'): Promise
   await page.goto(CUSTOMER_NEW)
   await page.getByLabel('Name', { exact: true }).fill('Carla Cobrar')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expectPath(page, CUSTOMER)
-  await page.getByRole('link', { name: 'New sale to Carla Cobrar' }).click()
-  await expectPath(page, SALE_NEW)
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  const customerId = await idAt(page, CUSTOMER)
+  await seedSale(page, { customerId, lines: [{ product: 'Rosa', quantity: '5' }], payment: OWING })
 
   if (origin === 'card') {
     await page.goto(CUSTOMERS)

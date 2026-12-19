@@ -1,19 +1,19 @@
 /**
- * `seedLedger`: a customer whose card carries `sales` sales left owing, made the way a seller
- * makes them — through the built front, never the API (GH-278, the card's pinned footer needs a
- * ledger long enough to scroll). It opens its own priced variety and the customer, then goes
- * round `sales` times: the card's "New sale to <name>", one line through `fillSaleLine`,
- * "Owing", "Save sale", back to the card. It ends on the card. It reads no clock; the caller
+ * `seedLedger`: a customer whose card carries `sales` sales left owing (GH-278, the card's pinned
+ * footer needs a ledger long enough to scroll). It opens its own priced variety and the customer
+ * through the built front, then seeds `sales` owing sales of that variety one after another through
+ * the session's own requests (`seedSale`), of 1, 2, ... grams. It ends on the card. The caller
  * signs a business up first and picks the customer's name with `uniqueTag`.
  */
 
 import { VARIETY_NAME_LABEL } from './labels.js'
-import { CUSTOMER, CUSTOMER_NEW, VARIETIES, VARIETY_NEW, pathTo } from '../../src/routes.js'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, VARIETIES, VARIETY_NEW, pathTo } from '../../src/routes.js'
 import { expect } from '../fixtures.js'
 import type { Page } from '@playwright/test'
 import { expectPath } from './url.js'
 import { expectToast } from './toast.js'
-import { fillSaleLine } from './sale.js'
+import { OWING } from './paymentMethod.js'
+import { seedSale } from './seed.js'
 import { uniqueTag } from './unique.js'
 
 export async function seedLedger(page: Page, customerName: string, sales: number): Promise<void> {
@@ -38,14 +38,12 @@ export async function seedLedger(page: Page, customerName: string, sales: number
   if (id === undefined) throw new Error(`no customer id in ${page.url()}`)
 
   for (let sale = 1; sale <= sales; sale += 1) {
-    await page.goto(pathTo(CUSTOMER, { id }))
-    await page.getByRole('link', { name: `New sale to ${customerName}` }).click()
-    await fillSaleLine(page, 1, { variety, grams: String(sale) })
-    await page.getByRole('radio', { name: 'Owing' }).check()
-    await page.getByRole('button', { name: 'Save sale' }).click()
-    await expect(page.getByText('Sale saved')).toBeVisible()
+    await seedSale(page, { customerId: Number(id), lines: [{ product: variety, quantity: String(sale) }], payment: OWING })
   }
 
+  // The card still carries the "Customer saved" notice a reload keeps; it was the form's own
+  // navigation that used to clear it. Leave the card, then come back to it.
+  await page.goto(CUSTOMERS)
   await page.goto(pathTo(CUSTOMER, { id }))
   await expect(page.locator('.cuenta-cliente__fila')).toHaveCount(sales)
 }
