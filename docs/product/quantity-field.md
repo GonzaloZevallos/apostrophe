@@ -288,7 +288,7 @@ Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y 
 
 ### Dibujo y aprobación del dueño
 
-- En la parte 2 de GH-1649 la Design capture fue "not compared", porque la app de muestra no estuvo lista. En la parte 3 se tomaron las 11 capturas sobre el head entregado: OnboardingStock (claro, oscuro, computadora claro y oscuro, y texto al 130 % a 320 px), EntradaStock (claro, oscuro, computadora claro y oscuro) y EntradaStockSinEntradas (claro y oscuro). Las dos pantallas se leen como su dibujo, en el orden pedido, y a 130 % y 320 px la introducción, el nombre del Product y la cantidad se ven en la primera vista, sin cortes ni scroll lateral.
+- En la parte 2 de GH-1649 la Design capture fue "not compared", porque la app de muestra no estuvo lista. En la parte 3 se tomaron las nueve capturas sobre el head entregado, todas sin reintentos: OnboardingStock (claro, oscuro, computadora claro y oscuro, y texto al 130 % a 320 px) y EntradaStock (claro, oscuro, computadora claro y oscuro). Las dos pantallas se leen como su dibujo, en el orden pedido, y a 130 % y 320 px la introducción, el nombre del Product y la cantidad se ven en la primera vista, sin cortes ni scroll lateral.
 - Diferencias ya decididas por reglas escritas: los chips de Product del dibujo pasan a ser el Selector (ADR-0074), el paso a paso pasa a ser el `QuantityField` y la fecha va primero en el formulario abierto (el orden aprobado por el dueño). En la rama bloqueada el campo "Gramos" del dibujo ya no existe (D-69509906).
 - Quedan para el dueño, no para un rol:
   - el subtítulo del paso (`steps.ts`, `why`), que sigue diciendo "grams" encima de la introducción de la Unit: para un Product en gram la repite y para uno en kilogram o unit la contradice;
