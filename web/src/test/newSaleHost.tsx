@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
+import { StrictMode, type ReactNode } from 'react'
 import { vi } from 'vitest'
 import type { Me } from '../api/me'
 import { inAppState } from '../components/inAppState'
@@ -66,7 +67,10 @@ export function mountHost({
   productsOn = () => PRODUCTS,
   holdProducts = [],
   serve,
+  strict = false,
 }: {
+  /** Renders under `<StrictMode>`, as the crossing tests do. */
+  strict?: boolean
   holdCreate?: boolean
   create?: () => Response
   /** Answers first: a request it returns nothing for falls through to the defaults below. */
@@ -130,14 +134,17 @@ export function mountHost({
     ],
     { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }) }] as never, initialIndex: 1 },
   )
+  const Mode = ({ children }: { children: ReactNode }) => (strict ? <StrictMode>{children}</StrictMode> : children)
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MoneyFormatProvider format={FORMAT}>
-        <SheetRouterProvider router={router}>
-          <RouterProvider router={router} />
-        </SheetRouterProvider>
-      </MoneyFormatProvider>
-    </QueryClientProvider>,
+    <Mode>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MoneyFormatProvider format={FORMAT}>
+          <SheetRouterProvider router={router}>
+            <RouterProvider router={router} />
+          </SheetRouterProvider>
+        </MoneyFormatProvider>
+      </QueryClientProvider>
+    </Mode>,
   )
   return {
     router,

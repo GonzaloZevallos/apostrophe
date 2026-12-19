@@ -17,14 +17,19 @@
  *   question, about the sale, stays the one for leaving the screen. A save that lands while the form is open
  *   chooses the new Customer and closes both Sheets with no question and no toast; one that lands after the
  *   form was left (a stale opening `token`, or level 2 closed) is ignored.
- * - Width: `NewSaleRegister` at computer width, `NuevaVentaSheet` below it; both get the same shared props, and
- *   no effect reads the viewport (an open entry's rules come from `createEntryOf(over)`, never from the width).
+ * - Width: `NewSaleRegister` at computer width, `NuevaVentaSheet` below it; both get the same shared props.
+ *   One effect reads the viewport, only to call `closeStacked()` once per real crossing (a `lastViewport`
+ *   latch): every stacked form closes back to the sale, with no question and no notice, and what was typed in
+ *   it and not confirmed is dropped. Collect holds the crossing while it saves. The crossing relaxes the leave
+ *   guard for exactly one pop (`crossing` feeds `sheetDirty`) and never writes `over` or the draft: `over` is
+ *   cleared by the level-1 closing edge as for any close. An open entry's rules otherwise come from
+ *   `createEntryOf(over)`, never from the width.
  *   Create customer on the computer is the first Sheet over the register (`over.kind === 'create'`, floor 1,
  *   closing one step); the phone's stays at level 2 and closes both. A save counts only for the current
  *   `token` with the history at or above that entry's floor. While anything is over the register, or the
  *   leave question shows, the register is `inert` (set only here, through its Sheet).
- * - The register's focus requests are made only in the level-1 closing render edge of a create entry: the
- *   Products search after a save, the Customer typeahead after a plain close. The typeahead's text is host
+ * - The register's focus requests are made only in the level-1 closing render edge of a create entry, and
+ *   not in a crossing: the Products search after a save, the Customer typeahead after a plain close. The typeahead's text is host
  *   state, cleared by every `onChosen`; only a counted Create save remounts it (`queryEpoch`).
  * - Escape is one bubble-phase listener on `document`; it yields to anything that already handled the key.
  *   It pops one entry while any Sheet is open, closes the sale at the floor, and does nothing while the
@@ -40,7 +45,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Customer } from '../../api/customers'
@@ -49,7 +54,7 @@ import { customerTypesQueryOptions } from '../../api/customerTypes'
 import type { Me } from '../../api/me'
 import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
-import { useLeaveGuard } from '../../components/useLeaveGuard'
+import { onlySheetChanges, useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
 import { type CustomerPrefill, prefillOf } from '../../sales/customerSearch'
 import {
@@ -95,8 +100,9 @@ function typesCauseOf(error: Error | null, fetchStatus: 'fetching' | 'paused' | 
 /*
  * What New sale's host has stacked over the sale, and the one pure decision about Create customer's entry
  * (`createEntryOf`). The guard's floor, the stale-save token and the way the entry closes come only from
- * here, never from the viewport: a Create opened on the phone keeps its level-2 rules after a resize to the
- * computer, and one opened on the computer keeps its level-1 rules after a resize to the phone.
+ * here, never from the viewport: a Create opened on the phone keeps its level-2 rules until it closes, and one
+ * opened on the computer keeps its level-1 rules. A width crossing closes either one (`closeStacked`), so the
+ * rules never meet the other layout.
  */
 
 /** Create customer's own entry on the phone: a sheet-only back below it closes the form. */
@@ -165,13 +171,16 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   const sheet = useSheet(1)
   const formSheet = useSheet(2)
   const [over, setOver] = useState<Over>({ kind: 'none' })
+  // The id of the crossing whose one pop is pending, or null: it relaxes the guard for that pop only.
+  const [crossing, setCrossing] = useState<number | null>(null)
+  const crossingCountRef = useRef(0)
 
   // Create customer: its state lives here so the one guard reads `dirty` from it, derived against the prefill.
   const form = useCustomerFormState({ name: '', phone: '', typeId: '' })
   const entry = createEntryOf(over)
   const { blocker, disarm } = useLeaveGuard(saleDirty || (entry !== null && form.dirty), {
     sheetFloor: entry?.floor ?? SALE_SHEET_FLOOR,
-    sheetDirty: entry !== null && form.dirty && !entry.saved,
+    sheetDirty: entry !== null && form.dirty && !entry.saved && crossing === null,
   })
   const words = useLeaveQuestion(blocker, { touched: saleDirty, strip: false, onTop: 'customer' })
   const [wasOpen, setWasOpen] = useState(sheet.isOpen)
@@ -181,7 +190,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     setWasOpen(true)
   } else if (!sheet.isOpen && wasOpen) {
     setWasOpen(false)
-    if (over.kind === 'create') {
+    if (crossing !== null) setCrossing(null)
+    if (over.kind === 'create' && crossing === null) {
       setFocusRequest({ target: over.saved ? 'search' : 'customer', n: (focusRequest?.n ?? 0) + 1 })
     }
     setOver({ kind: 'none' })
@@ -261,14 +271,24 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
 
   // The opening of Create customer: bumped by each Create, so a save from an earlier opening is stale.
   const tokenRef = useRef(0)
+  // Written by Collect's and the form's `onSavingChange`; read by Escape and the crossing, so never state.
+  // A new opening starts it false; a form writes it only for its own opening (`savingOf`).
+  const savingRef = useRef(false)
+  function savingOf(token: number): (saving: boolean) => void {
+    return (saving) => {
+      if (token === tokenRef.current) savingRef.current = saving
+    }
+  }
   function onCreate(query: string): void {
     tokenRef.current += 1
+    savingRef.current = false
     form.reset({ ...prefillOf(query), typeId: '' })
     setOver({ kind: 'customer', creating: true, saved: false, token: tokenRef.current })
     formSheet.open()
   }
   function onCreatePrefilled(prefill: CustomerPrefill): void {
     tokenRef.current += 1
+    savingRef.current = false
     form.reset({ ...prefill, typeId: '' })
     ask({ kind: 'create', prefill, token: tokenRef.current, saved: false })
   }
@@ -298,9 +318,6 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     if (closeKind === 'one') sheet.close()
     else closeAll()
   }, [closeToken, closeKind, closeAll, sheet])
-
-  // Written by Collect's and the form's `onSavingChange`; read by the Escape listener, so it is never state.
-  const savingRef = useRef(false)
 
   // Each exit takes effect once per location key it starts from.
   const keyRef = useRef(location.key)
@@ -357,6 +374,39 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     sheet.open()
   }
 
+  // Closes whatever is stacked over the sale, once per real crossing. Collect holds it while it saves, and
+  // at depth 0 there is nothing to close: no state and no navigation. A held "Discard the customer?" (a
+  // sheet-only pop) is reset first so no question is left over the sale; a held path change is never touched.
+  function closeStacked(): void {
+    if (over.kind === 'collect' && savingRef.current) return
+    if (readDepth() === SALE_SHEET_FLOOR) return
+    if (blocker.state === 'blocked' && onlySheetChanges(location, blocker.location)) blocker.reset()
+    crossingCountRef.current += 1
+    setCrossing(crossingCountRef.current)
+  }
+  const closeStackedRef = useRef(closeStacked)
+  useLayoutEffect(() => {
+    closeStackedRef.current = closeStacked
+  })
+  // The one effect that reads the width: it fires once per real crossing, also under Strict Mode.
+  const lastViewport = useRef(viewport)
+  useEffect(() => {
+    if (lastViewport.current === viewport) return
+    lastViewport.current = viewport
+    closeStackedRef.current()
+  }, [viewport])
+
+  // The pop of a crossing, in the commit after `crossing` relaxed the guard. Collect may have started saving
+  // meanwhile, or the sheet may already be closed: then the crossing ends here.
+  const poppedFor = useRef<number | null>(null)
+  const collectOver = over.kind === 'collect'
+  useEffect(() => {
+    if (crossing === null || poppedFor.current === crossing) return
+    poppedFor.current = crossing
+    if ((collectOver && savingRef.current) || readDepth() === SALE_SHEET_FLOOR) setCrossing(null)
+    else closeAll()
+  }, [crossing, collectOver, closeAll, readDepth])
+
   // The detail shows only while it is the stacked Sheet and the draft still holds its line.
   const openLine =
     over.kind === 'line' && sheet.isOpen
@@ -376,8 +426,10 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     lineRead,
     nameOf,
     onOpenLine: (productId: number) => ask({ kind: 'line', productId }),
-    onCollect: (sale: CompleteSale) =>
-      ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } }),
+    onCollect: (sale: CompleteSale) => {
+      savingRef.current = false
+      ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })
+    },
     onClose: close,
   }
   return (
@@ -446,9 +498,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
             onSaved={onFormSaved}
             onGone={() => undefined}
             onClose={sheet.close}
-            onSavingChange={(saving) => {
-              savingRef.current = saving
-            }}
+            onSavingChange={savingOf(over.token)}
             {...frame}
           />
         </SheetLevel.Provider>
@@ -463,9 +513,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
             onSaved={onFormSaved}
             onGone={() => undefined}
             onClose={formSheet.close}
-            onSavingChange={(saving) => {
-              savingRef.current = saving
-            }}
+            onSavingChange={savingOf(over.token)}
             {...frame}
           />
         </SheetLevel.Provider>
