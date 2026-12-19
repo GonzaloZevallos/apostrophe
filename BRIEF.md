@@ -3,13 +3,13 @@
 ## Problem and who has it
 
 Small sellers, friends to start with, each run a business selling flower by the
-gram to a few dozen regular customers who order over Telegram or WhatsApp. Today the books
-are a spreadsheet of sales, stock entries, expenses and prices, with formulas for totals,
-debts and stock. It breaks in ways that cost money: settling a debt overwrites it, so there
-is no payment date and no partial payment; a customer is free text, so one person becomes
-two debtors; an order of two varieties is two rows; and profit drops the week flower is
-bought. This product replaces the spreadsheet with an app each seller uses, one installation
-keeping every business apart.
+gram to a few dozen regular customers who order over Telegram or WhatsApp. They need to
+know who bought what and at which price, who still owes and since when, what came into
+stock, what they spent and whether they make money. The places where that goes wrong cost
+money: a settled debt that loses its payment date or its partial payments, one customer
+recorded as two debtors, one order split in two, and profit that drops the week flower is
+bought. This product is a sales CRM each seller uses, one installation keeping every
+business apart.
 
 The owner's four product and design criteria. Each one's full text lives where it is listed.
 
