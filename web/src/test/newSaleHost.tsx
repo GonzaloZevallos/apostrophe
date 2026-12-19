@@ -68,7 +68,13 @@ export function mountHost({
   holdProducts = [],
   serve,
   strict = false,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  entry = {},
 }: {
+  /** The query client the host renders under; a test seeds its cache first. A fresh one unless given. */
+  client?: QueryClient
+  /** What rides beside the in-app marker in the entry's history state: `newSaleFor(id)` for an opening Customer. */
+  entry?: object
   /** Renders under `<StrictMode>`, as the crossing tests do. */
   strict?: boolean
   holdCreate?: boolean
@@ -132,12 +138,12 @@ export function mountHost({
         children: [{ path: SALE_NEW, element: <NewSaleSheetHost /> }],
       },
     ],
-    { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }) }] as never, initialIndex: 1 },
+    { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }, entry) }] as never, initialIndex: 1 },
   )
   const Mode = ({ children }: { children: ReactNode }) => (strict ? <StrictMode>{children}</StrictMode> : children)
   render(
     <Mode>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <MoneyFormatProvider format={FORMAT}>
           <SheetRouterProvider router={router}>
             <RouterProvider router={router} />
