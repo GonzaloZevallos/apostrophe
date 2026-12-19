@@ -234,10 +234,8 @@ subgraph src["src"]
     src_screens_originLabel_ts["originLabel.ts"]
     src_screens_priceDeleteNotice_ts["priceDeleteNotice.ts"]
     src_screens_stockEntryChoice_ts["stockEntryChoice.ts"]
-    src_screens_stockEntryQuantity_ts["stockEntryQuantity.ts"]
     src_screens_telegramPreview_ts["telegramPreview.ts"]
     src_screens_usePublishCatalog_ts["usePublishCatalog.ts"]
-    src_screens_useStockEntryQuantity_ts["useStockEntryQuantity.ts"]
   end
 end
 src_screens_AnalisisTablas_tsx-->src_screens_analisisCards_ts
@@ -274,8 +272,6 @@ src_screens_Inicio_tsx-->src_screens_inicio_InicioPanel_tsx
 src_screens_PinPublish_tsx-->src_screens_usePublishCatalog_ts
 src_screens_StockEntryForm_tsx-->src_screens_Variedades_tsx
 src_screens_StockEntryForm_tsx-->src_screens_stockEntryChoice_ts
-src_screens_StockEntryForm_tsx-->src_screens_stockEntryQuantity_ts
-src_screens_StockEntryForm_tsx-->src_screens_useStockEntryQuantity_ts
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsBody_tsx
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsComputer_tsx
 src_screens_Variedades_tsx-->src_screens_varieties_ProductsPhone_tsx
@@ -449,9 +445,6 @@ src_screens_settings_useSettingsRowContext_ts-->src_screens_settings_settingsRow
 src_screens_settings_useSettingsSearch_ts-->src_screens_settings_useSettingsSearchEntry_ts
 src_screens_stockEntryChoice_ts-->src_screens_Variedades_tsx
 src_screens_stockEntryChoice_ts-->src_screens_varieties_varietiesByName_ts
-src_screens_stockEntryQuantity_ts-->src_screens_stockEntryChoice_ts
-src_screens_useStockEntryQuantity_ts-->src_screens_stockEntryChoice_ts
-src_screens_useStockEntryQuantity_ts-->src_screens_stockEntryQuantity_ts
 src_screens_varieties_ArchivedIndex_tsx-->src_screens_varieties_ArchivedVarieties_tsx
 src_screens_varieties_ArchivedIndex_tsx-->src_screens_varieties_archivedVarieties_ts
 src_screens_varieties_ArchivedIndex_tsx-->src_screens_varieties_varietiesByName_ts

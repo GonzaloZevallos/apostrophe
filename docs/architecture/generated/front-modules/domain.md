@@ -8,13 +8,12 @@ Only edges between files inside `domain/` are drawn; edges between folders are i
 flowchart LR
 subgraph src["src"]
   subgraph src_domain["domain"]
+    src_domain_costPerGram_ts["costPerGram.ts"]
     src_domain_stepQuantity_ts["stepQuantity.ts"]
     src_domain_stockUnit_ts["stockUnit.ts"]
-    src_domain_unitCost_ts["unitCost.ts"]
     src_domain_units_ts["units.ts"]
   end
 end
 src_domain_stepQuantity_ts-->src_domain_stockUnit_ts
 src_domain_stockUnit_ts-->src_domain_units_ts
-src_domain_unitCost_ts-->src_domain_stockUnit_ts
 ```
