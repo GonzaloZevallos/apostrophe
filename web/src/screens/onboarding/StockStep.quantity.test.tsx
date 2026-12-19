@@ -67,7 +67,11 @@ function exposed(children: readonly HTMLElement[]): HTMLElement[] {
   return children.filter((child) => child.getAttribute('aria-hidden') !== 'true')
 }
 
-/** The pending field's name: Quantity of the Product, with no Unit named (see the Decisions of the delivery). */
+/**
+ * The pending field's name: Quantity of the Product, with no Unit named (products:quantityField.nameWithoutUnit).
+ * The brief words it 'Quantity of {target} in …', which needs a new en copy key (invariant 13) or a QuantityField
+ * prop (invariant 4); until a person decides, this is the name the field has.
+ */
 const pendingQuantity = () => screen.findByRole('textbox', { name: 'Quantity of Eggs' })
 
 describe('the Unit intro', () => {
