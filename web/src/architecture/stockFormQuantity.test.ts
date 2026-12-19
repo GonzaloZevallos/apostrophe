@@ -172,7 +172,7 @@ function e2eFiles(): string[] {
   const root = path.join(process.cwd(), 'e2e')
   return readdirSync(root, { recursive: true, encoding: 'utf-8' })
     .filter((file) => file.endsWith('.ts'))
-    .map((file) => file.split(path.sep).join('/'))
+    .map((file) => file.split(path.sep).join(path.posix.sep))
 }
 
 describe('the allowance list', () => {
