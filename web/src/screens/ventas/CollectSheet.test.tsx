@@ -885,7 +885,7 @@ test('during a held save the whole row is inert, and Total stays outside the ine
 const PAST = '2026-09-28'
 
 /** A Sale of one Product (quantity 1) whose price on `PAST` is `onPast` (`null`: no price that day). */
-function mountReprice(onPast: number | null, shipping = ''): RenderedCollect {
+function mountReprice(onPast: number | null, shipping = '0'): RenderedCollect {
   rendered = renderCollect({
     lines: [{ productId: 7, quantity: '1' }],
     products: (date) => [productOf(7, 'Rosa', date === PAST ? onPast : 1000)],

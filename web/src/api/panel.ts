@@ -47,7 +47,6 @@ export interface PanelPeriodBase {
   sales: number
   sales_count: number
   average_sale: number | null
-  quantity_sold: number
   quantity_sold_by_unit: { unit: string; quantity: number }[]
   cost_of_goods: number
   pending_cost: boolean
@@ -60,18 +59,14 @@ export interface PanelPeriodBase {
   cash: number
 }
 
-/** `periods.today`: still the gifted quantity, and no gift cost. */
-export interface PanelTodayPeriod extends PanelPeriodBase {
-  quantity_gifted: number
-}
-
-/** `periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity. */
+/** `periods.week` and `periods.month`: the base period plus the Gifts' cost. `periods.today` is the
+ * base period alone. */
 export interface PanelClosedPeriod extends PanelPeriodBase {
   gift_cost: PanelGiftCost
 }
 
 export interface PanelPeriods {
-  today: PanelTodayPeriod
+  today: PanelPeriodBase
   week: PanelClosedPeriod
   month: PanelClosedPeriod
 }
@@ -113,20 +108,19 @@ export interface PanelAnswer {
   product_units: string[]
 }
 
-/** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list, its Sold
- * built by `readSold`, every other field as the wire sent it. The wire's scalar sold, its by-Unit list
- * (now `sold`) and Today's gifted quantity are not in the view: no screen reads them. */
-type WithView<Wire> = Omit<Wire, 'withdrawals' | 'quantity_sold' | 'quantity_sold_by_unit' | 'quantity_gifted'> & {
+/** A period as the screens read it: the withdrawals' pending quantities lifted to a by-Unit list and its
+ * Sold built by `readSold`, every other field as the wire sent it. The wire's by-Unit list (now `sold`) is
+ * not in the view: no screen reads it. */
+type WithView<Wire> = Omit<Wire, 'withdrawals' | 'quantity_sold_by_unit'> & {
   readonly withdrawals: readonly ReasonCostView[]
   readonly sold: Sold
 }
 
 export type PanelPeriodBaseView = WithView<PanelPeriodBase>
-export type PanelTodayPeriodView = WithView<PanelTodayPeriod>
 export type PanelClosedPeriodView = WithView<PanelClosedPeriod>
 
 export interface PanelPeriodsView {
-  today: PanelTodayPeriodView
+  today: PanelPeriodBaseView
   week: PanelClosedPeriodView
   month: PanelClosedPeriodView
 }
@@ -138,12 +132,30 @@ export interface PanelAnswerView {
   stock: PanelVarietyOut[]
 }
 
-function periodView<Wire extends PanelPeriodBase & { quantity_gifted?: number }>(
-  period: Wire,
-  units: readonly Unit[],
-): WithView<Wire> {
-  const { quantity_sold: _scalar, quantity_sold_by_unit: list, quantity_gifted: _gifted, withdrawals, ...rest } = period
-  return { ...rest, withdrawals: withdrawals.map(toReasonCostView), sold: readSold(list, units) }
+/** The view of a period, built field by field: a key the wire carries that the view does not name never
+ * reaches a screen, whatever the server sends. */
+function baseView(period: PanelPeriodBase, units: readonly Unit[]): PanelPeriodBaseView {
+  return {
+    start: period.start,
+    end: period.end,
+    sales: period.sales,
+    sales_count: period.sales_count,
+    average_sale: period.average_sale,
+    sold: readSold(period.quantity_sold_by_unit, units),
+    cost_of_goods: period.cost_of_goods,
+    pending_cost: period.pending_cost,
+    shortfall: period.shortfall,
+    withdrawals: period.withdrawals.map(toReasonCostView),
+    expenses: period.expenses,
+    purchases: period.purchases,
+    profit: period.profit,
+    profit_pending: period.profit_pending,
+    cash: period.cash,
+  }
+}
+
+function closedView(period: PanelClosedPeriod, units: readonly Unit[]): PanelClosedPeriodView {
+  return { ...baseView(period, units), gift_cost: period.gift_cost }
 }
 
 /** The wire `PanelAnswer` with `product_units` read once, first, and the withdrawals of Today, Week and
@@ -155,9 +167,9 @@ export function toPanelView(wire: PanelAnswer): PanelAnswerView {
   return {
     today: { month_profit: toAmountWithPendingView(wire.today.month_profit) },
     periods: {
-      today: periodView(wire.periods.today, units),
-      week: periodView(wire.periods.week, units),
-      month: periodView(wire.periods.month, units),
+      today: baseView(wire.periods.today, units),
+      week: closedView(wire.periods.week, units),
+      month: closedView(wire.periods.month, units),
     },
     debts: wire.debts,
     stock: wire.stock,

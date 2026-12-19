@@ -162,10 +162,6 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
 
   const draft = useSaleDraft({ today: me.today })
   const { announceSaved } = useUndoSale()
-  // There is no shipping field on the Sheet yet, and an empty one never prices to a complete sale: the Sale
-  // opens with no shipping charged, as the live screen does ('0'), so Collect can be reached.
-  const { setShipping } = draft
-  useEffect(() => setShipping('0'), [setShipping])
   const saleDirty = isDirty(draft.state)
 
   // What is stacked over the Sheet, and the edge that clears it: only a true-to-false edge of level 1.

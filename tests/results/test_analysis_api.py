@@ -10,15 +10,11 @@ from sqlalchemy.engine import Engine
 
 from app.shared.unit import Unit
 from tests.conftest import CLIENT_EMAIL, TODAY, MovableClock, add_product, reason_id
-
-
-def _variety_with_price(client: TestClient, name: str, list_price: int) -> int:
-    variety = client.post("/api/products", json={"name": name}).json()
-    client.post(
-        f"/api/products/{variety['id']}/prices",
-        json={"effective_from": "2026-01-01", "list_price": list_price},
-    )
-    return int(variety["id"])
+from tests.results.factories import (
+    seed_week_with_a_gift_a_purchase_an_expense_and_a_payment,
+    variety_with_price,
+)
+from tests.results.removed_figure_keys import assert_removed_keys_absent_from_analysis
 
 
 def test_the_empty_business_answers_the_empty_shape(client: TestClient) -> None:
@@ -49,7 +45,7 @@ def test_a_month_after_today_is_refused(client: TestClient) -> None:
 
 
 def test_a_month_before_the_first_record_is_refused(client: TestClient) -> None:
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     client.post(
         "/stock/entries",
         json={"product_id": variety_id, "origin": "opening_stock", "quantity": "50"},
@@ -150,7 +146,7 @@ def test_a_month_without_expenses_has_no_categories_and_so_no_share(client: Test
 
 
 def test_a_purchase_is_its_own_line_never_inside_expenses(client: TestClient) -> None:
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     client.post(
         "/stock/entries",
         json={
@@ -174,7 +170,7 @@ def test_a_sale_costs_from_the_lot_with_the_earliest_entry_date_not_the_first_re
     # D1 < sale date < D2, all different from the clock's today (2026-10-02). The D2 lot is
     # recorded first and at a dearer cost per gram; only the entry date puts D1 first in
     # Lot order, so 4 g of the sale cost 4 x 100 and not 4 x 500.
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     for entry_date, total_cost in (("2026-09-20", 5_000), ("2026-08-10", 1_000)):
         recorded = client.post(
             "/stock/entries",
@@ -206,7 +202,7 @@ def test_a_sale_costs_from_the_lot_with_the_earliest_entry_date_not_the_first_re
 def test_a_backdated_stock_entry_moves_only_the_affected_week_month_and_variety(
     client: TestClient,
 ) -> None:
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     client.post(
         "/stock/entries",
         json={
@@ -228,7 +224,7 @@ def test_a_backdated_stock_entry_moves_only_the_affected_week_month_and_variety(
 
     # An unrelated variety, sold in a different month: its own lot and sale never
     # change, so August's figures must read byte-identical before and after.
-    other_variety_id = _variety_with_price(client, "Otra", 500)
+    other_variety_id = variety_with_price(client, "Otra", 500)
     client.post(
         "/stock/entries",
         json={
@@ -306,7 +302,7 @@ def test_a_backdated_stock_entry_moves_only_the_affected_week_month_and_variety(
 def test_a_negative_adjustment_lowers_profit_on_its_date_and_moves_no_variety_margin(
     client: TestClient,
 ) -> None:
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     client.post(
         "/stock/entries",
         json={
@@ -370,7 +366,7 @@ def _seed_bigger_history(client: TestClient) -> None:
     not 25 sales on one day: entries, sales and expenses spread across the last 360
     days, over 8 varieties, so the 8 weeks, 12 months and every day bucket all carry
     real history — not just today's."""
-    variety_ids = [_variety_with_price(client, f"Variedad {i}", 500 + i * 10) for i in range(8)]
+    variety_ids = [variety_with_price(client, f"Variedad {i}", 500 + i * 10) for i in range(8)]
     for i, variety_id in enumerate(variety_ids):
         client.post(
             "/stock/entries",
@@ -417,7 +413,7 @@ def _seed_bigger_history(client: TestClient) -> None:
 def test_one_get_analysis_issues_the_same_number_of_statements_small_or_seeded(
     client: TestClient, other_client: TestClient, engine: Engine
 ) -> None:
-    variety_id = _variety_with_price(client, "Chica", 1_000)
+    variety_id = variety_with_price(client, "Chica", 1_000)
     client.post(
         "/stock/entries",
         json={"product_id": variety_id, "origin": "opening_stock", "quantity": "10"},
@@ -448,7 +444,7 @@ def test_one_get_analysis_issues_the_same_number_of_statements_small_or_seeded(
 def test_the_clock_crossing_sunday_midnight_argentina_time_changes_the_current_week(
     client: TestClient, clock: MovableClock
 ) -> None:
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     client.post(
         "/stock/entries",
         json={"product_id": variety_id, "origin": "opening_stock", "quantity": "10"},
@@ -465,7 +461,7 @@ def test_the_clock_crossing_sunday_midnight_argentina_time_changes_the_current_w
 
 
 def test_a_seeded_history_s_figures_match_a_direct_computation(client: TestClient) -> None:
-    variety_id = _variety_with_price(client, "Flor", 1_000)
+    variety_id = variety_with_price(client, "Flor", 1_000)
     client.post(
         "/stock/entries",
         json={
@@ -577,52 +573,14 @@ def test_a_seeded_history_s_figures_match_a_direct_computation(client: TestClien
         assert week["cash"] == 0
 
 
-def _seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client: TestClient) -> None:
-    """Inside today's week and month: a sold line, a gifted line, a Purchase, an Expense
-    and (through the paid Sale) a Payment; plus a sale in an earlier month."""
-    variety_id = _variety_with_price(client, "Flor", 1_000)
-    entry = client.post(
-        "/stock/entries",
-        json={
-            "product_id": variety_id,
-            "origin": "purchase",
-            "quantity": "50",
-            "total_cost": 5_000,
-            "date": TODAY.isoformat(),
-        },
-    )
-    assert entry.status_code == 201, entry.text
-    sales = [
-        ("2026-09-10", "2", False),
-        (TODAY.isoformat(), "3", False),
-        (TODAY.isoformat(), "4", False),
-        (TODAY.isoformat(), "2", True),
-    ]
-    for day, quantity, gift in sales:
-        sale = client.post(
-            "/sales",
-            json={
-                "date": day,
-                "payment": {"kind": "paid", "payment_method_id": 1},
-                "lines": [{"product_id": variety_id, "quantity": quantity, "gift": gift}],
-            },
-        )
-        assert sale.status_code == 201, sale.text
-    category = client.post("/expense-categories", json={"name": "Varios"}).json()
-    expense = client.post(
-        "/expenses",
-        json={
-            "spent_on": TODAY.isoformat(),
-            "category_id": category["id"],
-            "amount": 300,
-            "detail": "gasto",
-        },
-    )
-    assert expense.status_code == 201, expense.text
+def test_no_container_serves_the_summed_quantities(client: TestClient) -> None:
+    seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
+
+    assert_removed_keys_absent_from_analysis(client.get("/analysis").json())
 
 
 def test_this_week_and_this_month_carry_the_figures_home_shows(client: TestClient) -> None:
-    _seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
+    seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
 
     panel = client.get("/panel").json()["periods"]
     analysis = client.get("/analysis").json()
@@ -667,7 +625,7 @@ def test_this_week_and_this_month_carry_the_figures_home_shows(client: TestClien
 def test_a_late_stock_entry_moves_analysis_purchases_exactly_as_it_moves_home(
     client: TestClient,
 ) -> None:
-    _seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
+    seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
     variety_id = int(client.get("/panel").json()["stock"][0]["product_id"])
     late = client.post(
         "/stock/entries",
@@ -693,7 +651,7 @@ def test_a_late_stock_entry_moves_analysis_purchases_exactly_as_it_moves_home(
 
 
 def test_an_empty_period_has_no_average_sale_and_a_real_zero_elsewhere(client: TestClient) -> None:
-    _seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
+    seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client)
 
     analysis = client.get("/analysis").json()
     empty_week = next(w for w in analysis["weeks"] if w["sales"] == 0)
@@ -723,8 +681,8 @@ def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_an
     """The draws behind Analysis are the same ones behind Home: a Stock entry dated
     before existing draws (Lot reorder), a negative Adjustment, a Sale line with pending
     grams and a Stock withdrawal all land the same on both."""
-    flor = _variety_with_price(client, "Flor", 1_000)
-    rama = _variety_with_price(client, "Rama", 800)
+    flor = variety_with_price(client, "Flor", 1_000)
+    rama = variety_with_price(client, "Rama", 800)
     _stock_entry(client, flor, quantity="10", total_cost=2_000, date=TODAY.isoformat())
     _stock_entry(client, rama, quantity="4", total_cost=1_200, date=TODAY.isoformat())
     _stock_entry(client, flor, quantity="-1", origin="adjustment", date=TODAY.isoformat())
@@ -783,20 +741,20 @@ def test_analysis_matches_home_after_a_late_entry_an_adjustment_pending_grams_an
 def test_what_you_have_left_lists_every_listed_product_by_name_whatever_the_month(
     client: TestClient,
 ) -> None:
-    negative = _variety_with_price(client, "Negativa", 1_000)
+    negative = variety_with_price(client, "Negativa", 1_000)
     _stock_entry(client, negative, quantity="2", total_cost=200, date=TODAY.isoformat())
-    selling = _variety_with_price(client, "Ventas", 1_000)
+    selling = variety_with_price(client, "Ventas", 1_000)
     _stock_entry(client, selling, quantity="10", total_cost=1_000, date=TODAY.isoformat())
-    _variety_with_price(client, "Sin entradas", 1_000)
+    variety_with_price(client, "Sin entradas", 1_000)
     unpriced = client.post("/api/products", json={"name": "Sin precio"}).json()
-    hidden = _variety_with_price(client, "Oculta", 1_000)
+    hidden = variety_with_price(client, "Oculta", 1_000)
     _stock_entry(client, hidden, quantity="3", total_cost=300, date=TODAY.isoformat())
     shown = client.put(
         f"/catalog/products/{hidden}",
         json={"shown": False, "emoji": None, "indica_share": None, "aroma": None},
     )
     assert shown.status_code == 200, shown.text
-    archived = _variety_with_price(client, "Archivada", 1_000)
+    archived = variety_with_price(client, "Archivada", 1_000)
     assert client.post(f"/api/products/{archived}/archive").status_code == 200
     # Negativa goes below zero: a Sale line of more than it holds.
     for variety_id, quantity in ((negative, "5"), (selling, "2")):

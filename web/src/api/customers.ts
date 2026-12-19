@@ -9,6 +9,8 @@
  * carries what the API answered.
  */
 
+import { queryOptions } from '@tanstack/react-query'
+import { keys } from './keys'
 import { get, patch, post } from './client'
 import type { Standing } from './payments'
 
@@ -43,6 +45,14 @@ export function listCustomers(q: string): Promise<Customer[]> {
 
 export function getCustomer(id: string): Promise<Customer> {
   return get<Customer>(`/customers/${encodeURIComponent(id)}`)
+}
+
+/**
+ * One Customer's read as query options, for whoever reads it through react-query. Only the key and the
+ * function: the caller sets its own staleness policy (no `staleTime`, `gcTime`, `retry` or refetch option here).
+ */
+export function customerQueryOptions(id: string) {
+  return queryOptions({ queryKey: keys.customer(id), queryFn: () => getCustomer(id) })
 }
 
 export function registerCustomer(body: CustomerIn): Promise<Customer> {

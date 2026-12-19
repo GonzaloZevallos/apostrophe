@@ -84,6 +84,7 @@ test('the summary joins only the non-default parts, in order, and never shows th
   await userEvent.type(noteInput(), 'secret words')
   expect(row()).toHaveTextContent('03/11 · Note')
   expect(row()).not.toHaveTextContent('secret')
+  await userEvent.clear(shippingInput())
   await userEvent.type(shippingInput(), '1500')
   expect(row()).toHaveTextContent('03/11 · Shipping $ 1.500 · Note')
   fireEvent.change(dateInput(), { target: { value: TODAY } })
@@ -96,6 +97,7 @@ test('the summary joins only the non-default parts, in order, and never shows th
 test('shipping alone, and note alone, are each the whole summary', async () => {
   render(<Host />)
   await open()
+  await userEvent.clear(shippingInput())
   await userEvent.type(shippingInput(), '700')
   expect(row()).toHaveTextContent(`${TITLE}Shipping $ 700`)
   await userEvent.clear(shippingInput())
@@ -107,6 +109,9 @@ test('shipping alone, and note alone, are each the whole summary', async () => {
 test('blank, zero and unreadable shipping, and a blank note, add no part', async () => {
   render(<Host />)
   await open()
+  expect(shippingInput()).toHaveValue('0')
+  await userEvent.clear(shippingInput())
+  expect(row()).toHaveTextContent(/^Date, shipping and note$/)
   await userEvent.type(shippingInput(), '0')
   expect(row()).toHaveTextContent(/^Date, shipping and note$/)
   await userEvent.clear(shippingInput())
