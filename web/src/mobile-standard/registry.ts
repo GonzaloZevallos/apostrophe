@@ -138,6 +138,7 @@ export const STATE_NAMES: readonly string[] = [
   'withdrawal/detail-long-mixed',
   'withdrawal/detail-long-mixed-delete',
   'withdrawal/detail-unreadable',
+  'analysis/mixed-units-long',
   'customer/type-selector-open',
   'customer/country-selector-open',
   'customer/country-selector-loading',
