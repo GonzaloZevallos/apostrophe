@@ -9,7 +9,6 @@ import { flipViewport, renderWithViewport } from '../../test-viewport'
 import {
   addLine,
   back,
-  createFrom,
   customerQuestion,
   depthOf,
   formDialog,
@@ -19,7 +18,6 @@ import {
   ANA,
   NEW_CUSTOMER,
   nameField,
-  openSearch,
   saleQuestion,
   saveButton,
 } from '../../test/newSaleHost'
@@ -229,98 +227,5 @@ describe('a typed form', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(typeahead()).toHaveValue('Lu')
     expect(rosaRow()).toBeInTheDocument()
-  })
-})
-
-describe('a resize with an entry open', () => {
-  test('the customer search keeps the lines and stays open, Escape closes it, and no request is sent', async () => {
-    const h = renderWithViewport('phone', () => mountHost())
-    await addLine(h)
-    await openSearch(h)
-    flipViewport('computer')
-    expect(screen.getByRole('dialog', { name: 'Choose a customer' })).toBeInTheDocument()
-    expect(rosaRow()).toBeInTheDocument()
-    expect(h.creates).toHaveLength(0)
-    expect(h.saves).toHaveLength(0)
-    await h.user.keyboard('{Escape}')
-    await waitFor(() => expect(depthOf(h)).toBe(0))
-    expect(saleQuestion()).toBeNull()
-    expect(rosaRow()).toBeInTheDocument()
-  })
-
-  test('an untouched Create keeps its entry across a flip to the phone, sends nothing, and one Escape closes it with no question', async () => {
-    const h = mountComputer()
-    await addLine(h)
-    await createFromTypeahead(h, 'Lu')
-    flipViewport('phone')
-    expect(formDialog()).toBeInTheDocument()
-    expect(depthOf(h)).toBe(1)
-    expect(h.creates).toHaveLength(0)
-    expect(h.saves).toHaveLength(0)
-    await h.user.keyboard('{Escape}')
-    await waitFor(() => expect(depthOf(h)).toBe(0))
-    expect(customerQuestion()).toBeNull()
-    expect(saleQuestion()).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'New sale' })).toBeInTheDocument()
-  })
-
-  test('the customer search with a typed form keeps its level 2 across a flip to the computer, and one Escape asks the customer question', async () => {
-    const h = renderWithViewport('phone', () => mountHost())
-    await addLine(h)
-    await createFrom(h, 'Lu')
-    await h.user.type(nameField(), 'cía')
-    flipViewport('computer')
-    expect(nameField()).toHaveValue('Lucía')
-    expect(depthOf(h)).toBe(2)
-    expect(rosaRow()).toBeInTheDocument()
-    expect(h.creates).toHaveLength(0)
-    expect(h.saves).toHaveLength(0)
-    await h.user.keyboard('{Escape}')
-    expect(await screen.findByText('Discard the customer?')).toBeInTheDocument()
-    expect(saleQuestion()).toBeNull()
-  })
-
-  test('a typed Create on the computer survives a flip to the phone and asks the customer question', async () => {
-    const h = mountComputer()
-    await addLine(h)
-    await createFromTypeahead(h, 'Lu')
-    await h.user.type(nameField(), 'cía')
-    flipViewport('phone')
-    expect(nameField()).toHaveValue('Lucía')
-    expect(depthOf(h)).toBe(1)
-    expect(h.creates).toHaveLength(0)
-    await h.user.keyboard('{Escape}')
-    expect(await screen.findByText('Discard the customer?')).toBeInTheDocument()
-    expect(saleQuestion()).toBeNull()
-  })
-
-  test('a Create opened on the phone and typed keeps its level-2 rules on the computer', async () => {
-    const h = renderWithViewport('phone', () => mountHost())
-    await addLine(h)
-    const search = await openSearch(h)
-    await h.user.type(within(search).getByRole('searchbox', { name: 'Search customers' }), 'Lu')
-    await h.user.click(within(search).getByRole('button', { name: 'Create customer Lu' }))
-    await screen.findByRole('dialog', { name: 'New customer' })
-    await h.user.type(nameField(), 'cía')
-    flipViewport('computer')
-    expect(nameField()).toHaveValue('Lucía')
-    expect(depthOf(h)).toBe(2)
-    await h.user.keyboard('{Escape}')
-    expect(await screen.findByText('Discard the customer?')).toBeInTheDocument()
-    expect(saleQuestion()).toBeNull()
-    await h.user.click(screen.getByRole('button', { name: 'No, keep entering' }))
-    await h.user.click(saveButton())
-    // Opened on the phone, it closes both entries on save, also after the flip.
-    await waitFor(() => expect(depthOf(h)).toBe(0))
-  })
-
-  test('"Mar", Create, a flip to the phone and back, then Close: the typeahead shows "Mar"', async () => {
-    const h = mountComputer()
-    await createFromTypeahead(h, 'Mar')
-    flipViewport('phone')
-    flipViewport('computer')
-    await screen.findByRole('dialog', { name: 'New customer' })
-    await closeForm(h)
-    await waitFor(() => expect(typeahead()).toHaveValue('Mar'))
   })
 })
