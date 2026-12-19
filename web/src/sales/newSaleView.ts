@@ -4,6 +4,8 @@
  * this module before then.
  */
 
+import { ApiError, NetworkError } from '../api/client'
+import type { Customer } from '../api/customers'
 import { linesRepriced, type LinePricing, type PricedSale, type PricingSettings } from './pricing'
 import type { CompleteSale, LineRead, NewSalePricing } from './newSalePricing'
 import type { DraftState } from './saleDraft'
@@ -12,13 +14,15 @@ import type { NewSaleStatus } from './useNewSaleReads'
 import type { Unit } from '../domain/units'
 
 /** The sale's Customer as the Customer row and the price need it. `typeId` and `typeName` are both set or
- * the Customer counts as having no type. */
+ * the Customer counts as having no type. `nameFailed` is the opening Customer's own read failing: no name is
+ * known, and `customerViewOf` never builds it. */
 export type CustomerView =
   | { kind: 'none' }
   | { kind: 'known'; name: string; typeId: number | null; typeName: string | null }
   | { kind: 'namePending' }
   | { kind: 'typePending'; name: string }
   | { kind: 'failed'; name: string; cause: 'network' | 'server' }
+  | { kind: 'nameFailed'; cause: 'network' | 'server' }
 
 /** The Customer the seller chose in this opening, kept by the host only for what it draws. The type's name
  * is never held here: it is read from the Customer types read. */
@@ -78,11 +82,11 @@ export function customerViewOf(
 
 /**
  * The one place that decides whether the Customer row's notice is drawn, and which: the cause of a `failed`
- * view, only while the Products list's own read has loaded (`ready`, or `refreshing` so a date change does
+ * or `nameFailed` view, only while the Products list's own read has loaded (`ready`, or `refreshing` so a date change does
  * not blink it). While the list loads there is no notice, and when it failed its own notice is the only one.
  */
-export function typesNoticeOf(customer: CustomerView, status: NewSaleStatus): 'network' | 'server' | null {
-  if (customer.kind !== 'failed') return null
+export function customerNoticeOf(customer: CustomerView, status: NewSaleStatus): 'network' | 'server' | null {
+  if (customer.kind !== 'failed' && customer.kind !== 'nameFailed') return null
   return status === 'ready' || status === 'refreshing' ? customer.cause : null
 }
 
@@ -101,6 +105,7 @@ export function effectiveCustomerOf(view: CustomerView, customerTypesOn: boolean
       return view.typeId === null ? view : { kind: 'known', name: view.name, typeId: null, typeName: null }
     case 'none':
     case 'namePending':
+    case 'nameFailed':
       return view
     default: {
       const unreachable: never = view
@@ -126,6 +131,7 @@ export function customerTypeIdOf(view: CustomerView): number | null | 'pending' 
     case 'namePending':
     case 'typePending':
     case 'failed':
+    case 'nameFailed':
       return 'pending'
     default: {
       const unreachable: never = view
@@ -144,6 +150,7 @@ export function priceLineOf(view: CustomerView, customerTypesOn: boolean): Price
     case 'typePending':
       return { kind: 'loading' }
     case 'failed':
+    case 'nameFailed':
       return { kind: 'none' }
     case 'none':
     case 'known': {
@@ -158,8 +165,8 @@ export function priceLineOf(view: CustomerView, customerTypesOn: boolean): Price
 }
 
 /**
- * The Customer row's price line, from what the screen holds: a failed Customer read or a failed status
- * shows nothing (never a list or type label), settings still pending is the loading mark, and otherwise
+ * The Customer row's price line, from what the screen holds: a failed Customer read (`failed` or `nameFailed`)
+ * or a failed status shows nothing (never a list or type label), settings still pending is the loading mark, and otherwise
  * `priceLineOf` with the Customer types switch (`settings.vip`).
  */
 export function customerPriceLineOf(input: {
@@ -168,7 +175,7 @@ export function customerPriceLineOf(input: {
   settings: PricingSettings | null
 }): PriceLine {
   const { customer, status, settings } = input
-  if (customer.kind === 'failed' || status === 'failed') return { kind: 'none' }
+  if (customer.kind === 'failed' || customer.kind === 'nameFailed' || status === 'failed') return { kind: 'none' }
   if (settings === null) return { kind: 'loading' }
   return priceLineOf(customer, settings.vip)
 }
@@ -184,10 +191,10 @@ export type SaleBarState =
  * 1. `empty` when there are no lines;
  * 2. `counting` when the status is `loading` or `refreshing`, or the Customer is `namePending` or `typePending`
  *    (a `typePending` price result gives `counting` too, never a total);
- * 3. `count` when the status is `failed`, the Customer read `failed`, the pricing is `notReady` or its `complete` is null;
+ * 3. `count` when the status is `failed`, the Customer read `failed` or `nameFailed` (no total, no Collect), the pricing is `notReady` or its `complete` is null;
  * 4. otherwise `total`, with the line count and the very `CompleteSale` of the price result.
  *
- * The wiring part must settle the Customer read (to known, none or failed) before a failed status can
+ * The wiring part must settle the Customer read (to known, none, failed or nameFailed) before a failed status can
  * show: a Customer still pending keeps the bar on `counting`.
  */
 export function saleBarState(input: {
@@ -206,7 +213,7 @@ export function saleBarState(input: {
   ) {
     return { kind: 'counting' }
   }
-  if (status === 'failed' || customer.kind === 'failed') return { kind: 'count' }
+  if (status === 'failed' || customer.kind === 'failed' || customer.kind === 'nameFailed') return { kind: 'count' }
   switch (pricing.kind) {
     case 'notReady':
       return { kind: 'count' }
@@ -383,4 +390,54 @@ function priceShownOf(
   if (pricing.kind === 'priced' && linePricing === null) return { kind: 'noPrice' }
   // `notReady` leaves no price computed, so it never reaches here with a figure; a null is the Loading mark.
   return linePricing === null ? { kind: 'loading' } : { kind: 'price', pricePerGram: linePricing.pricePerGram }
+}
+
+/**
+ * Why the opening Customer's read has no answer, from the read's own error and fetch status. In order: a 404
+ * `ApiError` is `'gone'`; a `NetworkError`, or a paused fetch, is `'network'`; no error is `null`; anything
+ * else is `'server'`, an unreadable answer included.
+ */
+export function nameCauseOf(
+  error: Error | null,
+  fetchStatus: 'fetching' | 'paused' | 'idle',
+): 'gone' | 'network' | 'server' | null {
+  if (error instanceof ApiError && error.status === 404) return 'gone'
+  if (error instanceof NetworkError || fetchStatus === 'paused') return 'network'
+  if (error === null) return null
+  return 'server'
+}
+
+/** The opening Customer's read as the host needs it. */
+export type OpeningRead =
+  | { kind: 'idle' }
+  | { kind: 'reading' }
+  | { kind: 'gone' }
+  | { kind: 'known'; record: Customer }
+  | { kind: 'failed'; cause: 'network' | 'server' }
+
+/**
+ * The opening Customer's read, decided in this order:
+ * 0. `idle` when there is no opening Customer or the draft's Customer is no longer it: a disabled query keeps
+ *    its last data and error, and they must never reach a Customer the seller has since chosen;
+ * 1. `gone` on a 404, with or without data;
+ * 2. `known(data)` when the data is the opening Customer's (same id), whatever the refetch did: cached data
+ *    wins over a network or server failure. Data of another id counts as no data;
+ * 3. `failed(cause)` when there is no data and a cause;
+ * 4. otherwise `reading`.
+ * It has no memory: each call decides from its input alone.
+ */
+export function openingReadOf(input: {
+  openingId: number | null
+  draftId: number | null
+  data: Customer | undefined
+  error: Error | null
+  fetchStatus: 'fetching' | 'paused' | 'idle'
+}): OpeningRead {
+  const { openingId, draftId, data, error, fetchStatus } = input
+  if (openingId === null || draftId !== openingId) return { kind: 'idle' }
+  const cause = nameCauseOf(error, fetchStatus)
+  if (cause === 'gone') return { kind: 'gone' }
+  if (data !== undefined && data.id === openingId) return { kind: 'known', record: data }
+  if (cause !== null) return { kind: 'failed', cause }
+  return { kind: 'reading' }
 }
