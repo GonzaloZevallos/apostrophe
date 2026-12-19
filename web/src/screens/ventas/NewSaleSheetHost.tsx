@@ -33,7 +33,8 @@
  *   state, cleared by every `onChosen`; only a counted Create save remounts it (`queryEpoch`).
  * - Escape is one bubble-phase listener on `document`; it yields to anything that already handled the key.
  *   It pops one entry while any Sheet is open, closes the sale at the floor, and does nothing while the
- *   question is showing or a save (Collect's or the form's) is in flight. Close and back are never blocked.
+ *   question is showing or a save (Collect's or the form's) is in flight. Close is never blocked by the host; back is
+ *   held, with no question, only while Collect's save is in flight (`hold`, read from `collectSavingRef`).
  * - On its default exit a saved Sale is announced ("Sale to {name} saved · Undo") just before `leave()`, so the
  *   toast waits for the destination; a caller that passes `onSaved` owns its exit and gets no Undo.
  * - The re-pricing note's latch is host state (`useState`), so it ends with this route entry and no level-1
@@ -174,6 +175,9 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   // The id of the crossing whose one pop is pending, or null: it relaxes the guard for that pop only.
   const [crossing, setCrossing] = useState<number | null>(null)
   const crossingCountRef = useRef(0)
+  // True only while Collect is mounted and saving: written by Collect's `onSavingChange` and by `onCollect` (a new
+  // Collect starts false), read by the guard's `hold`. Create customer's save does not write it.
+  const collectSavingRef = useRef(false)
 
   // Create customer: its state lives here so the one guard reads `dirty` from it, derived against the prefill.
   const form = useCustomerFormState({ name: '', phone: '', typeId: '' })
@@ -181,6 +185,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   const { blocker, disarm } = useLeaveGuard(saleDirty || (entry !== null && form.dirty), {
     sheetFloor: entry?.floor ?? SALE_SHEET_FLOOR,
     sheetDirty: entry !== null && form.dirty && !entry.saved && crossing === null,
+    hold: () => collectSavingRef.current,
   })
   const words = useLeaveQuestion(blocker, { touched: saleDirty, strip: false, onTop: 'customer' })
   const [wasOpen, setWasOpen] = useState(sheet.isOpen)
@@ -428,6 +433,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     onOpenLine: (productId: number) => ask({ kind: 'line', productId }),
     onCollect: (sale: CompleteSale) => {
       savingRef.current = false
+      collectSavingRef.current = false
       ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })
     },
     onClose: close,
@@ -537,6 +543,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           }}
           onSavingChange={(saving) => {
             savingRef.current = saving
+            collectSavingRef.current = saving
           }}
           {...frame}
         />

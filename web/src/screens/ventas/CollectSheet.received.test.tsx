@@ -61,7 +61,7 @@ function stubFetch(reply: 'accepted' | 'rejected' = 'accepted'): void {
     if (path === '/api/payment-methods') return Promise.resolve(json(200, METHODS_ANSWER))
     if ((init?.method ?? 'GET') !== 'POST' || path !== '/sales') return undefined
     sent.push(JSON.parse(String(init?.body)))
-    if (reply === 'rejected') return Promise.reject(new TypeError('network down'))
+    if (reply === 'rejected') return Promise.resolve(json(500, {}))
     return Promise.resolve(json(201, { id: 55 }))
   }
 }
