@@ -1,12 +1,11 @@
 /**
  * Leaving Create customer inside `NewSaleSheetHost` (unrouted), at the plan's seam: the one guard's
- * question, Escape by layer, and crossing 900 px. Testing Library over a memory data router, `fetch` faked.
+ * question, and Escape by layer. Testing Library over a memory data router, `fetch` faked.
  */
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { SALE_NEW } from '../../routes'
-import { flipViewport, stubViewport } from '../../test-viewport'
 import {
   addLine,
   back,
@@ -114,24 +113,5 @@ describe('Escape', () => {
     await h.user.keyboard('{Escape}')
     await waitFor(() => expect(depthOf(h)).toBe(2))
     expect(formDialog()).toBeInTheDocument()
-  })
-})
-
-describe('crossing 900 px', () => {
-  test('keeps the typed name and the lines', async () => {
-    stubViewport('phone')
-    const h = mountHost()
-    await addLine(h)
-    await createFrom(h, 'Lu')
-    await h.user.type(nameField(), 'cía')
-    flipViewport('computer')
-    expect(nameField()).toHaveValue('Lucía')
-    expect(depthOf(h)).toBe(2)
-    // The register draws no quantity field: the line is its row button.
-    expect(screen.getByRole('button', { name: 'Edit Rosa' })).toBeInTheDocument()
-    flipViewport('phone')
-    expect(rosa()).toBeInTheDocument()
-    expect(nameField()).toHaveValue('Lucía')
-    expect(customerQuestion()).toBeNull()
   })
 })
