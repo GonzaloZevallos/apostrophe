@@ -7,7 +7,7 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, SALE_NEW, VARIETIES } from '../src/routes.js'
-import { NEW_SALE_NAME } from './helpers/chrome.js'
+import { newSaleEntry } from './helpers/chrome.js'
 import { expectPath } from './helpers/url.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -91,7 +91,7 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
 
   // The same from the bar's +: after a reload on a clean form, Close lands on Customers.
   await page.goto(CUSTOMERS)
-  await page.getByRole('link', { name: NEW_SALE_NAME }).click()
+  await newSaleEntry(page).click()
   await expectPath(page, SALE_NEW)
   await page.reload()
   await expectPath(page, SALE_NEW)
