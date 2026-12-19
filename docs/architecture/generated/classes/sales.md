@@ -18,8 +18,11 @@ classDiagram
   }
   class sale_bill {
   }
+  class save_key {
+  }
   sale --> pricing
   sale_bill --> pricing
+  save_key --> pricing
 ```
 
 #### application
@@ -159,6 +162,8 @@ classDiagram
   class NoLines {
     code : ClassVar~str~
   }
+  class NoPayment {
+  }
   class NoPriceThatDay {
     code : ClassVar~str~
   }
@@ -176,8 +181,13 @@ classDiagram
     method : PaymentMethodId
     paid_on : date
   }
+  class Owing {
+  }
   class OwingWithoutCustomer {
     code : ClassVar~str~
+  }
+  class PaidWith {
+    method_id : PaymentMethodId
   }
   class PaymentRequired {
     code : ClassVar~str~
@@ -228,6 +238,20 @@ classDiagram
     unit : Unit
     unit_price : int #124; None
   }
+  class SaleContent {
+    customer_id : int #124; None
+    date : date #124; None
+    lines : tuple~SaleContentLine, ...~
+    note : str #124; None
+    payment
+    shipping_charged
+  }
+  class SaleContentLine {
+    gift : bool
+    product_id : int
+    quantity : Quantity
+    special_price : Decimal #124; None
+  }
   class SaleDateInFuture {
     code : ClassVar~str~
   }
@@ -248,6 +272,12 @@ classDiagram
     total : int
   }
   class SaleRuleBroken {
+    code : ClassVar~str~
+  }
+  class SaveKey {
+    value : str
+  }
+  class SaveKeyInvalid {
     code : ClassVar~str~
   }
   class UnknownCustomer {
@@ -277,6 +307,7 @@ classDiagram
   SaleDateInFuture --|> SaleRuleBroken
   SaleLine --> PricingRule : pricing_rule
   SalePayment --> PaymentState : state
+  SaveKeyInvalid --|> SaleRuleBroken
 ```
 
 ## application
@@ -383,6 +414,11 @@ classDiagram
     delete(sale_id: int) None
     get(sale_id: int) Sale #124; None
     list(date_from: date #124; None, date_to: date #124; None) list~Sale~
+  }
+  class SaveKeyAlreadyUsed {
+    code : ClassVar~str~
+  }
+  class SaveKeyTaken {
   }
   ListedSale --> SaleView : view
   SaleDetail --> SaleView : view
