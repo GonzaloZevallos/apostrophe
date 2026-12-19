@@ -69,8 +69,8 @@ function exposed(children: readonly HTMLElement[]): HTMLElement[] {
 
 /**
  * The pending field's name: Quantity of the Product, with no Unit named (products:quantityField.nameWithoutUnit).
- * The brief words it 'Quantity of {target} in …', which needs a new en copy key (invariant 13) or a QuantityField
- * prop (invariant 4); until a person decides, this is the name the field has.
+ * A person decided this (Human, Decision 1): there is no Unit to name yet, so the name invents none; once the Unit
+ * is known it reads 'Quantity of {product} in {unit}'.
  */
 const pendingQuantity = () => screen.findByRole('textbox', { name: 'Quantity of Eggs' })
 
