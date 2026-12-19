@@ -127,8 +127,10 @@ describe('crossing 900 px', () => {
     flipViewport('computer')
     expect(nameField()).toHaveValue('Lucía')
     expect(depthOf(h)).toBe(2)
-    expect(rosa()).toBeInTheDocument()
+    // The register draws no quantity field: the line is its row button.
+    expect(screen.getByRole('button', { name: 'Edit Rosa' })).toBeInTheDocument()
     flipViewport('phone')
+    expect(rosa()).toBeInTheDocument()
     expect(nameField()).toHaveValue('Lucía')
     expect(customerQuestion()).toBeNull()
   })

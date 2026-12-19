@@ -660,6 +660,7 @@ Se decide uno solo por dibujo, el primero que corresponda, y reemplaza el cuerpo
 
 - Cualquier ruta, entrada de navegación o pantalla que monte el Anfitrión de New sale, la Sheet de New sale, la Sale in progress, la lista de Products, el detalle de línea, la Collect Sheet con su fila Date, shipping and note o la Tabla de resultados de Products de la computadora, y el flip que las monta; también la entrada de WalkState y de `screens.json` de la Sheet de New sale, del detalle de línea y de la tabla.
 - Cualquier cambio a la guarda de `NuevaVenta.tsx`, que sigue sirviendo a la pantalla en vivo hasta el flip.
+- Excepción: el New sale register (parte 3 de GH-1605) monta la Tabla de resultados de Products de la computadora, todavía sin ruta; ninguna otra pantalla la monta.
 - Cualquier cambio de texto, disposición o dibujo de la pregunta "Discard the sale?"; va al dueño como desviación.
 - El toast después de un guardado exitoso, que una parte posterior inserta antes de `leave()`.
 - Un botón de reintento en la fila de Customer de la Sheet de New sale (el aviso de falla llegó con la parte 1 de GH-871, sin botón; el único reintento es volver a elegir el Customer), un botón de reintento en los avisos de falla de la lista, o cualquier reintento más allá de la lectura de nuevo al reconectar o al recuperar el foco y de volver a elegir el Customer; cambios a SinConexion o a ErrorGenerico, y cualquier texto nuevo para la falla de la lectura de Customer types.
