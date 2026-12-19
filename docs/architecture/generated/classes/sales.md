@@ -586,6 +586,14 @@ classDiagram
     shipping_charged : Mapped~int~
     sold_on : Mapped~date~
   }
+  class SaleSaveKeyRow {
+    business_id : Mapped~int~
+    content_fingerprint : Mapped~str~
+    first_answer : Mapped~str~
+    id : Mapped~int~
+    sale_id : Mapped~int #124; None~
+    save_key : Mapped~str~
+  }
   class SalesImport {
     archived_method_words(words: Collection~str~) Collection~str~
     check_sales(price_history: Sequence~PriceHistoryRow~, variety_keys: Mapping~str, str~, sales: Sequence~SaleCheckInput~, today: date, settings: PricingSettings) Sequence~SaleCheck~

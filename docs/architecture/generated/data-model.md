@@ -203,6 +203,14 @@ erDiagram
     INTEGER customer_type_id "nullable"
     VARCHAR(40) customer_type_name "nullable"
   }
+  sale_save_key {
+    INTEGER id PK
+    INTEGER business_id FK
+    VARCHAR(128) save_key
+    VARCHAR content_fingerprint
+    TEXT first_answer
+    INTEGER sale_id FK "nullable,indexed"
+  }
   stock_entry {
     INTEGER id PK
     INTEGER business_id FK
@@ -268,6 +276,7 @@ erDiagram
   business ||--o{ reset_link : business_id
   business ||--o{ sale : business_id
   business ||--o{ sale_line : business_id
+  business ||--o{ sale_save_key : business_id
   business ||--o{ stock_entry : business_id
   business ||--o{ stock_threshold : business_id
   business ||--o{ stock_withdrawal : business_id
@@ -293,6 +302,7 @@ erDiagram
   price_entry ||--o{ customer_type_price : price_entry_id
   sale ||--o{ payment : sale_id
   sale ||--o{ sale_line : sale_id
+  sale ||--o{ sale_save_key : sale_id
   stock_withdrawal ||--o{ stock_withdrawal_line : stock_withdrawal_id
   variety ||--o{ catalog_attribute : variety_id
   variety ||--o{ customer_type_price : variety_id
