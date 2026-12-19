@@ -434,10 +434,8 @@ interface GiftCost {
   all_pending: boolean
 }
 
-/** `periods.today` keeps the gifted quantity. */
-interface TodayPeriod extends PeriodBase {
-  quantity_gifted: number
-}
+/** `periods.today` carries no Gifts' cost: its sold figure is the per-Unit list of `PeriodBase`. */
+type TodayPeriod = PeriodBase
 
 /** `periods.week` and `periods.month` carry the Gifts' cost instead. */
 interface ClosedPeriod extends PeriodBase {

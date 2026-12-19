@@ -89,9 +89,7 @@ export interface AnalysisMonth {
   next: string | null
   sales: number
   sales_without_shipping: number
-  quantity_sold: number
   quantity_sold_by_unit: { unit: string; quantity: number }[]
-  quantity_gifted: number
   gift_cost: AnalysisGiftCost
   average_margin: AverageMargin
   average_sale: number | null
@@ -107,9 +105,7 @@ export interface AnalysisWeek {
   last_day: string
   sales: number
   average_sale: number | null
-  quantity_sold: number
   quantity_sold_by_unit: { unit: string; quantity: number }[]
-  quantity_gifted: number
   gift_cost: AnalysisGiftCost
   purchases: number
   expenses: number
@@ -127,9 +123,7 @@ export interface AnalysisMonthRow {
   last_day: string
   sales: number
   average_sale: number | null
-  quantity_sold: number
   quantity_sold_by_unit: { unit: string; quantity: number }[]
-  quantity_gifted: number
   gift_cost: AnalysisGiftCost
   purchases: number
   expenses: number

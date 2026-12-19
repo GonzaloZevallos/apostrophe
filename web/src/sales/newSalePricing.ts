@@ -111,8 +111,8 @@ function typePendingOf(input: NewSaleInputs & { lineRead: LineRead | null }): Ne
  * priced as 0 and keeps `complete`; an unreadable one is priced as 0 too, but `complete` is then `null`:
  * the save refuses what the parser cannot read.
  *
- * Flip risk (GH-496): the host starts the form's shipping at '0' (`setShipping('0')`). If that effect is
- * dropped, a blank on the form also means $0. That is intended and accepted. */
+ * The draft opens at '0' (`initialDraft`), and a field the seller clears also prices as $0 and keeps
+ * `complete`. */
 export function pricedSaleOf(
   input: NewSaleInputs & {
     lineRead: LineRead | null
