@@ -7,6 +7,7 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { NEW_SALE_NAME } from './helpers/chrome.js'
 import { expectPath } from './helpers/url.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -74,4 +75,26 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await page.getByRole('button', { name: 'No, keep entering' }).click()
   await expectPath(page, SALE_NEW)
   await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('3')
+
+  // The starting place survives a reload: Close and "Yes, discard it" go back to where New sale was
+  // opened from (the Customer's file), never to Sales. The opening Customer makes the form touched.
+  await page.goto(CUSTOMERS)
+  await page.getByRole('link', { name: 'Carla Volver' }).first().click()
+  await expectPath(page, CUSTOMER)
+  await page.getByRole('link', { name: 'New sale to Carla Volver' }).click()
+  await expectPath(page, SALE_NEW)
+  await page.reload()
+  await expectPath(page, SALE_NEW)
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Yes, discard it' }).click()
+  await expectPath(page, CUSTOMER)
+
+  // The same from the bar's +: after a reload on a clean form, Close lands on Customers.
+  await page.goto(CUSTOMERS)
+  await page.getByRole('link', { name: NEW_SALE_NAME }).click()
+  await expectPath(page, SALE_NEW)
+  await page.reload()
+  await expectPath(page, SALE_NEW)
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expectPath(page, CUSTOMERS)
 })
