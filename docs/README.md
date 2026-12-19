@@ -54,6 +54,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Re-pricing note](product/re-pricing-note.md)
 - [Settings](product/settings.md)
 - [Shipping charged](product/shipping-charged.md)
+- [Starting place](product/starting-place.md)
 - [Stock](product/stock.md)
 - [Stored language](product/stored-language.md)
 - [Elección de tema y paleta](product/theme-choice.md)

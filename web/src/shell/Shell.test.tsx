@@ -20,6 +20,7 @@ import type { Me } from '../api/me'
 import { SHOWN_EN } from '../test/shownLanguage'
 import { expectIconAndTextRule, iconAndTextProblems } from '../test/iconAndTextRule'
 import { inAppState } from '../components/inAppState'
+import { isInApp } from '../components/useBackOr'
 import InAppLink from '../components/InAppLink'
 import SettingsAvatar from '../components/SettingsAvatar'
 import {
@@ -71,8 +72,13 @@ function tabNames(nav: HTMLElement): string[] {
 
 function Landed() {
   const location = useLocation()
-  const inApp = (location.state as { inApp?: boolean } | null)?.inApp
-  return <div>{`en ${location.pathname} inApp=${String(inApp)}`}</div>
+  const from = (location.state as { from?: string } | null)?.from
+  return (
+    <>
+      <div>{`en ${location.pathname} inApp=${String(isInApp(location.state))}`}</div>
+      <div>{`from ${String(from)}`}</div>
+    </>
+  )
 }
 
 /** A stand-in for Inicio: the real Settings avatar of its header and a teaser, an in-app link into a customer's card. */
@@ -208,14 +214,19 @@ test('the + and the rail\'s "New sale" are apart from the tabs and go straight t
 })
 
 test.each([
-  ['the bar\'s +', PLUS_NAME],
-  ['the rail', 'New sale'],
-])('"New sale" from %s opens the form as an in-app entry, so Close goes back through history', async (_where, name) => {
-  renderShell([HOME])
+  ['the bar\'s +', PLUS_NAME, HOME],
+  ['the bar\'s +', PLUS_NAME, SALES],
+  ['the bar\'s +', PLUS_NAME, CUSTOMERS],
+  ['the rail', 'New sale', HOME],
+  ['the rail', 'New sale', SALES],
+  ['the rail', 'New sale', CUSTOMERS],
+])('"New sale" from %s on %s opens the form as an in-app entry, so Close goes back through history', async (_where, name, root) => {
+  renderShell([root])
 
   await userEvent.click(screen.getByRole('link', { name }))
 
   expect(await screen.findByText(`en ${SALE_NEW} inApp=true`)).toBeInTheDocument()
+  expect(screen.getByText(`from ${root}`)).toBeInTheDocument()
 })
 
 test.each([

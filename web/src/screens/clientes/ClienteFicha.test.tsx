@@ -26,7 +26,7 @@ import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, type InitialEntry } from 'react-router'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import FlashProvider from '../../flash/FlashProvider'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -38,6 +38,7 @@ import type { Account } from '../../api/payments'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { readNewSaleState } from '../../components/feedback'
+import { isInApp } from '../../components/useBackOr'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import ClienteFicha from './ClienteFicha'
 import CobroRoute from './CobroRoute'
@@ -55,7 +56,13 @@ function Context() {
 function NuevaVentaStub() {
   const location = useLocation()
   const customerId = readNewSaleState(location.state)
-  return <span>Nueva venta para {customerId ?? 'nadie'}</span>
+  const from = (location.state as { from?: string } | null)?.from
+  return (
+    <>
+      <span>Nueva venta para {customerId ?? 'nadie'}</span>
+      <span>{`en-app ${String(isInApp(location.state))} desde ${String(from)}`}</span>
+    </>
+  )
 }
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -73,7 +80,7 @@ function Flash() {
   )
 }
 
-function renderFicha(id: string, entries: string[] = [pathTo(CUSTOMER, { id })]) {
+function renderFicha(id: string, entries: InitialEntry[] = [pathTo(CUSTOMER, { id })]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
@@ -251,6 +258,21 @@ test('"Nueva venta a <name>" opens the sale form with this customer chosen, by i
   await userEvent.click(link)
 
   expect(await screen.findByText('Nueva venta para 3')).toBeInTheDocument()
+})
+
+test('the "New sale to <name>" link is an in-app entry from this file, carrying the customer id', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/3': () => jsonResponse(200, SETTLED_CUSTOMER),
+      'GET /customers/3/account': () => jsonResponse(200, EMPTY_ACCOUNT),
+    }),
+  )
+  renderFicha('3')
+
+  await userEvent.click(await screen.findByRole('link', { name: 'New sale to Fer' }))
+
+  expect(await screen.findByText(`en-app true desde ${pathTo(CUSTOMER, { id: 3 })}`)).toBeInTheDocument()
+  expect(screen.getByText('Nueva venta para 3')).toBeInTheDocument()
 })
 
 test('on a computer the customer\'s card under the real shell keeps "Nueva venta a <name>" and the rail has no "+ Nueva venta"', async () => {

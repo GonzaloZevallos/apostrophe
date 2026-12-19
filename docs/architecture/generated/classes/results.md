@@ -632,8 +632,6 @@ classDiagram
     previous : str #124; None
     products : list~ProductRowOut~
     purchases
-    quantity_gifted
-    quantity_sold
     quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     sales_without_shipping
@@ -750,9 +748,6 @@ classDiagram
     month : str
     profit
     purchases
-    quantity
-    quantity_gifted
-    quantity_sold
     quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     shortfall : RowCostOut #124; None
@@ -801,7 +796,6 @@ classDiagram
     profit
     profit_pending : bool
     purchases
-    quantity_sold
     quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     sales_count : int
@@ -874,7 +868,6 @@ classDiagram
     of(figures: TodayFigures, units: Mapping~int, Unit~) TodayOut
   }
   class TodayPeriodOut {
-    quantity_gifted
     of(figures: PeriodFigures) TodayPeriodOut
   }
   class WeekOut {
@@ -888,9 +881,6 @@ classDiagram
     last_day : date
     profit
     purchases
-    quantity
-    quantity_gifted
-    quantity_sold
     quantity_sold_by_unit : list~PendingQuantityOut~
     sales
     shortfall : RowCostOut #124; None

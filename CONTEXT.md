@@ -727,3 +727,7 @@ _Avoid_: stepper, QuantityStepper, number input, spinner, quantity picker, canti
 **New sale register**:
 La disposición de New sale para la computadora: la Tabla de resultados de Products a la izquierda y, a la derecha, el panel de la Sale in progress ("Sale in progress"), con Customer, líneas, la fila Date, shipping and note y la barra con el total y Collect fija abajo, siempre a la vista a cualquier alto; la página nunca scrollea, solo las líneas y la tabla, cuyo campo de búsqueda queda fijo arriba. En el teléfono, agregar un Product que ya está no hace nada y solo el + de su fila lo sube; en el New sale register, Add o Enter sube su línea el mismo paso que su +. No calcula ninguna cifra y no es un diálogo. En el código es `NewSaleRegister`, que hasta la parte que lo monta no tiene ruta. _In the app_: Sale (título del panel) y Sale in progress (nombre accesible del panel).
 _Avoid_: POS, register screen, checkout, desktop form, caja
+
+**Starting place**:
+La pantalla desde la que se abrió New sale dentro de la app, marcada por la entrada (el + de la barra, el "+ New sale" de la barra lateral o el link de la ficha de un Customer) con `inAppState`. Close, "Yes, discard it" y el gesto de volver llevan a ella en una sola acción; sin Starting place, New sale va a Sales. Es parte de cómo llegó quien vende, no de la Sale in progress, así que sobrevive a una recarga. En la app: no tiene palabra propia.
+_Avoid_: origin, return path, referrer, previous page, back target
