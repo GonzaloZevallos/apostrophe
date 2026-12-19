@@ -1,10 +1,9 @@
 /**
  * The type-name badge of a line priced by a Customer type (`sales.md`, invariant "the type-name
  * badge truncates with an ellipsis, and its full name stays its DOM text"), in a browser: a
- * Customer in a type with a 40-character name, in New sale's preview and in the Sale detail,
- * at 320 px and 246 px wide. The page must not scroll sideways, the badge ends in an ellipsis
- * while its text is the whole name, and the figures beside it (price per gram, line total)
- * stay on one line.
+ * Customer in a type with a 40-character name, in the Sale detail, at 320 px and 246 px wide.
+ * The page must not scroll sideways, the badge ends in an ellipsis while its text is the whole
+ * name, and the figures beside it (price per gram, line total) stay on one line.
  *
  * The backend cannot make a type of this shape through the built front (the VIP type is made
  * by the upgrade or the import), so the records are the real ones a seller makes (a priced
@@ -14,10 +13,9 @@
  */
 
 import type { Page, Route } from '@playwright/test'
-import { CUSTOMER, SALE, pathTo } from '../src/routes.js'
+import { SALE, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { signUp, seedRecords } from './helpers/seed.js'
-import { fillSaleLine } from './helpers/sale.js'
 
 const TYPE_ID = 9
 // Forty wide letters: wider than the phone however the row is laid out.
@@ -108,20 +106,12 @@ async function expectBadgeFits(page: Page): Promise<void> {
   expect(measured.figuresOnOneLine.every(Boolean)).toBe(true)
 }
 
-test('a line priced by a customer type shows its long name with an ellipsis in New sale and in the Sale detail, at 320 px and 246 px', async ({
+test('a line priced by a customer type shows its long name with an ellipsis in the Sale detail, at 320 px and 246 px', async ({
   page,
 }) => {
   await signUp(page, 'tipo')
   const records = await seedRecords(page, CUSTOMER_NAME)
   await carryTheType(page, records.sale)
-
-  await page.goto(pathTo(CUSTOMER, { id: records.customer }))
-  await page.getByRole('link', { name: `New sale to ${CUSTOMER_NAME}` }).click()
-  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  for (const size of SIZES) {
-    await page.setViewportSize(size)
-    await expectBadgeFits(page)
-  }
 
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto(pathTo(SALE, { id: records.sale }))

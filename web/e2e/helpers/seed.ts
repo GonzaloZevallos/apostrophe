@@ -121,7 +121,7 @@ export async function signUp(page: Page, label: string): Promise<void> {
 }
 
 /** The id the address bar ends in, once it matches `template`. */
-async function idAt(page: Page, template: string): Promise<number> {
+export async function idAt(page: Page, template: string): Promise<number> {
   await expectPath(page, template)
   const found = /\/(\d+)(?:\/[a-z]+)?$/.exec(new URL(page.url()).pathname)
   if (found?.[1] === undefined) throw new Error(`no id in ${page.url()}`)
