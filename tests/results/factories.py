@@ -6,6 +6,8 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time
 
+from fastapi.testclient import TestClient
+
 from app.results.domain.figures import AnalysisFigures
 from app.results.domain.ledger import (
     DrawRow,
@@ -19,6 +21,7 @@ from app.results.domain.period_figures import analysis_figures, scan
 from app.shared.calendar import Month
 from app.shared.quantity import Quantity
 from app.shared.unit import QuantityByUnit, Unit
+from tests.conftest import TODAY
 
 # Every Product sold by the gram: the Unit map of a test that does not care about Units.
 ALL_GRAM: Mapping[int, Unit] = defaultdict(lambda: Unit.GRAM)
@@ -73,3 +76,56 @@ def period_figures(
 def grams_by_unit(value: str) -> QuantityByUnit:
     """The quantity `value` in grams as a `QuantityByUnit`: empty when it is zero."""
     return QuantityByUnit([(Unit.GRAM, Quantity.of(value))])
+
+
+def variety_with_price(client: TestClient, name: str, list_price: int) -> int:
+    variety = client.post("/api/products", json={"name": name}).json()
+    client.post(
+        f"/api/products/{variety['id']}/prices",
+        json={"effective_from": "2026-01-01", "list_price": list_price},
+    )
+    return int(variety["id"])
+
+
+def seed_week_with_a_gift_a_purchase_an_expense_and_a_payment(client: TestClient) -> None:
+    """Inside today's week and month: a sold line, a gifted line, a Purchase, an Expense
+    and (through the paid Sale) a Payment; plus a sale in an earlier month."""
+    variety_id = variety_with_price(client, "Flor", 1_000)
+    entry = client.post(
+        "/stock/entries",
+        json={
+            "product_id": variety_id,
+            "origin": "purchase",
+            "quantity": "50",
+            "total_cost": 5_000,
+            "date": TODAY.isoformat(),
+        },
+    )
+    assert entry.status_code == 201, entry.text
+    sales = [
+        ("2026-09-10", "2", False),
+        (TODAY.isoformat(), "3", False),
+        (TODAY.isoformat(), "4", False),
+        (TODAY.isoformat(), "2", True),
+    ]
+    for day, quantity, gift in sales:
+        sale = client.post(
+            "/sales",
+            json={
+                "date": day,
+                "payment": {"kind": "paid", "payment_method_id": 1},
+                "lines": [{"product_id": variety_id, "quantity": quantity, "gift": gift}],
+            },
+        )
+        assert sale.status_code == 201, sale.text
+    category = client.post("/expense-categories", json={"name": "Varios"}).json()
+    expense = client.post(
+        "/expenses",
+        json={
+            "spent_on": TODAY.isoformat(),
+            "category_id": category["id"],
+            "amount": 300,
+            "detail": "gasto",
+        },
+    )
+    assert expense.status_code == 201, expense.text

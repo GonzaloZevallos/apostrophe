@@ -1,7 +1,7 @@
 /**
- * The fixture's period shapes (`web/src/api/fixtures/panel.json`): Hoy keeps the gifted
- * quantity and has no gift cost; Semana and Mes have the gift cost and no gifted quantity,
- * and every `gift_cost` is a valid flag combination.
+ * The fixture's period shapes (`web/src/api/fixtures/panel.json`): Hoy has no gift cost
+ * and Semana and Mes have it, none carries a summed quantity, and every `gift_cost` is a
+ * valid flag combination.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -17,12 +17,14 @@ function isValidGiftCost(gift: PanelGiftCost): boolean {
   return !gift.all_pending && gift.amount >= 0
 }
 
-test('Hoy has the gifted quantity and no gift cost; Semana and Mes the opposite', () => {
-  expect(Object.keys(panelFixture.periods.today)).toContain('quantity_gifted')
+test('Hoy has no gift cost and Semana and Mes have it; no period carries a summed quantity', () => {
   expect(Object.keys(panelFixture.periods.today)).not.toContain('gift_cost')
+  expect(Object.keys(panelFixture.periods.today)).not.toContain('quantity_gifted')
+  expect(Object.keys(panelFixture.periods.today)).not.toContain('quantity_sold')
   for (const period of [panelFixture.periods.week, panelFixture.periods.month]) {
     expect(Object.keys(period)).toContain('gift_cost')
     expect(Object.keys(period)).not.toContain('quantity_gifted')
+    expect(Object.keys(period)).not.toContain('quantity_sold')
     expect(Object.keys(period.gift_cost).sort()).toEqual(['all_pending', 'amount', 'any_pending'])
   }
 })
@@ -111,6 +113,36 @@ describe('the Sold of every period', () => {
         productUnits: ['unit', 'gram', 'kilogram'],
       })
     }
+  })
+
+  test('a stale server that still sends the summed quantities reaches no view period', () => {
+    const wire = freshPanel()
+    const stale: Record<string, unknown> = { quantity_sold: 1, quantity_gifted: 1 }
+    wire.periods = {
+      today: { ...wire.periods.today, ...stale },
+      week: { ...wire.periods.week, ...stale },
+      month: { ...wire.periods.month, ...stale },
+    }
+    const baseKeys = [
+      'average_sale',
+      'cash',
+      'cost_of_goods',
+      'end',
+      'expenses',
+      'profit',
+      'profit_pending',
+      'purchases',
+      'sales',
+      'sales_count',
+      'shortfall',
+      'sold',
+      'start',
+      'withdrawals',
+    ]
+    const view = toPanelView(wire)
+    expect(Object.keys(view.periods.today).sort()).toEqual(baseKeys)
+    expect(Object.keys(view.periods.week).sort()).toEqual([...baseKeys, 'gift_cost'].sort())
+    expect(Object.keys(view.periods.month).sort()).toEqual([...baseKeys, 'gift_cost'].sort())
   })
 
   test('the scalar sold, the list it came from and the gifted quantity are absent from every view period', () => {

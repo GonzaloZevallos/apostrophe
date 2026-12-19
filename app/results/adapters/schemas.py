@@ -217,7 +217,6 @@ class PeriodBaseOut(BaseModel):
     sales: MoneyOut
     sales_count: int
     average_sale: MoneyOut | None
-    quantity_sold: QuantityOut
     quantity_sold_by_unit: list[PendingQuantityOut]
     cost_of_goods: MoneyOut
     pending_cost: bool
@@ -231,9 +230,7 @@ class PeriodBaseOut(BaseModel):
 
 
 class TodayPeriodOut(PeriodBaseOut):
-    """`periods.today`: keeps the gifted quantity and carries no `gift_cost`."""
-
-    quantity_gifted: QuantityOut
+    """`periods.today`: the base period alone, with no `gift_cost`."""
 
     @classmethod
     def of(cls, figures: PeriodFigures) -> TodayPeriodOut:
@@ -243,7 +240,6 @@ class TodayPeriodOut(PeriodBaseOut):
             sales=Decimal(figures.sales),
             sales_count=figures.sales_count,
             average_sale=(None if figures.average_sale is None else Decimal(figures.average_sale)),
-            quantity_sold=figures.quantity_sold.as_decimal(),
             quantity_sold_by_unit=pending_by_unit(figures.quantity_sold_by_unit),
             cost_of_goods=Decimal(figures.cost_of_goods),
             pending_cost=figures.pending_cost,
@@ -254,12 +250,11 @@ class TodayPeriodOut(PeriodBaseOut):
             profit=Decimal(figures.profit),
             profit_pending=figures.profit_pending,
             cash=Decimal(figures.cash),
-            quantity_gifted=figures.quantity_gifted.as_decimal(),
         )
 
 
 class PeriodOut(PeriodBaseOut):
-    """`periods.week` and `periods.month`: the Gifts' cost replaces the gifted quantity."""
+    """`periods.week` and `periods.month`: the base period plus the Gifts' cost."""
 
     gift_cost: GiftCostOut
 
@@ -271,7 +266,6 @@ class PeriodOut(PeriodBaseOut):
             sales=Decimal(figures.sales),
             sales_count=figures.sales_count,
             average_sale=(None if figures.average_sale is None else Decimal(figures.average_sale)),
-            quantity_sold=figures.quantity_sold.as_decimal(),
             quantity_sold_by_unit=pending_by_unit(figures.quantity_sold_by_unit),
             cost_of_goods=Decimal(figures.cost_of_goods),
             pending_cost=figures.pending_cost,
@@ -564,9 +558,7 @@ class AnalysisMonthOut(BaseModel):
     next: str | None
     sales: MoneyOut
     sales_without_shipping: MoneyOut
-    quantity_sold: QuantityOut
     quantity_sold_by_unit: list[PendingQuantityOut]
-    quantity_gifted: QuantityOut
     average_sale: MoneyOut | None
     purchases: MoneyOut
     cash: MoneyOut
@@ -581,11 +573,8 @@ class WeekOut(BaseModel):
     first_day: date
     last_day: date
     sales: MoneyOut
-    quantity: QuantityOut
     average_sale: MoneyOut | None
-    quantity_sold: QuantityOut
     quantity_sold_by_unit: list[PendingQuantityOut]
-    quantity_gifted: QuantityOut
     purchases: MoneyOut
     cost_of_goods: RowCostOut
     shortfall: RowCostOut | None
@@ -602,11 +591,8 @@ class MonthRowOut(BaseModel):
     first_day: date
     last_day: date
     sales: MoneyOut
-    quantity: QuantityOut
     average_sale: MoneyOut | None
-    quantity_sold: QuantityOut
     quantity_sold_by_unit: list[PendingQuantityOut]
-    quantity_gifted: QuantityOut
     purchases: MoneyOut
     cost_of_goods: RowCostOut
     shortfall: RowCostOut | None
