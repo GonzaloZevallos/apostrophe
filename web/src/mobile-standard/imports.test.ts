@@ -3,7 +3,9 @@
  * spec imports under `tsconfig.node.json` as well as the app tsconfig, so it takes no DOM
  * types, no React, no `node:` import and nothing from `web/scripts/` (a bundle read from disk is
  * passed in by `e2e/`). Its production modules also take no glob (the
- * offender table is one static JSON import per rule) and no `any`.
+ * offender table is one static JSON import per rule) and no `any`. Its production modules also
+ * import neither `i18next` nor `copy/units` nor `copy/common`: the patterns they hold are built
+ * from the English bundles with `resolveKey`.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -26,7 +28,7 @@ const ANY = /(?:[:<,|&]|\bas|=>)\s*any\b/
 
 const SLASH = '\u002f'
 
-type Rule = 'node' | 'react' | 'dom' | 'glob' | 'any' | 'scripts'
+type Rule = 'node' | 'react' | 'dom' | 'glob' | 'any' | 'scripts' | 'copy'
 
 /** `a/b/../c` as `a/c`; a leading `..` is kept. */
 function normalize(path: string): string {
@@ -45,6 +47,18 @@ function importsWebScripts(path: string, code: string): boolean {
   return [...code.matchAll(SPECIFIER)].some((match) => {
     const specifier = match[1] ?? ''
     return specifier.startsWith('.') && normalize([folder, specifier].join(SLASH)).startsWith('../../scripts/')
+  })
+}
+
+/** Whether a non-test file imports `i18next` or, relatively, `copy/units` or `copy/common`. */
+function importsCopy(path: string, code: string): boolean {
+  const folder = path.split(SLASH).slice(0, -1).join(SLASH)
+  return [...code.matchAll(SPECIFIER)].some((match) => {
+    const specifier = match[1] ?? ''
+    if (specifier === 'i18next') return true
+    if (!specifier.startsWith('.')) return false
+    const target = normalize([folder, specifier].join(SLASH)).replace(/\.ts$/, '')
+    return target === '../copy/units' || target === '../copy/common'
   })
 }
 
@@ -70,6 +84,7 @@ export function importViolations(
     if (DOM_TYPE.test(code)) out.push({ path, rule: 'dom' })
     if (!isTest && GLOB.test(code)) out.push({ path, rule: 'glob' })
     if (!isTest && ANY.test(code)) out.push({ path, rule: 'any' })
+    if (!isTest && importsCopy(path, code)) out.push({ path, rule: 'copy' })
   }
   return out
 }
@@ -95,6 +110,10 @@ describe('the mobile-standard folder', () => {
       './h.ts': "import { loadBundle } from '../../scripts/i18n/loadBundle.ts'",
       './sub/i.ts': "import { loadBundle } from '../../../scripts/i18n/loadBundle.ts'",
       './j.ts': "import registry from '../../../scripts/design/screens.json' with { type: 'json' }",
+      './k.ts': "import i18next from 'i18next'",
+      './l.ts': "import { UNIT_TEXT } from '../copy/units.ts'",
+      './sub/m.ts': "import { shared } from '../../copy/common'",
+      './n.test.ts': "import { UNIT_TEXT } from '../copy/units.ts'",
     }
     expect(importViolations(bad)).toEqual([
       { path: './a.ts', rule: 'node' },
@@ -107,6 +126,9 @@ describe('the mobile-standard folder', () => {
       { path: './e.ts', rule: 'any' },
       { path: './h.ts', rule: 'scripts' },
       { path: './sub/i.ts', rule: 'scripts' },
+      { path: './k.ts', rule: 'copy' },
+      { path: './l.ts', rule: 'copy' },
+      { path: './sub/m.ts', rule: 'copy' },
     ])
   })
 })
