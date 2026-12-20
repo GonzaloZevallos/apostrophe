@@ -18,6 +18,8 @@ import { draftLineOf, initialDraft, type DraftState } from './saleDraft'
 import { useNewSalePricing } from './useNewSalePricing'
 import { aProduct } from '../test/products'
 
+vi.mock('./saveKey')
+
 const TODAY = '2026-10-02'
 const OTHER_DAY = '2026-09-28'
 const FORMAT = { symbol: '$', decimals: 0 }

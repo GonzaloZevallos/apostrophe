@@ -8,9 +8,12 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { SALE_NEW } from '../../routes'
 import { saleBodyOf } from '../../sales/saleBody'
+import { newSaveKey } from '../../sales/saveKey'
 import { renderWithViewport } from '../../test-viewport'
 import { TODAY } from './renderNuevaVentaSheet'
 import { addLine, type Harness, json, mountHost, saleQuestion } from '../../test/newSaleHost'
+
+vi.mock('../../sales/saveKey')
 
 afterEach(() => {
   cleanup()
@@ -85,6 +88,7 @@ describe('Collect', () => {
         shippingCharged: 0,
         note: '',
         payment: { kind: 'paid', payment_method_id: 1 },
+        saveKey: newSaveKey(),
         lines: [{ productId: 1, quantity: '1', gift: false, specialPrice: null }],
       }),
     )

@@ -23,6 +23,8 @@ export interface SaleBody {
   note: string | null
   payment: PaymentChoice | null
   lines: LineBody[]
+  /** The Save key of the Sale in progress; `null` from the old form, which has none. */
+  save_key: string | null
 }
 
 /** The body lines of the priced lines: the quantity as the wire text, and the line's `gift` and
@@ -47,6 +49,7 @@ export function saleBodyOf(input: {
   shippingCharged: number
   note: string
   payment: PaymentChoice | null
+  saveKey: string | null
   lines: readonly { productId: number; quantity: string; gift: boolean; specialPrice: number | null }[]
 }): SaleBody {
   return {
@@ -61,5 +64,6 @@ export function saleBodyOf(input: {
       gift: line.gift,
       special_price: line.specialPrice,
     })),
+    save_key: input.saveKey,
   }
 }

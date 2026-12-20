@@ -13,6 +13,10 @@
  * Plan (invariants): only `components/useLeaveGuard.ts` names `useBlocker`, so every form
  * or sheet asks its leave question through the one guard.
  *
+ * Plan (Save key): only `sales/saveKey.ts` calls `randomUUID` (and the old form, for its line keys,
+ * until #1683 deletes it); only `sales/saleDraft.ts` calls `newSaveKey(`, so the key is born once per
+ * Sale in progress; and nothing assigns a `.saveKey` property.
+ *
  * Walks a list of source files handed to it, rather than the filesystem itself, so a
  * test can feed it a fixture that must fail, not only the files that already pass.
  */
@@ -61,6 +65,18 @@ const RULES: Rule[] = [
     pattern: /\bexecCommand\s*\(/,
     allow: (path) => path === 'src/clipboard.ts',
   },
+  {
+    name: 'randomUUID',
+    pattern: /\brandomUUID\b/,
+    // The old form's line keys: this allowance goes when #1683 deletes NuevaVenta.tsx.
+    allow: (path) => path === 'src/sales/saveKey.ts' || path === 'src/screens/ventas/NuevaVenta.tsx',
+  },
+  {
+    name: 'newSaveKey',
+    pattern: /\bnewSaveKey\s*\(/,
+    allow: (path) => path === 'src/sales/saleDraft.ts' || path === 'src/sales/saveKey.ts',
+  },
+  { name: 'saveKeyAssignment', pattern: /\.saveKey\s*=(?!=)/ },
 ]
 
 export function findForbiddenUsages(files: SourceFile[]): Violation[] {

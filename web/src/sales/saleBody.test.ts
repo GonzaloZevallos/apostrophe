@@ -1,11 +1,14 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import type { Variety } from '../screens/Variedades'
 import { lineReadOf } from '../test/pricedLines'
 import { pricedSaleOf } from './newSalePricing'
 import { bodyLinesOf, saleBodyOf } from './saleBody'
 import { lineEditOf, saleLineInputsOf } from './saleLines'
 import { draftLineOf, initialDraft, saleDraftReducer, type DraftAction, type DraftState } from './saleDraft'
+import { newSaveKey } from './saveKey'
 import { aProduct } from '../test/products'
+
+vi.mock('./saveKey')
 
 const FORMAT = { symbol: '$', decimals: 0 }
 
@@ -77,6 +80,7 @@ describe('a draft built through the reducer', () => {
         shippingCharged: 0,
         note: '',
         payment: null,
+        saveKey: newSaveKey(),
         lines: bodyLines,
       })
       expect(lines).toHaveLength(expected.length)
@@ -121,6 +125,7 @@ describe('a draft built through the reducer', () => {
       shippingCharged: priced.sale.totals.shippingCharged,
       note: '',
       payment: null,
+      saveKey: newSaveKey(),
       lines: bodyLinesOf(lineReadOf(lines).priced),
     })
     expect(body.lines).toEqual([
@@ -143,7 +148,7 @@ const line = (productId: number, quantity: string, gift = false, specialPrice: n
   specialPrice,
 })
 
-const base = { date: '2026-11-20', customerId: 4, shippingCharged: 500, note: 'hello', payment: null, lines: [] }
+const base = { date: '2026-11-20', customerId: 4, shippingCharged: 500, note: 'hello', payment: null, saveKey: newSaveKey(), lines: [] }
 
 describe('saleBodyOf', () => {
   test('maps every field to the wire keys, in order', () => {
@@ -157,7 +162,8 @@ describe('saleBodyOf', () => {
         '"payment":{"kind":"paid","payment_method_id":2},"lines":[' +
         '{"product_id":10,"quantity":"3.5","gift":false,"special_price":null},' +
         '{"product_id":11,"quantity":"0.05","gift":true,"special_price":null},' +
-        '{"product_id":12,"quantity":"1","gift":false,"special_price":900}]}',
+        '{"product_id":12,"quantity":"1","gift":false,"special_price":900}],' +
+        `"save_key":"${newSaveKey()}"}`,
     )
   })
 
@@ -172,8 +178,14 @@ describe('saleBodyOf', () => {
   test('an unset payment and a customer-less sale pass through as null', () => {
     const body = saleBodyOf({ ...base, customerId: null, payment: null })
     expect(JSON.stringify(body)).toBe(
-      '{"date":"2026-11-20","customer_id":null,"shipping_charged":500,"note":"hello","payment":null,"lines":[]}',
+      '{"date":"2026-11-20","customer_id":null,"shipping_charged":500,"note":"hello","payment":null,"lines":[],' +
+        `"save_key":"${newSaveKey()}"}`,
     )
+  })
+
+  test('the Save key goes last under save_key, and null stays null', () => {
+    expect(Object.entries(saleBodyOf(base)).at(-1)).toEqual(['save_key', newSaveKey()])
+    expect(saleBodyOf({ ...base, saveKey: null }).save_key).toBeNull()
   })
 
   test('an owing payment is mapped as given', () => {

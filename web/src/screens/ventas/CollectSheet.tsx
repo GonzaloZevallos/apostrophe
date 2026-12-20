@@ -307,6 +307,7 @@ export default function CollectSheet({
       note: state.note,
       payment: paymentChoiceOf(pay.payState, pay.method, totals.total),
       lines: bodyLinesOf(pricing.complete.lines),
+      saveKey: state.saveKey,
     })
     savingRef.current = true
     setSaving(true)

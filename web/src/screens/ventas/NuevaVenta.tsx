@@ -578,6 +578,7 @@ function NuevaVentaForm() {
       shippingCharged,
       note,
       payment: paymentChoiceOf(payState, method, totals.total),
+      saveKey: null,
       lines: filled.map((line) => {
         const grams = parseGrams(line.grams)
         return {

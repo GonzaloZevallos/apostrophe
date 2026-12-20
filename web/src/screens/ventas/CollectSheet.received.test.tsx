@@ -10,11 +10,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { PricedSale } from '../../sales/pricing'
 import { bodyLinesOf, saleBodyOf } from '../../sales/saleBody'
+import { newSaveKey } from '../../sales/saveKey'
 import type { DraftChoice } from '../../sales/saleDraft'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import { casePricing, renderCollect } from '../../test/collectHarness'
 import { lineReadOf } from '../../test/pricedLines'
 import { METHODS_ANSWER } from '../../test-payment-methods'
+
+vi.mock('../../sales/saveKey')
 
 const PRICING = { rule: 'list' as const, pricePerGram: 1000, lineTotal: 2500, customerTypeId: null }
 
@@ -239,6 +242,7 @@ describe('the request body', () => {
             shippingCharged: priced.totals.shippingCharged,
             note: state.note,
             payment: { kind: 'paid', payment_method_id: 1 },
+            saveKey: newSaveKey(),
             lines: bodyLinesOf(lineReadOf(state.lines).priced),
           }),
         ),

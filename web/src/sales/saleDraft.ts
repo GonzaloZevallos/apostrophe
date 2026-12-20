@@ -11,6 +11,7 @@ import { isIsoDate, maxSaleDate } from '../format/dates'
 import type { MoneyFormat } from '../format/money'
 import { formatMoneyInput } from '../format/parse'
 import type { PaymentChoice } from './pricing'
+import { newSaveKey } from './saveKey'
 import { isSpecialPrice, type LineEdit } from './saleLines'
 
 export { isSpecialPrice }
@@ -48,6 +49,9 @@ export interface DraftState {
   note: string
   proposedMethodId: PaymentMethod | null
   choice: DraftChoice
+  /** The Save key of this Sale in progress: set only by `initialDraft`, never by an action. Any future
+   * in-place reset of the draft must go through `initialDraft`, so a new Sale gets a new key. */
+  readonly saveKey: string
 }
 
 /** How a draft opens: the Business's today, an opening Customer, and the Shipping charged text
@@ -68,6 +72,7 @@ export function initialDraft({ today, customerId = null, shipping = '0' }: Draft
     note: '',
     proposedMethodId: null,
     choice: { kind: 'unset' },
+    saveKey: newSaveKey(),
   }
 }
 

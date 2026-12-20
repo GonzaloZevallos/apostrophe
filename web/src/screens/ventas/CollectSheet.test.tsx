@@ -11,9 +11,12 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { PricedSale } from '../../sales/pricing'
 import type { DraftChoice } from '../../sales/saleDraft'
+import { newSaveKey } from '../../sales/saveKey'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import { type CollectSpec, casePricing, productOf, type RenderedCollect, renderCollect, TODAY } from '../../test/collectHarness'
 import { METHODS_ANSWER } from '../../test-payment-methods'
+
+vi.mock('../../sales/saveKey')
 
 const PRICING = { rule: 'list' as const, pricePerGram: 1000, lineTotal: 2500, customerTypeId: null }
 
@@ -246,6 +249,7 @@ test('the payload: shipping from priced, a blank note null, the lines as quantit
         { product_id: 7, quantity: '2.5', gift: false, special_price: null },
         { product_id: 8, quantity: '1', gift: false, special_price: null },
       ],
+      save_key: newSaveKey(),
     },
   })
 })
@@ -1181,6 +1185,7 @@ describe('a save held in flight', () => {
         { product_id: 8, quantity: '1', gift: false, special_price: null },
         { product_id: 7, quantity: '1', gift: false, special_price: null },
       ],
+      save_key: newSaveKey(),
     })
     await act(async () => answerSave?.(json(500, { detail: 'no' })))
     await waitFor(() => expect(onSavingChange.mock.calls).toEqual([[true], [false]]))
