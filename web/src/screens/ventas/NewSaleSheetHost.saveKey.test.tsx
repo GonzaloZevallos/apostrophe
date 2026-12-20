@@ -8,7 +8,7 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SALE_NEW, SALES } from '../../routes'
-import { addLine, chooseMethod, type Harness, json, mountHost, saveSale, tapCollect } from '../../test/newSaleHost'
+import { addLine, back, chooseMethod, type Harness, json, mountHost, saveSale, tapCollect } from '../../test/newSaleHost'
 
 type Reply = () => Response | Promise<Response>
 const NETWORK: Reply = () => Promise.reject(new TypeError('network down'))
@@ -36,6 +36,8 @@ function mountScripted(
   const h = mountHost({
     ...options,
     serve: (url, init) => {
+      const other = options.serve?.(url, init)
+      if (other !== undefined) return other
       if (url !== '/sales' || init?.method !== 'POST') return undefined
       bodies.push(JSON.parse(String(init.body)))
       return replies[Math.min(bodies.length, replies.length) - 1]?.() as Response
@@ -175,6 +177,35 @@ describe('another key on each exit', () => {
     if (dirty) await addLine(h)
     await h.user.click(await within(await screen.findByRole('dialog', { name: 'New sale' })).findByRole('button', { name: 'Close' }))
     if (dirty) await h.user.click(await screen.findByRole('button', { name: 'Yes, discard it' }))
+    await screen.findByRole('heading', { name: 'Sales list' })
+    await reopen(h)
+    await saveSale(h)
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(h.lifecycle.mounted).toBe(2)
+    expect(sent()[0]).toBe(sentKey(1))
+    expect(sent()[0]).not.toBe(sentKey(0))
+  })
+
+  test('Undo of a saved sale, then a new New sale, mints a second key', async () => {
+    const { h, sent } = mountScripted([() => json(201, { id: 55 })], {
+      sales: <h1>Sales list</h1>,
+      serve: (url, init) => (url === '/sales/55' && init?.method === 'DELETE' ? json(200, { returned: [] }) : undefined),
+    })
+    await saveSale(h)
+    await h.user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await screen.findByText(/Sale deleted/)
+    await reopen(h)
+    await saveSale(h)
+    await waitFor(() => expect(sent()).toHaveLength(2))
+    expect(h.lifecycle.mounted).toBe(2)
+    expect(sent()[1]).not.toBe(sent()[0])
+  })
+
+  test('system back on a dirty draft, confirmed, then reopening, sends a key born by the new mount', async () => {
+    const { h, sent } = mountScripted([() => json(201, { id: 55 })], { sales: <h1>Sales list</h1> })
+    await addLine(h)
+    await back(h)
+    await h.user.click(await screen.findByRole('button', { name: 'Yes, discard it' }))
     await screen.findByRole('heading', { name: 'Sales list' })
     await reopen(h)
     await saveSale(h)
