@@ -10,7 +10,7 @@ import { SALE_NEW, SETTINGS_PRICES, VARIETIES } from '../src/routes.js'
 import { expectToast } from './helpers/toast.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { closedSaleLine, fillSaleLine, saveSale } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import type { Page } from '@playwright/test'
 
@@ -50,14 +50,14 @@ test('5 g of one product and 5 g of another reach the bulk minimum together, sho
 
   // The figures are read once nothing is loading.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
-  const first = page.getByRole('button', { name: /^Line 1: Jazmín/ })
+  const first = closedSaleLine(page, 1)
   await expect(first.getByText('$ 13.000 x g', { exact: true })).toBeVisible()
   await expect(first.getByText('bulk', { exact: true })).toBeVisible()
   await expect(page.getByText('$ 13.000 x g', { exact: true })).toHaveCount(2)
   await expect(page.getByText('bulk', { exact: true })).toHaveCount(2)
   await expect(page.getByText('$ 130.000', { exact: true })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expect(page.getByText('Sale saved')).toBeVisible()
 
   const detail = page.getByRole('region', { name: 'Detail' }).getByRole('listitem')

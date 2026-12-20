@@ -9,7 +9,7 @@ import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import type { Locator } from '@playwright/test'
 import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, HOME, SALE_NEW, SETTINGS_PAYMENT_METHODS, VARIETIES } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { fillSaleLine, openNewSale, saveSale } from './helpers/sale.js'
 import { settingsEntry } from './helpers/chrome.js'
 import { settingsShortcut } from './helpers/settingsHome.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -46,11 +46,11 @@ test('a seller adds, edits, deletes, archives and restores payment methods in Se
   await page.getByLabel('Name', { exact: true }).fill('Carla Métodos')
   await expectToast(page, 'Customer saved', () => page.getByRole('button', { name: 'Save', exact: true }).click())
   await expectPath(page, CUSTOMER)
-  await page.getByRole('link', { name: 'New sale to Carla Métodos' }).click()
+  await openNewSale(page, { customer: 'Carla Métodos' })
   await expectPath(page, SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expect(page.getByText('Sale saved')).toBeVisible()
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: /Carla Métodos/ }).first().click()

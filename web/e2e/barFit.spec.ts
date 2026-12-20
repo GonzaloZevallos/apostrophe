@@ -26,6 +26,7 @@ import {
   expectTextScaled,
 } from './helpers/textScale.js'
 import { signUpNewBusiness } from './helpers/signup.js'
+import { customerNewSaleLink } from './helpers/sale.js'
 import { seedLedger } from './helpers/ledger.js'
 import { uniqueTag } from './helpers/unique.js'
 import { expectToast } from './helpers/toast.js'
@@ -561,7 +562,7 @@ test.describe.serial('the bar at four phone widths', () => {
     test(`at ${width} px the card's New sale action ends at or above the +, and the page does not scroll sideways`, async () => {
       await page.setViewportSize({ width, height: PHONE.height })
       await page.goto(card)
-      const action = page.getByRole('link', { name: `${CUSTOMERS_TEXT.newSaleTo}${LONG_NAME}` })
+      const action = customerNewSaleLink(page, LONG_NAME)
       await expect(action).toBeVisible()
       await expect(page.locator(BOTTOM_BAR_PLUS)).toHaveCount(1)
 
@@ -584,7 +585,7 @@ test.describe.serial('the bar at four phone widths', () => {
       expect(intersects(onHome, await rectOf(page.locator(BOTTOM_BAR_PLUS))), 'the toast overlaps the +').toBe(false)
 
       await page.goto(card)
-      const action = page.getByRole('link', { name: `${CUSTOMERS_TEXT.newSaleTo}${LONG_NAME}` })
+      const action = customerNewSaleLink(page, LONG_NAME)
       await page.getByRole('button', { name: CUSTOMERS_TEXT.deletePayment }).click()
       await expectToast(page, CUSTOMERS_TEXT.paymentDeleted, () => page.getByRole('button', { name: 'Yes, delete it' }).click())
       const onCard = await toastBox(page, CUSTOMERS_TEXT.paymentDeleted)

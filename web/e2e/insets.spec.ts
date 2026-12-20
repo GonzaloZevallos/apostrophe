@@ -10,7 +10,7 @@
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import {
   CUSTOMER,
   CUSTOMER_NEW,
@@ -32,7 +32,7 @@ import {
 import { expectPath } from './helpers/url.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { fillSaleLine, openNewSale, saveSale, saveSaleButton } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, BOTTOM_BAR_ITEM } from './helpers/chrome.js'
 
@@ -69,12 +69,15 @@ async function setInsets(page: Page, on: boolean): Promise<void> {
   )
 }
 
-async function box(page: Page, selector: string, which: 'first' | 'last' = 'first'): Promise<Box> {
-  const target = which === 'first' ? page.locator(selector).first() : page.locator(selector).last()
+async function boxOf(target: Locator): Promise<Box> {
   return target.evaluate((element) => {
     const { top, left, right, bottom } = element.getBoundingClientRect()
     return { top, left, right, bottom }
   })
+}
+
+async function box(page: Page, selector: string, which: 'first' | 'last' = 'first'): Promise<Box> {
+  return boxOf(which === 'first' ? page.locator(selector).first() : page.locator(selector).last())
 }
 
 /** How far `selector` moves, at the top of the page, when the insets turn on. */
@@ -129,10 +132,10 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
   await page.getByLabel('Name', { exact: true }).fill('Lucía Borde')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expectPath(page, CUSTOMER)
-  await page.getByRole('link', { name: 'New sale to Lucía Borde' }).click()
+  await openNewSale(page, { customer: 'Lucía Borde' })
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expectPath(page, SALE)
   const saleUrl = new URL(page.url()).pathname
 
@@ -178,8 +181,8 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     expect(form.top, where('nueva venta top')).toBe(TOP)
     if (!viewport.wide) expect(form.left, where('nueva venta left')).toBe(SIDE)
     await scrollToEnd(page)
-    const save = await box(page, 'button:has-text("Save sale")')
-    expect(save.bottom, where('Save sale')).toBeLessThanOrEqual(viewport.height - BOTTOM)
+    const save = await boxOf(saveSaleButton(page))
+    expect(save.bottom, where('the save button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
 
     await page.getByRole('button', { name: 'Pick a customer' }).click()
     const sheetButton = page.locator('.cliente-sheet__contenido button').last()

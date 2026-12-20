@@ -11,6 +11,7 @@ import { expect, test } from './fixtures.js'
 import { watchConsole } from './console.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
+import { closeNewSale, openNewSale } from './helpers/sale.js'
 import { expectPath } from './helpers/url.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, ONBOARDING, ONBOARDING_STOCK, SALE_NEW, SETTINGS_CATALOG_MESSAGE } from '../src/routes.js'
@@ -54,10 +55,10 @@ test('a new business goes from the invitation to Nueva venta from "Done"', async
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
   await expect(page.getByText('Done · 1 product', { exact: true })).toHaveCount(1)
   await expect(page.getByText('Done · 1 entry', { exact: true })).toHaveCount(1)
-  await page.getByRole('button', { name: 'Add my first sale' }).click()
+  await openNewSale(page, 'onboardingDone')
   await expectPath(page, SALE_NEW)
 
-  await page.getByRole('button', { name: 'Close' }).click()
+  await closeNewSale(page)
   await expect(page.locator('.inicio-cabecera')).toBeVisible()
   await expectOnlyTheThemeStored(page)
   expect(consoleMessages).toEqual([])

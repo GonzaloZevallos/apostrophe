@@ -17,6 +17,7 @@ import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
+import { saveSaleButton } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 
 const WIDTHS = [320, 375, 430, 246] as const
@@ -72,7 +73,7 @@ test('the form is three zones at every phone width: footer in view, header fixed
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: HEIGHT })
     await page.goto(SALE_NEW)
-    const save = page.getByRole('button', { name: 'Save sale' })
+    const save = saveSaleButton(page)
     await expect(save).toBeVisible()
 
     // The footer's total and button are on screen on load, no scrolling.
@@ -123,7 +124,7 @@ test('with the viewport shortened the footer stays in view, and the keyboard fla
 }) => {
   await signInWithAPricedVariety(page)
   await page.goto(SALE_NEW)
-  const save = page.getByRole('button', { name: 'Save sale' })
+  const save = saveSaleButton(page)
   await expect(save).toBeVisible()
   const grams = page.getByText('sold')
   await expect(grams).toBeVisible()

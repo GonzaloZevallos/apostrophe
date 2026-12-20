@@ -34,7 +34,7 @@ import { expectToast } from './helpers/toast.js'
 import type { Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { fillSaleLine, saveSale } from './helpers/sale.js'
 import { railSettingsLink } from './helpers/chrome.js'
 import { whilePressed, type Look } from './helpers/pressed.js'
 import { uniqueTag } from './helpers/unique.js'
@@ -442,7 +442,7 @@ test.describe('Undo', () => {
       await page.clock.install({ time: PAGE_CLOCK_START })
       await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
       await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-      await page.getByRole('button', { name: 'Save sale' }).click()
+      await saveSale(page)
       await expect(page.getByText('Sale saved')).toBeVisible()
       // `performance.now()` counts the fake milliseconds since the install, so the page's
       // clock is read from the start instant the spec chose, never from the real one.

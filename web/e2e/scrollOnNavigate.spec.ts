@@ -18,6 +18,7 @@ import { CUSTOMERS, EXPENSES, HOME, SALE, SALES, SALE_NEW, VARIETIES } from '../
 import { choosePaymentMethod, expect, test, withToastRecorder } from './fixtures.js'
 import { seedLongExpenses, seedLongLists, seedLongVarieties } from './helpers/scrollSeed.js'
 import { newSaleEntry } from './helpers/chrome.js'
+import { closeNewSale } from './helpers/sale.js'
 import { expectToast } from './helpers/toast.js'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
@@ -194,7 +195,7 @@ test.describe.serial('Scroll al cambiar de pantalla', () => {
         await expectPath(page, SALE_NEW)
         await expectAtTop(page)
 
-        await page.getByRole('button', { name: 'Close' }).click()
+        await closeNewSale(page)
         await expectPath(page, CUSTOMERS)
         await expectScrolledTo(page, offset)
       })

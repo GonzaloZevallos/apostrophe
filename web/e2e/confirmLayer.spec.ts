@@ -14,6 +14,7 @@ import { guardWrites } from './mobile/network.js'
 import { settle } from './mobile/walk.js'
 import { parseFacts } from '../src/mobile-standard/registry.ts'
 import { SALE, SALE_NEW } from '../src/routes.ts'
+import { discardQuestion, fillSaleLine, newSaleClose, saleLineField } from './helpers/sale.js'
 
 const TOUCH = 44
 /** Page scroll the case needs before the confirmation opens; the viewport is lowered to get it. */
@@ -123,15 +124,13 @@ for (const size of SIZES) {
       await page.goto(SALE_NEW)
       await settle(page)
 
-      await page.getByRole('button', { name: /^Line 1 product/ }).tap()
-      await page.getByRole('dialog', { name: 'Line 1 product options' }).getByRole('button', { name: 'Sir Jack' }).tap()
-      await page.getByLabel('Line 1 grams', { exact: true }).fill('5')
-      const close = page.getByRole('button', { name: 'Close', exact: true })
+      await fillSaleLine(page, 1, { variety: 'Sir Jack', grams: '5' })
+      const close = newSaleClose(page)
       // Found by its label attribute: once the question is open the app is hidden from the accessibility tree.
       const closeBox = page.locator('[aria-label="Close"]')
       const closeBefore = await closeBox.boundingBox()
       await close.tap()
-      await expect(page.getByRole('alertdialog', { name: 'Discard the sale?' })).toBeVisible()
+      await expect(discardQuestion(page)).toBeVisible()
       await expect(page.locator('.confirm-layer .confirmacion')).toHaveCount(1)
 
       // Its scrim is the layer's, and the form behind did not move.
@@ -144,15 +143,15 @@ for (const size of SIZES) {
       await expectAnswersReachable(page, ['No, keep entering', 'Yes, discard it'])
       await page.getByRole('button', { name: 'No, keep entering', exact: true }).tap()
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
-      await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('5')
+      await expect(saleLineField(page, 1, 'grams')).toHaveValue('5')
 
       // Escape answers it as "No": the question goes, the sale stays and nothing scrolls.
       const scrollBefore = await scrollY(page)
       await close.tap()
-      await expect(page.getByRole('alertdialog', { name: 'Discard the sale?' })).toBeVisible()
+      await expect(discardQuestion(page)).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
-      await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('5')
+      await expect(saleLineField(page, 1, 'grams')).toHaveValue('5')
       expect(Math.abs((await scrollY(page)) - scrollBefore)).toBeLessThanOrEqual(2)
       await context.close()
     })

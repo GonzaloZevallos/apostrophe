@@ -29,6 +29,7 @@ import { watchConsole } from './console.js'
 import { seedRecords, signUp, type Records } from './helpers/seed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { NEW_SALE_BUTTON_COMPUTER, newSaleEntry } from './helpers/chrome.js'
+import { customerNewSaleLink } from './helpers/sale.js'
 
 interface Entry {
   route: string | null
@@ -190,7 +191,7 @@ test.describe.serial('navigation', () => {
     for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 920 }]) {
       await page.setViewportSize(size)
       await page.goto(pathTo(CUSTOMER, { id: records.customer }))
-      await expectAction(page.getByRole('link', { name: `New sale to ${records.customerName}` }))
+      await expectAction(customerNewSaleLink(page, records.customerName))
     }
 
     // Inicio of a business with nothing in it yet.

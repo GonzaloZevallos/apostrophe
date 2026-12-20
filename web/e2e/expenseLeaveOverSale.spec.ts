@@ -24,16 +24,14 @@ import { SALE_NEW, VARIETIES } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import type { Page } from '@playwright/test'
 import { expectToast } from './helpers/toast.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { closeNewSale, discardQuestion, fillSaleLine, openNewSale, saleLineField } from './helpers/sale.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectPath } from './helpers/url.js'
-import { openNewSaleFromChrome } from './helpers/chrome.js'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
 const EXPENSE_Q = 'Discard the expense?'
-const SALE_Q = 'Discard the sale?'
 const STRIP_BACK = /^Sale in progress, 1 product, .*\. Back$/
 
 /** A new business with one priced Product, on New sale with one line filled: the sale is touched. */
@@ -50,7 +48,7 @@ async function touchedSale(page: Page): Promise<void> {
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
   // Through Sales, so the browser's Back from New sale has a screen of the app to go to.
   await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Sales' }).first().click()
-  await openNewSaleFromChrome(page)
+  await openNewSale(page, 'bar')
   await expectPath(page, SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
 }
@@ -59,8 +57,8 @@ async function touchedSale(page: Page): Promise<void> {
 const total = (page: Page) => page.getByText('Sale total', { exact: true }).locator('xpath=following-sibling::span[1]')
 
 async function expectSaleIntact(page: Page, saleTotal: string): Promise<void> {
-  await expect(page.getByRole('button', { name: /^Line 1 product/ })).toContainText('Rosa')
-  await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('5')
+  await expect(saleLineField(page, 1, 'product')).toContainText('Rosa')
+  await expect(saleLineField(page, 1, 'grams')).toHaveValue('5')
   await expect(total(page)).toHaveText(saleTotal)
   await expectPath(page, SALE_NEW)
 }
@@ -84,6 +82,12 @@ async function expectExpenseKept(page: Page): Promise<void> {
 async function expectOneQuestion(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('alertdialog')).toHaveCount(1)
   await expect(page.getByRole('alertdialog', { name })).toBeVisible()
+}
+
+/** The sale's own "Discard the sale?" is up, alone. */
+async function expectOneSaleQuestion(page: Page): Promise<void> {
+  await expect(page.getByRole('alertdialog')).toHaveCount(1)
+  await expect(discardQuestion(page)).toBeVisible()
 }
 
 async function answer(page: Page, name: string): Promise<void> {
@@ -161,10 +165,10 @@ test('a real double system back shows exactly one question, and "No" keeps both'
   // Sheet after this: a second back that reaches the browser before the first is answered moves the
   // address one entry further than the screen (it reads /sales while New sale is still drawn), which is
   // the app's own history handling and outside this guard.
-  await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('5')
+  await expect(saleLineField(page, 1, 'grams')).toHaveValue('5')
 })
 
-test('leaving New sale by its own Close asks "Discard the sale?" once; "No" keeps the sale, "Yes" leaves with no second question', async ({
+test('leaving New sale by its own Close asks the sale leave question once; "No" keeps the sale, "Yes" leaves with no second question', async ({
   page,
 }) => {
   await touchedSale(page)
@@ -173,20 +177,19 @@ test('leaving New sale by its own Close asks "Discard the sale?" once; "No" keep
   await expectSaleIntact(page, saleTotal)
 
   // New sale draws no tab bar on the phone, so its own Close is the exit the screen offers besides the browser's Back.
-  const leave = page.getByRole('button', { name: 'Close', exact: true })
-  await leave.click()
-  await expectOneQuestion(page, SALE_Q)
+  await closeNewSale(page)
+  await expectOneSaleQuestion(page)
   await answer(page, 'No, keep entering')
   await expectSaleIntact(page, saleTotal)
 
-  await leave.click()
-  await expectOneQuestion(page, SALE_Q)
+  await closeNewSale(page)
+  await expectOneSaleQuestion(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, discard it' }).click()
   await expect(page).not.toHaveURL(new RegExp(`${SALE_NEW}$`))
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
 })
 
-test('leaving New sale by the browser\'s Back asks "Discard the sale?" once; "No" keeps the sale, "Yes" leaves with no second question', async ({
+test('leaving New sale by the browser\'s Back asks the sale leave question once; "No" keeps the sale, "Yes" leaves with no second question', async ({
   page,
 }) => {
   await touchedSale(page)
@@ -195,12 +198,12 @@ test('leaving New sale by the browser\'s Back asks "Discard the sale?" once; "No
   await expectSaleIntact(page, saleTotal)
 
   await page.goBack()
-  await expectOneQuestion(page, SALE_Q)
+  await expectOneSaleQuestion(page)
   await answer(page, 'No, keep entering')
   await expectSaleIntact(page, saleTotal)
 
   await page.goBack()
-  await expectOneQuestion(page, SALE_Q)
+  await expectOneSaleQuestion(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, discard it' }).click()
   await expect(page).not.toHaveURL(new RegExp(`${SALE_NEW}$`))
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
