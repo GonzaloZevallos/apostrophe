@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, expectTypeOf, test, vi } from 'vitest'
 import {
   draftLineOf,
   effectiveChoice,
@@ -12,6 +12,9 @@ import {
   type DraftState,
 } from './saleDraft'
 import { lineEditOf, type LineEdit } from './saleLines'
+import { newSaveKey } from './saveKey'
+
+vi.mock('./saveKey')
 
 const TODAY = '2026-11-19'
 const FORMAT = { symbol: '$', decimals: 0 }
@@ -39,8 +42,14 @@ describe('opening', () => {
       note: '',
       proposedMethodId: null,
       choice: { kind: 'unset' },
+      saveKey: newSaveKey(),
     })
     expect(initialDraft({ today: TODAY, customerId: 7 }).customerId).toBe(7)
+  })
+
+  test('the Save key is a readonly string on the state', () => {
+    expectTypeOf<Pick<DraftState, 'saveKey'>>().toEqualTypeOf<{ readonly saveKey: string }>()
+    expect(initialDraft({ today: TODAY }).saveKey).toBe(newSaveKey())
   })
 
   test('an explicit shipping option opens the draft with that text, a blank one included', () => {
@@ -438,5 +447,28 @@ describe('lineBufferWith', () => {
   test('a quantity edit leaves Gift and the Special price text as they are', () => {
     const held = { quantityText: '2', gift: false, specialText: '500' }
     expect(lineBufferWith(held, { quantityText: '3' })).toEqual({ ...held, quantityText: '3' })
+  })
+})
+
+describe('the Save key', () => {
+  // One action of every kind: a missing kind is a type error, so a new action must be listed here.
+  const EVERY_ACTION: Record<DraftAction['type'], DraftAction> = {
+    productAdded: { type: 'productAdded', productId: 2 },
+    quantityWritten: { type: 'quantityWritten', productId: 1, text: '4', checked: true },
+    saveAttempted: { type: 'saveAttempted' },
+    customerChosen: { type: 'customerChosen', customerId: 9 },
+    customerRemoved: { type: 'customerRemoved' },
+    choiceSet: { type: 'choiceSet', choice: { kind: 'owing' } },
+    proposalArrived: { type: 'proposalArrived', methodId: 3 },
+    lineEdited: { type: 'lineEdited', productId: 1, edit: editOf('2', true) },
+    lineRemoved: { type: 'lineRemoved', productId: 1 },
+    dateSet: { type: 'dateSet', date: '2026-11-01', today: TODAY },
+    shippingSet: { type: 'shippingSet', text: '7' },
+    noteSet: { type: 'noteSet', text: 'hello' },
+  }
+
+  test.each(Object.entries(EVERY_ACTION))('%s leaves saveKey as it was', (_kind, action) => {
+    const from: DraftState = { ...run([{ type: 'productAdded', productId: 1 }]), saveKey: 'held-key' }
+    expect(saleDraftReducer(from, action).saveKey).toBe('held-key')
   })
 })

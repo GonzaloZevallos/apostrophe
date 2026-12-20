@@ -135,3 +135,34 @@ describe('findForbiddenUsages', () => {
     expect(violations).toEqual([])
   })
 })
+
+describe('the Save key rules', () => {
+  test('flags randomUUID outside saveKey.ts and the old form', () => {
+    expect(findForbiddenUsages([{ path: 'src/sales/other.ts', content: 'crypto.randomUUID()' }])).toEqual([
+      { path: 'src/sales/other.ts', rule: 'randomUUID' },
+    ])
+  })
+
+  test('flags newSaveKey called outside saleDraft.ts', () => {
+    expect(
+      findForbiddenUsages([{ path: 'src/screens/ventas/Other.tsx', content: 'const s = { ...state, saveKey: newSaveKey() }' }]),
+    ).toEqual([{ path: 'src/screens/ventas/Other.tsx', rule: 'newSaveKey' }])
+  })
+
+  test('flags a saveKey property assignment anywhere', () => {
+    expect(findForbiddenUsages([{ path: 'src/sales/saleDraft.ts', content: "state.saveKey = 'x'" }])).toEqual([
+      { path: 'src/sales/saleDraft.ts', rule: 'saveKeyAssignment' },
+    ])
+  })
+
+  test('allows randomUUID in saveKey.ts and NuevaVenta.tsx, and passing a key as a body input', () => {
+    expect(
+      findForbiddenUsages([
+        { path: 'src/sales/saveKey.ts', content: 'return crypto.randomUUID()' },
+        { path: 'src/screens/ventas/NuevaVenta.tsx', content: 'crypto.randomUUID(); saleBodyOf({ saveKey: null })' },
+        { path: 'src/screens/ventas/CollectSheet.tsx', content: 'saleBodyOf({ saveKey: state.saveKey })' },
+        { path: 'src/sales/saleDraft.ts', content: 'saveKey: newSaveKey(),' },
+      ]),
+    ).toEqual([])
+  })
+})

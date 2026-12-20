@@ -13,6 +13,7 @@ import { lineReadOf } from '../test/pricedLines'
 // fires when `priceSale` breaks its contract.
 const broken = vi.hoisted(() => ({ priceSale: false }))
 
+vi.mock('./saveKey')
 vi.mock('./pricing', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./pricing')>()
   return {

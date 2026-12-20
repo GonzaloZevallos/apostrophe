@@ -11,6 +11,8 @@ import { UNIT_DECIMALS, type Unit } from '../domain/units'
 import { parseQuantityInput } from '../format/quantity'
 import { pricedLinesOf } from '../test/pricedLines'
 import { draftLineOf, initialDraft, type DraftLine } from './saleDraft'
+
+vi.mock('./saveKey')
 import {
   addOrRaise,
   lineEditChanged,
