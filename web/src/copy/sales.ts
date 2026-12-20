@@ -27,6 +27,8 @@ export const NO_PRICE_HINT = 'Add a price to a product so you can sell'
 /** The refusal when Collect is blocked for owing with no Customer: the problem first, then both ways out. */
 const OWING_NEEDS_CUSTOMER = 'Owing needs a customer. Pick one, or choose how they pay.'
 const SALE_NOT_SAVED = 'The sale was not saved. Your lines are kept, so try again.'
+/** The Collect Sheet's refusal when the server says this Sale in progress was already saved: what is true, then where to look. */
+const SALE_KEY_ALREADY_USED = 'This sale was already saved. Check it in Sales.'
 
 /** The line of a variety with no price on the sale's date. */
 export function noPriceMessage(varietyName: string): string {
@@ -158,6 +160,7 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'notice', text: SALE_BILL_TEXT.shareFailed },
   { kind: 'notice', text: SALE_BILL_TEXT.copyFailed },
   { kind: 'notice', text: SALE_NOT_SAVED },
+  { kind: 'notice', text: SALE_KEY_ALREADY_USED },
   { kind: 'notice', text: SALE_PRODUCT_TABLE_TEXT.failed },
   { kind: 'notice', text: OWING_NEEDS_CUSTOMER },
   { kind: 'help', text: NEW_SALE_TEXT.productsInSale(Number(SAMPLES.count)) },
@@ -323,6 +326,7 @@ export const SALES_TEXT = {
   chooseMethod: 'Choose a method',
   noMethodToCollect: 'Choose how they pay to collect.',
   saleNotSaved: SALE_NOT_SAVED,
+  saleKeyAlreadyUsed: SALE_KEY_ALREADY_USED,
   /** `total` is the sale's total in the business's Money format (`useMoney().money`). */
   collect: (total: string) => `Collect ${total}`,
   /** The label of Collect when `collect(total)` does not fit its line. */

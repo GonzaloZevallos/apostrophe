@@ -42,10 +42,13 @@
  * Close works again) and keeps the method and the lines. A 401 is left to the session boundary and
  * shows nothing. The refusal that the chosen method is no longer available (`isMethodUnavailable`,
  * the same predicate New sale uses) marks the method in the Selector, reads the list again, and
- * from then on that method counts as no method. Any other cause shows `SALES_TEXT.saleNotSaved`
+ * from then on that method counts as no method. The server's 409 `sale.key_already_used`
+ * (`isKeyAlreadyUsed`, checked before the method refusal) shows `SALES_TEXT.saleKeyAlreadyUsed` in the same
+ * slot, with no link and no action: the Save key is never changed here, so the seller is sent to Sales
+ * and the lines stay. Any other cause shows `SALES_TEXT.saleNotSaved`
  * above Collect, never the API's `detail`; the one exception is a `NetworkError` (no answer from the
  * server), which shows the existing Offline notice (`SinConexion`, with the Attention icon) in that same
- * place. Only one of the two is ever drawn, and Collect, a method change or a success clears it. A failed
+ * place. Only one of the three is ever drawn, and Collect, a method change or a success clears it. A failed
  * methods list never blocks a $0 sale: Collect
  * is disabled only while the list is being read, the browser is online and the total is above $0.
  * The save never pauses offline (`networkMode: 'always'`), so it always ends.
@@ -94,7 +97,7 @@ import { changeFor, paymentChoiceOf, payStateOfEffective, validateSale } from '.
 import { collectStateOf, collectViewOf, type NewSalePricing } from '../../sales/newSalePricing'
 import { bodyLinesOf, type SaleBody, saleBodyOf } from '../../sales/saleBody'
 import { effectiveChoice } from '../../sales/saleDraft'
-import { isMethodUnavailable } from '../../sales/saleRefusal'
+import { isKeyAlreadyUsed, isMethodUnavailable } from '../../sales/saleRefusal'
 import { shippingRefusalOf } from '../../sales/shipping'
 import type { SaleDraftApi } from '../../sales/useSaleDraft'
 import DateShippingNoteRow from './DateShippingNoteRow'
@@ -160,8 +163,8 @@ export default function CollectSheet({
   const [refusedIds, setRefusedIds] = useState<readonly number[]>([])
   // Why the last save failed, when it did: one state, so only one notice is ever drawn. A network failure
   // (no answer from the server) is the Offline notice; any other failure that is not the method refusal is
-  // `saleNotSaved`.
-  const [failure, setFailure] = useState<'offline' | 'notSaved' | null>(null)
+  // `saleNotSaved`, except the server's answer that this Sale in progress was already saved (`alreadySaved`).
+  const [failure, setFailure] = useState<'offline' | 'notSaved' | 'alreadySaved' | null>(null)
   const [saving, setSaving] = useState(false)
   // The guard is a ref set before the request: two taps in one frame still make one request.
   const savingRef = useRef(false)
@@ -252,6 +255,8 @@ export default function CollectSheet({
       if (mountedRef.current) {
         if (caught instanceof ApiError && caught.status === 401) {
           // Left to the session boundary (queryClient's MutationCache.onError): nothing to show here.
+        } else if (isKeyAlreadyUsed(caught)) {
+          setFailure('alreadySaved')
         } else if (isMethodUnavailable(caught)) {
           if (paid !== null) {
             setMethodGone({ id: paid, name: paymentMethodName(queryClient, paid) ?? '' })
@@ -464,6 +469,7 @@ export default function CollectSheet({
         </div>
         {failure === 'offline' && <SinConexion />}
         {failure === 'notSaved' && <FieldRefusal id={notSavedId}>{SALES_TEXT.saleNotSaved}</FieldRefusal>}
+        {failure === 'alreadySaved' && <FieldRefusal id={notSavedId}>{SALES_TEXT.saleKeyAlreadyUsed}</FieldRefusal>}
         <SheetActions>
           <Boton
             textOnly="submit"
