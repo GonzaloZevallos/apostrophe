@@ -86,7 +86,7 @@ _Avoid_: order, transaction, purchase (that is stock coming in)
 _In the app_: Sale
 
 **Save key**:
-La clave opcional, de 1 a 128 caracteres ASCII visibles, que identifica una Sale in progress: una sola por Sale in progress, para que repetir su guardado registre una sola Sale. Solo una Sale registrada la toma, por Business, y queda usada mientras exista el Business, aunque la Sale se elimine; una repetición con el mismo contenido devuelve el primer éxito tal cual, y con otro contenido o con su Sale eliminada se rechaza con `sale.key_already_used`. Su huella se calcula sobre el contenido del pedido de guardado tal como se mandó (la fecha como se mandó, la Note exactamente como se mandó, los montos comparados por valor); no es un valor con formato Money ni un hash del cuerpo crudo. Desde la parte 1 de GH-1688 existen solo `SaveKey`, `SaleContent` y `fingerprint_of`; todavía ningún pedido la lleva ni ninguna tabla la guarda.
+La clave opcional, de 1 a 128 caracteres ASCII visibles, que identifica una Sale in progress, para que repetir su guardado registre una sola Sale. Solo una Sale registrada la toma, por Business, y queda usada aunque la Sale se elimine: una repetición con el mismo contenido (según `fingerprint_of`, sobre el pedido tal como se mandó) devuelve el primer éxito byte por byte, y otro contenido o una Sale eliminada responden 409 `sale.key_already_used`. Desde la parte 3 de GH-1688 `POST /api/sales` acepta un `save_key` opcional (inválida: 422 `sale.save_key_invalid`) y la tabla `sale_save_key` guarda su huella y su primera respuesta; ninguna pantalla la manda todavía.
 _Avoid_: idempotency token, request id, nonce, dedupe key, draft id
 _In the app_: no tiene palabra propia
 
