@@ -5,11 +5,11 @@
  * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx` and `.refused.test.tsx`.
  */
 
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
-import { StrictMode, useState, type ReactNode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { vi } from 'vitest'
 import type { Me } from '../api/me'
 import { inAppState } from '../components/inAppState'
@@ -21,6 +21,7 @@ import { FORMAT, PRODUCTS, TODAY } from '../screens/ventas/renderNuevaVentaSheet
 import type { Variety } from '../screens/Variedades'
 import NewSaleSheetHost from '../screens/ventas/NewSaleSheetHost'
 import { PHONE_COUNTRIES } from '../screens/stubFetchWithSettings'
+import { Seeded } from './Seeded'
 import { METHODS_ANSWER } from '../test-payment-methods'
 
 const ME: Me = { email: 'a@b.c', business_name: 'Shop', today: TODAY, shown_language: 'en', money: FORMAT } as Me
@@ -61,13 +62,6 @@ export interface Harness {
 const dateOf = (url: string): string => decodeURIComponent(url.slice(url.indexOf('=') + 1))
 
 /** The host on `/sales/new` over the list, with Ana as the one customer and a `POST /customers` that answers `create`. */
-/** Runs the test's `seed` on the provider's client once, before anything under it renders. */
-function Seeded({ seed, children }: { seed?: (client: QueryClient) => void; children: ReactNode }) {
-  const client = useQueryClient()
-  useState(() => seed?.(client))
-  return children
-}
-
 export function mountHost({
   holdCreate = false,
   create = () => json(201, NEW_CUSTOMER),
