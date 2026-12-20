@@ -1,6 +1,7 @@
 """Record a sale (ADR-0003): every reference is resolved and the whole aggregate is
 built and validated — payment included — before the first and only repository call,
-`Sales.add`. The use case commits once, at its end, through `Transaction`."""
+`Sales.add`. `add_sale` stops there and never commits; `record_sale` commits once, at its
+end, through `Transaction`."""
 
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ class LineInput:
     special_price: Decimal | None = None
 
 
-def record_sale(
+def add_sale(
     sales: Sales,
     price_book: PriceBook,
     customer_facts: CustomerFacts,
@@ -99,6 +100,44 @@ def record_sale(
         if any(price_book.for_variety(r.variety_id, sale_date, type_id) is None for r in requests):
             raise UnknownVariety from None
         raise
+    return stored
+
+
+def record_sale(
+    sales: Sales,
+    price_book: PriceBook,
+    customer_facts: CustomerFacts,
+    pricing_settings: PricingSettingsReader,
+    money_format: MoneyFormatReader,
+    transaction: Transaction,
+    *,
+    sale_date: date,
+    today: date,
+    customer_id: int | None,
+    shipping_charged: Decimal,
+    note: str | None,
+    lines: Sequence[LineInput],
+    method: PaymentMethodId | None,
+    left_owing: bool,
+    recorded_at: datetime,
+) -> Sale:
+    stored = add_sale(
+        sales,
+        price_book,
+        customer_facts,
+        pricing_settings,
+        money_format,
+        transaction,
+        sale_date=sale_date,
+        today=today,
+        customer_id=customer_id,
+        shipping_charged=shipping_charged,
+        note=note,
+        lines=lines,
+        method=method,
+        left_owing=left_owing,
+        recorded_at=recorded_at,
+    )
     transaction.commit()
     return stored
 

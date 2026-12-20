@@ -2,7 +2,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.accounts.adapters.deps import CurrentBusinessId
@@ -27,12 +27,13 @@ from app.sales.adapters.schemas import (
     SuggestionsOut,
 )
 from app.sales.adapters.sql_sales import SqlSales
+from app.sales.adapters.sql_save_keys import SqlSaveKeys
 from app.sales.adapters.sql_suggestions import SqlNewSaleSuggestions
 from app.sales.adapters.unreconciled import log_unreconciled
 from app.sales.application import view_sales
 from app.sales.application.assign_customer import assign_customer as assign_customer_use_case
 from app.sales.application.delete_sale import delete_sale as delete_sale_use_case
-from app.sales.application.errors import SaleNotFound
+from app.sales.application.errors import SaleNotFound, SaveKeyAlreadyUsed
 from app.sales.application.ports import (
     BusinessNames,
     LineCosts,
@@ -43,6 +44,7 @@ from app.sales.application.ports import (
 )
 from app.sales.application.record_sale import LineInput
 from app.sales.application.record_sale import record_sale as record_sale_use_case
+from app.sales.application.record_sale_once import record_sale_once as record_sale_once_use_case
 from app.sales.application.suggest_for_new_sale import suggest_for_new_sale
 from app.sales.application.view_sales import ListedSale
 from app.sales.domain.pricing import SaleRuleBroken
@@ -50,6 +52,15 @@ from app.sales.domain.sale import (
     CustomerAlreadyAssigned,
     UnknownCustomer,
     UnknownVariety,
+)
+from app.sales.domain.save_key import (
+    NoPayment,
+    Owing,
+    PaidWith,
+    SaleContent,
+    SaleContentLine,
+    SalePaymentChoice,
+    SaveKey,
 )
 from app.shared.money import TooManyDecimals
 from app.shared.payment_method import PaymentMethodId, PaymentMethodUnavailable
@@ -142,7 +153,7 @@ BusinessNamesDep = Annotated[BusinessNames, Depends(get_business_names)]
 as_http = TranslateErrors(
     [
         (404, (SaleNotFound, UnknownCustomer, UnknownVariety, PaymentMethodUnavailable)),
-        (409, (CustomerAlreadyAssigned,)),
+        (409, (CustomerAlreadyAssigned, SaveKeyAlreadyUsed)),
         (422, (SaleRuleBroken, InvalidQuantity, TooManyDecimals)),
     ]
 )
@@ -157,7 +168,83 @@ def _line_input(line: LineIn) -> LineInput:
     )
 
 
-@router.post("", status_code=201)
+def _payment_choice(payment: PaidIn | OwingIn | None) -> SalePaymentChoice:
+    if isinstance(payment, PaidIn):
+        return PaidWith(PaymentMethodId(payment.payment_method_id))
+    if isinstance(payment, OwingIn):
+        return Owing()
+    return NoPayment()
+
+
+def _content_of(body: SaleIn) -> SaleContent:
+    """The request as sent, the only place a Save key's content is built: the date stays
+    `None` when absent, and nothing is resolved against a clock, a price or a format."""
+    return SaleContent(
+        date=body.date,
+        customer_id=body.customer_id,
+        shipping_charged=body.shipping_charged,
+        note=body.note,
+        lines=tuple(
+            SaleContentLine(
+                product_id=line.product_id,
+                quantity=Quantity.of(line.quantity),
+                gift=line.gift,
+                special_price=line.special_price,
+            )
+            for line in body.lines
+        ),
+        payment=_payment_choice(body.payment),
+    )
+
+
+def _record_keyed(
+    body: SaleIn,
+    save_key: SaveKey,
+    sales: SqlSales,
+    price_book: SqlPriceBook,
+    customer_facts: SqlCustomerFacts,
+    pricing_settings: PricingSettingsReader,
+    owing_sales: OwingSales,
+    money_format: MoneyFormatReader,
+    session: Session,
+    today: date,
+    clock: Clock,
+    business_id: int,
+) -> Response:
+    # `save_key` is built by the caller before any line is read, so an invalid key is
+    # refused first.
+    once = record_sale_once_use_case(
+        sales,
+        price_book,
+        customer_facts,
+        pricing_settings,
+        money_format,
+        session,
+        sale_date=body.date or today,
+        today=today,
+        customer_id=body.customer_id,
+        shipping_charged=body.shipping_charged,
+        note=body.note,
+        lines=[_line_input(line) for line in body.lines],
+        method=(
+            PaymentMethodId(body.payment.payment_method_id)
+            if isinstance(body.payment, PaidIn)
+            else None
+        ),
+        left_owing=isinstance(body.payment, OwingIn),
+        recorded_at=clock(),
+        content=_content_of(body),
+        save_key=save_key,
+        save_keys=SqlSaveKeys(session, business_id),
+        render_answer=lambda stored: _sale_out(
+            sales, owing_sales, pricing_settings, stored.id, business_id
+        ).model_dump_json(),
+    )
+    # The same raw string for the first success and for every replay.
+    return Response(once.answer, status_code=201, media_type="application/json")
+
+
+@router.post("", status_code=201, response_model=SaleOut)
 def record_sale(
     body: SaleIn,
     sales: SalesDep,
@@ -170,8 +257,23 @@ def record_sale(
     today: TodayDep,
     clock: ClockDep,
     business_id: CurrentBusinessId,
-) -> SaleOut:
+) -> SaleOut | Response:
     with as_http:
+        if body.save_key is not None:
+            return _record_keyed(
+                body,
+                SaveKey(body.save_key),
+                sales,
+                price_book,
+                customer_facts,
+                pricing_settings,
+                owing_sales,
+                money_format,
+                session,
+                today,
+                clock,
+                business_id,
+            )
         method = (
             PaymentMethodId(body.payment.payment_method_id)
             if isinstance(body.payment, PaidIn)

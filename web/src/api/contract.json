@@ -60,6 +60,7 @@
     "sale.gift_with_special_price": { "kind": "refusal" },
     "sale.special_price_invalid": { "kind": "refusal" },
     "sale.save_key_invalid": { "kind": "refusal" },
+    "sale.key_already_used": { "kind": "refusal" },
     "sale.no_price_that_day": { "kind": "refusal" },
     "sale.lines_missing": { "kind": "refusal" },
     "sale.date_in_future": { "kind": "refusal" },
