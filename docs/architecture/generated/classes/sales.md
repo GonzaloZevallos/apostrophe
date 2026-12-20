@@ -81,6 +81,8 @@ classDiagram
   }
   class sql_sales {
   }
+  class sql_save_keys {
+  }
   class sql_suggestions {
   }
   class tables {
@@ -99,6 +101,7 @@ classDiagram
   router --> unreconciled
   sales_ledger --> tables
   sql_sales --> tables
+  sql_save_keys --> tables
   sql_suggestions --> tables
 ```
 
@@ -324,6 +327,11 @@ classDiagram
     balance : int
     still_owed : Mapping~int, int~
   }
+  class HeldSaveKey {
+    answer : str
+    fingerprint : str
+    sale_id : int #124; None
+  }
   class LastPaidMethod {
     is_archived : bool
     payment_method_id : int
@@ -419,6 +427,10 @@ classDiagram
     code : ClassVar~str~
   }
   class SaveKeyTaken {
+  }
+  class SaveKeys {
+    find(key: SaveKey) HeldSaveKey #124; None
+    hold(key: SaveKey, fingerprint: str, sale_id: int, answer: str) None
   }
   ListedSale --> SaleView : view
   SaleDetail --> SaleView : view
@@ -600,6 +612,8 @@ classDiagram
     has_records() bool
     write_sale(variety_id: int, customer_id: int #124; None, sale: SaleCheckInput, recorded_at: datetime, today: date, transaction: Transaction, settings: PricingSettings) int
   }
+  class SaveKeyNotHeld {
+  }
   class SqlBusinessNames {
     current() str #124; None
   }
@@ -626,6 +640,10 @@ classDiagram
   }
   class SqlSalesLedger {
     all() list~SaleRecord~
+  }
+  class SqlSaveKeys {
+    find(key: SaveKey) HeldSaveKey #124; None
+    hold(key: SaveKey, fingerprint: str, sale_id: int, answer: str) None
   }
   class SuggestionsOut {
     last_payment_method_id : int #124; None
