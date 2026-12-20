@@ -135,6 +135,7 @@ export const STATE_NAMES: readonly string[] = [
   'expense/amount-nine-digits',
   'withdrawal/line-archived-variety',
   'withdrawal/line-quantity-refused',
+  'stock-entry/quantity-refused',
   'withdrawal/detail-long-mixed',
   'withdrawal/detail-long-mixed-delete',
   'withdrawal/detail-unreadable',
