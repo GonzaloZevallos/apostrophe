@@ -15,6 +15,14 @@ describe('findNewSaleNames', () => {
     ["page.getByRole('dialog', { name: 'Line 2 product options' })", 'Line 2 product'],
     ["page.getByRole('button', { name: 'Line 3: Jazmín' })", 'Line 3:'],
     ['page.getByRole(`button`, { name: `Line 3 gift` })', 'Line 3 gift'],
+    ['page.getByRole(\'switch\', { name: `Line ${n} gift` })', 'Line 0 gift'],
+    ['page.getByLabel(`Line ${n} grams`, { exact: true })', 'Line 0 grams'],
+    ['page.getByRole(\'button\', { name: `Line ${n}: ${who}` })', 'Line 0:'],
+    ["page.getByRole('button', { name: /^Line 1 product/ })", 'Line 1 product'],
+    ["page.getByRole('button', { name: /^Line 1:/ })", 'Line 1:'],
+    ["page.getByLabel(/Line \\d+ special price/i)", 'Line 0 special price'],
+    ["page.getByRole('alertdialog', { name: /Discard the sale\\?/ })", 'Discard the sale?'],
+    ["page.getByRole('button', { name: /Save sale/ })", 'Save sale'],
   ])('flags %s', (source, name) => {
     expect(findNewSaleNames(source).map((one) => one.name)).toEqual([name])
   })
@@ -33,9 +41,10 @@ describe('findNewSaleNames', () => {
     ["page.getByRole('button', { name: 'Save' })"],
     ["page.getByRole('link', { name: 'New sale', exact: true })"],
     ["page.getByRole('button', { name: 'Line product' })"],
-    ["page.getByRole('button', { name: /^Line 1 product/ })"],
-    // Only the literal text is read: a name assembled from a substitution is not seen.
-    ['page.getByRole(\'switch\', { name: `Line ${n} gift` })'],
+    ["page.getByRole('button', { name: /^Save$/ })"],
+    ["page.getByLabel(/Line \\d+ notes/)"],
+    ['page.getByRole(\'switch\', { name: `Row ${n} gift` })'],
+    ["const lines = a / 2 / Line"],
   ])('lets pass %s', (source) => {
     expect(findNewSaleNames(source)).toEqual([])
   })

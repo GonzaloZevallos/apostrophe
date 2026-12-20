@@ -44,7 +44,7 @@ import { seedRecords, signUp } from './helpers/seed.js'
 import { uniqueTag } from './helpers/unique.js'
 import { servedCountry } from './helpers/phoneCountries.js'
 import { expectNewSaleOpen } from './helpers/sale.js'
-import { bottomBar, newSaleEntry, railSettingsLink, settingsEntry } from './helpers/chrome.js'
+import { bottomBar, newSaleEntry, newSaleEntryComputer, railSettingsLink, settingsEntry } from './helpers/chrome.js'
 import { settingsShortcut } from './helpers/settingsHome.js'
 
 
@@ -225,7 +225,7 @@ test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry op
         // the computer's is the rail's "New sale".
         await tap(
           counter,
-          computer ? page.getByRole('link', { name: /New sale$/ }).filter({ visible: true }).first() : newSaleEntry(page),
+          computer ? newSaleEntryComputer(page) : newSaleEntry(page),
         )
         await expectPath(page, SALE_NEW)
         await expectNewSaleOpen(page)
