@@ -7,12 +7,19 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, SALE_NEW, VARIETIES } from '../src/routes.js'
-import { newSaleEntry } from './helpers/chrome.js'
 import { expectPath } from './helpers/url.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { newBusinessInvitationUrl } from './backend.js'
-import { fillSaleLine } from './helpers/sale.js'
+import {
+  closeNewSale,
+  discardQuestion,
+  discardSale,
+  fillSaleLine,
+  openNewSale,
+  saleLineField,
+  saveSale,
+} from './helpers/sale.js'
 import { leaveOnboarding } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
 
@@ -44,10 +51,10 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await page.getByLabel('Name', { exact: true }).fill('Carla Volver')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expectPath(page, CUSTOMER)
-  await page.getByRole('link', { name: 'New sale to Carla Volver' }).click()
+  await openNewSale(page, { customer: 'Carla Volver' })
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expect(page.getByText('Sale saved')).toBeVisible()
 
   // A dirty Record payment, reached from Customers' "Collect from".
@@ -67,34 +74,33 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   // A dirty New sale.
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: 'Carla Volver' }).first().click()
-  await page.getByRole('link', { name: 'New sale to Carla Volver' }).click()
+  await openNewSale(page, { customer: 'Carla Volver' })
   await expectPath(page, SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '3' })
   await page.goBack()
-  await expect(page.getByText('Discard the sale?')).toBeVisible()
+  await expect(discardQuestion(page)).toBeVisible()
   await page.getByRole('button', { name: 'No, keep entering' }).click()
   await expectPath(page, SALE_NEW)
-  await expect(page.getByLabel('Line 1 grams', { exact: true })).toHaveValue('3')
+  await expect(saleLineField(page, 1, 'grams')).toHaveValue('3')
 
   // The starting place survives a reload: Close and "Yes, discard it" go back to where New sale was
   // opened from (the Customer's file), never to Sales. The opening Customer makes the form touched.
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: 'Carla Volver' }).first().click()
   await expectPath(page, CUSTOMER)
-  await page.getByRole('link', { name: 'New sale to Carla Volver' }).click()
+  await openNewSale(page, { customer: 'Carla Volver' })
   await expectPath(page, SALE_NEW)
   await page.reload()
   await expectPath(page, SALE_NEW)
-  await page.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Yes, discard it' }).click()
+  await discardSale(page)
   await expectPath(page, CUSTOMER)
 
   // The same from the bar's +: after a reload on a clean form, Close lands on Customers.
   await page.goto(CUSTOMERS)
-  await newSaleEntry(page).click()
+  await openNewSale(page, 'bar')
   await expectPath(page, SALE_NEW)
   await page.reload()
   await expectPath(page, SALE_NEW)
-  await page.getByRole('button', { name: 'Close' }).click()
+  await closeNewSale(page)
   await expectPath(page, CUSTOMERS)
 })

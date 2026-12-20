@@ -57,6 +57,11 @@ export function newSaleEntry(page: Page): Locator {
   return page.getByRole('link', { name: NEW_SALE_NAME, exact: true })
 }
 
+/** The computer sidebar's New sale entry: the link named New sale in the sidebar nav, never the bar's +. */
+export function newSaleEntryComputer(page: Page): Locator {
+  return page.getByRole('navigation', { name: SIDEBAR_NAME }).getByRole('link', { name: 'New sale', exact: true })
+}
+
 /**
  * Every phone New sale entry in the DOM, found by its class and not by role or name, so a count-zero
  * check cannot pass just because the entry lost its name or moved. It never matches the computer
@@ -66,10 +71,6 @@ export function anyNewSaleButton(page: Page): Locator {
   return page.locator(`a${NEW_SALE_BUTTON}`)
 }
 
-/** Taps the phone's New sale entry, the bar's +. */
-export async function openNewSaleFromChrome(page: Page): Promise<void> {
-  await newSaleEntry(page).click()
-}
 
 /**
  * The y of the highest rendered bottom chrome edge: the smallest `top` among the bar and its +

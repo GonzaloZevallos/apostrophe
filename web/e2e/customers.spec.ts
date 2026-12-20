@@ -23,7 +23,7 @@ import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { createCustomerInSale, expectNewSaleOpen, fillSaleLine, openNewSale, saveSale } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
@@ -88,11 +88,11 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await expectNoPhoneLine(page)
 
   // Chosen for a sale, left owing — $4.000.
-  await page.getByRole('link', { name: 'New sale to Noe Sinnumero' }).click()
+  await openNewSale(page, { customer: 'Noe Sinnumero' })
   await expectPath(page, SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '4' })
   await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expectPath(page, SALE)
   await expect(page.getByText('Sale saved')).toBeVisible()
 
@@ -131,17 +131,15 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   // A second customer, also without a phone number, created straight from Elegir
   // cliente inside a new sale, chosen and sold to in one run.
   await page.goto(SALE_NEW)
-  await page.getByRole('button', { name: 'Pick a customer' }).click()
-  await page.getByRole('button', { name: 'New customer' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Sol Sinnumero')
-  await page.getByRole('button', { name: 'Create customer' }).click()
+  await expectNewSaleOpen(page)
+  await createCustomerInSale(page, { name: 'Sol Sinnumero' })
   await expect(page.getByRole('button', { name: /Sol Sinnumero/ })).toBeVisible()
   // The chosen chip carries no phone element either.
   const chip = page.getByRole('button', { name: /Sol Sinnumero/ })
   await expect(chip.locator('.nueva-venta__cliente-telefono')).toHaveCount(0)
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '2' })
   await page.getByRole('radio', { name: 'Owing' }).check()
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expectPath(page, SALE)
   await expect(page.getByText('Sale saved')).toBeVisible()
 
@@ -216,7 +214,7 @@ async function expectPinnedInView(page: Page, footer: Locator, aboveBar = false)
   }
 }
 
-test.describe('the card\'s pinned "New sale to <name>" on a phone', () => {
+test.describe('the card\'s pinned New sale footer on a phone', () => {
   test.use({ viewport: { width: 390, height: 700 } })
 
   test('a long ledger keeps it in view at load and mid-scroll, and at the end it clears the last row and the bar', async ({
@@ -259,7 +257,7 @@ test.describe('the card\'s pinned "New sale to <name>" on a phone', () => {
   })
 })
 
-test.describe('the card\'s pinned "New sale to <name>" on a computer', () => {
+test.describe('the card\'s pinned New sale footer on a computer', () => {
   test.use({ viewport: { width: 1280, height: 600 } })
 
   test('a long ledger keeps it in view inside the right pane, and at the end it clears the last row', async ({

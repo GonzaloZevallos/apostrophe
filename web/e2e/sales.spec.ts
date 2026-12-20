@@ -57,12 +57,21 @@ import { choosePaymentMethod, expect, test, withToastRecorder } from './fixtures
 import { expectBusinessNameOnPhone, signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine } from './helpers/sale.js'
+import {
+  closedSaleLine,
+  createCustomerInSale,
+  expectNewSaleOpen,
+  fillSaleLine,
+  openNewSale,
+  saleLineField,
+  saveSale,
+  saveSaleButton,
+} from './helpers/sale.js'
 import { whilePressed } from './helpers/pressed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { NBSP } from './helpers/text.js'
 import { uniqueTag } from './helpers/unique.js'
-import { bottomBarItems, openNewSaleFromChrome } from './helpers/chrome.js'
+import { bottomBarItems } from './helpers/chrome.js'
 
 test.use({ viewport: { width: 390, height: 844 } }) // a phone (PRD metric 1).
 
@@ -168,7 +177,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
 
   // --- Sale A: caught-before-save, a new customer, two varieties, one shipping. ---
   // The phone's entry, the bar's +: at this viewport the side rail's own "New sale" link is hidden.
-  await openNewSaleFromChrome(page)
+  await openNewSale(page, 'bar')
   await expectPath(page, SALE_NEW)
   const todayIso = await page.getByLabel('Date', { exact: true }).inputValue()
 
@@ -194,12 +203,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await page.getByLabel('Note', { exact: true }).fill('Pedido para el grupo')
 
   // A brand-new customer, created from inside the sheet, without leaving the sale.
-  await page.getByRole('button', { name: 'Pick a customer' }).click()
-  await page.getByRole('button', { name: 'New customer' }).click()
-  await page.getByLabel('Phone', { exact: true }).fill('+5491155550010')
-  await page.getByLabel('Name', { exact: true }).fill('Carla Pérez')
-  await page.getByRole('button', { name: 'Create customer' }).click()
-  await expect(page.getByText('Pick a customer')).toHaveCount(0)
+  await createCustomerInSale(page, { name: 'Carla Pérez', phone: '+5491155550010' })
   await expect(page.locator('.lista-clientes__nombre')).toHaveText('Carla Pérez')
 
   // Choosing a customer turns Debiendo back on; Efectivo is used here instead.
@@ -211,12 +215,12 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   // Line 1 (Jazmín) is now the closed row — "Add another product" closed it
   // when line 2 opened (plan, "Line editor": one open line at a time); line 2
   // (Lirio) is still the open editor.
-  const previewJazmin = page.getByRole('button', { name: /^Line 1: Jazmín/ })
+  const previewJazmin = closedSaleLine(page, 1).filter({ hasText: 'Jazmín' })
   await expect(previewJazmin.locator('.insignia')).toHaveText('list')
   await expect(previewJazmin.getByText('$ 500 x g', { exact: true })).toBeVisible()
   await expect(previewJazmin.getByText('$ 5.000', { exact: true })).toBeVisible()
 
-  const previewLirio = page.locator('.nueva-venta__linea--abierta').filter({ has: page.getByRole('button', { name: /^Line 2 product/ }) })
+  const previewLirio = page.locator('.nueva-venta__linea--abierta').filter({ has: saleLineField(page, 2, 'product') })
   await expect(previewLirio.locator('.insignia')).toHaveText('list')
   await expect(previewLirio.getByText('$ 300 x g', { exact: true })).toBeVisible()
   await expect(previewLirio.getByText('$ 6.000', { exact: true })).toBeVisible()
@@ -224,7 +228,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await expect(page.locator('.cifra-xl')).toHaveText('$ 12.000') // 5.000 + 6.000 + 1.000 shipping.
   await expect(page.getByText('30 g sold')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expectPath(page, SALE)
   await expect(page.getByText('Sale saved')).toBeVisible()
 
@@ -254,22 +258,21 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await page.goto(CUSTOMERS)
   await openAllCustomers(page)
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
-  await page.getByRole('link', { name: 'New sale to Carla Pérez' }).click()
+  await openNewSale(page, { customer: 'Carla Pérez' })
   await expectPath(page, SALE_NEW)
   // Already chosen, no picking needed: fetched by id (keys.saleFormCustomer), not
   // carried along in history state (plan, invariants).
   await expect(page.locator('.lista-clientes__nombre')).toHaveText('Carla Pérez')
 
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '4', gift: true })
-  await expect(page.getByLabel('Line 1 special price', { exact: true })).toBeDisabled()
+  await expect(saleLineField(page, 1, 'special price')).toBeDisabled()
 
   // A $0 sale — a gift line marked by hand on a variety that does have a price
   // (Jazmín): saving is never blocked for a missing payment method when the total
   // is $0.
   await expect(page.locator('.cifra-xl')).toHaveText('$ 0')
-  const saveButtonB = page.getByRole('button', { name: 'Save sale' })
-  await expect(saveButtonB).toBeEnabled()
-  await saveButtonB.click()
+  await expect(saveSaleButton(page)).toBeEnabled()
+  await saveSale(page)
   await expectPath(page, SALE)
   const saleBUrl = page.url()
   await expect(page.getByText('Sale saved')).toBeVisible()
@@ -278,10 +281,10 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
 
   // --- Sale C: no customer, assigned afterwards, then deleted. ---
   await page.goto(SALES)
-  await openNewSaleFromChrome(page)
+  await openNewSale(page, 'bar')
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '2' })
   await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-  await page.getByRole('button', { name: 'Save sale' }).click()
+  await saveSale(page)
   await expectPath(page, SALE)
   await expect(page.getByText('Sale saved')).toBeVisible()
   await expect(page.getByText('No customer')).toBeVisible()
@@ -416,9 +419,10 @@ test('the Regalo switch is checked by a real tap, shows a press without flipping
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
 
   await page.goto(SALE_NEW)
+  await expectNewSaleOpen(page)
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
 
-  const regalo = page.getByRole('switch', { name: 'Line 1 gift' })
+  const regalo = saleLineField(page, 1, 'gift')
   const row = page.locator('.opcion-interruptor')
   await expect(row).toHaveCount(1)
   await expect(regalo).not.toBeChecked()
@@ -445,7 +449,7 @@ test('the Regalo switch is checked by a real tap, shows a press without flipping
   await expect(regalo).not.toBeChecked()
 
   // A special price makes the gift inert: pressing it shows nothing and changes nothing.
-  await page.getByLabel('Line 1 special price', { exact: true }).fill('500')
+  await saleLineField(page, 1, 'special price').fill('500')
   await expect(regalo).toBeDisabled()
   const inactive = await whilePressed(page, '.opcion-interruptor')
   expect(inactive.pressed.transform).toBe('none')

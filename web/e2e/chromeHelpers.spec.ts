@@ -16,9 +16,10 @@ import {
   bottomBarItems,
   bottomChromeTop,
   newSaleEntry,
-  openNewSaleFromChrome,
 } from './helpers/chrome.js'
+import { openNewSale } from './helpers/sale.js'
 import { signUpNewBusiness } from './helpers/signup.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { uniqueTag } from './helpers/unique.js'
 import { expectPath } from './helpers/url.js'
 
@@ -84,8 +85,45 @@ test('on a form there is no chrome: the locators count zero and only bottomChrom
   await expect(bottomChromeTop(page)).rejects.toThrow('no bottom chrome is rendered')
 })
 
-test('openNewSaleFromChrome taps the bar\'s + and lands on New sale', async ({ page }) => {
+test('openNewSale from the bar taps the + and lands on New sale', async ({ page }) => {
   await signUpNewBusiness(page)
-  await openNewSaleFromChrome(page)
+  await openNewSale(page, 'bar')
   await expectPath(page, SALE_NEW)
+})
+
+test('openNewSale from a Customer\'s page taps its New sale link and lands on New sale', async ({ page }) => {
+  await signUpNewBusiness(page)
+  const name = `Ficha ${uniqueTag()}`
+  await page.goto(CUSTOMER_NEW)
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expectPath(page, CUSTOMER)
+  await openNewSale(page, { customer: name })
+  await expectPath(page, SALE_NEW)
+})
+
+test('openNewSale from Onboarding\'s Done taps Add my first sale and lands on New sale', async ({ page }) => {
+  await signUpNewBusiness(page, { stayInOnboarding: true })
+  await page.getByLabel(/^Name/).fill('Rosa')
+  await page.getByLabel(/^List price/).fill('9000')
+  await page.getByRole('button', { name: 'Save the product' }).click()
+  await (await stockEntryQuantity(page, 'Rosa')).fill('500')
+  await page.getByRole('button', { name: 'Save the entry' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Leave as is' }).click()
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await openNewSale(page, 'onboardingDone')
+  await expectPath(page, SALE_NEW)
+})
+
+test.describe('on a computer', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('openNewSale from the sidebar taps its New sale and lands on New sale', async ({ page }) => {
+    await signUpNewBusiness(page)
+    await openNewSale(page, 'sidebar')
+    await expectPath(page, SALE_NEW)
+  })
 })
