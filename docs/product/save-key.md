@@ -47,7 +47,11 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
   - **Sin acciones.** No tiene link ni acción de "guardar como nueva". Las líneas quedan, y Close y el volver conservan la confirmación "Discard the sale?".
   - **Se borra en el próximo intento.** El próximo intento de Collect lo saca (`setFailure(null)` al empezar), y vuelve solo si el servidor responde otra vez 409 `sale.key_already_used`.
   - **Estado.** El `failure` de la Collect Sheet es `'offline' | 'notSaved' | 'alreadySaved' | null`.
-- **Sin ruta todavía.** Hasta el flip (#1683) el anfitrión no tiene ruta, así que ninguna vendedora ve el aviso. El formulario viejo de New sale no manda clave y sigue pudiendo registrar una Sale dos veces hasta entonces. El aviso tiene un `WalkState` en `web/src/mobile-standard/statesSales.ts`, cuyo stub responde ese 409, sin ruta, sin fila en `scripts/design/screens.json` y sin entrada de infractor, así que no tiene Screen image. El chequeo contra el dibujo queda sin verificar, no fallado.
+- **Sin ruta todavía.**
+  - Hasta el flip (#1683) el anfitrión no tiene ruta, así que ninguna vendedora ve el aviso. El formulario viejo de New sale no manda clave y sigue pudiendo registrar una Sale dos veces hasta entonces.
+  - Ningún aviso de la Collect Sheet tiene todavía un `WalkState`: ni el de no guardada ni el de ya guardada. El recorrido del Mobile check no llega a una Sheet sin ruta, y no se agrega ninguna ruta, hook de test ni entrada de infractor para alcanzarla. Es un hueco conocido, sin verificar y no fallado.
+  - El flip (#1683) agrega en `web/src/mobile-standard/statesSales.ts` los estados de la Collect Sheet de los dos avisos, cada uno con su stub (un guardado que falla, y un 409 `sale.key_already_used`), sin entrada de infractor.
+  - Hasta entonces no hay fila en `scripts/design/screens.json` ni Screen image, y el chequeo contra el dibujo queda sin verificar, no fallado.
 
 ## Privacidad y aislamiento
 
@@ -73,8 +77,8 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
 - **Repeticiones que difieren del primer éxito:** 0. Toda repetición devuelve el cuerpo byte por byte igual, también después de un cambio de día.
 - **Claves tomadas por un guardado rechazado:** 0. Ninguna fila de `sale_save_key` queda sin una Sale registrada en su misma transacción.
 - **Fugas entre Businesses:** 0. Ninguna respuesta difiere entre una clave usada en otro Business y una nunca vista.
-- **Avisos falsos de no guardada ante un 409 `sale.key_already_used`:** 0. Un 409 con ese código muestra solo el aviso de ya guardada, nunca el texto de no guardada ni el Offline notice (test de componente con la API falseada a nivel de fetch).
-- **Avisos de ya guardada fuera del par exacto:** 0. `isKeyAlreadyUsed` es verdadera solo para 409 con `sale.key_already_used`, y un 422 muestra el texto de no guardada (`saleRefusal.test.ts` y el test del 422).
-- **Líneas perdidas al mostrar el aviso:** 0. Después del 409 las líneas siguen y Close y el volver preguntan antes de descartar.
+- **Avisos falsos de no guardada ante un 409 `sale.key_already_used`:** 0. Un 409 con ese código muestra solo el aviso de ya guardada, nunca el texto de no guardada ni el Offline notice. Se mide con un test de componente con la API falseada a nivel de fetch.
+- **Avisos de ya guardada fuera del par exacto:** 0. `isKeyAlreadyUsed` es verdadera solo para 409 con `sale.key_already_used`, y un 422 muestra el texto de no guardada. Se mide con `saleRefusal.test.ts` y el test del 422.
+- **Líneas perdidas al mostrar el aviso:** 0. Después del 409 las líneas siguen, y Close y el volver preguntan antes de descartar.
 - **Avisos que quedan de un intento anterior:** 0. El próximo intento borra el aviso, y el mismo 409 lo vuelve a traer.
-- **Desde el flip (#1683):** Sales registradas dos veces desde una misma Sale in progress: 0.
+- **Desde el flip (#1683):** las Sales registradas dos veces desde una misma Sale in progress son 0, y los dos avisos de la Collect Sheet pasan el Mobile check sin entrada de infractor.
