@@ -7,6 +7,7 @@
 
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { SALES_TEXT } from '../../copy/sales'
 import { SALE_NEW, SALES } from '../../routes'
 import { addLine, back, chooseMethod, type Harness, json, mountHost, saveSale, tapCollect } from '../../test/newSaleHost'
 
@@ -106,7 +107,7 @@ describe('one key across the saves of one Sale in progress', () => {
     expect(sent()[1]).toBe(sent()[0])
   })
 
-  test('a reject, an edit of the lines, then a 409 keeps the key, the lines and the generic refusal', async () => {
+  test('a reject, an edit of the lines, then a 409 keeps the key and the lines and shows the already-saved notice', async () => {
     const { h, sent, bodies } = mountScripted([NETWORK, () => json(409, { code: 'sale.key_already_used' })])
     await saveSale(h)
     await within(dialog()).findByText(FAILED)
@@ -114,7 +115,8 @@ describe('one key across the saves of one Sale in progress', () => {
     await h.user.click(await screen.findByRole('button', { name: 'Add Árbol' }))
     await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
     await tapCollect(h)
-    expect(await within(dialog()).findByText(NOT_SAVED)).toBeInTheDocument()
+    expect(await within(dialog()).findByText(SALES_TEXT.saleKeyAlreadyUsed)).toBeInTheDocument()
+    expect(within(dialog()).queryByText(NOT_SAVED)).not.toBeInTheDocument()
     expect(sent()).toHaveLength(2)
     expect(sent()[1]).toBe(sent()[0])
     expect(bodies[1]?.lines).toHaveLength(2)
