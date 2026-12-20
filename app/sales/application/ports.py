@@ -13,6 +13,7 @@ from typing import Protocol
 
 from app.sales.domain.pricing import VarietyPricing
 from app.sales.domain.sale import CustomerFact, Sale, SaleLine
+from app.sales.domain.save_key import SaveKey
 from app.shared.money import MoneyFormat
 from app.shared.pricing_settings import PricingSettings
 from app.shared.quantity import Quantity
@@ -257,4 +258,35 @@ class NewSaleSuggestions(Protocol):
     def last_paid_method(self) -> LastPaidMethod | None:
         """The payment of the Sale paid on the spot with the highest Sale number, or
         `None` when there is none. Archived methods are reported, never filtered."""
+        ...
+
+
+@dataclass(frozen=True)
+class HeldSaveKey:
+    """What a held Save key remembers: the fingerprint of the first request, the answer
+    it got, and the Sale it recorded (`None` once that Sale is deleted)."""
+
+    fingerprint: str
+    answer: str
+    sale_id: int | None
+
+
+class SaveKeys(Protocol):
+    """The Save keys of one business (CONTEXT.md: Save key). Built for it; every
+    statement filters on it.
+
+    `hold` is called only inside the transaction that has already written its Sale (the
+    Sale-number UPDATE and the Sale INSERT, docs/adr/0073). It never commits: the caller
+    owns the rollback. After `SaveKeyTaken` the session is still usable for `find`.
+    `sale_id` is a Sale the caller has just inserted for this session's Business, never
+    an id taken from a request."""
+
+    def find(self, key: SaveKey) -> HeldSaveKey | None:
+        """The holder of `key` in this business, or `None` when it is not held."""
+        ...
+
+    def hold(self, key: SaveKey, fingerprint: str, sale_id: int, answer: str) -> None:
+        """Holds `key` for the Sale. Raises `SaveKeyTaken` when this business already
+        holds it, and `SaveKeyNotHeld` when the row could not be written for any other
+        constraint."""
         ...
