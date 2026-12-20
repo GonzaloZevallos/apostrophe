@@ -4,13 +4,14 @@
  * can answer or hold, `POST /sales` recorded and answered 201 unless a test makes it fail on the network or holds
  * it until `answerSave`, and the Products read a test can answer per date or hold). A test can also replace the
  * Sales list the host leaves to, and reads the one `QueryClient`.
- * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx`, `.refused.test.tsx` and `.saving.test.tsx`.
+ * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx`, `.refused.test.tsx`, `.saving.test.tsx` and
+ * `.landing.test.tsx` (which picks the entry the host was opened from with `start`).
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
+import { Outlet, createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
 import { StrictMode, type ReactNode } from 'react'
 import { vi } from 'vitest'
 import type { Me } from '../api/me'
@@ -18,7 +19,7 @@ import { inAppState } from '../components/inAppState'
 import { SheetRouterProvider, sheetDepth } from '../components/useSheetStack'
 import FlashProvider from '../flash/FlashProvider'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
-import { SALE_NEW, SALES } from '../routes'
+import { CUSTOMER, CUSTOMERS, HOME, SALE_NEW, SALES } from '../routes'
 import { FORMAT, PRODUCTS, TODAY } from '../screens/ventas/renderNuevaVentaSheet'
 import type { Variety } from '../screens/Variedades'
 import NewSaleSheetHost from '../screens/ventas/NewSaleSheetHost'
@@ -67,6 +68,11 @@ export interface Harness {
 /** The date a `GET /api/products?on=` asks for. */
 const dateOf = (url: string): string => decodeURIComponent(url.slice(url.indexOf('=') + 1))
 
+/** The place below the host and the host's own entry, whose state says where it was opened from. */
+function entriesFrom(start: { pathname: string }, entry: object): InitialEntry[] {
+  return [start.pathname, { pathname: SALE_NEW, state: inAppState(start, entry) }]
+}
+
 /** The host on `/sales/new` over the list, with Ana as the one customer and a `POST /customers` that answers `create`. */
 export function mountHost({
   holdCreate = false,
@@ -79,11 +85,14 @@ export function mountHost({
   strict = false,
   seed,
   entry = {},
+  start = { pathname: SALES },
 }: {
   /** Fills the host's query client before the host first renders, so a test starts with a Customer already cached. */
   seed?: (client: QueryClient) => void
   /** What rides beside the in-app marker in the entry's history state: `newSaleFor(id)` for an opening Customer. */
   entry?: object
+  /** The place the host was opened from, one entry below it; `null` is an entry with no state and nothing below. */
+  start?: { pathname: string } | null
   /** Renders under `<StrictMode>`, as the crossing tests do. */
   strict?: boolean
   holdCreate?: boolean
@@ -155,12 +164,17 @@ export function mountHost({
           </FlashProvider>
         ),
         children: [
+          { path: HOME, element: <h1>Home</h1> },
           { path: SALES, element: sales },
+          { path: CUSTOMERS, element: <h1>Customers</h1> },
+          { path: CUSTOMER, element: <h1>Customer file</h1> },
           { path: SALE_NEW, element: <NewSaleSheetHost /> },
         ],
       },
     ],
-    { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }, entry) }] as never, initialIndex: 1 },
+    start === null
+      ? { initialEntries: [{ pathname: SALE_NEW }], initialIndex: 0 }
+      : { initialEntries: entriesFrom(start, entry), initialIndex: 1 },
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const Mode = ({ children }: { children: ReactNode }) => (strict ? <StrictMode>{children}</StrictMode> : children)
