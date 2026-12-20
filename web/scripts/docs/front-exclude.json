@@ -4,6 +4,7 @@
   "^src/test-[^/]+\\.ts$",
   "^src/architecture/",
   "^src/sales/__mocks__/",
+  "^src/sales/saveKey\\.ts$",
   "^src/mobile-standard/",
   "^src/design/copyTexts\\.ts$",
   "^src/format/breakpoints\\.ts$",
