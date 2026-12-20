@@ -49,28 +49,38 @@ export function newSaleScreen(page: Page): Locator {
 }
 
 /** New sale's own Close, never a bare Close (a sheet or the Expense over the sale has its own). */
-function closeButton(page: Page): Locator {
+export function newSaleClose(page: Page): Locator {
   return newSaleScreen(page).getByRole('button', { name: 'Close', exact: true })
 }
 
 /** The postcondition of every way in: the region is on screen with its own Close. */
 export async function expectNewSaleOpen(page: Page): Promise<void> {
   await expect(newSaleScreen(page)).toBeVisible()
-  await expect(closeButton(page)).toBeVisible()
+  await expect(newSaleClose(page)).toBeVisible()
+}
+
+/** The "New sale to <name>" link on a Customer's page (its pinned footer): the entry, and what a layout spec measures. */
+export function customerNewSaleLink(page: Page, customer: string): Locator {
+  return page.getByRole('link', { name: `New sale to ${customer}` })
 }
 
 export async function openNewSale(page: Page, from: NewSaleOrigin): Promise<void> {
   if (from === 'bar') await newSaleEntry(page).click()
   else if (from === 'sidebar') await newSaleEntryComputer(page).click()
   else if (from === 'onboardingDone') await page.getByRole('button', { name: 'Add my first sale' }).click()
-  else await page.getByRole('link', { name: `New sale to ${from.customer}` }).click()
+  else await customerNewSaleLink(page, from.customer).click()
   await expectNewSaleOpen(page)
 }
 
-/** Picks an existing Customer from Pick a customer. */
+/**
+ * Picks an existing Customer from Pick a customer: the list is searched by the name first, so a
+ * Customer the unfiltered list does not show is still found, and the row is the one whose name
+ * starts with it (a row is named by the Customer's name, then its VIP badge and phone).
+ */
 export async function chooseCustomer(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Pick a customer' }).click()
-  await page.getByRole('button', { name: new RegExp(escapeForRegExp(name)) }).click()
+  await page.getByLabel('Search', { exact: true }).fill(name)
+  await page.getByRole('button', { name: new RegExp(`^${escapeForRegExp(name)}(?: |$)`) }).click()
   await expect(page.getByText('Pick a customer')).toHaveCount(0)
 }
 
@@ -93,7 +103,7 @@ export async function saveSale(page: Page): Promise<void> {
 
 /** The Close of New sale, on a sale that asks nothing (untouched), or to put the question up (touched). */
 export async function closeNewSale(page: Page): Promise<void> {
-  await closeButton(page).click()
+  await newSaleClose(page).click()
 }
 
 /** "Discard the sale?", the question a touched sale asks on Close and on the browser's Back. */
@@ -105,6 +115,11 @@ export function discardQuestion(page: Page): Locator {
 export async function discardSale(page: Page, { via = 'close' }: { via?: 'close' | 'back' } = {}): Promise<void> {
   if (via === 'close') await closeNewSale(page)
   else await page.goBack()
+  await confirmDiscard(page)
+}
+
+/** Answers "Discard the sale?" with "Yes, discard it", once the question is up. */
+export async function confirmDiscard(page: Page): Promise<void> {
   await discardQuestion(page).getByRole('button', { name: 'Yes, discard it' }).click()
   await expect(discardQuestion(page)).toHaveCount(0)
 }

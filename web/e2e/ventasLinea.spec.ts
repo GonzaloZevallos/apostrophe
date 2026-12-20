@@ -12,7 +12,7 @@ import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
-import { fillSaleLine } from './helpers/sale.js'
+import { fillSaleLine, saleLineField } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 
 const WIDTHS = [320, 375, 430, 246] as const
@@ -52,9 +52,9 @@ test('the open line fits and is thumb-sized at 320, 375, 430 and at 130 % text',
 
     const line = page.locator('.nueva-venta__linea--abierta')
     const controls = [
-      page.getByRole('button', { name: /^Line 1 product/ }),
-      page.getByLabel('Line 1 grams', { exact: true }),
-      page.getByLabel('Line 1 special price', { exact: true }),
+      saleLineField(page, 1, 'product'),
+      saleLineField(page, 1, 'grams'),
+      saleLineField(page, 1, 'special price'),
       line.locator('.opcion-interruptor'),
       page.getByRole('button', { name: 'Add another product' }),
       page.getByLabel('Shipping', { exact: true }),
@@ -66,9 +66,9 @@ test('the open line fits and is thumb-sized at 320, 375, 430 and at 130 % text',
       expect(rect.height, `height at ${width}`).toBeGreaterThanOrEqual(TOUCH_TARGET)
     }
     for (const input of [
-      page.getByRole('button', { name: /^Line 1 product/ }),
-      page.getByLabel('Line 1 grams', { exact: true }),
-      page.getByLabel('Line 1 special price', { exact: true }),
+      saleLineField(page, 1, 'product'),
+      saleLineField(page, 1, 'grams'),
+      saleLineField(page, 1, 'special price'),
       page.getByLabel('Shipping', { exact: true }),
     ]) {
       const size = await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
