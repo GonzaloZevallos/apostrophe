@@ -69,6 +69,9 @@ class SaleIn(BaseModel):
     # reachable. `"owing"` keeps its own meaning.
     payment: PaymentIn | None = None
     lines: list[LineIn]
+    # Optional: with it, a repeated save of this Sale in progress records one Sale
+    # (CONTEXT.md: Save key). Its rule is `SaveKey`'s alone.
+    save_key: str | None = None
 
 
 class AssignCustomerIn(BaseModel):

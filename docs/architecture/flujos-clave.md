@@ -116,6 +116,36 @@ sequenceDiagram
 | 11 | [app/sales/adapters/router.py](../../app/sales/adapters/router.py) | `record_sale` |
 | 12 | [app/pinned_catalog/adapters/safe_upkeep.py](../../app/pinned_catalog/adapters/safe_upkeep.py) | `run_upkeep_safely` |
 
+**Con clave de guardado.** El router ([app/sales/adapters/router.py](../../app/sales/adapters/router.py) `record_sale`) arma antes la clave de guardado (una clave inválida responde 422 antes de leer ninguna línea) y sigue por la rama con clave, que llama a [app/sales/application/record_sale_once.py](../../app/sales/application/record_sale_once.py) `record_sale_once` en lugar del caso de uso común:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Router
+  participant Once as record_sale_once
+  participant Keys as SaveKeys
+  participant Add as add_sale
+  participant Tx as Transaction
+  Router->>Once: content as sent, SaveKey, render_answer
+  Once->>Keys: find
+  alt same fingerprint and Sale present
+    Once-->>Router: Replayed, the stored answer
+  else free
+    Once->>Add: add_sale (no commit)
+    Once->>Router: render_answer(Sale)
+    Once->>Keys: hold
+    alt SaveKeyTaken
+      Once->>Tx: rollback
+      Once->>Keys: find, then Replayed or 409
+    else held
+      Once->>Tx: commit, once
+      Once-->>Router: Recorded
+    end
+  end
+```
+
+La huella sale solo de la función de [app/sales/domain/save_key.py](../../app/sales/domain/save_key.py) `fingerprint_of`, sobre el contenido tal como se mandó, que arma solo el router. Una repetición con la misma huella y su Sale presente devuelve la respuesta guardada justo después de buscar la clave, sin leer precios, formato de dinero ni Customer y sin escribir. Otra huella, o una clave cuya Sale fue eliminada, es 409 sale.key_already_used. Tomar la clave corre después de [app/sales/application/record_sale.py](../../app/sales/application/record_sale.py) `add_sale` y antes del único commit, y un rechazo de la venta no deja fila de clave. El router devuelve la respuesta como una respuesta 201 cruda, igual para el primer éxito y para la repetición.
+
 El paso 5 solo ocurre si la venta nombra un Customer. Si el repositorio rechaza una referencia borrada entre tanto, el caso de uso hace `rollback` y vuelve a preguntar antes de rechazar, y esa rama no está dibujada. [app/sales/adapters/sql_sales.py](../../app/sales/adapters/sql_sales.py) `SqlSales` guarda en el paso 8 la venta, sus líneas y el pago en el acto, todos con el id del Business de la sesión (el pago en el acto se inserta con un solo `INSERT … SELECT` guardado que exige un Payment method ofrecido de ese Business; si no hay, el caso de uso responde 404 `payment_method.unavailable`); antes de insertar la venta, y dentro del mismo commit, sube con un solo `UPDATE ... RETURNING` el contador last_sale_number de la fila del Business (una tabla del hexágono de accounts) y el valor devuelto es el número de la venta (docs/adr/0073). La flecha del paso 3 no es una llamada del handler: es una dependencia del router que FastAPI resuelve antes de entrar a él. La tarea del paso 3 la agrega [app/main.py](../../app/main.py) `upkeep_gated`, la lista de dependencias de los routers de ventas, stock, productos y catálogo; si el pedido es rechazado, la tarea se descarta. El paso 12 corre dentro de la tarea que agrega [app/pinned_catalog/adapters/upkeep_trigger.py](../../app/pinned_catalog/adapters/upkeep_trigger.py) `schedule_upkeep`, que antes cierra la sesión de la petición (la que `schedule_upkeep` recibe de [app/db.py](../../app/db.py) `get_session`) para que el upkeep no corra con su conexión tomada. Entre los pasos 6 y 7, el caso de uso resuelve primero todas las líneas (404 si falta una Variety) y aplica a cada línea `Unit.check` con el `VarietyPricing.unit` de su Variety ([app/sales/application/record_sale.py](../../app/sales/application/record_sale.py) `record_sale`, [app/sales/domain/pricing.py](../../app/sales/domain/pricing.py) `VarietyPricing`) antes de `Sale.record`: una línea con más decimales que la Unit rechaza la venta entera con 422 `quantity.too_many_decimals`, sin guardar nada ni gastar un número de venta.
 
 ## Un movimiento de stock

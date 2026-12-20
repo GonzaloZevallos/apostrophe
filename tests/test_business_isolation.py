@@ -435,6 +435,7 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "payment": {"kind": "owing"},
         "customer_id": 1,
         "lines": [{"product_id": 1, "quantity": "1"}],
+        "save_key": "isolation-sweep-key",
     },
     ("PUT", "/sales/{sale_id}/customer"): {"customer_id": 1},
     ("POST", "/stock/entries"): {
