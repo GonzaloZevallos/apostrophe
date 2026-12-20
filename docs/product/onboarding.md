@@ -93,7 +93,7 @@ Criterios de éxito:
 | # | Paso | Obligatorio | Guarda |
 |---|---|---|---|
 | 1 | A product with today's price | Sí | Un Product y una **Price entry** que rige desde hoy (**List price**, opcionalmente un **Bulk price** y su mínimo), bajo las reglas y los rechazos de Products (varieties.md) |
-| 2 | Its opening stock | Sí | Una **Stock entry** con origen Initial stock, gramos, la fecha de hoy y un costo total opcional (stock.md) |
+| 2 | Its opening stock | Sí | Una **Stock entry** con origen Initial stock, la cantidad en la Unit del Product, la fecha de hoy y un costo total opcional (stock.md) |
 | 3 | Catalog header and footer | No | El Catalog header and footer del Business, mostrados con sus valores por defecto (catalog.md) |
 | 4 | Telegram bot | No | Token, chat del canal, chat propio (con Find my chat) y Test it, exactamente como Integrations (pinned-catalog.md) |
 | 5 | A partner | No | Un link para sumarse por toque, para copiar o compartir (accounts.md) |
@@ -128,6 +128,23 @@ Criterios de éxito:
   3. **Si no** (todavía no hay ningún Product): el formulario vacío.
 - En todos los casos el paso 1 cuenta como hecho solo a partir de los datos (un Product con precio para hoy): mostrar el formulario de precio de un Product sin precio nunca mueve el conteo de avance ni el punto donde se retoma, y "Close" sale de inmediato conservando todo.
 - Otro Product se agrega solo con "Add another product".
+
+### Paso 2
+
+Es el formulario de Stock entry de stock.md, fijo en el Product que nombra el paso anterior (`stock_target`) y en el origen Initial stock, con la fecha de hoy. La cantidad se tipea en la Unit del Product, nunca en gramos supuestos, con las mismas reglas del campo Quantity de stock.md.
+
+- **De arriba hacia abajo**:
+  1. **La introducción**: "Tell us how many {unit plural} you have right now.", con la Unit del Product en minúsculas y en plural (`openingStockIntro`). Se ve solo cuando la Unit ya está lista. Su lugar se reserva desde el principio, así que nada se mueve cuando aparece.
+  2. **El nombre del Product**, como texto fijo, sin Selector, con su línea "It has {quantity} today" debajo cuando corresponde (stock.md).
+  3. **Quantity**, en su propia fila de ancho completo, con la etiqueta arriba y el rechazo, uno solo, debajo del campo.
+  4. **La fecha**, una fila de solo lectura que muestra hoy.
+  5. **El chip "Initial stock"**, fijo.
+  6. **Total cost**, con "Optional · if you leave it out, the lot costs {zero}".
+- **Un Product que no se encuentra**, en ninguna de las dos listas (activos y archivados), muestra el estado de error genérico en el lugar de su nombre: no se dibuja ni la introducción, ni el campo, ni la fecha, ni "Save". Si falla la lectura de Products, el lugar muestra el aviso de sin conexión o de error, que al tocarlo vuelve a leer.
+- **Mientras la Unit carga**, la introducción no se expone y el formulario queda ocupado (`aria-busy`); el campo se llama "Quantity of {product}" con el Product fijo del paso, nunca con su lugar vacío, y no se manda nada.
+- **Enter** en Quantity pasa a Total cost y nunca guarda.
+- **Cómo se verifica**: `web/src/screens/onboarding/StockStep.quantity.test.tsx` fija el orden (la introducción primero, y después el nombre, Quantity, la fecha, el chip y el costo), el Product que no se encuentra, el rechazo único, Enter y el estado ocupado; `web/src/copy/readers/openingStockIntro.test.ts` fija la introducción.
+- **El paso 1 sigue igual**: su Bulk minimum se tipea en gramos hasta GH-390.
 
 ### Paso 4 (bot)
 
@@ -326,4 +343,3 @@ Decidido en docs/adr/0055-configuration-is-stored-per-business-in-hexagons-split
 - La moneda, las categorías, los atributos y la plantilla del Catalog van a ser pasos opcionales con sus valores por defecto completos ("$" con 0 decimales, "Products" y "General"). El flujo va a seguir siendo para el celular primero, con íconos y botones grandes. No va a haber paso de palabra para lo que vende el Business (no existe ninguna) ni paso de Units: la Unit se elige por Product al crearlo (#390).
 - Los Businesses que existían antes del Onboarding no lo van a recibir.
 - Va a reemplazar: "### Los seis pasos, en orden" (la tabla de seis pasos), "A product with today's price" (la redacción del paso 1) y "Los **Catalog attributes** por Product y el **Low-stock threshold** en el Onboarding." en Fuera de alcance.
-- También va a reemplazar, en el paso 2, "Its opening stock": el Opening stock se va a ingresar en la Unit del Product (docs/adr/0056-a-stored-quantity-is-a-whole-number-of-hundredths-whatever-the-unit-and-decimals-only-validate-and-display.md).
