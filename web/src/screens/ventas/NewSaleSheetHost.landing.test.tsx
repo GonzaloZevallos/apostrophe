@@ -10,9 +10,8 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { customerQueryOptions, type Customer } from '../../api/customers'
 import { newSaleFor } from '../../components/feedback'
-import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
-import { CUSTOMERS, HOME, SALES } from '../../routes'
+import { CUSTOMER, CUSTOMERS, HOME, pathTo, SALES } from '../../routes'
 import { addLine, ANA, type Harness, json, mountHost, sale } from '../../test/newSaleHost'
 
 afterEach(() => {
@@ -34,11 +33,11 @@ interface Row {
 
 /** Ana as the Customer read returns her (the harness's `ANA` types `standing` as a bare string). */
 const CACHED_ANA: Customer = { ...ANA, standing: 'settled' }
-const FILE = `/customers/${ANA.id}`
+const FILE = pathTo(CUSTOMER, { id: ANA.id })
 const openedForAna = { entry: newSaleFor(String(ANA.id)), start: { pathname: FILE } }
 
 /** Answers only the one read `customerQueryOptions` makes; the default `/customers` fallback is a list. */
-const serveAna = (url: string): Response | undefined => (url === `/customers/${ANA.id}` ? json(200, ANA) : undefined)
+const serveAna = (url: string): Response | undefined => (url === FILE ? json(200, ANA) : undefined)
 
 const ROWS: readonly Row[] = [
   { name: 'the phone, from Home', mount: () => mountHost({ start: { pathname: HOME } }), landing: HOME, customer: SALES_TEXT.noCustomer, action: 'POP' },
@@ -114,7 +113,7 @@ describe.each(ROWS)('opened from $name', (row) => {
     if (row.reloaded === true) await expectOpenedBare()
     await addLine(h)
     await h.user.click(within(sale()).getByRole('button', { name: 'Close' }))
-    await h.user.click(await screen.findByRole('button', { name: COMMON_TEXT.yesDiscard }))
+    await h.user.click(await screen.findByRole('button', { name: 'Yes, discard it' }))
 
     await landed(h, row)
     expect(h.router.state.historyAction).toBe(row.action)
