@@ -50,6 +50,7 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
 ## Métricas
 
 - **Sales duplicadas por reintento:** 0. Dos POST con la misma clave y el mismo contenido dejan una sola Sale y un solo Sale number. Se mide con los tests de comportamiento.
+- **Corrida concurrente a mano (2026-12-19):** N = 20 POST en paralelo con una misma clave contra una base en archivo, dos corridas. En cada una: 20 respuestas 201, 0 respuestas 500, un solo cuerpo distinto entre las 20, una sola Sale y una sola fila de clave. Por tanto 1 Sale registrada y 19 repeticiones (una repetición responde igual que el primer éxito, así que se cuentan por diferencia). No apareció ningún 500 por contención de bloqueo, que el ADR acepta.
 - **Repeticiones que difieren del primer éxito:** 0. Toda repetición devuelve el cuerpo byte por byte igual, también después de un cambio de día.
 - **Claves tomadas por un guardado rechazado:** 0. Ninguna fila de `sale_save_key` queda sin una Sale registrada en su misma transacción.
 - **Fugas entre Businesses:** 0. Ninguna respuesta difiere entre una clave usada en otro Business y una nunca vista.
