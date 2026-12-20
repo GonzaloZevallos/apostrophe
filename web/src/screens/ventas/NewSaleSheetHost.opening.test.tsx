@@ -78,10 +78,8 @@ function world() {
 }
 
 type World = ReturnType<typeof world>
-const cachedBruno = (): QueryClient => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const cachedBruno = (client: QueryClient): void => {
   client.setQueryData(customerQueryOptions('7').queryKey, BRUNO)
-  return client
 }
 
 const mountOpening = (w: ReturnType<typeof world>, options: Parameters<typeof mountHost>[0] = {}): Harness =>
@@ -146,7 +144,7 @@ describe.each([false, true])('a 404 on the opening Customer (strict: %s)', (stri
 
   test('with the Customer cached: the line goes to list price, List prices applied shows, Collect is reachable', async () => {
     const w = world()
-    const h = mountOpening(w, { client: cachedBruno(), strict })
+    const h = mountOpening(w, { seed: cachedBruno, strict })
     expect(await within(sale()).findByText('Bruno')).toBeInTheDocument()
     await addLine(h)
     await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
@@ -202,7 +200,7 @@ describe.each([
 
   test('cached data wins: the Customer and its type price stay, with no notice', async () => {
     const w = world()
-    const h = mountOpening(w, { client: cachedBruno() })
+    const h = mountOpening(w, { seed: cachedBruno })
     await within(sale()).findByText('Bruno')
     await addLine(h)
     await fails(w)
@@ -229,7 +227,7 @@ describe('the 404 waits while something covers the sale', () => {
   test('Collect open: the Customer stays, saving answers 404 once, and closing Collect clears with the note', async () => {
     const w = world()
     w.saveWith(() => json(404, { code: 'sale.customer_not_found' }))
-    const h = mountOpening(w, { client: cachedBruno() })
+    const h = mountOpening(w, { seed: cachedBruno })
     await within(sale()).findByText('Bruno')
     await addLine(h)
     await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
@@ -251,7 +249,7 @@ describe('the 404 waits while something covers the sale', () => {
 
   test('the line detail open: the clear waits, then the line is at list price and the note follows', async () => {
     const w = world()
-    const h = mountOpening(w, { client: cachedBruno() })
+    const h = mountOpening(w, { seed: cachedBruno })
     await within(sale()).findByText('Bruno')
     await addLine(h)
     await waitFor(() => expect(priceShown(TYPE_PRICE)).toBe(true))
@@ -268,7 +266,7 @@ describe('the 404 waits while something covers the sale', () => {
 
   test('the Create customer form open, closed without saving: the clear waits, then runs', async () => {
     const w = world()
-    const h = mountOpening(w, { client: cachedBruno() })
+    const h = mountOpening(w, { seed: cachedBruno })
     await within(sale()).findByText('Bruno')
     await createFrom(h, 'Zed')
     await w.answer(GONE())

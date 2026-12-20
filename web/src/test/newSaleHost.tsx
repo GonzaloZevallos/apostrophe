@@ -5,11 +5,11 @@
  * Shared by `NewSaleSheetHost.create.test.tsx`, `.leave.test.tsx` and `.refused.test.tsx`.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, createMemoryRouter, RouterProvider } from 'react-router'
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, useState, type ReactNode } from 'react'
 import { vi } from 'vitest'
 import type { Me } from '../api/me'
 import { inAppState } from '../components/inAppState'
@@ -61,6 +61,13 @@ export interface Harness {
 const dateOf = (url: string): string => decodeURIComponent(url.slice(url.indexOf('=') + 1))
 
 /** The host on `/sales/new` over the list, with Ana as the one customer and a `POST /customers` that answers `create`. */
+/** Runs the test's `seed` on the provider's client once, before anything under it renders. */
+function Seeded({ seed, children }: { seed?: (client: QueryClient) => void; children: ReactNode }) {
+  const client = useQueryClient()
+  useState(() => seed?.(client))
+  return children
+}
+
 export function mountHost({
   holdCreate = false,
   create = () => json(201, NEW_CUSTOMER),
@@ -68,11 +75,11 @@ export function mountHost({
   holdProducts = [],
   serve,
   strict = false,
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  seed,
   entry = {},
 }: {
-  /** The query client the host renders under; a test seeds its cache first. A fresh one unless given. */
-  client?: QueryClient
+  /** Fills the host's query client before the host first renders, so a test starts with a Customer already cached. */
+  seed?: (client: QueryClient) => void
   /** What rides beside the in-app marker in the entry's history state: `newSaleFor(id)` for an opening Customer. */
   entry?: object
   /** Renders under `<StrictMode>`, as the crossing tests do. */
@@ -143,10 +150,12 @@ export function mountHost({
   const Mode = ({ children }: { children: ReactNode }) => (strict ? <StrictMode>{children}</StrictMode> : children)
   render(
     <Mode>
-      <QueryClientProvider client={client}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MoneyFormatProvider format={FORMAT}>
           <SheetRouterProvider router={router}>
-            <RouterProvider router={router} />
+            <Seeded seed={seed}>
+              <RouterProvider router={router} />
+            </Seeded>
           </SheetRouterProvider>
         </MoneyFormatProvider>
       </QueryClientProvider>
