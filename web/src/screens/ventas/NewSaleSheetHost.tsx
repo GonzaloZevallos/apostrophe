@@ -41,18 +41,35 @@
  *   Sheet closing resets it. A real Customer change is detected only in `onChosen`, from `committedRef` (the
  *   last committed render's Customer id and price), never from a closure; the latch steps as a render edge,
  *   with `setLatch` only when `repricingLatchStep` returns another value, and no effect.
- * - The Customer's id lives only in `draft.customerId`; the host keeps just the chosen record's display
+ * - The Customer's id lives only in `draft.state.customerId`; the host keeps just the chosen record's display
  *   fields, and they count only while their id is the draft's.
+ * - The entry may open with a Customer: `openingCustomerIdOf(location.state)` is read once (a `useState`
+ *   initialiser, so later state never changes it) and is the draft's first `customerId`; `committedRef` starts
+ *   at it, so opening is no change and shows no note, and a Sale with that Customer and no lines is not dirty.
+ *   Its name is read with `customerQueryOptions`, judged by `openingReadOf`; `known` (the chosen record while its
+ *   id is the draft's, else the opening record) feeds the view, the types read and the retry in `onChosen`.
+ *   Only a 404 clears the opening Customer; a network or server failure leaves it pending (`nameFailed`), the
+ *   lines untouched, and cached data wins over a non-404 failure.
+ * - The 404 clear is the one write the reads make, and it keeps four rules:
+ *   1. its effect is declared AFTER the `committedRef` update effect, so `onChosen` judges the change against
+ *      the render that was committed, not the one the 404 produced;
+ *   2. it runs in a commit, never in render, once per opening id (`clearedFor`), and only through
+ *      `onChosenRef.current` (never `draft.removeCustomer`), so the Re-pricing note's rules apply as for any
+ *      removal;
+ *   3. it passes `keepQuery`, so a 404 never changes the text the seller typed in the typeahead;
+ *   4. it waits while something covers the sale (`covered`) and runs when it clears, so a Collect that is open
+ *      is never repriced under the seller's hands.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
-import type { Customer } from '../../api/customers'
+import { type Customer, customerQueryOptions } from '../../api/customers'
 import { NetworkError } from '../../api/client'
 import { customerTypesQueryOptions } from '../../api/customerTypes'
 import type { Me } from '../../api/me'
+import { openingCustomerIdOf } from '../../components/feedback'
 import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { onlySheetChanges, useLeaveGuard } from '../../components/useLeaveGuard'
@@ -60,8 +77,10 @@ import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '.
 import { type CustomerPrefill, prefillOf } from '../../sales/customerSearch'
 import {
   type ChosenCustomer,
+  type CustomerView,
   customerViewOf,
   isRealCustomerChange,
+  openingReadOf,
   pricingKeyOf,
   type RepricingLatch,
   repricingLatchStep,
@@ -160,7 +179,9 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   const readDepth = useSheetDepthReader()
   const inApp = isInApp(location.state)
 
-  const draft = useSaleDraft({ today: me.today })
+  // The opening Customer, read once: later entry state never changes it. Only the seller's choice does.
+  const [openingId] = useState(() => openingCustomerIdOf(location.state))
+  const draft = useSaleDraft({ today: me.today, customerId: openingId })
   const { announceSaved } = useUndoSale()
   const saleDirty = isDirty(draft.state)
 
@@ -208,14 +229,37 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
 
   // The chosen record's display fields; the id that counts is `draft.state.customerId`.
   const [chosen, setChosen] = useState<ChosenCustomer | null>(null)
-  const types = useQuery({ ...customerTypesQueryOptions(), enabled: chosen !== null && chosen.typeId !== null })
+  const chosenHeld = chosen !== null && chosen.id === draft.state.customerId ? chosen : null
+  const openingQuery = useQuery({
+    ...customerQueryOptions(String(openingId)),
+    enabled: openingId !== null && draft.state.customerId === openingId && chosenHeld?.id !== openingId,
+  })
+  const opening = openingReadOf({
+    openingId,
+    draftId: draft.state.customerId,
+    data: openingQuery.data,
+    error: openingQuery.error,
+    fetchStatus: openingQuery.fetchStatus,
+  })
+  // A cached record stays the Customer's while its refetch says 404 (`gone`), so the commit that sees the 404
+  // still prices like the one before it and `onChosen` judges the clear against that price.
+  const openingData = openingQuery.data
+  const openingRecord: ChosenCustomer | null =
+    (opening.kind === 'known' || opening.kind === 'gone') && openingData !== undefined && openingData.id === openingId
+      ? { id: openingData.id, name: openingData.name, typeId: openingData.customer_type_id }
+      : null
+  const known = chosenHeld ?? openingRecord
+  const types = useQuery({ ...customerTypesQueryOptions(), enabled: known !== null && known.typeId !== null })
   const typesRead: TypesRead = {
     data: types.data,
     status: types.status,
     fetching: types.fetchStatus === 'fetching',
     cause: typesCauseOf(types.error, types.fetchStatus),
   }
-  const view = customerViewOf(draft.state.customerId, chosen, typesRead)
+  const view: CustomerView =
+    opening.kind === 'failed' && chosenHeld === null
+      ? { kind: 'nameFailed', cause: opening.cause }
+      : customerViewOf(draft.state.customerId, known, typesRead)
   const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
 
   // What the lines are priced from this render (a refused line is not in it; no lines read yet is none).
@@ -247,8 +291,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   // Bumped only by a counted Create save: the typeahead remounts empty (and takes no focus).
   const [queryEpoch, setQueryEpoch] = useState(0)
 
-  function onChosen(picked: Customer | null): void {
-    setCustomerQuery('')
+  function onChosen(picked: Customer | null, { keepQuery = false }: { keepQuery?: boolean } = {}): void {
+    if (!keepQuery) setCustomerQuery('')
     const committed = committedRef.current
     if (isRealCustomerChange(committed.customerId, picked === null ? null : picked.id)) {
       setLatch({ kind: 'waiting', before: committed.before, key: committed.key })
@@ -264,11 +308,16 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     // is already the draft's. Only a query that is already enabled is called: a first typed pick is left to
     // the observer, and with the Customer types switch off nothing is read. Never an effect, and never
     // while a read is on its way (`typesReadNeedsRetry`), so no request is sent twice.
-    const enabled = chosen !== null && chosen.typeId !== null
+    const enabled = known !== null && known.typeId !== null
     if (enabled && reads.settings?.vip !== false && typesReadNeedsRetry(picked.customer_type_id, typesRead)) {
       void types.refetch({ cancelRefetch: false })
     }
   }
+
+  const onChosenRef = useRef(onChosen)
+  useLayoutEffect(() => {
+    onChosenRef.current = onChosen
+  })
 
   // The opening of Create customer: bumped by each Create, so a save from an earlier opening is stale.
   const tokenRef = useRef(0)
@@ -416,6 +465,17 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
 
   // Something is over the register, or the leave question is showing: the register is inert.
   const covered = (over.kind !== 'none' && sheet.isOpen) || words !== null
+
+  // The opening Customer's 404 (deleted, or another Business's: both the same): nobody is chosen. Declared after
+  // the `committedRef` effect above (rule 1), in a commit, once per opening id, through `onChosenRef`, with
+  // `keepQuery`, and not while something covers the sale (the header comment's four rules).
+  const clearedFor = useRef<number | null>(null)
+  const openingKind = opening.kind
+  useEffect(() => {
+    if (openingKind !== 'gone' || covered || clearedFor.current === openingId) return
+    clearedFor.current = openingId
+    onChosenRef.current(null, { keepQuery: true })
+  }, [openingKind, openingId, covered])
 
   const frame = { computer, computerClass: 'pantalla cobro-modal', computerDialog: true }
   const shared = {

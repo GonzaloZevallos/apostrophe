@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { CompleteSale } from '../../sales/newSalePricing'
+import type { CustomerView } from '../../sales/newSaleView'
 import { raisedQuantityText } from '../../sales/saleLines'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
@@ -97,16 +98,18 @@ interface Case {
   focusAtMount?: FocusRequest
   /** Draws buttons that ask for focus and cover or uncover the register. */
   controls?: boolean
+  /** The Customer the host hands the register; none unless a test says so. */
+  view?: CustomerView
 }
 
 const NO_LINES: readonly Seed[] = []
 
-function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = false, focusAtMount, controls = false }: Case) {
+function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = false, focusAtMount, controls = false, view = { kind: 'none' } }: Case) {
   const [request, setRequest] = useState<FocusRequest | null>(focusAtMount ?? null)
   const [covered, setCovered] = useState(inert)
   const ask = (target: FocusRequest['target']) => setRequest((current) => ({ target, n: (current?.n ?? 0) + 1 }))
   const draft = useSaleDraft({ today: TODAY })
-  const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: { kind: 'none' } })
+  const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
   const { addProduct, writeQuantity, setShipping } = draft
   // A line comes only from a listed Product (`nameOf` throws for any other), so the seed waits for the answer.
   const loaded = reads.products !== null
@@ -376,5 +379,49 @@ describe('the focus request', () => {
     await press('cover')
     await press('uncover')
     expect(search()).toHaveFocus()
+  })
+})
+
+describe('the Customer line', () => {
+  const KNOWN: CustomerView = { kind: 'known', name: 'Ana', typeId: null, typeName: null }
+  const customerBox = () => screen.getByRole('combobox', { name: 'Customer' })
+  // The search box's own exit option reads "No customer" too: only a text outside its list is the line.
+  const noCustomerLine = () => screen.queryAllByText('No customer').find((el) => el.closest('[role="listbox"]') === null) ?? null
+
+  test('with nobody chosen there is no line and no No customer text, only the empty search box', async () => {
+    await ready()
+    expect(noCustomerLine()).toBeNull()
+    expect(screen.queryByText('List prices')).toBeNull()
+    expect(customerBox()).toHaveValue('')
+  })
+
+  test('a chosen Customer shows its name and prices line above the search box', async () => {
+    await ready({ view: KNOWN })
+    const name = await within(region()).findByText('Ana')
+    expect(within(region()).getByText('List prices')).toBeTruthy()
+    expect(name.compareDocumentPosition(customerBox()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(region()).queryByRole('button', { name: 'Change' })).toBeNull()
+  })
+
+  test('a pending name shows no name and no No customer text', async () => {
+    await ready({ view: { kind: 'namePending' } })
+    expect(noCustomerLine()).toBeNull()
+    expect(screen.queryByText('Ana')).toBeNull()
+  })
+
+  test.each([
+    ['network', "You're offline"],
+    ['server', 'Something went wrong. Try again.'],
+  ] as const)('a %s failure shows its notice under the line, with no button', async (cause, words) => {
+    await ready({ view: { kind: 'nameFailed', cause } })
+    const notice = await within(region()).findByText(words)
+    expect(notice).toBeTruthy()
+    expect(within(region()).queryByRole('button', { name: /retry|try again/i })).toBeNull()
+  })
+
+  test('a focus request aimed at the Customer still lands on the typeahead input after the line appears', async () => {
+    await ready({ controls: true, view: KNOWN })
+    await act(async () => screen.getByRole('button', { name: 'ask customer focus' }).click())
+    await waitFor(() => expect(customerBox()).toHaveFocus())
   })
 })

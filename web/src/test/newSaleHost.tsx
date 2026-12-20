@@ -23,6 +23,7 @@ import { FORMAT, PRODUCTS, TODAY } from '../screens/ventas/renderNuevaVentaSheet
 import type { Variety } from '../screens/Variedades'
 import NewSaleSheetHost from '../screens/ventas/NewSaleSheetHost'
 import { PHONE_COUNTRIES } from '../screens/stubFetchWithSettings'
+import { Seeded } from './Seeded'
 import { METHODS_ANSWER } from '../test-payment-methods'
 
 const ME: Me = { email: 'a@b.c', business_name: 'Shop', today: TODAY, shown_language: 'en', money: FORMAT } as Me
@@ -76,7 +77,13 @@ export function mountHost({
   sales = <h1>Sales list</h1>,
   serve,
   strict = false,
+  seed,
+  entry = {},
 }: {
+  /** Fills the host's query client before the host first renders, so a test starts with a Customer already cached. */
+  seed?: (client: QueryClient) => void
+  /** What rides beside the in-app marker in the entry's history state: `newSaleFor(id)` for an opening Customer. */
+  entry?: object
   /** Renders under `<StrictMode>`, as the crossing tests do. */
   strict?: boolean
   holdCreate?: boolean
@@ -153,7 +160,7 @@ export function mountHost({
         ],
       },
     ],
-    { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }) }] as never, initialIndex: 1 },
+    { initialEntries: [SALES, { pathname: SALE_NEW, state: inAppState({ pathname: SALES }, entry) }] as never, initialIndex: 1 },
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const Mode = ({ children }: { children: ReactNode }) => (strict ? <StrictMode>{children}</StrictMode> : children)
@@ -162,7 +169,9 @@ export function mountHost({
       <QueryClientProvider client={client}>
         <MoneyFormatProvider format={FORMAT}>
           <SheetRouterProvider router={router}>
-            <RouterProvider router={router} />
+            <Seeded seed={seed}>
+              <RouterProvider router={router} />
+            </Seeded>
           </SheetRouterProvider>
         </MoneyFormatProvider>
       </QueryClientProvider>

@@ -20,7 +20,7 @@
  *
  * What shows is decided by `status` (`useNewSaleReads`) alone: `loading` is `MOST_SOLD_ROWS` skeleton
  * rows with no text, `refreshing` (and a `'pending'` Customer) keeps the names and the line fields
- * and puts the compact loading mark where a price goes, `failed` is SinConexion for a `NetworkError`
+ * and puts the compact loading mark where a price goes (a row can still be added there with `addWhilePending`), `failed` is SinConexion for a `NetworkError`
  * and ErrorGenerico for any other error, and `ready` is the list. `rowPrices` runs on
  * no other render, and the lines' prices are read only from a `priced` result. The busy state goes through `LoadingWhile` on the screen's `ContentArea`, which
  * the list counts on and never renders. No state here reads or writes the draft's lines.
@@ -88,10 +88,13 @@ interface NuevaVentaProductosProps extends Pick<NewSaleReads, 'status' | 'produc
   nameOf: (id: number) => string
   /** The name and price of a line was tapped: the host opens that line's detail. */
   onOpenLine: (productId: number) => void
+  /** New sale's host sets it: while the Customer type is unknown (`'pending'`) and the list is in, a Product that
+   * can be priced later still has Add (its price is the Loading mark). Off, nothing is added until it is known. */
+  addWhilePending?: boolean
 }
 
 export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
-  const { status, products, settings, mostSoldIds, stock, failed, customerTypeId, draft, pricing, lineRead, nameOf, onOpenLine } = props
+  const { status, products, settings, mostSoldIds, stock, failed, customerTypeId, draft, pricing, lineRead, nameOf, onOpenLine, addWhilePending = false } = props
   const { t } = useTranslation()
   const money = useMoney()
   const lines = draft.state.lines
@@ -332,12 +335,15 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     draft.addProduct(productId)
   }
 
+  // Unpriced but addable: the Customer type is still coming and the Products are in; the price is the Loading mark.
+  const addUnpriced = addWhilePending && customerTypeId === 'pending' && status === 'ready'
+
   function addRow(product: Variety, figure: LinePricing | null | undefined) {
     return (
       <li key={product.id} ref={rowRef(product.id)} className="nv-productos__fila">
         {datos(product.name, product.id, product.unit, true)}
         {priceCell(figure)}
-        {!ready || figure === null || figure === undefined ? null : (
+        {figure === null || (figure === undefined ? !addUnpriced : !ready) ? null : (
           <span className="nv-productos__paso">
             <Boton variant="row" ariaLabel={TEXT.productAdd(product.name)} onClick={() => add(product.id)}>
               <span aria-hidden="true">+</span>
