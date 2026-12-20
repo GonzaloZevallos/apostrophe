@@ -705,6 +705,7 @@
   {"source":"sales.ts:SALES_TEXT.chooseMethod","args":null,"text":"Choose a method"},
   {"source":"sales.ts:SALES_TEXT.noMethodToCollect","args":null,"text":"Choose how they pay to collect."},
   {"source":"sales.ts:SALES_TEXT.saleNotSaved","args":null,"text":"The sale was not saved. Your lines are kept, so try again."},
+  {"source":"sales.ts:SALES_TEXT.saleKeyAlreadyUsed","args":null,"text":"This sale was already saved. Check it in Sales."},
   {"source":"sales.ts:SALES_TEXT.collect","args":["$ 11.000"],"text":"Collect $ 11.000"},
   {"source":"sales.ts:SALES_TEXT.collectShort","args":null,"text":"Collect"},
   {"source":"sales.ts:SALES_TEXT.saving","args":null,"text":"Saving…"},
