@@ -26,7 +26,7 @@ describe('findNewSaleNames', () => {
   })
 
   it.each([
-    ["// the Save sale button\nawait page.goto('/sales')"],
+    ["// the Save sale button\nawait page.reload()"],
     ["/* Discard the sale? is asked */ const a = 1"],
     ["/** Line 1 grams and New sale to Ana, in prose */ const a = 1"],
     ["await saveSale(page)"],

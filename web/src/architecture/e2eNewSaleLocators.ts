@@ -29,10 +29,9 @@ const NAMES: readonly RegExp[] = [
   /^Line \d+:/,
 ]
 
-/** Files that spell New sale names on purpose: the helper, and the mobile check's own. */
+/** Files that spell New sale names on purpose: the helper, and the mobile check's own (path relative to `web/e2e`, POSIX). */
 export function isExemptFromNewSaleRule(relativePath: string): boolean {
-  const normal = relativePath.split('\\').join('/')
-  return normal === 'helpers/sale.ts' || normal === 'mobile.spec.ts' || normal.startsWith('mobile/')
+  return relativePath === 'helpers/sale.ts' || relativePath === 'mobile.spec.ts' || relativePath.startsWith('mobile/')
 }
 
 function nameIn(text: string): string | undefined {
