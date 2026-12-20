@@ -46,8 +46,8 @@ function nameIn(text: string): string | undefined {
 
 /** The text a regex literal (as written, with slashes and flags) matches, for the plain parts of it. */
 function regexText(literal: string): string {
-  const body = literal.slice(1, literal.lastIndexOf('/'))
-  return body
+  return literal
+    .replace(/^\/|\/[a-z]*$/g, '')
     .replace(/\\d\+?/g, '0')
     .replace(/\\s\+?/g, ' ')
     .replace(/\\(.)/g, '$1')
