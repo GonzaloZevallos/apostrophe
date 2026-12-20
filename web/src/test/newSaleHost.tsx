@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { vi } from 'vitest'
 import type { Me } from '../api/me'
 import { inAppState } from '../components/inAppState'
@@ -57,6 +57,10 @@ export interface Harness {
   saves: unknown[]
   /** Answers the held `POST /sales` (when mounted with `save: 'held'`); `'network'` rejects as a lost connection does. */
   answerSave: (response: Response | 'network') => void
+  /** How many times the New sale route element mounted and unmounted (a strict test counts both twice). */
+  lifecycle: { mounted: number; unmounted: number }
+  /** Changes the `today` the outlet's `me` carries, as a Business's day turning over does. */
+  setToday: (today: string) => void
   /** The one client the host and the list share. */
   client: QueryClient
   /** Holds the Products answer of one date from now on (a request already answered is not undone). */
@@ -108,6 +112,21 @@ export function mountHost({
   /** Dates whose Products read never answers until `release`. */
   holdProducts?: readonly string[]
 } = {}): Harness {
+  const lifecycle = { mounted: 0, unmounted: 0 }
+  let me: Me = ME
+  const meListeners = new Set<() => void>()
+  const subscribeMe = (listener: () => void) => {
+    meListeners.add(listener)
+    return () => void meListeners.delete(listener)
+  }
+  const MeOutlet = () => <Outlet context={useSyncExternalStore(subscribeMe, () => me)} />
+  const Lifecycle = ({ children }: { children: ReactNode }) => {
+    useEffect(() => {
+      lifecycle.mounted += 1
+      return () => void (lifecycle.unmounted += 1)
+    }, [])
+    return children
+  }
   const creates: unknown[] = []
   const saves: unknown[] = []
   const held = new Set<string>(holdProducts)
@@ -160,7 +179,7 @@ export function mountHost({
       {
         element: (
           <FlashProvider>
-            <Outlet context={ME} />
+            <MeOutlet />
           </FlashProvider>
         ),
         children: [
@@ -168,7 +187,7 @@ export function mountHost({
           { path: SALES, element: sales },
           { path: CUSTOMERS, element: <h1>Customers</h1> },
           { path: CUSTOMER, element: <h1>Customer file</h1> },
-          { path: SALE_NEW, element: <NewSaleSheetHost /> },
+          { path: SALE_NEW, element: <Lifecycle><NewSaleSheetHost /></Lifecycle> },
         ],
       },
     ],
@@ -197,6 +216,11 @@ export function mountHost({
     creates,
     answerCreate: (response) => answer(response),
     saves,
+    lifecycle,
+    setToday: (today) => {
+      me = { ...ME, today }
+      act(() => meListeners.forEach((listener) => listener()))
+    },
     answerSave: (response) => answerSavePost(response),
     client,
     hold: (date) => held.add(date),
@@ -243,3 +267,22 @@ export const saleQuestion = () => screen.queryByText('Discard the sale?')
 
 /** The system back gesture. */
 export const back = (h: Harness) => act(() => h.router.navigate(-1))
+
+/** The dialog's own Collect button, the one that sends the sale. */
+export const tapCollect = (h: Harness) =>
+  h.user.click(within(screen.getByRole('dialog', { name: /^The sale/ })).getByRole('button', { name: /^Collect/ }))
+
+/** Opens Collect from the bar and picks a Payment method by its name. */
+export async function chooseMethod(h: Harness, name: string): Promise<void> {
+  await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
+  const dialog = await screen.findByRole('dialog', { name: /^The sale/ })
+  await h.user.click(await within(dialog).findByRole('button', { name: /^How they pay/ }))
+  await h.user.click(await screen.findByRole('button', { name }))
+}
+
+/** A line, Collect, Cash and the save tapped. */
+export async function saveSale(h: Harness): Promise<void> {
+  await addLine(h)
+  await chooseMethod(h, 'Cash')
+  await tapCollect(h)
+}
