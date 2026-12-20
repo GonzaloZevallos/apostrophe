@@ -33,6 +33,8 @@ import type { Variety } from '../screens/Variedades.tsx'
 import type { FirstRunAnswer } from '../api/firstRun.ts'
 import type { PinnedCatalog } from '../api/pinnedCatalog.ts'
 import { moneyFormatter } from '../format/money.ts'
+import { parseQuantityInput } from '../format/quantity.ts'
+import { quantityRefusal } from '../copy/readers/quantityRefusal.ts'
 import { paymentBlockView, paymentView } from '../screens/ventas/salePayment.ts'
 
 describe('the walked states name no key yet', () => {
@@ -529,5 +531,21 @@ describe('the stubbed Sale details of the payment block', () => {
     const me = state?.reads?.find((stub) => stub.path.test('/auth/me'))
     expect(me?.body).toMatchObject({ money: { symbol: 'ABCD', decimals: 2 } })
     expect(state?.reads?.find((stub) => stub.path.test(SALE.replace(':id', '5')))?.body).toBe(DETAIL_PART_PAID_ABCD)
+  })
+})
+
+describe('the walked state of the Stock entry quantity refusal', () => {
+  const state = STATES.find((candidate) => candidate.screen === 'stock-entry/quantity-refused')
+
+  it('ends on the quantity field\'s own refusal for gram, read from the reader', () => {
+    expect(state?.visible).toBe(quantityRefusal(parseQuantityInput('1,234', 'gram'), 'gram', 'zero'))
+  })
+
+  it('stubs the Product with its Unit written out, and leaves the field with a figure gram refuses', () => {
+    expect(state?.reads?.find((stub) => stub.path.test('/api/products'))?.body).toEqual([
+      { id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram' },
+    ])
+    expect(state?.steps).toContainEqual({ fill: { label: 'Quantity of Plantín in grams', value: '1,234' } })
+    expect(state?.steps.at(-1)).toEqual({ click: common('common:note') })
   })
 })

@@ -492,6 +492,21 @@ export const RECORDS_STATES: readonly WalkState[] = [
     reads: [{ path: /^\/api\/products$/, status: 200, body: TWELVE_VARIETIES }],
   },
   {
+    // A gram Product with 1,234 typed and left: the quantity field shows its refusal under the pill.
+    screen: 'stock-entry/quantity-refused',
+    route: STOCK_ENTRY_NEW,
+    steps: [
+      { press: common('common:variety') },
+      { press: 'Plantín' },
+      { fill: { label: 'Quantity of Plantín in grams', value: '1,234' } },
+      { click: common('common:note') },
+    ],
+    visible: 'Grams allow up to 2 decimals.',
+    reads: [
+      { path: /^\/api\/products$/, status: 200, body: [{ id: 1, name: 'Plantín', archived: false, current_price: null, unit: 'gram' }] },
+    ],
+  },
+  {
     // The sample Business has no customer types, so the form's type field is the notice.
     screen: 'ClienteNuevoSinTipos',
     route: CUSTOMER_NEW,
