@@ -41,6 +41,8 @@ classDiagram
   }
   class record_sale {
   }
+  class record_sale_once {
+  }
   class sale_bill {
   }
   class suggest_for_new_sale {
@@ -52,6 +54,9 @@ classDiagram
   delete_sale --> errors
   delete_sale --> ports
   record_sale --> ports
+  record_sale_once --> errors
+  record_sale_once --> ports
+  record_sale_once --> record_sale
   sale_bill --> ports
   suggest_for_new_sale --> ports
   view_sales --> errors
@@ -97,6 +102,7 @@ classDiagram
   router --> price_book
   router --> schemas
   router --> sql_sales
+  router --> sql_save_keys
   router --> sql_suggestions
   router --> unreconciled
   sales_ledger --> tables
@@ -379,6 +385,12 @@ classDiagram
   class PricingSettingsReader {
     current() PricingSettings
   }
+  class Recorded {
+    answer : str
+  }
+  class Replayed {
+    answer : str
+  }
   class ReturnedQuantity {
     quantity : Quantity
     variety_id : int
@@ -537,6 +549,7 @@ classDiagram
     lines : list~LineIn~
     note : str #124; None
     payment : PaymentIn #124; None
+    save_key : str #124; None
     shipping_charged
   }
   class SaleLineDetailOut {
