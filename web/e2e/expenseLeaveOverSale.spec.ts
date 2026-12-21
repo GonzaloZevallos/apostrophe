@@ -24,7 +24,7 @@ import { SALE_NEW, VARIETIES } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import type { Page } from '@playwright/test'
 import { expectToast } from './helpers/toast.js'
-import { closeNewSale, discardQuestion, fillSaleLine, openNewSale, saleLineField } from './helpers/sale.js'
+import { closeNewSale, discardQuestion, fillSaleLine, openNewSale, openSaleExpense, saleLineField, saleTotal as saleTotalFigure } from './helpers/sale.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectPath } from './helpers/url.js'
@@ -54,7 +54,7 @@ async function touchedSale(page: Page): Promise<void> {
 }
 
 /** The sale's total as New sale's footer draws it: the figure next to the "Sale total" label. */
-const total = (page: Page) => page.getByText('Sale total', { exact: true }).locator('xpath=following-sibling::span[1]')
+const total = saleTotalFigure
 
 async function expectSaleIntact(page: Page, saleTotal: string): Promise<void> {
   await expect(saleLineField(page, 1, 'product')).toContainText('Rosa')
@@ -63,9 +63,9 @@ async function expectSaleIntact(page: Page, saleTotal: string): Promise<void> {
   await expectPath(page, SALE_NEW)
 }
 
+/** Opens the Expense over the sale. */
 async function openExpense(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Expense', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Add expense' })).toBeVisible()
+  await openSaleExpense(page)
 }
 
 async function typeAmount(page: Page): Promise<void> {
