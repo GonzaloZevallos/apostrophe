@@ -12,7 +12,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, Outlet, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadBundle } from '../../scripts/i18n/loadBundle.ts'
@@ -83,14 +83,6 @@ async function renderNuevaVenta(): Promise<void> {
   render(<App />)
   await screen.findByText('New sale')
   await waitFor(() => expect(productField(1)).toBeEnabled())
-}
-
-/** New sale on the phone with the Expense Sheet open over it: the sale's own labels and the expense form's. */
-async function renderVentaVuelve(): Promise<void> {
-  stubViewport('phone')
-  await renderNuevaVenta()
-  fireEvent.click(screen.getByRole('button', { name: 'Expense' }))
-  await screen.findByLabelText('Amount')
 }
 
 // ---- the onboarding routes: the capture's two onboarding rows ----
@@ -238,10 +230,6 @@ const ENTRIES: Record<string, () => Promise<void>> = {
   EntrarOscuro: renderEntrar,
   VentaGuardada: renderNuevaVenta,
   VentaGuardadaOscuro: renderNuevaVenta,
-  VentaEnCurso: renderNuevaVenta,
-  VentaEnCursoOscuro: renderNuevaVenta,
-  VentaVuelve: renderVentaVuelve,
-  VentaVuelveOscuro: renderVentaVuelve,
   ClientesBusquedaResultado: renderClientesSearch,
   ClientesBusquedaSinResultado: renderClientesSearch,
   ClientesBusquedaLimpiada: renderClientesSearch,

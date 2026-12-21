@@ -282,7 +282,6 @@ describe('walked_as: a row whose screen a walked state proves', () => {
   test('every real row that has one is skipped, names a state of STATE_NAMES and has the state steps plus its wait', () => {
     const proved = REGISTRY.filter((screen) => screen.walkedAs !== null)
     expect(proved.map((screen) => screen.screen)).toEqual([
-      'VentaEnCurso',
       'ClientesTeDeben',
       'ClientesTodos',
       'ClientesBusquedaResultado',
@@ -292,7 +291,6 @@ describe('walked_as: a row whose screen a walked state proves', () => {
       'ClientesTeDebenOscuro',
       'ClientesTodosOscuro',
       'ConfiguracionBusqueda',
-      'VentaVuelve',
       'ProductosStock',
       'ProductosStockOscuro',
       'ProductosBusqueda',
