@@ -17,7 +17,7 @@ import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
-import { saveSaleButton } from './helpers/sale.js'
+import { addLine, paymentOptions, saleDateField, saleFooter, saleHeader, saleLinesScroller, SALE_LINES_SELECTOR, saveSaleButton } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 
 const WIDTHS = [320, 375, 430, 246] as const
@@ -55,13 +55,13 @@ async function signInWithAPricedVariety(page: Page): Promise<void> {
  * screen's edge. A line's own fields are `nv-line-phone`'s, and the sweep over them is
  * `nv-loading`'s: they are left out here so this spec says only what this piece guarantees. */
 async function expectShellFitsTheScreen(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => {
+  const overflow = await page.evaluate((linesSelector) => {
     const out = [...document.querySelectorAll('form.nueva-venta *')]
-      .filter((node) => node.closest('.nueva-venta__lineas') === null)
+      .filter((node) => node.closest(linesSelector) === null)
       .filter((node) => node.getBoundingClientRect().right > window.innerWidth + 0.5)
       .map((node) => `${node.tagName}.${node.className}`)
     return { page: document.documentElement.scrollWidth - window.innerWidth, out }
-  })
+  }, SALE_LINES_SELECTOR)
   expect(overflow).toEqual({ page: 0, out: [] })
 }
 
@@ -77,30 +77,30 @@ test('the form is three zones at every phone width: footer in view, header fixed
     await expect(save).toBeVisible()
 
     // The footer's total and button are on screen on load, no scrolling.
-    const footer = page.locator('.nueva-venta__pie')
+    const footer = saleFooter(page)
     const footerBox = await box(footer)
     expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(HEIGHT)
     await expect(footer.getByText('Total')).toBeInViewport()
     await expect(save).toBeInViewport()
 
     // Header: the date input is 16 px or more and 44 px or more tall.
-    const date = page.getByLabel('Date', { exact: true })
+    const date = saleDateField(page)
     expect(await date.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16)
     expect((await box(date)).height).toBeGreaterThanOrEqual(44)
 
     // The payment options are at least 44 px tall.
-    await expect(page.getByRole('radio').first()).toBeVisible()
-    for (const option of await page.getByRole('radio').all()) {
+    await expect(paymentOptions(page).first()).toBeVisible()
+    for (const option of await paymentOptions(page).all()) {
       expect((await box(option)).height).toBeGreaterThanOrEqual(44)
     }
 
     // Enough lines to make the body scroll; the header stays where it was.
-    const header = page.locator('.nueva-venta__cabecera')
+    const header = saleHeader(page)
     const before = await box(header)
     for (let line = 0; line < 4; line += 1) {
-      await page.getByRole('button', { name: 'Add another product' }).click()
+      await addLine(page)
     }
-    const scroller = page.locator('.nueva-venta__disposicion')
+    const scroller = saleLinesScroller(page)
     await scroller.evaluate((node) => {
       node.scrollTop = node.scrollHeight
     })
@@ -131,13 +131,13 @@ test('with the viewport shortened the footer stays in view, and the keyboard fla
 
   await page.setViewportSize({ width: 375, height: 380 })
   await expect(save).toBeInViewport()
-  await expect(page.getByLabel('Date', { exact: true })).toBeInViewport()
+  await expect(saleDateField(page)).toBeInViewport()
 
   // Headless Chromium has no on-screen keyboard: the flag the visual-viewport hook sets is
   // set by hand, to see what the stylesheet does under it.
   await page.locator('form.nueva-venta').evaluate((node) => node.setAttribute('data-teclado', 'abierto'))
   await expect(grams).toBeHidden()
-  await expect(page.locator('.nueva-venta__pie').getByText('Total')).toBeVisible()
+  await expect(saleFooter(page).getByText('Total')).toBeVisible()
   await expect(save).toBeInViewport()
 })
 
@@ -148,7 +148,7 @@ interface TypeMetrics {
 }
 
 async function footerTotalMetrics(page: Page): Promise<TypeMetrics> {
-  return page.locator('.nueva-venta__pie > .cifra-xl').evaluate((node) => {
+  return saleFooter(page).locator(':scope > .cifra-xl').evaluate((node) => {
     const style = getComputedStyle(node)
     return {
       fontSize: parseFloat(style.fontSize),
@@ -171,19 +171,19 @@ test('the footer total keeps its phone size, line height and tracking, and the c
 
   await page.setViewportSize({ width: 375, height: HEIGHT })
   await page.goto(SALE_NEW)
-  await expect(page.locator('.nueva-venta__pie > .cifra-xl')).toBeVisible()
+  await expect(saleFooter(page).locator(':scope > .cifra-xl')).toBeVisible()
   expectMetrics(await footerTotalMetrics(page), { fontSize: 25, lineHeight: 27.5, letterSpacing: -1.125 })
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(SALE_NEW)
-  await expect(page.locator('.nueva-venta__pie > .cifra-xl')).toBeVisible()
+  await expect(saleFooter(page).locator(':scope > .cifra-xl')).toBeVisible()
   expectMetrics(await footerTotalMetrics(page), { fontSize: 54, lineHeight: 56.7, letterSpacing: -2.43 })
 })
 
 test('the footer total takes its size and line height from the cifra-m custom properties', async ({ page }) => {
   await signInWithAPricedVariety(page)
   await page.goto(SALE_NEW)
-  await expect(page.locator('.nueva-venta__pie > .cifra-xl')).toBeVisible()
+  await expect(saleFooter(page).locator(':scope > .cifra-xl')).toBeVisible()
 
   const token = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement)

@@ -32,7 +32,7 @@ import {
 import { expectPath } from './helpers/url.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine, openNewSale, saveSale, saveSaleButton } from './helpers/sale.js'
+import { fillSaleLine, leaveOwing, openNewSale, pickCustomerButton, saveSale, saveSaleButton } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, BOTTOM_BAR_ITEM } from './helpers/chrome.js'
 
@@ -134,7 +134,7 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
   await expectPath(page, CUSTOMER)
   await openNewSale(page, { customer: 'Lucía Borde' })
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
+  await leaveOwing(page)
   await saveSale(page)
   await expectPath(page, SALE)
   const saleUrl = new URL(page.url()).pathname
@@ -184,7 +184,7 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     const save = await boxOf(saveSaleButton(page))
     expect(save.bottom, where('the save button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
 
-    await page.getByRole('button', { name: 'Pick a customer' }).click()
+    await pickCustomerButton(page).click()
     const sheetButton = page.locator('.cliente-sheet__contenido button').last()
     await sheetButton.scrollIntoViewIfNeeded()
     expectInside(where('customer sheet button'), await box(page, '.cliente-sheet__contenido button', 'last'), viewport)

@@ -1,6 +1,6 @@
 /**
  * Nueva venta's open line on a real phone viewport (320, 375 and 430 px, and 246 px, which
- * is 320 px at 130 % text): no field of the line, nor "Add another product" or the
+ * is 320 px at 130 % text): no field of the line, nor the add-line button or the
  * shipping field, leaves the screen; every control of them is at least 44 px tall and every
  * input at least 16 px, so iOS never zooms. The header, footer and date belong to the
  * shell's own spec, not to this one.
@@ -12,7 +12,7 @@ import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
-import { fillSaleLine, saleLineField } from './helpers/sale.js'
+import { addLineButton, fillSaleLine, openSaleLine, saleLineField, shippingField } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 
 const WIDTHS = [320, 375, 430, 246] as const
@@ -50,14 +50,14 @@ test('the open line fits and is thumb-sized at 320, 375, 430 and at 130 % text',
       specialPrice: '450',
     })
 
-    const line = page.locator('.nueva-venta__linea--abierta')
+    const line = openSaleLine(page)
     const controls = [
       saleLineField(page, 1, 'product'),
       saleLineField(page, 1, 'grams'),
       saleLineField(page, 1, 'special price'),
       line.locator('.opcion-interruptor'),
-      page.getByRole('button', { name: 'Add another product' }),
-      page.getByLabel('Shipping', { exact: true }),
+      addLineButton(page),
+      shippingField(page),
     ]
     for (const control of controls) {
       const rect = await box(control)
@@ -69,7 +69,7 @@ test('the open line fits and is thumb-sized at 320, 375, 430 and at 130 % text',
       saleLineField(page, 1, 'product'),
       saleLineField(page, 1, 'grams'),
       saleLineField(page, 1, 'special price'),
-      page.getByLabel('Shipping', { exact: true }),
+      shippingField(page),
     ]) {
       const size = await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
       expect(size, `font size at ${width}`).toBeGreaterThanOrEqual(MIN_INPUT_FONT)

@@ -15,12 +15,12 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { SALE_NEW, SALES, VARIETIES } from '../src/routes.js'
-import { choosePaymentMethod, expect, test, withToastRecorder, type WorkerServer } from './fixtures.js'
+import { expect, test, withToastRecorder, type WorkerServer } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
-import { chooseCustomer, closeNewSale, confirmDiscard, createCustomerInSale, discardQuestion, fillSaleLine, saveSale } from './helpers/sale.js'
+import { addLine, chooseCustomer, chosenCustomerName, closeNewSale, confirmDiscard, createCustomerInSale, discardQuestion, fillSaleLine, payInFull, saleFooter, saleLineTotal, saveSale } from './helpers/sale.js'
 import {
   LOADING_MARKER,
   PHONE_CONTEXT,
@@ -91,10 +91,10 @@ test('a sale is recorded from a phone: existing customer, new customer, none', a
       // The sheets close by history, a moment after the customer is saved; until then the
       // picker's own list also names customers, so the chosen one is read once it is gone.
       await expect(page.locator('.cliente-sheet')).toHaveCount(0)
-      await expect(page.locator('.lista-clientes__nombre')).toHaveText('Luz Díaz')
+      await expect(chosenCustomerName(page)).toHaveText('Luz Díaz')
     }
-    await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
-    await expect(page.locator('.nueva-venta__pie')).toContainText('$ 5.000')
+    await payInFull(page, 'Cash')
+    await expect(saleFooter(page)).toContainText('$ 5.000')
     await saveSale(page)
     await expect(page.getByText('Sale saved')).toBeVisible()
   }
@@ -122,7 +122,7 @@ test.describe('phone sales sweep', () => {
     await signUpWithAVariety(page)
     await page.goto(SALE_NEW)
     await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
-    await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
+    await payInFull(page, 'Cash')
     await saveSale(page)
     await expect(page.getByText('Sale saved')).toBeVisible()
     session = await context.storageState()
@@ -226,8 +226,8 @@ test.describe('phone sales sweep', () => {
 async function sweep(page: Page, { name, scale }: PhoneCase): Promise<void> {
   await page.goto(SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
-  await page.getByRole('button', { name: 'Add another product' }).click()
-  await expect(page.locator('.nueva-venta__linea-total').first()).toBeVisible()
+  await addLine(page)
+  await expect(saleLineTotal(page).first()).toBeVisible()
   await settled(page)
   await expectNoSidewaysOverflow(page, `${name}: Nueva venta`, scale)
   await expectThumbSized(page, `${name}: Nueva venta`, scale)
