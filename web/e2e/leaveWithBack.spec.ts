@@ -15,7 +15,7 @@ import {
   closeNewSale,
   discardQuestion,
   discardSale,
-  fillSaleLine,
+  fillSaleLine, leaveOwing,
   openNewSale,
   saleLineField,
   saveSale,
@@ -53,7 +53,7 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await expectPath(page, CUSTOMER)
   await openNewSale(page, { customer: 'Carla Volver' })
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
-  await page.getByRole('radio', { name: 'Owing' }).check()
+  await leaveOwing(page)
   await saveSale(page)
   await expect(page.getByText('Sale saved')).toBeVisible()
 
