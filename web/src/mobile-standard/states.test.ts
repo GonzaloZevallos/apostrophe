@@ -1,17 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { STATES } from './allStates.ts'
 import { MissingKeyError } from '../i18n/resolve.ts'
 import { GONE_NOTICE } from '../api/refusals.ts'
-import { recordExpense } from '../api/expenses.ts'
-import { HOME, SALE, SALE_NEW } from '../routes.ts'
+import { HOME, SALE } from '../routes.ts'
 import { STATE_NAMES, WALKABLE } from './registry.ts'
 import { common, emptyState, expenses, products, refusal } from './copy.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { PENDING_TAPS } from './pending.ts'
 import { offendersAsProblems, stateNameProblems, type WalkState } from './states.ts'
 import { isConvertedRow } from '../i18n/step.ts'
-import { SALES_TEXT } from '../copy/sales.ts'
-import { EXPENSES_TEXT } from '../copy/expenses.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
 import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
@@ -22,9 +19,7 @@ import {
   DETAIL_PART_PAID_METHOD_60,
   DETAIL_UNKNOWN,
   DETAIL_UNPAID,
-  EXPENSE_RECORDED,
   SALE_DETAIL_STUBS,
-  SALE_IN_PROGRESS_LINE,
   TWELVE_PRODUCTS,
   UNKNOWN_PAYMENT_SALES,
 } from './statesSales.ts'
@@ -115,7 +110,6 @@ describe('a state that lists its offenders as a registry row', () => {
     expect(borrowing.map((state) => [state.screen, state.offendersAs])).toEqual([
       ['new-sale/nothing-priced', 'NuevaVenta'],
       ['new-sale/date-change-refetching', 'NuevaVenta'],
-      ['sale/expense-returned', 'NuevaVenta'],
       ['sales/empty', 'Ventas'],
       ['sales/unknown-payment', 'Ventas'],
       ['sale/payment-unpaid', 'VentaDetalle'],
@@ -155,7 +149,7 @@ describe('a state that lists its offenders as a registry row', () => {
       visible: 'x',
       offendersAs,
     })
-    for (const name of ['sale/expense-strip', 'NoExiste']) {
+    for (const name of ['sale/payment-unpaid', 'NoExiste']) {
       expect(offendersAsProblems([state(name)], rows), name).toEqual([
         `Uno lists its offenders as ${name}, which is not a walked registry row`,
       ])
@@ -242,77 +236,6 @@ describe('the walk reads the shared words from the English bundle', () => {
 
   it('refuses a key the English bundle does not have', () => {
     expect(() => common('common:noSuchWord' as Parameters<typeof common>[0])).toThrow(MissingKeyError)
-  })
-})
-
-describe('the walked states of an expense over a sale in progress', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  const state = (screen: string): WalkState => {
-    const found = STATES.find((candidate) => candidate.screen === screen)
-    if (found === undefined) throw new Error(`${screen} is not walked`)
-    return found
-  }
-  const toStrip = [
-    { click: 'Pick a product' },
-    { press: SALE_IN_PROGRESS_LINE.product },
-    { fill: { label: SALES_TEXT.lineGrams(1), value: SALE_IN_PROGRESS_LINE.grams } },
-    { click: SALES_TEXT.expense },
-  ]
-
-  it('opens the Expense over line 1 and waits for the strip, saving nothing and stubbing no read', () => {
-    const strip = state('sale/expense-strip')
-    expect(strip.route).toBe(SALE_NEW)
-    expect(strip.steps).toEqual(toStrip)
-    expect(strip.visible).toBe(SALE_IN_PROGRESS_LINE.total)
-    expect(strip.writes).toBeUndefined()
-    expect(strip.reads).toBeUndefined()
-  })
-
-  it('fills the required fields, saves, and waits for the sale to be intact under "Expense recorded"', () => {
-    const returned = state('sale/expense-returned')
-    expect(returned.steps.slice(0, toStrip.length)).toEqual(toStrip)
-    expect(returned.steps.slice(toStrip.length)).toEqual([
-      { click: EXPENSES_TEXT.pickACategory },
-      { press: 'Packaging' },
-      { fill: { label: 'Amount', value: '1500' } },
-      { fill: { label: expenses('expenses:form.detailsOptional'), value: 'Cinta' } },
-      { click: expenses('expenses:form.saveWithAmount', { amount: '$ 1.500' }) },
-      { wait: SALE_IN_PROGRESS_LINE.total },
-    ])
-    expect(returned.visible).toBe(SALES_TEXT.expenseRecorded)
-    expect(returned.visible).toBe(EXPENSE_RECORDED)
-    expect(returned.reads).toBeUndefined()
-  })
-
-  it('stubs one POST on the path the client really sends to record an expense, and nothing else', async () => {
-    const sent: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((path: string) => {
-        sent.push(path)
-        return Promise.resolve(new Response('{}', { status: 201 }))
-      }),
-    )
-    await recordExpense({ spent_on: '2026-01-01', category_id: 1, amount: 1, detail: 'x', payment_method_id: null })
-    const sentPath = new URL(sent[0] ?? '', 'http://api.test').pathname
-    const stubs = state('sale/expense-returned').writes ?? []
-    expect(stubs).toHaveLength(1)
-    expect(stubs[0]?.method).toBe('POST')
-    expect(stubs[0]?.status).toBe(201)
-    expect(stubs[0]?.path.test(sentPath)).toBe(true)
-    // It answers that one create and no other call on the same resource.
-    expect(stubs[0]?.path.test(`${sentPath}/3`)).toBe(false)
-    expect(stubs[0]?.path.test(`${sentPath}-categories`)).toBe(false)
-    expect(stubs[0]?.body).toMatchObject({ id: expect.any(Number) as number, detail: 'Cinta' })
-  })
-
-  it('shows a settled figure or toast as its visible text, never a loading label', () => {
-    for (const name of ['sale/expense-strip', 'sale/expense-returned']) {
-      expect(state(name).visible, name).not.toMatch(/loading|saving|…/i)
-    }
   })
 })
 
@@ -487,7 +410,7 @@ describe('the states that judge the answers of a confirmation', () => {
       (state) => state.screen,
     )
     expect(flagged.sort()).toEqual(expected.sort())
-    expect(flagged).toHaveLength(13)
+    expect(flagged).toHaveLength(12)
   })
 })
 

@@ -35,7 +35,7 @@ const copyFiles = import.meta.glob<CopyFile>(['/src/copy/*.ts', '!/src/copy/limi
 })
 
 // The sample's own names (scripts/design/sample_app.py), seller data a step may name. 'Packaging' is the
-// expense category the sample makes (sample_app.py, `category("Packaging")`), which VentaVuelve picks. The
+// expense category the sample makes (sample_app.py, `category("Packaging")`), which a step may name. The
 // customers are the sample's own (sample_app.py, `customer("Nico Parra" ...)`), which the Customers search rows wait on. 'Mango Bomb' is the sample Product the Onboarding stock step saves an opening entry to (its quantity field is named after it).
 const SAMPLE_NAMES = ['Blue Dream', 'Gelato', 'Sir Jack', 'Packaging', 'Nico Parra', 'Tincho Aguirre', 'Mica Solano', 'Mango Bomb']
 const HOLE = '\u0001'
