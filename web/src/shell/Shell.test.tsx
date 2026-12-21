@@ -271,6 +271,13 @@ test.each([
   expect(within(rail(container)).queryAllByRole('link', { name: /New sale/ }).length > 0).toBe(inRail)
 })
 
+test('a form: the sale, at computer width, draws no "+ New sale" and no bar +', () => {
+  renderShell([SALE_NEW], { computer: true })
+
+  expect(screen.queryAllByRole('link', { name: PLUS_NAME })).toEqual([])
+  expect(screen.queryAllByRole('link', { name: /New sale/ })).toEqual([])
+})
+
 // The chrome rule by what the seller can find: "+ Nueva venta" only on a tab root, a "‹ parent"
 // arrow on a card, neither on a form. Controls are found by role and accessible name.
 test.each([
