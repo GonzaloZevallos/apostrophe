@@ -54,8 +54,8 @@
  * The save never pauses offline (`networkMode: 'always'`), so it always ends.
  *
  * A save that succeeds refreshes, in `onSuccess`, what it changed: Sales (and through the cross
- * invalidation Customers, Payments and search), Stock and the New sale suggestions. It never touches
- * the Panel query too (`removeQueries`, so Home's next mount reads it fresh), and a failed save drops and
+ * invalidation Customers, Payments and search), Stock and the New sale suggestions. It also drops
+ * the Panel query (`removeQueries`, so Home's next mount reads it fresh), and a failed save drops and
  * invalidates nothing. The refetches are not awaited, so they never delay the toast or the exit.
  */
 
