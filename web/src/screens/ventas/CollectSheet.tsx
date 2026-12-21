@@ -55,8 +55,8 @@
  *
  * A save that succeeds refreshes, in `onSuccess`, what it changed: Sales (and through the cross
  * invalidation Customers, Payments and search), Stock and the New sale suggestions. It never touches
- * the Panel (a known limit, handed to the flip part), and a failed save invalidates nothing. The
- * refetches are not awaited, so they never delay the toast or the exit.
+ * the Panel query too (`removeQueries`, so Home's next mount reads it fresh), and a failed save drops and
+ * invalidates nothing. The refetches are not awaited, so they never delay the toast or the exit.
  */
 
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -188,11 +188,13 @@ export default function CollectSheet({
     [],
   )
   // `networkMode: 'always'`: offline the request fails and the save ends, instead of pausing with the Sheet locked.
-  // Only a save that succeeded refreshes what it changed; Home's Panel is left to Home's own rules.
+  // Only a save that succeeded refreshes what it changed, and it drops the Panel query so Home's next mount
+  // reads it fresh; a failed save drops nothing.
   const save = useMutation({
     mutationFn: (body: SaleBody) => post<SavedSale>('/sales', body),
     networkMode: 'always',
     onSuccess: () => {
+      queryClient.removeQueries({ queryKey: keys.panel() })
       invalidateResource(queryClient, 'sales')
       invalidateResource(queryClient, 'stock')
       void queryClient.invalidateQueries({ queryKey: keys.saleFormSuggestionsAll() })

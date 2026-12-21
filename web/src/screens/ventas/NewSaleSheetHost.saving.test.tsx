@@ -2,7 +2,7 @@
  * `NewSaleSheetHost` (unrouted) while Collect saves, at the plan's seam: back is held with no question
  * during the save and lands on the origin with the toast when it is recorded; a save that fails on the
  * network keeps the Sale in progress whole, shows the Offline notice and lets back ask once; a recorded
- * save refreshes the list it leaves to (and never the Panel). Testing Library over `test/newSaleHost.tsx`,
+ * save refreshes the list it leaves to (and drops the Panel query, see `.panel.test.tsx`). Testing Library over `test/newSaleHost.tsx`,
  * `fetch` faked, the `POST /sales` held or rejected by the harness. Collect's own failure notices are in
  * `CollectSheet.test.tsx`.
  */
@@ -161,7 +161,7 @@ describe('a recorded save refreshes what it changed', () => {
     client.setQueryData(keys.panel(), { today: 1 })
   }
 
-  test('GET /sales is requested again, the new row shows, and the Panel is neither refetched nor invalidated', async () => {
+  test('GET /sales is requested again, the new row shows, and the Panel query is dropped, not refetched', async () => {
     let reads = 0
     let rows = [{ id: 1, label: 'Old row' }]
     const h = mountHost({
@@ -181,8 +181,7 @@ describe('a recorded save refreshes what it changed', () => {
     await waitFor(() => expect(h.router.state.location.pathname).toBe(SALES))
     expect(await screen.findByText('New row')).toBeInTheDocument()
     expect(reads).toBe(1)
-    expect(h.client.getQueryState(keys.panel())?.isInvalidated).toBe(false)
-    expect(h.client.getQueryData(keys.panel())).toEqual({ today: 1 })
+    expect(h.client.getQueryState(keys.panel())).toBeUndefined()
     expect(h.client.getQueryState(keys.stockEntryList())?.isInvalidated).toBe(true)
     expect(h.client.getQueryState(keys.saleFormSuggestions('2020-01-01'))?.isInvalidated).toBe(true)
   })
