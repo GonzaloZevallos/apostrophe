@@ -8,9 +8,9 @@
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { SALE_NEW, SETTINGS_PRICES, VARIETIES } from '../src/routes.js'
 import { expectToast } from './helpers/toast.js'
-import { choosePaymentMethod, expect, test } from './fixtures.js'
+import { expect, test } from './fixtures.js'
 import { signUpNewBusiness } from './helpers/signup.js'
-import { closedSaleLine, fillSaleLine, saveSale } from './helpers/sale.js'
+import { closedSaleLine, fillSaleLine, payInFull, saveSale } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import type { Page } from '@playwright/test'
 
@@ -45,8 +45,7 @@ test('5 g of one product and 5 g of another reach the bulk minimum together, sho
   await page.goto(SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '5' })
   await fillSaleLine(page, 2, { variety: 'Lirio', grams: '5' })
-  await page.getByRole('radio', { name: 'Paid' }).check()
-  await choosePaymentMethod(page, 'Cash')
+  await payInFull(page, 'Cash')
 
   // The figures are read once nothing is loading.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)

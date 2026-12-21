@@ -25,6 +25,7 @@
 import { expect } from '../fixtures.js'
 import type { Locator, Page } from '@playwright/test'
 import { newSaleEntry, newSaleEntryComputer } from './chrome.js'
+import { choosePaymentMethod } from './paymentMethod.js'
 
 export interface SaleLineInput {
   variety: string
@@ -64,6 +65,7 @@ export function customerNewSaleLink(page: Page, customer: string): Locator {
   return page.getByRole('link', { name: `New sale to ${customer}` })
 }
 
+/** Opens New sale from `from`; a sale opens with no customer chosen. */
 export async function openNewSale(page: Page, from: NewSaleOrigin): Promise<void> {
   if (from === 'bar') await newSaleEntry(page).click()
   else if (from === 'sidebar') await newSaleEntryComputer(page).click()
@@ -169,4 +171,143 @@ export async function fillSaleLine(
   if (specialPrice !== undefined) {
     await saleLineField(page, n, 'special price').fill(specialPrice)
   }
+}
+
+/** The Paid radio of How it was paid. */
+export function paidOption(page: Page): Locator {
+  return page.getByRole('radio', { name: 'Paid' })
+}
+
+/** The Owing radio of How it was paid. */
+export function owingOption(page: Page): Locator {
+  return page.getByRole('radio', { name: 'Owing' })
+}
+
+/** Every payment radio of the sale, unnamed: a spec that walks them all. */
+export function paymentOptions(page: Page): Locator {
+  return page.getByRole('radio')
+}
+
+/** The sale's Shipping field. */
+export function shippingField(page: Page): Locator {
+  return page.getByLabel('Shipping', { exact: true })
+}
+
+/** The sale's Note field. */
+export function noteField(page: Page): Locator {
+  return page.getByLabel('Note', { exact: true })
+}
+
+/** The sale's Date field. */
+export function saleDateField(page: Page): Locator {
+  return page.getByLabel('Date', { exact: true })
+}
+
+/** The button that adds another product line to the sale. */
+export function addLineButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Add another product' })
+}
+
+/** The button that opens the customer picker from the sale. */
+export function pickCustomerButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Pick a customer' })
+}
+
+/** The customer picker's title, while the picker is up. */
+export function customerPickerTitle(page: Page): Locator {
+  return page.getByText('Pick a customer')
+}
+
+/** The sale's Expense button. */
+export function saleExpenseButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Expense', exact: true })
+}
+
+/**
+ * The figure of the sale's total. It finds the element by the old form's label and an xpath
+ * sibling; the flip of New sale decides what it points to.
+ */
+export function saleTotal(page: Page): Locator {
+  return page.getByText('Sale total', { exact: true }).locator('xpath=following-sibling::span[1]')
+}
+
+/**
+ * The selector of the sale's lines area, for a spec that walks the page's DOM in `evaluate`, where
+ * no Locator can go. It is an old-form class; the flip decides what it points to.
+ */
+export const SALE_LINES_SELECTOR = '.nueva-venta__lineas'
+
+/** The sale's pinned footer. It finds the element by an old-form class; the flip decides what it points to. */
+export function saleFooter(page: Page): Locator {
+  return page.locator('.nueva-venta__pie')
+}
+
+/** The sale's header. It finds the element by an old-form class; the flip decides what it points to. */
+export function saleHeader(page: Page): Locator {
+  return page.locator('.nueva-venta__cabecera')
+}
+
+/** The sale's scrolling lines area. It finds the element by an old-form class; the flip decides what it points to. */
+export function saleLinesScroller(page: Page): Locator {
+  return page.locator('.nueva-venta__disposicion')
+}
+
+/**
+ * The line that is open for editing; a caller filters it by the line's product. It finds the
+ * element by an old-form class; the flip decides what it points to.
+ */
+export function openSaleLine(page: Page): Locator {
+  return page.locator('.nueva-venta__linea--abierta')
+}
+
+/** A line's total. It finds the element by an old-form class; the flip decides what it points to. */
+export function saleLineTotal(page: Page): Locator {
+  return page.locator('.nueva-venta__linea-total')
+}
+
+/** The name of the customer chosen for the sale. It finds the element by an old-form class; the flip decides what it points to. */
+export function chosenCustomerName(page: Page): Locator {
+  return page.locator('.lista-clientes__nombre')
+}
+
+/**
+ * The phone of the customer chosen for the sale, on the page or inside `scope` (the chosen chip).
+ * It finds the element by an old-form class; the flip decides what it points to.
+ */
+export function chosenCustomerPhone(scope: Page | Locator): Locator {
+  return scope.locator('.nueva-venta__cliente-telefono')
+}
+
+/** Marks the sale as paid in full with `method`. */
+export async function payInFull(page: Page, method: 'Cash' | 'Transfer'): Promise<void> {
+  await paidOption(page).check()
+  await choosePaymentMethod(page, method)
+}
+
+/** Leaves the sale owing. */
+export async function leaveOwing(page: Page): Promise<void> {
+  await owingOption(page).check()
+}
+
+export async function setShipping(page: Page, amount: string): Promise<void> {
+  await shippingField(page).fill(amount)
+}
+
+export async function setNote(page: Page, note: string): Promise<void> {
+  await noteField(page).fill(note)
+}
+
+export async function setSaleDate(page: Page, isoDate: string): Promise<void> {
+  await saleDateField(page).fill(isoDate)
+}
+
+/** Adds another product line. */
+export async function addLine(page: Page): Promise<void> {
+  await addLineButton(page).click()
+}
+
+/** Opens the Expense from the sale, once its dialog is up. */
+export async function openSaleExpense(page: Page): Promise<void> {
+  await saleExpenseButton(page).click()
+  await expect(page.getByRole('dialog', { name: 'Add expense' })).toBeVisible()
 }

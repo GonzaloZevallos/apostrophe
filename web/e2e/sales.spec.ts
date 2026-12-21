@@ -53,7 +53,7 @@ import { CUSTOMERS, SALE, SALES, SALE_NEW, VARIETIES, VARIETY_NEW } from '../src
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { expectToast } from './helpers/toast.js'
-import { choosePaymentMethod, expect, test, withToastRecorder } from './fixtures.js'
+import { expect, test, withToastRecorder } from './fixtures.js'
 import { expectBusinessNameOnPhone, signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { watchConsole } from './console.js'
@@ -61,11 +61,11 @@ import {
   closedSaleLine,
   createCustomerInSale,
   expectNewSaleOpen,
-  fillSaleLine,
-  openNewSale,
-  saleLineField,
-  saveSale,
-  saveSaleButton,
+  fillSaleLine, openNewSale, saleLineField, saveSale, saveSaleButton, chosenCustomerName,
+  noteField, openSaleLine, owingOption,
+  payInFull,
+  saleDateField,
+  shippingField,
 } from './helpers/sale.js'
 import { whilePressed } from './helpers/pressed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
@@ -179,7 +179,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   // The phone's entry, the bar's +: at this viewport the side rail's own "New sale" link is hidden.
   await openNewSale(page, 'bar')
   await expectPath(page, SALE_NEW)
-  const todayIso = await page.getByLabel('Date', { exact: true }).inputValue()
+  const todayIso = await saleDateField(page).inputValue()
 
   const varieties: VarietyAnswer[] = await (
     await page.request.get(`/api/products?on=${todayIso}`)
@@ -189,7 +189,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   const jazminId = jazmin.id
 
   // Debiendo is disabled and explained while there is no customer.
-  await expect(page.getByRole('radio', { name: 'Owing' })).toBeDisabled()
+  await expect(owingOption(page)).toBeDisabled()
   await expect(page.getByText('To leave it owing, pick a customer')).toBeVisible()
 
   // A variety with no price that day is caught on its own line, before saving.
@@ -199,20 +199,20 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   // Swap it for a priced variety and add a second line.
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
   await fillSaleLine(page, 2, { variety: 'Lirio', grams: '20' })
-  await page.getByLabel('Shipping', { exact: true }).fill('1000')
-  await page.getByLabel('Note', { exact: true }).fill('Pedido para el grupo')
+  await shippingField(page).fill('1000')
+  await noteField(page).fill('Pedido para el grupo')
 
   // A brand-new customer, created from inside the sheet, without leaving the sale.
   await createCustomerInSale(page, { name: 'Carla Pérez', phone: '+5491155550010' })
-  await expect(page.locator('.lista-clientes__nombre')).toHaveText('Carla Pérez')
+  await expect(chosenCustomerName(page)).toHaveText('Carla Pérez')
 
   // Choosing a customer turns Debiendo back on; Efectivo is used here instead.
-  await expect(page.getByRole('radio', { name: 'Owing' })).toBeEnabled()
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
+  await expect(owingOption(page)).toBeEnabled()
+  await payInFull(page, 'Cash')
 
   // The live preview, before saving — every line, not only the sale's own total:
   // PRD metric 2, "0 differences" against what the detail shows after saving.
-  // Line 1 (Jazmín) is now the closed row — "Add another product" closed it
+  // Line 1 (Jazmín) is now the closed row — the add-line button closed it
   // when line 2 opened (plan, "Line editor": one open line at a time); line 2
   // (Lirio) is still the open editor.
   const previewJazmin = closedSaleLine(page, 1).filter({ hasText: 'Jazmín' })
@@ -220,7 +220,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await expect(previewJazmin.getByText('$ 500 x g', { exact: true })).toBeVisible()
   await expect(previewJazmin.getByText('$ 5.000', { exact: true })).toBeVisible()
 
-  const previewLirio = page.locator('.nueva-venta__linea--abierta').filter({ has: saleLineField(page, 2, 'product') })
+  const previewLirio = openSaleLine(page).filter({ has: saleLineField(page, 2, 'product') })
   await expect(previewLirio.locator('.insignia')).toHaveText('list')
   await expect(previewLirio.getByText('$ 300 x g', { exact: true })).toBeVisible()
   await expect(previewLirio.getByText('$ 6.000', { exact: true })).toBeVisible()
@@ -262,7 +262,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await expectPath(page, SALE_NEW)
   // Already chosen, no picking needed: fetched by id (keys.saleFormCustomer), not
   // carried along in history state (plan, invariants).
-  await expect(page.locator('.lista-clientes__nombre')).toHaveText('Carla Pérez')
+  await expect(chosenCustomerName(page)).toHaveText('Carla Pérez')
 
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '4', gift: true })
   await expect(saleLineField(page, 1, 'special price')).toBeDisabled()
@@ -283,7 +283,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await page.goto(SALES)
   await openNewSale(page, 'bar')
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '2' })
-  await page.getByRole('radio', { name: 'Paid' }).check(); await choosePaymentMethod(page, 'Cash')
+  await payInFull(page, 'Cash')
   await saveSale(page)
   await expectPath(page, SALE)
   await expect(page.getByText('Sale saved')).toBeVisible()
