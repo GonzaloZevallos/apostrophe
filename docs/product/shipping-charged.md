@@ -6,9 +6,9 @@
 
 El **Shipping charged** es lo que el Customer paga por el envío, sumado a lo que compró (glosario). En New sale se tipea como texto en un campo de dinero, y ese texto se lee con el Money format del Business. Esta capacidad dice cómo se lee ese texto para cotizar la venta: cuándo es $0, cuándo es un monto y cuándo se rechaza, y con qué palabras. Lo que pasa con el monto una vez leído (que se suma al total de la Sale, que se guarda tal como se ingresó, que se muestra en la fila Date, shipping and note) está en sales.md y en sale-in-progress.md.
 
-Hoy, en la New sale en vivo (`NuevaVenta.tsx`, la pantalla con ruta), un Shipping charged en blanco se rechaza: para una venta sin envío para cobrar, la vendedora tiene que tener 0 en el campo. Si la pantalla arranca el campo en 0 o vacío no cambia esta regla.
+Antes del flip, en la New sale de entonces (`NuevaVenta.tsx`), un Shipping charged en blanco se rechazaba: para una venta sin envío para cobrar, la vendedora tenía que tener 0 en el campo. Si la pantalla arranca el campo en 0 o vacío no cambia esta regla.
 
-Hasta el flip de GH-496, ninguna ruta monta a ningún módulo que importe `newSalePricing`, así que nada de lo que ve una vendedora cambia por esta capacidad: la regla nueva vive solo en la New sale nueva, sin ruta (sale-in-progress.md).
+Desde la parte 1 de GH-1750, `sale-new` monta la New sale nueva, que usa `newSalePricing`, así que la regla nueva es la que le llega a la vendedora (sale-in-progress.md).
 
 ## Reglas
 
@@ -46,7 +46,7 @@ Los textos con coma decimal (`'1,234'`, `'12,345'`, `'1,2345'`) caen en la fila 
 
 ### New sale en vivo
 
-- `NuevaVenta.tsx` no cambia: sigue rechazando un Shipping charged en blanco hasta el flip de GH-496, y un test lo fija.
+- `NuevaVenta.tsx` no cambia: rechaza un Shipping charged en blanco y un test lo fija; queda sin forma de llegar a él hasta que #1683 lo borre.
 
 ## Fuera de esta capacidad (por ahora)
 
@@ -64,4 +64,4 @@ Los textos con coma decimal (`'1,234'`, `'12,345'`, `'1,2345'`) caen en la fila 
 - Textos de la tabla en que el rechazo y la cotización discrepan: 0.
 - Claves del Copy module agregadas o cambiadas: 0; `en.baseline.json` sin cambios.
 - Cambios a `parseShipping` y a `NuevaVenta.tsx`: 0. Lugares fuera de `pricedSaleOf` que tratan un texto en blanco como $0: 0.
-- Vara del trabajo, que se juzga cuando el flip monte el flujo: una venta sin envío para cobrar llega a Collect sin tipear un 0, dentro de la vara de menos de un minuto de sales.md, criterio 1. No hay medición de uso en la app hasta el flip de GH-496.
+- Vara del trabajo, que se juzga con el flujo montado y no está dada por pasada: una venta sin envío para cobrar llega a Collect sin tipear un 0, dentro de la vara de menos de un minuto de sales.md, criterio 1. No hay medición de uso en la app.
