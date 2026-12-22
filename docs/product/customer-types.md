@@ -66,7 +66,7 @@ Desde la parte 1 de GH-1750 la ruta `sale-new` monta `NewSaleSheetHost`, que dib
   - una fila con precio muestra la cifra.
 - Una lectura fallida se ve igual que una pendiente en las celdas de precio; la explicación es el aviso.
 - Por defecto, sin `addWhilePending`, Enter no agrega nada y conserva el texto de búsqueda. Add no agrega nada, conserva su lugar y su etiqueta, y lleva `aria-disabled` con el estilo deshabilitado que ya existe en `Boton`, el mismo del Add de No price de #1034. No hay mensaje, sacudida ni otra respuesta.
-- El registro con ruta pasa `addWhilePending`: ahí la fila se agrega y su línea muestra la marca de carga hasta que se conoce el tipo (ver `new-sale-register.md`, "Agregar con el Customer pendiente").
+- El New sale register pasa `addWhilePending`: ahí la fila se agrega y su línea muestra la marca de carga hasta que se conoce el tipo (ver `new-sale-register.md`, "Agregar con el Customer pendiente").
 
 ### Líneas que ya están en la venta
 
@@ -83,7 +83,7 @@ Desde la parte 1 de GH-1750 la ruta `sale-new` monta `NewSaleSheetHost`, que dib
 ## Diseño
 
 - Ninguno de estos estados se comparó con un dibujo aprobado: la posición del aviso, la prioridad del aviso de la lista cuando fallan las dos lecturas y la marca de carga en las celdas de precio, también en una fila que ahora se puede agregar. Están sin verificar, no fallados, y necesitan la aprobación del dueño (regla del 2026-12-03). Desde la parte 1 de GH-1750 quien vende ya puede verlos, y esa aprobación no está registrada: queda pendiente del dueño. El Add atenuado de una fila pendiente no se ve en New sale, que pasa `addWhilePending` (queda para la tabla sin la prop, y para una fila No price), así que no se pide aprobación para él. Cualquier diferencia que la dueña leería o haría distinto en el teléfono la decide el dueño, nunca un rol.
-- En la computadora, el dibujo tiene dos columnas: la fila de Customer a la derecha, y la búsqueda y la categoría a la izquierda. El registro dibuja el aviso justo debajo de la línea del Customer, en el panel derecho; la comparación con el dibujo está sin decidir, y la decide el dueño.
+- En la computadora, el dibujo tiene dos columnas: la fila de Customer a la derecha, y la búsqueda y la categoría a la izquierda. El New sale register dibuja el aviso justo debajo de la línea del Customer, en el panel derecho; la comparación con el dibujo está sin decidir, y la decide el dueño.
 - Observaciones de la recorrida final, sin bloqueo:
   - el aviso no dice que volver a elegir el Customer reintenta;
   - cuando el tipo de verdad ya no existe, el aviso no lleva a No customer ni a un Customer sin tipo;

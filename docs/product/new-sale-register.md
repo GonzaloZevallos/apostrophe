@@ -29,7 +29,7 @@ Antes de la parte 3 de GH-1687, la vendedora usaba la NuevaVenta vieja, que ento
 - Desde la parte 1 de GH-1750, `web/src/router.tsx` mapea `sale-new` (`/sales/new`) a `NewSaleSheetHost`, que dibuja `NewSaleRegister` a ancho computadora y `NuevaVentaSheet` por debajo de 900 px. `NuevaVenta.tsx` sigue en el repositorio, sin ruta, hasta que #1683 lo borre.
 - El anfitrión es la pantalla directa de `sale-new`, dentro de `.columna-principal` y de `.disposicion`, sin wrapper ni scrim. El register no lleva `aside`: la confirmación de salida y cada Sheet las dibuja `NewSaleSheetHost` fuera del marco, porque el marco es `overflow: clip`.
 - El register y `NewSaleSheetHost` tienen tests de componente (`NewSaleRegister.test.tsx`, `NewSaleSheetHost.register.test.tsx`, `NewSaleSheetHost.register.create.test.tsx`, desde la parte 4 de GH-871 `NewSaleSheetHost.crossing.test.tsx` y desde la parte 3 de GH-1687 `NewSaleSheetHost.opening.test.tsx`), con la API falseada a nivel de fetch y los anchos de `web/src/test-viewport.ts` (`renderWithViewport`, `flipViewport`; nunca un stub de `matchMedia`), y con el test de fuente del CSS (`NewSaleRegister.css.test.ts`). Desde la parte 3 de GH-1687 la apertura con el Customer de la entrada se prueba mediante `web/src/test/newSaleHost.tsx`, cuyo `mountHost` acepta el estado de la entrada (`entry`, armado como `{ ...inAppState({ pathname: SALES }), ...entry }`) y un `seed` que llena la caché del `QueryClient` del anfitrión una sola vez, antes de su primer render (mediante `web/src/test/Seeded.tsx`), así un test arranca con un Customer ya en caché.
-- En la computadora, dos specs e2e abren New sale: `web/e2e/insets.spec.ts`, a 1280x900, agrega una línea y chequea que Close y Collect queden dentro del área segura, y `web/e2e/tapBudget.spec.ts` la abre desde la barra lateral a 1280x920.
+- Entre las specs e2e que abren New sale en la computadora, `web/e2e/insets.spec.ts`, a 1280x900, agrega una línea y chequea que Close y Collect queden dentro del área segura, y `web/e2e/tapBudget.spec.ts`, a 1280x920, la abre desde la barra lateral.
 - Los walk states de `web/src/mobile-standard/statesSales.ts` recorren New sale solo por debajo de 900 px: el register no tiene entrada en WalkState. En `scripts/design/screens.json`, `NuevaVentaCompu` y `NuevaVentaClienteCompu` (y sus gemelas `Oscuro`) abren `/sales/new` a 1280x920, así que llegan al register. Que esas filas existan no dice que su captura se haya tomado ni comparado.
 
 ## Reglas
@@ -150,7 +150,7 @@ Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta
 ### Collect y detalle de línea
 
 - Un guardado rechazado conserva las líneas y el medio elegido; el reintento manda exactamente un `POST /api/sales`, cuyo cuerpo es igual a `saleBodyOf`, sin Received ni Change.
-- Una falla de red deja abierta la Collect Sheet con su propia oración "The sale was not saved"; no se pierde nada y la vendedora reintenta desde ahí.
+- Una falla de red (`NetworkError`) deja abierta la Collect Sheet con el Offline notice adentro; otra falla que no reconoce muestra "The sale was not saved" (ver `save-key.md`). No se pierde nada y la vendedora reintenta desde ahí.
 - Sin Customer, "Owes it" no se ofrece, así que no se manda ningún pedido.
 - El detalle de línea se abre con un clic en el botón de fila "Edit «Product»"; cerrarlo conserva todas las líneas y no pregunta nada.
 - Abrir Collect pone `savingRef` en false antes de abrirla; solo el `onSavingChange` de Collect lo vuelve a escribir.
@@ -222,7 +222,7 @@ El teléfono conserva su New sale tal cual: la misma Sheet, con su fila de Custo
 - **Observaciones de la apertura con Customer (parte 3 de GH-1687).** Mientras carga el nombre, nada dice por qué Collect y el total están ocultos. Un 404 es silencioso a propósito, para no revelar datos de otro Business. Una falla de lectura no tiene control de reintento: volver a elegir al mismo Customer es el único reintento, y nada lo dice. En la Sheet, el Re-pricing note queda entre la fila de Customer y el aviso de falla; en el register no hay nada entre la línea y el aviso.
 - **Cruce en la app en marcha.** El cierre en el cruce de 900 px no se recorrió en la app en marcha ni en un dispositivo; queda sin verificar, no fallado.
 - **Lo descartado en un cruce, en silencio.** Una edición de línea no confirmada, un Create customer a medio tipear o un texto de búsqueda se pierden sin aviso, y rehacerlos puede costar más que un toque. Es una observación: si resulta un problema, el arreglo es del Close propio de cada formulario, no del cruce.
-- **Otras desviaciones del dibujo.** El pago se elige en el paso de cobro, no en el panel (el dibujo pone Paid/Owing y el medio en el panel; dónde va lo decide el dueño). Si la cabecera suma la cantidad de artículos queda sin decidir. Una falla de red en Collect muestra la oración propia de la Collect Sheet, no el Offline notice.
+- **Otras desviaciones del dibujo.** El pago se elige en el paso de cobro, no en el panel (el dibujo pone Paid/Owing y el medio en el panel; dónde va lo decide el dueño). Si la cabecera suma la cantidad de artículos queda sin decidir. Una falla de red en Collect muestra el Offline notice dentro de la Collect Sheet; otra falla que no reconoce muestra "The sale was not saved".
 
 ## Métricas
 

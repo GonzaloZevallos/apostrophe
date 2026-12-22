@@ -6,9 +6,9 @@
 
 El **Re-pricing note** es una sola línea atenuada, debajo de la fila de Customer de la Sheet de New sale, que dice qué precios rigen después de un cambio real de Customer que movió el precio de alguna línea: "Prices for {type} applied" o "List prices applied". Es solo del front, vive en memoria mientras esa apertura de New sale está abierta y nunca se guarda.
 
-Hoy, cuando la vendedora cambia el Customer, el total se mueve sin aviso: o no lo nota, o revisa las líneas a mano. El aviso es la única señal nueva; no hay marcas por línea, porque cada línea ya guarda su propia Pricing rule. Es un supuesto de la entrevista, no verificado; otro no cambiaría lo que se construye.
+Antes del aviso, cuando la vendedora cambiaba el Customer, el total se movía sin aviso: o no lo notaba, o revisaba las líneas a mano. El aviso es la única señal que se sumó; no hay marcas por línea, porque cada línea ya guarda su propia Pricing rule. Es un supuesto de la entrevista, no verificado; otro no cambiaría lo que se construye.
 
-Desde la parte 1 de GH-1750 la ruta `sale-new` monta el Anfitrión de New sale, y el aviso se ve en la Sheet de New sale y en el registro de computadora. Se prueba con tests unitarios y del anfitrión a nivel de `fetch`. No hay ruta, constante de build, parámetro de consulta, bandera de ventana ni hook `data-*` solo para tests.
+Desde la parte 1 de GH-1750 la ruta `sale-new` monta el Anfitrión de New sale, y el aviso se ve en la Sheet de New sale y en el New sale register. Se prueba con tests unitarios y del anfitrión a nivel de `fetch`. No hay ruta, constante de build, parámetro de consulta, bandera de ventana ni hook `data-*` solo para tests.
 
 ## Reglas
 

@@ -88,20 +88,17 @@ Antes de la parte 2, la lógica de edición y de pasos de una línea no conocía
 - Las cantidades se comparan por valor leído en la Unit de la línea: 1,5 y 1,50 en `kilogram` son iguales, así que pasar de una a la otra no pide descartar.
 - Con Unit null, cualquier texto distinto del de la línea cuenta como cambio; con el mismo texto, la Unit null no cuenta como cambio por sí sola; deciden el Gift y el Special price.
 
-### Pasos: `lineStepOf`
+### Pasos
 
-- `lineStepOf(text, unit: Unit | null)` da `{ up: string | null; down: string | null }`.
-- Los dos son null cuando `lineQuantityOf` rechaza el texto: eso cubre una Unit null, un texto vacío y 0.
-- Si no, usa `stepQuantity(parse, 'positive')` y escribe cada resultado permitido con `formatQuantityFigure`. Un paso mueve exactamente 1 en la Unit del Product y nunca deja una línea en 0 ni la saca: `lineStepOf('1', 'unit')` da `{ up: '2', down: null }`. Un + que pasaría el tope del parse no da paso (quantity.md, "Helpers de un campo de cantidad (front)").
+- La fila de línea los mueve con el `QuantityField`, que usa `stepQuantity` con el piso `positive`: un paso mueve exactamente 1 en la Unit del Product y nunca deja una línea en 0 ni la saca. Un + que pasaría el tope del parse no da paso (quantity.md, "Helpers de un campo de cantidad (front)").
 
 ### Fila de una línea en el teléfono (`NuevaVentaProductos`, lineRow)
 
-- La Unit de la fila es la del Product en la respuesta de products, o null si ya no viene; `lineStepOf(line.quantityText, unit)` se llama una vez por render.
-- **−**: siempre está. Se desactiva exactamente cuando `down` es null (por ejemplo en 1 o en una línea rechazada) y, activo, escribe `down` con `writeQuantity(productId, down, line.quantityChecked)`. Nunca saca una línea.
-- **+**: la regla noPlus de siempre (línea sin precio o rechazada) lo oculta y deja el espacio vacío `nv-productos__paso-vacio`. Donde se muestra, se desactiva exactamente cuando `up` es null y, activo, escribe `up` con `writeQuantity(productId, up, line.quantityChecked)`.
-- **Cifra**: la fila imprime `line.quantityText` exactamente como está guardado ("1,50", "0,"), sin recortar, redondear ni reformatear, dentro de `cifra-n` para que siga en Tabular figures.
-- La línea de rechazo de la parte 3 bajo una fila rechazada no cambia.
-- Ejemplo: después de un + que deja "2" y un cambio de fecha que saca el Product de la respuesta, el − queda desactivado, el lugar del + queda vacío y la fila sigue imprimiendo "2".
+- La Unit de la fila es la del Product en la respuesta de products, o null si ya no viene.
+- La fila monta el `QuantityField` (quantity-field.md, "Fila de línea de New sale"): la cantidad se tipea en la propia fila a partir de `line.quantityText`, y cada cambio llega al borrador con `writeQuantity(productId, text, checked)`.
+- Una línea rechazada nunca es `decreaseOnly`: con un texto vacío o 0, el + da 1; con un texto que no se puede leer en la Unit, − y + quedan desactivados; con la Unit en null, el campo queda fijo.
+- Una línea sin precio en la fecha de la Sale es `decreaseOnly`: se baja con − hasta 1, la cifra no se tipea y el lugar del + queda vacío.
+- Ejemplo: después de un + que deja "2" y un cambio de fecha que saca el Product de la respuesta, la Unit pasa a null, el campo queda fijo con los dos pasos desactivados y sigue mostrando "2".
 
 ### Base para el `QuantityField` en la fila (GH-1527 parte 1)
 
@@ -130,8 +127,8 @@ Las reglas generales del `QuantityField` y de `useDeferredBlur` viven en quantit
 - **Cuándo se ve el rechazo de cantidad** (desde GH-1549 parte 2):
   - El rechazo (`FieldRefusal` bajo "Quantity", con `aria-invalid` y `aria-describedby`) se muestra solo mientras está puesta la marca local `quantityTouched`.
   - La marca se pone en el `onBlur` del campo de cantidad y al tocar Done, y cada `onChange` del campo la borra. Así, tipear "0," y después "5" nunca muestra un rechazo.
-  - La marca vive solo mientras la Sheet está abierta: cada apertura del detalle arranca sin rechazo a la vista.
-  - Una línea cuyo Product ya no está (Unit null) se abre callada. Su `lineProductGone` aparece después de un blur o de Done, y Remove line siempre está en pantalla.
+  - La marca vive solo mientras la Sheet está abierta, y arranca con el `quantityChecked` de la línea: el detalle de una línea ya chequeada se abre mostrando su rechazo, si lo tiene, y el de una sin chequear se abre sin rechazo a la vista.
+  - Con un Product que ya no está (Unit null) vale lo mismo: en una línea sin chequear, `lineProductGone` aparece recién después de un blur o de Done. Remove line siempre está en pantalla.
 - **Done**:
   - Siempre está activo.
   - Con cualquier rechazo (de cantidad o de Special price), pone la marca, no aplica nada, no llama a `onDone` y deja la Sheet abierta.
@@ -151,7 +148,7 @@ Las reglas generales del `QuantityField` y de `useDeferredBlur` viven en quantit
 - **Sin cambios**:
   - Las etiquetas "Quantity" y "Remove line".
   - La confirmación de descarte de Close (`touched={changed}`): un buffer rechazado sigue contando como cambio.
-- **Dibujo**: el momento del rechazo y el Done siempre activo no tienen dibujo aprobado contra el cual compararse (ver "Pantalla"). Son lo que el dueño ve al aprobar el dibujo del detalle de línea antes de GH-496. Cualquier diferencia que se encuentre entonces va al dueño como desvío, y ningún rol la resuelve. Con el teclado del teléfono abierto, el rechazo después de un Done rechazado puede quedar fuera de la vista; el manejo de foco o de scroll queda afuera de esta capacidad hasta entonces.
+- **Dibujo**: el momento del rechazo y el Done siempre activo no tienen dibujo aprobado contra el cual compararse (ver "Pantalla"). Desde la parte 1 de GH-1750 quien vende ya puede verlos, y la aprobación del dueño no está registrada: queda pendiente del dueño. Cualquier diferencia que se encuentre va al dueño como desvío, y ningún rol la resuelve. Con el teclado del teléfono abierto, el rechazo después de un Done rechazado puede quedar fuera de la vista; el manejo de foco o de scroll queda afuera de esta capacidad.
 
 ### Lista de Products de New sale, cotizada desde `lineRead`
 
@@ -165,17 +162,17 @@ Las reglas generales del `QuantityField` y de `useDeferredBlur` viven en quantit
   - Se da por hecho que toda línea del draft viene de un Product que la lista mostró, así que `nameOf` siempre lo conoce.
 - **Línea rechazada**:
   - Un Product cuya línea está en `lineRead.refused` tiene `pricing: null` sea cual sea el Customer type, aunque el tipo esté pendiente.
-  - En el teléfono, una vez que las lecturas están listas (`status` `ready`), su fila muestra la marca "No price" con su Attention icon, sin + y nunca con la marca Loading. Conserva el último nombre conocido del Product, que da `nameOf` y reemplaza al nombre de respaldo `common:noLongerAvailable`.
-  - Debajo, enseguida y sin tocar nada, va una línea `FieldRefusal` con el Attention icon. Su texto es el `refusal` de la entrada en `lineRead.refused`, impreso tal cual. Ese texto lo arma solo `lineQuantityOf`.
-  - La línea va dentro del `li` de la fila, en su propio bloque. La fila es una columna (`nv-productos__fila--linea`), y el nombre, el precio y el stepper van en su propia línea flex (`nv-productos__linea`), con 44 px de alto tocable. La línea de rechazo nunca comparte renglón con el nombre, ocupa todo el ancho y se parte en varios renglones si hace falta.
+  - En el teléfono, su fila muestra la marca "No price" con su Attention icon; si el Product ya no está, recién con las lecturas listas (`status` `ready`). Conserva el último nombre conocido del Product, que da `nameOf` y reemplaza al nombre de respaldo `common:noLongerAvailable`.
+  - Si el Product ya no está, debajo y sin tocar nada va una línea `FieldRefusal` con el Attention icon y el texto de `lineProductGone`. Una cantidad rechazada no dibuja esa línea: su oración la dibuja el `QuantityField` al salir del campo (quantity-field.md, "Rechazos y marcas").
+  - La línea va dentro del `li` de la fila, en su propio bloque. La fila es una columna (`nv-productos__fila--linea`), y el nombre, el precio y el campo van en su propia línea flex (`nv-productos__linea`), con 44 px de alto tocable. La línea de rechazo nunca comparte renglón con el nombre, ocupa todo el ancho y se parte en varios renglones si hace falta.
   - Un Product que la respuesta de products ya no trae, por ejemplo después de un cambio de fecha, se lee "This product is no longer available. Remove the line.".
   - La fila muestra dos Attention icons, uno en "No price" y otro en la línea de rechazo. Que queden los dos lo decide el dueño.
-- **Mientras llega la respuesta de una fecha**: con las lecturas refrescando (`status` distinto de `ready`), una línea rechazada muestra la marca Loading, sin + y sin el texto del rechazo, porque el read puede cambiar con la respuesta. El texto aparece cuando las lecturas vuelven a estar listas.
+- **Mientras llega la respuesta de una fecha**: con las lecturas refrescando (`status` distinto de `ready`), una línea cuyo Product ya no está muestra la marca Loading, sin el texto del rechazo, porque el read puede cambiar con la respuesta. El texto aparece cuando las lecturas vuelven a estar listas.
 - **Línea con precio sin respuesta**: una línea que está en `priced` y que el cálculo de precio dejó sin respuesta sigue tirando un error en `pricedRows`. Nunca se muestra como "No price".
-- **Controles**: una fila rechazada pierde su +, en lugar del cual queda un espacio vacío (`nv-productos__paso-vacio`), y su − se muestra desactivado porque `lineStepOf` no da paso para un texto rechazado. Una línea sin precio en 1 tampoco tiene paso en la fila: el − está desactivado y el + oculto, así que la salida es el detalle de línea. El toque que abre el detalle de la línea queda como está, y no se agrega ningún control.
+- **Controles**: son los del `QuantityField` (ver "Pasos"). Una línea sin precio en 1 no tiene paso en la fila: el − está desactivado y el lugar del + vacío, así que la salida es el detalle de línea. El toque que abre el detalle de la línea queda como está, y no se agrega ningún control.
 - **Otras filas**: las filas que no están en la Sale conservan `rowPrices` sobre la Bulk basis de las líneas con precio, y solo de ellas. Una línea rechazada no suma nada para el Bulk minimum, así que dos líneas que llegan al Bulk minimum solo junto con ella se cotizan a precio de lista, igual que después de sacarla.
 - **Cargando**:
-  - En el teléfono, una línea de la Sale que todavía no tiene resultado muestra la marca Loading compacta en la celda del precio y conserva su +, salvo que esté rechazada. Nunca se muestra un precio "por ahora".
+  - En el teléfono, una línea de la Sale que todavía no tiene resultado muestra la marca Loading compacta en la celda del precio y conserva su campo de cantidad. Nunca se muestra un precio "por ahora".
   - Mientras `lineRead` es null, las filas que no están en la Sale muestran su precio como si ninguna línea contara para el Bulk minimum, y pueden pasar al Bulk price cuando el read responde.
 - **Búsqueda y orden**: una fila rechazada sigue las reglas normales de búsqueda y orden de la lista y no queda fija arriba. Con una búsqueda activa, también son candidatas las líneas cuyo Product ya no viene en la respuesta de products: se buscan por su último nombre conocido y se muestran como fila de línea, nunca entre los más vendidos. No hay conteo ni resumen de rechazos: cada fila y cada línea explican lo suyo.
 
@@ -206,7 +203,7 @@ Las reglas generales del `QuantityField` y de `useDeferredBlur` viven en quantit
 
 ### Pantalla
 
-`NuevaVentaProductos` tiene `route: null` en el registro de pantallas hasta GH-496, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y van al dueño antes de GH-496, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila. El detalle de línea no tiene fila en el registro de pantallas ni dibujo aprobado, y su aprobación también se le debe al dueño antes de que GH-496 lo monte. Esa aprobación incluye el momento del rechazo de cantidad (al salir del campo o con Done) y el Done siempre activo. Mientras tanto quedan sin verificar contra un dibujo.
+`NuevaVentaProductos` tiene `route: null` en el registro de pantallas, así que no tiene Screen image ni Design capture lado a lado. Tres estados no tienen dibujo aprobado y necesitan la aprobación del dueño, según la regla del 2026-12-03: la marca Loading por fila, "No price" sin + y la línea de rechazo bajo la fila. El detalle de línea no tiene fila en el registro de pantallas ni dibujo aprobado, y su aprobación también se le debe al dueño. Esa aprobación incluye el momento del rechazo de cantidad (al salir del campo o con Done) y el Done siempre activo. Desde la parte 1 de GH-1750 quien vende ya puede ver estos estados, y esas aprobaciones no están registradas: quedan pendientes del dueño. Están sin verificar contra un dibujo, no fallados.
 
 El dueño aceptó el 2026-12-15 (GH-1549, decisión 1) dos diferencias con `docs/product/design-system/pantallas/NuevaVentaProductos.dc.html`:
 1. La fila imprime el texto de cantidad tal como se tipeó o se movió ("1,50", "0,"), donde el dibujo muestra una cifra formateada.
@@ -226,7 +223,7 @@ El lugar vacío de `decreaseOnly` (GH-1527 parte 1) puede verse en la fila de l�
 
 ## Métricas
 
-- **Éxito del job** (se mide cuando GH-496 monta la Sheet): una Sale se sigue registrando desde el teléfono en menos de un minuto (BRIEF), y ninguna Sale line guardada tiene una cantidad que la Unit de su Product no admite.
+- **Éxito del job** (sin medir): una Sale se sigue registrando desde el teléfono en menos de un minuto (BRIEF), y ninguna Sale line guardada tiene una cantidad que la Unit de su Product no admite.
 - **Parte 2**: cero lugares, fuera de `sales/saleLines.ts`, que lean, rechacen o muevan una cantidad de línea bajo `src/sales/` o `src/screens/ventas/` (lo cuenta el guard, regla 7). Todos los tests de `saleLines.test.ts` y del guard en verde, y `copyLimits.test.ts` en verde con la oración nueva.
 - **Parte 3**:
   - Cero precios en la lista de Products para un Product de la Sale que no salgan de `lineRead.priced`, y cero llamadas a `readLinesOf(` fuera de `useNewSalePricing.ts` y `saleLines.ts`.
