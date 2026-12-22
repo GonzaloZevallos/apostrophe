@@ -1,7 +1,7 @@
 /**
  * What the CustomerTypeahead tests share: a fresh QueryClient, the sample Customers and a `fetch` stub
  * that counts `GET /api/customers` and can hold, fail or answer each read. It never imports the
- * component (`architecture/newSaleRegisterUnrouted.test.ts` allows only NewSaleRegister and tests to).
+ * component (only NewSaleRegister and tests import it).
  */
 
 import { QueryClient } from '@tanstack/react-query'

@@ -15,12 +15,16 @@ import { BUSINESS_NAME, calls, expectNoUnlisted, hold, mountApp } from './routed
 const PLUS_NAME = testT('common:newSaleFabName')
 const NEW_SALE = testT('common:newSale')
 const HOME_TITLE = testT('common:home')
+const SALE_PANEL = testT('shell:sale')
 const SWITCH_LABEL = testT('common:homeViewSwitchLabel')
 
 /** Home's own level-1 heading: the one thing both viewports draw. */
 const homeHeading = () => screen.findByRole('heading', { level: 1, name: HOME_TITLE })
-/** The sale form's own title: a plain line in the screen's main area (it is not a heading today). */
-const saleTitle = async () => within(await screen.findByRole('main')).findByText(NEW_SALE)
+/** The sale's own mark: the title row in the phone's main area, the Sale in progress panel's heading on the computer. */
+const saleTitle = async () => {
+  const main = within(await screen.findByRole('main'))
+  return (await main.findAllByText((text) => text === NEW_SALE || text === SALE_PANEL))[0]!
+}
 
 describe('opening New sale from Home', () => {
   test('on the phone, the bar\'s + opens it', async () => {
