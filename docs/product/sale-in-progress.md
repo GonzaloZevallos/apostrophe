@@ -674,7 +674,7 @@ Se decide uno solo por dibujo, el primero que corresponda, y reemplaza el cuerpo
 
 ## Fuera de esta capacidad (por ahora)
 
-- En su momento quedaron fuera; desde la parte 1 de GH-1750 la ruta `sale-new` y sus WalkState llegan a la Sheet (el detalle de línea y la tabla siguen sin WalkState propio): cualquier ruta, entrada de navegación o pantalla que monte el Anfitrión de New sale, la Sheet de New sale, la Sale in progress, la lista de Products, el detalle de línea, la Collect Sheet con su fila Date, shipping and note o la Tabla de resultados de Products de la computadora, y el flip que las monta; también la entrada de WalkState y de `screens.json` de la Sheet de New sale, del detalle de línea y de la tabla.
+- En su momento quedaron fuera cualquier ruta, entrada de navegación o pantalla que monte el Anfitrión de New sale, la Sheet de New sale, la Sale in progress, la lista de Products, el detalle de línea, la Collect Sheet con su fila Date, shipping and note o la Tabla de resultados de Products de la computadora, y el flip que las monta; también la entrada de WalkState y de `screens.json` de la Sheet de New sale, del detalle de línea y de la tabla. Desde la parte 1 de GH-1750 la ruta `sale-new` monta esas piezas y sus WalkState llegan a la Sheet; el detalle de línea y la tabla siguen sin WalkState propio.
 - Cualquier cambio a la guarda de `NuevaVenta.tsx`, que queda sin forma de llegar a él hasta que #1683 lo borre.
 - Excepción: el New sale register (parte 3 de GH-1605) monta la Tabla de resultados de Products de la computadora, que `sale-new` muestra en la computadora desde la parte 1 de GH-1750; ninguna otra pantalla la monta.
 - Cualquier cambio de texto, disposición o dibujo de la pregunta "Discard the sale?"; va al dueño como desviación.
