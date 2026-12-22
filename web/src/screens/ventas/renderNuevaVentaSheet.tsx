@@ -71,7 +71,7 @@ function json(status: number, body: unknown): Response {
 function readOf(path: string): Read | null {
   if (path === '/pricing-settings') return 'settings'
   if (path === '/stock') return 'stock'
-  if (path.startsWith('/api/sales/suggestions')) return 'suggestions'
+  if (/^\/sales\/suggestions/.test(path)) return 'suggestions'
   if (path.startsWith('/api/products')) return 'products'
   return null
 }

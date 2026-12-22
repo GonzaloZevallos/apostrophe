@@ -48,7 +48,7 @@ test('one call per mount with on = the opening date, and rerenders make no new c
   rerender({ openedOn: '2026-11-19' })
   rerender({ openedOn: '2026-11-19' })
   expect(fetchMock).toHaveBeenCalledTimes(1)
-  expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/sales/suggestions?on=2026-11-19')
+  expect(fetchMock.mock.calls[0]?.[0]).toBe('/sales/suggestions?on=2026-11-19')
 })
 
 test('null while the read is pending, then the data, and never null again on a rerender', async () => {
@@ -79,7 +79,7 @@ test('unmounting and opening again on another day makes one new call with the ne
   const second = renderHook(() => useSaleSuggestions('2026-11-20'), { wrapper })
   await waitFor(() => expect(second.result.current).toEqual(BODY))
   expect(fetchMock).toHaveBeenCalledTimes(2)
-  expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/sales/suggestions?on=2026-11-20')
+  expect(fetchMock.mock.calls[1]?.[0]).toBe('/sales/suggestions?on=2026-11-20')
 })
 
 test('a 401 settles to no suggestions, not null, and reaches the cache error handler as an ApiError 401', async () => {

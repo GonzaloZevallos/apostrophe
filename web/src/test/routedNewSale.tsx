@@ -101,7 +101,7 @@ const DEFAULTS: readonly (readonly [RegExp, Answer])[] = [
   [/^GET \/stock$/, () => json(200, stockNow())],
   [/^GET \/api\/payment-methods$/, () => json(200, METHODS_ANSWER)],
   [
-    /^GET \/api\/sales\/suggestions$/,
+    /^GET \/sales\/suggestions$/,
     () => json(200, { recent_customer_ids: [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }),
   ],
 ]

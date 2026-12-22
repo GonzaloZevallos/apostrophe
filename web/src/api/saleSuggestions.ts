@@ -1,5 +1,5 @@
 /**
- * New sale's suggestions (`GET /api/sales/suggestions`, docs/product/sales.md): ids only, they
+ * New sale's suggestions (`GET /sales/suggestions`, docs/product/sales.md): ids only, they
  * shorten choices and never set a price, an amount or a quantity. Fetched once per New sale
  * opening and keyed on the opening date (`keys.saleFormSuggestions`), never on the edited sale date.
  * Every failure but a lost session resolves to no suggestions, silently; while the read is pending
@@ -46,7 +46,7 @@ function isSuggestions(body: unknown): body is SaleSuggestions {
 }
 
 export async function fetchSaleSuggestions(on: string): Promise<SaleSuggestions> {
-  const body: unknown = await get<unknown>(`/api/sales/suggestions?${new URLSearchParams({ on })}`)
+  const body: unknown = await get<unknown>(`/sales/suggestions?${new URLSearchParams({ on })}`)
   return isSuggestions(body) ? body : EMPTY_SUGGESTIONS
 }
 

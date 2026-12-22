@@ -143,7 +143,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
       if (path === '/stock') {
         return Promise.resolve(broken.includes('stock') ? json(500, {}) : json(200, { total: 0, entries: [], products: [] }))
       }
-      if (path.startsWith('/api/sales/suggestions')) {
+      if (/^\/sales\/suggestions/.test(path)) {
         return Promise.resolve(
           broken.includes('suggestions')
             ? json(500, {})
