@@ -406,7 +406,7 @@ test('a new customer, alone or from the customer search, with a local number in 
     measured[`customer ${key}`] = counter.taps
   }
 
-  // From the sale: Change, New customer, Create customer.
+  // From the sale: Change, Create customer, Save.
   for (const [key, other] of [['detected', false], ['other', true]] as const) {
     await page.goto(SALE_NEW)
     const counter: Counter = { taps: 0 }
@@ -418,7 +418,7 @@ test('a new customer, alone or from the customer search, with a local number in 
     await awaitDetected()
     if (other) await pickUruguay(counter)
     await phone.fill(distinct(other ? uruguay.example : argentina.example, other ? 4 : 3))
-    await tap(counter, page.getByRole('button', { name: 'Create customer' }))
+    await tap(counter, page.getByRole('dialog', { name: 'New customer' }).getByRole('button', { name: 'Save', exact: true }))
     await expect(customerSearchSheet(page)).toHaveCount(0)
     measured[`sale ${key}`] = counter.taps
   }
@@ -437,7 +437,7 @@ test('a new customer, alone or from the customer search, with a local number in 
 const SALE_TAP_BUDGET = 7
 
 test(`a sale of a Product sold before is recorded in at most ${SALE_TAP_BUDGET} taps from the bar's +`, async ({ page }) => {
-  await signUp(page, 'Toques venta')
+  await signUp(page, 'toques-venta')
   await seedRecords(page, 'Carla Venta')
   await seedSale(page, { customerId: null, lines: [{ product: 'Rosa', quantity: '1' }], payment: await paidInCash(page) })
   await page.setViewportSize(PHONE)

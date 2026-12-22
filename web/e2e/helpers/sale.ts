@@ -98,7 +98,7 @@ export async function chooseCustomer(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('dialog', { name: 'Choose a customer' })).toHaveCount(0)
 }
 
-/** Registers a Customer from inside the sale (search, then Create customer) and has it chosen. */
+/** Registers a Customer from inside the sale (search, Create customer, then Save) and has it chosen. */
 export async function createCustomerInSale(
   page: Page,
   { name, phone }: { name: string; phone?: string },
@@ -111,7 +111,7 @@ export async function createCustomerInSale(
     .click()
   if (phone !== undefined) await page.getByLabel('Phone', { exact: true }).fill(phone)
   await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByRole('button', { name: 'Create customer', exact: true }).click()
+  await page.getByRole('dialog', { name: 'New customer' }).getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Choose a customer' })).toHaveCount(0)
 }
 

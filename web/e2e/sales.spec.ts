@@ -211,10 +211,11 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await createCustomerInSale(page, { name: 'Carla Pérez', phone: '+5491155550010' })
   await expect(chosenCustomerName(page, 'Carla Pérez')).toBeVisible()
 
-  // The live preview, before saving: every line's figure and the bar's item count.
-  await expect(saleLineButton(page, 'Jazmín')).toContainText('$ 5.000')
-  await expect(saleLineButton(page, 'Lirio')).toContainText('$ 6.000')
+  // The live preview, before saving: each line's price, and the bar's item count and total.
+  await expect(saleLineButton(page, 'Jazmín')).toContainText('$ 500')
+  await expect(saleLineButton(page, 'Lirio')).toContainText('$ 300')
   await expect(saleBarStatus(page)).toContainText('2 items')
+  await expect(saleBarStatus(page)).toContainText('$ 11.000') // 5.000 + 6.000, before shipping.
 
   await setShipping(page, '1000')
   await setNote(page, 'Pedido para el grupo')
