@@ -12,7 +12,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createMemoryRouter, Outlet, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadBundle } from '../../scripts/i18n/loadBundle.ts'
@@ -25,16 +25,14 @@ import { parseRegistry, STATE_NAMES } from '../mobile-standard/registry'
 import registryJson from '../../../scripts/design/screens.json' with { type: 'json' }
 import { queryClient } from '../queryClient'
 import { router } from '../router'
-import { CUSTOMERS, HOME, LOGIN, ONBOARDING_STOCK, ONBOARDING_VARIETY, SALE_NEW, SETTINGS, VARIETIES } from '../routes'
+import { CUSTOMERS, HOME, LOGIN, ONBOARDING_STOCK, ONBOARDING_VARIETY, SETTINGS, VARIETIES } from '../routes'
 import { NO_DEBTORS } from '../test/debtors'
 import ClientesLayout from '../screens/clientes/ClientesLayout'
 import Clientes from '../screens/clientes/Clientes'
 import Listo from '../screens/onboarding/Listo'
 import OnboardingLayout from '../screens/onboarding/OnboardingLayout'
 import { OnboardingEntry, OnboardingStepRoute } from '../screens/onboarding/OnboardingRoutes'
-import { productField } from '../screens/ventas/lineProduct'
 import { SHOWN_EN } from '../test/shownLanguage'
-import { withPaymentMethods } from '../test-payment-methods'
 import { stubViewport } from '../test-viewport'
 import { judgeLabel, rowLabels, rowsWithoutEntry } from './screenImagesLabels'
 import { isDebtorsRead } from '../test/debtorsRead'
@@ -62,27 +60,6 @@ async function renderEntrar(): Promise<void> {
   await act(() => router.navigate(LOGIN))
   render(<App />)
   await screen.findByRole('button', { name: 'Sign in' })
-}
-
-async function renderNuevaVenta(): Promise<void> {
-  const rosa = {
-    ...aProduct(),
-    id: 1,
-    name: 'Sir Jack',
-    unit: 'gram',
-    current_price: { id: 9, effective_from: '2026-09-01', list_price: 1000, bulk_price: null, bulk_minimum: null },
-  }
-  const answers = vi.fn((path: string) => {
-    if (path === '/auth/me') return Promise.resolve(json(ME))
-    if (path === `/api/products?on=${ME.today}`) return Promise.resolve(json([rosa]))
-    if (path.startsWith('/expense-categories')) return Promise.resolve(json([{ id: 1, name: 'Packaging' }]))
-    return Promise.reject(new Error(`unexpected request: ${path}`))
-  })
-  vi.stubGlobal('fetch', withPaymentMethods(answers))
-  await act(() => router.navigate(SALE_NEW))
-  render(<App />)
-  await screen.findByText('New sale')
-  await waitFor(() => expect(productField(1)).toBeEnabled())
 }
 
 // ---- the onboarding routes: the capture's two onboarding rows ----
@@ -228,8 +205,6 @@ async function renderProductosBusqueda(): Promise<void> {
 const ENTRIES: Record<string, () => Promise<void>> = {
   Entrar: renderEntrar,
   EntrarOscuro: renderEntrar,
-  VentaGuardada: renderNuevaVenta,
-  VentaGuardadaOscuro: renderNuevaVenta,
   ClientesBusquedaResultado: renderClientesSearch,
   ClientesBusquedaSinResultado: renderClientesSearch,
   ClientesBusquedaLimpiada: renderClientesSearch,

@@ -30,12 +30,6 @@
     "issue": 49
   },
   {
-    "screen": "VentaGuardada",
-    "rule": "unreachable",
-    "target": "",
-    "issue": 78
-  },
-  {
     "screen": "ConfiguracionMediosPagoArchivados",
     "rule": "unreachable",
     "target": "",

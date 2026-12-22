@@ -37,7 +37,7 @@ Antes de la parte 1 de GH-1750, `sale-new` abría el formulario viejo (`NuevaVen
 - **Recarga.** Después de una recarga en New sale, Close sigue llevando al Starting place. La Sale in progress se pierde.
 - **Lo que se ve al volver.** El Starting place muestra lo que da volver por el historial, nada más: no hay memoria nueva de la vista elegida, del scroll ni de otro estado de la pantalla. El texto de la Products search sigue su propia regla (products-search.md).
 - **Celular y computadora.** La misma regla rige en los dos. Por Phone first, solo bloquea una capacidad que deja de andar en la computadora (Add en la tabla de resultados, guardar, Undo, Close, descartar). Las diferencias de disposición se informan como diferencias con el dibujo, o "not compared", y no se arreglan en esta parte.
-- **Filas históricas.** `VentaGuardada` y `VentaGuardadaOscuro` son filas del registro de pantallas hechas con el formulario retirado, no dibujos aprobados. Hasta que se reescriban, quedan como filas históricas, y llegar con el aviso no se aparta de ningún dibujo.
+- **Filas retiradas.** `VentaGuardada` y `VentaGuardadaOscuro` eran filas del registro de pantallas hechas con el formulario retirado; se quitaron del registro. Las pantallas de venta guardada con el formulario nuevo llegan con la parte que agrega esos estados de recorrido.
 - **Fijado por tests.** Los casos ruteados pasan por el router real (`router.navigate`, después `<App />`) y arman su fetch falso solo con `web/src/test/routedNewSale.tsx`, sin ruta, bandera ni hook `data-*` solo para tests. Cubren:
   - el + de la barra desde Home y el "+ New sale" con Add desde la computadora, cada uno con el primer `GET /panel` ya respondido y retenido;
   - la ficha de un Customer y Products;
