@@ -228,3 +228,10 @@ export function invalidateResource(
     queryClient.invalidateQueries({ queryKey: keys.firstRun(), refetchType: options?.refetchType })
   }
 }
+
+/** A save that changed a Product's Unit: its name and prices read in that Unit (`varieties`),
+ * and so do its quantities (`stock`). */
+export function invalidateProductUnit(queryClient: QueryClient): void {
+  invalidateResource(queryClient, 'varieties')
+  invalidateResource(queryClient, 'stock')
+}
