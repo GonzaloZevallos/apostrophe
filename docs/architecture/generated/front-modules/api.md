@@ -31,6 +31,7 @@ subgraph src["src"]
     src_api_pinnedCatalog_ts["pinnedCatalog.ts"]
     src_api_pricingSettings_ts["pricingSettings.ts"]
     src_api_refusals_ts["refusals.ts"]
+    src_api_saleSuggestions_ts["saleSuggestions.ts"]
     src_api_sales_ts["sales.ts"]
     src_api_soldReaders_ts["soldReaders.ts"]
     src_api_stock_ts["stock.ts"]
@@ -78,6 +79,8 @@ src_api_pinnedCatalog_ts-->src_api_refusals_ts
 src_api_pricingSettings_ts-->src_api_client_ts
 src_api_pricingSettings_ts-->src_api_keys_ts
 src_api_refusals_ts-->src_api_contract_json
+src_api_saleSuggestions_ts-->src_api_client_ts
+src_api_saleSuggestions_ts-->src_api_keys_ts
 src_api_sales_ts-->src_api_client_ts
 src_api_stock_ts-->src_api_client_ts
 src_api_varieties_ts-->src_api_client_ts

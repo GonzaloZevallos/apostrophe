@@ -8,20 +8,63 @@ Only edges between files inside `sales/` are drawn; edges between folders are in
 flowchart LR
 subgraph src["src"]
   subgraph src_sales["sales"]
+    src_sales_customerSearch_ts["customerSearch.ts"]
+    src_sales_customerTypeahead_ts["customerTypeahead.ts"]
+    src_sales_newSalePricing_ts["newSalePricing.ts"]
+    src_sales_newSaleView_ts["newSaleView.ts"]
     src_sales_nothingSellable_ts["nothingSellable.ts"]
     src_sales_otherRecords_ts["otherRecords.ts"]
     src_sales_paymentMethods_ts["paymentMethods.ts"]
     src_sales_pricing_ts["pricing.ts"]
+    src_sales_productList_ts["productList.ts"]
+    src_sales_productRows_ts["productRows.ts"]
     src_sales_saleBill_ts["saleBill.ts"]
     src_sales_saleBody_ts["saleBody.ts"]
+    src_sales_saleDraft_ts["saleDraft.ts"]
     src_sales_saleFormQueries_ts["saleFormQueries.ts"]
+    src_sales_saleLines_ts["saleLines.ts"]
     src_sales_saleRefusal_ts["saleRefusal.ts"]
+    src_sales_saveKey_ts["saveKey.ts"]
     src_sales_shipping_ts["shipping.ts"]
+    src_sales_useNewSalePricing_ts["useNewSalePricing.ts"]
+    src_sales_useNewSaleReads_ts["useNewSaleReads.ts"]
     src_sales_useSaleBillShare_ts["useSaleBillShare.ts"]
+    src_sales_useSaleDraft_ts["useSaleDraft.ts"]
+    src_sales_useUndoSale_ts["useUndoSale.ts"]
   end
 end
+src_sales_newSalePricing_ts-->src_sales_pricing_ts
+src_sales_newSalePricing_ts-->src_sales_pricing_ts
+src_sales_newSalePricing_ts-->src_sales_saleLines_ts
+src_sales_newSalePricing_ts-->src_sales_shipping_ts
+src_sales_newSalePricing_ts-->src_sales_useNewSaleReads_ts
+src_sales_newSaleView_ts-->src_sales_newSalePricing_ts
+src_sales_newSaleView_ts-->src_sales_pricing_ts
+src_sales_newSaleView_ts-->src_sales_saleDraft_ts
+src_sales_newSaleView_ts-->src_sales_saleLines_ts
+src_sales_newSaleView_ts-->src_sales_useNewSaleReads_ts
 src_sales_paymentMethods_ts-->src_sales_pricing_ts
+src_sales_paymentMethods_ts-->src_sales_saleDraft_ts
+src_sales_productRows_ts-->src_sales_newSalePricing_ts
+src_sales_productRows_ts-->src_sales_pricing_ts
+src_sales_productRows_ts-->src_sales_saleLines_ts
 src_sales_saleBody_ts-->src_sales_pricing_ts
+src_sales_saleBody_ts-->src_sales_saleLines_ts
+src_sales_saleDraft_ts-->src_sales_pricing_ts
+src_sales_saleDraft_ts-->src_sales_saleLines_ts
+src_sales_saleDraft_ts-->src_sales_saveKey_ts
 src_sales_saleFormQueries_ts-->src_sales_pricing_ts
+src_sales_saleLines_ts-->src_sales_pricing_ts
+src_sales_saleLines_ts-->src_sales_useSaleDraft_ts
+src_sales_useNewSalePricing_ts-->src_sales_newSalePricing_ts
+src_sales_useNewSalePricing_ts-->src_sales_newSaleView_ts
+src_sales_useNewSalePricing_ts-->src_sales_pricing_ts
+src_sales_useNewSalePricing_ts-->src_sales_saleDraft_ts
+src_sales_useNewSalePricing_ts-->src_sales_saleLines_ts
+src_sales_useNewSalePricing_ts-->src_sales_useNewSaleReads_ts
+src_sales_useNewSaleReads_ts-->src_sales_pricing_ts
+src_sales_useNewSaleReads_ts-->src_sales_saleFormQueries_ts
 src_sales_useSaleBillShare_ts-->src_sales_saleBill_ts
+src_sales_useSaleDraft_ts-->src_sales_saleDraft_ts
+src_sales_useSaleDraft_ts-->src_sales_saleLines_ts
 ```

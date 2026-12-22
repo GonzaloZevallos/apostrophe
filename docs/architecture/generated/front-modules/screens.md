@@ -182,9 +182,24 @@ subgraph src["src"]
       src_screens_varieties_varietyForms_ts["varietyForms.ts"]
     end
     subgraph src_screens_ventas["ventas"]
+      src_screens_ventas_CollectSheet_tsx["CollectSheet.tsx"]
+      src_screens_ventas_CustomerLine_tsx["CustomerLine.tsx"]
+      src_screens_ventas_CustomerSearchSheet_tsx["CustomerSearchSheet.tsx"]
+      src_screens_ventas_CustomerTypeahead_css["CustomerTypeahead.css"]
+      src_screens_ventas_CustomerTypeahead_tsx["CustomerTypeahead.tsx"]
+      src_screens_ventas_DateShippingNoteRow_tsx["DateShippingNoteRow.tsx"]
+      src_screens_ventas_LineDetailSheet_tsx["LineDetailSheet.tsx"]
+      src_screens_ventas_NewSaleRegister_css["NewSaleRegister.css"]
+      src_screens_ventas_NewSaleRegister_tsx["NewSaleRegister.tsx"]
+      src_screens_ventas_NewSaleSheetHost_tsx["NewSaleSheetHost.tsx"]
       src_screens_ventas_NuevaVentaCliente_tsx["NuevaVentaCliente.tsx"]
       src_screens_ventas_NuevaVentaLinea_tsx["NuevaVentaLinea.tsx"]
+      src_screens_ventas_NuevaVentaProductos_tsx["NuevaVentaProductos.tsx"]
+      src_screens_ventas_NuevaVentaSheet_tsx["NuevaVentaSheet.tsx"]
       src_screens_ventas_NuevaVenta_tsx["NuevaVenta.tsx"]
+      src_screens_ventas_ProductResultsTable_css["ProductResultsTable.css"]
+      src_screens_ventas_ProductResultsTable_tsx["ProductResultsTable.tsx"]
+      src_screens_ventas_SaleBar_tsx["SaleBar.tsx"]
       src_screens_ventas_SaleBillButton_tsx["SaleBillButton.tsx"]
       src_screens_ventas_SaleCard_tsx["SaleCard.tsx"]
       src_screens_ventas_SaleCustomerCard_css["SaleCustomerCard.css"]
@@ -193,6 +208,7 @@ subgraph src["src"]
       src_screens_ventas_SaleDetailCard_tsx["SaleDetailCard.tsx"]
       src_screens_ventas_SaleExpenseSheet_tsx["SaleExpenseSheet.tsx"]
       src_screens_ventas_SaleInProgressStrip_tsx["SaleInProgressStrip.tsx"]
+      src_screens_ventas_SaleLineRow_tsx["SaleLineRow.tsx"]
       src_screens_ventas_SalePaymentChip_tsx["SalePaymentChip.tsx"]
       src_screens_ventas_SalesSectionHeader_tsx["SalesSectionHeader.tsx"]
       src_screens_ventas_VentaDetalle_tsx["VentaDetalle.tsx"]
@@ -557,16 +573,39 @@ src_screens_varieties_useRestore_tsx-->src_screens_varieties_restoreLanding_ts
 src_screens_varieties_useSelectedVariety_ts-->src_screens_Variedades_tsx
 src_screens_varieties_useSelectedVariety_ts-->src_screens_varieties_varietiesByName_ts
 src_screens_varieties_varietyForms_ts-->src_screens_Variedades_tsx
+src_screens_ventas_CollectSheet_tsx-->src_screens_ventas_DateShippingNoteRow_tsx
+src_screens_ventas_CustomerTypeahead_tsx-->src_screens_ventas_CustomerTypeahead_css
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_CustomerLine_tsx
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_CustomerTypeahead_tsx
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_DateShippingNoteRow_tsx
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_NewSaleRegister_css
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_ProductResultsTable_tsx
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_SaleBar_tsx
+src_screens_ventas_NewSaleRegister_tsx-->src_screens_ventas_SaleLineRow_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_clientes_CustomerFormCore_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_clientes_useCustomerFormState_ts
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_ventas_CollectSheet_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_ventas_CustomerSearchSheet_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_ventas_LineDetailSheet_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_ventas_NewSaleRegister_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_ventas_NuevaVentaSheet_tsx
+src_screens_ventas_NewSaleSheetHost_tsx-->src_screens_ventas_leaveQuestion_ts
 src_screens_ventas_NuevaVentaCliente_tsx-->src_screens_clientes_ClienteForm_tsx
 src_screens_ventas_NuevaVentaCliente_tsx-->src_screens_clientes_CustomerFields_tsx
 src_screens_ventas_NuevaVentaCliente_tsx-->src_screens_clientes_usePhoneCountryField_ts
 src_screens_ventas_NuevaVentaLinea_tsx-->src_screens_Variedades_tsx
+src_screens_ventas_NuevaVentaProductos_tsx-->src_screens_Variedades_tsx
+src_screens_ventas_NuevaVentaProductos_tsx-->src_screens_ventas_SaleLineRow_tsx
+src_screens_ventas_NuevaVentaSheet_tsx-->src_screens_ventas_CustomerLine_tsx
+src_screens_ventas_NuevaVentaSheet_tsx-->src_screens_ventas_NuevaVentaProductos_tsx
+src_screens_ventas_NuevaVentaSheet_tsx-->src_screens_ventas_SaleBar_tsx
 src_screens_ventas_NuevaVenta_tsx-->src_screens_Variedades_tsx
 src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_NuevaVentaCliente_tsx
 src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_NuevaVentaLinea_tsx
 src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_SaleExpenseSheet_tsx
 src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_leaveQuestion_ts
 src_screens_ventas_NuevaVenta_tsx-->src_screens_ventas_saleLineCount_ts
+src_screens_ventas_ProductResultsTable_tsx-->src_screens_ventas_ProductResultsTable_css
 src_screens_ventas_SaleCard_tsx-->src_screens_ventas_SalePaymentChip_tsx
 src_screens_ventas_SaleCard_tsx-->src_screens_ventas_salePayment_ts
 src_screens_ventas_SaleCustomerCard_tsx-->src_screens_clientes_figureCh_ts
