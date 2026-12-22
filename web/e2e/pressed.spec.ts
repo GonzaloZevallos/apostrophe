@@ -450,7 +450,8 @@ test.describe('Undo', () => {
       await page.clock.pauseAt(new Date(PAGE_CLOCK_START.getTime() + sinceInstall + 50))
 
       const deshacer = '.aviso-exito__deshacer'
-      const backdrop = await page.locator('.aviso-exito').evaluate((bar) => getComputedStyle(bar).backgroundColor)
+      // The fill behind Undo is its row's.
+      const backdrop = await page.getByRole('button', { name: 'Undo', exact: true }).locator('..').evaluate((bar) => getComputedStyle(bar).backgroundColor)
       const found = await whilePressed(page, deshacer)
       expectPressed('Undo', found)
 

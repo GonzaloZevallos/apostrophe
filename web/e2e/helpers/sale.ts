@@ -216,9 +216,10 @@ export function lineDetailSheet(page: Page): Locator {
 
 /**
  * Adds a line and fills it. Line `n` is the nth line of the sale: its Product is found by name
- * in the search, added the way the layout adds it, and its quantity goes into "Quantity of
- * {product} in {unit plural}". Gift and Special price go through the line detail Sheet. A line the
- * sale already has is filled again, never added twice; an `n` past the next one is a spec error.
+ * in the search and added the way the layout adds it. Quantity, Gift and Special price go through
+ * the line detail Sheet, which both layouts have (the register's line has no quantity field of its
+ * own). A line the sale already has is filled again, never added twice; an `n` past the next one is
+ * a spec error.
  */
 export async function fillSaleLine(
   page: Page,
@@ -226,25 +227,22 @@ export async function fillSaleLine(
   { variety, grams, gift, specialPrice }: SaleLineInput,
 ): Promise<void> {
   await expectNewSaleOpen(page)
-  const quantity = saleQuantityField(page, variety)
-  if ((await quantity.count()) === 0) {
-    const lines = await saleQuantityField(page).count()
+  const line = saleLineButton(page, variety)
+  if ((await line.count()) === 0) {
+    const lines = await newSaleScreen(page).getByRole('button', { name: /^Edit / }).count()
     if (lines !== n - 1) throw new Error(`fillSaleLine(${n}) needs ${n - 1} lines in the sale, found ${lines}`)
     await productSearch(page).fill(variety)
     await addProduct(page, variety)
+    await productSearch(page).fill('')
   }
-  await expect(quantity).toBeVisible()
-  await quantity.fill(grams)
-  await productSearch(page).fill('')
-  if (gift === true || specialPrice !== undefined) {
-    await saleLineButton(page, variety).click()
-    const sheet = lineDetailSheet(page)
-    await expect(sheet).toBeVisible()
-    if (gift === true) await sheet.getByLabel('Gift', { exact: true }).check()
-    if (specialPrice !== undefined) await sheet.getByLabel('Special price', { exact: true }).fill(specialPrice)
-    await sheet.getByRole('button', { name: 'Done', exact: true }).click()
-    await expect(sheet).toHaveCount(0)
-  }
+  await line.click()
+  const sheet = lineDetailSheet(page)
+  await expect(sheet).toBeVisible()
+  await sheet.getByLabel('Quantity', { exact: true }).fill(grams)
+  if (gift === true) await sheet.getByLabel('Gift', { exact: true }).check()
+  if (specialPrice !== undefined) await sheet.getByLabel('Special price', { exact: true }).fill(specialPrice)
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
 }
 
 /** The sale bar's status line: "N items · $ total", the figure a sale shows before Collect. */
