@@ -1268,10 +1268,11 @@ function findPathLiterals(files: Source[]): string[] {
   );
 }
 
-/** The two modules allowed to call `matchMedia`: the viewport query and the system theme. */
-const MATCH_MEDIA_MODULES = ["src/shell/useViewport.ts", "src/theme/systemTheme.ts"];
+/** The modules allowed to call `matchMedia`: the viewport query, the system theme, and the e2e
+ * sale helper, which asks the browser which New sale layout is showing. */
+const MATCH_MEDIA_MODULES = ["src/shell/useViewport.ts", "src/theme/systemTheme.ts", "e2e/helpers/sale.ts"];
 
-/** Files that call `matchMedia`, other than the two modules allowed to. */
+/** Files that call `matchMedia`, other than the modules allowed to. */
 function findMatchMediaCalls(files: Source[]): string[] {
   return files
     .filter(({ path }) => !MATCH_MEDIA_MODULES.includes(path))
@@ -1426,7 +1427,26 @@ describe("source scan for path literals", () => {
     ).toEqual(["src/theme.ts", "src/screens/settings/AppearanceGroup.tsx"]);
   });
 
-  test("the real front sources and e2e specs write no route literal and call matchMedia only in useViewport.ts and systemTheme.ts", () => {
+  test("lets the e2e sale helper ask the browser for the computer layout and flags any other spec or helper", () => {
+    expect(
+      findMatchMediaCalls([
+        {
+          path: "e2e/helpers/sale.ts",
+          content: "window.matchMedia(query).matches",
+        },
+        {
+          path: "e2e/sales.spec.ts",
+          content: "window.matchMedia(query).matches",
+        },
+        {
+          path: "e2e/helpers/chrome.ts",
+          content: "window.matchMedia(query).matches",
+        },
+      ]),
+    ).toEqual(["e2e/sales.spec.ts", "e2e/helpers/chrome.ts"]);
+  });
+
+  test("the real front sources and e2e specs write no route literal and call matchMedia only in the allowed modules", () => {
     const modules = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "/e2e/**/*.ts"], {
       query: "?raw",
       import: "default",

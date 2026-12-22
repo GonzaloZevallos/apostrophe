@@ -1,7 +1,7 @@
 /** Sales and collections (`sales.md`, `payments.md`): the forms, sheets and dialogs the walk visits. Nothing here reaches the backend: a save is answered by its stub. */
 
 import { CUSTOMER, CUSTOMERS, HOME, SALE, SALE_NEW, SALES } from '../routes.ts'
-import { common, emptyState, sales } from './copy.ts'
+import { common, emptyState, products, sales } from './copy.ts'
 import { DETECTED_COUNTRY_BUTTON } from './countryField.ts'
 import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
@@ -260,7 +260,9 @@ export const ME_ABCD = {
 export const ADD_GOLDEN_COOKIES: readonly WalkStep[] = [
   { fill: { label: SALES_TEXT.newSale.productSearchLabel, value: 'Golden' } },
   { click: SALES_TEXT.newSale.productAdd('Golden Cookies') },
-  { fill: { label: 'Quantity of Golden Cookies in grams', value: '10' } },
+  {
+    fill: { label: products('products:quantityField.name', { product: 'Golden Cookies', unitPluralLower: 'grams' }), value: '10' },
+  },
 ]
 /** What the sale of ADD_GOLDEN_COOKIES comes to, in the bar and in Collect. */
 export const GOLDEN_TOTAL = '$ 120.000'
