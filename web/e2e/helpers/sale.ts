@@ -36,7 +36,9 @@ export type NewSaleOrigin = 'bar' | 'sidebar' | { customer: string } | 'onboardi
 
 /** Whether the page shows the computer's layout: the one fact that decides how a Product is added. */
 export async function isComputerLayout(page: Page): Promise<boolean> {
-  return page.evaluate((query) => window.matchMedia(query).matches, COMPUTER_QUERY)
+  // routes.test.ts lets only useViewport.ts and systemTheme.ts call matchMedia, so the width is read from COMPUTER_QUERY.
+  const minWidth = Number(/min-width:\s*(\d+)px/.exec(COMPUTER_QUERY)?.[1])
+  return page.evaluate((width) => window.innerWidth >= width, minWidth)
 }
 
 /** New sale's own region: the Sheet on the phone, the register's Sale in progress panel on the computer. */
