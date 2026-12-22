@@ -10,9 +10,6 @@ import { GRAM_UNIT, SAMPLE_TYPED_CUSTOMER, SAMPLE_TYPES } from './statesRecords.
 import type { WalkState, WalkStep } from './states.ts'
 import type { Account } from '../api/payments.ts'
 
-/** The sale in progress `DescartarVenta` walks: line 1's Product, its grams and the Total they make. */
-export const SALE_IN_PROGRESS_LINE = { product: 'Sir Jack', grams: '5', total: '$ 55.000' }
-
 /**
  * Twelve listed Products, so a line's Product list shows its search. Seeded for this state's reads only.
  * Not declared `satisfies Variety` here for the reason `GRAM_UNIT` gives (`statesRecords.ts`): `states.test.ts` pins it.

@@ -1,8 +1,8 @@
 /**
- * The routed `NuevaVenta` still refuses a blank Shipping charged, and for any other unreadable text it
+ * `NuevaVenta` still refuses a blank Shipping charged, and for any other unreadable text it
  * shows what `shippingRefusalOf` answers. The blank is the one deliberate difference between the screen
- * and the helper (the helper's blank is priced as $0 by `pricedSaleOf`, which no route mounts until the
- * GH-496 flip). Testing Library, `fetch` faked.
+ * and the helper (the helper's blank is priced as $0 by `pricedSaleOf`, which the New sale Sheet and register
+ * read). Testing Library, `fetch` faked.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

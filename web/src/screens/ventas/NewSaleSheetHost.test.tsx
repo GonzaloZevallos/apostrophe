@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) at its seam: Testing Library over `createMemoryRouter` with `fetch` faked.
+ * `NewSaleSheetHost` at its seam: Testing Library over `createMemoryRouter` with `fetch` faked.
  * Routes are `/sales` (a stub) and `/sales/new` (the host, under a layout that gives it `Me`). One group
  * per acceptance criterion: no lines, a line, stacked Sheets, a save, a direct address, one source of truth.
  */

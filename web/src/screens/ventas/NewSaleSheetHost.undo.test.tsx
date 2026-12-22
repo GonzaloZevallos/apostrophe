@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) announcing its saved Sale, at the plan's seam: the host mounted in a memory
+ * `NewSaleSheetHost` announcing its saved Sale, at the plan's seam: the host mounted in a memory
  * data router under `FlashProvider`, `fetch` faked and the clock fake. The hook's own cases (outcomes, 401,
  * refreshes) are in `useUndoSale.flow.test.tsx`; here the host's wiring and the races between two Sales.
  */

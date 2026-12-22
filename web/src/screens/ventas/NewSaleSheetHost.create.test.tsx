@@ -1,5 +1,5 @@
 /**
- * Create customer inside `NewSaleSheetHost` (unrouted), at the plan's seam: Testing Library over a memory
+ * Create customer inside `NewSaleSheetHost`, at the plan's seam: Testing Library over a memory
  * data router with `fetch` faked. Prefill, the duplicate phone, and a save that returns to the sale.
  */
 

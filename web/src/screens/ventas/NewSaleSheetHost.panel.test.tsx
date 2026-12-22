@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) and Home's Panel, at the plan's seam: after a recorded Collect save the
+ * `NewSaleSheetHost` and Home's Panel, at the plan's seam: after a recorded Collect save the
  * `keys.panel()` query is gone from the cache (so Home's next mount reads it fresh), and a save that fails
  * leaves it in place. Testing Library over `test/newSaleHost.tsx`, read through its `QueryClient`.
  */

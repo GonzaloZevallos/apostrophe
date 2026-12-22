@@ -12,16 +12,16 @@
  *
  * One business proves the PRD's own metrics in sequence:
  * - The shell: the bar shows exactly Inicio, Ventas, Clientes and Variedades.
- * - "Caught before save" (3): Debiendo disabled with no customer, and a line whose
- *   variety has no price that day, both shown before any save is attempted.
+ * - "Caught before save" (3): a variety with no price that day says so and cannot be
+ *   added, shown before any save is attempted. A sale with no customer that cannot be
+ *   left owing is `src/screens/ventas/CollectSheet.test.tsx`'s.
  * - "Under a minute" (1): each of the three sales below — a new customer, an
- *   existing one, none — is recorded from the bar's + to the toast "Sale to … saved". Its
+ *   existing one, none — is recorded through to the toast "Sale to … saved". Its
  *   duration is not measured by any test (docs/adr/0038): the run proves the flow
  *   completes, `tapBudget.spec.ts` its tap budget.
  * - "One sale" (4) and "What I see is what I get" (2): a two-variety order with
- *   shipping charged once, where the live preview's price per gram, rule and total
- *   for *every* line match the saved detail's, figure for figure, not only the
- *   sale's own total.
+ *   shipping charged once, where each line's price per gram shown before saving is
+ *   the saved detail's, which also shows each line's total and the sale's own.
  * - "Undo leaves nothing" (5): voiding a saved sale from its detail removes it from
  *   every list. Undo on the save's toast is `src/routing/newSaleRouted.test.tsx`'s.
  * - The shell's "Nueva venta a <name>" (accounts.md) opens the form with that

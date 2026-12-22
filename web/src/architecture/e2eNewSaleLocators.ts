@@ -1,7 +1,7 @@
 /**
  * The e2e New sale rule (GH-1738): a spec outside the mobile check never spells a New sale control
  * or line name in a string. It goes through a helper exported by `web/e2e/helpers/sale.ts`, so the
- * flip of New sale (GH-496) rewrites that one file and the specs whose behaviour changes.
+ * flip of New sale (GH-496) rewrote that one file and the specs whose behaviour changed.
  *
  * It is a syntactic check of one source, on string and template literals only (a comment may name
  * a control): `Save sale`, `Discard the sale?`, `New sale to`, `Line N product|grams|gift|special
@@ -11,7 +11,7 @@
  * name only through a group or an alternation (`Line \d+ (?:grams|gift)`) is not read.
  *
  * `helpers/sale.ts`, `mobile.spec.ts` and `mobile/**` may spell them (`isExemptFromNewSaleRule`);
- * anything else is on a shrink-only allowlist, kept in the real scan, of specs left for the flip.
+ * anything else must be on the shrink-only allowlist kept in the real scan.
  */
 
 import ts from 'typescript'

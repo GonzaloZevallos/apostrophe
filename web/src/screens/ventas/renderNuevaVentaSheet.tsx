@@ -1,7 +1,7 @@
 /**
- * Test harness for `NuevaVentaSheet` (unrouted): the real `useSaleDraft` the flip part's host will
- * drive, `fetch` faked (Products, Pricing settings, suggestions and Stock) with reads a test can
- * hold back or break, and the callbacks as mocks. Shared by the row and the bar tests.
+ * Test harness for `NuevaVentaSheet`: the real `useSaleDraft`, as `NewSaleSheetHost` drives it, with
+ * `fetch` faked (Products, Pricing settings, suggestions and Stock), reads a test can hold back or
+ * break, and the callbacks as mocks. Shared by the row and the bar tests.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

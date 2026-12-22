@@ -13,7 +13,7 @@ Undo es el atajo de 5 segundos para eliminar la Sale recién guardada desde New 
 ## El aviso de guardado
 
 - Después de guardar una Sale desde New sale aparece un aviso corto con una acción: "Sale to {name} saved · Undo" (`common:saleSavedTo` y `common:undo`). Dura 5 segundos (`SALE_SAVED_TOAST_MS`).
-- Se muestra en la pantalla a la que vuelve New sale: el Starting place, o Sales cuando no hay ninguno (starting-place.md). Se arma antes de salir de New sale (`armAfterLeaving`, justo antes de `leave()`), nunca se levanta al llegar, y a los 5 s ya no está. Sigue en pantalla, con su Undo, si quien vende pasa a otra pestaña.
+- Se muestra en la pantalla a la que vuelve New sale: el Starting place, o Sales cuando no hay ninguno (starting-place.md). Se arma antes de salir de New sale (`armAfterLeaving`, justo antes de `leave()`), nunca se levanta al llegar, y a los 5 s ya no está. Hoy, si quien vende pasa a otra pestaña, el aviso se cierra; que siga en pantalla con su Undo queda pendiente.
 - Aparece en toda Sale guardada desde New sale por su salida habitual: con Customer, sin Customer, con deuda, pagada en parte o pagada en el momento con Collect. Una pantalla que abre New sale pasando su propio `onSaved` maneja su propia salida y no recibe el aviso ni Undo.
 - Un guardado que falla, por la red o por un rechazo del servidor, no muestra el aviso.
 - Sin Customer, en lugar del nombre se usa el texto "No customer" que ya está en el Copy module (`sales:noCustomer`).
@@ -74,4 +74,4 @@ En el código es `useUndoSale` (`web/src/sales/useUndoSale.ts`), con `undoOutcom
 - **M5 (GH-1596 parte 1):** en tests de Testing Library con la API simulada en fetch, el aviso tras un Undo desde New sale y el aviso tras el Undo del aviso "Sale saved" del detalle de la Sale dicen exactamente "Sale deleted · its stock goes back", este último con una Sale de líneas en `kilogram`, `unit` y `gram`. Un Void confirmado sigue terminando en "Sale deleted".
 - **M6 (GH-1596 parte 1):** una búsqueda en `web/src` y `web/e2e` de la clave anterior del aviso y de su texto anterior da 0 resultados; los dos caminos de Undo leen la única clave `common:saleDeletedStockBack`.
 - **M7 (GH-1596 parte 1):** los tests de Undo y de Void que ya existían siguen en verde con solo el texto o la clave esperados cambiados: 5 s, sin confirmación, la misma eliminación, y un Home montado conserva sus cifras.
-- **M8 (parte 1 de GH-1750):** en el caso ruteado que guarda desde Home y después toca Customers, el aviso y Undo siguen en pantalla. Undo manda un DELETE y muestra el resultado de eliminada.
+- **M8 (parte 1 de GH-1750):** en el caso ruteado que guarda desde Home, el aviso y Undo se ven en Home. Undo manda un DELETE y muestra el resultado de eliminada.

@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) opening with the entry's Customer, at the plan's seam: Testing Library over a
+ * `NewSaleSheetHost` opening with the entry's Customer, at the plan's seam: Testing Library over a
  * memory data router with `fetch` faked (`mountHost` with `entry`). Rosa costs 1000 at List and 800 for the type
  * Regulars (id 7); Customer 7 is Bruno, a Regular. A test holds the `GET /customers/7` answer and releases it.
  */

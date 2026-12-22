@@ -16,14 +16,14 @@ Antes de la parte 1 de GH-1750, `sale-new` abría el formulario viejo (`NuevaVen
 
 1. **Vuelve a donde empezó.** Desde cada entrada (el + de la barra del celular desde cualquier Tab root, Products incluido; el "+ New sale" de la barra lateral; el link New sale de la ficha de un Customer; y "Add my first sale" del Onboarding), Close y "Yes, discard it" vuelven a la pantalla desde la que se abrió New sale. Desde la ficha de un Customer, es la ficha del mismo Customer.
 2. **El gesto de volver es Close.** En el celular, el gesto de volver lleva al mismo lugar que Close, porque son la misma acción (**Sheet**).
-3. **Guardar también vuelve (desde la parte 1 de GH-1750).** Un guardado lleva al Starting place con el aviso "Sale to {name} saved" y su Undo, nunca al detalle de la Sale. Las cifras de esa pantalla ya incluyen la Sale: lo vendido hoy en Home, el Balance en la ficha del Customer, el Stock en Products. El aviso y Undo siguen ahí si quien vende pasa a otra pestaña. Este criterio reemplaza al anterior "Guardar no cambia".
+3. **Guardar también vuelve (desde la parte 1 de GH-1750).** Un guardado lleva al Starting place con el aviso "Sale to {name} saved" y su Undo, nunca al detalle de la Sale. Las cifras de esa pantalla ya incluyen la Sale: lo vendido hoy en Home, el Balance en la ficha del Customer, el Stock en Products. Hoy, pasar a otra pestaña cierra el aviso; que el aviso y Undo sigan ahí queda pendiente. Este criterio reemplaza al anterior "Guardar no cambia".
 4. **Sin Starting place, Sales.** Una New sale abierta sin Starting place (una dirección directa como `/sales/new`, un link abierto en otra pestaña) va a Sales, la pantalla madre que la Navigation le da a New sale, tanto al salir como al guardar.
 5. **Sin toques de más.** Salir o guardar nunca lleva toques de más. Salir no registra nada y tira la Sale in progress.
 6. **Volver después de guardar no reabre la venta.** El Starting place toma el lugar de New sale en el historial: volver nunca reabre la Sale in progress terminada y se comporta como antes de abrir New sale. En el Onboarding: Done, Add my first sale, guardar, y se llega a Home con el aviso. Volver no regresa a Done.
 
 ## Reglas
 
-- **La pantalla.** Desde la parte 1 de GH-1750, `sale-new` monta `NewSaleSheetHost`: la Sheet de New sale en el teléfono y el **New sale register** en la computadora. `NuevaVenta` queda en el repo, sin forma de llegar a ella, y figura en `web/scripts/docs/front-exclude.json` como huérfano hasta que se borre.
+- **La pantalla.** Desde la parte 1 de GH-1750, `sale-new` monta `NewSaleSheetHost`: la Sheet de New sale en el teléfono y el **New sale register** en la computadora. `NuevaVenta` queda en el repo, sin forma de llegar a ella, hasta que se borre. No figura en `web/scripts/docs/front-exclude.json` porque el detalle de la Sale todavía importa un texto de ese módulo.
 - **Las entradas.** Las entradas a New sale son:
   - el + de la barra del celular y el "+ New sale" de la barra lateral, las dos en `web/src/shell/Shell.tsx`;
   - el link New sale de la ficha de un Customer (`web/src/screens/clientes/ClienteFicha.tsx`);
@@ -41,11 +41,11 @@ Antes de la parte 1 de GH-1750, `sale-new` abría el formulario viejo (`NuevaVen
 - **Fijado por tests.** Los casos ruteados pasan por el router real (`router.navigate`, después `<App />`) y arman su fetch falso solo con `web/src/test/routedNewSale.tsx`, sin ruta, bandera ni hook `data-*` solo para tests. Cubren:
   - el + de la barra desde Home y el "+ New sale" con Add desde la computadora, cada uno con el primer `GET /panel` ya respondido y retenido;
   - la ficha de un Customer y Products;
-  - Undo después de pasar a Customers;
+  - Undo en Home después de guardar;
   - la dirección directa;
   - el doble confirm;
   - el guardado fallido.
-  En e2e, `web/e2e/leaveWithBack.spec.ts` fija la recarga y las salidas, y los specs sales, onboarding y tapBudget fijan la llegada después de guardar. Ningún test pasa por `NuevaVenta`.
+  En e2e, `web/e2e/leaveWithBack.spec.ts` fija la recarga y las salidas, y los specs sales, onboarding y tapBudget fijan la llegada después de guardar. Ningún test ruteado ni e2e pasa por `NuevaVenta`.
 - **Cómo encaja con la Navigation.** Cumple el criterio 22 de navigation.md ("Close" de un formulario abierto desde dentro de la app vuelve a la pantalla anterior) también para "Yes, discard it", para un guardado y para la ficha de un Customer. No cambia ninguna regla de la Navigation.
 - **Nada nuevo en el Copy module.** No hay ninguna clave nueva. El aviso, Undo, el Offline notice y las palabras de Collect ya existen.
 - **Los tests acompañan.** Un cambio que mueve adónde lleva una pantalla migra en el mismo diff cada spec e2e y cada test de vitest que afirmaba el destino viejo, y nunca vuelve a poner un elemento para un localizador (D-69509906). La parte 1 de GH-1750 migra los helpers de venta y cada spec que afirmaba el detalle después de guardar, y borra `expenseLeaveOverSale.spec.ts`.

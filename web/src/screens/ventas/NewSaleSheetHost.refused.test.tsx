@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) at its seam, for lines the single read refuses or holds: a line whose
+ * `NewSaleSheetHost` at its seam, for lines the single read refuses or holds: a line whose
  * Product is gone on the sale's date blocks Save and Collect, the Products read held or refreshing blocks
  * them without refusing anything, and a date that keeps the Products keeps the lines valid. Testing
  * Library over `test/newSaleHost.tsx`, `fetch` faked, Products answered per date. The Products list's own

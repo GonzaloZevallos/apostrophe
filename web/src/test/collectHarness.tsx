@@ -1,5 +1,5 @@
 /**
- * The one harness that mounts `CollectSheet` in a test (unrouted until the flip part of GH-496). One
+ * The one harness that mounts `CollectSheet` in a test. One
  * component holds `useSaleDraft` and `useNewSalePricing` over a faked `fetch`, the same structure as
  * `NewSaleSheetHost`, and opens the Sheet once the Sale is priced, as the host does on a tap on Collect: it takes the
  * `{date, total}` snapshot then (total is the goods total) and again on every reopening after Close.

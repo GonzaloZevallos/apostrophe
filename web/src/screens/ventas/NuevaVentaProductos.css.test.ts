@@ -1,6 +1,6 @@
 /**
- * The New sale Sheet's line row as `app.css` declares it, read as raw text (the Sheet has no route yet,
- * so the Mobile check cannot see it). Human Design 1 = A: a long Product name wraps in full and is never
+ * The New sale Sheet's line row as `app.css` declares it, read as raw text.
+ * Human Design 1 = A: a long Product name wraps in full and is never
  * cut, here and in the line detail's title.
  */
 

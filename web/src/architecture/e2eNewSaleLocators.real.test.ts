@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
  * `findNewSaleNames` over every file under `web/e2e/`: a New sale control or line name spelled in a
- * string outside `helpers/sale.ts` and the mobile check fails here. The allowlist is the specs left
- * for the flip of New sale (GH-496); it can only shrink: an entry that no longer offends fails too.
+ * string outside `helpers/sale.ts` and the mobile check fails here. The allowlist is empty since the
+ * flip of New sale (GH-496) and can only shrink: an entry that no longer offends fails too.
  */
 
 import { readdirSync, readFileSync } from 'node:fs'

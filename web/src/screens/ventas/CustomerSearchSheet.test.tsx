@@ -1,6 +1,6 @@
 /**
- * The New sale customer search Sheet, through an unexported parent that holds what the flip part of
- * GH-496 will: the real `useSaleDraft`, the sheet stack over a memory router, and a stand-in for the
+ * The New sale customer search Sheet, through an unexported parent that holds what `NewSaleSheetHost`
+ * holds: the real `useSaleDraft`, the sheet stack over a memory router, and a stand-in for the
  * second-level sheet Create opens. Testing Library, the API faked at `fetch` (`GET /customers`).
  */
 
