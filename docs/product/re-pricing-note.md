@@ -1,6 +1,6 @@
 ## Jobs
 
-**Cuando** cambio para quién es una venta en curso y eso cambia lo que cuestan algunas líneas, **quiero** una línea simple que me diga qué precios rigen ahora, **para** cotizar y guardar el total sin abrir cada línea para revisarla. (Parte 3 de GH-866, recorte de #1352 en GH-1419: la sirve el **Re-pricing note** de la Sheet de New sale. Es un caso de la primera historia de BRIEF, "una venta se registra desde el teléfono en menos de un minuto": un total que se mueve sin aviso hace que la vendedora frene a revisar o que lo cotice sin revisarlo. No es un trabajo nuevo, y ninguna vendedora lo ve hasta el flip de GH-496).
+**Cuando** cambio para quién es una venta en curso y eso cambia lo que cuestan algunas líneas, **quiero** una línea simple que me diga qué precios rigen ahora, **para** cotizar y guardar el total sin abrir cada línea para revisarla. (Parte 3 de GH-866, recorte de #1352 en GH-1419: la sirve el **Re-pricing note** de la Sheet de New sale. Es un caso de la primera historia de BRIEF, "una venta se registra desde el teléfono en menos de un minuto": un total que se mueve sin aviso hace que la vendedora frene a revisar o que lo cotice sin revisarlo. No es un trabajo nuevo).
 
 ## Qué es
 
@@ -8,7 +8,7 @@ El **Re-pricing note** es una sola línea atenuada, debajo de la fila de Custome
 
 Hoy, cuando la vendedora cambia el Customer, el total se mueve sin aviso: o no lo nota, o revisa las líneas a mano. El aviso es la única señal nueva; no hay marcas por línea, porque cada línea ya guarda su propia Pricing rule. Es un supuesto de la entrevista, no verificado; otro no cambiaría lo que se construye.
 
-Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale ni la Sheet de New sale (siguen en `web/scripts/docs/front-exclude.json`, D-62e6dc23), así que el aviso se prueba solo con tests unitarios y del anfitrión a nivel de `fetch`. No hay ruta, constante de build, parámetro de consulta, bandera de ventana ni hook `data-*` solo para tests.
+Desde la parte 1 de GH-1750 la ruta `sale-new` monta el Anfitrión de New sale, y el aviso se ve en la Sheet de New sale y en el registro de computadora. Se prueba con tests unitarios y del anfitrión a nivel de `fetch`. No hay ruta, constante de build, parámetro de consulta, bandera de ventana ni hook `data-*` solo para tests.
 
 ## Reglas
 
@@ -61,8 +61,8 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale ni la Sheet
 - Sin aviso no hay marcador ni hueco reservado: la fila se ve exactamente como antes. Mientras espera, también.
 - Un nombre de tipo largo (hasta 40 caracteres) pasa a una segunda línea y nunca se recorta, y lo de abajo baja una línea: el aviso no es una de las líneas de la fila (no usa `.nv-cliente__linea`), así que la regla de puntos suspensivos de la fila no se le aplica. El nombre y la línea de precios de la fila conservan sus puntos suspensivos.
 - La excepción del ajuste de línea cubre solo la regla de puntos suspensivos por nombre largo, nunca el scroll horizontal (`h-scroll`): el elemento del aviso envuelve con `overflow-wrap: anywhere`, así que un nombre largo sin espacios se parte donde haga falta y nunca desplaza la Sheet de costado.
-- El aviso se inserta ya con su texto dentro de una región `role="status"`, así que algunos lectores de pantalla pueden no anunciarlo; queda anotado para la revisión del flip de GH-496.
-- No tiene Design capture ni Screen image hasta el flip: el tamaño, el contraste, el ajuste y el Mobile check se miden recién en el teléfono en la revisión de GH-496. Ningún dibujo aprobado muestra el aviso, ni mostrado ni partido en dos líneas; el chequeo contra Human Design 1 (A) queda `unverified`, partirlo es decisión del PM y no una desviación, y el dueño todavía tiene que ver el estado sin dibujo antes del flip (su regla del 2026-12-03).
+- El aviso se inserta ya con su texto dentro de una región `role="status"`, así que algunos lectores de pantalla pueden no anunciarlo; en la app está sin verificar, no fallado.
+- No hay registro de una Design capture ni de una Screen image del aviso: el tamaño, el contraste, el ajuste y el Mobile check en el teléfono están sin verificar, no fallados. Ningún dibujo aprobado muestra el aviso, ni mostrado ni partido en dos líneas; el chequeo contra Human Design 1 (A) queda `unverified`, partirlo es decisión del PM y no una desviación, y el dueño todavía tiene que ver el estado sin dibujo (su regla del 2026-12-03). Desde la parte 1 de GH-1750 quien vende ya puede verlo, y esa aprobación no está registrada: queda pendiente del dueño.
 
 ## Textos
 
@@ -74,7 +74,6 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale ni la Sheet
 - Explicaciones por línea de qué regla fijó cada precio.
 - Un aviso de falla dentro del Re-pricing note.
 - Cualquier cambio a la línea de precios propia de la fila de Customer o a la línea de vista previa de la Customer search.
-- Montar New sale en una ruta (flip de GH-496).
 
 ## Métricas
 
@@ -84,4 +83,4 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale ni la Sheet
 - Avisos que reemplazan la línea de precios de la fila o que se pueden tocar: 0 — criterio 4.
 - Avisos mostrados que desaparecen con una edición de línea o con Collect: 0; avisos que siguen tras un nuevo cambio real o al cerrar New sale: 0 — criterio 5.
 - Tests: los de `isRealCustomerChange` y del paso en `newSaleView.test.ts`, y los del anfitrión en `NewSaleSheetHost.note.test.tsx` (con tipo y con List; sin aviso sin precios movidos, sin líneas, con solo Special price y Gift, con Customer types apagado o con el Customer anterior pendiente; un tipo que llega tarde; una edición de línea que cancela; un aviso que sigue tras una edición y tras abrir y cerrar Collect; una apertura nueva sin aviso; un nombre de 40 caracteres sin espacios con `overflow-wrap`; un guardado tardío desde Create customer que decide contra el último render confirmado), en verde en el Gate.
-- Una venta registrada desde el teléfono en menos de un minuto (BRIEF) se mide recién después del flip de GH-496.
+- Una venta registrada desde el teléfono en menos de un minuto (BRIEF): sin medir.

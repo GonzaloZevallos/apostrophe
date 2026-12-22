@@ -1,6 +1,6 @@
 ## Jobs
 
-**Cuando** estoy armando una venta para un Customer que tiene un Customer type y el tipo todavía no se puede leer, o la lectura falló, **quiero** que New sale espere para cotizar y me diga por qué, y poder reintentar con solo volver a elegir el mismo Customer, **para** registrar la venta al precio que ese Customer paga de verdad, nunca a uno equivocado, y sin perder lo que ya armé. (#1420, recorte de la parte 1 de GH-871: la sirven el aviso de falla debajo de la fila de Customer, el reintento al volver a elegir el Customer y las filas pendientes de la Tabla de resultados de Products de la computadora. Afina el primer trabajo de BRIEF, "registrar un pedido en pocos toques con el total calculado con los precios de ese día": para un Customer con tipo, el precio de su tipo es parte de los precios de ese día. No es un trabajo nuevo, y ninguna vendedora lo ve hasta el flip de GH-496).
+**Cuando** estoy armando una venta para un Customer que tiene un Customer type y el tipo todavía no se puede leer, o la lectura falló, **quiero** que New sale espere para cotizar y me diga por qué, y poder reintentar con solo volver a elegir el mismo Customer, **para** registrar la venta al precio que ese Customer paga de verdad, nunca a uno equivocado, y sin perder lo que ya armé. (#1420, recorte de la parte 1 de GH-871: la sirven el aviso de falla debajo de la fila de Customer, el reintento al volver a elegir el Customer y las filas pendientes de la Tabla de resultados de Products de la computadora. Afina el primer trabajo de BRIEF, "registrar un pedido en pocos toques con el total calculado con los precios de ese día": para un Customer con tipo, el precio de su tipo es parte de los precios de ese día. No es un trabajo nuevo).
 
 **Cuando** elijo en New sale un Customer que tiene un Customer type y la lectura de los Customer types tarda o falla, **quiero** que la Sale in progress nunca cotice sus líneas como si no tuviera tipo, **para** registrar la venta sabiendo que cada línea tiene el precio que le corresponde al tipo de ese Customer. (Parte 1 de GH-871; su definición completa vive en sale-in-progress.md, "Lectura de Customer types").
 
@@ -12,7 +12,7 @@ Donde sale-in-progress.md todavía dice que el aviso de falla y el reintento "lo
 
 Antes de #1420, tras la parte 1 de GH-871, un tipo pendiente o fallido ya no daba total ni Collect, pero nada le decía a la vendedora por qué. Volver a elegir el Customer no volvía a pedir la lectura, así que la única salida era cerrar New sale y perder la Sale in progress, que vive solo en memoria. Además, la Tabla de resultados de Products de la computadora seguía cotizando sus filas sin esperar el tipo, así que a un Customer con tipo se le podía mostrar y agregar un precio que no era el suyo.
 
-Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet de New sale ni la Tabla de resultados de Products de la computadora. Los tres figuran en `web/scripts/docs/front-exclude.json` (D-62e6dc23), y esta capacidad se prueba solo con tests unitarios, de componente y a nivel de fetch.
+Desde la parte 1 de GH-1750 la ruta `sale-new` monta `NewSaleSheetHost`, que dibuja `NuevaVentaSheet` por debajo de 900 px y `NewSaleRegister`, con la Tabla de resultados de Products, a ancho computadora. Esta capacidad se prueba con tests unitarios, de componente y a nivel de fetch; lo que falta ver en pantalla está en Diseño.
 
 ## Reglas
 
@@ -56,16 +56,17 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
 
 ### Tabla de resultados de Products de la computadora con el tipo desconocido
 
-- `pricedRows` (`web/src/sales/productRows.ts`) y `ProductResultsTable.tsx` reciben `customerTypeId: number | null | 'pending'`. `'pending'` cubre las formas `typePending` y `failed` (`customerTypeIdOf`).
+- `pricedRows` (`web/src/sales/productRows.ts`) y `ProductResultsTable.tsx` reciben `customerTypeId: number | null | 'pending'`. `'pending'` cubre las formas `namePending`, `typePending`, `failed` y `nameFailed` (`customerTypeIdOf`).
 - Con `'pending'`, cada Product sin archivar sigue dando su fila, con su nombre y su Stock, y con `pricing` en `'pending'`. No se llama a `pricedDraftLines` ni a `rowPrices`.
 - `ProductRow.pricing` es `PricedSaleLine['pricing'] | 'pending'`: `null` es No price, y `'pending'` significa que el tipo todavía no se conoce.
-- `isAddable(row)`, exportada desde `productRows.ts`, es verdadera solo para una fila con precio. Es la única guarda del agregado, de Enter y del `ariaDisabled` de Add.
+- `isAddable(row)`, exportada desde `productRows.ts`, es verdadera solo para una fila con precio. La tabla agrega cuando `isAddable(row)` o, con `addWhilePending`, cuando el precio es `'pending'`; esa misma condición gobierna Enter y el `ariaDisabled` de Add. Una fila No price nunca agrega.
 - La celda de precio es una sola función con chequeo exhaustivo:
   - `null` muestra "No price";
   - `'pending'` muestra la marca compacta de carga (`Loading compacto`), sin ningún dígito ni símbolo de moneda, y nunca "No price";
   - una fila con precio muestra la cifra.
 - Una lectura fallida se ve igual que una pendiente en las celdas de precio; la explicación es el aviso.
-- Enter no agrega nada y conserva el texto de búsqueda. Add no agrega nada, conserva su lugar y su etiqueta, y lleva `aria-disabled` con el estilo deshabilitado que ya existe en `Boton`, el mismo del Add de No price de #1034. No hay mensaje, sacudida ni otra respuesta.
+- Por defecto, sin `addWhilePending`, Enter no agrega nada y conserva el texto de búsqueda. Add no agrega nada, conserva su lugar y su etiqueta, y lleva `aria-disabled` con el estilo deshabilitado que ya existe en `Boton`, el mismo del Add de No price de #1034. No hay mensaje, sacudida ni otra respuesta.
+- El registro con ruta pasa `addWhilePending`: ahí la fila se agrega y su línea muestra la marca de carga hasta que se conoce el tipo (ver `new-sale-register.md`, "Agregar con el Customer pendiente").
 
 ### Líneas que ya están en la venta
 
@@ -81,19 +82,18 @@ Hasta el flip de GH-496 ninguna ruta monta el Anfitrión de New sale, la Sheet d
 
 ## Diseño
 
-- Ninguno de estos estados se comparó con un dibujo aprobado: la posición del aviso, la prioridad del aviso de la lista cuando fallan las dos lecturas, la marca de carga en las celdas de precio y el Add atenuado. Quedan sin verificar hasta el flip, y los tres estados agregados necesitan la aprobación del dueño (regla del 2026-12-03). Cualquier diferencia que la dueña leería o haría distinto en el teléfono la decide el dueño, nunca un rol.
-- En la computadora, el dibujo tiene dos columnas: la fila de Customer a la derecha, y la búsqueda y la categoría a la izquierda. "Debajo de la fila de Customer, arriba de la búsqueda" encaja en la Sheet apilada que se construyó, no en esa disposición; lo decide el dueño en el flip.
+- Ninguno de estos estados se comparó con un dibujo aprobado: la posición del aviso, la prioridad del aviso de la lista cuando fallan las dos lecturas y la marca de carga en las celdas de precio, también en una fila que ahora se puede agregar. Están sin verificar, no fallados, y necesitan la aprobación del dueño (regla del 2026-12-03). Desde la parte 1 de GH-1750 quien vende ya puede verlos, y esa aprobación no está registrada: queda pendiente del dueño. El Add atenuado de una fila pendiente no se ve en New sale, que pasa `addWhilePending` (queda para la tabla sin la prop, y para una fila No price), así que no se pide aprobación para él. Cualquier diferencia que la dueña leería o haría distinto en el teléfono la decide el dueño, nunca un rol.
+- En la computadora, el dibujo tiene dos columnas: la fila de Customer a la derecha, y la búsqueda y la categoría a la izquierda. El registro dibuja el aviso justo debajo de la línea del Customer, en el panel derecho; la comparación con el dibujo está sin decidir, y la decide el dueño.
 - Observaciones de la recorrida final, sin bloqueo:
   - el aviso no dice que volver a elegir el Customer reintenta;
   - cuando el tipo de verdad ya no existe, el aviso no lleva a No customer ni a un Customer sin tipo;
-  - en la espera simple, el Add atenuado se explica solo con las marcas de carga.
+  - sin `addWhilePending`, en la espera simple, el Add atenuado se explica solo con las marcas de carga; en New sale, que pasa la prop, la fila pendiente no queda atenuada.
 
 ## Fuera de esta capacidad
 
 - Texto nuevo, un botón de reintento y cualquier aspecto nuevo para la celda de precio.
 - Cambiar el aviso de falla de la lista de Products.
-- Montar estas pantallas (el flip de GH-496).
-- Las filas de la vista del teléfono de New sale (#1402, parte 1 de GH-871).
+- Las filas de la vista del teléfono de New sale: lo que hacen con el tipo sin conocer está en `new-sale-register.md`, "Agregar con el Customer pendiente".
 
 ## Métricas
 
@@ -117,6 +117,7 @@ Cada caso tiene su test, que pasa en el Gate (vitest).
   - no se cotiza nada, así que un Bulk minimum mal formado no rompe;
   - nombre y Stock se conservan;
   - `isAddable` es falsa para No price y para una fila pendiente, y verdadera para una fila con precio.
+- La parte 3 de GH-1687 cambió para New sale, que pasa `addWhilePending`, los casos de Add, de Enter y de líneas agregadas desde la tabla con el tipo desconocido; sin la prop, lo que sigue se sigue probando en `ProductResultsTable.test.tsx`.
 - En `ProductResultsTable.test.tsx` con `'pending'`:
   - ningún "No price";
   - ningún dígito, símbolo de moneda ni palabra en las celdas de precio;
@@ -150,8 +151,8 @@ Cada caso tiene su test, que pasa en el Gate (vitest).
   - cambios a `front-exclude.json`.
 - Avisos de falla a la vez en la Sheet de New sale: como máximo 1.
 - Gate: tsc strict, oxlint y vitest pasan.
-- Vara, que se juzga cuando el flip monte estas pantallas:
+- Vara, sin juzgar:
   - ninguna venta de un Customer con tipo se registra a un precio que no es el de su tipo;
   - una lectura fallida siempre se explica con un solo aviso y se recupera con un solo cambio de Customer, sin perder la Sale in progress;
   - una venta normal no suma ningún toque ni ninguna lectura, y la venta entera sigue por debajo del minuto de sales.md, criterio 1.
-- No hay medición de uso en la app hasta el flip de GH-496.
+- No hay medición de uso en la app.
