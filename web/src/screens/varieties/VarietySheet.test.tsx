@@ -21,6 +21,7 @@ import { VARIETIES as VARIETIES_PATH, VARIETY, VARIETY_NEW, pathTo } from '../..
 import type { Viewport } from '../../routes'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../../test/behindPane'
 import { flipViewport, renderWithViewport } from '../../test-viewport'
+import { testT } from '../../i18n/testing'
 import { aProduct } from '../../test/products'
 
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
@@ -173,7 +174,7 @@ describe('New product on a computer', () => {
 
 describe("a variety's inline edits on a phone", () => {
   test.each([
-    ['rename', VARIETIES_TEXT.renombrarVariedad, COMMON_TEXT.saveTheName, () => screen.getByLabelText(COMMON_TEXT.name)],
+    ['rename', testT('products:edit.title'), COMMON_TEXT.save, () => screen.getByLabelText(COMMON_TEXT.name)],
     [
       'threshold',
       VARIETIES_TEXT.avisoDeStockBajo,
@@ -223,7 +224,7 @@ describe("a variety's inline edits on a phone", () => {
     await userEvent.click(screen.getByRole('button', { name: COMMON_TEXT.close }))
 
     expect(await screen.findByText(COMMON_TEXT.discardTheChange)).toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: VARIETIES_TEXT.renombrarVariedad })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: testT('products:edit.title') })).toBeInTheDocument()
   })
 
   test('a flip across 900 px keeps what was typed in the rename form', async () => {

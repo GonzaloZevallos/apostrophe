@@ -4,8 +4,8 @@
  * the route's `:id`). A detail (the shell draws its back: "‹ Variedades", or "‹ Archivadas"), no "+ Nueva venta" (the route declares
  * `chrome: 'card'`). One summary line; "+ Entrada", "Nuevo precio" and "Sacar del stock" (the
  * withdrawal form with this variety chosen); four read-only
- * sections. Forms open over the page by history state (`varietyForms.ts`); the rename form
- * is rendered here, so are the other two (`ThresholdForm`, `CatalogAttributesForm`), and a state that
+ * sections. Forms open over the page by history state (`varietyForms.ts`); the "Edit product"
+ * form is rendered here, so are the other two (`ThresholdForm`, `CatalogAttributesForm`), and a state that
  * names no form renders nothing.
  *
  * Stock, status and days left are what `GET /stock` answered; whether the variety is shown
@@ -30,6 +30,8 @@ import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
 import { readArchivedStock, readMovements, readStock } from '../../api/stock'
 import { unitOf } from '../../stock/detail'
+import { isUnit } from '../../domain/units'
+import { UNIT_TEXT } from '../../copy/units'
 import type { VarietyDetail } from '../../api/varieties'
 import type { SuccessToast } from '../../components/AvisoExito'
 import ErrorGenerico from '../../components/ErrorGenerico'
@@ -243,10 +245,11 @@ function VarietyPageView({
   let open: { label: string; node: ReactNode } | null = null
   if (!archived && form === 'rename') {
     open = {
-      label: VARIETIES_TEXT.renombrarVariedad,
+      label: t('products:edit.title'),
       node: (
         <RenameForm
           variety={variety}
+          hasPrices={pricesQuery.data.length > 0}
           onDone={onSaved}
           onCancel={leaveForm}
           onDirtyChange={onDirtyChange}
@@ -302,11 +305,20 @@ function VarietyPageView({
   return (
     <ContentArea as="main" className="pantalla">
       <div className="cuerpo">
-        <div className="encabezado-fila">
-          <h1 id={titleId} className="encabezado__titulo">{variety.name}</h1>
-          {!archived && (
-            <Boton variant="icon" action="edit" ariaLabel={VARIETIES_TEXT.editarNombre} onClick={() => openForm('rename')} />
-          )}
+        <div className="variedad-encabezado">
+          <div className="encabezado-fila">
+            <h1 id={titleId} className="encabezado__titulo">{variety.name}</h1>
+            {!archived && (
+              <Boton
+                variant="icon"
+                action="edit"
+                ariaLabel={t('products:edit.title')}
+                className="variedad-editar"
+                onClick={() => openForm('rename')}
+              />
+            )}
+          </div>
+          {isUnit(variety.unit) && <p className="variedad-unidad">{t('products:page.soldBy', { name: UNIT_TEXT[variety.unit].name() })}</p>}
         </div>
         {stateBlock}
 

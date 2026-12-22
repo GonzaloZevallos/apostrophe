@@ -18,12 +18,6 @@
     "issue": 47
   },
   {
-    "screen": "CatalogoAtributos",
-    "rule": "touch-action",
-    "target": "button:Edit name",
-    "issue": 47
-  },
-  {
     "screen": "ClienteFicha",
     "rule": "touch-action",
     "target": "button:Delete payment",
@@ -951,24 +945,6 @@
     "screen": "TodasLasEntradasVariedad",
     "rule": "touch-action",
     "target": "button:Delete",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadDetalle",
-    "rule": "touch-action",
-    "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadRenombrar",
-    "rule": "touch-action",
-    "target": "button:Edit name",
-    "issue": 47
-  },
-  {
-    "screen": "VariedadUmbral",
-    "rule": "touch-action",
-    "target": "button:Edit name",
     "issue": 47
   },
   {

@@ -1,13 +1,18 @@
 /**
- * A variety's rename as a sheet on a phone (ADR-0062): its action sits at the bottom of the
+ * The Edit product sheet on a phone (ADR-0062): its action sits at the bottom of the
  * sheet within the bottom inset, and the page behind stays locked while the sheet or its
  * leave confirmation is on screen, with the scroll position where it was. A direct address to
  * New product opens it over Varieties. Roles, names, text and URLs only.
  */
 
-import { VARIETY_NEW, VARIETY, pathTo } from '../src/routes.js'
+import { SALES, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, VARIETY, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
+import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { fillSaleLine, openNewSale, payInFull, saveSale } from './helpers/sale.js'
 import { seedRecords, signUp } from './helpers/seed.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
+import { pickStockVariety } from './helpers/stockVariety.js'
+import { expectToast } from './helpers/toast.js'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -30,7 +35,7 @@ test('the rename sheet keeps its action at the bottom, and the page stays locked
   await page.goto(pathTo(VARIETY, { id: records.variety }))
   // A short window makes the page scroll; scroll it to the bottom first, so "where it was" is a
   // real, non-zero position. The opener is clicked without scrolling it into view.
-  await expect(page.getByRole('button', { name: 'Edit name' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit product' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 480 })
   // Under load the page can still be filling in (its height shrinks when the placeholders give
   // way to the loaded rows, which clamps scrollY): scroll until the position holds still at the
@@ -46,11 +51,11 @@ test('the rename sheet keeps its action at the bottom, and the page stays locked
     .toBe(true)
   const startedAt = await page.evaluate(() => window.scrollY)
   expect(startedAt).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Edit name' }).dispatchEvent('click')
+  await page.getByRole('button', { name: 'Edit product' }).dispatchEvent('click')
 
-  const dialog = page.getByRole('dialog', { name: 'Rename product' })
+  const dialog = page.getByRole('dialog', { name: 'Edit product' })
   await expect(dialog).toBeVisible()
-  const save = dialog.getByRole('button', { name: 'Save the name' })
+  const save = dialog.getByRole('button', { name: 'Save', exact: true })
   await expect(save).toBeInViewport()
   // `.sheet__actions` ends at the sheet's bottom: its own padding (a spacing step plus
   // `--inset-abajo`) is all that lies between the action and that edge.
@@ -94,12 +99,57 @@ test('Back closes the rename sheet first and leaves the product page where it wa
   const records = await seedRecords(page, 'Carla Cobrar')
   const address = pathTo(VARIETY, { id: records.variety })
   await page.goto(address)
-  await page.getByRole('button', { name: 'Edit name' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Rename product' })
+  await page.getByRole('button', { name: 'Edit product' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit product' })
   await expect(dialog).toBeVisible()
 
   await page.goBack()
   await expect(dialog).toBeHidden()
   await expect(page).toHaveURL(new RegExp(`${address}$`))
-  await expect(page.getByRole('button', { name: 'Edit name' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit product' })).toBeVisible()
+})
+
+test('a product changed to "Unit" is priced, stocked and sold by the unit', async ({ page }) => {
+  await signUp(page, 'sold-by')
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Maceta')
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: /Maceta/ }).click()
+
+  await page.getByRole('button', { name: 'Edit product' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit product' })
+  const options = dialog.getByRole('radiogroup', { name: 'Sold by' }).getByRole('radio')
+  await expect(options).toHaveCount(7)
+  for (const option of await options.all()) {
+    const box = await option.boundingBox()
+    if (box === null) throw new Error('no box')
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+  await dialog.getByRole('radio', { name: 'Unit', exact: true }).click()
+  await expectToast(page, 'Product saved', () => dialog.getByRole('button', { name: 'Save', exact: true }).click())
+  await expect(page.getByText('Sold by: Unit')).toBeVisible()
+
+  await page.getByRole('link', { name: 'New price' }).click()
+  await page.getByLabel(/^List price/).fill('1000')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+
+  await page.goto(STOCK_ENTRY_NEW)
+  await pickStockVariety(page, 'Maceta')
+  await (await stockEntryQuantity(page, 'Maceta')).fill('10')
+  await page.getByLabel(STOCK_COST_LABEL, { exact: true }).fill('5000')
+  await expectToast(page, 'Entry saved', () => page.getByRole('button', { name: 'Save the entry' }).click())
+
+  await page.goto(VARIETIES)
+  await openNewSale(page, 'bar')
+  await fillSaleLine(page, 1, { variety: 'Maceta', grams: '3' })
+  await payInFull(page, 'Cash')
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+  await saveSale(page)
+  await expect(page.getByText('Sale to No customer saved')).toBeVisible()
+
+  await page.goto(SALES)
+  await page.getByRole('link', { name: /Maceta/ }).first().click()
+  await expect(page.getByRole('region', { name: 'Detail' }).getByRole('listitem').filter({ hasText: 'Maceta' })).toContainText('3 u')
 })

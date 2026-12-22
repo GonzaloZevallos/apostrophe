@@ -76,7 +76,7 @@ describe('the structure of the Product page', () => {
   )
 
   test.each([['delete'], ['archive']])(
-    'an active Product, with removal %s, has the edit-name, the three actions and the one removal outside the sections',
+    'an active Product, with removal %s, has the edit-product, the three actions and the one removal outside the sections',
     async (removal) => {
       const removalName = removal === 'delete' ? 'Delete product' : 'Archive product'
       renderVarietiesInShell(
@@ -85,7 +85,7 @@ describe('the structure of the Product page', () => {
       )
 
       await screen.findByRole('button', { name: removalName })
-      expect(frameControls(screen.getByRole('main'))).toEqual(['Edit name', '+ Entry', 'New price', 'Take from stock', removalName])
+      expect(frameControls(screen.getByRole('main'))).toEqual(['Edit product', '+ Entry', 'New price', 'Take from stock', removalName])
     },
   )
 

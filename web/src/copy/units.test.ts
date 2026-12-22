@@ -9,7 +9,7 @@ test('name, plural and abbreviation of all seven units in English', () => {
   const words = {
     unit: ['Unit', 'units', 'Units', 'u'],
     gram: ['Gram', 'grams', 'Grams', 'g'],
-    kilogram: ['Kilo', 'kilos', 'Kilos', 'kg'],
+    kilogram: ['Kilogram', 'kilos', 'Kilos', 'kg'],
     liter: ['Liter', 'liters', 'Liters', 'l'],
     milliliter: ['Milliliter', 'milliliters', 'Milliliters', 'ml'],
     meter: ['Meter', 'meters', 'Meters', 'm'],
@@ -43,7 +43,7 @@ test('the Fixed set labels each option with its unit name', () => {
   expect(UNITS.map((option) => option.label())).toEqual([
     'Unit',
     'Gram',
-    'Kilo',
+    'Kilogram',
     'Liter',
     'Milliliter',
     'Meter',

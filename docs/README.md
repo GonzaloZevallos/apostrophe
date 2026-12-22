@@ -36,6 +36,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Pinned catalog](product/pinned-catalog.md)
 - [Pricing settings](product/pricing-settings.md)
 - [Product language](product/product-language.md)
+- [Unit de un Product](product/product-unit.md)
 - [Products search](product/products-search.md)
 - [Cantidad](product/quantity.md)
 - [Quantity field](product/quantity-field.md)
