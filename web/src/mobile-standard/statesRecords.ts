@@ -854,8 +854,9 @@ export const RECORDS_STATES: readonly WalkState[] = [
   {
     screen: 'VariedadRenombrar',
     route: LOW_VARIETY,
-    steps: [{ press: VARIETIES_TEXT.editarNombre }],
-    visible: common('common:saveTheName'),
+    steps: [{ press: products('products:edit.title') }],
+    // Its Product has stock, so the walk reads the locked form.
+    visible: products('products:edit.locked'),
   },
   { screen: 'VariedadUmbral', route: LOW_VARIETY, steps: [{ press: VARIETIES_TEXT.editarAviso }], visible: VARIETIES_TEXT.guardaElAviso },
 
