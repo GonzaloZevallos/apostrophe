@@ -11,7 +11,7 @@ import { expect, test } from './fixtures.js'
 import { watchConsole } from './console.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
-import { closeNewSale, openNewSale } from './helpers/sale.js'
+import { fillSaleLine, openNewSale, payInFull, saveSale } from './helpers/sale.js'
 import { expectPath } from './helpers/url.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { HOME, ONBOARDING, ONBOARDING_STOCK, SALE_NEW, SETTINGS_CATALOG_MESSAGE } from '../src/routes.js'
@@ -58,8 +58,14 @@ test('a new business goes from the invitation to Nueva venta from "Done"', async
   await openNewSale(page, 'onboardingDone')
   await expectPath(page, SALE_NEW)
 
-  await closeNewSale(page)
-  await expect(page.locator('.inicio-cabecera')).toBeVisible()
+  // The first sale lands on Home with the toast; Back does not return to Done.
+  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
+  await payInFull(page, 'Cash')
+  await saveSale(page)
+  await expectPath(page, HOME)
+  await expect(page.getByText('Sale to No customer saved')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Done' })).toHaveCount(0)
   await expectOnlyTheThemeStored(page)
   expect(consoleMessages).toEqual([])
 })

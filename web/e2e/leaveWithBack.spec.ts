@@ -17,7 +17,7 @@ import {
   discardSale,
   fillSaleLine, leaveOwing,
   openNewSale,
-  saleLineField,
+  saleQuantityField,
   saveSale,
 } from './helpers/sale.js'
 import { leaveOnboarding } from './helpers/signup.js'
@@ -55,7 +55,9 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await leaveOwing(page)
   await saveSale(page)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  // A save lands on the place it started from, the Customer's file, with the toast.
+  await expect(page.getByText('Sale to Carla Volver saved')).toBeVisible()
+  await expectPath(page, CUSTOMER)
 
   // A dirty Record payment, reached from Customers' "Collect from".
   await page.goto(CUSTOMERS)
@@ -81,10 +83,10 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await expect(discardQuestion(page)).toBeVisible()
   await page.getByRole('button', { name: 'No, keep entering' }).click()
   await expectPath(page, SALE_NEW)
-  await expect(saleLineField(page, 1, 'grams')).toHaveValue('3')
+  await expect(saleQuantityField(page, 'Rosa')).toHaveValue('3')
 
   // The starting place survives a reload: Close and "Yes, discard it" go back to where New sale was
-  // opened from (the Customer's file), never to Sales. The opening Customer makes the form touched.
+  // opened from (the Customer's file), never to Sales. A line makes the sale touched: the draft is not kept across the reload.
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: 'Carla Volver' }).first().click()
   await expectPath(page, CUSTOMER)
@@ -92,6 +94,7 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await expectPath(page, SALE_NEW)
   await page.reload()
   await expectPath(page, SALE_NEW)
+  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
   await discardSale(page)
   await expectPath(page, CUSTOMER)
 

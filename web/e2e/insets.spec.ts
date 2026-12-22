@@ -32,7 +32,7 @@ import {
 import { expectPath } from './helpers/url.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine, leaveOwing, openNewSale, pickCustomerButton, saveSale, saveSaleButton } from './helpers/sale.js'
+import { fillSaleLine, leaveOwing, openNewSale, changeCustomerButton, customerSearchSheet, saveSale, saveSaleButton } from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, BOTTOM_BAR_ITEM } from './helpers/chrome.js'
 
@@ -184,10 +184,10 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     const save = await boxOf(saveSaleButton(page))
     expect(save.bottom, where('the save button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
 
-    await pickCustomerButton(page).click()
-    const sheetButton = page.locator('.cliente-sheet__contenido button').last()
+    await changeCustomerButton(page).click()
+    const sheetButton = customerSearchSheet(page).getByRole('button').last()
     await sheetButton.scrollIntoViewIfNeeded()
-    expectInside(where('customer sheet button'), await box(page, '.cliente-sheet__contenido button', 'last'), viewport)
+    expectInside(where('customer sheet button'), await boxOf(sheetButton), viewport)
 
     // Registrar cobro, opened from Clientes' "Cobrar a": a form screen, a modal on a computer.
     await page.goto(CUSTOMERS)

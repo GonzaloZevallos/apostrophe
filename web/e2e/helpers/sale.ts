@@ -1,33 +1,30 @@
 /**
  * New sale, the one place an e2e spec locates it: the screen's own region, its entries and exits,
- * and a line's fields. A spec never spells a New sale control or line name; it calls a helper here,
- * so the flip of New sale rewrites this file and the specs whose behaviour changes (GH-496).
- * `mobile.spec.ts` and `mobile/**` are the mobile check's own and keep theirs.
+ * and the lines, the customer and Collect it is filled through. A spec never spells a New sale
+ * control or name; it calls a helper here, so a change of the screen rewrites this file (GH-496,
+ * GH-1750). `mobile.spec.ts` and `mobile/**` are the mobile check's own and keep theirs.
  *
- * Everything is found by role and accessible name, never by class, `data-*` or a hidden element,
- * and Close, with the postcondition of every entry, is looked for inside New sale's own region,
- * never as a bare Close button (a sheet over the sale has its own).
+ * Everything is found by role and accessible name, never by class, `data-*` or a hidden element, and
+ * Close is looked for inside New sale's own region, never as a bare Close button (a sheet over the
+ * sale has its own).
  *
- * Today's form draws its title as a span, not a heading, so the region is the page's `main` that
- * holds the form's own Save sale button.
+ * The screen is the Sheet below computer width and the register at it. Only `isComputerLayout` says
+ * which one is up, and only to choose how a Product is added: its + in the Products list on the
+ * phone, Add in the results table on the computer. Every other helper reads the same names on both,
+ * with `.or` where the two screens name the same thing differently.
  *
- * `fillSaleLine` (plan, "new-sale": "Tests"): the one seam every e2e sale fills a
- * line through, since `NuevaVenta`'s line editor (plan, "Binding UX decision")
- * only ever shows one line's own fields at a time — a line's `aria-label`s
- * ("Line N product", "Line N grams", ...) exist only while it is open.
- *
- * Line `n` opens first, if it isn't already: clicking "Add another product"
- * when it doesn't exist yet, or tapping its own closed row (named "Line N: " plus
- * its variety, or "Sin variedad") when it does but isn't the one currently open.
- * Only then are its fields filled.
+ * A sale is saved from Collect: `payInFull` and `leaveOwing` open it and choose how they pay,
+ * `saveSale` opens it when it is not up and taps its confirm.
  */
 
 import { expect } from '../fixtures.js'
 import type { Locator, Page } from '@playwright/test'
+import { COMPUTER_QUERY } from '../../src/format/breakpoints.js'
 import { newSaleEntry, newSaleEntryComputer } from './chrome.js'
 import { choosePaymentMethod } from './paymentMethod.js'
 
 export interface SaleLineInput {
+  /** The Product's name: the line is the one added from its row. */
   variety: string
   grams: string
   gift?: boolean
@@ -37,16 +34,14 @@ export interface SaleLineInput {
 /** Where New sale is opened from: the bar's +, the computer sidebar's New sale, a Customer's page, Onboarding's Done. */
 export type NewSaleOrigin = 'bar' | 'sidebar' | { customer: string } | 'onboardingDone'
 
-/** A line's own fields; the product is a button that opens the Selector, the rest are inputs. */
-export type SaleLineField = 'product' | 'grams' | 'gift' | 'special price'
-
-export function saveSaleButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Save sale', exact: true })
+/** Whether the page shows the computer's layout: the one fact that decides how a Product is added. */
+export async function isComputerLayout(page: Page): Promise<boolean> {
+  return page.evaluate((query) => window.matchMedia(query).matches, COMPUTER_QUERY)
 }
 
-/** New sale's own region: the `main` that holds the form's Save sale. */
+/** New sale's own region: the Sheet on the phone, the register's Sale in progress panel on the computer. */
 export function newSaleScreen(page: Page): Locator {
-  return page.getByRole('main').filter({ has: saveSaleButton(page) })
+  return page.getByRole('dialog', { name: 'New sale', exact: true }).or(page.getByRole('region', { name: 'Sale in progress', exact: true }))
 }
 
 /** New sale's own Close, never a bare Close (a sheet or the Expense over the sale has its own). */
@@ -74,32 +69,92 @@ export async function openNewSale(page: Page, from: NewSaleOrigin): Promise<void
   await expectNewSaleOpen(page)
 }
 
-/**
- * Picks an existing Customer from Pick a customer: the list is searched by the name first, so a
- * Customer the unfiltered list does not show is still found, and the row is the one whose name
- * starts with it (a row is named by the Customer's name, then its VIP badge and phone).
- */
-export async function chooseCustomer(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Pick a customer' }).click()
-  await page.getByLabel('Search', { exact: true }).fill(name)
-  await page.getByRole('button', { name: new RegExp(`^${escapeForRegExp(name)}(?: |$)`) }).click()
-  await expect(page.getByText('Pick a customer')).toHaveCount(0)
+function escapeForRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** Registers a Customer from inside the sale (Pick a customer, New customer) and has it chosen. */
+/** The customer search: the phone's Choose a customer Sheet, and the register's Customer combobox. */
+function customerSearchField(page: Page): Locator {
+  return page
+    .getByRole('dialog', { name: 'Choose a customer' })
+    .getByLabel('Search customers')
+    .or(newSaleScreen(page).getByRole('combobox', { name: 'Customer' }))
+}
+
+/** Puts the customer search up: the phone's Change, or a click into the register's Customer field. */
+async function openCustomerSearch(page: Page): Promise<void> {
+  await newSaleScreen(page)
+    .getByRole('button', { name: 'Change', exact: true })
+    .or(newSaleScreen(page).getByRole('combobox', { name: 'Customer' }))
+    .click()
+}
+
+/** Picks an existing Customer: the list is searched by the name first, so one the recent list does not show is still found. */
+export async function chooseCustomer(page: Page, name: string): Promise<void> {
+  await openCustomerSearch(page)
+  await customerSearchField(page).fill(name)
+  const row = new RegExp(`^${escapeForRegExp(name)}(?: |$)`)
+  await page.getByRole('option', { name: row }).or(page.getByRole('dialog', { name: 'Choose a customer' }).getByRole('button', { name: row })).click()
+  await expect(page.getByRole('dialog', { name: 'Choose a customer' })).toHaveCount(0)
+}
+
+/** Registers a Customer from inside the sale (search, then Create customer) and has it chosen. */
 export async function createCustomerInSale(
   page: Page,
   { name, phone }: { name: string; phone?: string },
 ): Promise<void> {
-  await page.getByRole('button', { name: 'Pick a customer' }).click()
-  await page.getByRole('button', { name: 'New customer' }).click()
+  await openCustomerSearch(page)
+  await customerSearchField(page).fill(name)
+  await page
+    .getByRole('button', { name: `Create customer ${name}`, exact: true })
+    .or(page.getByRole('option', { name: `Create «${name}»` }))
+    .click()
   if (phone !== undefined) await page.getByLabel('Phone', { exact: true }).fill(phone)
   await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByRole('button', { name: 'Create customer' }).click()
-  await expect(page.getByText('Pick a customer')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Create customer', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Choose a customer' })).toHaveCount(0)
 }
 
+/** The phone Sheet's Change: the button that puts the customer search up. */
+export function changeCustomerButton(page: Page): Locator {
+  return newSaleScreen(page).getByRole('button', { name: 'Change', exact: true })
+}
+
+/** The customer search while it is up: the phone's Choose a customer Sheet. */
+export function customerSearchSheet(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Choose a customer' })
+}
+
+/** The name of the Customer chosen for the sale, as the sale shows it. */
+export function chosenCustomerName(page: Page, name: string): Locator {
+  return newSaleScreen(page).getByText(name, { exact: true })
+}
+
+/** Collect: the Sheet that takes the payment, named "The sale · N items". */
+export function collectDialog(page: Page): Locator {
+  return page.getByRole('dialog', { name: /^The sale/ })
+}
+
+/** The bar's Collect, the button that puts Collect up. */
+export function collectButton(page: Page): Locator {
+  return newSaleScreen(page).getByRole('button', { name: 'Collect', exact: true })
+}
+
+/** Collect's confirm: the button that saves the sale, named "Collect" and the total. */
+export function saveSaleButton(page: Page): Locator {
+  return collectDialog(page).getByRole('button', { name: /^Collect/ })
+}
+
+/** Puts Collect up, unless it already is. */
+export async function openCollect(page: Page): Promise<void> {
+  if ((await collectDialog(page).count()) > 0) return
+  await collectButton(page).click()
+  await expect(collectDialog(page)).toBeVisible()
+}
+
+/** Saves the sale: Collect's confirm (Collect is opened first when it is not up). */
 export async function saveSale(page: Page): Promise<void> {
+  await openCollect(page)
   await saveSaleButton(page).click()
 }
 
@@ -126,188 +181,117 @@ export async function confirmDiscard(page: Page): Promise<void> {
   await expect(discardQuestion(page)).toHaveCount(0)
 }
 
-/** A line's field while the line is open: the product button, or an input by its label. */
-export function saleLineField(page: Page, n: number, field: SaleLineField): Locator {
-  if (field === 'product') return page.getByRole('button', { name: new RegExp(`^Line ${n} product`) })
-  if (field === 'gift') return page.getByRole('switch', { name: `Line ${n} gift` })
-  return page.getByLabel(`Line ${n} ${field}`, { exact: true })
+/** A line's quantity field, named "Quantity of {product} in {unit plural}"; without `product`, every line's. */
+export function saleQuantityField(page: Page, product?: string): Locator {
+  const prefix = product === undefined ? '^Quantity of ' : `^Quantity of ${escapeForRegExp(product)} in `
+  return newSaleScreen(page).getByLabel(new RegExp(prefix))
 }
 
-/** A line once closed: its row, named "Line N: " plus its variety. */
-export function closedSaleLine(page: Page, n: number): Locator {
-  return page.getByRole('button', { name: new RegExp(`^Line ${n}:`) })
+/** The Products search, on the phone's Sheet and in the register's table. */
+export function productSearch(page: Page): Locator {
+  return newSaleScreen(page)
+    .getByLabel('Search products')
+    .or(page.getByRole('group', { name: 'Products', exact: true }).getByRole('combobox', { name: 'Search products' }))
 }
 
-function escapeForRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A Product's add control: its + in the Products list on the phone, Add in the results table on the computer. */
+async function addProduct(page: Page, product: string): Promise<void> {
+  const name = `Add ${product}`
+  if (await isComputerLayout(page)) {
+    await page.getByRole('grid').getByRole('button', { name, exact: true }).click()
+  } else {
+    await newSaleScreen(page).getByRole('button', { name, exact: true }).click()
+  }
 }
 
+/** A line's own button, the one that opens its detail Sheet: "Edit {product}". */
+export function saleLineButton(page: Page, product: string): Locator {
+  return newSaleScreen(page).getByRole('button', { name: `Edit ${product}`, exact: true })
+}
+
+/** The line detail Sheet, while it is up: it holds the line's Special price. */
+export function lineDetailSheet(page: Page): Locator {
+  return page.getByRole('dialog').filter({ has: page.getByLabel('Special price', { exact: true }) })
+}
+
+/**
+ * Adds a line and fills it. Line `n` is the nth line of the sale: its Product is found by name
+ * in the search, added the way the layout adds it, and its quantity goes into "Quantity of
+ * {product} in {unit plural}". Gift and Special price go through the line detail Sheet. A line the
+ * sale already has is filled again, never added twice; an `n` past the next one is a spec error.
+ */
 export async function fillSaleLine(
   page: Page,
   n: number,
   { variety, grams, gift, specialPrice }: SaleLineInput,
 ): Promise<void> {
-  const varietyField = saleLineField(page, n, 'product')
-  // The lines render only once the varieties have arrived, and `count()` below does not
-  // wait: read before that, it would see no line and add a second one. "Agregar otra
-  // variedad" is on screen exactly when the lines are.
-  await expect(page.getByRole('button', { name: 'Add another product' })).toBeVisible()
-  if ((await varietyField.count()) === 0) {
-    const closedRow = closedSaleLine(page, n)
-    if ((await closedRow.count()) > 0) {
-      await closedRow.click()
-    } else {
-      await page.getByRole('button', { name: 'Add another product' }).click()
-    }
+  await expectNewSaleOpen(page)
+  const quantity = saleQuantityField(page, variety)
+  if ((await quantity.count()) === 0) {
+    const lines = await saleQuantityField(page).count()
+    if (lines !== n - 1) throw new Error(`fillSaleLine(${n}) needs ${n - 1} lines in the sale, found ${lines}`)
+    await productSearch(page).fill(variety)
+    await addProduct(page, variety)
   }
-  await expect(varietyField).toBeVisible()
-  await varietyField.click()
-  // The Selector's list is a dialog of buttons on a phone and a listbox of options on a computer.
-  const listName = `Line ${n} product options`
-  const list = page.getByRole('dialog', { name: listName }).or(page.getByRole('listbox', { name: listName }))
-  await list.getByRole('button', { name: variety }).or(list.getByRole('option', { name: variety })).click()
-  await saleLineField(page, n, 'grams').fill(grams)
-  if (gift === true) await page.getByLabel(`Line ${n} gift`, { exact: true }).check()
-  if (specialPrice !== undefined) {
-    await saleLineField(page, n, 'special price').fill(specialPrice)
+  await expect(quantity).toBeVisible()
+  await quantity.fill(grams)
+  await productSearch(page).fill('')
+  if (gift === true || specialPrice !== undefined) {
+    await saleLineButton(page, variety).click()
+    const sheet = lineDetailSheet(page)
+    await expect(sheet).toBeVisible()
+    if (gift === true) await sheet.getByLabel('Gift', { exact: true }).check()
+    if (specialPrice !== undefined) await sheet.getByLabel('Special price', { exact: true }).fill(specialPrice)
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(sheet).toHaveCount(0)
   }
 }
 
-/** The Paid radio of How it was paid. */
-export function paidOption(page: Page): Locator {
-  return page.getByRole('radio', { name: 'Paid' })
+/** The sale bar's status line: "N items · $ total", the figure a sale shows before Collect. */
+export function saleBarStatus(page: Page): Locator {
+  return newSaleScreen(page).getByRole('status').filter({ hasText: /item/ })
 }
 
-/** The Owing radio of How it was paid. */
-export function owingOption(page: Page): Locator {
-  return page.getByRole('radio', { name: 'Owing' })
+/** Collect's How they pay field. */
+export function howTheyPayField(page: Page): Locator {
+  return collectDialog(page).getByRole('button', { name: /^How they pay/ })
 }
 
-/** Every payment radio of the sale, unnamed: a spec that walks them all. */
-export function paymentOptions(page: Page): Locator {
-  return page.getByRole('radio')
-}
-
-/** The sale's Shipping field. */
-export function shippingField(page: Page): Locator {
-  return page.getByLabel('Shipping', { exact: true })
-}
-
-/** The sale's Note field. */
-export function noteField(page: Page): Locator {
-  return page.getByLabel('Note', { exact: true })
-}
-
-/** The sale's Date field. */
-export function saleDateField(page: Page): Locator {
-  return page.getByLabel('Date', { exact: true })
-}
-
-/** The button that adds another product line to the sale. */
-export function addLineButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Add another product' })
-}
-
-/** The button that opens the customer picker from the sale. */
-export function pickCustomerButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Pick a customer' })
-}
-
-/** The customer picker's title, while the picker is up. */
-export function customerPickerTitle(page: Page): Locator {
-  return page.getByText('Pick a customer')
-}
-
-/** The sale's Expense button. */
-export function saleExpenseButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Expense', exact: true })
-}
-
-/**
- * The figure of the sale's total. It finds the element by the old form's label and an xpath
- * sibling; the flip of New sale decides what it points to.
- */
-export function saleTotal(page: Page): Locator {
-  return page.getByText('Sale total', { exact: true }).locator('xpath=following-sibling::span[1]')
-}
-
-/**
- * The selector of the sale's lines area, for a spec that walks the page's DOM in `evaluate`, where
- * no Locator can go. It is an old-form class; the flip decides what it points to.
- */
-export const SALE_LINES_SELECTOR = '.nueva-venta__lineas'
-
-/** The sale's pinned footer. It finds the element by an old-form class; the flip decides what it points to. */
-export function saleFooter(page: Page): Locator {
-  return page.locator('.nueva-venta__pie')
-}
-
-/** The sale's header. It finds the element by an old-form class; the flip decides what it points to. */
-export function saleHeader(page: Page): Locator {
-  return page.locator('.nueva-venta__cabecera')
-}
-
-/** The sale's scrolling lines area. It finds the element by an old-form class; the flip decides what it points to. */
-export function saleLinesScroller(page: Page): Locator {
-  return page.locator('.nueva-venta__disposicion')
-}
-
-/**
- * The line that is open for editing; a caller filters it by the line's product. It finds the
- * element by an old-form class; the flip decides what it points to.
- */
-export function openSaleLine(page: Page): Locator {
-  return page.locator('.nueva-venta__linea--abierta')
-}
-
-/** A line's total. It finds the element by an old-form class; the flip decides what it points to. */
-export function saleLineTotal(page: Page): Locator {
-  return page.locator('.nueva-venta__linea-total')
-}
-
-/** The name of the customer chosen for the sale. It finds the element by an old-form class; the flip decides what it points to. */
-export function chosenCustomerName(page: Page): Locator {
-  return page.locator('.lista-clientes__nombre')
-}
-
-/**
- * The phone of the customer chosen for the sale, on the page or inside `scope` (the chosen chip).
- * It finds the element by an old-form class; the flip decides what it points to.
- */
-export function chosenCustomerPhone(scope: Page | Locator): Locator {
-  return scope.locator('.nueva-venta__cliente-telefono')
-}
-
-/** Marks the sale as paid in full with `method`. */
+/** Marks the sale as paid in full with `method`: Collect is opened and How they pay set. */
 export async function payInFull(page: Page, method: 'Cash' | 'Transfer'): Promise<void> {
-  await paidOption(page).check()
+  await openCollect(page)
   await choosePaymentMethod(page, method)
 }
 
-/** Leaves the sale owing. */
+/** Leaves the sale owing: Collect is opened and How they pay set to Owes it. */
 export async function leaveOwing(page: Page): Promise<void> {
-  await owingOption(page).check()
+  await openCollect(page)
+  await choosePaymentMethod(page, 'Owes it')
+}
+
+/** Opens Collect's "Date, shipping and note" row, once. */
+async function openMoreDetails(page: Page): Promise<void> {
+  await openCollect(page)
+  const row = collectDialog(page).getByRole('button', { name: /^Date, shipping and note/ })
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+}
+
+/** The sale's Shipping charged field, in Collect's more details. */
+export function shippingField(page: Page): Locator {
+  return collectDialog(page).getByLabel('Shipping charged', { exact: true })
 }
 
 export async function setShipping(page: Page, amount: string): Promise<void> {
+  await openMoreDetails(page)
   await shippingField(page).fill(amount)
 }
 
 export async function setNote(page: Page, note: string): Promise<void> {
-  await noteField(page).fill(note)
+  await openMoreDetails(page)
+  await collectDialog(page).getByLabel('Note', { exact: true }).fill(note)
 }
 
 export async function setSaleDate(page: Page, isoDate: string): Promise<void> {
-  await saleDateField(page).fill(isoDate)
-}
-
-/** Adds another product line. */
-export async function addLine(page: Page): Promise<void> {
-  await addLineButton(page).click()
-}
-
-/** Opens the Expense from the sale, once its dialog is up. */
-export async function openSaleExpense(page: Page): Promise<void> {
-  await saleExpenseButton(page).click()
-  await expect(page.getByRole('dialog', { name: 'Add expense' })).toBeVisible()
+  await openMoreDetails(page)
+  await collectDialog(page).getByLabel('Date', { exact: true }).fill(isoDate)
 }

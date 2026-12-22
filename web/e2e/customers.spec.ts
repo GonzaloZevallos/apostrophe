@@ -23,7 +23,7 @@ import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { chosenCustomerPhone, createCustomerInSale, expectNewSaleOpen, fillSaleLine, leaveOwing, openNewSale, saveSale } from './helpers/sale.js'
+import { createCustomerInSale, expectNewSaleOpen, fillSaleLine, leaveOwing, openNewSale, saveSale } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
@@ -134,9 +134,6 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await expectNewSaleOpen(page)
   await createCustomerInSale(page, { name: 'Sol Sinnumero' })
   await expect(page.getByRole('button', { name: /Sol Sinnumero/ })).toBeVisible()
-  // The chosen chip carries no phone element either.
-  const chip = page.getByRole('button', { name: /Sol Sinnumero/ })
-  await expect(chosenCustomerPhone(chip)).toHaveCount(0)
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '2' })
   await leaveOwing(page)
   await saveSale(page)

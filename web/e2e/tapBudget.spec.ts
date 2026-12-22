@@ -43,7 +43,7 @@ import { watchConsole } from './console.js'
 import { seedRecords, signUp } from './helpers/seed.js'
 import { uniqueTag } from './helpers/unique.js'
 import { servedCountry } from './helpers/phoneCountries.js'
-import { customerPickerTitle, expectNewSaleOpen, pickCustomerButton } from './helpers/sale.js'
+import { changeCustomerButton, customerSearchSheet, expectNewSaleOpen } from './helpers/sale.js'
 import { bottomBar, newSaleEntry, newSaleEntryComputer, railSettingsLink, settingsEntry } from './helpers/chrome.js'
 import { settingsShortcut } from './helpers/settingsHome.js'
 
@@ -409,14 +409,16 @@ test('a new customer, alone or from Pick a customer, with a local number in the 
   for (const [key, other] of [['detected', false], ['other', true]] as const) {
     await page.goto(SALE_NEW)
     const counter: Counter = { taps: 0 }
-    await tap(counter, pickCustomerButton(page))
-    await tap(counter, page.getByRole('button', { name: 'New customer' }))
-    await page.getByLabel('Name', { exact: true }).fill(`Cliente venta ${key} ${uniqueTag()}`)
+    await tap(counter, changeCustomerButton(page))
+    const typed = `Cliente venta ${key} ${uniqueTag()}`
+    await customerSearchSheet(page).getByLabel('Search customers').fill(typed)
+    await tap(counter, page.getByRole('button', { name: `Create customer ${typed}`, exact: true }))
+    await page.getByLabel('Name', { exact: true }).fill(typed)
     await awaitDetected()
     if (other) await pickUruguay(counter)
     await phone.fill(distinct(other ? uruguay.example : argentina.example, other ? 4 : 3))
     await tap(counter, page.getByRole('button', { name: 'Create customer' }))
-    await expect(customerPickerTitle(page)).toHaveCount(0)
+    await expect(customerSearchSheet(page)).toHaveCount(0)
     measured[`sale ${key}`] = counter.taps
   }
 
