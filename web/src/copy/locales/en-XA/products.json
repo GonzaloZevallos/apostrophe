@@ -111,5 +111,13 @@
     "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
     "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧",
     "nameWithoutProduct": "⟦Ǫûåňťìťý·~·⟧"
+  },
+  "priceForm": {
+    "stepsHelp": "⟦Öṗťìöňåł · ťĥè ĥìĝĥèšť šťèṗ řèåçĥèđ åṗṗłìèš·~·~·~·~·~·~·~·~⟧",
+    "addStep": "⟦Åđđ å šťèṗ·~·~⟧",
+    "removeStep": "⟦Řèṁöṽè šťèṗ {{bulkStep}}·~·~·⟧",
+    "stepMinimumName": "⟦Ṁìňìṁûṁ öḟ šťèṗ {{bulkStep}}, ìň {{unitPluralLower}}·~·~·~·~⟧",
+    "stepMinimumNameWithoutUnit": "⟦Ṁìňìṁûṁ öḟ šťèṗ {{bulkStep}}·~·~·~⟧",
+    "stepPriceName": "⟦Ṗřìçè öḟ šťèṗ {{bulkStep}}·~·~·⟧"
   }
 }

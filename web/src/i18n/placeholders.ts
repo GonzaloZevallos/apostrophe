@@ -13,6 +13,7 @@ import type { SAMPLES } from '../copy/limits.ts'
  */
 export const PLACEHOLDERS: Record<string, keyof typeof SAMPLES> = {
   amount: 'amount',
+  bulkStep: 'count',
   business: 'name',
   count: 'count',
   customer: 'name',

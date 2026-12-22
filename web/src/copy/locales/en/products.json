@@ -69,5 +69,13 @@
     "name": "Quantity of {{product}} in {{unitPluralLower}}",
     "nameWithoutUnit": "Quantity of {{product}}",
     "nameWithoutProduct": "Quantity"
+  },
+  "priceForm": {
+    "stepsHelp": "Optional · the highest step reached applies",
+    "addStep": "Add a step",
+    "removeStep": "Remove step {{bulkStep}}",
+    "stepMinimumName": "Minimum of step {{bulkStep}}, in {{unitPluralLower}}",
+    "stepMinimumNameWithoutUnit": "Minimum of step {{bulkStep}}",
+    "stepPriceName": "Price of step {{bulkStep}}"
   }
 }
