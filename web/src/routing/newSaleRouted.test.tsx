@@ -3,6 +3,11 @@
  * (`routedNewSale.tsx`: `router.navigate`, then `<App />`), a Sale saved, and the place it started from
  * read again. Each case starts where the seller does (Home, a Customer's file, Products, a typed
  * address) and never taps the rail's New sale or the bar's + while the sale is open.
+ *
+ * Against `NuevaVenta` on `sale-new` every case here fails (checked once by putting it back for a run); a
+ * server's refusal of the save is covered where Collect owns it, in `CollectSheet.alreadySaved.test.tsx`.
+ * Case (e) is red on purpose: `flashReducer` ends a showing toast on any location change, so a tap on a
+ * Tab drops the toast and its Undo; that fix is outside this subtask and waits for a decision.
  */
 
 import { screen, waitFor, within } from '@testing-library/react'
