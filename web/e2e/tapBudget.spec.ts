@@ -366,7 +366,7 @@ const NEW_CUSTOMER_IN_SALE_TAPS = 3
 /** Picking another country: the field, then the option. */
 const COUNTRY_PICK_TAPS = 2
 
-test('a new customer, alone or from Pick a customer, with a local number in the detected country adds no tap; another country adds the two of the Selector', async ({
+test('a new customer, alone or from the customer search, with a local number in the detected country adds no tap; another country adds the two of the Selector', async ({
   page,
 }) => {
   const consoleMessages: string[] = []
@@ -406,7 +406,7 @@ test('a new customer, alone or from Pick a customer, with a local number in the 
     measured[`customer ${key}`] = counter.taps
   }
 
-  // From the sale: Pick a customer, New customer, Create customer.
+  // From the sale: Change, New customer, Create customer.
   for (const [key, other] of [['detected', false], ['other', true]] as const) {
     await page.goto(SALE_NEW)
     const counter: Counter = { taps: 0 }

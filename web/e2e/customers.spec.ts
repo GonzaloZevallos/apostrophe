@@ -11,7 +11,7 @@
  *
  * Covers the PRD's own lifecycle for a customer with no number: registered, edited,
  * found by name, chosen for a sale left owing, paid through Registrar cobro, and
- * shown in Te deben — plus a new no-number customer created from Pick a customer
+ * shown in Te deben — plus a new no-number customer created from the sale customer search
  * and sold to (its duration is not measured, docs/adr/0038), and that nothing personal reaches the console or the browser's own storage.
  */
 

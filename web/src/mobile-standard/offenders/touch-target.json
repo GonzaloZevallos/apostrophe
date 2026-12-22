@@ -252,32 +252,6 @@
     "issue": 60
   },
   {
-    "screen": "NuevaVentaCliente",
-    "rule": "touch-target",
-    "target": "button:New customer",
-    "issue": 78,
-    "sizes": [
-      "320x568",
-      "246x437"
-    ]
-  },
-  {
-    "screen": "NuevaVentaCliente",
-    "rule": "touch-target",
-    "target": "button:No customer",
-    "issue": 78,
-    "sizes": [
-      "320x568",
-      "246x437"
-    ]
-  },
-  {
-    "screen": "NuevoClienteEnVenta",
-    "rule": "touch-target",
-    "target": "button:No customer",
-    "issue": 78
-  },
-  {
     "screen": "VentaAsignarCliente",
     "rule": "touch-target",
     "target": "button:New customer",

@@ -24,6 +24,7 @@ import { walkScreen, walkState } from './mobile/walkScreen.js'
 import { CUSTOMERS, HOME, INVITATION, LOGIN, pathTo, SALE, SALE_NEW, SALES } from '../src/routes.ts'
 import { STATES } from '../src/mobile-standard/allStates.ts'
 import { PENDING_TAPS } from '../src/mobile-standard/pending.ts'
+import { ADD_GOLDEN_COOKIES } from '../src/mobile-standard/statesSales.ts'
 import { OFFENDERS, diffOffenders } from '../src/mobile-standard/offenders/index.ts'
 import { parseFacts, WALKABLE } from '../src/mobile-standard/registry.ts'
 import { GETTING_IN_STATES } from '../src/mobile-standard/statesGettingIn.ts'
@@ -157,7 +158,7 @@ test.describe('the states the walk adds', () => {
     const screen = asScreen({
       screen: 'Probe',
       route: SALE_NEW,
-      steps: [{ press: 'Line 1 product Pick a product' }, { press: 'Sir Jack' }, { press: 'Close' }],
+      steps: [...ADD_GOLDEN_COOKIES, { press: 'Close' }],
       visible: 'Discard the sale?',
     })
     expect(unreachable(await walkScreen(page, screen, PROBE_CELL, false, readFacts(), bundle))).toEqual([])

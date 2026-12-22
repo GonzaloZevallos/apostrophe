@@ -306,12 +306,11 @@ export const SALES_STATES: readonly WalkState[] = [
     reads: [{ path: /^\/api\/payment-methods$/, status: 500 }],
   },
   {
-    // The connection dropped while the methods list was read: Estados' "Sin conexión" notice, Collect stays.
+    // The connection dropped before Collect's confirm: the save fails with Estados' "Sin conexión" notice, Collect stays.
     screen: 'new-sale/method-selector-offline',
     route: SALE_NEW,
-    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }],
+    steps: [...ADD_GOLDEN_COOKIES, ...CHOOSE_CASH, { offline: true }, { click: SALES_TEXT.collect(GOLDEN_TOTAL) }],
     visible: common('common:offline'),
-    reads: [{ path: /^\/api\/payment-methods$/, status: 0, offline: true }],
   },
   {
     // Saved with a method archived meanwhile: Collect stays, the field keeps the method and says it is gone.
@@ -360,7 +359,7 @@ export const SALES_STATES: readonly WalkState[] = [
     screen: 'NuevoClienteEnVenta',
     route: SALE_NEW,
     steps: [{ click: common('common:change') }, ...TYPE_NEW_CUSTOMER, { click: NEW_CUSTOMER_BUTTON }],
-    visible: SALES_TEXT.createCustomer,
+    visible: common('common:newCustomer'),
   },
   {
     // The Phone country list open inside the customer search's new-customer sheet.

@@ -6,18 +6,6 @@
     "issue": 48
   },
   {
-    "screen": "NuevaVenta",
-    "rule": "data-while-loading",
-    "target": "span:Today #/#",
-    "issue": 78
-  },
-  {
-    "screen": "NuevaVentaCliente",
-    "rule": "data-while-loading",
-    "target": "span:Today #/#",
-    "issue": 78
-  },
-  {
     "screen": "VariedadNueva",
     "rule": "data-while-loading",
     "target": "span:Up to # characters · cannot repeat another product's na",
