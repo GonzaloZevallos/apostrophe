@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) while Collect saves, at the plan's seam: back is held with no question
+ * `NewSaleSheetHost` while Collect saves, at the plan's seam: back is held with no question
  * during the save and lands on the origin with the toast when it is recorded; a save that fails on the
  * network keeps the Sale in progress whole, shows the Offline notice and lets back ask once; a recorded
  * save refreshes the list it leaves to (and drops the Panel query, see `.panel.test.tsx`). Testing Library over `test/newSaleHost.tsx`,

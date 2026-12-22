@@ -52,7 +52,7 @@ function fakeFetch(answers: Record<string, Variety[]>, heldDate: string | null) 
       }
       if (url.pathname === '/pricing-settings') return Promise.resolve(json({ is_bulk_pricing: true, is_vip_customers: true }))
       if (url.pathname === '/stock') return Promise.resolve(json({ total: 0, entries: [], products: [] }))
-      if (url.pathname.startsWith('/api/sales/suggestions')) {
+      if (url.pathname.startsWith('/sales/suggestions')) {
         return Promise.resolve(json({ recent_customer_ids: [], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
       return Promise.resolve(new Response('{}', { status: 404 }))

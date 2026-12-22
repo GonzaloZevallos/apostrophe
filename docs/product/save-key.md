@@ -9,7 +9,7 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
 
 ## Comportamiento de `POST /api/sales`
 
-- **Sin clave.** `save_key` es opcional en `SaleIn`. Sin ella, el pedido se comporta exactamente como antes: New sale, el puerto del Spreadsheet import y todo llamador existente. `record_sale` conserva su firma y su tipo de retorno.
+- **Sin clave.** `save_key` es opcional en `SaleIn`. Sin ella, el pedido se comporta exactamente como antes: el puerto del Spreadsheet import y todo llamador que no la manda. `record_sale` conserva su firma y su tipo de retorno.
 - **Con clave.** El router arma `SaveKey` y llama a `record_sale_once`, el único camino de un pedido con clave.
 - **Clave inválida.** Una clave vacía, solo de espacios, de más de 128 caracteres o con caracteres que no son ASCII visibles responde 422 `sale.save_key_invalid`. No registra nada.
 - **Primer éxito.**
@@ -34,8 +34,10 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
 ## En New sale (front)
 
 - **Una clave por Sale in progress.** `NewSaleSheetHost` manda una Save key con cada guardado de la Collect Sheet (#1733, parte 1 de GH-1720). La clave es la misma en todos los intentos de una misma Sale in progress, y la Collect Sheet nunca la cambia ni la regenera, tampoco después de un 409.
+- **En la ruta desde la parte 1 de GH-1750.** `sale-new` (`/sales/new`) monta `NewSaleSheetHost` en el teléfono y en la computadora, así que toda Sale guardada desde New sale lleva su clave. El formulario viejo (`NuevaVenta`), que no la mandaba y podía registrar una Sale dos veces, queda en el repo sin forma de llegar a él.
 - **Límite.** Solo está protegida la Sale in progress que está en pantalla. Cerrar New sale o recargar empieza una clave nueva, así que un guardado repetido desde otra apertura de New sale no queda protegido.
-- **Montaje.** La ruta del flip de New sale (#1683) tiene que montar el anfitrión de nuevo en cada entrada a New sale. Así cada apertura empieza con su propia clave y nunca hereda la de una Sale ya guardada; si lo reusara, una venta nueva recibiría el aviso de ya guardada sin haber guardado nada.
+- **Montaje.** El anfitrión se tiene que montar de nuevo en cada entrada a New sale. Así cada apertura empieza con su propia clave y nunca hereda la de una Sale ya guardada; si se reusara, una venta nueva recibiría el aviso de ya guardada sin haber guardado nada. Después de guardar, New sale se cierra y lleva al Starting place (starting-place.md), y la próxima apertura es otra.
+- **Doble toque.** Con un guardado en curso, la Collect Sheet ignora los toques que siguen: sale un solo POST. La clave protege el caso que ese freno no cubre, un reintento después de una respuesta que nunca llegó.
 - **Aviso de ya guardada (parte 2 de GH-1720).**
   - **Disparo.** Solo el par exacto 409 `sale.key_already_used` lo muestra. Lo decide una sola regla pura, `isKeyAlreadyUsed(error)` en `web/src/sales/saleRefusal.ts`, que es verdadera solo para un `ApiError` con ese estado y ese código.
   - **Orden.** En el `send()` de la Collect Sheet, un 401 sigue quedando en manos de la sesión; después se chequea `isKeyAlreadyUsed`, después `isMethodUnavailable` y después las ramas que ya existían (Offline notice ante un `NetworkError`, texto de no guardada ante cualquier otra cosa).
@@ -45,12 +47,10 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
   - **Sin acciones.** No tiene link ni acción de "guardar como nueva". Las líneas, el Customer y el pago quedan, Collect sigue habilitado, y Close y el volver conservan la confirmación de descartar la venta.
   - **Se borra en el próximo intento.** El próximo intento de Collect lo saca (`setFailure(null)` al empezar), y vuelve solo si el servidor responde otra vez 409 `sale.key_already_used`. Un reintento, aun con líneas cambiadas, manda la misma clave.
   - **Estado.** El `failure` de la Collect Sheet es `'offline' | 'notSaved' | 'alreadySaved' | null`.
-- **Sin ruta todavía.**
-  - Hasta el flip (#1683) el anfitrión no tiene ruta, así que ninguna vendedora ve el aviso. El formulario viejo de New sale (`/sales/new`) no manda clave y sigue pudiendo registrar una Sale dos veces hasta entonces.
-  - Ningún aviso de la Collect Sheet tiene todavía un `WalkState`: ni el de no guardada ni el de ya guardada. El recorrido del Mobile check no llega a una Sheet sin ruta, y no se agrega ninguna ruta, hook de test ni entrada de infractor para alcanzarla. Es un hueco conocido, sin verificar y no fallado.
-  - El flip (#1683) agrega en `web/src/mobile-standard/statesSales.ts` los estados de la Collect Sheet de los dos avisos, cada uno con su stub (un guardado que falla, y un 409 `sale.key_already_used`), sin entrada de infractor.
-  - Hasta entonces no hay fila en `scripts/design/screens.json` ni Screen image, y el chequeo contra el dibujo queda sin verificar, no fallado.
-  - Ningún dibujo aprobado muestra la Collect Sheet con un aviso de falla. Por la regla del dueño del 2026-12-03, el estado de ya guardada necesita la aprobación del dueño antes de que #1683 lo deje al alcance de las vendedoras.
+- **Pendiente después del flip.**
+  - Los avisos de no guardada y de ya guardada de la Collect Sheet todavía no tienen un `WalkState` en `web/src/mobile-standard/statesSales.ts`, así que el Mobile check no los recorre: quedan sin verificar, no fallados. El Offline notice de Collect y el medio de pago que ya no está sí se recorren. Los dos que faltan se agregan cada uno con su stub (un guardado que falla, y un 409 `sale.key_already_used`), sin entrada de infractor.
+  - Los dos avisos no tienen fila en `scripts/design/screens.json` ni Screen image, y el chequeo contra el dibujo queda sin verificar, no fallado.
+  - Ningún dibujo aprobado muestra la Collect Sheet con un aviso de falla. Por la regla del dueño del 2026-12-03, el estado de ya guardada necesita su aprobación. Desde la parte 1 de GH-1750 quien vende ya puede verlo, y esa aprobación no está registrada: queda pendiente del dueño.
 
 ## Privacidad y aislamiento
 
@@ -80,4 +80,4 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
 - **Avisos de ya guardada fuera del par exacto:** 0. `isKeyAlreadyUsed` es verdadera solo para 409 con `sale.key_already_used`, y un 422 muestra el texto de no guardada. Se mide con `saleRefusal.test.ts` y el test del 422.
 - **Líneas perdidas al mostrar el aviso:** 0. Después del 409 las líneas siguen, y Close y el volver preguntan antes de descartar.
 - **Avisos que quedan de un intento anterior:** 0. El próximo intento borra el aviso, y el mismo 409 lo vuelve a traer; los dos POST llevan la misma `save_key`.
-- **Desde el flip (#1683):** las Sales registradas dos veces desde una misma Sale in progress son 0, y los dos avisos de la Collect Sheet pasan el Mobile check sin entrada de infractor.
+- **Desde el flip (parte 1 de GH-1750):** las Sales registradas dos veces desde una misma Sale in progress son 0. Que los dos avisos de la Collect Sheet pasen el Mobile check sin entrada de infractor se mide cuando tengan su `WalkState`.

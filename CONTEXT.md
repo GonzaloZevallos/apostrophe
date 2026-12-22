@@ -739,5 +739,5 @@ La disposición de New sale para la computadora: la Tabla de resultados de Produ
 _Avoid_: POS, register screen, checkout, desktop form, caja
 
 **Starting place**:
-La pantalla desde la que se abrió New sale dentro de la app, marcada por la entrada (el + de la barra, el "+ New sale" de la barra lateral o el link de la ficha de un Customer) con `inAppState`. Close, "Yes, discard it" y el gesto de volver llevan a ella en una sola acción; sin Starting place, New sale va a Sales. Es parte de cómo llegó quien vende, no de la Sale in progress, así que sobrevive a una recarga. En la app: no tiene palabra propia.
+La pantalla desde la que se abrió New sale dentro de la app, marcada por la entrada (el + de la barra, el "+ New sale" de la barra lateral, el link de la ficha de un Customer o "Add my first sale" del Onboarding) con `inAppState`. Close, "Yes, discard it", el gesto de volver y, desde la parte 1 de GH-1750, un guardado exitoso (con el aviso "Sale to {name} saved") llevan a ella en una sola acción; sin Starting place, New sale va a Sales. Es parte de cómo llegó quien vende, no de la Sale in progress, así que sobrevive a una recarga.
 _Avoid_: origin, return path, referrer, previous page, back target

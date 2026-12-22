@@ -1362,6 +1362,12 @@ a.ajustes-tema__opcion {
   opacity: 1;
 }
 
+/* New sale's product search: the secondary ink, fully opaque, for the same reason. */
+.nv-productos__buscar::placeholder {
+  color: var(--tinta2);
+  opacity: 1;
+}
+
 /* The Phone country control: the same options, stacked, one per row (nine do not fit across). */
 .ajustes-tema--columna {
   flex-direction: column;
@@ -3227,6 +3233,13 @@ a.ajustes-tema__opcion {
   touch-action: manipulation;
 }
 
+/* Close, Create customer and Continue without a customer: no tap delay, as the rows above. */
+.customer-search__header .boton-icono,
+.customer-search__list .boton {
+  touch-action: manipulation;
+  user-select: none;
+}
+
 .customer-search__list .boton--fila:active {
   background: var(--acento-suave);
 }
@@ -3234,6 +3247,9 @@ a.ajustes-tema__opcion {
 .customer-search__name {
   font-size: 16px;
   font-weight: 600;
+  /* A name with no space wraps inside its row instead of widening it. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .customer-search__phone {
@@ -6005,6 +6021,8 @@ a.ajustes-tema__opcion {
 
 .nv-productos__fila {
   display: flex;
+  /* Where a long price would squeeze the name to a few letters, the price and the add take the next line. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-md);
   min-height: var(--alto-tocable);
@@ -6037,7 +6055,7 @@ a.ajustes-tema__opcion {
 
 .nv-productos__datos {
   display: flex;
-  flex: 1;
+  flex: 1 1 5rem;
   flex-direction: column;
   min-width: 0;
 }
@@ -6057,6 +6075,8 @@ a.ajustes-tema__opcion {
 }
 
 .nv-productos__paso {
+  /* The add stays at the row's end when the row has wrapped. */
+  margin-left: auto;
   display: flex;
   flex-shrink: 0;
 }

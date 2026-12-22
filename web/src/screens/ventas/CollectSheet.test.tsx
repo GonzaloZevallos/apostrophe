@@ -1,8 +1,8 @@
 /**
- * `CollectSheet` (the closing step of New sale, unrouted) at its component seam: Testing Library
+ * `CollectSheet` (the closing step of New sale) at its component seam: Testing Library
  * with `fetch` faked. The test host mounts it in a memory router with `SheetRouterProvider` and
  * `SheetStackProvider`, as `SelectorTestHost` does, and drives the Sale in progress through
- * `useSaleDraft`, the way the flip part's host will.
+ * `useSaleDraft`, the way `NewSaleSheetHost` does.
  */
 
 import { onlineManager } from '@tanstack/react-query'

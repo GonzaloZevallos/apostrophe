@@ -1,5 +1,5 @@
 /**
- * The re-pricing note inside `NewSaleSheetHost` (unrouted), at the plan's seam: Testing Library over a memory
+ * The re-pricing note inside `NewSaleSheetHost`, at the plan's seam: Testing Library over a memory
  * data router with `fetch` faked. Rosa costs 1000 at List and 800 for the type Regulars (id 7); Ana has no
  * type, Bruno is a Regular. A test can hold the Customer types answer back.
  */

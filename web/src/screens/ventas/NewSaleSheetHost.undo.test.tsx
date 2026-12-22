@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) announcing its saved Sale, at the plan's seam: the host mounted in a memory
+ * `NewSaleSheetHost` announcing its saved Sale, at the plan's seam: the host mounted in a memory
  * data router under `FlashProvider`, `fetch` faked and the clock fake. The hook's own cases (outcomes, 401,
  * refreshes) are in `useUndoSale.flow.test.tsx`; here the host's wiring and the races between two Sales.
  */
@@ -66,7 +66,7 @@ function stubFetch(): void {
       }
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: false }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
-      if (url.startsWith('/api/sales/suggestions')) {
+      if (url.startsWith('/sales/suggestions')) {
         return Promise.resolve(json(200, { recent_customer_ids: [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
       if (url.startsWith('/api/products')) return Promise.resolve(json(200, PRODUCTS))

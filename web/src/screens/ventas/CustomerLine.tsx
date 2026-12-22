@@ -5,7 +5,7 @@
  * unwrapped, no button). It derives nothing from the reads: it draws only the `CustomerView`, `status` and
  * `settings` it is given. `action` is the caller's own control (the Sheet's Change link); the register passes none. `between` is what the
  * Sheet draws between the row and the notice (its Re-pricing note).
- * Not routed: it is only mounted by the Sheet and the register, which are unrouted until the flip.
+ * Only the Sheet and the register mount it.
  */
 
 import type { ReactNode } from 'react'

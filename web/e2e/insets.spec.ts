@@ -32,7 +32,19 @@ import {
 import { expectPath } from './helpers/url.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine, leaveOwing, openNewSale, pickCustomerButton, saveSale, saveSaleButton } from './helpers/sale.js'
+import {
+  fillSaleLine,
+  leaveOwing,
+  openNewSale,
+  changeCustomerButton,
+  customerSearchSheet,
+  saveSale,
+  saveSaleButton,
+  collectButton,
+  collectDialog,
+  newSaleClose,
+  openCollect,
+} from './helpers/sale.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, BOTTOM_BAR_ITEM } from './helpers/chrome.js'
 
@@ -136,6 +148,9 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await leaveOwing(page)
   await saveSale(page)
+  await expectPath(page, CUSTOMER)
+  await page.goto(SALES)
+  await page.getByRole('link', { name: /Lucía Borde/ }).first().click()
   await expectPath(page, SALE)
   const saleUrl = new URL(page.url()).pathname
 
@@ -173,21 +188,30 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
     // landscape), so the end can sit up to a pixel short of the bottom: under 1 px is no overlap.
     expect(detailEnd.bottom, where('detail bottom')).toBeLessThan(viewport.height - BOTTOM + 1)
 
-    // Nueva venta: the save button, and the customer sheet over it.
+    // New sale with a line in it: its Close clears the notch, the bar's Collect and Collect's
+    // confirm clear the home bar, and on the phone so does the customer sheet over it.
     await page.goto(SALE_NEW)
-    // The row, not its title: the title is centered in a row whose height follows the
-    // narrower content width, so it moves by less than the inset.
-    const form = await shift(page, '.encabezado-fila')
-    expect(form.top, where('nueva venta top')).toBe(TOP)
-    if (!viewport.wide) expect(form.left, where('nueva venta left')).toBe(SIDE)
-    await scrollToEnd(page)
-    const save = await boxOf(saveSaleButton(page))
-    expect(save.bottom, where('the save button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
+    await setInsets(page, true)
+    await fillSaleLine(page, 1, { variety: 'Rosa', grams: '10' })
+    const close = await boxOf(newSaleClose(page))
+    expect(close.top, where('new sale close top')).toBeGreaterThanOrEqual(TOP)
+    expect(close.right, where('new sale close right')).toBeLessThanOrEqual(viewport.width - SIDE)
+    const bar = await boxOf(collectButton(page))
+    expect(bar.bottom, where('the Collect button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
 
-    await pickCustomerButton(page).click()
-    const sheetButton = page.locator('.cliente-sheet__contenido button').last()
-    await sheetButton.scrollIntoViewIfNeeded()
-    expectInside(where('customer sheet button'), await box(page, '.cliente-sheet__contenido button', 'last'), viewport)
+    await openCollect(page)
+    await saveSaleButton(page).scrollIntoViewIfNeeded()
+    const confirm = await boxOf(saveSaleButton(page))
+    expect(confirm.bottom, where('the confirm button')).toBeLessThanOrEqual(viewport.height - BOTTOM)
+    await collectDialog(page).getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(collectDialog(page)).toHaveCount(0)
+
+    if (!viewport.wide) {
+      await changeCustomerButton(page).click()
+      const sheetButton = customerSearchSheet(page).getByRole('button').last()
+      await sheetButton.scrollIntoViewIfNeeded()
+      expectInside(where('customer sheet button'), await boxOf(sheetButton), viewport)
+    }
 
     // Registrar cobro, opened from Clientes' "Cobrar a": a form screen, a modal on a computer.
     await page.goto(CUSTOMERS)

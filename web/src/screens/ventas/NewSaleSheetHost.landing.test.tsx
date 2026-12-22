@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) after a save and after a discard, at the plan's seam: where the sale lands
+ * `NewSaleSheetHost` after a save and after a discard, at the plan's seam: where the sale lands
  * for each entry state it can be opened in. `mountHost` builds the history with the real `createMemoryRouter`
  * (no mocked navigate), so the host's `-(depth + 1)` traversal is what moves the router: a save runs from
  * depth 1 (Collect open over the sale) and a discard from depth 0. Every state comes from `inAppState(...)`

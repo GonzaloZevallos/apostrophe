@@ -6,8 +6,8 @@
  *
  * Built with `createBrowserRouter` rather than `<BrowserRouter>` (plan, "Shape":
  * "`App.tsx` moves to a data router so `useBlocker` can catch Back") — `useBlocker`
- * only works under a data router, and `NuevaVenta`'s leave guard ("¿Descartás la
- * venta?") needs it to catch the browser's own Back button, not only an in-app
+ * only works under a data router, and the New sale host's leave guard ("Discard the
+ * sale?") needs it to catch the browser's own Back button, not only an in-app
  * link. `Root` (`Root.tsx`) carries `RouterSync` and the offline banner so they
  * render once for every route, public or gated, exactly as they did before the
  * migration.
@@ -73,7 +73,7 @@ import CurrencyAndDecimals from './screens/settings/CurrencyAndDecimals'
 import WithdrawalReasons from './screens/settings/WithdrawalReasons'
 import WithdrawalDetail from './screens/withdrawals/WithdrawalDetail'
 import WithdrawalFormRoute from './screens/withdrawals/WithdrawalFormRoute'
-import NuevaVenta from './screens/ventas/NuevaVenta'
+import NewSaleSheetHost from './screens/ventas/NewSaleSheetHost'
 import VentaDetalle from './screens/ventas/VentaDetalle'
 import Ventas from './screens/ventas/Ventas'
 import GatedLayout from './shell/GatedLayout'
@@ -96,7 +96,7 @@ import {
 const ELEMENTS: Record<ScreenId, ReactElement> = {
   home: <Inicio />,
   sales: <Ventas />,
-  'sale-new': <NuevaVenta />,
+  'sale-new': <NewSaleSheetHost />,
   sale: <VentaDetalle />,
   customers: <Clientes />,
   'customer-new': <ClienteForm mode="nuevo" />,

@@ -1,7 +1,6 @@
 /**
  * `NuevaVentaSheet`: the frame of New sale (drawings `NuevaVenta` and `NuevaVentaOscuro`), drawn inside
- * the shared `Sheet` as `CollectSheet` is. Not routed: no route or navigation entry mounts it until the
- * flip part of GH-496, and `front-exclude.json` lists it until then.
+ * the shared `Sheet` as `CollectSheet` is. `NewSaleSheetHost` mounts it on `sale-new` below computer width.
  *
  * It holds the Customer row at the top, New sale's Product list, and the sale bar as the last child of
  * `SheetActions`. Its host owns Escape, the system back, the Customer (a `CustomerView`, Change and

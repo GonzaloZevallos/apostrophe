@@ -194,11 +194,15 @@ describe('a walked state that holds a refetch after its steps', () => {
   })
 
   it('walks the nothing-priced hint on arrival, with no step of its own', () => {
-    for (const name of ['new-sale/nothing-priced', 'new-sale/date-change-refetching']) {
-      const found = STATES.find((state) => state.screen === name)
-      expect(found?.steps, name).toEqual([])
-      expect(found?.visible, name).toBe(NO_PRICE_HINT)
-    }
+    const found = STATES.find((state) => state.screen === 'new-sale/nothing-priced')
+    expect(found?.steps).toEqual([])
+    expect(found?.visible).toBe(NO_PRICE_HINT)
+  })
+
+  it('changes the date in Collect, opened over a sale with a Product in it', () => {
+    const found = STATES.find((state) => state.screen === 'new-sale/date-change-refetching')
+    expect(found?.steps.slice(-2)).toEqual([{ click: 'Collect' }, { click: 'Date, shipping and note' }])
+    expect(found?.visible).toBe('Date, shipping and note')
   })
 })
 

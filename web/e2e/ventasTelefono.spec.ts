@@ -20,7 +20,7 @@ import { expectToast } from './helpers/toast.js'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
-import { addLine, chooseCustomer, chosenCustomerName, closeNewSale, confirmDiscard, createCustomerInSale, discardQuestion, fillSaleLine, payInFull, saleFooter, saleLineTotal, saveSale } from './helpers/sale.js'
+import { chooseCustomer, chosenCustomerName, closeNewSale, collectButton, confirmDiscard, createCustomerInSale, customerSearchSheet, discardQuestion, fillSaleLine, payInFull, saleBarStatus, saveSale } from './helpers/sale.js'
 import {
   LOADING_MARKER,
   PHONE_CONTEXT,
@@ -90,13 +90,13 @@ test('a sale is recorded from a phone: existing customer, new customer, none', a
       await createCustomerInSale(page, { name: 'Luz Díaz', phone: '+5491155550012' })
       // The sheets close by history, a moment after the customer is saved; until then the
       // picker's own list also names customers, so the chosen one is read once it is gone.
-      await expect(page.locator('.cliente-sheet')).toHaveCount(0)
-      await expect(chosenCustomerName(page)).toHaveText('Luz Díaz')
+      await expect(customerSearchSheet(page)).toHaveCount(0)
+      await expect(chosenCustomerName(page, 'Luz Díaz')).toBeVisible()
     }
+    await expect(saleBarStatus(page)).toContainText('$ 5.000')
     await payInFull(page, 'Cash')
-    await expect(saleFooter(page)).toContainText('$ 5.000')
     await saveSale(page)
-    await expect(page.getByText('Sale saved')).toBeVisible()
+    await expect(page.getByText(/^Sale to .* saved$/)).toBeVisible()
   }
 })
 
@@ -124,7 +124,7 @@ test.describe('phone sales sweep', () => {
     await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
     await payInFull(page, 'Cash')
     await saveSale(page)
-    await expect(page.getByText('Sale saved')).toBeVisible()
+    await expect(page.getByText(/^Sale to .* saved$/)).toBeVisible()
     session = await context.storageState()
     await context.close()
   })
@@ -144,6 +144,26 @@ test.describe('phone sales sweep', () => {
       }
     })
   }
+
+  // The keyboard's stand-in (headless Chromium draws none): the sale bar keeps to a shortened screen.
+  test('with the viewport shortened the sale bar stays in view', async ({ browser, workerServer }) => {
+    const context = await withToastRecorder(browser.newContext({
+      ...PHONE_CONTEXT,
+      baseURL: workerServer.url,
+      viewport: { width: 375, height: 812 },
+      storageState: session,
+    }))
+    try {
+      const page = await context.newPage()
+      await page.goto(SALE_NEW)
+      await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
+      await page.setViewportSize({ width: 375, height: 380 })
+      await expect(saleBarStatus(page)).toBeInViewport({ ratio: 1 })
+      await expect(collectButton(page)).toBeInViewport({ ratio: 1 })
+    } finally {
+      await context.close()
+    }
+  })
 
   test.describe('the measurement rejects what it must', () => {
     async function onVentas(
@@ -226,8 +246,7 @@ test.describe('phone sales sweep', () => {
 async function sweep(page: Page, { name, scale }: PhoneCase): Promise<void> {
   await page.goto(SALE_NEW)
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
-  await addLine(page)
-  await expect(saleLineTotal(page).first()).toBeVisible()
+  await expect(saleBarStatus(page)).toBeVisible()
   await settled(page)
   await expectNoSidewaysOverflow(page, `${name}: Nueva venta`, scale)
   await expectThumbSized(page, `${name}: Nueva venta`, scale)

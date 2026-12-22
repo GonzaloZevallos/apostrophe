@@ -1,5 +1,5 @@
 /**
- * Leaving Create customer inside `NewSaleSheetHost` (unrouted), at the plan's seam: the one guard's
+ * Leaving Create customer inside `NewSaleSheetHost`, at the plan's seam: the one guard's
  * question, and Escape by layer. Testing Library over a memory data router, `fetch` faked.
  */
 

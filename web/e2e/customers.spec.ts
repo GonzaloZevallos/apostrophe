@@ -11,11 +11,11 @@
  *
  * Covers the PRD's own lifecycle for a customer with no number: registered, edited,
  * found by name, chosen for a sale left owing, paid through Registrar cobro, and
- * shown in Te deben — plus a new no-number customer created from Pick a customer
+ * shown in Te deben — plus a new no-number customer created from the sale customer search
  * and sold to (its duration is not measured, docs/adr/0038), and that nothing personal reaches the console or the browser's own storage.
  */
 
-import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALE, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALES, SALE_NEW, VARIETIES } from '../src/routes.js'
 import type { Locator, Page } from '@playwright/test'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
@@ -23,7 +23,7 @@ import { choosePaymentMethod, expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { chosenCustomerPhone, createCustomerInSale, expectNewSaleOpen, fillSaleLine, leaveOwing, openNewSale, saveSale } from './helpers/sale.js'
+import { chosenCustomerName, createCustomerInSale, expectNewSaleOpen, fillSaleLine, leaveOwing, openNewSale, saveSale } from './helpers/sale.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
@@ -93,8 +93,9 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '4' })
   await leaveOwing(page)
   await saveSale(page)
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  // The save lands on the Customer's file it started from, with the toast.
+  await expectPath(page, CUSTOMER)
+  await expect(page.getByText('Sale to Noe Sinnumero saved')).toBeVisible()
 
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: 'Noe Sinnumero' }).first().click()
@@ -133,15 +134,13 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await page.goto(SALE_NEW)
   await expectNewSaleOpen(page)
   await createCustomerInSale(page, { name: 'Sol Sinnumero' })
-  await expect(page.getByRole('button', { name: /Sol Sinnumero/ })).toBeVisible()
-  // The chosen chip carries no phone element either.
-  const chip = page.getByRole('button', { name: /Sol Sinnumero/ })
-  await expect(chosenCustomerPhone(chip)).toHaveCount(0)
+  await expect(chosenCustomerName(page, 'Sol Sinnumero')).toBeVisible()
   await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '2' })
   await leaveOwing(page)
   await saveSale(page)
-  await expectPath(page, SALE)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  // A typed address has no starting place: the save lands on Sales, with the toast.
+  await expectPath(page, SALES)
+  await expect(page.getByText('Sale to Sol Sinnumero saved')).toBeVisible()
 
   // Te deben lists the second, no-number customer's own fresh debt — the first
   // customer's debt is already settled, so she never named here.

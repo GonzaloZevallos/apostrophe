@@ -40,10 +40,11 @@ import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { seedRecords, signUp } from './helpers/seed.js'
+import { seedRecords, seedSale, signUp } from './helpers/seed.js'
+import { paidInCash } from './helpers/paymentMethod.js'
 import { uniqueTag } from './helpers/unique.js'
 import { servedCountry } from './helpers/phoneCountries.js'
-import { customerPickerTitle, expectNewSaleOpen, pickCustomerButton } from './helpers/sale.js'
+import { changeCustomerButton, collectButton, customerSearchSheet, expectNewSaleOpen, howTheyPayField, saveSaleButton } from './helpers/sale.js'
 import { bottomBar, newSaleEntry, newSaleEntryComputer, railSettingsLink, settingsEntry } from './helpers/chrome.js'
 import { settingsShortcut } from './helpers/settingsHome.js'
 
@@ -365,7 +366,7 @@ const NEW_CUSTOMER_IN_SALE_TAPS = 3
 /** Picking another country: the field, then the option. */
 const COUNTRY_PICK_TAPS = 2
 
-test('a new customer, alone or from Pick a customer, with a local number in the detected country adds no tap; another country adds the two of the Selector', async ({
+test('a new customer, alone or from the customer search, with a local number in the detected country adds no tap; another country adds the two of the Selector', async ({
   page,
 }) => {
   const consoleMessages: string[] = []
@@ -405,18 +406,20 @@ test('a new customer, alone or from Pick a customer, with a local number in the 
     measured[`customer ${key}`] = counter.taps
   }
 
-  // From the sale: Pick a customer, New customer, Create customer.
+  // From the sale: Change, Create customer, Save.
   for (const [key, other] of [['detected', false], ['other', true]] as const) {
     await page.goto(SALE_NEW)
     const counter: Counter = { taps: 0 }
-    await tap(counter, pickCustomerButton(page))
-    await tap(counter, page.getByRole('button', { name: 'New customer' }))
-    await page.getByLabel('Name', { exact: true }).fill(`Cliente venta ${key} ${uniqueTag()}`)
+    await tap(counter, changeCustomerButton(page))
+    const typed = `Cliente venta ${key} ${uniqueTag()}`
+    await customerSearchSheet(page).getByLabel('Search customers', { exact: true }).fill(typed)
+    await tap(counter, page.getByRole('button', { name: `Create customer ${typed}`, exact: true }))
+    await page.getByLabel('Name', { exact: true }).fill(typed)
     await awaitDetected()
     if (other) await pickUruguay(counter)
     await phone.fill(distinct(other ? uruguay.example : argentina.example, other ? 4 : 3))
-    await tap(counter, page.getByRole('button', { name: 'Create customer' }))
-    await expect(customerPickerTitle(page)).toHaveCount(0)
+    await tap(counter, page.getByRole('dialog', { name: 'New customer' }).getByRole('button', { name: 'Save', exact: true }))
+    await expect(customerSearchSheet(page)).toHaveCount(0)
     measured[`sale ${key}`] = counter.taps
   }
 
@@ -427,4 +430,26 @@ test('a new customer, alone or from Pick a customer, with a local number in the 
     'sale other': NEW_CUSTOMER_IN_SALE_TAPS + COUNTRY_PICK_TAPS,
   })
   expect(consoleMessages).toEqual([])
+})
+
+/** The most taps a seller needs to record a sale on the phone once an earlier one is paid: the bar's +, the Product, Collect,
+ * How they pay and its method, then the confirm. The Product is in the Most-sold list because the earlier sale sold it. */
+const SALE_TAP_BUDGET = 7
+
+test(`a sale of a Product sold before is recorded in at most ${SALE_TAP_BUDGET} taps from the bar's +`, async ({ page }) => {
+  await signUp(page, 'toques-venta')
+  await seedRecords(page, 'Carla Venta')
+  await seedSale(page, { customerId: null, lines: [{ product: 'Rosa', quantity: '1' }], payment: await paidInCash(page) })
+  await page.setViewportSize(PHONE)
+  await page.goto(HOME)
+
+  const counter: Counter = { taps: 0 }
+  await tap(counter, newSaleEntry(page))
+  await expectNewSaleOpen(page)
+  await tap(counter, page.getByRole('button', { name: 'Add Rosa', exact: true }))
+  await tap(counter, collectButton(page))
+  await tap(counter, howTheyPayField(page))
+  await tap(counter, page.getByRole('button', { name: 'Cash', exact: true }))
+  await expectToast(page, 'Sale to No customer saved', () => tap(counter, saveSaleButton(page)))
+  expect(counter.taps).toBeLessThanOrEqual(SALE_TAP_BUDGET)
 })

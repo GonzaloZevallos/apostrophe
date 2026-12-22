@@ -1,7 +1,7 @@
 /**
  * `NewSaleRegister`: the computer layout of New sale (drawing `NuevaVentaClienteCompu`), as its own
- * component beside `NuevaVentaSheet`. Not mounted: only `NewSaleSheetHost` may import it, and nothing imports
- * that (`architecture/newSaleRegisterUnrouted.test.ts`). It is in `front-exclude.json` until then.
+ * component beside `NuevaVentaSheet`. Mounted by `NewSaleSheetHost` at computer width, which
+ * `router.tsx` maps `sale-new` to; only the host imports it.
  *
  * Left, the Products table, unchanged. Right, the Sale in progress panel with exactly three children: the
  * head (title and Close), the scroll area (the Customer line, only once the sale has a Customer, then the Customer typeahead, the re-pricing note, one row per line, the

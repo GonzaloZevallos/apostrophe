@@ -1,7 +1,6 @@
 /**
  * New sale's customer search Sheet (`customer-search.md`): "Choose a customer" over the sale, with
- * the Recent customers of an empty query and the matches of a typed one. Nothing mounts it yet; the
- * flip part of GH-496 does.
+ * the Recent customers of an empty query and the matches of a typed one. `NewSaleSheetHost` mounts it.
  *
  * - The parent mounts the Sheet only while its history entry exists, so the query survives Create
  *   (the Create customer sheet is a second entry over this one, and this Sheet stays mounted
@@ -10,14 +9,14 @@
  *   opening): the parent chooses the new customer itself and closes the Sheet.
  * - The Sheet raises `onCreate(query)` with the query trimmed, and mounts no Create form; it holds no
  *   part of the sale.
- * - Escape is the parent's: neither this Sheet nor the sheet stack listens for it, so the flip part of
- *   GH-496 wires it to the same close as Close.
+ * - Escape is the parent's: neither this Sheet nor the sheet stack listens for it, so the parent wires
+ *   it to the same close as Close.
  * - The rows slot is one of three views, decided only by `searchView` in `sales/customerSearch.ts`:
  *   skeleton rows named "Loading customers" (under `aria-busy`), the "Customers did not load." notice
  *   with Try again, or the rows. The skeletons and the notice replace the rows only while the customers
  *   read has no data; a read that holds data keeps showing it whatever its status. The no-match line
  *   shows only with the rows; Create (once something is typed) and No customer stay in every view.
- * - `recent.status` is `loading`, `ready` or `failed`: the flip part of GH-496 maps a failed suggestions
+ * - `recent.status` is `loading`, `ready` or `failed`: the parent maps a failed suggestions
  *   read to `failed`, which shows as no recent customers (no skeletons, no notice). Try again re-runs
  *   only the customers read, and puts focus on the search field first, so it never falls to the body.
  * - The level comes from `SheetLevel` only: Close is the entry at `level + 1`, and while the entry

@@ -1,7 +1,6 @@
 /**
- * The New sale register's layout contract, read as raw CSS (the register has no route yet, so no browser
- * check can see it): the total and Collect stay pinned at the bottom of the panel, the Products search stays
- * sticky, only two areas scroll and the page never does.
+ * The New sale register's layout contract, read as raw CSS: the total and Collect stay pinned at the
+ * bottom of the panel, the Products search stays sticky, only two areas scroll and the page never does.
  */
 
 import { describe, expect, test } from "vitest";

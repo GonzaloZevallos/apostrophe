@@ -61,7 +61,7 @@ let gates: Map<string, () => void>
 function readOf(path: string): string | null {
   if (path === '/pricing-settings') return 'settings'
   if (path === '/stock') return 'stock'
-  if (path.startsWith('/api/sales/suggestions')) return 'suggestions'
+  if (/^\/sales\/suggestions/.test(path)) return 'suggestions'
   if (path.startsWith('/api/products')) return 'products'
   return null
 }
@@ -113,7 +113,7 @@ function answerOf(path: string): Response {
   if (path === '/stock') {
     return json(200, { total: 0, entries: [], products: stockRows.map((row) => ({ ...row, status: 'ok' })) })
   }
-  if (path.startsWith('/api/sales/suggestions')) {
+  if (/^\/sales\/suggestions/.test(path)) {
     return json(200, { recent_customer_ids: [], most_sold_product_ids: suggestionIds, last_payment_method_id: null })
   }
   const date = new URL(path, 'http://x').searchParams.get('on') ?? ''
@@ -396,7 +396,7 @@ test('a date change re-prices without asking for suggestions again; a line that 
   expect(await line.findByText('No price')).toBeInTheDocument()
   expect(line.queryByRole('button', { name: 'Add one Rosa' })).toBeNull()
   expect(within(await row('Árbol')).getByText(/700/)).toBeInTheDocument()
-  expect(requests.filter((path) => path.startsWith('/api/sales/suggestions'))).toHaveLength(1)
+  expect(requests.filter((path) => /^\/sales\/suggestions/.test(path))).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'remove Rosa line' }))
   expect(screen.queryByRole('textbox', quantityOf('Rosa'))).toBeNull()
 })
@@ -596,7 +596,7 @@ test('a Customer change marks the price with no flash of the old figure, keeps t
 test('no Sales gives an empty body: no row, no heading, no hint', async () => {
   suggestionIds = []
   renderList()
-  await waitFor(() => expect(requests.some((path) => path.startsWith('/api/sales/suggestions'))).toBe(true))
+  await waitFor(() => expect(requests.some((path) => /^\/sales\/suggestions/.test(path))).toBe(true))
   await waitFor(() => expect(requests).toContain('/stock'))
   await act(async () => undefined)
   expect(screen.queryByRole('heading')).toBeNull()
@@ -688,7 +688,7 @@ test('a 500 on suggestions shows no error, no Most sold heading, and a line stil
   broken.set('suggestions', 'server')
   renderList()
   await waitFor(() => expect(isBusy()).toBe(false))
-  await waitFor(() => expect(searched('/api/sales/suggestions')).toBe(1))
+  await waitFor(() => expect(requests.filter((path) => /^\/sales\/suggestions/.test(path))).toHaveLength(1))
   await act(async () => undefined)
   expect(within(area()).queryByRole('alert')).toBeNull()
   expect(within(area()).queryByRole('status')).toBeNull()

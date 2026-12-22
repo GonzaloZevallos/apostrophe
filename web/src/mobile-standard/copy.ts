@@ -52,7 +52,7 @@ export function refusal(refused: Refusal): string {
 
 type ProductsKey = Extract<CopyKey, `products:${string}`>
 
-/** The English text of a `products:` key (the phone Products segments). */
-export function products(key: ProductsKey): string {
-  return resolveKey(ENGLISH_STATIC, key)
+/** The English text of a `products:` key, `{{name}}` filled from `args`. */
+export function products(key: ProductsKey, args?: Args): string {
+  return resolveKey(ENGLISH_STATIC, key, args)
 }

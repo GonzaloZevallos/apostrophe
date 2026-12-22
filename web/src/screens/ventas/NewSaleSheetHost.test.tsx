@@ -1,5 +1,5 @@
 /**
- * `NewSaleSheetHost` (unrouted) at its seam: Testing Library over `createMemoryRouter` with `fetch` faked.
+ * `NewSaleSheetHost` at its seam: Testing Library over `createMemoryRouter` with `fetch` faked.
  * Routes are `/sales` (a stub) and `/sales/new` (the host, under a layout that gives it `Me`). One group
  * per acceptance criterion: no lines, a line, stacked Sheets, a save, a direct address, one source of truth.
  */
@@ -97,7 +97,7 @@ function stubFetch(holdSave: boolean): void {
       }
       if (url === '/pricing-settings') return Promise.resolve(json(200, { is_bulk_pricing: true, is_vip_customers: typesSwitch }))
       if (url === '/stock') return Promise.resolve(json(200, { total: 0, entries: [], products: [] }))
-      if (url.startsWith('/api/sales/suggestions')) {
+      if (url.startsWith('/sales/suggestions')) {
         return Promise.resolve(json(200, { recent_customer_ids: withBeto ? [5, BETO.id, CELIA.id] : [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }))
       }
       if (url.startsWith('/api/products')) {

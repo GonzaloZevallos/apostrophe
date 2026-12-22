@@ -1,7 +1,7 @@
 /**
  * New sale's one price result: `pricedSaleOf` makes the single `priceSale` call for the sale, and
  * everything that shows a figure for New sale's Sale (the Product list now, the sale bar and Collect
- * later) reads that result. Not mounted by any route until the flip part of GH-496.
+ * later) reads that result.
  *
  * Shipping reaches only the totals (`priceSale` prices each line without it), so `sale.lines` is the
  * same for any shipping text. `complete` is the sale only when it can be saved as typed: shipping blank
