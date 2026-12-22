@@ -741,3 +741,7 @@ _Avoid_: POS, register screen, checkout, desktop form, caja
 **Starting place**:
 La pantalla desde la que se abrió New sale dentro de la app, marcada por la entrada (el + de la barra, el "+ New sale" de la barra lateral, el link de la ficha de un Customer o "Add my first sale" del Onboarding) con `inAppState`. Close, "Yes, discard it", el gesto de volver y, desde la parte 1 de GH-1750, un guardado exitoso (con el aviso "Sale to {name} saved") llevan a ella en una sola acción; sin Starting place, New sale va a Sales. Es parte de cómo llegó quien vende, no de la Sale in progress, así que sobrevive a una recarga.
 _Avoid_: origin, return path, referrer, previous page, back target
+
+**Bulk step**:
+Un par de mínimo y precio por unidad dentro del Bulk price de un Product: desde esa cantidad rige ese precio, y cada escalón pide un mínimo mayor y un precio menor que el anterior, siempre por debajo del List price, con hasta 5 por precio. Desde la parte 6 de GH-1762 existen sus reglas y sus textos de rechazo en `bulkStepRules.ts`, pero ninguna pantalla los usa todavía y el formulario de precio sigue con un solo Bulk price y un solo Bulk minimum (docs/product/bulk-steps.md). _In the app_: Step N, con el número de su fila en pantalla.
+_Avoid_: tier, level, scale, bracket, volume discount, bulk rule
