@@ -16,7 +16,7 @@ import type userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { SALES_TEXT } from '../copy/sales'
 import { testT } from '../i18n/testing'
-import { HOME, SALE_NEW, VARIETIES } from '../routes'
+import { CUSTOMER, HOME, pathTo, SALE_NEW, VARIETIES } from '../routes'
 import type { Viewport } from '../routes'
 import { BUSINESS_NAME, answerOnce, calls, expectNoUnlisted, hold, mountApp, release } from '../test/routedNewSale'
 import { ANA, json } from '../test/newSaleHost'
@@ -139,7 +139,7 @@ describe.each(VIEWPORTS)('$name', ({ viewport, start }) => {
 })
 
 test('(c) a Customer\'s file, its New sale link, save: it lands there with the new Balance', async () => {
-  const user = await mountApp(`/customers/${ANA.id}`, { viewport: 'phone' })
+  const user = await mountApp(pathTo(CUSTOMER, { id: ANA.id }), { viewport: 'phone' })
   const newSaleLink = () => screen.findByRole('link', { name: `${CUSTOMERS_TEXT.newSaleTo}${ANA.name}` })
   await user.click(await newSaleLink())
   await saleDialog()
