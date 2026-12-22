@@ -230,6 +230,8 @@ test('a first save that fails on the network keeps Collect open with every line;
 
   expect(await screen.findByText(OFFLINE)).toBeInTheDocument()
   expect(await collectDialog()).toBe(dialog)
+  // Both lines are still in the sale: Rosa 1.000 and Árbol 500.
+  expect(within(dialog).getByRole('button', { name: /^Collect/ })).toHaveTextContent('1.500')
   expect(screen.queryByText(TOAST)).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { level: 1, name: HOME_TITLE })).not.toBeInTheDocument()
   expect(calls('GET /panel')).toBe(1)
