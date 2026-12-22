@@ -5,7 +5,7 @@
 
 import { ApiError, NetworkError } from '../api/client'
 import type { Customer } from '../api/customers'
-import { linesRepriced, type LinePricing, type PricedSale, type PricingSettings } from './pricing'
+import { LINE_STEP_HUNDREDTHS, linesRepriced, type LinePricing, type PricedSale, type PricingSettings } from './pricing'
 import type { CompleteSale, LineRead, NewSalePricing } from './newSalePricing'
 import type { DraftState } from './saleDraft'
 import type { PricedLine } from './saleLines'
@@ -319,6 +319,14 @@ export function repricingLatchStep(
 /** What a line row's price cell shows: the No price mark, the Loading mark, or the price per gram. */
 export type LinePriceShown = { kind: 'noPrice' } | { kind: 'loading' } | { kind: 'price'; pricePerGram: number }
 
+/** A line's total as both screens show it: the figure, why it is not the Product's price (a Gift or a Special
+ * price, `null` otherwise) and whether the quantity read is exactly one whole unit. */
+export interface LineTotalShown {
+  lineTotal: number
+  mark: 'gift' | 'special' | null
+  quantityIsOne: boolean
+}
+
 /** A line's state, decided here and nowhere else (the line row and its field only draw it). */
 export interface LineState {
   price: LinePriceShown
@@ -328,12 +336,14 @@ export interface LineState {
   refusalShown: boolean
   /** Only − is allowed: not refused, the sale is priced and this line has no price. */
   decreaseOnly: boolean
+  /** Set exactly when `price` is a price. */
+  total: LineTotalShown | null
 }
 
 /**
- * The one decision of a line's price shown, refusal and `decreaseOnly`. `linePricing` is the line's price from
- * the sale's one price result: `undefined` when it is not computed yet, `null` when the Product has no price on
- * the sale's date. A refused line is decided first; a Product gone shows No price only once `status` is
+ * The one decision of a line's price shown, total, refusal and `decreaseOnly`. `linePricing` is the line's price
+ * from the sale's one price result: `undefined` when it is not computed yet, `null` when the Product has no price
+ * on the sale's date. `gramsHundredths` is the quantity that price was computed for, `undefined` with it. A refused line is decided first; a Product gone shows No price only once `status` is
  * `ready`, never while a date's answer is still coming. While the Customer's type is pending a figure shown is
  * settled (a Gift or a Special price) and `null` is still the Loading mark, never No price.
  */
@@ -341,14 +351,22 @@ export function lineStateOf(input: {
   status: NewSaleStatus
   pricing: NewSalePricing
   linePricing: LinePricing | null | undefined
+  gramsHundredths: number | undefined
   refusal: string | undefined
   unit: Unit | null
 }): LineState {
-  const { status, pricing, linePricing, refusal, unit } = input
+  const { status, pricing, linePricing, gramsHundredths, refusal, unit } = input
   const refused = refusal === undefined ? null : unit === null ? 'gone' : 'text'
   const refusalShown = refused === 'gone' && status === 'ready'
   const decreaseOnly = refused === null && pricing.kind === 'priced' && linePricing === null
-  return { price: priceShownOf(pricing, linePricing, refused, refusalShown), refused, refusalShown, decreaseOnly }
+  const price = priceShownOf(pricing, linePricing, refused, refusalShown)
+  const total = price.kind === 'price' && linePricing ? totalShownOf(linePricing, gramsHundredths) : null
+  return { price, refused, refusalShown, decreaseOnly, total }
+}
+
+function totalShownOf({ rule, lineTotal }: LinePricing, gramsHundredths: number | undefined): LineTotalShown {
+  const mark = rule === 'gift' || rule === 'special' ? rule : null
+  return { lineTotal, mark, quantityIsOne: gramsHundredths === LINE_STEP_HUNDREDTHS }
 }
 
 /**
@@ -366,13 +384,14 @@ export function saleLineStateOf(input: {
 }): LineState {
   const { status, pricing, lineRead, productId, unit } = input
   const refusal = lineRead?.refused.find((refused) => refused.productId === productId)?.refusal
-  const linePricing =
+  const line =
     pricing.kind === 'typePending'
-      ? pricing.fixed.get(productId)?.pricing
+      ? pricing.fixed.get(productId)
       : pricing.kind === 'priced'
-        ? pricing.sale.lines.find((line) => line.id === String(productId))?.pricing
+        ? pricing.sale.lines.find((candidate) => candidate.id === String(productId))
         : undefined
-  return lineStateOf({ status, pricing, linePricing, refusal, unit })
+  const { pricing: linePricing, gramsHundredths } = line ?? {}
+  return lineStateOf({ status, pricing, linePricing, gramsHundredths, refusal, unit })
 }
 
 function priceShownOf(
