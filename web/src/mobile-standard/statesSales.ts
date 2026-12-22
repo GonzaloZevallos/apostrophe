@@ -256,6 +256,12 @@ export const ME_ABCD = {
   money: { symbol: 'ABCD', decimals: 2 },
 }
 
+/**
+ * Collect's method field with nothing chosen. Its name takes the placeholder once the list has been read
+ * or has failed; the label alone names it only while it loads, when it is disabled.
+ */
+const METHOD_FIELD = `${SALES_TEXT.howTheyPay} ${SALES_TEXT.chooseMethod}`
+
 /** A Product added the way a seller does on the phone: searched, its + tapped, its quantity typed: Golden Cookies, 10 g. */
 export const ADD_GOLDEN_COOKIES: readonly WalkStep[] = [
   { fill: { label: SALES_TEXT.newSale.productSearchLabel, value: 'Golden' } },
@@ -269,7 +275,7 @@ export const GOLDEN_TOTAL = '$ 120.000'
 /** Collect opened with Cash chosen in How they pay. */
 export const CHOOSE_CASH: readonly WalkStep[] = [
   { click: SALES_TEXT.collectShort },
-  { press: SALES_TEXT.howTheyPay },
+  { press: METHOD_FIELD },
   { press: common('common:cashMethod') },
 ]
 const NEW_CUSTOMER_NAME = 'Nuevo Cliente'
@@ -296,14 +302,14 @@ export const SALES_STATES: readonly WalkState[] = [
     // Collect's How they pay list open: Collect is inert beneath it.
     screen: 'new-sale/method-selector-open',
     route: SALE_NEW,
-    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { press: SALES_TEXT.howTheyPay }],
+    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { press: METHOD_FIELD }],
     visible: common('common:transfer'),
   },
   {
     // The business's methods list failed on a server error: the open field says so; a tap on it reads again.
     screen: 'new-sale/method-selector-failed',
     route: SALE_NEW,
-    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { press: SALES_TEXT.howTheyPay }],
+    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { press: METHOD_FIELD }],
     visible: emptyState('emptyStates:selectorPaymentMethodsFailed'),
     reads: [{ path: /^\/api\/payment-methods$/, status: 500 }],
   },
