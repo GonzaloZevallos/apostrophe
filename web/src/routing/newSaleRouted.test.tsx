@@ -10,11 +10,12 @@ import type userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { SALES_TEXT } from '../copy/sales'
 import { testT } from '../i18n/testing'
-import { CUSTOMERS, HOME, SALES, SALE_NEW } from '../routes'
+import { CUSTOMERS, HOME, SALES, SALE_NEW, VARIETIES } from '../routes'
 import type { Viewport } from '../routes'
-import { answerOnce, calls, expectNoUnlisted, hold, mountApp, release } from '../test/routedNewSale'
-import { json } from '../test/newSaleHost'
+import { BUSINESS_NAME, answerOnce, calls, expectNoUnlisted, hold, mountApp, release } from '../test/routedNewSale'
+import { ANA, json } from '../test/newSaleHost'
 import panelFixture from '../api/fixtures/panel.json'
+import { CUSTOMERS_TEXT } from '../copy/customers'
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -22,8 +23,21 @@ const PLUS_NAME = testT('common:newSaleFabName')
 const NEW_SALE = testT('common:newSale')
 const HOME_TITLE = testT('common:home')
 const SWITCH_LABEL = testT('common:homeViewSwitchLabel')
-const SOLD_TODAY = SALES_TEXT && 'You sold today'
+const SOLD_TODAY = 'You sold today'
+const CUSTOMERS_LABEL = testT('common:customers')
+const SALES_LABEL = testT('common:sales')
+const UNDONE = /Sale deleted/
+const OFFLINE = "You're offline"
 const TOAST = `Sale to ${SALES_TEXT.noCustomer} saved`
+
+/** The Panel as the server answers it once Rosa's sale landed: one more Sale, 1.000 more today. */
+const panelAfterSale = {
+  ...panelFixture,
+  periods: {
+    ...panelFixture.periods,
+    today: { ...panelFixture.periods.today, sales: panelFixture.periods.today.sales + 1000, sales_count: panelFixture.periods.today.sales_count + 1 },
+  },
+}
 
 const homeHeading = () => screen.findByRole('heading', { level: 1, name: HOME_TITLE })
 const saleDialog = () => screen.findByRole('dialog', { name: NEW_SALE })
@@ -36,8 +50,11 @@ async function soldToday(): Promise<string> {
   return block?.textContent ?? ''
 }
 
-/** Rosa added from the Products list on the phone (its + is named "Add Rosa"). */
-const addRosa = async (user: User) => user.click(await screen.findByRole('button', { name: 'Add Rosa' }))
+/** Rosa added the way each layout adds a Product: its + in the list on the phone, Add in the results table on the computer. */
+async function addRosa(user: User, viewport: Viewport) {
+  const where = viewport === 'computer' ? within(await screen.findByRole('grid')) : screen
+  await user.click(await where.findByRole('button', { name: 'Add Rosa' }))
+}
 
 /** Collect opened from the bar, Cash chosen. */
 async function openCollect(user: User, method = 'Cash') {
@@ -51,16 +68,35 @@ async function openCollect(user: User, method = 'Cash') {
 const confirm = async (user: User) =>
   user.click(within(await collectDialog()).getByRole('button', { name: /^Collect/ }))
 
-describe('(a) the phone, from Home', () => {
-  test('settled', async () => {
-    const user = await mountApp(HOME, { viewport: 'phone' })
+
+/** Opens New sale the way each viewport does, from Home. */
+async function openFromHome(user: User, viewport: Viewport) {
+  await user.click(await screen.findByRole('link', { name: viewport === 'phone' ? PLUS_NAME : NEW_SALE }))
+  if (viewport === 'phone') await saleDialog()
+  else await screen.findByRole('grid')
+}
+
+/** What Home's frame draws on each viewport: neither may be in the tree while the sale is open. */
+function expectHomeFrameGone(viewport: Viewport) {
+  expect(screen.queryByRole('heading', { level: 1, name: HOME_TITLE })).not.toBeInTheDocument()
+  if (viewport === 'phone') expect(screen.queryByRole('group', { name: SWITCH_LABEL })).not.toBeInTheDocument()
+  else expect(screen.queryByText(BUSINESS_NAME)).not.toBeInTheDocument()
+}
+
+const VIEWPORTS: readonly { name: string; viewport: Viewport; start: string }[] = [
+  { name: '(a) the phone, from Home\'s bar +', viewport: 'phone', start: HOME },
+  { name: '(b) the computer, from the sidebar\'s + New sale and Add in the results table', viewport: 'computer', start: HOME },
+]
+
+describe.each(VIEWPORTS)('$name', ({ viewport, start }) => {
+  test('settled: the first GET /panel answered before the sale opens', async () => {
+    const user = await mountApp(start, { viewport })
     await homeHeading()
     expect(await soldToday()).toContain('15.000')
 
-    await user.click(await screen.findByRole('link', { name: PLUS_NAME }))
-    await saleDialog()
-    expect(screen.queryByRole('group', { name: SWITCH_LABEL })).not.toBeInTheDocument()
-    await addRosa(user)
+    await openFromHome(user, viewport)
+    expectHomeFrameGone(viewport)
+    await addRosa(user, viewport)
     await openCollect(user)
     await confirm(user)
 
@@ -70,4 +106,140 @@ describe('(a) the phone, from Home', () => {
     expect(calls('GET /panel')).toBe(2)
     expectNoUnlisted()
   })
+
+  test('held: the first GET /panel released only after the save lands', async () => {
+    hold('GET /panel')
+    const user = await mountApp(start, { viewport })
+    await homeHeading()
+    // The reads after the first (Home's remount) are answered at once; the held first one stays out.
+    answerOnce('GET /panel', () => Promise.resolve(json(200, panelAfterSale)))
+
+    await openFromHome(user, viewport)
+    expectHomeFrameGone(viewport)
+    await addRosa(user, viewport)
+    await openCollect(user)
+    await confirm(user)
+
+    await homeHeading()
+    expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
+    await waitFor(async () => expect(await soldToday()).toContain('16.000'))
+    expect(calls('GET /panel')).toBe(2)
+
+    // The first read comes back late, with the figures from before the sale: it must change nothing.
+    release('GET /panel', json(200, panelFixture))
+    await Promise.resolve()
+    expect(await soldToday()).toContain('16.000')
+    expect(calls('GET /panel')).toBe(2)
+    expectNoUnlisted()
+  })
+})
+
+test('(c) a Customer\'s file, its New sale link, save: it lands there with the new Balance', async () => {
+  const user = await mountApp(`/customers/${ANA.id}`, { viewport: 'phone' })
+  await screen.findByRole('heading', { name: ANA.name })
+  expect(screen.queryByText(/1\.000/)).not.toBeInTheDocument()
+
+  await user.click(await screen.findByRole('link', { name: `${CUSTOMERS_TEXT.newSaleTo}${ANA.name}` }))
+  await saleDialog()
+  await addRosa(user, 'phone')
+  await openCollect(user, 'Owes it')
+  await confirm(user)
+
+  expect(await screen.findByRole('status')).toHaveTextContent(`Sale to ${ANA.name} saved`)
+  await screen.findByRole('heading', { name: ANA.name })
+  expect((await screen.findAllByText(/1\.000/)).length).toBeGreaterThan(0)
+  expectNoUnlisted()
+})
+
+test('(d) Products, the bar\'s +, save: Products shows the new Stock', async () => {
+  const user = await mountApp(VARIETIES, { viewport: 'phone' })
+  const row = async () => (await screen.findByText('Rosa')).closest('li, tr, a, div')?.parentElement?.textContent ?? ''
+  expect(await row()).toContain('20')
+
+  await user.click(await screen.findByRole('link', { name: PLUS_NAME }))
+  await saleDialog()
+  await addRosa(user, 'phone')
+  await openCollect(user)
+  await confirm(user)
+
+  expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
+  await waitFor(async () => expect(await row()).toContain('19'))
+  expectNoUnlisted()
+})
+
+test('(e) after a save from Home, tapping Customers keeps the toast and its Undo; Undo deletes and shows the outcome', async () => {
+  const user = await mountApp(HOME, { viewport: 'phone' })
+  await homeHeading()
+  await openFromHome(user, 'phone')
+  await addRosa(user, 'phone')
+  await openCollect(user)
+  await confirm(user)
+  await homeHeading()
+  expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
+
+  await user.click(await screen.findByRole('link', { name: CUSTOMERS_LABEL }))
+  await screen.findByRole('heading', { level: 1, name: CUSTOMERS_LABEL })
+
+  expect(screen.getByRole('status')).toHaveTextContent(TOAST)
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(calls('DELETE /sales/55')).toBe(1))
+  expect(await screen.findByRole('status')).toHaveTextContent(UNDONE)
+  expectNoUnlisted()
+})
+
+test('a typed /sales/new, save: it lands on Sales with the toast', async () => {
+  const user = await mountApp(SALE_NEW, { viewport: 'phone' })
+  await saleDialog()
+  await addRosa(user, 'phone')
+  await openCollect(user)
+  await confirm(user)
+
+  expect(await screen.findByRole('heading', { level: 1, name: SALES_LABEL })).toBeInTheDocument()
+  expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
+  expectNoUnlisted()
+})
+
+test('confirm tapped twice while POST /sales is held sends one POST and lands once', async () => {
+  hold('POST /sales')
+  const user = await mountApp(HOME, { viewport: 'phone' })
+  await homeHeading()
+  await openFromHome(user, 'phone')
+  await addRosa(user, 'phone')
+  await openCollect(user)
+
+  await confirm(user)
+  await confirm(user)
+  await waitFor(() => expect(calls('POST /sales')).toBe(1))
+  expect(calls('POST /sales')).toBe(1)
+
+  release('POST /sales')
+  await homeHeading()
+  expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
+  expect(screen.getAllByRole('status')).toHaveLength(1)
+  expect(calls('POST /sales')).toBe(1)
+  expectNoUnlisted()
+})
+
+test('a first save that fails on the network keeps Collect open with every line; the second confirm lands it', async () => {
+  answerOnce('POST /sales', () => Promise.reject(new TypeError('Failed to fetch')))
+  const user = await mountApp(HOME, { viewport: 'phone' })
+  await homeHeading()
+  await openFromHome(user, 'phone')
+  await addRosa(user, 'phone')
+  await user.click(await screen.findByRole('button', { name: 'Add Árbol' }))
+  const dialog = await openCollect(user)
+  await confirm(user)
+
+  expect(await screen.findByText(OFFLINE)).toBeInTheDocument()
+  expect(await collectDialog()).toBe(dialog)
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { level: 1, name: HOME_TITLE })).not.toBeInTheDocument()
+  expect(calls('GET /panel')).toBe(1)
+
+  await confirm(user)
+
+  await homeHeading()
+  expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
+  expect(calls('POST /sales')).toBe(2)
+  expectNoUnlisted()
 })
