@@ -74,7 +74,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - No cambia la única excepción que ya existe: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
 - No reemplaza el aviso de falla de la Customer search, que es de esa Sheet (arriba, "Excepciones").
 - No depende del service worker ni del origen (accounts.md, Sin red).
-- En la Collect Sheet no dice si un guardado que perdió la conexión llegó al servidor ni evita una segunda Sale en un reintento.
+- En la Collect Sheet el aviso no dice si un guardado que perdió la conexión llegó al servidor, y no es lo que evita una segunda Sale en un reintento: de eso se ocupa la Save key de la Sale in progress (save-key.md).
 
 ## Métricas (parte 1)
 

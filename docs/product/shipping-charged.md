@@ -22,7 +22,7 @@ Desde la parte 1 de GH-1750, `sale-new` monta la New sale nueva, que usa `newSal
 - Un texto que `parseShipping` lee cotiza con ese monto, `'0'` incluido.
 - Un texto que no se lee (negativo, que no es un número, o con más decimales que los del Money format del Business) deja la venta con `complete: null`, que `collectStateOf` convierte en `shippingInvalid`.
 - El "en blanco es $0" vive solo en `pricedSaleOf`, a través de `isBlankShipping`. `parseShipping` no cambia y sigue diciendo que un texto en blanco no se lee.
-- Un comentario en `newSalePricing.ts` deja registrado el riesgo del flip: si el anfitrión deja de poner `setShipping('0')`, un campo vaciado en el formulario también significa $0. Es el comportamiento buscado, así que está aceptado.
+- El borrador de New sale abre el Shipping charged en `'0'` (`initialDraft`), y un campo que la vendedora vacía también cotiza como $0 (comentario de `pricedSaleOf` en `newSalePricing.ts`). Es el comportamiento buscado.
 
 ### Rechazo
 
@@ -44,13 +44,13 @@ Desde la parte 1 de GH-1750, `sale-new` monta la New sale nueva, que usa `newSal
 
 Los textos con coma decimal (`'1,234'`, `'12,345'`, `'1,2345'`) caen en la fila que les den `parseShipping` y `parseMoneyInput` con cada Money format; esta capacidad no fija su resultado, solo que las dos comprobaciones coincidan.
 
-### New sale en vivo
+### El formulario anterior
 
 - `NuevaVenta.tsx` no cambia: rechaza un Shipping charged en blanco y un test lo fija; queda sin forma de llegar a él hasta que #1683 lo borre.
 
 ## Fuera de esta capacidad (por ahora)
 
-- Cualquier pantalla con ruta, NuevaVenta incluida, y el flip de GH-496.
+- Cambiar pantallas (`NuevaVenta.tsx` incluida) y el flip de GH-496: quedaron fuera de esta capacidad; el flip llegó después, con la parte 1 de GH-1750.
 - Cualquier cambio a `parseShipping`.
 - Textos nuevos para el rechazo del Shipping charged.
 - Cambiar el envío desde la Collect Sheet con la recotización en vivo (resto de #1196, sale-in-progress.md).
@@ -59,7 +59,7 @@ Los textos con coma decimal (`'1,234'`, `'12,345'`, `'1,2345'`) caen en la fila 
 
 - Test de tabla sobre `''`, `'  '`, `'0'`, `'-5'`, `'1,234'`, `'12,345'`, `'1,2345'` y `'abc'`, a 0 y a 2 decimales del Money format, que pasa en el Gate (vitest): `collectStateOf(pricedSaleOf(...))` es `shippingInvalid` exactamente cuando `shippingRefusalOf` no es null, y un texto en blanco da lista con `shippingCharged` 0.
 - El caso existente de `newSalePricing.test.ts` con `''` da lista.
-- Un test con Testing Library fija que la NuevaVenta con ruta sigue rechazando un Shipping charged en blanco.
+- Un test con Testing Library fija que `NuevaVenta.tsx`, el formulario anterior, al que ya no se puede llegar, sigue rechazando un Shipping charged en blanco.
 - Textos en blanco que la cotización de la New sale nueva convierte en `shippingInvalid`: 0.
 - Textos de la tabla en que el rechazo y la cotización discrepan: 0.
 - Claves del Copy module agregadas o cambiadas: 0; `en.baseline.json` sin cambios.
