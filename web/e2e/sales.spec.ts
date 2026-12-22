@@ -22,8 +22,8 @@
  *   shipping charged once, where the live preview's price per gram, rule and total
  *   for *every* line match the saved detail's, figure for figure, not only the
  *   sale's own total.
- * - "Undo leaves nothing" (5): Deshacer right after saving removes the sale from
- *   every list.
+ * - "Undo leaves nothing" (5): voiding a saved sale from its detail removes it from
+ *   every list. Undo on the save's toast is `src/routing/newSaleRouted.test.tsx`'s.
  * - The shell's "Nueva venta a <name>" (accounts.md) opens the form with that
  *   customer already chosen; a $0 sale (a gift line on an otherwise priced variety)
  *   needs no payment method.
