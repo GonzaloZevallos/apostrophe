@@ -3,15 +3,19 @@
  * Pure: it imports no i18next instance, so a helper outside React can use it (a reader gets
  * the text through `refusalText(t, refusal)` or, outside React, `resolveKey(enBundle, key)`).
  *
- * - `RefusalKey` is `refusals:<leaf>` for a leaf of `locales/en/refusals.json`, so a text, or
- *   any string, passed where a refusal is expected fails `tsc`.
+ * - `RefusalKey` is `refusals:<leaf>` for a top-level text of `locales/en/refusals.json`, so a
+ *   text, or any string, passed where a refusal is expected fails `tsc`. A group of the file
+ *   (`bulkStep`) holds texts with placeholders, read through `instanceText`: no refusal key.
  * - `Refusal` wraps it in an object, so a refusal is never a bare string either.
  * - Every guard error names the code, never the value it was given.
  */
 
 import type enRefusals from '../copy/locales/en/refusals.json'
 
-export type RefusalKey = `refusals:${keyof typeof enRefusals & string}`
+/** The names of a bundle's entries that are texts, its groups left out. */
+type StringLeaf<B> = { [K in keyof B]: B[K] extends string ? K : never }[keyof B] & string
+
+export type RefusalKey = `refusals:${StringLeaf<typeof enRefusals>}`
 
 export type Refusal = { readonly key: RefusalKey }
 
@@ -25,14 +29,15 @@ export function isKeyOf<T extends object>(obj: T, k: string): k is keyof T & str
   return Object.hasOwn(obj, k)
 }
 
-/** A guard for `refusals:<leaf>` where the leaf is a non-empty, dotless own key of `bundle`. */
+/** A guard for `refusals:<leaf>` where the leaf is a non-empty, dotless own key of `bundle` that
+ * holds a text. */
 export function isRefusalKey<B extends object>(
   bundle: B,
-): (value: unknown) => value is `refusals:${keyof B & string}` {
-  return (value: unknown): value is `refusals:${keyof B & string}` => {
+): (value: unknown) => value is `refusals:${StringLeaf<B>}` {
+  return (value: unknown): value is `refusals:${StringLeaf<B>}` => {
     if (typeof value !== 'string' || !value.startsWith(NAMESPACE_PREFIX)) return false
     const leaf = value.slice(NAMESPACE_PREFIX.length)
-    return leaf !== '' && !leaf.includes('.') && isKeyOf(bundle, leaf)
+    return leaf !== '' && !leaf.includes('.') && isKeyOf(bundle, leaf) && typeof bundle[leaf] === 'string'
   }
 }
 
@@ -52,9 +57,9 @@ export function buildRefusalKeys<B extends object, C extends string>(
   map: Readonly<Record<string, unknown>>,
   bundle: B,
   codes: readonly C[],
-): Record<C, `refusals:${keyof B & string}`> {
+): Record<C, `refusals:${StringLeaf<B>}`> {
   const isKey = isRefusalKey(bundle)
-  const built: Partial<Record<C, `refusals:${keyof B & string}`>> = {}
+  const built: Partial<Record<C, `refusals:${StringLeaf<B>}`>> = {}
   for (const code of codes) {
     const value = Object.hasOwn(map, code) ? map[code] : undefined
     if (value === undefined) throw new Error(`${code}: has no refusal key`)

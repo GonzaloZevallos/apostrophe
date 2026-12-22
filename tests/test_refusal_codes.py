@@ -315,13 +315,55 @@ def refusal_problems(texts: list[str]) -> list[str]:
     return problems
 
 
+def refusal_texts(bundle: dict[str, object]) -> list[str]:
+    """The texts of a refusal bundle: its top-level strings and the strings one level inside a
+    group. Raises `AssertionError` naming the key, never the value, of anything else, so no
+    entry goes unchecked."""
+    texts: list[str] = []
+    for key, entry in bundle.items():
+        if isinstance(entry, str):
+            texts.append(entry)
+            continue
+        if not isinstance(entry, dict) or not entry:
+            raise AssertionError(f"{key!r} is not a text or a group of texts")
+        for name, text in entry.items():
+            path = f"{key}.{name}"
+            if not isinstance(text, str):
+                raise AssertionError(f"{path!r} is not a text")
+            texts.append(text)
+    return texts
+
+
 def test_the_refusal_copy_is_english_and_repeats_no_input() -> None:
     english = json.loads((LOCALES_PATH / ENGLISH / "refusals.json").read_text())
-    texts = [text for text in english.values() if isinstance(text, str)]
+    texts = refusal_texts(english)
 
     assert len(texts) > 20
-    assert len(texts) == len(english)
     assert refusal_problems(texts) == []
+
+
+def test_a_bad_text_inside_a_group_is_reported() -> None:
+    texts = refusal_texts({"fine": "Fine.", "group": {"bad": "Hello ${name}"}})
+
+    assert refusal_problems(texts) == ["'Hello ${name}' repeats input"]
+
+
+@pytest.mark.parametrize(
+    ("entry", "named"),
+    [
+        (7, "'group'"),
+        (["a secret"], "'group'"),
+        (None, "'group'"),
+        ({}, "'group'"),
+        ({"inner": {"deep": "a secret"}}, "'group.inner'"),
+        ({"inner": 7}, "'group.inner'"),
+    ],
+)
+def test_an_entry_that_is_no_text_or_group_of_texts_fails(entry: object, named: str) -> None:
+    with pytest.raises(AssertionError, match=named) as raised:
+        refusal_texts({"group": entry})
+
+    assert "secret" not in str(raised.value)
 
 
 def test_the_refusal_check_rejects_each_rule_and_an_empty_input() -> None:

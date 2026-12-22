@@ -38,6 +38,22 @@ describe('isRefusalKey', () => {
   })
 })
 
+describe('isRefusalKey with a group in the bundle', () => {
+  const grouped = { alpha: 'Alpha', group: { beta: 'Beta' } }
+  const isKey = isRefusalKey(grouped)
+
+  test('accepts the text beside the group and rejects the group', () => {
+    expect(isKey('refusals:alpha')).toBe(true)
+    expect(isKey('refusals:group')).toBe(false)
+  })
+
+  test('builds no table entry that names a group', () => {
+    const run = (): unknown => buildRefusalKeys({ 'a.code': 'refusals:group' }, grouped, ['a.code'])
+
+    expect(run).toThrow('a.code: its refusal key is not a key of refusals')
+  })
+})
+
 describe('isComplete', () => {
   test('is true when every code has an entry and false when one has none', () => {
     expect(isComplete({ a: 1, b: 2 }, ['a', 'b'])).toBe(true)
@@ -69,7 +85,9 @@ describe('buildRefusalKeys', () => {
 })
 
 describe('refusalText with a language that lacks the refusals', () => {
-  const keys = Object.keys(enRefusals).map((leaf) => `refusals:${leaf}`)
+  const keys = Object.entries(enRefusals)
+    .filter(([, value]) => typeof value === 'string')
+    .map(([leaf]) => `refusals:${leaf}`)
   const isKey = isRefusalKey(enRefusals)
   const instance = createInstance()
   void instance.init({

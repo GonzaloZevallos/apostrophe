@@ -4,8 +4,11 @@
  * copy module, so it outlives `copy/refusals.ts`. Problems name a source or a leaf, never a text.
  *
  * - a `refusals.ts:*` baseline source with no mapping;
- * - a leaf of `refusals.json` that no mapping points at;
+ * - a top-level entry of `refusals.json` that no mapping points at;
  * - a mapped row whose `en` text is not byte-equal to its baseline text.
+ *
+ * A group (an entry whose value is an object) is outside the baseline: its texts never lived in
+ * the old `copy/refusals.ts`.
  */
 
 import { resolveKey, type Bundle } from '../../src/i18n/resolve.ts'
@@ -25,7 +28,8 @@ export function refusalWalkProblems(committed: readonly Entry[], mappings: Mappi
   }
   const used = new Set(Object.values(mappings).map(({ key }) => key))
   const bundle = en['refusals']
-  const leaves = typeof bundle === 'object' && bundle !== null ? Object.keys(bundle) : []
+  const entries: [string, unknown][] = typeof bundle === 'object' && bundle !== null ? Object.entries(bundle) : []
+  const leaves = entries.filter(([, value]) => typeof value !== 'object' || value === null).map(([leaf]) => leaf)
   for (const leaf of leaves) {
     if (!used.has(`${KEY_PREFIX}${leaf}`)) problems.push(`${KEY_PREFIX}${leaf}: no source uses it`)
   }

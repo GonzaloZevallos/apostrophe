@@ -47,6 +47,21 @@ describe('the walk on fixtures', () => {
     expect(refusalWalkProblems(fixtureBaseline, fixtureMap, extra)).toEqual(['refusals:gamma: no source uses it'])
   })
 
+  test('leaves a group out, and still reports an unmapped text beside it', () => {
+    const grouped = { refusals: { ...fixtureEn.refusals, group: { delta: 'Delta text' }, gamma: 'Gamma text' } }
+
+    expect(refusalWalkProblems(fixtureBaseline, fixtureMap, grouped)).toEqual(['refusals:gamma: no source uses it'])
+  })
+
+  test.each([
+    ['a number', 7],
+    ['null', null],
+  ])('still reports an unmapped entry that is %s', (_name, value) => {
+    const extra = { refusals: { ...fixtureEn.refusals, gamma: value } }
+
+    expect(refusalWalkProblems(fixtureBaseline, fixtureMap, extra)).toEqual(['refusals:gamma: no source uses it'])
+  })
+
   test('rejects a text that is not byte-equal, naming the source and not the text', () => {
     const changed = { refusals: { alpha: 'Alpha text ', beta: 'Beta text' } }
     const problems = refusalWalkProblems(fixtureBaseline, fixtureMap, changed)
