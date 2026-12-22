@@ -741,3 +741,7 @@ _Avoid_: POS, register screen, checkout, desktop form, caja
 **Starting place**:
 La pantalla desde la que se abrió New sale dentro de la app, marcada por la entrada (el + de la barra, el "+ New sale" de la barra lateral, el link de la ficha de un Customer o "Add my first sale" del Onboarding) con `inAppState`. Close, "Yes, discard it", el gesto de volver y, desde la parte 1 de GH-1750, un guardado exitoso (con el aviso "Sale to {name} saved") llevan a ella en una sola acción; sin Starting place, New sale va a Sales. Es parte de cómo llegó quien vende, no de la Sale in progress, así que sobrevive a una recarga.
 _Avoid_: origin, return path, referrer, previous page, back target
+
+**Bulk step**:
+Un Bulk price con su Bulk minimum dentro de una Price entry: desde qué cantidad de un Product rige y a qué precio por su Unit. Una Price entry tiene de 0 a 5, en orden estricto, y se aplica el más alto que se alcanza; en el formulario de precio cada uno es una fila del bloque "Bulk price". Hasta una parte posterior de GH-1762 se registra uno como máximo por Price entry y ninguna pantalla muestra esas filas. _In the app_: step.
+_Avoid_: tier, bracket, level, volume discount
