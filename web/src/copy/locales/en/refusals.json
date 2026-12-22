@@ -32,5 +32,16 @@
   "withdrawalVarietyNotFound": "A product is gone: pick another",
   "withdrawalReasonNotFound": "That reason is gone. Pick another.",
   "logoTooBig": "Use an image of 1 MB or less.",
-  "logoWrongType": "Use a PNG or JPEG."
+  "logoWrongType": "Use a PNG or JPEG.",
+  "bulkStep": {
+    "incomplete": "Step {{bulkStep}}: enter a minimum and a price",
+    "minimumInvalid": "Step {{bulkStep}}: check the minimum",
+    "priceInvalid": "Step {{bulkStep}}: check the price",
+    "minimumDecimals": "Step {{bulkStep}}: the minimum has too many decimals",
+    "priceDecimals": "Step {{bulkStep}}: the price has too many decimals",
+    "minimumNotHigher": "Step {{bulkStep}}: the minimum must be higher than in step {{previousBulkStep}}",
+    "priceNotLower": "Step {{bulkStep}}: the price must be lower than in step {{previousBulkStep}}",
+    "priceNotBelowList": "Step {{bulkStep}}: the price must be below the list price",
+    "tooMany": "A price can have up to 5 steps"
+  }
 }

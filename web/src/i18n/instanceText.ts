@@ -8,7 +8,7 @@
 import i18n from 'i18next'
 import type { CopyKey } from './resources.generated.ts'
 
-/** The keys a `copy/` reader hands over: the customer-type and payment-method icon names, the payment states, Home's views, Customers' segments, Products' segments, the unit names, the New sale description, a New sale line whose Product is gone, the Save payment label and the generic refusal. */
+/** The keys a `copy/` reader hands over: the customer-type and payment-method icon names, the payment states, Home's views, Customers' segments, Products' segments, the unit names, the New sale description, a New sale line whose Product is gone, the Save payment label, the generic refusal and the refusals of the Bulk step rows. */
 export type InstanceTextKey =
   | Exclude<Extract<CopyKey, `customerTypes:icon.${string}`>, 'customerTypes:icon.label'>
   | Extract<CopyKey, `paymentMethods:icon.${string}`>
@@ -18,6 +18,7 @@ export type InstanceTextKey =
   | Extract<CopyKey, `products:quantityRefusal.${string}`>
   | 'products:openingStockIntro'
   | 'refusals:generic'
+  | Extract<CopyKey, `refusals:bulkStep.${string}`>
   | 'common:paid'
   | 'common:owing'
   | 'common:homeSegmentHome'
@@ -31,10 +32,15 @@ export type InstanceTextKey =
   | 'payments:savePaymentNoAmount'
 
 /** `args` fills a key's placeholders (`payments:savePayment` takes the formatted `amount`; a unit
- * refusal takes the Unit's `name` in the plural and, for the one that counts, the `count` that picks its form). */
+ * refusal takes the Unit's `name` in the plural and, for the one that counts, the `count` that picks its form;
+ * a Bulk step refusal takes the row's number on screen, `bulkStep`, and `previousBulkStep` when it names one). */
 export function instanceText(
   key: InstanceTextKey,
-  args?: { amount: string } | { name: string; count?: number } | { unitPluralLower: string },
+  args?:
+    | { amount: string }
+    | { name: string; count?: number }
+    | { unitPluralLower: string }
+    | { bulkStep: number; previousBulkStep?: number },
 ): string {
   if (args === undefined) return i18n.t(key)
   return 'amount' in args ? i18n.t(key, { amount: args.amount }) : i18n.t(key, args)
