@@ -1,6 +1,6 @@
 /**
  * The three primary actions whose tap must show its pending state at once (PRD,
- * requirement 7): Nueva venta's save, Registrar cobro's save and Entrar's "Sign in". Each
+ * requirement 7): New sale's Collect confirm, Registrar cobro's save and Entrar's "Sign in". Each
  * is a screen of the walk (its name is one `Violation.screen` may carry), the steps that
  * fill the form up to the button, the button's name and the one write the tap sends. The
  * write is held and then aborted (invariant 6): it never reaches the backend.
@@ -11,6 +11,7 @@ import { AUTH_TEXT } from '../copy/auth.ts'
 import { common } from './copy.ts'
 import { SALES_TEXT } from '../copy/sales.ts'
 import type { WalkStep } from './states.ts'
+import { ADD_GOLDEN_COOKIES, CHOOSE_CASH, GOLDEN_TOTAL } from './statesSales.ts'
 
 export interface PendingTap {
   /** A name `Violation.screen` may carry: a registry screen or a walked state. */
@@ -28,12 +29,8 @@ export const PENDING_TAPS: readonly PendingTap[] = [
   {
     screen: 'NuevaVentaConLinea',
     route: SALE_NEW,
-    steps: [
-      { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
-      { press: 'Golden Cookies' },
-      { fill: { label: SALES_TEXT.lineGrams(1), value: '10' } },
-    ],
-    button: SALES_TEXT.saveSale,
+    steps: [...ADD_GOLDEN_COOKIES, ...CHOOSE_CASH],
+    button: SALES_TEXT.collect(GOLDEN_TOTAL),
     write: { method: 'POST', path: /^\/sales$/ },
   },
   {

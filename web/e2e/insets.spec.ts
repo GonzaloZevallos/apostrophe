@@ -136,6 +136,9 @@ test('every screen, bar, sheet and toast keeps clear of the notch and the home b
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await leaveOwing(page)
   await saveSale(page)
+  await expectPath(page, CUSTOMER)
+  await page.goto(SALES)
+  await page.getByRole('link', { name: /Lucía Borde/ }).first().click()
   await expectPath(page, SALE)
   const saleUrl = new URL(page.url()).pathname
 

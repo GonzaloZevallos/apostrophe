@@ -51,7 +51,7 @@ test('a seller adds, edits, deletes, archives and restores payment methods in Se
   await fillSaleLine(page, 1, { variety: 'Rosa', grams: '5' })
   await leaveOwing(page)
   await saveSale(page)
-  await expect(page.getByText('Sale saved')).toBeVisible()
+  await expect(page.getByText('Sale to Carla Métodos saved')).toBeVisible()
   await page.goto(CUSTOMERS)
   await page.getByRole('link', { name: /Carla Métodos/ }).first().click()
   await expectPath(page, CUSTOMER)

@@ -15,7 +15,7 @@
  * - "Caught before save" (3): Debiendo disabled with no customer, and a line whose
  *   variety has no price that day, both shown before any save is attempted.
  * - "Under a minute" (1): each of the three sales below — a new customer, an
- *   existing one, none — is recorded from the form to "Sale saved". Its
+ *   existing one, none — is recorded from the bar's + to the toast "Sale to … saved". Its
  *   duration is not measured by any test (docs/adr/0038): the run proves the flow
  *   completes, `tapBudget.spec.ts` its tap budget.
  * - "One sale" (4) and "What I see is what I get" (2): a two-variety order with
@@ -47,6 +47,7 @@
  * there.
  */
 
+import { businessToday } from './helpers/seed.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { paidInCash } from './helpers/paymentMethod.js'
 import { CUSTOMER, CUSTOMERS, SALE, SALES, SALE_NEW, VARIETIES, VARIETY_NEW } from '../src/routes.js'
@@ -188,7 +189,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   // The phone's entry, the bar's +: at this viewport the side rail's own "New sale" link is hidden.
   await openNewSale(page, 'bar')
   await expectPath(page, SALE_NEW)
-  const todayIso = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
+  const todayIso = await businessToday(page)
 
   const varieties: VarietyAnswer[] = await (
     await page.request.get(`/api/products?on=${todayIso}`)

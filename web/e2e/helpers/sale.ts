@@ -77,7 +77,7 @@ function escapeForRegExp(text: string): string {
 function customerSearchField(page: Page): Locator {
   return page
     .getByRole('dialog', { name: 'Choose a customer' })
-    .getByLabel('Search customers')
+    .getByLabel('Search customers', { exact: true })
     .or(newSaleScreen(page).getByRole('combobox', { name: 'Customer' }))
 }
 
@@ -184,13 +184,13 @@ export async function confirmDiscard(page: Page): Promise<void> {
 /** A line's quantity field, named "Quantity of {product} in {unit plural}"; without `product`, every line's. */
 export function saleQuantityField(page: Page, product?: string): Locator {
   const prefix = product === undefined ? '^Quantity of ' : `^Quantity of ${escapeForRegExp(product)} in `
-  return newSaleScreen(page).getByLabel(new RegExp(prefix))
+  return newSaleScreen(page).getByRole('textbox', { name: new RegExp(prefix) })
 }
 
 /** The Products search, on the phone's Sheet and in the register's table. */
 export function productSearch(page: Page): Locator {
   return newSaleScreen(page)
-    .getByLabel('Search products')
+    .getByLabel('Search products', { exact: true })
     .or(page.getByRole('group', { name: 'Products', exact: true }).getByRole('combobox', { name: 'Search products' }))
 }
 

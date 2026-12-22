@@ -7,7 +7,7 @@ import { CUSTOMERS_TEXT } from '../copy/customers.ts'
 import { NO_PRICE_HINT, SALES_TEXT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
 import { GRAM_UNIT, SAMPLE_TYPED_CUSTOMER, SAMPLE_TYPES } from './statesRecords.ts'
-import type { WalkState } from './states.ts'
+import type { WalkState, WalkStep } from './states.ts'
 import type { Account } from '../api/payments.ts'
 
 /** The sale in progress `DescartarVenta` walks: line 1's Product, its grams and the Total they make. */
@@ -256,82 +256,81 @@ export const ME_ABCD = {
   money: { symbol: 'ABCD', decimals: 2 },
 }
 
+/** A Product added the way a seller does on the phone: searched, its + tapped, its quantity typed: Golden Cookies, 10 g. */
+export const ADD_GOLDEN_COOKIES: readonly WalkStep[] = [
+  { fill: { label: SALES_TEXT.newSale.productSearchLabel, value: 'Golden' } },
+  { click: SALES_TEXT.newSale.productAdd('Golden Cookies') },
+  { fill: { label: 'Quantity of Golden Cookies in grams', value: '10' } },
+]
+/** What the sale of ADD_GOLDEN_COOKIES comes to, in the bar and in Collect. */
+export const GOLDEN_TOTAL = '$ 120.000'
+/** Collect opened with Cash chosen in How they pay. */
+export const CHOOSE_CASH: readonly WalkStep[] = [
+  { click: SALES_TEXT.collectShort },
+  { press: SALES_TEXT.howTheyPay },
+  { press: common('common:cashMethod') },
+]
+const NEW_CUSTOMER_NAME = 'Nuevo Cliente'
+const TYPE_NEW_CUSTOMER: readonly WalkStep[] = [
+  { fill: { label: SALES_TEXT.customerSearch.searchLabel, value: NEW_CUSTOMER_NAME } },
+]
+const NEW_CUSTOMER_BUTTON = SALES_TEXT.customerSearch.createName(NEW_CUSTOMER_NAME)
+
 export const SALES_STATES: readonly WalkState[] = [
   {
     screen: 'NuevaVentaConLinea',
     route: SALE_NEW,
-    steps: [
-      { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
-      { press: 'Golden Cookies' },
-      { fill: { label: SALES_TEXT.lineGrams(1), value: '10' } },
-      { click: common('common:addAnotherVariety') },
-    ],
-    visible: '$ 120.000',
+    steps: ADD_GOLDEN_COOKIES,
+    visible: GOLDEN_TOTAL,
   },
   {
-    // The same form once Paid and Cash are chosen: Save is drawn as the primary button, not the secondary one.
+    // Collect once Cash is chosen: the confirm is drawn as the primary button.
     screen: 'NuevaVentaConLineaYPago',
     route: SALE_NEW,
-    steps: [
-      { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
-      { press: 'Golden Cookies' },
-      { fill: { label: SALES_TEXT.lineGrams(1), value: '10' } },
-      { click: common('common:addAnotherVariety') },
-      { click: common('common:paid') },
-      { press: common('common:paymentMethod') },
-      { press: common('common:cashMethod') },
-    ],
-    visible: '$ 120.000',
+    steps: [...ADD_GOLDEN_COOKIES, ...CHOOSE_CASH],
+    visible: GOLDEN_TOTAL,
   },
   {
-    // Paid chosen and the Payment method list open: the form is inert beneath it.
+    // Collect's How they pay list open: Collect is inert beneath it.
     screen: 'new-sale/method-selector-open',
     route: SALE_NEW,
-    steps: [{ click: common('common:paid') }, { press: common('common:paymentMethod') }],
+    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { press: SALES_TEXT.howTheyPay }],
     visible: common('common:transfer'),
   },
   {
     // The business's methods list failed on a server error: the open field says so; a tap on it reads again.
     screen: 'new-sale/method-selector-failed',
     route: SALE_NEW,
-    steps: [{ click: common('common:paid') }, { press: common('common:paymentMethod') }],
+    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { press: SALES_TEXT.howTheyPay }],
     visible: emptyState('emptyStates:selectorPaymentMethodsFailed'),
     reads: [{ path: /^\/api\/payment-methods$/, status: 500 }],
   },
   {
-    // The connection dropped while the methods list was read: Estados' "Sin conexión" notice, the form stays.
+    // The connection dropped while the methods list was read: Estados' "Sin conexión" notice, Collect stays.
     screen: 'new-sale/method-selector-offline',
     route: SALE_NEW,
-    steps: [{ click: common('common:paid') }],
+    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }],
     visible: common('common:offline'),
     reads: [{ path: /^\/api\/payment-methods$/, status: 0, offline: true }],
   },
   {
-    // Saved with a method archived meanwhile: the form stays, the field keeps the method and says it is gone.
+    // Saved with a method archived meanwhile: Collect stays, the field keeps the method and says it is gone.
     screen: 'new-sale/method-no-longer-available',
     route: SALE_NEW,
-    steps: [
-      { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
-      { press: 'Golden Cookies' },
-      { fill: { label: SALES_TEXT.lineGrams(1), value: '10' } },
-      { click: common('common:addAnotherVariety') },
-      { click: common('common:paid') },
-      { press: common('common:paymentMethod') },
-      { press: common('common:cashMethod') },
-      { click: SALES_TEXT.saveSale },
-    ],
+    steps: [...ADD_GOLDEN_COOKIES, ...CHOOSE_CASH, { click: SALES_TEXT.collect(GOLDEN_TOTAL) }],
     visible: common('common:paymentMethodUnavailable'),
     writes: [{ method: 'POST', path: /^\/sales$/, status: 404, body: { code: 'payment_method.unavailable' } }],
   },
   {
+    // Twelve Products listed in the Sheet's results: the list the seller scrolls to add one.
     screen: 'new-sale/line-variety-selector-open',
     route: SALE_NEW,
-    steps: [{ press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` }],
+    steps: [{ fill: { label: SALES_TEXT.newSale.productSearchLabel, value: 'Variedad' } }],
     visible: 'Variedad 1',
     reads: [{ path: /^\/api\/products$/, status: 200, body: TWELVE_PRODUCTS }],
   },
   {
-    // No product has a price: line 1 is open on arrival with the hint, so no picker is opened.
+    // No product has a price: the Sheet says so on arrival, so no Product is added.
     screen: 'new-sale/nothing-priced',
     route: SALE_NEW,
     steps: [],
@@ -340,12 +339,11 @@ export const SALES_STATES: readonly WalkState[] = [
     offendersAs: 'NuevaVenta',
   },
   {
-    // The same form with the Products read again after the date changed: the hint must keep its room while it loads.
+    // Collect's Date changed: the Products are read again for it and the row keeps its room while they load.
     screen: 'new-sale/date-change-refetching',
     route: SALE_NEW,
-    steps: [],
-    visible: NO_PRICE_HINT,
-    reads: [{ path: /^\/api\/products$/, status: 200, body: TWELVE_PRODUCTS }],
+    steps: [...ADD_GOLDEN_COOKIES, { click: SALES_TEXT.collectShort }, { click: SALES_TEXT.dateShippingNoteTitle }],
+    visible: SALES_TEXT.dateShippingNoteTitle,
     refetch: {
       holds: /^\/api\/products$/,
       steps: [{ fill: { label: common('common:date'), value: DAY_BEFORE_PIN } }],
@@ -355,36 +353,27 @@ export const SALES_STATES: readonly WalkState[] = [
   {
     screen: 'ElegirCliente',
     route: SALE_NEW,
-    steps: [{ click: SALES_TEXT.pickCustomer }, { fill: { label: SALES_TEXT.search, value: 'Nico' } }],
+    steps: [{ click: common('common:change') }, { fill: { label: SALES_TEXT.customerSearch.searchLabel, value: 'Nico' } }],
     visible: 'Nico Parra',
   },
   {
     screen: 'NuevoClienteEnVenta',
     route: SALE_NEW,
-    steps: [{ click: SALES_TEXT.pickCustomer }, { click: common('common:newCustomer') }],
+    steps: [{ click: common('common:change') }, ...TYPE_NEW_CUSTOMER, { click: NEW_CUSTOMER_BUTTON }],
     visible: SALES_TEXT.createCustomer,
   },
   {
-    // The Phone country list open inside Pick a customer's new-customer sheet.
+    // The Phone country list open inside the customer search's new-customer sheet.
     screen: 'sale/customer-country-selector-open',
     route: SALE_NEW,
-    steps: [
-      { click: SALES_TEXT.pickCustomer },
-      { click: common('common:newCustomer') },
-      { press: DETECTED_COUNTRY_BUTTON },
-    ],
+    steps: [{ click: common('common:change') }, ...TYPE_NEW_CUSTOMER, { click: NEW_CUSTOMER_BUTTON }, { press: DETECTED_COUNTRY_BUTTON }],
     visible: CUSTOMERS_TEXT.phoneCountryOther,
   },
   {
     screen: 'DescartarVenta',
     answers: true,
     route: SALE_NEW,
-    steps: [
-      { press: `${SALES_TEXT.lineVariety(1)} ${common('common:pickAVariety')}` },
-      { press: SALE_IN_PROGRESS_LINE.product },
-      { fill: { label: SALES_TEXT.lineGrams(1), value: SALE_IN_PROGRESS_LINE.grams } },
-      { press: common('common:close') },
-    ],
+    steps: [...ADD_GOLDEN_COOKIES, { press: common('common:close') }],
     visible: SALES_TEXT.discardSale,
   },
   {

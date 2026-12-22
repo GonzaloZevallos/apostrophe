@@ -40,10 +40,11 @@ import { expectToast } from './helpers/toast.js'
 import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { seedRecords, signUp } from './helpers/seed.js'
+import { seedRecords, seedSale, signUp } from './helpers/seed.js'
+import { paidInCash } from './helpers/paymentMethod.js'
 import { uniqueTag } from './helpers/unique.js'
 import { servedCountry } from './helpers/phoneCountries.js'
-import { changeCustomerButton, customerSearchSheet, expectNewSaleOpen } from './helpers/sale.js'
+import { changeCustomerButton, collectButton, customerSearchSheet, expectNewSaleOpen, howTheyPayField, saveSaleButton } from './helpers/sale.js'
 import { bottomBar, newSaleEntry, newSaleEntryComputer, railSettingsLink, settingsEntry } from './helpers/chrome.js'
 import { settingsShortcut } from './helpers/settingsHome.js'
 
@@ -411,7 +412,7 @@ test('a new customer, alone or from Pick a customer, with a local number in the 
     const counter: Counter = { taps: 0 }
     await tap(counter, changeCustomerButton(page))
     const typed = `Cliente venta ${key} ${uniqueTag()}`
-    await customerSearchSheet(page).getByLabel('Search customers').fill(typed)
+    await customerSearchSheet(page).getByLabel('Search customers', { exact: true }).fill(typed)
     await tap(counter, page.getByRole('button', { name: `Create customer ${typed}`, exact: true }))
     await page.getByLabel('Name', { exact: true }).fill(typed)
     await awaitDetected()
@@ -429,4 +430,26 @@ test('a new customer, alone or from Pick a customer, with a local number in the 
     'sale other': NEW_CUSTOMER_IN_SALE_TAPS + COUNTRY_PICK_TAPS,
   })
   expect(consoleMessages).toEqual([])
+})
+
+/** The most taps a seller needs to record a sale on the phone once an earlier one is paid: the bar's +, the Product, Collect,
+ * How they pay and its method, then the confirm. The Product is in the Most-sold list because the earlier sale sold it. */
+const SALE_TAP_BUDGET = 7
+
+test(`a sale of a Product sold before is recorded in at most ${SALE_TAP_BUDGET} taps from the bar's +`, async ({ page }) => {
+  await signUp(page, 'Toques venta')
+  await seedRecords(page, 'Carla Venta')
+  await seedSale(page, { customerId: null, lines: [{ product: 'Rosa', quantity: '1' }], payment: await paidInCash(page) })
+  await page.setViewportSize(PHONE)
+  await page.goto(HOME)
+
+  const counter: Counter = { taps: 0 }
+  await tap(counter, newSaleEntry(page))
+  await expectNewSaleOpen(page)
+  await tap(counter, page.getByRole('button', { name: 'Add Rosa', exact: true }))
+  await tap(counter, collectButton(page))
+  await tap(counter, howTheyPayField(page))
+  await tap(counter, page.getByRole('button', { name: 'Cash', exact: true }))
+  await expectToast(page, 'Sale to No customer saved', () => tap(counter, saveSaleButton(page)))
+  expect(counter.taps).toBeLessThanOrEqual(SALE_TAP_BUDGET)
 })

@@ -443,14 +443,14 @@ test.describe('Undo', () => {
       await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
       await payInFull(page, 'Cash')
       await saveSale(page)
-      await expect(page.getByText('Sale saved')).toBeVisible()
+      await expect(page.getByText('Sale to No customer saved')).toBeVisible()
       // `performance.now()` counts the fake milliseconds since the install, so the page's
       // clock is read from the start instant the spec chose, never from the real one.
       const sinceInstall = await page.evaluate(() => performance.now())
       await page.clock.pauseAt(new Date(PAGE_CLOCK_START.getTime() + sinceInstall + 50))
 
-      const deshacer = '.venta-guardada .boton--enlace'
-      const backdrop = await page.locator('.venta-guardada').evaluate((bar) => getComputedStyle(bar).backgroundColor)
+      const deshacer = '.aviso-exito__deshacer'
+      const backdrop = await page.locator('.aviso-exito').evaluate((bar) => getComputedStyle(bar).backgroundColor)
       const found = await whilePressed(page, deshacer)
       expectPressed('Undo', found)
 
@@ -465,7 +465,7 @@ test.describe('Undo', () => {
       await page.mouse.up()
       expect(effectiveRatio(pressed, backdrop), 'Deshacer while pressed').toBeGreaterThanOrEqual(4.5)
 
-      await expect(page.getByText('Sale saved')).toBeVisible()
+      await expect(page.getByText('Sale to No customer saved')).toBeVisible()
       await expect(page.getByText('Sale deleted · its stock goes back')).toHaveCount(0)
     })
   }
