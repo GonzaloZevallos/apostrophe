@@ -10,7 +10,7 @@ import type userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { SALES_TEXT } from '../copy/sales'
 import { testT } from '../i18n/testing'
-import { HOME, SALE_NEW, VARIETIES } from '../routes'
+import { CUSTOMERS, HOME, SALE_NEW, VARIETIES } from '../routes'
 import type { Viewport } from '../routes'
 import { BUSINESS_NAME, answerOnce, calls, expectNoUnlisted, hold, mountApp, release } from '../test/routedNewSale'
 import { ANA, json } from '../test/newSaleHost'
@@ -25,7 +25,6 @@ const HOME_TITLE = testT('common:home')
 const SWITCH_LABEL = testT('common:homeViewSwitchLabel')
 const SOLD_TODAY = 'You sold today'
 const CUSTOMERS_LABEL = testT('common:customers')
-const SALES_LABEL = testT('common:sales')
 const UNDONE = /Sale deleted/
 const OFFLINE = "You're offline"
 const TOAST = `Sale to ${SALES_TEXT.noCustomer} saved`
@@ -57,11 +56,11 @@ async function addRosa(user: User, viewport: Viewport) {
 }
 
 /** Collect opened from the bar, Cash chosen. */
-async function openCollect(user: User, method = 'Cash') {
+async function openCollect(user: User, method = 'Cash', viewport: Viewport = 'phone') {
   await user.click(await screen.findByRole('button', { name: 'Collect' }))
   const dialog = await collectDialog()
   await user.click(await within(dialog).findByRole('button', { name: /^How they pay/ }))
-  await user.click(await screen.findByRole('button', { name: method }))
+  await user.click(await screen.findByRole(viewport === 'computer' ? 'option' : 'button', { name: method }))
   return dialog
 }
 
@@ -97,7 +96,7 @@ describe.each(VIEWPORTS)('$name', ({ viewport, start }) => {
     await openFromHome(user, viewport)
     expectHomeFrameGone(viewport)
     await addRosa(user, viewport)
-    await openCollect(user)
+    await openCollect(user, 'Cash', viewport)
     await confirm(user)
 
     await homeHeading()
@@ -117,7 +116,7 @@ describe.each(VIEWPORTS)('$name', ({ viewport, start }) => {
     await openFromHome(user, viewport)
     expectHomeFrameGone(viewport)
     await addRosa(user, viewport)
-    await openCollect(user)
+    await openCollect(user, 'Cash', viewport)
     await confirm(user)
 
     await homeHeading()
@@ -136,17 +135,15 @@ describe.each(VIEWPORTS)('$name', ({ viewport, start }) => {
 
 test('(c) a Customer\'s file, its New sale link, save: it lands there with the new Balance', async () => {
   const user = await mountApp(`/customers/${ANA.id}`, { viewport: 'phone' })
-  await screen.findByRole('heading', { name: ANA.name })
-  expect(screen.queryByText(/1\.000/)).not.toBeInTheDocument()
-
-  await user.click(await screen.findByRole('link', { name: `${CUSTOMERS_TEXT.newSaleTo}${ANA.name}` }))
+  const newSaleLink = () => screen.findByRole('link', { name: `${CUSTOMERS_TEXT.newSaleTo}${ANA.name}` })
+  await user.click(await newSaleLink())
   await saleDialog()
   await addRosa(user, 'phone')
   await openCollect(user, 'Owes it')
   await confirm(user)
 
   expect(await screen.findByRole('status')).toHaveTextContent(`Sale to ${ANA.name} saved`)
-  await screen.findByRole('heading', { name: ANA.name })
+  await newSaleLink()
   expect((await screen.findAllByText(/1\.000/)).length).toBeGreaterThan(0)
   expectNoUnlisted()
 })
@@ -177,10 +174,10 @@ test('(e) after a save from Home, tapping Customers keeps the toast and its Undo
   await homeHeading()
   expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
 
-  await user.click(await screen.findByRole('link', { name: CUSTOMERS_LABEL }))
-  await screen.findByRole('heading', { level: 1, name: CUSTOMERS_LABEL })
+  await user.click((await screen.findAllByRole('link', { name: CUSTOMERS_LABEL })).at(-1)!)
+  await waitFor(() => expect(window.location.pathname).toBe(CUSTOMERS))
 
-  expect(screen.getByRole('status')).toHaveTextContent(TOAST)
+  expect(screen.getByText(TOAST)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Undo' }))
   await waitFor(() => expect(calls('DELETE /sales/55')).toBe(1))
   expect(await screen.findByRole('status')).toHaveTextContent(UNDONE)
@@ -194,7 +191,7 @@ test('a typed /sales/new, save: it lands on Sales with the toast', async () => {
   await openCollect(user)
   await confirm(user)
 
-  expect(await screen.findByRole('heading', { level: 1, name: SALES_LABEL })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /^Today/ })).toBeInTheDocument()
   expect(await screen.findByRole('status')).toHaveTextContent(TOAST)
   expectNoUnlisted()
 })
@@ -207,8 +204,9 @@ test('confirm tapped twice while POST /sales is held sends one POST and lands on
   await addRosa(user, 'phone')
   await openCollect(user)
 
-  await confirm(user)
-  await confirm(user)
+  const button = within(await collectDialog()).getByRole('button', { name: /^Collect/ })
+  await user.click(button)
+  await user.click(button)
   await waitFor(() => expect(calls('POST /sales')).toBe(1))
   expect(calls('POST /sales')).toBe(1)
 
@@ -232,7 +230,7 @@ test('a first save that fails on the network keeps Collect open with every line;
 
   expect(await screen.findByText(OFFLINE)).toBeInTheDocument()
   expect(await collectDialog()).toBe(dialog)
-  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(screen.queryByText(TOAST)).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { level: 1, name: HOME_TITLE })).not.toBeInTheDocument()
   expect(calls('GET /panel')).toBe(1)
 

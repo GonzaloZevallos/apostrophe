@@ -86,6 +86,16 @@ const DEFAULTS: readonly (readonly [RegExp, Answer])[] = [
   [/^GET \/customers\/5$/, () => json(200, anaNow())],
   [/^GET \/customers\/5\/account$/, () => json(200, accountNow())],
   [/^GET \/api\/products$/, () => json(200, PRODUCTS)],
+  [
+    /^GET \/payments\/debtors$/,
+    () => json(200, { total_owed: 0, sales_owing_count: 0, customer_count: 1, debtor_count: 0, buckets: { this_week: 0, days_8_30: 0, over_30: 0 }, debtors: [] }),
+  ],
+  [/^GET \/catalog$/, () => json(200, { text: null, header: '', footer: '', products: [] })],
+  [/^GET \/catalog\/archived$/, () => json(200, [])],
+  [
+    /^GET \/pinned-catalog$/,
+    () => json(200, { token_saved_on: null, own_chat: null, channel_chat: null, can_publish: false, publish_blocked_by: null, status: null }),
+  ],
   [/^GET \/phone-countries$/, () => json(200, PHONE_COUNTRIES)],
   [/^GET \/api\/customer-types$/, () => json(200, [])],
   [/^GET \/stock$/, () => json(200, stockNow())],
