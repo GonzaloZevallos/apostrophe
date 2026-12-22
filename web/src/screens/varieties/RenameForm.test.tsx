@@ -5,7 +5,7 @@
  * shows under its field and keeps what was typed and picked.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ComponentProps, useState } from 'react'
@@ -52,12 +52,13 @@ function renderHost(fetchImpl: FetchImpl, props: HostProps = {}) {
   const fetchMock = vi.fn(fetchImpl)
   vi.stubGlobal('fetch', fetchMock)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const tree = (hostProps: HostProps) => (
     <QueryClientProvider client={queryClient}>
-      <Host {...props} />
-    </QueryClientProvider>,
+      <Host {...hostProps} />
+    </QueryClientProvider>
   )
-  return { fetchMock, queryClient }
+  const { rerender } = render(tree(props))
+  return { fetchMock, queryClient, rerender: (next: HostProps) => rerender(tree(next)) }
 }
 
 test('starts on the saved name; a save patches the new name and hands "Product saved" to its host', async () => {
@@ -337,11 +338,33 @@ test('a locked Unit refusal marks the products read stale without reading it aga
   const user = userEvent.setup()
   const { fetchMock, queryClient } = renderHost(async () => jsonResponse(409, { code: 'product.unit_locked' }))
   queryClient.setQueryData(keys.variety('1'), GOLD)
+  // The page under the sheet observes this key, and only an observed query is read again.
+  const read = vi.fn(async () => GOLD)
+  const observer = new QueryObserver(queryClient, { queryKey: keys.variety('1'), queryFn: read, staleTime: Infinity })
+  const unsubscribe = observer.subscribe(() => {})
 
   await user.click(soldBy().getByRole('radio', { name: 'Unit' }))
   await user.click(screen.getByRole('button', { name: 'Save' }))
   await screen.findByRole('alert')
 
+  expect(read).not.toHaveBeenCalled()
   expect(queryClient.getQueryState(keys.variety('1'))?.isInvalidated).toBe(true)
   expect(fetchMock).toHaveBeenCalledTimes(1)
+  unsubscribe()
+})
+
+test('the Unit and its lock are read when the form opens: a later change of the Product does not swap them', async () => {
+  const user = userEvent.setup()
+  const { fetchMock, rerender } = renderHost(async () => jsonResponse(200, { id: 1, name: '24K Gold' }))
+
+  rerender({ variety: { ...GOLD, unit: 'meter', unit_locked: true } })
+
+  expect(soldBy().getByRole('radio', { name: 'Gram' })).toBeChecked()
+  expect(screen.queryByText(LOCKED_LINE)).not.toBeInTheDocument()
+  expect(screen.getByText('state: open; dirty: false')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  await screen.findByText(/state: saved/)
+  expect(writes(fetchMock)).toEqual([{ call: 'PATCH /api/products/1', body: { name: '24K Gold' } }])
 })
