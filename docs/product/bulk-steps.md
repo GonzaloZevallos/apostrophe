@@ -1,35 +1,58 @@
 ## Jobs
 
-**Cuando** un Customer se lleva una cantidad más grande de un Product que vendo más barato cuanto más se lleva, **quiero** que la app ya sepa cada cantidad y su precio, **para** cobrar el total correcto en pocos toques sin sacarlo de memoria. (GH-1762. La parte 1 de GH-1767 solo prepara la Price entry para guardar la lista: quien vende recibe el beneficio cuando partes posteriores dejen registrar un segundo escalón y aplicarlo a una Sale).
+**Cuando** un Customer se lleva cantidades más grandes, **quiero** que el precio de un Product baje un poco más en cada cantidad que fijé, **para** cobrar el precio por volumen que ofrezco sin sacarlo de memoria ni tipear un Special price. (GH-1762. La parte 1 solo lo prepara: quien vende todavía no recibe nada nuevo).
 
 # Bulk steps
 
-Los escalones de precio por cantidad de una Price entry. Un Bulk step es un Bulk price con su Bulk minimum. Cómo se arma la cantidad que se compara con un Bulk minimum está en bulk-basis.md; este archivo define qué escalones puede tener una Price entry y dónde se ven.
+Los **Bulk step**s de una **Price entry**: cada uno es un **Bulk price** con su **Bulk minimum**, y juntos dicen cómo baja el precio de un **Product** a medida que crece la cantidad. "Cantidades más grandes" es la **Bulk basis** de la Unit del Product en la Sale entera, nunca la cantidad de una sola Sale line. Cómo se arma esa suma está en bulk-basis.md y no cambia.
+
+Hoy una Price entry se registra con un solo Bulk step como máximo. Supuesto, no confirmado con quienes venden: quien ofrece más de un precio por volumen tipea un Special price de memoria, y esas líneas no cuentan para la Bulk basis.
 
 ## Comportamiento
 
-- **Cuántos.** Una Price entry tiene de 0 a 5 Bulk steps, en orden.
-- **Cada escalón.** Su Bulk price es mayor que 0 y menor que el List price de esa Price entry, y su Bulk minimum es mayor que 0.
-- **Entre un escalón y el siguiente.** El Bulk minimum siempre sube y el Bulk price siempre baja; dos iguales se rechazan.
-- **Nunca se corrige sola.** Una lista mal armada se rechaza. La app nunca la ordena, la filtra ni le saca repetidos.
-- **Orden de los chequeos.** Primero la cantidad de escalones, después cada escalón por separado y al final cada par de vecinos, los mínimos antes que los precios.
-- **Rechazos.** Todos usan el código `variety.price_entry_invalid`, con un mensaje fijo que nunca repite un valor. Es un diagnóstico en inglés que no se muestra en pantalla.
-- **Cambio de Unit.** Se rechaza, con el campo `bulk_minimum`, si el Bulk minimum de algún escalón de alguna Price entry del Product, las pasadas incluidas, no entra en la Unit nueva.
+### Reglas de los Bulk steps
 
-## Qué responde la API
+- Una Price entry tiene de 0 a 5 Bulk steps, ordenados del Bulk minimum más bajo al más alto.
+- Cada Bulk price y cada Bulk minimum es mayor que 0.
+- Los Bulk minimums suben estrictamente y los Bulk prices bajan estrictamente: dos iguales se rechazan.
+- Cada Bulk price es menor que el List price de la misma Price entry.
+- La app nunca reordena: los Bulk steps en el orden equivocado se rechazan.
+- Una regla rota se rechaza con `variety.price_entry_invalid` y un mensaje fijo que nunca repite un valor. El rechazo todavía no dice la posición del Bulk step.
+- Las Price entries que ya existían cumplen estas reglas, así que ninguna queda inválida.
 
-- Toda respuesta con un precio lleva `steps`: una lista de `{price, minimum}` en el orden guardado, y `[]` cuando no hay ninguno.
-- `bulk_price` y `bulk_minimum` siguen estando y muestran el primer escalón, o null.
+### Qué se puede registrar
 
-## Límites de hoy
+- Un pedido acepta solo `bulk_price` y `bulk_minimum`, que van juntos o no van. Con ellos la Price entry tiene un Bulk step; sin ellos, ninguno.
+- El Spreadsheet import también registra un Bulk step como máximo.
+- Lo guardado no cambia: hay lugar para un solo Bulk step. Si una Price entry con más de uno llega al guardado, falla a la vista y nunca pierde un Bulk step en silencio.
 
-- **Un solo escalón se puede registrar.** Los pedidos aceptan solo `bulk_price` y `bulk_minimum`, y ninguna pantalla lee `steps`.
-- **Solo el primero cotiza.** La cotización de una Sale y el costo y los márgenes usan únicamente el primer escalón.
-- **Dos o más no se pueden guardar todavía.** Si el código intentara guardarlos, el guardado falla entero: un Product nuevo no se crea, y uno existente conserva su nombre y sus Price entries. Es un resguardo interno y temporal, al que ningún pedido llega, hasta la parte de GH-1762 que agrega dónde guardarlos.
+### Qué muestran las respuestas
+
+- Cada precio de una respuesta lleva `steps`, una lista de `{price, minimum}` con el Bulk minimum más bajo primero. Vale para `GET /api/products`, `GET /api/products/{id}` y `GET` y `POST /api/products/{id}/prices`, con el Current price de un Product incluido.
+- Una Price entry sin Bulk price responde una lista vacía, nunca un campo ausente.
+- `bulk_price` y `bulk_minimum` siguen estando, con el primer Bulk step o null.
+- Hoy `steps` trae cero o un elemento, y ninguna pantalla lo lee.
+
+### Quién usa solo el primer Bulk step
+
+- La cotización de una Sale.
+- El margen mayorista de **Cost and margins** (cost-and-margins.md).
+- El texto del **Catalog**, que para un Product con un solo Bulk step queda byte por byte como antes.
+
+### Cambio de Unit
+
+El cambio de Unit de un Product se rechaza cuando la Unit nueva no admite el Bulk minimum de cualquier Bulk step de cualquiera de sus Price entries, las pasadas incluidas. El rechazo es `quantity.too_many_decimals` con el `field` `bulk_minimum`, y nunca repite el valor (quantity.md).
 
 ## Métricas
 
-1. **Quien vende no nota nada.** Con un escalón o ninguno, los totales de las Sales, el costo y los márgenes, el Spreadsheet import y el texto del Catalog dan lo mismo que antes. No cambia ningún valor guardado, ninguna pantalla ni ningún rechazo existente.
-2. **Una base firme para lo que sigue.** Toda respuesta con un precio lista sus escalones en orden, y se rechaza toda lista con más de 5, con mínimos que no suben o con precios que no bajan.
-3. **Nada se pierde en silencio.** Guardar dos o más escalones falla entero, y nunca deja guardado solo el primero.
-4. **El trabajo completo, para GH-1762 entero.** Quien vende registra cada escalón una sola vez, y una venta más grande toma el precio correcto sin tipear nada a mano. Esta métrica todavía no se cumple.
+1. **Nada cambia para quien vende.** Las pantallas, lo que se puede registrar, la cotización de una Sale, Cost and margins, el texto del Catalog de un Product con un solo Bulk step y cada valor guardado quedan como antes. No hay migración.
+2. **Toda respuesta con un precio lista sus Bulk steps.** Las cuatro lecturas y escrituras de arriba devuelven los `steps` correctos para una Price entry con uno y con ninguno, y el cambio de contrato es solo aditivo.
+3. **Ninguna Price entry guarda Bulk steps inválidos.** Una tabla de casos cubre 0, 1, 5 y 6 Bulk steps, mínimos iguales y que bajan, precios iguales y que suben, un precio igual al List price, valores en cero y centésimos.
+4. **Nada se pierde en silencio.** Guardar una Price entry con más de un Bulk step falla, y un cambio de Unit se rechaza aunque solo el tercer Bulk step de una Price entry pasada no entre en la Unit nueva.
+
+## Planned in GH-1762 (todavía no está en el código)
+
+- Registrar y guardar más de un Bulk step.
+- Elegir entre varios Bulk steps al cotizar una Sale, en el servidor y en la vista previa de New sale.
+- Mostrar varios Bulk steps en las pantallas y en el Catalog.
+- Decir en un rechazo la posición del Bulk step que lo causó.
