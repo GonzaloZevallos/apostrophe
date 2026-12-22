@@ -2,7 +2,7 @@
  * The browser's own Back on a dirty form asks the same question "Close" does, at the
  * phone viewport, against the real backend: a dirty Record payment asks "Discard the
  * payment?" and a dirty New sale asks "Discard the sale?". "No, keep entering" keeps
- * what was typed.
+ * what was typed, and "Yes, discard it" leaves without asking again.
  */
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -13,6 +13,7 @@ import { expectToast } from './helpers/toast.js'
 import { newBusinessInvitationUrl } from './backend.js'
 import {
   closeNewSale,
+  confirmDiscard,
   discardQuestion,
   discardSale,
   fillSaleLine, leaveOwing,
@@ -84,6 +85,11 @@ test('Back on a dirty Record payment and on a dirty New sale asks, and "No" keep
   await page.getByRole('button', { name: 'No, keep entering' }).click()
   await expectPath(page, SALE_NEW)
   await expect(saleQuantityField(page, 'Rosa')).toHaveValue('3')
+  // Asked once: "Yes" after Back leaves for the Customer's file with no second question.
+  await page.goBack()
+  await confirmDiscard(page)
+  await expectPath(page, CUSTOMER)
+  await expect(discardQuestion(page)).toHaveCount(0)
 
   // The starting place survives a reload: Close and "Yes, discard it" go back to where New sale was
   // opened from (the Customer's file), never to Sales. A line makes the sale touched: the draft is not kept across the reload.

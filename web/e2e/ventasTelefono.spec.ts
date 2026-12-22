@@ -20,7 +20,7 @@ import { expectToast } from './helpers/toast.js'
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
-import { chooseCustomer, chosenCustomerName, closeNewSale, confirmDiscard, createCustomerInSale, customerSearchSheet, discardQuestion, fillSaleLine, payInFull, saleBarStatus, saveSale } from './helpers/sale.js'
+import { chooseCustomer, chosenCustomerName, closeNewSale, collectButton, confirmDiscard, createCustomerInSale, customerSearchSheet, discardQuestion, fillSaleLine, payInFull, saleBarStatus, saveSale } from './helpers/sale.js'
 import {
   LOADING_MARKER,
   PHONE_CONTEXT,
@@ -144,6 +144,26 @@ test.describe('phone sales sweep', () => {
       }
     })
   }
+
+  // The keyboard's stand-in (headless Chromium draws none): the sale bar keeps to a shortened screen.
+  test('with the viewport shortened the sale bar stays in view', async ({ browser, workerServer }) => {
+    const context = await withToastRecorder(browser.newContext({
+      ...PHONE_CONTEXT,
+      baseURL: workerServer.url,
+      viewport: { width: 375, height: 812 },
+      storageState: session,
+    }))
+    try {
+      const page = await context.newPage()
+      await page.goto(SALE_NEW)
+      await fillSaleLine(page, 1, { variety: 'Jazmín', grams: '10' })
+      await page.setViewportSize({ width: 375, height: 380 })
+      await expect(saleBarStatus(page)).toBeInViewport({ ratio: 1 })
+      await expect(collectButton(page)).toBeInViewport({ ratio: 1 })
+    } finally {
+      await context.close()
+    }
+  })
 
   test.describe('the measurement rejects what it must', () => {
     async function onVentas(
