@@ -9,6 +9,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Accounts](product/accounts.md)
 - [Análisis](product/analysis.md)
 - [Brand](product/brand.md)
+- [Bulk step rows](product/bulk-step-rows.md)
 - [Catalog](product/catalog.md)
 - [Confirmation](product/confirmation.md)
 - [Costo y márgenes](product/cost-and-margins.md)
