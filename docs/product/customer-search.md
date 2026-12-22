@@ -15,9 +15,9 @@ La Sheet de New sale con la que se elige el Customer de la Sale in progress. Hay
 - buscar tipeando parte del nombre o del Phone number, sin importar acentos ni mayúsculas;
 - salir creando un Customer nuevo con lo tipeado, o siguiendo sin Customer.
 
-La misma elección tendrá una segunda forma para la computadora, el Customer typeahead (parte #1421): un combobox que se queda en su lugar dentro del formulario, sin abrir una Sheet. Los dos sacan sus filas de una sola regla, `customerRows`, así que nunca difieren en quién coincide ni en qué orden (GH-871 parte 2).
+La misma elección tiene una segunda forma para la computadora, el Customer typeahead (parte #1421): un combobox que se queda en su lugar dentro del formulario, sin abrir una Sheet. Los dos sacan sus filas de una sola regla, `customerRows`, así que nunca difieren en quién coincide ni en qué orden (GH-871 parte 2).
 
-Estado actual (GH-865 parte 2, GH-1013 y GH-1352): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla. Desde GH-1352 el Anfitrión de New sale (`NewSaleSheetHost.tsx`) lo monta en lugar de `NuevaVentaCliente`, junto con Create customer. `NuevaVentaCliente` sigue existiendo porque `NuevaVenta.tsx` todavía lo usa. Ninguna ruta ni entrada de la Navigation monta ese anfitrión hasta la parte flip de GH-496. Por eso la búsqueda no tiene imagen de pantalla ni fila en el registro de pantallas. Tampoco está en `WalkState` ni en `scripts/design/screens.json`, así que el chequeo Mobile no la visita (excepción del §10 para una Sheet sin montar). La parte flip de GH-496 agrega ambos y quita las entradas de `web/scripts/docs/front-exclude.json` (el anfitrión, `CustomerSearchSheet.tsx` y `useNewSaleReads.ts`).
+Estado actual (GH-865 parte 2, GH-1013 y GH-1352): el componente `web/src/screens/ventas/CustomerSearchSheet.tsx` existe, con sus estados de carga y de falla. Desde GH-1352 el Anfitrión de New sale (`NewSaleSheetHost.tsx`) lo monta en lugar de `NuevaVentaCliente`, junto con Create customer. Desde la parte 1 de GH-1750 la ruta `sale-new` monta ese anfitrión, así que la Sheet se abre en New sale por debajo de 900 px. `NuevaVentaCliente` sigue existiendo porque `VentaDetalle.tsx` lo usa (y también `NuevaVenta.tsx`, sin ruta). El chequeo Mobile la recorre con los walk states `ElegirCliente`, `NuevoClienteEnVenta` y `sale/customer-country-selector-open` de `web/src/mobile-standard/statesSales.ts`, y en `scripts/design/screens.json` las filas `NuevaVentaCliente` y `NuevaVentaClienteOscuro` abren `/sales/new` y tocan "Change".
 
 Estado del typeahead (GH-871 parte 2, #1432, GH-1437, GH-1428 parte 2 y GH-1429):
 
@@ -30,9 +30,9 @@ Estado del typeahead (GH-871 parte 2, #1432, GH-1437, GH-1428 parte 2 y GH-1429)
 - La parte 2 de GH-1428 le da sus estilos en `web/src/screens/ventas/CustomerTypeahead.css`, con clases `customer-typeahead__*` (ver Customer typeahead: estilos), sin cambiar ningún comportamiento.
 - GH-1429 (parte 2 de GH-1421, entregada) le suma el teclado: el resaltado, las flechas, Enter y Escape, con `aria-activedescendant` (ver Customer typeahead: teclado), usando las reglas puras `resolveHighlight` y `moveHighlight`, y `keyOf` y `optionId` del mismo módulo para la clave y el id de cada opción.
 
-El componente queda en `web/scripts/docs/front-exclude.json` (D-62e6dc23) y ningún módulo lo importa hasta la parte del registro (#1404), que quita esa entrada. Lo vigila el test de guarda `web/src/architecture/newSaleRegisterUnrouted.test.ts`, que falla si alguna ruta lo monta antes. Por eso el typeahead no tiene imagen de pantalla.
+El New sale register (`NewSaleRegister.tsx`) monta el typeahead, así que se ve en New sale a ancho computadora. Los walk states no recorren el register. Las filas `NuevaVentaClienteCompu` y `NuevaVentaClienteCompuOscuro` del registro de pantallas abren `/sales/new` a 1280x920 y llegan a él, sin que eso diga que su captura se haya tomado ni comparado.
 
-Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; la parte flip de GH-496 decide si pasa a pantalla completa. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
+Excepción del §10.4: en el celular la Sheet es una hoja inferior de hasta 88 % del alto y 480 px de ancho, con esquinas superiores redondeadas, agarradera y fondo atenuado, como el dibujo NuevaVentaCliente y como "Elegir cliente", no una hoja a pantalla completa; si pasa a pantalla completa queda sin decidir. Es un diálogo modal con nombre accesible "Choose a customer". La Sheet no tiene acción primaria fija (§10.4): elegir es tocar una fila, y "No customer" va al final de la lista que se desplaza, como lo ubica el dibujo. Con una búsqueda tipeada, las coincidencias van primero y sin título, "Create «query»" va debajo y no se muestra el bloque de Recientes (desvío 1 del dibujo, aceptado por el dueño: gana lo escrito en el PRD, que además evita duplicar Customers).
 
 ## Comportamiento
 
@@ -103,7 +103,7 @@ Una sola función pura, `searchView` en `web/src/sales/customerSearch.ts`, decid
   - Se muestra ante cualquier falla de esa lectura, la de red incluida.
   - No es el Offline notice, que no lo reemplaza: sin conexión, el banner global de "You're offline" sigue apareciendo igual, y los dos nunca dicen lo mismo (excepción con nombre en offline-notice.md, decisión del dueño del 2026-12-08). Por la misma decisión, "Try again" conserva su rótulo también tras un fallo de red, en lugar de "You're offline · Try again".
 - **Try again** (GH-1013): primero pone el foco en el campo de búsqueda, así nunca cae al cuerpo de la página, y después vuelve a correr solo la lectura de Customers. Mientras corre, las filas esqueleto reemplazan al aviso y lo tipeado se conserva, así que un éxito cae directo en las coincidencias. Una segunda falla vuelve a mostrar el mismo aviso.
-- **Falla la lectura de sugerencias:** el padre pasa `recent` con estado `failed`, que cuenta como listo y sin ids. No hay filas recientes, ni aviso, ni reintento: con la búsqueda vacía, se ve como si no hubiera Customers recientes. Desde GH-1352, el Anfitrión de New sale pasa solo `loading` (mientras los ids son `null`) o `ready`; una lectura de sugerencias fallida le llega como `ready` sin ids, y `failed` lo conecta la parte flip de GH-496.
+- **Falla la lectura de sugerencias:** el padre pasa `recent` con estado `failed`, que cuenta como listo y sin ids. No hay filas recientes, ni aviso, ni reintento: con la búsqueda vacía, se ve como si no hubiera Customers recientes. Desde GH-1352, el Anfitrión de New sale pasa solo `loading` (mientras los ids son `null`) o `ready`; una lectura de sugerencias fallida le llega como `ready` sin ids, y `failed` todavía no está conectado.
 - **Hay una Sheet abierta encima** (por ejemplo, el formulario de Create): todo el contenido queda `inert` y lo tipeado se conserva. Al cerrarse, el foco vuelve al campo de búsqueda.
 
 ### Vida de la Sheet
@@ -127,7 +127,7 @@ El typeahead (`CustomerTypeahead.tsx`, de #1432) es la forma de la computadora: 
 - **listbox**: solo el `ul role="listbox"` con sus opciones (`li role="option"`), que son los Customers, "Create «query»" y "No customer";
 - **resaltado**: la opción sobre la que está el teclado, que nunca es una elección.
 
-El status block va en el popup, fuera del listbox, arriba de él: el listbox contiene solo opciones. Mientras el popup está cerrado, el listbox sigue en el DOM con `hidden` y el status block no se dibuja. Con la búsqueda vacía muestra hasta `RECENT_LIMIT` (8) Customers recientes. Un `onMouseDown` del popup evita que un clic le saque el foco al campo. Un popup cerrado no se dibuja. Mientras el componente no esté montado lo vigila el test de guarda `web/src/architecture/newSaleRegisterUnrouted.test.ts`. La decisión de qué se muestra sigue siendo solo de `searchView`; el componente no tiene una regla de estado propia.
+El status block va en el popup, fuera del listbox, arriba de él: el listbox contiene solo opciones. Mientras el popup está cerrado, el listbox sigue en el DOM con `hidden` y el status block no se dibuja. Con la búsqueda vacía muestra hasta `RECENT_LIMIT` (8) Customers recientes. Un `onMouseDown` del popup evita que un clic le saque el foco al campo. Un popup cerrado no se dibuja. La decisión de qué se muestra sigue siendo solo de `searchView`; el componente no tiene una regla de estado propia.
 
 El typeahead no es un formulario apilado: un cruce de 900 px no lo cierra, y su texto (`customerQuery`, del anfitrión) sobrevive al cruce, ida y vuelta (new-sale-register.md).
 
@@ -180,7 +180,7 @@ La opción con la clase `customer-typeahead__option--active` lleva una superfici
 - Una fila presionada (`:active`) tiene la misma superficie `--acento-suave` que el resaltado; solo la barra las distingue.
 - Con el mouse apoyado sobre la fila resaltada, la regla de hover (`.customer-typeahead__option:hover`, más específica que la del resaltado) pone su superficie `--superficie` en lugar del tinte, aunque el comentario del CSS diga lo contrario; la barra sigue marcando la fila, así que el resaltado se sigue viendo.
 
-Antes de que #1404 monte el typeahead hace falta revisar en un navegador real el teclado (el `keyCode` 229 de Safari, el regreso del foco desde "Try again") y el aspecto del resaltado (contraste y hover sobre la fila resaltada), porque ningún job de CI corre un navegador contra este componente sin ruta y nadie lo vio dibujado todavía.
+El teclado (el `keyCode` 229 de Safari, el regreso del foco desde "Try again") y el aspecto del resaltado (contraste y hover sobre la fila resaltada) no se revisaron en un navegador real: están sin verificar, no fallados, y la revisión sigue pendiente. Ningún spec e2e recorre el teclado del typeahead.
 
 #### Lectura fallida sin datos (GH-1437)
 
@@ -210,7 +210,7 @@ Conserva las filas tal cual, sin aviso y sin progressbar. Quien vende sigue elig
 - Al ganar el foco, el campo se vuelve a armar y lee solo si `focusReads({ wasArmed, fromInside, hasOrigin })` lo dice: nunca cuando el foco viene de adentro del componente, y si no, cuando viene de un elemento o la guarda estaba armada.
 - Así, salir de la ventana o de la app y volver no suma ninguna lectura ni hace parpadear la lista; mover el foco a otra parte de la app y volver al campo sí lee, y después de volver a la ventana la próxima llegada desde un elemento vuelve a leer.
 - Se aparta a propósito del literal "armada = `document.hasFocus()` al perder el foco": en jsdom `hasFocus()` da falso durante todo blur, y un blur hacia un elemento tiene que seguir armado.
-- Límite conocido: volver a armarse depende de que el navegador devuelva el foco al campo cuando la ventana lo recupera. Ningún job del CI corre un navegador real, así que hay que volver a verificarlo al montarlo en #1404, junto con el teclado.
+- Límite conocido: volver a armarse depende de que el navegador devuelva el foco al campo cuando la ventana lo recupera. Ningún spec e2e sale de la ventana y vuelve: está sin verificar, no fallado, y la revisión en un navegador real sigue pendiente, junto con la del teclado.
 - Una ausencia larga es un intercambio aceptado: como volver no lee, las filas pueden quedar viejas hasta que el foco se mueva dentro de la app y vuelva al campo.
 
 #### Estilos (GH-1428 parte 2)
@@ -281,47 +281,49 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
 - `CustomerSearchSheet.tsx` no cambia por el teclado del typeahead.
 - Ninguna ruta, constante de build, parámetro, bandera de ventana ni hook `data-*` existe solo para que un test llegue a la pantalla sin terminar.
 
-### Planificado, todavía no en el código
+### Re-pricing note y Customer con el tipo sin resolver
 
-- **Re-pricing note (#1419):** después de un cambio real de Customer que mueve el precio de alguna línea, una línea atenuada `role="status"` bajo la fila de Customer de New sale dirá "Prices for {type} applied" o "List prices applied" (Human Design 1: A), con las reglas de la entrada Re-pricing note del glosario y con `linesRepriced` como único juez. Sirve al trabajo "cuando elegir o cambiar el Customer cambia los precios, quiero una línea corta que me diga qué precios rigen ahora, para saber por qué se movió el total antes de cobrar". Hasta que #1419 se entregue no hay nota, ni prop `repricingNote`, ni textos `pricesForApplied`/`listPricesApplied`.
-- **Precio de un Customer con tipo sin resolver (#1402):** que un Customer con tipo, mientras la lectura de Customer types está pendiente o fallida, no tenga total ni Collect. Hasta que #1402 se entregue, `customerViewOf` no mira el estado de esa lectura, así que ese Customer todavía no queda retenido; el anfitrión no está montado, así que ninguna vendedora lo encuentra.
+- La línea "Prices for {type} applied" o "List prices applied" está en re-pricing-note.md. La muestran la Sheet de New sale y el New sale register.
+- Con el interruptor Customer types encendido, mientras el Customer type de un Customer con tipo no está resuelto (lectura pendiente o fallida), `customerViewOf` devuelve `typePending` o `failed` y `saleBarState` no da total ni Collect.
 
 ### Fuera de esta parte
 
-- Cualquier ruta o entrada de la Navigation, la verificación en el teléfono y la Design capture: son de la parte flip de GH-496.
-- Conectar `recent` con estado `failed`: parte flip de GH-496.
+- La verificación en el teléfono y la Design capture, que siguen pendientes.
+- Conectar `recent` con estado `failed`: sigue sin conectar, porque el anfitrión pasa solo `loading` o `ready`.
 - Un aviso sobre Create mientras la lectura de Customers está fallida.
 - Un aviso visible cuando falla la lectura de Customer types.
 - Un aviso de "guardado pero no elegido" y un toast tras guardar un Customer nuevo.
-- Montar el typeahead, el diseño del registro de New sale en la computadora y qué muestra el campo después de elegir. Todo eso es de la parte del registro (#1404).
+- El diseño del New sale register y lo que se ve después de elegir (new-sale-register.md).
 - En el teclado del typeahead: dar la vuelta en los extremos, las teclas Home, End y Page, y cualquier regla nueva de abrir o cerrar con el foco.
 - Un ícono en las opciones de Customer del typeahead, o cualquier token, componente o elemento visual nuevo.
 - Conservar lo tipeado en la búsqueda o en Create customer de una disposición a la otra en un cruce de 900 px, y cualquier aviso sobre ese cierre.
 
 ### Estados aprobados sin dibujo
 
-No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo como texto debajo. El campo de búsqueda, Create y "No customer" siguen en su lugar. El aviso de falla del typeahead (GH-1437) es el mismo aviso, sin elementos nuevos. Mientras la Sheet y el typeahead no estén montados, un estado que la Design capture no puede tomar se informa como "not compared" y no bloquea. Cuando la parte flip de GH-496 la monte, falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso.
+No hay dibujo aprobado para los estados de carga y de falla. El dueño los aprobó tal como se describen arriba el 2026-12-08 (GH-1013), sin pedir un dibujo antes: carga con filas grises del tamaño de una fila de Customer, y falla con el aviso ámbar "Customers did not load." y "Try again" solo como texto debajo. El campo de búsqueda, Create y "No customer" siguen en su lugar. El aviso de falla del typeahead (GH-1437) es el mismo aviso, sin elementos nuevos. Falta recorrer estos estados en el teléfono y mirar cómo se apilan el banner global sin conexión y este aviso: sin verificar, no fallado.
 
 Todavía esperan la aprobación del dueño (regla del 2026-12-03), sin dibujo en ningún ancho:
 
 - el formulario de Create customer como Sheet de nivel 2 sobre la búsqueda (el único dibujo, `ClienteNuevo.dc.html`, lo pone en línea y con la paleta vieja);
 - la pregunta "Discard the customer?", que reutiliza el patrón de la pregunta de salida de la venta y no agrega ningún elemento;
-- el aviso de falla dentro del popup del typeahead (GH-1437): falta que el dueño confirme que la aprobación de GH-1013 para la Sheet cubre también ese lugar, antes de que #1404 monte el typeahead.
+- el aviso de falla dentro del popup del typeahead (GH-1437): falta que el dueño confirme que la aprobación de GH-1013 para la Sheet cubre también ese lugar.
+
+Desde la parte 1 de GH-1750 quien vende ya puede ver estos tres, y esa aprobación no está registrada: queda pendiente del dueño.
 
 ### Pendiente de decidir con el dibujo
 
-UI Lead comparó el código con NuevaVentaCliente, sin captura porque la Sheet no está montada. Quedan como desvíos que decide el dueño:
+UI Lead comparó el código con NuevaVentaCliente, sin captura porque entonces la Sheet no estaba montada. Quedan como desvíos que decide el dueño:
 
 - qué muestra una fila: el dibujo lleva una etiqueta de tipo y un ícono de reloj que acá no están, y sus filas miden unos 60 px;
 - la primera coincidencia, que el dibujo muestra ya marcada como elegida y acá no se marca (ninguna fila lleva `aria-selected`);
 - que Create aparezca con una coincidencia exacta de nombre, caso que el dibujo no muestra.
 
-El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.html` y su versión oscura (filas `NuevaVentaClienteCompu` y `NuevaVentaClienteCompuOscuro` del registro de pantallas, que todavía capturan la Sheet porque el typeahead no está montado). UI Lead lo comparó con el código, sin captura. Sus estilos (GH-1428 parte 2: superficie, filas de opción, hover y press) y el resaltado (GH-1429) llevan estos desvíos, que #1404 le lleva al dueño junto con el aviso de falla antes de montar el typeahead:
+El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.html` y su versión oscura (filas `NuevaVentaClienteCompu` y `NuevaVentaClienteCompuOscuro` del registro de pantallas, que abren `/sales/new` a 1280x920 y llegan al register). UI Lead lo comparó con el código, sin captura. Sus estilos (GH-1428 parte 2: superficie, filas de opción, hover y press) y el resaltado (GH-1429) llevan estos desvíos. Quien vende ya los puede ver y no hay registro de que el dueño los haya aprobado, salvo el primero: quedan pendientes del dueño, junto con el aviso de falla:
 
 1. el resaltado no aparece al llegar: el dueño ya lo decidió (Design 1: A en GH-1429), así que no se vuelve a preguntar;
 2. la barra de acento a la izquierda que se suma al resaltado solo de tinte del dibujo;
 3. la línea de ayuda del pie ("↑ ↓ para elegir · Enter elige · Esc cierra") no se construye, porque esta parte no agrega texto; sin ella nada en pantalla dice que el teclado funciona;
-4. la línea de consecuencia bajo un Customer que coincide queda para #1404;
+4. la línea de consecuencia bajo un Customer que coincide no está construida, y si se construye queda sin decidir;
 5. las filas conservan el orden que da `customerRows`, mientras que el dibujo pone "No customer" al final.
 
 ## Métricas
@@ -338,8 +340,7 @@ El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.ht
 - **Typeahead, elegir solo con el teclado (GH-1429):** tipear, bajar con las flechas y Enter elige un Customer; Enter sobre "No customer" llama a `onChosen` y borra el texto, y Enter sobre "Create «query»" llama a `onCreate(prefillOf(trimmed))` y conserva el texto. Lo verifica `CustomerTypeahead.test.tsx`.
 - **Typeahead, un resaltado nunca es una elección (GH-1429):** las flechas resaltan sin llamar a `onChosen`; Enter sin resaltado, Enter mientras se compone (`isComposing` o `keyCode` 229) y Enter después de una relectura que dejó afuera al Customer resaltado no eligen nada; el hover no mueve el resaltado. Lo verifica `CustomerTypeahead.test.tsx`.
 - **Typeahead, Escape y lecturas (GH-1429):** Escape y las flechas quedan con `defaultPrevented`, Escape conserva el texto y, con la lista cerrada, Escape no se previene; Escape y las flechas suman 0 lecturas. Con una lectura fallida sin datos, ArrowDown llega a "No customer" y Enter lo elige, y Escape desde "Try again" cierra el popup, conserva el texto, devuelve el foco al campo y suma 0 lecturas. Lo verifica `CustomerTypeahead.test.tsx`.
-- **Typeahead, resaltado visible y anunciado (GH-1429):** `aria-activedescendant` está solo mientras hay una opción resaltada, y la última llamada a `scrollIntoView` es con `{ block: 'nearest' }`. Lo verifica `CustomerTypeahead.test.tsx`; el aspecto (superficie y barra de acento) se revisa en un navegador real cuando #1404 lo monte.
-- **Typeahead sin montar:** ninguna ruta monta `CustomerTypeahead.tsx` hasta #1404. Lo verifica `web/src/architecture/newSaleRegisterUnrouted.test.ts`.
+- **Typeahead, resaltado visible y anunciado (GH-1429):** `aria-activedescendant` está solo mientras hay una opción resaltada, y la última llamada a `scrollIntoView` es con `{ block: 'nearest' }`. Lo verifica `CustomerTypeahead.test.tsx`; el aspecto (superficie y barra de acento) en un navegador real está sin verificar, no fallado.
 - **Siempre hay salida:** "No customer" está en los estados cargando, fallida y cargada. Lo verifica su test de GH-1013.
 - **Crear sin salir de la venta (GH-1352):** un Customer creado desde la búsqueda queda como el de la venta, que vuelve con todas sus líneas sin ninguna pregunta sobre la venta. Solo un formulario tipeado más allá de la precarga pregunta, una vez, "Discard the customer?", y las dos respuestas conservan las líneas. Lo verifican los tests del anfitrión en `NewSaleSheetHost.create.test.tsx` y `NewSaleSheetHost.leave.test.tsx`, con el arnés `web/src/test/newSaleHost.tsx`:
   - precarga de nombre y de `+598`;
@@ -351,4 +352,4 @@ El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.ht
   - Escape por capa, incluido el Selector abierto.
 - **Cruce de 900 px con la búsqueda o Create abiertos (parte 4 de GH-871):** la búsqueda y Create customer, sin tipear o tipeado, se cierran en un solo cruce, la profundidad queda en 0, la venta queda intacta y no aparece ninguna pregunta; un guardado de Create cortado por el cruce no elige al Customer cuando llega, y Escape sigue funcionando después. Lo verifica `NewSaleSheetHost.crossing.test.tsx`, bajo `<StrictMode>` y con `renderWithViewport`/`flipViewport`.
 - **Una sola regla:** la Sheet y el typeahead muestran las mismas coincidencias en el mismo orden, porque los dos usan `customerRows`. Los tests de `CustomerSearchSheet` siguen en verde tras la extracción, y los tests unitarios de `customerRows` están en `customerSearch.test.ts`.
-- **Duplicados y tiempo:** cuando la Sheet y el typeahead estén montados, no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora, también eligiendo el Customer solo con el teclado.
+- **Duplicados y tiempo:** vara, sin juzgar: no debería aparecer un mismo Customer registrado dos veces, y se apunta a una Sale registrada en menos de un minuto, en el teléfono y en la computadora, también eligiendo el Customer solo con el teclado.
