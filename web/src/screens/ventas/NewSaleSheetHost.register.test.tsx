@@ -107,12 +107,18 @@ describe('Collect', () => {
     expect(within(dialog).queryByText(/The sale was not saved/)).toBeNull()
   })
 
-  test('Owes it is not offered without a Customer, and nothing is sent', async () => {
+  test('Owes it with no Customer says what is missing, and Collect sends nothing', async () => {
     const h = mountComputer()
     await addLine(h)
     await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
-    await screen.findByRole('dialog', { name: /^The sale/ })
-    expect(screen.queryByRole('button', { name: 'Owes it' })).toBeNull()
+    const dialog = await screen.findByRole('dialog', { name: /^The sale/ })
+    const method = () => within(dialog).getByRole('button', { name: /^How they pay/ })
+    await waitFor(() => expect(method()).toBeEnabled())
+    await h.user.click(method())
+    await h.user.click(await screen.findByRole('option', { name: 'Owes it' }))
+    expect(await within(dialog).findByText(/Owing needs a customer/)).toBeInTheDocument()
+    await h.user.click(within(dialog).getByRole('button', { name: /^Collect/ }))
+    expect(method()).toHaveFocus()
     expect(h.saves).toHaveLength(0)
   })
 })
