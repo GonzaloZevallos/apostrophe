@@ -1,7 +1,6 @@
 /**
  * What New sale's sale bar and Customer row show, decided from values and nothing else: pure, no React,
- * no hook, no DOM. The wiring part of GH-496 builds a `CustomerView` and calls these; no route mounts
- * this module before then.
+ * no hook, no DOM. New sale's screens build a `CustomerView` and call these.
  */
 
 import { ApiError, NetworkError } from '../api/client'

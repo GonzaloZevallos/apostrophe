@@ -1,8 +1,7 @@
 /**
  * New sale's price source, called once by whoever hosts the Sheet (`NewSaleSheetHost`, and the Sheet's
  * test harness): it reads (`useNewSaleReads`), runs `pricedSaleOf` once per render in a `useMemo`, and
- * keeps each product's last-known name. It never calls `priceSale`. Not mounted by any route until the
- * flip part of GH-496.
+ * keeps each product's last-known name. It never calls `priceSale`.
  *
  * The names map (product id to name) only grows: it is merged while rendering from each new Products
  * answer, compared by the identity of the previous answer kept in state, so a product archived mid-sale

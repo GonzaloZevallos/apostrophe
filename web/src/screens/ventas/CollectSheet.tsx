@@ -3,7 +3,7 @@
  * accepted departure 3), drawn inside the shared `Sheet` as `Cobro`/`CobroRoute` are. "Collect
  * Sheet" is a code name for an instance of the glossary's Sheet, not a new kind of surface.
  *
- * It is not routed and nothing reaches it until the flip part of GH-496. Its host:
+ * It has no route of its own: `NewSaleSheetHost` opens it over New sale. Its host:
  * - opens it and keeps it mounted while it saves; it owns Escape, the system back and any cache work after
  *   a success: this Sheet adds no Escape or popstate listener, and its own Close does nothing while a save
  *   is in flight;

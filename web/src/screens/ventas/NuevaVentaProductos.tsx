@@ -1,7 +1,7 @@
 /**
  * New sale's Product list (`docs/product/sale-in-progress.md`, "Lista de Products de New sale"):
  * the lines of the sale with their `QuantityField`, then the Most sold rows, then the hint when nothing
- * is sellable. Not mounted by any route until the flip part of GH-496.
+ * is sellable. `NuevaVentaSheet` mounts it.
  *
  * Every figure is `pricing.ts`'s: the lines' price per unit comes from the parent's `NewSalePricing`
  * (`newSalePricing.ts`, the one `priceSale` over `lineRead.priced`; shipping reaches only its
