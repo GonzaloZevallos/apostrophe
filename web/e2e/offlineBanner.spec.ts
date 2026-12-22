@@ -14,6 +14,7 @@ import { signUpNewBusiness } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
 import { expectPath } from './helpers/url.js'
 import { LOGIN, SALE_NEW, SALES } from '../src/routes.js'
+import { expectNewSaleOpen } from './helpers/sale.js'
 
 const NOTICE = '.aviso-sin-conexion'
 const COLUMN = '.columna-principal'
@@ -83,7 +84,7 @@ for (const viewport of COMPUTERS) {
 
     await newSale.click()
     await expectPath(page, SALE_NEW)
-    await expect(page.locator('.encabezado-fila')).toBeVisible()
+    await expectNewSaleOpen(page)
 
     await page.context().setOffline(false)
     expect(consoleMessages).toEqual([])
