@@ -43,6 +43,7 @@
   "^src/screens/clientes/ReminderControl\\.tsx$",
   "^src/screens/clientes/debtorAge\\.ts$",
   "^src/domain/recentProducts\\.ts$",
+  "^src/screens/varieties/bulkStepRules\\.ts$",
   "^src/screens/inicio/today/",
   "^src/api/fixtures/unitVariants\\.ts$"
 ]

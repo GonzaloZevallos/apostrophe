@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import type { Unit } from '../../domain/units'
-import { addBulkStep, bulkStepsChanged, readBulkSteps, removeBulkStep, type BulkStepRow } from './bulkStepRules'
+import {
+  addBulkStep,
+  bulkStepServerRefusal,
+  bulkStepsChanged,
+  readBulkSteps,
+  removeBulkStep,
+  type BulkStepRow,
+} from './bulkStepRules'
 
 const row = (minimum: string, price: string): BulkStepRow => ({ minimum, price })
 const BLANK = row('', '')
@@ -167,4 +174,133 @@ describe('the row operations', () => {
   ])('%s is a change', (_name, rows) => {
     expect(bulkStepsChanged(rows)).toBe(true)
   })
+})
+
+const NOT_HIGHER = 'Step 2: the minimum must be higher than in step 1'
+const NOT_LOWER = 'Step 2: the price must be lower than in step 1'
+const NOT_BELOW_LIST = 'Step 2: the price must be below the list price'
+
+describe('the comparisons between rows and with the List price', () => {
+  const first = row('10', '900')
+
+  test.each([
+    ['an equal minimum', row('10', '800'), NOT_HIGHER],
+    ['a lower minimum', row('9,5', '800'), NOT_HIGHER],
+    ['a price equal to the list price', row('20', '1000'), NOT_BELOW_LIST],
+    ['an equal price', row('20', '900'), NOT_LOWER],
+    ['a higher price', row('20', '950'), NOT_LOWER],
+  ])('refuses %s', (_name, second, message) => {
+    expect(refusalsOf([first, second])).toEqual([[2, message]])
+  })
+
+  test('compares minimums as quantities, not as text', () => {
+    expect(refusalsOf([row('9,5', '900'), row('10', '800')])).toEqual([])
+  })
+
+  test('refuses a single price above the list price', () => {
+    expect(refusalsOf([row('10', '1001')])).toEqual([[1, 'Step 1: the price must be below the list price']])
+  })
+
+  test.each([
+    ['the minimum beats both prices', row('5', '1000'), NOT_HIGHER],
+    ['the list price beats the previous price', row('20', '1000'), NOT_BELOW_LIST],
+  ])('first match wins: %s', (_name, second, message) => {
+    expect(refusalsOf([first, second])).toEqual([[2, message]])
+  })
+
+  test('names the screen row and the previous filled row across a blank one', () => {
+    expect(refusalsOf([first, BLANK, row('5', '800')])).toEqual([[3, 'Step 3: the minimum must be higher than in step 1']])
+    expect(refusalsOf([first, BLANK, row('20', '900')])).toEqual([[3, 'Step 3: the price must be lower than in step 1']])
+  })
+
+  test('gives no steps when one row is refused', () => {
+    expect(read([first, row('20', 'abc')])).toEqual({ ok: false, refusals: [{ row: 2, message: 'Step 2: check the price' }] })
+  })
+
+  test('skips only the price comparison when the previous price failed', () => {
+    expect(refusalsOf([row('10', 'abc'), row('5', '950')])).toEqual([
+      [1, PRICE],
+      [2, NOT_HIGHER],
+    ])
+  })
+
+  test('skips only the minimum comparison when the previous minimum failed', () => {
+    expect(refusalsOf([row('abc', '900'), row('5', '900')])).toEqual([
+      [1, MINIMUM],
+      [2, NOT_LOWER],
+    ])
+  })
+
+  test('never looks further back than the previous row', () => {
+    expect(refusalsOf([first, row('abc', 'abc'), row('5', '950')])).toEqual([[2, 'Step 2: check the minimum']])
+  })
+
+  test('compares against the filled field of an incomplete row', () => {
+    expect(refusalsOf([row('10', ''), row('5', '900')])).toEqual([
+      [1, INCOMPLETE],
+      [2, NOT_HIGHER],
+    ])
+  })
+
+  test('compares against a row that is only out of order', () => {
+    expect(refusalsOf([first, row('5', '950'), row('7', '920')])).toEqual([[2, NOT_HIGHER]])
+    expect(refusalsOf([first, row('5', '950'), row('4', '960')])).toEqual([
+      [2, NOT_HIGHER],
+      [3, 'Step 3: the minimum must be higher than in step 2'],
+    ])
+  })
+
+  test('skips only the list price check when there is no list price', () => {
+    expect(refusalsOf([row('10', '5000')], { listPrice: null })).toEqual([])
+    expect(refusalsOf([first, row('20', '5000')], { listPrice: null })).toEqual([[2, NOT_LOWER]])
+  })
+})
+
+describe('the server refusals', () => {
+  const rows = [row('10', '900'), BLANK, row('20', '800')]
+
+  test.each([
+    ['variety.bulk_step_incomplete', 'Step 3: enter a minimum and a price'],
+    ['variety.bulk_step_minimum_invalid', 'Step 3: check the minimum'],
+    ['variety.bulk_step_price_invalid', 'Step 3: check the price'],
+    ['variety.bulk_step_minimum_not_higher', 'Step 3: the minimum must be higher than in step 1'],
+    ['variety.bulk_step_price_not_lower', 'Step 3: the price must be lower than in step 1'],
+    ['variety.bulk_step_price_not_below_list', 'Step 3: the price must be below the list price'],
+    ['quantity.too_many_decimals', 'Step 3: the minimum has too many decimals'],
+    ['money.too_many_decimals', 'Step 3: the price has too many decimals'],
+  ])('%s names the screen row of the second step sent', (code, message) => {
+    expect(bulkStepServerRefusal(code, 2, rows)).toEqual({ row: 3, message })
+  })
+
+  test.each([undefined, 2])('too many steps is a form error, with the step %s', (step) => {
+    expect(bulkStepServerRefusal('variety.bulk_steps_too_many', step, rows)).toEqual({
+      row: null,
+      message: 'A price can have up to 5 steps',
+    })
+  })
+
+  test.each([
+    ['too many decimals of a quantity without a step', 'quantity.too_many_decimals', undefined],
+    ['too many decimals of money without a step', 'money.too_many_decimals', undefined],
+    ['an unknown code', 'variety.price_entry_invalid', 1],
+    ['a prototype name', 'toString', 1],
+    ['step 0', 'variety.bulk_step_price_invalid', 0],
+    ['a step past the steps sent', 'variety.bulk_step_price_invalid', 3],
+    ['a step that is no integer', 'variety.bulk_step_price_invalid', 1.5],
+    ['a minimum compared on the first step', 'variety.bulk_step_minimum_not_higher', 1],
+    ['a price compared on the first step', 'variety.bulk_step_price_not_lower', 1],
+  ])('answers nothing for %s', (_name, code, step) => {
+    expect(bulkStepServerRefusal(code, step, rows)).toBeNull()
+  })
+})
+
+test('no message holds a typed value', () => {
+  const typed = [row('7,777', '8,888'), row('abc7', 'xyz8'), row('77', ''), row('7', '8888')]
+  const messages = [
+    ...refusalsOf(typed).map(([, message]) => message),
+    bulkStepServerRefusal('money.too_many_decimals', 4, typed)?.message ?? '',
+  ]
+
+  expect(messages).toHaveLength(5)
+  for (const message of messages) expect(message).not.toMatch(/7,777|8,888|abc7|xyz8|77|8888/)
 })

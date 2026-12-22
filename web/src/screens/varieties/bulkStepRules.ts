@@ -9,6 +9,7 @@ import type { MoneyFormat } from '../../format/money'
 import { amountReason, parseGrams, parseMoneyInput } from '../../format/parse'
 import { parseQuantityInput } from '../../format/quantity'
 import { instanceText } from '../../i18n/instanceText'
+import { isKeyOf } from '../../i18n/refusalKeys'
 
 /** A row as typed. */
 export type BulkStepRow = { readonly minimum: string; readonly price: string }
@@ -28,6 +29,23 @@ type Kind =
   | 'priceInvalid'
   | 'minimumDecimals'
   | 'priceDecimals'
+  | 'minimumNotHigher'
+  | 'priceNotBelowList'
+  | 'priceNotLower'
+  | 'tooMany'
+
+/** The server's codes, plain strings because `contract.json` does not list them yet. */
+const SERVER_KINDS = {
+  'variety.bulk_step_incomplete': 'incomplete',
+  'variety.bulk_step_minimum_invalid': 'minimumInvalid',
+  'variety.bulk_step_price_invalid': 'priceInvalid',
+  'variety.bulk_step_minimum_not_higher': 'minimumNotHigher',
+  'variety.bulk_step_price_not_lower': 'priceNotLower',
+  'variety.bulk_step_price_not_below_list': 'priceNotBelowList',
+  'quantity.too_many_decimals': 'minimumDecimals',
+  'money.too_many_decimals': 'priceDecimals',
+  'variety.bulk_steps_too_many': 'tooMany',
+} as const satisfies Record<string, Kind>
 
 /** The faults of a single field, in the order they are told: the first that a row holds wins. */
 const FIELD_FAULTS = ['minimumInvalid', 'priceInvalid', 'minimumDecimals', 'priceDecimals'] as const
@@ -36,7 +54,7 @@ type FieldFault = (typeof FIELD_FAULTS)[number]
 /** A typed field: its value, the rule it breaks, or `null` when it is blank. */
 type Field<T> = { ok: true; value: T } | { ok: false; fault: FieldFault } | null
 
-type Minimum = { wire: string }
+type Minimum = { hundredths: number; wire: string }
 
 /** A row that is not completely blank, with its number on screen. */
 type FilledRow = { row: number; minimum: Field<Minimum>; price: Field<number> }
@@ -78,7 +96,7 @@ function readMinimum(text: string, unit: Unit): Field<Minimum> {
   if (parsed.kind === 'too_many_decimals') return faulty('minimumDecimals')
   const wire = parseGrams(typed)
   if (parsed.kind !== 'value' || !wire.ok) return faulty('minimumInvalid')
-  return { ok: true, value: { wire: wire.value } }
+  return { ok: true, value: { hundredths: parsed.value, wire: wire.value } }
 }
 
 function readPrice(text: string, money: MoneyFormat): Field<number> {
@@ -92,9 +110,12 @@ function readPrice(text: string, money: MoneyFormat): Field<number> {
   return reason === null && parsed.ok ? { ok: true, value: parsed.value } : faulty('priceInvalid')
 }
 
-/** The one place a refusal gets its words, for the app's and the server's refusals alike. */
-function messageOf(kind: Kind, row: number): string {
-  return instanceText(`refusals:bulkStep.${kind}`, { bulkStep: row })
+/** The one place a refusal gets its words, for the app's and the server's refusals alike.
+ * `row` is `null` for the error of the whole form. */
+function messageOf(kind: Kind, row: number | null, previousRow?: number): string {
+  const key = `refusals:bulkStep.${kind}` as const
+  if (row === null) return instanceText(key)
+  return instanceText(key, { bulkStep: row, previousBulkStep: previousRow })
 }
 
 function filledRows(rows: readonly BulkStepRow[], { unit, money }: BulkStepsContext): FilledRow[] {
@@ -105,19 +126,51 @@ function filledRows(rows: readonly BulkStepRow[], { unit, money }: BulkStepsCont
   )
 }
 
+/** The first rule a row breaks, or `null`. A comparison is skipped when a value it needs is
+ * blank or broke a rule of its own. */
+function kindOfRow({ minimum, price }: FilledRow, previous: FilledRow | undefined, listPrice: number | null): Kind | null {
+  if (minimum === null || price === null) return 'incomplete'
+  if (!minimum.ok || !price.ok) {
+    return FIELD_FAULTS.find((kind) => (!minimum.ok && minimum.fault === kind) || (!price.ok && price.fault === kind)) ?? null
+  }
+  if (previous?.minimum?.ok && minimum.value.hundredths <= previous.minimum.value.hundredths) return 'minimumNotHigher'
+  if (listPrice !== null && price.value >= listPrice) return 'priceNotBelowList'
+  if (previous?.price?.ok && price.value >= previous.price.value) return 'priceNotLower'
+  return null
+}
+
 /** The steps to send, one per filled row in screen order, or the refusals: never both. */
 export function readBulkSteps(rows: readonly BulkStepRow[], context: BulkStepsContext): BulkStepsRead {
+  const filled = filledRows(rows, context)
   const steps: BulkStep[] = []
   const refusals: BulkStepRefusal[] = []
-  for (const { row, minimum, price } of filledRows(rows, context)) {
-    if (minimum === null || price === null) {
-      refusals.push({ row, message: messageOf('incomplete', row) })
-    } else if (minimum.ok && price.ok) {
-      steps.push({ price: price.value, minimum: minimum.value.wire })
-    } else {
-      const fault = FIELD_FAULTS.find((kind) => (!minimum.ok && minimum.fault === kind) || (!price.ok && price.fault === kind))
-      if (fault !== undefined) refusals.push({ row, message: messageOf(fault, row) })
+  filled.forEach((current, index) => {
+    const previous = filled[index - 1]
+    const kind = kindOfRow(current, previous, context.listPrice)
+    if (kind !== null) refusals.push({ row: current.row, message: messageOf(kind, current.row, previous?.row) })
+    else if (current.minimum?.ok && current.price?.ok) {
+      steps.push({ price: current.price.value, minimum: current.minimum.value.wire })
     }
-  }
+  })
   return refusals.length === 0 ? { ok: true, steps } : { ok: false, refusals }
+}
+
+/** The row and words of a server refusal. `step` counts from 1 over the steps sent, so `rows` are
+ * the rows as they were sent. `row: null` is the error of the whole form; `null` is a code or a
+ * step this does not know, and no row is guessed. */
+export function bulkStepServerRefusal(
+  code: string,
+  step: number | undefined,
+  rows: readonly BulkStepRow[],
+): BulkStepRefusal | { row: null; message: string } | null {
+  if (!isKeyOf(SERVER_KINDS, code)) return null
+  const kind = SERVER_KINDS[code]
+  if (kind === 'tooMany') return { row: null, message: messageOf(kind, null) }
+  if (step === undefined) return null
+  const sent = rows.flatMap((typed, index) => (isBlank(typed) ? [] : [index + 1]))
+  const row = sent[step - 1]
+  const previous = sent[step - 2]
+  const needsPrevious = kind === 'minimumNotHigher' || kind === 'priceNotLower'
+  if (row === undefined || (needsPrevious && previous === undefined)) return null
+  return { row, message: messageOf(kind, row, previous) }
 }
