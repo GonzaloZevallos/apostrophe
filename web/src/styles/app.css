@@ -1362,6 +1362,12 @@ a.ajustes-tema__opcion {
   opacity: 1;
 }
 
+/* New sale's product search: the secondary ink, fully opaque, for the same reason. */
+.nv-productos__buscar::placeholder {
+  color: var(--tinta2);
+  opacity: 1;
+}
+
 /* The Phone country control: the same options, stacked, one per row (nine do not fit across). */
 .ajustes-tema--columna {
   flex-direction: column;
@@ -3225,6 +3231,12 @@ a.ajustes-tema__opcion {
   gap: 2px;
   user-select: none;
   touch-action: manipulation;
+}
+
+/* Create customer and Continue without a customer: no tap delay, as the rows above. */
+.customer-search__list .boton {
+  touch-action: manipulation;
+  user-select: none;
 }
 
 .customer-search__list .boton--fila:active {
