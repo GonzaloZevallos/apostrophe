@@ -1,7 +1,6 @@
 /**
- * `NewSaleSheetHost`: the container of the New sale Sheet. Not routed: nothing mounts it until the New
- * sale flip, and `front-exclude.json` lists it until then (D-62e6dc23). The old guard in `NuevaVenta.tsx`
- * keeps serving the live screen.
+ * `NewSaleSheetHost`: the container of the New sale Sheet, and the screen `sale-new` mounts in `router.tsx`
+ * (the Sheet below computer width, the register at it). `NuevaVenta.tsx` stays in the repo, unreachable.
  *
  * - One leave guard. The Sale in progress is unsaved work exactly when `isDirty(draft.state)` says so, the
  *   same function the Sheet's own `touched` uses; the host adds no field to `SaleDraftApi`.

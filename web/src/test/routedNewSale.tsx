@@ -24,6 +24,7 @@ import { LOGIN, type Viewport } from '../routes'
 import { router } from '../router'
 import { FORMAT, PRODUCTS, TODAY } from '../screens/ventas/renderNuevaVentaSheet'
 import { renderWithViewport } from '../test-viewport'
+import { PHONE_COUNTRIES } from '../screens/stubFetchWithSettings'
 import { METHODS_ANSWER } from '../test-payment-methods'
 import panelFixture from '../api/fixtures/panel.json'
 import { ANA, json } from './newSaleHost'
@@ -35,25 +36,90 @@ const ME: Me = { email: 'ana@x.com', business_name: BUSINESS_NAME, today: TODAY,
 
 type Answer = () => Response
 
+/** How many Sales the fake's `POST /sales` took and its `DELETE /sales/:id` has not taken back. */
+let landed = 0
+
+const SOLD = 1000
+const SOLD_TODAY = panelFixture.periods.today
+
+function landSale(): Response {
+  landed += 1
+  return json(201, { id: 55 })
+}
+
+function takeBack(): Response {
+  landed -= 1
+  return new Response(null, { status: 204 })
+}
+
+/** The Panel with the Sales that landed counted in today's figures, as the server would answer it. */
+function panelNow(): unknown {
+  const today = { ...SOLD_TODAY, sales: SOLD_TODAY.sales + SOLD * landed, sales_count: SOLD_TODAY.sales_count + landed }
+  return { ...panelFixture, periods: { ...panelFixture.periods, today } }
+}
+
+/** Ana as the server reads her: what the landed Sales left her owing. */
+const anaNow = (): unknown => ({ ...ANA, balance: SOLD * landed, standing: landed > 0 ? 'owes' : 'settled' })
+
+const ROSA_STOCK = 20
+
+/** Rosa's stock, less one for each Sale that landed. */
+const stockNow = (): unknown => ({
+  total: ROSA_STOCK - landed,
+  entries: [],
+  products: [
+    { product_id: 1, unit: 'gram', quantity: ROSA_STOCK - landed, status: 'ok', sold_out_since: null, threshold: null, days_left: null },
+  ],
+})
+
 /** What each listed request answers when no test says otherwise; the first pattern that matches wins. */
 const DEFAULTS: readonly (readonly [RegExp, Answer])[] = [
   [/^GET \/auth\/me$/, () => json(200, ME)],
-  [/^GET \/panel$/, () => json(200, panelFixture)],
+  [/^GET \/panel$/, () => json(200, panelNow())],
   [/^GET \/pinned-catalog\/status$/, () => json(200, { status: null })],
   [/^GET \/first-run$/, () => json(200, { kind: 'none', checklist: [], import_notice: false, nothing_qualifies: false })],
   [/^GET \/pricing-settings$/, () => json(200, { is_bulk_pricing: true, is_vip_customers: false })],
   [/^GET \/sales$/, () => json(200, [])],
-  [/^POST \/sales$/, () => json(201, { id: 55 })],
-  [/^DELETE \/sales\/\d+$/, () => new Response(null, { status: 204 })],
+  [/^POST \/sales$/, () => landSale()],
+  [/^DELETE \/sales\/\d+$/, () => takeBack()],
   [/^GET \/customers$/, () => json(200, [ANA])],
+  [/^GET \/customers\/5$/, () => json(200, anaNow())],
+  [/^GET \/customers\/5\/account$/, () => json(200, accountNow())],
   [/^GET \/api\/products$/, () => json(200, PRODUCTS)],
-  [/^GET \/stock$/, () => json(200, { total: 0, entries: [], products: [] })],
+  [/^GET \/phone-countries$/, () => json(200, PHONE_COUNTRIES)],
+  [/^GET \/api\/customer-types$/, () => json(200, [])],
+  [/^GET \/stock$/, () => json(200, stockNow())],
   [/^GET \/api\/payment-methods$/, () => json(200, METHODS_ANSWER)],
   [
     /^GET \/api\/sales\/suggestions$/,
     () => json(200, { recent_customer_ids: [5], most_sold_product_ids: [1, 2, 3], last_payment_method_id: null }),
   ],
 ]
+
+/** Ana's Account: one Sale row per Sale that landed. */
+function accountNow(): unknown {
+  const balance = SOLD * landed
+  return {
+    balance,
+    owing_since: landed > 0 ? TODAY : null,
+    standing: landed > 0 ? 'owes' : 'settled',
+    age_days: landed > 0 ? 0 : null,
+    still_owing: landed > 0 ? [{ sale_number: 1, date: TODAY, remaining: balance }] : [],
+    rows:
+      landed > 0
+        ? [
+            {
+              kind: 'sale',
+              date: TODAY,
+              running_balance: balance,
+              standing: 'owes',
+              number: 1,
+              sale: { id: 55, total: balance, how_paid: 'owing', payment_method: null },
+            },
+          ]
+        : [],
+  }
+}
 
 interface Waiting {
   resolve: (response: Response) => void
@@ -64,6 +130,7 @@ const counts = new Map<string, number>()
 const held = new Set<string>()
 const waiting = new Map<string, Waiting[]>()
 const unlisted: string[] = []
+const once = new Map<string, (() => Promise<Response>)[]>()
 
 function answerFor(key: string): Response | undefined {
   return DEFAULTS.find(([pattern]) => pattern.test(key))?.[1]()
@@ -74,6 +141,8 @@ const fake: typeof fetch = (input, init) => {
   const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
   const key = `${method} ${new URL(url, 'http://localhost').pathname}`
   counts.set(key, (counts.get(key) ?? 0) + 1)
+  const next = once.get(key)?.shift()
+  if (next !== undefined) return next()
   if (held.has(key)) {
     return new Promise<Response>((resolve, reject) => {
       waiting.set(key, [...(waiting.get(key) ?? []), { resolve, reject }])
@@ -89,6 +158,11 @@ const fake: typeof fetch = (input, init) => {
 
 /** How many times the key (`GET /panel`) was requested since the test began. */
 export const calls = (key: string): number => counts.get(key) ?? 0
+
+/** Answers the next call of this key with `answer` (before any hold); later calls get the default again. */
+export function answerOnce(key: string, answer: () => Promise<Response>): void {
+  once.set(key, [...(once.get(key) ?? []), answer])
+}
 
 /** Holds this key's next and later calls until `release`. */
 export function hold(key: string): void {
@@ -143,6 +217,8 @@ afterEach(async () => {
     expectNoUnlisted()
   } finally {
     counts.clear()
+    once.clear()
+    landed = 0
     unlisted.length = 0
     vi.unstubAllGlobals()
   }
