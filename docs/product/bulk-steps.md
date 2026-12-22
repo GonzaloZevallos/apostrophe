@@ -31,8 +31,8 @@ Un Bulk step es un par de mínimo y precio por unidad: desde esa cantidad, rige 
 | Orden | Cuándo | Texto en pantalla |
 |---|---|---|
 | 1 | Solo está completo el mínimo o el precio | Step N: enter a minimum and a price |
-| 2 | El mínimo no es un número, o es cero o menos | Step N: check the minimum |
-| 3 | El precio no es un número, es cero o menos, o es demasiado grande para guardarse exacto | Step N: check the price |
+| 2 | El mínimo no es un número, es cero o menos, o es demasiado grande con los decimales bien | Step N: check the minimum |
+| 3 | El precio no es un número, es cero o menos, o es demasiado grande para guardarse exacto con los decimales bien | Step N: check the price |
 | 4 | El mínimo es mayor que cero y tiene más decimales que los que admite la Unit del Product | Step N: the minimum has too many decimals |
 | 5 | El precio es mayor que cero y tiene más decimales que los del Money format, también cuando son 0 | Step N: the price has too many decimals |
 | 6 | El mínimo no es mayor que el de la fila anterior | Step N: the minimum must be higher than in step M |
@@ -51,6 +51,8 @@ Un Bulk step es un par de mínimo y precio por unidad: desde esa cantidad, rige 
 - Un cero es cero con cualquier cantidad de decimales: "0,000" muestra "check the minimum" o "check the price".
 - En un mínimo, el punto es decimal: "1.000" tiene decimales de más.
 - En un precio, el punto vale lo mismo que en los demás campos de dinero: "1.500" es mil quinientos. Con 0 decimales, un punto mal agrupado ("1500.500") muestra "check the price".
+- Un mínimo es demasiado grande con más de 13 dígitos enteros, sin contar los ceros a la izquierda: el mismo tope que los demás campos de cantidad (quantity.md). "10000000000000" muestra "check the minimum".
+- Los decimales de más ganan sobre el tamaño, en el mínimo y en el precio: un número mayor que cero, demasiado grande y con decimales de más muestra "too many decimals".
 - Los lectores compartidos de dinero y de gramos no cambian en ningún otro lugar.
 
 ## Rechazos del servidor
