@@ -9,14 +9,17 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   ANALYSIS,
+  CATALOG,
   CUSTOMER,
   EXPENSE_NEW,
   EXPENSES,
   HOME,
   LOGIN,
+  RESET,
   SALE,
   SETTINGS,
   VARIETIES,
+  VARIETY,
   WITHDRAWAL_NEW,
   pathTo,
 } from '../src/routes.js'
@@ -24,12 +27,13 @@ import { openStockSegment } from './helpers/stockSegment.js'
 import { expectPath } from './helpers/url.js'
 import { expensesCard } from './helpers/openScreens.js'
 import { expect, test, withToastRecorder } from './fixtures.js'
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { watchConsole } from './console.js'
 import { seedRecords, signUp, type Records } from './helpers/seed.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { NEW_SALE_BUTTON_COMPUTER, newSaleEntry } from './helpers/chrome.js'
-import { customerNewSaleLink } from './helpers/sale.js'
+import { changeCustomerButton, customerNewSaleLink } from './helpers/sale.js'
+import { expectNoLine, expectTextLink } from './helpers/linkLine.js'
 
 interface Entry {
   route: string | null
@@ -160,38 +164,27 @@ test.describe.serial('navigation', () => {
   })
 
   test('"New sale", in every form, is drawn as an action: no underline, no link box-shadow', async ({ browser, workerServer }) => {
-    // The real stylesheet in a real browser (computed style is meaningless in jsdom). It reads
-    // the built `web/dist`: after a CSS edit, `vite build` first, or the run sees the old rule.
-    const expectAction = async (control: Locator): Promise<void> => {
-      await expect(control).toBeVisible()
-      const look = await control.evaluate((element) => {
-        const style = getComputedStyle(element)
-        return { line: style.textDecorationLine, shadow: style.boxShadow }
-      })
-      expect(look.line).toBe('none')
-      expect(look.shadow).not.toMatch(/\b0px 1px 0px 0px\b/)
-    }
-
+    // The real stylesheet in a real browser (computed style is meaningless in jsdom).
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(HOME)
-    await expectAction(newSaleEntry(page))
+    await expectNoLine(newSaleEntry(page))
 
     await page.setViewportSize({ width: 1280, height: 920 })
     await page.goto(HOME)
-    await expectAction(page.locator(NEW_SALE_BUTTON_COMPUTER))
+    await expectNoLine(page.locator(NEW_SALE_BUTTON_COMPUTER))
 
     // The dark theme (`data-tema`, the attribute the Configuración switch sets) paints the
     // same action: the rail's on the computer, the bar's on the phone.
     await page.evaluate(() => document.documentElement.setAttribute('data-tema', 'oscuro'))
-    await expectAction(page.locator(NEW_SALE_BUTTON_COMPUTER))
+    await expectNoLine(page.locator(NEW_SALE_BUTTON_COMPUTER))
     await page.setViewportSize({ width: 390, height: 844 })
-    await expectAction(newSaleEntry(page))
+    await expectNoLine(newSaleEntry(page))
     await page.evaluate(() => document.documentElement.removeAttribute('data-tema'))
 
     for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 920 }]) {
       await page.setViewportSize(size)
       await page.goto(pathTo(CUSTOMER, { id: records.customer }))
-      await expectAction(customerNewSaleLink(page, records.customerName))
+      await expectNoLine(customerNewSaleLink(page, records.customerName))
     }
 
     // Inicio of a business with nothing in it yet.
@@ -199,9 +192,66 @@ test.describe.serial('navigation', () => {
     const fresh = await context.newPage()
     await signUp(fresh, 'PrimeraVez')
     await fresh.goto(HOME)
-    await expectAction(newSaleEntry(fresh))
+    await expectNoLine(newSaleEntry(fresh))
     await fresh.setViewportSize({ width: 1280, height: 920 })
-    await expectAction(fresh.locator(NEW_SALE_BUTTON_COMPUTER))
+    await expectNoLine(fresh.locator(NEW_SALE_BUTTON_COMPUTER))
+    await context.close()
+  })
+
+  test('only a real link draws a line: "Change", "New product" and "‹ Analysis" have none', async ({ browser, workerServer }) => {
+    const phone = { width: 390, height: 844 }
+    const computer = { width: 1280, height: 920 }
+    const main = page.getByRole('main')
+    const back = main.getByRole('button', { name: /Analysis/ })
+    const editCustomer = main.getByRole('link', { name: 'Edit', exact: true })
+    const darkTheme = (): Promise<void> => page.evaluate(() => document.documentElement.setAttribute('data-tema', 'oscuro'))
+
+    await page.setViewportSize(phone)
+    await page.goto(CATALOG)
+    await expectTextLink(main.getByRole('link', { name: 'Edit header and footer' }))
+
+    await page.goto(pathTo(VARIETY, { id: records.variety }))
+    const seeAll = main.getByRole('link', { name: 'See all' })
+    await expect(seeAll).toHaveCount(2)
+    for (const link of await seeAll.all()) await expectTextLink(link)
+
+    await page.goto(ANALYSIS)
+    await expectTextLink(expensesCard(page).getByRole('link', { name: 'See expenses' }))
+
+    await page.goto(pathTo(CUSTOMER, { id: records.customer }))
+    await expectTextLink(editCustomer)
+    await darkTheme()
+    await expectTextLink(editCustomer)
+
+    await page.goto(HOME)
+    await newSaleEntry(page).click()
+    await expectNoLine(changeCustomerButton(page))
+    await darkTheme()
+    await expectNoLine(changeCustomerButton(page))
+
+    // The round back exists below 900 px only, and keeps its outline at every such width.
+    for (const width of [320, 390, 800]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(EXPENSES)
+      await expectNoLine(back)
+      await expect(back).toHaveCSS('box-shadow', / 0px 0px 0px 1px inset$/)
+    }
+    await darkTheme()
+    await expectNoLine(back)
+    await expect(back).toHaveCSS('box-shadow', / 0px 0px 0px 1px inset$/)
+
+    await page.setViewportSize(computer)
+    await page.goto(EXPENSES)
+    await expect(main.getByText(/Expenses/).first()).toBeVisible()
+    await expect(back).toHaveCount(0)
+    await page.goto(VARIETIES)
+    await expectNoLine(main.getByRole('link', { name: 'New product' }))
+
+    // A dead reset link, signed out in its own context: its 404 stays off the shared console.
+    const context = await browser.newContext({ baseURL: workerServer.url, viewport: phone })
+    const anonymous = await context.newPage()
+    await anonymous.goto(pathTo(RESET, { token: 'no-such-token' }))
+    await expectTextLink(anonymous.getByRole('link', { name: 'Go to sign in' }))
     await context.close()
   })
 
