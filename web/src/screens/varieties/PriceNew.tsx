@@ -19,6 +19,7 @@ import { keys } from '../../api/keys'
 import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
 import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
+import { isUnit } from '../../domain/units'
 import type { SuccessToast } from '../../components/AvisoExito'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneScreen from '../../components/GoneScreen'
@@ -128,6 +129,7 @@ export default function PriceNew({ varietyId }: { varietyId: number }) {
         <PriceForm
           varietyId={varietyId}
           today={me.today}
+          unit={isUnit(varietyQuery.data.unit) ? varietyQuery.data.unit : null}
           settings={settingsQuery.data}
           onDone={onDone}
           onCancel={leave}
