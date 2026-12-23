@@ -27,9 +27,11 @@
  *   closing one step); the phone's stays at level 2 and closes both. A save counts only for the current
  *   `token` with the history at or above that entry's floor. While anything is over the register, or the
  *   leave question shows, the register is `inert` (set only here, through its Sheet).
- * - The register's focus requests are made only in the level-1 closing render edge of a create entry, and
- *   not in a crossing: the Products search after a save, the Customer typeahead after a plain close. The typeahead's text is host
- *   state, cleared by every `onChosen`; only a counted Create save remounts it (`queryEpoch`).
+ * - The register's focus requests are made in the level-1 closing render edge of a create entry, and not in a
+ *   crossing: the Products search after a save, the Customer typeahead after a plain close. A save that ends
+ *   the trip's choosing asks for no focus: Collect reopens instead. The one other request is the trip's own,
+ *   for the Customer typeahead. The typeahead's text is host state, cleared by every `onChosen`; only a
+ *   counted Create save remounts it (`queryEpoch`).
  * - Escape is one bubble-phase listener on `document`; it yields to anything that already handled the key.
  *   It pops one entry while any Sheet is open, closes the sale at the floor, and does nothing while the
  *   question is showing or a save (Collect's or the form's) is in flight. Close is never blocked by the host; back is
@@ -49,12 +51,16 @@
  *   id is the draft's, else the opening record) feeds the view, the types read and the retry in `onChosen`.
  *   Only a 404 clears the opening Customer; a network or server failure leaves it pending (`nameFailed`), the
  *   lines untouched, and cached data wins over a non-404 failure.
- * - The trip from Collect to the Customer search and back (`docs/product/owes-it.md`), on the phone: one
+ * - The trip from Collect to choose a Customer and back (`docs/product/owes-it.md`), for both widths: one
  *   `CollectReturn` state, stepped in render by `collectReturnStep`, which alone says when Collect reopens
- *   and when the reopening is dropped. "Choose a customer" closes Collect; the search opens, and Collect
- *   reopens through `onCollect`, from an effect that runs with the history back at the sale. However the
- *   search ends, it is its level-1 closing edge that says so, never `onChosen`. Opening a line, the
- *   Customer search or Collect by hand, and closing New sale, drop the trip.
+ *   and when the reopening is dropped. "Choose a customer" closes Collect; then, from an effect that runs
+ *   with the history back at the sale, the phone opens the Customer search and the computer focuses the
+ *   register's Customer field. Collect reopens through `onCollect`, from the same effect. What ends the
+ *   choosing is never the shared `onChosen` (the 404 clear calls it): on the phone it is the search's
+ *   level-1 closing edge, however the search ends; on the computer it is the typeahead's own `onChosen`
+ *   prop (a Customer ends it, "No customer" drops the trip) or the closing edge of a saved Create customer.
+ *   Leaving the Customer field, opening a line, the Customer search or Collect by hand, and closing New
+ *   sale, drop the trip.
  * - The 404 clear is the one write the reads make, and it keeps four rules:
  *   1. its effect is declared AFTER the `committedRef` update effect, so `onChosen` judges the change against
  *      the render that was committed, not the one the 404 produced;
@@ -217,14 +223,16 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
   // The trip's one state (`collectReturn.ts`), for both widths.
   const [trip, setTrip] = useState<CollectReturn>(NO_COLLECT_RETURN)
-  // Read before the closing edge below clears `over`: this render saw the Customer search's entry go.
-  const searchEnded = !sheet.isOpen && wasOpen && over.kind === 'customer'
+  // Read before the closing edge below clears `over`: this render saw the Sheet that ends the choosing go,
+  // the Customer search (with its Create form) or the computer's saved Create customer.
+  const choiceEnded =
+    !sheet.isOpen && wasOpen && (over.kind === 'customer' || (over.kind === 'create' && over.saved))
   if (sheet.isOpen && !wasOpen) {
     setWasOpen(true)
   } else if (!sheet.isOpen && wasOpen) {
     setWasOpen(false)
     if (crossing !== null) setCrossing(null)
-    if (over.kind === 'create' && crossing === null) {
+    if (over.kind === 'create' && crossing === null && !(over.saved && trip.kind === 'choosing')) {
       setFocusRequest({ target: over.saved ? 'search' : 'customer', n: (focusRequest?.n ?? 0) + 1 })
     }
     setOver({ kind: 'none' })
@@ -297,7 +305,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   })
   if (nextLatch !== latch) setLatch(nextLatch)
 
-  const nextTrip = collectReturnStep(searchEnded ? collectReturnStep(trip, { type: 'chose' }) : trip, {
+  const nextTrip = collectReturnStep(choiceEnded ? collectReturnStep(trip, { type: 'chose' }) : trip, {
     type: 'seen',
     key: collectReturnKey(draft.state),
     computer,
@@ -309,6 +317,12 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   if (nextTrip !== trip) setTrip(nextTrip)
   function dropTrip(): void {
     setTrip((current) => collectReturnStep(current, { type: 'abandoned' }))
+  }
+  // The computer's choice in the register's typeahead, never `onChosen` itself: the 404 clear calls that one.
+  function onTypeaheadChosen(picked: Customer | null): void {
+    onChosen(picked)
+    if (picked === null) dropTrip()
+    else setTrip((current) => collectReturnStep(current, { type: 'chose' }))
   }
 
   // The typeahead's text is the host's, so a width flip never empties it; every choice clears it.
@@ -468,7 +482,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     closeAll()
   }
 
-  // What the trip asks of the Sheets, once per state, with the history back at the sale. One task after the
+  // What the trip asks of the screen, once per state, with the history back at the sale. One task after the
   // commit: the sheet stack's own effect, later in the commit that sees the pop, clears an `open()` made in it.
   const actedFor = useRef<CollectReturn>(NO_COLLECT_RETURN)
   useEffect(() => {
@@ -476,8 +490,11 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     const task = setTimeout(() => {
       if (actedFor.current === trip || readDepth() !== SALE_SHEET_FLOOR) return
       actedFor.current = trip
-      if (trip.kind === 'choosing') askSearch()
-      else if (trip.sale !== null) onCollect(trip.sale)
+      if (trip.kind !== 'choosing') {
+        if (trip.sale !== null) onCollect(trip.sale)
+      } else if (trip.computer) {
+        setFocusRequest((current) => ({ target: 'customer', n: (current?.n ?? 0) + 1 }))
+      } else askSearch()
     })
     return () => clearTimeout(task)
   })
@@ -557,7 +574,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
         <NewSaleRegister
           {...shared}
           recentCustomerIds={reads.recentCustomerIds ?? []}
-          onChosen={onChosen}
+          onChosen={onTypeaheadChosen}
+          onCustomerFieldLeft={dropTrip}
           onCreate={onCreatePrefilled}
           inert={covered}
           focusRequest={focusRequest}
@@ -650,7 +668,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           opened={over.opened}
           customerName={customer.kind === 'known' ? customer.name : null}
           onClose={sheet.close}
-          onChooseCustomer={computer ? undefined : chooseCustomerFromCollect}
+          onChooseCustomer={chooseCustomerFromCollect}
           onSaved={(sale) => {
             const name = customer.kind === 'known' ? customer.name : null
             if (onSaved === undefined) {

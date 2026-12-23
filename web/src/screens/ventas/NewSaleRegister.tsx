@@ -10,6 +10,11 @@
  * register says so. The line is the Sheet's `CustomerLine` with no `action` (the search box below it changes
  * the Customer), and a failed Customer read's notice sits right under it, outside `customerWrap`.
  *
+ * `onCustomerFieldLeft` says the seller left the Customer field without choosing: the focus moved out of
+ * `customerWrap`. It is not said while the register is `inert` (something covers it, which is not leaving),
+ * from a choice until the field is focused from outside again, or when the browser window lost the focus
+ * (`armedAfterBlur`).
+ *
  * It reads the draft, the Customer, the reads, the pricing and the typeahead's text only from props; its only
  * state is the Date, shipping and note row's open state (inside `DateShippingNoteRow`). It runs one effect, for
  * focus: the host's `focusRequest` is acted on at most once (`handledRef`), a request present at mount is
@@ -21,12 +26,13 @@
  * original `draft`, never the copy handed to the table, so the raise reads the draft's own snapshot.
  */
 
-import { useEffect, useRef } from 'react'
+import { type FocusEvent, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import Sheet from '../../components/Sheet'
 import { SALES_TEXT } from '../../copy/sales'
 import { useMoney } from '../../format/moneyContext'
+import { armedAfterBlur } from '../../sales/customerTypeahead'
 import { collectStateOf, type CompleteSale, type LineRead, type NewSalePricing } from '../../sales/newSalePricing'
 import {
   type CustomerView,
@@ -82,6 +88,8 @@ export interface NewSaleRegisterProps {
   onCustomerQueryChange?: (query: string) => void
   /** Changing it remounts the typeahead (empty or seeded again). */
   queryEpoch?: number
+  /** The seller left the Customer field without choosing. */
+  onCustomerFieldLeft?: () => void
 }
 
 export interface FocusRequest {
@@ -108,6 +116,7 @@ export default function NewSaleRegister({
   customerQuery = '',
   onCustomerQueryChange,
   queryEpoch = 0,
+  onCustomerFieldLeft,
 }: NewSaleRegisterProps) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -128,6 +137,17 @@ export default function NewSaleRegister({
     const wrap = focusRequest.target === 'customer' ? customerWrap.current : productsWrap.current
     wrap?.querySelector('input')?.focus()
   }, [focusRequest, inert])
+  // True from a choice until the field is focused from outside again.
+  const choseRef = useRef(false)
+  function onCustomerFocus(event: FocusEvent<HTMLDivElement>): void {
+    if (!event.currentTarget.contains(event.relatedTarget)) choseRef.current = false
+  }
+  function onCustomerBlur(event: FocusEvent<HTMLDivElement>): void {
+    const { currentTarget: wrap, relatedTarget: next } = event
+    if (wrap.contains(next) || wrap.closest('[inert]') !== null || choseRef.current) return
+    if (!armedAfterBlur({ hasDestination: next !== null, pageFocused: document.hasFocus() })) return
+    onCustomerFieldLeft?.()
+  }
   const bar = saleBarState({ status: reads.status, customer, pricing, lineCount: lines.length })
 
   return (
@@ -158,11 +178,14 @@ export default function NewSaleRegister({
           {customer.kind !== 'none' && (
             <CustomerLine customer={customer} status={reads.status} settings={reads.settings} />
           )}
-          <div ref={customerWrap}>
+          <div ref={customerWrap} onFocus={onCustomerFocus} onBlur={onCustomerBlur}>
             <CustomerTypeahead
               key={queryEpoch}
               recentIds={recentCustomerIds}
-              onChosen={onChosen}
+              onChosen={(picked) => {
+                choseRef.current = true
+                onChosen(picked)
+              }}
               onCreate={onCreate}
               defaultQuery={customerQuery}
               onQueryChange={onCustomerQueryChange}

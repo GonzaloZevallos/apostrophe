@@ -1,7 +1,8 @@
 /**
- * The trip from Collect to the Customer search and back on the phone (`docs/product/owes-it.md`), at the
- * plan's seam: `NewSaleSheetHost` under `<StrictMode>`, `fetch` faked, observed through the screen, the
- * router's sheet depth and the requests sent.
+ * The trip from Collect to the Customer search and back on the phone (`docs/product/owes-it.md`; the
+ * computer's is in `NewSaleSheetHost.register.test.tsx`), at the plan's
+ * seam: `NewSaleSheetHost` under `<StrictMode>`, `fetch` faked, observed through the screen, the router's
+ * sheet depth and the requests sent.
  */
 
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -295,18 +296,6 @@ describe('while the Customer type is read', () => {
 })
 
 describe('what is not the trip', () => {
-  test('at computer width the owing line offers no "Choose a customer" yet', async () => {
-    const h = renderWithViewport('computer', () => mountHost({ strict: true }))
-    await addLine(h)
-    await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
-    const dialog = await collectDialog()
-    await h.user.click(await within(dialog).findByRole('button', { name: /^How they pay/ }))
-    await h.user.click(await screen.findByRole('option', { name: 'Owes it' }))
-
-    expect(within(dialog).getByText(OWING_LINE)).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: 'Choose a customer' })).toBeNull()
-  })
-
   test('crossing to computer width from the search lands in the sale, and Collect does not reopen', async () => {
     const h = mountPhone()
     await owing(h)
