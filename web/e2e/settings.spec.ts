@@ -10,7 +10,6 @@
  */
 
 import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_PRICES } from '../src/routes.js'
-import { expectTextLink } from './helpers/linkLine.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -79,7 +78,6 @@ test('a seller goes through every Configuración group from the phone, with no c
   await page.getByLabel('Bot token', { exact: true }).fill('123456:fake-token-for-e2e')
   await page.getByLabel('Your chat', { exact: true }).fill('111111')
   await expectToast(page, 'Test sent', () => page.getByRole('button', { name: 'Test it' }).click())
-  await expectTextLink(page.getByRole('link', { name: 'Go to the catalog' }))
   await page.getByRole('link', { name: 'Go to the catalog' }).click()
   await expectPath(page, CATALOG)
   await page.goBack()

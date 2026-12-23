@@ -18,6 +18,7 @@ import {
   RESET,
   SALE,
   SETTINGS,
+  SETTINGS_INTEGRATIONS,
   VARIETIES,
   VARIETY,
   WITHDRAWAL_NEW,
@@ -215,6 +216,9 @@ test.describe.serial('navigation', () => {
     await expect(seeAll).toHaveCount(2)
     for (const link of await seeAll.all()) await expectTextLink(link)
 
+    await page.goto(SETTINGS_INTEGRATIONS)
+    await expectTextLink(main.getByRole('link', { name: 'Go to the catalog' }))
+
     await page.goto(ANALYSIS)
     await expectTextLink(expensesCard(page).getByRole('link', { name: 'See expenses' }))
 
@@ -248,7 +252,7 @@ test.describe.serial('navigation', () => {
     await expectNoLine(main.getByRole('link', { name: 'New product' }))
 
     // A dead reset link, signed out in its own context: its 404 stays off the shared console.
-    const context = await browser.newContext({ baseURL: workerServer.url, viewport: phone })
+    const context = await withToastRecorder(browser.newContext({ baseURL: workerServer.url, viewport: phone }))
     const anonymous = await context.newPage()
     await anonymous.goto(pathTo(RESET, { token: 'no-such-token' }))
     await expectTextLink(anonymous.getByRole('link', { name: 'Go to sign in' }))

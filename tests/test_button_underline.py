@@ -4,8 +4,8 @@ match mark, and `a.boton--enlace` is the only rule that draws, removes or moves 
 link-variant control. A `Boton variant="link"` renders a button, so it never gets one.
 
 It reads `web/src/styles/app.css` and the `.tsx` call sites as text. jsdom does not compute
-the cascade, so the real-browser half of this guard is `web/e2e/navigation.spec.ts` and
-`web/e2e/settings.spec.ts`, which ask the browser for the computed style. It reads selectors,
+the cascade, so the real-browser half of this guard is `web/e2e/navigation.spec.ts`, which
+asks the browser for the computed style. It reads selectors,
 not the cascade: a rule that reaches an anchor through another class would pass it.
 """
 
