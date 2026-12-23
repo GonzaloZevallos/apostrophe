@@ -83,7 +83,7 @@ Criterios de éxito:
   - "Skip the rest", solo en los pasos opcionales, solo una vez que los dos pasos obligatorios están hechos, y nunca en el último paso (paso 6), donde no pasaría nada que "Skip" no pase;
   - "Close", que lleva a Home y conserva todo lo guardado y el punto donde se retoma.
 - **Sin marca ni línea de moneda** (GH-1070): ningún paso muestra la Yerba mark ni el Wordmark (brand.md), y ninguno muestra una línea con el formato de dinero del Business. Los campos de precio ya llevan el símbolo del Business, y el formato se cambia solo en Settings → Business → Currency and decimals (money.md).
-- **Los controles para saltear**: "Skip" y, cuando se muestra, "Skip the rest" van juntos en una línea como links de texto, como los dibuja el diseño; ninguno es un botón.
+- **Los controles para saltear**: "Skip" y, cuando se muestra, "Skip the rest" van juntos en una línea como acciones de solo texto, sin ninguna línea ("Enlaces de texto", shared-controls.md).
 - **El marco del paso sigue el diseño dibujado** (`docs/product/design-system/pantallas/Onboarding*.dc.html`); una diferencia entre este archivo y el dibujo sobre lo que muestra un paso es un defecto del diseño. Un dibujo que todavía diga "variety" es un defecto conocido del dibujo, que diseño corrige en su propio trabajo.
 - **Cambios sin guardar**: salir de un paso con algo tipeado y sin guardar, por "Close", "Back" o "Skip", pregunta antes de descartar. Un paso sin tocar se sale de inmediato.
 - **Dentro de los pasos**, rige sin cambios el comportamiento propio de los dueños: reglas de campos, rechazos en línea que conservan lo tipeado, toasts, los motivos de Test it y de Find my chat, "No connection", el reintento genérico y "That is gone.".
@@ -254,7 +254,7 @@ No hay telemetría.
 - **Solo la venta es obligatoria (criterio 2)**: tests del front muestran:
   - cada paso opcional salteado con un toque;
   - "Skip the rest" solo una vez que los dos pasos obligatorios están hechos, y nunca en el paso 6;
-  - "Skip" y "Skip the rest" como links de texto en una línea;
+  - "Skip" y "Skip the rest" como acciones de solo texto, sin línea, en una línea;
   - "Done" nombrando dónde vive cada paso salteado.
 - **El marco del paso**: tests del front muestran que no hay "Back" en el paso 1 y que "Back" abre el paso anterior en los pasos 2–6.
 - **Paso 1**: tests del front muestran:
