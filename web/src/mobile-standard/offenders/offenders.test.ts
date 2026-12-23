@@ -45,11 +45,15 @@ describe('parseOffenders', () => {
     expect(new Set(cells.map((c) => `${c.size}/${c.theme}`)).size).toBe(8)
   })
 
-  test('an entry without sizes gets exactly the four phone sizes, a layout rule’s too', () => {
+  test('an entry without sizes gets exactly the four phone sizes, whether or not its rule may list others', () => {
     const phone = ['320x568', '375x812', '430x932', '246x437']
-    for (const rule of ['touch-target', 'raw-control'] as const) {
-      const cells = parseOffenders(filesWith(rule, [entry({ rule })]))
-      expect([...new Set(cells.map((cell) => cell.size))]).toEqual(phone)
+    for (const [rule, target] of [
+      ['touch-target', 'button:Sign in'],
+      ['raw-control', 'button:Sign in'],
+      ['unreachable', ''],
+    ] as const) {
+      const cells = parseOffenders(filesWith(rule, [entry({ rule, target })]))
+      expect([...new Set(cells.filter((cell) => cell.rule === rule).map((cell) => cell.size))]).toEqual(phone)
     }
   })
 
@@ -59,16 +63,22 @@ describe('parseOffenders', () => {
     expect([...new Set(cells.map((cell) => cell.size))]).toEqual(computer)
   })
 
-  test('refuses a computer size on a rule outside the layout rules', () => {
-    for (const [rule, target] of [
-      ['touch-target', 'button:Sign in'],
-      ['unreachable', ''],
-    ] as const) {
-      const listed = entry({ rule, target, sizes: ['320x568', '1024x700'] })
-      expect(() => parseOffenders(filesWith(rule, [listed]))).toThrow(
-        `${rule}.json #0: ${rule} is not a layout rule, so it takes no computer size`,
-      )
-    }
+  test('an unreachable entry may list a computer size', () => {
+    const listed = entry({ rule: 'unreachable', target: '', sizes: ['320x568', '1024x700'] })
+    const cells = parseOffenders(filesWith('unreachable', [listed]))
+    expect(cells.filter((cell) => cell.rule === 'unreachable').map((cell) => `${cell.size}/${cell.theme}`)).toEqual([
+      '320x568/claro',
+      '320x568/oscuro',
+      '1024x700/claro',
+      '1024x700/oscuro',
+    ])
+  })
+
+  test('refuses a computer size on a rule that is neither a layout rule nor unreachable', () => {
+    const listed = entry({ sizes: ['320x568', '1024x700'] })
+    expect(() => parseOffenders(filesWith('touch-target', [listed]))).toThrow(
+      'touch-target.json #0: touch-target takes no computer size: only a layout rule or unreachable may list one',
+    )
   })
 
   test('listed sizes and themes expand to exactly those cells', () => {

@@ -2,12 +2,12 @@
  * The known offenders: one JSON file per rule (`offenders/<rule>.json`), each entry
  * `{screen, rule, target, issue, sizes?, themes?, reason?}`. An entry may give `screens`, a
  * non-empty list of names, instead of `screen`, never both; it expands to one offender per
- * screen, size and theme. No `sizes` means the four phone sizes, and only a layout rule may
- * list a computer size. The lists only shrink, except by three growths: a trade, the real
- * cells of a row new to the screens registry, and the first judgement of a screen, size and
- * rule (the conditions are in `docs/product/gate.md`). Every entry names the open area issue
- * that removes it, a cell it lists must still fail, and a failure it does not list fails the
- * run (`diffOffenders`).
+ * screen, size and theme. No `sizes` means the four phone sizes, and only a layout rule or
+ * `unreachable` may list a computer size. The lists only shrink, except by three growths: a
+ * trade, the real cells of a row new to the screens registry, and the first judgement of a
+ * screen, size and rule (the conditions are in `docs/product/gate.md`). Every entry names the
+ * open area issue that removes it, a cell it lists must still fail, and a failure it does not
+ * list fails the run (`diffOffenders`).
  *
  * `FILES` takes one static JSON import per rule, so a rule without a file is a `tsc`
  * error (`Record<Rule, unknown>`), and nothing here needs a glob or `node:`.
@@ -19,7 +19,7 @@ import {
   isRule,
   isSize,
   isTheme,
-  LAYOUT_RULES,
+  COMPUTER_SIZE_RULES,
   RULE_KINDS,
   COMPUTER_SIZES,
   SIZES,
@@ -163,9 +163,9 @@ function parseEntry(raw: unknown, file: Rule, where: string): Offender[] {
   }
   if (!AREA_ISSUES.includes(issue)) throw new Error(`${where}: issue #${issue} is not in the area map`)
   const sizes = subset<Size>(entry['sizes'], SIZES, isSize, `${where}: sizes`)
-  // No walk judges a computer size outside the layout rules, so that cell could never be removed.
-  if (!LAYOUT_RULES.some((r) => r === rule) && sizes.some((size) => COMPUTER_SIZES.some((c) => c === size))) {
-    throw new Error(`${where}: ${rule} is not a layout rule, so it takes no computer size`)
+  // No walk judges any other rule at a computer size, so that cell could never be removed.
+  if (!COMPUTER_SIZE_RULES.some((r) => r === rule) &&sizes.some((size) => COMPUTER_SIZES.some((c) => c === size))) {
+    throw new Error(`${where}: ${rule} takes no computer size: only a layout rule or unreachable may list one`)
   }
   const themes = subset<Theme>(entry['themes'], THEMES, isTheme, `${where}: themes`)
   const reason = entry['reason']
