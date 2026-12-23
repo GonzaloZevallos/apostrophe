@@ -76,6 +76,8 @@ classDiagram
   }
   class import_port {
   }
+  class last_sales {
+  }
   class price_book {
   }
   class router {
@@ -97,6 +99,7 @@ classDiagram
   import_port --> price_book
   import_port --> sql_sales
   import_port --> tables
+  last_sales --> tables
   router --> business_name
   router --> customer_facts
   router --> price_book
@@ -632,6 +635,9 @@ classDiagram
   }
   class SqlCustomerFacts {
     get(customer_id: int) CustomerFact #124; None
+  }
+  class SqlLastSales {
+    last_sold_on(customer_ids: Collection~int~) Mapping~int, date~
   }
   class SqlNewSaleSuggestions {
     last_paid_method() LastPaidMethod #124; None

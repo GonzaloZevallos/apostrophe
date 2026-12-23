@@ -65,6 +65,9 @@
     "tooLarge": "Enter a smaller quantity."
   },
   "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
+  "priceForm": {
+    "bulkMinimumInvalidNoUnit": "Check the minimum entered"
+  },
   "quantityField": {
     "name": "Quantity of {{product}} in {{unitPluralLower}}",
     "nameWithoutUnit": "Quantity of {{product}}",

@@ -1,7 +1,7 @@
 /**
  * The New sale register at the component seam (Testing Library, `fetch` faked). The wrapper is local to this
  * file: the real `useSaleDraft` and `useNewSalePricing` drive the register, the callbacks are mocks, and the
- * draft's lines are written out so a test can read what an Add did (the register draws no quantity).
+ * draft's lines are written out so a test can read the exact text and lines an edit or an Add left.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { CompleteSale } from '../../sales/newSalePricing'
 import type { CustomerView } from '../../sales/newSaleView'
-import { raisedQuantityText } from '../../sales/saleLines'
+import { lineEditOf, raisedQuantityText } from '../../sales/saleLines'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
 import { stubViewport } from '../../test-viewport'
@@ -38,6 +38,8 @@ const PRODUCTS = [priced(ROSA, 'Rosa', 'gram', 1000), priced(SUGAR, 'Azúcar', '
 interface Seed {
   productId: number
   quantity: string
+  gift?: boolean
+  specialPrice?: string
 }
 
 let held: Set<string>
@@ -110,7 +112,7 @@ function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = f
   const ask = (target: FocusRequest['target']) => setRequest((current) => ({ target, n: (current?.n ?? 0) + 1 }))
   const draft = useSaleDraft({ today: TODAY })
   const { reads, customer, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: view })
-  const { addProduct, writeQuantity, setShipping } = draft
+  const { addProduct, writeQuantity, editLine, setShipping } = draft
   // A line comes only from a listed Product (`nameOf` throws for any other), so the seed waits for the answer.
   const loaded = reads.products !== null
   useEffect(() => {
@@ -118,9 +120,13 @@ function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = f
     for (const line of lines) {
       addProduct(line.productId)
       writeQuantity(line.productId, line.quantity, false)
+      if (line.gift === undefined && line.specialPrice === undefined) continue
+      const buffer = { quantityText: line.quantity, gift: line.gift ?? false, specialText: line.specialPrice ?? '' }
+      const edited = lineEditOf(buffer, 'gram', { symbol: '$', decimals: 0 })
+      if (edited.ok) editLine(line.productId, edited.edit)
     }
     setShipping(shipping)
-  }, [addProduct, writeQuantity, setShipping, lines, shipping, loaded])
+  }, [addProduct, writeQuantity, editLine, setShipping, lines, shipping, loaded])
   const shown =
     missingFromReads === undefined || reads.products === null
       ? reads
@@ -423,5 +429,163 @@ describe('the Customer line', () => {
     await ready({ controls: true, view: KNOWN })
     await act(async () => screen.getByRole('button', { name: 'ask customer focus' }).click())
     await waitFor(() => expect(customerBox()).toHaveFocus())
+  })
+})
+
+describe('a line of the sale', () => {
+  const lineOf = (name: string) => {
+    const found = within(region())
+      .getAllByRole('listitem')
+      .find((item) => (item.textContent ?? '').startsWith(name))
+    if (found === undefined) throw new Error(`no line for ${name}`)
+    return found
+  }
+  const quantityOf = (name: string) => within(lineOf(name)).getByRole('textbox', { name: new RegExp(`^Quantity of ${name}( |$)`) })
+  const minus = (name: string) => within(lineOf(name)).getByRole('button', { name: `Remove one ${name}` })
+  const plus = (name: string) => within(lineOf(name)).queryByRole('button', { name: `Add one ${name}` })
+  const figures = (name: string) =>
+    within(lineOf(name))
+      .queryAllByText(/^\$\s?[\d.,]+$/)
+      .map((element) => (element.textContent ?? '').replace(/[\s.,]/g, ''))
+  test('shows the Product, its quantity in its Unit, the price of one unit and the line total', async () => {
+    await ready({ lines: [{ productId: ROSA, quantity: '5' }, { productId: SUGAR, quantity: '1,5' }] })
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$1000', '$5000']))
+    expect(quantityOf('Rosa')).toHaveValue('5')
+    expect(quantityOf('Rosa')).toHaveAccessibleName('Quantity of Rosa in grams')
+    expect(quantityOf('Azúcar')).toHaveValue('1,5')
+    expect(figures('Azúcar')).toEqual(['$800', '$1200'])
+  })
+
+  test('a line of one unit shows its total too', async () => {
+    await ready({ lines: [{ productId: ROSA, quantity: '1' }] })
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$1000', '$1000']))
+  })
+
+  test('the price and the total are read apart from the Edit button, whose name would hide them', async () => {
+    await ready({ lines: [{ productId: ROSA, quantity: '5' }] })
+    await waitFor(() => expect(figures('Rosa')).toHaveLength(2))
+    const button = within(lineOf('Rosa')).getByRole('button', { name: 'Edit Rosa' })
+    for (const figure of within(lineOf('Rosa')).getAllByText(/^\$\s?[\d.,]+$/)) {
+      expect(button).not.toContainElement(figure)
+      expect(figure).not.toHaveAttribute('aria-hidden')
+      expect(figure).toHaveClass('cifra-n')
+    }
+  })
+
+  test('typing changes the line total and the sale total, and the text is not rewritten while typed', async () => {
+    const user = userEvent.setup()
+    await ready({ lines: [{ productId: SUGAR, quantity: '2' }] })
+    await user.clear(quantityOf('Azúcar'))
+    await user.type(quantityOf('Azúcar'), '3,50')
+    // Nothing rewrites the text while it is being typed; leaving the field formats it as the phone's does.
+    expect(quantityOf('Azúcar')).toHaveValue('3,50')
+    await user.tab()
+    expect(quantityOf('Azúcar')).toHaveValue('3,5')
+    await waitFor(() => expect(figures('Azúcar')).toEqual(['$800', '$2800']))
+    expect(region()).toHaveTextContent(/1 item · .*2[.,]?800/)
+  })
+
+  test('− and + change the quantity, and − is disabled at the smallest step without removing the line', async () => {
+    const user = userEvent.setup()
+    onOpenLine.mockClear()
+    await ready({ lines: [{ productId: ROSA, quantity: '1' }] })
+    expect(minus('Rosa')).toBeDisabled()
+    await user.click(plus('Rosa') as HTMLElement)
+    expect(quantityOf('Rosa')).toHaveValue('2')
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$1000', '$2000']))
+    await user.click(minus('Rosa'))
+    expect(quantityOf('Rosa')).toHaveValue('1')
+    await user.click(minus('Rosa'))
+    expect(lineTexts()).toHaveLength(1)
+    expect(onOpenLine).not.toHaveBeenCalled()
+  })
+
+  test('a refused quantity says why after leaving the field, with No price, no total and no Collect', async () => {
+    const user = userEvent.setup()
+    await ready({ lines: [{ productId: ROSA, quantity: '2' }] })
+    await user.clear(quantityOf('Rosa'))
+    await user.type(quantityOf('Rosa'), '0')
+    expect(screen.queryByText('Enter a quantity above 0.')).toBeNull()
+    await user.tab()
+    expect(within(lineOf('Rosa')).getByText('Enter a quantity above 0.')).toBeTruthy()
+    expect(within(lineOf('Rosa')).getByText('No price')).toBeTruthy()
+    expect(figures('Rosa')).toEqual([])
+    expect(collectButtons()).toHaveLength(0)
+  })
+
+  test('a line without a price shows No price, no total, and can only be decreased', async () => {
+    const user = userEvent.setup()
+    await ready({ lines: [{ productId: NO_PRICE, quantity: '3' }] })
+    await waitFor(() => expect(within(lineOf('Sin precio')).getByText('No price')).toBeTruthy())
+    expect(figures('Sin precio')).toEqual([])
+    expect(plus('Sin precio')).toBeNull()
+    expect(quantityOf('Sin precio')).toHaveAttribute('readonly')
+    await user.click(minus('Sin precio'))
+    expect(quantityOf('Sin precio')).toHaveValue('2')
+  })
+
+  test('a gone Product shows the loading mark while the reads are on their way, then No price and why', async () => {
+    productsOn = (date) => (date === OTHER_DAY ? PRODUCTS.filter((product) => product.id !== ROSA) : PRODUCTS)
+    await ready({ lines: [{ productId: ROSA, quantity: '5' }] })
+    await waitFor(() => expect(figures('Rosa')).toHaveLength(2))
+    held.add(OTHER_DAY)
+    await act(async () => screen.getByRole('button', { name: 'change date' }).click())
+    await waitFor(() => expect(figures('Rosa')).toEqual([]))
+    expect(within(lineOf('Rosa')).queryByText('No price')).toBeNull()
+    expect(screen.queryByText(/no longer available/)).toBeNull()
+    await waitFor(() => expect(gates.has(OTHER_DAY)).toBe(true))
+    held.delete(OTHER_DAY)
+    await act(async () => gates.get(OTHER_DAY)?.())
+    expect(await within(lineOf('Rosa')).findByText('This product is no longer available. Remove the line.')).toBeTruthy()
+    expect(within(lineOf('Rosa')).getByText('No price')).toBeTruthy()
+    expect(figures('Rosa')).toEqual([])
+  })
+
+  test('a Gift says gift, has a total of zero and no unit price, and stays a Gift when the quantity changes', async () => {
+    const user = userEvent.setup()
+    await ready({ lines: [{ productId: ROSA, quantity: '2', gift: true }] })
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$0']))
+    expect(within(lineOf('Rosa')).getByText('gift')).toBeTruthy()
+    expect(within(lineOf('Rosa')).getByRole('button', { name: 'Edit Rosa' })).not.toContainElement(
+      within(lineOf('Rosa')).getByText('gift'),
+    )
+    await user.click(plus('Rosa') as HTMLElement)
+    expect(quantityOf('Rosa')).toHaveValue('3')
+    expect(figures('Rosa')).toEqual(['$0'])
+    expect(within(lineOf('Rosa')).getByText('gift')).toBeTruthy()
+  })
+
+  test('a Special price says special with the typed total, and the quantity does not change it', async () => {
+    const user = userEvent.setup()
+    await ready({ lines: [{ productId: ROSA, quantity: '2', specialPrice: '700' }] })
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$700']))
+    expect(within(lineOf('Rosa')).getByText('special')).toBeTruthy()
+    await user.click(plus('Rosa') as HTMLElement)
+    expect(quantityOf('Rosa')).toHaveValue('3')
+    expect(figures('Rosa')).toEqual(['$700'])
+  })
+
+  test('five units at the Bulk minimum show the Bulk price and the total at it', async () => {
+    const user = userEvent.setup()
+    productsOn = () =>
+      PRODUCTS.map((product) =>
+        product.id === ROSA && product.current_price !== null
+          ? { ...product, current_price: { ...product.current_price, bulk_price: 800, bulk_minimum: 5 } }
+          : product,
+      )
+    await ready({ lines: [{ productId: ROSA, quantity: '4' }] })
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$1000', '$4000']))
+    await user.click(plus('Rosa') as HTMLElement)
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$800', '$4000']))
+    await user.click(plus('Rosa') as HTMLElement)
+    await waitFor(() => expect(figures('Rosa')).toEqual(['$800', '$4800']))
+  })
+
+  test('Add on a Product in the sale raises the quantity shown on its line', async () => {
+    const user = userEvent.setup()
+    await ready({ lines: [{ productId: ROSA, quantity: '5' }] })
+    await add(user, 'Rosa')
+    await waitFor(() => expect(quantityOf('Rosa')).toHaveValue('6'))
+    expect(figures('Rosa')).toEqual(['$1000', '$6000'])
   })
 })

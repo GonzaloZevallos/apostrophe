@@ -34,7 +34,7 @@ _Avoid_: variety, varieties, strain, item, SKU, article, product word
 _In the app_: Product; la pestaña es Products.
 
 **Price entry**:
-El List price de un Product, y opcionalmente un Bulk price con su Bulk minimum, y opcionalmente un VIP price, que rige desde una fecha en adelante. Nunca se edita una vez que se registra: una Price entry posterior la reemplaza desde su propia fecha. Una Price entry equivocada se elimina, nunca se reescribe; una Sale no se ve afectada porque cada Sale line registra el precio al que se vendió. Una regla desactivada al momento de registrar no guarda nada para esa regla. Planned in GH-318 (not yet in the code): lo que cambia junto a esta Price entry se cuenta en el bloque de cierre de abajo. _In the app_: Price (price history).
+El List price de un Product, y opcionalmente sus Bulk steps (de 0 a 5, cada uno un Bulk price con su Bulk minimum; por ahora se registra uno como máximo) y un VIP price, que rige desde una fecha en adelante. Nunca se edita una vez que se registra: una Price entry posterior la reemplaza desde su propia fecha, y una equivocada se elimina, nunca se reescribe; una Sale no se ve afectada porque cada Sale line registra el precio al que se vendió. Una regla desactivada al momento de registrar no guarda nada para esa regla. Planned in GH-318 (not yet in the code): lo que cambia junto a esta Price entry se cuenta en el bloque de cierre de abajo. _In the app_: Price (price history).
 _Avoid_: price change, price update, tariff
 _In the app_: Price (price history)
 
@@ -57,6 +57,10 @@ _In the app_: Bulk price
 La cantidad de un Product desde la cual se aplica su Bulk price. La alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit.
 _Avoid_: threshold, minimum order
 _In the app_: Minimum in grams
+
+**Bulk step**:
+Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista (docs/product/bulk-steps.md). _In the app_: todavía no tiene palabra propia.
+_Avoid_: tier, price break, volume discount, escalón
 
 ## Customers y lo que se debe
 
@@ -731,11 +735,11 @@ Lo que costaron los Gifts con fecha en un período, de sus Lots tal como están 
 _Avoid_: gifted quantity, gift value, giveaway cost, quantity_gifted, costo regalado
 
 **Quantity field**:
-El único control compartido para tipear o mover con − / + la cantidad de un Product en su propia Unit: la cifra va entre − y +, con la abreviatura de la Unit como sufijo, se lee solo con `parseQuantityInput`, se rechaza solo con `quantityRefusal` y muestra el rechazo recién al salir del campo, una sola vez; sin Product su nombre accesible es "Quantity". Lo montan cada línea de "Take from stock" (parte 2 de GH-1516), la fila de línea de la Sheet de New sale, todavía sin ruta (parte 4 de GH-1517), y desde la parte 2 de GH-1649 el formulario de Stock entry en sus dos ramas, en la Sheet de Stock entry y en el paso de stock del Onboarding, donde reemplaza al campo "Grams" (docs/product/quantity-field.md). En el código es `QuantityField` (`web/src/components/`); _In the app_: su nombre accesible, "Quantity of {product} in {unit plural}".
+El único control compartido para tipear o mover con − / + la cantidad de un Product en su propia Unit: la cifra va entre − y +, con la abreviatura de la Unit como sufijo, se lee solo con `parseQuantityInput`, se rechaza solo con `quantityRefusal` y muestra el rechazo recién al salir del campo, una sola vez; sin Product su nombre accesible es "Quantity". Lo montan cada línea de "Take from stock", la fila de línea de New sale en el teléfono y, desde GH-1787, en el New sale register, y el formulario de Stock entry, en su Sheet y en el paso de stock del Onboarding (docs/product/quantity-field.md). En el código es `QuantityField` (`web/src/components/`); _In the app_: su nombre accesible, "Quantity of {product} in {unit plural}".
 _Avoid_: stepper, QuantityStepper, number input, spinner, quantity picker, cantidad, Grams field
 
 **New sale register**:
-La disposición de New sale para la computadora: la Tabla de resultados de Products a la izquierda y, a la derecha, el panel de la Sale in progress ("Sale in progress"), con Customer, líneas, la fila Date, shipping and note y la barra con el total y Collect fija abajo, siempre a la vista a cualquier alto; la página nunca scrollea, solo las líneas y la tabla, cuyo campo de búsqueda queda fijo arriba. En el teléfono, agregar un Product que ya está no hace nada y solo el + de su fila lo sube; en el New sale register, Add o Enter sube su línea el mismo paso que su +. No calcula ninguna cifra y no es un diálogo. En el código es `NewSaleRegister`, que hasta la parte que lo monta no tiene ruta. _In the app_: Sale (título del panel) y Sale in progress (nombre accesible del panel).
+La disposición de New sale para la computadora: la Tabla de resultados de Products a la izquierda y, a la derecha, el panel de la Sale in progress, con Customer, líneas (cada una con su Quantity field, su precio por unidad y su total), la fila Date, shipping and note y la barra con el total y Collect fija abajo, siempre a la vista; Add o Enter sobre un Product que ya está sube su línea el mismo paso que su +. No calcula ninguna cifra y no es un diálogo; en el código es `NewSaleRegister`, que monta `NewSaleSheetHost` en `sale-new` a ancho computadora. _In the app_: Sale (título del panel) y Sale in progress (nombre accesible del panel).
 _Avoid_: POS, register screen, checkout, desktop form, caja
 
 **Starting place**:

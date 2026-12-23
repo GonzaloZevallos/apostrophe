@@ -128,6 +128,22 @@ describe('the line detail', () => {
     expect(screen.getByRole('button', { name: 'Edit Rosa' })).toBeInTheDocument()
     expect(saleQuestion()).toBeNull()
   })
+
+  test('Remove line takes that line off the panel and leaves the other', async () => {
+    const h = mountComputer()
+    await addLine(h)
+    await h.user.click(await screen.findByRole('button', { name: 'Add Árbol' }))
+    const panel = within(register())
+    expect(panel.getAllByRole('listitem')).toHaveLength(2)
+    await h.user.click(panel.getByRole('button', { name: 'Edit Rosa' }))
+    const detail = await screen.findByRole('dialog', { name: 'Rosa' })
+    await h.user.click(within(detail).getByRole('button', { name: 'Remove line' }))
+    await waitFor(() => expect(dialogs()).toHaveLength(0))
+    expect(panel.queryByRole('button', { name: 'Edit Rosa' })).toBeNull()
+    expect(panel.queryByRole('textbox', { name: /^Quantity of Rosa / })).toBeNull()
+    expect(panel.getAllByRole('listitem')).toHaveLength(1)
+    expect(panel.getByRole('button', { name: 'Edit Árbol' })).toBeInTheDocument()
+  })
 })
 
 describe('Escape', () => {
@@ -225,7 +241,12 @@ describe('Customer type pricing', () => {
     },
   })
   const panel = () => within(register())
-  const rowOf = (name: string) => screen.getByRole('button', { name: `Edit ${name}` })
+  // The whole line: its price and total sit beside the Edit button, whose name would hide them.
+  const rowOf = (name: string) => {
+    const found = screen.getAllByRole('listitem').find((item) => within(item).queryByRole('button', { name: `Edit ${name}` }) !== null)
+    if (found === undefined) throw new Error(`no line for ${name}`)
+    return found
+  }
 
   test('with the switch on a typed Customer re-prices row, line total and bar total in one act, with the note', async () => {
     const h = mountComputer(world(true))
