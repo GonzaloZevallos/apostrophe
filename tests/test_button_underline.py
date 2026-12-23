@@ -66,6 +66,13 @@ def touches_the_decoration(rule: Rule) -> bool:
     )
 
 
+def cancels_the_line(rule: Rule) -> bool:
+    return any(
+        name in ("text-decoration", "text-decoration-line") and "underline" not in value
+        for name, value in rule.declarations
+    )
+
+
 def draws_a_pseudo_line(rule: Rule) -> bool:
     return any(
         (name in ("height", "block-size") and value in ("1px", "2px"))
@@ -76,7 +83,7 @@ def draws_a_pseudo_line(rule: Rule) -> bool:
 
 def breaks_the_link_style(selector: str, rule: Rule) -> bool:
     if selector == _LINK_RULE:
-        return draws_a_shadow_line(rule)
+        return cancels_the_line(rule) or draws_a_shadow_line(rule)
     match = _LAST_COMPOUND.search(selector)
     compound = match.group(0) if match else selector
     if _LINK_CLASS.search(compound):
@@ -229,6 +236,12 @@ def test_the_guard_rejects_a_second_link_rule_that_touches_the_line(second: str)
 
 def test_the_guard_rejects_a_link_rule_that_doubles_its_own_line() -> None:
     css = "a.boton--enlace { text-decoration: underline; box-shadow: 0 1px 0 var(--acento); }"
+    assert underline_offenders(css_rules(css)) == ["a.boton--enlace"]
+
+
+@pytest.mark.parametrize("cancel", ["text-decoration-line: none", "text-decoration: none"])
+def test_the_guard_rejects_a_link_rule_that_cancels_its_own_line(cancel: str) -> None:
+    css = f"a.boton--enlace {{ text-decoration: underline; {cancel}; }}"
     assert underline_offenders(css_rules(css)) == ["a.boton--enlace"]
 
 
