@@ -8747,6 +8747,8 @@ a.ajustes-tema__opcion {
 
 .medio-pago-fila__acciones {
   display: flex;
+  /* On the narrowest phone the buttons themselves take a second line. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-sm);
 }

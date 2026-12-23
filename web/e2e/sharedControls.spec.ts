@@ -198,8 +198,12 @@ test('a payment method row keeps its name clear of its buttons, and Archive on o
   expect(spent.ok(), await spent.text()).toBe(true)
 
   await page.goto(SETTINGS_PAYMENT_METHODS)
-  for (const width of [320, 390]) {
+  // 246 px is the phone at 200 % zoom: the row's buttons wrap there and nothing scrolls sideways.
+  for (const width of [246, 320, 390]) {
     await page.setViewportSize({ width, height: 700 })
+    await expect(page.getByRole('button', { name: 'Archive Cash' })).toBeVisible()
+    const overflow = await page.evaluate((wide) => document.documentElement.scrollWidth - wide, width)
+    expect(overflow, `${width} px: sideways overflow`).toBeLessThanOrEqual(0)
     for (const { name } of methods) {
       await expectClearName(page.getByRole('listitem').filter({ hasText: name }), name)
     }
