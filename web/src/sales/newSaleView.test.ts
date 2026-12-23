@@ -716,7 +716,7 @@ describe('repricingLatchStep', () => {
 
 describe('lineStateOf', () => {
   const FIGURE: LinePricing = { rule: 'list', pricePerGram: 12, lineTotal: 24 }
-  const TYPE_PENDING_SALE: NewSalePricing = { kind: 'typePending', fixed: new Map() }
+  const TYPE_PENDING_SALE: NewSalePricing = { kind: 'typePending', fixed: new Map(), unpricedIds: [] }
   const PRICED_SALE = pricing(PRICED_LINES, '0')
   const state = (over: Partial<Parameters<typeof lineStateOf>[0]>) =>
     lineStateOf({ status: 'ready', pricing: PRICED_SALE, linePricing: FIGURE, refusal: undefined, unit: 'gram', ...over })
@@ -809,6 +809,7 @@ describe('saleLineStateOf', () => {
   const typePendingWith = (fixed: [number, PricedSaleLine][]): NewSalePricing => ({
     kind: 'typePending',
     fixed: new Map(fixed),
+    unpricedIds: [],
   })
   const NOT_READY_SALE: NewSalePricing = { kind: 'notReady' }
   const GONE_READ = lineReadOf([draftLineOf(9)])

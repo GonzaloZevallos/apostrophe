@@ -315,14 +315,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     leaving: blocker.state === 'blocked' && !onlySheetChanges(location, blocker.location),
     atRest: !sheet.isOpen,
     bar: saleBarState({ status: reads.status, customer, pricing, lineCount: draft.state.lines.length }),
-    sellerMustFix: sellerMustFix({
-      status: reads.status,
-      products: reads.products,
-      settings: reads.settings,
-      lineRead,
-      shipping: draft.state.shipping,
-      format: me.money,
-    }),
+    sellerMustFix: sellerMustFix({ pricing, shipping: draft.state.shipping, format: me.money }),
   })
   if (nextTrip !== trip) setTrip(nextTrip)
   function dropTrip(): void {
@@ -686,7 +679,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           pricing={pricing}
           nameOf={nameOf}
           opened={over.opened}
-          customerName={customer.kind === 'known' ? customer.name : null}
+          // A failed or pending type read still knows the name.
+          customerName={'name' in customer ? customer.name : null}
           onClose={sheet.close}
           onChooseCustomer={chooseCustomerFromCollect}
           onSaved={(sale) => {

@@ -31,9 +31,9 @@ Este archivo gobierna cuándo se ofrece "Owes it", qué pasa sin Customer y cóm
 
 - Se conservan "Owes it", todas las líneas, la fecha, el envío y la nota. Los precios siguen al Customer nuevo con las reglas de siempre.
 - Es la única forma de cambiar el Customer que empieza dentro de Collect; la fila del Customer sigue siendo de solo lectura.
-- Volver es una apertura nueva de Collect: la fecha y el total de referencia se toman otra vez. Lo escrito en Received no se conserva; nunca se guarda y con "Owes it" no se ve.
-- Collect se reabre cuando se conoce el total. Mientras carga el Customer type se ve New sale con su marca de carga.
-- En el teléfono, si no hay total porque una línea no tiene precio en la fecha o el envío se rechaza, Collect se reabre igual, sin total, con "Owes it" elegida y la fecha y el envío editables, también si además falló la lectura del Customer type. Conserva la fecha y el total de referencia de antes del recorrido hasta que haya un total nuevo, y tocar Collect así no manda ningún pedido.
+- Volver es una apertura nueva de Collect: la fecha y el total de referencia se toman otra vez, salvo al volver sin total en el teléfono (ver abajo). Lo escrito en Received no se conserva; nunca se guarda y con "Owes it" no se ve.
+- Collect se reabre cuando se conoce el total, con la excepción del teléfono de abajo. Mientras carga el Customer type se ve New sale con su marca de carga.
+- En el teléfono, si no hay total porque una línea no tiene precio en la fecha o el envío se rechaza, Collect se reabre igual, sin total, con "Owes it" elegida y la fecha y el envío editables, también si además falló la lectura del Customer type: se ven el nombre del Customer y qué hay que corregir. Conserva la fecha y el total de referencia de antes del recorrido hasta que haya un total nuevo, y tocar Collect así no manda ningún pedido.
 - Si solo la lectura del Customer type, u otra que se puede reintentar, impide el total, la vendedora queda en New sale con el aviso existente y "Owes it" elegida, y Collect no se reabre solo.
 - Si la vendedora hace otra cosa en la venta, la reapertura pendiente se descarta: Collect nunca aparece de sorpresa.
 - Cruzar el ancho de computadora cierra lo apilado, como siempre. La vendedora queda en la venta con "Owes it" elegida y Collect no se reabre solo.

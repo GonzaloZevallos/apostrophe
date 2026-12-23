@@ -24,7 +24,7 @@
  * ignored, and nothing is acted on while `inert`, so a request made under a covering fires once when it
  * clears. The typeahead's text is the host's (`customerQuery`, `onCustomerQueryChange`); `queryEpoch` remounts
  * the typeahead (a remount never takes focus). It computes no price, total, note or refusal: they come from
- * `pricing`, `saleBarState`, `saleLineStateOf`, `collectStateOf` and `shippingRefusalOf`. A Unit is read only
+ * `pricing`, `saleBarState`, `saleLineStateOf` and `shippingRefusalOf`. A Unit is read only
  * through `productUnitOf` and a quantity is raised only through `addOrRaise`; the table's Add goes through the
  * original `draft`, never the copy handed to the table, so the raise reads the draft's own snapshot.
  */
@@ -36,7 +36,7 @@ import Sheet from '../../components/Sheet'
 import { SALES_TEXT } from '../../copy/sales'
 import { useMoney } from '../../format/moneyContext'
 import { armedAfterBlur } from '../../sales/customerTypeahead'
-import { collectStateOf, type CompleteSale, type LineRead, type NewSalePricing } from '../../sales/newSalePricing'
+import type { CompleteSale, LineRead, NewSalePricing } from '../../sales/newSalePricing'
 import {
   type CustomerView,
   customerTypeIdOf,
@@ -231,7 +231,7 @@ export default function NewSaleRegister({
           <DateShippingNoteRow
             draft={draft}
             title={REGISTER_TEXT.moreDetails}
-            noteLoading={collectStateOf(pricing, nameOf).kind === 'loading'}
+            noteLoading={pricing.kind !== 'priced'}
             shippingRefusal={shippingRefusalOf(draft.state.shipping, money.format)}
           />
         </div>

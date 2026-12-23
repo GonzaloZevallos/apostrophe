@@ -354,14 +354,12 @@ describe('the total stays missing until the seller fixes something', () => {
     ],
   ]
 
-  async function reopensWithoutTotal(h: Harness, said: RegExp | null): Promise<HTMLElement> {
+  async function reopensWithoutTotal(h: Harness, said: RegExp): Promise<HTMLElement> {
     const dialog = await collectAgain(h)
-    if (said !== null) {
-      await h.user.click(within(dialog).getByRole('button', { name: /^Date, shipping and note/ }))
-      expect(await within(dialog).findByText(said)).toBeInTheDocument()
-      expect(within(dialog).getByLabelText('Date')).toBeEnabled()
-      expect(within(dialog).getByLabelText('Shipping charged')).toBeEnabled()
-    }
+    await h.user.click(within(dialog).getByRole('button', { name: /^Date, shipping and note/ }))
+    expect(await within(dialog).findByText(said)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Date')).toBeEnabled()
+    expect(within(dialog).getByLabelText('Shipping charged')).toBeEnabled()
     await h.user.click(within(dialog).getByRole('button', { name: /^Collect/ }))
     await settle()
     expect(h.saves).toEqual([])
@@ -376,7 +374,7 @@ describe('the total stays missing until the seller fixes something', () => {
     await reopensWithoutTotal(h, said)
   })
 
-  test.each(causes)('it reopens too when the Customer type read failed and %s', async (_why, cause) => {
+  test.each(causes)('it reopens too when the Customer type read failed and %s, naming the Customer and what to fix', async (_why, cause, said) => {
     const { options, answerTypes } = typedAna()
     const h = mountPhone({ ...options, productsOn })
     await owing(h)
@@ -386,7 +384,8 @@ describe('the total stays missing until the seller fixes something', () => {
     await staysInSale(h)
 
     await answerTypes(json(500, {}))
-    await reopensWithoutTotal(h, null)
+    const dialog = await reopensWithoutTotal(h, said)
+    expect(within(dialog).getByText('Ana')).toBeInTheDocument()
   })
 
   test('the reopened Collect compares new totals with the date and total from before the trip', async () => {
