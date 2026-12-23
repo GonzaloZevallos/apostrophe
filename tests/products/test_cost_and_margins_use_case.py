@@ -41,7 +41,7 @@ def full_entry(effective_from: date = date(2026, 1, 1)) -> PriceEntry:
     return PriceEntry(
         effective_from=effective_from,
         list_price=100,
-        bulk=BulkTerms(price=80, minimum=Quantity.of(10)),
+        steps=(BulkTerms(price=80, minimum=Quantity.of(10)),),
         vip_price=60,
     )
 
@@ -85,6 +85,23 @@ def test_the_margins_follow_list_bulk_vip_order() -> None:
             PriceMargin(PriceRule.BULK, 38),
             PriceMargin(PriceRule.VIP, 17),
         ),
+    )
+
+
+def test_an_entry_with_several_bulk_steps_reports_the_margin_of_the_first_only() -> None:
+    entry = PriceEntry(
+        effective_from=date(2026, 1, 1),
+        list_price=100,
+        steps=(
+            BulkTerms(price=80, minimum=Quantity.of(10)),
+            BulkTerms(price=70, minimum=Quantity.of(20)),
+        ),
+    )
+
+    result = cost_and_margins_of(product(entry), BOTH, FakePurchases(costed()), TODAY)
+
+    assert result == CostAndMargins(
+        50, (PriceMargin(PriceRule.LIST, 50), PriceMargin(PriceRule.BULK, 38))
     )
 
 

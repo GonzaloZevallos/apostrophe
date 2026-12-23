@@ -22,7 +22,7 @@ from app.catalog.domain.product import CatalogPrice
 from app.products.adapters.sql_products import SqlProducts
 from app.products.adapters.vip_type_prices import SqlVipTypePrices
 from app.products.application.manage_prices import record_price_entry
-from app.products.domain.product import PriceEntry, Product, ProductName
+from app.products.domain.product import BulkTerms, PriceEntry, Product, ProductName
 from app.sales.adapters.sql_sales import SqlSales
 from app.sales.application.record_sale import LineInput, record_sale
 from app.sales.domain.pricing import PriceQuote, VarietyPricing
@@ -100,7 +100,7 @@ def test_a_price_entry_is_stored_at_the_business_scale_and_read_back_as_the_doma
         product = SqlProducts(session, _business_id(engine)).get(product_id)
     assert product is not None
     (entry,) = product.price_entries
-    assert (entry.list_price, entry.bulk.price if entry.bulk else None) == (11_000, 9_000)
+    assert (entry.list_price, entry.steps) == (11_000, (BulkTerms(9_000, Quantity.of(5)),))
 
 
 def test_a_price_entry_added_by_the_repository_is_stored_at_the_business_scale(

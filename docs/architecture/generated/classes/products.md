@@ -110,10 +110,10 @@ classDiagram
     name
   }
   class PriceEntry {
-    bulk : BulkTerms #124; None
     effective_from : date
     id : int #124; None
     list_price : int
+    steps : tuple~BulkTerms, ...~
     vip_price : int #124; None
     of(effective_from: date, list_price: int, bulk_price: int #124; None, bulk_minimum: Quantity #124; None, id: int #124; None, vip_price: int #124; None) PriceEntry
   }
@@ -224,6 +224,10 @@ classDiagram
 
 ```mermaid
 classDiagram
+  class BulkStepOut {
+    minimum
+    price
+  }
   class CurrentPriceOut {
     type_prices : list~TypePriceOut~
     with_types(entry: PriceEntry, vip_type_id: int #124; None) 'CurrentPriceOut'
@@ -248,6 +252,7 @@ classDiagram
     effective_from : date
     id : int
     list_price
+    steps : list~BulkStepOut~
     vip_price : MoneyOut #124; None
     of(entry: PriceEntry) 'PriceEntryOut'
   }
@@ -339,6 +344,8 @@ classDiagram
   class TypePriceOut {
     customer_type_id : int
     price
+  }
+  class UnstorableBulkSteps {
   }
   CurrentPriceOut --|> PriceEntryOut
   ProductDetailOut --|> ProductOut
