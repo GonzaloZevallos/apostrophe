@@ -5908,6 +5908,86 @@
         "title": "SaleRefOut",
         "type": "object"
       },
+      "SameNameIn": {
+        "properties": {
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "customer_id"
+        ],
+        "title": "SameNameIn",
+        "type": "object"
+      },
+      "SameNameOut": {
+        "properties": {
+          "customer_type_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_sale_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sale On"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Display"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone_display",
+          "customer_type_id",
+          "last_sale_on"
+        ],
+        "title": "SameNameOut",
+        "type": "object"
+      },
       "SearchOut": {
         "properties": {
           "customers": {
@@ -9073,6 +9153,56 @@
           }
         ],
         "summary": "Register Customer",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/customers/same-name": {
+      "post": {
+        "operationId": "customers_with_same_name_customers_same_name_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SameNameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SameNameOut"
+                  },
+                  "title": "Response Customers With Same Name Customers Same Name Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Customers With Same Name",
         "tags": [
           "customers"
         ]
