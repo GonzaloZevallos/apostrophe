@@ -164,7 +164,7 @@ function parseEntry(raw: unknown, file: Rule, where: string): Offender[] {
   if (!AREA_ISSUES.includes(issue)) throw new Error(`${where}: issue #${issue} is not in the area map`)
   const sizes = subset<Size>(entry['sizes'], SIZES, isSize, `${where}: sizes`)
   // No walk judges any other rule at a computer size, so that cell could never be removed.
-  if (!COMPUTER_SIZE_RULES.some((r) => r === rule) &&sizes.some((size) => COMPUTER_SIZES.some((c) => c === size))) {
+  if (!COMPUTER_SIZE_RULES.some((r) => r === rule) && sizes.some((size) => COMPUTER_SIZES.some((c) => c === size))) {
     throw new Error(`${where}: ${rule} takes no computer size: only a layout rule or unreachable may list one`)
   }
   const themes = subset<Theme>(entry['themes'], THEMES, isTheme, `${where}: themes`)

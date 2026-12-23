@@ -53,7 +53,7 @@ describe('parseOffenders', () => {
       ['unreachable', ''],
     ] as const) {
       const cells = parseOffenders(filesWith(rule, [entry({ rule, target })]))
-      expect([...new Set(cells.filter((cell) => cell.rule === rule).map((cell) => cell.size))]).toEqual(phone)
+      expect([...new Set(cells.map((cell) => cell.size))]).toEqual(phone)
     }
   })
 
@@ -66,7 +66,7 @@ describe('parseOffenders', () => {
   test('an unreachable entry may list a computer size', () => {
     const listed = entry({ rule: 'unreachable', target: '', sizes: ['320x568', '1024x700'] })
     const cells = parseOffenders(filesWith('unreachable', [listed]))
-    expect(cells.filter((cell) => cell.rule === 'unreachable').map((cell) => `${cell.size}/${cell.theme}`)).toEqual([
+    expect(cells.map((cell) => `${cell.size}/${cell.theme}`)).toEqual([
       '320x568/claro',
       '320x568/oscuro',
       '1024x700/claro',
