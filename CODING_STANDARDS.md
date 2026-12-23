@@ -237,6 +237,15 @@ figure outside its figure class) is fixed, never listed, and the loader refuses 
 `scripts/design/compare.sh` prints (`COMPARE_MOBILE=1` runs the check there too). The real
 keyboard and the real-device pass stay by eye (accounts.md, ADR-0028).
 
+### Layout, phone and computer
+
+The layout rules judge how a screen is drawn. Each is **checked** by the phone walk, at the
+four phone sizes, with a collector in `web/e2e/mobile/layout/`, and its failures go on the
+offender list above.
+
+- `raw-control`: no control shows as the browser draws it: a fieldset with its native frame,
+  the native clear button of a search input, a textarea with no padding.
+
 ## 11. Database naming
 
 `tests/migrations/test_naming.py` machine-checks every rule below stated as **checked**,
