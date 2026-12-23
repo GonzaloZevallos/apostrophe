@@ -207,7 +207,7 @@ for (const theme of ['claro', 'oscuro'] as const) {
     })
     expect(order[0]?.compareDocumentPosition(order[1] as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(order[1]?.compareDocumentPosition(order[2] as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(subtitle().textContent).toBe('2 sales · average $ 7.500 · 10 g')
+    expect(subtitle().textContent).toBe('2 sales · average $ 7.500')
     for (const label of RESULT_LABELS) expect(screen.queryByText(label)).not.toBeInTheDocument()
     for (const label of RESULT_LABELS) expect(screen.queryByRole('group', { name: label })).toBeNull()
     expect(container.querySelector('.panel-cifras')).toBeNull()
@@ -223,7 +223,7 @@ test('Hoy shows the average only when there were sales, and real zeros otherwise
   renderInicio()
   await screen.findByText('You sold today')
 
-  expect(subtitle().textContent).toBe('0 sales · 0 g')
+  expect(subtitle().textContent).toBe('0 sales')
   expect(screen.queryByText(/promedio/)).not.toBeInTheDocument()
 })
 
@@ -574,33 +574,25 @@ describe('What you have left in each Product own Unit', () => {
   })
 })
 
-describe('Hoy writes the Sold quantity per Unit', () => {
-  test('a mixed Business reads each Unit in its own nowrap span, the lead first, with plain-text separators', async () => {
+describe('Hoy writes no quantity sold', () => {
+  test('a Business that sells by several Units reads only the count and the average', async () => {
     panelNow = panelMixed
     renderInicio()
     await screen.findByText('You sold today')
 
-    const pie = subtitle()
-    expect(pie.textContent).toBe('2 sales · average $ 7.500 · 3 u · 1,5 kg')
-    expect(pie.textContent).not.toContain('\u00a0')
-    expect([...pie.children].map((child) => [child.textContent, child.className])).toEqual([
-      ['2 sales · average $ 7.500', 'nowrap'],
-      ['3 u', 'nowrap cifra-n'],
-      ['1,5 kg', 'nowrap cifra-n'],
-    ])
-    expect([...pie.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent)).toEqual([' · ', ' · '])
+    expect(subtitle().textContent).toBe('2 sales · average $ 7.500')
   })
 
   test.each([
-    ['one Unit', panelEmptyOneUnit, '0 sales · 0 g'],
-    ['several Units', panelEmptySeveralUnits, '0 sales · 0 g · 0 kg'],
-    ['no Unit', panelEmptyNoUnits, '0 sales'],
-  ])('an empty period with %s', async (_name, answer, expected) => {
+    ['one Unit', panelEmptyOneUnit],
+    ['several Units', panelEmptySeveralUnits],
+    ['no Unit', panelEmptyNoUnits],
+  ])('an empty period with %s reads only the count', async (_name, answer) => {
     panelNow = answer
     renderInicio()
     await screen.findByText('You sold today')
 
-    expect(subtitle().textContent).toBe(expected)
+    expect(subtitle().textContent).toBe('0 sales')
   })
 
   test.each([

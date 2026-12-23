@@ -47,7 +47,7 @@
  * there.
  */
 
-import { businessToday } from './helpers/seed.js'
+import { OWING, businessToday, seedSale, signUp } from './helpers/seed.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { paidInCash } from './helpers/paymentMethod.js'
 import { CUSTOMER, CUSTOMERS, SALE, SALES, SALE_NEW, VARIETIES, VARIETY_NEW } from '../src/routes.js'
@@ -55,23 +55,31 @@ import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
 import { expectToast } from './helpers/toast.js'
 import { expect, test, withToastRecorder } from './fixtures.js'
+import type { Locator, Page } from '@playwright/test'
 import { expectBusinessNameOnPhone, signUpNewBusiness } from './helpers/signup.js'
 import { setPriceDate } from './helpers/priceDate.js'
 import { watchConsole } from './console.js'
 import {
   chosenCustomerName,
+  collectButton,
+  collectChooseCustomerLink,
   collectDialog,
+  customerSearchSheet,
   createCustomerInSale,
   expectNewSaleOpen,
   fillSaleLine,
+  howTheyPayField,
+  leaveOwing,
   lineDetailSheet,
   newSaleScreen,
   openCollect,
   openNewSale,
   payInFull,
+  pickInCustomerSearch,
   productSearch,
   saleBarStatus,
   saleLineButton,
+  saleQuantityField,
   saveSale,
   saveSaleButton,
   setNote,
@@ -293,6 +301,8 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await expect(page.getByText('Sale to No customer saved')).toBeVisible()
   await page.getByRole('link', { name: /No customer/ }).first().click()
   await expectPath(page, SALE)
+  // The address moves before the detail is drawn: until its button shows, the list's "No customer" is still up.
+  await expect(page.getByRole('button', { name: 'Assign customer' })).toBeVisible()
   await expect(page.getByText('No customer')).toBeVisible()
 
   // Assigning a customer: the sheet never offers "No customer" here.
@@ -464,4 +474,189 @@ test('the Regalo switch is checked by a real tap, shows a press without flipping
   expect(inactive.pressed.boxShadow).toBe(inactive.resting.boxShadow)
   await expect(regalo).toBeDisabled()
   await expect(regalo).not.toBeChecked()
+})
+
+test('"Owes it" with no Customer: Collect leads to the search and comes back to save the debt', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Vivero del Fiado ${uniqueTag()}`,
+    email: `duena-fiado-${uniqueTag()}@example.com`,
+  })
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: /Rosa/ }).click()
+  await page.getByRole('link', { name: 'New price' }).click()
+  await page.getByLabel(/^List price/).fill('1000')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+  const created = await page.request.post('/customers', { data: { name: 'Ana Fiado', phone: null, vip: false } })
+  expect(created.ok()).toBe(true)
+
+  await page.goto(SALES)
+  await openNewSale(page, 'bar')
+  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
+  await leaveOwing(page)
+
+  const link = collectChooseCustomerLink(page)
+  await expect(link).toBeVisible()
+  const box = await link.boundingBox()
+  if (box === null) throw new Error('"Choose a customer" has no box')
+  expect(box.width).toBeGreaterThanOrEqual(44)
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  await link.click()
+
+  await expect(customerSearchSheet(page)).toBeVisible()
+  await expect(collectDialog(page)).toHaveCount(0)
+  await pickInCustomerSearch(page, 'Ana Fiado')
+
+  // Collect is back by itself, still on "Owes it", naming the Customer.
+  await expect(collectDialog(page)).toBeVisible()
+  await expect(howTheyPayField(page)).toContainText('Owes it')
+  await expect(collectDialog(page).getByText('Ana Fiado', { exact: true })).toBeVisible()
+  await expect(link).toHaveCount(0)
+
+  await saveSale(page)
+  await expectPath(page, SALES)
+  await expect(page.getByText('Sale to Ana Fiado saved')).toBeVisible()
+
+  await page.goto(CUSTOMERS)
+  await openAllCustomers(page)
+  await page.getByRole('link', { name: 'Ana Fiado' }).first().click()
+  await expectPath(page, CUSTOMER)
+  await expect(page.getByText(/Owes you\s*\$ 2\.000/).first()).toBeVisible()
+  await expectOnlyTheThemeStored(page)
+  expect(consoleMessages).toEqual([])
+})
+
+test.describe('the computer register at 1280x600', () => {
+  test.use({ viewport: { width: 1280, height: 600 } })
+
+  const LONG_NAME = 'Lirio oriental de tallo largo en maceta de barro'
+
+  async function addProduct(page: Page, name: string, price: number): Promise<void> {
+    const registered = await page.request.post('/api/products', { data: { name } })
+    expect(registered.ok(), await registered.text()).toBe(true)
+    const product: { id: number } = await registered.json()
+    const priced = await page.request.post(`/api/products/${product.id}/prices`, {
+      data: { effective_from: await businessToday(page), list_price: price },
+    })
+    expect(priced.ok(), await priced.text()).toBe(true)
+  }
+
+  async function boxOf(locator: Locator): Promise<{ x: number; y: number; right: number; bottom: number }> {
+    const box = await locator.boundingBox()
+    if (box === null) throw new Error('no box')
+    return { x: box.x, y: box.y, right: box.x + box.width, bottom: box.y + box.height }
+  }
+
+  /** The room a control keeps from an edge or divider (`--espacio-sm`), less sub-pixel rounding. */
+  const ROOM = 8 - 0.5
+
+  test('three lines show their quantity and total, the bar stays in view and no control touches a divider', async ({ page }) => {
+    await signUp(page, 'registro')
+    await addProduct(page, 'Rosa', 1000)
+    await addProduct(page, 'Jazmín', 500)
+    await addProduct(page, LONG_NAME, 300)
+    await page.goto(SALE_NEW)
+    await expectNewSaleOpen(page)
+    const lines: [string, string, number][] = [
+      ['Rosa', '5', 5000],
+      ['Jazmín', '12', 6000],
+      [LONG_NAME, '2', 600],
+    ]
+    for (const [index, [name, quantity]] of lines.entries()) {
+      await fillSaleLine(page, index + 1, { variety: name, grams: quantity })
+    }
+    const panel = newSaleScreen(page)
+    const items = panel.getByRole('listitem')
+    await expect(items).toHaveCount(lines.length)
+    for (const [name, quantity, total] of lines) {
+      const line = items.filter({ has: page.getByRole('button', { name: `Edit ${name}`, exact: true }) })
+      await expect(saleQuantityField(page, name)).toHaveValue(quantity)
+      await expect(line.getByText(pesos(total), { exact: true })).toHaveCount(1)
+    }
+
+    await expect(collectButton(page)).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0)
+
+    const edges = await boxOf(panel)
+    for (const control of await panel.getByRole('button').or(panel.getByRole('textbox')).or(panel.getByRole('combobox')).all()) {
+      const box = await boxOf(control)
+      expect(box.x - edges.x, 'from the panel edge at the left').toBeGreaterThanOrEqual(ROOM)
+      expect(edges.right - box.right, 'from the panel edge at the right').toBeGreaterThanOrEqual(ROOM)
+    }
+    // Each line ends in a divider and starts under the previous one's. A line and its controls are read in one
+    // go: the focused field is scrolled into place after a delay, which would move the panel between two reads.
+    for (const item of await items.all()) {
+      const rooms = await item.evaluate((element) => {
+        const line = element.getBoundingClientRect()
+        return Array.from(element.querySelectorAll('button, input'), (control) => {
+          const box = control.getBoundingClientRect()
+          return { above: box.top - line.top, below: line.bottom - 1 - box.bottom }
+        })
+      })
+      expect(rooms, 'the name, −, the field and +').toHaveLength(4)
+      for (const { above, below } of rooms) {
+        expect(above, 'from the divider above').toBeGreaterThanOrEqual(ROOM)
+        expect(below, 'from the divider below').toBeGreaterThanOrEqual(ROOM)
+      }
+    }
+    // The bar's divider is the top border of the panel's last child: Collect sits under it, and the scroll area's
+    // last control above it once scrolled to the very end (merely in view, it would sit flush, with more to scroll).
+    const details = panel.getByRole('button', { name: /^Date, shipping and note/ })
+    const room = await details.evaluate((button) => {
+      for (let el: Element | null = button; el; el = el.parentElement) el.scrollTop = el.scrollHeight
+      const bar = button.closest('section')?.lastElementChild
+      if (!bar) throw new Error('no bar')
+      return bar.getBoundingClientRect().top - button.getBoundingClientRect().bottom
+    })
+    expect(room, 'from the bar divider').toBeGreaterThanOrEqual(ROOM)
+  })
+
+  test('on an empty sale the Customer popup is whole and the focused field leaves its label clear', async ({ page }) => {
+    await signUp(page, 'popup')
+    await addProduct(page, 'Rosa', 1000)
+    const today = await businessToday(page)
+    for (const name of ['Ana', 'Bruno', 'Carla', 'Delia', 'Ema']) {
+      const created = await page.request.post('/customers', { data: { name, phone: null, vip: false } })
+      expect(created.ok(), await created.text()).toBe(true)
+      const customer: { id: number } = await created.json()
+      await seedSale(page, { customerId: customer.id, date: today, lines: [{ product: 'Rosa', quantity: '1' }], payment: OWING })
+    }
+    await page.goto(SALE_NEW)
+    await expectNewSaleOpen(page)
+
+    const panel = newSaleScreen(page)
+    const field = panel.getByRole('combobox', { name: 'Customer' })
+    await field.click()
+    const list = panel.getByRole('listbox')
+    await expect(list.getByRole('option')).not.toHaveCount(0)
+    await expect(list).toBeVisible()
+
+    const label = panel.getByText('Customer', { exact: true })
+    const labelBox = await boxOf(label)
+    expect((await boxOf(field)).y, 'the field starts under its label').toBeGreaterThanOrEqual(labelBox.bottom)
+    // The label is what is painted where it is: neither covered nor scrolled away.
+    expect(
+      await label.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        return hit === element || element.contains(hit)
+      }),
+      'the label is uncovered',
+    ).toBe(true)
+
+    // A clipped popup still counts as visible, so what is painted at its own corners is asked.
+    expect(
+      await list.evaluate((element) => {
+        const popup = element.parentElement as HTMLElement
+        const box = popup.getBoundingClientRect()
+        const painted = (x: number, y: number) => popup.contains(document.elementFromPoint(x, y))
+        return painted(box.x + box.width / 2, box.y + 2) && painted(box.x + box.width / 2, box.bottom - 2)
+      }),
+      'the popup is whole',
+    ).toBe(true)
+  })
 })

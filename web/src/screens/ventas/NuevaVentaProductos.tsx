@@ -1,6 +1,6 @@
 /**
  * New sale's Product list (`docs/product/sale-in-progress.md`, "Lista de Products de New sale"):
- * the lines of the sale with their `QuantityField`, then the Most sold rows, then the hint when nothing
+ * the lines of the sale (`SaleLine`), then the Most sold rows, then the hint when nothing
  * is sellable. `NuevaVentaSheet` mounts it.
  *
  * Every figure is `pricing.ts`'s: the lines' price per unit comes from the parent's `NewSalePricing`
@@ -10,10 +10,10 @@
  * renders exactly when that pricing is `null`. The component computes no money and no quantity, and reads
  * `current_price` nowhere (`nothingSellable` does, for the hint).
  *
- * A line's quantity is a `QuantityField` in its Product's Unit (`docs/product/quantity-field.md`). A line in
+ * A line's quantity is `SaleLine`'s `QuantityField` in its Product's Unit (`docs/product/quantity-field.md`). A line in
  * `lineRead.refused` is decided first, by cause: a refused text (the Unit is known) shows the No price mark from
  * the first keystroke and stays typable with the steps `stepQuantity` allows, and the one refusal sentence is
- * `QuantityField`'s own, after a blur; a line whose Product is gone (no Unit) shows No price and the row's own
+ * `QuantityField`'s own, after a blur; a line whose Product is gone (no Unit) shows No price and `SaleLine`'s own
  * `lineProductGone` sentence only once `status` is `ready`, and the Loading mark before. The field is
  * `decreaseOnly` (only −) exactly when the line is not refused, the sale is priced and this line has no
  * price: derived each render, never stored.
@@ -37,7 +37,7 @@
  * shows.
  */
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NetworkError } from '../../api/client'
 import Boton from '../../components/Boton'
@@ -46,15 +46,12 @@ import Icono from '../../components/Icono'
 import { byFoldedName, matchesQuery, matchRange } from '../../components/selectorSearch'
 import Loading, { LoadingWhile } from '../../components/Loading'
 import SinConexion from '../../components/SinConexion'
-import { instanceText } from '../../i18n/instanceText'
 import { formatQuantity } from '../../format/quantity'
 import { useMoney } from '../../format/moneyContext'
 import { NO_PRICE_HINT, SALES_TEXT } from '../../copy/sales'
-import SaleLineRow from './SaleLineRow'
+import { SaleLine } from './SaleLineRow'
 import { saleLineStateOf } from '../../sales/newSaleView'
 import { nothingSellable } from '../../sales/nothingSellable'
-import FieldRefusal from '../../components/FieldRefusal'
-import { QuantityField } from '../../components/QuantityField'
 import { newSaleReady, type LineRead, type NewSalePricing } from '../../sales/newSalePricing'
 import {
   priceLinesInputOf,
@@ -98,7 +95,6 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   const { t } = useTranslation()
   const money = useMoney()
   const lines = draft.state.lines
-  const refusalId = useId()
   const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
 
@@ -294,38 +290,26 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
     // A Product no longer offered has no Unit, never a default one.
     const unit = product?.unit ?? null
     // Refused is decided first. A refused text (Unit known) is typable and its sentence is QuantityField's; a
-    // Product gone (no Unit) has the row's own sentence, only once the Products are in (`ready`), never while a
+    // Product gone (no Unit) has `SaleLine`'s own sentence, only once the Products are in (`ready`), never while a
     // date's answer is still coming, since the read may change with it. While the Customer's type is pending
     // only the lines it cannot change have a price (`fixed`); the rest draw the Loading mark.
     const state = saleLineStateOf({ status, pricing, lineRead, productId, unit })
     const stockLabel = product === undefined ? null : stockText(productId, unit)
     return (
       <li key={productId} ref={rowRef(productId)} className="nv-productos__fila nv-productos__fila--linea">
-        {/* The row proper (name, price, field) is its own flex line; a refusal of the Product goes below it. */}
-        <div className="nv-productos__linea">
-          <SaleLineRow
-            name={name}
-            nameRange={nameRangeOf(name, product !== undefined)}
-            stock={stockLabel}
-            price={state.price}
-            onOpenLine={() => onOpenLine(productId)}
-          />
-          <QuantityField
-            unit={unit}
-            productName={name}
-            text={line.quantityText}
-            checked={line.quantityChecked}
-            floor="positive"
-            readOnly={false}
-            decreaseOnly={state.decreaseOnly}
-            decreaseName={TEXT.productDecrease(name)}
-            increaseName={TEXT.productIncrease(name)}
-            onTextChange={(text, checked) => {
-              draft.writeQuantity(productId, text, checked)
-            }}
-          />
-        </div>
-        {state.refusalShown ? <FieldRefusal id={`${refusalId}-${productId}`}>{instanceText('sales:newSale.lineProductGone')}</FieldRefusal> : null}
+        <SaleLine
+          name={name}
+          nameRange={nameRangeOf(name, product !== undefined)}
+          stock={stockLabel}
+          state={state}
+          unit={unit}
+          text={line.quantityText}
+          checked={line.quantityChecked}
+          onTextChange={(text, checked) => {
+            draft.writeQuantity(productId, text, checked)
+          }}
+          onOpenLine={() => onOpenLine(productId)}
+        />
       </li>
     )
   }

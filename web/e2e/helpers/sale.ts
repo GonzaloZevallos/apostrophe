@@ -92,6 +92,11 @@ async function openCustomerSearch(page: Page): Promise<void> {
 /** Picks an existing Customer: the list is searched by the name first, so one the recent list does not show is still found. */
 export async function chooseCustomer(page: Page, name: string): Promise<void> {
   await openCustomerSearch(page)
+  await pickInCustomerSearch(page, name)
+}
+
+/** Picks `name` in the customer search that is already up, and waits for it to go. */
+export async function pickInCustomerSearch(page: Page, name: string): Promise<void> {
   await customerSearchField(page).fill(name)
   const row = new RegExp(`^${escapeForRegExp(name)}(?: |$)`)
   await page.getByRole('option', { name: row }).or(page.getByRole('dialog', { name: 'Choose a customer' }).getByRole('button', { name: row })).click()
@@ -128,6 +133,11 @@ export function customerSearchSheet(page: Page): Locator {
 /** The name of the Customer chosen for the sale, as the sale shows it. */
 export function chosenCustomerName(page: Page, name: string): Locator {
   return newSaleScreen(page).getByText(name, { exact: true })
+}
+
+/** Collect's "Choose a customer", under the line that says owing needs a Customer. */
+export function collectChooseCustomerLink(page: Page): Locator {
+  return collectDialog(page).getByRole('button', { name: 'Choose a customer', exact: true })
 }
 
 /** Collect: the Sheet that takes the payment, named "The sale · N items". */
@@ -217,10 +227,9 @@ export function lineDetailSheet(page: Page): Locator {
 /**
  * Adds a line and fills it. Line `n` is the nth line of the sale: its Product is found by name
  * in the search and added the way the layout adds it. The quantity is typed into the line's own
- * "Quantity of" field where the sale draws one (the phone's list); the register's line has none, so
- * there the line detail Sheet takes it. Gift and Special price always go through that Sheet. A line
- * the sale already has is filled again, never added twice; an `n` past the next one is a spec error,
- * counted on the lines' "Edit" buttons, which both screens draw once per line.
+ * "Quantity of" field, which both screens draw; only Gift and Special price go through the line
+ * detail Sheet. A line the sale already has is filled again, never added twice; an `n` past the next
+ * one is a spec error, counted on the lines' "Edit" buttons, which both screens draw once per line.
  */
 export async function fillSaleLine(
   page: Page,
@@ -237,14 +246,11 @@ export async function fillSaleLine(
     await productSearch(page).fill('')
   }
   await expect(line).toBeVisible()
-  const ownField = saleQuantityField(page, variety)
-  const hasOwnField = (await ownField.count()) > 0
-  if (hasOwnField) await ownField.fill(grams)
-  if (hasOwnField && gift !== true && specialPrice === undefined) return
+  await saleQuantityField(page, variety).fill(grams)
+  if (gift !== true && specialPrice === undefined) return
   await line.click()
   const sheet = lineDetailSheet(page)
   await expect(sheet).toBeVisible()
-  if (!hasOwnField) await sheet.getByLabel('Quantity', { exact: true }).fill(grams)
   if (gift === true) await sheet.getByLabel('Gift', { exact: true }).check()
   if (specialPrice !== undefined) await sheet.getByLabel('Special price', { exact: true }).fill(specialPrice)
   await sheet.getByRole('button', { name: 'Done', exact: true }).click()

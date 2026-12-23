@@ -3,6 +3,7 @@
 import type { Browser, BrowserContext } from '@playwright/test'
 import { mobileBaseUrl } from '../env.js'
 import { withToastRecorder } from '../fixtures.js'
+import { installLayoutKit } from './layout/kit.js'
 import { installToolkit } from './toolkit.js'
 import { PINNED_INSTANT } from '../../src/mobile-standard/pin.ts'
 import { SIZES, THEMES, type Size, type Theme } from '../../src/mobile-standard/violation.ts'
@@ -41,6 +42,7 @@ export async function newCell(
   }))
   await context.clock.setFixedTime(PINNED_INSTANT)
   await context.addInitScript(installToolkit)
+  await context.addInitScript(installLayoutKit)
   if (theme === 'oscuro') {
     await context.addInitScript(() => {
       localStorage.setItem('tema', 'oscuro')
