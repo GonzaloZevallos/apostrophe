@@ -222,10 +222,12 @@ step that cannot reach its screen is reported as `unreachable`, never skipped.
 rule, target and issue (the allowed numbers are `AREA_ISSUES` in `web/src/mobile-standard/offenders/index.ts`:
 an existing entry keeps its area issue, and a new finding cites the open follow-up opened
 for it), with
-optional `sizes` and `themes`. It can only shrink: the run fails on a new offender, on an
-entry whose cell now passes, and on an entry with no valid issue number. It grows only
-by a trade, or by the real cells of a row new to the screens registry (the conditions are in
-`docs/product/gate.md`). There is no
+optional `sizes` and `themes`. Instead of `screen`, an entry may give `screens`, a non-empty
+list of names (never both), which lists each cell for every one of them. It can only shrink:
+the run fails on a new offender, on an entry whose cell now passes, and on an entry with no
+valid issue number. It grows only by a trade, by the real cells of a row new to the screens
+registry, or by the cells of a screen, size and rule judged for the first time (the conditions
+are in `docs/product/gate.md`). There is no
 network lookup; review checks that the number is a real, open area issue. An area issue is
 not done while its own screens are still on the list. The list is valid only against the
 pinned fixture and date (ADR-0048); a change to either is a change to the lists, in the

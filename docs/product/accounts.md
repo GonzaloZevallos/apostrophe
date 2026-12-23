@@ -194,7 +194,7 @@ Criterios de éxito, el estándar del teléfono:
 39. **La lista de infractores conocidos solo puede achicarse.**
     - Cada falla esperada nombra el issue que la elimina.
     - Un infractor nuevo hace fallar la corrida, y también uno arreglado que quedó en la lista.
-    - Crece solo por un intercambio, o por las celdas reales de una fila nueva en el registro de pantallas (las condiciones están en `docs/product/gate.md`).
+    - Crece solo por un intercambio, por las celdas reales de una fila nueva en el registro de pantallas o por las celdas de una pantalla, un tamaño y una regla que se juzgan por primera vez (las condiciones están en `docs/product/gate.md`).
 40. **Cada PR de área lo muestra.** El PR de cada issue de área (#45–#49, #59, #60, #78) y `scripts/design/compare.sh` adjuntan el resultado del control. Un issue de área no está terminado mientras sus propias pantallas sigan en la lista de infractores.
 41. **Nada retrocede para quien vende.**
     - Una Sale, un Payment, una Stock entry y una Expense se siguen registrando cada uno desde el teléfono en menos de 60 s.
