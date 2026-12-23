@@ -36,6 +36,7 @@ import { OWING } from './helpers/paymentMethod.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 
+/** The fields of a period this spec reads: what Home draws, and no quantity sold. */
 interface PeriodBase {
   start: string
   end: string
