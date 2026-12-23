@@ -83,9 +83,8 @@ def signed_in(client: TestClient, token: str) -> TestClient:
 
 def add_product(engine: Engine, email: str, name: str, unit: Unit) -> int:
     """Test-only: a Product of the business `email` belongs to, measured in `unit`, made
-    through the products adapter's own `add`. The API creates every Product in grams, so
-    this is the only way a test gets another Unit. The GH-390 part that adds the route to
-    set a Product's Unit replaces it and deletes it."""
+    through the products adapter's own `add`, for a test that wants the Product in place
+    without a request. `POST /api/products` takes a `unit` too."""
     with Session(engine) as session:
         user = SqlAccounts(session).user_by_email(Email.of(email))
         assert user is not None, f"no user {email}"

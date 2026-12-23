@@ -15,6 +15,7 @@ QuantityOut = Annotated[Decimal, PlainSerializer(float, return_type=float, when_
 
 class ProductIn(BaseModel):
     name: str
+    unit: Unit = Unit.GRAM
 
 
 class ProductEditIn(BaseModel):
