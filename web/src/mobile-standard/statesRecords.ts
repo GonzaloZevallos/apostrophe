@@ -444,13 +444,13 @@ export const RECORDS_STATES: readonly WalkState[] = [
     reads: [{ path: /^\/analysis$/, status: 200, body: ANALYSIS_MIXED_LONG }],
   },
   {
-    // Home's Week tab with sales in three Units. The gram figure (nine digits) is on the Week panel; the
-    // click is proved by the walker, which reports a tab it cannot reach as unreachable.
+    // Home's Week tab with sales in three Units: the line under the figure holds the count and the average
+    // only (GH-1817). Its text is the Week's own, so it proves the click reached the tab.
     screen: 'home/mixed-units-week',
     offendersAs: 'InicioHoy',
     route: HOME,
     steps: [{ click: common('common:week') }],
-    visible: `123.456.789 ${products('products:unit.gram.abbr')}`,
+    visible: '5 sales · average $ 8.400',
     reads: [{ path: /^\/panel$/, status: 200, body: PANEL_MIXED }],
   },
   {
@@ -459,7 +459,7 @@ export const RECORDS_STATES: readonly WalkState[] = [
     offendersAs: 'InicioHoy',
     route: HOME,
     steps: [{ click: common('common:month') }],
-    visible: `123.456.789 ${products('products:unit.gram.abbr')}`,
+    visible: '3 sales · average $ 7.667',
     reads: [{ path: /^\/panel$/, status: 200, body: PANEL_MIXED }],
   },
   {
