@@ -389,15 +389,24 @@ describe('the total stays missing until the seller fixes something', () => {
     await reopensWithoutTotal(h, null)
   })
 
-  test('the reopened Collect compares the first new total with the date from before the trip', async () => {
+  test('the reopened Collect compares new totals with the date and total from before the trip', async () => {
     const h = mountPhone({ productsOn })
     await owing(h)
-    const today = (within(await fields(h)).getByLabelText('Date') as HTMLInputElement).value
-    fireEvent.change(within(await collectDialog()).getByLabelText('Date'), { target: { value: UNPRICED_DAY } })
+    const first = await fields(h)
+    const button = () => within(screen.getByRole('dialog', { name: /^The sale/ })).getByRole('button', { name: /^Collect/ })
+    const before = button().textContent
+    const date = within(first).getByLabelText('Date') as HTMLInputElement
+    const today = date.value
+    fireEvent.change(date, { target: { value: UNPRICED_DAY } })
     await h.user.click(await within(await goChoose(h)).findByRole('button', { name: /Ana/ }))
 
     const dialog = await reopensWithoutTotal(h, /^Rosa has no price on /)
     fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: DEARER_DAY } })
-    expect(await within(dialog).findByText(SALES_TEXT.repriceNote(formatDateShort(today)))).toBeInTheDocument()
+    expect(await within(dialog).findByText(SALES_TEXT.repriceNote(formatDateShort(DEARER_DAY)))).toBeInTheDocument()
+
+    // Back to the day before the trip: nothing differs from what Collect was open with then.
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: today } })
+    await waitFor(() => expect(button().textContent).toBe(before))
+    expect(within(dialog).queryByText(/^Prices updated for /)).toBeNull()
   })
 })
