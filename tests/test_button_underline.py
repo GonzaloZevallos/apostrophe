@@ -15,6 +15,8 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
+
 from tests.test_design_contrast import Rule, css_rules
 
 WEB_SRC = Path(__file__).resolve().parents[1] / "web" / "src"
@@ -46,11 +48,15 @@ def draws_underline(rule: Rule) -> bool:
             return True
         if name == "text-decoration-line" and "underline" in value:
             return True
-        if name == "box-shadow" and any(
-            _ONE_PIXEL_UNDERLINE.match(layer.strip()) for layer in value.split(",")
-        ):
-            return True
-    return False
+    return draws_a_shadow_line(rule)
+
+
+def draws_a_shadow_line(rule: Rule) -> bool:
+    return any(
+        name == "box-shadow"
+        and any(_ONE_PIXEL_UNDERLINE.match(layer.strip()) for layer in value.split(","))
+        for name, value in rule.declarations
+    )
 
 
 def touches_the_decoration(rule: Rule) -> bool:
@@ -70,7 +76,7 @@ def draws_a_pseudo_line(rule: Rule) -> bool:
 
 def breaks_the_link_style(selector: str, rule: Rule) -> bool:
     if selector == _LINK_RULE:
-        return False
+        return draws_a_shadow_line(rule)
     match = _LAST_COMPOUND.search(selector)
     compound = match.group(0) if match else selector
     if _LINK_CLASS.search(compound):
@@ -88,13 +94,25 @@ def breaks_the_link_style(selector: str, rule: Rule) -> bool:
     return draws_underline(rule) and selector not in UNDERLINE_EXCEPTIONS
 
 
+def repeated_link_rules(rules: list[Rule]) -> list[str]:
+    """One rule may style the link line: a later one, in a media query or not, overrides it."""
+    styling = [
+        rule
+        for rule in rules
+        if _LINK_RULE in rule.selectors
+        and (touches_the_decoration(rule) or draws_a_shadow_line(rule))
+    ]
+    return [_LINK_RULE] * len(styling[1:])
+
+
 def underline_offenders(rules: list[Rule]) -> list[str]:
-    return [
+    offenders = [
         selector
         for rule in rules
         for selector in rule.selectors
         if breaks_the_link_style(selector, rule)
     ]
+    return offenders + repeated_link_rules(rules)
 
 
 def link_rule_draws_the_underline(rules: list[Rule]) -> bool:
@@ -193,6 +211,33 @@ def test_the_guard_rejects_a_rule_that_removes_or_moves_the_link_line() -> None:
         ".c a",
         ".d > a:hover",
     ]
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "@media (max-width: 30em) { a.boton--enlace { text-decoration: none; } }",
+        "a.boton--enlace { text-underline-offset: 6px; }",
+        "a.boton--enlace { box-shadow: 0 1px 0 var(--acento); }",
+        "a.otro, a.boton--enlace { text-decoration-thickness: 3px; }",
+    ],
+)
+def test_the_guard_rejects_a_second_link_rule_that_touches_the_line(second: str) -> None:
+    css = "a.boton--enlace { text-decoration: underline; }\n" + second
+    assert "a.boton--enlace" in underline_offenders(css_rules(css))
+
+
+def test_the_guard_rejects_a_link_rule_that_doubles_its_own_line() -> None:
+    css = "a.boton--enlace { text-decoration: underline; box-shadow: 0 1px 0 var(--acento); }"
+    assert underline_offenders(css_rules(css)) == ["a.boton--enlace"]
+
+
+def test_the_guard_allows_a_second_link_rule_that_leaves_the_line_alone() -> None:
+    css = """
+    a.boton--enlace { text-decoration: underline; }
+    @media (max-width: 30em) { a.boton--enlace { padding-inline: 0; } }
+    """
+    assert underline_offenders(css_rules(css)) == []
 
 
 def test_the_guard_rejects_a_line_drawn_with_a_pseudo_element() -> None:
