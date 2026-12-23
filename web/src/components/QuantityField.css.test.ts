@@ -1,6 +1,6 @@
 /**
  * `QuantityField`'s rules as `app.css` declares them, read as raw text by selector built from
- * `QUANTITY_FIELD_CLASS` (nothing mounts the field yet, so the Mobile check cannot see it).
+ * `QUANTITY_FIELD_CLASS`, so that a rule dropped from the stylesheet fails here by name.
  */
 
 import { describe, expect, test } from 'vitest'
