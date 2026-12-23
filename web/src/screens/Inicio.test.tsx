@@ -174,7 +174,7 @@ test('switching to Semana shows the week\'s figures, including a negative Caja',
   expect(await screen.findByText('You sold this week')).toBeInTheDocument()
   expect(screen.getByText('28/09 – 04/10')).toBeInTheDocument()
   expect(screen.getByText('$ 42.000')).toBeInTheDocument()
-  expect(subtitle().textContent).toBe('5 sales · average $ 8.400 · 28 g')
+  expect(subtitle().textContent).toBe('5 sales · average $ 8.400')
   expect(screen.getByText('−$ 12.000')).toBeInTheDocument() // cash is negative
 })
 
@@ -349,7 +349,7 @@ test('no sales shows no average, and the range reads with no year', async () => 
 
   expect(await screen.findByText('You sold this month')).toBeInTheDocument()
   expect(screen.getByText('01/10 – 31/10')).toBeInTheDocument()
-  expect(subtitle().textContent).toBe('0 sales · 0 g')
+  expect(subtitle().textContent).toBe('0 sales')
   expect(screen.queryByText(/promedio/)).not.toBeInTheDocument()
   expect(screen.getAllByText('−$ 5.000')).toHaveLength(2) // profit and cash
   expect(screen.getByRole('group', { name: 'Profit' })).toBeInTheDocument()
@@ -705,49 +705,42 @@ test('the computer header keeps the business name above the visible title', asyn
   expect(screen.queryByRole('img', { name: 'apostrophe' })).not.toBeInTheDocument()
 })
 
-const ALL_GRAM = {
-  Today: '2 sales · average $ 7.500 · 10 g',
-  Week: '5 sales · average $ 8.400 · 28 g',
-  Month: '3 sales · average $ 7.667 · 14 g',
+const WITHOUT_QUANTITY = {
+  Today: '2 sales · average $ 7.500',
+  Week: '5 sales · average $ 8.400',
+  Month: '3 sales · average $ 7.667',
 }
 
-describe('the sales subtitle writes the Sold quantity per Unit', () => {
-  test.each(TABS)('%s of a mixed Business reads each Unit in the server order, with one subtitle element', async (name, heading) => {
+describe('the sales subtitle is the count and the average, with no quantity', () => {
+  test.each(TABS)('%s of a Business that sells by several Units, with one subtitle element', async (name, heading) => {
     stubFetch(panelMixed)
     renderInicio()
     await screen.findByText('You sold today')
     await openTab(name, heading)
 
-    const pie = subtitle()
-    expect(pie.textContent).toMatch(/^\d+ sales · average \$ [\d.]+ · 3 u · 1,5 kg$/)
-    expect(pie.textContent).not.toContain('\u00a0')
-    for (const amount of ['3 u', '1,5 kg']) expect(within(pie).getByText(amount).className).toBe('nowrap cifra-n')
-    expect(pie.querySelectorAll('span.nowrap')).toHaveLength(3)
-    expect(pie.querySelectorAll('.pie')).toHaveLength(0)
+    expect(subtitle().textContent).toMatch(/^\d+ sales · average \$ [\d.]+$/)
   })
 
-  test.each(TABS)('%s of an all-gram Business keeps the text it always had', async (name, heading) => {
+  test.each(TABS)('%s of a Business that sells by one Unit', async (name, heading) => {
     stubFetch(PANEL)
     renderInicio()
     await screen.findByText('You sold today')
     await openTab(name, heading)
 
-    expect(subtitle().textContent).toBe(ALL_GRAM[name])
-    expect(subtitle().textContent).toMatch(/ · [\d.,]+ g$/)
-    expect(subtitle().textContent).not.toContain('\u00a0')
+    expect(subtitle().textContent).toBe(WITHOUT_QUANTITY[name])
   })
 
   test.each([
-    ['one Unit', panelEmptyOneUnit, '0 sales · 0 g'],
-    ['several Units', panelEmptySeveralUnits, '0 sales · 0 g · 0 kg'],
-    ['no Unit', panelEmptyNoUnits, '0 sales'],
-  ])('an empty period with %s', async (_name, answer, expected) => {
+    ['one Unit', panelEmptyOneUnit],
+    ['several Units', panelEmptySeveralUnits],
+    ['no Unit', panelEmptyNoUnits],
+  ])('an empty period with %s reads only the count', async (_name, answer) => {
     for (const [name, heading] of TABS) {
       stubFetch(answer)
       const { unmount } = renderInicio()
       await screen.findByText('You sold today')
       await openTab(name, heading)
-      expect(subtitle().textContent).toBe(expected)
+      expect(subtitle().textContent).toBe('0 sales')
       expect(screen.queryByText(/average/)).not.toBeInTheDocument()
       unmount()
     }
