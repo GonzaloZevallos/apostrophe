@@ -78,6 +78,7 @@ export default function VarietyForm({ seed, today, settings, onDirtyChange, onPr
       <PriceFields
         ownLabels
         settings={settings}
+        unit="gram"
         values={values}
         errors={priceErrors}
         onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}

@@ -5,6 +5,7 @@ export type Resources = {
   "brand": typeof import('../copy/locales/en/brand.json')
   "common": typeof import('../copy/locales/en/common.json')
   "customerTypes": typeof import('../copy/locales/en/customerTypes.json')
+  "customers": typeof import('../copy/locales/en/customers.json')
   "emptyStates": typeof import('../copy/locales/en/emptyStates.json')
   "expenses": typeof import('../copy/locales/en/expenses.json')
   "paymentMethods": typeof import('../copy/locales/en/paymentMethods.json')

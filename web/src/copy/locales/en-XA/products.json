@@ -108,6 +108,10 @@
   },
   "openingStockIntro": "⟦Ťèłł ûš ĥöŵ ṁåňý {{unitPluralLower}} ýöû ĥåṽè řìĝĥť ňöŵ.·~·~·~·~·~·~·⟧",
   "priceForm": {
+    "listPriceHelp": "⟦Ṗèř {{name}}, ìň ŵĥöłè ṗèšöš·~·~·~·⟧",
+    "bulkMinimumLabel": "⟦Ṁìňìṁûṁ ìň {{name}}·~·~⟧",
+    "bulkMinimumLabelNoUnit": "⟦Ṁìňìṁûṁ·~·⟧",
+    "bulkMinimumHelp": "⟦Ḟřöṁ ĥöŵ ṁåňý {{unitPluralLower}} ìť åṗṗłìèš·~·~·~·~·⟧",
     "bulkMinimumInvalidNoUnit": "⟦Çĥèçķ ťĥè ṁìňìṁûṁ èňťèřèđ·~·~·~·~·⟧"
   },
   "quantityField": {

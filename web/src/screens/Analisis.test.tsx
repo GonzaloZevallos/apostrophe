@@ -175,8 +175,8 @@ test('pending marks show their own N, never a $0 cost', async () => {
   renderAnalisis(async () => jsonResponse(200, analysisFixture))
 
   // The month header: average margin and stock shortfall each carry their own N.
-  expect(await screen.findByText(/average margin/)).toHaveTextContent(
-    '28 g sold · $ 5.000 given away · average margin 55% and 2,5 g without cost',
+  expect((await screen.findByText(/average margin/)).textContent).toBe(
+    '$ 5.000 given away · average margin 55% and 2,5 g without cost',
   )
   const shortfall = rowOf(strip(), 'Stock shortfall')
   expect(shortfall.textContent).toBe('Stock shortfall $ 3.000 and 1 g without cost')
@@ -601,8 +601,13 @@ test('the hero is a group named "You sold in the month" holding the amount in on
   expect(amount).toHaveClass('analisis__monto-cifra')
 })
 
-describe('the strip line of grams and average margin', () => {
-  const line = '28 g sold · $ 5.000 given away'
+/** The line under "You sold in the month": what follows the group that holds the month's amount. */
+function monthLine(): HTMLElement {
+  return screen.getByRole('group', { name: ANALYSIS_TEXT.vendisteEnElMes }).nextElementSibling as HTMLElement
+}
+
+describe('the month line of the Gift cost and average margin', () => {
+  const line = '$ 5.000 given away'
   function withMargin(average_margin: {
     amount: number
     percent: number | null
@@ -645,8 +650,8 @@ describe('the strip line of grams and average margin', () => {
     const node = await screen.findByText(/average margin/)
     expect(node.textContent).toBe(`${line} · average margin 55% and 2,5 g without cost`)
     // Each figure is its own nowrap element.
-    const figures = Array.from(node.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)
-    expect(figures).toEqual(['28 g sold', '$ 5.000', '55%'])
+    expect(within(node).getByText('$ 5.000')).toHaveClass('analisis__monto-cifra')
+    expect(within(node).getByText('55%')).toHaveClass('analisis__monto-cifra')
   })
 
   test('percent null with pending grams', async () => {
@@ -707,7 +712,8 @@ describe('an Average margin with nothing pending', () => {
       },
     }
     renderAnalisis(async () => jsonResponse(200, body))
-    expect(await screen.findByText(/28 g/)).toBeInTheDocument()
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(monthLine().textContent).toBe('$ 5.000 given away')
     expect(screen.queryByText(/average margin/)).not.toBeInTheDocument()
   })
 })
@@ -1285,7 +1291,9 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
     expect(rowStarting(cardsIn('.analisis__semanas')[0]!, 'You gave away')).toBe('You gave away $ 0')
     expect(rowStarting(cardsIn('.analisis__meses')[0]!, 'You gave away')).toBe('You gave away $ 0')
-    expect(screen.getByText(/average margin/)).toHaveTextContent('28 g sold · $ 0 given away')
+    expect(collapsed(screen.getByText(/average margin/))).toBe(
+      '$ 0 given away · average margin 55% and 2,5 g without cost',
+    )
   })
 
   test('a partly pending cost is the money and "and … without cost", on a week and a month card', async () => {
@@ -1325,7 +1333,7 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     renderAnalisis(async () => jsonResponse(200, withGift(PARTLY)), 'phone')
     const line = await screen.findByText(/average margin/)
     expect(collapsed(line)).toBe(
-      `28 g sold · $ 1.200 given away · average margin 55% and 2,5 g without cost${MARK_PARTLY}`,
+      `$ 1.200 given away · average margin 55% and 2,5 g without cost${MARK_PARTLY}`,
     )
     const marker = within(line).getByText(MARK_PARTLY.trim())
     expect(marker).toBe(line.lastElementChild)
@@ -1336,10 +1344,17 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY)), 'phone')
     const line = await screen.findByText(/average margin/)
     expect(collapsed(line)).toBe(
-      `28 g sold · given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
+      `given away · average margin 55% and 2,5 g without cost${MARK_ALL}`,
     )
     expect(line.textContent).not.toContain('$')
-    expect(Array.from(line.querySelectorAll('.analisis__monto-cifra')).map((n) => n.textContent)).toEqual(['28 g sold', '55%'])
+    expect(within(line).getByText(/given away/)).toHaveAccessibleDescription(/^1,5\skg · 3\su without cost$/)
+  })
+
+  test('a wholly pending header with no average margin reads only "given away" and the marker below', async () => {
+    const no_margin = { amount: 0, percent: null, pending_quantity_by_unit: [] }
+    renderAnalisis(async () => jsonResponse(200, withGift(WHOLLY, { average_margin: no_margin })), 'phone')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(collapsed(monthLine())).toBe(`given away${MARK_ALL}`)
   })
 
   test('with two markers, "given away" is described by the Gift marker and not the margin one', async () => {
@@ -1431,6 +1446,12 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     expect(soldRowsOnPhone().map(text)).toContain(`${MIXED} sold`)
   })
 
+  test('a long mixed period reads every amount on the card, "sold" after the last', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixedLong))
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(soldRowsOnPhone().map(text)).toContain('3 u · 123.456.789 g · 1.250,5 kg sold')
+  })
+
   test('an all-gram period keeps the text it always had, byte for byte', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture))
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
@@ -1509,30 +1530,25 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
   )
 
   const header = async (): Promise<HTMLElement> => screen.findByText(/average margin/)
-  const TAIL = ' · $ 5.000 given away · average margin 55% and 2,5 g without cost'
+  const MONTH_LINE = '$ 5.000 given away · average margin 55% and 2,5 g without cost'
 
   test.each([
-    ['analysisMixed', analysisMixed, '3 u · 1,5 kg sold'],
-    ['analysisMixedLong', analysisMixedLong, '3 u · 123.456.789 g · 1.250,5 kg sold'],
-    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods, '3 u · 1,5 kg sold'],
-    ['analysisEmptyOneUnit', analysisEmptyOneUnit, '0 g sold'],
-    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits, '0 sold'],
-    ['analysisEmptyNoUnits', analysisEmptyNoUnits, '0 sold'],
-    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek, '28 g sold'],
-  ])('%s: the month header reads the Sold text of the card, then the Gift cost', async (_name, variant, sold) => {
+    ['analysisMixed', analysisMixed],
+    ['analysisMixedLong', analysisMixedLong],
+    ['analysisMixedWithEmptyPeriods', analysisMixedWithEmptyPeriods],
+    ['analysisEmptyOneUnit', analysisEmptyOneUnit],
+    ['analysisEmptySeveralUnits', analysisEmptySeveralUnits],
+    ['analysisEmptyNoUnits', analysisEmptyNoUnits],
+    ['analysisGramWithEmptyWeek', analysisGramWithEmptyWeek],
+  ])('%s: the month header starts with the Gift cost and names no quantity sold', async (_name, variant) => {
     renderAnalisis(async () => jsonResponse(200, variant), 'phone')
-    const line = await header()
-    expect(text(line).replace(/\s+/g, ' ').trim()).toBe(`${sold}${TAIL}`)
-    const amounts = Array.from(line.children).filter((child) => child.classList.contains('nowrap'))
-    expect(amounts.length).toBeGreaterThan(0)
-    for (const amount of amounts) expect(amount).toHaveClass('nowrap', 'analisis__monto-cifra', 'cifra-n')
-    if (variant !== analysisGramWithEmptyWeek) expect(soldRowsOnPhone().map(text)).toContain(sold)
+    expect(text(await header())).toBe(MONTH_LINE)
     cleanup()
     renderAnalisis(async () => jsonResponse(200, variant), 'computer')
-    expect(text(await header()).replace(/\s+/g, ' ').trim()).toBe(`${sold}${TAIL}`)
+    expect(text(await header())).toBe(MONTH_LINE)
   })
 
-  test('the Gift marker below the header stays referenced by "given away" with a mixed Sold', async () => {
+  test('the Gift marker below the header stays referenced by "given away", the first thing on the line', async () => {
     const clone = structuredClone(analysisMixed)
     Object.assign(clone.month, {
       gift_cost: { amount: 1200, pending_by_unit: [{ unit: 'unit', quantity: 3 }], all_pending: false },
@@ -1540,9 +1556,9 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     renderAnalisis(async () => jsonResponse(200, clone), 'phone')
     const line = await header()
     const given = within(line).getByText(/given away/)
-    expect(given.parentElement).toBe(line)
+    expect(line.firstChild).toBe(given)
     expect(given).toHaveAccessibleDescription(/^and 3\su without cost$/)
-    expect(text(line)).toContain('3 u · 1,5 kg sold · $ 1.200 given away')
+    expect(text(line).startsWith('$ 1.200 given away · average margin')).toBe(true)
   })
 
   /** A deep clone of the checked variant with one named field of its Sold spoiled. */
@@ -1565,6 +1581,10 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     ],
     ['a Sold list that is not a list', (clone) => Reflect.set(lastWeek(clone), 'quantity_sold_by_unit', null)],
     ['an entry Unit missing from product_units', (clone) => Reflect.set(clone, 'product_units', ['unit', 'gram'])],
+    [
+      'a month entry Unit nobody knows, which no line shows',
+      (clone) => Reflect.set(clone.month.quantity_sold_by_unit[0]!, 'unit', 'furlong'),
+    ],
   ]
 
   test.each(UNREADABLE)('%s fails the whole reading with the generic error, never offline', async (_name, change) => {
