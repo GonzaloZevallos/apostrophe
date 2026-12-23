@@ -127,14 +127,14 @@ test.describe('New sale', () => {
     await openSale(page, 'sidebar')
 
     const panel = newSaleScreen(page)
-    const customer = panel.getByRole('combobox', { name: 'Customer' })
-    await expectSameWidth(customer, panel.getByRole('button', { name: 'Collect', exact: true }))
+    const details = panel.getByRole('button', { name: /^Date, shipping and note/ })
+    await expectSameWidth(details, panel.getByText('Products you add show up here.'))
 
     await expectHeader(page, {
       title: panel.getByRole('heading', { name: 'Sale', exact: true }),
       close: newSaleClose(page),
-      left: customer,
-      right: customer,
+      left: details,
+      right: details,
     })
   })
 })
