@@ -281,7 +281,7 @@ test('with Bulk price off the form has no bulk price or minimum and says nothing
 
   await user.type(await screen.findByLabelText(/^List price/), '12000')
   expect(screen.queryByLabelText(/Bulk price/)).not.toBeInTheDocument()
-  expect(screen.queryByLabelText(/Mínimo en gramos/)).not.toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Minimum/)).not.toBeInTheDocument()
   expect(screen.queryByText(/cantidad/i)).not.toBeInTheDocument()
   expect(screen.getByLabelText(/^VIP price/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save the price' }))
@@ -297,7 +297,7 @@ test('with both rules off only the list price is asked for', async () => {
 
   expect(screen.queryByLabelText(/VIP price/)).not.toBeInTheDocument()
   expect(screen.queryByLabelText(/Bulk price/)).not.toBeInTheDocument()
-  expect(screen.queryByLabelText(/Mínimo en gramos/)).not.toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Minimum/)).not.toBeInTheDocument()
 })
 
 test('a VIP price at or above list is refused inline under its field and keeps what was typed', async () => {
