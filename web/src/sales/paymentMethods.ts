@@ -114,13 +114,12 @@ export interface HowTheyPayView {
 
 /**
  * What the Collect Sheet's "How they pay" Selector shows, in one place: the options (the methods
- * without the ones this Sheet was refused for, then "Owes it" last and only with a Customer), the
- * field's value and the entry the Selector marks as no longer available. Owing with no Customer
- * keeps "Owes it" as the value but never as a row, so the Selector marks it.
+ * without the ones this Sheet was refused for, then "Owes it", always last), the field's value and
+ * the entry the Selector marks as no longer available, which is only a method the server refused.
+ * The sale's Customer plays no part: what owing without one says is the Sheet's own line.
  */
 export function howTheyPayView({
   choice,
-  customerId,
   proposedMethodId,
   offeredIds,
   methodOptions,
@@ -129,7 +128,6 @@ export function howTheyPayView({
   owesItLabel,
 }: {
   choice: DraftChoice
-  customerId: number | null
   proposedMethodId: PaymentMethod | null
   offeredIds: readonly number[] | null
   methodOptions: readonly PaymentMethodOption[]
@@ -138,14 +136,11 @@ export function howTheyPayView({
   owesItLabel: string
 }): HowTheyPayView {
   const options: PaymentMethodOption[] = methodOptions.filter((option) => !refusedIds.includes(Number(option.value)))
-  if (customerId !== null) options.push({ value: OWING_VALUE, label: owesItLabel })
+  options.push({ value: OWING_VALUE, label: owesItLabel })
   const shown = selectorValueOf(choice, proposedMethodId, offeredIds)
   const shownRefused = shown !== null && refusedIds.includes(Number(shown))
   if (methodGone !== null) {
     return { options, value: String(methodGone.id), selected: { value: String(methodGone.id), label: methodGone.name } }
-  }
-  if (choice.kind === 'owing' && customerId === null) {
-    return { options, value: OWING_VALUE, selected: { value: OWING_VALUE, label: owesItLabel } }
   }
   return { options, value: shownRefused ? null : shown, selected: undefined }
 }

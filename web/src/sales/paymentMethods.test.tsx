@@ -130,7 +130,6 @@ const METHOD_OPTIONS = [
 function view(overrides: Partial<Parameters<typeof howTheyPayView>[0]> = {}) {
   return howTheyPayView({
     choice: { kind: 'unset' },
-    customerId: 3,
     proposedMethodId: null,
     offeredIds: [4, 9],
     methodOptions: METHOD_OPTIONS,
@@ -141,30 +140,23 @@ function view(overrides: Partial<Parameters<typeof howTheyPayView>[0]> = {}) {
   })
 }
 
-test('howTheyPayView with a Customer offers Owes it last and shows it when owing', () => {
+test('howTheyPayView offers Owes it last and shows it when owing', () => {
   const shown = view({ choice: { kind: 'owing' } })
   expect(shown.options.map((option) => option.label)).toEqual(['Cash', 'Wallet app', 'Owes it'])
   expect(shown.value).toBe(OWING_VALUE)
   expect(shown.selected).toBeUndefined()
 })
 
-test('howTheyPayView with a Customer and a paid choice shows the method', () => {
+test('howTheyPayView with a paid choice shows the method', () => {
   const shown = view({ choice: { kind: 'paid', payment_method_id: 9 } })
   expect(shown.value).toBe('9')
   expect(shown.options.at(-1)).toEqual({ value: OWING_VALUE, label: 'Owes it' })
 })
 
-test('howTheyPayView without a Customer never offers Owes it', () => {
-  const shown = view({ customerId: null, choice: { kind: 'unset' }, proposedMethodId: 9 })
-  expect(shown.options.map((option) => option.label)).toEqual(['Cash', 'Wallet app'])
+test('howTheyPayView offers Owes it last next to the proposal', () => {
+  const shown = view({ choice: { kind: 'unset' }, proposedMethodId: 9 })
+  expect(shown.options.map((option) => option.label)).toEqual(['Cash', 'Wallet app', 'Owes it'])
   expect(shown.value).toBe('9')
-})
-
-test('howTheyPayView owing with no Customer keeps Owes it as the shown value, outside the options', () => {
-  const shown = view({ customerId: null, choice: { kind: 'owing' } })
-  expect(shown.options.map((option) => option.label)).toEqual(['Cash', 'Wallet app'])
-  expect(shown.value).toBe(OWING_VALUE)
-  expect(shown.selected).toEqual({ value: OWING_VALUE, label: 'Owes it' })
 })
 
 test('howTheyPayView hides a refused proposal and drops refused ids from the options', () => {

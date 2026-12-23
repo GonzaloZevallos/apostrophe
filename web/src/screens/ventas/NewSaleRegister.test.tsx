@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -89,6 +89,7 @@ const onCreate = vi.fn()
 const onOpenLine = vi.fn<(productId: number) => void>()
 const onCollect = vi.fn<(sale: CompleteSale) => void>()
 const onClose = vi.fn()
+const onCustomerFieldLeft = vi.fn()
 
 interface Case {
   lines?: readonly Seed[]
@@ -168,6 +169,7 @@ function Wrapper({ lines = NO_LINES, shipping = '0', missingFromReads, inert = f
         onClose={onClose}
         inert={covered}
         focusRequest={request}
+        onCustomerFieldLeft={onCustomerFieldLeft}
       />
     </>
   )
@@ -385,6 +387,88 @@ describe('the focus request', () => {
     await press('cover')
     await press('uncover')
     expect(search()).toHaveFocus()
+  })
+})
+
+describe('the Customer field left without choosing', () => {
+  const customer = () => screen.getByRole('combobox', { name: 'Customer' })
+  const press = (name: string) => act(async () => screen.getByRole('button', { name }).click())
+  const focusOn = (field: () => HTMLElement) => act(async () => field().focus())
+
+  beforeEach(() => {
+    onCustomerFieldLeft.mockClear()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test('is reported when the focus moves to a control outside the field', async () => {
+    await ready()
+    await focusOn(customer)
+    expect(onCustomerFieldLeft).not.toHaveBeenCalled()
+    await focusOn(search)
+    expect(onCustomerFieldLeft).toHaveBeenCalledTimes(1)
+  })
+
+  test('is reported when the focus leaves for nowhere and the page keeps it', async () => {
+    await ready()
+    await focusOn(customer)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    await act(async () => customer().blur())
+    expect(onCustomerFieldLeft).toHaveBeenCalledTimes(1)
+  })
+
+  test('is not reported when the browser window itself loses the focus', async () => {
+    await ready()
+    await focusOn(customer)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    await act(async () => customer().blur())
+    expect(onCustomerFieldLeft).not.toHaveBeenCalled()
+  })
+
+  test('is not reported while the register is inert', async () => {
+    await ready({ controls: true })
+    await focusOn(customer)
+    // A click without a focus move: the field keeps the focus while something covers the register.
+    await press('cover')
+    await focusOn(search)
+    expect(onCustomerFieldLeft).not.toHaveBeenCalled()
+  })
+
+  // A browser blurs the field to nowhere on a mousedown on its label. userEvent does not, so the
+  // prevented default is what this asks for.
+  test('keeps the focus in the field on a mousedown on its label, and leaves the input its own', async () => {
+    await ready()
+    await focusOn(customer)
+    expect(fireEvent.mouseDown(screen.getByText('Customer'))).toBe(false)
+    expect(fireEvent.mouseDown(customer())).toBe(true)
+  })
+
+  test('is not reported right after a choice, and is again once the seller comes back to the field', async () => {
+    const user = userEvent.setup()
+    await ready()
+    await user.click(customer())
+    await user.click(await screen.findByRole('option', { name: 'No customer' }))
+    await focusOn(search)
+    expect(onCustomerFieldLeft).not.toHaveBeenCalled()
+    await focusOn(customer)
+    await focusOn(search)
+    expect(onCustomerFieldLeft).toHaveBeenCalledTimes(1)
+  })
+
+  test('is not reported while the focus stays inside the field, on Try again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(url.startsWith('/customers') ? json(500, {}) : answerOf(url))
+      }),
+    )
+    await ready()
+    await focusOn(customer)
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    await act(async () => retry.focus())
+    expect(onCustomerFieldLeft).not.toHaveBeenCalled()
   })
 })
 
