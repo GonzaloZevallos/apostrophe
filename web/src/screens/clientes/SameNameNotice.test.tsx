@@ -190,6 +190,14 @@ test('the answer for one Customer id is not shown for another', async () => {
 
   update({ customerId: 2 })
   nothingShown()
+
+  await pass(250)
+  await pass()
+  expect(bodies()).toEqual([
+    { name: 'Ana', customer_id: 1 },
+    { name: 'Ana', customer_id: 2 },
+  ])
+  expect(screen.getByRole('status')).toHaveTextContent(TITLE)
 })
 
 test.each([

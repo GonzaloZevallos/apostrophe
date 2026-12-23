@@ -18,8 +18,7 @@ const REGION = '.same-name-region'
 const REQUIRED: readonly (readonly [selector: string, declaration: string])[] = [
   [ROW, 'min-height: var(--alto-tocable)'],
   [ROW, 'min-width: 0'],
-  [BUTTON, 'height: auto'],
-  [BUTTON, 'align-items: stretch'],
+  [BUTTON, 'touch-action: manipulation'],
   [NAME, 'display: block'],
   [NAME, 'min-width: 0'],
   [NAME, 'overflow: hidden'],
@@ -58,7 +57,7 @@ test('the stylesheet keeps the rows tall, their names truncating and their press
 
 const GOOD = `
 ${ROW} { min-width: 0; min-height: var(--alto-tocable); }
-${BUTTON} { height: auto; align-items: stretch; }
+${BUTTON} { touch-action: manipulation; }
 ${TEXT} { min-width: 0; }
 ${NAME} { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ${BOX} { transform: none; box-shadow: none; }

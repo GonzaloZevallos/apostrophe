@@ -6484,14 +6484,13 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-sm);
 }
 
-/* A row with an action sits in `Boton`'s row kind, which carries the press. The fixed height, the
- * centred items, the padding and the rule under it that `.boton` and `.boton--fila` give it are
- * set back here, so the row fills it and a long name truncates. */
+/* A row with an action sits in `Boton`'s row kind, which carries the press. The padding and the
+ * rule under it that `.boton--fila` gives it are set back here, so the row's own height is the
+ * button's. */
 .same-name-notice .boton--fila {
-  align-items: stretch;
-  height: auto;
   padding: 0;
   border: 0;
+  touch-action: manipulation;
 }
 
 .same-name-notice__row {
