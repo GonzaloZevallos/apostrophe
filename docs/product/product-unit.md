@@ -77,6 +77,8 @@ El formulario "New price" de un Product existente lee el Bulk minimum en la Unit
 - Los demás rechazos del precio (decimales del dinero, Price entry inválida, fecha repetida y VIP price) no dependen de la Unit.
 - El Onboarding usa siempre `gram`: también rechaza un Bulk minimum de 14 dígitos enteros o más, con su texto de gramos.
 
+![El formulario New price en el teléfono](../assets/screens/PrecioNuevo.webp)
+
 ## Página del Product
 
 Debajo del nombre y arriba del bloque de estado se lee "Sold by: {unitName}", como texto que no se toca. También se ve en un Product archivado, que no tiene lápiz ni formulario. Si la Unit falta o no es una de las siete, la línea no se dibuja.
