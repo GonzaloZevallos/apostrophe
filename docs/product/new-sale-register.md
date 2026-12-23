@@ -204,7 +204,7 @@ Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta
 
 El teléfono conserva su New sale tal cual: la misma Sheet, con su fila de Customer que dice "No customer" cuando no hay nadie elegido, Create customer en el nivel 2 (`CREATE_CUSTOMER_FLOOR`), que al guardar cierra las dos Sheets con `closeAll()`, y las mismas preguntas, salvo tres cambios: el cierre de lo apilado en un cruce de 900 px, la apertura con el Customer de la entrada (parte 3 de GH-1687), que vale igual en las dos disposiciones, y el total de la línea (GH-1787). Desde la parte 3 de GH-1687 su fila de Customer es `CustomerLine`, montada siempre (`none` incluido), con su link Change como `action` y su Re-pricing note como `between`.
 
-**Total de la línea en el teléfono (GH-1787).** La fila de línea muestra además su total cuando su cantidad no es 1. Se juzga sobre la cantidad leída, así que "1,00" cuenta como 1. El total sale del mismo `pricing`; una línea rechazada, sin precio o cargando no lo muestra. La celda de precio que ya existe, el Quantity field y los rechazos no cambian. Esto rige sobre lo que quantity-field.md, sale-lines.md y sale-in-progress.md dicen del precio de esa fila. Es lo primero que se saca si la tarea no entra, y en ese caso se dice y se quita de acá.
+**Total de la línea en el teléfono (GH-1787).** La fila de línea muestra además su total cuando su cantidad no es 1. Se juzga sobre la cantidad leída, así que "1,00" cuenta como 1. El total sale del mismo `pricing`; una línea rechazada, sin precio o cargando no lo muestra. La celda de precio que ya existe, el Quantity field y los rechazos no cambian. Esto rige sobre lo que quantity-field.md, sale-lines.md y sale-in-progress.md dicen del precio de esa fila.
 
 ## Copy
 

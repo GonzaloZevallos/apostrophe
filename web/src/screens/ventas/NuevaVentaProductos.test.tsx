@@ -1123,6 +1123,7 @@ test('the line total is read apart from the "Edit" button, whose name would hide
   await click('type 10')
   const item = await lineItem('Rosa')
   const total = within(item).getByText(/^\$\s?8\.000$/)
+  expect(total).toHaveClass('cifra-n')
   expect(within(item).getByRole('button', { name: 'Edit Rosa' })).not.toContainElement(total)
   expect(total).not.toHaveAttribute('aria-hidden')
 })
@@ -1147,7 +1148,7 @@ test('a Gift or Special price line keeps its price cell, gets no mark and shows 
   expect(figuresOf(item)).toEqual(['$0', '$0'])
   await click('special Rosa')
   expect(figuresOf(item)).toEqual(['$350', '$700'])
-  expect(within(item).queryByText(/gift|special/)).toBeNull()
+  expect(within(item).queryByText(/gift|special/i)).toBeNull()
 })
 
 test('a refused, unpriced, gone or loading line shows no total', async () => {

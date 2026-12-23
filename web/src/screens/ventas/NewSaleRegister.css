@@ -18,7 +18,8 @@
 
 .disposicion .pantalla.nv-register {
   box-sizing: border-box;
-  height: calc(100dvh - var(--inset-arriba));
+  /* Both insets: the column pads the bottom one under this frame, and the bar sits at the frame's end. */
+  height: calc(100dvh - var(--inset-arriba) - var(--inset-abajo));
   min-height: 0;
   padding: 0;
   overflow: clip;

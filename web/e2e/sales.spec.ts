@@ -296,6 +296,8 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   await expect(page.getByText('Sale to No customer saved')).toBeVisible()
   await page.getByRole('link', { name: /No customer/ }).first().click()
   await expectPath(page, SALE)
+  // The address moves before the detail is drawn: until its button shows, the list's "No customer" is still up.
+  await expect(page.getByRole('button', { name: 'Assign customer' })).toBeVisible()
   await expect(page.getByText('No customer')).toBeVisible()
 
   // Assigning a customer: the sheet never offers "No customer" here.
@@ -538,8 +540,12 @@ test.describe('the computer register at 1280x600', () => {
     }
     // The bar's divider: Collect under it, and the scroll area's last control above it once scrolled to the end.
     const details = panel.getByRole('button', { name: /^Date, shipping and note/ })
-    await details.scrollIntoViewIfNeeded()
-    const bar = await boxOf(saleBarStatus(page))
+    // To the very end: merely in view, the row would sit flush against the divider with more still to scroll.
+    await details.evaluate((button) => {
+      for (let el: Element | null = button; el; el = el.parentElement) el.scrollTop = el.scrollHeight
+    })
+    // The bar is the panel's last child, and its top border is the divider.
+    const bar = await boxOf(panel.locator(':scope > :last-child'))
     expect(bar.y - (await boxOf(details)).bottom, 'from the bar divider').toBeGreaterThanOrEqual(ROOM)
   })
 

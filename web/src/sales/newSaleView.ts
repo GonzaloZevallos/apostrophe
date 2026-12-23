@@ -343,9 +343,10 @@ export interface LineState {
 /**
  * The one decision of a line's price shown, total, refusal and `decreaseOnly`. `linePricing` is the line's price
  * from the sale's one price result: `undefined` when it is not computed yet, `null` when the Product has no price
- * on the sale's date. `gramsHundredths` is the quantity that price was computed for, `undefined` with it. A refused line is decided first; a Product gone shows No price only once `status` is
- * `ready`, never while a date's answer is still coming. While the Customer's type is pending a figure shown is
- * settled (a Gift or a Special price) and `null` is still the Loading mark, never No price.
+ * on the sale's date. `gramsHundredths` is the quantity that price was computed for, `undefined` with it. A
+ * refused line is decided first; a Product gone shows No price only once `status` is `ready`, never while a
+ * date's answer is still coming. While the Customer's type is pending a figure shown is settled (a Gift or a
+ * Special price) and `null` is still the Loading mark, never No price.
  */
 export function lineStateOf(input: {
   status: NewSaleStatus

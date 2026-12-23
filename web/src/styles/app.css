@@ -6048,7 +6048,7 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
 }
 
-/* A line's row holds its own flex line (name, price, field) and, when its Product is gone, the row's
+/* A line's row holds its own flex line (name, price, field, total) and, when its Product is gone, the row's
  * sentence below that line: it wraps freely and never shares a line with the name. */
 .nv-productos__fila--linea {
   flex-direction: column;

@@ -51,8 +51,8 @@ function layoutProblems(source: string): string[] {
   }
   expectIn(
     SHELL_FRAME,
-    /height:\s*calc\(100dvh - var\(--inset-arriba\)\)/,
-    "height is not calc(100dvh - var(--inset-arriba))",
+    /height:\s*calc\(100dvh - var\(--inset-arriba\) - var\(--inset-abajo\)\)/,
+    "height does not leave out both insets",
   );
   expectIn(SHELL_FRAME, /min-height:\s*0\b/, "has no min-height: 0");
   expectIn(SHELL_FRAME, /padding:\s*0\s*;/, "has no padding: 0");
@@ -113,6 +113,15 @@ describe("New sale register CSS", () => {
     expect(layoutProblems(STRIPPED)).toEqual([]);
   });
 
+  // The bar is pinned at the panel's bottom, so a frame that only leaves out the top inset puts Collect
+  // over the home bar.
+  test("refuses a frame that reaches into the bottom inset", () => {
+    const topOnly = STRIPPED.replace(" - var(--inset-abajo)", "");
+    expect(layoutProblems(topOnly)).toEqual([
+      `${SHELL_FRAME}: height does not leave out both insets`,
+    ]);
+  });
+
   test("refuses a viewport-height frame, a third scroller, a media query and a missing search block", () => {
     const bad = `
       @media (min-width: 800px) { .x { color: red; } }
@@ -135,7 +144,7 @@ describe("New sale register CSS", () => {
         `${FRAME}: has no box-sizing: border-box`,
         `${FRAME}: is not overflow: clip`,
         `${FRAME}: does not declare ${BLOCK}`,
-        `${SHELL_FRAME}: height is not calc(100dvh - var(--inset-arriba))`,
+        `${SHELL_FRAME}: height does not leave out both insets`,
         `${SHELL_FRAME}: has no flex: none`,
         `${BODY}: is not a grid`,
         `${BODY}: is not overflow: clip`,
