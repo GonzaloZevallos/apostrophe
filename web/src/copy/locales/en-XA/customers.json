@@ -1,0 +1,13 @@
+{
+  "sameName": {
+    "title": "⟦Å çûšťöṁèř ŵìťĥ ťĥìš ňåṁè åłřèåđý èẋìšťš.·~·~·~·~·~·~·~·⟧",
+    "noPhone": "⟦ňö ṗĥöňè·~·⟧",
+    "lastSale": "⟦łåšť šåłè {{date}}·~·~⟧",
+    "noSales": "⟦ňö šåłèš ýèť·~·~·⟧",
+    "detail": "⟦{{phone}} · {{lastSale}}·~⟧",
+    "use": "⟦Ûšè·~⟧",
+    "open": "⟦Öṗèň·~⟧",
+    "useName": "⟦Ûšè {{name}}, {{phone}}, {{lastSale}}·~·⟧",
+    "openName": "⟦Öṗèň {{name}}, {{phone}}, {{lastSale}}·~·~⟧"
+  }
+}
