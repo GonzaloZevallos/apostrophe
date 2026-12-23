@@ -4,7 +4,9 @@
  * `web/dist`: after a CSS edit, `vite build` first, or the run sees the old rule.
  */
 
-import { expect, type Locator } from '@playwright/test'
+import type { Locator } from '@playwright/test'
+
+import { expect } from '../fixtures.js'
 
 const ONE_PIXEL_UNDERLINE = /\b0px 1px 0px 0px\b/
 
