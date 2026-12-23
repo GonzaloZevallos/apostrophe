@@ -106,17 +106,19 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 
 (GH-1787, decisión del dueño del 2026-12-22. Reemplaza la desviación de GH-868, según la cual la línea se corregía solo en el detalle de línea).
 
-- **Qué muestra.** El nombre del Product, un Quantity field en su Unit, el precio por unidad que rige y el total de la línea. Todo se lee al ancho más angosto del panel. Un nombre largo pasa de renglón entero y nunca se corta. El precio por unidad y el total se distinguen a simple vista; la forma la da el diseño.
-- **De dónde salen las cifras.** Precio y total salen del único `pricing` del anfitrión; la fila no calcula nada. Cuando la Bulk basis llega al Bulk minimum, cada línea a la que le corresponde muestra su Bulk price y el total a ese precio.
-- **Cómo se edita.** Tipear o usar − / + cambia la Sale in progress igual que el campo del teléfono, y el total de la línea y el de la venta la siguen. El texto tipeado nunca se reformatea.
-- **−.** Queda desactivado cuando el paso llevaría la cantidad a 0 o menos, y nunca saca la línea, igual que en el teléfono. Una línea se saca solo con Remove line, en su detalle.
-- **Cantidad rechazada.** Los mismos rechazos que en el teléfono, debajo de la línea y recién al salir del campo. La línea muestra No price y ningún total.
-- **Sin precio.** Muestra No price y ningún total, y la cantidad solo se puede bajar.
-- **Cargando.** La marca de carga ocupa el lugar de las cifras; nunca se ve una cifra vieja.
-- **Product que ya no está.** Con las lecturas listas (`ready`), No price y la oración que ya existe, debajo de la línea. Antes de eso, la marca de carga.
-- **Gift.** Muestra "gift" y un total de $0, sin precio por unidad. Cambiar la cantidad conserva el Gift.
-- **Special price.** Muestra "special" y el total tipeado, sin precio por unidad. Cambiar la cantidad no cambia ese total.
+- **Qué muestra.** El nombre del Product, un Quantity field en su Unit, el precio por unidad que rige y el total de la línea. Todo se lee al ancho más angosto del panel. Un nombre largo pasa de renglón entero y nunca se corta. Forma (Design 1: B, decisión del humano en GH-1787; `SaleLine` con `layout="register"` en `web/src/screens/ventas/SaleLineRow.tsx`): arriba, el nombre y, al lado, en gris, el precio de una unidad; abajo, el Quantity field a la izquierda y el total de la línea a la derecha. El "·" entre el nombre y el precio es decorativo y va pegado al final del nombre (`NameButton`). Solo el nombre está dentro del botón "Edit «Product»"; precio, marcas y total quedan afuera porque su nombre accesible los taparía (`SaleLine`).
+- **Aire.** Entre cualquier control de la cabecera, las líneas o la barra y el borde o el divisor más cercano quedan al menos 8px (`--espacio-sm`), a cualquier ancho (decisión del humano en GH-1787; `web/src/screens/ventas/NewSaleRegister.css`, y el caso de 1280x600 en `web/e2e/sales.spec.ts`).
+- **De dónde salen las cifras.** Precio y total salen del único `pricing` del anfitrión; la fila no calcula nada: lee el `LineState` de `saleLineStateOf` (`web/src/sales/newSaleView.ts`). Cuando la Bulk basis llega al Bulk minimum, cada línea a la que le corresponde muestra su Bulk price y el total a ese precio.
+- **Cómo se edita.** Tipear o usar − / + cambia la Sale in progress igual que el campo del teléfono, y el total de la línea y el de la venta la siguen. Mientras se tipea, el texto no se reescribe; al salir del campo se formatea como en el teléfono (`useQuantityText` en `web/src/components/useQuantityText.ts`). Lo escribe `draft.writeQuantity` (`NewSaleRegister.tsx`).
+- **−.** Queda desactivado cuando el paso llevaría la cantidad a 0 o menos, y nunca saca la línea, igual que en el teléfono (`QuantityField` con `floor="positive"`). Una línea se saca solo con Remove line, en su detalle.
+- **Cantidad rechazada.** Los mismos rechazos que en el teléfono, debajo de la línea y recién al salir del campo (`QuantityField`). La línea muestra No price y ningún total (`saleLineStateOf`).
+- **Sin precio.** Muestra No price y ningún total, y la cantidad solo se puede bajar (`decreaseOnly` de `saleLineStateOf`).
+- **Cargando.** La marca de carga ocupa el lugar de las cifras; nunca se ve una cifra vieja (`PriceCell` en `SaleLineRow.tsx`).
+- **Product que ya no está.** Con las lecturas listas (`ready`), No price y la oración que ya existe, debajo de la línea. Antes de eso, la marca de carga (`refusalShown` de `saleLineStateOf`).
+- **Gift.** Muestra "gift" y un total de $0 (el cero del formato de Money), sin precio por unidad (`total.mark` de `saleLineStateOf`). Cambiar la cantidad conserva el Gift.
+- **Special price.** Muestra "special" y el total tipeado, sin precio por unidad (`total.mark` de `saleLineStateOf`). Cambiar la cantidad no cambia ese total.
 - **Detalle.** El nombre sigue abriendo el detalle de línea con el botón "Edit «Product»", que llama a `onOpenLine` con el id de su Product. Usar el campo no lo abre. Marcar un Gift, poner un Special price y sacar la línea se hacen ahí.
+- **Popup de Customer con la venta vacía.** El área con scroll ocupa el alto libre del panel (`flex: 1` en `.nv-register__scroll`, `NewSaleRegister.css`), así que el popup se ve entero; el rótulo "Customer" va en su propio renglón, arriba del campo (`web/src/screens/ventas/CustomerTypeahead.css`).
 
 ## Anfitrión: elegir el register por ancho
 
