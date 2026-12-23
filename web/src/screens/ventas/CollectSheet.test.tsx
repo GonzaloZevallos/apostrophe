@@ -43,6 +43,7 @@ interface HostProps {
   onClose?: () => void
   onSaved?: (sale: unknown) => void
   onSavingChange?: (saving: boolean) => void
+  onChooseCustomer?: () => void
 }
 
 /** The harness's draft, which a test drives where the Sheet has no control for it. */
@@ -706,6 +707,53 @@ test('without a Customer Owes it is listed last, and picking it says what is mis
   expect(field()).toHaveFocus()
   expect(screen.getByRole('alert')).toHaveTextContent(OWING_REFUSAL)
   await expectPosts(0)
+})
+
+const chooseCustomerLink = () => screen.queryByRole('button', { name: 'Choose a customer' })
+
+test('the owing line offers Choose a customer under its sentence: it asks the host, sends nothing and is not part of the field description', async () => {
+  const user = userEvent.setup()
+  const onChooseCustomer = vi.fn()
+  stubFetch({ methods: 'error' })
+  mount({ priced: pricedOf(3000), initialChoice: { kind: 'owing' }, onChooseCustomer })
+  await ready()
+  const link = await screen.findByRole('button', { name: 'Choose a customer' })
+  const sentence = screen.getByText(OWING_REFUSAL)
+  const listLine = await screen.findByText('Could not load the payment methods. Tap to try again.')
+  expect(sentence.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(link.compareDocumentPosition(listLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(field()).toHaveAccessibleDescription(`${OWING_REFUSAL} Could not load the payment methods. Tap to try again.`)
+
+  await user.click(link)
+  expect(onChooseCustomer).toHaveBeenCalledTimes(1)
+  await expectPosts(0)
+})
+
+test('with no onChooseCustomer the owing line has no link, and with a Customer there is no line to hang it on', async () => {
+  mount({ priced: pricedOf(3000), initialChoice: { kind: 'owing' } })
+  await ready()
+  expect(screen.getByText(OWING_REFUSAL)).toBeInTheDocument()
+  expect(chooseCustomerLink()).not.toBeInTheDocument()
+
+  drive((draft) => draft.chooseCustomer(4))
+  await waitFor(() => expect(screen.queryByText(OWING_REFUSAL)).not.toBeInTheDocument())
+})
+
+test('the Choose a customer link goes with a Customer, and is inert while the sale saves', async () => {
+  const user = userEvent.setup()
+  stubFetch({ reply: 'held' })
+  mount({ priced: pricedOf(3000), initialChoice: { kind: 'owing' }, onChooseCustomer: () => undefined })
+  await ready()
+  expect(chooseCustomerLink()).toBeInTheDocument()
+  drive((draft) => draft.chooseCustomer(4))
+  await waitFor(() => expect(chooseCustomerLink()).not.toBeInTheDocument())
+
+  await user.click(collect())
+  await screen.findByRole('button', { name: 'Saving…' })
+  // The Customer leaves while the save is in flight: the line is drawn again, inside the inert block.
+  drive((draft) => draft.removeCustomer())
+  const link = await screen.findByRole('button', { name: 'Choose a customer' })
+  expect(link.closest('[inert]')).not.toBeNull()
 })
 
 test('pick B, then Owes it, then back to unset: the field shows the proposal, not B, and Collect sends it', async () => {

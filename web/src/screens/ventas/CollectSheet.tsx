@@ -40,7 +40,8 @@
  *
  * "Owes it" is always offered, last in "How they pay". With no Customer the line saying owing needs one
  * follows from the choice and the draft, not from a tap on Collect (`docs/product/owes-it.md`); the tap
- * still sends nothing and focuses the field.
+ * still sends nothing and focuses the field. With `onChooseCustomer`, the line carries "Choose a customer";
+ * the Sheet only asks: the host closes it, has the Customer chosen and opens it again.
  *
  * A save that fails always releases the Sheet (`onSavingChange(false)`,
  * Close works again) and keeps the method and the lines. A 401 is left to the session boundary and
@@ -124,6 +125,8 @@ export interface CollectSheetProps {
   onSaved: (sale: SavedSale) => void
   /** Told true when a save starts and false when it ends, however it ends. */
   onSavingChange: (saving: boolean) => void
+  /** The way out of owing with no Customer: with it, the owing line carries "Choose a customer". */
+  onChooseCustomer?: () => void
   /** The Sheet frame, passed through (`computerClass` is the host's own frame on a computer). */
   computer: boolean
   computerClass: string
@@ -139,6 +142,7 @@ export default function CollectSheet({
   onClose,
   onSaved,
   onSavingChange,
+  onChooseCustomer,
   computer,
   computerClass,
   computerDialog,
@@ -344,7 +348,20 @@ export default function CollectSheet({
   // "no longer available" line.
   const lines: { id: string; node: ReactNode }[] = []
   if (owing && state.customerId === null) {
-    lines.push({ id: refusalId, node: <FieldRefusal id={refusalId}>{SALES_TEXT.owingNeedsCustomer}</FieldRefusal> })
+    // The link sits under the sentence and is no part of the field's description, which is the sentence's id.
+    lines.push({
+      id: refusalId,
+      node: (
+        <>
+          <FieldRefusal id={refusalId}>{SALES_TEXT.owingNeedsCustomer}</FieldRefusal>
+          {onChooseCustomer !== undefined && (
+            <Boton variant="link" onClick={onChooseCustomer}>
+              {SALES_TEXT.chooseCustomer}
+            </Boton>
+          )}
+        </>
+      ),
+    })
   } else if (refusal === 'method' && !owing) {
     lines.push({ id: refusalId, node: <FieldRefusal id={refusalId}>{SALES_TEXT.noMethodToCollect}</FieldRefusal> })
   } else if (methodGone !== null) {

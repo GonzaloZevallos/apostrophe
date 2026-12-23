@@ -24,7 +24,7 @@ export const OWING_HINT = 'To leave it owing, pick a customer'
 export const NO_PRICE_HINT = 'Add a price to a product so you can sell'
 
 /** The Collect Sheet's one text for a save that failed for any cause but the method: it never carries the API's `detail`. */
-/** The refusal when Collect is blocked for owing with no Customer: the problem first, then both ways out. */
+/** The line under "How they pay" for "Owes it" with no Customer, shown as soon as it is chosen: the problem first, then both ways out. */
 const OWING_NEEDS_CUSTOMER = 'Owing needs a customer. Pick one, or choose how they pay.'
 const SALE_NOT_SAVED = 'The sale was not saved. Your lines are kept, so try again.'
 /** The Collect Sheet's refusal when the server says this Sale in progress was already saved: what is true, then where to look. */
@@ -323,6 +323,7 @@ export const SALES_TEXT = {
   howTheyPay: 'How they pay',
   owesIt: 'Owes it',
   owingNeedsCustomer: OWING_NEEDS_CUSTOMER,
+  chooseCustomer: 'Choose a customer',
   chooseMethod: 'Choose a method',
   noMethodToCollect: 'Choose how they pay to collect.',
   saleNotSaved: SALE_NOT_SAVED,
