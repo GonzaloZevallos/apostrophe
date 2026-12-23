@@ -54,9 +54,9 @@ _Avoid_: discount, wholesale price
 _In the app_: Bulk price
 
 **Bulk minimum**:
-La cantidad de un Product desde la cual se aplica su Bulk price. La alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit.
+La cantidad de un Product desde la cual se aplica su Bulk price; la alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit. El formulario New price de un Product existente lo pide en la Unit de ese Product, con su etiqueta, su ayuda ("From how many kilos it applies") y su teclado según esa Unit; si la Unit falta o es desconocida, la etiqueta es "Minimum", sin ayuda y con teclado decimal, y nunca se supone `gram` (docs/product/product-unit.md).
 _Avoid_: threshold, minimum order
-_In the app_: Minimum in grams
+_In the app_: Minimum in grams; Minimum in {abreviatura de la Unit} con otra Unit conocida ("Minimum in u", "Minimum in kg"); Minimum si la Unit falta o es desconocida.
 
 **Bulk step**:
 Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista (docs/product/bulk-steps.md). _In the app_: todavía no tiene palabra propia.
