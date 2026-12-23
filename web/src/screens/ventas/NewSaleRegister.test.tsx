@@ -444,9 +444,10 @@ describe('the Customer field left without choosing', () => {
   test('is not reported while the focus stays inside the field, on Try again', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(String(input).startsWith('/customers') ? json(500, {}) : answerOf(String(input))),
-      ),
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(url.startsWith('/customers') ? json(500, {}) : answerOf(url))
+      }),
     )
     await ready()
     await focusOn(customer)
