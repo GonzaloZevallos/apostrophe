@@ -610,7 +610,7 @@ La parte 1 de GH-846 agrega el modelo puro de una fila de la vista Catalog del c
 - **"Effective from", un chip de fecha**:
   - por defecto dice "Today dd/mm", como la fecha de New sale (sales.md);
   - tocarlo abre la elección de fecha; cómo se ve esa elección es de diseño, siempre que se llegue desde el chip;
-  - un día elegido que no es hoy dice "dd/mm", sin "Today";
+  - un día elegido que no es hoy dice "dd/mm", o "dd/mm/aaaa" si es de otro año, sin "Today";
   - volver a hoy se hace desde el mismo chip, donde se encuentra "Today"; no hay un control aparte, y nunca lleva más que el chip y su elección;
   - registrar una Price entry que rige desde hoy nunca exige abrir un selector de fecha;
   - las reglas de fecha no cambian: se permite cualquier fecha, una Price entry por Product por fecha, y una fecha rechazada se rechaza como antes;
@@ -880,7 +880,7 @@ GH-850 lleva el marco de la página de un Product (activa y archivada) hacia `do
   - `scripts/design/compare.sh` corre antes y después para el formulario de precio, en celular y computadora, en los dos temas, y para el paso 1 del Onboarding, adjunto al PR y juzgado a ojo; cada diferencia entre diseño y docs se lista en el PR;
   - `scripts/design/screens.json` tiene los gemelos oscuros del formulario de precio (celular y computadora), según la convención de gemelos oscuros, y el paso de precio del Onboarding, y `compare.sh` los mide.
 - **Alcance del "$" (criterio 16)**: tests del front muestran el "$" en el List price, el Bulk price y el VIP price, nunca en el Bulk minimum, y lo mismo en el paso 1 del Onboarding, que no muestra chip de fecha.
-- **Chip de fecha (criterio 17)**: tests del front muestran "Today dd/mm" por defecto y "dd/mm" para otro día, volver a hoy desde el chip, la fecha elegida conservada después de un guardado rechazado, y ningún input de fecha nativo abierto para registrar un precio desde hoy.
+- **Chip de fecha (criterio 17)**: tests del front muestran "Today dd/mm" por defecto y "dd/mm" para otro día ("dd/mm/aaaa" si es de otro año), volver a hoy desde el chip, la fecha elegida conservada después de un guardado rechazado, y ningún input de fecha nativo abierto para registrar un precio desde hoy.
 - **Modal (criterio 16)**: tests del front a través de las rutas reales muestran el modal en un viewport de computadora y una Sheet a pantalla completa en el celular, un link directo que dibuja el modal sobre su Product, la lista de atrás inerte, y los flujos de cerrar, guardar ("Price saved", la Price entry nueva en Prices) y descartar. Un test de cambio de viewport (de celular a computadora y de vuelta) conserva lo tipeado (GH-319).
 - **Sheets en un Product (GH-319)**: tests del front muestran el foco en el primer campo y exactamente un "Close" en New product y en las Sheets de renombre, de aviso de Stock bajo y de Catalog attributes; una dirección directa a New product la muestra sobre Products; una corrida e2e muestra la acción de la Sheet de renombre dentro de `--inset-abajo` del borde inferior de la Sheet.
 - **Una fuente (criterio 18)**: un test muestra "Check the grams entered" y "Price saved" definidos una sola vez cada uno, y el texto que se dibuja en cada pantalla que los muestra sin cambios.
