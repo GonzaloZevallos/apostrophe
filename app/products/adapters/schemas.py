@@ -32,6 +32,11 @@ class PriceEntryIn(BaseModel):
     vip_price: MoneyAmount | None = None
 
 
+class BulkStepOut(BaseModel):
+    price: MoneyOut
+    minimum: QuantityOut
+
+
 class PriceEntryOut(BaseModel):
     id: int
     effective_from: date
@@ -39,17 +44,26 @@ class PriceEntryOut(BaseModel):
     bulk_price: MoneyOut | None
     bulk_minimum: QuantityOut | None
     vip_price: MoneyOut | None
+    # Every step, in the order the entry holds them; `bulk_price` and `bulk_minimum` are
+    # the first one's.
+    steps: list[BulkStepOut]
 
     @classmethod
     def of(cls, entry: PriceEntry) -> "PriceEntryOut":
         assert entry.id is not None, "only stored entries go out"
+        steps = [
+            BulkStepOut(price=Decimal(step.price), minimum=step.minimum.as_decimal())
+            for step in entry.steps
+        ]
+        first = steps[0] if steps else None
         return cls(
             id=entry.id,
             effective_from=entry.effective_from,
             list_price=Decimal(entry.list_price),
-            bulk_price=Decimal(entry.bulk.price) if entry.bulk else None,
-            bulk_minimum=entry.bulk.minimum.as_decimal() if entry.bulk else None,
+            bulk_price=None if first is None else first.price,
+            bulk_minimum=None if first is None else first.minimum,
             vip_price=None if entry.vip_price is None else Decimal(entry.vip_price),
+            steps=steps,
         )
 
 
