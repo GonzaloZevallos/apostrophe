@@ -28,17 +28,20 @@ function bodiesOf(source: string, selector: string): string {
     .join('\n')
 }
 
-/** The value of `property` in `body`, or null: the property name must match whole. */
-function declared(body: string, property: string): string | null {
-  const value = new RegExp(`(?:^|[\\s;])${property}:\\s*([^;}]+)`).exec(body)?.[1]
-  return value?.trim().replace(/\s+/g, ' ') ?? null
+/** Every value `body` gives `property`, in order: the property name must match whole. */
+function declared(body: string, property: string): string[] {
+  const pattern = new RegExp(`(?:^|[\\s;])${property}:\\s*([^;}]+)`, 'g')
+  return [...body.matchAll(pattern)].map((found) => (found[1] ?? '').trim().replace(/\s+/g, ' '))
 }
 
 function problemsOf(source: string): string[] {
   const problems: string[] = []
+  // Every declaration counts, so a later one (inside a media query, say) cannot override unseen.
   const expectValue = (selector: string, property: string, value: string | null) => {
     const found = declared(bodiesOf(source, selector), property)
-    if (found !== value) problems.push(`${selector}: ${property} is ${String(found)}, not ${String(value)}`)
+    const wrong = found.filter((each) => each !== value)
+    if (value !== null && found.length === 0) wrong.push('null')
+    for (const each of wrong) problems.push(`${selector}: ${property} is ${each}, not ${String(value)}`)
   }
   expectValue('.boton', 'padding', '0 var(--espacio-lg)')
   expectValue('.boton', 'box-sizing', 'border-box')
@@ -51,7 +54,9 @@ function problemsOf(source: string): string[] {
   expectValue('fieldset.campo', 'padding', '0')
   expectValue('fieldset.campo', 'min-width', '0')
   expectValue('fieldset.campo', 'gap', 'var(--espacio-sm)')
-  expectValue('.boton__contenido > svg', 'margin-inline-end', '9px')
+  expectValue('.boton', '--hueco-icono', '9px')
+  expectValue('.boton', 'gap', 'var(--hueco-icono)')
+  expectValue('.boton__contenido > svg', 'margin-inline-end', 'var(--hueco-icono)')
   expectValue('.boton__contenido > svg', 'vertical-align', 'middle')
   expectValue('fieldset.campo > legend', 'padding', '0 0 6px')
   expectValue('.boton__contenido', 'white-space', 'nowrap')
@@ -59,7 +64,8 @@ function problemsOf(source: string): string[] {
   expectValue('.medio-pago-fila__nombre', 'flex', '1 1 auto')
   expectValue('.medio-pago-fila__acciones', 'flex-wrap', 'wrap')
   expectValue('.confirmacion__acciones', 'flex-wrap', 'wrap')
-  expectValue('.confirmacion__acciones .boton', 'flex', '1 1 auto')
+  expectValue('.confirmacion__acciones .boton', 'flex', '1 1 0')
+  expectValue('.confirmacion__acciones .boton', 'min-width', 'fit-content')
   expectValue('.variedad-acciones a.boton', 'box-sizing', 'content-box')
   expectValue('textarea.campo__input', 'height', 'auto')
   expectValue('textarea.campo__input', 'min-height', '92px')
@@ -88,6 +94,8 @@ describe('shared form controls CSS', () => {
   test('refuses a fixed button height, a framed group and a screen-scoped text area rule', () => {
     const problems = problemsOf(`
       .boton { min-height: 56px; }
+      .boton__contenido { white-space: nowrap; }
+      @media (width >= 1024px) { .boton__contenido { white-space: normal; } }
       .cobro__monto { padding: 8px 0; padding-left: 0 }
       .bar-inferior__mas { padding: 0 16px; }
       fieldset.campo > legend { padding: 0; }
@@ -108,12 +116,13 @@ describe('shared form controls CSS', () => {
     expect(problems).toContain('.boton: box-sizing is null, not border-box')
     expect(problems).toContain('.pie: padding is 0, not 0 var(--margen-pantalla) 32px')
     expect(problems).toContain('.pie: text-align is left, not center')
-    expect(problems).toContain('.boton__contenido: white-space is null, not nowrap')
+    expect(problems).toContain('.boton__contenido: white-space is normal, not nowrap')
     expect(problems).toContain('.boton__palabras: white-space is normal nowrap, not normal')
     expect(problems).toContain('.medio-pago-fila__nombre: flex is 1, not 1 1 auto')
     expect(problems).toContain('.medio-pago-fila__acciones: flex-wrap is null, not wrap')
     expect(problems).toContain('.confirmacion__acciones: flex-wrap is null, not wrap')
-    expect(problems).toContain('.confirmacion__acciones .boton: flex is null, not 1 1 auto')
+    expect(problems).toContain('.confirmacion__acciones .boton: flex is null, not 1 1 0')
+    expect(problems).toContain('.confirmacion__acciones .boton: min-width is null, not fit-content')
     expect(problems).toContain('.variedad-acciones a.boton: box-sizing is null, not content-box')
     expect(problems).toContain(".ajustes textarea.campo__input: sets a text area's height or padding")
   })

@@ -241,6 +241,14 @@ test('the discard question keeps each label on one line, and the product page it
     })
     expect(lines, `${name}: lines`).toBe(1)
   }
+
+  // Where both labels fit side by side on one line, the two answers are as wide as each other.
+  await page.setViewportSize({ width: 390, height: 700 })
+  const [keep, discard] = await Promise.all(
+    ['No, keep typing', 'Yes, discard it'].map(async (name) => (await page.getByRole('button', { name }).boundingBox())!),
+  )
+  expect(keep!.y, 'the two answers share a row').toBeCloseTo(discard!.y, 0)
+  expect(Math.abs(keep!.width - discard!.width), 'the two answers differ in width').toBeLessThanOrEqual(1)
 })
 
 test('a quantity keeps a gap before a Unit other than grams, and a large amount its padding unfocused', async ({ page }) => {

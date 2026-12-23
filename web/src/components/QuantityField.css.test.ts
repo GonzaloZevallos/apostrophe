@@ -52,7 +52,7 @@ function fieldProblems(source: string): string[] {
   if (ring === '') problems.push('input: no focus ring')
   // The Unit starts where the input ends, so a ring drawn outside the input crosses its first letter.
   else if (!/box-shadow:\s*inset\s/.test(ring)) problems.push('input: the focus ring reaches the Unit')
-  expectIn('input', /padding-right:\s*var\(--espacio-xs\)/, 'no gap before the Unit')
+  expectIn('input', /padding:\s*0\s+var\(--espacio-xs\)/, 'no gap before the Unit')
   const suffix = bodiesOf(source, `.${CLASS.suffix}`)
   if (/(^|[\s;])(padding|padding-left|margin|margin-left):/.test(suffix)) problems.push('suffix: adds space before the Unit')
   expectIn('suffix', /color:\s*var\(--tinta2\)/, 'color is not var(--tinta2)')

@@ -409,7 +409,9 @@ textarea.campo__input {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  /* Between an icon and its words, on the button or inside `.boton__contenido`. */
+  --hueco-icono: 9px;
+  gap: var(--hueco-icono);
   /* A link button (`BotonLink`) is content-box: without this its padding would widen it. */
   box-sizing: border-box;
   height: var(--alto-boton);
@@ -440,7 +442,7 @@ textarea.campo__input {
 }
 
 .boton__contenido > svg {
-  margin-inline-end: 9px;
+  margin-inline-end: var(--hueco-icono);
   vertical-align: middle;
 }
 
@@ -520,7 +522,9 @@ textarea.campo__input {
 }
 
 .confirmacion__acciones .boton {
-  flex: 1 1 auto;
+  /* Equal shares of the row, never narrower than the label on one line, or than the row. */
+  flex: 1 1 0;
+  min-width: fit-content;
   height: var(--alto-tocable);
   font-size: 15px;
 }
@@ -4995,13 +4999,13 @@ a.ajustes-tema__opcion {
   background: var(--papel);
 }
 
-.seccion-variedad__cabecera a,
 /* A link button is border-box since it takes side padding; this row's links keep the height they
  * had, their padding above and below counted outside the thumb size. */
 .variedad-acciones a.boton {
   box-sizing: content-box;
 }
 
+.seccion-variedad__cabecera a,
 .variedad-acciones a,
 .encabezado__fila .boton--enlace {
   text-decoration: none;
@@ -9595,9 +9599,9 @@ button:has(> .venta-en-curso) {
   box-sizing: content-box;
   min-width: 6ch;
   min-height: 44px;
-  padding: 0;
-  /* The gap between the number and its Unit; content-box, so `min-width` stays for digits. */
-  padding-right: var(--espacio-xs);
+  /* The right side is the gap between the number and its Unit, and the left side matches it so
+   * the focus ring clears the first digit; content-box, so `min-width` stays for digits. */
+  padding: 0 var(--espacio-xs);
   border: 0;
   border-radius: var(--radio-campo);
   background: transparent;
