@@ -9,7 +9,7 @@
 
 El vendedor elige en qué **Unit** se vende un Product al crearlo, en el formulario "New product", y la ve en la página del Product. Mientras el Product no tenga Product history, la puede cambiar desde el formulario "Edit product". Después queda bloqueada, y la pantalla dice por qué. El formulario "New price" de un Product existente pide, lee y rechaza su Bulk minimum en esa Unit, y la nombra en la ayuda del List price.
 
-Este archivo define la elección de la Unit en pantalla y al crear un Product por la API y, en el formulario de precio, las etiquetas, las ayudas, el teclado y los rechazos que dependen de la Unit. Las reglas del servidor sobre cantidades y decimales están en `quantity.md`, y el resto de la página del Product en `varieties.md`. Si alguno de esos archivos o el glosario todavía dice que ninguna pantalla deja elegir la Unit, dice que todo Product nuevo nace en `gram` o que ninguna ruta de alta deja fijar otra Unit, nombra el lápiz "Edit name", da "Check the grams entered" como único texto del Bulk minimum en el formulario de precio, o da la etiqueta o las ayudas en gramos como las únicas de ese formulario, vale lo que dice este.
+Este archivo define la elección de la Unit en pantalla y al crear un Product por la API y, en el formulario de precio, las etiquetas, las ayudas, el teclado y los rechazos que dependen de la Unit. Las reglas del servidor sobre cantidades y decimales están en `quantity.md`, y el resto de la página del Product en `varieties.md`. Si otro archivo de `docs/product/` o el glosario todavía dice que ninguna pantalla deja elegir o cambiar la Unit, dice que todo Product está o nace en `gram` o que ninguna ruta de alta deja fijar otra Unit, nombra el lápiz "Edit name", da "Check the grams entered" como único texto del Bulk minimum en el formulario de precio, o da la etiqueta o las ayudas en gramos como las únicas de ese formulario, vale lo que dice este.
 
 ## Las siete Units
 
@@ -32,7 +32,7 @@ Es un conjunto fijo (`UNITS`): el vendedor no agrega ni renombra Units.
 - Guardar manda siempre `name` y la `unit` marcada, y el Product se crea en esa Unit.
 - En el teléfono las opciones pasan a otra línea cuando no entran, y cada una tiene un área táctil de al menos 44x44. La computadora tiene el mismo campo.
 - Una Unit distinta de "Unit" cuenta como cambio sin guardar, aunque no haya nombre, y salir pregunta primero. Volver a "Unit" sin nombre no deja nada sin guardar. Un nombre escrito cuenta siempre como cambio sin guardar.
-- Un guardado rechazado o fallido conserva el nombre y la Unit elegida. Los rechazos del nombre se muestran debajo de Name.
+- Un guardado rechazado o fallido conserva el nombre y la Unit elegida. Los rechazos del nombre y el error genérico se muestran debajo de Name, y el Offline notice, arriba de "Add the product".
 - Un Product recién creado abre su formulario de precio en la Unit elegida, sin pasar por "Edit product".
 
 ![El formulario New product en el teléfono](../assets/screens/VariedadNueva.webp)
@@ -44,7 +44,7 @@ Es un conjunto fijo (`UNITS`): el vendedor no agrega ni renombra Units.
 | Formulario "New product" | La marcada en "Sold by"; "Unit" si no se toca |
 | `POST /api/products` con `unit` | La que se manda, una de las siete |
 | `POST /api/products` sin `unit` | `gram` |
-| `POST /api/products` con un valor que no es una de las siete | Se rechaza y no se crea nada |
+| `POST /api/products` con un valor que no es una de las siete, `null` incluido | Se rechaza y no se crea nada |
 | Onboarding | `gram`; no muestra "Sold by" |
 | Spreadsheet import | `gram`, porque la planilla está en gramos |
 
@@ -157,9 +157,11 @@ Criterios de éxito, que se comprueban con las pruebas:
 
 - El Onboarding no deja elegir la Unit, y no hay una Unit por defecto que el vendedor pueda configurar.
 - Quien vende por peso y no mira "Sold by" al crear obtiene un Product en "Unit". Lo puede corregir en "Edit product" hasta que el Product tenga Product history.
+- Ni el aviso "Product saved" ni la fila nueva de la lista nombran la Unit elegida: se ve recién en la página del Product.
+- Restaurar un Archived product conserva la Unit que tenía, no la que se haya marcado en New product al intentar usar el mismo nombre.
 - Un Product creado por unidad y sin precio podría ser retomado por el Onboarding, cuyos campos de precio hablan de gramos; queda para #1760.
 - Today's prices sigue diciendo "Price per gram", y New sale también habla de gramos. Los textos de stock, Home y Analysis tampoco cambian con esta parte. Como los Products nuevos nacen en "Unit", más de ellos llegan a esos textos.
 - La ayuda del List price dice "in whole pesos" también en un Business que usa decimales; queda para #330.
 - El nombre de la Unit es "Kilogram", pero otros textos dicen "kilo" o "kilos", como las ayudas del formulario de precio.
 - El rechazo por un Bulk minimum guardado no dice qué precio lo causa, y con Bulk price desactivado ese mínimo no se ve en la lista de precios.
-- En "Edit product", el Mobile check recorre solo el formulario con la Unit bloqueada. El área táctil de las siete opciones, en los dos formularios, la mide el e2e del teléfono.
+- En "Edit product", el Mobile check recorre solo el formulario con la Unit bloqueada. El área táctil de las siete opciones la mide el e2e del teléfono en los dos formularios.
