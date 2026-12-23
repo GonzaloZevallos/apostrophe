@@ -51,7 +51,12 @@
     "screen": "ConfiguracionMediosPagoEditar",
     "rule": "touch-target",
     "target": "radio:Other",
-    "issue": 60
+    "issue": 60,
+    "sizes": [
+      "320x568",
+      "375x812",
+      "430x932"
+    ]
   },
   {
     "screen": "ConfiguracionMediosPagoEditar",
@@ -63,7 +68,12 @@
     "screen": "ConfiguracionMediosPagoEditar",
     "rule": "touch-target",
     "target": "radio:QR code",
-    "issue": 60
+    "issue": 60,
+    "sizes": [
+      "320x568",
+      "375x812",
+      "430x932"
+    ]
   },
   {
     "screen": "ConfiguracionMediosPagoEditar",
@@ -147,7 +157,12 @@
     "screen": "ConfiguracionMediosPagoNombreRepetido",
     "rule": "touch-target",
     "target": "radio:Other",
-    "issue": 60
+    "issue": 60,
+    "sizes": [
+      "320x568",
+      "375x812",
+      "430x932"
+    ]
   },
   {
     "screen": "ConfiguracionMediosPagoNombreRepetido",
@@ -159,7 +174,12 @@
     "screen": "ConfiguracionMediosPagoNombreRepetido",
     "rule": "touch-target",
     "target": "radio:QR code",
-    "issue": 60
+    "issue": 60,
+    "sizes": [
+      "320x568",
+      "375x812",
+      "430x932"
+    ]
   },
   {
     "screen": "ConfiguracionMediosPagoNombreRepetido",
@@ -219,7 +239,12 @@
     "screen": "ConfiguracionMediosPagoNuevo",
     "rule": "touch-target",
     "target": "radio:Other",
-    "issue": 60
+    "issue": 60,
+    "sizes": [
+      "320x568",
+      "375x812",
+      "430x932"
+    ]
   },
   {
     "screen": "ConfiguracionMediosPagoNuevo",
@@ -231,7 +256,12 @@
     "screen": "ConfiguracionMediosPagoNuevo",
     "rule": "touch-target",
     "target": "radio:QR code",
-    "issue": 60
+    "issue": 60,
+    "sizes": [
+      "320x568",
+      "375x812",
+      "430x932"
+    ]
   },
   {
     "screen": "ConfiguracionMediosPagoNuevo",
