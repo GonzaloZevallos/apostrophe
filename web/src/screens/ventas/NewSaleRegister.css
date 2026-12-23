@@ -81,12 +81,80 @@
 
 .nv-register__scroll {
   display: flex;
+  /* The panel's free height, so the Customer popup, absolute inside it, shows whole on an empty sale. */
+  flex: 1;
   flex-direction: column;
   gap: var(--espacio-md);
   min-height: 0;
-  padding: 0 var(--espacio-lg);
+  /* The bottom padding keeps the last control off the bar's divider. */
+  padding: 0 var(--espacio-lg) var(--espacio-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* The lines: name and price of one unit on top, the Quantity field and the line's total under them. Both
+   rows wrap, so the whole line stays readable at the panel's narrowest width. */
+.nv-register__lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nv-register__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-sm) 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.nv-register__line-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--espacio-xs);
+}
+
+/* Only the name is the button that opens the detail. */
+.nv-register__line-top .boton--fila {
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--alto-tocable);
+  padding: 0;
+  border-bottom: 0;
+}
+
+/* The name wraps whole and is never cut. */
+.nv-register__line-name {
+  overflow-wrap: anywhere;
+  color: var(--tinta);
+}
+
+.nv-register__line-tail {
+  white-space: nowrap;
+}
+
+.nv-register__line-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.nv-register__line-bottom .quantity-field {
+  min-width: 0;
+}
+
+/* The total stays at the line's end, when it has wrapped under the field too. */
+.nv-register__line-total {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--tinta);
 }
 
 .nv-register__empty {

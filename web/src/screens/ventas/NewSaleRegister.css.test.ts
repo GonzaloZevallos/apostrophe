@@ -78,6 +78,12 @@ function layoutProblems(source: string): string[] {
   const autos = source.match(/overflow-y:\s*auto/g)?.length ?? 0;
   if (autos !== 2)
     problems.push(`overflow-y: auto occurs ${autos} times, not 2`);
+  expectIn(SCROLL, /flex:\s*1\s*;/, "has no flex: 1");
+  expectIn(
+    SCROLL,
+    /padding:\s*0 var\(--espacio-lg\) var\(--espacio-lg\)\s*;/,
+    "has no bottom padding",
+  );
   expectIn(PRODUCTS, /padding-inline:/, "has no padding-inline");
   expectIn(
     FRAME,
@@ -132,6 +138,8 @@ describe("New sale register CSS", () => {
         `${BODY}: is not overflow: clip`,
         `${PANEL}: has no min-height: 0`,
         `${SCROLL}: has no overscroll-behavior: contain`,
+        `${SCROLL}: has no flex: 1`,
+        `${SCROLL}: has no bottom padding`,
         `${HEAD}: shrinks`,
         `${BAR}: shrinks`,
         "overflow-y: auto occurs 3 times, not 2",

@@ -1,13 +1,15 @@
 /**
- * One line of the sale in progress, drawn from props only: what it shows is `lineStateOf`'s `LineState`, decided
- * by the host; nothing here computes money, reads the typed quantity or reads state.
+ * One line of the sale in progress, drawn from props only: what it shows is `saleLineStateOf`'s `LineState`,
+ * decided by the host; nothing here computes money, reads the typed quantity or reads state.
  *
- * `SaleLine` is the whole line: the row button, the `QuantityField`, the line's total when the quantity is not 1
- * and, under them, the sentence of a Product that is gone. The list item around it is the host's. The total sits
- * outside the button, whose accessible name would hide it.
+ * `SaleLine` is the whole line: the Product's button (named `TEXT.lineOpenDetail`), the price, the
+ * `QuantityField`, the line's total and, under them, the sentence of a Product that is gone. The list item
+ * around it is the host's. The total always sits outside the button, whose accessible name would hide it.
  *
- * `SaleLineRow` (the default export) is the row button alone (named `TEXT.lineOpenDetail`): the Product's name,
- * its optional Stock hint and its price cell.
+ * Two layouts share that wiring. `phone`: the name, the optional Stock hint and the price cell are inside the
+ * button; the total shows only when the quantity is not 1. `register`: only the name is inside the button;
+ * beside it the price of one unit, or the gift or special mark in its place, and under them the field with the
+ * total, whatever the quantity.
  */
 
 import { useId } from 'react'
@@ -23,6 +25,9 @@ import { instanceText } from '../../i18n/instanceText'
 import type { LinePriceShown, LineState } from '../../sales/newSaleView'
 
 const TEXT = SALES_TEXT.newSale
+
+/** A no-break space and a middle dot, decorative. */
+const SEPARATOR = '\u00a0·'
 
 interface SaleLineRowProps {
   name: string
@@ -62,6 +67,7 @@ function PriceCell({ price }: { price: LinePriceShown }) {
 }
 
 interface SaleLineProps extends Omit<SaleLineRowProps, 'price'> {
+  layout?: 'phone' | 'register'
   state: LineState
   /** The Product's Unit, `null` for a Product no longer offered: never a default one. */
   unit: Unit | null
@@ -71,37 +77,78 @@ interface SaleLineProps extends Omit<SaleLineRowProps, 'price'> {
   onTextChange: (text: string, checked: boolean) => void
 }
 
-export function SaleLine({ state, unit, text, checked, onTextChange, ...row }: SaleLineProps) {
+export function SaleLine({ layout = 'phone', state, unit, text, checked, onTextChange, ...row }: SaleLineProps) {
   const money = useMoney()
   const refusalId = useId()
   const { price, total, decreaseOnly, refusalShown } = state
+  const field = (
+    <QuantityField
+      unit={unit}
+      productName={row.name}
+      text={text}
+      checked={checked}
+      floor="positive"
+      readOnly={false}
+      decreaseOnly={decreaseOnly}
+      decreaseName={TEXT.productDecrease(row.name)}
+      increaseName={TEXT.productIncrease(row.name)}
+      onTextChange={onTextChange}
+    />
+  )
+  const refusal = refusalShown ? <FieldRefusal id={refusalId}>{instanceText('sales:newSale.lineProductGone')}</FieldRefusal> : null
+  if (layout === 'register') {
+    const mark = total === null ? null : total.mark
+    return (
+      <>
+        <div className="nv-register__line-top">
+          <NameButton name={row.name} onOpenLine={row.onOpenLine} />
+          {mark === null ? (
+            <PriceCell price={price} />
+          ) : (
+            <span className="nv-productos__precio">{mark === 'gift' ? SALES_TEXT.ruleGift : SALES_TEXT.ruleSpecial}</span>
+          )}
+        </div>
+        <div className="nv-register__line-bottom">
+          {field}
+          {total === null ? null : <span className="nv-register__line-total cifra-n">{money.money(total.lineTotal)}</span>}
+        </div>
+        {refusal}
+      </>
+    )
+  }
   return (
     <>
       {/* The row proper (name, price, field, total) is its own flex line; a refusal of the Product goes below it. */}
       <div className="nv-productos__linea">
         <SaleLineRow {...row} price={price} />
-        <QuantityField
-          unit={unit}
-          productName={row.name}
-          text={text}
-          checked={checked}
-          floor="positive"
-          readOnly={false}
-          decreaseOnly={decreaseOnly}
-          decreaseName={TEXT.productDecrease(row.name)}
-          increaseName={TEXT.productIncrease(row.name)}
-          onTextChange={onTextChange}
-        />
+        {field}
         {total === null || total.quantityIsOne ? null : (
           <span className="nv-productos__total cifra-n">{money.money(total.lineTotal)}</span>
         )}
       </div>
-      {refusalShown ? <FieldRefusal id={refusalId}>{instanceText('sales:newSale.lineProductGone')}</FieldRefusal> : null}
+      {refusal}
     </>
   )
 }
 
-export default function SaleLineRow({ name, nameRange, stock, price, onOpenLine }: SaleLineRowProps) {
+/** The register's button: the name alone, and the "·" before the price held to the name's last character. */
+function NameButton({ name, onOpenLine }: Pick<SaleLineRowProps, 'name' | 'onOpenLine'>) {
+  const characters = Array.from(name)
+  const last = characters.pop()
+  return (
+    <Boton variant="row" ariaLabel={TEXT.lineOpenDetail(name)} onClick={onOpenLine}>
+      <span className="nv-register__line-name">
+        {characters.join('')}
+        <span className="nv-register__line-tail">
+          {last}
+          <span aria-hidden="true">{SEPARATOR}</span>
+        </span>
+      </span>
+    </Boton>
+  )
+}
+
+function SaleLineRow({ name, nameRange, stock, price, onOpenLine }: SaleLineRowProps) {
   return (
     <span className="nv-productos__abrir">
       <Boton variant="row" ariaLabel={TEXT.lineOpenDetail(name)} onClick={onOpenLine}>

@@ -225,7 +225,12 @@ describe('Customer type pricing', () => {
     },
   })
   const panel = () => within(register())
-  const rowOf = (name: string) => screen.getByRole('button', { name: `Edit ${name}` })
+  // The whole line: its price and total sit beside the Edit button, whose name would hide them.
+  const rowOf = (name: string) => {
+    const found = screen.getAllByRole('listitem').find((item) => within(item).queryByRole('button', { name: `Edit ${name}` }) !== null)
+    if (found === undefined) throw new Error(`no line for ${name}`)
+    return found
+  }
 
   test('with the switch on a typed Customer re-prices row, line total and bar total in one act, with the note', async () => {
     const h = mountComputer(world(true))
