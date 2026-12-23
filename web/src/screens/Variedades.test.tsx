@@ -370,7 +370,7 @@ describe('on a computer: two panes', () => {
     const { router } = renderApp(pathTo(VARIETY, { id: 7 }), { computer: true })
     await screen.findByRole('heading', { name: 'Sir Jack' })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit name' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit product' }))
     expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
