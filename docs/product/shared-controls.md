@@ -21,6 +21,9 @@ Esta definición dice cómo se ven los controles compartidos de los formularios.
 - **Cantidad y Unit:** hay un espacio chico entre la cifra y la abreviatura de la Unit. Es el mismo para todas las Units y para cualquier largo de cifra.
 - **Ayuda de un campo:** la ayuda debajo de un campo empieza donde empieza el campo. Nunca va centrada ni con sangría. Un epígrafe de una figura no es la ayuda de un campo y conserva su propio estilo.
 - **Espacio mínimo:** entre un control y cualquier borde, divisor u otro control a su lado hay como mínimo 8 px.
+  - Se mide sobre lo que se ve del control, no sobre su área táctil, que puede ser más grande.
+  - Las partes de un mismo control no cuentan como controles separados: la cifra, la abreviatura de la Unit y los botones − y + de un Quantity field son un solo control.
+  - Es un mínimo: nunca achica un espacio que ya es mayor.
 - **Accesibilidad:** cada control conserva su rol y su nombre accesible.
 
 ## Encabezado de una Sheet
