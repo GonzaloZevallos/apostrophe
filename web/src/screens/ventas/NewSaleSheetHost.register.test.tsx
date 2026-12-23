@@ -486,16 +486,19 @@ describe('the trip from Collect to the Customer field and back', () => {
     await owesItByHand(h)
   })
 
-  test('crossing from the phone to computer width while the total is read drops the reopening', async () => {
+  test('crossing to phone width while the total is read drops the reopening, and "Owes it" stays chosen', async () => {
     const { options, answerTypes } = typedAna()
     const h = mountStrict(options)
     await goChoose(h, await owing(h))
     await pickAna(h)
     flipViewport('phone')
     await answerTypes()
-    await within(sale()).findByRole('button', { name: 'Collect' })
+    const collect = await within(sale()).findByRole('button', { name: 'Collect' })
     await settle()
     expect(screen.queryByRole('dialog', { name: /^The sale/ })).toBeNull()
+
+    await h.user.click(collect)
+    expect(method(await collectDialog())).toHaveTextContent('Owes it')
   })
 
   test('with no trip pending, picking a Customer never opens Collect', async () => {

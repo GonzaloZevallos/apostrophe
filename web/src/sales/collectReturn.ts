@@ -1,11 +1,12 @@
 /**
- * The trip from Collect to the Customer search and back (`docs/product/owes-it.md`): the one pure
+ * The trip from Collect to choosing a Customer and back (`docs/product/owes-it.md`): the one pure
  * place that says when Collect may reopen and when the pending reopening is dropped. It imports no
  * React and no router. `NewSaleSheetHost` holds the one state and feeds it events; it closes and
- * opens the Sheets the state asks for.
+ * opens the Sheets the state asks for, and on the computer asks for the Customer field's focus.
  *
  * - `closing`: Collect is being popped.
- * - `choosing`: the Customer is being chosen (the search, or Create customer over it).
+ * - `choosing`: the Customer is being chosen: on the phone in the search, on the computer in the
+ *   register's Customer field; on both, Create customer may be over it.
  * - `returning`: waiting for the total; `sale` is null until Collect may reopen with it.
  *
  * `seen` is what one render holds. A change of the draft's key (`collectReturnKey`), of the width, or
@@ -32,7 +33,8 @@ export type CollectReturn =
 
 export type CollectReturnEvent =
   | ({ type: 'tapped' } & Trip)
-  /** The Customer search ended, however it did. */
+  /** The phone's search ended, however it did; on the computer, a Customer was picked in the field or
+   * Create customer was saved. */
   | { type: 'chose' }
   | { type: 'abandoned' }
   | ({ type: 'seen'; leaving: boolean; atRest: boolean; bar: SaleBarState } & Trip)

@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -427,6 +427,15 @@ describe('the Customer field left without choosing', () => {
     await press('cover')
     await focusOn(search)
     expect(onCustomerFieldLeft).not.toHaveBeenCalled()
+  })
+
+  // A browser blurs the field to nowhere on a mousedown on its label. userEvent does not, so the
+  // prevented default is what this asks for.
+  test('keeps the focus in the field on a mousedown on its label, and leaves the input its own', async () => {
+    await ready()
+    await focusOn(customer)
+    expect(fireEvent.mouseDown(screen.getByText('Customer'))).toBe(false)
+    expect(fireEvent.mouseDown(customer())).toBe(true)
   })
 
   test('is not reported right after a choice, and is again once the seller comes back to the field', async () => {
