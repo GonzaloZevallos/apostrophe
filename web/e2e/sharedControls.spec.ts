@@ -22,10 +22,13 @@ import {
 } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { newSaleEntry } from './helpers/chrome.js'
+import { customerNewSaleLink } from './helpers/sale.js'
 import { OWING, seedSale } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
+import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { pickStockVariety } from './helpers/stockVariety.js'
 import { PHONE_CONTEXT, TEXT_SCALE, TOLERANCE, applyTextScale, expectTextScaled } from './helpers/textScale.js'
+import { expectToast } from './helpers/toast.js'
 
 /** `--espacio-lg`. */
 const SIDE_PADDING = 16
@@ -181,7 +184,7 @@ test('a long name in a button ends in an ellipsis at 320 px', async ({ page }) =
   const { id } = (await made.json()) as { id: number }
 
   await page.goto(pathTo(CUSTOMER, { id }))
-  const newSaleTo = page.getByRole('link', { name: `New sale to ${LONG_NAME}` })
+  const newSaleTo = customerNewSaleLink(page, LONG_NAME)
   await expectCutName(newSaleTo, LONG_NAME)
 
   await newSaleEntry(page).click()
@@ -261,7 +264,7 @@ test('a quantity keeps a gap before a Unit other than grams, and a large amount 
 
   await page.goto(STOCK_ENTRY_NEW)
   await pickStockVariety(page, 'Cinta')
-  const quantity = page.getByRole('textbox', { name: 'Quantity of Cinta in meters' })
+  const quantity = await stockEntryQuantity(page, 'Cinta')
   await expect(quantity).toBeEditable()
   await quantity.fill('123456,5')
   const gap = await quantity.evaluate((input) => {
@@ -276,8 +279,7 @@ test('a quantity keeps a gap before a Unit other than grams, and a large amount 
   await page.goto(pathTo(VARIETY, { id }))
   await page.getByRole('link', { name: 'New price' }).click()
   await page.getByLabel(/^List price/).fill('1000000')
-  await page.getByRole('button', { name: 'Save the price' }).click()
-  await expect(page.getByText('Price saved')).toBeVisible()
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
   const customer = await page.request.post('/customers', { data: { name: 'Carla Cobrar' } })
   expect(customer.ok(), await customer.text()).toBe(true)
   const { id: customerId } = (await customer.json()) as { id: number }
