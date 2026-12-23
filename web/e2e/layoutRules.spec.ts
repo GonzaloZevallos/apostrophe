@@ -51,7 +51,7 @@ const CLEAN = [
   css(`input${CANCEL} ${RESET}`) + SEARCH,
 ].join('')
 
-/** `[what, html, the reported test ids]`; a row that expects none has a reported twin beside it. */
+/** `[what, html, the reported test ids]`; each row that expects none has a reported twin in the table. */
 const ROWS: [string, string, string[]][] = [
   ['a groove fieldset', fieldset(''), ['set']],
   ['a restyled fieldset', fieldset('border: 1px solid'), []],
@@ -104,6 +104,7 @@ const UNEVALUABLE: [string, string][] = [
   ['a block nested in the reset', css(`input${CANCEL} { @media screen ${RESET} }`)],
   ['a media import', css('@import url(/layout.css) screen;')],
   ['a supports import', css('@import url(/layout.css) supports(display: block);')],
+  ['@scope through :scope', css(`@scope (body) { :scope input${CANCEL} ${RESET} }`)],
 ]
 
 test('the fixture page fails with exactly the layout rules, each case with its own, the clean page with none', async ({
@@ -127,10 +128,16 @@ for (const [what, html] of UNEVALUABLE) {
   })
 }
 
-for (const media of ['all', 'print']) {
-  test(`raw-control throws on a stylesheet for ${media} that it cannot read`, async ({ browser }) => {
-    const found = onPage(browser, `<link rel="stylesheet" media="${media}" href="http://elsewhere.test/other.css">`, run)
-    await expect(found).rejects.toThrow('raw-control: cannot read a stylesheet')
+const FOREIGN = 'http://elsewhere.test/other.css'
+const UNREADABLE: [string, string][] = [
+  ['a linked sheet', `<link rel="stylesheet" href="${FOREIGN}">`],
+  ['a linked sheet for another medium', `<link rel="stylesheet" media="print" href="${FOREIGN}">`],
+  ['an import in a sheet for another medium', `<style media="print">@import url(${FOREIGN});</style>`],
+]
+
+for (const [what, html] of UNREADABLE) {
+  test(`raw-control throws on ${what} that it cannot read`, async ({ browser }) => {
+    await expect(onPage(browser, html, run)).rejects.toThrow('raw-control: cannot read a stylesheet')
   })
 }
 
@@ -138,15 +145,22 @@ const BARE = css('body { margin: 0; font: 20px monospace }')
 
 test('the kit cuts text to the padding box of a clipping ancestor, on the axis it clips', async ({ browser }) => {
   const body = `${BARE}<div style="width: 100px; border: 5px solid; overflow-x: clip; white-space: nowrap">
-    <div id="long">aaaaaaaaaaaaaaaaaaaaaaaaa</div><div style="position: relative; left: 150px">gone</div></div>`
+    <div id="long">aaaaaaaaaaaaaaaaaaaaaaaaa</div><div style="position: relative; left: 150px">gone</div></div>
+    <div style="width: 100px; height: 20px; overflow: auto"><i>x</i></div>`
   const read = () => {
     const kit = window.__layout
     const long = document.querySelector('#long')
     if (kit === undefined || long === null) throw new Error('the fixture is not there')
-    return { box: kit.clipBox(long), cuts: kit.textBoxes().map((text) => text.clipped?.right ?? null) }
+    const scrolled = kit.clipBox(document.querySelector('i') ?? long)
+    return {
+      box: kit.clipBox(long),
+      scroller: [scrolled.right - scrolled.left, scrolled.bottom - scrolled.top],
+      cuts: kit.textBoxes().slice(0, 2).map((text) => text.clipped?.right ?? null),
+    }
   }
   expect(await onPage(browser, body, (page) => page.evaluate(read))).toEqual({
     box: { left: 5, right: 105, top: -Infinity, bottom: Infinity },
+    scroller: [100, 20],
     cuts: [105, null],
   })
 })

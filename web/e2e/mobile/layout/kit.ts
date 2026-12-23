@@ -10,8 +10,8 @@
  * order is not followed; pinned (fixed, sticky) bars are not separate layers (the overlap rule's part
  * extends the kit); `controls()` repeats TAPPABLE of `collectGeometry.ts` and has no fieldset; elements
  * and modals without a box are neither shown nor candidates; `will-change` and `container-type` do not
- * count as holding fixed elements; `clip`, `clip-path` and `overflow-clip-margin` are not read; text
- * boxes take no opacity and omit input values, placeholders, typed textarea content, a select's label
+ * count as holding fixed elements; `clip`, `clip-path`, `overflow-clip-margin` and the containment that
+ * `content-visibility` implies are not read; text boxes take no opacity and omit input values, placeholders, typed textarea content, a select's label
  * and ::before/::after, and the direct text of a visible `display: contents` wrapper in a hidden box.
  */
 

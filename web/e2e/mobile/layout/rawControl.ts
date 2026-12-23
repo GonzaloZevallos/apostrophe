@@ -4,7 +4,9 @@
  *
  * The clear button is judged from `document.styleSheets`: probed in Chromium,
  * `getComputedStyle(input, '::-webkit-search-cancel-button')` echoes the input's own style whatever
- * the reset, while `cssRules` does expose the rule.
+ * the reset, while `cssRules` does expose the rule. Whether a media query applies is asked of the CSS
+ * engine through a sheet adopted for that one read: `src/routes.test.ts` keeps the script query to
+ * the modules that pick a layout or a theme.
  *
  * Limits: a bare textarea with Chromium's own 2px padding is not reported; the cascade is not resolved,
  * so a later `appearance: auto` goes unseen; `adoptedStyleSheets` are not read; a disabled or readonly
@@ -50,8 +52,22 @@ function probeRawControls(): RawTarget[] {
       // Before any trimming: a space left at the end is a descendant combinator.
       const rest = part.slice(0, -CANCEL.length)
       const test = rest === '' || /[\s>+~]$/.test(rest) ? `${rest}*` : rest
-      resets.push({ selector: part.trim(), test: nested ? null : test, evaluable })
+      // Nor can one relative to a scope be asked of the field, where `:scope` is the field itself.
+      const blind = nested || /:scope|&/.test(rest)
+      resets.push({ selector: part.trim(), test: blind ? null : test, evaluable: evaluable && !blind })
     }
+  }
+
+  /** Whether `query` applies now; an empty one always does. */
+  const applies = (query: string): boolean => {
+    const probe = new CSSStyleSheet()
+    probe.replaceSync(`@media ${query || 'all'} { :root { --layout-applies: yes !important } }`)
+    // A copy: the property is a live list, which the next line would change under us.
+    const adopted = [...document.adoptedStyleSheets]
+    document.adoptedStyleSheets = [...adopted, probe]
+    const answer = getComputedStyle(document.documentElement).getPropertyValue('--layout-applies')
+    document.adoptedStyleSheets = adopted
+    return answer.trim() === 'yes'
   }
 
   /** `owner` is the enclosing style rule's selector list, `''` outside one. */
@@ -64,7 +80,7 @@ function probeRawControls(): RawTarget[] {
         const plain = rule.media.mediaText === '' && rule.supportsText === null
         walk(rulesOf(rule.styleSheet), evaluable && plain, '')
       } else if (rule instanceof CSSMediaRule) {
-        if (matchMedia(rule.media.mediaText).matches) walk(rule.cssRules, evaluable, owner)
+        if (applies(rule.media.mediaText)) walk(rule.cssRules, evaluable, owner)
       } else if ('cssRules' in rule && rule.cssRules instanceof CSSRuleList) {
         walk(rule.cssRules, evaluable && rule instanceof CSSLayerBlockRule, owner)
       } else if ('style' in rule && rule.style instanceof CSSStyleDeclaration) {
@@ -74,26 +90,28 @@ function probeRawControls(): RawTarget[] {
     }
   }
 
-  /** A sheet's rules; a sheet the page may not read throws, whether or not it applies. */
-  const rulesOf = (sheet: CSSStyleSheet | null): CSSRuleList => {
+  /** A sheet's rules; one the page may not read, or importing one, throws whether or not it applies. */
+  function rulesOf(sheet: CSSStyleSheet | null): CSSRuleList {
+    let list: CSSRuleList
     try {
       if (sheet === null) throw new Error('not loaded')
-      return sheet.cssRules
+      list = sheet.cssRules
     } catch (cause) {
       throw new Error('raw-control: cannot read a stylesheet', { cause })
     }
+    for (const rule of Array.from(list)) if (rule instanceof CSSImportRule) rulesOf(rule.styleSheet)
+    return list
   }
 
   for (const sheet of Array.from(document.styleSheets)) {
     const rules = rulesOf(sheet)
-    const media = sheet.media.mediaText
-    if (!sheet.disabled && (media === '' || matchMedia(media).matches)) walk(rules, true, '')
+    if (!sheet.disabled && applies(sheet.media.mediaText)) walk(rules, true, '')
   }
 
   const restyled = (field: Element): boolean => {
-    const applies = (test: string | null): boolean => test === null || field.matches(test)
-    if (resets.some((reset) => reset.evaluable && applies(reset.test))) return true
-    const blind = resets.find((reset) => !reset.evaluable && applies(reset.test))
+    const reaches = (test: string | null): boolean => test === null || field.matches(test)
+    if (resets.some((reset) => reset.evaluable && reaches(reset.test))) return true
+    const blind = resets.find((reset) => !reset.evaluable && reaches(reset.test))
     if (blind !== undefined) {
       throw new Error(`raw-control: cannot tell whether "${blind.selector}" restyles a search field's clear button`)
     }
