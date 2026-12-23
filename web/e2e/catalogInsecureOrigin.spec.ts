@@ -102,6 +102,7 @@ test('Copiar still works through the execCommand fallback on a plain-http, non-l
   await page.goto(`${INSECURE_ORIGIN}${VARIETIES}`)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await page.getByRole('button', { name: 'Add the product' }).click()
   await page.getByRole('link', { name: /Rosa/ }).click()
   await page.getByRole('link', { name: 'New price' }).click()
@@ -130,3 +131,4 @@ test('Copiar still works through the execCommand fallback on a plain-http, non-l
 
 import { pickStockVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
+import { pickGram } from './helpers/soldBy.js'

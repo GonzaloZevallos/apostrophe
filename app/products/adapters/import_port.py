@@ -96,7 +96,7 @@ class ProductsImport:
         return results
 
     def write_variety(self, name: str, transaction: Transaction) -> int:
-        variety = register_product(self._varieties(), transaction, name)
+        variety = register_product(self._varieties(), transaction, name, Unit.GRAM)
         assert variety.id is not None
         return variety.id
 

@@ -52,6 +52,7 @@ test('a seller does everything the backend offers today, from the front alone', 
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Rosa/ }).click()
   await expectPath(page, VARIETY)
@@ -211,3 +212,4 @@ import { pickStockVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { openStockSegment } from './helpers/stockSegment.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { pickGram } from './helpers/soldBy.js'

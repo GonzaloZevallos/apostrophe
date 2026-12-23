@@ -7728,6 +7728,18 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
+/* "Choose a customer" under the owing sentence: a link on its own line, as wide as its words and as
+ * tall as a tap. The underline belongs to the words, not to the bottom of the 44 px box. */
+.cobro__bloque > .boton--enlace {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-width: var(--alto-tocable);
+  min-height: var(--alto-tocable);
+  box-shadow: none;
+  text-decoration: underline;
+}
+
 /* The "Date, shipping and note" row's open body: its fields stacked like the rest of the block. */
 .cobro__fila-extra-cuerpo {
   display: flex;
