@@ -286,6 +286,7 @@ classDiagram
   }
   class ProductIn {
     name : str
+    unit : Unit
   }
   class ProductOut {
     archived : bool
