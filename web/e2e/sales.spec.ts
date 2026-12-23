@@ -60,15 +60,20 @@ import { setPriceDate } from './helpers/priceDate.js'
 import { watchConsole } from './console.js'
 import {
   chosenCustomerName,
+  collectChooseCustomerLink,
   collectDialog,
+  customerSearchSheet,
   createCustomerInSale,
   expectNewSaleOpen,
   fillSaleLine,
+  howTheyPayField,
+  leaveOwing,
   lineDetailSheet,
   newSaleScreen,
   openCollect,
   openNewSale,
   payInFull,
+  pickInCustomerSearch,
   productSearch,
   saleBarStatus,
   saleLineButton,
@@ -464,4 +469,58 @@ test('the Regalo switch is checked by a real tap, shows a press without flipping
   expect(inactive.pressed.boxShadow).toBe(inactive.resting.boxShadow)
   await expect(regalo).toBeDisabled()
   await expect(regalo).not.toBeChecked()
+})
+
+test('"Owes it" with no Customer: Collect leads to the search and comes back to save the debt', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Vivero del Fiado ${uniqueTag()}`,
+    email: `duena-fiado-${uniqueTag()}@example.com`,
+  })
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: /Rosa/ }).click()
+  await page.getByRole('link', { name: 'New price' }).click()
+  await page.getByLabel(/^List price/).fill('1000')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
+  const created = await page.request.post('/customers', { data: { name: 'Ana Fiado', phone: null, vip: false } })
+  expect(created.ok()).toBe(true)
+
+  await page.goto(SALES)
+  await openNewSale(page, 'bar')
+  await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
+  await leaveOwing(page)
+
+  const link = collectChooseCustomerLink(page)
+  await expect(link).toBeVisible()
+  const box = await link.boundingBox()
+  if (box === null) throw new Error('"Choose a customer" has no box')
+  expect(box.width).toBeGreaterThanOrEqual(44)
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  await link.click()
+
+  await expect(customerSearchSheet(page)).toBeVisible()
+  await expect(collectDialog(page)).toHaveCount(0)
+  await pickInCustomerSearch(page, 'Ana Fiado')
+
+  // Collect is back by itself, still on "Owes it", naming the Customer.
+  await expect(collectDialog(page)).toBeVisible()
+  await expect(howTheyPayField(page)).toContainText('Owes it')
+  await expect(collectDialog(page).getByText('Ana Fiado', { exact: true })).toBeVisible()
+  await expect(link).toHaveCount(0)
+
+  await saveSale(page)
+  await expectPath(page, SALES)
+  await expect(page.getByText('Sale to Ana Fiado saved')).toBeVisible()
+
+  await page.goto(CUSTOMERS)
+  await openAllCustomers(page)
+  await page.getByRole('link', { name: 'Ana Fiado' }).first().click()
+  await expectPath(page, CUSTOMER)
+  await expect(page.getByText(/Owes you\s*\$ 2\.000/).first()).toBeVisible()
+  await expectOnlyTheThemeStored(page)
+  expect(consoleMessages).toEqual([])
 })
