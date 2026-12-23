@@ -13,6 +13,7 @@ import { seedRecords, signUp } from './helpers/seed.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
 import { pickStockVariety } from './helpers/stockVariety.js'
 import { expectToast } from './helpers/toast.js'
+import { pickGram } from './helpers/soldBy.js'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -114,6 +115,7 @@ test('a product changed to "Unit" is priced, stocked and sold by the unit', asyn
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Maceta')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Maceta/ }).click()
 
@@ -152,4 +154,32 @@ test('a product changed to "Unit" is priced, stocked and sold by the unit', asyn
   await page.goto(SALES)
   await page.getByRole('link', { name: /Maceta/ }).first().click()
   await expect(page.getByRole('region', { name: 'Detail' }).getByRole('listitem').filter({ hasText: 'Maceta' })).toContainText('3 u')
+})
+
+test('a product created sold by "Unit" is priced in units without opening "Edit product"', async ({ page }) => {
+  await signUp(page, 'created-by-unit')
+  await page.goto(VARIETIES)
+  await page.getByRole('link', { name: 'New product' }).click()
+
+  const soldBy = page.getByRole('dialog', { name: 'New product' }).getByRole('radiogroup', { name: 'Sold by' })
+  await expect(soldBy.getByRole('radio', { name: 'Unit', exact: true })).toBeChecked()
+  const options = soldBy.getByRole('radio')
+  await expect(options).toHaveCount(7)
+  for (const option of await options.all()) {
+    const box = await option.boundingBox()
+    if (box === null) throw new Error('no box')
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  }
+  await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Maceta')
+  await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
+  await page.getByRole('link', { name: /Maceta/ }).click()
+  await page.getByRole('link', { name: 'New price' }).click()
+
+  await expect(page.getByText('Per unit, in whole pesos')).toBeVisible()
+  await expect(page.getByText('From how many units it applies')).toBeVisible()
+  await page.getByLabel(/^List price/).fill('1000')
+  await page.getByLabel(/^Bulk price/).fill('900')
+  await page.getByLabel(/^Minimum in u/).fill('10')
+  await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
 })
