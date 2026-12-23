@@ -129,8 +129,17 @@ describe('parseOffenders', () => {
   })
 
   test('refuses an issue outside the fixed area map', () => {
-    expect(AREA_ISSUES).toEqual([45, 46, 47, 48, 49, 59, 60, 78, 600])
+    expect(AREA_ISSUES).toEqual([45, 46, 47, 48, 49, 59, 60, 78, 600, 1859])
     expect(() => parseOffenders(filesWith('touch-target', [entry({ issue: 12 })]))).toThrow(/area map/)
+  })
+
+  test('takes a raw-control entry citing its follow-up #1859, and refuses one citing a number beside it', () => {
+    const raw = { rule: 'raw-control', target: 'group:L' }
+    const parsed = parseOffenders(filesWith('raw-control', [entry({ ...raw, issue: 1859 })]))
+    expect(parsed.filter((offender) => offender.rule === 'raw-control').map((offender) => offender.issue)).toContain(1859)
+    expect(() => parseOffenders(filesWith('raw-control', [entry({ ...raw, issue: 1860 })]))).toThrow(
+      'raw-control.json #0: issue #1860 is not in the area map',
+    )
   })
 
   test('takes a chrome entry citing the chrome follow-up #600, and refuses one citing a number beside it', () => {
