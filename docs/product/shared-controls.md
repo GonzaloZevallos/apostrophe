@@ -4,6 +4,24 @@
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
 - Cuando leo una Sheet o un formulario de Settings, quiero que el título y el contenido empiecen en la misma línea, para recorrerlo de un vistazo.
+- Cuando cargo un dato en cualquier formulario, quiero que cada control se vea y se lea igual en todas las pantallas, para completarlo rápido desde el teléfono sin dudar qué es cada cosa.
+- Cuando uso el texto agrandado, quiero que los controles sigan completos y con aire, para leerlos y tocarlos sin equivocarme.
+
+## Alcance
+
+Esta definición dice cómo se ven los controles compartidos de los formularios. No cambia qué hace, valida ni guarda ninguno. Cada regla vale en todas las pantallas que usan el control, en claro y en oscuro, en el teléfono y en la computadora.
+
+## Reglas
+
+- **Un solo lugar:** cada regla se cumple en el componente compartido o en la regla de CSS compartida, nunca con una excepción por pantalla.
+- **Grupo de opciones:** no lleva marco. Su título se ve como la etiqueta de un campo y sigue siendo el nombre accesible del grupo.
+- **Áreas de texto:** un área de texto tiene el mismo espacio interior que un campo de texto. El texto nunca toca el borde superior ni queda cortado por una esquina redondeada.
+- **Botones con ícono y palabra:** el espacio interior es igual a la izquierda y a la derecha, también con el texto al 130 %. Los botones de solo ícono y el ancho de los botones de ancho completo no cambian por esta regla.
+- **Monto grande:** tiene el mismo espacio interior que los demás campos. El símbolo de la moneda nunca toca el borde, con foco o sin él.
+- **Cantidad y Unit:** hay un espacio chico entre la cifra y la abreviatura de la Unit. Es el mismo para todas las Units y para cualquier largo de cifra.
+- **Ayuda de un campo:** la ayuda debajo de un campo empieza donde empieza el campo. Nunca va centrada ni con sangría. Un epígrafe de una figura no es la ayuda de un campo y conserva su propio estilo.
+- **Espacio mínimo:** entre un control y cualquier borde, divisor u otro control a su lado hay como mínimo 8 px.
+- **Accesibilidad:** cada control conserva su rol y su nombre accesible.
 
 ## Encabezado de una Sheet
 
