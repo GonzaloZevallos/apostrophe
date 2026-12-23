@@ -35,6 +35,7 @@ from app.customer_types.adapters.router import build_router as build_customer_ty
 from app.customers.adapters.customers_in_type import SqlCustomersInType
 from app.customers.adapters.phone_countries_router import router as phone_countries_router
 from app.customers.adapters.router import router as customers_router
+from app.customers.application.ports import LastSales
 from app.db import make_engine
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
@@ -79,6 +80,7 @@ from app.products.adapters.results_units import SqlResultsProductUnits
 from app.products.adapters.router import router as products_router
 from app.products.application.ports import LatestCostedPurchase, ProductThresholds
 from app.results.adapters.router import router as results_router
+from app.sales.adapters.last_sales import SqlLastSales
 from app.sales.adapters.router import router as sales_router
 from app.sales.adapters.sales_ledger import SqlSalesLedger
 from app.search.adapters.router import router as search_router
@@ -315,6 +317,9 @@ def create_app(
     # `app/sales/adapters/router.py` build these over the request's own `Session` and
     # business, the way `get_line_costs` already does for `line_costs`.
     app.state.balances = SqlBalances
+    # Customers reaches the date of a Customer's last Sale only through its own port.
+    customers_last_sales: Callable[[Session, int], LastSales] = SqlLastSales
+    app.state.customers_last_sales = customers_last_sales
     # The same factory shape, once per reader: each hexagon declares its own
     # `current() -> PricingSettings` port and none imports `app.pricing_settings`
     # (docs/adr/0006, docs/adr/0034).
