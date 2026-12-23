@@ -55,7 +55,7 @@ export const RULE_KINDS = {
 
 export type Rule = keyof typeof RULE_KINDS
 
-/** The rules about how a screen is laid out, the only ones judged at a computer size too. */
+/** The rules about how a screen is laid out, the only ones an entry may list at a computer size. */
 export const LAYOUT_RULES = ['raw-control'] as const satisfies readonly Rule[]
 export type LayoutRule = (typeof LAYOUT_RULES)[number]
 

@@ -210,7 +210,7 @@ El ordinal de un target (`[n]`) cuenta solo los nodos que fallan en la pantalla 
   - no son canje las celdas en un tamaño y tema cuya cobertura `unreachable` se queda, ni las que nombran una pantalla distinta de aquella cuya cobertura se quitó;
   - no son de fila nueva las celdas de una fila que ya estaba en el registro antes del cambio, ni las que nombran una pantalla distinta de aquella cuya fila se agregó;
   - no son canje ni de fila nueva las celdas en un tamaño o tema que la cobertura quitada o la fila nueva no cubre;
-  - no son una primera vez que se juzga las celdas que aparecen por un estado nuevo del recorrido, un recolector que ahora ve más, un umbral cambiado o una regla renombrada o partida.
+  - no son una primera vez que se juzga las celdas de una regla que ya se juzgaba que aparecen por un estado nuevo del recorrido, un recolector que ahora ve más o un umbral cambiado, ni las de una regla renombrada o partida.
 - **Sin tope.** Una pantalla alcanzable, una fila nueva o una primera vez que se juzga traen todas sus celdas reales, sean cuantas sean.
 - **Se siguen como cualquier otro infractor.** Las celdas agregadas y los targets renumerados se siguen desde entonces como cualquier otro infractor. Nunca se ocultan, nunca se marcan exentos y nunca se leen como regresión.
 - **Legible desde los archivos.** El crecimiento y la renumeración se pueden verificar por nombre de pantalla, regla y tamaño con los archivos de infractores de antes y de después, más el diff del registro de pantallas para una fila nueva, el diff de la lista de recolectores o de los tamaños recorridos para una primera vez que se juzga y el diff de código para un nodo renumerado no tocado. No hacen falta las notas de evidencia del Developer.
