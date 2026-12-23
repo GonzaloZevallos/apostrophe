@@ -1446,6 +1446,12 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     expect(soldRowsOnPhone().map(text)).toContain(`${MIXED} sold`)
   })
 
+  test('a long mixed period reads every amount on the card, "sold" after the last', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisMixedLong))
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+    expect(soldRowsOnPhone().map(text)).toContain('3 u · 123.456.789 g · 1.250,5 kg sold')
+  })
+
   test('an all-gram period keeps the text it always had, byte for byte', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture))
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)

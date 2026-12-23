@@ -218,9 +218,9 @@ _In the app_: Cash
 _Avoid_: cash flow, balance, profit
 
 **Sold quantity**:
-Lo que se vendió en un período, por Unit: una cantidad en cada Unit, nunca sumada con la de otra; en la API es el `quantity_sold_by_unit` de cada período de `/panel` y de `/analysis`, y la fila de un Product conserva su propio `quantity_sold`, `quantity_gifted` y `unit`. En pantalla se muestra solo en Analysis, en las filas y tarjetas de semana y de mes y en "By product"; el subtítulo de ventas de Home y la línea de la cabecera del mes de Analysis no la muestran para ningún Business (GH-1817). La regla completa está en `docs/product/sold-quantity.md`. _In the app_: sold.
-_Avoid_: grams sold, total sold
+Lo que se vendió en un período, por Unit: una cantidad en cada Unit, nunca sumada con la de otra; en la API es el `quantity_sold_by_unit` de cada período de `/panel` y de `/analysis`, y la fila de un Product conserva su propio `quantity_sold`, `quantity_gifted` y `unit`. En pantalla se muestra solo en Analysis, en las filas y tarjetas de semana y de mes y en "By product"; el subtítulo de ventas de Home y la línea de la cabecera del mes de Analysis no la muestran para ningún Business (GH-1817). La regla completa está en `docs/product/sold-quantity.md`.
 _In the app_: sold
+_Avoid_: grams sold, total sold
 
 ## Telegram
 

@@ -718,7 +718,7 @@ describe('the sales subtitle is the count and the average, with no quantity', ()
     await screen.findByText('You sold today')
     await openTab(name, heading)
 
-    expect(subtitle().textContent).toMatch(/^\d+ sales · average \$ [\d.]+$/)
+    expect(subtitle().textContent).toBe(WITHOUT_QUANTITY[name])
   })
 
   test.each(TABS)('%s of a Business that sells by one Unit', async (name, heading) => {
