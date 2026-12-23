@@ -29,7 +29,6 @@ import { keys } from '../api/keys'
 import type { Me } from '../api/me'
 import { formatMonthLong } from '../format/dates'
 import { useMoney } from '../format/moneyContext'
-import { SoldQuantity } from '../results/SoldQuantity'
 import Loading from '../components/Loading'
 import ExpensesCard from './analisis/ExpensesCard'
 import ErrorGenerico from '../components/ErrorGenerico'
@@ -175,18 +174,10 @@ function AnalisisContenido({
           <span className="cifra-xl analisis__monto-cifra">{money.money(m.sales)}</span>
         </div>
         <span className="pie">
-          <SoldQuantity
-            sold={m.sold}
-            zero="collapsed"
-            suffix={COMMON_TEXT.soldSuffix}
-            amountClassName="analisis__monto-cifra cifra-n"
-            tail={
-              <span aria-describedby={giftMark !== '' ? giftMarkId : undefined}>
-                {gift.amount !== null && <span className="analisis__monto-cifra cifra-n">{gift.amount}</span>}
-                {ANALYSIS_TEXT.regalados}
-              </span>
-            }
-          />
+          <span aria-describedby={giftMark !== '' ? giftMarkId : undefined}>
+            {gift.amount !== null && <span className="analisis__monto-cifra cifra-n">{gift.amount}</span>}
+            {ANALYSIS_TEXT.regalados}
+          </span>
           {(m.average_margin.percent !== null || averageMarginMark !== '') &&
             ANALYSIS_TEXT.margenPromedio}
           {m.average_margin.percent !== null && (
