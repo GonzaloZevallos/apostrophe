@@ -187,9 +187,9 @@ Este archivo es el único lugar donde está escrita la regla. Los demás textos 
 
 - **Por celda.** Una celda puede agregarse en el mismo cambio que hace que el recorrido juzgue esa combinación de pantalla, tamaño y regla por primera vez. Es una lista cerrada de dos:
   - **Regla nueva:** un nombre de regla que el recorrido corre por primera vez. Una regla renombrada o partida no es nueva.
-  - **Tamaño nuevo:** un tamaño que se suma a los que el recorrido visita, para una pantalla cuyo nombre ya existía (una fila del registro o un nombre de `STATE_NAMES`). Puede hacerse pantalla por pantalla. No entra una pantalla que pasa a recorrerse porque cambió su fila, sus pasos o su estado.
+  - **Tamaño nuevo:** un tamaño que se suma a los que el recorrido visita, para una pantalla cuyo nombre ya existía (cualquier nombre de `SCREEN_NAMES`). Puede hacerse pantalla por pantalla. Cuando un tamaño de computadora se juzga por primera vez, una pantalla a la que el recorrido no llega se lista como `unreachable` en ese tamaño. No entra una pantalla que pasa a recorrerse porque cambió su fila, sus pasos o su estado.
 - **Una sola vez.** Ocurre en el cambio que hace que el recorrido la juzgue, no en el que solo declara la regla.
-- **Solo lo que el recorrido reporta.** Admite las celdas que el recorrido reporta de verdad, por pantalla, tamaño y tema. Donde el recorrido se detiene antes de que la regla corra no hay nada que listar; esas celdas llegan después, por el canje.
+- **Solo lo que el recorrido reporta.** Admite las celdas que el recorrido reporta de verdad, por pantalla, tamaño y tema. Donde el recorrido se detiene antes de que la regla corra no hay nada que listar para esa regla; sus celdas llegan después, por el canje. La celda `unreachable` que el recorrido sí reporta se lista.
 - **Issue.** Cada celda agregada nombra un issue de `AREA_ISSUES`.
 - **Registrado.** `raw-control`, la primera regla de disposición, es el primer caso de regla nueva. El cambio que hizo que el recorrido la corriera listó en `raw-control.json` las celdas que reporta en los cuatro tamaños de teléfono, todas con #1859.
 
