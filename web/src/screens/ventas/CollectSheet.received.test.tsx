@@ -1,8 +1,8 @@
 /**
  * The Collect Sheet's Received/Change helper, its Total row and the Collect label fallback, at the
  * component seam (Testing Library, `fetch` faked, the same mounting as `CollectSheet.test.tsx`) and
- * at the request-body seam (the one `POST /sales` body captured at fetch). Owing is reached through
- * the draft, since the "Owes it" option arrives with GH-944.
+ * at the request-body seam (the one `POST /sales` body captured at fetch). Owing is set on the draft
+ * directly, not picked in the Selector.
  */
 
 import { act, screen, waitFor, within } from '@testing-library/react'

@@ -11,6 +11,7 @@
  *
  * `seen` is what one render holds. A change of the draft's key (`collectReturnKey`), of the width, or
  * the leave question, drops the trip; so does `abandoned` (the seller did something else in the sale).
+ * `creating` says Create customer opened: part of the choosing, but something else once a Customer is chosen.
  * `atRest` is true once the history is back at the sale itself: nothing is opened before that.
  */
 
@@ -36,6 +37,7 @@ export type CollectReturnEvent =
   /** The phone's search ended, however it did; on the computer, a Customer was picked in the field or
    * Create customer was saved. */
   | { type: 'chose' }
+  | { type: 'creating' }
   | { type: 'abandoned' }
   | ({ type: 'seen'; leaving: boolean; atRest: boolean; bar: SaleBarState } & Trip)
 
@@ -55,6 +57,7 @@ export function collectReturnKey(state: DraftState): string {
 export function collectReturnStep(state: CollectReturn, event: CollectReturnEvent): CollectReturn {
   if (event.type === 'tapped') return { kind: 'closing', key: event.key, computer: event.computer }
   if (event.type === 'abandoned' || state.kind === 'idle') return NO_COLLECT_RETURN
+  if (event.type === 'creating') return state.kind === 'returning' ? NO_COLLECT_RETURN : state
   if (event.type === 'chose') {
     if (state.kind !== 'choosing') return state
     return { kind: 'returning', sale: null, key: state.key, computer: state.computer }

@@ -439,7 +439,7 @@ describe('the trip from Collect to the Customer field and back', () => {
       },
     }
     const gold = () => json(200, [{ id: 3, name: 'Gold', icon: 'star', is_vip: false }])
-    return { options, answerTypes: () => act(async () => answer(gold())) }
+    return { options, answerTypes: (response: Response = gold()) => act(async () => answer(response)) }
   }
 
   test('Collect opens once the total is known', async () => {
@@ -452,7 +452,37 @@ describe('the trip from Collect to the Customer field and back', () => {
     expect(within(await collectAgain(h)).getByText('Ana')).toBeInTheDocument()
   })
 
+  test('a failed read leaves the seller in the sale with the notice and "Owes it", and a later retry opens nothing', async () => {
+    const { options, answerTypes } = typedAna()
+    const h = mountStrict(options)
+    await goChoose(h, await owing(h))
+    await pickAna(h)
+
+    await answerTypes(json(500, {}))
+    expect(await within(register()).findByRole('alert')).toHaveTextContent('Something went wrong')
+    await staysInSale(h)
+
+    // Picking Ana again retries the read; the trip is over, so Collect waits for the seller's tap.
+    await h.user.click(productsSearch())
+    await h.user.click(typeahead())
+    await pickAna(h)
+    await answerTypes()
+    await within(register()).findByRole('button', { name: 'Collect' })
+    await staysInSale(h)
+    await owesItByHand(h)
+  })
+
   const meanwhile: [string, (h: Harness) => Promise<unknown>][] = [
+    [
+      'opens Create customer and closes it unsaved',
+      async (h) => {
+        await h.user.type(typeahead(), 'Lu')
+        await h.user.click(await screen.findByRole('option', { name: /^Create «Lu»/ }))
+        const form = await screen.findByRole('dialog', { name: 'New customer' })
+        await h.user.click(within(form).getByRole('button', { name: 'Close' }))
+        await waitFor(() => expect(depthOf(h)).toBe(0))
+      },
+    ],
     ['adds a Product', (h) => h.user.click(screen.getByRole('button', { name: 'Add Árbol' }))],
     [
       'changes the shipping',

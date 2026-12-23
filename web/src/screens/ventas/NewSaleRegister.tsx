@@ -14,11 +14,12 @@
  * `customerWrap`. It is not said while the register is `inert` (something covers it, which is not leaving),
  * from a choice until the field is focused from outside again, or when the browser window lost the focus
  * (`armedAfterBlur`). A mousedown inside the wrapper on anything but the input or a button is prevented: on
- * the field's label it would take the focus to nowhere, which reads as leaving.
+ * the field's label it would take the focus to nowhere, which reads as leaving. It is listened for on the
+ * element from an effect: the wrapper is not a control, and nothing on it is tappable.
  *
  * It reads the draft, the Customer, the reads, the pricing and the typeahead's text only from props; its only
  * state is the Date, shipping and note row's open state (inside `DateShippingNoteRow`), and a ref remembers
- * that the Customer field has just had a choice. It runs one effect, for
+ * that the Customer field has just had a choice. It runs two effects: the mousedown listener above, and one for
  * focus: the host's `focusRequest` is acted on at most once (`handledRef`), a request present at mount is
  * ignored, and nothing is acted on while `inert`, so a request made under a covering fires once when it
  * clears. The typeahead's text is the host's (`customerQuery`, `onCustomerQueryChange`); `queryEpoch` remounts
@@ -28,7 +29,7 @@
  * original `draft`, never the copy handed to the table, so the raise reads the draft's own snapshot.
  */
 
-import { type FocusEvent, type MouseEvent, useEffect, useRef } from 'react'
+import { type FocusEvent, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import Sheet from '../../components/Sheet'
@@ -150,9 +151,15 @@ export default function NewSaleRegister({
     if (!armedAfterBlur({ hasDestination: next !== null, pageFocused: document.hasFocus() })) return
     onCustomerFieldLeft?.()
   }
-  function onCustomerMouseDown(event: MouseEvent<HTMLDivElement>): void {
-    if (event.target instanceof Element && event.target.closest('input, button') === null) event.preventDefault()
-  }
+  useEffect(() => {
+    const wrap = customerWrap.current
+    if (wrap === null) return undefined
+    function keepFocus(event: MouseEvent): void {
+      if (event.target instanceof Element && event.target.closest('input, button') === null) event.preventDefault()
+    }
+    wrap.addEventListener('mousedown', keepFocus)
+    return () => wrap.removeEventListener('mousedown', keepFocus)
+  }, [])
   const bar = saleBarState({ status: reads.status, customer, pricing, lineCount: lines.length })
 
   return (
@@ -183,7 +190,7 @@ export default function NewSaleRegister({
           {customer.kind !== 'none' && (
             <CustomerLine customer={customer} status={reads.status} settings={reads.settings} />
           )}
-          <div ref={customerWrap} onFocus={onCustomerFocus} onBlur={onCustomerBlur} onMouseDown={onCustomerMouseDown}>
+          <div ref={customerWrap} onFocus={onCustomerFocus} onBlur={onCustomerBlur}>
             <CustomerTypeahead
               key={queryEpoch}
               recentIds={recentCustomerIds}

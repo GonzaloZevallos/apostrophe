@@ -71,6 +71,12 @@ describe('the trip', () => {
     expect(run(tapped, chose).kind).toBe('closing')
   })
 
+  test('Create customer opened while the total is read drops the trip; opened while choosing it keeps it', () => {
+    const choosing = run(tapped, seen())
+    expect(collectReturnStep(choosing, { type: 'creating' })).toBe(choosing)
+    expect(collectReturnStep(run(tapped, seen(), chose), { type: 'creating' })).toBe(NO_COLLECT_RETURN)
+  })
+
   test.each([
     ['the sale changed', seen({ key: 'other' })],
     ['the width crossed', seen({ computer: true })],

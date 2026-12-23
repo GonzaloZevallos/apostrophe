@@ -59,8 +59,8 @@
  *   choosing is never the shared `onChosen` (the 404 clear calls it): on the phone it is the search's
  *   level-1 closing edge, however the search ends; on the computer it is the typeahead's own `onChosen`
  *   prop (a Customer ends it, "No customer" drops the trip) or the closing edge of a saved Create customer.
- *   Leaving the Customer field, opening a line, the Customer search or Collect by hand, and closing New
- *   sale, drop the trip.
+ *   Leaving the Customer field, opening a line, the Customer search or Collect by hand, Create customer
+ *   opened after a Customer was picked, and closing New sale, drop the trip.
  * - The 404 clear is the one write the reads make, and it keeps four rules:
  *   1. its effect is declared AFTER the `committedRef` update effect, so `onChosen` judges the change against
  *      the render that was committed, not the one the 404 produced;
@@ -379,6 +379,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     tokenRef.current += 1
     savingRef.current = false
     form.reset({ ...prefill, typeId: '' })
+    setTrip((current) => collectReturnStep(current, { type: 'creating' }))
     ask({ kind: 'create', prefill, token: tokenRef.current, saved: false })
   }
 
