@@ -429,7 +429,16 @@ textarea.campo__input {
   cursor: pointer;
 }
 
-/* A button's icon and words: inline, so the centred lines of a wrapped label include the icon. */
+/* A button's icon and words: inline, so the centred lines of a wrapped label include the icon.
+ * No line breaks between the icon and the first word; the words still wrap among themselves. */
+.boton__contenido {
+  white-space: nowrap;
+}
+
+.boton__palabras {
+  white-space: normal;
+}
+
 .boton__contenido > svg {
   margin-inline-end: 9px;
   vertical-align: middle;
@@ -8718,7 +8727,8 @@ a.ajustes-tema__opcion {
 }
 
 .medio-pago-fila__nombre {
-  flex: 1;
+  /* Its own width as the basis, so the actions wrap below a name they do not fit beside. */
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;

@@ -4,7 +4,7 @@
  * the closed map of the icon-only actions to their icons.
  */
 
-import type { ReactNode } from 'react'
+import { Children, type ReactNode } from 'react'
 import type { BotonProps, BotonVariant, IconOnlyAction } from './Boton'
 import Icono, { type NombreIcono } from './Icono'
 
@@ -65,16 +65,29 @@ export function botonVisual(props: BotonProps): {
   return {
     className,
     ariaLabel: props.ariaLabel,
-    // One flex item for the icon and the words, so the icon flows with the first line: a label
-    // that wraps stays centred with its icon, and the button's sides stay even.
-    content:
-      props.icon === undefined ? (
-        props.children
-      ) : (
-        <span className="boton__contenido">
-          <Icono nombre={props.icon} />
-          {props.children}
-        </span>
-      ),
+    content: props.icon === undefined ? props.children : iconContent(props.icon, props.children),
   }
+}
+
+/** An icon beside words is one flex item, so the icon flows with the first line: a label that
+ * wraps stays centred with its icon, and the button's sides stay even. Alone, or beside an
+ * element that lays itself out (a name cut with an ellipsis), the icon stays the button's own
+ * flex item. */
+function iconContent(icon: NombreIcono, children: ReactNode): ReactNode {
+  const parts = Children.toArray(children)
+  const words = parts.length > 0 && parts.every((part) => typeof part === 'string' || typeof part === 'number')
+  if (!words) {
+    return (
+      <>
+        <Icono nombre={icon} />
+        {children}
+      </>
+    )
+  }
+  return (
+    <span className="boton__contenido">
+      <Icono nombre={icon} />
+      <span className="boton__palabras">{children}</span>
+    </span>
+  )
 }

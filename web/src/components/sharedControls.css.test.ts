@@ -30,7 +30,8 @@ function bodiesOf(source: string, selector: string): string {
 
 /** The value of `property` in `body`, or null: the property name must match whole. */
 function declared(body: string, property: string): string | null {
-  return new RegExp(`(?:^|[\\s;])${property}:\\s*([^;\\n]+)`).exec(body)?.[1]?.trim() ?? null
+  const value = new RegExp(`(?:^|[\\s;])${property}:\\s*([^;}]+)`).exec(body)?.[1]
+  return value?.trim().replace(/\s+/g, ' ') ?? null
 }
 
 function problemsOf(source: string): string[] {
@@ -53,6 +54,9 @@ function problemsOf(source: string): string[] {
   expectValue('.boton__contenido > svg', 'margin-inline-end', '9px')
   expectValue('.boton__contenido > svg', 'vertical-align', 'middle')
   expectValue('fieldset.campo > legend', 'padding', '0 0 6px')
+  expectValue('.boton__contenido', 'white-space', 'nowrap')
+  expectValue('.boton__palabras', 'white-space', 'normal')
+  expectValue('.medio-pago-fila__nombre', 'flex', '1 1 auto')
   expectValue('textarea.campo__input', 'height', 'auto')
   expectValue('textarea.campo__input', 'min-height', '92px')
   expectValue('textarea.campo__input', 'padding-block', 'var(--espacio-lg)')
@@ -85,6 +89,9 @@ describe('shared form controls CSS', () => {
       fieldset.campo > legend { padding: 0; }
       .pie { padding: 0; text-align: left; }
       .ajustes textarea.campo__input { min-height: 92px; }
+      .medio-pago-fila__nombre { flex: 1; }
+      .boton__palabras { white-space: normal
+        nowrap; }
     `)
     expect(problems).toContain('.boton: min-height is 56px, not fit-content')
     expect(problems).toContain('.boton: padding is null, not 0 var(--espacio-lg)')
@@ -97,6 +104,9 @@ describe('shared form controls CSS', () => {
     expect(problems).toContain('.boton: box-sizing is null, not border-box')
     expect(problems).toContain('.pie: padding is 0, not 0 var(--margen-pantalla) 32px')
     expect(problems).toContain('.pie: text-align is left, not center')
+    expect(problems).toContain('.boton__contenido: white-space is null, not nowrap')
+    expect(problems).toContain('.boton__palabras: white-space is normal nowrap, not normal')
+    expect(problems).toContain('.medio-pago-fila__nombre: flex is 1, not 1 1 auto')
     expect(problems).toContain(".ajustes textarea.campo__input: sets a text area's height or padding")
   })
 })

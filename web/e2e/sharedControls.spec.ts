@@ -1,11 +1,21 @@
 /**
  * A button with an icon and a word keeps the same space left and right of its content, also with
  * the text at 130 % on a 320 px phone (`docs/product/shared-controls.md`), measured in a real
- * browser: jsdom lays nothing out. The bar's + is the icon-only button and takes no padding.
+ * browser: jsdom lays nothing out. The bar's + is the icon-only button: no padding, and its icon
+ * centred. A long name in a button still ends in an ellipsis, and a row's buttons stay clear of
+ * its name.
  */
 
 import type { Locator, Page } from '@playwright/test'
-import { EXPENSE_CATEGORIES, HOME, ONBOARDING_STOCK, WITHDRAWAL_NEW } from '../src/routes.js'
+import {
+  CUSTOMER,
+  EXPENSE_CATEGORIES,
+  HOME,
+  ONBOARDING_STOCK,
+  SETTINGS_PAYMENT_METHODS,
+  WITHDRAWAL_NEW,
+  pathTo,
+} from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { newSaleEntry } from './helpers/chrome.js'
 import { signUpNewBusiness } from './helpers/signup.js'
@@ -15,6 +25,11 @@ import { PHONE_CONTEXT, TEXT_SCALE, TOLERANCE, applyTextScale, expectTextScaled 
 const SIDE_PADDING = 16
 /** `--plus-size`. */
 const PLUS_BOX = 52
+/** The least space between a control and another. */
+const CONTROL_GAP = 8
+/** 60 characters each, and more than a 320 px button holds on one line. */
+const LONG_NAME = 'Maria de los Angeles Fernandez Etcheverry de la Cruz Ramirez'
+const UNKNOWN_NAME = 'Juan Bautista Sebastian Arrieta Goicoechea y Larralde Mendes'
 
 test.use({ ...PHONE_CONTEXT, viewport: { width: 320, height: 700 } })
 
@@ -57,6 +72,67 @@ async function expectEvenSides(page: Page, button: Locator, where: string): Prom
   expect(box.below, `${where}: content below the button`).toBeGreaterThanOrEqual(-TOLERANCE)
 }
 
+/** The + icon's centre is the circle's centre, both ways. */
+async function expectCentredIcon(button: Locator): Promise<void> {
+  const off = await button.evaluate((element) => {
+    const outer = element.getBoundingClientRect()
+    const icon = element.querySelector('svg')!.getBoundingClientRect()
+    return {
+      x: Math.abs(icon.left + icon.width / 2 - (outer.left + outer.width / 2)),
+      y: Math.abs(icon.top + icon.height / 2 - (outer.top + outer.height / 2)),
+    }
+  })
+  expect(off.x, 'the + icon off the centre, horizontally').toBeLessThanOrEqual(1)
+  expect(off.y, 'the + icon off the centre, vertically').toBeLessThanOrEqual(1)
+}
+
+/** The element holding a long name is cut with an ellipsis inside its button's padding. */
+async function expectCutName(button: Locator, name: string): Promise<void> {
+  await expect(button).toBeVisible()
+  const cut = await button.getByText(name).evaluate((label) => {
+    const control = label.closest('a, button')!.getBoundingClientRect()
+    const own = label.getBoundingClientRect()
+    return {
+      overflowing: label.scrollWidth > label.clientWidth,
+      ellipsis: getComputedStyle(label).textOverflow,
+      left: own.left - control.left,
+      right: control.right - own.right,
+    }
+  })
+  expect(cut.overflowing, `${name}: cut`).toBe(true)
+  expect(cut.ellipsis, `${name}: cut with`).toBe('ellipsis')
+  expect(cut.left, `${name}: space left of it`).toBeGreaterThanOrEqual(SIDE_PADDING - TOLERANCE)
+  expect(cut.right, `${name}: space right of it`).toBeGreaterThanOrEqual(SIDE_PADDING - TOLERANCE)
+}
+
+/** A row's name is under or over its Up button, or at least 8 px before it. */
+async function expectClearName(row: Locator, name: string): Promise<void> {
+  const up = await row.getByRole('button', { name: `Move ${name} up` }).boundingBox()
+  const text = await row.getByText(name, { exact: true }).evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element.lastChild!)
+    const { top, right, bottom } = range.getBoundingClientRect()
+    return { top, right, bottom }
+  })
+  const sameLine = up!.y < text.bottom && up!.y + up!.height > text.top
+  if (sameLine) expect(up!.x - text.right, `${name}: space before Up`).toBeGreaterThanOrEqual(CONTROL_GAP - TOLERANCE)
+}
+
+/** A button's icon sits on the line of its word. */
+async function expectIconBesideWord(button: Locator, word: string): Promise<void> {
+  const apart = await button.evaluate((element, label) => {
+    const icon = element.querySelector('svg')!.getBoundingClientRect()
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    let text = texts.nextNode()
+    while (text !== null && !text.textContent!.startsWith(label)) text = texts.nextNode()
+    const range = document.createRange()
+    range.selectNodeContents(text!)
+    const line = range.getClientRects()[0]!
+    return Math.abs(icon.top + icon.height / 2 - (line.top + line.height / 2))
+  }, word)
+  expect(apart, `${word}: the icon on another line`).toBeLessThanOrEqual(4)
+}
+
 test('buttons with an icon and a word keep even sides at 130 % text, and the + keeps no padding', async ({ page }) => {
   await signUpNewBusiness(page)
   const made = await page.request.post('/api/products', { data: { name: 'Rosa' } })
@@ -72,6 +148,7 @@ test('buttons with an icon and a word keep even sides at 130 % text, and the + k
       padding: getComputedStyle(element).padding,
     })),
   ).toEqual({ width: PLUS_BOX, height: PLUS_BOX, padding: '0px' })
+  await expectCentredIcon(plus)
 
   await page.goto(EXPENSE_CATEGORIES)
   await expectEvenSides(page, page.getByRole('button', { name: 'Category', exact: true }), '+ Category')
@@ -85,4 +162,43 @@ test('buttons with an icon and a word keep even sides at 130 % text, and the + k
     page.getByRole('dialog', { name: 'Take from stock' }).getByRole('button', { name: 'Add another product' }),
     '+ Add another product',
   )
+})
+
+test('a long name in a button ends in an ellipsis at 320 px', async ({ page }) => {
+  await signUpNewBusiness(page)
+  const made = await page.request.post('/customers', { data: { name: LONG_NAME } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { id } = (await made.json()) as { id: number }
+
+  await page.goto(pathTo(CUSTOMER, { id }))
+  const newSaleTo = page.getByRole('link', { name: `New sale to ${LONG_NAME}` })
+  await expectCutName(newSaleTo, LONG_NAME)
+
+  await newSaleEntry(page).click()
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  const search = page.getByRole('dialog', { name: 'Choose a customer' })
+  await search.getByLabel('Search customers', { exact: true }).fill(UNKNOWN_NAME)
+  await expectCutName(search.getByRole('button', { name: new RegExp(`^Create .*${UNKNOWN_NAME}`) }), UNKNOWN_NAME)
+})
+
+test('a payment method row keeps its name clear of its buttons, and Archive on one line', async ({ page }) => {
+  await signUpNewBusiness(page)
+  const methods = (await (await page.request.get('/api/payment-methods')).json()) as { id: number; name: string }[]
+  const cash = methods.find((method) => method.name === 'Cash')!
+  const categories = (await (await page.request.get('/expense-categories')).json()) as { id: number }[]
+  const me = (await (await page.request.get('/auth/me')).json()) as { today: string }
+  // A method with an expense is archived, not deleted: the row then draws the icon and word button.
+  const spent = await page.request.post('/expenses', {
+    data: { spent_on: me.today, category_id: categories[0]!.id, amount: 10, payment_method_id: cash.id },
+  })
+  expect(spent.ok(), await spent.text()).toBe(true)
+
+  await page.goto(SETTINGS_PAYMENT_METHODS)
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 })
+    for (const { name } of methods) {
+      await expectClearName(page.getByRole('listitem').filter({ hasText: name }), name)
+    }
+    await expectIconBesideWord(page.getByRole('button', { name: 'Archive Cash' }), 'Archive')
+  }
 })
