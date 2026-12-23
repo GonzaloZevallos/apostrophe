@@ -171,6 +171,12 @@ doc may record a deliberate exception; without one, this standard wins over an a
      its primary action is fixed at the bottom within thumb reach while the keyboard is
      closed (pinning it above the keyboard is each screen's decision, as Nueva venta did,
      ADR-0028).
+   - A Settings form saved with a main button has it fixed at the bottom while the keyboard is
+     closed, on short and long forms, through `PinnedActions`. Its errors and the offline
+     notice go above the button. The button never covers content, and toasts sit above it. A
+     screen that saves on each tap gets no button. The only exceptions are the ones in
+     `docs/product/navigation.md`, "Excepción conocida". Onboarding steps are outside this
+     rule for now.
    - A sheet is a history entry: system back and Escape close it, and the background scroll
      is locked (ADR-0027).
    - A confirmation ("Antes de borrar", "¿Descartás la venta?") is a short dialog with two
