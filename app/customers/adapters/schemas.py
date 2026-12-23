@@ -15,6 +15,7 @@ from app.customers.application.errors import RequiredFieldCleared
 from app.customers.application.manage_customers import UNCHANGED, CustomerChanges, Unchanged
 from app.customers.application.ports import CustomerBalance, Standing
 from app.customers.domain.customer import Customer
+from app.customers.domain.same_name import SameNameMatch
 from app.money_schema import MoneyOut
 
 
@@ -48,6 +49,32 @@ class CustomerPatchIn(BaseModel):
 # answer (CustomerBalance.for_customers`'s own contract: absent, not an error) — this
 # is the $0/settled default every `CustomerOut.of` falls back to.
 NO_BALANCE = CustomerBalance(balance=0, owing_since=None, standing="settled")
+
+
+class SameNameIn(BaseModel):
+    name: str
+    # The Customer being edited; `null` when creating. Required, so it has no default.
+    customer_id: int | None
+
+
+class SameNameOut(BaseModel):
+    id: int
+    name: str
+    phone_display: str | None
+    customer_type_id: int | None
+    last_sale_on: date | None
+
+    @classmethod
+    def of(cls, match: SameNameMatch) -> "SameNameOut":
+        customer = match.customer
+        assert customer.id is not None, "only stored customers go out"
+        return cls(
+            id=customer.id,
+            name=customer.name.value,
+            phone_display=customer.phone.display if customer.phone is not None else None,
+            customer_type_id=customer.customer_type_id,
+            last_sale_on=match.last_sale_on,
+        )
 
 
 class PhoneLocalOut(BaseModel):

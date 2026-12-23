@@ -122,7 +122,7 @@ export function useVarietyWithPrice({
         setSaved(null)
         void refreshProgress(queryClient)
       } else if (caught instanceof ApiError) {
-        const mapped = fieldOfCode(caught.code, money.format)
+        const mapped = fieldOfCode(caught.code, money.format, 'gram')
         if (mapped !== undefined) setPriceErrors({ [mapped.field]: messageText(t, mapped.message) })
         else setPriceErrors({ form: genericLine(caught) })
       } else if (caught instanceof NetworkError) {
@@ -138,7 +138,7 @@ export function useVarietyWithPrice({
     if (inFlight.current) return
     setNameError(null)
     setOffline(false)
-    const read = readPriceValues(values, settings, money.format)
+    const read = readPriceValues(values, settings, money.format, 'gram')
     setPriceErrors(read.ok ? {} : read.errors)
     if (!read.ok) return
     inFlight.current = true

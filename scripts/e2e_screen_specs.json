@@ -184,6 +184,7 @@
     "web/e2e/payments.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
+    "web/e2e/sheetHeader.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
   ],
@@ -227,6 +228,7 @@
     "web/e2e/pinnedCatalog.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/settings.spec.ts",
+    "web/e2e/sheetHeader.spec.ts",
     "web/e2e/theme.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
   ],
@@ -267,6 +269,7 @@
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/sales.spec.ts",
+    "web/e2e/sheetHeader.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/ventasPhone.spec.ts",
     "web/e2e/ventasTelefono.spec.ts"
