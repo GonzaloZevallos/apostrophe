@@ -58,7 +58,7 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 - **Cuerpo.** `.pantalla.nv-register > .cuerpo` declara a propósito su `display: grid`, `flex: 1`, `gap` y `padding` (reemplaza los del Shell) y es una grilla de dos columnas (`minmax(0, 1fr) minmax(0, 24rem)`) con una sola fila `minmax(0, 1fr)`, `align-items: stretch`, `min-height: 0` y `overflow: clip`. La regla suelta `.nv-register { display: grid }` y el `max-height: 100%` del panel ya no existen.
 - **Panel.** `.nv-register__panel` es una columna flex con `min-height: 0`. La cabecera y `.nv-register__bar` llevan `flex-shrink: 0` y no se achican, así que el total y Collect siempre se ven.
 - **Scroll.** Solo `.nv-register__scroll` (las líneas) y `.nv-register__products` (la tabla) scrollean, cada uno por su cuenta, con `overflow-y: auto`, `min-height: 0` y `overscroll-behavior: contain`. `.nv-register__products` suma `padding-inline` para dejar lugar al aro de foco del campo de búsqueda, que el scroller si no recortaría. La página nunca scrollea.
-- **Lista de Customers entera (GH-1787).** Con la venta vacía, la lista que abre el cuadro de búsqueda de Customer se ve entera: el área con scroll no la recorta. El cuadro enfocado no tapa su etiqueta. El contrato de alto sigue valiendo.
+- **Área de líneas a todo el alto (GH-1787).** `.nv-register__scroll` lleva `flex: 1`, así que ocupa el alto libre entre la cabecera y la barra aunque la venta esté vacía, y un padding de abajo de `--espacio-lg` que separa su último control del divisor de la barra. Por eso, con la venta vacía, la lista que abre el cuadro de búsqueda de Customer se ve entera: el área con scroll no la recorta.
 - **Búsqueda fija.** `.nv-register .prt__label` es `position: sticky` con `top: 0`, `box-sizing: border-box`, `z-index: 1` (así el `.prt__mark` de la fila elegida no se pinta encima), sobre el token de superficie y con `min-height: var(--nv-register-search-block)`. Así el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
 - **Sin Product tapado.** `.nv-register__products` lleva `scroll-padding-top: var(--nv-register-search-block)`, así que un Product al que se llega con el teclado nunca queda tapado por la búsqueda.
 - **Altura del bloque de búsqueda.** `--nv-register-search-block` vale `var(--alto-boton)` y se declara en `.pantalla.nv-register`. Es un piso: cubre el padding de `--espacio-md` arriba y abajo del input, su borde de 1px y su línea heredada de 16px por 1,5.
@@ -89,9 +89,9 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
      - Es una línea de estado, nunca un control: no tiene Change, porque el cuadro de búsqueda de abajo es el que elige a otro y su salida "No customer" sigue a mano.
      - Elegir una coincidencia en el cuadro de búsqueda, o guardar un Customer en Create customer, también la muestra con el nombre de ese Customer.
    - directamente debajo de la línea de Customer, el aviso de falla que da `customerNoticeOf(customer, status)`, igual que en la Sheet de New sale del teléfono: SinConexion (el Offline notice) para la causa `'network'` y ErrorGenerico para la causa `'server'`, los dos tal como ya existen, sin envoltorio y sin botón. Sin aviso no se dibuja nada ni se reserva lugar. No hay texto nuevo;
-   - el CustomerTypeahead, con `onChosen`, `onCreate` y `recentCustomerIds`, tal como está construido (sus salidas "Create «query»" y "No customer" incluidas). Elegir una coincidencia deja el foco en su campo y lo vacía;
+   - el CustomerTypeahead, con `onChosen`, `onCreate` y `recentCustomerIds`, tal como está construido (sus salidas "Create «query»" y "No customer" incluidas). Desde GH-1787 su rótulo "Customer" va en su propio renglón, arriba del campo, así que el campo enfocado no lo tapa. Elegir una coincidencia deja el foco en su campo y lo vacía;
    - `<p className="nv-cliente__aviso" role="status">` con "Prices for {type} applied" o "List prices applied", según `repricingNote`. Si se muestra lo decide el anfitrión (re-pricing-note.md); sin nota no se dibuja nada ni se reserva lugar;
-   - una **fila de línea** por línea, con su cantidad y su total (ver "Fila de línea del register");
+   - una **fila de línea** por línea, con su cantidad y su total, en una lista (`ul.nv-register__lines`) que existe solo cuando hay líneas (ver "Fila de línea del register");
    - la línea guía "Products you add show up here." (`linesEmpty`) mientras no hay líneas;
    - la fila Date, shipping and note, con el título "Date, shipping and note" (`moreDetails`) y sin repriceNote. Reemplaza al link "Más datos" del dibujo.
      - Su `noteLoading` sale de `collectStateOf(pricing, nameOf).kind === 'loading'`.
@@ -106,19 +106,22 @@ Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total
 
 (GH-1787, decisión del dueño del 2026-12-22. Reemplaza la desviación de GH-868, según la cual la línea se corregía solo en el detalle de línea).
 
-- **Qué muestra.** El nombre del Product, un Quantity field en su Unit, el precio por unidad que rige y el total de la línea. Todo se lee al ancho más angosto del panel. Un nombre largo pasa de renglón entero y nunca se corta. Forma (Design 1: B, decisión del humano en GH-1787; `SaleLine` con `layout="register"` en `web/src/screens/ventas/SaleLineRow.tsx`): arriba, el nombre y, al lado, en gris, el precio de una unidad; abajo, el Quantity field a la izquierda y el total de la línea a la derecha. El "·" entre el nombre y el precio es decorativo y va pegado al final del nombre (`NameButton`). Solo el nombre está dentro del botón "Edit «Product»"; precio, marcas y total quedan afuera porque su nombre accesible los taparía (`SaleLine`).
-- **Aire.** Entre cualquier control de la cabecera, las líneas o la barra y el borde o el divisor más cercano quedan al menos 8px (`--espacio-sm`), a cualquier ancho (decisión del humano en GH-1787; `web/src/screens/ventas/NewSaleRegister.css`, y el caso de 1280x600 en `web/e2e/sales.spec.ts`).
-- **De dónde salen las cifras.** Precio y total salen del único `pricing` del anfitrión; la fila no calcula nada: lee el `LineState` de `saleLineStateOf` (`web/src/sales/newSaleView.ts`). Cuando la Bulk basis llega al Bulk minimum, cada línea a la que le corresponde muestra su Bulk price y el total a ese precio.
-- **Cómo se edita.** Tipear o usar − / + cambia la Sale in progress igual que el campo del teléfono, y el total de la línea y el de la venta la siguen. Mientras se tipea, el texto no se reescribe; al salir del campo se formatea como en el teléfono (`useQuantityText` en `web/src/components/useQuantityText.ts`). Lo escribe `draft.writeQuantity` (`NewSaleRegister.tsx`).
+- **Qué muestra.** El nombre del Product, un Quantity field en su Unit, el precio por unidad que rige y el total de la línea, también cuando la cantidad es 1. Un nombre largo pasa de renglón entero y nunca se corta, y las dos filas de la línea se parten cuando no hay lugar, así que todo se lee al ancho más angosto del panel.
+- **Forma** (Design 1: B, decisión del humano en GH-1787; `SaleLine` con `layout="register"` en `web/src/screens/ventas/SaleLineRow.tsx`). Arriba, el nombre y, al lado, en gris, el precio de una unidad, sin sufijo de Unit; abajo, el Quantity field a la izquierda y el total de la línea a la derecha, en `--tinta`, peso 600 y Tabular figures. Un total que no entra junto al campo pasa al renglón de abajo, a la derecha, y nunca se corta. El "·" entre el nombre y el precio es decorativo y va pegado al final del nombre (`NameButton`).
+- **Lector de pantalla.** Solo el nombre está dentro del botón "Edit «Product»"; precio, marcas y total quedan afuera porque su nombre accesible los taparía (`SaleLine`).
+- **Aire.** Una línea fina (`--linea`) separa las líneas. Entre cualquier control de la cabecera, las líneas o la barra y el borde o el divisor más cercano quedan al menos 8px (`--espacio-sm`), a cualquier ancho (decisión del humano en GH-1787; `web/src/screens/ventas/NewSaleRegister.css`, y el caso de 1280x600 en `web/e2e/sales.spec.ts`). El botón Add de la tabla de Products todavía no cumple la regla (ver "Pendiente de GH-1787").
+- **De dónde salen las cifras.** Precio y total salen del único `pricing` del anfitrión; la fila no calcula nada: lee el `LineState` de `saleLineStateOf` (`web/src/sales/newSaleView.ts`), cuyo `total` (`lineTotal`, `mark`, `quantityIsOne`) existe exactamente cuando la línea tiene precio. Cuando la Bulk basis llega al Bulk minimum, cada línea a la que le corresponde muestra su Bulk price y el total a ese precio.
+- **Cómo se edita.** Tipear o usar − / + cambia la Sale in progress igual que el campo del teléfono, y el total de la línea y el de la venta la siguen. Mientras se tipea, el texto no se reescribe; al salir del campo, una cifra aceptada se formatea como en el teléfono (`useQuantityText` en `web/src/components/useQuantityText.ts`). Lo escribe `draft.writeQuantity` (`NewSaleRegister.tsx`).
 - **−.** Queda desactivado cuando el paso llevaría la cantidad a 0 o menos, y nunca saca la línea, igual que en el teléfono (`QuantityField` con `floor="positive"`). Una línea se saca solo con Remove line, en su detalle.
-- **Cantidad rechazada.** Los mismos rechazos que en el teléfono, debajo de la línea y recién al salir del campo (`QuantityField`). La línea muestra No price y ningún total (`saleLineStateOf`).
+- **Cantidad rechazada.** Los mismos rechazos que en el teléfono, debajo del campo y recién al salir de él (`QuantityField`). La línea muestra No price y ningún total desde que el texto deja de ser válido (`saleLineStateOf`).
 - **Sin precio.** Muestra No price y ningún total, y la cantidad solo se puede bajar (`decreaseOnly` de `saleLineStateOf`).
-- **Cargando.** La marca de carga ocupa el lugar de las cifras; nunca se ve una cifra vieja (`PriceCell` en `SaleLineRow.tsx`).
+- **Cargando.** La marca de carga ocupa el lugar del precio y no hay total; nunca se ve una cifra vieja (`PriceCell` en `SaleLineRow.tsx`).
 - **Product que ya no está.** Con las lecturas listas (`ready`), No price y la oración que ya existe, debajo de la línea. Antes de eso, la marca de carga (`refusalShown` de `saleLineStateOf`).
-- **Gift.** Muestra "gift" y un total de $0 (el cero del formato de Money), sin precio por unidad (`total.mark` de `saleLineStateOf`). Cambiar la cantidad conserva el Gift.
-- **Special price.** Muestra "special" y el total tipeado, sin precio por unidad (`total.mark` de `saleLineStateOf`). Cambiar la cantidad no cambia ese total.
+- **Dónde van No price y la marca de carga.** Al lado del nombre, en el lugar del precio por unidad.
+- **Gift.** Muestra "gift" en el lugar del precio por unidad y un total de $0 (el cero del Money format) (`total.mark` de `saleLineStateOf`). La marca es texto atenuado, no una píldora. Cambiar la cantidad conserva el Gift.
+- **Special price.** Muestra "special" en el lugar del precio por unidad, con el mismo aspecto, y el total tipeado (`total.mark` de `saleLineStateOf`). Cambiar la cantidad no cambia ese total.
+- **Customer con el tipo pendiente.** Una línea con Gift o Special price ya muestra su total, porque el tipo no la puede cambiar; las demás muestran la marca de carga.
 - **Detalle.** El nombre sigue abriendo el detalle de línea con el botón "Edit «Product»", que llama a `onOpenLine` con el id de su Product. Usar el campo no lo abre. Marcar un Gift, poner un Special price y sacar la línea se hacen ahí.
-- **Popup de Customer con la venta vacía.** El área con scroll ocupa el alto libre del panel (`flex: 1` en `.nv-register__scroll`, `NewSaleRegister.css`), así que el popup se ve entero; el rótulo "Customer" va en su propio renglón, arriba del campo (`web/src/screens/ventas/CustomerTypeahead.css`).
 
 ## Anfitrión: elegir el register por ancho
 
@@ -204,7 +207,15 @@ Desde la parte 3 de GH-1605, `web/src/screens/ventas/NewSaleSheetHost.tsx` monta
 
 El teléfono conserva su New sale tal cual: la misma Sheet, con su fila de Customer que dice "No customer" cuando no hay nadie elegido, Create customer en el nivel 2 (`CREATE_CUSTOMER_FLOOR`), que al guardar cierra las dos Sheets con `closeAll()`, y las mismas preguntas, salvo tres cambios: el cierre de lo apilado en un cruce de 900 px, la apertura con el Customer de la entrada (parte 3 de GH-1687), que vale igual en las dos disposiciones, y el total de la línea (GH-1787). Desde la parte 3 de GH-1687 su fila de Customer es `CustomerLine`, montada siempre (`none` incluido), con su link Change como `action` y su Re-pricing note como `between`.
 
-**Total de la línea en el teléfono (GH-1787).** La fila de línea muestra además su total cuando su cantidad no es 1. Se juzga sobre la cantidad leída, así que "1,00" cuenta como 1. El total sale del mismo `pricing`; una línea rechazada, sin precio o cargando no lo muestra. La celda de precio que ya existe, el Quantity field y los rechazos no cambian. Esto rige sobre lo que quantity-field.md, sale-lines.md y sale-in-progress.md dicen del precio de esa fila.
+**Total de la línea en el teléfono (GH-1787).** La fila de línea muestra además su total cuando su cantidad no es 1.
+
+- Se juzga sobre la cantidad leída (`total.quantityIsOne` de `saleLineStateOf`): "1,00" cuenta como 1 y 0,5 no.
+- Va en su propio renglón al final de la fila, debajo del campo, alineado a la derecha, y fuera del botón "Edit «Product»", cuyo nombre accesible lo taparía.
+- Sale del mismo `pricing` que el resto de la venta. Una línea rechazada, sin precio, cargando o cuyo Product ya no está no lo muestra.
+- Las líneas con Gift o Special price siguen la misma regla, sin ninguna marca nueva: su celda de precio no cambia.
+- La celda de precio que ya existe, la pista de stock, el Quantity field y los rechazos no cambian.
+
+Esto rige sobre lo que quantity-field.md, sale-lines.md y sale-in-progress.md dicen de lo que muestra esa fila.
 
 ## Copy
 
@@ -219,10 +230,22 @@ El teléfono conserva su New sale tal cual: la misma Sheet, con su fila de Custo
   | `moreDetails` | 'Date, shipping and note' |
 
 - `linesEmpty` vive en `sales.ts` y no en `emptyStates.ts`, porque describe un borrador en memoria y nunca una lista leída.
-- La fila de línea del register (GH-1787) reusa las palabras que ya existen: los nombres accesibles y los rechazos del Quantity field, No price, la oración del Product que ya no está, "gift" y "special".
+- La fila de línea del register (GH-1787) reusa las palabras que ya existen: los nombres accesibles y los rechazos del Quantity field, No price, la oración del Product que ya no está, "gift" y "special" (`ruleGift` y `ruleSpecial`).
 - El anfitrión no agrega ninguna clave: reusa "Discard the sale?" y "Discard the customer?" (`CUSTOMERS_TEXT.discardTheCustomer`). El cruce de 900 px no agrega ninguna. La apertura con el Customer de la entrada y la línea de Customer tampoco: reusan el nombre del Customer, "No customer", "List prices", "Prices for {type}", "List prices applied", la marca compacta de carga, el Offline notice y ErrorGenerico.
 - El baseline de i18n se regenera con `npm --prefix web run i18n:baseline -- --update` y nunca se edita a mano.
 - Los imports de `sales.ts` figuran en `web/src/architecture/i18nOffenders/copyImports.json` (issue 351), el de `CustomerLine.tsx` incluido desde la parte 3 de GH-1687.
+
+## Pendiente de GH-1787
+
+La validación final de GH-1787 se hizo leyendo el código, los estilos y los tests: la app de muestra no arrancó, así que nadie recorrió estas pantallas ni las comparó con un dibujo ("not compared"). Quedan abiertos, sin frenar la entrega:
+
+- **8px en el botón Add de la tabla de Products.** Su celda no tiene padding, así que el botón puede llegar a los divisores de la fila. La decisión del humano vale para cualquier control, a cualquier ancho: falta cumplirla acá.
+- **Rótulo y campo de Customer.** Entre los dos hay 4px (`--espacio-xs`); el diseño pide 8px.
+- **Lista de Customers y barra.** El diseño pide que la lista termine al menos 8px arriba del divisor de la barra a 1280x600. Su alto máximo es fijo (siete filas de 44px) y ningún test mide esa distancia.
+- **Lista de Customers con un Customer ya elegido.** El cuadro de búsqueda arranca más abajo, debajo de la línea de Customer; nadie verificó que la lista se vea entera en ese caso.
+- **Lugar de No price y de la marca de carga.** El diseño los pide a la derecha del campo; están al lado del nombre.
+- **Peso del total en el teléfono.** El diseño pide peso 600; el estilo no fija ninguno.
+- **− en el paso más chico.** El pedido decía que − saca la línea "como en el teléfono", pero en el teléfono queda desactivado. Se construyó lo que hace el teléfono; falta que el dueño lo confirme.
 
 ## Pendiente desde el flip de GH-496
 
@@ -231,12 +254,12 @@ Estos puntos se anotaron antes de que el register tuviera ruta. GH-1787 no revis
 - **Montaje.** El register se monta como la página entera, o como la pantalla directa de `.columna-principal` dentro de `.disposicion`, sin wrapper ni scrim y sin nada apilado arriba. Así el contrato de alto vale tal como está escrito.
 - **Sin `aside`.** El register no lleva `aside`: la confirmación de salida y cada Sheet se dibujan fuera del marco, como hace `NewSaleSheetHost`, porque el marco es `overflow: clip`.
 - **Aviso sin conexión.** El aviso en el flujo (`.aviso-sin-conexion`) suma alto arriba del marco, así que el anfitrión tiene que mantener el total y Collect a la vista mientras se muestra.
-- **Chequeo e2e.** La barra fija y la búsqueda fija se verifican por e2e a 1280x600 con una venta larga. Chequea:
+- **Chequeo e2e.** La barra fija y la búsqueda fija se verifican por e2e a 1280x600 con una venta larga. GH-1787 agregó en `web/e2e/sales.spec.ts` un caso con tres líneas (Collect a la vista y la página sin scroll) y otro con la lista de Customers abierta en una venta vacía, con cinco Customers. El chequeo completo pide:
   - el total y Collect a la vista;
   - la página sin scroll;
   - el campo de búsqueda a la vista mientras la tabla scrollea;
   - la fila elegida con ArrowDown nunca tapada por la etiqueta;
-  - cada coincidencia de Customer (hasta 7) legible con la venta vacía (GH-1787 agrega el e2e de la lista abierta con la venta vacía);
+  - cada coincidencia de Customer (hasta 7) legible con la venta vacía;
   - lo mismo con el aviso sin conexión a la vista.
 - **Captura de la apertura con Customer.** Hacer la Design capture lado a lado de los estados pendiente, fallido y limpiado por un 404, en las dos disposiciones, y recorrerlos en la app en marcha: en la parte 3 de GH-1687 se validaron solo leyendo el código.
 - **Marco distinto del dibujo.** El marco de página del register difiere del dibujo, que muestra un panel de 880 px sobre un fondo oscurecido (scrim).
@@ -244,8 +267,8 @@ Estos puntos se anotaron antes de que el register tuviera ruta. GH-1787 no revis
 - **Scroll a la línea nueva.** Scrollear hasta una línea recién agregada en una venta larga es un punto abierto para evaluar, no un requisito.
 - **Fila Date, shipping and note en una venta larga.** Es la última fila del área de líneas, así que en una venta larga hay que scrollear para llegar a ella; el dibujo la muestra como un link arriba de Collect. Es un roce para evaluar.
 - **Estilo del panel.** El panel construido es una caja de 24rem con borde completo y radio `--radio-campo`, una columna flex con el total y Collect fijos abajo. El dibujo `NuevaVentaCompu.dc.html` lo muestra como una columna de alto completo, de 340 px, separada de la tabla de Products solo por una línea a la izquierda (`border-left`). El dueño aceptó esa desviación el 2026-12-18 (marcada, parte 2 de GH-1628).
-- **Fila de línea (GH-1787).** El dibujo `NuevaVentaCompu.dc.html` muestra la cantidad como texto ("2 × Café en grano … $11.800") y − / + solo en las tarjetas de Products. El Quantity field en la línea y el precio por unidad son diferencias con el dibujo, y las marcas de gift y special no están dibujadas. El total de la línea en el teléfono no se comparó con ningún dibujo ("not compared"). Se informan al dueño.
-- **Estados sin dibujo aprobado.** Van al dueño, por la regla del 2026-12-03: el panel vacío, la barra cargando, la línea sin precio, la fila de detalles abierta en la computadora y el detalle de línea en la computadora.
+- **Fila de línea (GH-1787).** El dibujo `NuevaVentaCompu.dc.html` muestra la cantidad como texto ("2 × Café en grano … $11.800") y − / + solo en las tarjetas de Products; `NuevaVentaClienteCompu` ya dibuja − cantidad + y un monto en cada línea, con el − activo en 1. El campo tipeable con su Unit, el precio por unidad y el total en el renglón del campo son diferencias con el dibujo (la disposición es la decisión del humano, Design 1: B), y las marcas de gift y special no están dibujadas. El total de la línea en el teléfono no se comparó con ningún dibujo ("not compared"). Se informan al dueño.
+- **Estados sin dibujo aprobado.** Van al dueño, por la regla del 2026-12-03: el panel vacío, la barra cargando, la línea sin precio, rechazada, cargando o de un Product que ya no está, la fila de detalles abierta en la computadora y el detalle de línea en la computadora.
 - **Respuestas visibles sin chequear contra un dibujo (parte 3 de GH-1605 y parte 4 de GH-871).** Dónde va el foco después de un guardado, el marco de Create customer en la computadora, la pregunta de salida a ancho computadora, lo que muestra la computadora después de guardar una venta y lo que ve la vendedora después de un cruce de 900 px (la venta, sin formulario apilado). No hay dibujo aprobado de un cruce; si uno difiere, decide el dueño.
 - **Apertura con el Customer de la entrada (parte 3 de GH-1687).** La línea de Customer con nombre, pendiente o fallida es la decisión 1 del humano (A) y no tiene un dibujo aprobado propio; el estado sin Customer (sin línea, solo el cuadro de búsqueda) coincide con `NuevaVentaClienteCompu`. El campo pendiente del teléfono, "No customer" después de un 404, Collect oculto mientras carga o tras una falla, el aviso de falla en las dos disposiciones y la nota de un 404 en caché quedan sin verificar, no como desviación. Si aparece un dibujo y difiere, decide el dueño.
 - **Observaciones de la apertura con Customer (parte 3 de GH-1687).** Mientras carga el nombre, nada dice por qué Collect y el total están ocultos. Un 404 es silencioso a propósito, para no revelar datos de otro Business. Una falla de lectura no tiene control de reintento: volver a elegir al mismo Customer es el único reintento, y nada lo dice. En la Sheet, el Re-pricing note queda entre la fila de Customer y el aviso de falla; en el register no hay nada entre la línea y el aviso.
@@ -257,8 +280,9 @@ Estos puntos se anotaron antes de que el register tuviera ruta. GH-1787 no revis
 
 - **Cantidad y total en la línea (GH-1787).** No se construye ninguna medición de uso. Lo miden:
   - `NewSaleRegister.test.tsx`: la cantidad a la vista, tipeada y movida con − / +; el − desactivado en el paso más chico; la línea que se va al sacarla desde su detalle (en `NewSaleSheetHost.register.test.tsx`, que monta el detalle); el rechazo debajo de la línea; Gift y Special price en la línea; y el total de 5 unidades al Bulk price;
-  - los tests del teléfono: el total a la vista cuando la cantidad no es 1 y ausente cuando es 1;
-  - un e2e a 1280x600 con tres líneas de cantidades distintas, y con la lista de Customers abierta en una venta vacía, entera y sin tapar la etiqueta;
+  - `NuevaVentaProductos.test.tsx`, en el teléfono: el total a la vista cuando la cantidad no es 1, ausente cuando es 1 y ausente en una línea rechazada, sin precio, cargando o cuyo Product ya no está;
+  - `newSaleView.test.ts`: el total, la marca y si la cantidad es 1, derivados junto con el precio;
+  - dos e2e a 1280x600 en `web/e2e/sales.spec.ts`: uno con tres líneas de cantidades distintas y los 8px de aire en el panel, y otro con la lista de Customers abierta en una venta vacía, entera y sin tapar la etiqueta;
   - el dueño, que registra en la computadora un pedido real de varias líneas sin abrir ningún detalle para ver o corregir una cantidad.
 - **Registro en una sola pantalla y sin cotizar de memoria.**
   - Se cumple por estructura: el register no calcula ninguna cifra y la venta se arma y se cobra sin salir de la pantalla.
@@ -288,6 +312,8 @@ Estos puntos se anotaron antes de que el register tuviera ruta. GH-1787 no revis
     - `min-height: 0` en el panel y en los dos scrollers;
     - `flex-shrink: 0` en `.nv-register__head` y `.nv-register__bar`;
     - `overflow-y: auto` aparece exactamente dos veces, una en `.nv-register__scroll` y otra en `.nv-register__products`, y cada una con `overscroll-behavior: contain`;
+    - `.nv-register__scroll` lleva `flex: 1` y padding de abajo (GH-1787);
+    - `.nv-register__line-total` no se parte dentro de la cifra (GH-1787);
     - `.nv-register__products` declara `padding-inline`.
   - En pantalla lo verifica el chequeo e2e (ver Pendiente).
 - **Búsqueda a la vista.** Al mismo tamaño, el campo de búsqueda de Products queda a la vista mientras la tabla scrollea.
