@@ -11,11 +11,11 @@ test('0 decimals asks for whole amounts, any other count names itself', () => {
 })
 
 test('the price form maps the decimals refusal to the list price with the business decimals', () => {
-  expect(fieldOfCode('money.too_many_decimals', { symbol: '$', decimals: 0 })).toEqual({
+  expect(fieldOfCode('money.too_many_decimals', { symbol: '$', decimals: 0 }, 'gram')).toEqual({
     field: 'listPrice',
     message: 'Use whole amounts only.',
   })
-  expect(fieldOfCode('money.too_many_decimals', { symbol: 'US$', decimals: 2 })).toEqual({
+  expect(fieldOfCode('money.too_many_decimals', { symbol: 'US$', decimals: 2 }, 'gram')).toEqual({
     field: 'listPrice',
     message: 'Use up to 2 decimals.',
   })

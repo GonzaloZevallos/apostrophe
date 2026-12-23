@@ -7,16 +7,23 @@ from sqlalchemy.orm import Session
 from app.accounts.adapters.deps import CurrentBusinessId
 from app.customer_types.adapters.refusals import TYPE_NOT_FOUND_CODE
 from app.customers.adapters.customer_type_lookup import SqlCustomerTypeLookup
-from app.customers.adapters.schemas import NO_BALANCE, CustomerIn, CustomerOut, CustomerPatchIn
+from app.customers.adapters.schemas import (
+    NO_BALANCE,
+    CustomerIn,
+    CustomerOut,
+    CustomerPatchIn,
+    SameNameIn,
+    SameNameOut,
+)
 from app.customers.adapters.sql_customers import SqlCustomers
-from app.customers.application import manage_customers
+from app.customers.application import manage_customers, same_name
 from app.customers.application.errors import (
     CustomerNotFound,
     CustomerTypeNotFound,
     PhoneTaken,
     RequiredFieldCleared,
 )
-from app.customers.application.ports import Balances, PricingSettingsReader
+from app.customers.application.ports import Balances, LastSales, PricingSettingsReader
 from app.customers.domain.customer import Customer, CustomerRuleBroken
 from app.db import get_session
 from app.http_errors import Refused, TranslateErrors
@@ -51,6 +58,14 @@ def get_balances(request: Request, session: SessionDep, business_id: CurrentBusi
     return factory(session, business_id)
 
 
+def get_last_sales(
+    request: Request, session: SessionDep, business_id: CurrentBusinessId
+) -> LastSales:
+    # Customers never imports `app.sales`: the same factory shape as `get_balances`.
+    factory = cast(Callable[[Session, int], LastSales], request.app.state.customers_last_sales)
+    return factory(session, business_id)
+
+
 def get_pricing_settings(
     request: Request, session: SessionDep, business_id: CurrentBusinessId
 ) -> PricingSettingsReader:
@@ -66,6 +81,7 @@ def get_pricing_settings(
 CustomersDep = Annotated[SqlCustomers, Depends(get_customers)]
 BalancesDep = Annotated[Balances, Depends(get_balances)]
 SettingsDep = Annotated[PricingSettingsReader, Depends(get_pricing_settings)]
+LastSalesDep = Annotated[LastSales, Depends(get_last_sales)]
 
 
 def _out(customer: Customer, balances: Balances, types: SqlCustomerTypeLookup) -> CustomerOut:
@@ -127,6 +143,18 @@ def register_customer(
         except CustomerTypeNotFound:
             raise _type_not_found() from None
         return _out(customer, balances, types)
+
+
+@router.post("/same-name")
+def customers_with_same_name(
+    body: SameNameIn, customers: CustomersDep, last_sales: LastSalesDep
+) -> list[SameNameOut]:
+    # A read, and a POST only so the typed name stays out of the URL and the access log.
+    with as_http:
+        matches = same_name.find_same_name(
+            customers, last_sales, name=body.name, customer_id=body.customer_id
+        )
+        return [SameNameOut.of(match) for match in matches]
 
 
 @router.get("/{customer_id}")

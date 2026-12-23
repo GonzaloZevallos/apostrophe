@@ -34,7 +34,7 @@ _Avoid_: variety, varieties, strain, item, SKU, article, product word
 _In the app_: Product; la pestaña es Products.
 
 **Price entry**:
-El List price de un Product, y opcionalmente un Bulk price con su Bulk minimum, y opcionalmente un VIP price, que rige desde una fecha en adelante. Nunca se edita una vez que se registra: una Price entry posterior la reemplaza desde su propia fecha. Una Price entry equivocada se elimina, nunca se reescribe; una Sale no se ve afectada porque cada Sale line registra el precio al que se vendió. Una regla desactivada al momento de registrar no guarda nada para esa regla. Planned in GH-318 (not yet in the code): lo que cambia junto a esta Price entry se cuenta en el bloque de cierre de abajo. _In the app_: Price (price history).
+El List price de un Product, y opcionalmente sus Bulk steps (de 0 a 5, cada uno un Bulk price con su Bulk minimum; por ahora se registra uno como máximo) y un VIP price, que rige desde una fecha en adelante. Nunca se edita una vez que se registra: una Price entry posterior la reemplaza desde su propia fecha, y una equivocada se elimina, nunca se reescribe; una Sale no se ve afectada porque cada Sale line registra el precio al que se vendió. Una regla desactivada al momento de registrar no guarda nada para esa regla. Planned in GH-318 (not yet in the code): lo que cambia junto a esta Price entry se cuenta en el bloque de cierre de abajo. _In the app_: Price (price history).
 _Avoid_: price change, price update, tariff
 _In the app_: Price (price history)
 
@@ -57,6 +57,10 @@ _In the app_: Bulk price
 La cantidad de un Product desde la cual se aplica su Bulk price. La alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit.
 _Avoid_: threshold, minimum order
 _In the app_: Minimum in grams
+
+**Bulk step**:
+Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista (docs/product/bulk-steps.md). _In the app_: todavía no tiene palabra propia.
+_Avoid_: tier, price break, volume discount, escalón
 
 ## Customers y lo que se debe
 
