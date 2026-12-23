@@ -101,6 +101,46 @@ describe('the trip ends with a Customer', () => {
   })
 })
 
+describe('"Discard the customer?" over a typed Create customer form keeps the trip', () => {
+  /** The trip as far as a typed Create customer form that was asked to close: the question is up. */
+  async function askToDiscard(h: Harness): Promise<HTMLElement> {
+    await owing(h)
+    const found = await goChoose(h)
+    await h.user.type(within(found).getByRole('searchbox', { name: 'Search customers' }), 'Lu')
+    await h.user.click(within(found).getByRole('button', { name: 'Create customer Lu' }))
+    const form = await screen.findByRole('dialog', { name: 'New customer' })
+    await h.user.type(within(form).getByLabelText('Name'), 'cía')
+    await h.user.click(within(form).getByRole('button', { name: 'Close' }))
+    await screen.findByText('Discard the customer?')
+    return form
+  }
+
+  test('"Yes, discard it", then a pick in the search: Collect is back with "Owes it" and the Customer', async () => {
+    const h = mountPhone()
+    await askToDiscard(h)
+    await h.user.click(screen.getByRole('button', { name: 'Yes, discard it' }))
+    await waitFor(() => expect(depthOf(h)).toBe(1))
+    const found = await search()
+    // The search kept the typed query: cleared, it offers Ana again.
+    await h.user.clear(within(found).getByRole('searchbox', { name: 'Search customers' }))
+    await h.user.click(await within(found).findByRole('button', { name: /Ana/ }))
+
+    expect(within(await collectAgain(h)).getByText('Ana')).toBeInTheDocument()
+    expect(h.creates).toEqual([])
+  })
+
+  test('"No, keep entering", then Save: Collect is back naming the new Customer', async () => {
+    const h = mountPhone()
+    const form = await askToDiscard(h)
+    await h.user.click(screen.getByRole('button', { name: 'No, keep entering' }))
+    await waitFor(() => expect(screen.queryByText('Discard the customer?')).toBeNull())
+    await h.user.click(within(form).getByRole('button', { name: 'Save' }))
+
+    expect(within(await collectAgain(h)).getByText('Lucía')).toBeInTheDocument()
+    expect(h.saves).toEqual([])
+  })
+})
+
 describe('the trip ends without a Customer', () => {
   const ways: [string, (h: Harness, found: HTMLElement) => Promise<unknown>][] = [
     ['Close', (h, found) => h.user.click(within(found).getByRole('button', { name: 'Close' }))],
@@ -226,6 +266,19 @@ describe('while the Customer type is read', () => {
     await staysInSale(h)
   })
 
+  test('a question about leaving New sale drops the reopening', async () => {
+    const { options, answerTypes } = typedAna()
+    const h = mountPhone(options)
+    await pickAnaAndWait(h)
+
+    await act(async () => h.router.navigate(-1))
+    await screen.findByText('Discard the sale?')
+    await h.user.click(screen.getByRole('button', { name: 'No, keep entering' }))
+    await answerTypes(GOLD())
+    await within(sale()).findByRole('button', { name: 'Collect' })
+    await staysInSale(h)
+  })
+
   test('crossing to computer width drops the reopening and keeps "Owes it"', async () => {
     const { options, answerTypes } = typedAna()
     const h = mountPhone(options)
@@ -233,13 +286,27 @@ describe('while the Customer type is read', () => {
 
     flipViewport('computer')
     await answerTypes(GOLD())
-    await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
+    await screen.findByRole('button', { name: 'Collect' })
+    await staysInSale(h)
+    await h.user.click(screen.getByRole('button', { name: 'Collect' }))
     const dialog = await collectDialog()
     expect(within(dialog).getByRole('button', { name: /^How they pay/ })).toHaveTextContent('Owes it')
   })
 })
 
 describe('what is not the trip', () => {
+  test('at computer width the owing line offers no "Choose a customer" yet', async () => {
+    const h = renderWithViewport('computer', () => mountHost({ strict: true }))
+    await addLine(h)
+    await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
+    const dialog = await collectDialog()
+    await h.user.click(await within(dialog).findByRole('button', { name: /^How they pay/ }))
+    await h.user.click(await screen.findByRole('option', { name: 'Owes it' }))
+
+    expect(within(dialog).getByText(OWING_LINE)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Choose a customer' })).toBeNull()
+  })
+
   test('crossing to computer width from the search lands in the sale, and Collect does not reopen', async () => {
     const h = mountPhone()
     await owing(h)

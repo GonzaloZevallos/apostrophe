@@ -301,7 +301,8 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     type: 'seen',
     key: collectReturnKey(draft.state),
     computer,
-    leaving: words !== null,
+    // "Discard the customer?" only closes the form, so it keeps the trip, whatever the answer.
+    leaving: blocker.state === 'blocked' && !onlySheetChanges(location, blocker.location),
     atRest: !sheet.isOpen,
     bar: saleBarState({ status: reads.status, customer, pricing, lineCount: draft.state.lines.length }),
   })
