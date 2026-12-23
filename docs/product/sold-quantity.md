@@ -61,7 +61,7 @@ Las cifras de período salen del servidor: el `quantity_sold_by_unit` de cada pe
   | Gift cost todo pendiente | given away, sin monto, con su marca en la línea de abajo |
 
 - Lo regalado y el Average margin conservan sus reglas de cero, de Pending cost y de cuándo se muestran (analysis.md). La marca de pendiente del Gift cost sigue en su propia línea, justo debajo de toda la línea de la cabecera, asociada con `aria-describedby` (Decisión 1 del humano en GH-1438). Las marcas "without cost" conservan sus cantidades por Unit.
-- **Ilegible**: la misma regla que las tarjetas: toda la lectura falla con el error genérico.
+- **Ilegible**: la misma regla que las tarjetas: toda la lectura falla con el error genérico, también cuando lo ilegible es la cantidad vendida del mes, que ninguna línea muestra.
 
 ### La regla compartida del texto (`soldText` / `SoldQuantity`)
 
@@ -77,6 +77,8 @@ Las cifras de período salen del servidor: el `quantity_sold_by_unit` de cada pe
 ### Analysis: las tarjetas de semana y de mes y la columna Sold (parte 1 de GH-1657)
 
 ![Analysis en el teléfono](../assets/screens/Analisis.webp)
+
+Hasta que se regenere después del merge de GH-1817, la imagen todavía muestra la cantidad vendida en la cabecera del mes; gana el texto.
 
 - **Dónde**: la fila Sold de cada tarjeta de semana y de mes del teléfono, y la celda de la columna Sold de las tablas de semanas y de meses de la computadora. Las dos se escriben solo con `SoldQuantity` y `zero="collapsed"`. Se llega igual que antes: con el segmento Home | Analysis en el teléfono (1 toque) o desde la barra lateral en la computadora (1 clic), y leer la cifra no pide ningún toque más. GH-1817 no las cambia.
 - **Qué lee el vendedor**:
@@ -180,7 +182,7 @@ Donde ninguna prueba afirma un punto, dice "solo por revisión".
    - Una fila de Product sin nada regalado o vendido dice el cero en su propia Unit ("0 kg", "0 u", "0 g"), nunca "0" suelto ni "0 g" en otra Unit (`soldQuantity.test.ts`).
    - Ninguna celda queda en blanco.
 4. **Tarjeta y columna dicen lo mismo**: en cada variante chequeada, el texto de la tarjeta es el de la columna más " sold". La tarjeta y la fila de un mismo Product dicen la misma cifra en la misma Unit.
-5. **Nunca una cifra a medias**: cada caso ilegible, derivado de una variante chequeada con una sola mutación nombrada, muestra el error genérico y nunca "You're offline"; incluye una fila de Product con una Unit desconocida, con una cantidad negativa y con una cantidad ilegible (`analysis.test.ts`, `Analisis.test.tsx`). `readRowQuantity` acepta 0, -0 y 1.25 y rechaza un negativo, NaN, Infinity, "1", 1.255 y `undefined` (`soldReaders.test.ts`).
+5. **Nunca una cifra a medias**: cada caso ilegible, derivado de una variante chequeada con una sola mutación nombrada, muestra el error genérico y nunca "You're offline"; incluye la cantidad vendida del mes, que ninguna línea muestra, y una fila de Product con una Unit desconocida, con una cantidad negativa y con una cantidad ilegible (`analysis.test.ts`, `Analisis.test.tsx`). `readRowQuantity` acepta 0, -0 y 1.25 y rechaza un negativo, NaN, Infinity, "1", 1.255 y `undefined` (`soldReaders.test.ts`).
 6. **Una línea por cifra en el teléfono**:
    - Cada cantidad de período lleva `nowrap` más la clase de su cifra; la cifra de la tarjeta de Product sigue en su `span` `analisis__tarjeta-cifra cifra-n`, `nowrap` en el teléfono.
    - `soldFigureNarrow.spec.ts` pasa con `analysisMixedLong` y `analysisMixedWithEmptyPeriods`, a 320 px y a 246 px, en la tarjeta y en la columna: sin desplazamiento lateral, sin puntos suspensivos y con cortes solo entre cantidades. También pasa con la tarjeta del Product en kilogramos de `analysisMixed`: "1,25 kg sold" entera en una línea.
