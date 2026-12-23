@@ -109,8 +109,9 @@ test('a typed name is read once the pause ends, with the name and the Customer i
 
   await pass(1)
   expect(bodies()).toEqual([{ name: 'Ana ', customer_id: 12 }])
-  expect(fetchMock().mock.calls[0]?.[0]).toBe('/customers/same-name')
-  expect(fetchMock().mock.calls[0]?.[1]?.method).toBe('POST')
+  const [url, init] = fetchMock().mock.calls[0] ?? []
+  expect(url).toBe('/customers/same-name')
+  expect(init?.method).toBe('POST')
 })
 
 test.each(['', '   '])('the blank name %j sends no request and shows nothing', async (name) => {
