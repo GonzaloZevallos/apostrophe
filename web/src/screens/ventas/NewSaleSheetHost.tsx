@@ -49,6 +49,12 @@
  *   id is the draft's, else the opening record) feeds the view, the types read and the retry in `onChosen`.
  *   Only a 404 clears the opening Customer; a network or server failure leaves it pending (`nameFailed`), the
  *   lines untouched, and cached data wins over a non-404 failure.
+ * - The trip from Collect to the Customer search and back (`docs/product/owes-it.md`), on the phone: one
+ *   `CollectReturn` state, stepped in render by `collectReturnStep`, which alone says when Collect reopens
+ *   and when the reopening is dropped. "Choose a customer" closes Collect; the search opens, and Collect
+ *   reopens through `onCollect`, from an effect that runs with the history back at the sale. However the
+ *   search ends, it is its level-1 closing edge that says so, never `onChosen`. Opening a line, the
+ *   Customer search or Collect by hand, and closing New sale, drop the trip.
  * - The 404 clear is the one write the reads make, and it keeps four rules:
  *   1. its effect is declared AFTER the `committedRef` update effect, so `onChosen` judges the change against
  *      the render that was committed, not the one the 404 produced;
@@ -73,6 +79,7 @@ import LeaveConfirm from '../../components/LeaveConfirm'
 import { isInApp } from '../../components/useBackOr'
 import { onlySheetChanges, useLeaveGuard } from '../../components/useLeaveGuard'
 import { SheetLevel, SheetStackProvider, useSheet, useSheetDepthReader } from '../../components/useSheetStack'
+import { type CollectReturn, collectReturnKey, collectReturnStep, NO_COLLECT_RETURN } from '../../sales/collectReturn'
 import { type CustomerPrefill, prefillOf } from '../../sales/customerSearch'
 import {
   type ChosenCustomer,
@@ -83,6 +90,7 @@ import {
   pricingKeyOf,
   type RepricingLatch,
   repricingLatchStep,
+  saleBarState,
   type TypesRead,
   typesReadNeedsRetry,
 } from '../../sales/newSaleView'
@@ -207,6 +215,10 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   const [wasOpen, setWasOpen] = useState(sheet.isOpen)
   // The register's one-shot focus ask, made only here: a closing level 1 that held a create entry.
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
+  // The trip's one state (`collectReturn.ts`), for both widths.
+  const [trip, setTrip] = useState<CollectReturn>(NO_COLLECT_RETURN)
+  // Read before the closing edge below clears `over`: this render saw the Customer search's entry go.
+  const searchEnded = !sheet.isOpen && wasOpen && over.kind === 'customer'
   if (sheet.isOpen && !wasOpen) {
     setWasOpen(true)
   } else if (!sheet.isOpen && wasOpen) {
@@ -284,6 +296,19 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     customerTypesOn: reads.settings === null ? null : reads.settings.vip,
   })
   if (nextLatch !== latch) setLatch(nextLatch)
+
+  const nextTrip = collectReturnStep(searchEnded ? collectReturnStep(trip, { type: 'chose' }) : trip, {
+    type: 'seen',
+    key: collectReturnKey(draft.state),
+    computer,
+    leaving: words !== null,
+    atRest: !sheet.isOpen,
+    bar: saleBarState({ status: reads.status, customer, pricing, lineCount: draft.state.lines.length }),
+  })
+  if (nextTrip !== trip) setTrip(nextTrip)
+  function dropTrip(): void {
+    setTrip((current) => collectReturnStep(current, { type: 'abandoned' }))
+  }
 
   // The typeahead's text is the host's, so a width flip never empties it; every choice clears it.
   const [customerQuery, setCustomerQuery] = useState('')
@@ -393,6 +418,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   }
 
   function close(): void {
+    dropTrip()
     traverse()
   }
 
@@ -422,6 +448,38 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     setOver(next)
     sheet.open()
   }
+
+  function askSearch(): void {
+    ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })
+  }
+
+  function onCollect(sale: CompleteSale): void {
+    dropTrip()
+    savingRef.current = false
+    collectSavingRef.current = false
+    ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })
+  }
+
+  // Collect's way out of owing with no Customer: it only closes Collect. What follows is the effect's.
+  function chooseCustomerFromCollect(): void {
+    if (trip.kind !== 'idle') return
+    setTrip(collectReturnStep(trip, { type: 'tapped', key: collectReturnKey(draft.state), computer }))
+    closeAll()
+  }
+
+  // What the trip asks of the Sheets, once per state, with the history back at the sale. One task after the
+  // commit: the sheet stack's own effect, later in the commit that sees the pop, clears an `open()` made in it.
+  const actedFor = useRef<CollectReturn>(NO_COLLECT_RETURN)
+  useEffect(() => {
+    if (trip.kind !== 'choosing' && (trip.kind !== 'returning' || trip.sale === null)) return undefined
+    const task = setTimeout(() => {
+      if (actedFor.current === trip || readDepth() !== SALE_SHEET_FLOOR) return
+      actedFor.current = trip
+      if (trip.kind === 'choosing') askSearch()
+      else if (trip.sale !== null) onCollect(trip.sale)
+    })
+    return () => clearTimeout(task)
+  })
 
   // Closes whatever is stacked over the sale, once per real crossing. Collect holds it while it saves, and
   // at depth 0 there is nothing to close: no state and no navigation. A held "Discard the customer?" (a
@@ -485,12 +543,11 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     repricingNote: latch.kind === 'shown' ? latch.note : undefined,
     lineRead,
     nameOf,
-    onOpenLine: (productId: number) => ask({ kind: 'line', productId }),
-    onCollect: (sale: CompleteSale) => {
-      savingRef.current = false
-      collectSavingRef.current = false
-      ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })
+    onOpenLine: (productId: number) => {
+      dropTrip()
+      ask({ kind: 'line', productId })
     },
+    onCollect,
     onClose: close,
   }
   return (
@@ -510,7 +567,10 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
       ) : (
         <NuevaVentaSheet
           {...shared}
-          onChangeCustomer={() => ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })}
+          onChangeCustomer={() => {
+            dropTrip()
+            askSearch()
+          }}
           {...frame}
         />
       )}
@@ -589,6 +649,7 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
           opened={over.opened}
           customerName={customer.kind === 'known' ? customer.name : null}
           onClose={sheet.close}
+          onChooseCustomer={computer ? undefined : chooseCustomerFromCollect}
           onSaved={(sale) => {
             const name = customer.kind === 'known' ? customer.name : null
             if (onSaved === undefined) {

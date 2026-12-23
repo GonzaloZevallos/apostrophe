@@ -5,13 +5,26 @@
 
 import { describe, expect, test } from 'vitest'
 import { type CollectReturn, type CollectReturnEvent, collectReturnKey, collectReturnStep, NO_COLLECT_RETURN } from './collectReturn'
-import type { CompleteSale } from './newSalePricing'
+import { type CompleteSale, pricedSaleOf } from './newSalePricing'
 import { draftLineOf, initialDraft } from './saleDraft'
+import { lineReadOf } from '../test/pricedLines'
 
-const SALE: CompleteSale = {
-  lines: [],
-  totals: { goods: 100, shippingCharged: 0, total: 100, gramsSoldHundredths: 0, gramsGiftedHundredths: 0 },
+/** A real complete sale of no lines: the step function only hands it on. */
+function completeSale(): CompleteSale {
+  const result = pricedSaleOf({
+    status: 'ready',
+    products: [],
+    settings: { bulk: false, vip: false },
+    mostSoldIds: [],
+    customerTypeId: null,
+    lineRead: lineReadOf([], () => null),
+    shipping: '0',
+    format: { symbol: '$', decimals: 0 },
+  })
+  if (result.kind !== 'priced' || result.complete === null) throw new Error('expected a complete sale')
+  return result.complete.sale
 }
+const SALE = completeSale()
 
 const run = (...events: CollectReturnEvent[]): CollectReturn => events.reduce(collectReturnStep, NO_COLLECT_RETURN)
 

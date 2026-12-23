@@ -26,7 +26,8 @@ interface Trip {
 
 export type CollectReturn =
   | { kind: 'idle' }
-  | ({ kind: 'closing' | 'choosing' } & Trip)
+  | ({ kind: 'closing' } & Trip)
+  | ({ kind: 'choosing' } & Trip)
   | ({ kind: 'returning'; sale: CompleteSale | null } & Trip)
 
 export type CollectReturnEvent =

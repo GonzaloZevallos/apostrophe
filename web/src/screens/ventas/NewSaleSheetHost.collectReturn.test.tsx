@@ -1,0 +1,264 @@
+/**
+ * The trip from Collect to the Customer search and back on the phone (`docs/product/owes-it.md`), at the
+ * plan's seam: `NewSaleSheetHost` under `<StrictMode>`, `fetch` faked, observed through the screen, the
+ * router's sheet depth and the requests sent.
+ */
+
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { flipViewport, renderWithViewport } from '../../test-viewport'
+import { addLine, ANA, chooseMethod, depthOf, type Harness, json, mountHost, openSearch, sale, saleQuestion } from '../../test/newSaleHost'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+type Options = Parameters<typeof mountHost>[0]
+
+const mountPhone = (options: Options = {}): Harness => renderWithViewport('phone', () => mountHost({ ...options, strict: true }))
+
+const OWING_LINE = 'Owing needs a customer. Pick one, or choose how they pay.'
+
+const collectDialog = () => screen.findByRole('dialog', { name: /^The sale/ })
+const noCollect = () => expect(screen.queryByRole('dialog', { name: /^The sale/ })).toBeNull()
+const search = () => screen.findByRole('dialog', { name: 'Choose a customer' })
+
+/** A line, Collect with "Owes it", and "Choose a customer" tapped: the search is the one Sheet over the sale. */
+async function goChoose(h: Harness): Promise<HTMLElement> {
+  await h.user.click(within(await collectDialog()).getByRole('button', { name: 'Choose a customer' }))
+  const found = await search()
+  noCollect()
+  expect(depthOf(h)).toBe(1)
+  return found
+}
+
+async function owing(h: Harness): Promise<void> {
+  await addLine(h)
+  await chooseMethod(h, 'Owes it')
+  await waitFor(() => expect(depthOf(h)).toBe(1))
+}
+
+/** Collect again, with "Owes it" still chosen, as the one Sheet over the sale. */
+async function collectAgain(h: Harness): Promise<HTMLElement> {
+  const dialog = await collectDialog()
+  await waitFor(() => expect(depthOf(h)).toBe(1))
+  expect(screen.queryByRole('dialog', { name: 'Choose a customer' })).toBeNull()
+  expect(within(dialog).getByRole('button', { name: /^How they pay/ })).toHaveTextContent('Owes it')
+  expect(saleQuestion()).toBeNull()
+  return dialog
+}
+
+describe('the trip ends with a Customer', () => {
+  test('after a pick Collect is back with "Owes it" and the Customer, nothing is re-entered and only the tap saves', async () => {
+    const h = mountPhone()
+    await owing(h)
+    const first = await collectDialog()
+    await h.user.click(within(first).getByRole('button', { name: /^Date, shipping and note/ }))
+    await h.user.type(within(first).getByLabelText('Shipping charged'), '30')
+    await h.user.type(within(first).getByLabelText('Note'), 'Ring twice')
+
+    const found = await goChoose(h)
+    await h.user.click(await within(found).findByRole('button', { name: /Ana/ }))
+
+    const dialog = await collectAgain(h)
+    expect(within(dialog).getByText('Ana')).toBeInTheDocument()
+    expect(within(dialog).queryByText(OWING_LINE)).toBeNull()
+    expect(h.saves).toEqual([])
+    await h.user.click(within(dialog).getByRole('button', { name: /^Collect/ }))
+    await waitFor(() => expect(h.saves).toHaveLength(1))
+    expect(h.saves[0]).toMatchObject({ customer_id: 5, shipping_charged: 30, note: 'Ring twice', lines: [{ product_id: 1 }] })
+  })
+
+  test('after a saved Create customer Collect is back naming the new Customer', async () => {
+    const h = mountPhone()
+    await owing(h)
+    const found = await goChoose(h)
+    await h.user.type(within(found).getByRole('searchbox', { name: 'Search customers' }), 'Lucía')
+    await h.user.click(within(found).getByRole('button', { name: 'Create customer Lucía' }))
+    const form = await screen.findByRole('dialog', { name: 'New customer' })
+    await h.user.click(within(form).getByRole('button', { name: 'Save' }))
+
+    const dialog = await collectAgain(h)
+    expect(within(dialog).getByText('Lucía')).toBeInTheDocument()
+    expect(h.creates).toHaveLength(1)
+    expect(h.saves).toEqual([])
+  })
+
+  test('Create customer closed unsaved goes back to the search, and a pick from there still returns to Collect', async () => {
+    const h = mountPhone()
+    await owing(h)
+    const found = await goChoose(h)
+    await h.user.type(within(found).getByRole('searchbox', { name: 'Search customers' }), 'An')
+    await h.user.click(within(found).getByRole('button', { name: 'Create customer An' }))
+    const form = await screen.findByRole('dialog', { name: 'New customer' })
+    await h.user.click(within(form).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(depthOf(h)).toBe(1))
+    noCollect()
+
+    await h.user.click(await within(await search()).findByRole('button', { name: /Ana/ }))
+    expect(within(await collectAgain(h)).getByText('Ana')).toBeInTheDocument()
+  })
+})
+
+describe('the trip ends without a Customer', () => {
+  const ways: [string, (h: Harness, found: HTMLElement) => Promise<unknown>][] = [
+    ['Close', (h, found) => h.user.click(within(found).getByRole('button', { name: 'Close' }))],
+    ['the system back', (h) => h.router.navigate(-1)],
+    ['Escape', (h) => h.user.keyboard('{Escape}')],
+    ['"No customer"', (h, found) => h.user.click(within(found).getByRole('button', { name: 'Continue without a customer' }))],
+  ]
+
+  test.each(ways)('%s returns to Collect with "Owes it", the line and the link', async (_name, leave) => {
+    const h = mountPhone()
+    await owing(h)
+    await leave(h, await goChoose(h))
+
+    const dialog = await collectAgain(h)
+    expect(within(dialog).getByText(OWING_LINE)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Choose a customer' })).toBeInTheDocument()
+    expect(h.saves).toEqual([])
+  })
+
+  test('the Collect it reopens closes back to the sale and stays closed', async () => {
+    const h = mountPhone()
+    await owing(h)
+    await h.user.click(within(await goChoose(h)).getByRole('button', { name: 'Close' }))
+    await h.user.click(within(await collectAgain(h)).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    noCollect()
+  })
+})
+
+/** Ana with a Customer type: her total is known only once the types are read. The test answers that read. */
+function typedAna(): { options: Options; answerTypes: (response: Response) => Promise<void> } {
+  let answer: (response: Response) => void = () => undefined
+  const serve: NonNullable<NonNullable<Options>['serve']> = (url, init) => {
+    if (url === '/pricing-settings') return json(200, { is_bulk_pricing: true, is_vip_customers: true })
+    if (url === '/api/customer-types') return new Promise<Response>((resolve) => (answer = resolve))
+    if (url.startsWith('/customers') && init?.method !== 'POST') return json(200, [{ ...ANA, customer_type_id: 3 }])
+    return undefined
+  }
+  return { options: { serve }, answerTypes: (response) => act(async () => answer(response)) }
+}
+
+const GOLD = () => json(200, [{ id: 3, name: 'Gold', icon: 'star', is_vip: false }])
+
+/** Long enough for the task that would open a Sheet, and for a pop or push to land. */
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)))
+
+async function pickAnaAndWait(h: Harness): Promise<void> {
+  await owing(h)
+  await h.user.click(await within(await goChoose(h)).findByRole('button', { name: /Ana/ }))
+  await waitFor(() => expect(depthOf(h)).toBe(0))
+  await settle()
+  noCollect()
+}
+
+/** The sale stays as it is: nothing opened over it. */
+async function staysInSale(h: Harness): Promise<void> {
+  await settle()
+  noCollect()
+  expect(depthOf(h)).toBe(0)
+}
+
+/** "Owes it" is still the choice when the seller opens Collect by hand. */
+async function owesItByHand(h: Harness): Promise<void> {
+  await h.user.click(await within(sale()).findByRole('button', { name: 'Collect' }))
+  expect(within(await collectDialog()).getByRole('button', { name: /^How they pay/ })).toHaveTextContent('Owes it')
+}
+
+describe('while the Customer type is read', () => {
+  test('New sale shows its loading mark, and Collect opens when the total is known', async () => {
+    const { options, answerTypes } = typedAna()
+    const h = mountPhone(options)
+    await pickAnaAndWait(h)
+    expect(within(sale()).queryByRole('button', { name: 'Collect' })).toBeNull()
+    expect(within(sale()).getByText('1 item')).toBeInTheDocument()
+
+    await answerTypes(GOLD())
+    expect(within(await collectAgain(h)).getByText('Ana')).toBeInTheDocument()
+  })
+
+  test('a failed read leaves the seller in New sale with the notice and "Owes it", and a later retry opens nothing', async () => {
+    const { options, answerTypes } = typedAna()
+    const h = mountPhone(options)
+    await pickAnaAndWait(h)
+
+    await answerTypes(json(500, {}))
+    expect(await within(sale()).findByRole('alert')).toHaveTextContent('Something went wrong')
+    await staysInSale(h)
+
+    // Choosing Ana again retries the read; the trip is over, so Collect waits for the seller's tap.
+    const found = await openSearch(h)
+    await h.user.click(await within(found).findByRole('button', { name: /Ana/ }))
+    await answerTypes(GOLD())
+    await within(sale()).findByRole('button', { name: 'Collect' })
+    await staysInSale(h)
+    await owesItByHand(h)
+  })
+
+  const meanwhile: [string, (h: Harness) => Promise<unknown>][] = [
+    ['changes a quantity', (h) => h.user.type(within(sale()).getByRole('textbox', { name: /^Quantity of Rosa / }), '2')],
+    [
+      'opens a line and closes it',
+      async (h) => {
+        await h.user.click(within(sale()).getByRole('button', { name: 'Edit Rosa' }))
+        const line = await screen.findByRole('dialog', { name: /^Rosa/ })
+        await h.user.click(within(line).getByRole('button', { name: 'Close' }))
+      },
+    ],
+    [
+      'opens the Customer search and closes it',
+      async (h) => h.user.click(within(await openSearch(h)).getByRole('button', { name: 'Close' })),
+    ],
+  ]
+
+  test.each(meanwhile)('a seller who %s meanwhile gets no Collect by surprise', async (_what, run) => {
+    const { options, answerTypes } = typedAna()
+    const h = mountPhone(options)
+    await pickAnaAndWait(h)
+
+    await run(h)
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    await answerTypes(GOLD())
+    await within(sale()).findByRole('button', { name: 'Collect' })
+    await staysInSale(h)
+  })
+
+  test('crossing to computer width drops the reopening and keeps "Owes it"', async () => {
+    const { options, answerTypes } = typedAna()
+    const h = mountPhone(options)
+    await pickAnaAndWait(h)
+
+    flipViewport('computer')
+    await answerTypes(GOLD())
+    await h.user.click(await screen.findByRole('button', { name: 'Collect' }))
+    const dialog = await collectDialog()
+    expect(within(dialog).getByRole('button', { name: /^How they pay/ })).toHaveTextContent('Owes it')
+  })
+})
+
+describe('what is not the trip', () => {
+  test('crossing to computer width from the search lands in the sale, and Collect does not reopen', async () => {
+    const h = mountPhone()
+    await owing(h)
+    await goChoose(h)
+
+    flipViewport('computer')
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    await staysInSale(h)
+  })
+
+  test('changing the Customer from New sale never opens Collect', async () => {
+    const h = mountPhone()
+    await owing(h)
+    await h.user.click(within(await collectDialog()).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+
+    const found = await openSearch(h)
+    await h.user.click(await within(found).findByRole('button', { name: /Ana/ }))
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    await staysInSale(h)
+  })
+})
