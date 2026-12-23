@@ -392,10 +392,13 @@ chequeo. Un paso que no llega a su pantalla se informa como `unreachable`, nunca
 `web/src/mobile-standard/offenders/<regla>.json`, un archivo por regla, cada entrada una
 pantalla, una regla, un elemento y un issue (los números permitidos son `AREA_ISSUES`, en
 `web/src/mobile-standard/offenders/index.ts`: una entrada existente conserva su issue de
-área, y un hallazgo nuevo cita el seguimiento abierto para él), con `sizes` y `themes` opcionales. Sólo puede achicarse: la corrida falla ante un
+área, y un hallazgo nuevo cita el seguimiento abierto para él), con `sizes` y `themes` opcionales. En lugar de
+`screen`, una entrada puede dar `screens`, una lista no vacía de nombres (nunca los dos), que lista
+cada celda para todas ellas. Sólo puede achicarse: la corrida falla ante un
 infractor nuevo, ante una entrada cuya celda ya pasa y ante una entrada sin número de issue
-válido. Sólo crece por un canje o por las celdas reales de una fila nueva del registro de
-pantallas (las condiciones están en `docs/product/gate.md`). No consulta ninguna red; quien revisa comprueba que el número sea un issue de área
+válido. Sólo crece por un canje, por las celdas reales de una fila nueva del registro de
+pantallas o por las celdas de una pantalla, un tamaño y una regla que se juzgan por primera vez
+(las condiciones están en `docs/product/gate.md`). No consulta ninguna red; quien revisa comprueba que el número sea un issue de área
 real y abierto. Un issue de área no está terminado mientras sus pantallas sigan en la lista.
 Vale sólo para el dato y la fecha fijos (ADR-0048); cambiar cualquiera de los dos es
 cambiar las listas, en el mismo diff.
