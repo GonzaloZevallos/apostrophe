@@ -1,12 +1,14 @@
 ## Jobs
 
 - Cuando uno de mis Products no se vende por peso, quiero decir por qué se vende, para poder ponerle precio, cargarle stock y venderlo en esa Unit.
+- Cuando pongo un precio nuevo en un Product que no vendo por gramo, quiero que el formulario me pida cada valor en la Unit de ese Product, para escribir bien el precio y el Bulk minimum la primera vez, sin tener que descifrar qué quiere decir el formulario.
+- Cuando pongo un precio nuevo con Bulk price en un Product que no vendo por gramo y me equivoco en su Bulk minimum, quiero que el formulario me diga qué ingresar según cómo se mide ese Product, para corregirlo y guardar el precio sin adivinar.
 
 # Unit de un Product
 
-El vendedor elige en qué **Unit** se vende un Product desde el formulario "Edit product", y la ve en la página del Product. Mientras el Product no tenga Product history, la puede cambiar. Después queda bloqueada, y la pantalla dice por qué.
+El vendedor elige en qué **Unit** se vende un Product desde el formulario "Edit product", y la ve en la página del Product. Mientras el Product no tenga Product history, la puede cambiar. Después queda bloqueada, y la pantalla dice por qué. El formulario "New price" de un Product existente pide, lee y rechaza su Bulk minimum en esa Unit, y la nombra en la ayuda del List price.
 
-Este archivo define la elección de la Unit en pantalla. Las reglas del servidor sobre cantidades y decimales están en `quantity.md`, y el resto de la página del Product en `varieties.md`. Si alguno de esos archivos o el glosario todavía dice que ninguna pantalla deja elegir la Unit, o nombra el lápiz "Edit name", vale lo que dice este.
+Este archivo define la elección de la Unit en pantalla y, en el formulario de precio, las etiquetas, las ayudas, el teclado y los rechazos que dependen de la Unit. Las reglas del servidor sobre cantidades y decimales están en `quantity.md`, y el resto de la página del Product en `varieties.md`. Si alguno de esos archivos o el glosario todavía dice que ninguna pantalla deja elegir la Unit, nombra el lápiz "Edit name", da "Check the grams entered" como único texto del Bulk minimum en el formulario de precio, o da la etiqueta o las ayudas en gramos como las únicas de ese formulario, vale lo que dice este.
 
 ## Las siete Units
 
@@ -57,6 +59,44 @@ Los rechazos de la Unit se muestran debajo de "Sold by":
 - Si el rechazo es `product.unit_locked`, el Product queda marcado como desactualizado, pero no se vuelve a leer en el momento. El estado bloqueado se ve al abrir el formulario después de que la página lo haya leído de nuevo, por ejemplo al salir de ella y volver.
 - Los rechazos del nombre siguen debajo de Name.
 
+## Etiquetas, ayudas y teclado del formulario de precio
+
+El formulario "New price" de un Product existente nombra la Unit de ese Product:
+
+| Texto | `gram` | Otra Unit conocida | Unit que falta o es desconocida |
+|---|---|---|---|
+| Ayuda del List price | Per gram, in whole pesos | Per {nombre en minúscula}, in whole pesos, p. ej. "Per unit, in whole pesos" o "Per kilo, in whole pesos" | No se muestra |
+| Etiqueta del Bulk minimum | Minimum in grams | Minimum in {abreviatura}, p. ej. "Minimum in u" o "Minimum in kg" | Minimum |
+| Ayuda del Bulk minimum | From how many grams it applies | From how many {plural} it applies, p. ej. "From how many units it applies" o "From how many kilos it applies" | No se muestra |
+| Teclado del Bulk minimum | Decimal | El que corresponde a los decimales de la Unit (`inputModeFor`) | Decimal |
+
+- Una ayuda que no se muestra tampoco se anuncia a la tecnología de asistencia: el campo no apunta a ella. El rechazo del campo se sigue anunciando.
+- Mientras el Product carga, no aparece ningún texto en gramos.
+- Una Unit que falta o que no es una de las siete nunca se trata como `gram`.
+- "List price", "Bulk price", "VIP price" y "Optional · below the list price" no nombran ninguna Unit y son iguales para todas.
+- El Onboarding usa los mismos campos siempre en `gram`, con sus textos en gramos.
+
+## Bulk minimum en el formulario de precio
+
+El formulario "New price" de un Product existente lee el Bulk minimum en la Unit de ese Product, la misma que nombran su etiqueta y su ayuda, y muestra el rechazo debajo del campo:
+
+| Rechazo del Bulk minimum | `gram` | Otra Unit conocida | Unit que falta o es desconocida |
+|---|---|---|---|
+| Decimales de más, o código `quantity.too_many_decimals` del servidor | Check the grams entered | El rechazo compartido de esa Unit, p. ej. "Units take whole numbers only." | Check the minimum entered |
+| Demasiado grande: más de 13 dígitos enteros, sin contar los ceros a la izquierda | Check the grams entered | Enter a smaller quantity. | Check the minimum entered |
+| Vacío con un Bulk price escrito, cero, negativo o ilegible, o código `grams.invalid` del servidor | Check the grams entered | Enter a quantity above 0. | Check the minimum entered |
+
+- El formulario y el servidor dan el mismo texto para el mismo rechazo. "Demasiado grande" existe solo en el formulario, porque el servidor no tiene ese código.
+- Lo escrito se conserva después de cualquier rechazo. Si rechaza el formulario, no se manda nada.
+- En otra Unit conocida, una cantidad con decimales de más que además es demasiado grande muestra primero el rechazo de decimales.
+- Los textos de otra Unit conocida son los compartidos (`quantityRefusal` y `unitRefusal`), y conservan su punto final. "Check the minimum entered" no lleva punto final.
+- Una Unit que falta o que no es una de las siete nunca se trata como `gram`. Su Bulk minimum se lee con hasta dos decimales.
+- Con Bulk price desactivado no se dibuja ninguno de los dos campos de Bulk, y no se manda nada sobre ellos.
+- Los demás rechazos del precio (decimales del dinero, Price entry inválida, fecha repetida y VIP price) no dependen de la Unit.
+- El Onboarding usa siempre `gram`: también rechaza un Bulk minimum de 14 dígitos enteros o más, con su texto de gramos.
+
+![El formulario New price en el teléfono](../assets/screens/PrecioNuevo.webp)
+
 ## Página del Product
 
 Debajo del nombre y arriba del bloque de estado se lee "Sold by: {unitName}", como texto que no se toca. También se ve en un Product archivado, que no tiene lápiz ni formulario. Si la Unit falta o no es una de las siete, la línea no se dibuja.
@@ -76,11 +116,18 @@ Criterios de éxito, que se comprueban con las pruebas:
 1. En el teléfono, un Product sin Product history se cambia a "Unit", se le pone precio, se le carga stock, se registra una Sale de 3 y en el detalle de la Sale se lee "3 u".
 2. Un Product bloqueado muestra su Unit y el motivo, y no ofrece elegir.
 3. Un cambio rechazado dice por qué debajo de "Sold by" y conserva lo escrito y lo elegido.
+4. En un Product con una Unit conocida distinta de `gram`, nada del formulario de precio ya cargado habla de gramos: la ayuda del List price y la etiqueta, la ayuda y el teclado del Bulk minimum siguen esa Unit.
+5. En ese mismo Product, ningún rechazo del Bulk minimum habla de gramos: dice qué ingresar, conserva lo escrito y es el mismo texto venga del formulario o del servidor.
+6. En un Product en `gram`, y en el Onboarding, cada etiqueta, ayuda, rechazo y teclado del formulario de precio es como antes. El único cambio de comportamiento es que se rechazan 14 dígitos enteros o más, con el texto de gramos.
+7. Una Unit que falta o es desconocida nunca se trata como `gram`: la etiqueta del Bulk minimum es "Minimum", las dos ayudas que nombrarían una Unit no se muestran ni se anuncian, y el rechazo es "Check the minimum entered". Mientras el Product carga, no aparece ningún texto en gramos.
+8. La etiqueta, la ayuda y los rechazos del Bulk minimum siguen siempre la misma Unit.
+9. Un rechazo del formulario de precio no manda nada, y un Bulk minimum corregido guarda el precio con la cantidad escrita.
 
 ## Límites conocidos
 
 - La Unit no se elige al crear un Product, ni en New product ni en Onboarding, y no hay una Unit por defecto que el vendedor pueda configurar.
-- El formulario de precio sigue diciendo "Price per gram" y "Minimum in grams". New sale también habla de gramos. Los textos de stock, Home y Analysis tampoco cambian con esta parte.
-- El nombre de la Unit es "Kilogram", pero otros textos pueden seguir diciendo "kilo" o "kilos".
+- Today's prices sigue diciendo "Price per gram", y New sale también habla de gramos. Los textos de stock, Home y Analysis tampoco cambian con esta parte.
+- La ayuda del List price dice "in whole pesos" también en un Business que usa decimales; queda para #330.
+- El nombre de la Unit es "Kilogram", pero otros textos dicen "kilo" o "kilos", como las ayudas del formulario de precio.
 - El rechazo por un Bulk minimum guardado no dice qué precio lo causa, y con Bulk price desactivado ese mínimo no se ve en la lista de precios.
 - El Mobile check recorre solo el formulario con la Unit bloqueada. El área táctil de las siete opciones la mide el e2e del teléfono.

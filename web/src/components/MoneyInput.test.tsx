@@ -12,11 +12,12 @@ const NONE: PriceValues = { listPrice: '', bulkPrice: '', bulkMinimum: '', vipPr
 
 function Host({ format }: { format: MoneyFormat }) {
   const [values, setValues] = useState<PriceValues>(NONE)
-  const read = readPriceValues(values, SETTINGS, format)
+  const read = readPriceValues(values, SETTINGS, format, 'gram')
   return (
     <MoneyFormatProvider format={format}>
       <PriceFields
         settings={SETTINGS}
+        unit="gram"
         values={values}
         errors={read.ok ? {} : read.errors}
         onChange={(field, value) => setValues((previous) => ({ ...previous, [field]: value }))}

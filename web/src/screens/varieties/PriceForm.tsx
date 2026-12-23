@@ -4,7 +4,7 @@
  * exits and learns whether something was typed. A refusal shows under the field it is
  * about and keeps what was typed. A price has one code for several rules, so the code
  * alone picks the field: a repeated date under "Rige desde", a rule of the amounts under
- * "Precio de lista", a grams refusal under "Mínimo en gramos".
+ * "Precio de lista", a grams or quantity refusal under "Mínimo en gramos", in the Product's Unit.
  */
 
 import { useTranslation } from 'react-i18next'
@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, NetworkError, UNKNOWN_CODE, post } from '../../api/client'
 import { invalidateResource } from '../../api/keys'
 import type { PricingSettings } from '../../api/pricingSettings'
+import type { Unit } from '../../domain/units'
 import { chipDate } from '../../format/dates'
 import { useMoney } from '../../format/moneyContext'
 import { isGone, kindOf } from '../../api/refusals'
@@ -37,6 +38,8 @@ import { COMMON_TEXT } from '../../copy/common'
 export interface PriceFormProps {
   varietyId: number
   today: string
+  /** The Product's Unit, `null` when it is missing or unknown: the Bulk minimum is read in it. */
+  unit: Unit | null
   /** The switches in force: a rule that is off has no field and nothing about it is sent. */
   settings: PricingSettings
   onDone: (saved: SuccessToast) => void
@@ -53,6 +56,7 @@ export interface PriceFormProps {
 export default function PriceForm({
   varietyId,
   today,
+  unit,
   settings: switches,
   onDone,
   onCancel,
@@ -94,7 +98,7 @@ export default function PriceForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     setOffline(false)
-    const read = readPriceValues(values, settings, money.format)
+    const read = readPriceValues(values, settings, money.format, unit)
     if (!read.ok) {
       setErrors(read.errors)
       return
@@ -113,7 +117,7 @@ export default function PriceForm({
         invalidateResource(queryClient, 'varieties')
         onGone()
       } else if (caught instanceof ApiError) {
-        const mapped = fieldOfCode(caught.code, money.format)
+        const mapped = fieldOfCode(caught.code, money.format, unit)
         if (mapped !== undefined) setErrors({ [mapped.field]: messageText(t, mapped.message) })
         else if (caught.code !== UNKNOWN_CODE && kindOf(caught.code) === 'refusal') {
           setErrors({ form: GENERIC_REFUSAL_MESSAGE })
@@ -183,6 +187,7 @@ export default function PriceForm({
         </div>
         <PriceFields
           settings={settings}
+          unit={unit}
           values={values}
           errors={errors}
           onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}

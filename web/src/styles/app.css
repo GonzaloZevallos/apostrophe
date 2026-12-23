@@ -1263,7 +1263,7 @@ body {
   display: flex;
   align-items: center;
   gap: var(--espacio-md);
-  padding: var(--espacio-xl) var(--espacio-xl) var(--espacio-lg);
+  padding: var(--espacio-xl) var(--margen-pantalla) var(--espacio-lg);
 }
 
 .ajustes-grupo__titulo {
@@ -1413,8 +1413,14 @@ a.ajustes-tema__opcion {
   gap: var(--espacio-md);
 }
 
-.encabezado-fila .encabezado__titulo {
+/* A sheet header's title takes the free space, so Close ends where the content ends; a long one
+ * wraps inside it, at every width. */
+.encabezado-fila .encabezado__titulo,
+.encabezado-fila .panel__titulo,
+.encabezado-fila .ajustes-grupo__titulo {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .boton-icono {
@@ -6048,7 +6054,7 @@ a.ajustes-tema__opcion {
   border-bottom: 1px solid var(--linea);
 }
 
-/* A line's row holds its own flex line (name, price, field) and, when its Product is gone, the row's
+/* A line's row holds its own flex line (name, price, field, total) and, when its Product is gone, the row's
  * sentence below that line: it wraps freely and never shares a line with the name. */
 .nv-productos__fila--linea {
   flex-direction: column;
@@ -6153,6 +6159,15 @@ a.ajustes-tema__opcion {
   flex: 0 0 auto;
   align-self: center;
   margin-inline-start: auto;
+}
+
+/* A line's total, shown when its quantity is not 1: its own line at the row's end, under the field, so it
+ * holds at the narrowest width. The row's own padding keeps it off the divider. */
+.nv-productos__total {
+  flex: 0 0 100%;
+  text-align: end;
+  white-space: nowrap;
+  color: var(--tinta);
 }
 
 .nv-productos__precio {
@@ -6471,6 +6486,66 @@ a.ajustes-tema__opcion {
 /* The Payment method's name is seller data of any length: the only text that may break anywhere. */
 .sale-payment-line__method {
   overflow-wrap: anywhere;
+}
+
+/* The Same-name notice (`SameNameNotice`). Its status region is always mounted: while empty it
+ * leaves the flow, so it takes no flex `gap`, and stays in the accessibility tree. */
+.same-name-region:empty {
+  position: absolute;
+}
+
+.same-name-notice .aviso-ambar__cuerpo {
+  flex: 1;
+  gap: var(--espacio-sm);
+}
+
+/* A row with an action sits in `Boton`'s row kind, which carries the press. The padding and the
+ * rule under it that `.boton--fila` gives it are set back here, so the row's own height is the
+ * button's. */
+.same-name-notice .boton--fila {
+  padding: 0;
+  border: 0;
+  touch-action: manipulation;
+}
+
+.same-name-notice__row {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--alto-tocable);
+}
+
+.same-name-notice__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The name is the business's data, of any length: it truncates. */
+.same-name-notice__name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tinta);
+}
+
+.same-name-notice__detail {
+  display: block;
+  color: var(--tinta2);
+}
+
+.same-name-notice__word {
+  flex: none;
+  font-weight: 600;
+}
+
+/* A press on a row is the row's alone: `:active` also matches the box around it. */
+.aviso-ambar.same-name-notice:active:not(:disabled):not([aria-disabled='true']) {
+  transform: none;
+  box-shadow: none;
 }
 
 /* pressed */

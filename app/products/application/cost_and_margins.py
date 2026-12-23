@@ -28,8 +28,8 @@ def cost_and_margins_of(
     entry = product.current_price(today)
     if entry is not None:
         prices.append((PriceRule.LIST, entry.list_price))
-        if settings.is_bulk_pricing and entry.bulk is not None:
-            prices.append((PriceRule.BULK, entry.bulk.price))
+        if settings.is_bulk_pricing and entry.steps:
+            prices.append((PriceRule.BULK, entry.steps[0].price))
         if settings.is_vip_customers and entry.vip_price is not None:
             prices.append((PriceRule.VIP, entry.vip_price))
     return cost_and_margins(purchases.latest_on(product.id, today), prices)

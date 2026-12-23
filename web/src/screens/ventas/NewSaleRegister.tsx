@@ -4,7 +4,7 @@
  * `router.tsx` maps `sale-new` to; only the host imports it.
  *
  * Left, the Products table, unchanged. Right, the Sale in progress panel with exactly three children: the
- * head (title and Close), the scroll area (the Customer line, only once the sale has a Customer, then the Customer typeahead, the re-pricing note, one row per line, the
+ * head (title and Close), the scroll area (the Customer line, only once the sale has a Customer, then the Customer typeahead, the re-pricing note, one `SaleLine` per line, the
  * empty text, the date/shipping/note row) and the bar, outside the scroll area so Collect never scrolls away.
  * The panel is not a dialog. With nobody chosen there is no Customer line at all: the empty search box is how the
  * register says so. The line is the Sheet's `CustomerLine` with no `action` (the search box below it changes
@@ -25,7 +25,8 @@
  * clears. The typeahead's text is the host's (`customerQuery`, `onCustomerQueryChange`); `queryEpoch` remounts
  * the typeahead (a remount never takes focus). It computes no price, total, note or refusal: they come from
  * `pricing`, `saleBarState`, `saleLineStateOf` and `shippingRefusalOf`. A Unit is read only
- * through `productUnitOf` and a quantity is raised only through `addOrRaise`; the table's Add goes through the
+ * through `productUnitOf`. A line's text is read and stepped by its `QuantityField` and written through
+ * `draft.writeQuantity`; a quantity is raised from the table only through `addOrRaise`. Both go through the
  * original `draft`, never the copy handed to the table, so the raise reads the draft's own snapshot.
  */
 
@@ -57,7 +58,7 @@ import CustomerTypeahead from './CustomerTypeahead'
 import DateShippingNoteRow from './DateShippingNoteRow'
 import ProductResultsTable from './ProductResultsTable'
 import SaleBar from './SaleBar'
-import SaleLineRow from './SaleLineRow'
+import { SaleLine } from './SaleLineRow'
 import './NewSaleRegister.css'
 
 const TEXT = SALES_TEXT.newSale
@@ -78,7 +79,7 @@ export interface NewSaleRegisterProps {
   /** A Customer, or `null` for No customer. */
   onChosen: (customer: Customer | null) => void
   onCreate: (prefill: CustomerPrefill) => void
-  /** A line's name and price was tapped: the host opens its detail. */
+  /** A line's name was tapped: the host opens its detail. */
   onOpenLine: (productId: number) => void
   onCollect: (sale: CompleteSale) => void
   onClose: () => void
@@ -208,25 +209,29 @@ export default function NewSaleRegister({
               {repricingNote.kind === 'type' ? TEXT.pricesForApplied(repricingNote.name) : TEXT.listPricesApplied}
             </p>
           )}
-          {lines.map(({ productId }) => {
-            const state = saleLineStateOf({
-              status: reads.status,
-              pricing,
-              lineRead,
-              productId,
-              unit: productUnitOf(productOf(productId)),
-            })
-            return (
-              <SaleLineRow
-                key={productId}
-                name={nameOf(productId)}
-                nameRange={null}
-                stock={null}
-                price={state.price}
-                onOpenLine={() => onOpenLine(productId)}
-              />
-            )
-          })}
+          {lines.length > 0 && (
+            <ul className="nv-register__lines">
+              {lines.map(({ productId, quantityText, quantityChecked }) => {
+                const unit = productUnitOf(productOf(productId))
+                return (
+                  <li key={productId} className="nv-register__line">
+                    <SaleLine
+                      layout="register"
+                      name={nameOf(productId)}
+                      nameRange={null}
+                      stock={null}
+                      state={saleLineStateOf({ status: reads.status, pricing, lineRead, productId, unit })}
+                      unit={unit}
+                      text={quantityText}
+                      checked={quantityChecked}
+                      onTextChange={(text, checked) => draft.writeQuantity(productId, text, checked)}
+                      onOpenLine={() => onOpenLine(productId)}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
           {lines.length === 0 && <p className="nv-register__empty">{REGISTER_TEXT.linesEmpty}</p>}
           <DateShippingNoteRow
             draft={draft}

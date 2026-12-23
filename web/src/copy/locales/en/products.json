@@ -65,6 +65,13 @@
     "tooLarge": "Enter a smaller quantity."
   },
   "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
+  "priceForm": {
+    "listPriceHelp": "Per {{name}}, in whole pesos",
+    "bulkMinimumLabel": "Minimum in {{name}}",
+    "bulkMinimumLabelNoUnit": "Minimum",
+    "bulkMinimumHelp": "From how many {{unitPluralLower}} it applies",
+    "bulkMinimumInvalidNoUnit": "Check the minimum entered"
+  },
   "quantityField": {
     "name": "Quantity of {{product}} in {{unitPluralLower}}",
     "nameWithoutUnit": "Quantity of {{product}}",

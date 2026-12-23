@@ -407,6 +407,8 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
         "customer_type_id": 1,
     },
     ("PATCH", "/customers/{customer_id}"): {"name": "Renamed", "customer_type_id": 1},
+    # The name of A's seeded customer: asked by B, it must still list nobody of A's.
+    ("POST", "/customers/same-name"): {"name": f"{MARKER} customer", "customer_id": None},
     ("POST", "/api/customer-types"): {"name": "Another customer type", "icon": "heart"},
     ("PATCH", "/api/customer-types/{type_id}"): {"name": "Renamed type"},
     ("POST", "/expense-categories"): {"name": "Another category"},
@@ -886,6 +888,24 @@ def test_a_body_reference_to_a_missing_or_foreign_customer_is_refused_the_same_w
         "/sales", json=_sale_body(variety_id=variety["id"], customer_id=own_customer["id"])
     )
     assert valid.status_code == 201, valid.text
+
+
+def test_the_same_name_read_never_reaches_another_business_s_customers(
+    business_a: TestClient, business_b: TestClient, seeded_b: dict[str, int]
+) -> None:
+    def ask(client: TestClient, customer_id: int | None) -> Any:
+        return client.post(
+            "/customers/same-name",
+            json={"name": "Referenced customer", "customer_id": customer_id},
+        )
+
+    assert [c["id"] for c in ask(business_a, None).json()] == [seeded_b["customer_id"]]
+    assert ask(business_b, None).json() == []
+    missing = ask(business_b, 999_999)
+    other_business = ask(business_b, seeded_b["customer_id"])
+    assert missing.status_code == 404, missing.text
+    assert other_business.status_code == 404, other_business.text
+    assert missing.json() == other_business.json()
 
 
 def test_assigning_a_customer_from_another_business_is_refused_the_same_way_as_missing(

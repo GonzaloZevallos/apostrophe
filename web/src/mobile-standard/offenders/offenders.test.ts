@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { RULES, type Rule, type Violation } from '../violation.ts'
+import { COMPUTER_SIZES, RULES, type Rule, type Violation } from '../violation.ts'
 import {
   AREA_ISSUES,
   diffOffenders,
@@ -45,9 +45,81 @@ describe('parseOffenders', () => {
     expect(new Set(cells.map((c) => `${c.size}/${c.theme}`)).size).toBe(8)
   })
 
+  test('an entry without sizes gets exactly the four phone sizes, a layout rule’s too', () => {
+    const phone = ['320x568', '375x812', '430x932', '246x437']
+    for (const rule of ['touch-target', 'raw-control'] as const) {
+      const cells = parseOffenders(filesWith(rule, [entry({ rule })]))
+      expect([...new Set(cells.map((cell) => cell.size))]).toEqual(phone)
+    }
+  })
+
+  test('a layout rule’s entry may list the four computer sizes', () => {
+    const computer = ['1024x700', '1280x620', '1280x920', '1440x900']
+    const cells = parseOffenders(filesWith('raw-control', [entry({ rule: 'raw-control', sizes: computer })]))
+    expect([...new Set(cells.map((cell) => cell.size))]).toEqual(computer)
+  })
+
+  test('refuses a computer size on a rule outside the layout rules', () => {
+    for (const [rule, target] of [
+      ['touch-target', 'button:Sign in'],
+      ['unreachable', ''],
+    ] as const) {
+      const listed = entry({ rule, target, sizes: ['320x568', '1024x700'] })
+      expect(() => parseOffenders(filesWith(rule, [listed]))).toThrow(
+        `${rule}.json #0: ${rule} is not a layout rule, so it takes no computer size`,
+      )
+    }
+  })
+
   test('listed sizes and themes expand to exactly those cells', () => {
     const cells = parseOffenders(filesWith('touch-target', [entry({ sizes: ['320x568'], themes: ['oscuro'] })]))
     expect(cells).toEqual([{ ...violation({ theme: 'oscuro' }), issue: 49 }])
+  })
+
+  test('screens expands into one cell per screen, size and theme', () => {
+    const listed = entry({ screen: undefined, screens: ['Entrar', 'InicioHoy'], sizes: ['320x568', '375x812'] })
+    const cells = parseOffenders(filesWith('touch-target', [listed]))
+    expect(cells.map((c) => `${c.screen}/${c.size}/${c.theme}`)).toEqual([
+      'Entrar/320x568/claro',
+      'Entrar/320x568/oscuro',
+      'Entrar/375x812/claro',
+      'Entrar/375x812/oscuro',
+      'InicioHoy/320x568/claro',
+      'InicioHoy/320x568/oscuro',
+      'InicioHoy/375x812/claro',
+      'InicioHoy/375x812/oscuro',
+    ])
+    expect(cells.every((cell) => cell.target === 'button:Sign in' && cell.issue === 49)).toBe(true)
+  })
+
+  test('refuses an entry with both screen and screens, or with neither', () => {
+    const message = 'touch-target.json #0: give exactly one of screen or screens'
+    for (const extra of [{ screens: ['InicioHoy'] }, { screen: undefined }]) {
+      expect(() => parseOffenders(filesWith('touch-target', [entry(extra)]))).toThrow(message)
+    }
+  })
+
+  test('refuses a screens that is empty or not a list', () => {
+    for (const screens of [[], 'InicioHoy', null]) {
+      expect(() => parseOffenders(filesWith('touch-target', [entry({ screen: undefined, screens })]))).toThrow(
+        'touch-target.json #0: screens is not a non-empty list',
+      )
+    }
+  })
+
+  test('refuses an unknown name in screens', () => {
+    for (const screens of [['InicioHoy', 'Nope'], [7]]) {
+      expect(() => parseOffenders(filesWith('touch-target', [entry({ screen: undefined, screens })]))).toThrow(
+        'touch-target.json #0: unknown screen',
+      )
+    }
+  })
+
+  test('refuses a name repeated in screens', () => {
+    const repeated = entry({ screen: undefined, screens: ['InicioHoy', 'InicioHoy'] })
+    expect(() => parseOffenders(filesWith('touch-target', [repeated]))).toThrow(
+      'touch-target.json #0: the same cell is listed twice',
+    )
   })
 
   test('refuses an entry with no issue, a non-integer or a non-positive one', () => {
@@ -259,5 +331,23 @@ describe("Collect's walked sheet states", () => {
     const pending: Offender = { ...listed, rule: 'pending-state', target: 'button:Save' }
     expect(sheetEntries([listed, pending], COLLECT_SHEET_STATES)).toEqual([listed])
     expect(sheetEntries([{ ...listed, screen: 'Entrar' }], COLLECT_SHEET_STATES)).toEqual([])
+  })
+})
+
+/** The cells listed at a computer size. */
+function computerCells(offenders: readonly Offender[]): Offender[] {
+  return offenders.filter((offender) => COMPUTER_SIZES.some((size) => size === offender.size))
+}
+
+/** No walk visits a computer size yet. The part that adds the computer walk removes this block. */
+describe('no computer cell is listed yet', () => {
+  test('the shipped files hold none', () => {
+    expect(computerCells(OFFENDERS)).toEqual([])
+  })
+
+  test('the check names a cell listed at a computer size', () => {
+    const phone: Offender = { ...violation({ rule: 'raw-control' }), issue: 49 }
+    const computer: Offender = { ...phone, size: '1440x900' }
+    expect(computerCells([phone, computer])).toEqual([computer])
   })
 })

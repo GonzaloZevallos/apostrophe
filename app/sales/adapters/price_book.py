@@ -106,7 +106,9 @@ def _planned_pricing(
     entry = variety.current_price(day)
     # The import writes the VIP type's price of every entry with a bulk price as that bulk
     # price (docs/adr/0034), so the plan prices a type the same way.
-    type_price = None if not type_asked or entry is None or entry.bulk is None else entry.bulk.price
+    type_price = (
+        None if not type_asked or entry is None or not entry.steps else entry.steps[0].price
+    )
     return VarietyPricing(
         variety_id=variety_id, current=_quote(entry, type_price), unit=variety.unit
     )
@@ -126,5 +128,5 @@ def _build_variety(name_source: str, rows: Sequence[PriceHistoryRow]) -> Product
 def _quote(entry: PriceEntry | None, type_price: int | None) -> PriceQuote | None:
     if entry is None:
         return None
-    bulk = None if entry.bulk is None else BulkQuote(entry.bulk.price, entry.bulk.minimum)
+    bulk = BulkQuote(entry.steps[0].price, entry.steps[0].minimum) if entry.steps else None
     return PriceQuote(list_price=entry.list_price, bulk=bulk, type_price=type_price)

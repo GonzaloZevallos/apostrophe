@@ -5,12 +5,21 @@
  * leaving with something typed asks first.
  */
 
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { catalogQueryOptions } from '../../api/catalog'
 import { VARIETY, VARIETY_PRICE_NEW, pathTo } from '../../routes'
-import { ME, api, jsonResponse, renderVarieties, writes, type FetchImpl } from './renderVarieties'
+import {
+  ME,
+  VARIETY_ROW,
+  api,
+  deferredAnswer,
+  jsonResponse,
+  renderVarieties,
+  writes,
+  type FetchImpl,
+} from './renderVarieties'
 import { LIMITS } from '../../copy/limits'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 
@@ -272,7 +281,7 @@ test('with Bulk price off the form has no bulk price or minimum and says nothing
 
   await user.type(await screen.findByLabelText(/^List price/), '12000')
   expect(screen.queryByLabelText(/Bulk price/)).not.toBeInTheDocument()
-  expect(screen.queryByLabelText(/Mínimo en gramos/)).not.toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Minimum/)).not.toBeInTheDocument()
   expect(screen.queryByText(/cantidad/i)).not.toBeInTheDocument()
   expect(screen.getByLabelText(/^VIP price/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save the price' }))
@@ -288,7 +297,7 @@ test('with both rules off only the list price is asked for', async () => {
 
   expect(screen.queryByLabelText(/VIP price/)).not.toBeInTheDocument()
   expect(screen.queryByLabelText(/Bulk price/)).not.toBeInTheDocument()
-  expect(screen.queryByLabelText(/Mínimo en gramos/)).not.toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Minimum/)).not.toBeInTheDocument()
 })
 
 test('a VIP price at or above list is refused inline under its field and keeps what was typed', async () => {
@@ -445,4 +454,219 @@ test('the "VIP price" field is hidden in a business without its VIP type, and no
 
   await screen.findByText('Price saved')
   expect(writes(fetchMock)[0]?.body).toEqual({ effective_from: ME.today, list_price: 12000 })
+})
+
+const { unit: _rowUnit, ...ROW_WITHOUT_UNIT } = VARIETY_ROW
+
+/** What `GET /api/products/1` answers for each way of having a Unit or not. */
+const PRODUCTS = {
+  'by the unit': { ...VARIETY_ROW, unit: 'unit' },
+  'by the kilogram': { ...VARIETY_ROW, unit: 'kilogram' },
+  'by the gram': VARIETY_ROW,
+  'with no Unit': ROW_WITHOUT_UNIT,
+  'with an unknown Unit': { ...VARIETY_ROW, unit: 'ounce' },
+}
+
+type ProductCase = keyof typeof PRODUCTS
+
+/** The Bulk minimum's label for each kind of Product, matched as the label span's whole text. */
+const MINIMUM_LABEL: Record<ProductCase, string> = {
+  'by the unit': 'Minimum in u',
+  'by the kilogram': 'Minimum in kg',
+  'by the gram': 'Minimum in grams',
+  'with no Unit': 'Minimum',
+  'with an unknown Unit': 'Minimum',
+}
+
+/**
+ * The Bulk minimum's accessible name, which carries the help and the refusal after its label: with no
+ * Unit it is "Minimum" and never "Minimum in …".
+ */
+const MINIMUM_NAME: Record<ProductCase, RegExp> = {
+  'by the unit': /^Minimum in u/,
+  'by the kilogram': /^Minimum in kg/,
+  'by the gram': /^Minimum in grams/,
+  'with no Unit': /^Minimum(?! in )/,
+  'with an unknown Unit': /^Minimum(?! in )/,
+}
+
+/** The wrapping `<label>` of a field: its label span, help line and refusal. */
+function labelOf(input: HTMLElement): HTMLElement {
+  const label = input.closest('label')
+  if (label === null) throw new Error('the field has no label')
+  return label
+}
+
+function productBy(product: ProductCase): Record<string, () => Response> {
+  return { 'GET /api/products/1': () => jsonResponse(200, PRODUCTS[product]) }
+}
+
+/** Opens the form of `product` with a list price and a Bulk price typed. */
+async function openWithBulkPrice(product: ProductCase, overrides: Record<string, () => Response> = {}) {
+  const user = userEvent.setup()
+  const rendered = await renderOpened(api({ ...productBy(product), ...overrides }))
+  await user.type(await screen.findByLabelText(/^List price/), '12000')
+  await user.type(screen.getByLabelText(/^Bulk price/), '11000')
+  return { user, ...rendered }
+}
+
+/** The one refusal on screen is `message`, and it is under the Bulk minimum field of `product`. */
+async function expectMinimumRefusal(product: ProductCase, message: string, typed: string): Promise<void> {
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent, typed).toBe(message)
+  expect(within(labelOf(alert)).getByText(MINIMUM_LABEL[product])).toBeInTheDocument()
+}
+
+const GRAMS = 'Check the grams entered'
+const NEUTRAL = 'Check the minimum entered'
+const ABOVE_ZERO = 'Enter a quantity above 0.'
+const SMALLER = 'Enter a smaller quantity.'
+
+/** Each typed Bulk minimum the form refuses, with its text; `''` is the field left empty. */
+function sameForAll(message: string): [string, string][] {
+  return ['1,555', '10000000000000', '', '0', '-3', 'abc'].map((typed) => [typed, message])
+}
+
+const FORM_REFUSALS: [ProductCase, [string, string][]][] = [
+  [
+    'by the unit',
+    [
+      ['1,5', 'Units take whole numbers only.'],
+      ['10000000000000', SMALLER],
+      ['', ABOVE_ZERO],
+      ['0', ABOVE_ZERO],
+      ['-3', ABOVE_ZERO],
+      ['abc', ABOVE_ZERO],
+    ],
+  ],
+  [
+    'by the kilogram',
+    [
+      ['1,555', 'Kilos allow up to 2 decimals.'],
+      ['10000000000000', SMALLER],
+      ['', ABOVE_ZERO],
+      ['0', ABOVE_ZERO],
+      ['-3', ABOVE_ZERO],
+      ['abc', ABOVE_ZERO],
+    ],
+  ],
+  ['by the gram', sameForAll(GRAMS)],
+  ['with no Unit', sameForAll(NEUTRAL)],
+  ['with an unknown Unit', sameForAll(NEUTRAL)],
+]
+
+test.each(FORM_REFUSALS)(
+  'for a Product %s the form refuses the Bulk minimum, keeps what was typed and sends nothing',
+  async (product, refusals) => {
+    const { user, fetchMock } = await openWithBulkPrice(product)
+    const minimum = screen.getByLabelText(MINIMUM_NAME[product])
+
+    for (const [typed, message] of refusals) {
+      await user.clear(minimum)
+      if (typed !== '') await user.type(minimum, typed)
+      await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+      await expectMinimumRefusal(product, message, typed)
+      expect(minimum).toHaveValue(typed)
+    }
+    expect(screen.getByLabelText(/^List price/)).toHaveValue('12000')
+    expect(screen.getByLabelText(/^Bulk price/)).toHaveValue('11000')
+    expect(writes(fetchMock)).toEqual([])
+  },
+)
+
+test.each<[ProductCase, string, string]>([
+  ['by the unit', 'grams.invalid', ABOVE_ZERO],
+  ['by the unit', 'quantity.too_many_decimals', 'Units take whole numbers only.'],
+  ['by the kilogram', 'grams.invalid', ABOVE_ZERO],
+  ['by the kilogram', 'quantity.too_many_decimals', 'Kilos allow up to 2 decimals.'],
+  ['by the gram', 'grams.invalid', GRAMS],
+  ['by the gram', 'quantity.too_many_decimals', GRAMS],
+  ['with no Unit', 'grams.invalid', NEUTRAL],
+  ['with no Unit', 'quantity.too_many_decimals', NEUTRAL],
+  ['with an unknown Unit', 'grams.invalid', NEUTRAL],
+  ['with an unknown Unit', 'quantity.too_many_decimals', NEUTRAL],
+])('for a Product %s the server code %s shows its text and keeps what was typed', async (product, code, message) => {
+  const { user } = await openWithBulkPrice(product, {
+    'POST /api/products/1/prices': () => jsonResponse(422, { code }),
+  })
+
+  await user.type(screen.getByLabelText(MINIMUM_NAME[product]), '2')
+  await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+  await expectMinimumRefusal(product, message, code)
+  expect(screen.getByLabelText(MINIMUM_NAME[product])).toHaveValue('2')
+  expect(screen.getByLabelText(/^List price/)).toHaveValue('12000')
+  expect(screen.getByLabelText(/^Bulk price/)).toHaveValue('11000')
+})
+
+test.each<[ProductCase, string, string]>([
+  ['by the unit', '7', '7'],
+  ['by the kilogram', '2,50', '2.5'],
+  ['by the gram', '2,50', '2.50'],
+  ['with no Unit', '2,50', '2.50'],
+  ['with an unknown Unit', '2,50', '2.50'],
+])('for a Product %s an accepted Bulk minimum "%s" is sent as "%s"', async (product, typed, sent) => {
+  const { user, fetchMock } = await openWithBulkPrice(product, {
+    'POST /api/products/1/prices': () => CREATED.clone(),
+  })
+
+  await user.type(screen.getByLabelText(MINIMUM_NAME[product]), typed)
+  await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+  await screen.findByText('Price saved')
+  expect(writes(fetchMock)).toEqual([
+    {
+      call: 'POST /api/products/1/prices',
+      body: { effective_from: ME.today, list_price: 12000, bulk_price: 11000, bulk_minimum: sent },
+    },
+  ])
+})
+
+/** What the form says about each kind of Product; a help line that is not drawn is `null`. */
+const FORM_TEXTS: [ProductCase, string | null, string | null, string][] = [
+  ['by the unit', 'Per unit, in whole pesos', 'From how many units it applies', 'numeric'],
+  ['by the kilogram', 'Per kilo, in whole pesos', 'From how many kilos it applies', 'decimal'],
+  ['by the gram', 'Per gram, in whole pesos', 'From how many grams it applies', 'decimal'],
+  ['with no Unit', null, null, 'decimal'],
+  ['with an unknown Unit', null, null, 'decimal'],
+]
+
+test.each(FORM_TEXTS)(
+  'for a Product %s the labels, help lines and keyboard follow its Unit',
+  async (product, listHelp, minimumHelp, keyboard) => {
+    await renderOpened(api(productBy(product)))
+
+    const list = within(labelOf(await screen.findByLabelText(/^List price/)))
+    const minimumInput = screen.getByLabelText(MINIMUM_NAME[product])
+    const minimum = within(labelOf(minimumInput))
+    expect(minimum.getByText(MINIMUM_LABEL[product])).toBeInTheDocument()
+    expect(minimumInput).toHaveAttribute('inputmode', keyboard)
+    if (listHelp === null) expect(screen.queryByText(/^Per /)).not.toBeInTheDocument()
+    else expect(list.getByText(listHelp)).toBeInTheDocument()
+    if (minimumHelp === null) expect(screen.queryByText(/^From how many/)).not.toBeInTheDocument()
+    else expect(minimum.getByText(minimumHelp)).toBeInTheDocument()
+  },
+)
+
+test.each<ProductCase>(['by the unit', 'by the kilogram'])(
+  'for a Product %s nothing in the loaded form speaks of grams',
+  async (product) => {
+    await renderOpened(api(productBy(product)))
+
+    await screen.findByLabelText(MINIMUM_NAME[product])
+    expect(document.body).not.toHaveTextContent(/gram/i)
+  },
+)
+
+test('while the Product loads nothing on screen speaks of grams', async () => {
+  const product = deferredAnswer()
+  const answer = api()
+  renderVarieties([NEW_PATH], (url, init) => (url === '/api/products/1' ? product.promise : answer(url, init)))
+
+  expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent(/gram/i)
+
+  product.resolve(jsonResponse(200, PRODUCTS['by the unit']))
+  expect(await screen.findByLabelText(MINIMUM_NAME['by the unit'])).toBeInTheDocument()
 })

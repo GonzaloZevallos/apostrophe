@@ -719,7 +719,7 @@ describe('lineStateOf', () => {
   const TYPE_PENDING_SALE: NewSalePricing = { kind: 'typePending', fixed: new Map(), unpricedIds: [] }
   const PRICED_SALE = pricing(PRICED_LINES, '0')
   const state = (over: Partial<Parameters<typeof lineStateOf>[0]>) =>
-    lineStateOf({ status: 'ready', pricing: PRICED_SALE, linePricing: FIGURE, refusal: undefined, unit: 'gram', ...over })
+    lineStateOf({ status: 'ready', pricing: PRICED_SALE, linePricing: FIGURE, gramsHundredths: 200, refusal: undefined, unit: 'gram', ...over })
 
   test('type pending with no price computed yet is loading', () => {
     expect(state({ pricing: TYPE_PENDING_SALE, linePricing: undefined })).toEqual({
@@ -727,6 +727,7 @@ describe('lineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -740,6 +741,7 @@ describe('lineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: { lineTotal: 24, mark: null, quantityIsOne: false },
     })
   })
 
@@ -753,6 +755,7 @@ describe('lineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: true,
+      total: null,
     })
   })
 
@@ -762,6 +765,7 @@ describe('lineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: { lineTotal: 24, mark: null, quantityIsOne: false },
     })
   })
 
@@ -771,6 +775,7 @@ describe('lineStateOf', () => {
       refused: 'text',
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -780,6 +785,7 @@ describe('lineStateOf', () => {
       refused: 'gone',
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -789,6 +795,7 @@ describe('lineStateOf', () => {
       refused: 'gone',
       refusalShown: true,
       decreaseOnly: false,
+      total: null,
     })
   })
 })
@@ -823,6 +830,7 @@ describe('saleLineStateOf', () => {
       refused: 'text',
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -836,6 +844,7 @@ describe('saleLineStateOf', () => {
       refused: 'gone',
       refusalShown: true,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -845,6 +854,7 @@ describe('saleLineStateOf', () => {
       refused: 'gone',
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -856,6 +866,7 @@ describe('saleLineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -865,6 +876,7 @@ describe('saleLineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: { lineTotal: 24, mark: null, quantityIsOne: false },
     })
   })
 
@@ -874,6 +886,7 @@ describe('saleLineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: true,
+      total: null,
     })
   })
 
@@ -883,6 +896,7 @@ describe('saleLineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
   })
 
@@ -892,6 +906,37 @@ describe('saleLineStateOf', () => {
       refused: null,
       refusalShown: false,
       decreaseOnly: false,
+      total: null,
     })
+  })
+
+  test.each([
+    ['list', null],
+    ['bulk', null],
+    ['type', null],
+    ['gift', 'gift'],
+    ['special', 'special'],
+  ] as const)('a %s line carries its own total and the mark %s', (rule, mark) => {
+    const pricing = pricedWith([lineOf(1, { ...FIGURE, rule, lineTotal: 70 })])
+    expect(stateOf({ pricing }).total).toEqual({ lineTotal: 70, mark, quantityIsOne: false })
+  })
+
+  test('a quantity of exactly one whole unit is one, and a hundredth more or less is not', () => {
+    const isOne = (gramsHundredths: number) =>
+      stateOf({ pricing: pricedWith([{ ...lineOf(1, FIGURE), gramsHundredths }]) }).total?.quantityIsOne
+    expect([99, 100, 101].map(isOne)).toEqual([false, true, false])
+  })
+
+  test('type pending: a fixed Gift or Special price line has its total', () => {
+    const gift = typePendingWith([[1, lineOf(1, { rule: 'gift', pricePerGram: 0, lineTotal: 0, customerTypeId: null })]])
+    expect(stateOf({ pricing: gift }).total).toEqual({ lineTotal: 0, mark: 'gift', quantityIsOne: false })
+    const special = typePendingWith([[1, lineOf(1, { rule: 'special', pricePerGram: 35, lineTotal: 70, customerTypeId: null })]])
+    expect(stateOf({ pricing: special }).total).toEqual({ lineTotal: 70, mark: 'special', quantityIsOne: false })
+  })
+
+  test('a refused line, a gone Product and a line with no price have no total', () => {
+    expect(stateOf({ lineRead: TEXT_READ }).total).toBeNull()
+    expect(stateOf({ lineRead: GONE_READ, productId: 9, unit: null, pricing: pricedWith([]) }).total).toBeNull()
+    expect(stateOf({ pricing: pricedWith([lineOf(1, null)]) }).total).toBeNull()
   })
 })

@@ -139,6 +139,10 @@ export const keys = {
   // the last answer always wins, and no write anywhere ever needs to invalidate it.
   paymentPreview: (customerId: string, paidOn: string, amount: number) =>
     ['payment-form', 'preview', customerId, paidOn, amount] as const,
+  // The Same-name notice's read (`api/customers.ts`, frozen there). Outside `PREFIX.customers` on
+  // purpose: a Save invalidates `customers` before the form closes, and a refetch would match the
+  // Customer just created. The typed name is in the key, in memory only, and dropped once unused.
+  sameName: (name: string, customerId: number | null) => ['customer-form', 'same-name', { name, customerId }] as const,
   // `Analisis`'s own read (plan, "API client"): frozen the same way `catalog` is
   // (`gcTime: 0`, `staleTime: Infinity` at the call site) — the screen always
   // fetches on open, so this key is never invalidated by a write elsewhere either.
