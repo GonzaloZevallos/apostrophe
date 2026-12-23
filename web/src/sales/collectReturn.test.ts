@@ -28,10 +28,12 @@ const SALE = completeSale()
 
 const run = (...events: CollectReturnEvent[]): CollectReturn => events.reduce(collectReturnStep, NO_COLLECT_RETURN)
 
-const tapped: CollectReturnEvent = { type: 'tapped', key: 'k', computer: false }
+const OPENED = { date: '2026-10-01', total: 500 }
+const tapped: CollectReturnEvent = { type: 'tapped', key: 'k', computer: false, opened: OPENED }
 
 function seen(change: Partial<Extract<CollectReturnEvent, { type: 'seen' }>> = {}): CollectReturnEvent {
-  return { type: 'seen', key: 'k', computer: false, leaving: false, atRest: true, bar: { kind: 'total', n: 1, sale: SALE }, ...change }
+  const bar = { kind: 'total', n: 1, sale: SALE } as const
+  return { type: 'seen', key: 'k', computer: false, leaving: false, atRest: true, bar, sellerMustFix: false, ...change }
 }
 
 const chose: CollectReturnEvent = { type: 'chose' }
@@ -53,8 +55,30 @@ describe('the trip', () => {
     expect(collectReturnStep(waiting, seen())).toMatchObject({ kind: 'returning', sale: SALE })
   })
 
-  test.each([{ kind: 'count' } as const, { kind: 'empty' } as const])('is dropped when the bar is $kind, with no total to reopen with', (bar) => {
-    expect(run(tapped, seen(), chose, seen({ bar }))).toBe(NO_COLLECT_RETURN)
+  test.each([
+    ['only a read that can be tried again keeps the total missing', seen({ bar: { kind: 'count' } })],
+    ['there are no lines', seen({ bar: { kind: 'empty' }, sellerMustFix: true })],
+  ])('is dropped when %s', (_why, event) => {
+    expect(run(tapped, seen(), chose, event)).toBe(NO_COLLECT_RETURN)
+  })
+
+  test('on the phone reopens with no total, and the figures from before the trip, when the seller must fix a price or the shipping', () => {
+    const missing = seen({ bar: { kind: 'count' }, sellerMustFix: true })
+    const reopening = run(tapped, seen(), chose, missing)
+    expect(reopening).toMatchObject({ kind: 'returning', sale: null, withoutTotal: true, opened: OPENED })
+    expect(collectReturnStep(reopening, missing)).toBe(reopening)
+  })
+
+  test('waits while the total is counting even if the seller must fix something', () => {
+    const waiting = run(tapped, seen(), chose, seen({ bar: { kind: 'counting' }, sellerMustFix: true }))
+    expect(waiting).toMatchObject({ kind: 'returning', sale: null, withoutTotal: false })
+  })
+
+  test('on the computer is dropped when there is no total, whatever keeps it missing', () => {
+    const tap: CollectReturnEvent = { type: 'tapped', key: 'k', computer: true, opened: OPENED }
+    const trip = run(tap, seen({ computer: true }), chose)
+    const missing = seen({ computer: true, bar: { kind: 'count' }, sellerMustFix: true })
+    expect(collectReturnStep(trip, missing)).toBe(NO_COLLECT_RETURN)
   })
 
   test('the same state comes back when a render changes nothing, so stepping in render settles', () => {

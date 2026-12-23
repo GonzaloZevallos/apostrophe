@@ -7,7 +7,8 @@
  * - `closing`: Collect is being popped.
  * - `choosing`: the Customer is being chosen: on the phone in the search, on the computer in the
  *   register's Customer field; on both, Create customer may be over it.
- * - `returning`: waiting for the total; `sale` is null until Collect may reopen with it.
+ * - `returning`: waiting for the total. Collect may reopen once `sale` is set, or `withoutTotal`: on the
+ *   phone, a line with no price on the date or a refused shipping is fixed in Collect itself.
  *
  * `seen` is what one render holds. A change of the draft's key (`collectReturnKey`), of the width, or
  * the leave question, drops the trip; so does `abandoned` (the seller did something else in the sale).
@@ -19,18 +20,24 @@ import type { CompleteSale } from './newSalePricing'
 import type { SaleBarState } from './newSaleView'
 import type { DraftState } from './saleDraft'
 
-interface Trip {
+/** What the trip is compared with at every render. */
+interface Held {
   /** `collectReturnKey` of the draft at the tap. */
   key: string
   /** The width at the tap. */
   computer: boolean
 }
 
+interface Trip extends Held {
+  /** The date and goods total Collect was open with at the tap. */
+  opened: { date: string; total: number }
+}
+
 export type CollectReturn =
   | { kind: 'idle' }
   | ({ kind: 'closing' } & Trip)
   | ({ kind: 'choosing' } & Trip)
-  | ({ kind: 'returning'; sale: CompleteSale | null } & Trip)
+  | ({ kind: 'returning'; sale: CompleteSale | null; withoutTotal: boolean } & Trip)
 
 export type CollectReturnEvent =
   | ({ type: 'tapped' } & Trip)
@@ -39,7 +46,8 @@ export type CollectReturnEvent =
   | { type: 'chose' }
   | { type: 'creating' }
   | { type: 'abandoned' }
-  | ({ type: 'seen'; leaving: boolean; atRest: boolean; bar: SaleBarState } & Trip)
+  /** `sellerMustFix`: the total is missing for a cause no retry clears (`sellerMustFix` in `newSalePricing.ts`). */
+  | ({ type: 'seen'; leaving: boolean; atRest: boolean; bar: SaleBarState; sellerMustFix: boolean } & Held)
 
 export const NO_COLLECT_RETURN: CollectReturn = { kind: 'idle' }
 
@@ -55,12 +63,12 @@ export function collectReturnKey(state: DraftState): string {
 }
 
 export function collectReturnStep(state: CollectReturn, event: CollectReturnEvent): CollectReturn {
-  if (event.type === 'tapped') return { kind: 'closing', key: event.key, computer: event.computer }
+  if (event.type === 'tapped') return { kind: 'closing', key: event.key, computer: event.computer, opened: event.opened }
   if (event.type === 'abandoned' || state.kind === 'idle') return NO_COLLECT_RETURN
   if (event.type === 'creating') return state.kind === 'returning' ? NO_COLLECT_RETURN : state
   if (event.type === 'chose') {
     if (state.kind !== 'choosing') return state
-    return { kind: 'returning', sale: null, key: state.key, computer: state.computer }
+    return { ...state, kind: 'returning', sale: null, withoutTotal: false }
   }
   if (event.leaving || event.key !== state.key || event.computer !== state.computer) return NO_COLLECT_RETURN
   if (!event.atRest || state.kind === 'choosing') return state
@@ -71,6 +79,8 @@ export function collectReturnStep(state: CollectReturn, event: CollectReturnEven
     case 'counting':
       return state
     case 'count':
+      if (state.computer || !event.sellerMustFix) return NO_COLLECT_RETURN
+      return state.withoutTotal ? state : { ...state, sale: null, withoutTotal: true }
     case 'empty':
       return NO_COLLECT_RETURN
     default: {

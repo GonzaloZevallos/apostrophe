@@ -55,7 +55,9 @@
  *   `CollectReturn` state, stepped in render by `collectReturnStep`, which alone says when Collect reopens
  *   and when the reopening is dropped. "Choose a customer" closes Collect; then, from an effect that runs
  *   with the history back at the sale, the phone opens the Customer search and the computer focuses the
- *   register's Customer field. Collect reopens through `onCollect`, from the same effect. What ends the
+ *   register's Customer field. Collect reopens through `onCollect`, from the same effect; on the phone, when a
+ *   price or the shipping keeps the total missing (`sellerMustFix`), it reopens with no total and keeps the
+ *   date and total it was open with before the trip. What ends the
  *   choosing is never the shared `onChosen` (the 404 clear calls it): on the phone it is the search's
  *   level-1 closing edge, however the search ends; on the computer it is the typeahead's own `onChosen`
  *   prop (a Customer ends it, "No customer" drops the trip) or the closing edge of a saved Create customer.
@@ -100,7 +102,7 @@ import {
   type TypesRead,
   typesReadNeedsRetry,
 } from '../../sales/newSaleView'
-import type { CompleteSale } from '../../sales/newSalePricing'
+import { type CompleteSale, sellerMustFix } from '../../sales/newSalePricing'
 import type { PricedSale } from '../../sales/pricing'
 import { isDirty } from '../../sales/saleDraft'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
@@ -313,6 +315,14 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     leaving: blocker.state === 'blocked' && !onlySheetChanges(location, blocker.location),
     atRest: !sheet.isOpen,
     bar: saleBarState({ status: reads.status, customer, pricing, lineCount: draft.state.lines.length }),
+    sellerMustFix: sellerMustFix({
+      status: reads.status,
+      products: reads.products,
+      settings: reads.settings,
+      lineRead,
+      shipping: draft.state.shipping,
+      format: me.money,
+    }),
   })
   if (nextTrip !== trip) setTrip(nextTrip)
   function dropTrip(): void {
@@ -469,17 +479,22 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
     ask({ kind: 'customer', creating: false, saved: false, token: tokenRef.current })
   }
 
-  function onCollect(sale: CompleteSale): void {
+  function openCollect(opened: { date: string; total: number }): void {
     dropTrip()
     savingRef.current = false
     collectSavingRef.current = false
-    ask({ kind: 'collect', opened: { date: draft.state.date, total: sale.totals.goods } })
+    ask({ kind: 'collect', opened })
+  }
+
+  function onCollect(sale: CompleteSale): void {
+    openCollect({ date: draft.state.date, total: sale.totals.goods })
   }
 
   // Collect's way out of owing with no Customer: it only closes Collect. What follows is the effect's.
   function chooseCustomerFromCollect(): void {
-    if (trip.kind !== 'idle') return
-    setTrip(collectReturnStep(trip, { type: 'tapped', key: collectReturnKey(draft.state), computer }))
+    if (trip.kind !== 'idle' || over.kind !== 'collect') return
+    const key = collectReturnKey(draft.state)
+    setTrip(collectReturnStep(trip, { type: 'tapped', key, computer, opened: over.opened }))
     closeAll()
   }
 
@@ -487,12 +502,16 @@ function NewSaleSheetBody({ onSaved }: NewSaleSheetHostProps) {
   // commit: the sheet stack's own effect, later in the commit that sees the pop, clears an `open()` made in it.
   const actedFor = useRef<CollectReturn>(NO_COLLECT_RETURN)
   useEffect(() => {
-    if (trip.kind !== 'choosing' && (trip.kind !== 'returning' || trip.sale === null)) return undefined
+    if (trip.kind !== 'choosing' && (trip.kind !== 'returning' || (trip.sale === null && !trip.withoutTotal))) {
+      return undefined
+    }
     const task = setTimeout(() => {
       if (actedFor.current === trip || readDepth() !== SALE_SHEET_FLOOR) return
       actedFor.current = trip
       if (trip.kind !== 'choosing') {
-        if (trip.sale !== null) onCollect(trip.sale)
+        // With no total there is none to compare with yet: the figures from before the trip stay.
+        if (trip.sale === null) openCollect(trip.opened)
+        else onCollect(trip.sale)
       } else if (trip.computer) {
         setFocusRequest((current) => ({ target: 'customer', n: (current?.n ?? 0) + 1 }))
       } else askSearch()

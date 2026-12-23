@@ -13,7 +13,7 @@ import type { Variety } from '../screens/Variedades'
 import type { PricedSale, PricedSaleLine, PricingSettings } from './pricing'
 import { priceSale, typeIndependentLines } from './pricing'
 import { type PricedLine, type readLinesOf, saleLineInputsOf } from './saleLines'
-import { isBlankShipping, parseShipping } from './shipping'
+import { isBlankShipping, parseShipping, shippingRefusalOf } from './shipping'
 import type { NewSaleReads } from './useNewSaleReads'
 
 /** Private to this module, and never exported: a type-only brand that only `pricedSaleOf` can put on a sale. */
@@ -173,6 +173,25 @@ export function pricedDraftLines(input: {
     shippingCharged: 0,
   })
   return new Map(sale.lines.map((line) => [line.id, line]))
+}
+
+/** Whether the total is missing for a cause no retry clears: a refused shipping, or, once the Products and
+ * Pricing settings of the date are in (`status` `ready`), a line with no price on that date. Neither depends
+ * on the Customer's type, so a failed or pending type read hides neither. */
+export function sellerMustFix(input: {
+  status: NewSaleReads['status']
+  products: readonly Variety[] | null
+  settings: PricingSettings | null
+  lineRead: LineRead | null
+  shipping: string
+  format: MoneyFormat
+}): boolean {
+  const { status, products, settings, lineRead, shipping, format } = input
+  if (shippingRefusalOf(shipping, format) !== null) return true
+  if (status !== 'ready' || products === null || settings === null || lineRead === null) return false
+  if (lineRead.refused.length > 0) return true
+  const lines = pricedDraftLines({ lines: lineRead.priced, products, customerTypeId: null, pricingSettings: settings })
+  return [...lines.values()].some((line) => line.pricing === null)
 }
 
 /** What Collect can do with the sale: the one place that decides it. Checked in this order: not ready is

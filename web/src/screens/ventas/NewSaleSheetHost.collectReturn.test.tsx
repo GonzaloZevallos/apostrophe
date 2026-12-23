@@ -5,10 +5,13 @@
  * sheet depth and the requests sent.
  */
 
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { SALES_TEXT } from '../../copy/sales'
+import { formatDateShort } from '../../format/dates'
 import { flipViewport, renderWithViewport } from '../../test-viewport'
 import { addLine, ANA, chooseMethod, depthOf, type Harness, json, mountHost, openSearch, sale, saleQuestion } from '../../test/newSaleHost'
+import { PRODUCTS } from './renderNuevaVentaSheet'
 
 afterEach(() => {
   cleanup()
@@ -316,5 +319,85 @@ describe('what is not the trip', () => {
     await h.user.click(await within(found).findByRole('button', { name: /Ana/ }))
     await waitFor(() => expect(depthOf(h)).toBe(0))
     await staysInSale(h)
+  })
+})
+
+describe('the total stays missing until the seller fixes something', () => {
+  const UNPRICED_DAY = '2026-09-01'
+  const DEARER_DAY = '2026-09-02'
+
+  /** Rosa has no price on `UNPRICED_DAY` and twice today's on `DEARER_DAY`. */
+  const productsOn: NonNullable<Options>['productsOn'] = (date) =>
+    PRODUCTS.map((product) => {
+      if (product.id !== 1 || product.current_price === null) return product
+      if (date === UNPRICED_DAY) return { ...product, current_price: null }
+      if (date === DEARER_DAY) return { ...product, current_price: { ...product.current_price, list_price: product.current_price.list_price * 2 } }
+      return product
+    })
+
+  async function fields(h: Harness): Promise<HTMLElement> {
+    const dialog = await collectDialog()
+    await h.user.click(within(dialog).getByRole('button', { name: /^Date, shipping and note/ }))
+    return dialog
+  }
+
+  const causes: [string, (h: Harness) => Promise<unknown>, RegExp][] = [
+    [
+      'a line has no price on the date',
+      async (h) => fireEvent.change(within(await fields(h)).getByLabelText('Date'), { target: { value: UNPRICED_DAY } }),
+      /^Rosa has no price on /,
+    ],
+    [
+      'the shipping is refused',
+      async (h) => h.user.type(within(await fields(h)).getByLabelText('Shipping charged'), '-5'),
+      new RegExp(SALES_TEXT.shippingNotNegative),
+    ],
+  ]
+
+  async function reopensWithoutTotal(h: Harness, said: RegExp | null): Promise<HTMLElement> {
+    const dialog = await collectAgain(h)
+    if (said !== null) {
+      await h.user.click(within(dialog).getByRole('button', { name: /^Date, shipping and note/ }))
+      expect(await within(dialog).findByText(said)).toBeInTheDocument()
+      expect(within(dialog).getByLabelText('Date')).toBeEnabled()
+      expect(within(dialog).getByLabelText('Shipping charged')).toBeEnabled()
+    }
+    await h.user.click(within(dialog).getByRole('button', { name: /^Collect/ }))
+    await settle()
+    expect(h.saves).toEqual([])
+    return dialog
+  }
+
+  test.each(causes)('Collect reopens with no total when %s', async (_why, cause, said) => {
+    const h = mountPhone({ productsOn })
+    await owing(h)
+    await cause(h)
+    await h.user.click(await within(await goChoose(h)).findByRole('button', { name: /Ana/ }))
+    await reopensWithoutTotal(h, said)
+  })
+
+  test.each(causes)('it reopens too when the Customer type read failed and %s', async (_why, cause) => {
+    const { options, answerTypes } = typedAna()
+    const h = mountPhone({ ...options, productsOn })
+    await owing(h)
+    await cause(h)
+    await h.user.click(await within(await goChoose(h)).findByRole('button', { name: /Ana/ }))
+    await waitFor(() => expect(depthOf(h)).toBe(0))
+    await staysInSale(h)
+
+    await answerTypes(json(500, {}))
+    await reopensWithoutTotal(h, null)
+  })
+
+  test('the reopened Collect compares the first new total with the date from before the trip', async () => {
+    const h = mountPhone({ productsOn })
+    await owing(h)
+    const today = (within(await fields(h)).getByLabelText('Date') as HTMLInputElement).value
+    fireEvent.change(within(await collectDialog()).getByLabelText('Date'), { target: { value: UNPRICED_DAY } })
+    await h.user.click(await within(await goChoose(h)).findByRole('button', { name: /Ana/ }))
+
+    const dialog = await reopensWithoutTotal(h, /^Rosa has no price on /)
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: DEARER_DAY } })
+    expect(await within(dialog).findByText(SALES_TEXT.repriceNote(formatDateShort(today)))).toBeInTheDocument()
   })
 })
