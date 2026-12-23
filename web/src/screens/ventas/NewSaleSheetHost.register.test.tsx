@@ -128,6 +128,22 @@ describe('the line detail', () => {
     expect(screen.getByRole('button', { name: 'Edit Rosa' })).toBeInTheDocument()
     expect(saleQuestion()).toBeNull()
   })
+
+  test('Remove line takes that line off the panel and leaves the other', async () => {
+    const h = mountComputer()
+    await addLine(h)
+    await h.user.click(await screen.findByRole('button', { name: 'Add Árbol' }))
+    const panel = within(register())
+    expect(panel.getAllByRole('listitem')).toHaveLength(2)
+    await h.user.click(panel.getByRole('button', { name: 'Edit Rosa' }))
+    const detail = await screen.findByRole('dialog', { name: 'Rosa' })
+    await h.user.click(within(detail).getByRole('button', { name: 'Remove line' }))
+    await waitFor(() => expect(dialogs()).toHaveLength(0))
+    expect(panel.queryByRole('button', { name: 'Edit Rosa' })).toBeNull()
+    expect(panel.queryByRole('textbox', { name: /^Quantity of Rosa / })).toBeNull()
+    expect(panel.getAllByRole('listitem')).toHaveLength(1)
+    expect(panel.getByRole('button', { name: 'Edit Árbol' })).toBeInTheDocument()
+  })
 })
 
 describe('Escape', () => {

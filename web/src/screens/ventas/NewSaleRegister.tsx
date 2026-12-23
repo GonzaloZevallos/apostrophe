@@ -70,7 +70,7 @@ export interface NewSaleRegisterProps {
   /** A Customer, or `null` for No customer. */
   onChosen: (customer: Customer | null) => void
   onCreate: (prefill: CustomerPrefill) => void
-  /** A line's name and price was tapped: the host opens its detail. */
+  /** A line's name was tapped: the host opens its detail. */
   onOpenLine: (productId: number) => void
   onCollect: (sale: CompleteSale) => void
   onClose: () => void

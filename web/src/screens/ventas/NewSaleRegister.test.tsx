@@ -468,6 +468,7 @@ describe('a line of the sale', () => {
     for (const figure of within(lineOf('Rosa')).getAllByText(/^\$\s?[\d.,]+$/)) {
       expect(button).not.toContainElement(figure)
       expect(figure).not.toHaveAttribute('aria-hidden')
+      expect(figure).toHaveClass('cifra-n')
     }
   })
 

@@ -17,6 +17,7 @@ const BAR = ".nv-register__bar";
 const SCROLL = ".nv-register__scroll";
 const PRODUCTS = ".nv-register__products";
 const LABEL = ".nv-register .prt__label";
+const LINE_TOTAL = ".nv-register__line-total";
 const BLOCK = "--nv-register-search-block";
 
 /** Every declaration body written for exactly `selector`, in any rule list, joined. */
@@ -85,6 +86,7 @@ function layoutProblems(source: string): string[] {
     "has no bottom padding",
   );
   expectIn(PRODUCTS, /padding-inline:/, "has no padding-inline");
+  expectIn(LINE_TOTAL, /white-space:\s*nowrap/, "can wrap inside the figure");
   expectIn(
     FRAME,
     new RegExp(`${BLOCK}:\\s*var\\(--alto-boton\\)`),
@@ -122,6 +124,7 @@ describe("New sale register CSS", () => {
       .nv-register__scroll { overflow-y: auto; }
       .nv-register__products { overflow-y: auto; scroll-padding-top: 56px; }
       .nv-register__bar { overflow-y: auto; }
+      .nv-register__line-total { white-space: normal; }
       .nv-register .prt__label { position: relative; min-height: 56px; }
     `;
     expect(layoutProblems(bad)).toEqual(
@@ -149,6 +152,7 @@ describe("New sale register CSS", () => {
         `${LABEL}: is not sticky`,
         `${LABEL}: has no top: 0`,
         `${LABEL}: has no box-sizing: border-box`,
+        `${LINE_TOTAL}: can wrap inside the figure`,
       ]),
     );
   });
