@@ -1,11 +1,11 @@
 /**
  * `VarietyNameForm` at the component seam: adds a variety (`POST /api/products`). Its host owns
- * the exits, so a tiny host stands in for `VarietyNew` and the Onboarding. A refusal shows
- * under the name and keeps what was typed.
+ * the exits, so a tiny host stands in for `VarietyNew`. A refusal shows under the name and keeps
+ * what was typed and picked.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -44,7 +44,70 @@ function renderHost(fetchImpl: FetchImpl) {
   return { fetchMock, queryClient }
 }
 
-test('a save posts the name to the owner route and hands the id and name to its host', async () => {
+const soldBy = () => screen.getByRole('radiogroup', { name: 'Sold by' })
+const option = (name: string) => within(soldBy()).getByRole('radio', { name })
+
+test('"Sold by" offers the seven Units with "Unit" picked', () => {
+  renderHost(async () => jsonResponse(201, {}))
+
+  const options = within(soldBy()).getAllByRole('radio')
+  expect(options.map((radio) => radio.textContent)).toEqual([
+    'Unit',
+    'Gram',
+    'Kilogram',
+    'Liter',
+    'Milliliter',
+    'Meter',
+    'Centimeter',
+  ])
+  expect(option('Unit')).toBeChecked()
+})
+
+test('a save sends the picked Unit', async () => {
+  const user = userEvent.setup()
+  const { fetchMock } = renderHost(async () => jsonResponse(201, { id: 7, name: 'Oil' }))
+
+  await user.type(screen.getByLabelText(/^Name/), 'Oil')
+  await user.click(option('Liter'))
+  await user.click(screen.getByRole('button', { name: 'Add the product' }))
+
+  await screen.findByText(/state: saved/)
+  expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Oil', unit: 'liter' } }])
+})
+
+test('a Unit other than "Unit" is an unsaved change with no name, and going back to "Unit" is not', async () => {
+  const user = userEvent.setup()
+  renderHost(async () => jsonResponse(201, {}))
+
+  await user.click(option('Gram'))
+  expect(screen.getByText(/dirty: true/)).toBeInTheDocument()
+  await user.click(option('Unit'))
+  expect(screen.getByText(/dirty: false/)).toBeInTheDocument()
+})
+
+test.each([
+  ['refused', async () => jsonResponse(409, { code: 'variety.name_taken' }), 'A product with that name already exists'],
+  [
+    'failed',
+    async () => {
+      throw new TypeError('Failed to fetch')
+    },
+    "You're offline",
+  ],
+] satisfies [string, FetchImpl, string][])('a %s save keeps the name and the Unit', async (_case, answer, notice) => {
+  const user = userEvent.setup()
+  renderHost(answer)
+
+  await user.type(screen.getByLabelText(/^Name/), 'Gold')
+  await user.click(option('Kilogram'))
+  await user.click(screen.getByRole('button', { name: 'Add the product' }))
+
+  expect(await screen.findByText(notice)).toBeInTheDocument()
+  expect(screen.getByLabelText(/^Name/)).toHaveValue('Gold')
+  expect(option('Kilogram')).toBeChecked()
+})
+
+test('a save posts the name and "Unit" to the owner route and hands the id and name to its host', async () => {
   const user = userEvent.setup()
   const { fetchMock } = renderHost(async () => jsonResponse(201, { id: 7, name: 'Gold 24K' }))
 
@@ -52,7 +115,7 @@ test('a save posts the name to the owner route and hands the id and name to its 
   await user.click(screen.getByRole('button', { name: 'Add the product' }))
 
   expect(await screen.findByText(/state: saved 7 Gold 24K/)).toBeInTheDocument()
-  expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Gold 24K' } }])
+  expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Gold 24K', unit: 'unit' } }])
 })
 
 test('a save marks the varieties stale', async () => {

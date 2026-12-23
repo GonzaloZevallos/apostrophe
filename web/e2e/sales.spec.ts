@@ -48,6 +48,7 @@
  */
 
 import { OWING, businessToday, seedSale, signUp } from './helpers/seed.js'
+import { pickGram } from './helpers/soldBy.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { paidInCash } from './helpers/paymentMethod.js'
 import { CUSTOMER, CUSTOMERS, SALE, SALES, SALE_NEW, VARIETIES, VARIETY_NEW } from '../src/routes.js'
@@ -169,6 +170,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
     await expectPath(page, VARIETY_NEW)
     // The exact fill below is what waits for the form: an earlier screen's "Edit name" button is not a "Name" field.
     await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill(name)
+    await pickGram(page)
     await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
     if (listPrice === undefined) return
     await page.getByRole('link', { name: new RegExp(name) }).click()

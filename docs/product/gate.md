@@ -191,6 +191,7 @@ Este archivo es el único lugar donde está escrita la regla. Los demás textos 
 - **Una sola vez.** Ocurre en el cambio que hace que el recorrido la juzgue, no en el que solo declara la regla.
 - **Solo lo que el recorrido reporta.** Admite las celdas que el recorrido reporta de verdad, por pantalla, tamaño y tema. Donde el recorrido se detiene antes de que la regla corra no hay nada que listar; esas celdas llegan después, por el canje.
 - **Issue.** Cada celda agregada nombra un issue de `AREA_ISSUES`.
+- **Registrado.** `raw-control`, la primera regla de disposición, es el primer caso de regla nueva. El cambio que hizo que el recorrido la corriera listó en `raw-control.json` las celdas que reporta en los cuatro tamaños de teléfono, todas con #1859.
 
 #### Un target renumerado
 

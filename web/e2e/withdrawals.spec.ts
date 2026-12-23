@@ -19,6 +19,7 @@ import { watchConsole } from './console.js'
 import { openAnalysis, openTakeFromStock } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
+import { pickGram } from './helpers/soldBy.js'
 
 test('a seller records, edits and deletes withdrawals and reads Marketing and Own use', async ({
   page,
@@ -34,6 +35,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.goto(VARIETIES)
   await openStockSegment(page)

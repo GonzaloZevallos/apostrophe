@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.customer_types.adapters.tables import CustomerTypePriceRow
+from app.shared.unit import Unit
 from tests.conftest import MovableClock
 from tests.fakes.archive import archive_by_hand
 from tests.pricing_switches import set_switches
@@ -610,12 +611,26 @@ def test_a_registered_product_reads_gram_on_the_list_and_on_the_detail(client: T
     assert client.get(f"/api/products/{product['id']}").json()["unit"] == "gram"
 
 
-def test_a_unit_sent_on_create_is_ignored_like_any_unknown_field(client: TestClient) -> None:
-    response = client.post("/api/products", json={"name": "Aceite", "unit": "liter"})
+@pytest.mark.parametrize("unit", [u.value for u in Unit])
+def test_a_unit_sent_on_create_is_kept_on_the_list_and_on_the_detail(
+    client: TestClient, unit: str
+) -> None:
+    response = client.post("/api/products", json={"name": "Aceite", "unit": unit})
 
     assert response.status_code == 201
-    assert response.json()["unit"] == "gram"
-    assert client.get(f"/api/products/{response.json()['id']}").json()["unit"] == "gram"
+    assert response.json()["unit"] == unit
+    assert [p["unit"] for p in client.get("/api/products").json()] == [unit]
+    assert client.get(f"/api/products/{response.json()['id']}").json()["unit"] == unit
+
+
+@pytest.mark.parametrize("unit", ["pound", "", None])
+def test_an_unknown_unit_or_null_on_create_is_refused_and_creates_nothing(
+    client: TestClient, unit: str | None
+) -> None:
+    response = client.post("/api/products", json={"name": "Aceite", "unit": unit})
+
+    assert response.status_code == 422
+    assert client.get("/api/products").json() == []
 
 
 def test_openapi_lists_the_seven_unit_keys(client: TestClient) -> None:
