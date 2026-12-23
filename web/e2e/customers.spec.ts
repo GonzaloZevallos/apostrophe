@@ -47,7 +47,7 @@ test('a customer with no phone number is registered, edited, sold to, paid and s
   await signUpNewBusiness(page, { businessName, email: ownerEmail })
   await expect(page.locator('.encabezado__negocio')).toHaveText(businessName)
 
-  // One priced variety, $1.000/g — round figures for every assertion below.
+  // One priced variety, $1.000 a unit — round figures for every assertion below.
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Jazmín')

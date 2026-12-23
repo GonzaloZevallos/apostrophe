@@ -1,9 +1,9 @@
 /**
- * `VarietyNameForm`: the name field and its save (`POST /api/products`), taken out of
- * `VarietyNew` so the Onboarding's first step can reuse it. It knows nothing of the router:
- * its host decides what follows a save (`onSaved`, with the new variety's id and name) and
- * learns whether something was typed (`onDirtyChange`). A refusal shows under the name and
- * keeps what was typed. In a sheet (`sheet`) the connection notice and the save are the pinned
+ * `VarietyNameForm`: the "New product" form (`POST /api/products`): the name and the Unit the
+ * Product is sold by, which starts on "Unit" (`docs/product/product-unit.md`). Its only host is
+ * `VarietyNew`. It knows nothing of the router: its host decides what follows a save
+ * (`onSaved`, with the new variety's id and name) and learns whether something was typed or
+ * picked (`onDirtyChange`). A refusal shows under the name and keeps both. In a sheet (`sheet`) the connection notice and the save are the pinned
  * actions, the form's last child; elsewhere they render as they always did.
  */
 
@@ -16,6 +16,9 @@ import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import SinConexion from '../../components/SinConexion'
 import Boton from '../../components/Boton'
 import { SheetActions } from '../../components/Sheet'
+import { UNITS } from '../../components/fixedSets'
+import SegmentedChoice from '../../components/SegmentedChoice'
+import type { Unit } from '../../domain/units'
 import { GENERIC_REFUSAL_MESSAGE, type Variety } from '../Variedades'
 import { VARIETY_NAME_HELP, VARIETIES_TEXT } from '../../copy/varieties'
 import { SAVE_OVERRIDES } from './varietyForms'
@@ -35,11 +38,12 @@ export default function VarietyNameForm({ onSaved, onDirtyChange, sheet = false 
   const queryClient = useQueryClient()
   const { t } = useTranslation()
   const [name, setName] = useState('')
+  const [unit, setUnit] = useState<Unit>('unit')
   const [error, setError] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const [sending, setSending] = useState(false)
 
-  const dirty = name !== ''
+  const dirty = name !== '' || unit !== 'unit'
   useEffect(() => {
     onDirtyChange(dirty)
   }, [dirty, onDirtyChange])
@@ -50,7 +54,7 @@ export default function VarietyNameForm({ onSaved, onDirtyChange, sheet = false 
     setOffline(false)
     setSending(true)
     try {
-      const saved = await post<Variety>('/api/products', { name })
+      const saved = await post<Variety>('/api/products', { name, unit })
       invalidateResource(queryClient, 'varieties')
       onSaved({ id: saved.id, name: saved.name })
     } catch (caught) {
@@ -88,6 +92,12 @@ export default function VarietyNameForm({ onSaved, onDirtyChange, sheet = false 
           </span>
         )}
       </label>
+      <div className="campo">
+        <span className="campo__rotulo">{t('products:edit.soldBy')}</span>
+        <div className="unidades-venta">
+          <SegmentedChoice options={UNITS} value={unit} onChange={setUnit} ariaLabel={t('products:edit.soldBy')} />
+        </div>
+      </div>
       <Actions>
         {offline && <SinConexion />}
         <Boton textOnly="submit" type="submit" disabled={sending}>
