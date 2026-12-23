@@ -13,6 +13,8 @@ import {
   HOME,
   ONBOARDING_STOCK,
   SETTINGS_PAYMENT_METHODS,
+  VARIETY,
+  VARIETY_NEW,
   WITHDRAWAL_NEW,
   pathTo,
 } from '../src/routes.js'
@@ -25,6 +27,8 @@ import { PHONE_CONTEXT, TEXT_SCALE, TOLERANCE, applyTextScale, expectTextScaled 
 const SIDE_PADDING = 16
 /** `--plus-size`. */
 const PLUS_BOX = 52
+/** `--alto-tocable` and the variety row's padding above and below it, on a link button. */
+const VARIETY_LINK_HEIGHT = 60
 /** The least space between a control and another. */
 const CONTROL_GAP = 8
 /** 60 characters each, and more than a 320 px button holds on one line. */
@@ -200,5 +204,31 @@ test('a payment method row keeps its name clear of its buttons, and Archive on o
       await expectClearName(page.getByRole('listitem').filter({ hasText: name }), name)
     }
     await expectIconBesideWord(page.getByRole('button', { name: 'Archive Cash' }), 'Archive')
+  }
+})
+
+test('the discard question keeps each label on one line, and the product page its button heights', async ({ page }) => {
+  await signUpNewBusiness(page)
+  const made = await page.request.post('/api/products', { data: { name: 'Rosa' } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { id } = (await made.json()) as { id: number }
+
+  await page.goto(pathTo(VARIETY, { id }))
+  const takeOut = page.getByRole('link', { name: 'Take from stock' })
+  await expect(takeOut).toBeVisible()
+  expect((await takeOut.boundingBox())!.height, 'Take from stock: height').toBeCloseTo(VARIETY_LINK_HEIGHT, 0)
+
+  await page.goto(VARIETY_NEW)
+  await page.getByLabel(/^Name/).fill('Lirio')
+  await page.getByRole('button', { name: 'Close', exact: true }).or(page.getByRole('link', { name: 'Close', exact: true })).click()
+  for (const name of ['No, keep typing', 'Yes, discard it']) {
+    const answer = page.getByRole('button', { name })
+    await expect(answer).toBeVisible()
+    const lines = await answer.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    })
+    expect(lines, `${name}: lines`).toBe(1)
   }
 })

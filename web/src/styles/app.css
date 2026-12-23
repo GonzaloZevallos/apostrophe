@@ -513,12 +513,14 @@ textarea.campo__input {
 
 .confirmacion__acciones {
   display: flex;
+  /* The answers stack when their labels do not fit side by side on one line each. */
+  flex-wrap: wrap;
   gap: var(--espacio-sm);
   margin-top: var(--espacio-sm);
 }
 
 .confirmacion__acciones .boton {
-  flex: 1;
+  flex: 1 1 auto;
   height: var(--alto-tocable);
   font-size: 15px;
 }
@@ -4994,6 +4996,12 @@ a.ajustes-tema__opcion {
 }
 
 .seccion-variedad__cabecera a,
+/* A link button is border-box since it takes side padding; this row's links keep the height they
+ * had, their padding above and below counted outside the thumb size. */
+.variedad-acciones a.boton {
+  box-sizing: content-box;
+}
+
 .variedad-acciones a,
 .encabezado__fila .boton--enlace {
   text-decoration: none;
