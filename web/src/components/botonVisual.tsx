@@ -65,11 +65,16 @@ export function botonVisual(props: BotonProps): {
   return {
     className,
     ariaLabel: props.ariaLabel,
-    content: (
-      <>
-        {props.icon !== undefined && <Icono nombre={props.icon} />}
-        {props.children}
-      </>
-    ),
+    // One flex item for the icon and the words, so the icon flows with the first line: a label
+    // that wraps stays centred with its icon, and the button's sides stay even.
+    content:
+      props.icon === undefined ? (
+        props.children
+      ) : (
+        <span className="boton__contenido">
+          <Icono nombre={props.icon} />
+          {props.children}
+        </span>
+      ),
   }
 }

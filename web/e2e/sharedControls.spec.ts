@@ -24,9 +24,21 @@ async function expectEvenSides(page: Page, button: Locator, where: string): Prom
   const box = await button.evaluate((element) => {
     const style = getComputedStyle(element)
     const outer = element.getBoundingClientRect()
+    // The drawn content is the icon and each line of text: a wrapper's own box would fill the
+    // button and hide uneven sides.
     const range = document.createRange()
-    range.selectNodeContents(element)
-    const content = range.getBoundingClientRect()
+    const rects = [...element.querySelectorAll('svg')].map((icon) => icon.getBoundingClientRect())
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      range.selectNodeContents(text)
+      rects.push(...range.getClientRects())
+    }
+    const content = {
+      left: Math.min(...rects.map((rect) => rect.left)),
+      right: Math.max(...rects.map((rect) => rect.right)),
+      top: Math.min(...rects.map((rect) => rect.top)),
+      bottom: Math.max(...rects.map((rect) => rect.bottom)),
+    }
     return {
       paddingLeft: parseFloat(style.paddingLeft),
       paddingRight: parseFloat(style.paddingRight),

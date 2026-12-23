@@ -30,7 +30,7 @@ function bodiesOf(source: string, selector: string): string {
 
 /** The value of `property` in `body`, or null: the property name must match whole. */
 function declared(body: string, property: string): string | null {
-  return new RegExp(`(?:^|[\\s;])${property}:\\s*([^;]+);`).exec(body)?.[1]?.trim() ?? null
+  return new RegExp(`(?:^|[\\s;])${property}:\\s*([^;\\n]+)`).exec(body)?.[1]?.trim() ?? null
 }
 
 function problemsOf(source: string): string[] {
@@ -49,11 +49,15 @@ function problemsOf(source: string): string[] {
   expectValue('fieldset.campo', 'margin', '0')
   expectValue('fieldset.campo', 'padding', '0')
   expectValue('fieldset.campo', 'min-width', '0')
+  expectValue('fieldset.campo', 'gap', 'var(--espacio-sm)')
+  expectValue('.boton__contenido > svg', 'margin-inline-end', '9px')
+  expectValue('.boton__contenido > svg', 'vertical-align', 'middle')
   expectValue('fieldset.campo > legend', 'padding', '0 0 6px')
   expectValue('textarea.campo__input', 'height', 'auto')
   expectValue('textarea.campo__input', 'min-height', '92px')
   expectValue('textarea.campo__input', 'padding-block', 'var(--espacio-lg)')
   expectValue('textarea.campo__input', 'resize', 'vertical')
+  expectValue('.cobro__monto', 'padding', null)
   expectValue('.cobro__monto', 'padding-left', null)
   expectValue('.pie', 'padding', '0 var(--margen-pantalla) 32px')
   expectValue('.pie', 'text-align', 'center')
@@ -76,13 +80,23 @@ describe('shared form controls CSS', () => {
   test('refuses a fixed button height, a framed group and a screen-scoped text area rule', () => {
     const problems = problemsOf(`
       .boton { min-height: 56px; }
-      .cobro__monto { padding-left: 0; }
+      .cobro__monto { padding: 8px 0; padding-left: 0 }
+      .bar-inferior__mas { padding: 0 16px; }
+      fieldset.campo > legend { padding: 0; }
+      .pie { padding: 0; text-align: left; }
       .ajustes textarea.campo__input { min-height: 92px; }
     `)
     expect(problems).toContain('.boton: min-height is 56px, not fit-content')
     expect(problems).toContain('.boton: padding is null, not 0 var(--espacio-lg)')
     expect(problems).toContain('fieldset.campo: border is null, not 0')
     expect(problems).toContain('.cobro__monto: padding-left is 0, not null')
+    expect(problems).toContain('.cobro__monto: padding is 8px 0, not null')
+    expect(problems).toContain('.bar-inferior__mas: padding is 0 16px, not 0')
+    expect(problems).toContain('fieldset.campo > legend: padding is 0, not 0 0 6px')
+    expect(problems).toContain('fieldset.campo: gap is null, not var(--espacio-sm)')
+    expect(problems).toContain('.boton: box-sizing is null, not border-box')
+    expect(problems).toContain('.pie: padding is 0, not 0 var(--margen-pantalla) 32px')
+    expect(problems).toContain('.pie: text-align is left, not center')
     expect(problems).toContain(".ajustes textarea.campo__input: sets a text area's height or padding")
   })
 })
