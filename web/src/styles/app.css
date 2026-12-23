@@ -880,7 +880,9 @@ body {
   justify-content: center;
   gap: var(--espacio-xs);
   min-height: var(--alto-tocable);
+  padding-inline: var(--espacio-md);
   border-radius: var(--radio-pildora);
+  box-shadow: inset 0 0 0 1px var(--linea);
   touch-action: manipulation;
 }
 
@@ -999,12 +1001,10 @@ body {
   gap: var(--espacio-md);
 }
 
-/* "See expenses" is a text link: it keeps the phone's tap height like the other link-shaped
- * buttons, shrinks to its words and leaves the underline to the text, not to the 44 px box. */
+/* "See expenses" is a text link: it keeps the phone's tap height and shrinks to its words. */
 .tarjeta-gastos .boton--enlace {
   align-self: flex-start;
   min-height: var(--alto-tocable);
-  box-shadow: none;
 }
 
 .inicio__avatar {
@@ -1173,9 +1173,9 @@ body {
 }
 
 /* Configuración (`Configuracion.dc.html`, `ConfiguracionNegocio.dc.html`): the list of
- * groups and the frame of one group. `Boton`'s link variant is the blue underlined one;
- * here "Cerrar" and the back arrow are quiet text (the design's own), so only colour,
- * weight and shadow are overridden, never its reset. */
+ * groups and the frame of one group. `Boton`'s link variant is the accent one;
+ * here "Cerrar" and the back arrow are quiet text (the design's own), so only colour and
+ * weight are overridden, never its reset. */
 .ajustes {
   gap: 0;
   padding-top: var(--espacio-xl);
@@ -1190,7 +1190,6 @@ body {
   padding: 0 var(--espacio-sm);
   color: var(--tinta);
   font-weight: 500;
-  box-shadow: none;
 }
 
 .ajustes__titulos {
@@ -1276,7 +1275,6 @@ body {
 .ajustes-grupo__encabezado .boton--enlace {
   color: var(--tinta2);
   font-weight: 600;
-  box-shadow: none;
 }
 
 .ajustes-grupo__cuerpo {
@@ -1948,7 +1946,6 @@ a.ajustes-tema__opcion {
   .flecha-atras--redonda .boton--enlace {
     width: var(--alto-tocable);
     padding: 0;
-    box-shadow: inset 0 0 0 1px var(--linea);
   }
 
   .flecha-atras--redonda .flecha-atras__texto {
@@ -2273,7 +2270,6 @@ a.ajustes-tema__opcion {
 
 .nueva-venta .nueva-venta__cerrar .boton--enlace,
 .gasto-form .gasto-form__cerrar .boton--enlace {
-  box-shadow: none;
   color: var(--tinta2);
   font-weight: 600;
 }
@@ -2408,13 +2404,11 @@ a.ajustes-tema__opcion {
 .categoria-fila__accion .boton--enlace {
   font-size: 14px;
   font-weight: 600;
-  box-shadow: none;
 }
 
-/* The design's link look (`Componentes.dc.html`'s "Agregar otra variedad"): an
- * underline drawn as a 1 px `box-shadow`, never `text-decoration`, which the
- * design never uses on a link-shaped button — scoped to this class alone, never
- * every `<a>` (plan, "CSS"). */
+/* The quiet text control (`Boton` and `BotonLink` `variant="link"`, undo, back): accent
+ * words with no line of its own, since a button is an action. Only the anchor below is a
+ * link (`shared-controls.md`, "Enlaces de texto"). */
 .boton--enlace {
   background: transparent;
   border: 0;
@@ -2423,8 +2417,15 @@ a.ajustes-tema__opcion {
   padding: 0;
   font-size: 15px;
   text-decoration: none;
-  box-shadow: 0 1px 0 var(--acento);
   cursor: pointer;
+}
+
+/* The one text-link line: under the words and as wide as them, whatever the box's height.
+ * No other rule draws, removes or moves it (`tests/test_button_underline.py`). */
+a.boton--enlace {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 /* `Insignia` (plan "Components"): the one pill for a short, lowercase label.
@@ -2998,7 +2999,6 @@ a.ajustes-tema__opcion {
 .nueva-venta__cliente-cambiar {
   font-size: 15px;
   color: var(--acento);
-  box-shadow: 0 1px 0 var(--acento);
 }
 
 .nueva-venta__lineas {
@@ -3635,13 +3635,10 @@ a.ajustes-tema__opcion {
 
 .fila-entrada__acciones a {
   color: var(--acento);
-  text-decoration: none;
 }
 
 .fila-entrada__acciones .boton--enlace {
   color: var(--tinta2);
-  text-decoration: none;
-  box-shadow: none;
 }
 
 .origen-pildoras {
@@ -4613,14 +4610,12 @@ a.ajustes-tema__opcion {
 }
 
 /* Mostrar/Ocultar, Cancelar, "Todo: $ X" and the variety's Editar were `.boton-enlace`: accent
- * text, no underline, `min-height: var(--alto-tocable)`. As `.boton--enlace` they keep that
- * look and tap height in these places, and a form's own links shrink to their words instead of
- * stretching their underline across the sheet. */
+ * text, `min-height: var(--alto-tocable)`. As `.boton--enlace` they keep that tap height in
+ * these places. */
 .campo__mostrar .boton--enlace,
 .formulario > .boton--enlace,
 .encabezado-fila .boton--enlace,
 .seccion-variedad__cabecera .boton--enlace {
-  box-shadow: none;
   min-height: var(--alto-tocable);
 }
 
@@ -4651,7 +4646,6 @@ a.ajustes-tema__opcion {
   min-height: var(--alto-tocable);
   min-width: var(--alto-tocable);
   padding-inline: var(--espacio-sm);
-  box-shadow: none;
   font-size: 14px;
   touch-action: manipulation;
   user-select: none;
@@ -4821,12 +4815,6 @@ a.ajustes-tema__opcion {
   font-size: 15px;
 }
 
-/* "Ver todas" is a link (`BotonLink variant="link"`), drawn as the section's plain accent
- * text: the underline of `.boton--enlace` is the design's look for links in a form, not here. */
-.seccion-variedad__cabecera .boton--enlace {
-  box-shadow: none;
-}
-
 /* A section of a variety's page is a card (ProductoDetalle.dc.html): the surface token, a 16 px
  * radius and 14 px of padding. There is no shadow token, so the card has none. The page body
  * puts --espacio-xl between its children; two consecutive cards sit --espacio-md apart. */
@@ -4955,12 +4943,6 @@ a.ajustes-tema__opcion {
   background: var(--papel);
 }
 
-.seccion-variedad__cabecera a,
-.variedad-acciones a,
-.encabezado__fila .boton--enlace {
-  text-decoration: none;
-}
-
 .seccion-variedad__cabecera a {
   color: var(--acento);
 }
@@ -5058,9 +5040,6 @@ a.ajustes-tema__opcion {
 
 .variedades__nueva {
   align-self: flex-start;
-  text-decoration: none;
-  color: var(--acento);
-  font-size: 15px;
 }
 
 /* The Products phone title block (`ProductsPhone`): a plain div that scrolls with the screen, one
@@ -5730,11 +5709,6 @@ a.ajustes-tema__opcion {
     min-height: var(--alto-tocable);
     padding: 0 var(--espacio-sm);
     font-size: 16px;
-    /* The 1 px underline is a box-shadow at the box's bottom edge, which a 44 px box
-     * would draw far under the text; the underline moves onto the text. */
-    box-shadow: none;
-    text-decoration: underline;
-    text-underline-offset: 4px;
   }
 
   /* Shipping and the note sit in a row with their label: the field takes what is left
@@ -5772,11 +5746,9 @@ a.ajustes-tema__opcion {
     font-size: 16px;
   }
 
-  /* "Borrar venta": the link-style button at 44 px. Its 1 px underline would now sit
-   * 44 px below the text, so it goes (the design draws this action without one). */
+  /* "Borrar venta": the link-style button at 44 px. */
   .venta-detalle__acciones .boton--enlace {
     display: flex;
-    box-shadow: none;
     align-items: center;
     justify-content: center;
     min-height: var(--alto-tocable);
@@ -6842,7 +6814,8 @@ a.ajustes-tema__opcion {
   }
 }
 
-.clientes__encabezado > .boton {
+.clientes__encabezado > .boton,
+.variedades__nueva > .boton {
   width: auto;
   height: auto;
   min-height: var(--alto-tocable);
@@ -6869,7 +6842,6 @@ a.ajustes-tema__opcion {
   min-height: var(--alto-tocable);
   padding-inline: var(--espacio-md);
   touch-action: manipulation;
-  box-shadow: none;
 }
 
 /* The card's header (`CustomerCardHeader`): the avatar, then the name with the type beside it and
@@ -7037,20 +7009,17 @@ a.ajustes-tema__opcion {
 }
 /* ===== end area-customers ===== */
 
-/* GH-97 area-integrations-catalog: "Editar encabezado y pie" is `BotonLink`'s link kind,
- * drawn as the design draws it on this screen: the accent word with no underline. */
+/* GH-97 area-integrations-catalog: "Editar encabezado y pie" is `BotonLink`'s link kind. */
 .catalogo__panel > .boton--enlace {
-  box-shadow: none;
   align-self: flex-start;
 }
 
 /* ===== ventas-reglas-icono ===== */
 /* Deshacer is `Boton`'s undo kind, drawn on the dark "Venta guardada" bar: the bar's
- * own ink, no accent underline (the look the old Deshacer class had). */
+ * own ink. */
 .venta-guardada .boton--enlace {
   background: var(--boton);
   color: var(--boton-texto);
-  box-shadow: none;
   font-weight: 600;
   /* 0.8, not the design's 0.75: white on the Yerba --boton blends to 4.42:1 at 0.75 and
    * 4.79:1 at 0.8 (the Undo contrast e2e needs 4.5:1). */
@@ -7343,7 +7312,7 @@ a.ajustes-tema__opcion {
   column-gap: var(--espacio-sm);
 }
 
-/* "Skip" and "Skip the rest": text links with a touch target of at least 44 px. */
+/* "Skip" and "Skip the rest": text-only actions with a touch target of at least 44 px. */
 .onboarding__saltar-fila .boton--enlace {
   display: inline-flex;
   align-items: center;
@@ -7351,11 +7320,6 @@ a.ajustes-tema__opcion {
   min-height: var(--alto-tocable);
   min-width: var(--alto-tocable);
   padding: 0 var(--espacio-sm);
-  /* The 1 px underline is a box-shadow at the box's bottom edge, which a 44 px box
-   * would draw far under the text; the underline moves onto the text. */
-  box-shadow: none;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .onboarding__pista {
@@ -7643,8 +7607,6 @@ a.ajustes-tema__opcion {
   color: var(--tinta);
   font-size: 14px;
   font-weight: 600;
-  box-shadow: none;
-  text-decoration: none;
 }
 
 /* The date row (`Cobro.dc.html`): "Date" on the left, "Today 05/10" on the right. The native
@@ -7729,15 +7691,13 @@ a.ajustes-tema__opcion {
 }
 
 /* "Choose a customer" under the owing sentence: a link on its own line, as wide as its words and as
- * tall as a tap. The underline belongs to the words, not to the bottom of the 44 px box. */
+ * tall as a tap. */
 .cobro__bloque > .boton--enlace {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
   min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
-  box-shadow: none;
-  text-decoration: underline;
 }
 
 /* The "Date, shipping and note" row's open body: its fields stacked like the rest of the block. */
@@ -9406,19 +9366,6 @@ button:has(> .venta-en-curso) {
   align-items: center;
   min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
-  /* The global link's underline is a box-shadow under its box, which the taller box would drop
-   * 20 px below the text; draw the same 1 px line one text line below the box's centre instead. */
-  position: relative;
-  box-shadow: none;
-}
-
-.ajustes-inicio__cancelar .boton--enlace::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: calc(50% + 0.5lh);
-  height: 1px;
-  background: var(--acento);
 }
 /* ===== end ajustes-inicio: the search field ===== */
 

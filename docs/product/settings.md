@@ -176,7 +176,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 **Abrir y cerrar**
 - La búsqueda se abre con un toque en el campo o al tipear, nunca con solo recibir el foco.
 - Abrirla empuja una sola entrada del historial con la marca `settingsSearch`. Un toque y después tipear siguen siendo una sola entrada.
-- Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío. Desde #1044 (decisión 1 del humano) su área de toque mide al menos 44×44 px (`--alto-tocable`), mientras su texto, su tamaño, su lugar y su subrayado en `--acento` quedan como estaban.
+- Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío. Desde #1044 (decisión 1 del humano) su área de toque mide al menos 44×44 px (`--alto-tocable`), mientras su texto, su tamaño y su lugar quedan como estaban. Es una acción y no lleva subrayado ("Enlaces de texto", shared-controls.md).
 - Una × con el nombre "Clear", que aparece solo cuando hay texto y mide al menos 44 px, borra solo el texto, devuelve el foco al campo y deja la búsqueda abierta. No es una salida de la búsqueda.
 - Recargar sobre una entrada de búsqueda muestra los grupos con la búsqueda cerrada.
 
@@ -216,7 +216,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - **Cómo se construye.** Un solo nodo; el modificador de reposo (`ajustes-inicio__encabezado--reposo`) sigue a `!isSearching` y nunca a si ya respondieron las lecturas. La base de la clase es `ajustes-inicio__ranura`, porque `ajustes-inicio__encabezado` ya es el título `<h1>` de la pantalla: altura y alto de línea `--espacio-xxl`, sin margen y con un relleno horizontal `--espacio-lg` que lo alinea con las filas de resultados.
 
 **Estilos y texto**
-- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel y la × llevan `touch-action: manipulation` y `user-select: none` (desde #1044 la regla alcanza a la clase que dibuja la ×, `.ajustes-inicio__borrar .boton-icono`). El área de toque de Cancel mide al menos `--alto-tocable` de ancho y de alto, y su subrayado de 1 px en `--acento` se dibuja justo debajo del texto, no debajo de la caja más alta. El `h1` no dibuja contorno con `:focus` ni con `:focus-visible`.
+- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel y la × llevan `touch-action: manipulation` y `user-select: none` (desde #1044 la regla alcanza a la clase que dibuja la ×, `.ajustes-inicio__borrar .boton-icono`). El área de toque de Cancel mide al menos `--alto-tocable` de ancho y de alto, y no lleva subrayado. El `h1` no dibuja contorno con `:focus` ni con `:focus-visible`.
 - Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.clear` ("Clear"), y desde #1307 `search.results_one` ("1 result") y `search.results_other` ("{{count}} results"). 'Nothing found' vive en `web/src/copy/emptyStates.ts` (`emptyStates:settingsNoMatch`), con su gemelo `en-XA`. "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**). #1044 no agrega ningún texto.
 
 **Design capture y Mobile check (#1044)**
