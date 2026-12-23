@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.accounts.adapters.tables import UserRow
 from app.money_format.adapters.reader import SqlMoneyFormat
 from app.products.adapters.import_port import ProductsImport
+from app.products.domain.product import BulkTerms
 from app.shared.quantity import Quantity
 from app.spreadsheet_import.application.no_commit import NoCommit
 from app.spreadsheet_import.application.ports import Refusal, VarietyKey
@@ -199,9 +200,7 @@ def test_write_variety_then_write_price_entry_round_trips_through_a_real_session
         assert len(stored.price_entries) == 1
         entry = stored.price_entries[0]
         assert entry.list_price == 900
-        assert entry.bulk is not None
-        assert entry.bulk.price == 700
-        assert entry.bulk.minimum == Quantity.of(5)
+        assert entry.steps == (BulkTerms(price=700, minimum=Quantity.of(5)),)
         assert entry.vip_price == 700  # the import writes VIP price = bulk price
 
 

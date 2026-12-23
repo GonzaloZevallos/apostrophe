@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
+from itertools import pairwise
 from typing import ClassVar
 
 from app.shared.names import NameProblem, collapse_spaces, name_key, name_problem
@@ -16,6 +17,7 @@ from app.shared.quantity import Quantity, QuantityTooManyDecimals
 from app.shared.unit import Unit
 
 NAME_MAX_LENGTH = 60
+MAX_BULK_STEPS = 5
 
 
 class ProductRuleBroken(ValueError):
@@ -91,17 +93,17 @@ class PriceEntry:
 
     effective_from: date
     list_price: int
-    bulk: BulkTerms | None = None
+    # CONTEXT.md: Bulk step. Held in the order given: a wrong order is refused, never sorted.
+    steps: tuple[BulkTerms, ...] = ()
     # For VIP customers (CONTEXT.md: VIP price). `None` means no VIP price; it is never
-    # compared with the bulk price.
+    # compared with a bulk price.
     vip_price: int | None = None
     id: int | None = None
 
     def __post_init__(self) -> None:
         if self.list_price <= 0:
             raise InvalidPriceEntry("the list price must be positive")
-        if self.bulk is not None:
-            self._check_bulk(self.bulk)
+        self._check_steps()
         if self.vip_price is not None:
             if self.vip_price <= 0:
                 raise InvalidPriceEntry("the VIP price must be positive")
@@ -110,12 +112,23 @@ class PriceEntry:
                     "the VIP price must be lower than the list price"
                 )
 
-    def _check_bulk(self, bulk: BulkTerms) -> None:
-        if bulk.price <= 0:
+    def _check_steps(self) -> None:
+        if len(self.steps) > MAX_BULK_STEPS:
+            raise InvalidPriceEntry("a price entry has at most five bulk steps")
+        for step in self.steps:
+            self._check_step(step)
+        for before, after in pairwise(self.steps):
+            if after.minimum.hundredths <= before.minimum.hundredths:
+                raise InvalidPriceEntry("each bulk minimum must be higher than the one before")
+            if after.price >= before.price:
+                raise InvalidPriceEntry("each bulk price must be lower than the one before")
+
+    def _check_step(self, step: BulkTerms) -> None:
+        if step.price <= 0:
             raise InvalidPriceEntry("the bulk price must be positive")
-        if bulk.price >= self.list_price:
+        if step.price >= self.list_price:
             raise InvalidPriceEntry("the bulk price must be lower than the list price")
-        if not bulk.minimum.is_positive:
+        if not step.minimum.is_positive:
             raise InvalidPriceEntry("the bulk minimum must be more than zero grams")
 
     @classmethod
@@ -128,11 +141,18 @@ class PriceEntry:
         id: int | None = None,
         vip_price: int | None = None,
     ) -> PriceEntry:
-        if bulk_price is None and bulk_minimum is None:
-            return cls(effective_from, list_price, None, vip_price, id)
-        if bulk_price is None or bulk_minimum is None:
+        steps: tuple[BulkTerms, ...] = ()
+        if bulk_price is not None and bulk_minimum is not None:
+            steps = (BulkTerms(bulk_price, bulk_minimum),)
+        elif bulk_price is not None or bulk_minimum is not None:
             raise InvalidPriceEntry("a bulk price and a bulk minimum go together")
-        return cls(effective_from, list_price, BulkTerms(bulk_price, bulk_minimum), vip_price, id)
+        return cls(
+            effective_from=effective_from,
+            list_price=list_price,
+            steps=steps,
+            vip_price=vip_price,
+            id=id,
+        )
 
 
 class NameHolder(Enum):
@@ -186,7 +206,7 @@ class Product:
         threshold. The Bulk minimum is the one reported when both misfit. The refusal names
         the field and never the value."""
         for entry in self.price_entries:
-            if entry.bulk is not None and not unit.admits(entry.bulk.minimum):
+            if not all(unit.admits(step.minimum) for step in entry.steps):
                 raise QuantityTooManyDecimals(field="bulk_minimum")
         if threshold is not None and not unit.admits(threshold):
             raise QuantityTooManyDecimals(field="low_stock_threshold")
