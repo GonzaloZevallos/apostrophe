@@ -21,10 +21,12 @@ from app.shared.transaction import Transaction
 from app.shared.unit import Unit
 
 
-def register_product(products: Products, transaction: Transaction, raw_name: str) -> Product:
+def register_product(
+    products: Products, transaction: Transaction, raw_name: str, unit: Unit
+) -> Product:
     name = ProductName.of(raw_name)
     _require_name_free(products, name, other_than=None)
-    product = products.add(Product(name, unit=Unit.GRAM))
+    product = products.add(Product(name, unit=unit))
     transaction.commit()
     return product
 

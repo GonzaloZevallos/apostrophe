@@ -92,6 +92,11 @@ async function openCustomerSearch(page: Page): Promise<void> {
 /** Picks an existing Customer: the list is searched by the name first, so one the recent list does not show is still found. */
 export async function chooseCustomer(page: Page, name: string): Promise<void> {
   await openCustomerSearch(page)
+  await pickInCustomerSearch(page, name)
+}
+
+/** Picks `name` in the customer search that is already up, and waits for it to go. */
+export async function pickInCustomerSearch(page: Page, name: string): Promise<void> {
   await customerSearchField(page).fill(name)
   const row = new RegExp(`^${escapeForRegExp(name)}(?: |$)`)
   await page.getByRole('option', { name: row }).or(page.getByRole('dialog', { name: 'Choose a customer' }).getByRole('button', { name: row })).click()
@@ -128,6 +133,11 @@ export function customerSearchSheet(page: Page): Locator {
 /** The name of the Customer chosen for the sale, as the sale shows it. */
 export function chosenCustomerName(page: Page, name: string): Locator {
   return newSaleScreen(page).getByText(name, { exact: true })
+}
+
+/** Collect's "Choose a customer", under the line that says owing needs a Customer. */
+export function collectChooseCustomerLink(page: Page): Locator {
+  return collectDialog(page).getByRole('button', { name: 'Choose a customer', exact: true })
 }
 
 /** Collect: the Sheet that takes the payment, named "The sale · N items". */

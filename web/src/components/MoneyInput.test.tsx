@@ -17,6 +17,7 @@ function Host({ format }: { format: MoneyFormat }) {
     <MoneyFormatProvider format={format}>
       <PriceFields
         settings={SETTINGS}
+        unit="gram"
         values={values}
         errors={read.ok ? {} : read.errors}
         onChange={(field, value) => setValues((previous) => ({ ...previous, [field]: value }))}

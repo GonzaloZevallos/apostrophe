@@ -184,7 +184,7 @@ def register_product(
     vip_type_id: VipTypeIdDep,
 ) -> ProductOut:
     with as_http:
-        product = manage_products.register_product(products, session, body.name)
+        product = manage_products.register_product(products, session, body.name, body.unit)
         return ProductOut.of(product, today, vip_type_id, unit_locked=False)
 
 

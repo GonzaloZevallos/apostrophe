@@ -10,25 +10,34 @@
  * register says so. The line is the Sheet's `CustomerLine` with no `action` (the search box below it changes
  * the Customer), and a failed Customer read's notice sits right under it, outside `customerWrap`.
  *
+ * `onCustomerFieldLeft` says the seller left the Customer field without choosing: the focus moved out of
+ * `customerWrap`. It is not said while the register is `inert` (something covers it, which is not leaving),
+ * from a choice until the field is focused from outside again, or when the browser window lost the focus
+ * (`armedAfterBlur`). A mousedown inside the wrapper on anything but the input or a button is prevented: on
+ * the field's label it would take the focus to nowhere, which reads as leaving. It is listened for on the
+ * element from an effect: the wrapper is not a control, and nothing on it is tappable.
+ *
  * It reads the draft, the Customer, the reads, the pricing and the typeahead's text only from props; its only
- * state is the Date, shipping and note row's open state (inside `DateShippingNoteRow`). It runs one effect, for
+ * state is the Date, shipping and note row's open state (inside `DateShippingNoteRow`), and a ref remembers
+ * that the Customer field has just had a choice. It runs two effects: the mousedown listener above, and one for
  * focus: the host's `focusRequest` is acted on at most once (`handledRef`), a request present at mount is
  * ignored, and nothing is acted on while `inert`, so a request made under a covering fires once when it
  * clears. The typeahead's text is the host's (`customerQuery`, `onCustomerQueryChange`); `queryEpoch` remounts
  * the typeahead (a remount never takes focus). It computes no price, total, note or refusal: they come from
- * `pricing`, `saleBarState`, `saleLineStateOf`, `collectStateOf` and `shippingRefusalOf`. A Unit is read only
+ * `pricing`, `saleBarState`, `saleLineStateOf` and `shippingRefusalOf`. A Unit is read only
  * through `productUnitOf`. A line's text is read and stepped by its `QuantityField` and written through
  * `draft.writeQuantity`; a quantity is raised from the table only through `addOrRaise`. Both go through the
  * original `draft`, never the copy handed to the table, so the raise reads the draft's own snapshot.
  */
 
-import { useEffect, useRef } from 'react'
+import { type FocusEvent, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import Boton from '../../components/Boton'
 import Sheet from '../../components/Sheet'
 import { SALES_TEXT } from '../../copy/sales'
 import { useMoney } from '../../format/moneyContext'
-import { collectStateOf, type CompleteSale, type LineRead, type NewSalePricing } from '../../sales/newSalePricing'
+import { armedAfterBlur } from '../../sales/customerTypeahead'
+import type { CompleteSale, LineRead, NewSalePricing } from '../../sales/newSalePricing'
 import {
   type CustomerView,
   customerTypeIdOf,
@@ -83,6 +92,8 @@ export interface NewSaleRegisterProps {
   onCustomerQueryChange?: (query: string) => void
   /** Changing it remounts the typeahead (empty or seeded again). */
   queryEpoch?: number
+  /** The seller left the Customer field without choosing. */
+  onCustomerFieldLeft?: () => void
 }
 
 export interface FocusRequest {
@@ -109,6 +120,7 @@ export default function NewSaleRegister({
   customerQuery = '',
   onCustomerQueryChange,
   queryEpoch = 0,
+  onCustomerFieldLeft,
 }: NewSaleRegisterProps) {
   const { t } = useTranslation()
   const money = useMoney()
@@ -129,6 +141,26 @@ export default function NewSaleRegister({
     const wrap = focusRequest.target === 'customer' ? customerWrap.current : productsWrap.current
     wrap?.querySelector('input')?.focus()
   }, [focusRequest, inert])
+  // True from a choice until the field is focused from outside again.
+  const choseRef = useRef(false)
+  function onCustomerFocus(event: FocusEvent<HTMLDivElement>): void {
+    if (!event.currentTarget.contains(event.relatedTarget)) choseRef.current = false
+  }
+  function onCustomerBlur(event: FocusEvent<HTMLDivElement>): void {
+    const { currentTarget: wrap, relatedTarget: next } = event
+    if (wrap.contains(next) || wrap.closest('[inert]') !== null || choseRef.current) return
+    if (!armedAfterBlur({ hasDestination: next !== null, pageFocused: document.hasFocus() })) return
+    onCustomerFieldLeft?.()
+  }
+  useEffect(() => {
+    const wrap = customerWrap.current
+    if (wrap === null) return undefined
+    function keepFocus(event: MouseEvent): void {
+      if (event.target instanceof Element && event.target.closest('input, button') === null) event.preventDefault()
+    }
+    wrap.addEventListener('mousedown', keepFocus)
+    return () => wrap.removeEventListener('mousedown', keepFocus)
+  }, [])
   const bar = saleBarState({ status: reads.status, customer, pricing, lineCount: lines.length })
 
   return (
@@ -159,11 +191,14 @@ export default function NewSaleRegister({
           {customer.kind !== 'none' && (
             <CustomerLine customer={customer} status={reads.status} settings={reads.settings} />
           )}
-          <div ref={customerWrap}>
+          <div ref={customerWrap} onFocus={onCustomerFocus} onBlur={onCustomerBlur}>
             <CustomerTypeahead
               key={queryEpoch}
               recentIds={recentCustomerIds}
-              onChosen={onChosen}
+              onChosen={(picked) => {
+                choseRef.current = true
+                onChosen(picked)
+              }}
               onCreate={onCreate}
               defaultQuery={customerQuery}
               onQueryChange={onCustomerQueryChange}
@@ -201,7 +236,7 @@ export default function NewSaleRegister({
           <DateShippingNoteRow
             draft={draft}
             title={REGISTER_TEXT.moreDetails}
-            noteLoading={collectStateOf(pricing, nameOf).kind === 'loading'}
+            noteLoading={pricing.kind !== 'priced'}
             shippingRefusal={shippingRefusalOf(draft.state.shipping, money.format)}
           />
         </div>

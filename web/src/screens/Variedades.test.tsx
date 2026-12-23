@@ -552,7 +552,7 @@ describe('New product', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add the product' }))
 
     expect(await screen.findByText('Product saved')).toBeInTheDocument()
-    expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Sour Diesel' } }])
+    expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Sour Diesel', unit: 'unit' } }])
     expect(router.state.location.pathname).toBe(VARIETIES_PATH)
   })
 
@@ -593,6 +593,21 @@ describe('New product', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, discard it' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(VARIETIES_PATH))
+  })
+
+  test('only a Unit picked asks before discarding; back on "Unit" with no name, "Close" just leaves', async () => {
+    const { router } = renderApp(VARIETIES_PATH)
+    await userEvent.click(await screen.findByRole('link', { name: 'New product' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Gram' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(await screen.findByText('Discard the product?')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'No, keep typing' }))
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Unit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(VARIETIES_PATH))
+    expect(screen.queryByText('Discard the product?')).not.toBeInTheDocument()
   })
 
   test('a direct link has no history: "Close" goes to the list', async () => {

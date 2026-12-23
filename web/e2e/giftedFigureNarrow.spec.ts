@@ -230,7 +230,8 @@ function headerSite(page: Page): Site {
     name: 'month header',
     container: line,
     figure: line.locator('span[aria-describedby] > span'),
-    neighbour: line.locator('span').first(),
+    // The Average margin figure, the other figure of the line.
+    neighbour: line.getByText(/^-?[\d.,]+%$/),
     mark: line.getByText(QUANTITIES),
   }
 }

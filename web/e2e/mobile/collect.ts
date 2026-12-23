@@ -15,6 +15,7 @@ import { collectGeometry } from './collectGeometry.js'
 import { BOTTOM_BAR } from '../helpers/chrome.js'
 import { COLOUR_COLLECTOR } from './collectColour.js'
 import { LOADING_COLLECTOR, SHIFT_COLLECTOR, WAITING_COLLECTOR } from './collectLoading.js'
+import { LAYOUT_COLLECTORS } from './layout/index.js'
 
 export type { CellId }
 
@@ -57,6 +58,7 @@ export const COLLECTORS: readonly Collector[] = [
   LOADING_COLLECTOR,
   WAITING_COLLECTOR,
   SHIFT_COLLECTOR,
+  ...LAYOUT_COLLECTORS,
 ]
 
 /** Quiet window the page must hold, with no DOM change, before the loaded screen is measured. */

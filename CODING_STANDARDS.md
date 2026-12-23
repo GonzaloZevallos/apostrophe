@@ -211,11 +211,9 @@ doc may record a deliberate exception; without one, this standard wins over an a
    - The README's contrast table stays the token guard (ADR-0029); the DOM check is the
      authority for what a person reads (ADR-0048).
 
-**New forms, sheets and routes** (review): a new form, sheet, confirmation or shared
-`Estados` state is added to the walked states (`WalkState`, in
-`web/src/mobile-standard/states*.ts`), so the check visits it; a new route is registered in
-`scripts/design/screens.json`, and a front route missing from it fails the check. A walk
-step that cannot reach its screen is reported as `unreachable`, never skipped.
+**New forms, sheets and routes** (review): a new form, sheet, confirmation or shared `Estados` state is added to the walked states
+(`WalkState`, in `web/src/mobile-standard/states*.ts`), so the check visits it; a new route is registered in `scripts/design/screens.json`,
+and a front route missing from it fails the check. A walk step that cannot reach its screen is reported as `unreachable`, never skipped.
 
 **The offender list.** A failure the app has today is listed, never skipped:
 `web/src/mobile-standard/offenders/<rule>.json`, one file per rule, each entry one screen, rule,
@@ -232,10 +230,12 @@ still on the list. The list is valid only against the pinned fixture and date (A
 to either is a change to the lists, in the same diff. One rule has no file: `tabular-figures` (a
 figure outside its figure class) is fixed, never listed, and the loader refuses an entry for it.
 
-**Attached.** Every area PR (one whose issue is in `AREA_ISSUES`) attaches the check's result: the
-`mobile` project of `npm --prefix web run e2e`, and the offender counts that
-`scripts/design/compare.sh` prints (`COMPARE_MOBILE=1` runs the check there too). The real
-keyboard and the real-device pass stay by eye (accounts.md, ADR-0028).
+**Attached.** Every area PR (one whose issue is in `AREA_ISSUES`) attaches the check's result: the `mobile` project
+of `npm --prefix web run e2e`, and the offender counts that `scripts/design/compare.sh` prints (`COMPARE_MOBILE=1`
+runs the check there too). The real keyboard and the real-device pass stay by eye (accounts.md, ADR-0028).
+
+### Layout, phone and computer
+`raw-control` (checked, four phone sizes): no fieldset with its native frame, native search clear button or unpadded textarea.
 
 ## 11. Database naming
 

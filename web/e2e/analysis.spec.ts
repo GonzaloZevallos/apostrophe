@@ -41,6 +41,7 @@ test('a seller opens Análisis from the Home segment, moves back a month and rea
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Rosa/ }).click()
   await page.getByRole('link', { name: 'New price' }).click()
@@ -188,6 +189,7 @@ test('Análisis reads Cost of goods sold, Stock shortfall, Marketing and Own use
     await expectPath(page, VARIETY_NEW)
     // The exact fill below is what waits for the form: an earlier screen's "Edit name" button is not a "Name" field.
     await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill(name)
+    await pickGram(page)
     await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   }
   await page.goto(STOCK_ENTRY_NEW)
@@ -311,6 +313,7 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill(longName)
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Variedad Larguísimo/ }).click()
   await page.getByRole('link', { name: 'New price' }).click()
@@ -491,6 +494,7 @@ test('Análisis shows the Gift cost under "given away", its marker on its own li
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Peonia')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Peonia/ }).click()
   await page.getByRole('link', { name: 'New price' }).click()
@@ -581,3 +585,4 @@ async function tallerMoves(page: Page): Promise<string[]> {
 
 import { fillWithdrawalQuantity, pickStockVariety, pickWithdrawalReason, pickWithdrawalVariety } from './helpers/stockVariety.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
+import { pickGram } from './helpers/soldBy.js'

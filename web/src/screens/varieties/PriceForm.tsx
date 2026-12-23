@@ -187,6 +187,7 @@ export default function PriceForm({
         </div>
         <PriceFields
           settings={settings}
+          unit={unit}
           values={values}
           errors={errors}
           onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}

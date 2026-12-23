@@ -1,0 +1,13 @@
+{
+  "sameName": {
+    "title": "A customer with this name already exists.",
+    "noPhone": "no phone",
+    "lastSale": "last sale {{date}}",
+    "noSales": "no sales yet",
+    "detail": "{{phone}} · {{lastSale}}",
+    "use": "Use",
+    "open": "Open",
+    "useName": "Use {{name}}, {{phone}}, {{lastSale}}",
+    "openName": "Open {{name}}, {{phone}}, {{lastSale}}"
+  }
+}

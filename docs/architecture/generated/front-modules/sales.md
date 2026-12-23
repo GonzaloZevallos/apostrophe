@@ -8,6 +8,7 @@ Only edges between files inside `sales/` are drawn; edges between folders are in
 flowchart LR
 subgraph src["src"]
   subgraph src_sales["sales"]
+    src_sales_collectReturn_ts["collectReturn.ts"]
     src_sales_customerSearch_ts["customerSearch.ts"]
     src_sales_customerTypeahead_ts["customerTypeahead.ts"]
     src_sales_newSalePricing_ts["newSalePricing.ts"]
@@ -33,6 +34,9 @@ subgraph src["src"]
     src_sales_useUndoSale_ts["useUndoSale.ts"]
   end
 end
+src_sales_collectReturn_ts-->src_sales_newSalePricing_ts
+src_sales_collectReturn_ts-->src_sales_newSaleView_ts
+src_sales_collectReturn_ts-->src_sales_saleDraft_ts
 src_sales_newSalePricing_ts-->src_sales_pricing_ts
 src_sales_newSalePricing_ts-->src_sales_pricing_ts
 src_sales_newSalePricing_ts-->src_sales_saleLines_ts
