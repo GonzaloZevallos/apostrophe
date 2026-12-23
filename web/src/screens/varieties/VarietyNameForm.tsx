@@ -81,7 +81,7 @@ export default function VarietyNameForm({ onSaved, onDirtyChange, sheet = false 
           onChange={(event) => setName(event.target.value)}
           required
         />
-        <span className="pie" data-copy="help">{VARIETY_NAME_HELP}</span>
+        <span className="campo__ayuda" data-copy="help">{VARIETY_NAME_HELP}</span>
         {error !== null && (
           <span className="campo__error" role="alert">
             {error}

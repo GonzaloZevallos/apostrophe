@@ -4,6 +4,7 @@
  * under the name and keeps what was typed.
  */
 
+import { VARIETY_NAME_HELP } from '../../copy/varieties'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -89,4 +90,12 @@ test('a taken name is refused under the name and keeps what was typed', async ()
   expect(alert).toHaveTextContent('A product with that name already exists')
   expect(screen.getByLabelText(/^Name/)).toHaveValue('Gold')
   expect(screen.getByText(/state: open/)).toBeInTheDocument()
+})
+
+test('the help under the name is the field help, never the centred caption', () => {
+  renderHost(async () => jsonResponse(201, {}))
+
+  const help = screen.getByText(VARIETY_NAME_HELP)
+  expect(help).toHaveClass('campo__ayuda')
+  expect(help).not.toHaveClass('pie')
 })

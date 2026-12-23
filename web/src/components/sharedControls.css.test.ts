@@ -1,0 +1,88 @@
+/**
+ * The shared form controls' rules as `app.css` declares them, read as raw text
+ * (`docs/product/shared-controls.md`): frame, padding and help style. jsdom lays nothing out.
+ */
+
+import { describe, expect, test } from 'vitest'
+import css from '../styles/app.css?raw'
+
+const STRIPPED = css.replace(/\/\*[\s\S]*?\*\//g, '')
+
+interface Rule {
+  selectors: string[]
+  body: string
+}
+
+function rulesOf(source: string): Rule[] {
+  return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((rule) => ({
+    selectors: (rule[1] ?? '').split(',').map((part) => part.trim()),
+    body: rule[2] ?? '',
+  }))
+}
+
+/** Every declaration body written for exactly `selector`, joined. */
+function bodiesOf(source: string, selector: string): string {
+  return rulesOf(source)
+    .filter((rule) => rule.selectors.includes(selector))
+    .map((rule) => rule.body)
+    .join('\n')
+}
+
+/** The value of `property` in `body`, or null: the property name must match whole. */
+function declared(body: string, property: string): string | null {
+  return new RegExp(`(?:^|[\\s;])${property}:\\s*([^;]+);`).exec(body)?.[1]?.trim() ?? null
+}
+
+function problemsOf(source: string): string[] {
+  const problems: string[] = []
+  const expectValue = (selector: string, property: string, value: string | null) => {
+    const found = declared(bodiesOf(source, selector), property)
+    if (found !== value) problems.push(`${selector}: ${property} is ${String(found)}, not ${String(value)}`)
+  }
+  expectValue('.boton', 'padding', '0 var(--espacio-lg)')
+  expectValue('.boton', 'box-sizing', 'border-box')
+  expectValue('.boton', 'min-height', 'fit-content')
+  expectValue('.boton', 'height', 'var(--alto-boton)')
+  expectValue('.boton', 'text-align', 'center')
+  expectValue('.bar-inferior__mas', 'padding', '0')
+  expectValue('fieldset.campo', 'border', '0')
+  expectValue('fieldset.campo', 'margin', '0')
+  expectValue('fieldset.campo', 'padding', '0')
+  expectValue('fieldset.campo', 'min-width', '0')
+  expectValue('fieldset.campo > legend', 'padding', '0 0 6px')
+  expectValue('textarea.campo__input', 'height', 'auto')
+  expectValue('textarea.campo__input', 'min-height', '92px')
+  expectValue('textarea.campo__input', 'padding-block', 'var(--espacio-lg)')
+  expectValue('textarea.campo__input', 'resize', 'vertical')
+  expectValue('.cobro__monto', 'padding-left', null)
+  expectValue('.pie', 'padding', '0 var(--margen-pantalla) 32px')
+  expectValue('.pie', 'text-align', 'center')
+  for (const rule of rulesOf(source)) {
+    for (const selector of rule.selectors) {
+      if (selector === 'textarea.campo__input' || !/textarea/.test(selector)) continue
+      if (/(?:^|[\s;])(?:min-|max-)?height:|(?:^|[\s;])padding[\w-]*:/.test(rule.body)) {
+        problems.push(`${selector}: sets a text area's height or padding`)
+      }
+    }
+  }
+  return problems
+}
+
+describe('shared form controls CSS', () => {
+  test('the shipped stylesheet declares each shared control as planned', () => {
+    expect(problemsOf(STRIPPED)).toEqual([])
+  })
+
+  test('refuses a fixed button height, a framed group and a screen-scoped text area rule', () => {
+    const problems = problemsOf(`
+      .boton { min-height: 56px; }
+      .cobro__monto { padding-left: 0; }
+      .ajustes textarea.campo__input { min-height: 92px; }
+    `)
+    expect(problems).toContain('.boton: min-height is 56px, not fit-content')
+    expect(problems).toContain('.boton: padding is null, not 0 var(--espacio-lg)')
+    expect(problems).toContain('fieldset.campo: border is null, not 0')
+    expect(problems).toContain('.cobro__monto: padding-left is 0, not null')
+    expect(problems).toContain(".ajustes textarea.campo__input: sets a text area's height or padding")
+  })
+})

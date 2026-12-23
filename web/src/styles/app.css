@@ -177,6 +177,19 @@ body {
   gap: 6px;
 }
 
+/* A group of choices has no frame: its legend reads as a field's label. A legend ignores the
+ * flex `gap` of `.campo`, so it carries the same 6px itself. */
+fieldset.campo {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.campo > legend {
+  padding: 0 0 6px;
+}
+
 .campo__rotulo {
   font-size: 14px;
   color: var(--tinta2);
@@ -235,6 +248,14 @@ body {
   color: var(--tinta);
   font: inherit;
   font-size: 17px;
+}
+
+/* A text area keeps a text field's side padding and takes the same space above and below. */
+textarea.campo__input {
+  height: auto;
+  min-height: 92px;
+  padding-block: var(--espacio-lg);
+  resize: vertical;
 }
 
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
@@ -388,7 +409,13 @@ body {
   align-items: center;
   justify-content: center;
   gap: 9px;
+  /* A link button (`BotonLink`) is content-box: without this its padding would widen it. */
+  box-sizing: border-box;
   height: var(--alto-boton);
+  /* A wrapped label grows the button; a fixed figure would override the scoped heights. */
+  min-height: fit-content;
+  padding: 0 var(--espacio-lg);
+  text-align: center;
   border-radius: var(--radio-pildora);
   background: var(--boton);
   color: var(--boton-texto);
@@ -792,6 +819,7 @@ body {
   justify-content: center;
   width: var(--plus-size);
   height: var(--plus-size);
+  padding: 0;
   border-radius: var(--radio-pildora);
   background: var(--acento);
   color: var(--boton-texto);
@@ -1284,12 +1312,6 @@ body {
   flex-direction: column;
   gap: var(--espacio-md);
   padding: var(--espacio-lg) var(--margen-pantalla) var(--espacio-xxl);
-}
-
-/* The header and footer fields of "Mensaje del catálogo" are multi-line: the design gives them 92px. */
-.ajustes-grupo__cuerpo textarea.campo__input {
-  min-height: 92px;
-  resize: vertical;
 }
 
 /* "Apariencia" (`ConfiguracionApariencia.dc.html`): Automatic · Light · Dark, the segmented
@@ -5276,10 +5298,6 @@ a.ajustes-tema__opcion {
     padding-top: calc(var(--inset-arriba) + 80px);
   }
 
-  .variedad-nueva .pie {
-    text-align: left;
-  }
-
   .variedad-nueva::before {
     content: '';
     position: absolute;
@@ -7625,7 +7643,6 @@ a.ajustes-tema__opcion {
   font-size: 44px;
   font-weight: 600;
   letter-spacing: -0.045em;
-  padding-left: 0;
 }
 
 .cobro__todo {
@@ -9500,7 +9517,7 @@ button:has(> .venta-en-curso) {
   visibility: hidden;
 }
 
-/* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
+/* ===== QuantityField (Design 1:A): the − number unit + stepper pill ===== */
 /* Colours and spacing are tokens. The 14px suffix and 20px step glyph are literal because the token set has no such size;
  * the input's 16px is the one the field's CSS test pins. */
 .quantity-field {
@@ -9552,6 +9569,8 @@ button:has(> .venta-en-curso) {
   min-width: 6ch;
   min-height: 44px;
   padding: 0;
+  /* The gap between the number and its Unit; content-box, so `min-width` stays for digits. */
+  padding-right: var(--espacio-xs);
   border: 0;
   border-radius: var(--radio-campo);
   background: transparent;
@@ -9579,7 +9598,7 @@ button:has(> .venta-en-curso) {
 }
 /* ===== end QuantityField ===== */
 
-/* ===== QuantityInput: the stepless quantity field's row, mounted by no screen yet ===== */
+/* ===== QuantityInput: the stepless quantity field's row ===== */
 /* The input takes the free width and may shrink (min-width 0); the Unit's abbreviation never shrinks. The suffix keeps
  * the rule above as it is: its own padding-right sits at the row's outer edge, so nothing doubles and the row adds
  * no colour or size of its own. Tokens only. */
