@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { catalogQueryOptions } from '../../api/catalog'
 import { VARIETY, VARIETY_PRICE_NEW, pathTo } from '../../routes'
-import { ME, api, jsonResponse, renderVarieties, writes, type FetchImpl } from './renderVarieties'
+import { ME, VARIETY_ROW, api, jsonResponse, renderVarieties, writes, type FetchImpl } from './renderVarieties'
 import { LIMITS } from '../../copy/limits'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
 
@@ -445,4 +445,143 @@ test('the "VIP price" field is hidden in a business without its VIP type, and no
 
   await screen.findByText('Price saved')
   expect(writes(fetchMock)[0]?.body).toEqual({ effective_from: ME.today, list_price: 12000 })
+})
+
+const { unit: _rowUnit, ...ROW_WITHOUT_UNIT } = VARIETY_ROW
+
+/** What `GET /api/products/1` answers for each way of having a Unit or not. */
+const PRODUCTS = {
+  'by the unit': { ...VARIETY_ROW, unit: 'unit' },
+  'by the kilogram': { ...VARIETY_ROW, unit: 'kilogram' },
+  'by the gram': VARIETY_ROW,
+  'with no Unit': ROW_WITHOUT_UNIT,
+  'with an unknown Unit': { ...VARIETY_ROW, unit: 'ounce' },
+}
+
+type ProductCase = keyof typeof PRODUCTS
+
+function productBy(product: ProductCase): Record<string, () => Response> {
+  return { 'GET /api/products/1': () => jsonResponse(200, PRODUCTS[product]) }
+}
+
+/** Opens the form of `product` with a list price and a Bulk price typed. */
+async function openWithBulkPrice(product: ProductCase, overrides: Record<string, () => Response> = {}) {
+  const user = userEvent.setup()
+  const rendered = await renderOpened(api({ ...productBy(product), ...overrides }))
+  await user.type(await screen.findByLabelText(/^List price/), '12000')
+  await user.type(screen.getByLabelText(/^Bulk price/), '11000')
+  return { user, ...rendered }
+}
+
+/** The one refusal on screen is `message`, and it is under the Bulk minimum field. */
+async function expectMinimumRefusal(message: string, typed: string): Promise<void> {
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent, typed).toBe(message)
+  expect(alert.closest('label')).toHaveTextContent('Minimum in grams')
+}
+
+const GRAMS = 'Check the grams entered'
+const NEUTRAL = 'Check the minimum entered'
+const ABOVE_ZERO = 'Enter a quantity above 0.'
+const SMALLER = 'Enter a smaller quantity.'
+
+/** Each typed Bulk minimum the form refuses, with its text; `''` is the field left empty. */
+function sameForAll(message: string): [string, string][] {
+  return ['1,555', '10000000000000', '', '0', '-3', 'abc'].map((typed) => [typed, message])
+}
+
+const FORM_REFUSALS: [ProductCase, [string, string][]][] = [
+  [
+    'by the unit',
+    [
+      ['1,5', 'Units take whole numbers only.'],
+      ['10000000000000', SMALLER],
+      ['', ABOVE_ZERO],
+      ['0', ABOVE_ZERO],
+      ['-3', ABOVE_ZERO],
+      ['abc', ABOVE_ZERO],
+    ],
+  ],
+  [
+    'by the kilogram',
+    [
+      ['1,555', 'Kilos allow up to 2 decimals.'],
+      ['10000000000000', SMALLER],
+      ['', ABOVE_ZERO],
+      ['0', ABOVE_ZERO],
+      ['-3', ABOVE_ZERO],
+      ['abc', ABOVE_ZERO],
+    ],
+  ],
+  ['by the gram', sameForAll(GRAMS)],
+  ['with no Unit', sameForAll(NEUTRAL)],
+  ['with an unknown Unit', sameForAll(NEUTRAL)],
+]
+
+test.each(FORM_REFUSALS)(
+  'for a Product %s the form refuses the Bulk minimum, keeps what was typed and sends nothing',
+  async (product, refusals) => {
+    const { user, fetchMock } = await openWithBulkPrice(product)
+    const minimum = screen.getByLabelText(/^Minimum in grams/)
+
+    for (const [typed, message] of refusals) {
+      await user.clear(minimum)
+      if (typed !== '') await user.type(minimum, typed)
+      await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+      await expectMinimumRefusal(message, typed)
+      expect(minimum).toHaveValue(typed)
+    }
+    expect(screen.getByLabelText(/^List price/)).toHaveValue('12000')
+    expect(screen.getByLabelText(/^Bulk price/)).toHaveValue('11000')
+    expect(writes(fetchMock)).toEqual([])
+  },
+)
+
+test.each<[ProductCase, string, string]>([
+  ['by the unit', 'grams.invalid', ABOVE_ZERO],
+  ['by the unit', 'quantity.too_many_decimals', 'Units take whole numbers only.'],
+  ['by the kilogram', 'grams.invalid', ABOVE_ZERO],
+  ['by the kilogram', 'quantity.too_many_decimals', 'Kilos allow up to 2 decimals.'],
+  ['by the gram', 'grams.invalid', GRAMS],
+  ['by the gram', 'quantity.too_many_decimals', GRAMS],
+  ['with no Unit', 'grams.invalid', NEUTRAL],
+  ['with no Unit', 'quantity.too_many_decimals', NEUTRAL],
+  ['with an unknown Unit', 'grams.invalid', NEUTRAL],
+  ['with an unknown Unit', 'quantity.too_many_decimals', NEUTRAL],
+])('for a Product %s the server code %s shows its text and keeps what was typed', async (product, code, message) => {
+  const { user } = await openWithBulkPrice(product, {
+    'POST /api/products/1/prices': () => jsonResponse(422, { code }),
+  })
+
+  await user.type(screen.getByLabelText(/^Minimum in grams/), '2')
+  await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+  await expectMinimumRefusal(message, code)
+  expect(screen.getByLabelText(/^Minimum in grams/)).toHaveValue('2')
+  expect(screen.getByLabelText(/^List price/)).toHaveValue('12000')
+  expect(screen.getByLabelText(/^Bulk price/)).toHaveValue('11000')
+})
+
+test.each<[ProductCase, string, string]>([
+  ['by the unit', '7', '7'],
+  ['by the kilogram', '2,50', '2.5'],
+  ['by the gram', '2,50', '2.50'],
+  ['with no Unit', '2,50', '2.50'],
+  ['with an unknown Unit', '2,50', '2.50'],
+])('for a Product %s an accepted Bulk minimum "%s" is sent as "%s"', async (product, typed, sent) => {
+  const { user, fetchMock } = await openWithBulkPrice(product, {
+    'POST /api/products/1/prices': () => CREATED.clone(),
+  })
+
+  await user.type(screen.getByLabelText(/^Minimum in grams/), typed)
+  await user.click(screen.getByRole('button', { name: 'Save the price' }))
+
+  await screen.findByText('Price saved')
+  expect(writes(fetchMock)).toEqual([
+    {
+      call: 'POST /api/products/1/prices',
+      body: { effective_from: ME.today, list_price: 12000, bulk_price: 11000, bulk_minimum: sent },
+    },
+  ])
 })
