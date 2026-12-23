@@ -230,8 +230,8 @@ still on the list. The list is valid only against the pinned fixture and date (A
 to either is a change to the lists, in the same diff. One rule has no file: `tabular-figures` (a
 figure outside its figure class) is fixed, never listed, and the loader refuses an entry for it.
 
-**Attached.** Every area PR (one whose issue is in `AREA_ISSUES`) attaches the check's result: the `mobile` project of `npm --prefix web run
-e2e`, and the offender counts that `scripts/design/compare.sh` prints (`COMPARE_MOBILE=1` runs the check there too). The real keyboard and
+**Attached.** Every area PR (one whose issue is in `AREA_ISSUES`) attaches the check's result: the `mobile` project of
+`npm --prefix web run e2e`, and the offender counts that `scripts/design/compare.sh` prints (`COMPARE_MOBILE=1` runs the check there too). The real keyboard and
 the real-device pass stay by eye (accounts.md, ADR-0028).
 
 ### Layout, phone and computer
