@@ -57,6 +57,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Same-name notice](product/same-name-notice.md)
 - [Re-pricing note](product/re-pricing-note.md)
 - [Settings](product/settings.md)
+- [Controles compartidos](product/shared-controls.md)
 - [Shipping charged](product/shipping-charged.md)
 - [Starting place](product/starting-place.md)
 - [Stock](product/stock.md)
