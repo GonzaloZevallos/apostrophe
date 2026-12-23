@@ -1,11 +1,11 @@
-# Controles compartidos
-
 ## Jobs
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
 - Cuando leo una Sheet o un formulario de Settings, quiero que el título y el contenido empiecen en la misma línea, para recorrerlo de un vistazo.
 - Cuando necesito achicar una lista con poco tiempo, quiero reconocer el campo de búsqueda de un vistazo en cualquier pantalla, para empezar a tipear sin buscar dónde.
 - Cuando ya tipeé una búsqueda y necesito otra, muchas veces con un cliente esperando, quiero borrar el texto con un toque sin perder el teclado, para tipear la siguiente enseguida.
+
+# Controles compartidos
 
 ## Encabezado de una Sheet
 
@@ -25,6 +25,7 @@
 - Mientras se mantiene presionado el botón, se ve un disco detrás de la ×, en claro y en oscuro, y la × queda siempre visible por completo.
 - El texto tipeado nunca pasa por debajo del botón ni del ícono.
 - Borrar vacía el texto y deja el foco en el campo. Nunca cierra la búsqueda, la lista ni la Sheet, no elige nada y no envía nada. Vale igual para un toque y para Enter sobre la ×: la pantalla que contiene el campo nunca recibe ese Enter. Las demás teclas, Escape incluida, sí le llegan.
+- Un Enter repetido en el campo (la tecla mantenida) se descarta en toda pantalla: no llega a quien contiene el campo ni envía un formulario. Así, mantener Enter sobre la × solo borra. El primer Enter tipeado en el campo sí llega.
 - Tiene el rol `searchbox` y un nombre accesible propio de cada pantalla, y su botón de borrar tiene su propio nombre.
 - El campo nunca manda el texto tipeado a la consola, al almacenamiento ni a la URL.
 - Qué busca cada campo, cuándo se abre o se cierra y qué hace Enter es de cada capacidad.
@@ -36,6 +37,6 @@
 ### Métricas
 
 - **Un toque para volver a buscar**: un test comprueba que borrar con el puntero vacía el texto y que el foco nunca sale del campo.
-- **Borrar no hace nada más**: un test comprueba que Enter sobre la × borra y no llega al `onKeyDown` de quien contiene el campo.
+- **Borrar no hace nada más**: un test comprueba que Enter sobre la × borra y no llega al `onKeyDown` de quien contiene el campo. Otro comprueba que Enter mantenido sobre la × no llega a ningún manejador ni envía un formulario.
 - **El botón presionado se ve y queda adentro**: un test del CSS comprueba que el botón presionado no pinta fondo propio, que el disco está a 9 px o más de los bordes del botón y que queda detrás de la ×. El spec e2e `web/e2e/pressed.spec.ts` lo mantiene presionado en el teléfono, en claro y en oscuro.
 - **Listo para otras pantallas**: hay un test por cada prop opcional de `SearchField` y uno que lo usa sin placeholder.
