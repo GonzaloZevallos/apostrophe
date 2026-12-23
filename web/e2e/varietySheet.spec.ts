@@ -5,7 +5,7 @@
  * New product opens it over Varieties. Roles, names, text and URLs only.
  */
 
-import { SALES, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, VARIETY, pathTo } from '../src/routes.js'
+import { SALES, SETTINGS_PRICES, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, VARIETY, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { fillSaleLine, openNewSale, payInFull, saveSale } from './helpers/sale.js'
@@ -158,6 +158,9 @@ test('a product changed to "Unit" is priced, stocked and sold by the unit', asyn
 
 test('a product created sold by "Unit" is priced in units without opening "Edit product"', async ({ page }) => {
   await signUp(page, 'created-by-unit')
+  await page.goto(SETTINGS_PRICES)
+  await page.getByRole('switch', { name: 'Bulk price' }).click()
+  await expectToast(page, 'Prices saved', () => page.getByRole('button', { name: 'Save the prices' }).click())
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
 
