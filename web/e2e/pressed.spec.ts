@@ -10,6 +10,10 @@
  * tabs, Análisis, Gastos, Configuración's list, Tu cuenta, Apariencia, the
  * computer sidebar with its Settings gear, and Entrar signed out. List rows (sales, expenses,
  * customers, varieties) are covered by the static scan and by eye.
+ *
+ * The sweep never sees the search field's Clear, since a field is empty at rest: its own case
+ * below types in Products search on the phone and holds it down. Its cue is a disc on its
+ * `::before`, with the button's own fill unchanged.
  */
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -178,6 +182,37 @@ test.describe('on a phone', () => {
       expect(inactive.pressed.boxShadow).toBe(inactive.resting.boxShadow)
       expect(inactive.pressed.fill).toBe(inactive.resting.fill)
 
+      expect(messages).toEqual([])
+    })
+  }
+})
+
+test.describe("the search field's Clear on a phone", () => {
+  test.use({ viewport: PHONE })
+
+  for (const theme of THEMES) {
+    test(`shows a press as a disc behind the × and clears nothing (${theme})`, async ({ page }) => {
+      const messages: string[] = []
+      watchConsole(page, messages)
+      await signUpNewBusiness(page, {
+        businessName: `Flores de la Cruz ${theme} ${uniqueTag()}`,
+        email: `duena-cruz-${theme}-${uniqueTag()}@example.com`,
+      })
+      await openIn(page, VARIETIES, theme)
+      const search = page.getByRole('searchbox', { name: 'Search products' })
+      await search.fill('rosa')
+
+      const found = await whilePressed(page, page.getByRole('button', { name: 'Clear', exact: true }))
+      expect(found.resting.transform, 'Clear rests unscaled').toBe('none')
+      expect(found.pressed.transform, 'Clear shrinks while pressed').toBe('matrix(0.98, 0, 0, 0.98, 0, 0)')
+      expect(found.pressed.fill, 'the button paints no fill of its own').toBe(found.resting.fill)
+      const behind = await search.evaluate((input) => getComputedStyle(input).backgroundColor)
+      expect(found.resting.before, 'no disc at rest').toBe('rgba(0, 0, 0, 0)')
+      expect(found.pressed.before, 'the disc shows while pressed').not.toBe('rgba(0, 0, 0, 0)')
+      expect(found.pressed.before, "the disc differs from the input's fill").not.toBe(behind)
+
+      await expect(search).toHaveValue('rosa')
+      await expect(search).toBeFocused()
       expect(messages).toEqual([])
     })
   }

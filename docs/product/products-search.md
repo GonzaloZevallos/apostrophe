@@ -63,6 +63,7 @@ Las reglas del campo que valen en toda pantalla están en shared-controls.md, "C
 - El botón "Clear" × (`type=button`, nombre accesible `clearLabel`) se muestra solo cuando el valor no está vacío.
   - Presionarlo nunca le saca el foco al input. Al borrar, primero enfoca el input y después llama a `onChange('')`.
   - Enter sobre la × borra, y la pantalla nunca recibe ese Enter. Las demás teclas, Escape incluida, sí le llegan.
+  - En el input, un Enter repetido (la tecla mantenida) se descarta y nunca llega a la pantalla; el primero sí llega.
 - **Aspecto**, solo con tokens de diseño, en claro y en oscuro:
   - el texto y el placeholder miden 16 px;
   - el alto es de 44 px;
