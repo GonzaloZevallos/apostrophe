@@ -6510,10 +6510,13 @@ a.ajustes-tema__opcion {
  *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .pestanas__opcion,
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
- *   the --superficie group): .search-field__clear (the search field's ×, over the input's --superficie), .ajustes-tema__opcion and .inicio-segmento, plain and
+ *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
  *   --activa (the Settings track is --superficie, its selected option --papel; the segment track is --acento-suave, its marked option is --superficie), and the selected variants
  *   .riel-lateral__item--activo, .riel-lateral__ajustes--activo, .bar-inferior__item--activo,
  *   .pestanas__opcion--activa, .variedad-fila--activa and .selector-pago__opcion--activa.
+ * .search-field__clear (the search field's ×) stays transparent, since its box reaches the
+ * field's border: its own two rules after the --superficie group scale it and draw a --linea
+ * disc inside it, on its ::before.
  * .opcion-interruptor is label-wrapped (its checkbox is stretched over it and must keep the
  * tap), so its cue is the fill only: its own rule below, with no `transform`.
  * A .boton--enlace inside .venta-guardada sits on the bar's own --boton fill, so it takes
@@ -6618,9 +6621,7 @@ a.ajustes-tema__opcion {
     .inicio-segmento--activa,
     /* Expenses' month arrows rest on the --superficie pill, so the --superficie fill shows nothing. */
     .gastos__mes-boton,
-    .selector__campo,
-    /* The search field's Clear is transparent over the input's --superficie fill. */
-    .search-field__clear
+    .selector__campo
   ):active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.98);
   background-color: var(--linea);
@@ -6637,6 +6638,25 @@ a.ajustes-tema__opcion {
     .selector-lista__fila--activa
   ):active:not(:disabled):not([aria-disabled='true']) {
   background-color: var(--linea);
+}
+
+/* The search field's Clear: the press scales the button, which paints nothing, and a --linea
+ * disc behind the 22 px × shows the fill cue. 9 px in from the 44 px box, less the field's
+ * 1 px border, leaves 8 px between the disc and that border. `isolation` on the resting rule
+ * keeps `z-index: -1` inside the button, above the input. */
+.search-field__clear:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.98);
+  transition: none;
+}
+
+.search-field__clear:active:not(:disabled):not([aria-disabled='true'])::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background-color: var(--linea);
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* A tap on a button, tab or the bar selects no text; text in lists and fields stays
@@ -8338,7 +8358,7 @@ a.ajustes-tema__opcion {
   opacity: 1;
 }
 
-/* The search field (Products search on the phone): a controlled filter input, not a `Selector`.
+/* The app's shared search field (`SearchField`): a controlled filter input, not a `Selector`.
  * The wrapper only positions; the input carries the border, radius and 44 px height, and
  * Clear lies over its right edge with the input's right-hand radius. 16 px so the browser
  * does not zoom. The placeholder is the only visible name: --tinta2 holds 4.5:1 on both themes. */
@@ -8407,6 +8427,7 @@ a.ajustes-tema__opcion {
   border-radius: 0 var(--radio-campo) var(--radio-campo) 0;
   background: transparent;
   color: var(--tinta2);
+  isolation: isolate;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
