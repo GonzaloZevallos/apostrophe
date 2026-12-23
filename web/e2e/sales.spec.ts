@@ -528,25 +528,32 @@ test.describe('the computer register at 1280x600', () => {
       expect(box.x - edges.x, 'from the panel edge at the left').toBeGreaterThanOrEqual(ROOM)
       expect(edges.right - box.right, 'from the panel edge at the right').toBeGreaterThanOrEqual(ROOM)
     }
-    // Each line ends in a divider and starts under the previous one's.
+    // Each line ends in a divider and starts under the previous one's. A line and its controls are read in one
+    // go: the focused field is scrolled into place after a delay, which would move the panel between two reads.
     for (const item of await items.all()) {
-      await item.scrollIntoViewIfNeeded()
-      const line = await boxOf(item)
-      for (const control of await item.getByRole('button').or(item.getByRole('textbox')).all()) {
-        const box = await boxOf(control)
-        expect(box.y - line.y, 'from the divider above').toBeGreaterThanOrEqual(ROOM)
-        expect(line.bottom - 1 - box.bottom, 'from the divider below').toBeGreaterThanOrEqual(ROOM)
+      const rooms = await item.evaluate((element) => {
+        const line = element.getBoundingClientRect()
+        return Array.from(element.querySelectorAll('button, input'), (control) => {
+          const box = control.getBoundingClientRect()
+          return { above: box.top - line.top, below: line.bottom - 1 - box.bottom }
+        })
+      })
+      expect(rooms, 'the name, −, the field and +').toHaveLength(4)
+      for (const { above, below } of rooms) {
+        expect(above, 'from the divider above').toBeGreaterThanOrEqual(ROOM)
+        expect(below, 'from the divider below').toBeGreaterThanOrEqual(ROOM)
       }
     }
-    // The bar's divider: Collect under it, and the scroll area's last control above it once scrolled to the end.
+    // The bar's divider is the top border of the panel's last child: Collect sits under it, and the scroll area's
+    // last control above it once scrolled to the very end (merely in view, it would sit flush, with more to scroll).
     const details = panel.getByRole('button', { name: /^Date, shipping and note/ })
-    // To the very end: merely in view, the row would sit flush against the divider with more still to scroll.
-    await details.evaluate((button) => {
+    const room = await details.evaluate((button) => {
       for (let el: Element | null = button; el; el = el.parentElement) el.scrollTop = el.scrollHeight
+      const bar = button.closest('section')?.lastElementChild
+      if (!bar) throw new Error('no bar')
+      return bar.getBoundingClientRect().top - button.getBoundingClientRect().bottom
     })
-    // The bar is the panel's last child, and its top border is the divider.
-    const bar = await boxOf(panel.locator(':scope > :last-child'))
-    expect(bar.y - (await boxOf(details)).bottom, 'from the bar divider').toBeGreaterThanOrEqual(ROOM)
+    expect(room, 'from the bar divider').toBeGreaterThanOrEqual(ROOM)
   })
 
   test('on an empty sale the Customer popup is whole and the focused field leaves its label clear', async ({ page }) => {

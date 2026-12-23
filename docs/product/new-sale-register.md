@@ -54,7 +54,7 @@ Antes de la parte 3 de GH-1687, el campo de Customer del register era solo un cu
 Decisión del dueño del 2026-12-16 (dibujo `NuevaVentaCompu.dc.html`): el total y Collect quedan fijos abajo del panel derecho, siempre a la vista, por larga que sea la venta. `NewSaleRegister.css` usa solo tokens de diseño y nunca `100vh`.
 
 - **Marco de página.** `.pantalla.nv-register` lleva `box-sizing: border-box`, `height: 100dvh` y `overflow: clip`, y declara `--nv-register-search-block`.
-- **Marco dentro de la disposición.** `.disposicion .pantalla.nv-register` lleva `box-sizing: border-box`, `height: calc(100dvh - var(--inset-arriba))`, `min-height: 0`, `padding: 0`, `overflow: clip` y `flex: none`. El `flex: none` deja que el alto gane sobre el `flex: 1` del Shell en `.columna-principal`. Estos selectores ganan sobre los del Shell por especificidad, así que el orden de las hojas de estilo nunca decide. `--inset-arriba` está en `styles/tokens.css`.
+- **Marco dentro de la disposición.** `.disposicion .pantalla.nv-register` lleva `box-sizing: border-box`, `height: calc(100dvh - var(--inset-arriba) - var(--inset-abajo))`, `min-height: 0`, `padding: 0`, `overflow: clip` y `flex: none`. El `flex: none` deja que el alto gane sobre el `flex: 1` del Shell en `.columna-principal`. Estos selectores ganan sobre los del Shell por especificidad, así que el orden de las hojas de estilo nunca decide. Deja afuera los dos insets: la columna rellena el de abajo por fuera del marco, y la barra queda al final del marco. `--inset-arriba` y `--inset-abajo` están en `styles/tokens.css`.
 - **Cuerpo.** `.pantalla.nv-register > .cuerpo` declara a propósito su `display: grid`, `flex: 1`, `gap` y `padding` (reemplaza los del Shell) y es una grilla de dos columnas (`minmax(0, 1fr) minmax(0, 24rem)`) con una sola fila `minmax(0, 1fr)`, `align-items: stretch`, `min-height: 0` y `overflow: clip`. La regla suelta `.nv-register { display: grid }` y el `max-height: 100%` del panel ya no existen.
 - **Panel.** `.nv-register__panel` es una columna flex con `min-height: 0`. La cabecera y `.nv-register__bar` llevan `flex-shrink: 0` y no se achican, así que el total y Collect siempre se ven.
 - **Scroll.** Solo `.nv-register__scroll` (las líneas) y `.nv-register__products` (la tabla) scrollean, cada uno por su cuenta, con `overflow-y: auto`, `min-height: 0` y `overscroll-behavior: contain`. `.nv-register__products` suma `padding-inline` para dejar lugar al aro de foco del campo de búsqueda, que el scroller si no recortaría. La página nunca scrollea.
@@ -281,7 +281,7 @@ Estos puntos se anotaron antes de que el register tuviera ruta. GH-1787 no revis
   - Lo verifica `NewSaleRegister.css.test.ts`, que lee el CSS crudo (sin comentarios) y afirma:
     - ningún `@media`, `@supports` ni `@container`;
     - `.pantalla.nv-register` y `.disposicion .pantalla.nv-register` existen tal como están escritos, cada uno con `box-sizing: border-box`, `100dvh` y `overflow: clip`;
-    - el marco dentro de la disposición lleva además `calc(100dvh - var(--inset-arriba))`, `min-height: 0`, `padding: 0` y `flex: none`;
+    - el marco dentro de la disposición lleva además `calc(100dvh - var(--inset-arriba) - var(--inset-abajo))`, `min-height: 0`, `padding: 0` y `flex: none`;
     - `100vh` ausente;
     - `.pantalla.nv-register > .cuerpo` lleva `display: grid`, `flex: 1`, `min-height: 0` y `overflow: clip`;
     - ninguna regla con el selector exacto `.nv-register` declara `display: grid`;
