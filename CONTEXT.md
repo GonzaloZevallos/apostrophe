@@ -54,7 +54,7 @@ _Avoid_: discount, wholesale price
 _In the app_: Bulk price
 
 **Bulk minimum**:
-La cantidad de un Product desde la cual se aplica su Bulk price. La alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit.
+La cantidad de un Product desde la cual se aplica su Bulk price; la alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit. El formulario New price de un Product existente lo pide en la Unit de ese Product, con su etiqueta, su ayuda ("From how many kilos it applies") y su teclado según esa Unit; si la Unit falta o es desconocida, la etiqueta es "Minimum", sin ayuda y con teclado decimal, y nunca se supone `gram` (docs/product/product-unit.md). _In the app_: Minimum in grams, o Minimum in {abreviatura de la Unit} ("Minimum in u", "Minimum in kg").
 _Avoid_: threshold, minimum order
 _In the app_: Minimum in grams
 
