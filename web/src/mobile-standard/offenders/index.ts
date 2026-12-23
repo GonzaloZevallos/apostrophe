@@ -88,9 +88,10 @@ export const FILES: Record<Exclude<Rule, 'tabular-figures'>, unknown> = {
 
 /**
  * The only issue numbers an entry may carry. An existing entry keeps its area issue; a new
- * finding cites the open follow-up opened for it (#600 for the chrome rules by screen kind).
+ * finding cites the open follow-up opened for it (#600 for the chrome rules by screen kind,
+ * #1859 for the native browser controls of `raw-control`).
  */
-export const AREA_ISSUES: readonly number[] = [45, 46, 47, 48, 49, 59, 60, 78, 600]
+export const AREA_ISSUES: readonly number[] = [45, 46, 47, 48, 49, 59, 60, 78, 600, 1859]
 
 export interface Offender extends Violation {
   issue: number
