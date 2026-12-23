@@ -217,10 +217,9 @@ export function lineDetailSheet(page: Page): Locator {
 /**
  * Adds a line and fills it. Line `n` is the nth line of the sale: its Product is found by name
  * in the search and added the way the layout adds it. The quantity is typed into the line's own
- * "Quantity of" field where the sale draws one (the phone's list); the register's line has none, so
- * there the line detail Sheet takes it. Gift and Special price always go through that Sheet. A line
- * the sale already has is filled again, never added twice; an `n` past the next one is a spec error,
- * counted on the lines' "Edit" buttons, which both screens draw once per line.
+ * "Quantity of" field, which both screens draw; only Gift and Special price go through the line
+ * detail Sheet. A line the sale already has is filled again, never added twice; an `n` past the next
+ * one is a spec error, counted on the lines' "Edit" buttons, which both screens draw once per line.
  */
 export async function fillSaleLine(
   page: Page,
@@ -237,14 +236,11 @@ export async function fillSaleLine(
     await productSearch(page).fill('')
   }
   await expect(line).toBeVisible()
-  const ownField = saleQuantityField(page, variety)
-  const hasOwnField = (await ownField.count()) > 0
-  if (hasOwnField) await ownField.fill(grams)
-  if (hasOwnField && gift !== true && specialPrice === undefined) return
+  await saleQuantityField(page, variety).fill(grams)
+  if (gift !== true && specialPrice === undefined) return
   await line.click()
   const sheet = lineDetailSheet(page)
   await expect(sheet).toBeVisible()
-  if (!hasOwnField) await sheet.getByLabel('Quantity', { exact: true }).fill(grams)
   if (gift === true) await sheet.getByLabel('Gift', { exact: true }).check()
   if (specialPrice !== undefined) await sheet.getByLabel('Special price', { exact: true }).fill(specialPrice)
   await sheet.getByRole('button', { name: 'Done', exact: true }).click()
