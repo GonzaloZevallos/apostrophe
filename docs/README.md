@@ -54,7 +54,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Sales view](product/sales-view.md)
 - [Selector](product/selector.md)
 - [Customer search](product/customer-search.md)
-- [Same name notice](product/same-name-notice.md)
+- [Same-name notice](product/same-name-notice.md)
 - [Re-pricing note](product/re-pricing-note.md)
 - [Settings](product/settings.md)
 - [Controles compartidos](product/shared-controls.md)
