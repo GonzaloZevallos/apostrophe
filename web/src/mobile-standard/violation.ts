@@ -9,8 +9,11 @@
  * page rule: each `Rule` declares here whether it is a `page` or an `element` rule.
  */
 
+/** The phone sizes: the walk visits these, and an offender entry with no `sizes` means these. */
 export const SIZES = ['320x568', '375x812', '430x932', '246x437'] as const
-export type Size = (typeof SIZES)[number]
+/** The computer sizes, which only an entry of a layout rule may list. */
+export const COMPUTER_SIZES = ['1024x700', '1280x620', '1280x920', '1440x900'] as const
+export type Size = (typeof SIZES)[number] | (typeof COMPUTER_SIZES)[number]
 
 export const THEMES = ['claro', 'oscuro'] as const
 export type Theme = (typeof THEMES)[number]
@@ -47,9 +50,14 @@ export const RULE_KINDS = {
   'pending-state': 'element',
   'tabular-figures': 'element',
   'answer-covered': 'element',
+  'raw-control': 'element',
 } as const satisfies Record<string, RuleKind>
 
 export type Rule = keyof typeof RULE_KINDS
+
+/** The rules about how a screen is laid out, the only ones judged at a computer size too. */
+export const LAYOUT_RULES = ['raw-control'] as const satisfies readonly Rule[]
+export type LayoutRule = (typeof LAYOUT_RULES)[number]
 
 /**
  * A rule that is fixed and never listed: it has no offenders file, and the loader refuses
@@ -67,7 +75,7 @@ export function isRule(value: string): value is Rule {
 }
 
 export function isSize(value: unknown): value is Size {
-  return SIZES.some((size) => size === value)
+  return [...SIZES, ...COMPUTER_SIZES].some((size) => size === value)
 }
 
 export function isTheme(value: unknown): value is Theme {
