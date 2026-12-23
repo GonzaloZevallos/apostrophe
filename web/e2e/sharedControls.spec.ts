@@ -9,10 +9,12 @@
 import type { Locator, Page } from '@playwright/test'
 import {
   CUSTOMER,
+  CUSTOMER_PAYMENT,
   EXPENSE_CATEGORIES,
   HOME,
   ONBOARDING_STOCK,
   SETTINGS_PAYMENT_METHODS,
+  STOCK_ENTRY_NEW,
   VARIETY,
   VARIETY_NEW,
   WITHDRAWAL_NEW,
@@ -20,7 +22,9 @@ import {
 } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { newSaleEntry } from './helpers/chrome.js'
+import { OWING, seedSale } from './helpers/seed.js'
 import { signUpNewBusiness } from './helpers/signup.js'
+import { pickStockVariety } from './helpers/stockVariety.js'
 import { PHONE_CONTEXT, TEXT_SCALE, TOLERANCE, applyTextScale, expectTextScaled } from './helpers/textScale.js'
 
 /** `--espacio-lg`. */
@@ -31,6 +35,8 @@ const PLUS_BOX = 52
 const VARIETY_LINK_HEIGHT = 60
 /** The least space between a control and another. */
 const CONTROL_GAP = 8
+/** `--espacio-xs`, between a quantity and its Unit. */
+const QUANTITY_GAP = 4
 /** 60 characters each, and more than a 320 px button holds on one line. */
 const LONG_NAME = 'Maria de los Angeles Fernandez Etcheverry de la Cruz Ramirez'
 const UNKNOWN_NAME = 'Juan Bautista Sebastian Arrieta Goicoechea y Larralde Mendes'
@@ -235,4 +241,48 @@ test('the discard question keeps each label on one line, and the product page it
     })
     expect(lines, `${name}: lines`).toBe(1)
   }
+})
+
+test('a quantity keeps a gap before a Unit other than grams, and a large amount its padding unfocused', async ({ page }) => {
+  await signUpNewBusiness(page)
+  const made = await page.request.post('/api/products', { data: { name: 'Cinta' } })
+  expect(made.ok(), await made.text()).toBe(true)
+  const { id } = (await made.json()) as { id: number }
+  const changed = await page.request.patch(`/api/products/${id}`, { data: { name: 'Cinta', unit: 'meter' } })
+  expect(changed.ok(), await changed.text()).toBe(true)
+
+  await page.goto(STOCK_ENTRY_NEW)
+  await pickStockVariety(page, 'Cinta')
+  const quantity = page.getByRole('textbox', { name: 'Quantity of Cinta in meters' })
+  await expect(quantity).toBeEditable()
+  await quantity.fill('123456,5')
+  const gap = await quantity.evaluate((input) => {
+    const range = document.createRange()
+    range.selectNodeContents(input.nextElementSibling!)
+    const digitsEnd = input.getBoundingClientRect().right - parseFloat(getComputedStyle(input).paddingRight)
+    return range.getBoundingClientRect().left - digitsEnd
+  })
+  expect(gap, 'the space between the number and its Unit').toBeGreaterThanOrEqual(QUANTITY_GAP - TOLERANCE)
+  expect(gap, 'the space between the number and its Unit').toBeLessThanOrEqual(CONTROL_GAP)
+
+  await page.goto(pathTo(VARIETY, { id }))
+  await page.getByRole('link', { name: 'New price' }).click()
+  await page.getByLabel(/^List price/).fill('1000000')
+  await page.getByRole('button', { name: 'Save the price' }).click()
+  await expect(page.getByText('Price saved')).toBeVisible()
+  const customer = await page.request.post('/customers', { data: { name: 'Carla Cobrar' } })
+  expect(customer.ok(), await customer.text()).toBe(true)
+  const { id: customerId } = (await customer.json()) as { id: number }
+  await seedSale(page, { customerId, lines: [{ product: 'Cinta', quantity: '5' }], payment: OWING })
+
+  await page.goto(pathTo(CUSTOMER_PAYMENT, { id: customerId }))
+  const amount = page.getByRole('dialog', { name: 'Record payment' }).getByLabel('Amount', { exact: true })
+  await expect(amount).toHaveValue(/5/)
+  await amount.evaluate((input) => (input as HTMLInputElement).blur())
+  await expect(amount).not.toBeFocused()
+  const sides = await amount.evaluate((input) => {
+    const style = getComputedStyle(input)
+    return [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)]
+  })
+  expect(sides, 'the large amount’s side padding').toEqual([SIDE_PADDING, SIDE_PADDING])
 })
