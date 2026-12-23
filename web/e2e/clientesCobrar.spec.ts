@@ -42,10 +42,10 @@ async function registerCustomer(page: Page, name: string): Promise<number> {
   return id
 }
 
-/** Sells `grams` g of Rosa ($1.000 a gram) to the customer on credit, through the session's own
+/** Sells `grams` units of Rosa ($1.000 each) to the customer on credit, through the session's own
  * requests, optionally dated a year before today instead of today. */
 async function sellOnCredit(page: Page, customerId: number, grams: string, older = false): Promise<void> {
-  // An older date has no list price, so the older sale carries its own, $1.000 a gram too: the line's total.
+  // An older date has no list price, so the older sale carries its own, $1.000 each too: the line's total.
   await seedSale(page, {
     customerId,
     date: older ? aYearBefore(await businessToday(page)) : undefined,
