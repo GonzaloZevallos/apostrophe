@@ -65,8 +65,8 @@ Este archivo gobierna cuándo se ofrece "Owes it", qué pasa sin Customer y cóm
 
 ## En pantalla
 
-- "Choose a customer" es un link de texto en su propia línea, justo debajo de la oración, alineado a la izquierda y sin ícono, con un área de toque de al menos 44 px (decisión del dueño, Design 1 de GH-1784). Collect sigue siendo el único botón grande. Mientras se guarda, el link queda inactivo.
-- El campo se describe con la oración; el link no es parte de esa descripción.
+- "Choose a customer" es una acción de texto, sin subrayado porque no es un link (shared-controls.md, "Enlaces de texto"), en su propia línea, justo debajo de la oración, alineada a la izquierda y sin ícono, con un área de toque de al menos 44 px (decisión del dueño, GH-1826; reemplaza el aspecto de link elegido en Design 1 de GH-1784). Collect sigue siendo el único botón grande. Mientras se guarda, la acción queda inactiva.
+- El campo se describe con la oración; la acción no es parte de esa descripción.
 - El dibujo `NuevaVentaCobrar` ya ofrece dejar debiendo sin Customer.
 - La acción junto a la línea y el recorrido en la computadora no tienen dibujo aprobado: quedan `unverified` hasta que el dueño los vea en el PR.
 
