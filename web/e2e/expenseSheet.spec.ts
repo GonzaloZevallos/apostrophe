@@ -5,6 +5,7 @@
  * names, text and URLs only.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import type { Page } from '@playwright/test'
 import { EXPENSE_NEW, EXPENSES } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
@@ -22,6 +23,7 @@ async function recordBolsas(page: Page): Promise<void> {
   const id = categories[0]?.id
   if (id === undefined) throw new Error('a new business has no expense category')
   const recorded = await page.request.post('/expenses', {
+    headers: FRONT_HEADER,
     data: { spent_on: me.today, category_id: id, amount: 4500, detail: 'Bolsas' },
   })
   expect(recorded.status()).toBe(201)

@@ -8,6 +8,7 @@
  * nothing overflows the page sideways. On a computer the tabs keep the plain list.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { paidInCash } from './helpers/paymentMethod.js'
 import { SALES, VARIETIES } from '../src/routes.js'
@@ -73,6 +74,7 @@ test('Ventas and a sale detail fit, and are thumb-sized, at 320, 430 and 130 % o
   const jazmin = varieties.find((variety) => variety.name === 'Jazmín')
   if (jazmin === undefined) throw new Error('Jazmín missing from GET /api/products?on=')
   const saved = await page.request.post('/sales', {
+    headers: FRONT_HEADER,
     data: {
       date: today,
       customer_id: null,
@@ -159,6 +161,7 @@ test('a 60-character Product name wraps in full on the Sales card, never cut, at
   const product = products.find((candidate) => candidate.name === LONG_NAME)
   if (product === undefined) throw new Error('the long-named Product is missing from GET /api/products?on=')
   const saved = await page.request.post('/sales', {
+    headers: FRONT_HEADER,
     data: {
       date: me.today,
       customer_id: null,

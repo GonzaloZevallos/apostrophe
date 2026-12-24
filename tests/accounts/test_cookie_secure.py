@@ -24,7 +24,7 @@ from app.accounts.domain.session_token import SESSION_LIFETIME
 from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, MovableClock, invite
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, MovableClock, invite
 from tests.fakes.telegram import FakeTelegram
 
 HTTP_SETTINGS = Settings(secret_key="k", database_url="sqlite://", public_url="http://example.com")
@@ -80,7 +80,7 @@ def _opened_business(settings: Settings) -> Iterator[tuple[TestClient, Engine]]:
         upkeep_ticker=False,
     )
     try:
-        with TestClient(app, client=CLIENT_ADDRESS) as client:
+        with TestClient(app, client=CLIENT_ADDRESS, headers=FRONT_HEADERS) as client:
             token = invite(engine, clock())
             response = client.post(f"/invitations/{token}/accept", json=NEW_USER)
             assert response.status_code == 201, response.text

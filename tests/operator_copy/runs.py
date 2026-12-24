@@ -66,7 +66,7 @@ from tests.business_removal.adapters.seed import (
     set_env,
 )
 from tests.business_removal.money_fakes import FakeMoneyFormat
-from tests.conftest import NOW, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, MovableClock
 from tests.spreadsheet_import.test_cli import _save_mapping, _save_workbook, _workbook
 
 GROUPS = ("accounts", "removal", "import", "report")
@@ -149,7 +149,7 @@ def _accounts(
 ) -> None:
     db_path = root / "accounts.db"
     application, engine = build_app(db_path, CLOCK)
-    with TestClient(application) as client:
+    with TestClient(application, headers=FRONT_HEADERS) as client:
         accept_invitation(client, engine, CLOCK, LEAVING_BUSINESS, OWNER_EMAIL)
     engine.dispose()
     _env(monkeypatch, db_path, export_dir)
@@ -388,7 +388,7 @@ def _import(capture: Capture, root: Path, text: OperatorText) -> None:
     db_path = root / "import.db"
     clock = MovableClock(NOW)
     application, engine = build_app(db_path, clock)
-    with TestClient(application) as client:
+    with TestClient(application, headers=FRONT_HEADERS) as client:
         accept_invitation(client, engine, clock, IMPORT_BUSINESS, "importa@example.com")
     business_id = str(_business_id(db_path))
     xlsx = _save_workbook(_workbook(), root)

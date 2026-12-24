@@ -18,7 +18,7 @@ from app.db import make_engine
 from app.main import create_app
 from app.pinned_catalog.application.ports import DueBusinesses
 from app.settings import Settings
-from tests.conftest import NOW, TEST_HASHER, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 
@@ -45,7 +45,7 @@ def test_ticker_runs_once_at_startup_and_stops_on_shutdown(
         clock=MovableClock(NOW),
     )
 
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         # No business exists here: the ticker is only started and stopped. This request
         # proves the app still answers while the ticker runs.
         invited = test_client.post("/invitations/does-not-exist/accept", json={})
