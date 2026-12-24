@@ -270,14 +270,14 @@ La imagen es anterior a la parte 5 de GH-1053 y a la tarjeta de resumen de la pa
     1. "Amount" (`common:amount`), obligatorio;
     2. "Category" (`common:category`), obligatorio: el Selector con el texto "Pick a category" mientras no hay elección, y "Create a new category" debajo, sin cambios;
     3. "Details (optional)" (`expenses:form.detailsOptional`);
-    4. "Date" (`common:date`), la fila de fecha compacta compartida, que muestra "Today" por defecto;
+    4. "Date" (`common:date`), la fila de fecha compacta compartida, que muestra "Today dd/mm" por defecto;
     5. "How you paid" (`expenses:form.paymentMethod`), opcional, con "None" para borrarlo;
     6. al pie, "Save expense" (`expenses:form.save`), que pasa a "Save expense · {monto}" (`expenses:form.saveWithAmount`).
 
     Los dos obligatorios van primero.
   - **Obligatorios**: solo "Amount" y "Category" se marcan como obligatorios.
   - **Details** se rotula "Details (optional)" (`expenses:form.detailsOptional`), sin marca de obligatorio ni validación de obligatorio; un Detalle vacío se guarda vacío. La clave vieja de Detalle obligatorio se borró.
-  - **Date** es la fila de fecha compartida (`DateRow`), que muestra "Today" por defecto; un toque en cualquier parte de la fila abre el selector de fecha propio del teléfono, y un día futuro o mal formado se ignora. Su campo usa los mismos colores de token que los demás campos del formulario, así que pasa el contraste en claro y en oscuro (decisión 2 del humano en la parte 2 de GH-839).
+  - **Date** es la fila de fecha compartida (`DateRow`), que muestra "Today dd/mm" por defecto y sigue la regla de Fechas de shared-controls.md; un toque en cualquier parte de la fila abre el selector de fecha propio del teléfono, y un día futuro o mal formado se ignora. Su campo usa los mismos colores de token que los demás campos del formulario, así que pasa el contraste en claro y en oscuro (decisión 2 del humano en la parte 2 de GH-839).
   - **How you paid** (parte 2 de GH-839) es un Selector opcional, siempre visible (selector.md):
     - se rotula "How you paid" (`expenses:form.paymentMethod`), y su elección vacía se lee "None" (`expenses:form.paymentMethodNone`), que es siempre una opción;
     - sus opciones, su estado de carga y la línea de conjunto vacío salen de `usePaymentMethodOptions().selector`, con la línea "No payment methods yet. Add one in Settings." (`expenses:form.paymentMethodEmpty`) cuando el Business no tiene medios; las opciones, el valor, lo elegido y la carga que se le pasan salen de `howYouPaidView`, el único lugar que decide qué pasa con un medio guardado que ya no se ofrece (se muestra con la marca "no longer available" del Selector);

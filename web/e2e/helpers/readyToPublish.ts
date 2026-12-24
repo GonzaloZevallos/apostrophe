@@ -5,6 +5,7 @@
  * have something to offer (a priced variety with stock): `seedRecords` makes one.
  */
 
+import { FRONT_HEADER } from '../../src/api/client.js'
 import type { Page } from '@playwright/test'
 
 /** The e2e bot's one started private chat: only a send to it, or to an `@channel`, is accepted. */
@@ -14,6 +15,7 @@ const TOKEN = '123456:fake-token-for-e2e'
 
 export async function readyToPublish(page: Page): Promise<void> {
   const tested = await page.request.post('/pinned-catalog/test', {
+    headers: FRONT_HEADER,
     data: { token: TOKEN, own_chat: STARTED_CHAT, channel_chat: CHANNEL },
   })
   if (!tested.ok()) throw new Error(`POST /pinned-catalog/test answered ${tested.status()}`)

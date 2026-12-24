@@ -409,7 +409,6 @@ Diferencias con el dibujo del estado de búsqueda que #940 le planteó al dueño
 
 - El resaltado va en peso 600, con el color del acento y sin subrayado; el dibujo lo pone en peso 700, en tinta, con un subrayado de 2 px en el acento.
 - Los resultados van en orden por nombre; el dibujo pone primero los Products que ya están en la venta.
-- El campo no tiene lupa (`.campo` no tiene lugar para un ícono); el dibujo la muestra al principio del campo.
 
 ### Lecturas
 
@@ -478,7 +477,7 @@ La lista dibuja solo a partir de `status`, y `priceSale` y `rowPrices` corren so
 
 (#940.) Sirve para encontrar por nombre un Product que no está en la venta ni en "Most sold". Solo acota lo que se muestra: nunca cambia la Sale in progress, sus líneas ni sus cantidades.
 
-- **Campo**: arriba de todo, construido como la búsqueda de Customers (`label.campo` + `input.campo__input`, a 17 px y con la altura `--alto-boton`), sin lupa. Etiqueta visualmente oculta "Search products" y placeholder "Search by name"; `type="search"`, `inputMode="search"`, `autoComplete="off"`, `enterKeyHint="search"`, con letra de al menos 16 px para que el teléfono no haga zoom. Se muestra siempre y conserva su texto, también mientras la lista no muestra nada. El texto es estado local del componente.
+- **Campo**: arriba de todo, el `SearchField` compartido (shared-controls.md, "Campo de búsqueda"), con su ícono de búsqueda. Etiqueta visualmente oculta "Search products" y placeholder "Search by name". Se muestra siempre y conserva su texto, también mientras la lista no muestra nada. El texto es estado local del componente.
 - **Qué coincide**: el texto tipeado, recortado, coincide en cualquier parte del nombre del Product tal como lo escribió la vendedora, sin importar mayúsculas ni acentos (la misma regla que la búsqueda de Customers y el Selector: `matchesQuery`, `foldForSearch` y `matchRange` de `web/src/components/selectorSearch.ts`, sin un segundo normalizador). No supone marca, tipo de producto ni Unit.
 - **Texto solo de espacios** cuenta como búsqueda vacía: se ve la lista normal, con el aviso, "In the sale" y "Most sold".
 - **Qué cubre**: solo los Products que la lista ya recibe (nunca Archived products ni nada de otro Business). Una línea "no longer available" no tiene nombre, así que nunca coincide; no se muestra mientras se busca y vuelve al borrar la búsqueda, sin perderse nunca de la venta.
@@ -486,7 +485,7 @@ La lista dibuja solo a partir de `status`, y `priceSale` y `rowPrices` corren so
 - **Filas de resultados**: cada una es la misma fila que en la lista sin búsqueda. Un Product que ya está en la venta aparece con su línea (pasos, cantidad y su propio precio, y el área que abre su detalle); uno con precio fuera de la venta, con su precio y "+"; uno sin precio, con "No price" y sin "+".
 - **Resaltado**: el nombre lleva un elemento `mark` (`nv-productos__marca`) sobre la primera coincidencia, en peso 600, con el token del acento y fondo transparente; como también cambia el peso, no depende solo del color. El `mark` cubre los caracteres del nombre tal como está escrito, aunque la coincidencia haya sido ignorando un acento o una mayúscula ("arb" sobre "Árbol" marca "Árb"); el nombre mostrado nunca cambia.
 - **Después de tocar un resultado**: el texto de búsqueda queda; solo la vendedora lo borra. La fila conserva su lugar y pasa del "+" a sus pasos sin salto, y el foco va al "+" de los pasos ("Add one {name}"). Así puede agregar varios Products que coinciden con las mismas letras sin volver a tipear, y la venta sigue con a lo sumo una línea por Product.
-- **Limpiar**: el dibujo del estado de búsqueda no muestra ningún control para limpiar, así que no hay ninguno: ni uno propio ni el nativo del campo `search`, que se oculta (`.nv-productos__buscar::-webkit-search-cancel-button`). Borrar el texto devuelve la lista exactamente como estaba: las mismas secciones, filas y orden.
+- **Limpiar**: con texto, el campo muestra su propio botón de borrar (×), aunque el dibujo no lo muestre; el nativo nunca se ve. Un toque vacía el texto y deja el foco en el campo. Tipear y borrar cancelan el movimiento de foco pendiente después de agregar un Product. Borrar el texto devuelve la lista exactamente como estaba: las mismas secciones, filas y orden.
 - **Sin filtros**: solo por nombre; nada de filtros por Stock, precio, Hidden product ni Catalog attributes.
 
 ### Secciones
@@ -515,10 +514,10 @@ En el Copy module (`web/src/copy/sales.ts`, grupo `newSale` de `SALES_TEXT`), en
 ### Diseño
 
 - Colores, tipografía y espacios salen solo de los tokens; el modo oscuro es el mismo marcado con los tokens oscuros. La fila esqueleto tiene su única regla propia, `.nv-productos__fila--esqueleto`, que le da la altura mínima de la fila real con tokens.
-- Las diferencias aprobadas con los dibujos son las de arriba (desviación 2, desviaciones de dibujo #1 y #2 de #940 y desviaciones de dibujo #1 y #2 de la parte 3 de GH-868); las tres del estado de búsqueda (resaltado, orden, lupa) siguen planteadas al dueño. Diferencias de peso y tono que se leen igual (precio y nombre más livianos que en el dibujo, pasos en pastillas separadas, fila esqueleto de dos barras sin forma de paso) quedan como observaciones. Ningún dibujo muestra la marca compacta en estas celdas ni el "+" oculto de "Most sold" al recargar. Cualquier otra diferencia que el dueño leería o haría distinto en el teléfono se le plantea al dueño en el PR; nadie la acepta como supuesto.
+- Las diferencias aprobadas con los dibujos son las de arriba (desviación 2, desviaciones de dibujo #1 y #2 de #940 y desviaciones de dibujo #1 y #2 de la parte 3 de GH-868); las dos del estado de búsqueda (resaltado, orden) siguen planteadas al dueño. Diferencias de peso y tono que se leen igual (precio y nombre más livianos que en el dibujo, pasos en pastillas separadas, fila esqueleto de dos barras sin forma de paso) quedan como observaciones. Ningún dibujo muestra la marca compacta en estas celdas ni el "+" oculto de "Most sold" al recargar. Cualquier otra diferencia que el dueño leería o haría distinto en el teléfono se le plantea al dueño en el PR; nadie la acepta como supuesto.
 - El dibujo compartido de sin conexión en `Estados.dc.html` promete volver a intentar sola cuando vuelve la conexión; para esta lista eso es cierto desde #941.
 - No hay captura lado a lado mientras la pantalla no tenga ruta (`route: null` en `scripts/design/screens.json`). El corrimiento de contenido y el blanco durante la carga se juzgan en el recorrido del flip.
-- El resaltado va en peso 600 y en el color del acento (el acento del resaltado sigue a `NuevaVentaProductosOscuro`), sin depender solo del color. El campo oculta el botón nativo de borrar porque el dibujo no muestra un control de borrado.
+- El resaltado va en peso 600 y en el color del acento (el acento del resaltado sigue a `NuevaVentaProductosOscuro`), sin depender solo del color.
 - El estado de búsqueda se compara a ojo con NuevaVentaProductos y NuevaVentaProductosOscuro, claro y oscuro, con la Design capture adjunta al PR. Mientras la lista no tenga ruta, la captura lado a lado no es posible y queda "not compared"; confirmarla a ojo queda para el recorrido del flip. Lo mismo vale para la línea "No price" con el Attention icon de #1117.
 - La parte 1 de GH-1330 solo cambia cuál de los precios que ya existen muestra una fila, nunca la disposición, un control ni un texto; no se comparó con el dibujo aprobado y queda sin verificar, no como coincidencia.
 
@@ -673,7 +672,7 @@ Se decide uno solo por dibujo, el primero que corresponda, y reemplaza el cuerpo
 - Un botón de reintento en la fila de Customer de la Sheet de New sale (el aviso de falla llegó con la parte 1 de GH-871, sin botón; el único reintento es volver a elegir el Customer), un botón de reintento en los avisos de falla de la lista, o cualquier reintento más allá de la lectura de nuevo al reconectar o al recuperar el foco y de volver a elegir el Customer; cambios a SinConexion o a ErrorGenerico, y cualquier texto nuevo para la falla de la lectura de Customer types.
 - Cualquier texto de promoción o de ahorro en la barra de la venta (desviación 1 de GH-864).
 - Pulido de la Sheet de New sale en la computadora (Phone first).
-- La cantidad tipeada en la propia lista (flip); en el detalle de línea ya se tipea. Un control para limpiar la búsqueda, que el dibujo no muestra.
+- La cantidad tipeada en la propia lista (flip); en el detalle de línea ya se tipea.
 - Si el texto de búsqueda se recuerda al salir de la lista y volver (lo decide el flip; hoy es estado local y no se lleva a ningún lado).
 - Filtros de la lista por Stock, precio, Hidden product o Catalog attributes.
 - El guardado de New sale fuera de la Collect Sheet, incluido qué pasa al guardar una línea cuyo Product ya no está disponible.

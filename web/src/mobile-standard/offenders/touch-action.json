@@ -120,12 +120,6 @@
     "issue": 60
   },
   {
-    "screen": "ConfiguracionPrecios",
-    "rule": "touch-action",
-    "target": "button:Save the prices",
-    "issue": 60
-  },
-  {
     "screen": "ConfiguracionUsuarios",
     "rule": "touch-action",
     "target": "button:Close",

@@ -26,7 +26,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.accounts.adapters.tables import LoginGuardRow
-from tests.conftest import NOW, PASSWORD, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, MovableClock
 
 RIGHT = {"email": "uno@example.com", "password": PASSWORD}
 WRONG = {"email": "uno@example.com", "password": "wrong password"}
@@ -34,7 +34,7 @@ WRONG = {"email": "uno@example.com", "password": "wrong password"}
 
 @contextmanager
 def peer(app: FastAPI, host: str) -> Iterator[TestClient]:
-    with TestClient(app, client=(host, 12345)) as test_client:
+    with TestClient(app, client=(host, 12345), headers=FRONT_HEADERS) as test_client:
         yield test_client
 
 

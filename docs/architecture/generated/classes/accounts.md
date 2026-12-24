@@ -432,5 +432,10 @@ classDiagram
     samesite : Literal~'lax'~
     secure : bool
   }
+  class _DirectPeer {
+    address : IPv4Address #124; IPv6Address #124; None
+    host : str #124; None
+    is_trusted : bool
+  }
   MeOut --> MoneyFormatOut : money
 ```

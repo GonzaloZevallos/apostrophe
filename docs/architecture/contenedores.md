@@ -18,7 +18,6 @@ C4Container
   ContainerDb(db, "Database", "SQLite or libSQL", "Every Business, told apart by business_id")
   System_Ext(turso, "Turso", "Hosts the database")
   System_Ext(telegram, "Telegram", "Shows the Pinned catalog")
-  System_Ext(actions, "GitHub Actions", "Daily backup")
   Rel(user, front, "Uses", "HTTPS")
   Rel(front, api, "Calls", "JSON")
   Rel(api, db, "Reads and writes")
@@ -27,7 +26,6 @@ C4Container
   Rel(operator, cli, "Runs")
   Rel(cli, db, "Reads and writes")
   Rel(db, turso, "Lives in")
-  Rel(actions, turso, "Copies every table")
 ```
 
 ## Cada contenedor
@@ -41,4 +39,4 @@ C4Container
 
   [scripts/serve.sh](../../scripts/serve.sh) arranca sin `--workers` justamente porque el candado por Business de ese trabajo vive en la memoria de un solo proceso.
 - **Comandos del Operator**: [app/accounts/adapters/cli.py](../../app/accounts/adapters/cli.py) `main` (invitaciones y links de restablecimiento), [app/business_removal/adapters/cli.py](../../app/business_removal/adapters/cli.py) `main` (baja de un Business) y los envoltorios [scripts/invite-business.sh](../../scripts/invite-business.sh), [scripts/reset-password.sh](../../scripts/reset-password.sh), [scripts/remove-business.sh](../../scripts/remove-business.sh) e [scripts/import-spreadsheet.sh](../../scripts/import-spreadsheet.sh).
-- **Backup**: no es parte del proceso de la app sino un workflow: [.github/workflows/backup.yml](../../.github/workflows/backup.yml), con [scripts/backup_copy.py](../../scripts/backup_copy.py) `copy_tables` y el ensayo de restauración [scripts/drill.py](../../scripts/drill.py) `restore_and_check`.
+- **Backup**: no es parte del proceso de la app y hoy no hay ninguna copia programada. Los scripts existen: [scripts/backup_copy.py](../../scripts/backup_copy.py) `snapshot`, que toma una copia de la base SQLite en uso sin modificarla, y `seal`, que cifra con age en un solo archivo una copia de la base y los conteos de filas de sus tablas, ninguno de los cuales llama nadie todavía, y el ensayo de restauración [scripts/drill.py](../../scripts/drill.py) `restore_and_check`.

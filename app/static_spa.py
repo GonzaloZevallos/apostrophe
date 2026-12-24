@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import FileResponse, RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 
+from app.browser_protection import mark_static_answer
 from app.shared.copy.negotiation import pre_sign_in_language
 from app.shared.language import ENGLISH, Language
 
@@ -203,11 +204,10 @@ class ShellPage:
         return response
 
 
-def api_segments(paths: dict[str, object]) -> frozenset[str]:
-    """The first path segment of every API route, plus the framework's own docs
-    routes: a GET under any of these never falls back to `index.html`."""
-    segments = {path.strip("/").split("/", 1)[0] for path in paths if path != "/"}
-    return frozenset(segments | {"docs", "redoc", "openapi.json"})
+def api_segments(paths: Iterable[str]) -> frozenset[str]:
+    """The first path segment of every path the app serves besides the front: a GET
+    under any of these never falls back to `index.html`."""
+    return frozenset(path.strip("/").split("/", 1)[0] for path in paths if path != "/")
 
 
 class SpaStatic(StaticFiles):
@@ -223,16 +223,21 @@ class SpaStatic(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         if os.path.normpath(path) == _INDEX:
-            return await self._shell.response(scope)
+            shell = await self._shell.response(scope)
+            mark_static_answer(scope)
+            return shell
         target = path
         try:
             response = await super().get_response(path, scope)
         except HTTPException as exc:
             if exc.status_code != 404 or not self._falls_back_to_index(path):
                 raise
-            return await self._shell.response(scope)
+            fallback = await self._shell.response(scope)
+            mark_static_answer(scope)
+            return fallback
         if Path(target).name in _NO_CACHE_NAMES and isinstance(response, FileResponse):
             response.headers["Cache-Control"] = "no-cache"
+        mark_static_answer(scope)
         return response
 
     def _falls_back_to_index(self, path: str) -> bool:

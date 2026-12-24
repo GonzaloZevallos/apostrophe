@@ -417,6 +417,8 @@ export default function ExpenseForm({
           label={COMMON_TEXT.date}
           value={form.spent_on}
           today={me.today}
+          max={me.today}
+          required
           onChange={(spent_on) => setForm((previous) => ({ ...previous, spent_on }))}
         />
         <div className="campo">

@@ -11,8 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SERVE_SCRIPT = REPO_ROOT / "scripts" / "serve.sh"
 RENDER_YAML = REPO_ROOT / "render.yaml"
-BACKUP_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "backup.yml"
-DEPLOY_FILES = (SERVE_SCRIPT, RENDER_YAML, BACKUP_WORKFLOW)
+DEPLOY_FILES = (SERVE_SCRIPT, RENDER_YAML)
 
 
 def find_stray_uvicorn_or_migration(name: str, text: str) -> list[str]:

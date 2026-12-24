@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from ipaddress import IPv4Network, IPv6Network, ip_network
+from ipaddress import IPv4Network, IPv6Network, collapse_addresses, ip_network
 from pathlib import Path
 
 from app.shared.copy import OperatorText, missing_keys, operator_translator
@@ -31,10 +31,19 @@ class MissingSetting(RuntimeError):
 
 
 class InvalidSetting(RuntimeError):
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, problem: str = "is invalid; see .env.example") -> None:
         # Never the value: a malformed CIDR could otherwise put an operator's network
         # layout into a log line (CODING_STANDARDS section 9).
-        super().__init__(f"{name} is invalid; see .env.example")
+        super().__init__(f"{name} {problem}")
+
+
+class TrustedProxiesCoverEveryAddress(InvalidSetting):
+    def __init__(self) -> None:
+        super().__init__(
+            "APOSTROPHE_TRUSTED_PROXIES",
+            "covers every address, so any visitor could claim any address; "
+            "list only the proxy's own address or ranges, see .env.example",
+        )
 
 
 class IncompleteLanguage(RuntimeError):
@@ -76,14 +85,27 @@ class Settings:
     operator_language: Language = ENGLISH
     # APOSTROPHE_FORCED_LANGUAGE: only the test locale, to judge layout.
     forced_language: Language | None = None
+    # APOSTROPHE_API_DOCS: whether the app serves /docs, /redoc and /openapi.json,
+    # which anyone who can reach it then reads without signing in.
+    api_docs: bool = False
 
     def __post_init__(self) -> None:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
         # not `public_url` is https.
-        self.trusted_networks()
+        self._check_coverage(self.trusted_networks())
         if self.secure_cookie and not self.trusted_proxies:
             raise MissingSetting("APOSTROPHE_TRUSTED_PROXIES")
         self._check_languages()
+
+    def _check_coverage(self, networks: tuple[IPv4Network | IPv6Network, ...]) -> None:
+        # Each IP version on its own (`collapse_addresses` cannot mix them), collapsed so
+        # that ranges which only cover everything together are caught too.
+        collapsed: list[IPv4Network | IPv6Network] = [
+            *collapse_addresses(n for n in networks if isinstance(n, IPv4Network)),
+            *collapse_addresses(n for n in networks if isinstance(n, IPv6Network)),
+        ]
+        if any(network.prefixlen == 0 for network in collapsed):
+            raise TrustedProxiesCoverEveryAddress
 
     def _check_languages(self) -> None:
         if self.forced_language is not None and (
@@ -136,6 +158,7 @@ class Settings:
             trusted_proxies=trusted_proxies,
             forced_language=_forced_language(os.environ.get("APOSTROPHE_FORCED_LANGUAGE", "")),
             export_dir=Path(os.environ.get("APOSTROPHE_EXPORT_DIR", DEFAULT_EXPORT_DIR)),
+            api_docs=_api_docs(os.environ.get("APOSTROPHE_API_DOCS", "")),
         )
 
 
@@ -145,6 +168,14 @@ def _forced_language(raw: str) -> Language | None:
     if raw != TEST_LOCALE.tag:
         raise InvalidSetting("APOSTROPHE_FORCED_LANGUAGE")
     return TEST_LOCALE
+
+
+def _api_docs(raw: str) -> bool:
+    if not raw:
+        return False
+    if raw != "1":
+        raise InvalidSetting("APOSTROPHE_API_DOCS")
+    return True
 
 
 def _required(name: str) -> str:

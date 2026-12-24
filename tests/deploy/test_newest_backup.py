@@ -7,17 +7,22 @@ from __future__ import annotations
 
 import contextlib
 import io
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
+
+import pytest
 
 from scripts.newest_backup import (
+    _BAD_COPY,
     _BAD_LISTING,
     _BAD_NOW,
     _NO_VALID_COPY,
     _USAGE,
     BackupCopy,
+    copy_name,
     expired,
     main,
     newest,
+    newest_as_of,
 )
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -159,6 +164,87 @@ def test_an_empty_listing_has_no_newest() -> None:
     assert newest(_listing("refs/heads/main")) is None
 
 
+# --- copy_name --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("taken_at", "run_id", "name", "read_back"),
+    [
+        (
+            datetime(2026, 10, 1, 1, 30, 5, 999999, tzinfo=timezone(timedelta(hours=-3))),
+            "007",
+            "backup-20261001T043005Z-007.db.age",
+            datetime(2026, 10, 1, 4, 30, 5, tzinfo=UTC),
+        ),
+        (
+            datetime(1, 1, 1, tzinfo=UTC),
+            "12345678901",
+            "backup-00010101T000000Z-12345678901.db.age",
+            datetime(1, 1, 1, tzinfo=UTC),
+        ),
+    ],
+)
+def test_a_built_name_reads_back_to_the_same_time_and_run_id(
+    taken_at: datetime, run_id: str, name: str, read_back: datetime
+) -> None:
+    built = copy_name(taken_at, run_id)
+
+    found = newest(_heads(built))
+    assert built == name
+    assert found is not None
+    assert (found.created_at, found.run_id) == (read_back, run_id)
+
+
+@pytest.mark.parametrize(
+    ("taken_at", "run_id"),
+    [
+        (datetime(2026, 10, 1, 4, 0), "1"),
+        (datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=1))), "1"),
+        (datetime(9999, 12, 31, 23, tzinfo=timezone(timedelta(hours=-2))), "1"),
+        (datetime(2026, 10, 1, tzinfo=UTC), ""),
+        (datetime(2026, 10, 1, tzinfo=UTC), "12a"),
+        (datetime(2026, 10, 1, tzinfo=UTC), "-1"),
+        (datetime(2026, 10, 1, tzinfo=UTC), "1\n"),
+        (datetime(2026, 10, 1, tzinfo=UTC), "١٢"),
+    ],
+)
+def test_a_name_that_could_not_be_read_back_is_never_built(taken_at: datetime, run_id: str) -> None:
+    with pytest.raises(ValueError) as refused:
+        copy_name(taken_at, run_id)
+
+    assert str(refused.value) == _BAD_COPY
+
+
+# --- newest_as_of -----------------------------------------------------------------
+
+AS_OF = datetime(2026, 10, 1, 4, 0, 0, tzinfo=UTC)
+EDGE = "backup-20261001T040500Z-40.db.age"  # exactly 5 minutes after AS_OF
+AHEAD = "backup-20261001T040501Z-50.db.age"
+FAR_AHEAD = "backup-20270101T000000Z-1.db.age"
+
+
+def test_a_copy_five_minutes_ahead_counts_and_one_second_more_is_skipped() -> None:
+    found = newest_as_of(_heads(OLD, AHEAD, EDGE), AS_OF)
+
+    assert _name_of(found.latest) == EDGE
+    assert [copy.name for copy in found.skipped] == [AHEAD]
+
+
+def test_the_skipped_copies_are_oldest_first_and_latest_is_none_when_all_are_ahead() -> None:
+    found = newest_as_of(_heads(FAR_AHEAD, AHEAD), AS_OF)
+
+    assert found.latest is None
+    assert [copy.name for copy in found.skipped] == [AHEAD, FAR_AHEAD]
+
+
+def test_the_last_instant_of_year_9999_does_not_overflow() -> None:
+    last = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
+
+    found = newest_as_of(_heads(OLD, NEW), last)
+
+    assert (_name_of(found.latest), found.skipped) == (NEW, ())
+
+
 # --- main, plain mode -------------------------------------------------------------
 
 
@@ -239,13 +325,53 @@ def test_cli_bad_argv_exits_two() -> None:
         ["expired", "--then", now],
         ["expire", "--now", now],
         ["expired", "--now", now, "extra"],
-        ["--now", now],
+        ["--now"],
+        ["--now", now, "extra"],
     ):
         code, out, err = _run(argv, _heads(OLD))
 
         assert code == 2, argv
         assert out == ""
         assert err.strip() == _USAGE
+
+
+# --- main, --now mode --------------------------------------------------------------
+
+AS_OF_ARG = "20261001T040000Z"
+
+
+def _skipped_line(name: str) -> str:
+    return f"skipped, dated in the future: {name}\n"
+
+
+def test_cli_now_prints_the_newest_that_counts_and_names_each_skipped_copy() -> None:
+    code, out, err = _run(["--now", AS_OF_ARG], _heads(FAR_AHEAD, OLD, EDGE, AHEAD))
+
+    assert code == 0
+    assert out == f"name: {EDGE}\nrun_id: 40\ncreated_at: 2026-10-01T04:05:00+00:00\n"
+    assert err == _skipped_line(AHEAD) + _skipped_line(FAR_AHEAD)
+
+
+def test_cli_now_with_every_copy_ahead_names_them_all_then_exits_one() -> None:
+    code, out, err = _run(["--now", AS_OF_ARG], _heads(FAR_AHEAD, AHEAD))
+
+    assert (code, out) == (1, "")
+    assert err == _skipped_line(AHEAD) + _skipped_line(FAR_AHEAD) + f"{_NO_VALID_COPY}\n"
+
+
+def test_cli_now_at_the_end_of_year_9999_does_not_raise() -> None:
+    code, out, err = _run(["--now", "99991231T235959Z"], _heads(OLD, NEW))
+
+    assert (code, err) == (0, "")
+    assert out.startswith(f"name: {NEW}\n")
+
+
+def test_cli_now_rejects_a_bad_time_and_a_malformed_listing() -> None:
+    for now in ("", "2026-11-01", "20261301T000000Z", "20261101T000000Z\n"):
+        assert _run(["--now", now], _heads(OLD)) == (2, "", f"{_BAD_NOW}\n"), now
+
+    listing = _heads(FAR_AHEAD) + "garbage\n"
+    assert _run(["--now", AS_OF_ARG], listing) == (2, "", f"{_BAD_LISTING}\n")
 
 
 # --- expired ----------------------------------------------------------------------
