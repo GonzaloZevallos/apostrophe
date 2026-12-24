@@ -310,6 +310,16 @@ describe('refusals', () => {
     expect(onChange).not.toHaveBeenCalled()
     expect(input()).toHaveValue('')
   })
+
+  test('never gives back a value outside the limits', () => {
+    const onChange = vi.fn()
+    shown({ ...limits, value: '2027-01-05', onChange, onRefused: () => {} })
+    type('2026-12-31')
+    type('')
+    leave()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input()).toHaveValue('2027-01-05')
+  })
 })
 
 describe('inside a form', () => {
