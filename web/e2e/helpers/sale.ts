@@ -77,7 +77,7 @@ function escapeForRegExp(text: string): string {
 function customerSearchField(page: Page): Locator {
   return page
     .getByRole('dialog', { name: 'Choose a customer' })
-    .getByLabel('Search customers', { exact: true })
+    .getByRole('searchbox', { name: 'Search customers', exact: true })
     .or(newSaleScreen(page).getByRole('combobox', { name: 'Customer' }))
 }
 
