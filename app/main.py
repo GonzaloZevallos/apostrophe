@@ -242,7 +242,19 @@ def create_app(
     opening_money_scale: int = 2,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    app = ProtectedFastAPI(send_hsts=settings.secure_cookie, title="apostrophe", lifespan=lifespan)
+    # All three or none: with `None`, FastAPI adds no route for that address, so it
+    # answers like any unknown one.
+    docs_url, redoc_url, openapi_url = (
+        ("/docs", "/redoc", "/openapi.json") if settings.api_docs else (None, None, None)
+    )
+    app = ProtectedFastAPI(
+        send_hsts=settings.secure_cookie,
+        title="apostrophe",
+        lifespan=lifespan,
+        docs_url=docs_url,
+        redoc_url=redoc_url,
+        openapi_url=openapi_url,
+    )
     app.state.engine = engine or make_engine(
         settings.database_url, auth_token=settings.database_auth_token
     )
@@ -437,7 +449,11 @@ def create_app(
             raise MissingBuiltFront(settings.web_dist)
         # Last: a `Mount` is only ever reached once no API route has matched, and it
         # adds no entry to `app.openapi()["paths"]`.
-        segments = api_segments(app.openapi()["paths"])
+        # The documentation addresses are reserved only as far as this app serves them.
+        documentation = (app.docs_url, app.redoc_url, app.openapi_url)
+        segments = api_segments(
+            [*app.openapi()["paths"], *(url for url in documentation if url is not None)]
+        )
         shell = ShellPage(
             settings.web_dist / "index.html",
             settings.forced_language,

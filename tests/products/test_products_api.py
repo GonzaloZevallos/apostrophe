@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.engine import Engine
@@ -633,8 +634,8 @@ def test_an_unknown_unit_or_null_on_create_is_refused_and_creates_nothing(
     assert client.get("/api/products").json() == []
 
 
-def test_openapi_lists_the_seven_unit_keys(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()["components"]["schemas"]["Unit"]
+def test_openapi_lists_the_seven_unit_keys(app: FastAPI) -> None:
+    schema = app.openapi()["components"]["schemas"]["Unit"]
 
     assert schema["enum"] == [
         "unit",
