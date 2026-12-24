@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -355,13 +355,46 @@ test('the search field is a search input with autocomplete off and a search key 
   expect(field).toHaveAttribute('type', 'search')
   expect(field).toHaveAttribute('autocomplete', 'off')
   expect(field).toHaveAttribute('enterkeyhint', 'search')
-  expect(field).not.toHaveAttribute('inputmode')
+  expect(field).toHaveAttribute('inputmode', 'search')
+  expect(field).not.toHaveAttribute('placeholder')
+  expect(field).toHaveAccessibleDescription('Search by name or phone, with or without accents.')
 
   await screen.findByRole('button', { name: /^Luis Ramos/ })
   await user.type(field, 'lu{Enter}')
 
   expect(screen.getByText('Customer id: none')).toBeInTheDocument()
   expect(screen.getByRole('dialog', { name: 'Choose a customer' })).toBeInTheDocument()
+})
+
+test('Enter in the field has its default prevented, so it never submits the sale', async () => {
+  stubCustomers(ALL)
+  const { user } = renderParent()
+  await openSearch(user)
+  const field = screen.getByRole('searchbox', { name: 'Search customers' })
+
+  // `fireEvent` answers `false` when the event's default was prevented.
+  expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false)
+})
+
+test('Clear empties the field, keeps the Sheet open with focus in it and chooses nobody', async () => {
+  stubCustomers(ALL)
+  const { user } = renderParent({ status: 'ready', ids: [3] })
+  await openSearch(user)
+  await screen.findByRole('button', { name: /^Luis Ramos/ })
+  expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+  const field = screen.getByRole('searchbox', { name: 'Search customers' })
+  await user.type(field, 'zz')
+
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+
+  expect(field).toHaveValue('')
+  expect(field).toHaveFocus()
+  expect(screen.getByRole('dialog', { name: 'Choose a customer' })).toBeInTheDocument()
+  expect(screen.getByText('Customer id: none')).toBeInTheDocument()
+  expect(calls.withoutCustomer).toBe(0)
+  expect(calls.created).toEqual([])
+  expect(screen.getByRole('button', { name: /^Luis Ramos/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
 })
 
 /** One customers read the test answers by hand: `fetch` returns a promise the test settles. */
