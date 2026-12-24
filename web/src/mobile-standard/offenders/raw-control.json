@@ -4,6 +4,5 @@
   { "screens": ["RetiroStock", "SacarDelStock"], "rule": "raw-control", "target": "fieldset:Product and quantityProductProduct−+", "issue": 1859 },
   { "screen": "withdrawal/line-archived-variety", "rule": "raw-control", "target": "fieldset:Product and quantityProductUna variedad con un nomb", "issue": 1859 },
   { "screens": ["Clientes", "ClientesBusqueda", "customer/search-answered", "customer/search-held", "customer/search-no-match", "customers/debtors-loading", "customers/nobody-owing", "customers/segment-all", "customers/segment-owed"], "rule": "raw-control", "target": "textbox:Search customer", "issue": 1859 },
-  { "screens": ["ElegirCliente", "NuevaVentaCliente"], "rule": "raw-control", "target": "textbox:Search customers", "issue": 1859 },
-  { "screens": ["customer/country-selector-open", "customer/type-selector-open", "sale/customer-country-selector-open", "stock-entry/variety-selector-open", "withdrawal/reason-selector-open"], "rule": "raw-control", "target": "textbox:Search", "issue": 1859 }
+  { "screens": ["ElegirCliente", "NuevaVentaCliente"], "rule": "raw-control", "target": "textbox:Search customers", "issue": 1859 }
 ]
