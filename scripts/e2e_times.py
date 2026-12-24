@@ -1,8 +1,21 @@
-"""E2e times (GH-1966): read one CI log of the e2e suite into shard records.
+"""E2e times (GH-1966): write the measured seconds of a full run of the e2e suite.
 
-The suite is to be split across CI shards by measured time. This module has the reader,
-`read_log`; the command that combines the logs of a run comes in the next part. `read_log` only
-reports what one log says: it compares neither N with the results nor one shard with another.
+The suite is to be split across CI shards by measured time. Give the command the logs of one run:
+
+    python -m scripts.e2e_times --run <id> <log> [<log> ...]
+
+It replaces the whole of `scripts/e2e_times.json`: a `source` line naming the CI run and the
+`seconds` of each key. A key is a spec file under `web/e2e`, and each test of `PACKED_ALONE` has
+its own, `file › title`. A file adds up across shards, but a `*.setup.ts` file counts as its
+largest shard. It refuses, and leaves the file as it was: shards that are not exactly 1 to M, a
+shard whose tests are not its count, a test that never passed, a test other than a setup one in
+two shards, a run with no result for a spec that the current file names and `web/e2e` still has,
+and a log or a current file that it cannot read.
+
+One limit: with no current JSON there is nothing to tell a selective run from a full one.
+
+`read_log` only reports what one log says: it compares neither N with the results nor one shard
+with another.
 
 Every line loses the byte order mark, the ANSI codes and GitHub's prefix, in either download
 format: job, step and timestamp separated by tabs (`gh run view --log`), or the timestamp alone
@@ -33,11 +46,25 @@ Two limits of the text:
 
 from __future__ import annotations
 
+import argparse
+import json
+import math
+import os
 import re
+import sys
+from collections.abc import Sequence, Set
 from dataclasses import dataclass, replace
-from typing import Final, Literal
+from pathlib import Path
+from typing import Final, Literal, NoReturn
+
+REPO_ROOT: Final = Path(__file__).resolve().parents[1]
+SEPARATOR: Final = " › "
+# The tests packed on their own, file to title prefix. Every other test adds up under its file.
+PACKED_ALONE: Final = {"mobile.spec.ts": "phone standard at "}
 
 _Status = Literal["passed", "failed", "skipped"]
+# Project, file, line, column and title.
+_Test = tuple[str, str, int, int, str]
 
 _BOM: Final = "\ufeff"
 _ANSI: Final = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -83,6 +110,13 @@ class Shard:
     total: int
     tests: int
     results: tuple[Result, ...]
+
+
+@dataclass(frozen=True)
+class Combined:
+    seconds: dict[str, float]
+    retried: tuple[tuple[str, str], ...]
+    """File and title of every test that was retried."""
 
 
 def _clean(line: str) -> str:
@@ -153,3 +187,219 @@ def read_log(text: str) -> tuple[Shard, ...]:
             shard, results = opened[-1] if opened else (None, [])
             results.append(_result(found, shard))
     return tuple(replace(shard, results=tuple(results)) for shard, results in opened)
+
+
+def key_of(file: str, titles: Sequence[str]) -> str:
+    """The key a test is timed under: its file, or file and title if it is packed on its own."""
+    title = SEPARATOR.join(titles)
+    prefix = PACKED_ALONE.get(file)
+    alone = prefix is not None and title.startswith(prefix)
+    return f"{file}{SEPARATOR}{title}" if alone else file
+
+
+def file_of(key: str) -> str:
+    return key.partition(SEPARATOR)[0]
+
+
+def _seconds(value: object) -> float | None:
+    """`value` as a number of seconds, or `None` if it is not a finite number."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        seconds = float(value)
+    except OverflowError:
+        return None
+    return seconds if math.isfinite(seconds) else None
+
+
+def read_times(path: Path) -> dict[str, float]:
+    """The `seconds` map of a times file. A missing file raises `FileNotFoundError`."""
+    try:
+        document: object = json.loads(path.read_bytes().decode("utf-8"))
+    except FileNotFoundError:
+        raise
+    except OSError as error:
+        raise E2eTimesError(f"{path}: cannot be read: {error.strerror}") from error
+    except (ValueError, RecursionError) as error:
+        raise E2eTimesError(f"{path}: is not JSON in UTF-8") from error
+    found = document.get("seconds") if isinstance(document, dict) else None
+    if not isinstance(found, dict):
+        raise E2eTimesError(f"{path}: has no seconds map")
+    times: dict[str, float] = {}
+    for key, value in found.items():
+        seconds = _seconds(value)
+        if seconds is None:
+            raise E2eTimesError(f"{path}: {key} does not have a number of seconds")
+        times[str(key)] = seconds
+    return times
+
+
+def _check_shard_set(shards: Sequence[Shard]) -> None:
+    if not shards:
+        raise E2eTimesError("the logs hold no shard")
+    totals = sorted({shard.total for shard in shards})
+    if len(totals) > 1:
+        listed = ", ".join(map(str, totals))
+        raise E2eTimesError(f"the shards disagree on how many shards there are: {listed}")
+    total = totals[0]
+    numbers: set[int] = set()
+    for shard in shards:
+        if shard.number in numbers:
+            raise E2eTimesError(f"shard {shard.number} of {total} appears twice")
+        numbers.add(shard.number)
+    expected = set(range(1, total + 1))
+    if numbers != expected:
+        wrong = [
+            f"{what} {', '.join(map(str, sorted(found)))}"
+            for what, found in (("missing", expected - numbers), ("unexpected", numbers - expected))
+            if found
+        ]
+        raise E2eTimesError(f"the logs are not shards 1 to {total}: {'; '.join(wrong)}")
+
+
+def _attempts(shard: Shard) -> dict[_Test, list[Result]]:
+    """The attempts of each test of a shard, which must be as many tests as it declares."""
+    tests: dict[_Test, list[Result]] = {}
+    for result in shard.results:
+        test = (result.project, result.file, result.line, result.column, result.title)
+        tests.setdefault(test, []).append(result)
+    if len(tests) != shard.tests:
+        raise E2eTimesError(
+            f"shard {shard.number} of {shard.total} declares {shard.tests} tests, "
+            f"its results name {len(tests)}"
+        )
+    return tests
+
+
+def _is_setup(file: str) -> bool:
+    return file.endswith(".setup.ts")
+
+
+def _outcome(shard: Shard, attempts: Sequence[Result]) -> float | None:
+    """The seconds of the last passing attempt, or `None` for a skipped test."""
+    passed = [result.seconds for result in attempts if result.status == "passed"]
+    if passed:
+        return passed[-1]
+    if all(result.status == "skipped" for result in attempts):
+        return None
+    raise E2eTimesError(
+        f"shard {shard.number} of {shard.total}: a test never passed: "
+        f"{attempts[0].file}, {attempts[0].title}"
+    )
+
+
+def combine(shards: Sequence[Shard], required: Set[str]) -> Combined:
+    """The seconds per key of one full run. `required` holds the spec files that must appear."""
+    _check_shard_set(shards)
+    # Per key, the seconds of each shard that timed it.
+    times: dict[str, list[list[float]]] = {}
+    ran_in: dict[_Test, int] = {}
+    retried: set[tuple[str, str]] = set()
+    seen: set[str] = set()
+    for shard in shards:
+        in_shard: dict[str, list[float]] = {}
+        for test, attempts in _attempts(shard).items():
+            _, file, _, _, title = test
+            seen.add(file)
+            first = ran_in.setdefault(test, shard.number)
+            if first != shard.number and not _is_setup(file):
+                raise E2eTimesError(
+                    f"shards {first} and {shard.number} both hold the test {file}, {title}"
+                )
+            if any(result.retry for result in attempts):
+                retried.add((file, title))
+            seconds = _outcome(shard, attempts)
+            if seconds is not None:
+                in_shard.setdefault(key_of(file, (title,)), []).append(seconds)
+        for key, found in in_shard.items():
+            times.setdefault(key, []).append(found)
+    if missing := required - seen:
+        raise E2eTimesError(f"not a full run, no result for: {', '.join(sorted(missing))}")
+    totals: dict[str, float] = {}
+    for key, by_shard in times.items():
+        # A setup file runs again in every shard that needs it: the largest run is its cost.
+        if _is_setup(file_of(key)):
+            total = max(map(math.fsum, by_shard))
+        else:
+            total = math.fsum(seconds for found in by_shard for seconds in found)
+        if rounded := round(total, 3):
+            totals[key] = rounded
+    return Combined(totals, tuple(sorted(retried)))
+
+
+class _Parser(argparse.ArgumentParser):
+    """Refuses a bad argument as the module does, where `argparse` would exit 2."""
+
+    def error(self, message: str) -> NoReturn:
+        raise E2eTimesError(message)
+
+
+def _arguments(argv: Sequence[str]) -> tuple[str, list[str]]:
+    parser = _Parser(prog="python -m scripts.e2e_times", allow_abbrev=False)
+    parser.add_argument("--run", required=True, help="the id of the CI run, digits only")
+    parser.add_argument("logs", nargs="+", metavar="log", help="a CI log of that run")
+    found = parser.parse_args(argv)
+    run: str = found.run
+    logs: list[str] = found.logs
+    if not re.fullmatch("[0-9]+", run):
+        raise E2eTimesError(f"--run must be digits only: {run!r}")
+    return run, logs
+
+
+def _shards_of(log: str) -> tuple[Shard, ...]:
+    try:
+        # As bytes: `read_text` would turn a lone `\r` into a line break.
+        return read_log(Path(log).read_bytes().decode("utf-8"))
+    except OSError as error:
+        raise E2eTimesError(f"{log}: cannot be read: {error.strerror}") from error
+    except UnicodeDecodeError as error:
+        raise E2eTimesError(f"{log}: is not UTF-8") from error
+    except E2eTimesError as error:
+        raise E2eTimesError(f"{log}: {error}") from error
+
+
+def _write(path: Path, run: str, seconds: dict[str, float]) -> None:
+    """Replaces the times file in one step, so an interrupted write cannot truncate it."""
+    document = {"source": f"CI run {run}", "seconds": dict(sorted(seconds.items()))}
+    text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    temporary = path.with_name(f"{path.name}.tmp")
+    try:
+        temporary.write_bytes(text.encode("utf-8"))
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _update(argv: Sequence[str], root: Path) -> list[str]:
+    """Writes the times file under `root`; returns what there is to tell about it."""
+    run, logs = _arguments(argv)
+    shards = [shard for log in logs for shard in _shards_of(log)]
+    target = root / "scripts" / "e2e_times.json"
+    try:
+        current = read_times(target)
+    except FileNotFoundError:
+        current = {}
+    specs = root / "web" / "e2e"
+    required = {file for file in map(file_of, current) if (specs / file).is_file()}
+    combined = combine(shards, required)
+    _write(target, run, combined.seconds)
+    dropped = sorted(set(current) - set(combined.seconds))
+    return [
+        *(f"dropped: {name}" for name in dropped),
+        *(f"retried: {file}, {title}" for file, title in combined.retried),
+    ]
+
+
+def main(argv: Sequence[str], *, root: Path = REPO_ROOT) -> int:
+    try:
+        report = _update(argv, root)
+    except (E2eTimesError, OSError) as error:
+        print(f"e2e_times: {error}", file=sys.stderr)
+        return 1
+    for line in report:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

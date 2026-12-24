@@ -1,12 +1,26 @@
-"""`scripts/e2e_times.py`: the reader of one CI log of the e2e suite."""
+"""`scripts/e2e_times.py`: the reader of one CI log of the e2e suite, the keys, the combining
+of a run's shards and the command that writes the times file."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
-from scripts.e2e_times import E2eTimesError, Result, Shard, read_log
+from scripts.e2e_times import (
+    Combined,
+    E2eTimesError,
+    Result,
+    Shard,
+    combine,
+    file_of,
+    key_of,
+    main,
+    read_log,
+    read_times,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -333,3 +347,492 @@ def test_a_refusal_never_quotes_the_line_or_the_duration(lines: tuple[str, ...])
     assert "a.spec.ts" in refused
     for quoted in ("✓", "[mobile]", ":3:5", "7.5d", "2026-12-24"):
         assert quoted not in refused
+
+
+PHONE = "phone standard at 375x812, claro"
+
+
+@pytest.mark.parametrize(
+    ("file", "titles", "key"),
+    [
+        ("mobile.spec.ts", (PHONE,), f"mobile.spec.ts › {PHONE}"),
+        (
+            "mobile.spec.ts",
+            ("phone standard at 375x812", "claro"),
+            "mobile.spec.ts › phone standard at 375x812 › claro",
+        ),
+        ("mobile.spec.ts", ("the sheet", PHONE), "mobile.spec.ts"),
+        ("cobroHoja.spec.ts", (PHONE,), "cobroHoja.spec.ts"),
+    ],
+    ids=["one-title", "several-titles", "prefix-not-first", "file-not-declared"],
+)
+def test_keys_only_the_declared_tests_on_their_own(
+    file: str, titles: tuple[str, ...], key: str
+) -> None:
+    assert key_of(file, titles) == key
+
+
+@pytest.mark.parametrize(
+    "key", ["mobile.spec.ts", "mobile.spec.ts › phone standard at 375x812 › claro"]
+)
+def test_takes_the_file_of_either_kind_of_key(key: str) -> None:
+    assert file_of(key) == "mobile.spec.ts"
+
+
+def _json(folder: Path, content: str | bytes) -> Path:
+    path = folder / "e2e_times.json"
+    path.write_bytes(content.encode("utf-8") if isinstance(content, str) else content)
+    return path
+
+
+def test_reads_the_seconds_of_a_spec_that_does_not_exist(tmp_path: Path) -> None:
+    path = _json(tmp_path, '{"seconds": {"gone.spec.ts": 2, "mobile.spec.ts › a": 1.5}}')
+
+    assert read_times(path) == {"gone.spec.ts": 2.0, "mobile.spec.ts › a": 1.5}
+
+
+def test_lets_a_missing_times_file_through(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        read_times(tmp_path / "e2e_times.json")
+
+
+@pytest.mark.parametrize(
+    ("content", "why"),
+    [
+        ("{", "is not JSON in UTF-8"),
+        (b"\xff", "is not JSON in UTF-8"),
+        ("[" * 100_000, "is not JSON in UTF-8"),
+        ("[]", "has no seconds map"),
+        ("{}", "has no seconds map"),
+        ('{"seconds": []}', "has no seconds map"),
+        ('{"seconds": {"a.spec.ts": "1"}}', "a.spec.ts does not have a number of seconds"),
+        ('{"seconds": {"a.spec.ts": true}}', "a.spec.ts does not have a number of seconds"),
+        ('{"seconds": {"a.spec.ts": NaN}}', "a.spec.ts does not have a number of seconds"),
+        ('{"seconds": {"a.spec.ts": -Infinity}}', "a.spec.ts does not have a number of seconds"),
+        (
+            '{"seconds": {"a.spec.ts": 1' + "0" * 400 + "}}",
+            "a.spec.ts does not have a number of seconds",
+        ),
+    ],
+    ids=[
+        "cut",
+        "not-utf-8",
+        "too-deep",
+        "list",
+        "no-seconds",
+        "seconds-list",
+        "text",
+        "boolean",
+        "nan",
+        "infinity",
+        "too-large",
+    ],
+)
+def test_refuses_a_malformed_times_file(tmp_path: Path, content: str | bytes, why: str) -> None:
+    path = _json(tmp_path, content)
+
+    with pytest.raises(E2eTimesError) as refused:
+        read_times(path)
+
+    assert str(refused.value) == f"{path}: {why}"
+
+
+def test_refuses_an_unreadable_times_file(tmp_path: Path) -> None:
+    with pytest.raises(E2eTimesError) as refused:
+        read_times(tmp_path)
+
+    assert str(refused.value) == f"{tmp_path}: cannot be read: Is a directory"
+
+
+def _result(
+    file: str = "a.spec.ts",
+    title: str = "a title",
+    seconds: float | None = 1.0,
+    status: Literal["passed", "failed", "skipped"] = "passed",
+    retry: int = 0,
+    line: int = 3,
+    project: str = "mobile",
+) -> Result:
+    if status == "skipped":
+        seconds = None
+    return Result(status, project, file, line, 5, title, retry, seconds)
+
+
+def _shards(*results: tuple[Result, ...]) -> tuple[Shard, ...]:
+    """A complete run, one shard per group of results, each declaring its distinct tests."""
+    return tuple(
+        Shard(
+            number,
+            len(results),
+            len({(r.project, r.file, r.line, r.column, r.title) for r in found}),
+            found,
+        )
+        for number, found in enumerate(results, start=1)
+    )
+
+
+def _not_combined(shards: tuple[Shard, ...], required: frozenset[str] = frozenset()) -> str:
+    with pytest.raises(E2eTimesError) as refused:
+        combine(shards, required)
+    return str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("numbers", "why"),
+    [
+        ((), "the logs hold no shard"),
+        (((1, 4), (1, 4), (2, 5)), "the shards disagree on how many shards there are: 4, 5"),
+        (((1, 2), (2, 2), (1, 2)), "shard 1 of 2 appears twice"),
+        (((2, 4), (4, 4)), "the logs are not shards 1 to 4: missing 1, 3"),
+        (((1, 2), (2, 2), (3, 2)), "the logs are not shards 1 to 2: unexpected 3"),
+    ],
+    ids=["none", "totals", "repeated", "missing", "beyond"],
+)
+def test_refuses_an_incomplete_set_of_shards(
+    numbers: tuple[tuple[int, int], ...], why: str
+) -> None:
+    shards = tuple(Shard(number, total, 0, ()) for number, total in numbers)
+
+    assert _not_combined(shards) == why
+
+
+@pytest.mark.parametrize("declared", [1, 3])
+def test_refuses_a_shard_whose_tests_are_not_its_count(declared: int) -> None:
+    results = (_result(title="one"), _result(title="one", retry=1), _result(title="two"))
+
+    refused = _not_combined((Shard(1, 1, declared, results),))
+
+    assert refused == f"shard 1 of 1 declares {declared} tests, its results name 2"
+
+
+def test_times_the_last_passing_attempt_and_reports_the_retry() -> None:
+    attempts = (
+        _result(status="failed", seconds=9.0),
+        _result(seconds=2.0, retry=1),
+        _result(seconds=3.0, retry=2),
+    )
+
+    assert combine(_shards(attempts), frozenset()) == Combined(
+        {"a.spec.ts": 3.0}, (("a.spec.ts", "a title"),)
+    )
+
+
+def test_counts_a_skipped_test_and_records_no_time() -> None:
+    results = (_result(title="skipped", status="skipped"), _result(title="run", seconds=2.0))
+
+    assert combine(_shards(results), frozenset()) == Combined({"a.spec.ts": 2.0}, ())
+
+
+@pytest.mark.parametrize(
+    "attempts",
+    [("failed",), ("failed", "failed"), ("failed", "skipped")],
+    ids=["once", "twice", "then-skipped"],
+)
+def test_refuses_a_test_that_never_passed(
+    attempts: tuple[Literal["failed", "skipped"], ...],
+) -> None:
+    results = tuple(_result(status=status, retry=retry) for retry, status in enumerate(attempts))
+
+    refused = _not_combined(_shards(results))
+
+    assert refused == "shard 1 of 1: a test never passed: a.spec.ts, a title"
+
+
+@pytest.mark.parametrize("status", ["passed", "skipped"])
+def test_refuses_the_same_test_in_two_shards(
+    status: Literal["passed", "skipped"],
+) -> None:
+    test = (_result(status=status),)
+
+    refused = _not_combined(_shards(test, test))
+
+    assert refused == "shards 1 and 2 both hold the test a.spec.ts, a title"
+
+
+def test_takes_the_largest_shard_of_a_setup_file() -> None:
+    def seed(title: str, seconds: float) -> Result:
+        return _result("mobile.setup.ts", title, seconds, project="mobile-setup")
+
+    shards = _shards((seed("one", 2.0), seed("two", 3.0)), (seed("one", 4.0), seed("two", 0.5)))
+
+    assert combine(shards, frozenset()).seconds == {"mobile.setup.ts": 5.0}
+
+
+def test_adds_a_file_across_shards_and_keeps_phone_cells_apart() -> None:
+    spec = "mobile.spec.ts"
+    shards = _shards(
+        (_result(spec, "a sheet", 1.0), _result(spec, PHONE, 7.0)),
+        (_result(spec, "a modal", 2.0, line=9),),
+    )
+
+    assert combine(shards, frozenset()).seconds == {spec: 3.0, f"{spec} › {PHONE}": 7.0}
+
+
+def test_rounds_each_total_and_then_drops_zeros() -> None:
+    results = (
+        _result("a.spec.ts", "one", 0.0004),
+        _result("a.spec.ts", "two", 0.0004, line=9),
+        _result("b.spec.ts", "one", 0.0004),
+        _result("c.spec.ts", "one", 0.0),
+        _result("d.spec.ts", "one", 1.23456),
+    )
+
+    assert combine(_shards(results), frozenset()).seconds == {
+        "a.spec.ts": 0.001,
+        "d.spec.ts": 1.235,
+    }
+
+
+def test_refuses_a_run_that_is_not_full() -> None:
+    required = frozenset({"c.spec.ts", "a.spec.ts", "b.spec.ts"})
+
+    refused = _not_combined(_shards((_result(),)), required)
+
+    assert refused == "not a full run, no result for: b.spec.ts, c.spec.ts"
+
+
+def test_sees_a_file_whose_tests_were_all_skipped() -> None:
+    results = (_result("b.spec.ts", status="skipped"),)
+
+    assert combine(_shards(results), frozenset({"b.spec.ts"})) == Combined({}, ())
+
+
+OLD = '{"source": "CI run 1", "seconds": {"a.spec.ts": 9}}'
+
+
+def _tree(root: Path, current: str | bytes | None = OLD, specs: tuple[str, ...] = ()) -> Path:
+    """A repository under `root` with these specs on disk; the path of its times file."""
+    (root / "scripts").mkdir()
+    (root / "web" / "e2e").mkdir(parents=True)
+    for spec in specs:
+        (root / "web" / "e2e" / spec).write_bytes(b"")
+    if current is not None:
+        _json(root / "scripts", current)
+    return root / "scripts" / "e2e_times.json"
+
+
+def _log(root: Path, number: int, total: int, *lines: str, tests: int | None = None) -> str:
+    """A CI log of one shard, which declares as many tests as it has lines unless told."""
+    declared = f"{len(lines) if tests is None else tests} tests"
+    path = root / f"shard{number}of{total}.log"
+    path.write_bytes(
+        "\n".join([_header(f", shard {number} of {total}", declared), *lines]).encode()
+    )
+    return str(path)
+
+
+def _refused(root: Path, capsys: pytest.CaptureFixture[str], argv: list[str]) -> str:
+    """What `main` says on stderr when it refuses, having left the tree as it was."""
+    target = root / "scripts" / "e2e_times.json"
+    before = target.read_bytes() if target.is_file() else None
+
+    assert main(argv, root=root) == 1
+
+    assert (target.read_bytes() if target.is_file() else None) == before
+    assert [path.name for path in (root / "scripts").iterdir() if path != target] == []
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "Traceback" not in err
+    return err
+
+
+def test_writes_the_whole_map_sorted_with_one_entry_per_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = _tree(tmp_path, None, ("never_run.spec.ts",))
+    first = _log(
+        tmp_path,
+        1,
+        2,
+        _line("z (1234.56ms)", path="e2e/z.spec.ts"),
+        _line(f"{PHONE} (7s)", path="e2e/mobile.spec.ts"),
+        _line("brief (0.4ms)", path="e2e/brief.spec.ts"),
+    )
+    second = _log(tmp_path, 2, 2, _line("a sheet (1.6s)", path="e2e/mobile.spec.ts"))
+    no_shard = tmp_path / "other.log"
+    no_shard.write_bytes(b"another job\n")
+
+    assert main(["--run", "42", second, str(no_shard), first], root=tmp_path) == 0
+
+    assert (
+        target.read_bytes()
+        == (
+            "{\n"
+            '  "source": "CI run 42",\n'
+            '  "seconds": {\n'
+            '    "mobile.spec.ts": 1.6,\n'
+            f'    "mobile.spec.ts › {PHONE}": 7.0,\n'
+            '    "z.spec.ts": 1.235\n'
+            "  }\n"
+            "}\n"
+        ).encode()
+    )
+    assert [path.name for path in target.parent.iterdir()] == [target.name]
+    assert capsys.readouterr() == ("", "")
+
+
+def test_prints_the_dropped_keys_and_the_retried_tests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    current = (
+        '{"seconds": {"gone.spec.ts": 4, "skipped.spec.ts": 3, "a.spec.ts": 9, '
+        '"mobile.spec.ts › phone standard at 1x1": 2}}'
+    )
+    target = _tree(tmp_path, current, ("a.spec.ts", "skipped.spec.ts", "mobile.spec.ts"))
+    log = _log(
+        tmp_path,
+        1,
+        1,
+        _line("a title (retry #1) (2s)"),
+        _line("later", "-", "e2e/skipped.spec.ts"),
+        _line("a sheet (1s)", path="e2e/mobile.spec.ts"),
+    )
+
+    assert main(["--run", "7", log], root=tmp_path) == 0
+
+    assert read_times(target) == {"a.spec.ts": 2.0, "mobile.spec.ts": 1.0}
+    assert capsys.readouterr() == (
+        "dropped: gone.spec.ts\n"
+        "dropped: mobile.spec.ts › phone standard at 1x1\n"
+        "dropped: skipped.spec.ts\n"
+        "retried: a.spec.ts, a title\n",
+        "",
+    )
+
+
+@pytest.mark.parametrize(
+    ("number", "total", "tests", "why"),
+    [
+        (1, 1, 2, "shard 1 of 1 declares 2 tests, its results name 1"),
+        (1, 2, None, "the logs are not shards 1 to 2: missing 2"),
+        (1, 1, None, "not a full run, no result for: b.spec.ts"),
+    ],
+    ids=["wrong-count", "missing-shard", "selective-run"],
+)
+def test_a_run_that_does_not_add_up_leaves_the_file_alone(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    number: int,
+    total: int,
+    tests: int | None,
+    why: str,
+) -> None:
+    _tree(tmp_path, '{"seconds": {"a.spec.ts": 9, "b.spec.ts": 1}}', ("a.spec.ts", "b.spec.ts"))
+    log = _log(tmp_path, number, total, _line(), tests=tests)
+
+    assert _refused(tmp_path, capsys, ["--run", "7", log]) == f"e2e_times: {why}\n"
+
+
+def test_refuses_logs_without_any_shard(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    target = _tree(tmp_path, None)
+    log = tmp_path / "other.log"
+    log.write_bytes(b"another job\n")
+
+    refused = _refused(tmp_path, capsys, ["--run", "7", str(log)])
+
+    assert refused == "e2e_times: the logs hold no shard\n"
+    assert not target.exists()
+
+
+def test_refuses_a_malformed_current_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = _tree(tmp_path, "{")
+
+    refused = _refused(tmp_path, capsys, ["--run", "7", _log(tmp_path, 1, 1, _line())])
+
+    assert refused == f"e2e_times: {target}: is not JSON in UTF-8\n"
+
+
+def test_refuses_an_unreadable_current_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = _tree(tmp_path, None)
+    target.mkdir()
+
+    assert main(["--run", "7", _log(tmp_path, 1, 1, _line())], root=tmp_path) == 1
+
+    assert capsys.readouterr() == ("", f"e2e_times: {target}: cannot be read: Is a directory\n")
+    assert [path.name for path in target.parent.iterdir()] == [target.name]
+
+
+@pytest.mark.parametrize(
+    ("content", "why"),
+    [
+        (None, "cannot be read: No such file or directory"),
+        (b"a secret line \xff", "is not UTF-8"),
+        (
+            b"Running 1 test using 1 worker, shard 1 of 1\n  \xe2\x9c\x93  1 e2e/a.spec.ts:3:5 "
+            b"\xe2\x80\xba a title (2.0d)",
+            "shard 1 of 1: the duration is missing or not understood: a.spec.ts, a title",
+        ),
+    ],
+    ids=["missing", "undecodable", "refused-by-the-reader"],
+)
+def test_refuses_a_log_it_cannot_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes | None, why: str
+) -> None:
+    _tree(tmp_path)
+    log = tmp_path / "run.log"
+    if content is not None:
+        log.write_bytes(content)
+
+    refused = _refused(tmp_path, capsys, ["--run", "7", str(log)])
+
+    assert refused == f"e2e_times: {log}: {why}\n"
+
+
+@pytest.mark.parametrize(
+    ("options", "why"),
+    [
+        ([], "the following arguments are required: --run"),
+        (["--run", ""], "--run must be digits only: ''"),
+        (["--run", "12a"], "--run must be digits only: '12a'"),
+        (["--run", "²"], "--run must be digits only: '²'"),
+        (["--run"], "argument --run: expected one argument"),
+        (["--ru", "7"], "the following arguments are required: --run"),
+        (["--run", "7", "--merge"], "unrecognized arguments: --merge"),
+    ],
+    ids=["no-run", "empty", "letters", "superscript", "no-value", "abbreviation", "unknown"],
+)
+def test_refuses_a_bad_argument(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], options: list[str], why: str
+) -> None:
+    _tree(tmp_path)
+    log = _log(tmp_path, 1, 1, _line())
+
+    assert _refused(tmp_path, capsys, [log, *options]) == f"e2e_times: {why}\n"
+
+
+def test_refuses_a_command_without_a_log(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _tree(tmp_path)
+
+    refused = _refused(tmp_path, capsys, ["--run", "7"])
+
+    assert refused == "e2e_times: the following arguments are required: log\n"
+
+
+def test_help_is_not_a_refusal(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as left:
+        main(["--help"])
+
+    assert left.value.code == 0
+    assert "--run" in capsys.readouterr().out
+
+
+def test_a_failed_write_keeps_the_old_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _tree(tmp_path, '{"seconds": {"gone.spec.ts": 9}}')
+    log = _log(tmp_path, 1, 1, _line())
+
+    def interrupted(source: Path, target: Path) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", interrupted)
+
+    refused = _refused(tmp_path, capsys, ["--run", "7", log])
+
+    assert refused == "e2e_times: [Errno 28] No space left on device\n"
