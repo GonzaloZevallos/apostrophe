@@ -25,6 +25,15 @@ import { setPriceDate } from './helpers/priceDate.js'
 import { uniqueTag } from './helpers/unique.js'
 import { BOTTOM_BAR, NEW_SALE_BUTTON } from './helpers/chrome.js'
 
+/** A rule added to the page through CSSOM: the Content-Security-Policy blocks a `<style>` node. */
+async function adoptCss(page: Page, css: string): Promise<void> {
+  await page.evaluate((text) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(text)
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  }, css)
+}
+
 test('a seller opens Análisis from the Home segment, moves back a month and reads each section', async ({
   page,
 }) => {
@@ -473,11 +482,11 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   await page.goto(ANALYSIS)
   await expect(page.getByText('You sold in the month')).toBeVisible()
   expect(await tallerMoves(page), 'untouched page').toEqual([])
-  await page.addStyleTag({ content: '.analisis .gastos__mes { flex: 0 0 100% }' })
+  await adoptCss(page, '.analisis .gastos__mes { flex: 0 0 100% }')
   expect((await tallerMoves(page)).join(' '), 'month selector stretched again').toContain('gastos__mes-boton')
   await page.goto(ANALYSIS)
   await expect(page.getByText('You sold in the month')).toBeVisible()
-  await page.addStyleTag({ content: '.analisis.pantalla { min-height: 100dvh; flex: 0 1 auto }' })
+  await adoptCss(page, '.analisis.pantalla { min-height: 100dvh; flex: 0 1 auto }')
   expect((await tallerMoves(page)).join(' '), 'screen minimum height back').toContain('documento-mas-alto-que-la-ventana')
   expect(consoleMessages).toEqual([])
 })

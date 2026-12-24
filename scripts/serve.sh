@@ -3,8 +3,15 @@
 # own TLS-terminating proxy (docs/adr/0016, docs/adr/0017): the only place uvicorn is
 # ever started. `--no-access-log` keeps every request's address and path out of the
 # log (CODING_STANDARDS section 9); `--no-proxy-headers` keeps uvicorn itself from
-# trusting `X-Forwarded-For` — only `ClientAddress` (app/accounts/adapters/deps.py)
-# ever reads it, and only from a configured trusted proxy.
+# trusting the forwarded headers. In app/accounts/adapters/deps.py, `client_address`
+# reads `X-Forwarded-For` and `secure_cookie` reads `X-Forwarded-Proto`, each only from
+# a configured trusted proxy.
+#
+# Through Cloudflare Tunnel on this same computer (README.md, the tunnel section):
+#   cloudflared tunnel --url http://localhost:8000
+#   APOSTROPHE_TRUSTED_PROXIES=127.0.0.1/32
+#   APOSTROPHE_PUBLIC_URL=https://<the tunnel's address>
+# Never use that proxy value on the published install, and never list the home network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -f .env ]; then
