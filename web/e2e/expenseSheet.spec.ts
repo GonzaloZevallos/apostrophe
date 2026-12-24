@@ -106,13 +106,13 @@ test('a later or empty date typed in Add expense is never sent, by Enter or by S
   const save = dialog.getByRole('button', { name: /^Save expense/ })
   await expect(save).not.toHaveAttribute('aria-disabled', 'true')
 
-  // es-AR types day, month, year; 2096 is a leap year, so today's day and month exist in it.
-  const [, month = '', day = ''] = today.split('-')
-  const later = `${day}${month}2096`
+  // Chromium orders the parts by the browser's own language, not the context's: in CI it is month
+  // first under es-AR. 12 December reads the same either way, and in 2096 it is after any today.
+  const later = '12122096'
   const date = dialog.getByLabel('Date', { exact: true })
   await date.focus()
   await page.keyboard.type(later)
-  await expect(date).toHaveValue(`2096-${month}-${day}`)
+  await expect(date).toHaveValue('2096-12-12')
   await page.keyboard.press('Enter')
   await expect(dialog).toBeVisible()
   expect(sent).toEqual([])
@@ -125,7 +125,7 @@ test('a later or empty date typed in Add expense is never sent, by Enter or by S
   expect(sent).toEqual([])
 
   await page.keyboard.type(later)
-  await expect(date).toHaveValue(`2096-${month}-${day}`)
+  await expect(date).toHaveValue('2096-12-12')
   // Leaving the field brings the input back to the last accepted day, which the row shows.
   await date.blur()
   const shown = await dialog.getByText(/^(Today )?\d\d\/\d\d(\/\d{4})?$/).innerText()
@@ -133,7 +133,7 @@ test('a later or empty date typed in Add expense is never sent, by Enter or by S
 
   expect(sent).toHaveLength(1)
   const spentOn = sent[0]?.spent_on ?? ''
-  expect(spentOn).not.toBe(`2096-${month}-${day}`)
+  expect(spentOn).not.toBe('2096-12-12')
   expect(spentOn <= today).toBe(true)
   expect(shown).toBe(rowText(spentOn, today))
 })
