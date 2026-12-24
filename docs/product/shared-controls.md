@@ -32,7 +32,7 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 ## Campo de búsqueda
 
-- Hay un solo campo de búsqueda, el componente `SearchField`, y ninguna pantalla cambia su aspecto con reglas propias. Hoy lo usa solo la Products search, en la pestaña Products del celular (products-search.md).
+- Hay un solo campo de búsqueda, el componente `SearchField`, y ninguna pantalla cambia su aspecto con reglas propias. Hoy lo usan la Products search, en la pestaña Products del celular (products-search.md), y la Settings search, en la pantalla de inicio de Settings del celular (settings.md).
 - Mide 44 px de alto y su texto, 16 px. Su ícono de búsqueda es decorativo, y el botón de borrar propio del navegador nunca se ve.
 - Con texto muestra su propio botón de borrar (×); sin texto no hay ninguno. El área táctil del botón es de al menos 44 × 44 px y puede llegar hasta el borde del campo. Lo que se ve de él, incluido el relleno al presionarlo, queda a 8 px o más del borde.
 - Mientras se mantiene presionado el botón, se ve un disco detrás de la ×, en claro y en oscuro, y la × queda siempre visible por completo.
