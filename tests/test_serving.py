@@ -18,7 +18,7 @@ from sqlalchemy.engine import Engine
 from app.main import create_app
 from app.settings import Settings
 from app.static_spa import SHARED_FRONT_PATHS, MissingBuiltFront
-from tests.conftest import SETTINGS, TEST_HASHER, MovableClock
+from tests.conftest import FRONT_HEADERS, SETTINGS, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 SECRET = "sv-secret-only-outside-dist"
@@ -55,7 +55,7 @@ def served_app(dist: Path, engine: Engine, clock: MovableClock) -> FastAPI:
 
 @pytest.fixture
 def served_client(served_app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(served_app) as test_client:
+    with TestClient(served_app, headers=FRONT_HEADERS) as test_client:
         yield test_client
 
 

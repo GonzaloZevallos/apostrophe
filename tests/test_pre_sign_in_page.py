@@ -22,7 +22,7 @@ from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
 from app.shared.language import ENGLISH, TEST_LOCALE, Language
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,7 +84,7 @@ def make_client(
             hasher=TEST_HASHER,
             telegram=FakeTelegram(),
             upkeep_ticker=False,
-        )
+        ), headers=FRONT_HEADERS,
     )
 
 

@@ -6,6 +6,7 @@
  * its name.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import type { Locator, Page } from '@playwright/test'
 import {
   CUSTOMER,
@@ -148,7 +149,7 @@ async function expectIconBesideWord(button: Locator, word: string): Promise<void
 
 test('buttons with an icon and a word keep even sides at 130 % text, and the + keeps no padding', async ({ page }) => {
   await signUpNewBusiness(page)
-  const made = await page.request.post('/api/products', { data: { name: 'Rosa' } })
+  const made = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name: 'Rosa' } })
   expect(made.ok(), await made.text()).toBe(true)
 
   await page.goto(HOME)
@@ -179,7 +180,7 @@ test('buttons with an icon and a word keep even sides at 130 % text, and the + k
 
 test('a long name in a button ends in an ellipsis at 320 px', async ({ page }) => {
   await signUpNewBusiness(page)
-  const made = await page.request.post('/customers', { data: { name: LONG_NAME } })
+  const made = await page.request.post('/customers', { headers: FRONT_HEADER, data: { name: LONG_NAME } })
   expect(made.ok(), await made.text()).toBe(true)
   const { id } = (await made.json()) as { id: number }
 
@@ -202,6 +203,7 @@ test('a payment method row keeps its name clear of its buttons, and Archive on o
   const me = (await (await page.request.get('/auth/me')).json()) as { today: string }
   // A method with an expense is archived, not deleted: the row then draws the icon and word button.
   const spent = await page.request.post('/expenses', {
+    headers: FRONT_HEADER,
     data: { spent_on: me.today, category_id: categories[0]!.id, amount: 10, payment_method_id: cash.id },
   })
   expect(spent.ok(), await spent.text()).toBe(true)
@@ -222,7 +224,7 @@ test('a payment method row keeps its name clear of its buttons, and Archive on o
 
 test('the discard question keeps each label on one line, and the product page its button heights', async ({ page }) => {
   await signUpNewBusiness(page)
-  const made = await page.request.post('/api/products', { data: { name: 'Rosa' } })
+  const made = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name: 'Rosa' } })
   expect(made.ok(), await made.text()).toBe(true)
   const { id } = (await made.json()) as { id: number }
 
@@ -256,10 +258,10 @@ test('the discard question keeps each label on one line, and the product page it
 
 test('a quantity keeps a gap before a Unit other than grams, and a large amount its padding unfocused', async ({ page }) => {
   await signUpNewBusiness(page)
-  const made = await page.request.post('/api/products', { data: { name: 'Cinta' } })
+  const made = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name: 'Cinta' } })
   expect(made.ok(), await made.text()).toBe(true)
   const { id } = (await made.json()) as { id: number }
-  const changed = await page.request.patch(`/api/products/${id}`, { data: { name: 'Cinta', unit: 'meter' } })
+  const changed = await page.request.patch(`/api/products/${id}`, { headers: FRONT_HEADER, data: { name: 'Cinta', unit: 'meter' } })
   expect(changed.ok(), await changed.text()).toBe(true)
 
   await page.goto(STOCK_ENTRY_NEW)
@@ -280,7 +282,7 @@ test('a quantity keeps a gap before a Unit other than grams, and a large amount 
   await page.getByRole('link', { name: 'New price' }).click()
   await page.getByLabel(/^List price/).fill('1000000')
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
-  const customer = await page.request.post('/customers', { data: { name: 'Carla Cobrar' } })
+  const customer = await page.request.post('/customers', { headers: FRONT_HEADER, data: { name: 'Carla Cobrar' } })
   expect(customer.ok(), await customer.text()).toBe(true)
   const { id: customerId } = (await customer.json()) as { id: number }
   await seedSale(page, { customerId, lines: [{ product: 'Cinta', quantity: '5' }], payment: OWING })
