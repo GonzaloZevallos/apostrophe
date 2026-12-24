@@ -168,6 +168,7 @@ test('buttons with an icon and a word keep even sides at 130 % text, and the + k
   await expectEvenSides(page, page.getByRole('button', { name: 'Category', exact: true }), '+ Category')
 
   await page.goto(ONBOARDING_STOCK)
+  await expect(page.getByRole('heading', { name: 'Add what you have today', exact: true })).toBeVisible()
   await expectEvenSides(page, page.getByRole('button', { name: 'Back', exact: true }), '‹ Back')
 
   await page.goto(WITHDRAWAL_NEW)
