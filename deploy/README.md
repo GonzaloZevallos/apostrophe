@@ -52,16 +52,8 @@ below with a value is set by hand, outside git.
      2026-10-04) — only Render's own load balancer, which "terminates SSL for inbound
      HTTPS requests, then forwards those requests to your web service over HTTP" (same
      page), can ever reach the port `scripts/serve.sh` binds — but that fact alone does
-     **not** make `0.0.0.0/0` a safe value for this setting: `ClientAddress`
-     (`app/accounts/adapters/deps.py`) walks `X-Forwarded-For` from the right only
-     past entries that match `trusted_proxies`, so a value that matches *every*
-     address makes every entry in the header "trusted", including one the client
-     typed — the walk then finds no untrusted entry at all and falls back to the
-     peer, which is Render's own load balancer on every single request. Every seller
-     then shares that one address, and 20 failed logins from anyone lock logins out
-     for everyone for 15 minutes (confirmed directly against `_forwarded_client`: with
-     `networks=(0.0.0.0/0,)`, it returns `None` — "fall back to the peer" — for every
-     header, forged or genuine).
+     **not** make `0.0.0.0/0` safe: a value covering every address stops start-up, since
+     any visitor could claim any address.
 
      Render publishes no fixed, versioned CIDR for its load balancer the way a cloud
      provider's own address-ranges page does (its own default Python buildpack sets
