@@ -34,6 +34,7 @@ E2E = REPO_ROOT / "web" / "e2e"
 SWEEP_FILES = [
     "tests/test_business_isolation.py",
     "tests/test_gated_routes.py",
+    "tests/test_browser_protection.py",
     "tests/migrations/test_business_ownership.py",
     "tests/migrations/test_naming.py",
     "tests/architecture/test_architecture.py",
