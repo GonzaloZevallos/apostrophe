@@ -53,6 +53,8 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 ![Products en el teléfono, con texto en el campo de búsqueda](../assets/screens/ProductosBusqueda.webp)
 
+![Customers en el teléfono, con texto en el campo de búsqueda](../assets/screens/ClientesBusquedaResultado.webp)
+
 ### Métricas
 
 - **Un toque para volver a buscar**: un test comprueba que borrar con el puntero vacía el texto y que el foco nunca sale del campo.
