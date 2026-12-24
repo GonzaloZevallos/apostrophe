@@ -7440,6 +7440,14 @@ a.boton--enlace {
   padding: 0 var(--espacio-sm);
 }
 
+/* While a skip is on its way both links fade. The delay keeps a quick answer from flickering,
+ * and it sits on this rule only, so the release is immediate. */
+.onboarding__saltar .boton--enlace:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transition: opacity 120ms linear 200ms;
+}
+
 .onboarding__pista {
   padding: 0;
 }
