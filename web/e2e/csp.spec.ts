@@ -8,11 +8,12 @@
  */
 
 import type { Page } from '@playwright/test'
+import { LOGIN } from '../src/routes.js'
 import { takeViolation, type Violation } from './cspViolations.js'
 import { expect, test, withToastRecorder } from './fixtures.js'
 
 async function provokeAndTake(page: Page): Promise<void> {
-  await page.goto('/')
+  await page.goto(LOGIN)
   await expect(page.getByRole('button').first()).toBeVisible()
   await page.screenshot()
   await page.evaluate(() => {
