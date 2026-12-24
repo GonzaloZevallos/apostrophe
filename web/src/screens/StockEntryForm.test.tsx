@@ -293,3 +293,25 @@ test('when the archived list cannot be reached, the product button is named by t
   expect(await screen.findByRole('button', { name: /^Product/ })).toHaveTextContent('Old Gelato')
   expect(screen.queryByRole('button', { name: testT('common:offlineRetry') })).toBeNull()
 })
+
+test('the Origin choice is a group named by its title, and the unit cost line is field help', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/products') return Promise.resolve(jsonResponse(200, VARIETIES))
+      if (url === '/stock') return Promise.resolve(jsonResponse(200, STOCK_VIEW))
+      return Promise.resolve(jsonResponse(500, {}))
+    }),
+  )
+  renderInStack(<StockEntryForm mode="nuevo" today="2026-10-03" onSaved={vi.fn()} />)
+
+  expect(await screen.findByRole('group', { name: 'Origin' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /^Product/ }))
+  await userEvent.click(await screen.findByRole('button', { name: VARIETIES[0]?.name }))
+  await userEvent.type(await screen.findByRole('textbox', { name: /^Quantity of/ }), '10')
+  await userEvent.type(screen.getByLabelText(/^Total cost/), '9000')
+  const unitCost = await screen.findByText(/^It comes to/)
+  expect(unitCost).toHaveClass('campo__ayuda')
+  expect(unitCost).not.toHaveClass('pie')
+})

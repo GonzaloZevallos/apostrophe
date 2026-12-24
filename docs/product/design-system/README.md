@@ -339,6 +339,16 @@ ADR-0048 ya decidieron un punto, acá se cita y no se repite. El documento de pr
      arriba; su acción principal queda fija abajo, al alcance del pulgar, mientras el
      teclado está cerrado (fijarla sobre el teclado lo decide cada pantalla, como Nueva
      venta, ADR-0028).
+   - Un formulario de Settings que se guarda con un botón principal lo tiene fijo abajo
+     mientras el teclado está cerrado, sea el formulario corto o largo, con `PinnedActions`.
+     Sus errores y el Offline notice van arriba del botón. El botón nunca tapa contenido y los
+     toasts se ubican arriba de él. Una pantalla que guarda con cada toque no lleva botón. Las
+     únicas excepciones son las de `docs/product/navigation.md`, "Excepción conocida". Los
+     pasos del Onboarding, por ahora, quedan fuera.
+   - Fuera de una `Sheet`, esa fila es fija y se mide; no es sticky. Una fila sticky se suelta
+     donde termina el formulario, y después del formulario puede haber contenido; al ser fija
+     no ocupa lugar, así que se mide su alto para reservarlo abajo. ADR-0062 cubre sólo la
+     `Sheet`.
    - Una hoja es una entrada del historial: el "atrás" del sistema y Escape la cierran, y el
      scroll de fondo está bloqueado (ADR-0027).
    - Una confirmación ("Antes de borrar", "¿Descartás la venta?") es un diálogo corto con dos

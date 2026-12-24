@@ -57,7 +57,7 @@ Las reglas del campo que valen en toda pantalla están en shared-controls.md, "C
   - Obligatorias: `label`, `clearLabel`, `value` y `onChange`.
   - Opcionales, todas aplicadas al input: `placeholder`, `inputRef`, `describedBy` (`aria-describedby`), `activeDescendant` (`aria-activedescendant`), `onKeyDown`, `onFocus`, `onBlur` y `onClickCapture`.
   - No acepta `className`, `style`, `onClear` ni ninguna otra prop.
-- La Products search usa las obligatorias y `placeholder`. Las demás opcionales son para pantallas que todavía no usan el campo.
+- La Products search usa las obligatorias y `placeholder`. Las demás opcionales son para otras pantallas.
 - Tiene una etiqueta oculta a la vista, atada a un input con `type=search`, `autoComplete=off`, `enterKeyHint=search` e `inputMode=search`. Como en Products no hay etiqueta visible, el placeholder es el único texto que nombra el campo en pantalla.
 - Lleva una lupa decorativa con `aria-hidden`.
 - El botón "Clear" × (`type=button`, nombre accesible `clearLabel`) se muestra solo cuando el valor no está vacío.

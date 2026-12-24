@@ -8,6 +8,9 @@
  * inline and keeps what was typed, dispatched through `refusals.ts`. A dropped network shows
  * "Sin conexión", never the generic retry, which would wrongly blame the server.
  *
+ * On a phone Save is pinned (`PinnedActions`), with the errors that belong to no field and the
+ * offline notice above it; on a computer they stay where the form draws them.
+ *
  * `dirty` is the typed name against `accepted`, taken once from the first answer and reset from
  * the save's answer. It is never compared with the query cache, which the save refetches and a
  * partner's change can move under the form. The Phone country is chosen per number in the
@@ -22,6 +25,9 @@ import { type LanguageTag, type StoredLanguage, sameLanguage } from '../../api/l
 import { LANGUAGE_NOT_SELECTABLE_MESSAGE, kindOf, resolveOverride, type RefusalCode } from '../../api/refusals'
 import AvisoExito from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
+import PinnedActions from '../../components/PinnedActions'
+import { useRevealRefusal } from '../../components/useRevealRefusal'
+import { useViewport } from '../../shell/useViewport'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { LANGUAGES } from '../../components/fixedSets'
 import SinConexion from '../../components/SinConexion'
@@ -94,12 +100,8 @@ interface BusinessFormProps {
   selectable: readonly LanguageTag[]
 }
 
-/** The message a failed save shows: the refusal's fixed words, the generic retry otherwise. */
-function failureMessage(caught: ApiError, overrides: Partial<Record<RefusalCode, string>>): string {
-  const message = resolveOverride(overrides, caught.code)
-  if (message !== undefined) {
-    return message
-  }
+/** The words for a failed save that belongs to no field: a refusal's, or the generic retry. */
+function genericMessage(caught: ApiError): string {
   return caught.code !== UNKNOWN_CODE && kindOf(caught.code) === 'refusal'
     ? GENERIC_REFUSAL_MESSAGE
     : ERROR_GENERICO_MENSAJE
@@ -110,13 +112,17 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
   const [accepted, setAccepted] = useState(initialName)
   const [name, setName] = useState(initialName)
   const [nameError, setNameError] = useState<string | null>(null)
+  const [genericError, setGenericError] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const phone = useViewport() === 'phone'
+  const nameErrorRef = useRevealRefusal<HTMLSpanElement>(nameError)
 
   function onNameChange(value: string): void {
     setName(value)
     setNameError(null)
+    setGenericError(null)
     setOffline(false)
     setSaved(false)
   }
@@ -124,6 +130,7 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
   async function onSave(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     setNameError(null)
+    setGenericError(null)
     setOffline(false)
     setSaved(false)
     setSaving(true)
@@ -135,7 +142,12 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
         invalidateResource(queryClient, 'business')
       } catch (caught) {
         if (caught instanceof ApiError) {
-          setNameError(failureMessage(caught, RENAME_OVERRIDES))
+          const refusal = resolveOverride(RENAME_OVERRIDES, caught.code)
+          if (refusal === undefined) {
+            setGenericError(genericMessage(caught))
+          } else {
+            setNameError(refusal)
+          }
           return
         }
         throw caught
@@ -145,12 +157,20 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else {
-        setNameError(ERROR_GENERICO_MENSAJE)
+        setGenericError(ERROR_GENERICO_MENSAJE)
       }
     } finally {
       setSaving(false)
     }
   }
+
+  // Each notice is drawn once; the viewport says where.
+  const genericNotice = genericError !== null && (
+    <span className="campo__error" role="alert">
+      {genericError}
+    </span>
+  )
+  const offlineNotice = offline && <SinConexion />
 
   return (
     <SettingsGroup
@@ -175,15 +195,20 @@ function BusinessForm({ initialName, language, selectable }: BusinessFormProps) 
             required
           />
           {nameError !== null && (
-            <span className="campo__error" role="alert">
+            <span className="campo__error" role="alert" ref={nameErrorRef}>
               {nameError}
             </span>
           )}
+          {!phone && genericNotice}
         </label>
-        <Boton textOnly="submit" type="submit" disabled={saving}>
-          {COMMON_TEXT.save}
-        </Boton>
-        {offline && <SinConexion />}
+        <PinnedActions>
+          {phone && genericNotice}
+          {phone && offlineNotice}
+          <Boton textOnly="submit" type="submit" disabled={saving}>
+            {COMMON_TEXT.save}
+          </Boton>
+        </PinnedActions>
+        {!phone && offlineNotice}
       </form>
       {selectable.length > 1 && <LanguageControl language={language} selectable={selectable} />}
     </SettingsGroup>

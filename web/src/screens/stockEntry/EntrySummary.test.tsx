@@ -83,17 +83,35 @@ describe('an edit', () => {
     fireEvent.change(input, { target: { value: '2026-11-26' } })
     expect(screen.getByRole('alert')).toHaveTextContent(FUTURE)
     expect(onDate).toHaveBeenCalledExactlyOnceWith({ kind: 'future' })
-    expect(input).toHaveValue('2026-11-03')
+    // The refused day stays in the native input; the row still shows the entry's own date.
+    expect(input).toHaveValue('2026-11-26')
+    expect(screen.getByText('03/11')).toBeInTheDocument()
   })
 
-  test('the date input is described by the refusal while it shows, and by nothing after', () => {
+  test('the date input is described by the day, and by the refusal too while it shows', () => {
     const { input } = editing(vi.fn())
-    expect(input).not.toHaveAttribute('aria-describedby')
+    expect(input).toHaveAccessibleDescription('03/11')
     fireEvent.change(input, { target: { value: '2026-11-26' } })
-    expect(input).toHaveAccessibleDescription(FUTURE)
-    expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+    expect(input).toHaveAccessibleDescription(`03/11 ${FUTURE}`)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(input, { target: { value: TODAY } })
-    expect(input).not.toHaveAttribute('aria-describedby')
+    expect(input).toHaveAccessibleDescription('03/11')
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
+  test('a refused day emptied and left removes the reason and reports the entry\'s own date', () => {
+    const onDate = vi.fn()
+    const { input } = editing(onDate)
+    fireEvent.change(input, { target: { value: '2026-11-26' } })
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.blur(input)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(onDate).toHaveBeenLastCalledWith({ kind: 'valid', date: '2026-11-03' })
+  })
+
+  test('the date is required, so emptying it cannot be saved', () => {
+    const { input } = editing(vi.fn())
+    expect(input).toBeRequired()
   })
 
   test('a valid pick clears the message and reports the day', () => {

@@ -41,12 +41,12 @@ describe('chipDate', () => {
     expect(chipDate('2026-10-15', '2026-10-15', testT)).toBe('Today 15/10')
   })
 
-  test('reads "dd/mm" for another day, without "Today" and without the year', () => {
+  test('reads "dd/mm" for another day of this year, without "Today"', () => {
     expect(chipDate('2026-10-02', '2026-10-15', testT)).toBe('02/10')
   })
 
-  test('a day with the same month and day in a different year is not today', () => {
-    expect(chipDate('2025-10-15', '2026-10-15', testT)).toBe('15/10')
+  test('a day of another year carries it, and the same month and day is not today', () => {
+    expect(chipDate('2025-10-15', '2026-10-15', testT)).toBe('15/10/2025')
   })
 
   test('words today with the `t` it is given, and leaves another day to the digits', () => {

@@ -177,6 +177,20 @@ body {
   gap: 6px;
 }
 
+/* A group of choices has no frame: its legend reads as a field's label. A legend ignores the
+ * flex `gap` of `.campo`, so it carries the same 6px itself. */
+fieldset.campo {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  gap: var(--espacio-sm);
+}
+
+fieldset.campo > legend {
+  padding: 0 0 6px;
+}
+
 .campo__rotulo {
   font-size: 14px;
   color: var(--tinta2);
@@ -193,13 +207,13 @@ body {
   width: 100%;
   height: 52px;
   justify-content: flex-start;
-  gap: var(--espacio-md);
   padding: 0 var(--espacio-lg);
   border-radius: var(--radio-campo);
   font-weight: 500;
 }
 
 .precio-chip .boton svg {
+  margin-inline-end: var(--espacio-md);
   width: 18px;
   height: 18px;
 }
@@ -235,6 +249,14 @@ body {
   color: var(--tinta);
   font: inherit;
   font-size: 17px;
+}
+
+/* A text area keeps a text field's side padding and takes the same space above and below. */
+textarea.campo__input {
+  height: auto;
+  min-height: 92px;
+  padding-block: var(--espacio-lg);
+  resize: vertical;
 }
 
 /* An amount field: the "$" sits inside the input's left padding, drawn over it, so the
@@ -387,8 +409,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  /* Between an icon and its words, on the button or inside `.boton__contenido`. */
+  --hueco-icono: 9px;
+  gap: var(--hueco-icono);
+  /* A link button (`BotonLink`) is content-box: without this its padding would widen it. */
+  box-sizing: border-box;
   height: var(--alto-boton);
+  /* A wrapped label grows the button; a fixed figure would override the scoped heights. */
+  min-height: fit-content;
+  padding: 0 var(--espacio-lg);
+  text-align: center;
   border-radius: var(--radio-pildora);
   background: var(--boton);
   color: var(--boton-texto);
@@ -399,6 +429,21 @@ body {
    * browser's underline would read as one. */
   text-decoration: none;
   cursor: pointer;
+}
+
+/* A button's icon and words: inline, so the centred lines of a wrapped label include the icon.
+ * No line breaks between the icon and the first word; the words still wrap among themselves. */
+.boton__contenido {
+  white-space: nowrap;
+}
+
+.boton__palabras {
+  white-space: normal;
+}
+
+.boton__contenido > svg {
+  margin-inline-end: var(--hueco-icono);
+  vertical-align: middle;
 }
 
 .boton:disabled,
@@ -470,12 +515,16 @@ body {
 
 .confirmacion__acciones {
   display: flex;
+  /* The answers stack when their labels do not fit side by side on one line each. */
+  flex-wrap: wrap;
   gap: var(--espacio-sm);
   margin-top: var(--espacio-sm);
 }
 
 .confirmacion__acciones .boton {
-  flex: 1;
+  /* Equal shares of the row, never narrower than the label on one line, or than the row. */
+  flex: 1 1 0;
+  min-width: fit-content;
   height: var(--alto-tocable);
   font-size: 15px;
 }
@@ -792,6 +841,7 @@ body {
   justify-content: center;
   width: var(--plus-size);
   height: var(--plus-size);
+  padding: 0;
   border-radius: var(--radio-pildora);
   background: var(--acento);
   color: var(--boton-texto);
@@ -1282,12 +1332,6 @@ body {
   flex-direction: column;
   gap: var(--espacio-md);
   padding: var(--espacio-lg) var(--margen-pantalla) var(--espacio-xxl);
-}
-
-/* The header and footer fields of "Mensaje del catálogo" are multi-line: the design gives them 92px. */
-.ajustes-grupo__cuerpo textarea.campo__input {
-  min-height: 92px;
-  resize: vertical;
 }
 
 /* "Apariencia" (`ConfiguracionApariencia.dc.html`): Automatic · Light · Dark, the segmented
@@ -4943,6 +4987,12 @@ a.boton--enlace {
   background: var(--papel);
 }
 
+/* A link button is border-box since it takes side padding; this row's links keep the height they
+ * had, their padding above and below counted outside the thumb size. */
+.variedad-acciones a.boton {
+  box-sizing: content-box;
+}
+
 .seccion-variedad__cabecera a {
   color: var(--acento);
 }
@@ -5253,10 +5303,6 @@ a.boton--enlace {
     justify-content: center;
     align-items: flex-start;
     padding-top: calc(var(--inset-arriba) + 80px);
-  }
-
-  .variedad-nueva .pie {
-    text-align: left;
   }
 
   .variedad-nueva::before {
@@ -5832,14 +5878,21 @@ a.boton--enlace {
     flex: 1 0 auto;
   }
 
-  .sheet__actions {
+  /* The one look of a row of pinned actions, errors above the button: a sheet's, and the one
+   * `PinnedActions` draws outside a sheet. */
+  .sheet__actions,
+  .pinned-actions__row {
     display: flex;
     flex-direction: column;
     gap: var(--espacio-md);
+    padding-block: var(--espacio-md);
+  }
+
+  .sheet__actions {
     margin-top: auto;
     position: sticky;
     bottom: 0;
-    padding: var(--espacio-md) 0 calc(var(--espacio-md) + var(--inset-abajo));
+    padding-bottom: calc(var(--espacio-md) + var(--inset-abajo));
     background: var(--papel);
   }
 
@@ -5876,12 +5929,13 @@ a.boton--enlace {
 
 /* The phone's fixed chrome (GH-319, GH-727): the bar is fixed to the bottom on every screen that is
  * not a form, and its round + stands above the bar's top edge. One token, `--bottom-chrome-height`
- * (the bar, the + 's overhang, a sheet's pinned action and the home-bar inset), feeds the content's
- * bottom padding and the bottom of everything drawn above the bar (the toast, a card's pinned
- * footer); no rule below states those heights again. `html:has(...)` switches the parts on, so the
- * toast (drawn outside the column) reads the same token; the overhang is switched on in the very
- * selector that sets `--bar-height`, so it exists only where the bar does. A form or a sheet has no
- * bar, so its token is the inset alone, plus the sheet's pinned action under a sheet. */
+ * (the bar, the + 's overhang, a sheet's pinned action, a form's pinned actions and the home-bar
+ * inset), feeds the content's bottom padding and the bottom of everything drawn above them (the
+ * toast, a card's pinned footer); no rule below states those heights again. `html:has(...)` switches
+ * the parts on, so the toast (drawn outside the column) reads the same token; the overhang is
+ * switched on in the very selector that sets `--bar-height`, so it exists only where the bar does. A
+ * form or a sheet has no bar, so its token is the inset alone, plus the sheet's pinned action under
+ * a sheet, or the measured row of `PinnedActions` (`--pinned-actions-height`, 0 without it). */
 @media (max-width: 899.98px) {
   :root {
     --plus-size: 52px;
@@ -5890,8 +5944,10 @@ a.boton--enlace {
     --bar-height: 0px;
     --plus-overhang: 0px;
     --sheet-actions-height: 0px;
+    --pinned-actions-share: var(--pinned-actions-height, 0px);
     --bottom-chrome-height: calc(
-      var(--bar-height) + var(--plus-overhang) + var(--sheet-actions-height) + var(--inset-abajo)
+      var(--bar-height) + var(--plus-overhang) + var(--sheet-actions-height) + var(--pinned-actions-share) +
+        var(--inset-abajo)
     );
   }
 
@@ -5970,6 +6026,46 @@ a.boton--enlace {
 
   html:has(.sheet) .aviso-flotante {
     z-index: 30;
+  }
+
+  /* A form's main button outside a sheet (`PinnedActions`): fixed, not sticky, which would let go
+   * where the form ends. The inset is here, outside the measured row, so the token counts it once. */
+  .pinned-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 0 calc(var(--inset-derecha) + var(--margen-pantalla)) var(--inset-abajo)
+      calc(var(--inset-izquierda) + var(--margen-pantalla));
+    background: var(--papel);
+  }
+
+  .pinned-actions button {
+    touch-action: manipulation;
+  }
+
+  /* What is scrolled into view stops clear of the pinned row and of the status bar. */
+  html:has(.pinned-actions) {
+    scroll-padding-top: var(--inset-arriba);
+    scroll-padding-bottom: var(--bottom-chrome-height);
+  }
+
+  /* A text keyboard is up (ADR-0028): the row goes back into the form, reached by scrolling, and
+   * reserves nothing. The share is overridden, never the measured height, whose inline value on the
+   * root would win. A toast goes to the top, so it cannot cover the button. */
+  .disposicion[data-teclado='abierto'] .pinned-actions {
+    position: static;
+    padding: 0;
+  }
+
+  html:has(.disposicion[data-teclado='abierto'] .pinned-actions) {
+    --pinned-actions-share: 0px;
+  }
+
+  html:has(.disposicion[data-teclado='abierto'] .pinned-actions) .aviso-flotante {
+    top: calc(var(--inset-arriba) + var(--espacio-md));
+    bottom: auto;
   }
 }
 
@@ -6333,7 +6429,7 @@ a.boton--enlace {
   gap: var(--espacio-md);
   min-height: var(--alto-tocable);
   box-sizing: border-box;
-  padding: 0 var(--espacio-lg);
+  padding: var(--espacio-sm) var(--espacio-lg);
   border-radius: var(--radio-campo);
   background: var(--superficie);
   color: var(--tinta);
@@ -6349,17 +6445,36 @@ a.boton--enlace {
   transition: none;
 }
 
+.date-row:focus-within {
+  outline: 2px solid var(--acento);
+}
+
+.date-row:has(.date-row__input[aria-invalid='true']) {
+  box-shadow: inset 0 0 0 2px var(--deuda);
+}
+
+.date-row:has(.date-row__input:disabled) {
+  background: var(--superficie);
+  opacity: 0.6;
+  cursor: default;
+}
+
 .date-row__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--tinta2);
 }
 
 .date-row__value {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
   color: var(--tinta);
 }
 
-/* The input is painted invisible by its text fill, not by `opacity: 0`, as `.fecha-fila__input` is: its
- * `color` and `background` stay real tokens, so the contrast check reads a readable value in claro and
- * oscuro, and it stays a visible, 44 px-tall control to assistive technology. */
+/* The input is painted invisible by its text fill, not by `opacity: 0`: its `color` and `background` stay
+ * real tokens, so the contrast check reads a readable value in claro and oscuro, and it stays a visible,
+ * 44 px-tall control to assistive technology. */
 .date-row__input {
   position: absolute;
   inset: 0;
@@ -6373,6 +6488,17 @@ a.boton--enlace {
   -webkit-text-fill-color: transparent;
   cursor: inherit;
   font-size: 16px;
+}
+
+/* The row draws the focus ring; Chromium would also fill the focused day, month or year. */
+.date-row__input:focus {
+  outline: 2px solid transparent;
+}
+
+.date-row__input::-webkit-datetime-edit-day-field:focus,
+.date-row__input::-webkit-datetime-edit-month-field:focus,
+.date-row__input::-webkit-datetime-edit-year-field:focus {
+  background: transparent;
 }
 
 .date-row__input::-webkit-calendar-picker-indicator {
@@ -7609,7 +7735,6 @@ a.boton--enlace {
   font-size: 44px;
   font-weight: 600;
   letter-spacing: -0.045em;
-  padding-left: 0;
 }
 
 .cobro__todo {
@@ -8666,7 +8791,8 @@ a.boton--enlace {
 }
 
 .medio-pago-fila__nombre {
-  flex: 1;
+  /* Its own width as the basis, so the actions wrap below a name they do not fit beside. */
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -8677,6 +8803,8 @@ a.boton--enlace {
 
 .medio-pago-fila__acciones {
   display: flex;
+  /* On the narrowest phone the buttons themselves take a second line. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-sm);
 }
@@ -9290,9 +9418,9 @@ button:has(> .venta-en-curso) {
 /* ===== end ajustes-capa ===== */
 
 /* ===== ajustes-inicio: the search field (`SettingsSearch`) ===== */
-/* The field under the title: the input carries the border, radius and 44 px height, the magnifier
- * and the × (a `Boton`, 44 px, with its own pressed state) lie over it; "Cancel" (a `Boton` link)
- * stands beside it while search is open. 16 px so the browser does not zoom. Tokens only, so light and dark follow the theme. */
+/* The row under the title: the field is the shared `SearchField`, which draws itself, inside a
+ * host box that only takes the free width; "Cancel" (a `Boton` link) stands beside it while search
+ * is open. Tokens only, so light and dark follow the theme. */
 .ajustes-inicio__busqueda {
   display: flex;
   align-items: center;
@@ -9301,62 +9429,8 @@ button:has(> .venta-en-curso) {
 }
 
 .ajustes-inicio__campo {
-  position: relative;
   flex: 1;
   min-width: 0;
-}
-
-.ajustes-inicio__entrada {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--alto-tocable);
-  padding: 0 var(--alto-tocable) 0 calc(var(--espacio-md) + 18px + var(--espacio-sm));
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-campo);
-  background: var(--superficie);
-  color: var(--tinta);
-  font: inherit;
-  font-size: 16px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ajustes-inicio__entrada::placeholder {
-  color: var(--tinta2);
-  opacity: 1;
-  font-size: 16px;
-}
-
-.ajustes-inicio__entrada::-webkit-search-cancel-button,
-.ajustes-inicio__entrada::-webkit-search-decoration {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ajustes-inicio__lupa {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--espacio-md);
-  display: flex;
-  align-items: center;
-  color: var(--tinta2);
-  pointer-events: none;
-}
-
-.ajustes-inicio__lupa svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ajustes-inicio__borrar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  color: var(--tinta2);
 }
 
 .ajustes-inicio__cancelar {
@@ -9365,10 +9439,8 @@ button:has(> .venta-en-curso) {
   align-items: center;
 }
 
-/* The two controls of the field answer to the phone's touch rules: a tap never waits for a
- * double-tap and Cancel's box is the 44 px touch target (the field beside it is 44 px tall, so
- * the row does not move). */
-.ajustes-inicio__borrar .boton-icono,
+/* Cancel answers to the phone's touch rules: a tap never waits for a double-tap and its box is the
+ * 44 px touch target (the field beside it is 44 px tall, so the row does not move). */
 .ajustes-inicio__cancelar .boton--enlace {
   touch-action: manipulation;
 }
@@ -9459,7 +9531,7 @@ button:has(> .venta-en-curso) {
   visibility: hidden;
 }
 
-/* ===== QuantityField (Design 1:A): the − number unit + stepper pill, mounted by no screen yet ===== */
+/* ===== QuantityField (Design 1:A): the − number unit + stepper pill ===== */
 /* Colours and spacing are tokens. The 14px suffix and 20px step glyph are literal because the token set has no such size;
  * the input's 16px is the one the field's CSS test pins. */
 .quantity-field {
@@ -9510,7 +9582,9 @@ button:has(> .venta-en-curso) {
   box-sizing: content-box;
   min-width: 6ch;
   min-height: 44px;
-  padding: 0;
+  /* The right side is the gap between the number and its Unit, and the left side matches it so
+   * the focus ring clears the first digit; content-box, so `min-width` stays for digits. */
+  padding: 0 var(--espacio-xs);
   border: 0;
   border-radius: var(--radio-campo);
   background: transparent;
@@ -9521,9 +9595,10 @@ button:has(> .venta-en-curso) {
   appearance: none;
 }
 
+/* Inset: the Unit starts where the input ends, and a ring drawn outside it crosses the Unit's first letter. */
 .quantity-field__input:focus-visible {
   outline: 2px solid transparent;
-  box-shadow: 0 0 0 2px var(--tinta);
+  box-shadow: inset 0 0 0 2px var(--tinta);
 }
 
 .quantity-field__suffix {
@@ -9538,7 +9613,7 @@ button:has(> .venta-en-curso) {
 }
 /* ===== end QuantityField ===== */
 
-/* ===== QuantityInput: the stepless quantity field's row, mounted by no screen yet ===== */
+/* ===== QuantityInput: the stepless quantity field's row ===== */
 /* The input takes the free width and may shrink (min-width 0); the Unit's abbreviation never shrinks. The suffix keeps
  * the rule above as it is: its own padding-right sits at the row's outer edge, so nothing doubles and the row adds
  * no colour or size of its own. Tokens only. */
