@@ -100,9 +100,9 @@ frena a las demás tareas.
   el conjunto de guards, cada archivo una sola vez. Las rutas listadas pasan antes por
   `web_relative`; una que no se puede ubicar (con un segmento `..`) cuenta igual como un
   archivo. Los guards entran en el límite.
-- **Sale con 9, no con 1.** Para un chequeo `full_on_ci`, como `web-tests`, agentic-system
-  (su ADR-0125) lee el 9 de la forma afectada como "no decidió nada, queda para CI": no lo
-  vuelve a correr ni rechaza la entrega. Un 1 es un rojo: un reintento y después la entrega
+- **Sale con 9, no con 1.** Para un chequeo `full_on_ci`, como `web-tests`, según
+  agentic-system ADR-0125 el 9 de la forma afectada se lee como "no decidió nada, queda
+  para CI": el chequeo no se vuelve a correr ni se rechaza la entrega. Un 1 es un rojo: un reintento y después la entrega
   rechazada, sin que el developer tenga algo que arreglar.
 - **Margen:** el 2026-12-24 `discover_guards` encuentra 115 guards, así que quedan 35
   archivos para el resto de la selección.
