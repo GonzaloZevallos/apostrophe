@@ -13,9 +13,11 @@
  * `@playwright/test` (`web/.oxlintrc.json`): every spec imports them from here, so a spec
  * can never run without its worker's server.
  *
- * It also installs the in-page toast recorder (`toastRecorder.ts`) in every context: the
- * `context` fixture does it for `page`, and `withToastRecorder` does it for each
- * `browser.newContext(...)` a spec opens itself.
+ * It also installs, in every context, the in-page toast recorder (`toastRecorder.ts`) and the
+ * Content-Security-Policy gate (`cspViolations.ts`): the `context` fixture does it for `page`,
+ * and `withToastRecorder` does it for each `browser.newContext(...)` a spec opens itself.
+ * A violation fails the test that drains it and, through the run's record, the run.
+ * `gateTest` carries the gate's fixtures alone, for the phone check's specs.
  */
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
@@ -23,6 +25,13 @@ import { mkdirSync, rmSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test as base, type BrowserContext } from '@playwright/test'
+import {
+  appendViolations,
+  drainViolations,
+  failOnViolations,
+  installViolationGate,
+  violationsFile,
+} from './cspViolations.js'
 import { E2E_HOST, e2eBaseUrl, e2eDbPath, e2eEnv, e2ePort } from './env.js'
 import { freePort } from './freePort.js'
 import { installToastRecorder } from './toastRecorder.js'
@@ -149,8 +158,8 @@ export interface WorkerServer {
 }
 
 /**
- * Installs the toast recorder in a context a spec opened with `browser.newContext(...)` and
- * returns it: `withToastRecorder(browser.newContext({ ... }))`. Every such call outside this
+ * Installs the toast recorder and the Content-Security-Policy gate in a context a spec opened
+ * with `browser.newContext(...)` and returns it: `withToastRecorder(browser.newContext({ ... }))`. Every such call outside this
  * file goes through it (`e2eToastRule.test.ts`), so `expectToast` finds a recorder on every
  * page.
  */
@@ -159,10 +168,33 @@ export async function withToastRecorder(
 ): Promise<BrowserContext> {
   const opened = await context
   await opened.addInitScript(installToastRecorder)
+  await installViolationGate(opened)
   return opened
 }
 
-export const test = base.extend<object, { workerServer: WorkerServer }>({
+// Neither depends on `context` or `page`: they tear down after the context closed, and open
+// no browser. Nothing clears the sink at a test's start, so a `beforeAll` context counts.
+export const gateTest = base.extend<{ violationGate: void }, { violationLeftovers: void }>({
+  violationGate: [
+    async ({ playwright }, provide, testInfo) => {
+      void playwright
+      await provide()
+      failOnViolations(violationsFile(testInfo.project.outputDir), drainViolations(), testInfo.titlePath.join(' > '))
+    },
+    { auto: true },
+  ],
+  // What no test drained, from an `afterAll` say: the run's teardown judges it.
+  violationLeftovers: [
+    async ({ playwright }, provide, workerInfo) => {
+      void playwright
+      await provide()
+      appendViolations(violationsFile(workerInfo.project.outputDir), drainViolations())
+    },
+    { scope: 'worker', auto: true },
+  ],
+})
+
+export const test = gateTest.extend<object, { workerServer: WorkerServer }>({
   workerServer: [
     async ({ playwright }, provide) => {
       void playwright
@@ -193,6 +225,7 @@ export const test = base.extend<object, { workerServer: WorkerServer }>({
   },
   context: async ({ context }, provide) => {
     await context.addInitScript(installToastRecorder)
+    await installViolationGate(context)
     await provide(context)
   },
 })
