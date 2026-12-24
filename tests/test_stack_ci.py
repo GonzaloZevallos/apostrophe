@@ -18,7 +18,9 @@ When `stack.yaml` has `docs:`, `docs.generate` is a known step that exactly one 
 and it is in no `checks`, `CI_ONLY` or `CI_FORMS` entry; the system adds the `docs` check, so
 none is declared and no declared command reads the generator's paths.
 `stack_ci_problems` is a pure function over the parsed YAML, so each rule is tested on in-memory
-data; the real files are checked as they are."""
+data; the real files are checked as they are.
+A suite named in `full_on_ci` (its full run is GitHub's, agentic-system #1558) has an affected
+form, a gated CI command and a full run on a push to master: `full_on_ci_problems`."""
 
 from __future__ import annotations
 
@@ -32,9 +34,10 @@ from typing import Any, cast
 import pytest
 import yaml
 
-from scripts.ci_changes import render, select
+from scripts.ci_changes import base_argv, diff_argv, render, select
 from scripts.ci_coverage import MARKER
 from scripts.ci_verdict import ALWAYS_JOBS, CHANGES, SUITES, WARN_JOBS
+from scripts.ci_vitest import vitest_args
 from scripts.docs.owned_paths import owned_paths
 from scripts.docs.regen_pack import PATHS_FILE, TAR_FILE
 
@@ -2659,3 +2662,116 @@ def test_a_shallow_docs_checkout_is_refused() -> None:
 
 def test_the_docs_check_runs_in_validate_mode() -> None:
     assert STACK["docs"]["mode"] == "validate"
+
+
+# --- the suites whose full run is GitHub's (agentic-system #1558) ---------------------------------
+
+
+def _full_on_master(event: str = "push", ref: str = "refs/heads/master") -> set[str]:
+    """The checks whose `CI_FORMS` command the run of `event` at `ref` runs in full, asked of the
+    selection code CI runs: nothing is diffed, so everything is selected and vitest takes no
+    arguments."""
+    undiffed = base_argv(event, ref) is None and diff_argv(event, ref, "0" * 40) is None
+    selection = select(None, REPO_ROOT)
+    vitest_full = (
+        selection.vitest
+        and selection.vitest_all
+        and vitest_args(selection.vitest_all, selection.vitest_changed, selection.vitest_files, [])
+        == []
+    )
+    return {"web-tests"} if undiffed and vitest_full else set()
+
+
+def full_on_ci_problems(
+    stack: Data, workflow: Data, ci_forms: dict[str, str], full_on_master: set[str]
+) -> list[str]:
+    """What keeps a suite named in `full_on_ci` from really running in full on GitHub."""
+    problems: list[str] = []
+    checks: dict[str, str] = stack["checks"]
+    runs = _runs(workflow)
+    gated = _closure(workflow, stack["ci"])
+    for name in cast("list[str]", stack.get("full_on_ci", [])):
+        if name not in checks:
+            problems.append(f"full_on_ci names {name!r}, which is not a check")
+            continue
+        if name not in stack.get("affected_checks", {}):
+            problems.append(
+                f"full_on_ci {name!r} has no affected_checks form: the machine would run nothing"
+            )
+        command = ci_forms.get(name, checks[name])
+        if not any(command in runs[job] for job in gated):
+            problems.append(
+                f"full_on_ci {name!r}: its CI command ({command}) is run by no gated job"
+            )
+        # A check with no `CI_FORMS` entry has its whole command as its CI step.
+        if name in ci_forms and name not in full_on_master:
+            problems.append(f"full_on_ci {name!r}: a push to master does not run it in full")
+    return problems
+
+
+def test_web_tests_is_declared_full_on_ci_and_ci_keeps_that_promise() -> None:
+    assert STACK["full_on_ci"] == ["web-tests"]
+    assert full_on_ci_problems(STACK, WORKFLOW, CI_FORMS, _full_on_master()) == []
+
+
+def test_a_full_on_ci_name_that_is_not_a_check_is_refused() -> None:
+    stack = copy.deepcopy(STACK)
+    stack["full_on_ci"] = ["web-unit"]
+    assert full_on_ci_problems(stack, WORKFLOW, CI_FORMS, _full_on_master()) == [
+        "full_on_ci names 'web-unit', which is not a check"
+    ]
+
+
+def test_a_full_on_ci_suite_without_an_affected_form_is_refused() -> None:
+    stack = copy.deepcopy(STACK)
+    stack["full_on_ci"] = ["tests"]
+    assert full_on_ci_problems(stack, WORKFLOW, CI_FORMS, {"tests"}) == [
+        "full_on_ci 'tests' has no affected_checks form: the machine would run nothing"
+    ]
+
+
+@pytest.mark.parametrize("replacement", [None, "npm --prefix web test -- related"])
+def test_a_full_on_ci_suite_that_no_gated_job_runs_is_refused(replacement: str | None) -> None:
+    workflow = _mutated()
+    steps = workflow["jobs"]["vitest"]["steps"]
+    step = next(step for step in steps if step.get("run") == VITEST_RUN)
+    if replacement is None:
+        steps.remove(step)
+    else:
+        step["run"] = replacement
+    assert full_on_ci_problems(STACK, workflow, CI_FORMS, _full_on_master()) == [
+        f"full_on_ci 'web-tests': its CI command ({VITEST_RUN}) is run by no gated job"
+    ]
+
+
+def test_a_full_on_ci_suite_run_only_by_an_ungated_job_is_refused() -> None:
+    workflow = _mutated()
+    workflow["jobs"]["ci-ok"]["needs"].remove("vitest")
+    workflow["jobs"]["coverage"]["needs"].remove("vitest")
+    assert full_on_ci_problems(STACK, workflow, CI_FORMS, _full_on_master()) == [
+        f"full_on_ci 'web-tests': its CI command ({VITEST_RUN}) is run by no gated job"
+    ]
+
+
+def test_a_full_on_ci_suite_without_a_ci_form_is_looked_for_by_its_own_command() -> None:
+    assert full_on_ci_problems(STACK, WORKFLOW, {}, set()) == [
+        "full_on_ci 'web-tests': its CI command (npm --prefix web test) is run by no gated job"
+    ]
+
+
+def test_a_full_on_ci_suite_that_a_master_push_does_not_run_in_full_is_refused() -> None:
+    assert full_on_ci_problems(STACK, WORKFLOW, CI_FORMS, set()) == [
+        "full_on_ci 'web-tests': a push to master does not run it in full"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("event", "ref"),
+    [
+        ("pull_request", "refs/pull/1/merge"),
+        ("push", "refs/heads/agentic-ci/GH-1"),
+        ("workflow_dispatch", "refs/heads/master"),
+    ],
+)
+def test_a_run_that_diffs_is_not_a_full_run(event: str, ref: str) -> None:
+    assert _full_on_master(event, ref) == set()
