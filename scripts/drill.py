@@ -25,6 +25,7 @@ DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
 # makes), since it must also run from a plain CLI invocation with no package on
 # `sys.path` beyond its own directory.
 DEFAULT_DATABASE_URL = "sqlite:///./apostrophe.db"
+DATABASE_URL_KEY = "APOSTROPHE_DATABASE_URL"
 
 # Exactly the tables whose loss the restore drill exists to bound (PRD criterion 3):
 # `recorded_at` elsewhere (a catalog edit, say) says nothing about lost work.
@@ -114,7 +115,7 @@ def copy_age_warning(latest_copy: datetime, now: datetime) -> str | None:
     return COPY_AGE_WARNING if age_days > COPY_AGE_WARNING_DAYS else None
 
 
-def _sqlite_path(database_url: str, base_dir: Path) -> Path | None:
+def sqlite_path(database_url: str, base_dir: Path) -> Path | None:
     """The file a `sqlite:///` URL names, relative paths resolved against `base_dir` —
     the same directory `scripts/serve.sh` `cd`s to before the app ever reads
     `APOSTROPHE_DATABASE_URL`, so a relative URL here names the same file it would
@@ -132,7 +133,10 @@ def _load_dotenv(path: Path) -> dict[str, str]:
     """A minimal `.env` reader, the same shape `scripts/serve.sh` sources (`set -a; .
     ./.env; set +a`): `KEY=VALUE` lines, an optional leading `export `, blank lines
     and `#` comments skipped. A value wrapped in matching single or double quotes has
-    them stripped, the same as the shell would; an unwrapped value is taken as-is."""
+    them stripped, the same as the shell would; an unwrapped value is taken as-is.
+
+    It keeps `APOSTROPHE_DATABASE_URL` alone: every other line, the secrets among them,
+    is skipped before its value is processed or stored."""
     if not path.is_file():
         return {}
     values: dict[str, str] = {}
@@ -143,10 +147,12 @@ def _load_dotenv(path: Path) -> dict[str, str]:
         if stripped.startswith("export "):
             stripped = stripped[len("export ") :]
         key, _, value = stripped.partition("=")
+        if key.strip() != DATABASE_URL_KEY:
+            continue
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
             value = value[1:-1]
-        values[key.strip()] = value
+        values[DATABASE_URL_KEY] = value
     return values
 
 
@@ -159,10 +165,10 @@ def resolve_live_database_url(env: Mapping[str, str], dotenv_path: Path) -> str:
     empty counts the same as absent — the app falls back to the default either way,
     and so must the drill's refusal, or it fails open exactly there (the case this
     function closes)."""
-    from_dotenv = _load_dotenv(dotenv_path).get("APOSTROPHE_DATABASE_URL", "")
+    from_dotenv = _load_dotenv(dotenv_path).get(DATABASE_URL_KEY, "")
     if from_dotenv:
         return from_dotenv
-    from_env = env.get("APOSTROPHE_DATABASE_URL", "")
+    from_env = env.get(DATABASE_URL_KEY, "")
     if from_env:
         return from_env
     return DEFAULT_DATABASE_URL
@@ -179,7 +185,7 @@ def restore_and_check(
     running app's own database (PRD criterion 3: no effect on it). `app_root` is where
     a relative `configured_database_url` is resolved from; it defaults to this
     repository's root, the directory `scripts/serve.sh` runs the app from."""
-    configured_path = _sqlite_path(configured_database_url, app_root)
+    configured_path = sqlite_path(configured_database_url, app_root)
     if configured_path is not None and target.resolve() == configured_path:
         raise RestoreTargetIsTheLiveDatabase(str(target))
     shutil.copyfile(source, target)

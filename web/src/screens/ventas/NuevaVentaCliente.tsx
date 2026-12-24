@@ -20,14 +20,15 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ApiError, NetworkError } from '../../api/client'
 import { type Customer, type CustomerIn, listCustomers, registerCustomer } from '../../api/customers'
 import { keys } from '../../api/keys'
 import { useIsVipCustomers } from '../../api/pricingSettings'
 import { resolveOverride, type RefusalCode } from '../../api/refusals'
 import Boton from '../../components/Boton'
-import Icono from '../../components/Icono'
 import Loading from '../../components/Loading'
+import { SearchField } from '../../components/SearchField'
 import SinConexion from '../../components/SinConexion'
 import { SheetLevel, useSheet } from '../../components/useSheetStack'
 import CustomerFields, { type CustomerFieldsValue } from '../clientes/CustomerFields'
@@ -63,6 +64,7 @@ const FIELD_OVERRIDES: Partial<Record<RefusalCode, { field: Field; message: stri
 }
 
 export default function NuevaVentaCliente({ allowNone, onChosen }: NuevaVentaClienteProps) {
+  const { t } = useTranslation()
   // Elegir cliente is the screen's first sheet and Nuevo cliente the second (ADR-0027):
   // both are history entries, so back and "Cerrar" are the same `close()`, and a choice or a
   // saved customer leaves every sheet at once with `closeAll()`.
@@ -142,19 +144,13 @@ export default function NuevaVentaCliente({ allowNone, onChosen }: NuevaVentaCli
           <span className="panel__titulo">{SALES_TEXT.pickCustomer}</span>
           <Boton variant="icon" action="close" ariaLabel={COMMON_TEXT.close} onClick={chooser.close} />
         </div>
-        <label className="campo campo--buscar">
-          <span className="campo__rotulo visualmente-oculto">{SALES_TEXT.search}</span>
-          <span className="campo--buscar__icono">
-            <Icono nombre="buscar" />
-          </span>
-          <input
-            className="campo__input campo--buscar__input"
-            type="text"
-            placeholder={COMMON_TEXT.phoneOrName}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <SearchField
+          label={SALES_TEXT.search}
+          placeholder={COMMON_TEXT.phoneOrName}
+          clearLabel={t('products:searchClear')}
+          value={query}
+          onChange={setQuery}
+        />
         <div className="lista-clientes">
           {results.isPending && <Loading />}
           {(results.data ?? []).map((customer) => (

@@ -311,7 +311,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   // Assigning a customer: the sheet never offers "No customer" here.
   await page.getByRole('button', { name: 'Assign customer' }).click()
   await expect(page.getByRole('button', { name: 'No customer' })).toHaveCount(0)
-  await page.getByLabel('Search', { exact: true }).fill('Carla')
+  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('Carla')
   await expectToast(page, 'Customer assigned', () => page.getByRole('button', { name: /Carla Pérez/ }).click())
   await expect(page.getByRole('button', { name: 'Assign customer' })).toHaveCount(0)
 
