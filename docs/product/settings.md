@@ -167,23 +167,21 @@ Los estilos de la pantalla usan sus propias raíces de clases, `ajustes-inicio__
 La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, que es solo de presentación, y en `web/src/screens/settings/useSettingsSearch.ts`, que envuelve `useSettingsSearchEntry` y guarda el texto en memoria. Las dos las usa `SettingsHome`. Conecta `searchSettingsRows` y `useSettingsSearchEntry` de la parte 1 sin cambiar sus firmas. Solo en el celular: `SettingsComputer`, `SettingsHomeList` y `useSheetStack` no cambian.
 
 **El campo**
-- Un solo `<input>` que nunca se vuelve a montar, así el teclado sigue arriba al abrir y cerrar la búsqueda, con `type=search`, `autoComplete=off`, `enterKeyHint=search` y una letra de 16 px (así el teléfono no hace zoom).
-- Mide 44 px de alto (`--alto-tocable`), con un borde fino de token, y muestra una lupa decorativa de 18 px en `--tinta2`.
-- Su placeholder y su `aria-label` son "Search settings".
-- El botón nativo de borrar de los campos de búsqueda queda oculto.
+- Es el campo de búsqueda compartido `SearchField` ("Campo de búsqueda", shared-controls.md), y su `<input>` nunca se vuelve a montar, así el teclado sigue arriba al abrir y cerrar la búsqueda.
+- El nombre "Search settings" sale de una etiqueta oculta a la vista, no de `aria-label`; el placeholder tiene el mismo texto.
 - Va debajo del `h1` y arriba de la tarjeta del Business, que baja la altura del campo (decisión 1 del humano). Con el campo en su lugar y la búsqueda cerrada, los tres atajos siguen enteros en la primera pantalla a 320, 375 y 430 px, en claro y en oscuro. Una captura que no lo cumpla frena la tarea y va al dueño, sin ampliar ninguna lista ni tolerancia.
 
 **Abrir y cerrar**
 - La búsqueda se abre con un toque en el campo o al tipear, nunca con solo recibir el foco.
 - Abrirla empuja una sola entrada del historial con la marca `settingsSearch`. Un toque y después tipear siguen siendo una sola entrada.
 - Mientras la búsqueda está abierta se ve "Cancel", un botón de texto al lado del campo. Cierra la búsqueda igual que el gesto de volver: los dos vuelven a los grupos, y el texto queda vacío. Desde #1044 (decisión 1 del humano) su área de toque mide al menos 44×44 px (`--alto-tocable`), mientras su texto, su tamaño y su lugar quedan como estaban. Es una acción y no lleva subrayado ("Enlaces de texto", shared-controls.md).
-- Una × con el nombre "Clear", que aparece solo cuando hay texto y mide al menos 44 px, borra solo el texto, devuelve el foco al campo y deja la búsqueda abierta. No es una salida de la búsqueda.
+- "Clear" vacía solo el texto, deja la búsqueda abierta con el foco en el campo y no agrega ninguna entrada al historial. No es una salida de la búsqueda.
 - Recargar sobre una entrada de búsqueda muestra los grupos con la búsqueda cerrada.
 
 **La vuelta del foco (#1044)**
 - Después de Cancel o de volver desde una búsqueda abierta en esta visita, la búsqueda queda cerrada, el campo vacío y el foco en el campo Search settings; si el campo no puede tomar el foco, el foco va al título de la página (`h1`, que lo recibe solo por programa y no dibuja contorno). La búsqueda no se vuelve a abrir, porque recibir el foco nunca la abre.
 - Solo cuenta un cierre de una búsqueda que se abrió desde el campo en esta visita: `useSettingsSearch` guarda `openedHere`, que escribe solo el `open` que devuelve (un envoltorio del de la entrada), y al pasar de abierta a cerrada suma uno a `focusReturn`, un contador que es parte de `SettingsSearchState`. Abierta o cerrada sigue saliendo solo de la marca del historial.
-- `SettingsSearch` actúa solo cuando `focusReturn` cambia respecto del último valor atendido, que arranca en el valor con que se monta: le saca el foco al campo, se lo vuelve a dar y, si `document.activeElement` no es el campo, enfoca `titleRef`. La × también enfoca el campo por la misma referencia.
+- `SettingsSearch` actúa solo cuando `focusReturn` cambia respecto del último valor atendido, que arranca en el valor con que se monta: le saca el foco al campo, se lo vuelve a dar y, si `document.activeElement` no es el campo, enfoca `titleRef`.
 - No pasa al abrir Settings, al recargar sobre una entrada de búsqueda ni al volver a montar la pantalla, y volver de la pantalla de un resultado queda como estaba.
 - No agrega nada a la vista: ningún anillo ni resaltado más allá del estilo de foco normal del campo. Que el teclado del teléfono vuelva a aparecer lo decide el teléfono.
 
@@ -216,7 +214,7 @@ La **Settings search** vive en `web/src/screens/settings/SettingsSearch.tsx`, qu
 - **Cómo se construye.** Un solo nodo; el modificador de reposo (`ajustes-inicio__encabezado--reposo`) sigue a `!isSearching` y nunca a si ya respondieron las lecturas. La base de la clase es `ajustes-inicio__ranura`, porque `ajustes-inicio__encabezado` ya es el título `<h1>` de la pantalla: altura y alto de línea `--espacio-xxl`, sin margen y con un relleno horizontal `--espacio-lg` que lo alinea con las filas de resultados.
 
 **Estilos y texto**
-- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel y la × llevan `touch-action: manipulation` y `user-select: none` (desde #1044 la regla alcanza a la clase que dibuja la ×, `.ajustes-inicio__borrar .boton-icono`). El área de toque de Cancel mide al menos `--alto-tocable` de ancho y de alto, y no lleva subrayado. El `h1` no dibuja contorno con `:focus` ni con `:focus-visible`.
+- CSS en `web/src/styles/app.css`, bajo `ajustes-inicio__*`, solo con tokens, en claro y en oscuro, el lugar del encabezado incluido; Cancel lleva `touch-action: manipulation` y `user-select: none`. El área de toque de Cancel mide al menos `--alto-tocable` de ancho y de alto, y no lleva subrayado. El `h1` no dibuja contorno con `:focus` ni con `:focus-visible`.
 - Texto en el Copy module, espacio `settings`, con el gemelo `en-XA` regenerado: `search.placeholder` y `search.label` ("Search settings"), `search.clear` ("Clear"), y desde #1307 `search.results_one` ("1 result") y `search.results_other` ("{{count}} results"). 'Nothing found' vive en `web/src/copy/emptyStates.ts` (`emptyStates:settingsNoMatch`), con su gemelo `en-XA`. "Cancel" reutiliza la clave compartida `common:cancel`. El texto es neutro para cualquier Business (**Assume nothing**). #1044 no agrega ningún texto.
 
 **Design capture y Mobile check (#1044)**
@@ -338,8 +336,7 @@ El estado de búsqueda sí está dibujado, en `ConfiguracionBuscar` y `Configura
 - no está la línea de ayuda debajo de los resultados, porque cada fila ya muestra su grupo;
 - el campo no tiene el borde de foco de 2 px en el color principal: se ve el contorno del navegador;
 - el radio del campo (16 px) y el espacio alrededor son algo mayores que en el dibujo;
-- el conteo, que el dibujo pone como un `h2` de peso 600, se construye como un `<p>` de leyenda de peso normal (decisión del PRD de #1307); la navegación por encabezados de un lector de pantalla no cae en él;
-- la caja redonda de 44 px de la × (Clear) corta el borde derecho del campo, donde el dibujo muestra un borde continuo (señalado en #1044; viene de un trabajo anterior y no cambia lo que quien vende lee o hace).
+- el conteo, que el dibujo pone como un `h2` de peso 600, se construye como un `<p>` de leyenda de peso normal (decisión del PRD de #1307); la navegación por encabezados de un lector de pantalla no cae en él.
 
 De #1307 quedan señalados para el dueño, con la comprobación de dibujo `unverified` porque ningún dibujo aprobado los define: el estado en reposo (el lugar del encabezado en la página sin ocupar espacio), el estado de carga (el lugar vacío) y el aspecto de 'Nothing found' como texto plano. El estado con conteo sí está dibujado. Las posiciones siguen la decisión del dueño en #1029. El estado de búsqueda tiene Design capture en las filas `ConfiguracionBusqueda` y `ConfiguracionBusquedaOscuro` (#1044). Esas filas comparan contra el dibujo en reposo (`Configuracion`, `ConfiguracionOscuro`), como fijó el pedido, así que su estructura difiere por construcción; se juzgan a ojo contra `ConfiguracionBuscar` y `ConfiguracionBuscarOscuro`, que son la mejor referencia del estado de búsqueda.
 
