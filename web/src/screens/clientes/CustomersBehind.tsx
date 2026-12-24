@@ -60,9 +60,7 @@ export default function CustomersBehind() {
     <div className="pantalla">
       <div className="cuerpo">
         <CustomersTitleRow avatar={false} />
-        <div className="campo">
-          <span className="campo__input" />
-        </div>
+        <div className="customers-behind__search" />
         {view !== 'flat' && (
           <CustomerSegments segment={segment} onChange={() => {}} {...segmentCounts(debtors.data)} />
         )}

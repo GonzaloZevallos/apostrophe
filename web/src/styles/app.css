@@ -1353,17 +1353,11 @@ a.ajustes-tema__opcion {
   opacity: 1;
 }
 
-/* The customer search's example: the secondary ink, fully opaque, as the phone field's above (the
-   browser's own placeholder grey fails contrast on the dark surface). */
-.clientes__buscar::placeholder {
-  color: var(--tinta2);
-  opacity: 1;
-}
-
-/* New sale's product search: the secondary ink, fully opaque, for the same reason. */
-.nv-productos__buscar::placeholder {
-  color: var(--tinta2);
-  opacity: 1;
+/* Behind the New customer form: the empty box holds the height of the list's search field, so the
+   page does not shift under the sheet. */
+.customers-behind__search {
+  flex: none;
+  height: var(--alto-tocable);
 }
 
 /* The Phone country control: the same options, stacked, one per row (nine do not fit across). */
@@ -5980,11 +5974,6 @@ a.boton--enlace {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-lg);
-}
-
-/* The drawing shows no clear control: the native one is hidden. */
-.nv-productos__buscar::-webkit-search-cancel-button {
-  appearance: none;
 }
 
 /* The matched part of a name: the accent and weight 600 carry it (weight too, so it is not colour alone). */

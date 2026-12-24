@@ -67,6 +67,19 @@ test('a failed debtors read shows the flat list with no figures and no notice', 
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
+test('it holds the height of the list\'s search field with an empty box: no field, no ids', async () => {
+  stub(() => jsonResponse(200, debtorsOf()))
+  renderBehind()
+  await screen.findByRole('radiogroup')
+
+  // The box has no role or name: it is what follows the title row.
+  const box = screen.getByRole('link', { name: 'New customer' }).parentElement?.nextElementSibling
+  expect(box).toHaveClass('customers-behind__search')
+  expect(box).toBeEmptyDOMElement()
+  expect(box).not.toHaveAttribute('id')
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+})
+
 test('figures shown and then a newer failed read drop to the flat list with none of them', async () => {
   let failing = false
   stub(() => (failing ? new Response('boom', { status: 500 }) : jsonResponse(200, debtorsOf())))
