@@ -87,7 +87,9 @@ class BackupRepository:
         """The text of `git ls-remote --heads`, `""` for an empty repository."""
         try:
             with self._workspace() as workspace:
-                listing = self._git(workspace, "ls-remote", "--heads", "--", self.url)
+                listing = self._git(
+                    workspace, "ls-remote", "--heads", "--", self.url, capture=True
+                )
             return listing.decode("utf-8", errors="replace")
         except _FAILURES:
             pass
@@ -144,10 +146,13 @@ class BackupRepository:
 
     def _object(self, workspace: Path, *args: str, data: bytes | None = None) -> str:
         """Runs a git command that writes one object, and returns its id."""
-        return self._git(workspace, *args, data=data).decode("ascii").strip()
+        return self._git(workspace, *args, data=data, capture=True).decode("ascii").strip()
 
-    def _git(self, workspace: Path, *args: str, data: bytes | None = None) -> bytes:
-        """The one way git is run: its stdout, or one of `_FAILURES`."""
+    def _git(
+        self, workspace: Path, *args: str, data: bytes | None = None, capture: bool = False
+    ) -> bytes:
+        """The one way git is run: its stdout when `capture`, else `b""`, or one of
+        `_FAILURES`."""
         environment = {
             "PATH": os.environ.get("PATH", os.defpath),
             "GIT_DIR": str(workspace),
@@ -165,7 +170,7 @@ class BackupRepository:
             cwd=workspace,
             env=environment,
             stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
-            stdout=subprocess.PIPE,
+            stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         ) as process:
@@ -178,4 +183,4 @@ class BackupRepository:
                 raise
         if process.returncode != 0:
             raise subprocess.CalledProcessError(process.returncode, "git")
-        return output
+        return output if capture else b""

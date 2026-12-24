@@ -251,10 +251,10 @@ import json, os, stat, sys
 environment = open("/proc/self/environ", "rb").read().split(b"\\0")
 call = {{
     "command": sys.argv[1],
-    "environment": sorted(entry.split(b"=")[0].decode() for entry in environment if entry),
+    "environment": dict(entry.decode().split("=", 1) for entry in environment if entry),
     "cwd": os.getcwd(),
-    "git_dir": os.environ["GIT_DIR"],
     "mode": stat.S_IMODE(os.stat(os.getcwd()).st_mode),
+    "captured": os.readlink("/proc/self/fd/1") != os.devnull,
 }}
 with open("LOG", "a") as log:
     log.write(json.dumps(call) + "\\n")
@@ -288,13 +288,24 @@ def test_every_git_call_gets_only_named_variables_and_a_private_directory(
         for role in ("AUTHOR", "COMMITTER")
         for key in ("NAME", "EMAIL", "DATE")
     ]
-    named = ["PATH", "GIT_DIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"]
-    named += ["GIT_ATTR_NOSYSTEM", "GIT_TERMINAL_PROMPT", "GIT_DEFAULT_HASH", "GIT_SSH_COMMAND"]
+    # What pins the server and switches off the user's configuration and every prompt.
+    hardening = {
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ATTR_NOSYSTEM": "1",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_DEFAULT_HASH": "sha1",
+        "GIT_SSH_COMMAND": ssh_command(repository.key_path),
+    }
     for call in calls:
-        assert call["environment"] == sorted(named + identity)
-        assert call["git_dir"] == call["cwd"]
+        environment = call["environment"]
+        assert sorted(environment) == sorted(["PATH", "GIT_DIR", *hardening, *identity])
+        assert {name: environment[name] for name in hardening} == hardening
+        assert environment["GIT_DIR"] == call["cwd"]
         assert call["mode"] == 0o700
         assert not Path(call["cwd"]).exists()
+        # Only output that is read is captured.
+        assert call["captured"] == (call["command"] not in ("init", "push")), call["command"]
 
 
 class _Interrupted(BaseException):
