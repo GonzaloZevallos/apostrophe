@@ -160,7 +160,7 @@ for (const viewport of VIEWPORTS) {
 // Back from Record payment the seller is at their place: the same scroll offset and focus on the
 // control they used, or, when a full payment took the row away, the "Owed to you" block.
 
-/** Gives the business `count` more customers, each owing a gram of Rosa, through the session's own requests. */
+/** Gives the business `count` more customers, each owing for one unit of Rosa, through the session's own requests. */
 async function owingCustomers(page: Page, count: number): Promise<void> {
   for (let index = 1; index <= count; index += 1) {
     const created = await page.request.post('/customers', {

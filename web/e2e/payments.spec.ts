@@ -62,6 +62,7 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.getByRole('link', { name: /Rosa/ }).click()
   await page.getByRole('link', { name: 'New price' }).click()
@@ -237,3 +238,4 @@ test('a seller records, settles, undoes and traces payments, from the front alon
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { NBSP } from './helpers/text.js'
 import { businessToday, idAt, seedSale } from './helpers/seed.js'
+import { pickGram } from './helpers/soldBy.js'

@@ -11,7 +11,7 @@
 
 /** The phone sizes: the walk visits these, and an offender entry with no `sizes` means these. */
 export const SIZES = ['320x568', '375x812', '430x932', '246x437'] as const
-/** The computer sizes, which only an entry of a layout rule may list. */
+/** The computer sizes, which only an entry of a rule in `COMPUTER_SIZE_RULES` may list. */
 export const COMPUTER_SIZES = ['1024x700', '1280x620', '1280x920', '1440x900'] as const
 export type Size = (typeof SIZES)[number] | (typeof COMPUTER_SIZES)[number]
 
@@ -55,9 +55,16 @@ export const RULE_KINDS = {
 
 export type Rule = keyof typeof RULE_KINDS
 
-/** The rules about how a screen is laid out, the only ones an entry may list at a computer size. */
+/** The rules about how a screen is laid out. */
 export const LAYOUT_RULES = ['raw-control'] as const satisfies readonly Rule[]
 export type LayoutRule = (typeof LAYOUT_RULES)[number]
+
+/**
+ * The rules an entry may list at a computer size. `unreachable` is here and not in
+ * `LAYOUT_RULES` because the walk itself reports it, while `LAYOUT_RULES` names the rules
+ * with a collector and a fixture case.
+ */
+export const COMPUTER_SIZE_RULES = [...LAYOUT_RULES, 'unreachable'] as const satisfies readonly Rule[]
 
 /**
  * A rule that is fixed and never listed: it has no offenders file, and the loader refuses
