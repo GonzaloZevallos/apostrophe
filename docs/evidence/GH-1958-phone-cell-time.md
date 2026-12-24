@@ -11,7 +11,7 @@ la máquina no ofreció las condiciones y se agotó el límite de turnos. Oscuro
 
 ## Máquina y comandos
 
-Linux 7.0, 16 núcleos, compartida con otros trabajos (carga 14 a 27). Playwright fijado a dos
+Linux 7.0, 16 núcleos, compartida con otros trabajos (carga 3,5 a 27). Playwright fijado a dos
 núcleos, un worker, contra `web/dist` del mismo árbol. Desde `web/`:
 
 ```
