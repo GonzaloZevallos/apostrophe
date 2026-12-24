@@ -1,0 +1,56 @@
+"""The browser protection headers and the cache rule of every answer (the ADR 20261224 on
+them). The one place that sets these headers.
+
+Pure ASGI, wrapped around the whole middleware stack: a layer added with `add_middleware`
+sits inside Starlette's `ServerErrorMiddleware` and never sees an unhandled 500.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from fastapi import FastAPI
+from starlette.datastructures import MutableHeaders
+
+if TYPE_CHECKING:
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+_PROTECTIONS = (
+    ("X-Content-Type-Options", "nosniff"),
+    # Invitation and reset tokens travel in paths.
+    ("Referrer-Policy", "no-referrer"),
+    # Clipboard and web share are not restricted: the front uses them.
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
+)
+
+
+class _BrowserProtection:
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
+        async def protected(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                message.setdefault("headers", [])
+                headers = MutableHeaders(scope=message)
+                # Assigned, never appended: whatever the answer carried is replaced.
+                for name, value in _PROTECTIONS:
+                    headers[name] = value
+                headers["Cache-Control"] = "private, no-store"
+            await send(message)
+
+        await self._app(scope, receive, protected)
+
+
+class ProtectedFastAPI(FastAPI):
+    """A `FastAPI` whose every HTTP answer leaves through the protection layer."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+
+    def build_middleware_stack(self) -> ASGIApp:
+        return _BrowserProtection(super().build_middleware_stack())
