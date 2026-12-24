@@ -1,5 +1,5 @@
 """What the app reads from its environment (app/settings.py), with no HTTP and no
-database: the `Secure`-cookie decision, the trusted-proxy list and the two ways
+database: the two facts the cookie rule reads, the trusted-proxy list and the two ways
 `Settings` refuses to be built.
 """
 
@@ -36,7 +36,7 @@ def test_https_with_trusted_proxies_is_accepted() -> None:
         secret_key="k", public_url="https://example.com", trusted_proxies=("10.0.0.0/8",)
     )
 
-    assert settings.secure_cookie is True
+    assert settings.public_url_is_https is True
 
 
 def test_an_unparsable_cidr_is_refused_and_the_message_names_the_setting_not_the_value() -> None:
@@ -99,14 +99,34 @@ def test_every_trusted_proxy_value_in_env_example_is_commented_labelled_and_star
     assert values[1] in (root / "deploy" / "README.md").read_text(encoding="utf-8")
 
 
-def test_secure_cookie_is_true_only_under_https() -> None:
-    assert Settings(secret_key="k", public_url="http://example.com").secure_cookie is False
+def test_public_url_is_https_is_true_only_under_https() -> None:
+    assert Settings(secret_key="k", public_url="http://example.com").public_url_is_https is False
     assert (
         Settings(
             secret_key="k", public_url="https://example.com", trusted_proxies=("10.0.0.0/8",)
-        ).secure_cookie
+        ).public_url_is_https
         is True
     )
+
+
+@pytest.mark.parametrize(
+    ("trusted_proxies", "expected"),
+    [
+        # `all()` over no range is true: an empty list must not count as loopback only.
+        ((), False),
+        (("127.0.0.1/32",), True),
+        (("127.0.0.2/32",), True),
+        (("::1/128",), True),
+        (("127.0.0.1/32", "::1/128"), True),
+        (("127.0.0.1/32", "192.168.0.0/16"), False),
+        # Starts below 127.0.0.0/8 and only partly overlaps it.
+        (("127.0.0.0/7",), False),
+    ],
+)
+def test_trusts_only_loopback(trusted_proxies: tuple[str, ...], expected: bool) -> None:
+    settings = Settings(secret_key="k", trusted_proxies=trusted_proxies)
+
+    assert settings.trusts_only_loopback() is expected
 
 
 def test_from_env_splits_and_strips_trusted_proxies_and_reads_the_auth_token(

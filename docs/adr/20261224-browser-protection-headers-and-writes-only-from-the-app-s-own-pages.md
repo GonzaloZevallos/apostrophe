@@ -66,3 +66,5 @@ ni escribe nada en el log. El front lo muestra con el texto genérico que ya tie
 - Esa pestaña muestra un rechazo genérico, que no sugiere recargar.
 - El «Try it out» de Swagger por http plano en la red de casa se rechaza para las escrituras con cookie y las
   anónimas; funciona una vez cargado un bearer en «Authorize».
+
+> Enmendado por [ADR-20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme](20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme.md): `settings.secure_cookie` se llama ahora `settings.public_url_is_https`. La regla de HSTS no cambia.

@@ -1,5 +1,5 @@
-"""`Secure` on the session cookie (docs/adr/0002, ADR-0017): decided only from
-`Settings.secure_cookie`, over the same login and logout requests under two
+"""`Secure` on the session cookie (docs/adr/0002, ADR-0017): what
+`secure_cookie` answers over the same login and logout requests under two
 `Settings` — one http, one https with a trusted proxy configured.
 
 The module fixes every input it depends on: its own client address, an environment with
@@ -38,7 +38,7 @@ NEW_USER = {"email": "nueva@example.com", "password": PASSWORD, "business_name":
 # Inside `HTTPS_SETTINGS.trusted_proxies`, so the trusted-proxy branch really runs there.
 CLIENT_ADDRESS = ("10.0.0.1", 12345)
 LOGIN = {"email": NEW_USER["email"], "password": NEW_USER["password"]}
-# Per settings, headers that argue for the opposite of what `Settings.secure_cookie` says:
+# Per settings, headers that argue for the opposite of what `public_url` says:
 # an https claim under http (a mutant inferring `Secure` from the request would switch it
 # on), an http claim under https (one that would switch it off).
 OPPOSING_HEADERS = {
@@ -125,7 +125,7 @@ def test_logout_clears_the_cookie_with_matching_attributes() -> None:
 
     http_morsel = _attributes(http_cookie)[SESSION_COOKIE]
     https_morsel = _attributes(https_cookie)[SESSION_COOKIE]
-    # `Secure` follows `Settings.secure_cookie`, exactly as `set_cookie` does; every
+    # `Secure` follows `secure_cookie`, exactly as `set_cookie` does; every
     # other attribute is the same builder's constant, so it matches regardless.
     assert http_morsel["secure"] == ""
     assert https_morsel["secure"] != ""
