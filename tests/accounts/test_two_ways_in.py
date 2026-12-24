@@ -31,6 +31,8 @@ from tests.fakes.telegram import FakeTelegram
 TUNNEL_URL = "https://current.trycloudflare.com"
 HOME_URL = "http://192.168.1.10:8000"
 NEW_PASSWORD = "a brand new password"
+# The one clock: the app reads it, and every credential here is issued on it.
+CLOCK = MovableClock(NOW)
 
 
 def _settings(public_url: str, trusted_proxies: tuple[str, ...] = ("127.0.0.1/32",)) -> Settings:
@@ -54,7 +56,7 @@ def _app(settings: Settings, engine: Engine) -> FastAPI:
     return create_app(
         settings,
         engine=engine,
-        clock=MovableClock(NOW),
+        clock=CLOCK,
         hasher=TEST_HASHER,
         telegram=FakeTelegram(),
         upkeep_ticker=False,
@@ -86,7 +88,7 @@ def _is_secure(response: Response) -> bool:
 
 def _accept(client: TestClient, engine: Engine, email: str) -> Response:
     response = client.post(
-        f"/invitations/{invite(engine, NOW)}/accept",
+        f"/invitations/{invite(engine, CLOCK())}/accept",
         json={"email": email, "password": PASSWORD, "business_name": "La Huerta"},
     )
     assert response.status_code == 201, response.text
@@ -107,7 +109,7 @@ def _by_reset_link(client: TestClient, engine: Engine, email: str) -> Response:
     _accept(client, engine, email)
     client.cookies.clear()
     with Session(engine) as session:
-        issued = issue_reset_link(SqlAccounts(session), session, email, NOW)
+        issued = issue_reset_link(SqlAccounts(session), session, email, CLOCK())
     assert issued is not None
     return client.post(f"/reset-links/{issued.token}", json={"new_password": NEW_PASSWORD})
 
@@ -238,9 +240,9 @@ def test_new_links_start_with_the_public_address(
     with _from_home(_app(Settings.from_env(), engine)) as client:
         _accept(client, engine, "casa@example.com")
         invitation = client.post("/invitations")
-    assert main(["invite-business"], clock=MovableClock(NOW)) == 0
+    assert main(["invite-business"], clock=CLOCK) == 0
     invite_output = capsys.readouterr().out
-    assert main(["reset-password", "casa@example.com"], clock=MovableClock(NOW)) == 0
+    assert main(["reset-password", "casa@example.com"], clock=CLOCK) == 0
     reset_output = capsys.readouterr().out
     engine.dispose()
 
