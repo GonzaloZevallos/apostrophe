@@ -66,13 +66,13 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 - A change that widens what an input reaches says in its plan what it now allows and
   to whom. A change whose cost grows with data says so, with the shape of the cost.
-- Excuse a security finding only in `security-exceptions.toml`, one `[[exception]]` each: `tool`,
-  `rule`, `reason`, `expires` (TOML date, max 365 days) and `package` (`npm-audit`, `pip-audit`),
-  `path`, `code` (`semgrep`, first matched line) or `fingerprint` (`gitleaks`,
-  `commit:file:rule:line`). Add one only for a finding the plan or brief names, or review objects (a
-  moved `path` needs none). Delete it with the fix; update `path` on a move. `code` never holds a
-  secret: fix a hardcoded credential or reword its placeholder; always rotate a real leaked key. The
-  file is public. Native and inline suppressions are refused. Only shape is checked: review dates.
+- Excuses go only in `security-exceptions.toml`, one `[[exception]]` per finding: `tool`, `rule`,
+  `reason`, `expires` (TOML date, max 365 days) and `package` (`npm-audit`, `pip-audit`), `path`,
+  `code` (`semgrep`) or `fingerprint` (`gitleaks`, `commit:file:rule:line`). Add only findings the
+  plan or brief names (updating `path` after a file move is exempt); review objects to others. The
+  fix deletes its entry. `code` never holds a secret: fix a hardcoded credential or reword its
+  placeholder. A real leaked key is rotated; an exception never replaces that. The file is public;
+  native and inline suppressions are refused. Only shape is checked yet, so review checks `expires`.
 
 ## 9. Business isolation and privacy
 
