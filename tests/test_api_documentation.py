@@ -6,7 +6,6 @@ Operator sets `APOSTROPHE_API_DOCS=1`. Every case runs with and without a built 
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
@@ -36,27 +35,26 @@ def web_dist(request: pytest.FixtureRequest, tmp_path: Path) -> Path | None:
     return dist
 
 
-def _app(engine: Engine, clock: MovableClock, web_dist: Path | None, *, api_docs: bool) -> FastAPI:
-    settings = Settings(
+def _settings(web_dist: Path | None, *, api_docs: bool) -> Settings:
+    return Settings(
         secret_key=SETTINGS.secret_key,
         database_url=SETTINGS.database_url,
         web_dist=web_dist,
         api_docs=api_docs,
-    )
-    return create_app(
-        settings,
-        engine=engine,
-        clock=clock,
-        hasher=TEST_HASHER,
-        telegram=FakeTelegram(),
-        upkeep_ticker=False,
     )
 
 
 def test_off_each_documentation_address_answers_exactly_like_an_unknown_one(
     engine: Engine, clock: MovableClock, web_dist: Path | None
 ) -> None:
-    app = _app(engine, clock, web_dist, api_docs=False)
+    app = create_app(
+        _settings(web_dist, api_docs=False),
+        engine=engine,
+        clock=clock,
+        hasher=TEST_HASHER,
+        telegram=FakeTelegram(),
+        upkeep_ticker=False,
+    )
 
     with TestClient(app, follow_redirects=False) as client:
         page = client.get("/asdf", headers={"Accept": "text/html"})
@@ -81,7 +79,14 @@ def test_off_each_documentation_address_answers_exactly_like_an_unknown_one(
 def test_on_the_three_addresses_answer_the_documentation(
     engine: Engine, clock: MovableClock, web_dist: Path | None
 ) -> None:
-    app = _app(engine, clock, web_dist, api_docs=True)
+    app = create_app(
+        _settings(web_dist, api_docs=True),
+        engine=engine,
+        clock=clock,
+        hasher=TEST_HASHER,
+        telegram=FakeTelegram(),
+        upkeep_ticker=False,
+    )
 
     with TestClient(app, follow_redirects=False) as client:
         document = client.get("/openapi.json")
@@ -102,7 +107,21 @@ def test_on_the_three_addresses_answer_the_documentation(
 def test_the_api_description_is_the_same_with_the_documentation_on_or_off(
     engine: Engine, clock: MovableClock, web_dist: Path | None
 ) -> None:
-    on = _app(engine, clock, web_dist, api_docs=True)
-    off = _app(engine, clock, web_dist, api_docs=False)
+    on = create_app(
+        _settings(web_dist, api_docs=True),
+        engine=engine,
+        clock=clock,
+        hasher=TEST_HASHER,
+        telegram=FakeTelegram(),
+        upkeep_ticker=False,
+    )
+    off = create_app(
+        _settings(web_dist, api_docs=False),
+        engine=engine,
+        clock=clock,
+        hasher=TEST_HASHER,
+        telegram=FakeTelegram(),
+        upkeep_ticker=False,
+    )
 
     assert off.openapi() == on.openapi()
