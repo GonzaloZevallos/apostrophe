@@ -126,12 +126,6 @@
     "issue": 60
   },
   {
-    "screen": "ConfiguracionNegocio",
-    "rule": "touch-action",
-    "target": "button:Save",
-    "issue": 60
-  },
-  {
     "screen": "ConfiguracionPrecios",
     "rule": "touch-action",
     "target": "button:Close",

@@ -9,7 +9,7 @@
  * the console holds nothing.
  */
 
-import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_PRICES } from '../src/routes.js'
+import type { Page } from '@playwright/test'; import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_BUSINESS, SETTINGS_PRICES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -19,7 +19,7 @@ import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { openGastos } from './helpers/openScreens.js'
 import { settingsEntry } from './helpers/chrome.js'
 import { settingsRow } from './helpers/settingsHome.js'
-import { uniqueTag } from './helpers/unique.js'
+import { uniqueTag } from './helpers/unique.js'; import { expectEndsAboveRow, expectNoOverlap, expectPinnedAtBottom, expectReservesRow, openKeyboard, pinnedRow, scrollToEnd } from './helpers/pinnedActions.js'
 
 const PASSWORD = 'correcthorsebattery'
 const NEW_PASSWORD = 'unanuevaclave99'
@@ -162,4 +162,96 @@ test('on a computer the Settings list stays in view beside the open page, its ro
 
   await expect(prices).toBeInViewport()
   expect(consoleMessages).toEqual([])
+})
+
+/** The toast on screen, only to measure where it floats: `expectToast` is what says it was shown. */
+const toastOf = (page: Page) => page.locator('[role="status"]')
+
+/** Business on the phone, with its Save and name field. */
+async function openBusiness(page: Page) {
+  await signUpNewBusiness(page, {
+    businessName: `Flores Fijas ${uniqueTag()}`,
+    email: `duena-fija-${uniqueTag()}@example.com`,
+  })
+  await page.goto(SETTINGS_BUSINESS)
+  const name = page.getByRole('textbox', { name: 'Business name' })
+  await expect(name).toBeVisible()
+  return { name, save: page.getByRole('button', { name: 'Save' }) }
+}
+
+test('on the phone Business keeps Save fixed at the bottom, clear of the name and of the toast', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  const { name, save } = await openBusiness(page)
+
+  await expectPinnedAtBottom(page, save)
+  await expectReservesRow(page, save)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, save)
+  await expectEndsAboveRow(name, save)
+
+  await expectToast(page, 'Saved', () => save.click())
+  await expectNoOverlap(toastOf(page), pinnedRow(save))
+  expect(consoleMessages).toEqual([])
+})
+
+test('on a short phone with the language control Save stays fixed and the last content is seen whole', async ({
+  page,
+}) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await page.route('**/business', async (route) => {
+    if (route.request().method() !== 'GET' || route.request().resourceType() === 'document') {
+      await route.fallback()
+      return
+    }
+    const response = await route.fetch()
+    const business: object = await response.json()
+    await route.fulfill({ response, json: { ...business, selectable_languages: ['en', 'de'] } })
+  })
+  const { save } = await openBusiness(page)
+  await page.setViewportSize({ width: 390, height: 300 })
+  const languages = page.getByRole('radiogroup', { name: 'Language' })
+
+  await expectPinnedAtBottom(page, save)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, save)
+  await expectEndsAboveRow(languages, save)
+  expect(consoleMessages).toEqual([])
+})
+
+test('on the phone with the keyboard open Save is unpinned, one tap saves once, and toasts stay off it', async ({
+  page,
+}) => {
+  const { name, save } = await openBusiness(page)
+  let saves = 0
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') saves += 1
+  })
+  const toast = toastOf(page)
+  const half = (page.viewportSize()?.height ?? 0) / 2
+
+  await openKeyboard(page, name, save)
+  await save.scrollIntoViewIfNeeded()
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await expectToast(page, 'Saved', () => save.click())
+  expect(saves).toBe(1)
+
+  // With focus still in the field, a toast goes to the top.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await openKeyboard(page, name, save)
+  await expectToast(page, 'Saved', () => name.press('Enter'))
+  expect((await toast.boundingBox())?.y).toBeLessThan(half / 2)
+  await expectNoOverlap(toast, save)
+
+  await page.context().setOffline(true)
+  const offline = page.getByRole('status').filter({ hasText: "You're offline" })
+  await expect(offline).toBeVisible()
+  await expect(name).toBeFocused()
+  expect((await offline.boundingBox())?.y).toBeLessThan(half / 2)
+  await expectNoOverlap(offline, save)
+  await expectNoOverlap(offline, name)
+  await page.context().setOffline(false)
 })

@@ -5832,14 +5832,21 @@ a.boton--enlace {
     flex: 1 0 auto;
   }
 
-  .sheet__actions {
+  /* The one look of a row of pinned actions, errors above the button: a sheet's, and the one
+   * `PinnedActions` draws outside a sheet. */
+  .sheet__actions,
+  .pinned-actions__row {
     display: flex;
     flex-direction: column;
     gap: var(--espacio-md);
+    padding-block: var(--espacio-md);
+  }
+
+  .sheet__actions {
     margin-top: auto;
     position: sticky;
     bottom: 0;
-    padding: var(--espacio-md) 0 calc(var(--espacio-md) + var(--inset-abajo));
+    padding-bottom: calc(var(--espacio-md) + var(--inset-abajo));
     background: var(--papel);
   }
 
@@ -5876,12 +5883,13 @@ a.boton--enlace {
 
 /* The phone's fixed chrome (GH-319, GH-727): the bar is fixed to the bottom on every screen that is
  * not a form, and its round + stands above the bar's top edge. One token, `--bottom-chrome-height`
- * (the bar, the + 's overhang, a sheet's pinned action and the home-bar inset), feeds the content's
- * bottom padding and the bottom of everything drawn above the bar (the toast, a card's pinned
- * footer); no rule below states those heights again. `html:has(...)` switches the parts on, so the
- * toast (drawn outside the column) reads the same token; the overhang is switched on in the very
- * selector that sets `--bar-height`, so it exists only where the bar does. A form or a sheet has no
- * bar, so its token is the inset alone, plus the sheet's pinned action under a sheet. */
+ * (the bar, the + 's overhang, a sheet's pinned action, a form's pinned actions and the home-bar
+ * inset), feeds the content's bottom padding and the bottom of everything drawn above them (the
+ * toast, a card's pinned footer); no rule below states those heights again. `html:has(...)` switches
+ * the parts on, so the toast (drawn outside the column) reads the same token; the overhang is
+ * switched on in the very selector that sets `--bar-height`, so it exists only where the bar does. A
+ * form or a sheet has no bar, so its token is the inset alone, plus the sheet's pinned action under
+ * a sheet, or the measured row of `PinnedActions` (`--pinned-actions-height`, 0 without it). */
 @media (max-width: 899.98px) {
   :root {
     --plus-size: 52px;
@@ -5890,8 +5898,10 @@ a.boton--enlace {
     --bar-height: 0px;
     --plus-overhang: 0px;
     --sheet-actions-height: 0px;
+    --pinned-actions-share: var(--pinned-actions-height, 0px);
     --bottom-chrome-height: calc(
-      var(--bar-height) + var(--plus-overhang) + var(--sheet-actions-height) + var(--inset-abajo)
+      var(--bar-height) + var(--plus-overhang) + var(--sheet-actions-height) + var(--pinned-actions-share) +
+        var(--inset-abajo)
     );
   }
 
@@ -5970,6 +5980,46 @@ a.boton--enlace {
 
   html:has(.sheet) .aviso-flotante {
     z-index: 30;
+  }
+
+  /* A form's main button outside a sheet (`PinnedActions`): fixed, not sticky, which would let go
+   * where the form ends. The inset is here, outside the measured row, so the token counts it once. */
+  .pinned-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 0 calc(var(--inset-derecha) + var(--margen-pantalla)) var(--inset-abajo)
+      calc(var(--inset-izquierda) + var(--margen-pantalla));
+    background: var(--papel);
+  }
+
+  .pinned-actions button {
+    touch-action: manipulation;
+  }
+
+  /* What is scrolled into view stops clear of the pinned row and of the status bar. */
+  html:has(.pinned-actions) {
+    scroll-padding-top: var(--inset-arriba);
+    scroll-padding-bottom: var(--bottom-chrome-height);
+  }
+
+  /* A text keyboard is up (ADR-0028): the row goes back into the form, reached by scrolling, and
+   * reserves nothing. The share is overridden, never the measured height, whose inline value on the
+   * root would win. A toast goes to the top, so it cannot cover the button. */
+  .disposicion[data-teclado='abierto'] .pinned-actions {
+    position: static;
+    padding: 0;
+  }
+
+  html:has(.disposicion[data-teclado='abierto'] .pinned-actions) {
+    --pinned-actions-share: 0px;
+  }
+
+  html:has(.disposicion[data-teclado='abierto'] .pinned-actions) .aviso-flotante {
+    top: calc(var(--inset-arriba) + var(--espacio-md));
+    bottom: auto;
   }
 }
 
