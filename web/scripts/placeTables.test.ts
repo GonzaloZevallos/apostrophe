@@ -7,9 +7,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
-import { build, createLogger, type InlineConfig } from 'vite'
+import { build, createLogger, type InlineConfig, type Plugin, type PluginOption } from 'vite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { placeTables, type PlaceTable } from './placeTables.ts'
+import config from '../vite.config.ts'
+import { PLACE_TABLES_PLUGIN, placeTables, type PlaceTable } from './placeTables.ts'
 
 const RELEASE = 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'
 
@@ -17,7 +18,10 @@ const RELEASE = 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'
 const SOURCES: Record<string, string> = {
   'index.html': '<script type="module" src="/src/main.ts"></script>',
   'src/main.ts': [
+    "import { vendor } from '../lib/vendor.ts'",
     'export function start(): void {',
+    '  vendor()',
+    "  void import('./note.ts?raw').then((note) => console.log(note.default))",
     "  console.log('mark-start', __APP_RELEASE__)",
     "  void import('./lazy.ts').then((lazy) => lazy.open())",
     "  void import('./other.ts').then((other) => other.close())",
@@ -43,6 +47,8 @@ const SOURCES: Record<string, string> = {
   'src/shared.ts': "export function shared(): string {\n  return 'mark-shared'\n}\n",
   'src/lazy.css': '.door { color: red }\n',
   'src/data.json': '{ "mark": "mark-json" }\n',
+  'src/note.ts': "export const note = 'mark-note'\n",
+  'lib/vendor.ts': "export const vendor = (): void => console.log('mark-outside')\n",
 }
 
 const roots: string[] = []
@@ -103,6 +109,7 @@ describe('the tables of a build', () => {
   it('resolve a minified position to its source file and declaration', async () => {
     const root = fixture()
     const printed = await buildFixture(root)
+    const tables = chunks(root).map((chunk) => tableOf(root, chunk))
 
     const entry = chunks(root).find((name) => name.startsWith('index-')) ?? ''
     expect(readFileSync(path.join(root, 'dist', 'assets', entry), 'utf-8')).toContain('__vite__mapDeps')
@@ -111,6 +118,18 @@ describe('the tables of a build', () => {
     expect(placeOf(root, 'mark-open')).toBe('src/lazy.ts#open')
     expect(placeOf(root, 'mark-shut')).toBe('src/other.ts#Door')
     expect(placeOf(root, 'mark-shared')).toBe('src/shared.ts#shared')
+    expect(placeOf(root, 'mark-outside')).toBeUndefined()
+    expect(['src/data.json#module', undefined]).toContain(placeOf(root, 'mark-json'))
+    expect(readFileSync(path.join(root, 'dist', 'assets', entry), 'utf-8')).toContain(RELEASE)
+    for (const place of tables.flatMap((table) => table.places)) {
+      expect(place).toMatch(/^src\/[^\\#]+#[\p{ID_Start}$_][\p{ID_Continue}$]*$/u)
+    }
+    for (const pairs of tables.flatMap((table) => Object.values(table.lines))) {
+      expect(pairs[0]?.[0]).toBe(0)
+      expect(pairs.map(([column]) => column)).toEqual(pairs.map(([column]) => column).toSorted((a, b) => a - b))
+    }
+    const total = chunks(root).reduce((sum, chunk) => sum + statSync(path.join(root, 'place-tables', `${chunk}.json`)).size, 0)
+    expect(printed).toContain(`place tables: ${tables.length} tables, ${total} bytes in total`)
   })
 })
 
@@ -182,5 +201,55 @@ describe('the output directory', () => {
     await expect(build({ configFile: false, root, logLevel: 'silent', plugins: [placeTables({ tableDir })] })).rejects.toThrow(
       'is inside the output directory',
     )
+  })
+})
+
+describe('a build whose tables would be wrong', () => {
+  /** A source map with no segment at all, as a plugin that drops its map would leave. */
+  const unmapped: Plugin = { name: 'unmapped', renderChunk: (code) => ({ code, map: { mappings: '' } }) }
+  const noMap: Plugin = {
+    name: 'no-map',
+    generateBundle(_output, bundle) {
+      for (const name in bundle) if (name.endsWith('.map')) delete bundle[name]
+    },
+  }
+
+  it.each([
+    ['a chunk of its own code maps to none of it', { plugins: [unmapped] }, 'reaches none of its sources'],
+    ['a chunk has no source map', { plugins: [noMap] }, 'no source map for'],
+    ['a map has no source text', { build: { rolldownOptions: { output: { sourcemapExcludeSources: true } } } }, 'has no text for'],
+  ])('fails when %s', async (_case, broken: InlineConfig, refusal) => {
+    await expect(buildFixture(fixture(), broken)).rejects.toThrow(refusal)
+  })
+})
+
+describe('a chunk with no source map and no code of its own to map', () => {
+  it('gets an empty table', async () => {
+    const root = fixture()
+    const noDataMap: Plugin = {
+      name: 'no-data-map',
+      generateBundle(_output, bundle) {
+        for (const name in bundle) if (name.startsWith('assets/data-') && name.endsWith('.map')) delete bundle[name]
+      },
+    }
+
+    await buildFixture(root, { plugins: [noDataMap] })
+
+    const data = chunks(root).find((name) => name.startsWith('data-')) ?? ''
+    expect(tableOf(root, data)).toEqual({ places: [], lines: {} })
+  })
+})
+
+describe('the config of the front', () => {
+  async function pluginNames(option: PluginOption): Promise<string[]> {
+    const resolved = await option
+    if (Array.isArray(resolved)) return (await Promise.all(resolved.map(pluginNames))).flat()
+    return resolved ? [resolved.name] : []
+  }
+
+  it('writes the place tables and bakes in the release', async () => {
+    expect(await pluginNames(config.plugins)).toContain(PLACE_TABLES_PLUGIN)
+    const release: unknown = JSON.parse(String(config.define?.['__APP_RELEASE__']))
+    expect(release).toMatch(/^([0-9a-f]{40}|unknown)$/)
   })
 })

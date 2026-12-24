@@ -23,6 +23,7 @@ export interface PlaceTable {
 
 const TYPESCRIPT = /\.[cm]?tsx?$/
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000
+const NO_MAP = '{"version":3,"sources":[],"mappings":""}'
 const MAP_COMMENT = /(?:\/\/[#@]|\/\*#)[ \t]*sourceMappingURL=/
 
 /** A 0-based source line and column to its place. */
@@ -112,8 +113,8 @@ export function placeTables(options: { srcRoot?: string; tableDir?: string } = {
         for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
           const asset = bundle[`${chunk.fileName}.map`]
-          if (asset?.type !== 'asset') this.error(`no source map for ${chunk.fileName}`)
-          const map = new TraceMap(Buffer.from(asset.source).toString('utf-8'))
+          // Rolldown writes no map for some chunks with nothing to map: those get an empty table.
+          const map = new TraceMap(asset?.type === 'asset' ? Buffer.from(asset.source).toString('utf-8') : NO_MAP)
 
           let ownSourceMapped = false
           const table = tableFrom(map, (index) => {
@@ -138,7 +139,9 @@ export function placeTables(options: { srcRoot?: string; tableDir?: string } = {
               !/[?&]raw\b/.test(id) &&
               isInside(srcRoot, withoutQuery(id)),
           )
-          if (holdsOwnCode && !ownSourceMapped) this.error(`the source map of ${chunk.fileName} reaches none of its sources`)
+          if (holdsOwnCode && !ownSourceMapped) {
+            this.error(asset ? `the source map of ${chunk.fileName} reaches none of its sources` : `no source map for ${chunk.fileName}`)
+          }
 
           // Written even when it exists: a fresh modification time is what keeps it from the pruning.
           const json = JSON.stringify(table)
