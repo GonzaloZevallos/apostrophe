@@ -103,7 +103,7 @@ Criterios de éxito:
    - Ninguna dirección de origen va a un log.
 16. **Perder el servidor es recuperable.**
     - En el peor caso se pierde menos de 1 minuto de trabajo reciente (Sales, Payments, Stock entries), gracias al registro de escrituras de 24 horas de Turso.
-    - Más allá de esas 24 horas, la copia diaria cifrada es el respaldo, y su límite de pérdida es un día.
+    - Más allá de esas 24 horas, el respaldo tiene que ser la copia diaria cifrada, con un límite de pérdida de un día. Hoy no corre ninguna, así que esta parte del criterio todavía no se cumple (`docs/product/daily-copy.md`).
     - Un **Restore drill** restaura el backup en un destino de prueba y comprueba que está intacto (integridad, conteos de filas, actualidad), sin efecto sobre la app en marcha.
 17. **Reconstruible desde el repositorio.**
     - `deploy/README.md` documenta cada paso para levantar la instalación desde cero.
@@ -543,14 +543,14 @@ Estos grupos de Settings (navigation.md) reemplazan a la antigua pantalla Busine
   - Render aloja la app y hace el deploy automático en cada merge a `master`.
   - Turso (libSQL, `aws-us-east-1`) guarda la base de datos, con restauración a un punto en el tiempo sobre las últimas 24 horas. Sigue en pie el SQLite de ADR-0001.
 - **Disponibilidad**: UptimeRobot consulta el endpoint de salud cada 5 minutos. El endpoint de salud no responde nada sobre ningún Business, ni siquiera que existe uno: ningún nombre, id ni conteo.
-- **Backup diario**: un workflow de GitHub Actions copia la base de datos todos los días y cifra la copia con `age`.
+- **Backup diario**: una copia diaria de la base de datos, cifrada con `age`. Hoy no corre ninguna (`docs/product/daily-copy.md`); cuando corra:
   - La copia se guarda fuera de Render y de Turso.
   - La identidad que descifra se guarda fuera del repositorio y de ambos proveedores.
 - **Secretos**: ninguno en el repositorio.
-- **`deploy/README.md`** da cada paso desde cero: el servicio de Render, la configuración de Turso, el workflow de backup y el monitor de UptimeRobot.
+- **`deploy/README.md`** da cada paso desde cero: el servicio de Render, la configuración de Turso, la identidad de `age`, el repositorio privado de copias y el monitor de UptimeRobot.
   - El límite de red y el TLS de Render reemplazan el escuchar en `127.0.0.1` detrás de un proxy inverso.
 - **Restore drill**: un script que el Operator corre a mano, sin temporizador y sin canal de notificación.
-  - Restaura desde la restauración a un punto en el tiempo de Turso y desde la copia diaria cifrada en un destino de prueba, sin efecto sobre la app en marcha.
+  - Restaura en un destino de prueba, sin efecto sobre la app en marcha, desde la restauración a un punto en el tiempo de Turso o desde una copia cifrada del repositorio privado, si hay alguna.
   - Cada corrida informa el resultado del chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
   - Su frecuencia está fijada en `deploy/README.md`: una vez antes de salir en vivo, después de cualquier cambio en cómo se configuran la app o su backup, y una vez por mes.
 - **Publicar tiene una condición previa**:
@@ -558,7 +558,7 @@ Estos grupos de Settings (navigation.md) reemplazan a la antigua pantalla Busine
   - Mientras tanto se puede seguir invitando a quienes venden en la red de casa.
   - Publicar es cosa de la instalación entera: cada Business pasa a ser alcanzable a la vez, separado solo por el aislamiento de Sessions (ADR-0004).
 - **Sin superficie de administración** (ADR-0002):
-  - El estado de los frenos, la salud del backup y los resultados del Restore drill se leen desde fuera de la app: los logs, la salida del Restore drill y la corrida de GitHub Actions.
+  - El estado de los frenos y los resultados del Restore drill se leen desde fuera de la app: los logs y la salida del Restore drill. La salud del backup diario no se lee hoy en ningún lado, porque no corre ninguna copia.
   - No se ve ni se hace nada desde una Session iniciada, y la app no suma ninguna pantalla, ruta ni acceso de navegación para eso. Settings no guarda ninguna configuración del Operator.
 
 ### Restricciones

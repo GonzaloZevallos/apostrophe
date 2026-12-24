@@ -394,6 +394,34 @@ test('Assign customer opens the "Pick a customer" sheet without "No customer"; c
   expect(screen.queryByRole('button', { name: 'Assign customer' })).not.toBeInTheDocument()
 })
 
+test('"Pick a customer" has a search field whose Clear empties it, keeps the sheet open with focus in it and assigns nobody', async () => {
+  vi.mocked(fetch).mockImplementation(
+    dispatchFetch({
+      'GET /sales/10': () => jsonResponse(200, { ...SALE, customer: null }),
+      'GET /customers?q=Nico': () => jsonResponse(200, [NICO_SEARCH_RESULT]),
+    }),
+  )
+  renderDetalle()
+  await screen.findByText('No customer')
+  await userEvent.click(screen.getByRole('button', { name: 'Assign customer' }))
+
+  const field = screen.getByRole('searchbox', { name: 'Search' })
+  expect(field).toHaveAttribute('placeholder', 'Phone or name')
+  expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+  await userEvent.type(field, 'Nico')
+  await screen.findByText('Nico')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+  expect(field).toHaveValue('')
+  expect(field).toHaveFocus()
+  expect(screen.getByText('Pick a customer')).toBeInTheDocument()
+  // The empty search's own list (this fake answers none) replaces the matches.
+  await waitFor(() => expect(screen.queryByText('Nico')).not.toBeInTheDocument())
+  expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+  expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
+})
+
 test('assigning a customer shows the customer the second GET answers, never the PUT answer written into the cache', async () => {
   // The PUT's `SaleOut` carries no `bill` and no line cost: the screen must wait for the
   // detail read back from `GET /sales/{id}` (ADR-0053) and show nothing of the PUT answer.

@@ -8,6 +8,7 @@
  * times 400: the promotion ends at 4 g ($ 1.600) and the own use at 2 g ($ 800).
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import { PRODUCT_LABEL, STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
@@ -134,12 +135,13 @@ test('a withdrawal of 2 kg and 3 u reads each line in its Unit, the Total "3 u Â
     ['Harina', 'kilogram'],
     ['Velas', 'unit'],
   ] as const) {
-    const registered = await page.request.post('/api/products', { data: { name } })
+    const registered = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name } })
     expect(registered.status()).toBe(201)
     const { id } = (await registered.json()) as { id: number }
-    const edited = await page.request.patch(`/api/products/${id}`, { data: { name, unit } })
+    const edited = await page.request.patch(`/api/products/${id}`, { headers: FRONT_HEADER, data: { name, unit } })
     expect(edited.status()).toBe(200)
     const opening = await page.request.post('/stock/entries', {
+      headers: FRONT_HEADER,
       data: { product_id: id, origin: 'opening_stock', quantity: '10' },
     })
     expect(opening.status()).toBe(201)
@@ -149,6 +151,7 @@ test('a withdrawal of 2 kg and 3 u reads each line in its Unit, the Total "3 u Â
   const reason = reasons[0]
   if (reason === undefined) throw new Error('a new business has no withdrawal reasons')
   const recorded = await page.request.post('/stock/withdrawals', {
+    headers: FRONT_HEADER,
     data: {
       reason_id: reason.id,
       lines: [

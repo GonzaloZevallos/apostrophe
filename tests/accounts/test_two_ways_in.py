@@ -25,7 +25,7 @@ from app.accounts.application.reset_password import issue_reset_link
 from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, MovableClock, invite
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, MovableClock, invite
 from tests.deploy.test_tunnel_trusted_proxies import readme_tunnel_value
 from tests.fakes.telegram import FakeTelegram
 
@@ -69,16 +69,16 @@ def _app(settings: Settings, engine: Engine) -> FastAPI:
 @contextmanager
 def _through_tunnel(app: FastAPI, real_address: str = "203.0.113.9") -> Iterator[TestClient]:
     """A visitor of the Tunnel: `cloudflared` connects from loopback and says who it is."""
-    headers = {"X-Forwarded-Proto": "https", "X-Forwarded-For": real_address}
+    forwarded = {"X-Forwarded-Proto": "https", "X-Forwarded-For": real_address}
     with TestClient(
-        app, base_url=TUNNEL_URL, client=("127.0.0.1", 50001), headers=headers
+        app, base_url=TUNNEL_URL, client=("127.0.0.1", 50001), headers=FRONT_HEADERS | forwarded
     ) as client:
         yield client
 
 
 @contextmanager
 def _from_home(app: FastAPI, peer: str = "192.168.1.20") -> Iterator[TestClient]:
-    with TestClient(app, base_url=HOME_URL, client=(peer, 50002)) as client:
+    with TestClient(app, base_url=HOME_URL, client=(peer, 50002), headers=FRONT_HEADERS) as client:
         yield client
 
 

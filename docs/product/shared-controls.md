@@ -1,5 +1,3 @@
-# Controles compartidos
-
 ## Jobs
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
@@ -10,6 +8,7 @@
 - Cuando miro una pantalla, quiero que un enlace se vea igual en todas partes y que una acción nunca parezca un enlace, para saber qué va a pasar antes de tocar.
 - Cuando necesito achicar una lista con poco tiempo, quiero reconocer el campo de búsqueda de un vistazo en cualquier pantalla, para empezar a tipear sin buscar dónde.
 - Cuando ya tipeé una búsqueda y necesito otra, muchas veces con un cliente esperando, quiero borrar el texto con un toque sin perder el teclado, para tipear la siguiente enseguida.
+- Cuando estoy eligiendo el Customer al que pertenece una Sale y lo que tipeé está mal o no encuentra a nadie, quiero vaciar la búsqueda con un toque y seguir tipeando, para encontrar a la persona correcta sin borrar letra por letra ni perder lo que estaba haciendo.
 - Cuando busco un Customer en la lista, o un Product mientras armo una venta en el teléfono, quiero tipear parte de lo que busco y borrarlo con un toque, para volver a buscar sin perder mi lugar ni el teclado.
 - Cuando registro algo que quizá no pasó hoy, como una Expense que pagué antes o Stock que entró hace unos días, quiero ver de un vistazo en qué día va a quedar, para guardarlo sin archivarlo en el día o el año equivocado.
 
@@ -59,6 +58,8 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 - Hay un solo campo de búsqueda, el componente `SearchField`, y ninguna pantalla cambia su aspecto con reglas propias. Hoy lo usan:
   - la Products search, en la pestaña Products del celular (products-search.md);
   - la Settings search, en la pantalla de inicio de Settings del celular (settings.md);
+  - la Customer search, la Sheet "Choose a customer" de New sale (customer-search.md);
+  - "Pick a customer", la Sheet que le asigna un Customer a una Sale without a customer ya registrada (customer-search.md, "Campo de búsqueda");
   - la lista de Customers, en el teléfono y en la computadora (customers.md);
   - la lista de Products de New sale, en el teléfono (sale-in-progress.md).
 - Mide 44 px de alto y su texto, 16 px. Su ícono de búsqueda es decorativo, y el botón de borrar propio del navegador nunca se ve.
@@ -71,6 +72,7 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 - El campo nunca manda el texto tipeado a la consola, al almacenamiento ni a la URL.
 - Ninguna pantalla agrega otra forma de borrar ni un manejador propio para la ×: tipear y borrar le llegan por el mismo `onChange`.
 - Qué busca cada campo, cuándo se abre o se cierra, qué se ve al borrar y qué hace Enter es de cada capacidad.
+- El espacio alrededor del campo es de la pantalla o la Sheet que lo contiene.
 - Un control con `role="combobox"`, que elige un valor mientras se tipea, no es un campo de búsqueda: el buscador de Products del New sale register en la computadora y el de Customers con sugerencias conservan sus propias definiciones.
 - Si un dibujo muestra otra cosa, gana este texto.
 
@@ -82,6 +84,7 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 - **Un toque para volver a buscar**: un test comprueba que borrar con el puntero vacía el texto y que el foco nunca sale del campo.
 - **Borrar no hace nada más**: un test comprueba que Enter sobre la × borra y no llega al `onKeyDown` de quien contiene el campo. Otro comprueba que Enter mantenido sobre la × no llega a ningún manejador ni envía un formulario.
+- **Borrar no cierra la Sheet**: en la Customer search (`CustomerSearchSheet.test.tsx`) y en "Pick a customer" (`VentaDetalle.test.tsx`), un test comprueba que borrar deja la Sheet abierta, el foco en el campo y a nadie elegido.
 - **El botón presionado se ve y queda adentro**: un test del CSS comprueba que el botón presionado no pinta fondo propio, que el disco está a 9 px o más de los bordes del botón y que queda detrás de la ×. El spec e2e `web/e2e/pressed.spec.ts` lo mantiene presionado en el teléfono, en claro y en oscuro.
 - **Listo para otras pantallas**: hay un test por cada prop opcional de `SearchField` y uno que lo usa sin placeholder.
 - **Customers vuelve a su vista**: un test comprueba que borrar con la × devuelve la vista elegida antes de tipear, con el foco en el campo. Otro comprueba que, al volver a la lista con una búsqueda tipeada, el foco cae en el campo con su texto intacto.

@@ -164,6 +164,7 @@ for (const viewport of VIEWPORTS) {
 async function owingCustomers(page: Page, count: number): Promise<void> {
   for (let index = 1; index <= count; index += 1) {
     const created = await page.request.post('/customers', {
+      headers: FRONT_HEADER,
       data: { name: `Zeta ${String(index).padStart(2, '0')}`, phone: null, vip: false },
     })
     expect(created.ok()).toBe(true)
@@ -175,7 +176,7 @@ async function owingCustomers(page: Page, count: number): Promise<void> {
 /** Gives the business `count` more varieties, so Home's "What you have left" is long enough to scroll on a computer. */
 async function moreVarieties(page: Page, count: number): Promise<void> {
   for (let index = 1; index <= count; index += 1) {
-    const created = await page.request.post('/api/products', { data: { name: `Tulipan ${String(index).padStart(2, '0')}` } })
+    const created = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name: `Tulipan ${String(index).padStart(2, '0')}` } })
     expect(created.ok()).toBe(true)
   }
 }
@@ -296,3 +297,6 @@ test.describe('Record payment on a phone over a long breakdown', () => {
   })
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+// Imported down here, not at the top: the toast rule (`e2eToastRule.test.ts`) lists this spec's
+// sites by line number, and a line above them would move every one.
+import { FRONT_HEADER } from '../src/api/client.js'

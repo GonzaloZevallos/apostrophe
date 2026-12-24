@@ -4,6 +4,7 @@
  * at the bottom of the sheet within the bottom inset. Roles, names, text and URLs only.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import type { Page } from '@playwright/test'
 import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_NEW, CUSTOMERS, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
@@ -68,6 +69,7 @@ test('Close from a scrolled Customers list returns to it at the same scroll posi
   await signUpNewBusiness(page)
   for (let index = 1; index <= 30; index += 1) {
     const created = await page.request.post('/customers', {
+      headers: FRONT_HEADER,
       data: { name: `Zeta ${String(index).padStart(2, '0')}`, phone: null, vip: false },
     })
     expect(created.ok()).toBe(true)

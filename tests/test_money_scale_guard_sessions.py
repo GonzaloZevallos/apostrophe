@@ -19,6 +19,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.db import _refuse_a_stale_money_scale, get_session, money_scale_factor
+from tests.conftest import FRONT_HEADERS
 from tests.statement_log import captured_statements
 
 
@@ -48,7 +49,7 @@ def test_a_write_over_a_moved_scale_answers_a_bare_500(
         session.execute(text("UPDATE money_format SET scale = 2"))
         session.commit()
 
-    with TestClient(app, raise_server_exceptions=False) as http:
+    with TestClient(app, raise_server_exceptions=False, headers=FRONT_HEADERS) as http:
         response = http.post("/__probe/stale-write")
 
     assert response.status_code == 500
