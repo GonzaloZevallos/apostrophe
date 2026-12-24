@@ -1,21 +1,22 @@
 /**
  * The step frame on its own (`OnboardingStep`), rendered with a stub body and `fetch` faked:
  * which of "Back", "Skip" and "Skip the rest" it draws on each step, the skips on one
- * row, and which question the leave guard asks. The owners' forms have their own tests
+ * row, which question the leave guard asks, and that a skip holds both controls until the
+ * next screen shows. The owners' forms have their own tests
  * (`Steps.test.tsx`), and the routes around the frame are in `Onboarding.test.tsx`.
  * The position helpers `isFirst` and `isLast` are checked here too.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render as renderBare, screen, within } from '@testing-library/react'
+import { render as renderBare, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { type ComponentType, type ReactElement, type ReactNode } from 'react'
+import { type ComponentType, type ReactElement, type ReactNode, use } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
-import { HOME } from '../../routes'
+import { HOME, ONBOARDING_BOT, ONBOARDING_DONE } from '../../routes'
 import OnboardingStep, { DISCARD_DETAIL, PARTLY_SAVED_DETAIL } from './OnboardingStep'
 import type { StepBodyProps } from './stepBodies'
 import { isFirst, isLast, STEPS } from './steps'
@@ -53,33 +54,54 @@ function progress(canSkipRest: boolean): OnboardingProgress {
 
 const calls: string[] = []
 
+function jsonResponse(body: unknown, status = 200): Promise<Response> {
+  return Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+  )
+}
+
+/** What keeps the next screen from showing: a pending loader on its route, or a component
+ * around its element. */
+interface Hold {
+  path: string
+  loader?: () => Promise<null>
+  Gate?: ComponentType<{ children: ReactNode }>
+}
+
 function renderFrame(
   slug: StepSlug,
-  options: { canSkipRest?: boolean; Body?: ComponentType<StepBodyProps> } = {},
+  options: {
+    canSkipRest?: boolean
+    Body?: ComponentType<StepBodyProps>
+    answer?: () => Promise<Response>
+    hold?: Hold
+  } = {},
 ) {
-  const { canSkipRest = true, Body = () => null } = options
+  const { canSkipRest = true, Body = () => null, hold } = options
+  const { answer = () => jsonResponse(progress(canSkipRest)) } = options
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       calls.push(`${init?.method ?? 'GET'} ${String(input)}`)
-      return Promise.resolve(
-        new Response(JSON.stringify(progress(canSkipRest)), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+      return answer()
     }),
   )
   const frame = (step: StepSlug) => (
-    <OnboardingStep slug={step} me={ME} progress={progress(canSkipRest)} Body={Body} />
+    <OnboardingStep key={step} slug={step} me={ME} progress={progress(canSkipRest)} Body={Body} />
   )
+  const route = (path: string, element: ReactElement) => {
+    if (hold?.path !== path) return { path, element }
+    const { loader, Gate } = hold
+    return { path, loader, element: Gate === undefined ? element : <Gate>{element}</Gate> }
+  }
   const router = createMemoryRouter(
     [
       {
         element: <Outlet />,
         children: [
-          { path: HOME, element: <span>pantalla inicio</span> },
-          ...STEPS.map((step) => ({ path: step.path, element: frame(step.slug) })),
+          route(HOME, <span>pantalla inicio</span>),
+          route(ONBOARDING_DONE, <h1>Done</h1>),
+          ...STEPS.map((step) => route(step.path, frame(step.slug))),
         ],
       },
     ],
@@ -230,4 +252,125 @@ test('a body that reports part of its work saved asks with the partly-saved deta
   dialog = await screen.findByRole('alertdialog')
   expect(within(dialog).getByText(PARTLY_SAVED_DETAIL)).toBeInTheDocument()
   expect(calls).toEqual([])
+})
+
+/** The API's answer to a skip that leaves `resume` as the step to open. */
+function resumingAt(resume: StepSlug): OnboardingProgress {
+  return { ...progress(true), resume }
+}
+
+const skipButton = () => screen.getByRole('button', { name: 'Skip' })
+const skipRestButton = () => screen.getByRole('button', { name: 'Skip the rest' })
+
+test('a second tap on "Skip" while the next route is still loading sends nothing', async () => {
+  let release: (value: null) => void = () => undefined
+  const loading = new Promise<null>((resolve) => {
+    release = resolve
+  })
+  const loader = vi.fn(() => loading)
+  renderFrame('header_footer', {
+    answer: () => jsonResponse(resumingAt('bot')),
+    hold: { path: ONBOARDING_BOT, loader },
+  })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Skip' }))
+  await waitFor(() => expect(loader).toHaveBeenCalled())
+  await userEvent.click(skipButton())
+
+  expect(skipButton()).toBeDisabled()
+  expect(skipRestButton()).toBeDisabled()
+  expect(calls).toEqual(['POST /onboarding-progress/passes'])
+  release(null)
+  expect(await screen.findByRole('heading', { name: 'Connect your Telegram bot' })).toBeInTheDocument()
+})
+
+/** A route element that suspends until `release`: `rendered` says React has reached it. No
+ * `Suspense` boundary is around the routes, so the step before stays on screen. */
+function suspendingGate() {
+  let release: () => void = () => undefined
+  const until = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const rendered = vi.fn()
+  function Gate({ children }: { children: ReactNode }) {
+    rendered()
+    use(until)
+    return children
+  }
+  return { Gate, rendered, release: () => release() }
+}
+
+test.each([
+  {
+    button: 'Skip',
+    to: 'the next step',
+    path: ONBOARDING_BOT,
+    answer: () => jsonResponse(resumingAt('bot')),
+    write: 'POST /onboarding-progress/passes',
+    next: () => screen.findByRole('heading', { name: 'Connect your Telegram bot' }),
+  },
+  {
+    button: 'Skip the rest',
+    to: '"Done"',
+    path: ONBOARDING_DONE,
+    answer: () => jsonResponse({ ...progress(true), over: true, resume: null }),
+    write: 'POST /onboarding-progress/skip-rest',
+    next: () => screen.findByRole('heading', { name: 'Done' }),
+  },
+  {
+    button: 'Skip',
+    to: 'Home when the Onboarding is gone',
+    path: HOME,
+    answer: () => jsonResponse({ code: 'onboarding.not_found' }, 404),
+    write: 'POST /onboarding-progress/passes',
+    next: () => screen.findByText('pantalla inicio'),
+  },
+])(
+  'a second tap on "$button" sends nothing until $to shows',
+  async ({ button, path, answer, write, next }) => {
+    const { Gate, rendered, release } = suspendingGate()
+    renderFrame('header_footer', { answer, hold: { path, Gate } })
+
+    await userEvent.click(await screen.findByRole('button', { name: button }))
+    await waitFor(() => expect(rendered).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('button', { name: button }))
+
+    expect(skipButton()).toBeDisabled()
+    expect(skipRestButton()).toBeDisabled()
+    expect(calls).toEqual([write])
+    release()
+    expect(await next()).toBeInTheDocument()
+  },
+)
+
+test.each([
+  ['offline', () => Promise.reject(new TypeError('Failed to fetch')), 'You\'re offline'],
+  ['generic', () => jsonResponse({}, 500), 'Something went wrong. Try again.'],
+])('a failed skip keeps the step, shows the %s notice and releases both controls', async (_, answer, notice) => {
+  renderFrame('header_footer', { answer })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Skip' }))
+
+  expect(await screen.findByText(notice)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'How your catalog looks' })).toBeInTheDocument()
+  expect(skipButton()).toBeEnabled()
+  expect(skipRestButton()).toBeEnabled()
+})
+
+test('once the next step shows, the first tap on its "Skip" sends that step\'s own pass', async () => {
+  renderFrame('header_footer', {
+    answer: () => jsonResponse(resumingAt(calls.length === 1 ? 'bot' : 'partner')),
+  })
+  const fetched = vi.mocked(fetch)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Skip' }))
+  await screen.findByRole('heading', { name: 'Connect your Telegram bot' })
+  await userEvent.click(skipButton())
+
+  expect(await screen.findByRole('heading', { name: 'Send the link to your partner' })).toBeInTheDocument()
+  const bodies = fetched.mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as unknown)
+  expect(bodies).toEqual([
+    { step: 'header_footer', as: 'skipped' },
+    { step: 'bot', as: 'skipped' },
+  ])
 })

@@ -95,5 +95,7 @@ classDiagram
   class _Opening {
     opened(business_id: int, language: BusinessLanguage) None
   }
+  class _WriteCheck {
+  }
   TrustedProxiesCoverEveryAddress --|> InvalidSetting
 ```
