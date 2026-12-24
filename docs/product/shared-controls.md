@@ -46,10 +46,11 @@ El campo de fecha compartido es `DateRow` (`web/src/components/DateRow.tsx`): un
 - Un año a medio escribir no borra lo tipeado ni muestra un error antes de tiempo.
 - Un rechazo se muestra mientras se escribe solo cuando el año ya es 1000 o mayor; con un año menor se decide al salir del campo. Esto demora el rechazo y no cambia qué días se aceptan.
 - Donde no hay mínimo, un año a medio escribir anterior a hoy cuenta como un día aceptado hasta que se termina de escribir. La fila muestra ese año, así que se ve antes de guardar.
+- Si el año terminado se rechaza, el último día aceptado puede quedar con ese año a medio escribir (por ejemplo `15/10/0202`), y en la Expense un clic en Save lo guarda. Es un riesgo aceptado, porque los días que acepta cada formulario no cambian.
 
 ### Cómo se ve
 
-- La fila mide al menos 44 px de alto, el texto del campo es de 16 px y quedan al menos 8 px hasta cualquier borde o vecino.
+- La fila mide al menos 44 px de alto, el texto del campo es de 16 px y quedan al menos 8 px entre el texto y los bordes de la fila. La frase de error va 6 px debajo de la fila, la misma separación que en los demás campos.
 - La fecha no se parte ni se achica; la etiqueta puede pasar a otro renglón.
 - El foco se ve con un contorno que sigue el borde redondeado. El error se ve con un anillo y su frase con ícono debajo de la fila. Deshabilitado, el campo se ve apagado y no responde al toque.
 - Para la tecnología de asistencia, el nombre del campo es su etiqueta ("Date"), y su descripción incluye el día visible y, cuando hay, el motivo del error.
