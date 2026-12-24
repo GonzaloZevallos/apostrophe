@@ -7,9 +7,9 @@ summary: "Las cabeceras de protección del navegador y `Cache-Control: private, 
 # Cabeceras de protección en una sola capa, y escrituras solo desde las páginas de la app
 
 GH-1916 (parte 1 de GH-1902). Toda respuesta de la app (front, API y errores) lleva las protecciones básicas del
-navegador, y las respuestas con datos de un Business no las guardan las cachés compartidas. No cambia nada
-visible. GH-1919 (parte 4) agrega la regla de escritura: una página de otro sitio ya no puede escribir con la sesión
-de un vendedor. La Content-Security-Policy es una tarea aparte, que agrega su decisión a este ADR.
+navegador, y las respuestas con datos de un Business no las guardan las cachés compartidas. Las cabeceras no
+cambian nada visible. GH-1919 (parte 4) agrega la regla de escritura: una página de otro sitio ya no puede escribir
+con la sesión de un vendedor. La Content-Security-Policy es una tarea aparte, que agrega su decisión a este ADR.
 
 ## Decisión
 
