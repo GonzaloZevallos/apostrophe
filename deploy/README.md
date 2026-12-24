@@ -1,7 +1,7 @@
 # Deploy, from zero (docs/adr/0016, docs/adr/0017)
 
 Render hosts the app, Turso hosts the database and UptimeRobot watches `/health`. **No
-daily copy runs yet.** This repository is public, so encrypted copies go to the private
+daily copy runs yet**, and no command makes a copy today. This repository is public, so encrypted copies go to the private
 repository `GonzaloZevallos/apostrophe-backups`, one branch per copy (docs/adr/0017's
 second amendment; the first one, Cloudflare R2, needed a credit card even on its free
 tier). No secret of any kind lives in this repository: everything below with a value is set
@@ -115,6 +115,7 @@ against the live figures you expect) and the latest change across `sale`, `payme
 `stock_entry` and `expense`.
 
 ```
+test -s <restored-copy.db> &&
 uv run --no-project python scripts/drill.py <restored-copy.db> <scratch-path.db>
 ```
 
@@ -125,7 +126,9 @@ would use, pointed at a path that is plainly not that file.
 Every command below runs from the repository root and stays out of its working tree:
 start with `umask 077; d="$(mktemp -d)"`, and finish with `rm -rf "$d"` once you have
 read the report. If a run is interrupted before that last command, `$d` is left behind
-with decrypted data in it — find it and remove it by hand.
+with decrypted data in it — find it and remove it by hand. An interrupted point-in-time
+check (below) also leaves its temporary Turso database: find `apostrophe-restore-…` in
+`turso db list` and destroy it by hand.
 
 **An `age`-encrypted copy** (a branch of the private backups repository, named
 `backup-<UTC %Y%m%dT%H%M%SZ>-<run_id>.db.age` and holding one file of the same name — the
@@ -141,6 +144,7 @@ git ls-remote --heads git@github.com:GonzaloZevallos/apostrophe-backups.git \
 git clone --depth 1 --single-branch --branch <name> \
   git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/copy"
 age -d -i identity.txt -o "$d/restored.db" "$d/copy/<name>"
+test -s "$d/restored.db" &&
 uv run --no-project python scripts/drill.py "$d/restored.db" "$d/scratch.db"
 rm -rf "$d"
 ```
@@ -150,14 +154,56 @@ branch names, never a commit time. The monthly drill also checks the latest copy
 90 MB (section 4) is a limit, not a guard, and a copy close to it means the destination
 needs moving.
 
-**Turso's point-in-time restore**, for anything inside the last 24 hours:
+**Turso's point-in-time restore**, for anything inside the last 24 hours. This is planned
+hosting: these Turso commands have not been exercised. The block is a check, not a recovery
+procedure — the live database is only read, and the app keeps using it — and it does not use
+`scripts/drill.py`. It needs your own `turso` login.
+
+- `turso db create <name> --from-db <existing> --timestamp <RFC 3339 time>` creates a new
+  database as the existing one was at that time, for example `2026-01-31T10:10:10-03:00`;
+  `--wait` waits until it is ready, and with more than one group it also needs `--group`
+  (`docs.turso.tech/cli/db/create`, checked 2026-12-24). A name holds only lowercase
+  letters, numbers and dashes, at most 64 characters
+  (`docs.turso.tech/api-reference/databases/create`, same date).
+- `turso db export <database> --output-file <file>` writes a database to a local SQLite
+  file, which may not contain the latest changes (`docs.turso.tech/cli/db/export`,
+  checked 2026-12-24).
+- `turso db destroy <database-name>` destroys a database
+  (`docs.turso.tech/cli/db/destroy`, checked 2026-12-24).
+
+Replace `<live-db>` with the live database's name and `<before-the-bad-change>` with a time
+BEFORE the change you want to undo:
 
 ```
 umask 077; d="$(mktemp -d)"
-uv run --no-project python scripts/backup_copy.py "$d/restored.db"
-uv run --no-project python scripts/drill.py "$d/restored.db" "$d/scratch.db"
+tmp="apostrophe-restore-$(date -u +%Y%m%d%H%M%S)"; echo "$tmp"
+
+test -n "$d" &&
+turso db create "$tmp" --from-db <live-db> --timestamp <before-the-bad-change> --wait &&
+turso db export "$tmp" --output-file "$d/restored.db" &&
+turso db export <live-db> --output-file "$d/live.db" &&
+test -s "$d/restored.db" &&
+sqlite3 "$d/restored.db" "PRAGMA wal_checkpoint(truncate);" &&
+test ! -s "$d/restored.db-wal" &&
+test "$(sqlite3 -readonly "$d/restored.db" "PRAGMA integrity_check")" = ok &&
+test -s "$d/live.db" &&
+sqlite3 "$d/live.db" "PRAGMA wal_checkpoint(truncate);" &&
+test ! -s "$d/live.db-wal" &&
+test "$(sqlite3 -readonly "$d/live.db" "PRAGMA integrity_check")" = ok &&
+uv run --no-project python -c 'import sys; from pathlib import Path; from scripts.drill import compare_counts, row_counts; restored, live = (row_counts(Path(p)) for p in sys.argv[1:]); print("restored row counts:", restored); print("tables whose count differs:", compare_counts(restored, live))' "$d/restored.db" "$d/live.db"
+
+# run these whatever happened above, one at a time: the first asks you to confirm
+turso db destroy "$tmp"
 rm -rf "$d"
 ```
+
+The last command of the chain is information, not a gate: it names the tables whose row
+count changed since the timestamp, and exits 0 either way. A row that was edited, not added
+or removed, does not show.
+
+If the create failed because a database with that name already exists, do NOT destroy it:
+it is not the one this run made. After any other failure of the create, look for the name in
+`turso db list` (`docs.turso.tech/cli/db/list`, checked 2026-12-24) before destroying.
 
 **Cadence**: once before going live (the go-live gate, section 8), after any change to
 how the app or its backup is configured, and monthly thereafter — the same cadence the
@@ -166,26 +212,49 @@ and nothing prunes today.
 
 ## 7. Cut-over — "Pasar los datos de casa a Turso"
 
+This is planned hosting: the Turso commands below have not been exercised.
+
 1. Stop the home app (`scripts/serve.sh`'s process).
 2. `umask 077; d="$(mktemp -d)"`, then copy `apostrophe.db` (the home file) to
    `"$d/the-copy.db"`.
-3. Run `PRAGMA integrity_check` on `"$d/the-copy.db"` (or `scripts/drill.py`'s
-   `integrity` function directly) — it must report `ok` before anything below.
-4. Import into Turso with `turso db import "$d/the-copy.db"`
-   (`docs.turso.tech/cli/db/import`, checked 2026-10-04). That command's own docs
-   require the source file to be in WAL journal mode first
-   (`docs.turso.tech/cloud/migrate-to-turso`, same date):
+3. Check the copy. Both commands must succeed (exit status 0) before anything below:
    ```
+   test -s "$d/the-copy.db" &&
+   test "$(sqlite3 -readonly "$d/the-copy.db" "PRAGMA integrity_check")" = ok
+   ```
+4. Import into Turso with `turso db import "$d/the-copy.db"`
+   (`docs.turso.tech/cli/db/import`, checked 2026-12-24; with more than one group it also
+   needs `--group`). That command's own docs require the source file to be in WAL journal
+   mode first (`docs.turso.tech/cloud/migrate-to-turso`, checked 2026-10-04):
+   ```
+   test -s "$d/the-copy.db" &&
    sqlite3 "$d/the-copy.db" "PRAGMA journal_mode='wal'; PRAGMA wal_checkpoint(truncate);"
    ```
    Run this on **the copy only**, never on the home app's own file — the home app
    keeps using its file in whatever journal mode it was in, and is never restarted
    against it again after this section's step 8.
-5. Point `scripts/drill.py` at the imported database (through
-   `APOSTROPHE_DATABASE_URL`/`APOSTROPHE_DATABASE_AUTH_TOKEN`, exported via
-   `scripts/backup_copy.py "$d/imported.db"` first) and run the three checks.
-6. Run `compare_counts` between `"$d/the-copy.db"`'s row counts and `"$d/imported.db"`'s
-   — it must come back empty, `alembic_version` included.
+
+   `<imported-db>` below is the database the import creates, named after the file without
+   its `.db` extension: `the-copy` here (`docs.turso.tech/cloud/migrate-to-turso`, checked
+   2026-12-24).
+5. Export the imported database back, with your own `turso` login, and check the file. It
+   must be the database Render's URL names
+   (`docs.turso.tech/cli/db/export`, checked 2026-12-24; the page warns that an export may
+   not contain the latest changes):
+   ```
+   turso db export <imported-db> --output-file "$d/imported.db" &&
+   test -s "$d/imported.db" &&
+   sqlite3 "$d/imported.db" "PRAGMA wal_checkpoint(truncate);" &&
+   test ! -s "$d/imported.db-wal" &&
+   test "$(sqlite3 -readonly "$d/imported.db" "PRAGMA integrity_check")" = ok
+   ```
+6. Compare row counts, `alembic_version` included, from the repository root. It must exit 0:
+   it exits 1 if any table differs, or if either file has no tables.
+   ```
+   test -s "$d/the-copy.db" && test -s "$d/imported.db" &&
+   uv run --no-project python -c 'import sys; from pathlib import Path; from scripts.drill import compare_counts, row_counts; home, imported = (row_counts(Path(p)) for p in sys.argv[1:]); differing = compare_counts(home, imported); print("tables that differ:", differing); sys.exit(1 if differing or not home or not imported else 0)' "$d/the-copy.db" "$d/imported.db"
+   ```
+   If every table differs or is missing, check the database name before importing again.
 7. Only once 3, 5 and 6 all hold: start the Render service and hand out the public
    URL.
 8. Never restart the home app against the old file afterwards — Turso is the one
