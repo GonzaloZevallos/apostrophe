@@ -16,7 +16,9 @@ import { SHOWN_EN } from '../../test/shownLanguage'
 import { testT } from '../../i18n/testing'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
-import { SETTINGS_TEXT } from '../../copy/settings'
+import { HEADER_TOO_LONG_MESSAGE, PREVIOUS_PIN_NOTICE, SETTINGS_TEXT } from '../../copy/settings'
+import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
+import { stubViewport } from '../../test-viewport'
 import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
 import { OnboardingEntry, OnboardingStepRoute } from './OnboardingRoutes'
@@ -640,4 +642,76 @@ test('step 2 with no product yet draws "Add a product" with its icon, under the 
   const button = await screen.findByRole('button', { name: 'Add a product' })
   expect(button.querySelector('svg')).not.toBeNull()
   expectIconAndTextRule(document.body)
+})
+
+/** The elements come one after the other in the document. */
+function expectInOrder(...elements: HTMLElement[]): void {
+  elements.slice(1).forEach((element, index) => {
+    const previous = elements[index] as HTMLElement
+    expect(previous.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+}
+
+/** Settings pins these forms' buttons; a step keeps its own in the flow and reserves no room. */
+function expectNotPinned(button: HTMLElement): void {
+  expect(button.parentElement).not.toHaveClass('pinned-actions__row')
+  expect(document.documentElement.style.getPropertyValue('--pinned-actions-height')).toBe('')
+}
+
+for (const [what, body, status, message] of [
+  ['a header refusal', { code: 'catalog.header_too_long' }, 422, HEADER_TOO_LONG_MESSAGE],
+  ['a server error', { detail: 'boom' }, 500, ERROR_GENERICO_MENSAJE],
+] as const) {
+  test(`on the phone step 3 pins nothing and scrolls nothing, and keeps its order with ${what}`, async () => {
+    stubViewport('phone')
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    stubFetch(answer(REQUIRED, { stock_entries_count: 1 }), {
+      'GET /catalog': () => json({ text: null, header: 'H', footer: 'F', products: [] }),
+      'PUT /catalog/header-footer': () => json(body, status),
+    })
+    renderAt(ONBOARDING_CATALOG_MESSAGE)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+
+    const error = await screen.findByText(message)
+    const save = screen.getByRole('button', { name: 'Save' })
+    const header = screen.getByLabelText('Header')
+    const footer = screen.getByLabelText('Footer')
+    if (status === 422) expectInOrder(header, error, footer, save)
+    else expectInOrder(header, footer, error, save)
+    expectNotPinned(save)
+    expect(scroll).not.toHaveBeenCalled()
+    scroll.mockRestore()
+  })
+}
+
+test('on the phone step 4 pins nothing and keeps its order of fields, notices and Test it', async () => {
+  stubViewport('phone')
+  let refuse = true
+  stubFetch(answer(['done', 'done', 'done', 'pending', 'pending', 'pending'], { stock_entries_count: 1 }), {
+    'GET /pinned-catalog': () => json({ token_saved_on: null, own_chat: null, channel_chat: null }),
+    'POST /pinned-catalog/test': () =>
+      refuse
+        ? json({ code: 'pinned_catalog.telegram_refused' }, 422)
+        : json({ token_saved_on: '2026-10-03', own_chat: '555', channel_chat: null, previous_pin_left: true }),
+  })
+  renderAt(ONBOARDING_BOT)
+  const testIt = () => screen.getByRole('button', { name: 'Test it' })
+
+  await userEvent.type(await screen.findByLabelText('Bot token'), '123:abc')
+  await userEvent.type(screen.getByLabelText('Your chat'), '555')
+  await userEvent.click(testIt())
+
+  const error = await screen.findByRole('alert')
+  expectInOrder(screen.getByLabelText('Bot token'), screen.getByLabelText('Your chat'), error, testIt())
+  expectNotPinned(testIt())
+
+  refuse = false
+  await userEvent.click(testIt())
+
+  const notice = await screen.findByText(PREVIOUS_PIN_NOTICE)
+  expectInOrder(screen.getByLabelText('Your chat'), notice, testIt())
+  expectNotPinned(testIt())
+  // The toast stays in the flow: a step has no row for it to float over.
+  expect(screen.getByText('Test sent').parentElement).not.toHaveClass('aviso-flotante')
 })
