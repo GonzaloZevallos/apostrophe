@@ -7,6 +7,7 @@
  * already lower; with something typed, Close asks first. Roles, names, text and URLs only.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import type { Page } from '@playwright/test'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, HOME, VARIETIES } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
@@ -164,6 +165,7 @@ for (const viewport of VIEWPORTS) {
 async function owingCustomers(page: Page, count: number): Promise<void> {
   for (let index = 1; index <= count; index += 1) {
     const created = await page.request.post('/customers', {
+      headers: FRONT_HEADER,
       data: { name: `Zeta ${String(index).padStart(2, '0')}`, phone: null, vip: false },
     })
     expect(created.ok()).toBe(true)
@@ -175,7 +177,7 @@ async function owingCustomers(page: Page, count: number): Promise<void> {
 /** Gives the business `count` more varieties, so Home's "What you have left" is long enough to scroll on a computer. */
 async function moreVarieties(page: Page, count: number): Promise<void> {
   for (let index = 1; index <= count; index += 1) {
-    const created = await page.request.post('/api/products', { data: { name: `Tulipan ${String(index).padStart(2, '0')}` } })
+    const created = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name: `Tulipan ${String(index).padStart(2, '0')}` } })
     expect(created.ok()).toBe(true)
   }
 }

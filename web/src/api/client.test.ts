@@ -111,7 +111,8 @@ describe('the Accept header', () => {
 
 describe("the front's own header", () => {
   function sentHeaders(fetchMock: ReturnType<typeof vi.fn>): Record<string, string> {
-    return (fetchMock.mock.calls[0]?.[1] as { headers: Record<string, string> }).headers
+    const sent = fetchMock.mock.calls[0]?.[1] as { headers: Record<string, string> }
+    return sent.headers
   }
 
   test.each([
