@@ -3,17 +3,23 @@ handler did not write is `private, no-store` (the ADR 20261224 on the browser pr
 headers). `protection_problems` is the one judge of a set of headers."""
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI, Response as ServerResponse
+from fastapi import APIRouter, FastAPI
+from fastapi import Response as ServerResponse
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy.engine import Engine
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+from starlette.routing import Mount, Route
 
 from app.main import create_app
 from app.settings import Settings
+from app.static_spa import SpaStatic
 from tests.conftest import SETTINGS, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
@@ -268,3 +274,96 @@ def test_the_checker_fails_on_an_app_without_the_layer() -> None:
         "['camera=(), microphone=(), geolocation=(), payment=(), usb=()']",
         "cache-control: [], expected ['private, no-store']",
     ]
+
+
+def unexpected_routes(app: FastAPI) -> list[str]:
+    """The routes of `app` whose answers the tests above do not look at: an `APIRoute` the
+    OpenAPI document does not list, and anything else that is not itself, the same object
+    registered on the app, a documentation page or the one mount of the built front. A route
+    of another kind is never judged by its path: an included router reports `""`."""
+    document = app.openapi()["paths"]
+    documentation = (
+        app.docs_url,
+        app.redoc_url,
+        app.openapi_url,
+        app.swagger_ui_oauth2_redirect_url,
+    )
+    unexpected: list[str] = []
+    spa_mounts = 0
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        registered = any(route is direct for direct in app.routes)
+        if isinstance(route, APIRoute):
+            listed = document.get(context.path_format, {})
+            methods = {method.lower() for method in context.methods or ()}
+            if context.include_in_schema and methods <= set(listed):
+                continue
+        elif registered and isinstance(route, Mount) and isinstance(route.app, SpaStatic):
+            spa_mounts += 1
+            continue
+        elif registered and isinstance(route, Route) and route.path in documentation:
+            continue
+        unexpected.append(f"{type(route).__name__} {getattr(route, 'path', None)!r}")
+    if spa_mounts != 1:
+        unexpected.append(f"{spa_mounts} mounts of the built front, expected 1")
+    return unexpected
+
+
+def test_the_app_has_no_route_the_tests_do_not_know(served_app: FastAPI) -> None:
+    assert unexpected_routes(served_app) == []
+
+
+def _front(app: FastAPI) -> SpaStatic:
+    return next(
+        route.app
+        for route in app.routes
+        if isinstance(route, Mount) and isinstance(route.app, SpaStatic)
+    )
+
+
+def _plain_endpoint(request: Request) -> PlainTextResponse:
+    return PlainTextResponse("plain")
+
+
+def _a_plain_route_on_an_included_router(app: FastAPI) -> None:
+    router = APIRouter()
+    router.add_route("/plain", _plain_endpoint)
+    app.include_router(router)
+
+
+def _the_front_mounted_again_by_an_included_router(app: FastAPI) -> None:
+    router = APIRouter()
+    router.mount("/", _front(app))
+    app.include_router(router, prefix="/again")
+
+
+def _an_unlisted_api_route_on_an_included_router(app: FastAPI) -> None:
+    router = APIRouter()
+    router.add_api_route("/hidden", lambda: None, include_in_schema=False)
+    app.include_router(router)
+
+
+def _a_mount_of_something_else(app: FastAPI) -> None:
+    app.mount("/other", PlainTextResponse("other"))
+
+
+def _the_front_mounted_twice_on_the_app(app: FastAPI) -> None:
+    app.mount("/twice", _front(app))
+
+
+@pytest.mark.parametrize(
+    ("add", "reported"),
+    [
+        (_a_plain_route_on_an_included_router, "Route '/plain'"),
+        (_the_front_mounted_again_by_an_included_router, "Mount ''"),
+        (_an_unlisted_api_route_on_an_included_router, "APIRoute '/hidden'"),
+        (_a_mount_of_something_else, "Mount '/other'"),
+        (_the_front_mounted_twice_on_the_app, "2 mounts of the built front, expected 1"),
+    ],
+)
+def test_the_route_guard_reports_a_route_it_does_not_know(
+    served_app: FastAPI, add: Callable[[FastAPI], None], reported: str
+) -> None:
+    add(served_app)
+
+    assert unexpected_routes(served_app) == [reported]
