@@ -20,13 +20,13 @@ from scripts import backup_copy
 from scripts.backup_copy import SourceBusy, SourceUnusable, snapshot
 
 SCHEMA = """
-CREATE TABLE client (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE customer (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
 CREATE TABLE sale (
     id INTEGER PRIMARY KEY,
-    client_id INTEGER NOT NULL REFERENCES client (id),
+    customer_id INTEGER NOT NULL REFERENCES customer (id),
     amount INTEGER NOT NULL CHECK (amount > 0)
 );
-CREATE INDEX ix_sale_client_id ON sale (client_id);
+CREATE INDEX ix_sale_customer_id ON sale (customer_id);
 """
 
 
@@ -37,7 +37,7 @@ def _later() -> float:
 def _create(path: Path) -> None:
     with closing(sqlite3.connect(path)) as connection:
         connection.executescript(SCHEMA)
-        connection.execute("INSERT INTO client VALUES (1, 'Vivero Sur')")
+        connection.execute("INSERT INTO customer VALUES (1, 'Vivero Sur')")
         connection.execute("INSERT INTO sale VALUES (1, 1, 100)")
         connection.commit()
 
@@ -51,18 +51,18 @@ def _schema(path: Path) -> list[tuple[str, str, str | None]]:
 
 def _sales(path: Path) -> list[tuple[int, int, int]]:
     with closing(sqlite3.connect(path)) as connection:
-        return connection.execute("SELECT id, client_id, amount FROM sale ORDER BY id").fetchall()
+        return connection.execute("SELECT id, customer_id, amount FROM sale ORDER BY id").fetchall()
 
 
 @contextmanager
 def _wal_writer(path: Path) -> Iterator[sqlite3.Connection]:
-    """An open writer whose committed client and sale exist only in `-wal`."""
+    """An open writer whose committed customer and sale exist only in `-wal`."""
     with closing(sqlite3.connect(path)) as connection:
         connection.execute("PRAGMA journal_mode=wal")
         connection.executescript(SCHEMA)
         connection.execute("PRAGMA wal_checkpoint(truncate)")
         connection.execute("PRAGMA wal_autocheckpoint=0")
-        connection.execute("INSERT INTO client VALUES (1, 'Vivero Sur')")
+        connection.execute("INSERT INTO customer VALUES (1, 'Vivero Sur')")
         connection.execute("INSERT INTO sale VALUES (1, 1, 100)")
         connection.commit()
         yield connection
@@ -162,7 +162,7 @@ def _copy_mid_transaction(original: Path, copy: Path) -> None:
         writer.execute("PRAGMA cache_size=1")
         writer.execute("BEGIN")
         writer.executemany(
-            "INSERT INTO client (name) VALUES (?)",
+            "INSERT INTO customer (name) VALUES (?)",
             ((f"{number}-" + "x" * 500,) for number in range(2000)),
         )
         shutil.copyfile(original, copy)
@@ -186,12 +186,12 @@ def test_a_hot_journal_is_busy_until_a_writer_rolls_it_back(tmp_path: Path) -> N
     assert (source.read_bytes(), journal.read_bytes()) == before
 
     with closing(sqlite3.connect(source)) as recovering:
-        assert recovering.execute("SELECT COUNT(*) FROM client").fetchone() == (1,)
+        assert recovering.execute("SELECT COUNT(*) FROM customer").fetchone() == (1,)
     snapshot(source, destination, _later())
 
     assert _sales(destination) == [(1, 1, 100)]
     with closing(sqlite3.connect(destination)) as copied:
-        assert copied.execute("SELECT name FROM client").fetchall() == [("Vivero Sur",)]
+        assert copied.execute("SELECT name FROM customer").fetchall() == [("Vivero Sur",)]
 
 
 def test_a_missing_source_is_unusable_and_is_not_created(tmp_path: Path) -> None:
