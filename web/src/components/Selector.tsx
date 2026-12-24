@@ -161,6 +161,19 @@ function inListHost(host: HTMLElement | null | undefined, list: ReactNode): Reac
   return host ? createPortal(list, host) : list
 }
 
+/**
+ * Focus guard, not clear handling: a press in the gap around the search field, or just outside its rounded
+ * corners, would move focus to `.selector` (`tabIndex={-1}`) and the dropdown would stop hearing keys. A
+ * native listener, as on New sale's Customer wrapper: the wrapper is not a control.
+ */
+function keepSearchFocus(wrapper: HTMLDivElement): () => void {
+  function onMouseDown(event: MouseEvent): void {
+    if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+  }
+  wrapper.addEventListener('mousedown', onMouseDown)
+  return () => wrapper.removeEventListener('mousedown', onMouseDown)
+}
+
 export default function Selector(props: SelectorProps) {
   const { options, value, onChange, label, selected } = props
   const loading = props.builtIn === true ? false : props.loading
@@ -412,11 +425,7 @@ export default function Selector(props: SelectorProps) {
   const search = showSearch && (
     <div
       className="selector-lista__busqueda"
-      // Focus guard, not clear handling: a press in the gap, or just outside the field's rounded corners,
-      // would move focus to `.selector` (`tabIndex={-1}`) and the dropdown would stop hearing keys.
-      onMouseDown={(event) => {
-        if (event.target !== searchRef.current) event.preventDefault()
-      }}
+      ref={keepSearchFocus}
     >
       <SearchField
         label={t('common:search')}
