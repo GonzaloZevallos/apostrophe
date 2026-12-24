@@ -126,7 +126,8 @@ test('a later or empty date typed in Add expense is never sent, by Enter or by S
 
   await page.keyboard.type(later)
   await expect(date).toHaveValue(`2096-${month}-${day}`)
-  // The row shows the last accepted day, which leaving the field does not change.
+  // Leaving the field brings the input back to the last accepted day, which the row shows.
+  await date.blur()
   const shown = await dialog.getByText(/^(Today )?\d\d\/\d\d(\/\d{4})?$/).innerText()
   await expectToast(page, 'Expense saved', () => save.click())
 
