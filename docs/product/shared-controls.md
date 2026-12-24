@@ -106,24 +106,26 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 ![Business en el celular](../assets/screens/ConfiguracionNegocio.webp)
 
-- **Qué formularios la cumplen.** Desde la parte 1 de GH-1830, solo Business. Prices, Currency and decimals, Catalog message e Integrations todavía tienen su botón debajo del último campo y se suman en las partes siguientes.
+- **Qué formularios la cumplen.** Business (parte 1 de GH-1830), Prices y Currency and decimals (parte 2). Catalog message e Integrations todavía tienen su botón debajo del último campo y se suman en la parte siguiente.
 - **El control compartido.** Es `PinnedActions` (`web/src/components/PinnedActions.tsx`), dentro del mismo `<form>`. En el teléfono fija la fila del botón, mide su alto y lo reserva al final del scroll, también cuando un aviso la hace más alta. Ese espacio forma parte de `--bottom-chrome-height`, el único valor de espacio de abajo (navigation.md, "Espacio de abajo"). En la computadora no agrega nada. Los formularios en una Sheet siguen con su propia fila (ADR-0062).
 - **Con el teclado abierto.** La fila vuelve a su lugar en el formulario y no reserva espacio. Un toast pasa arriba de la pantalla, así que no puede tapar el botón.
 - **El rechazo de un campo.** En el teléfono, `useRevealRefusal` trae a la vista el mensaje que está junto al campo, sin mover el foco, también cuando un rechazo reemplaza a otro. En la computadora no scrollea nada.
 - **Business.** El rechazo del nombre va junto a su campo. El error genérico y el Offline notice de un guardado fallido van arriba de Save, cada uno una sola vez. Lo tipeado se conserva, y tipear o volver a guardar borra el aviso anterior. El idioma, cuando hay dos o más para elegir, sigue después del formulario, con sus propios mensajes.
 - **Business en la computadora.** El error genérico va junto al nombre y el Offline notice debajo de Save, como antes. Cruzar los 900 px conserva el nombre tipeado y no deja espacio reservado.
+- **Prices.** El error genérico y el Offline notice de un guardado fallido van arriba de "Save the prices". En la computadora el orden es el de antes: interruptores, líneas de ayuda, aviso y botón.
+- **Currency and decimals.** El rechazo del símbolo sigue junto a su campo y en el teléfono se trae a la vista. Los rechazos de bajar y de subir los decimales, el error genérico y el Offline notice van arriba de Save. En la computadora el orden es el de antes: símbolo, decimales, Example, aviso y Save.
 
 ## Métricas
 
-Botón principal de un formulario, parte 1 de GH-1830. Se miden en Settings → Business, la primera pantalla de Settings que lo cumple; Prices, Currency and decimals, Catalog message e Integrations se suman en las partes siguientes.
+Botón principal de un formulario, partes 1 y 2 de GH-1830. Se miden en Settings → Business, Prices y Currency and decimals; Catalog message e Integrations se suman en la parte siguiente.
 
-- **Siempre a la vista**: en el teléfono y con el teclado cerrado, Save está dentro del viewport al abrir y al final del scroll en el 100 % de los casos, con el formulario corto (un idioma) y con el largo (dos idiomas en un viewport bajo), según `web/e2e/settings.spec.ts`.
-- **Nada tapado**: contenido que al final del scroll queda debajo del botón: 0; toasts "Saved" que se superponen con él: 0, según el mismo spec.
+- **Siempre a la vista**: en el teléfono y con el teclado cerrado, Save está dentro del viewport al abrir y al final del scroll en el 100 % de los casos, en Business con el formulario corto (un idioma) y con el largo (dos idiomas en un viewport bajo), en Prices al abrir, y en Currency and decimals con un rechazo de subir los decimales en un viewport de 320×400 al final del scroll, según `web/e2e/settings.spec.ts`.
+- **Nada tapado**: contenido que al final del scroll queda debajo del botón: 0; toasts "Saved" y "Prices saved" que se superponen con él: 0, según el mismo spec.
 - **Con el teclado abierto**: el campo con foco se ve, el botón deja de estar fijo y un toque en Save guarda exactamente una vez, según el mismo spec.
-- **El error, donde se lo busca**: el rechazo del nombre queda junto a su campo y se trae a la vista en el teléfono, también cuando el nombre se rechaza dos veces seguidas, y el error genérico y el Offline notice se ven arriba de Save, cada uno una sola vez, según `BusinessGroup.test.tsx`.
-- **La computadora no cambia**: cambios en el orden de campo, errores, Save y Offline notice a 900 px o más: 0, según `BusinessGroup.test.tsx`.
+- **El error, donde se lo busca**: el rechazo del nombre queda junto a su campo y se trae a la vista en el teléfono, también cuando el nombre se rechaza dos veces seguidas, y el error genérico y el Offline notice se ven arriba de Save, cada uno una sola vez, según `BusinessGroup.test.tsx`. En Prices el error genérico y el Offline notice se ven arriba del botón, según `PricingGroup.test.tsx`. En Currency and decimals el rechazo del símbolo se trae a la vista las dos veces cuando se rechaza dos veces seguidas, y los demás avisos se ven arriba de Save, según `CurrencyAndDecimals.test.tsx`.
+- **La computadora no cambia**: cambios en el orden de campo, errores, Save y Offline notice a 900 px o más: 0, según `BusinessGroup.test.tsx`. Lo mismo en el orden de Prices y de Currency and decimals, según `PricingGroup.test.tsx` y `CurrencyAndDecimals.test.tsx`.
 - **Ningún espacio de más**: espacio reservado para el botón con el teclado abierto, al salir de la pantalla o al cruzar a 900 px: 0.
-- **Mobile check**: la lista de infractores de `touch-action` pierde solo la entrada de Save de ConfiguracionNegocio, y ninguna lista crece.
+- **Mobile check**: la lista de infractores de `touch-action` pierde solo las entradas de Save de ConfiguracionNegocio y de "Save the prices" de ConfiguracionPrecios, y ninguna lista crece.
 
 ## Fechas
 
