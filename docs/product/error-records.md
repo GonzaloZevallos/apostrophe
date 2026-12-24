@@ -68,7 +68,7 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 
 ## Qué ve el User
 
-**Planned in GH-1905 (not yet in the code)**: el Offline notice y el mensaje "Something went wrong. Try again." ya existen.
+**Planned in GH-1905 (not yet in the code)**: salvo el Offline notice y el mensaje "Something went wrong. Try again.", que ya existen.
 
 | Situación | Qué pasa |
 |---|---|
