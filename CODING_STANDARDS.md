@@ -66,6 +66,14 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 - A change that widens what an input reaches says in its plan what it now allows and
   to whom. A change whose cost grows with data says so, with the shape of the cost.
+- Every workflow action is pinned by commit, with the exact version in a comment:
+  `uses: owner/name@<40 hex> # vX.Y.Z`. `tests/ci/test_workflow_pins.py` checks it,
+  along with each workflow's permissions.
+- To bump one by hand, find the new tag's commit with
+  `git ls-remote --tags https://github.com/<owner>/<name>`: take the `^{}` line when the
+  tag has one (the plain line is then the tag object, not the commit). Replace the commit
+  in every file and update the comment.
+- There is no Dependabot, and nothing warns that an action is outdated.
 
 ## 9. Business isolation and privacy
 
