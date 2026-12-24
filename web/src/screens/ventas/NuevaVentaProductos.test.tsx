@@ -141,20 +141,26 @@ function viewOf(customer: number | null | 'pending'): CustomerView {
   return { kind: 'known', name: 'Ana', typeId: customer, typeName: 'Mayorista' }
 }
 
-function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }, second = false }: {
+function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }, second = false, heldAdds }: {
+  heldAdds?: (() => void)[]
   initialCustomer?: number | null | 'pending'
   format?: { symbol: string; decimals: number }
   second?: boolean
 }) {
   return (
     <MoneyFormatProvider format={format}>
-      <List initialCustomer={initialCustomer} second={second} />
+      <List initialCustomer={initialCustomer} second={second} heldAdds={heldAdds} />
     </MoneyFormatProvider>
   )
 }
 
 /** The list as the host wires it: the one `useNewSalePricing` gives the reads, the price result, the line read and the names. */
-function List({ initialCustomer, second }: { initialCustomer: number | null | 'pending'; second: boolean }) {
+function List({ initialCustomer, second, heldAdds }: {
+  initialCustomer: number | null | 'pending'
+  second: boolean
+  /** Given, an add is not applied at once: it waits here until the test runs it. */
+  heldAdds: (() => void)[] | undefined
+}) {
   const draft = useSaleDraft({ today: TODAY })
   const [customer, setCustomer] = useState<number | null | 'pending'>(initialCustomer)
   const { reads, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: viewOf(customer) })
@@ -186,7 +192,7 @@ function List({ initialCustomer, second }: { initialCustomer: number | null | 'p
         <NuevaVentaProductos
           {...reads}
           customerTypeId={customer}
-          draft={draft}
+          draft={heldAdds === undefined ? draft : { ...draft, addProduct: (id) => heldAdds.push(() => draft.addProduct(id)) }}
           pricing={pricing}
           lineRead={lineRead}
           nameOf={nameOf}
@@ -880,7 +886,7 @@ const search = async (text: string) => {
 const names = (expected: string[]) =>
   screen.getAllByRole('listitem').map((item) => expected.find((name) => (item.textContent ?? '').startsWith(name)) ?? item.textContent)
 
-test('the search field is a search keyboard field with its label, placeholder and no clear control', async () => {
+test('the search field is a search keyboard field with its label and placeholder, and no scan or barcode control', async () => {
   renderList()
   const input = await screen.findByRole('searchbox', { name: 'Search products' })
   expect(input).toHaveAttribute('type', 'search')
@@ -890,6 +896,45 @@ test('the search field is a search keyboard field with its label, placeholder an
   expect(input).toHaveAttribute('placeholder', 'Search by name')
   expect(screen.queryByRole('button', { name: /scan|barcode|clear/i })).toBeNull()
   expect(screen.queryByRole('combobox')).toBeNull()
+
+  await userEvent.type(input, '   ')
+
+  expect(screen.getAllByRole('button', { name: 'Clear' })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /scan|barcode/i })).toBeNull()
+})
+
+test('Clear cancels the focus move still pending after an add, and focus stays in the field', async () => {
+  productsByDate.set(TODAY, [...PRODUCTS, product(5, 'Lirio', price(250))])
+  const heldAdds: (() => void)[] = []
+  renderList({ heldAdds })
+  await search('lir')
+  await click('Add Lirio')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  act(() => heldAdds.forEach((add) => add()))
+
+  expect(await screen.findByRole('heading', { name: 'In the sale · 1' })).toBeInTheDocument()
+  expect(lineOf('Lirio')).toBeInTheDocument()
+  expect(field()).toHaveFocus()
+})
+
+test('clearing leaves the sale as it was and brings back the same sections, rows and order', async () => {
+  renderList()
+  await click('Add Árbol')
+  await screen.findByRole('heading', { name: 'In the sale · 1' })
+  const shown = () => ({
+    sections: screen.getAllByRole('heading').map((heading) => heading.textContent),
+    rows: screen.getAllByRole('listitem').map((item) => item.textContent),
+    sale: screen.getByLabelText('totals').textContent,
+  })
+  const before = shown()
+  await search('ros')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+  expect(field()).toHaveValue('')
+  expect(field()).toHaveFocus()
+  expect(shown()).toEqual(before)
 })
 
 test('the match ignores case and accents and the results follow the name order, not the Most sold order', async () => {
