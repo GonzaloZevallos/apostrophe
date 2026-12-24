@@ -60,6 +60,8 @@ classDiagram
   class TranslateErrors {
     registered() list~tuple~int, type~Exception~~~
   }
+  class TrustedProxiesCoverEveryAddress {
+  }
   class UtcDateTime {
     cache_ok : bool
     impl : DateTime
@@ -87,4 +89,5 @@ classDiagram
   class _Opening {
     opened(business_id: int, language: BusinessLanguage) None
   }
+  TrustedProxiesCoverEveryAddress --|> InvalidSetting
 ```
