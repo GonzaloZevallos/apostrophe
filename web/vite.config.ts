@@ -38,6 +38,9 @@ export default defineConfig({
     // `scripts/bundle-budget.mjs` reads `dist/.vite/manifest.json`; the charts vendor code gets a
     // chunk of its own so the budget can tell it from the entry's graph.
     manifest: true,
+    // No asset becomes a `data:` address, which the Content-Security-Policy blocks: the small
+    // Geist subsets stay files.
+    assetsInlineLimit: 0,
     rolldownOptions: { output: { codeSplitting: { groups: [CHARTS_VENDOR_GROUP] } } },
   },
   server: {

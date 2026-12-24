@@ -4,6 +4,8 @@ or with a bearer token (the ADR 20261224 on both). `protection_problems` is the 
 a set of headers, `unchecked_writes` of the writes of an app."""
 
 import asyncio
+import base64
+import hashlib
 import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
@@ -22,6 +24,7 @@ from starlette.routing import Mount, Route
 from starlette.types import Message, Receive, Scope
 
 from app.accounts.adapters.deps import SESSION_COOKIE, bearer_scheme
+from app.browser_protection import ProtectedFastAPI
 from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.settings import Settings
@@ -43,18 +46,27 @@ PROTECTIONS: Mapping[str, str] = {
     "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }
 HSTS = "max-age=31536000"
+POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 PRIVATE = "private, no-store"
 NO_CACHE = "no-cache"
 
 
 def protection_problems(
-    response: Response, *, cache_control: str | None = PRIVATE, hsts: bool = False
+    response: Response,
+    *,
+    cache_control: str | None = PRIVATE,
+    hsts: bool = False,
+    policy: str = POLICY,
 ) -> list[str]:
     """What is wrong with an answer's headers. Each one is there exactly once with its
     value, or, where `None` is expected, is not there at all."""
     expected: dict[str, str | None] = dict(PROTECTIONS)
     expected["strict-transport-security"] = HSTS if hsts else None
     expected["cache-control"] = cache_control
+    expected["content-security-policy"] = policy
     problems: list[str] = []
     for name, value in expected.items():
         found = response.headers.get_list(name)
@@ -209,6 +221,7 @@ def test_what_an_answer_already_carries_is_replaced_never_added_to(engine: Engin
                 "Referrer-Policy": "unsafe-url",
                 "Permissions-Policy": "camera=*",
                 "Cache-Control": "public, max-age=60",
+                "Content-Security-Policy": "default-src *",
             }
         )
 
@@ -216,6 +229,148 @@ def test_what_an_answer_already_carries_is_replaced_never_added_to(engine: Engin
         response = loose_client.get("/loose")
 
     assert protection_problems(response) == []
+
+
+def _sources(policy: str) -> dict[str, list[str]]:
+    directives = (directive.split() for directive in policy.split(";"))
+    return {words[0]: words[1:] for words in directives if words}
+
+
+def documentation_problems(policy: str, html: str) -> list[str]:
+    """What a documentation page's policy lacks to show the page `html` as served, or lets
+    through that no such page needs."""
+    sources = _sources(policy)
+    names = [directive.split()[0] for directive in policy.split(";") if directive.strip()]
+    problems = [f"the policy repeats {name}" for name in sources if names.count(name) > 1]
+    for script in re.findall(r"<script>(.*?)</script>", html, re.DOTALL):
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        if f"'sha256-{digest}'" not in sources.get("script-src", []):
+            problems.append(f"script-src: no hash of an inline script ('sha256-{digest}')")
+    allowed = {source for listed in sources.values() for source in listed}
+    for origin in sorted(set(re.findall(r"https://[^/\"'\s]+", html))):
+        if origin not in allowed:
+            problems.append(f"no directive allows {origin}")
+    for name in ("frame-ancestors", "object-src", "base-uri"):
+        if sources.get(name) != ["'none'"]:
+            problems.append(f"{name} is not 'none'")
+    if "'unsafe-inline'" in sources.get("script-src", []):
+        problems.append("script-src allows 'unsafe-inline'")
+    return problems
+
+
+def _documentation_pages(app: FastAPI) -> list[str]:
+    addresses = [app.docs_url, app.swagger_ui_oauth2_redirect_url, app.redoc_url]
+    return [address for address in addresses if address is not None]
+
+
+def test_each_documentation_page_has_a_policy_that_covers_what_it_serves(
+    engine: Engine,
+) -> None:
+    app = _build(replace(SETTINGS, api_docs=True), engine)
+    pages = _documentation_pages(app)
+    assert pages == ["/docs", "/docs/oauth2-redirect", "/redoc"]
+
+    with TestClient(app) as docs_client:
+        for address in pages:
+            response = docs_client.get(address)
+            policy = response.headers["content-security-policy"]
+
+            assert documentation_problems(policy, response.text) == [], address
+
+
+def test_a_documentation_page_loads_nothing_it_does_not_need(engine: Engine) -> None:
+    app = _build(replace(SETTINGS, api_docs=True), engine)
+
+    with TestClient(app) as docs_client:
+        swagger, redirect, redoc = (
+            _sources(docs_client.get(address).headers["content-security-policy"])
+            for address in _documentation_pages(app)
+        )
+
+    # Each page's whole policy, hashes apart: an extra host or directive turns this red.
+    # No validator.swagger.io: its badge would send the schema's address to a third party.
+    for policy in (swagger, redirect):
+        assert sum(source.startswith("'sha256-") for source in policy["script-src"]) == 1
+        policy["script-src"] = [s for s in policy["script-src"] if not s.startswith("'sha256-")]
+    locked = {
+        "default-src": ["'none'"],
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+    }
+    library, favicon = "https://cdn.jsdelivr.net", "https://fastapi.tiangolo.com"
+    assert redirect == {**locked, "script-src": []}
+    assert swagger == {
+        **locked,
+        "script-src": [library],
+        "style-src": [library, "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", favicon],
+        "connect-src": ["'self'"],
+    }
+    assert redoc == {
+        **locked,
+        "script-src": [library],
+        "style-src": [library, "https://fonts.googleapis.com", "'unsafe-inline'"],
+        "font-src": ["https://fonts.gstatic.com"],
+        "img-src": ["'self'", "data:", favicon, "https://cdn.redoc.ly"],
+        "connect-src": ["'self'"],
+        "worker-src": ["blob:"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("policy", "problem"),
+    [
+        ("script-src {hash}; {nones}", "no directive allows https://cdn.example"),
+        ("script-src https://cdn.example; {nones}", "script-src: no hash of an inline script"),
+        (
+            "script-src {hash} https://cdn.example 'unsafe-inline'; {nones}",
+            "script-src allows 'unsafe-inline'",
+        ),
+        ("script-src {hash} https://cdn.example", "frame-ancestors is not 'none'"),
+        # A browser enforces the first of the two, `_sources` reads the last.
+        (
+            "script-src 'none'; script-src {hash} https://cdn.example; {nones}",
+            "the policy repeats script-src",
+        ),
+    ],
+)
+def test_the_documentation_checker_refuses_a_policy_that_does_not_fit(
+    policy: str, problem: str
+) -> None:
+    html = '<script src="https://cdn.example/a.js"></script><script>run()</script>'
+    digest = base64.b64encode(hashlib.sha256(b"run()").digest()).decode()
+    nones = "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+    found = documentation_problems(policy.format(hash=f"'sha256-{digest}'", nones=nones), html)
+
+    assert any(line.startswith(problem) for line in found), found
+
+
+@pytest.mark.parametrize(
+    "path", ["/docs/", "/docsx", "/Docs", "/docs/oauth2-redirect/", "/redoc/", "/api/docs"]
+)
+def test_a_path_that_only_resembles_a_documentation_page_has_the_apps_policy(
+    engine: Engine, path: str
+) -> None:
+    app = _build(replace(SETTINGS, api_docs=True), engine)
+
+    with TestClient(app, follow_redirects=False) as docs_client:
+        response = docs_client.get(path)
+
+    assert response.headers.get_list("content-security-policy") == [POLICY]
+
+
+def test_an_app_without_documentation_pages_has_the_apps_policy_on_their_paths() -> None:
+    app = ProtectedFastAPI(send_hsts=False, docs_url=None, redoc_url=None)
+
+    with TestClient(app) as docs_client:
+        for path in ("/docs", "/docs/oauth2-redirect", "/redoc"):
+            response = docs_client.get(path)
+
+            assert response.status_code == 404, path
+            assert response.headers.get_list("content-security-policy") == [POLICY], path
 
 
 def test_every_documentation_page_is_protected(engine: Engine) -> None:
@@ -233,7 +388,14 @@ def test_every_documentation_page_is_protected(engine: Engine) -> None:
             response = docs_client.get(str(address))
 
             assert response.status_code == 200, address
-            assert protection_problems(response) == [], address
+            # Each page has a policy of its own, judged by the tests above; the schema is
+            # no page.
+            policy = (
+                POLICY
+                if address == app.openapi_url
+                else response.headers["content-security-policy"]
+            )
+            assert protection_problems(response, policy=policy) == [], address
 
 
 def _https_settings() -> Settings:
@@ -285,6 +447,7 @@ def test_the_checker_fails_on_an_app_without_the_layer() -> None:
         "permissions-policy: [], expected "
         "['camera=(), microphone=(), geolocation=(), payment=(), usb=()']",
         "cache-control: [], expected ['private, no-store']",
+        f"content-security-policy: [], expected {[POLICY]}",
     ]
 
 

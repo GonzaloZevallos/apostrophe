@@ -202,6 +202,12 @@ Todavía no está en internet ([#12](https://github.com/GonzaloZevallos/apostrop
 El hosting que tengo planeado (Render, Turso, UptimeRobot y una copia diaria cifrada) está
 en [deploy/README.md](deploy/README.md).
 
+## Entrar desde afuera con un Cloudflare Tunnel
+
+La red de casa por http y un Cloudflare Tunnel por https pueden funcionar a la vez. Los
+valores exactos, lo que nunca hay que hacer y cómo comprobarlo están en
+[la sección del Tunnel del README en inglés](README.md#reach-it-from-outside-through-a-cloudflare-tunnel).
+
 ## Documentación
 
 - [BRIEF.md](BRIEF.md): qué es y para quién.
