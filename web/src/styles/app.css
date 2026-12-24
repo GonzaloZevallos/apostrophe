@@ -5878,14 +5878,21 @@ a.boton--enlace {
     flex: 1 0 auto;
   }
 
-  .sheet__actions {
+  /* The one look of a row of pinned actions, errors above the button: a sheet's, and the one
+   * `PinnedActions` draws outside a sheet. */
+  .sheet__actions,
+  .pinned-actions__row {
     display: flex;
     flex-direction: column;
     gap: var(--espacio-md);
+    padding-block: var(--espacio-md);
+  }
+
+  .sheet__actions {
     margin-top: auto;
     position: sticky;
     bottom: 0;
-    padding: var(--espacio-md) 0 calc(var(--espacio-md) + var(--inset-abajo));
+    padding-bottom: calc(var(--espacio-md) + var(--inset-abajo));
     background: var(--papel);
   }
 
@@ -5922,12 +5929,13 @@ a.boton--enlace {
 
 /* The phone's fixed chrome (GH-319, GH-727): the bar is fixed to the bottom on every screen that is
  * not a form, and its round + stands above the bar's top edge. One token, `--bottom-chrome-height`
- * (the bar, the + 's overhang, a sheet's pinned action and the home-bar inset), feeds the content's
- * bottom padding and the bottom of everything drawn above the bar (the toast, a card's pinned
- * footer); no rule below states those heights again. `html:has(...)` switches the parts on, so the
- * toast (drawn outside the column) reads the same token; the overhang is switched on in the very
- * selector that sets `--bar-height`, so it exists only where the bar does. A form or a sheet has no
- * bar, so its token is the inset alone, plus the sheet's pinned action under a sheet. */
+ * (the bar, the + 's overhang, a sheet's pinned action, a form's pinned actions and the home-bar
+ * inset), feeds the content's bottom padding and the bottom of everything drawn above them (the
+ * toast, a card's pinned footer); no rule below states those heights again. `html:has(...)` switches
+ * the parts on, so the toast (drawn outside the column) reads the same token; the overhang is
+ * switched on in the very selector that sets `--bar-height`, so it exists only where the bar does. A
+ * form or a sheet has no bar, so its token is the inset alone, plus the sheet's pinned action under
+ * a sheet, or the measured row of `PinnedActions` (`--pinned-actions-height`, 0 without it). */
 @media (max-width: 899.98px) {
   :root {
     --plus-size: 52px;
@@ -5936,8 +5944,10 @@ a.boton--enlace {
     --bar-height: 0px;
     --plus-overhang: 0px;
     --sheet-actions-height: 0px;
+    --pinned-actions-share: var(--pinned-actions-height, 0px);
     --bottom-chrome-height: calc(
-      var(--bar-height) + var(--plus-overhang) + var(--sheet-actions-height) + var(--inset-abajo)
+      var(--bar-height) + var(--plus-overhang) + var(--sheet-actions-height) + var(--pinned-actions-share) +
+        var(--inset-abajo)
     );
   }
 
@@ -6016,6 +6026,46 @@ a.boton--enlace {
 
   html:has(.sheet) .aviso-flotante {
     z-index: 30;
+  }
+
+  /* A form's main button outside a sheet (`PinnedActions`): fixed, not sticky, which would let go
+   * where the form ends. The inset is here, outside the measured row, so the token counts it once. */
+  .pinned-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 0 calc(var(--inset-derecha) + var(--margen-pantalla)) var(--inset-abajo)
+      calc(var(--inset-izquierda) + var(--margen-pantalla));
+    background: var(--papel);
+  }
+
+  .pinned-actions button {
+    touch-action: manipulation;
+  }
+
+  /* What is scrolled into view stops clear of the pinned row and of the status bar. */
+  html:has(.pinned-actions) {
+    scroll-padding-top: var(--inset-arriba);
+    scroll-padding-bottom: var(--bottom-chrome-height);
+  }
+
+  /* A text keyboard is up (ADR-0028): the row goes back into the form, reached by scrolling, and
+   * reserves nothing. The share is overridden, never the measured height, whose inline value on the
+   * root would win. A toast goes to the top, so it cannot cover the button. */
+  .disposicion[data-teclado='abierto'] .pinned-actions {
+    position: static;
+    padding: 0;
+  }
+
+  html:has(.disposicion[data-teclado='abierto'] .pinned-actions) {
+    --pinned-actions-share: 0px;
+  }
+
+  html:has(.disposicion[data-teclado='abierto'] .pinned-actions) .aviso-flotante {
+    top: calc(var(--inset-arriba) + var(--espacio-md));
+    bottom: auto;
   }
 }
 
@@ -9347,9 +9397,9 @@ button:has(> .venta-en-curso) {
 /* ===== end ajustes-capa ===== */
 
 /* ===== ajustes-inicio: the search field (`SettingsSearch`) ===== */
-/* The field under the title: the input carries the border, radius and 44 px height, the magnifier
- * and the × (a `Boton`, 44 px, with its own pressed state) lie over it; "Cancel" (a `Boton` link)
- * stands beside it while search is open. 16 px so the browser does not zoom. Tokens only, so light and dark follow the theme. */
+/* The row under the title: the field is the shared `SearchField`, which draws itself, inside a
+ * host box that only takes the free width; "Cancel" (a `Boton` link) stands beside it while search
+ * is open. Tokens only, so light and dark follow the theme. */
 .ajustes-inicio__busqueda {
   display: flex;
   align-items: center;
@@ -9358,62 +9408,8 @@ button:has(> .venta-en-curso) {
 }
 
 .ajustes-inicio__campo {
-  position: relative;
   flex: 1;
   min-width: 0;
-}
-
-.ajustes-inicio__entrada {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--alto-tocable);
-  padding: 0 var(--alto-tocable) 0 calc(var(--espacio-md) + 18px + var(--espacio-sm));
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-campo);
-  background: var(--superficie);
-  color: var(--tinta);
-  font: inherit;
-  font-size: 16px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ajustes-inicio__entrada::placeholder {
-  color: var(--tinta2);
-  opacity: 1;
-  font-size: 16px;
-}
-
-.ajustes-inicio__entrada::-webkit-search-cancel-button,
-.ajustes-inicio__entrada::-webkit-search-decoration {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ajustes-inicio__lupa {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--espacio-md);
-  display: flex;
-  align-items: center;
-  color: var(--tinta2);
-  pointer-events: none;
-}
-
-.ajustes-inicio__lupa svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ajustes-inicio__borrar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  color: var(--tinta2);
 }
 
 .ajustes-inicio__cancelar {
@@ -9422,10 +9418,8 @@ button:has(> .venta-en-curso) {
   align-items: center;
 }
 
-/* The two controls of the field answer to the phone's touch rules: a tap never waits for a
- * double-tap and Cancel's box is the 44 px touch target (the field beside it is 44 px tall, so
- * the row does not move). */
-.ajustes-inicio__borrar .boton-icono,
+/* Cancel answers to the phone's touch rules: a tap never waits for a double-tap and its box is the
+ * 44 px touch target (the field beside it is 44 px tall, so the row does not move). */
 .ajustes-inicio__cancelar .boton--enlace {
   touch-action: manipulation;
 }
