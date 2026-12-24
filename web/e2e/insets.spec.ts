@@ -3,8 +3,8 @@
  * tokens forced to a notch and a home bar: top 47, bottom 34, left and right 44.
  * Equality, not "at least", for what sits in the flow: an element whose top moves by
  * more than 47 has the inset applied twice, one that moves by less has none.
- * Chromium reports no safe area of its own, so the tokens are overridden in a style
- * element that each check can add and remove.
+ * Chromium reports no safe area of its own, so the tokens are overridden in an adopted
+ * stylesheet that each check can add and remove.
  */
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -67,15 +67,21 @@ interface Box {
   bottom: number
 }
 
+declare global {
+  interface Window {
+    insetsSheet?: CSSStyleSheet
+  }
+}
+
 async function setInsets(page: Page, on: boolean): Promise<void> {
   await page.evaluate(
     ({ on, top, bottom, side }) => {
-      document.getElementById('insets-under-test')?.remove()
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== window.insetsSheet)
       if (!on) return
-      const style = document.createElement('style')
-      style.id = 'insets-under-test'
-      style.textContent = `html:root{--inset-arriba:${top}px;--inset-abajo:${bottom}px;--inset-izquierda:${side}px;--inset-derecha:${side}px}`
-      document.head.append(style)
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(`html:root{--inset-arriba:${top}px;--inset-abajo:${bottom}px;--inset-izquierda:${side}px;--inset-derecha:${side}px}`)
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+      window.insetsSheet = sheet
     },
     { on, top: TOP, bottom: BOTTOM, side: SIDE },
   )

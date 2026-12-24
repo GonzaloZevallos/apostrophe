@@ -7,7 +7,8 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { expect, test, type CDPSession, type Page } from '@playwright/test'
+import type { CDPSession, Page } from '@playwright/test'
+import { expect, gateTest as test } from './fixtures.js'
 import { MOBILE_FACTS_FILE, MOBILE_STATE_FILE } from './env.js'
 import { newCell, SIZES, THEMES, viewportOf } from './mobile/cells.js'
 import { guardWrites } from './mobile/network.js'
