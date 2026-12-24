@@ -88,7 +88,7 @@ Botón principal de un formulario, parte 1 de GH-1830. Se miden en Settings → 
 - **Siempre a la vista**: en el teléfono y con el teclado cerrado, Save está dentro del viewport al abrir y al final del scroll en el 100 % de los casos, con el formulario corto (un idioma) y con el largo (dos idiomas en un viewport bajo), según `web/e2e/settings.spec.ts`.
 - **Nada tapado**: contenido que al final del scroll queda debajo del botón: 0; toasts "Saved" que se superponen con él: 0, según el mismo spec.
 - **Con el teclado abierto**: el campo con foco se ve, el botón deja de estar fijo y un toque en Save guarda exactamente una vez, según el mismo spec.
-- **El error, donde se lo busca**: el rechazo del nombre queda junto a su campo y se trae a la vista en el teléfono, y el error genérico y el Offline notice se ven arriba de Save, cada uno una sola vez, según `BusinessGroup.test.tsx`.
+- **El error, donde se lo busca**: el rechazo del nombre queda junto a su campo y se trae a la vista en el teléfono, también cuando el nombre se rechaza dos veces seguidas, y el error genérico y el Offline notice se ven arriba de Save, cada uno una sola vez, según `BusinessGroup.test.tsx`.
 - **La computadora no cambia**: cambios en el orden de campo, errores, Save y Offline notice a 900 px o más: 0, según `BusinessGroup.test.tsx`.
 - **Ningún espacio de más**: espacio reservado para el botón con el teclado abierto, al salir de la pantalla o al cruzar a 900 px: 0.
 - **Mobile check**: la lista de infractores de `touch-action` pierde solo la entrada de Save de ConfiguracionNegocio, y ninguna lista crece.
