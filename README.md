@@ -187,6 +187,9 @@ scripts/serve.sh              # http://localhost:8000
 scripts/invite-business.sh    # prints a one-time link to open the first business
 ```
 
+Before updating: if your `APOSTROPHE_TRUSTED_PROXIES` trusts every address, correct it
+(see `.env.example`), or the app will not start.
+
 The full guide (reaching it from a phone, running every check, changing the schema) is in
 [docs/development.md](docs/development.md).
 

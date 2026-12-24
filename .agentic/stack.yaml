@@ -14,7 +14,7 @@ setup:
   merge-driver: git config merge.regen.driver "cp %B %A"
 checks:
   tests: uv run --no-project pytest -n auto
-  tests-fast: uv run --no-project pytest -n auto -p no:cacheprovider tests/architecture tests/docs/test_parallel_branches.py tests/migrations tests/test_business_isolation.py tests/test_gated_routes.py tests/test_stack_affected.py tests/test_stack_ci.py tests/test_stack_parallel_writers.py
+  tests-fast: uv run --no-project pytest -n auto -p no:cacheprovider tests/architecture tests/docs/test_parallel_branches.py tests/migrations tests/test_business_isolation.py tests/test_gated_routes.py tests/test_browser_protection.py tests/test_stack_affected.py tests/test_stack_ci.py tests/test_stack_parallel_writers.py
   lint: uv run --no-project ruff check .
   types: uv run --no-project mypy app tests scripts
   web-types: npm --prefix web run typecheck

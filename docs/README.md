@@ -65,6 +65,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Stock](product/stock.md)
 - [Stored language](product/stored-language.md)
 - [Elección de tema y paleta](product/theme-choice.md)
+- [Tunnel](product/tunnel.md)
 - [Undo](product/undo.md)
 - [Varieties](product/varieties.md)
 

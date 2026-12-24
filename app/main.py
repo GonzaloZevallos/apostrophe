@@ -23,6 +23,7 @@ from app.accounts.adapters.router import public_router as accounts_public_router
 from app.accounts.adapters.router import router as accounts_router
 from app.accounts.domain.password import PasswordHasher
 from app.accounts.domain.session_token import SessionSigner
+from app.browser_protection import ProtectedFastAPI
 from app.catalog.adapters.babel_defaults import BabelHeaderFooterDefaults
 from app.catalog.adapters.babel_words import BabelCatalogWords
 from app.catalog.adapters.business_language import SqlCatalogLanguage
@@ -241,7 +242,7 @@ def create_app(
     opening_money_scale: int = 2,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    app = FastAPI(title="apostrophe", lifespan=lifespan)
+    app = ProtectedFastAPI(send_hsts=settings.secure_cookie, title="apostrophe", lifespan=lifespan)
     app.state.engine = engine or make_engine(
         settings.database_url, auth_token=settings.database_auth_token
     )

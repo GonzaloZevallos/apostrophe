@@ -753,3 +753,7 @@ _Avoid_: duplicate warning, duplicate error, name conflict, Customer search, mer
 **Shared control**:
 Una pieza de formulario que usan varias pantallas, como un campo, un grupo de opciones, un botón o la ayuda de un campo, y que se ve igual en todas porque su aspecto se define en un solo lugar. Su regla completa vive en `docs/product/shared-controls.md`. En la app: no tiene palabra propia.
 _Avoid_: widget, UI kit, form element, screen override
+
+**Tunnel**:
+La conexión que abre un programa (`cloudflared`) desde la misma computadora que corre la app y que le da a la instalación una dirección pública https sin abrir ningún puerto; para la app es un proxy de esa misma computadora, así que su único valor en `APOSTROPHE_TRUSTED_PROXIES` es `127.0.0.1/32` (docs/product/tunnel.md). Planned in GH-1901 (not yet in the code): la regla de la cookie de la Session a través del Tunnel, la documentación de la API apagada por defecto y sus instrucciones en `README.md` y `scripts/serve.sh`. _In the app_: no tiene palabra propia.
+_Avoid_: VPN, port forwarding, published install, deploy, ngrok
