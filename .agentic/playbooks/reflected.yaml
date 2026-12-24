@@ -420,3 +420,13 @@ tasks:
   GH-307@decision:
     cost_usd: 0.0177
     decisions: 1
+  GH-1871@review:
+    cost_usd: 0.0831
+    applied:
+    - op: bump
+      slug: developer
+      category: spec-scope
+      lesson: ''
+      item_id: developer-4
+      tasks:
+      - GH-1871
