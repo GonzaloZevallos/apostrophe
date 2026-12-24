@@ -172,6 +172,23 @@ def test_a_text_field_refuses_another_type(field: str, value: object) -> None:
     refuse(**{field: wrong})
 
 
+class Text(str):
+    """A subclass can override what its length or its printed form says."""
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"release": Text("0123abc")},
+        {"kind": Text("ValueError")},
+        {"place": Text("app.main.run")},
+        {"route": Text("/sales")},
+    ],
+)
+def test_a_text_field_refuses_a_str_subclass(fields: dict[str, Any]) -> None:
+    refuse(**fields)
+
+
 @pytest.mark.parametrize(
     "fields",
     [

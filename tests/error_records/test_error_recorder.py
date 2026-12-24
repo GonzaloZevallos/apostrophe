@@ -116,6 +116,23 @@ def test_a_rejected_record_appends_nothing_and_logs_the_fixed_line(
     assert_only_the_fixed_line(caplog, NOT_KEPT)
 
 
+class InterruptedErrorRecords:
+    def start(self) -> None:
+        raise KeyboardInterrupt
+
+    def append(self, record: ErrorRecord) -> None:
+        raise KeyboardInterrupt
+
+
+def test_an_interrupt_is_not_swallowed() -> None:
+    recorder = ErrorRecorder(InterruptedErrorRecords(), "0123abc", clock)
+
+    with pytest.raises(KeyboardInterrupt):
+        recorder.start()
+    with pytest.raises(KeyboardInterrupt):
+        recorder.record("ValueError", "app.main.run", "/sales")
+
+
 def raising_filter(logged: logging.LogRecord) -> bool:
     raise RuntimeError(SECRET)
 
