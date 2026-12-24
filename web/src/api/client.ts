@@ -46,12 +46,22 @@ interface ErrorBody {
  * finding: a renamed sentinel would otherwise silently fall through unnoticed). */
 export const UNKNOWN_CODE = 'unknown'
 
-/** Calls `fetch` for every path here: a thrown `fetch` is a `NetworkError`, a response
- * that is not ok an `ApiError` built from its JSON `code`/`count`/`field`. */
-async function request(path: string, init: RequestInit): Promise<Response> {
+/** The front's own header, the same name and value as `app/front_header.py`: a request
+ * that carries it came from the app. */
+export const FRONT_HEADER = { 'X-Apostrophe-Front': '1' } as const
+
+/** Calls `fetch` for every path here, adding `FRONT_HEADER` to anything but a GET: a thrown
+ * `fetch` is a `NetworkError`, a response that is not ok an `ApiError` built from its JSON
+ * `code`/`count`/`field`. */
+async function request(
+  path: string,
+  init: RequestInit & { method: string; headers: Record<string, string> },
+): Promise<Response> {
+  const sent =
+    init.method === 'GET' ? init : { ...init, headers: { ...init.headers, ...FRONT_HEADER } }
   let response: Response
   try {
-    response = await fetch(path, init)
+    response = await fetch(path, sent)
   } catch {
     throw new NetworkError()
   }

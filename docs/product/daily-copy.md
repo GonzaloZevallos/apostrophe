@@ -1,6 +1,6 @@
 # Copia diaria
 
-La copia cifrada de la base de datos viva que se guarda todos los días en un repositorio privado, fuera de la máquina que corre la app. Le sirve al Operator; ningún User la ve y no aparece en ninguna pantalla. Que una copia se pueda restaurar lo comprueba el Restore drill.
+La copia cifrada de la base de datos viva pensada para guardarse todos los días en un repositorio privado, fuera de la máquina que corre la app; hoy no corre ninguna (ver "Estado actual"). Le sirve al Operator; ningún User la ve y no aparece en ninguna pantalla. Que una copia se pueda restaurar lo comprueba el Restore drill.
 
 ## Jobs
 
@@ -8,9 +8,9 @@ La copia cifrada de la base de datos viva que se guarda todos los días en un re
 
 ## Estado actual
 
-- El workflow `.github/workflows/backup.yml` hace, cifra, sube y depura las copias, con sus propios comandos.
+- Hoy no corre ninguna copia diaria: nada hace, sube ni depura copias. En el repositorio privado queda solo lo que ya tuviera.
 - Las operaciones sobre el repositorio de copias que se definen más abajo ya existen como módulo propio, pero nada las llama todavía: las usa una parte posterior de GH-1900.
-- El workflow, el Restore drill y los comandos de `deploy/README.md` no usan todavía `--now` para elegir la copia más nueva, así que la protección contra copias con fecha futura rige solo para quien la pide.
+- El Restore drill y los comandos de `deploy/README.md` no usan todavía `--now` para elegir la copia más nueva, así que la protección contra copias con fecha futura rige solo para quien la pide.
 
 ## Nombre de una copia
 

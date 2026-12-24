@@ -20,7 +20,7 @@ from app.clock import business_day
 from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import PASSWORD, TEST_HASHER, MovableClock, invite
+from tests.conftest import FRONT_HEADERS, PASSWORD, TEST_HASHER, MovableClock, invite
 from tests.fakes.telegram import FakeTelegram
 
 EMAIL_LEAVING = "closing@example.com"
@@ -102,7 +102,7 @@ def seed(db_path: Path, clock: MovableClock | None = None, money_scale: int = 0)
     clock = clock if clock is not None else MovableClock(PINNED)
     days = seeded_days(clock)
     application, engine = build_app(db_path, clock, money_scale)
-    with TestClient(application) as client:
+    with TestClient(application, headers=FRONT_HEADERS) as client:
         token_b = accept_invitation(client, engine, clock, "Otro Negocio", EMAIL_STAYING)
         client.headers["Authorization"] = f"Bearer {token_b}"
         other_customer = client.post(

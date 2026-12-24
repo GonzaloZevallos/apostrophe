@@ -4,6 +4,7 @@ state the design's screens show has to exist after seeding."""
 
 import ast
 import importlib.util
+import io
 import json
 import os
 import sqlite3
@@ -11,10 +12,11 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -23,9 +25,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.db import make_engine
+from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, TODAY, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, TODAY, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "design" / "sample_app.py"
@@ -57,6 +60,26 @@ class ClientApi:
         return int(
             load_script().ensure_vip_type_on(cast(FastAPI, self.client.app).state.engine, self)
         )
+
+
+def test_the_http_seed_sends_the_front_header_on_a_write_and_not_on_a_read() -> None:
+    sent: list[urllib.request.Request] = []
+
+    def record(request: urllib.request.Request) -> io.BytesIO:
+        sent.append(request)
+        return io.BytesIO()
+
+    api = load_script().HttpApi("http://sample.test")
+    api.opener = SimpleNamespace(open=record)
+
+    api.call("POST", "/customers", {"name": "Ana"})
+    api.call("GET", "/customers")
+
+    write, read = sent
+    # `Request` keeps its header names capitalized.
+    name = FRONT_HEADER_NAME.capitalize()
+    assert write.get_header(name) == FRONT_HEADER_VALUE
+    assert read.get_header(name) is None
 
 
 def test_the_sample_business_has_every_state_the_design_shows(client: TestClient) -> None:
@@ -128,7 +151,7 @@ def test_reset_token_opens_a_live_reset_link(tmp_path: Path) -> None:
         upkeep_ticker=False,
         clock=MovableClock(NOW),
     )
-    with TestClient(app) as web:
+    with TestClient(app, headers=FRONT_HEADERS) as web:
         accepted = web.post(
             f"/invitations/{invite}/accept",
             json={"email": sample_app.EMAIL, "password": PASSWORD, "business_name": "La Huerta"},
@@ -355,7 +378,7 @@ def test_the_vip_type_is_made_from_a_fresh_interpreter_that_loaded_no_app_module
         upkeep_ticker=False,
         clock=MovableClock(NOW),
     )
-    with TestClient(app) as web:
+    with TestClient(app, headers=FRONT_HEADERS) as web:
         accepted = web.post(
             f"/invitations/{invite}/accept",
             json={"email": sample_app.EMAIL, "password": PASSWORD, "business_name": "La Huerta"},

@@ -21,7 +21,14 @@ from app.db import make_engine
 from app.main import create_app
 from app.onboarding.adapters.sql_first_runs import SqlFirstRuns
 from app.pinned_catalog.adapters.telegram_holder import PinnedCatalogTelegram
-from tests.conftest import SETTINGS, TEST_HASHER, MovableClock, open_business, signed_in
+from tests.conftest import (
+    FRONT_HEADERS,
+    SETTINGS,
+    TEST_HASHER,
+    MovableClock,
+    open_business,
+    signed_in,
+)
 from tests.design.test_sample_app import SCRIPT, ClientApi, load_script
 from tests.e2e_app import PINNED_INSTANT, create_mobile_e2e_app, main, pinned_clock
 from tests.fakes.telegram import FakeTelegram
@@ -53,7 +60,7 @@ def pinned_client() -> Iterator[TestClient]:
         telegram=FakeTelegram(),
         upkeep_ticker=False,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         yield signed_in(client, open_business(client, engine, clock, "Primer", "uno@example.com"))
     engine.dispose()
 
@@ -120,7 +127,7 @@ def test_pinned_invite_business_expires_seven_days_after_the_pinned_instant(
     assert main(["pinned", "invite-business"]) == 0
     token = capsys.readouterr().out.splitlines()[0].rsplit("/", 1)[1]
 
-    with TestClient(create_mobile_e2e_app()) as client:
+    with TestClient(create_mobile_e2e_app(), headers=FRONT_HEADERS) as client:
         view = client.get(f"/invitations/{token}")
 
     assert view.status_code == 200, view.text
@@ -141,7 +148,7 @@ def test_pinned_import_runs_the_importer_on_the_pinned_instant(
     sample_app = load_script()
     assert main(["pinned", "invite-business"]) == 0
     token = capsys.readouterr().out.splitlines()[0].rsplit("/", 1)[1]
-    with TestClient(create_mobile_e2e_app()) as client:
+    with TestClient(create_mobile_e2e_app(), headers=FRONT_HEADERS) as client:
         accepted = client.post(
             f"/invitations/{token}/accept",
             json={
@@ -180,7 +187,7 @@ def _seeded_twice() -> tuple[dict[str, Any], list[Any]]:
         telegram=FakeTelegram(),
         upkeep_ticker=False,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         signed_in(client, open_business(client, engine, clock, "Primer", "uno@example.com"))
         api = ClientApi(client)
         sample = sample_app.seed(api, PINNED_INSTANT.date())

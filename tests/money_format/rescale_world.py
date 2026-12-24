@@ -21,7 +21,7 @@ from app.money_format.application.apply_money_format import ApplyMoneyFormat
 from app.money_format.domain.change import MoneyFormatChange
 from app.tables import metadata
 from tests.business_removal.adapters.seed import PINNED, build_app, seed
-from tests.conftest import MovableClock
+from tests.conftest import FRONT_HEADERS, MovableClock
 
 Dump = dict[str, list[dict[str, Any]]]
 
@@ -127,7 +127,7 @@ def build_world(tmp_path: Path) -> Iterator[World]:
         ids = list(connection.execute(text("SELECT business_id FROM money_format ORDER BY id")))
     for (business_id,) in ids:
         _give_vip_type(engine, business_id)
-    with TestClient(application) as client:
+    with TestClient(application, headers=FRONT_HEADERS) as client:
         for token in (token_target, token_other):
             client.headers["Authorization"] = f"Bearer {token}"
             _top_up(client)
