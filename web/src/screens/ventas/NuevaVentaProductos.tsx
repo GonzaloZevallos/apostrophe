@@ -43,6 +43,7 @@ import { NetworkError } from '../../api/client'
 import Boton from '../../components/Boton'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import Icono from '../../components/Icono'
+import { SearchField } from '../../components/SearchField'
 import { byFoldedName, matchesQuery, matchRange } from '../../components/selectorSearch'
 import Loading, { LoadingWhile } from '../../components/Loading'
 import SinConexion from '../../components/SinConexion'
@@ -179,22 +180,16 @@ export default function NuevaVentaProductos(props: NuevaVentaProductosProps) {
   )
 
   const field = (
-    <label className="campo">
-      <span className="visualmente-oculto">{TEXT.productSearchLabel}</span>
-      <input
-        className="campo__input nv-productos__buscar"
-        type="search"
-        inputMode="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        placeholder={TEXT.productSearchPlaceholder}
-        value={query}
-        onChange={(event) => {
-          focusAfterAdd.current = null
-          setQuery(event.target.value)
-        }}
-      />
-    </label>
+    <SearchField
+      label={TEXT.productSearchLabel}
+      placeholder={TEXT.productSearchPlaceholder}
+      clearLabel={t('common:clear')}
+      value={query}
+      onChange={(value) => {
+        focusAfterAdd.current = null
+        setQuery(value)
+      }}
+    />
   )
 
   if (status === 'failed') {

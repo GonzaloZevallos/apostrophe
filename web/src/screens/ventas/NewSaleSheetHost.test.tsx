@@ -860,7 +860,8 @@ describe('the Customer type', () => {
       await waitFor(() => expect(typesCalls()).toBe(1))
       await settle()
       expect(screen.getAllByText(OFFLINE)).toHaveLength(1)
-      const searchBlock = within(sheet()).getByRole('searchbox', { name: 'Search products' }).closest('label')?.parentElement
+      const searchBlock = within(sheet()).getByRole('searchbox', { name: 'Search products' }).closest<HTMLElement>('.nv-productos')
+      expect(searchBlock).not.toBeNull()
       expect(searchBlock).toContainElement(screen.getByText(OFFLINE))
       const productCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('/api/products')).length
       const before = productCalls()
