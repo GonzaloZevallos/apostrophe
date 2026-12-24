@@ -41,11 +41,11 @@ const readyOn = (port: number): RegExp =>
   new RegExp(`Uvicorn running on http://${E2E_HOST.replace(/\./g, '\\.')}:${port}\\b`)
 
 // One cell walks every registry screen twice (loaded, then held); a cell's own budget.
-// Measured (GH-53 integration, ADR-0048): all eight cells together, pinned to two cores
-// (`taskset -c 0,1 npx playwright test --project=mobile --workers=3 --timeout=1800000`), took 238.9 to 246.2 s each,
-// slowest 430x932 claro at 246.2 s: a margin of 59% under 600 s (the rule is at least 25%). On a
-// loaded 16-core box the slowest cells took 294 to 305 s (GH-53 delivery gate), about half the
-// ceiling. The CI job is not measured: CI is off for billing (human decision, GH-53).
+// Eight cells at three workers in CI (run 51514560130): 324 to 330 s each, a margin of 45%
+// under 600 s (the rule is at least 25%). One cell alone (375x812 oscuro, GH-1958), pinned to two
+// cores of a 16-core box busy with other jobs (load 22 to 27): 565 s = open 187, settle 158,
+// quiet 103, steps 54, collectors 37, rest 26; claro went past 600 s there. No wait was changed:
+// docs/evidence/GH-1958-phone-cell-time.md.
 const MOBILE_TEST_TIMEOUT_MS = 600_000
 
 // Read once. The caller names the directory (a run never overwrites an earlier one); the
