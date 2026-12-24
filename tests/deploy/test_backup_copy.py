@@ -1,135 +1,270 @@
-"""`scripts/backup_copy.main` runs in a public CI log, so whatever it fails with must
-name the rule, never the data (CODING_STANDARDS §9): the database URL and the auth
-token never reach stdout, stderr or an escaping exception.
+"""`scripts.backup_copy.snapshot` over real SQLite files in temporary directories: it never
+changes the source's main file, and every error it classifies comes from SQLite itself.
 """
 
 from __future__ import annotations
 
+import os
+import shutil
 import sqlite3
+import stat
+import time
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.exc import NoSuchModuleError
 
-from scripts.backup_copy import COPY_FAILED, main
+from scripts import backup_copy
+from scripts.backup_copy import SourceBusy, SourceUnusable, snapshot
 
-URL_SENTINEL = "leaksentinelurl"
-TOKEN_SENTINEL = "leaksentineltoken"
-USAGE = "usage: backup_copy.py <destination.db>"
-
-
-@pytest.fixture(autouse=True)
-def _clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("APOSTROPHE_DATABASE_URL", raising=False)
-    monkeypatch.delenv("APOSTROPHE_DATABASE_AUTH_TOKEN", raising=False)
-
-
-def _chain(error: BaseException) -> list[BaseException]:
-    seen: list[BaseException] = []
-    pending: BaseException | None = error
-    while pending is not None and not any(pending is link for link in seen):
-        seen.append(pending)
-        pending = pending.__cause__ or pending.__context__
-    return seen
+SCHEMA = """
+CREATE TABLE client (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE sale (
+    id INTEGER PRIMARY KEY,
+    client_id INTEGER NOT NULL REFERENCES client (id),
+    amount INTEGER NOT NULL CHECK (amount > 0)
+);
+CREATE INDEX ix_sale_client_id ON sale (client_id);
+"""
 
 
-def test_the_library_quotes_the_dialect_name_of_an_unknown_url() -> None:
-    # The premise the leak test below rests on: left unguarded, the library's own
-    # exception text carries the URL, so the guard is what keeps it out of the log.
-    with pytest.raises(NoSuchModuleError) as raised:
-        create_engine(f"nosuchdialect_{URL_SENTINEL}://")
-
-    assert URL_SENTINEL in str(raised.value)
+def _later() -> float:
+    return time.monotonic() + 30
 
 
-@pytest.mark.parametrize(
-    "url_template",
-    [
-        "sqlite:///{tmp}/" + URL_SENTINEL + "-missing/source.db",
-        "nosuchdialect_" + URL_SENTINEL + "://",
-    ],
-    ids=["missing sqlite directory", "unknown dialect"],
-)
-def test_a_failed_copy_prints_one_fixed_line_and_leaks_neither_url_nor_token(
-    url_template: str,
+def _create(path: Path) -> None:
+    with closing(sqlite3.connect(path)) as connection:
+        connection.executescript(SCHEMA)
+        connection.execute("INSERT INTO client VALUES (1, 'Vivero Sur')")
+        connection.execute("INSERT INTO sale VALUES (1, 1, 100)")
+        connection.commit()
+
+
+def _schema(path: Path) -> list[tuple[str, str, str | None]]:
+    with closing(sqlite3.connect(path)) as connection:
+        return connection.execute(
+            "SELECT type, name, sql FROM sqlite_master ORDER BY type, name"
+        ).fetchall()
+
+
+def _sales(path: Path) -> list[tuple[int, int, int]]:
+    with closing(sqlite3.connect(path)) as connection:
+        return connection.execute("SELECT id, client_id, amount FROM sale ORDER BY id").fetchall()
+
+
+@contextmanager
+def _wal_writer(path: Path) -> Iterator[sqlite3.Connection]:
+    """An open writer whose committed client and sale exist only in `-wal`."""
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute("PRAGMA journal_mode=wal")
+        connection.executescript(SCHEMA)
+        connection.execute("PRAGMA wal_checkpoint(truncate)")
+        connection.execute("PRAGMA wal_autocheckpoint=0")
+        connection.execute("INSERT INTO client VALUES (1, 'Vivero Sur')")
+        connection.execute("INSERT INTO sale VALUES (1, 1, 100)")
+        connection.commit()
+        yield connection
+
+
+def _assert_wal_snapshot(source: Path, directory: Path) -> None:
+    before = source.read_bytes()
+    directory.mkdir()
+    destination = directory / "copy.db"
+
+    snapshot(source, destination, _later())
+
+    assert source.read_bytes() == before
+    assert [entry.name for entry in directory.iterdir()] == ["copy.db"]
+    assert _sales(destination) == [(1, 1, 100)]
+    assert _schema(destination) == _schema(source)
+    with closing(sqlite3.connect(destination)) as copied:
+        assert copied.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+
+
+def test_a_wal_snapshot_has_the_rows_an_open_writer_left_in_the_wal(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+
+    with _wal_writer(source):
+        _assert_wal_snapshot(source, tmp_path / "out")
+
+
+def test_a_wal_snapshot_has_the_rows_left_in_the_wal_with_no_other_connection(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capfd: pytest.CaptureFixture[str],
 ) -> None:
-    """The token check is a guard only: no stock exception on this path carries the
-    token, so only the URL sentinel can be seen leaking from the library."""
-    monkeypatch.setenv("APOSTROPHE_DATABASE_URL", url_template.format(tmp=tmp_path))
-    monkeypatch.setenv("APOSTROPHE_DATABASE_AUTH_TOKEN", TOKEN_SENTINEL)
-    escaped: BaseException | None = None
+    original = tmp_path / "original.db"
+    source = tmp_path / "source.db"
+    with _wal_writer(original):
+        shutil.copyfile(original, source)
+        shutil.copyfile(f"{original}-wal", f"{source}-wal")
+    with closing(sqlite3.connect(f"{source.as_uri()}?immutable=1", uri=True)) as main_file_only:
+        assert main_file_only.execute("SELECT COUNT(*) FROM sale").fetchone() == (0,)
 
-    try:
-        code = main([str(tmp_path / "out.db")])
-    except BaseException as exc:
-        escaped = exc
-        code = None
-    captured = capfd.readouterr()
-
-    if escaped is not None:
-        for link in _chain(escaped):
-            for sentinel in (URL_SENTINEL, TOKEN_SENTINEL):
-                for rendering in (str(link), repr(link)):
-                    assert sentinel not in rendering, (
-                        f"{sentinel} leaked through {type(link).__name__}"
-                    )
-    assert escaped is None, f"{type(escaped).__name__} escaped main"
-    assert code == 1
-    assert captured.out == ""
-    assert captured.err.endswith(COPY_FAILED + "\n")
-    assert captured.err.count(COPY_FAILED) == 1
-    assert URL_SENTINEL not in captured.err
-    assert TOKEN_SENTINEL not in captured.err
+    _assert_wal_snapshot(source, tmp_path / "out")
 
 
-def test_a_missing_database_url_prints_the_fixed_line(
-    capfd: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    code = main([str(tmp_path / "out.db")])
-
-    captured = capfd.readouterr()
-    assert code == 1
-    assert captured.out == ""
-    assert captured.err == COPY_FAILED + "\n"
-
-
-@pytest.mark.parametrize("argv", [[], ["one.db", "two.db"]], ids=["no arguments", "two arguments"])
-def test_a_wrong_number_of_arguments_is_a_usage_error(
-    argv: list[str], capfd: pytest.CaptureFixture[str]
-) -> None:
-    code = main(argv)
-
-    captured = capfd.readouterr()
-    assert code == 2
-    assert USAGE in captured.err
-
-
-def test_a_successful_copy_returns_zero_and_writes_nothing(
+def test_a_deadline_already_past_does_not_stop_the_copy_of_an_unlocked_source(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capfd: pytest.CaptureFixture[str],
 ) -> None:
-    source_path = tmp_path / "source.db"
-    source = sqlite3.connect(source_path)
-    source.execute('CREATE TABLE "things" ("id", "name")')
-    source.executemany('INSERT INTO "things" VALUES (?, ?)', [(1, "a"), (2, "b")])
-    source.commit()
-    source.close()
-    monkeypatch.setenv("APOSTROPHE_DATABASE_URL", f"sqlite:///{source_path}")
-    destination_path = tmp_path / "out.db"
+    source = tmp_path / "source.db"
+    _create(source)
 
-    code = main([str(destination_path)])
+    snapshot(source, tmp_path / "copy.db", 0.0)
 
-    captured = capfd.readouterr()
-    assert code == 0
-    assert captured.err == ""
-    destination = sqlite3.connect(destination_path)
+    assert _sales(tmp_path / "copy.db") == [(1, 1, 100)]
+
+
+def test_a_locked_source_is_busy_once_the_deadline_passes(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    destination = tmp_path / "copy.db"
+
+    with closing(sqlite3.connect(source)) as holder:
+        holder.execute("BEGIN EXCLUSIVE")
+
+        with pytest.raises(SourceBusy):
+            snapshot(source, destination, time.monotonic() + 0.01)
+
+    assert not destination.exists()
+
+
+def test_an_interrupt_during_the_copy_comes_out_unchanged_and_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    directory = tmp_path / "out"
+    directory.mkdir()
+    interrupt = KeyboardInterrupt()
+
+    def interrupted_clock() -> float:
+        raise interrupt
+
+    # A locked source makes `snapshot` read the clock in the middle of the copy.
+    monkeypatch.setattr(backup_copy, "time", SimpleNamespace(monotonic=interrupted_clock))
+    with closing(sqlite3.connect(source)) as holder:
+        holder.execute("BEGIN EXCLUSIVE")
+
+        with pytest.raises(KeyboardInterrupt) as raised:
+            snapshot(source, directory / "copy.db", 0.0)
+
+    assert raised.value is interrupt
+    assert list(directory.iterdir()) == []
+
+
+def _copy_mid_transaction(original: Path, copy: Path) -> None:
+    """The main file and `-journal` of `original` as a crash in mid-write would leave them:
+    pages of an uncommitted transaction already spilled into the main file."""
+    _create(original)
+    committed = original.read_bytes()
+    with closing(sqlite3.connect(original)) as writer:
+        writer.execute("PRAGMA cache_size=1")
+        writer.execute("BEGIN")
+        writer.executemany(
+            "INSERT INTO client (name) VALUES (?)",
+            ((f"{number}-" + "x" * 500,) for number in range(2000)),
+        )
+        shutil.copyfile(original, copy)
+        shutil.copyfile(f"{original}-journal", f"{copy}-journal")
+        writer.rollback()
+    assert Path(f"{copy}-journal").stat().st_size > 0
+    assert copy.read_bytes() != committed
+
+
+def test_a_hot_journal_is_busy_until_a_writer_rolls_it_back(tmp_path: Path) -> None:
+    source = tmp_path / "crashed.db"
+    _copy_mid_transaction(tmp_path / "original.db", source)
+    journal = Path(f"{source}-journal")
+    before = (source.read_bytes(), journal.read_bytes())
+    destination = tmp_path / "copy.db"
+
+    with pytest.raises(SourceBusy):
+        snapshot(source, destination, _later())
+
+    assert not destination.exists()
+    assert (source.read_bytes(), journal.read_bytes()) == before
+
+    with closing(sqlite3.connect(source)) as recovering:
+        assert recovering.execute("SELECT COUNT(*) FROM client").fetchone() == (1,)
+    snapshot(source, destination, _later())
+
+    assert _sales(destination) == [(1, 1, 100)]
+    with closing(sqlite3.connect(destination)) as copied:
+        assert copied.execute("SELECT name FROM client").fetchall() == [("Vivero Sur",)]
+
+
+def test_a_missing_source_is_unusable_and_is_not_created(tmp_path: Path) -> None:
+    source = tmp_path / "missing.db"
+
+    with pytest.raises(SourceUnusable):
+        snapshot(source, tmp_path / "copy.db", _later())
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_file_that_is_not_a_database_is_unusable(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+    source.write_bytes(b"not a database, whatever its name says " * 100)
+    destination = tmp_path / "copy.db"
+
+    with pytest.raises(SourceUnusable) as raised:
+        snapshot(source, destination, _later())
+
+    assert not destination.exists()
+    assert str(raised.value) == "the source database cannot be used"
+    assert raised.value.__cause__ is None
+    assert raised.value.__suppress_context__
+
+
+def test_a_database_with_no_tables_is_unusable(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+    with closing(sqlite3.connect(source)) as connection:
+        connection.execute("CREATE TABLE gone (id)")
+        connection.execute("DROP TABLE gone")
+    destination = tmp_path / "copy.db"
+
+    with pytest.raises(SourceUnusable):
+        snapshot(source, destination, _later())
+
+    assert not destination.exists()
+
+
+def test_the_snapshot_is_readable_by_its_owner_alone(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    destination = tmp_path / "copy.db"
+    previous = os.umask(0)
     try:
-        rows = destination.execute('SELECT "id", "name" FROM "things" ORDER BY "id"').fetchall()
+        snapshot(source, destination, _later())
     finally:
-        destination.close()
-    assert rows == [(1, "a"), (2, "b")]
+        os.umask(previous)
+
+    assert stat.S_IMODE(destination.stat().st_mode) == 0o600
+
+
+def test_an_existing_destination_is_refused_and_keeps_its_bytes(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    destination = tmp_path / "copy.db"
+    destination.write_bytes(b"somebody else's file")
+
+    with pytest.raises(FileExistsError):
+        snapshot(source, destination, _later())
+
+    assert destination.read_bytes() == b"somebody else's file"
+
+
+def test_a_rollback_mode_snapshot_keeps_the_schema_and_leaves_the_source_as_it_was(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    before = source.read_bytes()
+    destination = tmp_path / "copy.db"
+
+    snapshot(source, destination, _later())
+
+    assert source.read_bytes() == before
+    assert _schema(destination) == _schema(source)
+    assert _sales(destination) == [(1, 1, 100)]
