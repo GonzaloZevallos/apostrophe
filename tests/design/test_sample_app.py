@@ -28,7 +28,7 @@ from app.db import make_engine
 from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, TODAY, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, TODAY, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "design" / "sample_app.py"
@@ -151,7 +151,7 @@ def test_reset_token_opens_a_live_reset_link(tmp_path: Path) -> None:
         upkeep_ticker=False,
         clock=MovableClock(NOW),
     )
-    with TestClient(app) as web:
+    with TestClient(app, headers=FRONT_HEADERS) as web:
         accepted = web.post(
             f"/invitations/{invite}/accept",
             json={"email": sample_app.EMAIL, "password": PASSWORD, "business_name": "La Huerta"},
@@ -378,7 +378,7 @@ def test_the_vip_type_is_made_from_a_fresh_interpreter_that_loaded_no_app_module
         upkeep_ticker=False,
         clock=MovableClock(NOW),
     )
-    with TestClient(app) as web:
+    with TestClient(app, headers=FRONT_HEADERS) as web:
         accepted = web.post(
             f"/invitations/{invite}/accept",
             json={"email": sample_app.EMAIL, "password": PASSWORD, "business_name": "La Huerta"},
