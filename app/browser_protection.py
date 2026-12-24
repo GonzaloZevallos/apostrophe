@@ -23,6 +23,15 @@ _PROTECTIONS = (
     ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
 )
 
+_STATIC_ANSWER = "app.browser_protection.static_answer"
+
+
+def mark_static_answer(scope: Scope) -> None:
+    """Says the static handler wrote the answer to `scope`: its `Cache-Control`, or the
+    lack of one, stays as written. A mark, never a guess by path: the front and the API
+    share some (docs/adr/0024)."""
+    scope[_STATIC_ANSWER] = True
+
 
 class _BrowserProtection:
     def __init__(self, app: ASGIApp) -> None:
@@ -40,7 +49,8 @@ class _BrowserProtection:
                 # Assigned, never appended: whatever the answer carried is replaced.
                 for name, value in _PROTECTIONS:
                     headers[name] = value
-                headers["Cache-Control"] = "private, no-store"
+                if not scope.get(_STATIC_ANSWER, False):
+                    headers["Cache-Control"] = "private, no-store"
             await send(message)
 
         await self._app(scope, receive, protected)
