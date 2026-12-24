@@ -15,13 +15,21 @@ Linux 7.0, 16 núcleos, compartida con otros trabajos (carga 3,5 a 27). Playwrig
 núcleos, un worker, contra `web/dist` del mismo árbol. Desde `web/`:
 
 ```
+# claro, 432 s
 PROBE_OUT=<archivo> taskset -c 0,1 npx playwright test --project=mobile --workers=1 \
-  -g "phone standard at 375x812, claro"
+  --timeout=1800000 -g "phone standard at 375x812, claro"
+# oscuro, 565 s
 PROBE_OUT=<archivo> taskset -c 0,1 npx playwright test --project=mobile --workers=1 \
   --timeout=1800000 -g "phone standard at 375x812, oscuro"
+# claro cortada a 600 s
+PROBE_OUT=<archivo> taskset -c 0,1 npx playwright test --project=mobile --workers=1 \
+  -g "phone standard at 375x812, claro"
+# claro sin traza (sin resultado)
+PROBE_OUT=<archivo> taskset -c 0,1 npx playwright test --project=mobile --workers=1 \
+  --timeout=1800000 --trace off -g "phone standard at 375x812, claro"
 ```
 
-La celda claro de 432 s usó también `--timeout=1800000`. Ese parámetro es solo para medir; el valor del archivo de configuración no cambió.
+`--timeout=1800000` es solo para medir; el valor del archivo de configuración no cambió.
 `PROBE_OUT` lo lee una sonda temporal que no se commitea. El parche de la sonda y los registros
 crudos quedaron fuera del repositorio, en `.agentic/kept/GH-1958/` (`phone-cell-time-*`).
 
@@ -76,15 +84,16 @@ Las 137 recolecciones después de un paso no se tocan; en 6 había un `fetch` en
 
 ## Costo de la traza
 
-No se midió. El comando es el de claro de arriba más `--trace off`. Los dos intentos que
-arrancaron se cortaron porque la carga volvió (18:51, carga 11,9 con 10 procesos pesados; 18:59,
-carga 9,4 con 3).
+No se midió. Hubo tres intentos con el último comando de arriba. Dos se cortaron porque la carga
+volvió (18:51, carga 11,9 con 10 procesos pesados; 18:59, carga 9,4 con 3). El tercero arrancó a
+las 19:21:01 y no terminó: su registro llega a las 19:25:03 y no tiene resultado.
 
 ## Lecturas de carga
 
 Entre las 17:03 y las 18:03 nunca hubo 90 s seguidos con carga menor que 5 y ningún proceso ajeno
-pesado. Desde las 18:00 el promedio por cada diez minutos fue 8,9, 7,5, 10,6, 5,0 y 7,5. Las
-lecturas completas están en `.agentic/kept/GH-1958/phone-cell-time-waiting.log` y
-`phone-cell-time-aborted.log`.
+pesado. Las lecturas de esa hora no se guardaron: `phone-cell-time-aborted.log` solo anota que
+la espera de 3615 s terminó a las 18:03:49 sin arrancar. Las lecturas guardadas empiezan a las
+18:04:12, en `.agentic/kept/GH-1958/phone-cell-time-waiting.log`; en los cinco tramos de diez
+minutos desde las 18:00 el promedio fue 8,9, 7,5, 10,6, 5,0 y 6,1.
 
 Falta además una segunda corrida por tema: no se sabe qué huellas son inestables.
