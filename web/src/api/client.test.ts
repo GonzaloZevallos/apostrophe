@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ApiError, NetworkError, del, get, getBlob, patch, post, putBody } from './client'
+import { ApiError, FRONT_HEADER, NetworkError, del, get, getBlob, patch, post, put, putBody } from './client'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -93,9 +93,9 @@ describe('post, patch and del', () => {
 describe('the Accept header', () => {
   test.each([
     ['get', () => get('/expenses'), undefined],
-    ['post', () => post('/expenses', { amount: 1 }), { 'Content-Type': 'application/json' }],
-    ['patch', () => patch('/expenses/1', { amount: 1 }), { 'Content-Type': 'application/json' }],
-    ['del', () => del('/expenses/1'), undefined],
+    ['post', () => post('/expenses', { amount: 1 }), { 'Content-Type': 'application/json', ...FRONT_HEADER }],
+    ['patch', () => patch('/expenses/1', { amount: 1 }), { 'Content-Type': 'application/json', ...FRONT_HEADER }],
+    ['del', () => del('/expenses/1'), FRONT_HEADER],
   ])('%s asks for JSON, so the server never mistakes it for a navigation', async (_name, call, extra) => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
     vi.stubGlobal('fetch', fetchMock)
@@ -106,6 +106,41 @@ describe('the Accept header', () => {
       expect.any(String),
       expect.objectContaining({ headers: { Accept: 'application/json', ...extra } }),
     )
+  })
+})
+
+describe("the front's own header", () => {
+  function sentHeaders(fetchMock: ReturnType<typeof vi.fn>): Record<string, string> {
+    return (fetchMock.mock.calls[0]?.[1] as { headers: Record<string, string> }).headers
+  }
+
+  test.each([
+    ['post', () => post('/expenses', { amount: 1 })],
+    ['patch', () => patch('/expenses/1', { amount: 1 })],
+    ['put', () => put('/expenses/1', { amount: 1 })],
+    ['del', () => del('/expenses/1')],
+    ['putBody', () => putBody('/api/business/logo', new Blob(['a']), 'application/octet-stream')],
+  ])('%s, a write, sends it', async (_name, call) => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await call()
+
+    expect(sentHeaders(fetchMock)).toMatchObject(FRONT_HEADER)
+  })
+
+  test.each([
+    ['get', () => get('/expenses')],
+    ['getBlob', () => getBlob('/api/business/logo')],
+  ])('%s, a read, does not', async (_name, call) => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await call()
+
+    for (const [name] of Object.entries(FRONT_HEADER)) {
+      expect(sentHeaders(fetchMock)).not.toHaveProperty(name)
+    }
   })
 })
 
@@ -155,7 +190,7 @@ describe('putBody', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/business/logo', {
       method: 'PUT',
       credentials: 'include',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream', ...FRONT_HEADER },
       body: file,
     })
     const sent = fetchMock.mock.calls[0]?.[1] as { body: unknown }
