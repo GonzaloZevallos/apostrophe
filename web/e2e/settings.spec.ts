@@ -174,6 +174,9 @@ test('on a computer the Settings list stays in view beside the open page, its ro
   expect(consoleMessages).toEqual([])
 })
 
+/** The toast on screen, only to measure where it floats: `expectToast` is what says it was shown. */
+const toastOf = (page: Page) => page.locator('[role="status"]')
+
 /** Business on the phone, with its Save and name field. */
 async function openBusiness(page: Page) {
   await signUpNewBusiness(page, {
@@ -197,10 +200,8 @@ test('on the phone Business keeps Save fixed at the bottom, clear of the name an
   await expectPinnedAtBottom(page, save)
   await expectEndsAboveRow(name, save)
 
-  await save.click()
-  const toast = page.getByRole('status').filter({ hasText: 'Saved' })
-  await expect(toast).toBeVisible()
-  await expectNoOverlap(toast, pinnedRow(save))
+  await expectToast(page, 'Saved', () => save.click())
+  await expectNoOverlap(toastOf(page), pinnedRow(save))
   expect(consoleMessages).toEqual([])
 })
 
@@ -238,22 +239,20 @@ test('on the phone with the keyboard open Save is unpinned, one tap saves once, 
   page.on('request', (request) => {
     if (request.method() === 'PATCH') saves += 1
   })
-  const toast = page.getByRole('status').filter({ hasText: 'Saved' })
+  const toast = toastOf(page)
   const half = (page.viewportSize()?.height ?? 0) / 2
 
   await openKeyboard(page, name, save)
   await save.scrollIntoViewIfNeeded()
   await expect(save).toBeInViewport({ ratio: 1 })
-  await save.click()
-  await expect(toast).toBeVisible()
+  await expectToast(page, 'Saved', () => save.click())
   expect(saves).toBe(1)
 
   // With focus still in the field, a toast goes to the top.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
   await openKeyboard(page, name, save)
-  await name.press('Enter')
-  await expect(toast).toBeVisible()
+  await expectToast(page, 'Saved', () => name.press('Enter'))
   expect((await toast.boundingBox())?.y).toBeLessThan(half / 2)
   await expectNoOverlap(toast, save)
 
