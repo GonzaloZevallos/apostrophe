@@ -9,8 +9,7 @@
  * the console holds nothing.
  */
 
-import type { Page } from '@playwright/test'
-import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_BUSINESS, SETTINGS_PRICES } from '../src/routes.js'
+import type { Page } from '@playwright/test'; import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_BUSINESS, SETTINGS_PRICES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -20,16 +19,7 @@ import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { openGastos } from './helpers/openScreens.js'
 import { settingsEntry } from './helpers/chrome.js'
 import { settingsRow } from './helpers/settingsHome.js'
-import { uniqueTag } from './helpers/unique.js'
-import {
-  expectEndsAboveRow,
-  expectNoOverlap,
-  expectPinnedAtBottom,
-  expectReservesRow,
-  openKeyboard,
-  pinnedRow,
-  scrollToEnd,
-} from './helpers/pinnedActions.js'
+import { uniqueTag } from './helpers/unique.js'; import { expectEndsAboveRow, expectNoOverlap, expectPinnedAtBottom, expectReservesRow, openKeyboard, pinnedRow, scrollToEnd } from './helpers/pinnedActions.js'
 
 const PASSWORD = 'correcthorsebattery'
 const NEW_PASSWORD = 'unanuevaclave99'
