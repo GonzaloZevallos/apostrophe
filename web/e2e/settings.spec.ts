@@ -165,7 +165,7 @@ test('on a computer the Settings list stays in view beside the open page, its ro
 })
 
 /** The toast on screen, only to measure where it floats: `expectToast` is what says it was shown. */
-const toastOf = (page: Page) => page.locator('[role="status"]')
+const toastOf = (page: Page) => page.locator('.aviso-exito')
 
 /** Business on the phone, with its Save and name field. */
 async function openBusiness(page: Page) {
@@ -287,7 +287,7 @@ test('at 320 px Integrations keeps Test it fixed, with the notice above it and t
   await page.getByLabel('Your chat', { exact: true }).fill('111111')
   await expectToast(page, 'Test sent', () => testIt.click())
   // Measured first: the toast leaves after 3 s.
-  await expectNoOverlap(toastOf(page).filter({ hasText: 'Test sent' }), pinnedRow(testIt))
+  await expectNoOverlap(toastOf(page), pinnedRow(testIt))
 
   const notice = page.getByText('The previous pinned message stays as it is')
   await expect(notice).toBeInViewport({ ratio: 1 })

@@ -9,8 +9,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
-import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { FOOTER_TOO_LONG_MESSAGE, HEADER_TOO_LONG_MESSAGE } from '../../copy/settings'
 import { stubViewport } from '../../test-viewport'
 import CatalogMessageForm from './CatalogMessageForm'
@@ -191,13 +189,13 @@ function expectInOrder(...elements: HTMLElement[]): void {
 }
 
 for (const [what, put, message] of [
-  ['a server error', () => jsonResponse(500, { detail: 'boom' }), ERROR_GENERICO_MENSAJE],
+  ['a server error', () => jsonResponse(500, { detail: 'boom' }), /Something went wrong/],
   [
     'a dropped network',
     (): Response => {
       throw new TypeError('network error')
     },
-    SIN_CONEXION_MENSAJE,
+    /You're offline/,
   ],
 ] as const) {
   test(`pinned on the phone, ${what} is drawn in the row, above the button`, async () => {
@@ -218,7 +216,7 @@ test('pinned on the computer there is no pinned row and the order is as before',
 
   await userEvent.click(await saveButton())
 
-  const error = await screen.findByText(ERROR_GENERICO_MENSAJE)
+  const error = await screen.findByText(/Something went wrong/)
   expect((await saveButton()).parentElement).not.toHaveClass('pinned-actions__row')
   expectInOrder(screen.getByLabelText('Footer'), error, await saveButton())
 })

@@ -9,7 +9,6 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { PinnedCatalogSettings } from '../../api/pinnedCatalog'
-import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { PREVIOUS_PIN_NOTICE } from '../../copy/settings'
 import { stubViewport } from '../../test-viewport'
 import { IntegrationsForm } from './IntegrationsGroup'
@@ -158,7 +157,7 @@ test('pinned on the phone, the test error and the previous-message notice are in
 
 for (const [what, answer, message] of [
   ['a refusal', () => jsonResponse(422, { code: 'pinned_catalog.telegram_unreachable' }), /Telegram did not respond/],
-  ['a dropped network', () => new TypeError('network error'), SIN_CONEXION_MENSAJE],
+  ['a dropped network', () => new TypeError('network error'), /You're offline/],
 ] as const) {
   test(`pinned on the phone, ${what} is drawn in the row, above Test it`, async () => {
     stubViewport('phone')

@@ -17,7 +17,6 @@ import { testT } from '../../i18n/testing'
 import type { OnboardingProgress, StepSlug, StepState } from '../../api/onboarding'
 import { expectIconAndTextRule, iconAndTextProblems } from '../../test/iconAndTextRule'
 import { HEADER_TOO_LONG_MESSAGE, PREVIOUS_PIN_NOTICE, SETTINGS_TEXT } from '../../copy/settings'
-import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { stubViewport } from '../../test-viewport'
 import Listo from './Listo'
 import OnboardingLayout from './OnboardingLayout'
@@ -660,7 +659,7 @@ function expectNotPinned(button: HTMLElement): void {
 
 for (const [what, body, status, message] of [
   ['a header refusal', { code: 'catalog.header_too_long' }, 422, HEADER_TOO_LONG_MESSAGE],
-  ['a server error', { detail: 'boom' }, 500, ERROR_GENERICO_MENSAJE],
+  ['a server error', { detail: 'boom' }, 500, /Something went wrong/],
 ] as const) {
   test(`on the phone step 3 pins nothing and scrolls nothing, and keeps its order with ${what}`, async () => {
     stubViewport('phone')
