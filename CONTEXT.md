@@ -757,3 +757,7 @@ _Avoid_: widget, UI kit, form element, screen override
 **API documentation**:
 Las páginas que describen la API y que la propia app puede servir en `/docs`, `/redoc` y `/openapi.json`. Están apagadas por defecto y responden como cualquier dirección desconocida; solo el Operator las prende, con `APOSTROPHE_API_DOCS=1`, y entonces las ve cualquiera que pueda llegar a la app. No es la referencia generada en `docs/api/`, que sale del código sin una app en marcha. En la app: no tiene palabra propia.
 _Avoid_: Swagger, API reference, developer portal, docs
+
+**Tunnel**:
+La conexión que abre un programa (`cloudflared`) desde la misma computadora que corre la app y que le da a la instalación una dirección pública https sin abrir ningún puerto; para la app es un proxy de esa misma computadora, así que su único valor en `APOSTROPHE_TRUSTED_PROXIES` es `127.0.0.1/32` (docs/product/tunnel.md). Planned in GH-1901 (not yet in the code): la regla de la cookie de la Session a través del Tunnel y sus instrucciones en `README.md` y `scripts/serve.sh`. _In the app_: no tiene palabra propia.
+_Avoid_: VPN, port forwarding, published install, deploy, ngrok

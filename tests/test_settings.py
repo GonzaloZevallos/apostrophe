@@ -13,6 +13,7 @@ from app.settings import (
     InvalidSetting,
     MissingSetting,
     Settings,
+    TrustedProxiesCoverEveryAddress,
 )
 from app.shared.language import ENGLISH, TEST_LOCALE, Language
 
@@ -45,6 +46,57 @@ def test_an_unparsable_cidr_is_refused_and_the_message_names_the_setting_not_the
     message = str(excinfo.value)
     assert "APOSTROPHE_TRUSTED_PROXIES" in message
     assert "not-a-cidr" not in message
+
+
+@pytest.mark.parametrize("public_url", ["http://example.com", "https://example.com"])
+@pytest.mark.parametrize(
+    "trusted_proxies",
+    [
+        ("0.0.0.0/0",),
+        ("::/0",),
+        ("0.0.0.0/1", "128.0.0.0/1"),
+        ("::/1", "8000::/1"),
+        # A whole version next to a narrow range of the other one.
+        ("127.0.0.1/32", "::/0"),
+    ],
+)
+def test_ranges_covering_every_address_are_refused_without_naming_them(
+    trusted_proxies: tuple[str, ...], public_url: str
+) -> None:
+    with pytest.raises(TrustedProxiesCoverEveryAddress) as excinfo:
+        Settings(secret_key="k", public_url=public_url, trusted_proxies=trusted_proxies)
+
+    message = str(excinfo.value)
+    assert "APOSTROPHE_TRUSTED_PROXIES" in message
+    assert "any visitor could claim any address" in message
+    assert "list only the proxy's own address or ranges" in message
+    assert not any(cidr in message for cidr in trusted_proxies)
+
+
+def test_narrow_ranges_of_both_ip_versions_are_accepted() -> None:
+    settings = Settings(secret_key="k", trusted_proxies=("127.0.0.1/32", "::1/128"))
+
+    assert len(settings.trusted_networks()) == 2
+
+
+def test_every_trusted_proxy_value_in_env_example_is_commented_labelled_and_starts() -> None:
+    root = Path(__file__).resolve().parents[1]
+    lines = (root / ".env.example").read_text(encoding="utf-8").splitlines()
+    found = [n for n, line in enumerate(lines) if "APOSTROPHE_TRUSTED_PROXIES=" in line]
+    values = [lines[n].partition("=")[2] for n in found]
+
+    assert values == ["127.0.0.1/32", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"]
+    assert all(lines[n].startswith("#") for n in found)
+    # The comment lines right above each value are its label.
+    assert "cloudflared" in " ".join(lines[found[0] - 2 : found[0]])
+    assert "Render" in " ".join(lines[found[1] - 2 : found[1]])
+    for value in values:
+        Settings(
+            secret_key="k",
+            public_url="https://example.com",
+            trusted_proxies=tuple(value.split(",")),
+        )
+    assert values[1] in (root / "deploy" / "README.md").read_text(encoding="utf-8")
 
 
 def test_secure_cookie_is_true_only_under_https() -> None:

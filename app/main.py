@@ -23,6 +23,7 @@ from app.accounts.adapters.router import public_router as accounts_public_router
 from app.accounts.adapters.router import router as accounts_router
 from app.accounts.domain.password import PasswordHasher
 from app.accounts.domain.session_token import SessionSigner
+from app.browser_protection import ProtectedFastAPI
 from app.catalog.adapters.babel_defaults import BabelHeaderFooterDefaults
 from app.catalog.adapters.babel_words import BabelCatalogWords
 from app.catalog.adapters.business_language import SqlCatalogLanguage
@@ -246,7 +247,8 @@ def create_app(
     docs_url, redoc_url, openapi_url = (
         ("/docs", "/redoc", "/openapi.json") if settings.api_docs else (None, None, None)
     )
-    app = FastAPI(
+    app = ProtectedFastAPI(
+        send_hsts=settings.secure_cookie,
         title="apostrophe",
         lifespan=lifespan,
         docs_url=docs_url,
