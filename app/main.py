@@ -248,7 +248,7 @@ def create_app(
         ("/docs", "/redoc", "/openapi.json") if settings.api_docs else (None, None, None)
     )
     app = ProtectedFastAPI(
-        send_hsts=settings.secure_cookie,
+        send_hsts=settings.public_url_is_https,
         title="apostrophe",
         lifespan=lifespan,
         docs_url=docs_url,

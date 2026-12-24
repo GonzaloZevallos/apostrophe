@@ -46,14 +46,15 @@ classDiagram
     locales_dir : Path
     operator_language : Language
     public_url : str
+    public_url_is_https : bool
     secret_key : str
-    secure_cookie : bool
     selectable_languages : tuple~Language, ...~
     trusted_proxies : tuple~str, ...~
     web_dist : Path #124; None
     from_env() Settings
     operator_translator() OperatorText
     trusted_networks() tuple~IPv4Network #124; IPv6Network, ...~
+    trusts_only_loopback() bool
   }
   class ShellPage {
     response(scope: Scope) Response
