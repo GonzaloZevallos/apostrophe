@@ -757,3 +757,7 @@ _Avoid_: widget, UI kit, form element, screen override
 **Tunnel**:
 La conexión que abre un programa (`cloudflared`) desde la misma computadora que corre la app y que le da a la instalación una dirección pública https sin abrir ningún puerto; para la app es un proxy de esa misma computadora, así que su único valor en `APOSTROPHE_TRUSTED_PROXIES` es `127.0.0.1/32` (docs/product/tunnel.md). Planned in GH-1901 (not yet in the code): la regla de la cookie de la Session a través del Tunnel, la documentación de la API apagada por defecto y sus instrucciones en `README.md` y `scripts/serve.sh`. _In the app_: no tiene palabra propia.
 _Avoid_: VPN, port forwarding, published install, deploy, ngrok
+
+**Sealed copy**:
+Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. Lleva los conteos para poder compararlos después, pero abrirla no hace esa comparación; todavía ningún comando la hace ni la abre. _In the app_: no tiene palabra propia.
+_Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
