@@ -38,6 +38,7 @@ import { useViewport } from '../shell/useViewport'
 import { assignRef } from './assignRef'
 import Boton from './Boton'
 import Icono from './Icono'
+import { SearchField } from './SearchField'
 import { matchesQuery } from './selectorSearch'
 import Sheet from './Sheet'
 import { useLoading } from './useLoading'
@@ -408,32 +409,37 @@ export default function Selector(props: SelectorProps) {
   }
 
   const search = showSearch && (
-    <input
-      ref={(element) => {
-        searchRef.current = element
-        if (!computer) initialFocus.current = element
+    <div
+      className="selector-lista__busqueda"
+      // Focus guard, not clear handling: a press in the gap, or just outside the field's rounded corners,
+      // would move focus to `.selector` (`tabIndex={-1}`) and the dropdown would stop hearing keys.
+      onMouseDown={(event) => {
+        if (event.target !== searchRef.current) event.preventDefault()
       }}
-      className="selector-lista__buscar"
-      type="search"
-      inputMode="search"
-      autoComplete="off"
-      enterKeyHint="search"
-      aria-label={t('common:search')}
-      placeholder={t('common:search')}
-      aria-activedescendant={computer ? `${ids}-row-${activeIndex}` : undefined}
-      value={query}
-      onChange={(event) => {
-        setQuery(event.target.value)
-        setActiveKey(null)
-      }}
-      onKeyDown={onSearchKeyDown}
-      onFocus={() => {
-        searchFocused.current = true
-      }}
-      onBlur={() => {
-        searchFocused.current = false
-      }}
-    />
+    >
+      <SearchField
+        label={t('common:search')}
+        placeholder={t('common:search')}
+        clearLabel={t('common:clear')}
+        value={query}
+        onChange={(next) => {
+          setQuery(next)
+          setActiveKey(null)
+        }}
+        inputRef={(element) => {
+          searchRef.current = element
+          if (!computer) initialFocus.current = element
+        }}
+        activeDescendant={computer ? `${ids}-row-${activeIndex}` : undefined}
+        onKeyDown={onSearchKeyDown}
+        onFocus={() => {
+          searchFocused.current = true
+        }}
+        onBlur={() => {
+          searchFocused.current = false
+        }}
+      />
+    </div>
   )
 
   function rowBody(item: Item, isCurrent: boolean): ReactNode {
