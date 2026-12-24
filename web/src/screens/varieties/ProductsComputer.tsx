@@ -23,7 +23,7 @@ export default function ProductsComputer({ view }: { view: ProductsView }) {
           view={publishGated(view)}
           newProduct={
             <span className="variedades__nueva">
-              <BotonLink to={VARIETY_NEW} variant="link">
+              <BotonLink to={VARIETY_NEW} variant="secondary" icon="agregar">
                 {t('common:newVariety')}
               </BotonLink>
             </span>

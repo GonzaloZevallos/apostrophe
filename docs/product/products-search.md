@@ -35,7 +35,7 @@ Criterios de éxito:
    - El texto y el placeholder miden 16 px para que el navegador no haga zoom. Es un apartamiento del dibujo (15 px) que el dueño ya aceptó.
    - El campo mide 44 px de alto y el objetivo de Clear, al menos 44×44.
    - El texto tipeado y el placeholder tienen un contraste de al menos 4,5:1, en claro y en oscuro.
-6. **Clear deja seguir buscando.** Tocar Clear vacía el campo, deja el cursor adentro y vuelve a mostrar la lista completa.
+6. **Clear deja seguir buscando.** Tocar Clear vacía el campo, el foco nunca sale de él, el teclado sigue abierto y vuelve la lista completa de la vista en la que está quien vende. No hace nada más.
 7. **Se oye bien.** Un lector de pantalla anuncia el campo como "Search products" y el botón como "Clear", y nunca anuncia la lupa.
 
 ## Comportamiento
@@ -49,18 +49,28 @@ Criterios de éxito:
 - `isInsideProducts(id)` es `placeOf(id, 'phone').bar === 'varieties'`, comprobado sobre cada id de pantalla del registro. Moverse entre pantallas para las que da verdadero (la lista, la página de un Product, All entries, Archived, los formularios de Products) conserva el texto. Cambiar entre Catalog y Stock reemplaza la entrada del historial con el mismo nonce, así que también lo conserva.
 - Al ir a otra pestaña, al tocar la pestaña Products (nonce nuevo) o al recargar, el texto se borra.
 
-### El campo `SearchField` (parte 2 de GH-1219)
+### El campo `SearchField` (parte 2 de GH-1219, completado en la parte 1 de GH-1827)
 
-- Es un componente reutilizable, `web/src/components/SearchField.tsx`, con las props `label`, `placeholder`, `clearLabel`, `value` y `onChange`. No guarda ningún texto propio: todo lo que muestra le llega por props.
-- Tiene una etiqueta oculta a la vista, atada a un input con `type=search`, `autoComplete=off`, `enterKeyHint=search` e `inputMode=search`. Como no hay etiqueta visible, el placeholder es el único texto que nombra el campo en pantalla.
+Las reglas del campo que valen en toda pantalla están en shared-controls.md, "Campo de búsqueda".
+
+- Es el componente compartido `web/src/components/SearchField.tsx`. No guarda ningún texto propio: todo lo que muestra le llega por props.
+  - Obligatorias: `label`, `clearLabel`, `value` y `onChange`.
+  - Opcionales, todas aplicadas al input: `placeholder`, `inputRef`, `describedBy` (`aria-describedby`), `activeDescendant` (`aria-activedescendant`), `onKeyDown`, `onFocus`, `onBlur` y `onClickCapture`.
+  - No acepta `className`, `style`, `onClear` ni ninguna otra prop.
+- La Products search usa las obligatorias y `placeholder`. Las demás opcionales son para otras pantallas.
+- Tiene una etiqueta oculta a la vista, atada a un input con `type=search`, `autoComplete=off`, `enterKeyHint=search` e `inputMode=search`. Como en Products no hay etiqueta visible, el placeholder es el único texto que nombra el campo en pantalla.
 - Lleva una lupa decorativa con `aria-hidden`.
-- El botón "Clear" × (`type=button`, nombre accesible `clearLabel`) se muestra solo cuando el valor no está vacío. Al tocarlo llama a `onChange('')` y devuelve el foco al input.
+- El botón "Clear" × (`type=button`, nombre accesible `clearLabel`) se muestra solo cuando el valor no está vacío.
+  - Presionarlo nunca le saca el foco al input. Al borrar, primero enfoca el input y después llama a `onChange('')`.
+  - Enter sobre la × borra, y la pantalla nunca recibe ese Enter. Las demás teclas, Escape incluida, sí le llegan.
+  - En el input, un Enter repetido (la tecla mantenida) se descarta y nunca llega a la pantalla; el primero sí llega.
 - **Aspecto**, solo con tokens de diseño, en claro y en oscuro:
   - el texto y el placeholder miden 16 px;
   - el alto es de 44 px;
   - el radio, los espacios y los colores son los del dibujo, salvo el color del placeholder cuando no llega a 4,5:1: en ese caso se usa el token existente más cercano que sí llegue;
   - el botón de cancelar nativo y su decoración se ocultan (`::-webkit-search-cancel-button`, `::-webkit-search-decoration`, `appearance: none`);
-  - el botón Clear mide al menos 44×44, con `user-select: none`, `touch-action: manipulation`, un estado `:active` y sin resaltado al tocar.
+  - el botón Clear mide 44×44, con `user-select: none`, `touch-action: manipulation` y sin resaltado al tocar;
+  - el botón Clear es transparente, también al presionarlo. Presionado, muestra detrás de la × (22 px) un disco `--linea` a 9 px de los bordes del botón y conserva la escala de siempre. Lo que se ve del botón queda a 8 px o más del borde del campo, y la × se ve siempre completa.
 - **Textos**: van en el namespace `products` del Copy module, con su en-XA y sus tipos generados:
   - `searchLabel` y `searchPlaceholder` dicen "Search products";
   - `searchClear` dice "Clear".
@@ -101,7 +111,8 @@ Criterios de éxito:
 - **Una lista que se explica (criterio 3)**: tests de sin coincidencias en las dos vistas, de un Business sin Products con texto tipeado (estado vacío, nunca la línea de sin coincidencias) y de Loading y falla (sin línea de sin coincidencias).
 - **Cuánto dura (criterio 4)**: tests de cambio de vista, de ida y vuelta a la página de un Product, de otra pestaña, de un toque en la pestaña Products y de una recarga. Otro test comprueba que el texto nunca está en el estado del historial, el path ni el almacenamiento del dispositivo.
 - **Coincidencias**: tests unitarios de `productsSearchOutcome` de mayúsculas, acentos, partes de palabras, espacios internos, espacios en las puntas, texto hecho solo de espacios, orden conservado, el estado vacío ganándole a sin coincidencias, y nada mientras carga o con falla. Otro test comprueba que los Archived products nunca se muestran.
-- **Clear (criterio 6)**: un test comprueba que Clear llama a `onChange('')`, que el input conserva el foco, que vuelve la lista completa y que con el valor vacío no hay ningún botón Clear.
+- **Clear (criterio 6)**: los tests comprueban que Clear llama a `onChange('')`, que el input conserva el foco al borrar con el puntero, que Enter sobre la × borra y no llega a quien contiene el campo, que vuelve la lista completa y que con el valor vacío no hay ningún botón Clear. También comprueban que un Enter mantenido sobre la × no llega a la pantalla ni envía un formulario.
+- **Clear presionado**: el spec e2e `web/e2e/pressed.spec.ts` tipea en la Products search en el teléfono y mantiene presionada la ×, en claro y en oscuro. Un test del CSS comprueba que el botón no pinta fondo propio y que el disco está a 9 px o más de sus bordes.
 - **Nombre accesible (criterio 7)**: un test encuentra el input por el nombre "Search products" y el botón por "Clear", y comprueba que la lupa lleva `aria-hidden`.
 - **Atributos del teclado del teléfono (criterio 5)**: un test comprueba `type=search`, `autocomplete=off`, `enterkeyhint=search` e `inputmode=search`.
 - **Tamaño y contraste (criterio 5)**: el CSS fija 16 px, 44 px de alto y un objetivo de Clear de al menos 44×44, solo con tokens. El guard de contraste (ADR-0029) pasa sin cambiar ningún token.

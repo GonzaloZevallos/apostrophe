@@ -165,19 +165,19 @@ doc may record a deliberate exception; without one, this standard wins over an a
      The keyboard is by outcome only: the focused field stays in view and the submit is
      reachable by scrolling. The viewport meta is the installed shell's; nobody changes it
      outside #77 (ADR-0028).
-4. **Forms and sheets** (review as a whole; their controls fall under the checked rules of
-   touch, inputs and readability).
-   - A sheet that holds fields or a list is full screen on the phone, with "Cerrar" on top;
-     its primary action is fixed at the bottom within thumb reach while the keyboard is
-     closed (pinning it above the keyboard is each screen's decision, as Nueva venta did,
-     ADR-0028).
-   - A sheet is a history entry: system back and Escape close it, and the background scroll
-     is locked (ADR-0027).
-   - A confirmation ("Antes de borrar", "¿Descartás la venta?") is a short dialog with two
-     buttons of at least 44 px, not a sheet. Escape and system back dismiss it as its "No"
-     does.
-   - A getting-in screen (Entrar, NegocioNuevo, Invitacion, Reset) is a screen, not a sheet:
-     it keeps its centred column, and every other rule applies to it in full.
+4. **Forms and sheets** (review as a whole; their controls fall under the checked rules of touch, inputs and readability).
+   - A sheet that holds fields or a list is full screen on the phone, with "Cerrar" on top; its primary action is fixed at the
+     bottom within thumb reach while the keyboard is closed (pinning it above the keyboard is each screen's decision, as Nueva
+     venta did, ADR-0028).
+   - A Settings form saved with a main button has it fixed at the bottom while the keyboard is closed, on short and long forms,
+     through `PinnedActions`. Its errors and the offline notice go above the button. The button never covers content, and toasts
+     sit above it. A screen that saves on each tap gets no button. The only exceptions are the ones in
+     `docs/product/navigation.md`, "Excepción conocida". Onboarding steps are outside this rule for now.
+   - A sheet is a history entry: system back and Escape close it, and the background scroll is locked (ADR-0027).
+   - A confirmation ("Antes de borrar", "¿Descartás la venta?") is a short dialog with two buttons of at least 44 px, not a sheet.
+     Escape and system back dismiss it as its "No" does.
+   - A getting-in screen (Entrar, NegocioNuevo, Invitacion, Reset) is a screen, not a sheet: it keeps its centred column, and
+     every other rule applies to it in full.
 5. **Layout.**
    - Checked: no horizontal page scroll at 320 px or at 130 % (246 CSS px) (`h-scroll`); a
      long name truncates with an ellipsis (`name-overflow`); a figure never splits across
