@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -204,11 +204,10 @@ class ShellPage:
         return response
 
 
-def api_segments(paths: dict[str, object]) -> frozenset[str]:
-    """The first path segment of every API route, plus the framework's own docs
-    routes: a GET under any of these never falls back to `index.html`."""
-    segments = {path.strip("/").split("/", 1)[0] for path in paths if path != "/"}
-    return frozenset(segments | {"docs", "redoc", "openapi.json"})
+def api_segments(paths: Iterable[str]) -> frozenset[str]:
+    """The first path segment of every path the app serves besides the front: a GET
+    under any of these never falls back to `index.html`."""
+    return frozenset(path.strip("/").split("/", 1)[0] for path in paths if path != "/")
 
 
 class SpaStatic(StaticFiles):

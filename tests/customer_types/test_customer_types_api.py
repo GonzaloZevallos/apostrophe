@@ -5,6 +5,7 @@ this subtask, and what is under test here is how the type's own routes see membe
 
 from typing import Any
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.engine import Engine
@@ -225,9 +226,9 @@ def test_a_patch_with_a_taken_name_and_a_new_icon_changes_nothing(client: TestCl
 
 
 def test_the_api_document_names_the_closed_set_of_icons_on_both_request_bodies(
-    client: TestClient,
+    app: FastAPI,
 ) -> None:
-    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+    schemas = app.openapi()["components"]["schemas"]
     keys = {icon.value for icon in CustomerTypeIcon}
 
     for body in ("CustomerTypeIn", "CustomerTypePatchIn"):
