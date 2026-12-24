@@ -10,7 +10,7 @@ import hashlib
 import hmac
 from collections.abc import Callable
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
-from typing import Annotated, NoReturn, cast
+from typing import Annotated, NamedTuple, NoReturn, cast
 
 from fastapi import Depends, HTTPException, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -148,26 +148,40 @@ def _forwarded_client(
     return None
 
 
+class _DirectPeer(NamedTuple):
+    host: str | None
+    address: IPv4Address | IPv6Address | None
+    is_trusted: bool
+
+
+def _direct_peer(request: Request, settings: Settings) -> _DirectPeer:
+    """The only reader of `request.client` in the codebase (plan invariant). A peer that
+    is missing or cannot be read as an address is never trusted."""
+    host = request.client.host if request.client else None
+    address = _parse_ip(host) if host else None
+    is_trusted = address is not None and _is_trusted(address, settings.trusted_networks())
+    return _DirectPeer(host, address, is_trusted)
+
+
 def client_address(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> str:
-    """The only reader of `request.client` and `X-Forwarded-For` in the codebase
-    (plan invariant). Answers an HMAC-SHA256 digest, under `APOSTROPHE_SECRET_KEY` and
-    its own context, of the canonicalised address (`address_key`) — the raw IP never
-    leaves this function: never logged, never in an exception message."""
-    peer_host = request.client.host if request.client else None
-    peer = _parse_ip(peer_host) if peer_host else None
-    networks = settings.trusted_networks()
-    candidate = peer
-    if peer is not None and _is_trusted(peer, networks):
-        header = request.headers.get("x-forwarded-for")
-        if header:
-            forwarded = _forwarded_client(header, networks)
-            if forwarded is not None:
-                candidate = forwarded
+    """The only reader of `X-Forwarded-For` in the codebase (plan invariant). Answers an
+    HMAC-SHA256 digest, under `APOSTROPHE_SECRET_KEY` and its own context, of the
+    canonicalised address (`address_key`) — the raw IP never leaves this function:
+    never logged, never in an exception message."""
+    peer = _direct_peer(request, settings)
+    candidate = peer.address
+    if peer.is_trusted:
+        # Every line, in order: a proxy may add its own instead of appending to the
+        # visitor's, and `headers.get` would answer only the visitor's.
+        header = ",".join(request.headers.getlist("x-forwarded-for"))
+        forwarded = _forwarded_client(header, settings.trusted_networks())
+        if forwarded is not None:
+            candidate = forwarded
     # `candidate` is `None` only when the peer itself could not be read as an address
     # (never true over a real connection; ASGI always gives one, and the test client's
     # own default stand-in is never trusted anyway). Digest the opaque text instead of
     # raising, so a request is still braked rather than ever failing open.
-    canonical = address_key(candidate) if candidate is not None else (peer_host or "")
+    canonical = address_key(candidate) if candidate is not None else (peer.host or "")
     digest = hmac.new(
         settings.secret_key.encode(),
         f"{_CLIENT_ADDRESS_CONTEXT}:{canonical}".encode(),
