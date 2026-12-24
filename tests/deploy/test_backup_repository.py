@@ -5,11 +5,18 @@ uses the network or a real key.
 
 from __future__ import annotations
 
+import json
 import os
+import select
 import shlex
+import shutil
+import signal
 import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
+from types import FrameType
 
 import pytest
 
@@ -203,7 +210,7 @@ def test_a_branch_the_remote_refuses_to_delete_keeps_the_others(
     repository = _with_copies(remote, tmp_path / "copies", NAME, OTHER)
     hook = remote / "hooks" / "update"
     hook.parent.mkdir(exist_ok=True)
-    hook.write_text(f'#!/bin/sh\\n[ "$1" != "refs/heads/{OTHER}" ]\\n')
+    hook.write_text(f'#!/bin/sh\n[ "$1" != "refs/heads/{OTHER}" ]\n')
     hook.chmod(0o755)
 
     with pytest.raises(OperationFailed):
@@ -223,6 +230,126 @@ def test_a_name_git_would_not_refuse_is_refused_before_anything_is_deleted(
 
     assert _heads(remote) == [NAME]
     _assert_says_only(raised.value, _FAILED)
+
+
+# --- what a caller never sees ------------------------------------------------------
+
+
+def _fake_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> None:
+    """Puts `script` first on PATH as `git`. It reaches the real one as `$REAL_GIT`."""
+    real = shutil.which("git")
+    assert real is not None
+    fake = tmp_path / "bin" / "git"
+    fake.parent.mkdir()
+    fake.write_text(script.replace("$REAL_GIT", shlex.quote(real)))
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+
+
+_RECORDER = f"""#!{sys.executable}
+import json, os, stat, sys
+environment = open("/proc/self/environ", "rb").read().split(b"\\0")
+call = {{
+    "command": sys.argv[1],
+    "environment": sorted(entry.split(b"=")[0].decode() for entry in environment if entry),
+    "cwd": os.getcwd(),
+    "git_dir": os.environ["GIT_DIR"],
+    "mode": stat.S_IMODE(os.stat(os.getcwd()).st_mode),
+}}
+with open("LOG", "a") as log:
+    log.write(json.dumps(call) + "\\n")
+os.execv("$REAL_GIT", ["git", *sys.argv[1:]])
+"""
+
+
+def test_every_git_call_gets_only_named_variables_and_a_private_directory(
+    remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "calls"
+    _fake_git(tmp_path, monkeypatch, _RECORDER.replace("LOG", str(log)))
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "secret")
+    repository = _repository(remote)
+
+    repository.delete([])
+    assert not log.exists()  # an empty set runs no git
+
+    repository.push(_copy(tmp_path / "copies", NAME))
+    repository.list_heads()
+    repository.delete([NAME])
+
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [call["command"] for call in calls] == [
+        *("init", "hash-object", "mktree", "commit-tree", "push"),
+        *("init", "ls-remote"),
+        *("init", "push"),
+    ]
+    identity = [
+        f"GIT_{role}_{key}"
+        for role in ("AUTHOR", "COMMITTER")
+        for key in ("NAME", "EMAIL", "DATE")
+    ]
+    named = ["PATH", "GIT_DIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"]
+    named += ["GIT_ATTR_NOSYSTEM", "GIT_TERMINAL_PROMPT", "GIT_DEFAULT_HASH", "GIT_SSH_COMMAND"]
+    for call in calls:
+        assert call["environment"] == sorted(named + identity)
+        assert call["git_dir"] == call["cwd"]
+        assert call["mode"] == 0o700
+        assert not Path(call["cwd"]).exists()
+
+
+class _Interrupted(BaseException):
+    pass
+
+
+def _interrupt(signum: int, frame: FrameType | None) -> None:
+    raise _Interrupted
+
+
+@pytest.mark.parametrize("interrupted", [False, True], ids=["timeout", "interrupted"])
+def test_a_call_cut_short_takes_its_whole_process_group_with_it(
+    remote: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupted: bool
+) -> None:
+    # `ls-remote` starts a child that holds the FIFO open, as `ssh` would, and waits.
+    fifo = tmp_path / "held"
+    os.mkfifo(fifo)
+    directory = tmp_path / "directory"
+    _fake_git(
+        tmp_path,
+        monkeypatch,
+        f"""#!/bin/sh
+[ "$1" = ls-remote ] || exec $REAL_GIT "$@"
+pwd > {shlex.quote(str(directory))}
+sh -c 'exec 3>"$0"; echo up >&3; exec sleep 60' {shlex.quote(str(fifo))} &
+wait
+""",
+    )
+    reader = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+
+    def send_once_the_child_is_up() -> None:
+        select.select([reader], [], [], 20)
+        signal.pthread_kill(threading.main_thread().ident or 0, signal.SIGUSR1)
+
+    previous = signal.signal(signal.SIGUSR1, _interrupt)
+    sender = threading.Thread(target=send_once_the_child_is_up)
+    try:
+        if interrupted:
+            sender.start()
+            with pytest.raises(_Interrupted):
+                _repository(remote, timeout=60).list_heads()
+            sender.join()
+        else:
+            with pytest.raises(Unreachable) as raised:
+                _repository(remote, timeout=3).list_heads()
+            _assert_says_only(raised.value, "error: the backups repository could not be listed")
+
+        assert os.read(reader, 100) == b"up\n"
+        # End of file means every holder is dead. A PID check would not: zombies answer.
+        assert select.select([reader], [], [], 10)[0], "the child is still alive"
+        assert os.read(reader, 100) == b""
+    finally:
+        signal.signal(signal.SIGUSR1, previous)
+        os.close(reader)
+    assert not Path(directory.read_text().strip()).exists()
 
 
 # --- ssh_command ------------------------------------------------------------------
