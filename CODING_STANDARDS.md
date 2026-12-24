@@ -66,19 +66,13 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 - A change that widens what an input reaches says in its plan what it now allows and
   to whom. A change whose cost grows with data says so, with the shape of the cost.
-- A security finding is excused only by an entry in `security-exceptions.toml`, one
-  `[[exception]]` table per finding: `tool`, `rule`, `reason`, `expires` (a TOML date, at
-  most 365 days ahead) and the location for the tool: `package` (`npm-audit`, `pip-audit`),
-  `path` and `code` (`semgrep`; `code` is the matched line, the first one if the match spans
-  several) or `fingerprint` (`gitleaks`, `commit:file:rule:line`).
-- An entry is added only for a finding that the plan or the task's brief names, and a
-  reviewer objects to any other. A path-only edit after a file move needs no such backing.
-- `code` never holds a secret: a hardcoded-credential finding is fixed, or its harmless
-  placeholder reworded. A real leaked key is rotated, and an exception never replaces that.
-- Delete the entry in the change that fixes the finding. Update `path` when the file moves
-  and the entry is still valid.
-- The file is public. Inline and tool-native suppressions are refused.
-- Only the file's shape is checked for now, so review checks the `expires` date.
+- Excuse a security finding only in `security-exceptions.toml`, one `[[exception]]` each: `tool`,
+  `rule`, `reason`, `expires` (TOML date, max 365 days) and `package` (`npm-audit`, `pip-audit`),
+  `path`, `code` (`semgrep`, first matched line) or `fingerprint` (`gitleaks`,
+  `commit:file:rule:line`). Add one only for a finding the plan or brief names, or review objects (a
+  moved `path` needs none). Delete it with the fix; update `path` on a move. `code` never holds a
+  secret: fix a hardcoded credential or reword its placeholder; always rotate a real leaked key. The
+  file is public. Native and inline suppressions are refused. Only shape is checked: review dates.
 
 ## 9. Business isolation and privacy
 
@@ -155,25 +149,22 @@ doc may record a deliberate exception; without one, this standard wins over an a
      getting-in screen has neither; the header is there where the screen has one. A sheet or confirmation is judged by the screen beneath
      it, and covered chrome (inside `[inert]` or `[aria-hidden="true"]`, or beneath an open
      modal dialog) passes; forbidden chrome that is present and uncovered is reported.
-   - Review: the bar and header are fixed; content is padded so nothing sits behind them.
-     Insets and `dvh` are the installed shell's (accounts.md): the `--inset-*` tokens, and
-     never `100vh`.
+   - Review: the bar and header are fixed; content is padded so nothing sits behind them. Insets and
+     `dvh` are the installed shell's (accounts.md): the `--inset-*` tokens, and never `100vh`.
 2. **Touch.**
-   - Checked: every visible button, link and input is at least 44x44 CSS px, the native
-     date control included, and a text action gets padding, not just its line height
-     (`touch-target`); the only exemption is a link inside running text. `user-select: none`
-     and `touch-action: manipulation` on buttons, tabs and the bar (`user-select`,
-     `touch-action`).
+   - Checked: every visible button, link and input is at least 44x44 CSS px, the native date control
+     included, and a text action gets padding, not just its line height (`touch-target`); the only
+     exemption is a link inside running text. `user-select: none` and `touch-action: manipulation`
+     on buttons, tabs and the bar (`user-select`, `touch-action`).
    - Review: 8 px between neighbours; nothing depends on hover; every button and row has an
      `:active` state and no default tap highlight (both the installed shell's, accounts.md).
 3. **Inputs.**
-   - Checked: font-size of at least 16 px on every input, select and date (`input-font`);
-     an `autocomplete` value on every visible input: `username` on the login email,
-     `organization` on the business name, `current-password`, `new-password`, and `off` on a
-     customer's name and phone (`autocomplete`); `inputmode="decimal"` on grams and
-     on money when the Money format has decimals, `inputmode="numeric"` on money when it has
-     0 decimals (`inputmode`); `type="email"` and `type="tel"`
-     (`input-type`).
+   - Checked: font-size of at least 16 px on every input, select and date (`input-font`); an
+     `autocomplete` value on every visible input: `username` on the login email, `organization` on
+     the business name, `current-password`, `new-password`, and `off` on a customer's name and phone
+     (`autocomplete`); `inputmode="decimal"` on grams and on money when the Money format has
+     decimals, `inputmode="numeric"` on money when it has 0 decimals (`inputmode`); `type="email"`
+     and `type="tel"` (`input-type`).
    - Review: `enterkeyhint`, except on Nueva venta's lines, which sales.md's tests check.
      The keyboard is by outcome only: the focused field stays in view and the submit is
      reachable by scrolling. The viewport meta is the installed shell's; nobody changes it
@@ -199,8 +190,7 @@ doc may record a deliberate exception; without one, this standard wins over an a
    - Review: lists, not tables, on the phone.
 6. **Gestures.**
    - Checked: `overscroll-behavior: none` on `html` and `body` (`overscroll`).
-   - Review: system back follows history (ADR-0027); scrolling regions use `contain`
-     (accounts.md).
+   - Review: system back follows history (ADR-0027); scrolling regions use `contain` (accounts.md).
 7. **Loading** (checked), with the API held:
    - the content area is shaped like its final layout and carries `aria-busy="true"`
      (`blank-while-loading`, `aria-busy`);
@@ -215,10 +205,9 @@ doc may record a deliberate exception; without one, this standard wins over an a
    `web/src/copy/emptyStates.ts`; screens render from it, and the check forbids every
    wording in it while data loads. A literal copy in a screen fails its guard.
 8. **Readability** (checked).
-   - Every text node is at least 4.5:1 against its effective background, in both themes,
-     with no large-text relaxation (`contrast`); a background the arithmetic cannot prove is
-     reported, never passed (`contrast-unprovable`). No text is under 12 px, with no
-     exemption (`text-size`).
+   - Every text node is at least 4.5:1 against its effective background, in both themes, with no
+     large-text relaxation (`contrast`); a background the arithmetic cannot prove is reported, never
+     passed (`contrast-unprovable`). No text is under 12 px, with no exemption (`text-size`).
    - A disabled control's own label is exempt; a reason shown in words beside it is not.
      Icon-only tokens (`--tenue` chevrons) are not measured.
    - The README's contrast table stays the token guard (ADR-0029); the DOM check is the
@@ -252,11 +241,10 @@ runs the check there too). The real keyboard and the real-device pass stay by ey
 
 ## 11. Database naming
 
-`tests/migrations/test_naming.py` machine-checks every rule below stated as **checked**,
-against a real SQLite schema reflected two ways (`upgrade_to_head` and
-`app.tables.metadata.create_all`), never against an object's `.name` in the metadata. A
-allowlist is empty, since #75 renamed the last two breaks: a new break is fixed in the
-schema, never listed, and no allowlist exists to put it on.
+`tests/migrations/test_naming.py` machine-checks every rule below stated as **checked**, against a
+real SQLite schema reflected two ways (`upgrade_to_head` and `app.tables.metadata.create_all`),
+never against an object's `.name` in the metadata. A allowlist is empty, since #75 renamed the last
+two breaks: a new break is fixed in the schema, never listed, and no allowlist exists to put it on.
 
 ### Checked
 
