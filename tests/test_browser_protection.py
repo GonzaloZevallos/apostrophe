@@ -270,22 +270,36 @@ def test_a_documentation_page_loads_nothing_it_does_not_need(engine: Engine) -> 
             for address in _documentation_pages(app)
         )
 
-    # The redirect page runs its one inline script and loads nothing.
-    assert set(redirect) == {
-        "default-src",
-        "script-src",
-        "object-src",
-        "base-uri",
-        "form-action",
-        "frame-ancestors",
+    # Each page's whole policy, hashes apart: an extra host or directive turns this red.
+    # No validator.swagger.io: its badge would send the schema's address to a third party.
+    for policy in (swagger, redirect):
+        assert sum(source.startswith("'sha256-") for source in policy["script-src"]) == 1
+        policy["script-src"] = [s for s in policy["script-src"] if not s.startswith("'sha256-")]
+    locked = {
+        "default-src": ["'none'"],
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
     }
-    assert redirect["default-src"] == ["'none'"]
-    assert len(redirect["script-src"]) == 1
-    assert swagger["default-src"] == redoc["default-src"] == ["'none'"]
-    assert swagger["connect-src"] == redoc["connect-src"] == ["'self'"]
-    assert redoc["worker-src"] == ["blob:"]
-    # Swagger's external validator badge would send the schema's address to a third party.
-    assert "https://validator.swagger.io" not in swagger["img-src"]
+    library, favicon = "https://cdn.jsdelivr.net", "https://fastapi.tiangolo.com"
+    assert redirect == {**locked, "script-src": []}
+    assert swagger == {
+        **locked,
+        "script-src": [library],
+        "style-src": [library, "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", favicon],
+        "connect-src": ["'self'"],
+    }
+    assert redoc == {
+        **locked,
+        "script-src": [library],
+        "style-src": [library, "https://fonts.googleapis.com", "'unsafe-inline'"],
+        "font-src": ["https://fonts.gstatic.com"],
+        "img-src": ["'self'", "data:", favicon, "https://cdn.redoc.ly"],
+        "connect-src": ["'self'"],
+        "worker-src": ["blob:"],
+    }
 
 
 @pytest.mark.parametrize(
