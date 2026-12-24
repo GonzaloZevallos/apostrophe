@@ -8,7 +8,7 @@ La persona es el Operator, nunca un User. Nada de esto se ve en la app.
 
 ## Estado actual
 
-Solo existe quien la escribe: `seal`, en [scripts/backup_copy.py](../../scripts/backup_copy.py), y todavía nada lo llama. Ningún comando abre una Sealed copy ni compara sus conteos. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
+`seal` la escribe y `open_sealed` la abre, las dos en [scripts/backup_copy.py](../../scripts/backup_copy.py), y todavía nada llama a ninguna. Ningún comando abre una Sealed copy ni compara sus conteos. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
 
 Una Sealed copy no es la copia diaria de [daily-copy.md](daily-copy.md) (hoy no hay ninguna copia programada) ni un Business export, que tiene los datos de un solo Business.
 
