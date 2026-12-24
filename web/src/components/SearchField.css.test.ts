@@ -1,6 +1,7 @@
 /**
- * `SearchField`'s rules as `app.css` declares them, read as raw text by selector (the
- * Mobile check and the contrast check cannot see it: nothing renders the field yet).
+ * `SearchField`'s rules as `app.css` declares them, read as raw text by selector: jsdom lays
+ * nothing out, and no scan of the built front sees the pressed Clear, since a field is empty
+ * at rest. `e2e/pressed.spec.ts` measures that press on the built front.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -18,7 +19,69 @@ export function bodiesOf(source: string, selector: string): string {
   return bodies.join('\n')
 }
 
-/** What the four `.search-field*` rules fail to say, as a list of problems. */
+const CLEAR = '.search-field__clear'
+const PRESSED = `${CLEAR}:active:not(:disabled):not([aria-disabled='true'])`
+const DISC = `${PRESSED}::before`
+
+/** The comma-parts of a rule's selector, leaving the lists inside `:is(...)` and `:not(...)` whole. */
+function selectorParts(selector: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let from = 0
+  for (let at = 0; at < selector.length; at += 1) {
+    const ch = selector[at] ?? ''
+    if ('(['.includes(ch)) depth += 1
+    else if (')]'.includes(ch)) depth -= 1
+    else if (ch === ',' && depth === 0) {
+      parts.push(selector.slice(from, at))
+      from = at + 1
+    }
+  }
+  parts.push(selector.slice(from))
+  return parts.map((part) => part.trim())
+}
+
+/**
+ * The selectors that paint a fill on the Clear button itself: any background in an `:active`
+ * one, a non-transparent one otherwise. Its `::before` is the disc, not the button.
+ */
+function paintedButton(source: string): string[] {
+  const found: string[] = []
+  for (const rule of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const fills = [...(rule[2] ?? '').matchAll(/(?:^|[;\s])background(?:-color|-image)?\s*:\s*([^;]+)/g)].map((match) =>
+      (match[1] ?? '').trim(),
+    )
+    for (const part of selectorParts(rule[1] ?? '')) {
+      if (!/\.search-field__clear(?![\w-])/.test(part) || part.endsWith('::before')) continue
+      const painted = part.includes(':active') ? fills.length > 0 : fills.some((fill) => !/^(transparent|none)$/.test(fill))
+      if (painted) found.push(part)
+    }
+  }
+  return found
+}
+
+/** What Clear's pressed cue fails to say: a disc inside the button, and no fill on the button. */
+export function pressedProblems(source: string): string[] {
+  const problems: string[] = []
+  const expectIn = (selector: string, pattern: RegExp, what: string) => {
+    if (!pattern.test(bodiesOf(source, selector))) problems.push(`${selector}: ${what}`)
+  }
+  expectIn(CLEAR, /(^|[;\s])isolation:\s*isolate/, 'has no isolation: isolate')
+  expectIn(PRESSED, /(^|[;\s])transform:\s*scale\(0\.98\)/, 'does not scale to 0.98')
+  expectIn(PRESSED, /(^|[;\s])transition:\s*none/, 'has no transition: none')
+  expectIn(DISC, /(^|[;\s])content:\s*''/, "has no content: ''")
+  expectIn(DISC, /(^|[;\s])position:\s*absolute/, 'is not position: absolute')
+  expectIn(DISC, /(^|[;\s])border-radius:\s*50%/, 'is not round (border-radius: 50%)')
+  expectIn(DISC, /(^|[;\s])background-color:\s*var\(--linea\)/, 'background-color is not var(--linea)')
+  expectIn(DISC, /(^|[;\s])z-index:\s*-1(?![\d.])/, 'is not behind the × (z-index: -1)')
+  expectIn(DISC, /(^|[;\s])pointer-events:\s*none/, 'takes pointer events')
+  const inset = /(?:^|[;\s])inset:\s*(\d+(?:\.\d+)?)px\s*(?:;|$)/.exec(bodiesOf(source, DISC).trim())?.[1]
+  if (inset === undefined || Number(inset) < 9) problems.push(`${DISC}: inset is not at least 9px`)
+  for (const selector of paintedButton(source)) problems.push(`${selector}: paints a background on the button`)
+  return problems
+}
+
+/** What the `.search-field*` rules fail to say, as a list of problems. */
 export function fieldProblems(source: string): string[] {
   const problems: string[] = []
   const expectIn = (selector: string, pattern: RegExp, what: string) => {
@@ -48,7 +111,7 @@ export function fieldProblems(source: string): string[] {
 
   expectIn('.search-field__icon', /pointer-events:\s*none/, 'icon takes pointer events')
 
-  const clear = '.search-field__clear'
+  const clear = CLEAR
   expectIn(clear, /(^|[\s;])width:\s*var\(--alto-tocable\)/, 'width is not 44px')
   expectIn(clear, /min-width:\s*var\(--alto-tocable\)/, 'min-width is not 44px')
   expectIn(clear, /(^|[\s;])top:\s*0/, 'is not pinned to the top')
@@ -58,9 +121,9 @@ export function fieldProblems(source: string): string[] {
   expectIn(clear, /(^|[\s;])user-select:\s*none/, 'has no user-select: none')
   expectIn(clear, /touch-action:\s*manipulation/, 'has no touch-action: manipulation')
   expectIn(clear, /-webkit-tap-highlight-color:\s*transparent/, 'has a tap highlight')
-  if (bodiesOf(source, `${clear}:active`) !== '') problems.push(`${clear}: has its own :active rule`)
+  problems.push(...pressedProblems(source))
 
-  const all = ['.search-field', input, `${input}::placeholder`, '.search-field__icon', clear]
+  const all = ['.search-field', input, `${input}::placeholder`, '.search-field__icon', clear, PRESSED, DISC]
     .map((selector) => bodiesOf(source, selector))
     .join('\n')
   if (/#[0-9a-fA-F]{3,8}\b/.test(all)) problems.push('a hex colour in the search-field rules')
@@ -85,11 +148,63 @@ describe('SearchField CSS', () => {
     expect(problems).toContain('.search-field__input: height is not var(--alto-tocable)')
     expect(problems).toContain('.search-field__input::-webkit-search-cancel-button: native cancel button is not hidden')
     expect(problems).toContain('.search-field__clear: width is not 44px')
-    expect(problems).toContain('.search-field__clear: has its own :active rule')
+    expect(problems).toContain('.search-field__clear:active: paints a background on the button')
   })
 
   test('finds a declaration in a selector list and out of order', () => {
     const source = `.a, .search-field__clear { top: 0 } .b { color: red } .search-field__clear { right: 0 }`
     expect(bodiesOf(source, '.search-field__clear')).toMatch(/top: 0[\s\S]*right: 0/)
+  })
+
+  const GOOD = `
+    .search-field__clear { isolation: isolate; background: transparent; }
+    ${PRESSED} { transform: scale(0.98); transition: none; }
+    ${DISC} {
+      content: '';
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background-color: var(--linea);
+      z-index: -1;
+      pointer-events: none;
+    }
+  `
+
+  test('accepts a transparent button with a disc behind the ×', () => {
+    expect(pressedProblems(GOOD)).toEqual([])
+    expect(pressedProblems(GOOD.replace('inset: 9px', 'inset: 10px'))).toEqual([])
+  })
+
+  test.each([
+    ['isolation: isolate;', '.search-field__clear: has no isolation: isolate'],
+    ['transform: scale(0.98);', `${PRESSED}: does not scale to 0.98`],
+    ['transition: none;', `${PRESSED}: has no transition: none`],
+    ["content: '';", `${DISC}: has no content: ''`],
+    ['position: absolute;', `${DISC}: is not position: absolute`],
+    ['border-radius: 50%;', `${DISC}: is not round (border-radius: 50%)`],
+    ['background-color: var(--linea);', `${DISC}: background-color is not var(--linea)`],
+    ['z-index: -1;', `${DISC}: is not behind the × (z-index: -1)`],
+    ['pointer-events: none;', `${DISC}: takes pointer events`],
+    ['inset: 9px;', `${DISC}: inset is not at least 9px`],
+  ])('refuses a pressed cue without %s', (declaration, problem) => {
+    expect(pressedProblems(GOOD.replace(declaration, ''))).toEqual([problem])
+  })
+
+  test('refuses a disc 8px in, which would be seen 7px from the field\'s border', () => {
+    expect(pressedProblems(GOOD.replace('inset: 9px', 'inset: 8px'))).toEqual([`${DISC}: inset is not at least 9px`])
+  })
+
+  test.each([
+    ['its own pressed rule', `${PRESSED} { background-color: var(--linea) }`, PRESSED],
+    ['a transparent pressed fill', `${CLEAR}:active { background: transparent }`, `${CLEAR}:active`],
+    [
+      'a shared :is() group',
+      `:is(.a, ${CLEAR}):active:not(:disabled) { background-color: var(--linea) }`,
+      `:is(.a, ${CLEAR}):active:not(:disabled)`,
+    ],
+    ['a selector list', `.a:active, ${CLEAR}:active { background: var(--linea) }`, `${CLEAR}:active`],
+    ['a resting rule', `.lista ${CLEAR} { background: var(--superficie) }`, `.lista ${CLEAR}`],
+  ])('refuses a background on the button from %s', (_name, rule, selector) => {
+    expect(pressedProblems(`${GOOD}\n${rule}`)).toEqual([`${selector}: paints a background on the button`])
   })
 })
