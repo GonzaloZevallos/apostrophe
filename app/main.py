@@ -242,9 +242,7 @@ def create_app(
     opening_money_scale: int = 2,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    app = ProtectedFastAPI(
-        send_hsts=settings.secure_cookie, title="apostrophe", lifespan=lifespan
-    )
+    app = ProtectedFastAPI(send_hsts=settings.secure_cookie, title="apostrophe", lifespan=lifespan)
     app.state.engine = engine or make_engine(
         settings.database_url, auth_token=settings.database_auth_token
     )

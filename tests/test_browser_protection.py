@@ -20,7 +20,7 @@ from starlette.routing import Mount, Route
 from app.main import create_app
 from app.settings import Settings
 from app.static_spa import SpaStatic
-from tests.conftest import SETTINGS, TEST_HASHER, MovableClock
+from tests.conftest import NOW, SETTINGS, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 PROTECTIONS: Mapping[str, str] = {
@@ -87,11 +87,11 @@ def dist(tmp_path: Path) -> Path:
     return dist_dir
 
 
-def _build(settings: Settings, engine: Engine, clock: MovableClock) -> FastAPI:
+def _build(settings: Settings, engine: Engine) -> FastAPI:
     return create_app(
         settings,
         engine=engine,
-        clock=clock,
+        clock=MovableClock(NOW),
         hasher=TEST_HASHER,
         telegram=FakeTelegram(),
         upkeep_ticker=False,
@@ -105,8 +105,8 @@ def _served_settings(dist: Path) -> Settings:
 
 
 @pytest.fixture
-def served_app(dist: Path, engine: Engine, clock: MovableClock) -> FastAPI:
-    return _build(_served_settings(dist), engine, clock)
+def served_app(dist: Path, engine: Engine) -> FastAPI:
+    return _build(_served_settings(dist), engine)
 
 
 @pytest.fixture
@@ -159,12 +159,10 @@ def test_what_the_static_handler_did_not_write_is_not_stored(
         assert protection_problems(response) == [], path
 
 
-def test_the_errors_the_app_writes_itself_are_protected(
-    engine: Engine, clock: MovableClock
-) -> None:
+def test_the_errors_the_app_writes_itself_are_protected(engine: Engine) -> None:
     # No `web_dist`: with the front mounted neither the slash redirect nor a route added
     # later is reached.
-    app = _build(SETTINGS, engine, clock)
+    app = _build(SETTINGS, engine)
 
     @app.get("/boom")
     def boom() -> None:
@@ -184,10 +182,8 @@ def test_the_errors_the_app_writes_itself_are_protected(
             assert protection_problems(response) == [], path
 
 
-def test_what_an_answer_already_carries_is_replaced_never_added_to(
-    engine: Engine, clock: MovableClock
-) -> None:
-    app = _build(SETTINGS, engine, clock)
+def test_what_an_answer_already_carries_is_replaced_never_added_to(engine: Engine) -> None:
+    app = _build(SETTINGS, engine)
 
     @app.get("/loose")
     def loose() -> ServerResponse:
@@ -206,8 +202,8 @@ def test_what_an_answer_already_carries_is_replaced_never_added_to(
     assert protection_problems(response) == []
 
 
-def test_every_documentation_page_is_protected(engine: Engine, clock: MovableClock) -> None:
-    app = _build(SETTINGS, engine, clock)
+def test_every_documentation_page_is_protected(engine: Engine) -> None:
+    app = _build(SETTINGS, engine)
     addresses = [
         app.docs_url,
         app.redoc_url,
@@ -233,8 +229,8 @@ def _https_settings() -> Settings:
     )
 
 
-def test_an_https_public_address_sends_hsts(engine: Engine, clock: MovableClock) -> None:
-    app = _build(_https_settings(), engine, clock)
+def test_an_https_public_address_sends_hsts(engine: Engine) -> None:
+    app = _build(_https_settings(), engine)
 
     # The request itself is plain http: only the configuration decides.
     with TestClient(app) as https_client:
@@ -245,9 +241,9 @@ def test_an_https_public_address_sends_hsts(engine: Engine, clock: MovableClock)
 
 
 def test_an_http_public_address_sends_no_hsts_even_to_a_request_that_claims_https(
-    engine: Engine, clock: MovableClock
+    engine: Engine,
 ) -> None:
-    app = _build(SETTINGS, engine, clock)
+    app = _build(SETTINGS, engine)
     claims = {"X-Forwarded-Proto": "https", "Forwarded": "proto=https"}
 
     with TestClient(app, base_url="https://testserver") as claiming_client:

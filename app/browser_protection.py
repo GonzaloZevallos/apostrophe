@@ -36,7 +36,7 @@ def mark_static_answer(scope: Scope) -> None:
 class _BrowserProtection:
     def __init__(self, app: ASGIApp, send_hsts: bool) -> None:
         self._app = app
-        self._headers = _PROTECTIONS
+        self._headers: tuple[tuple[str, str], ...] = _PROTECTIONS
         if send_hsts:
             # No `includeSubDomains` nor `preload`: the app speaks only for its own host.
             self._headers += (("Strict-Transport-Security", "max-age=31536000"),)
