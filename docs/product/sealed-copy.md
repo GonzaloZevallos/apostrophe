@@ -1,0 +1,52 @@
+# Sealed copy
+
+## Jobs
+
+- When I keep the installation's data somewhere outside the running app, I want the database of every Business sealed in one file that only I can open, with each table's row count recorded when it was sealed, so I can store it without exposing any Customer's data and later check what I open against what was there.
+
+La persona es el Operator, nunca un User. Nada de esto se ve en la app.
+
+## Estado actual
+
+Está decidido el formato, y nada más: todavía nada escribe una Sealed copy, y ningún comando la abre ni compara sus conteos. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
+
+Una Sealed copy no es la copia diaria de [daily-copy.md](daily-copy.md) ni un Business export, que tiene los datos de un solo Business.
+
+## Qué tiene el archivo
+
+Es un solo archivo cifrado con `age`. Adentro hay un tar con dos miembros:
+
+- `apostrophe.db`: la base de datos de la instalación, con todos los Businesses.
+- `counts.json`: la cantidad de filas de cada tabla cuando se hizo la copia, con la forma `{"tables": {"<table>": <rows>}}`.
+
+Quien la lee ignora los miembros y las claves que no conoce. El porqué del formato está en [su ADR](../adr/20261224-a-sealed-copy-is-one-age-file-holding-a-tar-of-the-database-and-its-row-counts.md).
+
+## Cómo se abre
+
+Con la identidad del Operator y el comando estándar, sin el código de la app:
+
+```
+age -d -i <archivo-de-identidad> -o copia.tar <sealed-copy>
+tar -xf copia.tar
+```
+
+Abrirla no compara los conteos. Lo que queda abierto ya no está cifrado y tiene los datos de los Customers de todos los Businesses.
+
+## Reglas para sellar
+
+Las tiene que cumplir el código que escriba una Sealed copy, que todavía no existe:
+
+- Se sella para un solo destinatario, con su clave pública. Para abrir se pueden ofrecer varias identidades, y alcanza con que una corresponda.
+- Lleva el conteo de todas las tablas, registrado al sellar.
+- El tar sin cifrar nunca se escribe en el disco.
+- El archivo se crea con permisos solo para su dueño (0600) desde el primer momento.
+- Nunca pisa un archivo que ya existe. Si falla, borra solo el que creó ese intento.
+- Sus errores nunca muestran datos, claves, paths, nombres de tablas ni conteos.
+
+## Cómo se juzga
+
+Así se va a juzgar una Sealed copy; no son resultados ya demostrados:
+
+1. Con la identidad del Operator, el `age -d` oficial la abre sin el código de la app y da un tar con `apostrophe.db` y `counts.json`.
+2. Sin esa identidad no se puede leer nada del contenido: ni datos, ni nombres de tablas, ni conteos. Sí se ve que el archivo existe, cuánto pesa y que es de `age`.
+3. El archivo abierto tiene el conteo de cada tabla tal como se registró al sellar.
