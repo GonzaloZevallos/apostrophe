@@ -419,7 +419,7 @@ test('"Pick a customer" has a search field whose Clear empties it, keeps the she
   // The empty search's own list (this fake answers none) replaces the matches.
   await waitFor(() => expect(screen.queryByText('Nico')).not.toBeInTheDocument())
   expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
-  expect(fetch).not.toHaveBeenCalledWith('/sales/10/customer', expect.anything())
+  expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
 })
 
 test('assigning a customer shows the customer the second GET answers, never the PUT answer written into the cache', async () => {
