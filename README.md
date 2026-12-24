@@ -187,6 +187,10 @@ scripts/serve.sh              # http://localhost:8000
 scripts/invite-business.sh    # prints a one-time link to open the first business
 ```
 
+The API documentation (`/docs`, `/redoc` and `/openapi.json`) is off. `APOSTROPHE_API_DOCS=1`
+turns it on. Warning: anyone who can reach the app then sees it, without signing in, through
+a tunnel too.
+
 The full guide (reaching it from a phone, running every check, changing the schema) is in
 [docs/development.md](docs/development.md).
 

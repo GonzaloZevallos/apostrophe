@@ -7,6 +7,7 @@ Punto de entrada de la documentación técnica de apostrophe, en español. Desde
 Cada capacidad tiene su página en [docs/product/](product/):
 
 - [Accounts](product/accounts.md)
+- [API documentation](product/api-documentation.md)
 - [Análisis](product/analysis.md)
 - [Brand](product/brand.md)
 - [Bulk steps](product/bulk-steps.md)
