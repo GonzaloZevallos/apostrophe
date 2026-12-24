@@ -453,7 +453,7 @@ def _identity_is_a_directory(directory: Path, key: Key) -> tuple[Path, Path]:
 
 def _not_age(directory: Path, key: Key) -> tuple[Path, Path]:
     sealed = directory / "plain.age"
-    sealed.write_bytes(_tar(*GOOD_MEMBERS))
+    sealed.write_bytes(b"not an age file")
     return sealed, key.identity_file
 
 
