@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from app.clock import business_day
 from tests import e2e_app
-from tests.conftest import PASSWORD, MovableClock
+from tests.conftest import FRONT_HEADERS, PASSWORD, MovableClock
 from tests.e2e_app import (
     ANCHOR,
     CLOCK_OFFSET_VARIABLE,
@@ -70,7 +70,7 @@ def test_the_app_runs_on_the_anchored_clock_when_the_offset_is_set(
     monkeypatch.setenv(CLOCK_OFFSET_VARIABLE, str(offset_seconds()))
     token, _ = _invitation_token(capsys)
 
-    with TestClient(create_e2e_app()) as client:
+    with TestClient(create_e2e_app(), headers=FRONT_HEADERS) as client:
         accepted = client.post(
             f"/invitations/{token}/accept",
             json={"business_name": "Anclado", "email": "a@example.com", "password": PASSWORD},
@@ -88,7 +88,7 @@ def test_the_app_uses_the_real_clock_when_the_offset_is_unset(
     monkeypatch.setattr(e2e_app, "system_clock", MovableClock(REAL_DAY))
     token, _ = _invitation_token(capsys)
 
-    with TestClient(create_e2e_app()) as client:
+    with TestClient(create_e2e_app(), headers=FRONT_HEADERS) as client:
         accepted = client.post(
             f"/invitations/{token}/accept",
             json={"business_name": "Real", "email": "r@example.com", "password": PASSWORD},
@@ -249,7 +249,7 @@ def test_module_execution_issues_a_reset_link_a_day_after_the_anchor(
     started = time.monotonic()
     monkeypatch.setenv(CLOCK_OFFSET_VARIABLE, str(offset_seconds()))
     token = _run_module("invite-business").stdout.splitlines()[0].rsplit("/", 1)[1]
-    with TestClient(create_e2e_app()) as client:
+    with TestClient(create_e2e_app(), headers=FRONT_HEADERS) as client:
         accepted = client.post(
             f"/invitations/{token}/accept",
             json={"business_name": "Reset", "email": "reset@example.com", "password": PASSWORD},

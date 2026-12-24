@@ -30,11 +30,15 @@ classDiagram
   }
   class MoneyScaleChanged {
   }
+  class ProtectedFastAPI {
+    build_middleware_stack() ASGIApp
+  }
   class Refused {
     code : str
     fields : Mapping~str, object~
   }
   class Settings {
+    api_docs : bool
     database_auth_token : str #124; None
     database_url : str
     export_dir : Path
@@ -60,6 +64,8 @@ classDiagram
   class TranslateErrors {
     registered() list~tuple~int, type~Exception~~~
   }
+  class TrustedProxiesCoverEveryAddress {
+  }
   class UtcDateTime {
     cache_ok : bool
     impl : DateTime
@@ -71,6 +77,8 @@ classDiagram
   }
   class _BoundLeaving {
     leaving(variety_id: int) None
+  }
+  class _BrowserProtection {
   }
   class _Coded {
     code : ClassVar~str~
@@ -87,4 +95,5 @@ classDiagram
   class _Opening {
     opened(business_id: int, language: BusinessLanguage) None
   }
+  TrustedProxiesCoverEveryAddress --|> InvalidSetting
 ```

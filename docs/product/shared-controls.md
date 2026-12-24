@@ -1,5 +1,3 @@
-# Controles compartidos
-
 ## Jobs
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
@@ -11,6 +9,8 @@
 - Cuando necesito achicar una lista con poco tiempo, quiero reconocer el campo de búsqueda de un vistazo en cualquier pantalla, para empezar a tipear sin buscar dónde.
 - Cuando ya tipeé una búsqueda y necesito otra, muchas veces con un cliente esperando, quiero borrar el texto con un toque sin perder el teclado, para tipear la siguiente enseguida.
 - Cuando estoy eligiendo de una lista larga mientras registro algo, y lo que tipeé no encuentra lo que quiero, quiero borrar la búsqueda con un toque y tipear de nuevo, para elegir la opción correcta sin perder mi lugar ni nada de lo que ya cargué. (Definida en selector.md.)
+- Cuando estoy eligiendo el Customer al que pertenece una Sale y lo que tipeé está mal o no encuentra a nadie, quiero vaciar la búsqueda con un toque y seguir tipeando, para encontrar a la persona correcta sin borrar letra por letra ni perder lo que estaba haciendo.
+- Cuando busco un Customer en la lista, o un Product mientras armo una venta en el teléfono, quiero tipear parte de lo que busco y borrarlo con un toque, para volver a buscar sin perder mi lugar ni el teclado.
 - Cuando registro algo que quizá no pasó hoy, como una Expense que pagué antes o Stock que entró hace unos días, quiero ver de un vistazo en qué día va a quedar, para guardarlo sin archivarlo en el día o el año equivocado.
 
 ## Alcance
@@ -56,27 +56,41 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 ## Campo de búsqueda
 
-- Hay un solo campo de búsqueda, el componente `SearchField`, y ninguna pantalla cambia su aspecto con reglas propias. Hoy lo usan la Products search, en la pestaña Products del celular (products-search.md), la Settings search, en la pantalla de inicio de Settings del celular (settings.md), y la lista de todo Selector con más de 8 opciones, en el teléfono y en la computadora (selector.md).
+- Hay un solo campo de búsqueda, el componente `SearchField`, y ninguna pantalla cambia su aspecto con reglas propias. Hoy lo usan:
+  - la Products search, en la pestaña Products del celular (products-search.md);
+  - la Settings search, en la pantalla de inicio de Settings del celular (settings.md);
+  - la Customer search, la Sheet "Choose a customer" de New sale (customer-search.md);
+  - "Pick a customer", la Sheet que le asigna un Customer a una Sale without a customer ya registrada (customer-search.md, "Campo de búsqueda");
+  - la lista de Customers, en el teléfono y en la computadora (customers.md);
+  - la lista de Products de New sale, en el teléfono (sale-in-progress.md);
+  - la lista de todo Selector con más de 8 opciones, en el teléfono y en la computadora (selector.md).
 - Mide 44 px de alto y su texto, 16 px. Su ícono de búsqueda es decorativo, y el botón de borrar propio del navegador nunca se ve.
-- Con texto muestra su propio botón de borrar (×); sin texto no hay ninguno. El área táctil del botón es de al menos 44 × 44 px y puede llegar hasta el borde del campo. Lo que se ve de él, incluido el relleno al presionarlo, queda a 8 px o más del borde.
+- Con texto, aunque sean solo espacios, muestra su propio botón de borrar (×); sin texto no hay ninguno. El área táctil del botón es de al menos 44 × 44 px y puede llegar hasta el borde del campo. Lo que se ve de él, incluido el relleno al presionarlo, queda a 8 px o más del borde.
 - Mientras se mantiene presionado el botón, se ve un disco detrás de la ×, en claro y en oscuro, y la × queda siempre visible por completo.
 - El texto tipeado nunca pasa por debajo del botón ni del ícono.
 - Borrar vacía el texto y deja el foco en el campo. Nunca cierra la búsqueda, la lista ni la Sheet, no elige nada y no envía nada. Vale igual para un toque y para Enter sobre la ×: la pantalla que contiene el campo nunca recibe ese Enter. Las demás teclas, Escape incluida, sí le llegan.
 - Un Enter repetido en el campo (la tecla mantenida) se descarta en toda pantalla: no llega a quien contiene el campo ni envía un formulario. Así, mantener Enter sobre la × solo borra. El primer Enter tipeado en el campo sí llega.
 - Tiene el rol `searchbox` y un nombre accesible propio de cada pantalla, y su botón de borrar tiene su propio nombre.
 - El campo nunca manda el texto tipeado a la consola, al almacenamiento ni a la URL.
-- Qué busca cada campo, cuándo se abre o se cierra, dónde va, cuánto espacio lo rodea y qué hace Enter es de cada capacidad.
+- Ninguna pantalla agrega otra forma de borrar ni un manejador propio para la ×: tipear y borrar le llegan por el mismo `onChange`.
+- Qué busca cada campo, cuándo se abre o se cierra, dónde va, qué se ve al borrar y qué hace Enter es de cada capacidad.
+- El espacio alrededor del campo es de la pantalla, la Sheet o la lista que lo contiene.
 - Un control con `role="combobox"`, que elige un valor mientras se tipea, no es un campo de búsqueda: el buscador de Products del New sale register en la computadora y el de Customers con sugerencias conservan sus propias definiciones.
 - Si un dibujo muestra otra cosa, gana este texto.
 
 ![Products en el teléfono, con texto en el campo de búsqueda](../assets/screens/ProductosBusqueda.webp)
 
+![Customers en el teléfono, con texto en el campo de búsqueda](../assets/screens/ClientesBusquedaResultado.webp)
+
 ### Métricas
 
 - **Un toque para volver a buscar**: un test comprueba que borrar con el puntero vacía el texto y que el foco nunca sale del campo.
 - **Borrar no hace nada más**: un test comprueba que Enter sobre la × borra y no llega al `onKeyDown` de quien contiene el campo. Otro comprueba que Enter mantenido sobre la × no llega a ningún manejador ni envía un formulario. Dentro de la lista de un Selector lo mide el criterio 19 de selector.md.
+- **Borrar no cierra la Sheet**: en la Customer search (`CustomerSearchSheet.test.tsx`) y en "Pick a customer" (`VentaDetalle.test.tsx`), un test comprueba que borrar deja la Sheet abierta, el foco en el campo y a nadie elegido.
 - **El botón presionado se ve y queda adentro**: un test del CSS comprueba que el botón presionado no pinta fondo propio, que el disco está a 9 px o más de los bordes del botón y que queda detrás de la ×. El spec e2e `web/e2e/pressed.spec.ts` lo mantiene presionado en el teléfono, en claro y en oscuro.
 - **Listo para otras pantallas**: hay un test por cada prop opcional de `SearchField` y uno que lo usa sin placeholder.
+- **Customers vuelve a su vista**: un test comprueba que borrar con la × devuelve la vista elegida antes de tipear, con el foco en el campo. Otro comprueba que, al volver a la lista con una búsqueda tipeada, el foco cae en el campo con su texto intacto.
+- **New sale conserva el foco y la venta**: un test comprueba que borrar después de agregar un Product deja el foco en el campo y no cambia la venta. Otro comprueba que, sin conexión, el aviso aparece exactamente una vez, en el bloque de la búsqueda.
 
 ## Botón principal de un formulario
 

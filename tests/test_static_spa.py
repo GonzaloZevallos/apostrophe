@@ -22,7 +22,7 @@ from app.static_spa import (
     ShellPage,
     matches_template,
 )
-from tests.conftest import SETTINGS, TEST_HASHER, MovableClock
+from tests.conftest import FRONT_HEADERS, SETTINGS, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -294,7 +294,7 @@ def test_a_retired_address_answers_exactly_like_an_unknown_one(
         upkeep_ticker=False,
     )
 
-    with TestClient(app, follow_redirects=False) as client:
+    with TestClient(app, follow_redirects=False, headers=FRONT_HEADERS) as client:
         # One app, every cell: building an app per case made the suite crawl.
         for method in ("GET", "HEAD", "POST"):
             for accept in ("text/html", "application/json", "*/*"):

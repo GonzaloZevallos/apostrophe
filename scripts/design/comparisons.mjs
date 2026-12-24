@@ -72,6 +72,7 @@ import { FONT_FAMILIES, fontCss, fontRoute } from './fonts.mjs'
 import { applyInPage } from './textScale.mjs'
 import { createCensus } from './census.mjs'
 import { scrollTopInPage } from './shot-page.mjs'
+import { FRONT_HEADER } from '../../web/src/api/client.ts'
 import { resolveStep } from '../../web/src/i18n/step.ts'
 import { loadBundle } from '../../web/scripts/i18n/loadBundle.ts'
 import {
@@ -403,6 +404,7 @@ async function captureBuiltIn(context, s, census, probe) {
   if (!s.signed_out) {
     const login = await context.request.post('/auth/login', {
       data: { email: user.email, password: user.password },
+      headers: FRONT_HEADER,
     })
     if (!login.ok()) throw new Error(`login failed: ${login.status()}`)
   }

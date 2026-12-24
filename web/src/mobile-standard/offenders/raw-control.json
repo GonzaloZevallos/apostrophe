@@ -1,4 +1,1 @@
-[
-  { "screens": ["Clientes", "ClientesBusqueda", "customer/search-answered", "customer/search-held", "customer/search-no-match", "customers/debtors-loading", "customers/nobody-owing", "customers/segment-all", "customers/segment-owed"], "rule": "raw-control", "target": "textbox:Search customer", "issue": 1859 },
-  { "screens": ["ElegirCliente", "NuevaVentaCliente"], "rule": "raw-control", "target": "textbox:Search customers", "issue": 1859 }
-]
+[]

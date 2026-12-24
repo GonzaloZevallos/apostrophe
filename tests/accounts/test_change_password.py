@@ -21,14 +21,14 @@ from tests.accounts.guard_rows import (
     find_address_guard_row,
     find_guard_row,
 )
-from tests.conftest import PASSWORD, MovableClock, open_business
+from tests.conftest import FRONT_HEADERS, PASSWORD, MovableClock, open_business
 
 NEW_PASSWORD = "a brand new password"
 
 
 @contextmanager
 def peer(app: FastAPI, host: str) -> Iterator[TestClient]:
-    with TestClient(app, client=(host, 12345)) as test_client:
+    with TestClient(app, client=(host, 12345), headers=FRONT_HEADERS) as test_client:
         yield test_client
 
 
@@ -57,7 +57,7 @@ def test_a_partner_s_token_still_works_after_another_user_s_change(
     client: TestClient, app: FastAPI
 ) -> None:
     issued = client.post("/invitations").json()["url"].rsplit("/", 1)[-1]
-    with TestClient(app) as anon:
+    with TestClient(app, headers=FRONT_HEADERS) as anon:
         accepted = anon.post(
             f"/invitations/{issued}/accept",
             json={"email": "socio@example.com", "password": PASSWORD},
