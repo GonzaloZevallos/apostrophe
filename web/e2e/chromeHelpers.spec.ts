@@ -17,6 +17,7 @@ import {
   bottomChromeTop,
   newSaleEntry,
 } from './helpers/chrome.js'
+import { finishStep } from './helpers/onboarding.js'
 import { openNewSale } from './helpers/sale.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { stockEntryQuantity } from './helpers/stockEntryQuantity.js'
@@ -104,16 +105,17 @@ test('openNewSale from a Customer\'s page taps its New sale link and lands on Ne
 
 test('openNewSale from Onboarding\'s Done taps Add my first sale and lands on New sale', async ({ page }) => {
   await signUpNewBusiness(page, { stayInOnboarding: true })
+  await expect(page.getByRole('heading', { name: 'Add your first product', exact: true })).toBeVisible()
   await page.getByLabel(/^Name/).fill('Rosa')
   await page.getByLabel(/^List price/).fill('9000')
-  await page.getByRole('button', { name: 'Save the product' }).click()
+  await finishStep(page, 'Save the product', 'Add what you have today')
   await (await stockEntryQuantity(page, 'Rosa')).fill('500')
   await page.getByRole('button', { name: 'Save the entry' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Leave as is' }).click()
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await finishStep(page, 'Continue', 'How your catalog looks')
+  await finishStep(page, 'Leave as is', 'Connect your Telegram bot')
+  await finishStep(page, 'Skip', 'Send the link to your partner')
+  await finishStep(page, 'Skip', 'Expense categories')
+  await finishStep(page, 'Continue', 'Done')
   await openNewSale(page, 'onboardingDone')
   await expectPath(page, SALE_NEW)
 })
