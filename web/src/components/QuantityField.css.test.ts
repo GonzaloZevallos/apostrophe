@@ -1,6 +1,6 @@
 /**
  * `QuantityField`'s rules as `app.css` declares them, read as raw text by selector built from
- * `QUANTITY_FIELD_CLASS` (nothing mounts the field yet, so the Mobile check cannot see it).
+ * `QUANTITY_FIELD_CLASS`, so that a rule dropped from the stylesheet fails here by name.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -48,7 +48,13 @@ function fieldProblems(source: string): string[] {
   expectIn('input', /(^|[\s;])border:\s*0/, 'has a border')
   expectIn('input', new RegExp(`min-width:\\s*${String(QUANTITY_FIELD_MIN_CH)}ch`), `min-width is not ${String(QUANTITY_FIELD_MIN_CH)}ch`)
   expectIn('input', /font-variant-numeric:\s*tabular-nums/, 'figures are not tabular')
-  if (bodiesOf(source, `.${CLASS.input}:focus-visible`) === '') problems.push('input: no focus ring')
+  const ring = bodiesOf(source, `.${CLASS.input}:focus-visible`)
+  if (ring === '') problems.push('input: no focus ring')
+  // The Unit starts where the input ends, so a ring drawn outside the input crosses its first letter.
+  else if (!/box-shadow:\s*inset\s/.test(ring)) problems.push('input: the focus ring reaches the Unit')
+  expectIn('input', /padding:\s*0\s+var\(--espacio-xs\)/, 'no gap before the Unit')
+  const suffix = bodiesOf(source, `.${CLASS.suffix}`)
+  if (/(^|[\s;])(padding|padding-left|margin|margin-left):/.test(suffix)) problems.push('suffix: adds space before the Unit')
   expectIn('suffix', /color:\s*var\(--tinta2\)/, 'color is not var(--tinta2)')
   const size = /font-size:\s*(\d+)px/.exec(bodiesOf(source, `.${CLASS.suffix}`))
   if (size === null || Number(size[1]) < 12) problems.push('suffix: font-size is under 12px')
@@ -69,13 +75,17 @@ describe('QuantityField CSS', () => {
     const bad = `
       .${CLASS.step} { min-width: 36px; }
       .${CLASS.input} { font-size: 14px; border: 1px solid red; }
-      .${CLASS.suffix} { color: #888; font-size: 10px; }
+      .${CLASS.input}:focus-visible { box-shadow: 0 0 0 2px var(--tinta); }
+      .${CLASS.suffix} { color: #888; font-size: 10px; margin-left: 4px; }
     `
     const problems = fieldProblems(bad)
     expect(problems).toContain('step: min-width is not 44px')
     expect(problems).toContain('step: has no touch-action: manipulation')
     expect(problems).toContain('input: font-size is not 16px')
     expect(problems).toContain('input: has a border')
+    expect(problems).toContain('input: no gap before the Unit')
+    expect(problems).toContain('input: the focus ring reaches the Unit')
+    expect(problems).toContain('suffix: adds space before the Unit')
     expect(problems).toContain('suffix: color is not var(--tinta2)')
     expect(problems).toContain('suffix: font-size is under 12px')
     expect(problems).toContain('a hex colour in the quantity-field rules')

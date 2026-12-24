@@ -54,6 +54,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/stockEntrySheet.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
@@ -96,6 +97,7 @@
     "web/e2e/passwords.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts",
     "web/e2e/withdrawals.spec.ts"
@@ -119,6 +121,7 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
     "web/e2e/onboarding.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/stockEntrySheet.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
@@ -141,6 +144,7 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
     "web/e2e/onboarding.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/stockEntrySheet.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
@@ -184,6 +188,7 @@
     "web/e2e/payments.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/sheetHeader.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
@@ -209,6 +214,7 @@
     "web/e2e/passwords.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts",
     "web/e2e/withdrawals.spec.ts"
@@ -217,7 +223,8 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
-    "web/e2e/onboarding.spec.ts"
+    "web/e2e/onboarding.spec.ts",
+    "web/e2e/sharedControls.spec.ts"
   ],
   "settings": [
     "web/e2e/catalog.spec.ts",
@@ -229,6 +236,7 @@
     "web/e2e/pinnedCatalog.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/settings.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/sheetHeader.spec.ts",
     "web/e2e/theme.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
@@ -238,6 +246,7 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
     "web/e2e/onboarding.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/stockEntrySheet.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts"
@@ -251,6 +260,7 @@
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/priceModal.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/stockEntrySheet.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/toastRecorder.spec.ts",
@@ -270,6 +280,7 @@
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/sales.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/sheetHeader.spec.ts",
     "web/e2e/tapBudget.spec.ts",
     "web/e2e/ventasPhone.spec.ts",
@@ -279,6 +290,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/sharedControls.spec.ts",
     "web/e2e/withdrawalSheet.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ]
