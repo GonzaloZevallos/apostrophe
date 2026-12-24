@@ -138,5 +138,6 @@
   "money_format.amount_too_large": "refusals:moneyAmountTooLarge",
   "money_format.busy": "refusals:moneyBusy",
   "money_format.rescale_check_failed": "refusals:moneyRescaleCheckFailed",
-  "RequestInvalid": "refusals:generic"
+  "RequestInvalid": "refusals:generic",
+  "request.cross_site": "refusals:generic"
 }
