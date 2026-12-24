@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.migrations.runner import MIGRATIONS_ROOT
-from tests.conftest import PASSWORD, TEST_HASHER
+from tests.conftest import FRONT_HEADERS, PASSWORD, TEST_HASHER
 
 EMAIL = "viejo@example.com"
 FORMER_VIP = 1
@@ -82,7 +82,7 @@ def _seed_at_0019(engine: Engine) -> None:
 def upgraded_client(app: FastAPI, engine: Engine) -> Iterator[TestClient]:
     _migrate_to_0019(engine)
     _seed_at_0019(engine)
-    with TestClient(app) as test_client:  # the lifespan runs upgrade_to_head
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:  # the lifespan runs upgrade_to_head
         login = test_client.post("/auth/login", json={"email": EMAIL, "password": PASSWORD})
         assert login.status_code == 200, login.text
         test_client.headers["Authorization"] = f"Bearer {login.json()['token']}"

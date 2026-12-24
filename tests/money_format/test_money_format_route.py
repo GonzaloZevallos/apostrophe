@@ -15,6 +15,7 @@ from sqlalchemy.engine import Engine
 
 from app.pinned_catalog.domain.errors import TelegramUnreachable
 from app.shared.money import MoneyNotRepresentable
+from tests.conftest import FRONT_HEADERS
 from tests.fakes.telegram import FakeTelegram
 from tests.money_format.rescale_world import money_columns
 
@@ -388,7 +389,7 @@ def test_only_a_write_with_a_body_turns_a_not_whole_amount_into_422(app: FastAPI
     for method in ("POST", "DELETE", "GET"):
         app.add_api_route("/__not_whole", fail, methods=[method])
 
-    with TestClient(app, raise_server_exceptions=False) as probe:
+    with TestClient(app, raise_server_exceptions=False, headers=FRONT_HEADERS) as probe:
         assert probe.post("/__not_whole").status_code == 422
         assert probe.post("/__not_whole").json()["code"] == "money.too_many_decimals"
         for method in ("DELETE", "GET"):

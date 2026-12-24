@@ -16,7 +16,7 @@ from app.accounts.adapters.cli import main
 from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 CLOCK = MovableClock(NOW)  # the CLI and the app under test share one clock
@@ -46,7 +46,7 @@ def test_the_command_prints_a_link_that_resets_a_known_user_s_password(
         upkeep_ticker=False,
         clock=CLOCK,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.post(f"/invitations/{invite_token}/accept", json=NEW_USER)
 
     assert main(["reset-password", NEW_USER["email"]], clock=CLOCK) == 0
@@ -57,7 +57,7 @@ def test_the_command_prints_a_link_that_resets_a_known_user_s_password(
     assert "Valid once, until" in lines[1]
     reset_token = lines[0].rsplit("/", 1)[-1]
 
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         submitted = client.post(
             f"/reset-links/{reset_token}", json={"new_password": "a totally new password"}
         )
@@ -114,7 +114,7 @@ def test_a_second_issue_replaces_the_first_link(
         upkeep_ticker=False,
         clock=CLOCK,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.post(f"/invitations/{invite_token}/accept", json=NEW_USER)
 
     main(["reset-password", NEW_USER["email"]], clock=CLOCK)
@@ -122,7 +122,7 @@ def test_a_second_issue_replaces_the_first_link(
     main(["reset-password", NEW_USER["email"]], clock=CLOCK)
     second_token = capsys.readouterr().out.splitlines()[0].rsplit("/", 1)[-1]
 
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         stale = client.post(
             f"/reset-links/{first_token}", json={"new_password": "a totally new password"}
         )
@@ -150,7 +150,7 @@ def test_no_log_record_from_the_command_carries_an_email_a_digest_or_a_token(
         upkeep_ticker=False,
         clock=CLOCK,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.post(f"/invitations/{invite_token}/accept", json=NEW_USER)
 
     with caplog.at_level(logging.DEBUG):
@@ -191,7 +191,7 @@ def test_the_printed_expiry_is_twenty_four_hours_after_the_clock_it_was_given(
         upkeep_ticker=False,
         clock=CLOCK,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.post(f"/invitations/{invite_token}/accept", json=NEW_USER)
     instant = datetime(2031, 5, 4, 9, 30, tzinfo=UTC)
 

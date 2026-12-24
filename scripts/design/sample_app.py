@@ -501,9 +501,16 @@ class HttpApi:
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
     def call(self, method: str, path: str, body: object | None = None) -> Any:
+        if str(REPO) not in sys.path:
+            sys.path.insert(0, str(REPO))
+        from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
+
         data = None if body is None else json.dumps(body).encode()
+        headers = {"Content-Type": "application/json"}
+        if method != "GET":
+            headers[FRONT_HEADER_NAME] = FRONT_HEADER_VALUE
         request = urllib.request.Request(
-            self.base + path, data=data, method=method, headers={"Content-Type": "application/json"}
+            self.base + path, data=data, method=method, headers=headers
         )
         try:
             with self.opener.open(request) as response:

@@ -34,7 +34,8 @@ Open the link on the phone or the computer: it asks for the business's name, an 
 and a password, and signs you in. From there, "Invitá a un socio" in Negocio makes a
 link for a partner.
 
-The API is described at `http://localhost:8000/docs`.
+With `APOSTROPHE_API_DOCS=1`, the API is described at `http://localhost:8000/docs`; the page
+is off otherwise. Read the warning in [.env.example](../.env.example) before turning it on.
 
 ## Check it
 

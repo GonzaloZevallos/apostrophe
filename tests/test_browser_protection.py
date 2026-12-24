@@ -4,6 +4,7 @@ headers). `protection_problems` is the one judge of a set of headers."""
 
 import re
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -203,7 +204,7 @@ def test_what_an_answer_already_carries_is_replaced_never_added_to(engine: Engin
 
 
 def test_every_documentation_page_is_protected(engine: Engine) -> None:
-    app = _build(SETTINGS, engine)
+    app = _build(replace(SETTINGS, api_docs=True), engine)
     addresses = [
         app.docs_url,
         app.redoc_url,

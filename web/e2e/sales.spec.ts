@@ -47,6 +47,7 @@
  * there.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import { OWING, businessToday, seedSale, signUp } from './helpers/seed.js'
 import { pickGram } from './helpers/soldBy.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -332,6 +333,7 @@ test('a seller records, undoes, fixes and isolates sales, from the front alone',
   // and that the week is Monday-to-Sunday, never "the last 7 days". ---
   async function seedSale(date: string, grams: string): Promise<void> {
     const response = await page.request.post('/sales', {
+      headers: FRONT_HEADER,
       data: {
         date,
         customer_id: null,
@@ -493,7 +495,7 @@ test('"Owes it" with no Customer: Collect leads to the search and comes back to 
   await page.getByRole('link', { name: 'New price' }).click()
   await page.getByLabel(/^List price/).fill('1000')
   await expectToast(page, 'Price saved', () => page.getByRole('button', { name: 'Save the price' }).click())
-  const created = await page.request.post('/customers', { data: { name: 'Ana Fiado', phone: null, vip: false } })
+  const created = await page.request.post('/customers', { headers: FRONT_HEADER, data: { name: 'Ana Fiado', phone: null, vip: false } })
   expect(created.ok()).toBe(true)
 
   await page.goto(SALES)
@@ -538,10 +540,11 @@ test.describe('the computer register at 1280x600', () => {
   const LONG_NAME = 'Lirio oriental de tallo largo en maceta de barro'
 
   async function addProduct(page: Page, name: string, price: number): Promise<void> {
-    const registered = await page.request.post('/api/products', { data: { name } })
+    const registered = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name } })
     expect(registered.ok(), await registered.text()).toBe(true)
     const product: { id: number } = await registered.json()
     const priced = await page.request.post(`/api/products/${product.id}/prices`, {
+      headers: FRONT_HEADER,
       data: { effective_from: await businessToday(page), list_price: price },
     })
     expect(priced.ok(), await priced.text()).toBe(true)
@@ -622,7 +625,7 @@ test.describe('the computer register at 1280x600', () => {
     await addProduct(page, 'Rosa', 1000)
     const today = await businessToday(page)
     for (const name of ['Ana', 'Bruno', 'Carla', 'Delia', 'Ema']) {
-      const created = await page.request.post('/customers', { data: { name, phone: null, vip: false } })
+      const created = await page.request.post('/customers', { headers: FRONT_HEADER, data: { name, phone: null, vip: false } })
       expect(created.ok(), await created.text()).toBe(true)
       const customer: { id: number } = await created.json()
       await seedSale(page, { customerId: customer.id, date: today, lines: [{ product: 'Rosa', quantity: '1' }], payment: OWING })
