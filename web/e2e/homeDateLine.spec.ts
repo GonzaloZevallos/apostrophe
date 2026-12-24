@@ -10,7 +10,8 @@
  * "Miércoles 30 de septiembre", the longest Spanish date, so the same CSS lays it out.
  */
 
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, gateTest as test } from './fixtures.js'
 import { MOBILE_STATE_FILE } from './env.js'
 import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
 import { newCell, THEMES, type Theme } from './mobile/cells.js'
