@@ -26,6 +26,7 @@ from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
 from tests.conftest import NOW, PASSWORD, TEST_HASHER, MovableClock, invite
+from tests.deploy.test_tunnel_trusted_proxies import readme_tunnel_value
 from tests.fakes.telegram import FakeTelegram
 
 TUNNEL_URL = "https://current.trycloudflare.com"
@@ -35,7 +36,9 @@ NEW_PASSWORD = "a brand new password"
 CLOCK = MovableClock(NOW)
 
 
-def _settings(public_url: str, trusted_proxies: tuple[str, ...] = ("127.0.0.1/32",)) -> Settings:
+def _settings(
+    public_url: str, trusted_proxies: tuple[str, ...] = readme_tunnel_value()
+) -> Settings:
     return Settings(
         secret_key="k",
         database_url="sqlite://",
@@ -234,7 +237,7 @@ def test_new_links_start_with_the_public_address(
     monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
     monkeypatch.setenv("APOSTROPHE_DATABASE_URL", database_url)
     monkeypatch.setenv("APOSTROPHE_PUBLIC_URL", TUNNEL_URL)
-    monkeypatch.setenv("APOSTROPHE_TRUSTED_PROXIES", "127.0.0.1/32")
+    monkeypatch.setenv("APOSTROPHE_TRUSTED_PROXIES", ",".join(readme_tunnel_value()))
     engine = make_engine(database_url)
 
     with _from_home(_app(Settings.from_env(), engine)) as client:
