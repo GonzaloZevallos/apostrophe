@@ -144,3 +144,43 @@ describe('the pruning of old tables', () => {
     for (const table of tables) expect(Date.now() - statSync(table).mtimeMs).toBeLessThan(DAY_MS)
   })
 })
+
+describe('the output directory', () => {
+  function outputFiles(root: string): string[] {
+    return readdirSync(path.join(root, 'dist'), { recursive: true, encoding: 'utf-8' })
+  }
+
+  it.each([false, true, 'inline' as const])('holds no map, table or map comment when sourcemap is %s', async (sourcemap) => {
+    const root = fixture()
+    await buildFixture(root, { build: { sourcemap } })
+
+    const files = outputFiles(root)
+    expect(files.filter((name) => name.endsWith('.map') || name.endsWith('.js.json'))).toEqual([])
+    for (const name of files.filter((each) => /\.(js|css)$/.test(each))) {
+      expect(readFileSync(path.join(root, 'dist', name), 'utf-8')).not.toContain('sourceMappingURL')
+    }
+  })
+
+  it.each([
+    ['a source map', 'stray.js.map', '{}', 'stray.js.map is a source map'],
+    ['a table', 'tables/x.js.json', '{}', 'tables/x.js.json is a place table'],
+    ['a line comment', 'a.js', '//# sourceMappingURL=a.js.map\n', 'a.js names a source map'],
+    ['an old line comment', 'a.js', '//@ sourceMappingURL=a.js.map\n', 'a.js names a source map'],
+    ['a block comment', 'b.css', '/*# sourceMappingURL=b.css.map */\n', 'b.css names a source map'],
+  ])('fails the build on %s', async (_case, name, text, refusal) => {
+    const root = fixture({ [`public/${name}`]: text })
+    await expect(buildFixture(root)).rejects.toThrow(refusal)
+  })
+
+  it('accepts the bare word, which a library may carry in a string', async () => {
+    const root = fixture({ 'public/a.js': 'const key = "sourceMappingURL"\n' })
+    await expect(buildFixture(root)).resolves.toBeDefined()
+  })
+
+  it.each(['dist', 'dist/place-tables'])('refuses %s as the table directory', async (tableDir) => {
+    const root = fixture()
+    await expect(build({ configFile: false, root, logLevel: 'silent', plugins: [placeTables({ tableDir })] })).rejects.toThrow(
+      'is inside the output directory',
+    )
+  })
+})

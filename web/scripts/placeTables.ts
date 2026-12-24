@@ -7,7 +7,7 @@
  * Run under Node's type stripping: no enums, no parameter properties.
  */
 
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import * as path from 'node:path'
 import { decodedMappings, TraceMap } from '@jridgewell/trace-mapping'
 import type { Plugin } from 'vite'
@@ -23,6 +23,7 @@ export interface PlaceTable {
 
 const TYPESCRIPT = /\.[cm]?tsx?$/
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000
+const MAP_COMMENT = /(?:\/\/[#@]|\/\*#)[ \t]*sourceMappingURL=/
 
 /** A 0-based source line and column to its place. */
 type PlaceAt = (line: number, column: number) => string
@@ -96,6 +97,7 @@ export function placeTables(options: { srcRoot?: string; tableDir?: string } = {
       srcRoot = path.resolve(root, options.srcRoot ?? 'src')
       tableDir = path.resolve(root, options.tableDir ?? 'place-tables')
       outDir = path.resolve(root, config.build.outDir)
+      if (isInside(outDir, tableDir)) throw new Error(`the table directory ${tableDir} is inside the output directory`)
       report = (line) => config.logger.info(line)
     },
     generateBundle: {
@@ -147,6 +149,22 @@ export function placeTables(options: { srcRoot?: string; tableDir?: string } = {
         for (const name of Object.keys(bundle)) if (name.endsWith('.map')) delete bundle[name]
         prune(tableDir, Date.now())
         report(`place tables: ${count} tables, ${bytes} bytes in total`)
+      },
+    },
+    writeBundle: {
+      order: 'post',
+      // Read from the disk, not the bundle: the public files are served too.
+      handler(output) {
+        const directory = output.dir ?? outDir
+        for (const name of readdirSync(directory, { recursive: true, encoding: 'utf-8' })) {
+          if (name.endsWith('.map')) this.error(`${name} is a source map in the output directory`)
+          if (name.endsWith('.js.json')) this.error(`${name} is a place table in the output directory`)
+          if (!/\.(js|css)$/.test(name)) continue
+          const file = path.join(directory, name)
+          if (statSync(file).isFile() && MAP_COMMENT.test(readFileSync(file, 'utf-8'))) {
+            this.error(`${name} names a source map with a sourceMappingURL comment`)
+          }
+        }
       },
     },
   }
