@@ -9,7 +9,7 @@
  * the console holds nothing.
  */
 
-import type { Page } from '@playwright/test'; import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_BUSINESS, SETTINGS_PRICES } from '../src/routes.js'
+import type { Page } from '@playwright/test'; import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_BUSINESS, SETTINGS_CURRENCY, SETTINGS_PRICES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -254,4 +254,51 @@ test('on the phone with the keyboard open Save is unpinned, one tap saves once, 
   await expectNoOverlap(offline, save)
   await expectNoOverlap(offline, name)
   await page.context().setOffline(false)
+})
+
+test('on a short phone Currency keeps Save and a rescale refusal fixed, clear of the Example', async ({ page }) => {
+  await signUpNewBusiness(page, {
+    businessName: `Flores de Moneda ${uniqueTag()}`,
+    email: `duena-moneda-${uniqueTag()}@example.com`,
+  })
+  await page.route('**/api/money-format', async (route) => {
+    if (route.request().method() !== 'PUT') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ status: 503, json: { code: 'money_format.busy' } })
+  })
+  await page.setViewportSize({ width: 320, height: 400 })
+  await page.goto(SETTINGS_CURRENCY)
+  const save = page.getByRole('button', { name: 'Save' })
+
+  await save.click()
+  await expect(pinnedRow(save).getByRole('alert')).toContainText('The app is busy right now.')
+
+  await expectReservesRow(page, save)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, save)
+  await expectEndsAboveRow(page.getByRole('status').filter({ hasText: '11.000' }), save)
+})
+
+test('on the phone Prices keeps "Save the prices" fixed at the bottom, clear of the text and of the toast', async ({
+  page,
+}) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Flores de Precios ${uniqueTag()}`,
+    email: `duena-precios-${uniqueTag()}@example.com`,
+  })
+  await page.goto(SETTINGS_PRICES)
+  const save = page.getByRole('button', { name: 'Save the prices' })
+
+  await expectPinnedAtBottom(page, save)
+  await scrollToEnd(page)
+  await expectEndsAboveRow(page.getByText('Sales already made keep the price'), save)
+
+  await expectToast(page, 'Prices saved', () => save.click())
+  await expectNoOverlap(toastOf(page), pinnedRow(save))
+  expect(consoleMessages).toEqual([])
 })

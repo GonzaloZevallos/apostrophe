@@ -591,7 +591,7 @@ export default function StockEntryForm({
             )}
             {offline && <SinConexion />}
             {unit !== null && perUnit !== null && (
-              <span className="pie" data-copy="help">
+              <span className="campo__ayuda" data-copy="help">
                 {unitCostPreview(money.money(money.fromMinor(perUnit)), unit)}
               </span>
             )}
