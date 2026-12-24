@@ -9299,9 +9299,9 @@ button:has(> .venta-en-curso) {
 /* ===== end ajustes-capa ===== */
 
 /* ===== ajustes-inicio: the search field (`SettingsSearch`) ===== */
-/* The field under the title: the input carries the border, radius and 44 px height, the magnifier
- * and the × (a `Boton`, 44 px, with its own pressed state) lie over it; "Cancel" (a `Boton` link)
- * stands beside it while search is open. 16 px so the browser does not zoom. Tokens only, so light and dark follow the theme. */
+/* The row under the title: the field is the shared `SearchField`, which draws itself, inside a
+ * host box that only takes the free width; "Cancel" (a `Boton` link) stands beside it while search
+ * is open. Tokens only, so light and dark follow the theme. */
 .ajustes-inicio__busqueda {
   display: flex;
   align-items: center;
@@ -9310,62 +9310,8 @@ button:has(> .venta-en-curso) {
 }
 
 .ajustes-inicio__campo {
-  position: relative;
   flex: 1;
   min-width: 0;
-}
-
-.ajustes-inicio__entrada {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--alto-tocable);
-  padding: 0 var(--alto-tocable) 0 calc(var(--espacio-md) + 18px + var(--espacio-sm));
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-campo);
-  background: var(--superficie);
-  color: var(--tinta);
-  font: inherit;
-  font-size: 16px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ajustes-inicio__entrada::placeholder {
-  color: var(--tinta2);
-  opacity: 1;
-  font-size: 16px;
-}
-
-.ajustes-inicio__entrada::-webkit-search-cancel-button,
-.ajustes-inicio__entrada::-webkit-search-decoration {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ajustes-inicio__lupa {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--espacio-md);
-  display: flex;
-  align-items: center;
-  color: var(--tinta2);
-  pointer-events: none;
-}
-
-.ajustes-inicio__lupa svg {
-  width: 18px;
-  height: 18px;
-}
-
-.ajustes-inicio__borrar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  color: var(--tinta2);
 }
 
 .ajustes-inicio__cancelar {
@@ -9374,10 +9320,8 @@ button:has(> .venta-en-curso) {
   align-items: center;
 }
 
-/* The two controls of the field answer to the phone's touch rules: a tap never waits for a
- * double-tap and Cancel's box is the 44 px touch target (the field beside it is 44 px tall, so
- * the row does not move). */
-.ajustes-inicio__borrar .boton-icono,
+/* Cancel answers to the phone's touch rules: a tap never waits for a double-tap and its box is the
+ * 44 px touch target (the field beside it is 44 px tall, so the row does not move). */
 .ajustes-inicio__cancelar .boton--enlace {
   touch-action: manipulation;
 }

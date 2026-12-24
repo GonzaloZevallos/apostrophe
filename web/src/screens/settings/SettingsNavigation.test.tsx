@@ -148,6 +148,35 @@ describe('Settings search on the phone home', () => {
     expect(screen.queryByRole('button', { name: CANCEL })).not.toBeInTheDocument()
   })
 
+  test('Clear empties the field, keeps search open with focus in the field and adds no history entry', async () => {
+    await open(SETTINGS)
+    const field = await screen.findByRole('searchbox', { name: testT('settings:search.label') })
+    await userEvent.type(field, 'bus')
+    const entries = window.history.length
+
+    await userEvent.click(screen.getByRole('button', { name: testT('settings:search.clear') }))
+
+    expect(field).toHaveValue('')
+    expect(field).toHaveFocus()
+    expect(screen.getByRole('button', { name: CANCEL })).toBeInTheDocument()
+    expect(isOpen()).toBe(true)
+    expect(window.history.length).toBe(entries)
+  })
+
+  test('the field is the same node before opening, while search is open and after Cancel', async () => {
+    await open(SETTINGS)
+    const field = await screen.findByRole('searchbox')
+    expect(isOpen()).toBe(false)
+
+    await userEvent.type(field, 'bus')
+    expect(isOpen()).toBe(true)
+    expect(screen.getByRole('searchbox')).toBe(field)
+
+    await userEvent.click(screen.getByRole('button', { name: CANCEL }))
+    await waitFor(() => expect(isOpen()).toBe(false))
+    expect(screen.getByRole('searchbox')).toBe(field)
+  })
+
   test('type, Cancel, then forward: the groups show, the field is empty and one more Cancel closes search', async () => {
     await open(SETTINGS)
     const field = await screen.findByRole('searchbox')
