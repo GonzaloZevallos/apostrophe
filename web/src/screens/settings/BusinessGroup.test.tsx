@@ -313,6 +313,19 @@ test('on the phone the name refusal stays by its field, outside the pinned row, 
   expect(scroll.mock.contexts).toEqual([refusal])
 })
 
+test('on the phone a name refused again is scrolled into view again, and focus is not moved to it', async () => {
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+  await saveName('phone', refused)
+  await screen.findByRole('alert')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+  const refusal = screen.getByRole('alert')
+  expect(scroll.mock.contexts[1]).toBe(refusal)
+  expect(refusal).not.toHaveFocus()
+})
+
 test('on the computer the name refusal stays by its field and nothing is scrolled', async () => {
   const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
   const { input } = await saveName('computer', refused)
