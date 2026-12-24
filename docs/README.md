@@ -18,6 +18,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Customer types](product/customer-types.md)
 - [Copia diaria](product/daily-copy.md)
 - [Sealed copy](product/sealed-copy.md)
+- [Restore drill](product/restore-drill.md)
 - [Decisiones del dueño](product/decisiones-del-dueño.md)
 - [Design capture](product/design-capture.md)
 - [Design direction](product/design-direction.md)
