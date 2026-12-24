@@ -8,7 +8,7 @@ La persona es el Operator, nunca un User. Nada de esto se ve en la app.
 
 ## Estado actual
 
-Está decidido el formato, y nada más: todavía nada escribe una Sealed copy, y ningún comando la abre ni compara sus conteos. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
+Solo existe quien la escribe: `seal`, en [scripts/backup_copy.py](../../scripts/backup_copy.py), y todavía nada lo llama. Ningún comando abre una Sealed copy ni compara sus conteos. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
 
 Una Sealed copy no es la copia diaria de [daily-copy.md](daily-copy.md) (hoy no hay ninguna copia programada) ni un Business export, que tiene los datos de un solo Business.
 
@@ -43,10 +43,10 @@ Abrirla no compara los conteos. Lo que queda abierto ya no está cifrado y tiene
 
 ## Reglas para sellar
 
-Las tiene que cumplir el código que escriba una Sealed copy, que todavía no existe:
+Son las reglas que sigue `seal`:
 
 - Se sella para un solo destinatario, con su clave pública. Para abrir se pueden ofrecer varias identidades, y alcanza con que una corresponda.
-- Lleva el conteo de todas las tablas, registrado al sellar.
+- Lleva los conteos que `seal` recibe, sin compararlos con la base: que estén los de todas las tablas, y que sean los de la base que se sella, es obligación de quien lo llama.
 - El tar sin cifrar nunca se escribe en el disco.
 - El archivo se crea con permisos solo para su dueño (0600) desde el primer momento.
 - Nunca pisa un archivo que ya existe. Si falla, borra solo el que creó ese intento.
