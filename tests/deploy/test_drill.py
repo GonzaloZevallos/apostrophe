@@ -21,6 +21,7 @@ from app.settings import DEFAULT_DATABASE_URL as APP_DEFAULT_DATABASE_URL
 from scripts.drill import (
     DEFAULT_DATABASE_URL,
     RestoreTargetIsTheLiveDatabase,
+    _load_dotenv,
     compare_counts,
     copy_age_warning,
     integrity,
@@ -28,6 +29,7 @@ from scripts.drill import (
     resolve_live_database_url,
     restore_and_check,
     row_counts,
+    sqlite_path,
 )
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
@@ -265,3 +267,36 @@ def test_a_scratch_path_elsewhere_is_still_accepted_once_the_variable_is_unset(
     report = restore_and_check(source, scratch, resolved, app_root=app_root)
 
     assert report.integrity == "ok"
+
+
+def test_the_dotenv_reader_keeps_no_key_but_the_database_url(tmp_path: Path) -> None:
+    dotenv = tmp_path / ".env"
+    dotenv.write_text(
+        "APOSTROPHE_SECRET_KEY=not-to-be-kept\n"
+        "export APOSTROPHE_DATABASE_AUTH_TOKEN='nor-this'\n"
+        "APOSTROPHE_DATABASE_URL=sqlite:///first.db\n"
+        'export APOSTROPHE_DATABASE_URL="sqlite:///last.db"\n'
+    )
+
+    values = _load_dotenv(dotenv)
+
+    assert set(values) == {"APOSTROPHE_DATABASE_URL"}
+    assert values["APOSTROPHE_DATABASE_URL"] == "sqlite:///last.db"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("sqlite:///./data/live.db", "base/data/live.db"),
+        ("sqlite:////srv/live.db", "/srv/live.db"),
+        ("libsql://example.invalid", None),
+    ],
+    ids=["relative", "absolute", "not sqlite"],
+)
+def test_sqlite_path_names_the_file_a_sqlite_url_names(
+    url: str, expected: str | None, tmp_path: Path
+) -> None:
+    # `tmp_path / "/srv/live.db"` is `/srv/live.db`: an absolute expectation stands alone.
+    named = None if expected is None else (tmp_path / expected.removeprefix("base/")).resolve()
+
+    assert sqlite_path(url, tmp_path) == named
