@@ -405,14 +405,16 @@ def _refused_as_cross_site(response: Response) -> bool:
     return isinstance(answer, dict) and answer.get("code") == CROSS_SITE
 
 
-def unchecked_writes(app: FastAPI) -> list[tuple[str, str]]:
-    """The writes of the OpenAPI document of `app` that, sent with no signal of where they
-    come from, are not refused as cross-site."""
+def unchecked_writes(
+    app: FastAPI, signal: Mapping[str, str] | None = None
+) -> list[tuple[str, str]]:
+    """The writes of the OpenAPI document of `app` that, sent with `signal` and nothing else
+    of where they come from, are not refused as cross-site."""
     with TestClient(app) as unsigned:
         return [
             (method, path)
             for method, path in _writes(app)
-            if not _refused_as_cross_site(_send(unsigned, method, path))
+            if not _refused_as_cross_site(_send(unsigned, method, path, signal))
         ]
 
 
@@ -420,6 +422,12 @@ def test_every_write_with_no_signal_is_refused(app: FastAPI) -> None:
     assert ("POST", "/auth/login") in _writes(app)
 
     assert unchecked_writes(app) == []
+
+
+def test_every_write_from_another_site_is_refused(app: FastAPI) -> None:
+    assert ("POST", "/auth/login") in _writes(app)
+
+    assert unchecked_writes(app, {"Sec-Fetch-Site": "cross-site"}) == []
 
 
 @pytest.mark.parametrize(
