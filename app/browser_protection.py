@@ -1,5 +1,5 @@
-"""The browser protection headers and the cache rule of every answer (the ADR 20261224 on
-them). The one place that sets these headers.
+"""The browser protection headers, the Content-Security-Policy and the cache rule of every
+answer (the ADR 20261224 on them). The one place that sets these headers.
 
 Pure ASGI, wrapped around the whole middleware stack: a layer added with `add_middleware`
 sits inside Starlette's `ServerErrorMiddleware` and never sees an unhandled 500.
@@ -7,12 +7,22 @@ sits inside Starlette's `ServerErrorMiddleware` and never sees an unhandled 500.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
 from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI
+from fastapi.openapi.docs import (
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
 from starlette.datastructures import MutableHeaders
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from starlette.responses import HTMLResponse
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _PROTECTIONS = (
@@ -22,6 +32,16 @@ _PROTECTIONS = (
     # Clipboard and web share are not restricted: the front uses them.
     ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
 )
+
+# What no policy gives up.
+_LOCKED = "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+# No `unsafe-inline`, `data:` nor `blob:`: a screen that needs one widens it in its own diff.
+_APP_POLICY = f"default-src 'self'; script-src 'self'; style-src 'self'; {_LOCKED}"
+
+# Where FastAPI's two documentation pages load their library, favicon and fonts from.
+_JSDELIVR = "https://cdn.jsdelivr.net"
+_FAVICON = "https://fastapi.tiangolo.com"
 
 _STATIC_ANSWER = "app.browser_protection.static_answer"
 
@@ -33,9 +53,54 @@ def mark_static_answer(scope: Scope) -> None:
     scope[_STATIC_ANSWER] = True
 
 
+def _inline_script_sources(page: HTMLResponse) -> str:
+    """The `sha256-` source of each inline script of a page FastAPI generates. Only ever of
+    that generator's output: hashing a body on its way out would approve whatever script
+    got into it."""
+    scripts = re.findall(r"<script>(.*?)</script>", bytes(page.body).decode(), re.DOTALL)
+    return " ".join(
+        f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'"
+        for script in scripts
+    )
+
+
+def _documentation_policies(app: FastAPI) -> dict[str, str]:
+    """One policy per documentation page `app` serves, by exact path, under the conditions
+    of `FastAPI.setup`. Built from the app's attributes, with FastAPI's own HTML."""
+    policies: dict[str, str] = {}
+    if app.openapi_url and app.docs_url:
+        redirect = app.swagger_ui_oauth2_redirect_url
+        swagger = get_swagger_ui_html(
+            openapi_url=app.openapi_url,
+            title=f"{app.title} - Swagger UI",
+            oauth2_redirect_url=redirect,
+            init_oauth=app.swagger_ui_init_oauth,
+            swagger_ui_parameters=app.swagger_ui_parameters,
+        )
+        # No validator.swagger.io: its badge would send the schema's address there.
+        policies[app.docs_url] = (
+            f"default-src 'none'; script-src {_JSDELIVR} {_inline_script_sources(swagger)}; "
+            f"style-src {_JSDELIVR} 'unsafe-inline'; img-src 'self' data: {_FAVICON}; "
+            f"connect-src 'self'; {_LOCKED}"
+        )
+        if redirect:
+            hashes = _inline_script_sources(get_swagger_ui_oauth2_redirect_html())
+            policies[redirect] = f"default-src 'none'; script-src {hashes}; {_LOCKED}"
+    if app.openapi_url and app.redoc_url:
+        policies[app.redoc_url] = (
+            f"default-src 'none'; script-src {_JSDELIVR}; "
+            f"style-src {_JSDELIVR} https://fonts.googleapis.com 'unsafe-inline'; "
+            "font-src https://fonts.gstatic.com; "
+            f"img-src 'self' data: {_FAVICON} https://cdn.redoc.ly; "
+            f"connect-src 'self'; worker-src blob:; {_LOCKED}"
+        )
+    return policies
+
+
 class _BrowserProtection:
-    def __init__(self, app: ASGIApp, send_hsts: bool) -> None:
+    def __init__(self, app: ASGIApp, send_hsts: bool, page_policies: Mapping[str, str]) -> None:
         self._app = app
+        self._page_policies = page_policies
         self._headers: tuple[tuple[str, str], ...] = _PROTECTIONS
         if send_hsts:
             # No `includeSubDomains` nor `preload`: the app speaks only for its own host.
@@ -46,6 +111,8 @@ class _BrowserProtection:
             await self._app(scope, receive, send)
             return
 
+        policy = self._page_policies.get(scope["path"], _APP_POLICY)
+
         async def protected(message: Message) -> None:
             if message["type"] == "http.response.start":
                 message.setdefault("headers", [])
@@ -53,6 +120,7 @@ class _BrowserProtection:
                 # Assigned, never appended: whatever the answer carried is replaced.
                 for name, value in self._headers:
                     headers[name] = value
+                headers["Content-Security-Policy"] = policy
                 if not scope.get(_STATIC_ANSWER, False):
                     headers["Cache-Control"] = "private, no-store"
             await send(message)
@@ -70,4 +138,6 @@ class ProtectedFastAPI(FastAPI):
         self._send_hsts = send_hsts
 
     def build_middleware_stack(self) -> ASGIApp:
-        return _BrowserProtection(super().build_middleware_stack(), self._send_hsts)
+        return _BrowserProtection(
+            super().build_middleware_stack(), self._send_hsts, _documentation_policies(self)
+        )
