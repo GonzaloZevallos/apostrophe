@@ -412,7 +412,7 @@ test('a new customer, alone or from the customer search, with a local number in 
     const counter: Counter = { taps: 0 }
     await tap(counter, changeCustomerButton(page))
     const typed = `Cliente venta ${key} ${uniqueTag()}`
-    await customerSearchSheet(page).getByLabel('Search customers', { exact: true }).fill(typed)
+    await customerSearchSheet(page).getByRole('searchbox', { name: 'Search customers', exact: true }).fill(typed)
     await tap(counter, page.getByRole('button', { name: `Create customer ${typed}`, exact: true }))
     await page.getByLabel('Name', { exact: true }).fill(typed)
     await awaitDetected()

@@ -1,4 +1,3 @@
 [
-  { "screens": ["ElegirCliente", "NuevaVentaCliente"], "rule": "raw-control", "target": "textbox:Search customers", "issue": 1859 },
   { "screens": ["customer/country-selector-open", "customer/type-selector-open", "sale/customer-country-selector-open", "stock-entry/variety-selector-open", "withdrawal/reason-selector-open"], "rule": "raw-control", "target": "textbox:Search", "issue": 1859 }
 ]
