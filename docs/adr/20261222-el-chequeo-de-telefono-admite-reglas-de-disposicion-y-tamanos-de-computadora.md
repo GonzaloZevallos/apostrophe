@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-22
-summary: "El chequeo de teléfono admite reglas de disposición y tamaños de computadora: una entrada puede dar `screens`, las listas crecen también la primera vez que se juzga una pantalla, tamaño y regla, y un tamaño de computadora solo vale en una regla de disposición"
+summary: "El chequeo de teléfono admite reglas de disposición y tamaños de computadora: una entrada puede dar `screens`, las listas crecen también la primera vez que se juzga una pantalla, tamaño y regla, y un tamaño de computadora solo vale en una regla de disposición o en `unreachable`"
 ---
 
 # El chequeo de teléfono admite reglas de disposición y tamaños de computadora
@@ -25,11 +25,14 @@ corre ninguna regla nueva ni agrega ninguna celda: `raw-control` queda declarada
    el recorrido no cambian. Las dos formas conviven, sin migración.
 4. **Un tercer caso de crecimiento.** Una celda puede agregarse en el mismo cambio que hace que el recorrido juzgue
    por primera vez esa pantalla, tamaño y regla. Las condiciones están escritas solo en `docs/product/gate.md`.
-5. **Un tamaño de computadora solo en una regla de disposición.** El cargador lo rechaza fuera de `LAYOUT_RULES`:
-   ningún recorrido juzgaría esa celda, así que nunca se podría quitar.
+5. **Un tamaño de computadora solo en una regla de disposición o en `unreachable`.** El cargador lo acepta solo
+   para `COMPUTER_SIZE_RULES`, es decir `LAYOUT_RULES` más `unreachable`, y lo rechaza para cualquier otra regla:
+   ningún recorrido juzgaría esa celda, así que nunca se podría quitar. `unreachable` no es una regla de
+   disposición: `LAYOUT_RULES` dice qué reglas tienen un recolector y un caso de fixture, y `unreachable` la reporta
+   el propio recorrido cuando no llega a la pantalla.
 
 ## Límite conocido
 
-`unreachable` queda fuera de `LAYOUT_RULES`, así que hoy no se puede listar una pantalla como inalcanzable en un
-tamaño de computadora. La parte que agregue el recorrido de computadora tiene que alcanzar todas las pantallas, o
-ampliar la guarda a `unreachable` en ese mismo cambio; esas entradas entran entonces por el tercer caso.
+Ningún recorrido visita todavía un tamaño de computadora, así que no se lista ninguna celda de computadora hasta
+la parte que agregue ese recorrido. La guarda se amplió antes, en GH-1874, y mientras tanto una prueba mantiene
+las listas sin celdas de computadora.
