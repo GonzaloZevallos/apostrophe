@@ -1,11 +1,11 @@
 /**
- * The canary of the Content-Security-Policy gate (`cspViolations.ts`): one violation is
- * provoked from each place a context comes from (the `context` of `test`, one a spec opens,
- * both on a page the app serves, and the `context` of `gateTest`, on a page of its own), and
- * each must reach the gate's sink. Each takes its own entry back, so the run's record stays
- * empty. A policy that stopped being sent, or a listener that stopped being installed,
- * turns this red. A screenshot comes first: had Playwright's own styling violated the
- * policy, the gate would fail the test.
+ * The canary of the Content-Security-Policy gate (`cspViolations.ts`): one violation from each
+ * place a context comes from, and each must reach the gate's sink. Each takes its own entry
+ * back, so the run's record stays empty. A listener that stopped being installed turns its
+ * test red. The `context` of `test` and one a spec opens are checked on a page the app serves,
+ * so a policy that stopped being sent turns those two red too, and a screenshot comes first:
+ * had Playwright's own styling violated the policy, the gate would fail the test. The
+ * `context` of `gateTest` is checked on a page of its own, with an event the test raises.
  */
 
 import type { Page } from '@playwright/test'

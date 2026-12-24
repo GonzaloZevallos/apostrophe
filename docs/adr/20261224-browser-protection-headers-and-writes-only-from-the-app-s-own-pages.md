@@ -34,10 +34,12 @@ escritura: una página de otro sitio ya no puede escribir con la sesión de un v
    frame-ancestors 'none'`. Sin `unsafe-inline`, `data:` ni `blob:`: hoy ninguna pantalla los necesita, y la tarea
    que los necesite la amplía en su propio diff.
 6. **La excepción de la documentación.** `/docs`, `/docs/oauth2-redirect` y `/redoc`, por ruta exacta, llevan cada
-   una la política mínima que les permite funcionar: el CDN que usan, estilos en línea, sus imágenes y, para ReDoc,
-   las hojas y fuentes de Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) y los workers `blob:`. Los hashes de sus scripts en línea se calculan una vez con el HTML que genera FastAPI, nunca
-   con el cuerpo que sale, porque eso aprobaría cualquier script que se hubiera metido. `frame-ancestors 'none'` se
-   mantiene. Una página apagada no tiene excepción. El validador externo de Swagger no se permite.
+   una la política mínima que les permite funcionar. `/docs` y `/redoc` permiten el CDN que usan, estilos en línea y
+   sus imágenes; `/redoc` suma las hojas y fuentes de Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) y los
+   workers `blob:`. `/docs/oauth2-redirect` permite solo su script. Los hashes de los scripts en línea se calculan una
+   vez con el HTML que genera FastAPI, nunca con el cuerpo que sale, porque eso aprobaría cualquier script que se
+   hubiera metido. `frame-ancestors 'none'` se mantiene. Una página apagada no tiene excepción. El validador externo
+   de Swagger no se permite.
 7. **Las fuentes.** `build.assetsInlineLimit` es 0: algunos subconjuntos de Geist pesan menos que el límite de Vite
    y saldrían como `data:`, que la política bloquea.
 8. **La corrida e2e juzga.** Cada contexto reporta las violaciones a su worker, la prueba que las encuentra falla y

@@ -240,7 +240,8 @@ def documentation_problems(policy: str, html: str) -> list[str]:
     """What a documentation page's policy lacks to show the page `html` as served, or lets
     through that no such page needs."""
     sources = _sources(policy)
-    problems: list[str] = []
+    names = [directive.split()[0] for directive in policy.split(";") if directive.strip()]
+    problems = [f"the policy repeats {name}" for name in sources if names.count(name) > 1]
     for script in re.findall(r"<script>(.*?)</script>", html, re.DOTALL):
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         if f"'sha256-{digest}'" not in sources.get("script-src", []):
@@ -328,6 +329,11 @@ def test_a_documentation_page_loads_nothing_it_does_not_need(engine: Engine) -> 
             "script-src allows 'unsafe-inline'",
         ),
         ("script-src {hash} https://cdn.example", "frame-ancestors is not 'none'"),
+        # A browser enforces the first of the two, `_sources` reads the last.
+        (
+            "script-src 'none'; script-src {hash} https://cdn.example; {nones}",
+            "the policy repeats script-src",
+        ),
     ],
 )
 def test_the_documentation_checker_refuses_a_policy_that_does_not_fit(
