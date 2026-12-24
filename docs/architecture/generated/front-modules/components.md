@@ -41,6 +41,7 @@ subgraph src["src"]
     src_components_PasswordField_tsx["PasswordField.tsx"]
     src_components_PaymentMethodGlyph_tsx["PaymentMethodGlyph.tsx"]
     src_components_Pestanas_tsx["Pestanas.tsx"]
+    src_components_PinnedActions_tsx["PinnedActions.tsx"]
     src_components_QuantityField_tsx["QuantityField.tsx"]
     src_components_QuantityInput_tsx["QuantityInput.tsx"]
     src_components_ReglaInsignia_tsx["ReglaInsignia.tsx"]
@@ -70,6 +71,7 @@ subgraph src["src"]
     src_components_useLoading_ts["useLoading.ts"]
     src_components_useQuantityText_ts["useQuantityText.ts"]
     src_components_useReturnToPlace_ts["useReturnToPlace.ts"]
+    src_components_useRevealRefusal_ts["useRevealRefusal.ts"]
     src_components_useSheetStack_ts["useSheetStack.ts"]
     src_components_useVisualViewport_ts["useVisualViewport.ts"]
   end
@@ -89,6 +91,7 @@ src_components_ConfirmDialog_tsx-->src_components_confirmLayerContext_ts
 src_components_ConfirmLayer_tsx-->src_components_confirmLayerContext_ts
 src_components_ConfirmLayer_tsx-->src_components_useVisualViewport_ts
 src_components_ContentArea_tsx-->src_components_useLoading_ts
+src_components_DateRow_tsx-->src_components_FieldRefusal_tsx
 src_components_ErrorGenerico_tsx-->src_components_AvisoAmbar_tsx
 src_components_FieldRefusal_tsx-->src_components_AvisoAmbar_tsx
 src_components_GoneScreen_tsx-->src_components_BotonLink_tsx

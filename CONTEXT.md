@@ -749,3 +749,7 @@ _Avoid_: origin, return path, referrer, previous page, back target
 **Same-name notice**:
 El aviso que dice, mientras se tipea el nombre de un Customer, que el Business ya tiene hasta tres Customers con ese mismo nombre, y muestra el teléfono y la última Sale de cada uno. Informa y nunca rechaza un nombre, y nunca habla de un nombre distinto del que está en el campo; todavía ninguna pantalla lo monta (docs/product/same-name-notice.md). _In the app_: A customer with this name already exists.
 _Avoid_: duplicate warning, duplicate error, name conflict, Customer search, merge
+
+**Shared control**:
+Una pieza de formulario que usan varias pantallas, como un campo, un grupo de opciones, un botón o la ayuda de un campo, y que se ve igual en todas porque su aspecto se define en un solo lugar. Su regla completa vive en `docs/product/shared-controls.md`. En la app: no tiene palabra propia.
+_Avoid_: widget, UI kit, form element, screen override
