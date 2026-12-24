@@ -152,11 +152,11 @@ def test_a_listing_that_git_did_not_print_is_rejected_before_any_delete() -> Non
     assert _run_main(["expired", "--now", NOW], "fatal: repository not found\n") == (2, "")
 
 
-def test_the_workflows_push_and_prune_sequence_adds_a_copy_and_keeps_the_rest(
+def test_a_push_and_prune_sequence_adds_a_copy_and_keeps_the_rest(
     remote: str, tmp_path: Path
 ) -> None:
-    # The command shapes of `backup.yml`'s push and prune steps, over file:// instead of
-    # SSH (the SSH options and the pinned host key are proven by the first live run only).
+    # Push a new copy branch, then delete the expired ones in one --atomic push, over
+    # file:// instead of SSH (SSH options and the pinned host key are not exercised here).
     new = "backup-20261101T000000Z-106.db.age"
     work = tmp_path / "copy"
     _git("init", "-b", "main", str(work), cwd=tmp_path)
