@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings mockup</title>
+<meta name="claude:search" content="A clickable mockup of a small business app's Settings screen on the computer. A side menu with a search field lists every setting and the chosen one opens beside it, starting on the business details. Dark green or white theme, quiet compact layout. Also: settings page design, preferences screen, UI proposal.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f5,#0e1411);--card:light-dark(#fff,#18211c);--ink:light-dark(#15201a,#e7eee9);--ink2:light-dark(#56645c,#9aaaa1);--line:light-dark(#dce3de,#2a362f);--acc:light-dark(#1e6b47,#5cc594);--soft:light-dark(#e2f1e8,#1f3a2c);--on:light-dark(#fff,#0e1411);--edge:light-dark(#87948c,#64746b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Geist,system-ui,sans-serif;display:grid;grid-template-columns:232px minmax(0,1fr)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;text-align:start}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.app{border-inline-end:1px solid var(--line);padding:24px 14px 16px;display:flex;flex-direction:column;gap:2px;height:100vh;position:sticky;top:0}
+.logo{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:600;letter-spacing:-.04em;padding:0 12px 24px}
+.logo i{width:32px;height:32px;border-radius:8px;background:#1e6b47;color:#fff;display:grid;place-items:center}.logo i svg{width:18px;height:18px;fill:#fff;stroke:none}
+.item{display:flex;align-items:center;gap:12px;width:100%;border-radius:12px;padding:0 12px;min-height:44px;color:var(--ink2)}
+.item:hover{color:var(--ink)}.item.on{background:var(--soft);color:var(--ink);font-weight:500}.item.on svg{color:var(--acc)}
+.app hr{border:0;border-top:1px solid var(--line);margin:12px;width:auto}.app .end{margin-top:auto}
+.set{padding:24px 40px 32px;max-width:1160px;width:100%}
+h1{font-size:28px;line-height:1.15;letter-spacing:-.03em;font-weight:600;margin:0 0 16px}
+.cols{display:grid;grid-template-columns:224px minmax(0,1fr);gap:48px;align-items:start}
+[hidden]{display:none!important}
+.find{position:relative;margin-bottom:12px}.find .f{height:40px;padding:0 60px 0 38px;font-size:14.5px;background:var(--card)}.find .f::placeholder{color:var(--ink2);opacity:1}.find>svg{position:absolute;inset-inline-start:12px;top:11px;width:18px;height:18px;color:var(--ink2);pointer-events:none}
+kbd{position:absolute;inset-inline-end:10px;top:9px;font:12px/20px Geist,system-ui;color:var(--ink2);border:1px solid var(--line);border-radius:6px;padding:0 6px;pointer-events:none}#x{position:absolute;inset-inline-end:2px;top:2px;width:36px;height:36px;display:grid;place-items:center;color:var(--ink2);border-radius:10px}#x svg{width:16px;height:16px}
+nav .hit{padding-block:6px}nav .hit small{display:block;color:var(--ink2);font-size:12.5px;font-weight:400}nav p{margin:12px;color:var(--ink2)}
+nav h2{font-size:13px;font-weight:500;color:var(--ink2);margin:11px 12px 3px}nav h2:first-child{margin-top:0}
+nav .item{min-height:33px;border-radius:10px;gap:10px;color:var(--ink);font-size:14.5px}nav .item svg{width:18px;height:18px;color:var(--ink2)}
+nav .item:hover{background:color-mix(in srgb,var(--soft) 50%,transparent)}nav .item.on{background:var(--soft)}
+.head{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.ini{width:56px;height:56px;border-radius:50%;background:var(--soft);color:var(--acc);display:grid;place-items:center;font-size:20px;font-weight:600;flex:none}
+.head h2{margin:0;font-size:21px;letter-spacing:-.02em;font-weight:600;line-height:1.25}.head p{margin:2px 0 0;color:var(--ink2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:0 24px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:32px;align-items:center;padding:20px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row b{font-weight:500;display:block}.row small{font-size:13.5px;color:var(--ink2);display:block;margin-top:2px;max-width:44ch}
+.ctl{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+.f{height:44px;width:100%;border-radius:12px;border:1px solid var(--edge);background:var(--bg);padding:0 14px}.f:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px var(--soft)}
+.sel{position:relative;width:100%}.sel select{appearance:none;padding-inline-end:40px}.sel svg{position:absolute;inset-inline-end:12px;top:12px;pointer-events:none;color:var(--ink2)}
+.btn{height:44px;padding:0 20px;border-radius:99px;background:var(--acc);color:var(--on);font-weight:500;flex:none}.btn:disabled{background:var(--line);color:var(--ink2);cursor:default}
+.lnk{margin-inline-end:-12px;height:44px;padding:0 12px;border-radius:99px;color:var(--acc);font-weight:500;flex:none}.lnk:hover{background:var(--soft)}
+.sw{width:46px;height:28px;border-radius:99px;background:var(--edge);padding:3px;flex:none}.sw::before{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#fff}.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::before{margin-inline-start:18px}
+.seg{display:flex;width:100%;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.seg button{flex:1;height:36px;border-radius:10px;text-align:center;padding:0 6px}.seg [aria-pressed=true]{background:var(--soft);font-weight:500}
+@media(max-width:1000px){.cols{grid-template-columns:200px minmax(0,1fr);gap:28px}.set{padding-inline:24px}.row{grid-template-columns:minmax(0,1fr);gap:12px}.ctl{justify-content:flex-start}}
+@media(max-width:860px){body{display:block}.app{display:none}}
+@media(max-width:620px){.set{padding:20px 16px}.cols{grid-template-columns:minmax(0,1fr)}.card{padding:0 16px}nav .item{min-height:44px}}
+</style></head><body>
+<aside class="app" id="app"></aside>
+<main class="set"><h1>Settings</h1><div class="cols"><div class="side"><div class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input class="f" id="q" type="text" role="searchbox" aria-label="Search settings" placeholder="Search settings" autocomplete="off"><kbd id="k">Ctrl K</kbd><button id="x" aria-label="Clear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><nav id="nav" aria-label="Settings"></nav></div><section id="page" aria-live="polite"></section></div></main>
+<script>{
+const I={"inicio": "<path d=\"M3 10.6 12 3.4l9 7.2\" /><path d=\"M5.4 9.6V20h13.2V9.6\" />", "ventas": "<path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\" /><path d=\"M9.5 8.5h5\" /><path d=\"M9.5 12.5h5\" />", "clientes": "<circle cx=\"9\" cy=\"8\" r=\"3.2\" /><path d=\"M3.5 19.5c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2\" /><path d=\"M16 6.4a3 3 0 0 1 0 5.4\" />", "variedades": "<path d=\"M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z\" />", "gastos": "<rect x=\"3.5\" y=\"7\" width=\"17\" height=\"12.5\" rx=\"2.5\" /><path d=\"M20.5 11.5h-4a1.8 1.8 0 0 0 0 3.6h4\" /><path d=\"M6 7l9.5-3 1 3\" />", "analisis": "<path d=\"M5 20v-8\" /><path d=\"M12 20V5\" /><path d=\"M19 20v-9\" />", "ajustes": "<circle cx=\"12\" cy=\"12\" r=\"3\" /><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\" />", "negocio": "<path d=\"M4 9.5 5.5 4h13L20 9.5\" /><path d=\"M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0\" /><path d=\"M5.5 12.5V20h13v-7.5\" /><path d=\"M10 20v-4.5h4V20\" />", "monedas": "<ellipse cx=\"9.5\" cy=\"8\" rx=\"5.5\" ry=\"2.5\" /><path d=\"M4 8v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V8\" /><path d=\"M15 12.4c.6.1 1.2.1 1.5.1 3 0 4.5-1.1 4.5-2.5V6\" /><path d=\"M4 12v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4\" />", "precio": "<path d=\"M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.4 7.4a1 1 0 0 1-1.4 0z\" /><circle cx=\"8\" cy=\"8\" r=\"1\" />", "etiqueta": "<path d=\"M4 4h8l8 8-8 8-8-8z\" /><circle cx=\"8.5\" cy=\"8.5\" r=\"1\" />", "tarjeta": "<rect x=\"3\" y=\"5.5\" width=\"18\" height=\"13\" rx=\"2.5\" /><path d=\"M3 10h18\" /><path d=\"M7 15h4\" />", "categorias": "<rect x=\"4\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" /><rect x=\"13.5\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" /><rect x=\"4\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" /><rect x=\"13.5\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1.5\" />", "salidaStock": "<path d=\"M4 13v6h16v-6\" /><path d=\"M12 16V4\" /><path d=\"m8 8 4-4 4 4\" />", "integraciones": "<path d=\"M9 3v5\" /><path d=\"M15 3v5\" /><path d=\"M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z\" /><path d=\"M12 17v4\" />", "mensaje": "<path d=\"M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 4V16H5.5A1.5 1.5 0 0 1 4 14.5z\" /><path d=\"M8 9h8\" /><path d=\"M8 12h5\" />", "usuarios": "<circle cx=\"9\" cy=\"8\" r=\"3.2\" /><path d=\"M3.5 19.5c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2\" /><path d=\"m16.5 15 1.5 1.5 3-3\" />", "apariencia": "<path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\" />", "cuenta": "<circle cx=\"12\" cy=\"12\" r=\"9\" /><circle cx=\"12\" cy=\"10\" r=\"3\" /><path d=\"M6.2 18.2c1.2-2.3 3.2-3.4 5.8-3.4s4.6 1.1 5.8 3.4\" />", "buscar": "<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\" /><path d=\"M15.5 15.5 21 21\" />", "abajo": "<path d=\"m5 9 7 7 7-7\" />", "billete": "<rect x=\"3\" y=\"6.5\" width=\"18\" height=\"11\" rx=\"1.5\" /><circle cx=\"12\" cy=\"12\" r=\"2.3\" /><path d=\"M6.5 12h.01\" /><path d=\"M17.5 12h.01\" />", "banco": "<path d=\"M3.5 9.5 12 4l8.5 5.5z\" /><path d=\"M6 12v5\" /><path d=\"M10 12v5\" /><path d=\"M14 12v5\" /><path d=\"M18 12v5\" /><path d=\"M3.5 20h17\" />", "otro": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\" /><path d=\"M8.5 12h.01\" /><path d=\"M12 12h.01\" /><path d=\"M15.5 12h.01\" />"},ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`,$=s=>document.querySelector(s);
+const main=[['Home','inicio'],['Sales','ventas'],['Customers','clientes'],['Products','variedades'],0,['Expenses','gastos'],['Analysis','analisis']];
+$('#app').innerHTML='<div class="logo"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 1 0 2.6 13.5C13.8 18 11.8 19.800 8.500 20.800L9.600 23C16 21.200 19 16.500 19 9a7 7 0 0 0-7-7z"/></svg></i>apostrophe</div>'+main.map(m=>m?`<button class="item">${ic(m[1])}${m[0]}</button>`:'<hr>').join('')+`<button class="item on end" aria-current="page">${ic('ajustes')}Settings</button>`;
+const sel=(l,...o)=>`<div class="sel"><select class="f" aria-label="${l}">${o.map(x=>`<option>${x}</option>`).join('')}</select>${ic('abajo')}</div>`,
+sw=(l,on)=>`<button class="sw" role="switch" aria-label="${l}" aria-checked="${on}"></button>`,lnk=t=>`<button class="lnk">${t}</button>`,
+save=(l,v)=>`<input class="f name" aria-label="${l}" value="${v}" data-v="${v}"><button class="btn" disabled>Save</button>`,
+R=(t,s,c)=>`<div class="row"><div><b>${t}</b>${s?`<small>${s}</small>`:''}</div><div class="ctl">${c}</div></div>`;
+const S=[
+['Business'],
+['Business details','negocio','How your business shows in the app and on receipts',[['Business name','Shown on receipts and in your catalog',save('Business name','My business')],['Logo','Used on the sale receipt',lnk('Add logo')],['Language','Language of the app texts',sel('Language','English','Español')]]],
+['Currency','monedas','How amounts are written',[['Symbol','Goes before every amount',save('Symbol','$')],['Decimals','Show cents in amounts',sw('Decimals',false)]]],
+['Catalog'],
+['Prices','precio','Which prices your business uses',[['Bulk price','A lower price from a quantity up',sw('Bulk price',true)],['Customer types','A price of their own for a group of customers',sw('Customer types',true)]]],
+['Customer types','etiqueta','Groups of customers with their own price',[['VIP','',lnk('Edit')],['Wholesale','',lnk('Edit')]]],
+['Payments and stock'],
+['Payment methods','tarjeta','What you can choose when collecting',[['Cash','',lnk('Edit')],['Bank transfer','',lnk('Edit')],['Archived','Methods you no longer use',lnk('See all')]]],
+['Expense categories','categorias','Headings to file your expenses under',[['Supplies','',lnk('Edit')],['Shipping','',lnk('Edit')]]],
+['Withdrawal reasons','salidaStock','Why stock leaves without a sale',[['Personal use','',lnk('Edit')],['Samples','',lnk('Edit')]]],
+['Channels'],
+['Integrations','integraciones','Where your catalog is published',[['Telegram','Bot and channel',lnk('Connect')]]],
+['Catalog message','mensaje','Text around your published catalog',[['Header','First line of the message',save('Header','Hi! This is what we have today')],['Footer','Last line of the message',save('Footer','Write to order')]]],
+['Team and app'],
+['Users','usuarios','People in your business',[['You','Owner',''],['Invite someone','They join with a link',lnk('Create link')]]],
+['Theme','apariencia','How the app looks on this device',[['Appearance','Automatic follows your computer','<div class="seg">'+['Automatic','Light','Dark'].map(t=>`<button data-t="${t}">${t}</button>`).join('')+'</div>']]],
+['Your account','cuenta','Password and session',[['Password','',lnk('Change')],['Session','On this device',lnk('Sign out')]]]];
+const root=document.documentElement,mark=()=>document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t.toLowerCase()===(root.dataset.theme||'automatic')));
+let cur=1;const q=$('#q');
+const find=t=>{const w=t.toLowerCase(),out=[];let g='';S.forEach((x,k)=>{if(!x[1]){g=x[0];return}if((x[0]+' '+x[2]).toLowerCase().includes(w))out.push([k,x[0],g,x[1]]);x[3].forEach(o=>{if(o[0]!==x[0]&&(o[0]+' '+o[1]).toLowerCase().includes(w))out.push([k,o[0],x[0],x[1]])})});return out};
+const menu=()=>{const t=q.value.trim(),i=cur;$('#x').hidden=!q.value;$('#k').hidden=!!q.value;
+if(t){const h=find(t);$('#nav').innerHTML=h.length?h.map(o=>`<button class="item hit" data-k="${o[0]}">${ic(o[3])}<span>${o[1]}<small>${o[2]}</small></span></button>`).join(''):'<p>No settings match</p>';return}
+$('#nav').innerHTML=S.map((x,k)=>x[1]?`<button class="item${k===i?' on':''}" data-k="${k}"${k===i?' aria-current="page"':''}>${ic(x[1])}${x[0]}</button>`:`<h2>${x[0]}</h2>`).join('')};
+const show=i=>{cur=i;const s=S[i];menu();
+$('#page').innerHTML=`<div class="head"><span class="ini">${i===1?'MB':ic(s[1])}</span><div><h2>${s[0]}</h2><p>${s[2]}</p></div></div><div class="card">${s[3].map(r=>R(...r)).join('')}</div>`;mark()};
+$('#nav').onclick=e=>{const b=e.target.closest('[data-k]');if(b){q.value='';show(+b.dataset.k);$(`[data-k="${b.dataset.k}"]`).focus()}};
+const clear=()=>{q.value='';menu();q.focus()};
+q.oninput=menu;$('#x').onclick=clear;
+q.onkeydown=e=>{if(e.key==='Escape')clear();if(e.key==='Enter'){const h=$('#nav .hit');if(h)h.click()}};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();q.focus()}});
+$('#page').oninput=e=>{if(e.target.matches('.name'))e.target.nextElementSibling.disabled=e.target.value===e.target.dataset.v||!e.target.value.trim()};
+$('#page').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.matches('.sw'))b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true');if(b.dataset.t){const t=b.dataset.t.toLowerCase();t==='automatic'?delete root.dataset.theme:root.dataset.theme=t;mark()}if(b.matches('.btn')){b.previousElementSibling.dataset.v=b.previousElementSibling.value;b.disabled=true}};
+show(1)}</script></body></html>
