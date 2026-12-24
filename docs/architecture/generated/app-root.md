@@ -30,6 +30,9 @@ classDiagram
   }
   class MoneyScaleChanged {
   }
+  class ProtectedFastAPI {
+    build_middleware_stack() ASGIApp
+  }
   class Refused {
     code : str
     fields : Mapping~str, object~
@@ -73,6 +76,8 @@ classDiagram
   }
   class _BoundLeaving {
     leaving(variety_id: int) None
+  }
+  class _BrowserProtection {
   }
   class _Coded {
     code : ClassVar~str~
