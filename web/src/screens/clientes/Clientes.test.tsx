@@ -1187,10 +1187,10 @@ test('typing on Owed to you and clearing returns to Owed to you', async () => {
 })
 
 test.each([
-  ['Owed to you', EMPTY_DEBTORS],
-  ['Owed to you', DEBTORS_FIXTURE],
-  ['All', DEBTORS_FIXTURE],
-])('Clear with %s chosen returns that view with focus in the field', async (chosen, debtors) => {
+  ['Owed to you', EMPTY_DEBTORS, () => screen.findByText('Nobody owes you')],
+  ['Owed to you', DEBTORS_FIXTURE, () => screen.findByRole('region', { name: 'Owed to you' })],
+  ['All', DEBTORS_FIXTURE, () => screen.findByText('Mica Solano')],
+])('Clear with %s chosen returns that view with focus in the field', async (chosen, debtors, viewContent) => {
   vi.mocked(fetch).mockImplementation(
     fetchStub(
       (query) => jsonResponse(200, query === 'lu' ? [LU_SETTLED] : [MICA, LU_SETTLED]),
@@ -1208,7 +1208,7 @@ test.each([
   expect(input).toHaveValue('')
   expect(input).toHaveFocus()
   expect(screen.getByRole('radio', { name: new RegExp(`^${chosen}`) })).toBeChecked()
-  if (chosen === 'All') expect(await screen.findByText('Mica Solano')).toBeInTheDocument()
+  expect(await viewContent()).toBeInTheDocument()
 })
 
 test('Clear with the debtors read failed returns the flat full list, never the old matches', async () => {
