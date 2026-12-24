@@ -8,7 +8,7 @@
  * holds, never a copy of them. Nothing here spawns Playwright.
  */
 
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import * as path from 'node:path'
 import type { PlaywrightTestConfig } from '@playwright/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -71,8 +71,27 @@ function junitPathOf(cfg: PlaywrightTestConfig): unknown {
   return 'outputFile' in options ? options.outputFile : undefined
 }
 
+/** What keeps the run from being judged on its Content-Security-Policy violations. */
+function teardownProblems(cfg: PlaywrightTestConfig): string[] {
+  const registered = cfg.globalTeardown
+  if (registered === undefined) return ['no globalTeardown is registered']
+  if (registered !== './e2e/cspTeardown.ts') return [`globalTeardown is ${String(registered)}`]
+  return existsSync(path.join(process.cwd(), registered)) ? [] : [`${registered} does not exist`]
+}
+
 afterEach(() => {
   vi.unstubAllEnvs()
+})
+
+describe("the run's verdict on the Content-Security-Policy", () => {
+  it('registers a globalTeardown that exists', () => {
+    expect(teardownProblems(config)).toEqual([])
+  })
+
+  it('rejects a config that registers none, or another', () => {
+    expect(teardownProblems({})).toEqual(['no globalTeardown is registered'])
+    expect(teardownProblems({ globalTeardown: './e2e/other.ts' })).toEqual(['globalTeardown is ./e2e/other.ts'])
+  })
 })
 
 describe('the projects of the e2e run', () => {

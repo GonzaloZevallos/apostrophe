@@ -64,15 +64,15 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 ## 8. Security and performance
 
-- A change that widens what an input reaches says in its plan what it now allows and
-  to whom. A change whose cost grows with data says so, with the shape of the cost.
-- Excuses go only in `security-exceptions.toml`, one `[[exception]]` per finding: `tool`, `rule`,
-  `reason`, `expires` (TOML date, max 365 days) and `package` (`npm-audit`, `pip-audit`), `path`,
-  `code` (`semgrep`) or `fingerprint` (`gitleaks`, `commit:file:rule:line`). Add only findings the
-  plan or brief names (updating `path` after a file move is exempt); review objects to others. The
-  fix deletes its entry. `code` never holds a secret: fix a hardcoded credential or reword its
-  placeholder. A real leaked key is rotated; an exception never replaces that. The file is public;
-  native and inline suppressions are refused. Only shape is checked yet, so review checks `expires`.
+- A change that widens what an input reaches says in its plan what it now allows and to whom. A change whose cost grows with data says so, with the shape of the cost.
+- Workflow actions are pinned by commit, `uses: owner/name@<40 hex> # vX.Y.Z` (`tests/ci/test_workflow_pins.py`). To bump one by hand, find the new tag's commit with
+  `git ls-remote --tags https://github.com/<owner>/<name>` (the `^{}` line if any, not the tag object), replace it in every file, update the comment. No Dependabot: nothing warns of an outdated action.
+- A security finding is excused only in `security-exceptions.toml`, one `[[exception]]` per finding: `tool`, `rule`, `reason`, `expires` (TOML date, at most 365 days ahead) and
+  `package` (`npm-audit`, `pip-audit`), `path` and `code` (`semgrep`; `code` is the first matched line) or `fingerprint` (`gitleaks`, `commit:file:rule:line`).
+- Add an entry only for a finding the plan or brief names; review objects to any other (a `path`-only edit after a file move is exempt).
+- The fix deletes its entry; a file move updates `path` if the entry is still valid.
+- `code` never holds a secret: fix a hardcoded credential or reword its harmless placeholder. A real leaked key is rotated; an exception never replaces that.
+- The exceptions file is public; inline and tool-native suppressions are refused. Only its shape is checked for now, so review checks `expires`.
 
 ## 9. Business isolation and privacy
 

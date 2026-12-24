@@ -30,7 +30,7 @@ export default function CatalogMessageGroup() {
   const [dirty, setDirty] = useState(false)
   return (
     <SettingsGroup title={TITLE} dirty={dirty} leave={LEAVE}>
-      <CatalogMessageForm onDirtyChange={setDirty} />
+      <CatalogMessageForm onDirtyChange={setDirty} actions="pinned" />
     </SettingsGroup>
   )
 }

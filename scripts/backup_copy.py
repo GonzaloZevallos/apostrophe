@@ -15,7 +15,7 @@ import time
 from collections.abc import Mapping
 from contextlib import closing, suppress
 from pathlib import Path
-from typing import Protocol, cast
+from typing import IO, Protocol, cast
 
 LOCK_RETRY_SECONDS = 0.02
 # Matched on the primary code: every extended code of a lock is a lock.
@@ -63,6 +63,20 @@ class SealingFailed(RuntimeError):
         super().__init__("the sealed copy could not be written")
 
 
+class SealedCopyUnreadable(RuntimeError):
+    """The Sealed copy cannot be opened; no database was written."""
+
+    def __init__(self) -> None:
+        super().__init__("the sealed copy cannot be opened")
+
+
+class RowCountsInvalid(RuntimeError):
+    """The Sealed copy's row counts are absent or malformed; no database was written."""
+
+    def __init__(self) -> None:
+        super().__init__("the row counts are absent or invalid")
+
+
 class _CountsRefused(RuntimeError):
     def __init__(self) -> None:
         super().__init__("the row counts are not acceptable")
@@ -72,7 +86,12 @@ class _RecipientType(Protocol):
     def from_str(self, text: str, /) -> object: ...
 
 
+class _IdentityType(Protocol):
+    def from_str(self, text: str, /) -> object: ...
+
+
 class _X25519(Protocol):
+    Identity: _IdentityType
     Recipient: _RecipientType
 
 
@@ -80,8 +99,12 @@ class _Pyrage(Protocol):
     """What this module uses of `pyrage`."""
 
     x25519: _X25519
+    DecryptError: type[Exception]
+    IdentityError: type[Exception]
 
     def encrypt(self, plaintext: bytes, recipients: list[object], /) -> bytes: ...
+
+    def decrypt(self, ciphertext: bytes, identities: list[object], /) -> bytes: ...
 
 
 def _pyrage() -> _Pyrage:
@@ -231,3 +254,82 @@ def seal(
         failed = True
     if failed:
         raise SealingFailed
+
+
+def _plaintext(pyrage: _Pyrage, sealed: Path, identity_file: Path) -> bytes:
+    """`sealed`, decrypted in memory with every key that `identity_file` holds."""
+    unreadable = False
+    try:
+        identity_text = identity_file.read_text(encoding="utf-8")
+        ciphertext = sealed.read_bytes()
+    except (OSError, UnicodeDecodeError):
+        unreadable = True
+    if unreadable:
+        raise SealedCopyUnreadable
+    lines = (line.strip() for line in identity_text.splitlines())
+    keys = [line for line in lines if line and not line.startswith("#")]
+    if not keys:
+        raise SealedCopyUnreadable
+    try:
+        identities = [pyrage.x25519.Identity.from_str(key) for key in keys]
+        plaintext = pyrage.decrypt(ciphertext, identities)
+    except (pyrage.IdentityError, pyrage.DecryptError):
+        unreadable = True
+    if unreadable:
+        raise SealedCopyUnreadable
+    return plaintext
+
+
+def _content(archive: tarfile.TarFile, member: tarfile.TarInfo | None) -> bytes:
+    """What a regular file in the tar holds; `extractfile` alone would follow a link."""
+    if member is None or not member.isfile():
+        raise SealedCopyUnreadable
+    return cast(IO[bytes], archive.extractfile(member)).read()
+
+
+def _members_in(plaintext: bytes) -> tuple[bytes, bytes | None]:
+    """The database and the counts, `None` when absent, read from the tar in memory."""
+    unreadable = False
+    try:
+        with tarfile.open(fileobj=io.BytesIO(plaintext), mode="r:") as archive:
+            # By exact name; of a repeated one, the last wins.
+            members = {member.name: member for member in archive.getmembers()}
+            database = _content(archive, members.get(DATABASE_MEMBER))
+            counts_member = members.get(COUNTS_MEMBER)
+            counts = None if counts_member is None else _content(archive, counts_member)
+    except (tarfile.TarError, ValueError, OverflowError, RecursionError):
+        unreadable = True
+    if unreadable:
+        raise SealedCopyUnreadable
+    return database, counts
+
+
+def _counts_in(content: bytes | None) -> dict[str, int]:
+    if content is not None:
+        with suppress(ValueError, RecursionError, _CountsRefused):
+            document = json.loads(content)
+            if isinstance(document, dict):
+                return _checked_counts(document.get("tables"))
+    raise RowCountsInvalid
+
+
+def open_sealed(sealed: Path, identity_file: Path, directory: Path) -> tuple[Path, dict[str, int]]:
+    """Writes the database of the Sealed copy `sealed` into `directory`, as a new file with
+    mode 0600, and returns that file and the row counts the copy carries. It does not
+    compare the counts with the database.
+
+    `identity_file` is the file `age-keygen` writes, with X25519 keys; every key is tried.
+    Raises `SealedCopyUnreadable`, `RowCountsInvalid` or `EncryptionLibraryMissing`, and
+    none of them leaves a database behind. A failure to write it is not translated:
+    `FileExistsError` for a file that was there and stays as it was, or another `OSError`
+    after removing what this call created.
+
+    The ciphertext, its tar and the database are all held in memory, a few copies at once,
+    which grows linearly with the database.
+    """
+    pyrage = _pyrage()
+    database, counts_member = _members_in(_plaintext(pyrage, sealed, identity_file))
+    counts = _counts_in(counts_member)
+    destination = directory / DATABASE_MEMBER
+    _write_new_file(destination, database)
+    return destination, counts
