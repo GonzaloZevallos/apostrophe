@@ -64,8 +64,9 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 ## 8. Security and performance
 
-- A change that widens what an input reaches says in its plan what it now allows and
-  to whom. A change whose cost grows with data says so, with the shape of the cost.
+- A change that widens what an input reaches says in its plan what it now allows and to whom. A change whose cost grows with data says so, with the shape of the cost.
+- Workflow actions are pinned by commit, `uses: owner/name@<40 hex> # vX.Y.Z` (`tests/ci/test_workflow_pins.py`). To bump one by hand, find the new tag's commit with
+  `git ls-remote --tags https://github.com/<owner>/<name>` (the `^{}` line if any, not the tag object), replace it in every file, update the comment. No Dependabot: nothing warns of an outdated action.
 
 ## 9. Business isolation and privacy
 
