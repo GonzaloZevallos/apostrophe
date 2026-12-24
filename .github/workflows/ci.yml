@@ -55,16 +55,16 @@ jobs:
           [[ "$SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || { echo "sha is not a full lowercase object id"; exit 1; }
       # The root checkout is master's: its scripts judge the head, so it carries no `ref`. On a dispatch
       # the head is a second checkout under `head/`, read only through the `root` argument.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           path: head
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - id: select
@@ -77,10 +77,10 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - run: uv venv --python 3.13
@@ -90,10 +90,10 @@ jobs:
   web:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -113,10 +113,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.pytest_matrix) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - run: uv venv --python 3.13
@@ -125,7 +125,7 @@ jobs:
         env:
           COVERAGE_FILE: .coverage.${{ matrix.shard }}
           PATHS: ${{ matrix.paths }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-pytest-${{ matrix.shard }}
           path: .coverage.${{ matrix.shard }}
@@ -138,7 +138,7 @@ jobs:
         run: uv run --no-project python -m scripts.ci_flaky extract pytest "$RUNNER_TEMP/pytest-${{ matrix.shard }}.xml" "$RUNNER_TEMP/flaky/flaky-pytest-${{ matrix.shard }}.json"
       - if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: flaky-pytest-${{ matrix.shard }}
           path: ${{ runner.temp }}/flaky/flaky-pytest-${{ matrix.shard }}.json
@@ -150,15 +150,15 @@ jobs:
     if: needs.changes.outputs.vitest == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - run: uv venv --python 3.13
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -180,7 +180,7 @@ jobs:
       - run: npm --prefix web test -- --coverage $VITEST_ARGS
         env:
           VITEST_ARGS: ${{ steps.vitest-args.outputs.args }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-vitest
           path: web/coverage/coverage-summary.json
@@ -191,7 +191,7 @@ jobs:
         run: uv run --no-project python -m scripts.ci_flaky extract vitest web/test-results/vitest.json "$RUNNER_TEMP/flaky/flaky-vitest.json"
       - if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: flaky-vitest
           path: ${{ runner.temp }}/flaky/flaky-vitest.json
@@ -200,16 +200,16 @@ jobs:
   docs:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - run: uv venv --python 3.13
       - run: uv sync --locked --extra dev
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -220,13 +220,13 @@ jobs:
       - if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: uv run --no-project python -m scripts.docs.regen_pack --out "$RUNNER_TEMP/regen"
       - if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: owned-docs
           path: ${{ runner.temp }}/regen
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/downloads
           key: docs-ci-tools-${{ runner.os }}-${{ hashFiles('scripts/docs/install-ci-tools.sh') }}
@@ -248,10 +248,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: owned-docs
           path: ${{ runner.temp }}/regen
@@ -268,15 +268,15 @@ jobs:
         shard: ${{ fromJSON(needs.changes.outputs.e2e_matrix) }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - run: uv venv --python 3.13
       - run: uv sync --locked --extra dev
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -289,7 +289,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/${{ needs.changes.outputs.e2e_shards }}
           E2E_ARGS: ${{ needs.changes.outputs.e2e_args }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-test-results-${{ matrix.shard }}
@@ -300,7 +300,7 @@ jobs:
         run: uv run --no-project python -m scripts.ci_flaky extract playwright web/test-results/*/results.json "$RUNNER_TEMP/flaky/flaky-playwright-${{ matrix.shard }}.json"
       - if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: flaky-playwright-${{ matrix.shard }}
           path: ${{ runner.temp }}/flaky/flaky-playwright-${{ matrix.shard }}.json
@@ -326,15 +326,15 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha }}
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - run: uv venv --python 3.13
       - run: uv sync --locked --extra dev
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
           pattern: coverage-*
@@ -348,7 +348,7 @@ jobs:
         run: uv run --no-project coverage combine coverage-data/coverage-pytest-*/ && uv run --no-project coverage json -o coverage-data/coverage.json
       - run: uv run --no-project python scripts/ci_coverage.py report --selection selection.json --pytest-json coverage-data/coverage.json --vitest-summary coverage-data/coverage-vitest/coverage-summary.json --baseline docs/ci/coverage-baseline.md > coverage-report.md
       - run: cat coverage-report.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-report
           path: |
@@ -375,8 +375,8 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: "0.12.13"
       - env:
@@ -386,7 +386,7 @@ jobs:
       # one the stack's `ci:` names. It never changes the verdict above.
       - if: always()
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: flaky-*
           path: flaky-data

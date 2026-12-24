@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# The build's position-to-source tables (`scripts/placeTables.ts`), never served.
+/place-tables/
 *.local
 
 # Playwright (e2e): its throwaway report, trace and the backend's own SQLite file.
