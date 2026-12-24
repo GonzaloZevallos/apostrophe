@@ -10,7 +10,7 @@ La persona es el Operator, nunca un User. Nada de esto se ve en la app.
 
 Está decidido el formato, y nada más: todavía nada escribe una Sealed copy, y ningún comando la abre ni compara sus conteos. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
 
-Una Sealed copy no es la copia diaria de [daily-copy.md](daily-copy.md) ni un Business export, que tiene los datos de un solo Business.
+Una Sealed copy no es la copia diaria de [daily-copy.md](daily-copy.md) (hoy no hay ninguna copia programada) ni un Business export, que tiene los datos de un solo Business.
 
 ## Qué tiene el archivo
 
@@ -26,9 +26,18 @@ Quien la lee ignora los miembros y las claves que no conoce. El porqué del form
 Con la identidad del Operator y el comando estándar, sin el código de la app:
 
 ```
-age -d -i <archivo-de-identidad> -o copia.tar <sealed-copy>
-tar -xf copia.tar
+umask 077; d="$(mktemp -d)" &&
+age -d -i <archivo-de-identidad> -o "$d/copia.tar" <sealed-copy> &&
+tar -xf "$d/copia.tar" -C "$d" apostrophe.db counts.json
 ```
+
+Si falla cualquiera de los comandos, no se usa nada de lo que hay en `$d` y se lo borra. Si la corrida se interrumpe, `$d` queda con datos sin cifrar y hay que borrarlo a mano. Cuando el Operator terminó, o si algo falló:
+
+```
+rm -rf "$d"
+```
+
+Que una copia abra, o que sus conteos coincidan, no prueba quién la hizo.
 
 Abrirla no compara los conteos. Lo que queda abierto ya no está cifrado y tiene los datos de los Customers de todos los Businesses.
 
