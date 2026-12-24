@@ -17,7 +17,7 @@
  * Content-Security-Policy gate (`cspViolations.ts`): the `context` fixture does it for `page`,
  * and `withToastRecorder` does it for each `browser.newContext(...)` a spec opens itself.
  * A violation fails the test that drains it and, through the run's record, the run.
- * `gateTest` carries the gate's fixtures alone, for the phone check's specs.
+ * `gateTest` carries the gate alone, for the phone check's specs.
  */
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
@@ -172,9 +172,15 @@ export async function withToastRecorder(
   return opened
 }
 
-// Neither depends on `context` or `page`: they tear down after the context closed, and open
-// no browser. Nothing clears the sink at a test's start, so a `beforeAll` context counts.
+// The listener goes into the test's own `context`, for a spec that takes `page` from here.
+// Neither draining fixture depends on `context` or `page`: they tear down after the context
+// closed, and open no browser. Nothing clears the sink at a test's start, so a `beforeAll`
+// context counts.
 export const gateTest = base.extend<{ violationGate: void }, { violationLeftovers: void }>({
+  context: async ({ context }, provide) => {
+    await installViolationGate(context)
+    await provide(context)
+  },
   violationGate: [
     async ({ playwright }, provide, testInfo) => {
       void playwright
@@ -225,7 +231,6 @@ export const test = gateTest.extend<object, { workerServer: WorkerServer }>({
   },
   context: async ({ context }, provide) => {
     await context.addInitScript(installToastRecorder)
-    await installViolationGate(context)
     await provide(context)
   },
 })
