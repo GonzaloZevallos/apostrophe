@@ -10,6 +10,8 @@ const STRIPPED = css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const WRAPPER = '.selector-lista__busqueda'
 const COMPUTER = '@media (min-width: 900px)'
+/** A selector that goes on from the wrapper to a child or a descendant: whatever it names is the shared field's. */
+const INSIDE_WRAPPER = /\.selector-lista__busqueda[^\s>+~]*(\s*>|\s+(?![\s+~]))/
 
 interface Rule {
   /** The `@media` line the rule sits in, or `''` outside any. */
@@ -58,7 +60,8 @@ function searchProblems(source: string): string[] {
   if (wrapper.some((rule) => /(^|[\s;])background(-[a-z]+)?\s*:/.test(rule.body))) problems.push('the wrapper has a background')
   if (source.includes('.selector-lista__buscar')) problems.push('the old .selector-lista__buscar is still named')
   for (const rule of rules) {
-    if (/\.selector[\w-]*/.test(rule.selector) && rule.selector.includes('.search-field')) {
+    const named = /\.selector[\w-]*/.test(rule.selector) && rule.selector.includes('.search-field')
+    if (named || INSIDE_WRAPPER.test(rule.selector)) {
       problems.push(`${rule.selector}: a Selector rule reaches the shared field`)
     }
   }
@@ -106,6 +109,8 @@ describe('the Selector search CSS', () => {
       '.selector-lista .search-field__input: a Selector rule reaches the shared field',
     ],
     [`${WRAPPER} > .search-field { margin: 0 }`, `${WRAPPER} > .search-field: a Selector rule reaches the shared field`],
+    [`${WRAPPER} input { height: 40px }`, `${WRAPPER} input: a Selector rule reaches the shared field`],
+    [`${COMPUTER} { ${WRAPPER}>div { margin: 0 } }`, `${WRAPPER}>div: a Selector rule reaches the shared field`],
   ])('refuses %s', (rule, problem) => {
     expect(searchProblems(`${GOOD}\n${rule}`)).toEqual([problem])
   })

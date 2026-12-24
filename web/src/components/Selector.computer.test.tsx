@@ -219,9 +219,9 @@ describe('search in the dropdown', () => {
     renderForm(<Controlled {...base} required options={numbered(12)} />)
     await user.click(field())
     const search = screen.getByRole('searchbox', { name: 'Search' })
-    // The space around the field has no role or name of its own: it is what holds the shared field.
-    const around = search.parentElement?.parentElement
-    if (!around) throw new Error('the search field has nothing around it')
+    // The space around the field has no role or name of its own: it is what stands before the list.
+    const around = screen.getByRole('listbox').previousElementSibling
+    if (around === null) throw new Error('the list has nothing before it')
     await user.click(around)
     expect(search).toHaveFocus()
     await user.keyboard('{ArrowDown}')
