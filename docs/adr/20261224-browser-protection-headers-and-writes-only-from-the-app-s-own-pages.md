@@ -1,15 +1,15 @@
 ---
 status: accepted
 date: 2026-12-24
-summary: "Las cabeceras de protección del navegador y `Cache-Control: private, no-store` las pone una sola capa que envuelve toda la pila de middleware: HSTS sale de la configuración y la caché de lo que escribió el servidor de estáticos queda como estaba, por una marca en el scope y no por la ruta"
+summary: "Las cabeceras de protección del navegador y `Cache-Control: private, no-store` las pone una sola capa que envuelve toda la pila de middleware: HSTS sale de la configuración y la caché de lo que escribió el servidor de estáticos queda como estaba, por una marca en el scope y no por la ruta. La misma capa pone una Content-Security-Policy sin script en línea ni `data:` ni `blob:`, con una propia para cada página de documentación, y toda violación hace fallar la corrida e2e"
 ---
 
 # Las cabeceras de protección del navegador las pone una sola capa alrededor de toda la app
 
 GH-1916 (parte 1 de GH-1902). Toda respuesta de la app (front, API y errores) lleva las protecciones básicas del
 navegador, y las respuestas con datos de un Business no las guardan las cachés compartidas. No cambia nada
-visible. La Content-Security-Policy y el rechazo de escrituras desde otros sitios son tareas aparte, que agregan
-sus decisiones a este ADR.
+visible. GH-1917 (parte 2) suma la Content-Security-Policy. El rechazo de escrituras desde otros sitios es una tarea aparte,
+que agrega su decisión a este ADR.
 
 ## Decisión
 
@@ -29,6 +29,21 @@ sus decisiones a este ADR.
    respuestas que devuelve, y en esas la capa no agrega, cambia ni quita `Cache-Control`: `no-cache` en el shell,
    el manifest y `sw.js`, nada en los assets con hash. La marca reemplaza a adivinar por la ruta, porque el front y
    la API comparten algunas (docs/adr/0024).
+5. **La Content-Security-Policy.** La misma capa la asigna en toda respuesta:
+   `default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';
+   frame-ancestors 'none'`. Sin `unsafe-inline`, `data:` ni `blob:`: hoy ninguna pantalla los necesita, y la tarea
+   que los necesite la amplía en su propio diff.
+6. **La excepción de la documentación.** `/docs`, `/docs/oauth2-redirect` y `/redoc`, por ruta exacta, llevan cada
+   una la política mínima que les permite funcionar: el CDN que usan, estilos en línea, sus imágenes y los workers
+   `blob:` de ReDoc. Los hashes de sus scripts en línea se calculan una vez con el HTML que genera FastAPI, nunca
+   con el cuerpo que sale, porque eso aprobaría cualquier script que se hubiera metido. `frame-ancestors 'none'` se
+   mantiene. Una página apagada no tiene excepción. El validador externo de Swagger no se permite.
+7. **Las fuentes.** `build.assetsInlineLimit` es 0: algunos subconjuntos de Geist pesan menos que el límite de Vite
+   y saldrían como `data:`, que la política bloquea.
+8. **La corrida e2e juzga.** Cada contexto reporta las violaciones a su worker, la prueba que las encuentra falla y
+   además quedan en un archivo de la corrida que `globalTeardown` juzga, para que un reintento que pasa no las
+   borre. Ningún registro guarda la dirección de la página, porque los tokens viajan en la ruta. Las pruebas y los
+   scripts de diseño ponen estilos por CSSOM.
 
 ## Consecuencias
 
@@ -37,3 +52,7 @@ sus decisiones a este ADR.
 - Un 304 de un estático no tenía `Cache-Control` y sigue sin tenerlo.
 - `tests/test_browser_protection.py` recorre las rutas de la API y las demás respuestas, y falla cuando la app
   suma una ruta o un montaje que no conoce. Corre en la tanda rápida.
+- No se ven las violaciones dentro del service worker, y puede perderse un evento que todavía no salió cuando una
+  spec cierra su contexto.
+- Lo que Swagger y ReDoc cargan desde su propio JS o CSS solo lo prueba una persona: abrir `/docs` y `/redoc` con
+  la consola abierta.
