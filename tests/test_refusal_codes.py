@@ -55,9 +55,10 @@ TRANSLATORS: list[TranslateErrors] = [
     money_format_as_http,
 ]
 
-# Added by the app-wide 422 handler (ADR-0005), not by any `TranslateErrors`: still
-# part of the contract the front maps.
-EXTRA_CODES = {"RequestInvalid": "refusal"}
+# Added by the app-wide 422 handler (ADR-0005) and by the write check of
+# `app/browser_protection.py`, not by any `TranslateErrors`: still part of the contract
+# the front maps.
+EXTRA_CODES = {"RequestInvalid": "refusal", "request.cross_site": "refusal"}
 
 
 def _subclasses(cls: type[Exception]) -> set[type[Exception]]:
