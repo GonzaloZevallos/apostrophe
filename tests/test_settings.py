@@ -13,6 +13,7 @@ from app.settings import (
     InvalidSetting,
     MissingSetting,
     Settings,
+    TrustedProxiesCoverEveryAddress,
 )
 from app.shared.language import ENGLISH, TEST_LOCALE, Language
 
@@ -45,6 +46,37 @@ def test_an_unparsable_cidr_is_refused_and_the_message_names_the_setting_not_the
     message = str(excinfo.value)
     assert "APOSTROPHE_TRUSTED_PROXIES" in message
     assert "not-a-cidr" not in message
+
+
+@pytest.mark.parametrize("public_url", ["http://example.com", "https://example.com"])
+@pytest.mark.parametrize(
+    "trusted_proxies",
+    [
+        ("0.0.0.0/0",),
+        ("::/0",),
+        ("0.0.0.0/1", "128.0.0.0/1"),
+        ("::/1", "8000::/1"),
+        # A whole version next to a narrow range of the other one.
+        ("127.0.0.1/32", "::/0"),
+    ],
+)
+def test_ranges_covering_every_address_are_refused_without_naming_them(
+    trusted_proxies: tuple[str, ...], public_url: str
+) -> None:
+    with pytest.raises(TrustedProxiesCoverEveryAddress) as excinfo:
+        Settings(secret_key="k", public_url=public_url, trusted_proxies=trusted_proxies)
+
+    message = str(excinfo.value)
+    assert "APOSTROPHE_TRUSTED_PROXIES" in message
+    assert "any visitor could claim any address" in message
+    assert "list only the proxy's own address or ranges" in message
+    assert not any(cidr in message for cidr in trusted_proxies)
+
+
+def test_narrow_ranges_of_both_ip_versions_are_accepted() -> None:
+    settings = Settings(secret_key="k", trusted_proxies=("127.0.0.1/32", "::1/128"))
+
+    assert len(settings.trusted_networks()) == 2
 
 
 def test_secure_cookie_is_true_only_under_https() -> None:
