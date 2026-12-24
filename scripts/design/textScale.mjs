@@ -9,7 +9,8 @@
 // The model: Chromium has no switch that scales text without shrinking the CSS viewport, and
 // the type scale is in px, so the page is scaled itself. `<html>` and every element under
 // `<body>` is tagged `data-fit`, with its baseline `font-size` and px `line-height` kept in
-// `data-fit-font` and `data-fit-line`, and one injected stylesheet sets each one's
+// `data-fit-font` and `data-fit-line`, and one adopted stylesheet (no `<style>` node: the
+// Content-Security-Policy blocks it) sets each one's
 // `font-size` to baseline × factor (`!important`). A computed px `line-height` is scaled by
 // the same factor; `normal` is left alone. Pseudo-elements and px-sized SVG icons are not
 // scaled, and media queries still read the CSS viewport width.
@@ -25,10 +26,11 @@ export const TOLERANCE = 0.5
 
 /**
  * In the page: undo an earlier scale, tag `<html>` and every element under `<body>`, and
- * inject the stylesheet. Returns how many elements it tagged.
+ * adopt the stylesheet. Returns how many elements it tagged.
  */
 export function applyInPage({ factor }) {
-  document.querySelectorAll('style[data-fit-style]').forEach((style) => style.remove())
+  // Only the sheet of an earlier scale, kept on `window`: any other adopted sheet stays.
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== window.textScaleSheet)
   document.querySelectorAll('[data-fit]').forEach((element) => {
     element.removeAttribute('data-fit')
     element.removeAttribute('data-fit-font')
@@ -47,10 +49,10 @@ export function applyInPage({ factor }) {
     const line = Number.isNaN(lineHeight) ? '' : ` line-height: ${lineHeight * factor}px !important;`
     rules.push(`[data-fit="${tag}"] { font-size: ${baseline * factor}px !important;${line} }`)
   })
-  const sheet = document.createElement('style')
-  sheet.setAttribute('data-fit-style', '')
-  sheet.textContent = rules.join('\n')
-  document.head.appendChild(sheet)
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(rules.join('\n'))
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  window.textScaleSheet = sheet
   return elements.length
 }
 
