@@ -66,6 +66,19 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 - A change that widens what an input reaches says in its plan what it now allows and
   to whom. A change whose cost grows with data says so, with the shape of the cost.
+- A security finding is excused only by an entry in `security-exceptions.toml`, one
+  `[[exception]]` table per finding: `tool`, `rule`, `reason`, `expires` (a TOML date, at
+  most 365 days ahead) and the location for the tool: `package` (`npm-audit`, `pip-audit`),
+  `path` and `code` (`semgrep`; `code` is the matched line, the first one if the match spans
+  several) or `fingerprint` (`gitleaks`, `commit:file:rule:line`).
+- An entry is added only for a finding that the plan or the task's brief names, and a
+  reviewer objects to any other. A path-only edit after a file move needs no such backing.
+- `code` never holds a secret: a hardcoded-credential finding is fixed, or its harmless
+  placeholder reworded. A real leaked key is rotated, and an exception never replaces that.
+- Delete the entry in the change that fixes the finding. Update `path` when the file moves
+  and the entry is still valid.
+- The file is public. Inline and tool-native suppressions are refused.
+- Only the file's shape is checked for now, so review checks the `expires` date.
 
 ## 9. Business isolation and privacy
 
