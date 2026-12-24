@@ -7,7 +7,11 @@ Fecha: 2026-12-24.
 No se cambió ninguna espera, y **no** porque se haya demostrado que no conviene. En claro, con la
 máquina menos cargada, la espera cubierta es el 10,09% de la celda: el corte temprano (menos del
 10%) no se cumple. Los pasos 3 y 4 (el cambio y las corridas de comparación) quedaron sin hacer:
-la máquina no ofreció las condiciones y se agotó el límite de turnos. Oscuro no se volvió a medir.
+la máquina no ofreció las condiciones y se agotó el límite de turnos.
+
+El tema oscuro no se midió en una máquina tranquila y no se saca ninguna conclusión sobre él. Por
+decisión humana (GH-1958) la tarea se cierra solo con la medición, sin cambiar esperas: lo que se
+podría recortar ronda el 10% de una celda y no justifica medir más.
 
 ## Máquina y comandos
 
@@ -86,7 +90,8 @@ Las 137 recolecciones después de un paso no se tocan; en 6 había un `fetch` en
 
 No se midió. Hubo tres intentos con el último comando de arriba. Dos se cortaron porque la carga
 volvió (18:51, carga 11,9 con 10 procesos pesados; 18:59, carga 9,4 con 3). El tercero arrancó a
-las 19:21:01 y no terminó: su registro llega a las 19:25:03 y no tiene resultado.
+las 19:21:01 y no terminó: su registro llega a las 19:25:03 y no tiene resultado. Por la misma
+decisión humana no se hacen más corridas.
 
 ## Lecturas de carga
 
