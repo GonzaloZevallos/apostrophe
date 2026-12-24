@@ -34,8 +34,12 @@ def mark_static_answer(scope: Scope) -> None:
 
 
 class _BrowserProtection:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, send_hsts: bool) -> None:
         self._app = app
+        self._headers = _PROTECTIONS
+        if send_hsts:
+            # No `includeSubDomains` nor `preload`: the app speaks only for its own host.
+            self._headers += (("Strict-Transport-Security", "max-age=31536000"),)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -47,7 +51,7 @@ class _BrowserProtection:
                 message.setdefault("headers", [])
                 headers = MutableHeaders(scope=message)
                 # Assigned, never appended: whatever the answer carried is replaced.
-                for name, value in _PROTECTIONS:
+                for name, value in self._headers:
                     headers[name] = value
                 if not scope.get(_STATIC_ANSWER, False):
                     headers["Cache-Control"] = "private, no-store"
@@ -57,10 +61,13 @@ class _BrowserProtection:
 
 
 class ProtectedFastAPI(FastAPI):
-    """A `FastAPI` whose every HTTP answer leaves through the protection layer."""
+    """A `FastAPI` whose every HTTP answer leaves through the protection layer.
+    `send_hsts` comes from configuration, never from what a request says of itself; every
+    other keyword is `FastAPI`'s own."""
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, *, send_hsts: bool, **kwargs: Any) -> None:
         super().__init__(**kwargs)
+        self._send_hsts = send_hsts
 
     def build_middleware_stack(self) -> ASGIApp:
-        return _BrowserProtection(super().build_middleware_stack())
+        return _BrowserProtection(super().build_middleware_stack(), self._send_hsts)

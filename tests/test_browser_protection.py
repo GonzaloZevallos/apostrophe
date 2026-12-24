@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Response as ServerResponse
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy.engine import Engine
@@ -151,6 +151,104 @@ def test_what_the_static_handler_did_not_write_is_not_stored(
 
         assert response.status_code == status, path
         assert protection_problems(response) == [], path
+
+
+def test_the_errors_the_app_writes_itself_are_protected(
+    engine: Engine, clock: MovableClock
+) -> None:
+    # No `web_dist`: with the front mounted neither the slash redirect nor a route added
+    # later is reached.
+    app = _build(SETTINGS, engine, clock)
+
+    @app.get("/boom")
+    def boom() -> None:
+        raise RuntimeError("boom")
+
+    with TestClient(app, follow_redirects=False, raise_server_exceptions=False) as bare:
+        for method, path, status in (
+            ("GET", "/health/", 307),
+            ("POST", "/auth/login", 422),
+            ("GET", "/nowhere", 404),
+            ("DELETE", "/health", 405),
+            ("GET", "/boom", 500),
+        ):
+            response = bare.request(method, path)
+
+            assert response.status_code == status, path
+            assert protection_problems(response) == [], path
+
+
+def test_what_an_answer_already_carries_is_replaced_never_added_to(
+    engine: Engine, clock: MovableClock
+) -> None:
+    app = _build(SETTINGS, engine, clock)
+
+    @app.get("/loose")
+    def loose() -> ServerResponse:
+        return ServerResponse(
+            headers={
+                "X-Content-Type-Options": "sniff",
+                "Referrer-Policy": "unsafe-url",
+                "Permissions-Policy": "camera=*",
+                "Cache-Control": "public, max-age=60",
+            }
+        )
+
+    with TestClient(app) as loose_client:
+        response = loose_client.get("/loose")
+
+    assert protection_problems(response) == []
+
+
+def test_every_documentation_page_is_protected(engine: Engine, clock: MovableClock) -> None:
+    app = _build(SETTINGS, engine, clock)
+    addresses = [
+        app.docs_url,
+        app.redoc_url,
+        app.openapi_url,
+        app.swagger_ui_oauth2_redirect_url,
+    ]
+    assert None not in addresses
+
+    with TestClient(app) as docs_client:
+        for address in addresses:
+            response = docs_client.get(str(address))
+
+            assert response.status_code == 200, address
+            assert protection_problems(response) == [], address
+
+
+def _https_settings() -> Settings:
+    return Settings(
+        secret_key=SETTINGS.secret_key,
+        database_url=SETTINGS.database_url,
+        public_url="https://apostrophe.example",
+        trusted_proxies=("10.0.0.0/8",),
+    )
+
+
+def test_an_https_public_address_sends_hsts(engine: Engine, clock: MovableClock) -> None:
+    app = _build(_https_settings(), engine, clock)
+
+    # The request itself is plain http: only the configuration decides.
+    with TestClient(app) as https_client:
+        for path in ("/health", "/nowhere"):
+            response = https_client.get(path)
+
+            assert protection_problems(response, hsts=True) == [], path
+
+
+def test_an_http_public_address_sends_no_hsts_even_to_a_request_that_claims_https(
+    engine: Engine, clock: MovableClock
+) -> None:
+    app = _build(SETTINGS, engine, clock)
+    claims = {"X-Forwarded-Proto": "https", "Forwarded": "proto=https"}
+
+    with TestClient(app, base_url="https://testserver") as claiming_client:
+        response = claiming_client.get("/health", headers=claims)
+
+    assert response.url.scheme == "https"
+    assert protection_problems(response, hsts=False) == []
 
 
 def test_the_checker_fails_on_an_app_without_the_layer() -> None:
