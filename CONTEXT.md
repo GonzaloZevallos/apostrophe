@@ -753,3 +753,7 @@ _Avoid_: duplicate warning, duplicate error, name conflict, Customer search, mer
 **Shared control**:
 Una pieza de formulario que usan varias pantallas, como un campo, un grupo de opciones, un botón o la ayuda de un campo, y que se ve igual en todas porque su aspecto se define en un solo lugar. Su regla completa vive en `docs/product/shared-controls.md`. En la app: no tiene palabra propia.
 _Avoid_: widget, UI kit, form element, screen override
+
+**API documentation**:
+Las páginas que describen la API y que la propia app puede servir en `/docs`, `/redoc` y `/openapi.json`. Están apagadas por defecto y responden como cualquier dirección desconocida; solo el Operator las prende, con `APOSTROPHE_API_DOCS=1`, y entonces las ve cualquiera que pueda llegar a la app. No es la referencia generada en `docs/api/`, que sale del código sin una app en marcha. En la app: no tiene palabra propia.
+_Avoid_: Swagger, API reference, developer portal, docs
