@@ -240,6 +240,7 @@ Criterios de éxito, el test de seguridad de la cookie (seguimiento de GH-130):
 - **Cookie de la Session**:
   - Es `Secure` cuando la dirección pública es https, y también cuando un proxy de confianza informa que la solicitud llegó por https. La única excepción es una conexión directa desde la red de casa junto a un Tunnel; la regla completa está en [tunnel.md](tunnel.md).
   - En una instalación http de la red de casa sin Tunnel no es `Secure`, como antes.
+  - La decisión técnica está en [ADR-20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme](../adr/20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme.md).
 - **Login brakes**: dos, en `/auth/login` y en un Password change. Las rutas de Invitation y de reseteo no tienen ninguno.
   - **Por email**: cinco fallos seguidos de un email lo bloquean por 15 minutos, incluso con la contraseña correcta. Un inicio de sesión, un Password change o un reseteo exitosos reinician el conteo de ese email.
   - **Por dirección**: 20 inicios de sesión fallidos desde una misma dirección de origen en 15 minutos bloquean los inicios de sesión de esa dirección por 15 minutos. Un éxito nunca reinicia este conteo.
