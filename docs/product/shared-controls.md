@@ -31,6 +31,17 @@
 - La regla se cumple en un control compartido, nunca con un ajuste propio de una pantalla.
 - Si un dibujo muestra otra cosa, gana este texto.
 
+## Cómo se cumple hoy en Settings
+
+![Business en el celular](../assets/screens/ConfiguracionNegocio.webp)
+
+- **Qué formularios la cumplen.** Desde la parte 1 de GH-1830, solo Business. Prices, Currency and decimals, Catalog message e Integrations todavía tienen su botón debajo del último campo y se suman en las partes siguientes.
+- **El control compartido.** Es `PinnedActions` (`web/src/components/PinnedActions.tsx`), dentro del mismo `<form>`. En el teléfono fija la fila del botón, mide su alto y lo reserva al final del scroll, también cuando un aviso la hace más alta. Ese espacio forma parte de `--bottom-chrome-height`, el único valor de espacio de abajo (navigation.md, "Espacio de abajo"). En la computadora no agrega nada. Los formularios en una Sheet siguen con su propia fila (ADR-0062).
+- **Con el teclado abierto.** La fila vuelve a su lugar en el formulario y no reserva espacio. Un toast pasa arriba de la pantalla, así que no puede tapar el botón.
+- **El rechazo de un campo.** En el teléfono, `useRevealRefusal` trae a la vista el mensaje que está junto al campo, sin mover el foco, también cuando un rechazo reemplaza a otro. En la computadora no scrollea nada.
+- **Business.** El rechazo del nombre va junto a su campo. El error genérico y el Offline notice de un guardado fallido van arriba de Save, cada uno una sola vez. Lo tipeado se conserva, y tipear o volver a guardar borra el aviso anterior. El idioma, cuando hay dos o más para elegir, sigue después del formulario, con sus propios mensajes.
+- **Business en la computadora.** El error genérico va junto al nombre y el Offline notice debajo de Save, como antes. Cruzar los 900 px conserva el nombre tipeado y no deja espacio reservado.
+
 ## Métricas
 
 Botón principal de un formulario, parte 1 de GH-1830. Se miden en Settings → Business, la primera pantalla de Settings que lo cumple; Prices, Currency and decimals, Catalog message e Integrations se suman en las partes siguientes.
