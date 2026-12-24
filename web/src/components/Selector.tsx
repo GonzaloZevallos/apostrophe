@@ -10,7 +10,8 @@
  *   that must swap the field switches it to `loading` instead of re-keying it.
  * - On a computer the field opens an inline dropdown, kept in local state and never in the sheet
  *   stack. Its Escape stops the event so the form's own Escape does not fire.
- * - Search folds text only through `selectorSearch.ts` and matches `label` only. The clearing row
+ * - The search is the shared `SearchField`; `Selector` only places it and keeps focus off the space
+ *   around it. It folds text only through `selectorSearch.ts` and matches `label` only. The clearing row
  *   and the empty-set message sit outside the filter. An optional field shows its clearing row only
  *   while it holds a choice: with none, the field already reads the empty wording, so the list
  *   starts at the first option and never repeats the wording as a row.
