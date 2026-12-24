@@ -38,6 +38,7 @@ classDiagram
     fields : Mapping~str, object~
   }
   class Settings {
+    api_docs : bool
     database_auth_token : str #124; None
     database_url : str
     export_dir : Path
@@ -93,6 +94,8 @@ classDiagram
   }
   class _Opening {
     opened(business_id: int, language: BusinessLanguage) None
+  }
+  class _WriteCheck {
   }
   TrustedProxiesCoverEveryAddress --|> InvalidSetting
 ```

@@ -6,6 +6,7 @@
  * `customerSheet.spec.ts` and `cobroHoja.spec.ts` do.
  */
 
+import { FRONT_HEADER } from '../../src/api/client.js'
 import { VARIETY_NAME_LABEL } from './labels.js'
 import { OWING } from './paymentMethod.js'
 import type { Page } from '@playwright/test'
@@ -56,6 +57,7 @@ async function rosaId(page: Page): Promise<number> {
 
 async function owingSale(page: Page, customerId: number, varietyId: number): Promise<void> {
   const sold = await page.request.post('/sales', {
+    headers: FRONT_HEADER,
     data: {
       customer_id: customerId,
       payment: OWING,
@@ -71,7 +73,7 @@ export async function seedLongLists(page: Page): Promise<void> {
   const rosa = await rosaId(page)
   const ids: number[] = []
   await inBatches(numbered('Zeta', LONG), async (name) => {
-    const created = await page.request.post('/customers', { data: { name, phone: null, vip: false } })
+    const created = await page.request.post('/customers', { headers: FRONT_HEADER, data: { name, phone: null, vip: false } })
     expect(created.ok(), await created.text()).toBe(true)
     const customer: { id: number } = await created.json()
     ids.push(customer.id)
@@ -83,7 +85,7 @@ export async function seedLongLists(page: Page): Promise<void> {
 /** `LONG` more varieties ("Tulipan 01" ...), so Home's stock list is taller than any viewport. */
 export async function seedLongVarieties(page: Page): Promise<void> {
   await inBatches(numbered('Tulipan', LONG), async (name) => {
-    const created = await page.request.post('/api/products', { data: { name } })
+    const created = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name } })
     expect(created.ok(), await created.text()).toBe(true)
   })
 }
@@ -96,6 +98,7 @@ export async function seedLongExpenses(page: Page): Promise<void> {
   if (category === undefined) throw new Error('a new business has no expense category')
   await inBatches(numbered('Gasto', LONG), async (detail) => {
     const recorded = await page.request.post('/expenses', {
+      headers: FRONT_HEADER,
       data: { spent_on: me.today, category_id: category.id, amount: 4500, detail },
     })
     expect(recorded.status()).toBe(201)

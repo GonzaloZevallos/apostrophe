@@ -1,5 +1,7 @@
 """The browser protection headers, the Content-Security-Policy and the cache rule of every
-answer (the ADR 20261224 on them). The one place that sets these headers.
+answer, and the refusal of a write that did not come from the app's own pages (the ADR
+20261224 on them). The one place that sets these headers and checks where a write comes
+from.
 
 Pure ASGI, wrapped around the whole middleware stack: a layer added with `add_middleware`
 sits inside Starlette's `ServerErrorMiddleware` and never sees an unhandled 500.
@@ -17,7 +19,11 @@ from fastapi.openapi.docs import (
     get_swagger_ui_html,
     get_swagger_ui_oauth2_redirect_html,
 )
-from starlette.datastructures import MutableHeaders
+from fastapi.security.utils import get_authorization_scheme_param
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import JSONResponse
+
+from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -44,6 +50,9 @@ _JSDELIVR = "https://cdn.jsdelivr.net"
 _FAVICON = "https://fastapi.tiangolo.com"
 
 _STATIC_ANSWER = "app.browser_protection.static_answer"
+
+_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_CROSS_SITE_CODE = "request.cross_site"
 
 
 def mark_static_answer(scope: Scope) -> None:
@@ -128,6 +137,39 @@ class _BrowserProtection:
         await self._app(scope, receive, protected)
 
 
+def _from_the_app(headers: Headers) -> bool:
+    scheme, token = get_authorization_scheme_param(headers.get("Authorization"))
+    if scheme and token and scheme.lower() == "bearer":
+        return True
+    # Present at all, even empty or repeated, the browser's own word decides alone.
+    fetch_sites = headers.getlist("Sec-Fetch-Site")
+    if fetch_sites:
+        return fetch_sites == ["same-origin"]
+    return headers.get(FRONT_HEADER_NAME) == FRONT_HEADER_VALUE
+
+
+class _WriteCheck:
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            or scope["method"] not in _WRITE_METHODS
+            or _from_the_app(Headers(scope=scope))
+        ):
+            await self._app(scope, receive, send)
+            return
+        refusal = JSONResponse(
+            status_code=403,
+            content={
+                "detail": "This write did not come from the app's own pages",
+                "code": _CROSS_SITE_CODE,
+            },
+        )
+        await refusal(scope, receive, send)
+
+
 class ProtectedFastAPI(FastAPI):
     """A `FastAPI` whose every HTTP answer leaves through the protection layer.
     `send_hsts` comes from configuration, never from what a request says of itself; every
@@ -139,5 +181,7 @@ class ProtectedFastAPI(FastAPI):
 
     def build_middleware_stack(self) -> ASGIApp:
         return _BrowserProtection(
-            super().build_middleware_stack(), self._send_hsts, _documentation_policies(self)
+            _WriteCheck(super().build_middleware_stack()),
+            self._send_hsts,
+            _documentation_policies(self),
         )

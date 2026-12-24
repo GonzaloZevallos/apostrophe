@@ -16,6 +16,7 @@ from app.accounts.application.invitations import invite_new_business
 from app.accounts.domain.account import Email
 from app.accounts.domain.password import PasswordHasher, ScryptParams
 from app.db import make_engine
+from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.products.adapters.sql_products import SqlProducts
 from app.products.domain.product import Product, ProductName
@@ -31,6 +32,9 @@ TODAY = date(2026, 10, 2)
 CLIENT_EMAIL = "uno@example.com"
 OTHER_EMAIL = "otro@example.com"
 PASSWORD = "correct horse battery staple"
+# What a write by cookie or anonymously carries, as the front's own do; a client built by a
+# test takes it as `TestClient(app, headers=FRONT_HEADERS)`.
+FRONT_HEADERS = {FRONT_HEADER_NAME: FRONT_HEADER_VALUE}
 SETTINGS = Settings(secret_key="test-secret-key", database_url="sqlite://")
 # Cheap enough for a suite that opens two businesses per test; never used outside tests.
 TEST_HASHER = PasswordHasher(ScryptParams(n=16, r=1, p=1))
@@ -69,6 +73,7 @@ def open_business(
     accepted = client.post(
         f"/invitations/{invite(engine, clock())}/accept",
         json={"business_name": name, "email": email, "password": PASSWORD},
+        headers=FRONT_HEADERS,
     )
     assert accepted.status_code == 201, accepted.text
     token: str = accepted.json()["token"]
@@ -160,14 +165,14 @@ def app(
 
 @pytest.fixture
 def anonymous_client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         yield test_client
 
 
 @pytest.fixture
 def client(app: FastAPI, engine: Engine, clock: MovableClock) -> Iterator[TestClient]:
     """Signed in to a business of its own, carrying the token as a bearer header."""
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         token = open_business(test_client, engine, clock, "Primer Negocio", CLIENT_EMAIL)
         yield signed_in(test_client, token)
 
@@ -177,7 +182,7 @@ def other_client(
     app: FastAPI, engine: Engine, clock: MovableClock, client: TestClient
 ) -> Iterator[TestClient]:
     """Signed in to a second business, on the same database as `client`."""
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         token = open_business(test_client, engine, clock, "Otro Negocio", OTHER_EMAIL)
         yield signed_in(test_client, token)
 

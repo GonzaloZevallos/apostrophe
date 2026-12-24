@@ -139,7 +139,8 @@
     "money_format.amount_too_large": { "kind": "refusal" },
     "money_format.busy": { "kind": "refusal" },
     "money_format.rescale_check_failed": { "kind": "refusal" },
-    "RequestInvalid": { "kind": "refusal" }
+    "RequestInvalid": { "kind": "refusal" },
+    "request.cross_site": { "kind": "refusal" }
   },
   "frontSegments": [
     "invitation",

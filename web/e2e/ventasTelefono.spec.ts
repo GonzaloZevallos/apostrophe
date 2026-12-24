@@ -13,6 +13,7 @@
  * model page zoom, not text size.
  */
 
+import { FRONT_HEADER } from '../src/api/client.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { SALE_NEW, SALES, VARIETIES } from '../src/routes.js'
 import { expect, test, withToastRecorder, type WorkerServer } from './fixtures.js'
@@ -77,6 +78,7 @@ test('a sale is recorded from a phone: existing customer, new customer, none', a
   test.setTimeout(180_000)
   await signUpWithAVariety(page)
   const created = await page.request.post('/customers', {
+    headers: FRONT_HEADER,
     data: { name: 'Marta Gómez', phone: '+5491155550011', vip: false },
   })
   expect(created.ok()).toBe(true)
