@@ -225,11 +225,11 @@ def test_e2e_with_nothing_changed_never_builds_and_exits_one() -> None:
 
 
 def test_vitest_stops_at_a_failing_changed_run_and_skips_the_guards(
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     runner = FakeRunner(diff=["web/src/a.ts"], npm_codes=[1, 0])
 
-    assert main(["vitest", BASE], runner) == 1
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 1
 
     assert runner.npm_commands == [["npm", "--prefix", "web", "test", "--", f"--changed={BASE}"]]
     err = capsys.readouterr().err
@@ -239,11 +239,11 @@ def test_vitest_stops_at_a_failing_changed_run_and_skips_the_guards(
 
 @pytest.mark.parametrize("guard_code", [0, 1])
 def test_vitest_runs_the_guards_after_a_passing_changed_run(
-    guard_code: int, capsys: pytest.CaptureFixture[str]
+    guard_code: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     runner = FakeRunner(diff=["web/src/a.ts"], npm_codes=[0, guard_code])
 
-    assert main(["vitest", BASE], runner) == guard_code
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == guard_code
 
     first, second = runner.npm_commands
     assert first == ["npm", "--prefix", "web", "test", "--", f"--changed={BASE}"]
@@ -273,9 +273,9 @@ def test_vitest_returns_the_code_of_a_failing_selection_listing() -> None:
     assert runner.npm_commands == []
 
 
-def test_vitest_lists_the_selection_the_way_it_will_run_it() -> None:
+def test_vitest_lists_the_selection_the_way_it_will_run_it(tmp_path: Path) -> None:
     runner = FakeRunner(diff=["web/src/a.ts"])
-    main(["vitest", BASE], runner)
+    main(["vitest", BASE], runner, _guarded_tree(tmp_path))
 
     listing = ["npx", "--no-install", "vitest", "list", f"--changed={BASE}", "--filesOnly"]
     assert listing in runner.commands
@@ -292,9 +292,78 @@ def test_vitest_with_nothing_changed_runs_no_npm() -> None:
     assert runner.npm_commands == []
 
 
-def test_a_wrapper_never_passes_a_flag_that_accepts_an_empty_selection() -> None:
+def _guarded_tree(root: Path) -> Path:
+    """A fixture `web/src` whose guard set is exactly `src/routes.test.ts`."""
+    return _tree(root, {"routes.test.ts": "import { readdirSync } from 'node:fs'"})
+
+
+def _selection(count: int) -> list[str]:
+    return [f"src/selected/{index}.test.ts" for index in range(count)]
+
+
+@pytest.mark.parametrize("total", [149, 150])
+@pytest.mark.parametrize("guard_code", [0, 7])
+def test_vitest_up_to_the_limit_runs_both_passes(
+    total: int, guard_code: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner = FakeRunner(
+        diff=["web/package.json"], selected=_selection(total - 1), npm_codes=[0, guard_code]
+    )
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == guard_code
+
+    assert runner.npm_commands == [
+        ["npm", "--prefix", "web", "test", "--", f"--changed={BASE}"],
+        ["npm", "--prefix", "web", "test", "--", "src/routes.test.ts"],
+    ]
+    err = capsys.readouterr().err
+    assert "affected: changed" in err
+    assert "affected: guards (1 files)" in err
+    assert "too large" not in err
+
+
+def test_vitest_over_the_limit_runs_no_test_and_exits_nine(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 150 selected files plus the guard: 151.
+    runner = FakeRunner(diff=["web/package.json"], selected=_selection(150))
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 9
+
+    assert runner.npm_commands == []
+    assert "affected: too large (151 files, limit 150) -> full on GitHub" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "guard_listed_as",
+    ["[unit] src/routes.test.ts", "/home/dev/repo/web/src/routes.test.ts"],
+)
+def test_a_guard_that_is_also_selected_counts_once(tmp_path: Path, guard_listed_as: str) -> None:
+    # 149 others plus the guard is 150; counting the guard twice would refuse the run.
+    runner = FakeRunner(diff=["web/src/a.ts"], selected=[*_selection(149), guard_listed_as])
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 0
+
+    assert len(runner.npm_commands) == 2
+
+
+def test_a_selected_path_that_cannot_be_placed_still_counts_as_one_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 149 others plus the guard is 150; the `..` path is the 151st.
+    runner = FakeRunner(
+        diff=["web/src/a.ts"], selected=[*_selection(149), "[unit] src/x/../y.test.ts"]
+    )
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 9
+
+    assert runner.npm_commands == []
+    assert "affected: too large (151 files, limit 150) -> full on GitHub" in capsys.readouterr().err
+
+
+def test_a_wrapper_never_passes_a_flag_that_accepts_an_empty_selection(tmp_path: Path) -> None:
     vitest = FakeRunner(diff=["web/src/a.ts"], npm_codes=[0, 0])
-    main(["vitest", BASE], vitest)
+    main(["vitest", BASE], vitest, _guarded_tree(tmp_path))
     e2e = FakeRunner(diff=["web/e2e/flow.spec.ts"], npm_codes=[0])
     main(["e2e", BASE], e2e)
 
