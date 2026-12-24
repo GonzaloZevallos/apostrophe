@@ -49,7 +49,8 @@ parallel_checks: true
 # `delivery_checks` (agentic-system ADR-0064): the fast tier every subtask delivery and
 # re-delivery runs, with the affected forms below where declared. The full tier is all of
 # `checks`: it runs once per task in `full_checks` on the integrated head, and the merge gate
-# runs it too. Measured 2026-10-26, 16 cores, each check alone then in parallel as the gate runs
+# runs it too; the exception is a suite in `full_on_ci` (below), whose full run belongs to GitHub.
+# Measured 2026-10-26, 16 cores, each check alone then in parallel as the gate runs
 # them (table in .agentic/tasks/GH-442.md; the machine was never idle, load 17-72, so every
 # figure is an upper bound). Declaring every check (A) took 345.3 s at best (load 26.86 -> 34.89),
 # median 424.6 s: over the ~300 s goal, and `tests` was the slowest check (345.3 s), not
@@ -63,7 +64,7 @@ parallel_checks: true
 # load 29.82 -> 22.02). Its cost: a failure outside those paths is found at `full_checks`, after
 # the subtasks are integrated, not at the Developer's delivery. `web-tests` stays in: on a
 # web diff its affected form took 83.9-90.4 s (loads 41.00 -> 38.37 and 53.46 -> 47.99), and
-# an app-only diff selects nothing, so it reruns in full (180.3 s alone, load 40.89 -> 41.12).
+# an app-only diff selected nothing, so it then reran in full (180.3 s alone, load 40.89 -> 41.12).
 # `web-e2e` is no longer a local check: GitHub CI judges e2e (GH-699). `web-build` leaves the
 # fast tier too (GH-476) and, after GH-543, the checks altogether; it still runs in CI's `web` job.
 # Worker counts (GH-819): `tests` and `tests-fast` run `-n auto`, and the count is no longer a
@@ -87,10 +88,18 @@ delivery_checks:
 # Affected-only forms (agentic-system ADR-0046, ours ADR-0039): the Developer's and the
 # reviewer's gates run these with `{base}` replaced by the task base sha, and rerun the
 # check in full when one fails. The merge gate runs the full commands above; CI runs the selection
-# of ADR-0067.
+# of ADR-0067. A suite in `full_on_ci` (below) is the exception to that rerun and to the merge
+# gate's full command: its full run belongs to GitHub.
 # Each form exits non-zero when it selects nothing. `tests` (pytest) has none, on purpose.
 affected_checks:
   web-tests: uv run --no-project python scripts/affected.py vitest {base}
+# `full_on_ci` (agentic-system #1558): the full form of these suites runs on GitHub only; the
+# owner's machine runs their affected form. GitHub always runs them in full on the push to
+# `master`, after the merge. On a pull request, an `agentic-ci/**` push or a dispatch, CI runs the
+# selection of ADR-0067, so a break outside that selection can first go red on `master`: an
+# accepted risk. The landing gates honour this key only once agentic-system #1565 lands.
+# Pinned by tests/test_stack_ci.py. Read at a task's base, like every key here.
+full_on_ci: [web-tests]
 # Paths whose change can affect anything, so a gate runs everything. Here `*` crosses `/`.
 affected_fallback:
   - .github/workflows/*
@@ -187,7 +196,8 @@ ci: [ci-ok]
 # (`DISPATCH_KEYS = ("workflow", "sha_input")`) and it requires `ci:`. Here the workflow is master's
 # `ci.yml`, which selects the head's suites against its merge-base with master (ADR-0072, ADR-0067
 # addendum GH-562). The owner's rule holds: no check is skipped before merge; only where it runs
-# changes. Read at a task's base, like every key here.
+# changes. The merge is judged by CI's selection (ADR-0067), and a suite in `full_on_ci` has its
+# guaranteed full run on the push to `master`. Read at a task's base, like every key here.
 ci_dispatch:
   workflow: ci.yml
   sha_input: sha
@@ -199,7 +209,8 @@ ci_dispatch:
 # runner keeps (pytest `--lf`, Playwright `--last-failed`), and both are refused here: `--lf`
 # would give `.pytest_cache` a second writer, and web/scripts/e2e.sh gives every run a new output
 # directory, so `.last-run.json` is never found again. vitest has no such cache. So a red check
-# reruns whole, as today, and the retry of ONE test happens inside CI (`--reruns 1`,
+# reruns whole, as today (a suite in `full_on_ci` excepted), and the retry of ONE test happens
+# inside CI (`--reruns 1`,
 # `retries: 1`, vitest `retry: 1`, all only under `CI`), not here. Validation: #360 gives no
 # command that validates this file; the pins in tests/test_stack_ci.py (`_rerun_form_problems`)
 # are the whole proof: a form added later must name a declared check, carry `command` and
