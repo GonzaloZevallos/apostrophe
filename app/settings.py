@@ -76,6 +76,9 @@ class Settings:
     operator_language: Language = ENGLISH
     # APOSTROPHE_FORCED_LANGUAGE: only the test locale, to judge layout.
     forced_language: Language | None = None
+    # APOSTROPHE_API_DOCS: whether the app serves /docs, /redoc and /openapi.json,
+    # which anyone who can reach it then reads without signing in.
+    api_docs: bool = False
 
     def __post_init__(self) -> None:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
@@ -136,6 +139,7 @@ class Settings:
             trusted_proxies=trusted_proxies,
             forced_language=_forced_language(os.environ.get("APOSTROPHE_FORCED_LANGUAGE", "")),
             export_dir=Path(os.environ.get("APOSTROPHE_EXPORT_DIR", DEFAULT_EXPORT_DIR)),
+            api_docs=_api_docs(os.environ.get("APOSTROPHE_API_DOCS", "")),
         )
 
 
@@ -145,6 +149,14 @@ def _forced_language(raw: str) -> Language | None:
     if raw != TEST_LOCALE.tag:
         raise InvalidSetting("APOSTROPHE_FORCED_LANGUAGE")
     return TEST_LOCALE
+
+
+def _api_docs(raw: str) -> bool:
+    if not raw:
+        return False
+    if raw != "1":
+        raise InvalidSetting("APOSTROPHE_API_DOCS")
+    return True
 
 
 def _required(name: str) -> str:

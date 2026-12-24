@@ -150,6 +150,33 @@ def test_from_env_refuses_any_other_forced_language_without_naming_it(
     assert "fr-secret" not in str(excinfo.value)
 
 
+@pytest.mark.parametrize(("raw", "expected"), [(None, False), ("", False), ("1", True)])
+def test_from_env_turns_the_api_documentation_on_only_for_1(
+    monkeypatch: pytest.MonkeyPatch, raw: str | None, expected: bool
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
+    if raw is None:
+        monkeypatch.delenv("APOSTROPHE_API_DOCS", raising=False)
+    else:
+        monkeypatch.setenv("APOSTROPHE_API_DOCS", raw)
+
+    assert Settings.from_env().api_docs is expected
+
+
+@pytest.mark.parametrize("raw", ["0", "true", " 1 ", "docs-secret"])
+def test_from_env_refuses_any_other_api_docs_value_naming_the_setting(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
+    monkeypatch.setenv("APOSTROPHE_API_DOCS", raw)
+
+    with pytest.raises(InvalidSetting) as excinfo:
+        Settings.from_env()
+
+    assert str(excinfo.value) == "APOSTROPHE_API_DOCS is invalid; see .env.example"
+    assert "docs-secret" not in str(excinfo.value)
+
+
 def test_from_env_ignores_the_environment_for_selectable_and_operator_languages(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
