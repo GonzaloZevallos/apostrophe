@@ -37,7 +37,7 @@ link for a partner.
 With `APOSTROPHE_API_DOCS=1`, the API is described at `http://localhost:8000/docs`; the page
 is off otherwise. Read the warning in [.env.example](../.env.example) before turning it on.
 
-Each build also writes `web/place-tables/<nombre del chunk>.json`, git-ignorado y fuera de
+Cada build escribe además `web/place-tables/<nombre del chunk>.json`, ignorado por git y fuera de
 `web/dist`: nunca se sirve. Cada tabla lleva de una posición del código minificado a su
 declaración en el fuente, con la forma
 `{"places": ["src/api/stock.ts#getStock"], "lines": {"1": [[0, -1], [120, 0]]}}`: las líneas
