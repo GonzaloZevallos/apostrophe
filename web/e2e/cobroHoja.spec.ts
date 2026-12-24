@@ -7,7 +7,6 @@
  * already lower; with something typed, Close asks first. Roles, names, text and URLs only.
  */
 
-import { FRONT_HEADER } from '../src/api/client.js'
 import type { Page } from '@playwright/test'
 import { CUSTOMER, CUSTOMER_NEW, CUSTOMERS, HOME, VARIETIES } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
@@ -298,3 +297,4 @@ test.describe('Record payment on a phone over a long breakdown', () => {
   })
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { FRONT_HEADER } from '../src/api/client.js'
