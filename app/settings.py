@@ -73,7 +73,8 @@ class Settings:
     # point it anywhere outside the repository.
     export_dir: Path = Path(DEFAULT_EXPORT_DIR)
     # Comma-separated CIDRs (APOSTROPHE_TRUSTED_PROXIES): the reverse proxy hops whose
-    # `X-Forwarded-For` entry `ClientAddress` (app/accounts/adapters/deps.py) may trust.
+    # `X-Forwarded-For` entry and `X-Forwarded-Proto` value `client_address` and
+    # `secure_cookie` (app/accounts/adapters/deps.py) may read.
     # Kept as text, like `database_url` and `public_url` above; parsed once by
     # `Settings.trusted_networks()`. Empty by default (the home network has no proxy).
     trusted_proxies: tuple[str, ...] = ()
@@ -90,7 +91,7 @@ class Settings:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
         # not `public_url` is https.
         self._check_coverage(self.trusted_networks())
-        if self.secure_cookie and not self.trusted_proxies:
+        if self.public_url_is_https and not self.trusted_proxies:
             raise MissingSetting("APOSTROPHE_TRUSTED_PROXIES")
         self._check_languages()
 
@@ -128,9 +129,9 @@ class Settings:
         )
 
     @property
-    def secure_cookie(self) -> bool:
-        """`Secure` on the session cookie, decided only from configuration (plan
-        invariant), never guessed from a request's scheme or headers."""
+    def public_url_is_https(self) -> bool:
+        """Only whether `public_url` is https. It does not decide the cookie's `Secure`:
+        `secure_cookie` (app/accounts/adapters/deps.py) does."""
         return self.public_url.startswith("https://")
 
     def trusted_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
@@ -138,6 +139,11 @@ class Settings:
             return tuple(ip_network(cidr, strict=False) for cidr in self.trusted_proxies)
         except ValueError:
             raise InvalidSetting("APOSTROPHE_TRUSTED_PROXIES") from None
+
+    def trusts_only_loopback(self) -> bool:
+        """Whether there is at least one trusted range and every one is loopback."""
+        networks = self.trusted_networks()
+        return bool(networks) and all(network.is_loopback for network in networks)
 
     @classmethod
     def from_env(cls) -> Settings:
