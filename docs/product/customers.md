@@ -763,7 +763,7 @@ Criterios de éxito:
 - Cambiar la búsqueda por número, o buscar por número de otra forma (si un número tipeado con separadores coincide en la búsqueda sigue sin decidirse); cambiar cómo coincide la búsqueda en general más allá de la regla compartida de nombres de la parte 1 de GH-1059.
 - La búsqueda agrupada de GH-1059, su regla de consulta corta (largo recortado de 0 o 1, `#` solo, más de 200 caracteres) y cualquier uso de `search_order_key`: son de las partes siguientes de GH-1059. Un largo mínimo de consulta para la búsqueda de Customers.
 - Cambiar lo que restaura el gesto de volver al regresar de un Customer abierto desde los resultados de búsqueda (si la consulta se conserva o se pierde); si el vendedor pierde su lugar así, es un cambio aparte.
-- Un texto nuevo para la búsqueda ("Searching…", sin coincidencias o falla), y un control nuevo en la búsqueda: un botón propio para borrar, un reintento ante la falla o un "agregar" desde la línea de sin coincidencias.
+- Un texto nuevo para la búsqueda ("Searching…", sin coincidencias o falla), y un control nuevo en la búsqueda: un reintento ante la falla o un "agregar" desde la línea de sin coincidencias.
 - Una fila de captura para la búsqueda retenida o para la búsqueda fallida; que las filas de captura puedan retener una lectura es trabajo de herramientas de revisión que el dueño o PM puede programar.
 - Reescribir un número ya guardado.
 - Elegir el país en el Onboarding o guardarlo en el Business.
