@@ -76,11 +76,11 @@ Lo que lleva la marca **Planned in GH-1901 (not yet in the code)** todavía no e
 ### El Tunnel
 
 - Un Tunnel rápido cambia de dirección en cada reinicio; a un Tunnel con nombre se le fija una sola vez.
-- Después de reiniciar un Tunnel rápido, sin editar nada, se inicia sesión en la dirección nueva, la cookie sigue siendo `Secure` y los límites por visitante siguen intactos.
-- Ese reinicio cuesta que quienes venden vuelvan a iniciar sesión y que los links sin abrir con la dirección vieja dejen de abrir y se emitan de nuevo.
+- Si ya estaban configurados `APOSTROPHE_PUBLIC_URL` con https y `127.0.0.1/32` como proxy de confianza, después de reiniciar un Tunnel rápido se puede iniciar sesión en la dirección nueva sin editar nada: la cookie sigue siendo `Secure` y los límites por visitante siguen intactos.
+- Ese reinicio cuesta que quienes venden vuelvan a iniciar sesión y que los links sin abrir con la dirección vieja dejen de abrir. Antes de emitirlos de nuevo, el Operator pone la dirección nueva en `APOSTROPHE_PUBLIC_URL` y reinicia la app; si no, salen con la vieja.
 - Las Invitations y los Reset links nuevos empiezan con la dirección pública que fijó el Operator (`APOSTROPHE_PUBLIC_URL`). Si es la del Tunnel, abrirlos necesita el Tunnel funcionando, incluso en casa.
 - Un link ya enviado con la dirección de casa sigue abriendo en casa hasta que se usa, se retira o vence.
-- Las Sessions de casa abiertas antes de configurar el Tunnel siguen sirviendo.
+- Las Sessions de casa abiertas antes de configurar el Tunnel siguen sirviendo. Con una dirección pública https, cerrar sesión o hacer un Password change en casa por http plano depende de la regla de la cookie, todavía pendiente.
 - Quienes comparten una misma dirección real de internet comparten su límite.
 
 **Planned in GH-1901 (not yet in the code)**:
