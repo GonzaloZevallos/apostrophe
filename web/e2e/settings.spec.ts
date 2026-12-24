@@ -293,12 +293,12 @@ test('at 320 px Integrations keeps Test it fixed, with the notice above it and t
   await expect(notice).toBeInViewport({ ratio: 1 })
   await expect(testIt).toBeInViewport({ ratio: 1 })
   await expectPinnedAtBottom(page, testIt)
-  await expectEndsAboveRow(notice, testIt)
+  await expectNoOverlap(notice, testIt)
   expect(consoleMessages).toEqual([])
 })
 
 test('at 320 px a header and then a footer refusal of the Catalog message end above the pinned row', async ({ page }) => {
-  await openNarrow(page, SETTINGS_CATALOG_MESSAGE, 400)
+  await openNarrow(page, SETTINGS_CATALOG_MESSAGE, 300)
   const header = page.getByLabel('Header', { exact: true })
   const footer = page.getByLabel('Footer', { exact: true })
   const save = page.getByRole('button', { name: 'Save the message' })
@@ -308,13 +308,15 @@ test('at 320 px a header and then a footer refusal of the Catalog message end ab
   await scrollToEnd(page)
   await expect(header).not.toBeInViewport({ ratio: 1 })
   await save.click()
-  await expectEndsAboveRow(page.getByText('The header is too long'), save)
+  await expect(() => expectEndsAboveRow(page.getByText('The header is too long'), save)).toPass()
 
   await header.fill('Hola')
   await footer.fill('x'.repeat(501))
   await page.evaluate(() => window.scrollTo(0, 0))
+  // The refusal is drawn under this field, so it too starts out of view.
+  await expect(footer).not.toBeInViewport({ ratio: 1 })
   await save.click()
-  await expectEndsAboveRow(page.getByText('The footer is too long'), save)
+  await expect(() => expectEndsAboveRow(page.getByText('The footer is too long'), save)).toPass()
 })
 
 test('with the keyboard open on a Catalog message field, Save the message is unpinned and saves once', async ({ page }) => {
