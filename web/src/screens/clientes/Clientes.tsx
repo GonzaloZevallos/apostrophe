@@ -17,7 +17,7 @@
 
 import { CUSTOMER } from '../../routes'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useMatch } from 'react-router'
 import { NetworkError } from '../../api/client'
 import { listCustomers } from '../../api/customers'
@@ -29,6 +29,7 @@ import { useGoneNotice } from '../../components/goneExit'
 import { owedPlace, useReturnToPlace } from '../../components/useReturnToPlace'
 import { GONE_NOTICE } from '../../api/refusals'
 import Notice from '../../components/Notice'
+import { SearchField } from '../../components/SearchField'
 import SinConexion from '../../components/SinConexion'
 import {
   customersListState,
@@ -59,7 +60,8 @@ export const SEARCHING = CUSTOMERS_TEXT.searching
 /**
  * Where focus lands when the customer's "Collect" is gone: the "Owed to you" block, the debtors
  * notice (its button once shown, else its slot), the selected segment option (the "All" view has
- * no block), else the search field (a typed query draws the flat list with no segments).
+ * no block). `null` leaves it to the search field (a typed query draws the flat list with no
+ * segments).
  */
 function segmentPlace(root: HTMLElement): HTMLElement | null {
   const notice = root.querySelector<HTMLElement>(`[data-place="${DEBTORS_NOTICE_PLACE}"]`)
@@ -67,8 +69,7 @@ function segmentPlace(root: HTMLElement): HTMLElement | null {
     owedPlace(root) ??
     notice?.querySelector<HTMLElement>('button') ??
     notice ??
-    root.querySelector<HTMLElement>('.segmentos-clientes [aria-checked="true"]') ??
-    root.querySelector<HTMLElement>('input[type="search"]')
+    root.querySelector<HTMLElement>('.segmentos-clientes [aria-checked="true"]')
   )
 }
 
@@ -126,11 +127,14 @@ export default function Clientes() {
   const noticeDrawn =
     view === 'flat' && debtors.state === 'failed' && query === '' && data !== undefined && !isPlaceholderData && !isError
   const root = useRef<HTMLElement>(null)
+  const searchField = useRef<HTMLInputElement>(null)
+  // Stable: `useReturnToPlace` has it among its effect's dependencies.
+  const fallbackPlace = useCallback((main: HTMLElement) => segmentPlace(main) ?? searchField.current, [])
   useReturnToPlace({
     root,
     ready: data !== undefined && !isPlaceholderData && !isFetching && !debtors.fetching,
     owns: !besideCard,
-    fallback: segmentPlace,
+    fallback: fallbackPlace,
   })
 
   return (
@@ -140,18 +144,14 @@ export default function Clientes() {
       <div className="cuerpo">
         <CustomersTitleRow avatar />
         {feedback !== null && <Notice {...feedback} />}
-        <label className="campo">
-          <span className="visualmente-oculto">{SEARCH_LABEL}</span>
-          <input
-            className="campo__input clientes__buscar"
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder={SEARCH_PLACEHOLDER}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <SearchField
+          label={SEARCH_LABEL}
+          placeholder={SEARCH_PLACEHOLDER}
+          clearLabel={t('common:clear')}
+          value={query}
+          onChange={setQuery}
+          inputRef={searchField}
+        />
         <DebtorsSlot
           drawn={noticeDrawn}
           busy={debtors.busy}

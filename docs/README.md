@@ -80,5 +80,5 @@ El contrato de diseño del front está en [el sistema de diseño](product/design
 ## Cómo se corre
 
 - [Development](development.md): levantarlo en la máquina, correr los controles y cambiar el esquema (en inglés).
-- [Deploy](../deploy/README.md): Render, Turso, UptimeRobot y la copia diaria cifrada.
+- [Deploy](../deploy/README.md): Render, Turso, UptimeRobot y las copias cifradas de la base (hoy no hay ninguna copia programada).
 - La presentación del proyecto está en el [README](../README.md), en inglés y en [español](../README.es.md).

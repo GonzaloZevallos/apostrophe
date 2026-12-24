@@ -509,19 +509,19 @@ def test_every_workflow_installs_the_pinned_python_before_it_uses_python() -> No
     pin = python_pin(pyproject)
     assert pin_requires_python(pyproject, pin) == []
     names = [path.name for path in workflow_files()]
-    assert {"ci.yml", "backup.yml", "screen-images.yml", "screen-images-pr.yml"} <= set(names)
+    assert {"ci.yml", "screen-images.yml", "screen-images-pr.yml"} <= set(names)
     for path in workflow_files():
         workflow = load(path)
         assert pin_versions(workflow, path.name, pin) == []
         assert expected_breaks(workflow, path.name, pin) == []
 
 
-def test_the_known_gaps_still_break_and_the_screen_images_and_backup_have_none() -> None:
+def test_the_known_gaps_still_break_and_the_screen_images_have_none() -> None:
     pin = python_pin(pyproject_data())
     for file, job in KNOWN_GAPS:
         broken = pin_python_installed(load(WORKFLOWS / file), file, pin)
         assert any(b.startswith(f"{file}/{job}/") for b in broken), (file, job)
-    for file in ("backup.yml", "screen-images.yml", "screen-images-pr.yml"):
+    for file in ("screen-images.yml", "screen-images-pr.yml"):
         assert pin_python_installed(load(WORKFLOWS / file), file, pin) == []
     assert {file for file, _ in KNOWN_GAPS} == {"ci.yml"}
 
