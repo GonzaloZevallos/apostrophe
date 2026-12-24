@@ -197,6 +197,39 @@ It isn't online yet ([#12](https://github.com/GonzaloZevallos/apostrophe/issues/
 planned hosting (Render, Turso, UptimeRobot and an encrypted daily backup) is written up in
 [deploy/README.md](deploy/README.md).
 
+## Reach it from outside through a Cloudflare Tunnel
+
+The home network over plain http and a Cloudflare Tunnel over https work at the same time.
+`cloudflared` runs on the same computer and system as the app:
+
+```sh
+cloudflared tunnel --url http://localhost:8000
+```
+
+Set these two in `.env`, the second to the tunnel's https address, and restart the app:
+
+```sh
+APOSTROPHE_TRUSTED_PROXIES=127.0.0.1/32
+APOSTROPHE_PUBLIC_URL=https://<the tunnel's address>
+```
+
+Never use that proxy value on the published install, and never list your home network.
+
+- **Quick tunnel** (a new address on every restart of `cloudflared`): signing in needs no
+  edit after a restart. Sellers sign in again at the new address, and unopened links with
+  the old address must be issued again.
+  Before issuing new links, set `APOSTROPHE_PUBLIC_URL` to the new address and restart the app.
+- **Named tunnel**: the address is set once, so neither cost applies.
+- Opening a new link needs the tunnel up, even at home.
+- Home devices are covered at addresses in `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. On the computer itself, use its network address instead of `localhost`.
+
+Check it by hand:
+
+1. Sign in through the tunnel: the browser's developer tools show the session cookie as
+   `Secure`.
+2. From one network (mobile data, say) fail to sign in 20 times with made-up emails, then
+   sign in from another network: it still works. The first one stays locked for 15 minutes.
+
 ## Docs
 
 - [BRIEF.md](BRIEF.md): what it is and who it's for.

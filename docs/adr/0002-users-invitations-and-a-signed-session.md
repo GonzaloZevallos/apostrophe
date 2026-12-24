@@ -87,3 +87,5 @@ from Negocio (`POST /auth/password`)".
   user.
 
 > Amended by ADR-0077: `login_guard` and `login_address_guard` now have a surrogate `id` primary key; `email` / `address_digest` are unique, and `locked_until` / `window_start` are `unlocks_at` / `window_started_at`.
+
+> Amended by [docs/adr/20261224](20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme.md): the Consequence on `Secure` no longer holds. `secure_cookie` decides it from the direct peer, the forwarded scheme and `public_url`, not from configuration alone.

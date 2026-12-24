@@ -12,6 +12,7 @@ sequenceDiagram
   actor Browser
   participant Router
   participant Address as client_address
+  participant Cookie as secure_cookie
   participant UseCase as log_in
   participant Store as Accounts
   participant Refuse as refuse_attempt
@@ -20,6 +21,7 @@ sequenceDiagram
   participant Signer as SessionSigner
   Browser->>Router: POST /auth/login
   Router->>Address: digest of the client address
+  Router->>Cookie: Secure or not for this request
   Router->>UseCase: log_in
   UseCase->>Store: login_locks
   alt a brake is locked
@@ -49,23 +51,26 @@ sequenceDiagram
 | --- | --- | --- |
 | 1 | [app/accounts/adapters/router.py](../../app/accounts/adapters/router.py) | `login` |
 | 2 | [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) | `client_address` |
-| 3 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `log_in` |
-| 4 | [app/accounts/application/ports.py](../../app/accounts/application/ports.py) | `login_locks` |
-| 5 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `refuse_attempt` |
-| 6 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `LoginLocked` |
-| 7 | [app/accounts/adapters/router.py](../../app/accounts/adapters/router.py) | `as_http` |
-| 8 | [app/accounts/application/ports.py](../../app/accounts/application/ports.py) | `user_by_email` |
-| 9 | [app/accounts/domain/password.py](../../app/accounts/domain/password.py) | `verify` |
-| 10 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `refuse_attempt` |
-| 11 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `log_in` |
-| 12 | [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) | `raise_unauthenticated` |
-| 13 | [app/accounts/application/ports.py](../../app/accounts/application/ports.py) | `clear_email` |
-| 14 | [app/shared/transaction.py](../../app/shared/transaction.py) | `Transaction` |
-| 15 | [app/accounts/domain/session_token.py](../../app/accounts/domain/session_token.py) | `issue` |
-| 16 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `log_in` |
-| 17 | [app/accounts/adapters/router.py](../../app/accounts/adapters/router.py) | `login` |
+| 3 | [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) | `secure_cookie` |
+| 4 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `log_in` |
+| 5 | [app/accounts/application/ports.py](../../app/accounts/application/ports.py) | `login_locks` |
+| 6 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `refuse_attempt` |
+| 7 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `LoginLocked` |
+| 8 | [app/accounts/adapters/router.py](../../app/accounts/adapters/router.py) | `as_http` |
+| 9 | [app/accounts/application/ports.py](../../app/accounts/application/ports.py) | `user_by_email` |
+| 10 | [app/accounts/domain/password.py](../../app/accounts/domain/password.py) | `verify` |
+| 11 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `refuse_attempt` |
+| 12 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `log_in` |
+| 13 | [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) | `raise_unauthenticated` |
+| 14 | [app/accounts/application/ports.py](../../app/accounts/application/ports.py) | `clear_email` |
+| 15 | [app/shared/transaction.py](../../app/shared/transaction.py) | `Transaction` |
+| 16 | [app/accounts/domain/session_token.py](../../app/accounts/domain/session_token.py) | `issue` |
+| 17 | [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) | `log_in` |
+| 18 | [app/accounts/adapters/router.py](../../app/accounts/adapters/router.py) | `login` |
 
-En el paso 9, `burn` (en el mismo archivo que `verify`) gasta el mismo tiempo cuando el email no existe y `verify` no corre. `refuse_attempt` es una función de `sign_in.py`, no del puerto: en ambos pasos (5 y 10) cuenta los dos frenos y confirma antes de volver. Solo bloquea el freno que acaba de llegar al límite cuando ninguno estaba ya bloqueado al comenzar el intento, como en el paso 10; en el paso 5 hay un freno activo, así que solo cuenta y no fija ningún bloqueo. Un email mal formado nunca se guarda: solo cuenta la dirección, y esa rama no está dibujada. Las rutas siguientes llevan el token a [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) `require_session`, que lo abre con [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) `open_session`; el Business sale de ahí ([modelo-de-datos.md](modelo-de-datos.md)).
+En el paso 10, `burn` (en el mismo archivo que `verify`) gasta el mismo tiempo cuando el email no existe y `verify` no corre. `refuse_attempt` es una función de `sign_in.py`, no del puerto: en ambos pasos (6 y 11) cuenta los dos frenos y confirma antes de volver. Solo bloquea el freno que acaba de llegar al límite cuando ninguno estaba ya bloqueado al comenzar el intento, como en el paso 11; en el paso 6 hay un freno activo, así que solo cuenta y no fija ningún bloqueo. Un email mal formado nunca se guarda: solo cuenta la dirección, y esa rama no está dibujada. Las rutas siguientes llevan el token a [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) `require_session`, que lo abre con [app/accounts/application/sign_in.py](../../app/accounts/application/sign_in.py) `open_session`; el Business sale de ahí ([modelo-de-datos.md](modelo-de-datos.md)).
+
+Si la cookie de la Session sale con `Secure` lo decide [app/accounts/adapters/deps.py](../../app/accounts/adapters/deps.py) `secure_cookie`, antes de que corra la ruta: mira la conexión directa, el `X-Forwarded-Proto` que manda un proxy de confianza y la dirección pública. La regla completa está en [tunnel.md](../product/tunnel.md).
 
 ## Una venta con pago en el acto
 
