@@ -42,9 +42,9 @@ const readyOn = (port: number): RegExp =>
 
 // One cell walks every registry screen twice (loaded, then held); a cell's own budget.
 // Eight cells at three workers in CI (run 51514560130): 324 to 330 s each, a margin of 45%
-// under 600 s (the rule is at least 25%). One cell alone (375x812 oscuro, GH-1958), pinned to two
-// cores of a 16-core box busy with other jobs (load 22 to 27): 565 s = open 187, settle 158,
-// quiet 103, steps 54, collectors 37, rest 26; claro went past 600 s there. No wait was changed:
+// under 600 s (the rule is at least 25%). One cell alone (375x812 claro, GH-1958), pinned to two
+// cores of a 16-core box at load 4 to 10 from other jobs: 432 s = open 114, settle 143,
+// quiet 101, steps 39, collectors 19, rest 16. No wait was changed:
 // docs/evidence/GH-1958-phone-cell-time.md.
 const MOBILE_TEST_TIMEOUT_MS = 600_000
 
@@ -99,7 +99,7 @@ export default defineConfig({
   // every request for that host to its own worker's real server.
   projects: [
     // Listed first on purpose: Playwright queues projects in this order, and the eight phone
-    // cells are the longest tests by far (about 4 min each alone, 6 under load), so queued last
+    // cells are the longest tests by far (324 to 330 s each in CI), so queued last
     // they left two workers idle while the last round of cells ran, and the whole run crossed
     // the gate's 1500 s with every test green. The order is pinned by
     // src/architecture/e2eShape.test.ts.

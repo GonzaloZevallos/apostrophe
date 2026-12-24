@@ -4,10 +4,10 @@ Fecha: 2026-12-24.
 
 ## Resultado
 
-No se cambió ninguna espera. Cada celda se midió una vez sobre el código sin cambios. La espera
-que el único cambio permitido podía ahorrar quedó por debajo del 10% de la celda en los dos temas.
-
-Esa conclusión es débil: la máquina estaba muy cargada (ver "Límites de la medición").
+No se cambió ninguna espera, y **no** porque se haya demostrado que no conviene. En claro, con la
+máquina menos cargada, la espera cubierta es el 10,09% de la celda: el corte temprano (menos del
+10%) no se cumple. Los pasos 3 y 4 (el cambio y las corridas de comparación) quedaron sin hacer:
+la máquina no ofreció las condiciones y se agotó el límite de turnos. Oscuro no se volvió a medir.
 
 ## Máquina y comandos
 
@@ -21,7 +21,7 @@ PROBE_OUT=<archivo> taskset -c 0,1 npx playwright test --project=mobile --worker
   --timeout=1800000 -g "phone standard at 375x812, oscuro"
 ```
 
-`--timeout=1800000` es solo para medir; el valor del archivo de configuración no cambió.
+La celda claro de 432 s usó también `--timeout=1800000`. Ese parámetro es solo para medir; el valor del archivo de configuración no cambió.
 `PROBE_OUT` lo lee una sonda temporal que no se commitea. El parche de la sonda y los registros
 crudos quedaron fuera del repositorio, en `.agentic/kept/GH-1958/` (`phone-cell-time-*`).
 
@@ -29,57 +29,62 @@ crudos quedaron fuera del repositorio, en `.agentic/kept/GH-1958/` (`phone-cell-
 
 ## Tiempo por celda
 
-| Celda | Duración | Resultado | Violaciones |
-|---|---|---|---|
-| 375x812 oscuro | 565 s | pasó | 321 |
-| 375x812 claro | 600 s (cortada) | timeout en el control final de Inicio, con los 193 `test.step` ya hechos (603 s) | 319 |
+| Celda | Carga | Duración | Resultado | Violaciones | Cubierto |
+|---|---|---|---|---|---|
+| claro | 3,5 a 9,7 (media 5,9) | 432,0 s | pasó | 319 | 43,6 s = 10,09% |
+| oscuro | 22 a 27 | 565 s | pasó | 321 | 43,6 s = 7,7% |
+| claro | 14 a 27 | cortada a 600 s | timeout | 319 | 43,6 s = 7,2% |
 
-No hay "después": no se cambió ninguna espera.
+Las dos filas cargadas no sirven para decidir: la carga alarga la celda y achica el porcentaje.
+En la claro cortada, el timeout llegó durante el último tap pendiente (la lista de pasos termina en
+`CobroDesdeClientes pending`; `Entrar pending` terminó después del corte).
 
-## Reparto (segundos)
+No hay "después": no se cambió ninguna espera. La máquina nunca estuvo libre del todo: durante la
+celda claro de 432 s hubo en promedio 1,5 procesos pesados de otros trabajos.
 
-| Parte | oscuro | claro |
-|---|---|---|
-| Abrir la pantalla (256 veces) | 186,7 | 209,3 |
-| `settle` (581) | 157,7 | 163,8 |
-| `quiet` (246) | 103,3 | 104,3 |
-| Pasos del registro (327) | 53,9 | 59,7 |
-| Colectores (740) | 36,7 | 44,5 |
-| Huella de la sonda (310) | 5,4 | 6,8 |
-| Chrome (184) | 3,7 | 4,1 |
-| Esperas con la API retenida (74) | 1,3 | 1,3 |
-| Total de los 193 `test.step` | 556,5 | 602,6 |
+## Reparto de la celda claro de 432 s (segundos)
 
-Entre los colectores, `raw-control` es el más caro (22,2 s y 27,2 s). Las retenciones que
-agotan los 300 ms porque la pantalla no pide nada son 4 y suman 1,2 s.
+| Parte | s |
+|---|---|
+| Abrir la pantalla | 113,8 |
+| `settle` | 142,7 |
+| `quiet` (246) | 100,7 |
+| Pasos del registro | 38,5 |
+| Colectores (`raw-control` 11,5) | 18,9 |
+| Huella de la sonda | 2,6 |
+| Chrome | 1,9 |
+| Esperas con la API retenida | 1,3 |
+| Total de los 193 `test.step` | 424,7 |
 
-Pantallas más lentas (oscuro): OnboardingVariedad 7,3 s, OnboardingListoTexto130 7,2 s,
-OnboardingListo 7,0 s, OnboardingVariedadTexto130 6,9 s, OnboardingPrecio 6,8 s (en las cinco,
-entre 3,0 y 3,5 s son los pasos), VariedadArchivada 5,2 s, EstadosConfirmar 4,8 s,
-EstadosSinConexion 4,7 s, Productos 4,7 s, EstadosGone 4,5 s.
+Pantallas más lentas: OnboardingVariedad 5,7 s, OnboardingListoTexto130 5,7 s, OnboardingListo
+5,6 s, OnboardingPrecio 5,6 s, OnboardingVariedadTexto130 5,6 s,
+ConfiguracionMediosPagoArchivados (estado) 3,9 s, Productos 3,4 s, EntradaStockSinEntradas 3,3 s,
+VariedadArchivada 3,3 s, NuevaVenta 3,1 s.
 
 ## Tope de 8 s de `quiet`
 
-Ninguna página lo alcanzó. Las 246 esperas de cada celda terminaron por la ventana quieta; la
-más larga duró 606 ms.
+Ninguna página lo alcanzó; en la celda claro de 432 s la espera más larga duró 495 ms.
 
 ## Ahorro máximo posible
 
-El único cambio permitido era que `quiet`, en una visita que no corrió ningún paso, contara la
-quietud ya transcurrida. Son 109 recolecciones y la quietud previa cubre 43,6 s en cada tema:
+El cambio permitido es que `quiet`, en una visita sin pasos, cuente la quietud ya transcurrida:
+109 recolecciones, 43,6 s. Apenas supera el 10% en claro, y para conservarlo el ahorro real tiene
+que llegar al 10% en los dos temas y superar la diferencia entre dos corridas sin cambios.
 
-- oscuro: 43,6 de 565 s, 7,7%;
-- claro: 43,6 de 603 s, 7,2%.
+Las 137 recolecciones después de un paso no se tocan; en 6 había un `fetch` en vuelo al empezar
+`quiet`.
 
-Las recolecciones después de un paso (137) no se tocan. En 5 de ellas había un `fetch` en
-vuelo al empezar `quiet`, así que ahí la espera cumple una función.
+## Costo de la traza
 
-## Límites de la medición
+No se midió. El comando es el de claro de arriba más `--trace off`. Los dos intentos que
+arrancaron se cortaron porque la carga volvió (18:51, carga 11,9 con 10 procesos pesados; 18:59,
+carga 9,4 con 3).
 
-- La máquina no estaba libre. La espera cubierta casi no depende de la carga (es `QUIET_MS`
-  por cada recolección), pero la duración de la celda sí. Con una celda de menos de 436 s, los
-  43,6 s superan el 10%. En CI, con 324 a 330 s por celda, serían alrededor del 13% si la
-  cantidad cubierta fuera la misma. Para decidir el cambio hay que repetir la medición en una
-  máquina libre, con las corridas de comparación.
-- Una sola corrida por tema: no se sabe qué huellas son inestables.
-- No se midió el costo de la traza (`--trace off`).
+## Lecturas de carga
+
+Entre las 17:03 y las 18:03 nunca hubo 90 s seguidos con carga menor que 5 y ningún proceso ajeno
+pesado. Desde las 18:00 el promedio por cada diez minutos fue 8,9, 7,5, 10,6, 5,0 y 7,5. Las
+lecturas completas están en `.agentic/kept/GH-1958/phone-cell-time-waiting.log` y
+`phone-cell-time-aborted.log`.
+
+Falta además una segunda corrida por tema: no se sabe qué huellas son inestables.
