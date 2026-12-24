@@ -124,7 +124,7 @@ export default defineConfig({
     // original specs, which keep the first server and the real clock, never match it.
     {
       name: 'secure-origin',
-      testIgnore: [/catalogInsecureOrigin\.spec\.ts/, /(mobile|homeDateLine|productPage|expensesTitleRow|confirmLayer|chartsSpike|saleDetailFigure|soldFigureSplit|layoutRules)\.(spec|setup)\.ts/, /phoneCountry\.spec\.ts/],
+      testIgnore: [/catalogInsecureOrigin\.spec\.ts/, /(mobile|homeDateLine|productPage|expensesTitleRow|confirmLayer|chartsSpike|saleDetailFigure|soldFigureSplit|layoutRules)\.(spec|setup)\.ts/, /phoneCountry\.spec\.ts/, /datesEnUs\.spec\.ts/],
     },
     // GH-686: the Phone country is detected from the device's language and zone, so its spec
     // needs a device that is not Argentine. A non-default locale is a project here, never a
@@ -133,6 +133,13 @@ export default defineConfig({
       name: 'phone-country-uy',
       testMatch: /phoneCountry\.spec\.ts/,
       use: { locale: 'es-UY', timezoneId: 'America/Montevideo', viewport: { width: 390, height: 844 } },
+    },
+    // A device in another language, whose date input would write month first: the date field's
+    // own text must be the only one visible. It keeps the global Argentine zone.
+    {
+      name: 'dates-en-us',
+      testMatch: /datesEnUs\.spec\.ts/,
+      use: { locale: 'en-US', viewport: { width: 390, height: 844 } },
     },
     {
       name: 'insecure-origin',

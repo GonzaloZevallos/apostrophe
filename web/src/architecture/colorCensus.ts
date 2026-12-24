@@ -124,6 +124,7 @@ const at = (...paths: string[]): string[] => paths.map((path) => `src/${path}`)
  * (`CustomerCardBehind`, `CustomersBehind`) had no test asserting its "Owes you" and "Owed to you".
  */
 export const COLOR_CENSUS: readonly CensusEntry[] = [
+  { selector: ".date-row:has(.date-row__input[aria-invalid='true'])", component: 'DateRow (error ring)', carries: 'the error sentence below the row, as an alert with its icon', tests: at('components/DateRow.test.tsx', 'components/FieldRefusal.test.tsx') },
   { selector: '.campo__error', component: 'PasswordField and every form field error', carries: 'the error sentence itself, as an alert', tests: at('components/PasswordField.test.tsx') },
   { selector: '.boton--destructivo', component: 'Boton (destructive)', carries: 'the button label and the trash icon', tests: at('components/Boton.test.tsx') },
   { selector: '.boton--critico', component: 'Boton (critical)', carries: 'the button label and the trash icon', tests: at('components/Boton.test.tsx') },

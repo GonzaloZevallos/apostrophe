@@ -189,6 +189,7 @@
     "web/e2e/toastRecorder.spec.ts"
   ],
   "expenses": [
+    "web/e2e/datesEnUs.spec.ts",
     "web/e2e/expenseSheet.spec.ts",
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
