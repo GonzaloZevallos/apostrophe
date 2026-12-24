@@ -3,11 +3,10 @@ plan's invariant). Only the `age1…` recipient, public by design, may be commit
 (`deploy/age-recipient.txt`).
 
 A second, separate checker, `find_object_storage_names`, proves that no R2/S3
-credential name is left in any file that runs, now that the daily backup is kept as
-a GitHub Actions artifact instead of an object-storage bucket (docs/adr/0017's
-amendment): the backup destination changed, so every setting and secret name that
-destination used must be gone from the files that actually execute, not just from
-prose that still explains why it was dropped.
+credential name is left in any file that runs, now that backup copies no longer go to
+an object-storage bucket (docs/adr/0017's amendments): the backup destination changed,
+so every setting and secret name that destination used must be gone from the files that
+actually execute, not just from prose that still explains why it was dropped.
 
 Proven negative first (`tests/architecture/test_architecture.py`'s own pattern): each
 scanner must be seen to flag a deliberately bad shape before it is trusted to pass
@@ -68,8 +67,8 @@ def find_secrets(text: str, *, filename: str = "") -> list[str]:
     return found
 
 
-# Names, not values: an R2/S3 credential or CLI flag the daily backup no longer
-# needs, now that it is a GitHub Actions artifact (docs/adr/0017's amendment). Matched
+# Names, not values: an R2/S3 credential or CLI flag the backup no longer needs, now
+# that no copy goes to object storage (docs/adr/0017's amendments). Matched
 # case-sensitively, as these always appear: ordinary prose naming "Cloudflare R2" (the
 # ADR, the README's pointer to it) never contains any of these literal substrings.
 _OBJECT_STORAGE_NAMES = (
@@ -239,12 +238,12 @@ def test_the_object_storage_scanner_lets_r2_prose_through() -> None:
     assert find_object_storage_names(fine) == []
 
 
-def test_tracked_running_files_selects_the_backup_workflow_and_excludes_app() -> None:
+def test_tracked_running_files_selects_the_workflows_and_excludes_app() -> None:
     # Proof the selection itself is not empty, and not everything: an empty selection
     # would let the scan below pass with nothing actually scanned.
     relative = {str(path.relative_to(REPO_ROOT)) for path in _tracked_running_files()}
 
-    assert ".github/workflows/backup.yml" in relative
+    assert ".github/workflows/ci.yml" in relative
     assert "deploy/README.md" in relative
     assert "render.yaml" in relative
     assert not any(path.startswith("app/") for path in relative)
