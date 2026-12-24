@@ -60,7 +60,7 @@ Título "Customer", con el botón de ícono "Close". Nombre de la Sheet: "Choose
 - Lo tipeado nunca va a la consola, al almacenamiento ni a una URL.
 - Está en su lugar en todos los estados: cargando, fallida y cargada.
 
-"Pick a customer" usa el mismo campo, con las mismas reglas al borrar. Su nombre accesible es "Search", conserva el placeholder "Phone or name" y se anuncia como campo de búsqueda (`searchbox`). Vacío, muestra la lista que da una búsqueda vacía.
+"Pick a customer" usa el mismo campo, con las mismas reglas al borrar. Su nombre accesible es "Search", conserva el placeholder "Phone or name" y se anuncia como campo de búsqueda (`searchbox`). No toma el foco al abrirse. Vacío, muestra la lista que da una búsqueda vacía.
 
 ### Búsqueda vacía
 
@@ -283,7 +283,7 @@ Viven en `web/src/screens/ventas/CustomerTypeahead.css`, que importa el componen
 - Las reglas de la guarda de foco de ventana del typeahead (`armedAfterBlur`, `focusReads`) y las del teclado (`resolveHighlight`, `moveHighlight`, `keyOf`, `optionId`) viven solo en `web/src/sales/customerTypeahead.ts`, junto a `typeaheadOptions`; el componente no las vuelve a implementar.
 - Enter y el clic sobre una opción usan el mismo manejador (`activate`), así que nunca difieren.
 - La única llamada de relectura en `CustomerTypeahead.tsx` pasa `{ cancelRefetch: false }` y lee solo a través de `saleFormCustomersQuery()`.
-- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again". El nombre del botón de borrar, "Clear", también sale del Copy module.
+- Los textos van en `web/src/copy/sales.ts` (`SALES_TEXT.customerSearch`), en inglés, registrados y medidos, sin palabras de unidad ni de tipo de producto. Entre ellos están "Loading customers", "Customers did not load." y "Try again". El nombre del botón de borrar, "Clear", también sale del Copy module: las dos Sheets reusan la clave `products:searchClear` de la Products search, así que un cambio de ese texto llega también acá.
 - El campo de búsqueda de la Sheet y el de "Pick a customer" son `SearchField`: ninguna de las dos escribe CSS que lo seleccione ni una segunda forma de borrar. El espacio alrededor del campo es de cada Sheet.
 - GH-1352, GH-1437, la parte 2 de GH-1428, GH-1429 y la parte 4 de GH-871 no agregan ninguna clave al Copy module: la pregunta "Discard the customer?" es `CUSTOMERS_TEXT.discardTheCustomer`, que ya existía, y sus respuestas son las de `leaveQuestion`; el aviso de falla del typeahead reusa `SALES_TEXT.customerSearch`.
 - Solo tokens: ningún texto literal ni valor hex en el componente, y ningún hex ni px sueltos en `CustomerTypeahead.css`.
@@ -341,9 +341,9 @@ El popup del typeahead sí tiene dibujo: `pantallas/NuevaVentaClienteCompu.dc.ht
 
 - **Elegir un reciente:** un Customer reciente se elige con un toque en su fila, sin tipear. Lo verifica el test "choosing sets the draft customer".
 - **Buscar:** unas letras del nombre, con o sin acentos, o unos dígitos del teléfono encuentran al Customer, resaltado. Lo verifica el test de coincidencia sin acentos.
-- **Volver a buscar con un toque (parte 5 de GH-1827):** en esta Sheet y en "Pick a customer", un toque en el botón de borrar vacía el campo y deja el foco en él, con la Sheet abierta, 0 Customers elegidos y 0 envíos. Lo verifica un test en el archivo de tests de cada Sheet.
+- **Volver a buscar con un toque (parte 5 de GH-1827):** en esta Sheet y en "Pick a customer", un toque en el botón de borrar vacía el campo y deja el foco en él, con la Sheet abierta, 0 Customers elegidos y 0 envíos. Lo verifican `CustomerSearchSheet.test.tsx` y, para "Pick a customer" abierta desde el detalle de una Sale, `VentaDetalle.test.tsx`.
 - **Enter en el campo no envía la venta (parte 5 de GH-1827):** Enter en el campo de esta Sheet no envía ni elige nada, y el campo conserva su descripción. Lo verifica `CustomerSearchSheet.test.tsx`.
-- **El mismo campo en todas partes (parte 5 de GH-1827):** "Pick a customer" expone un `searchbox` con el nombre "Search", y ninguna de las dos Sheets dibuja un campo de búsqueda propio. Lo verifica el test de esa Sheet.
+- **El mismo campo en todas partes (parte 5 de GH-1827):** "Pick a customer" expone un `searchbox` con el nombre "Search" y el placeholder "Phone or name", y ninguna de las dos Sheets dibuja un campo de búsqueda propio. El rol, el nombre y el placeholder los verifica `VentaDetalle.test.tsx`.
 - **No perder líneas:** cerrar, volver, Create, No customer y un cruce de 900 px nunca pierden líneas de la Sale in progress. Lo verifican los tests de Close/back y de Create, y `NewSaleSheetHost.crossing.test.tsx` para el cruce.
 - **Nunca una lista vacía que parezca "no hay Customers":** mientras carga se ven las filas esqueleto "Loading customers". Con la búsqueda vacía siguen mientras las sugerencias cargan; con una búsqueda tipeada, las coincidencias se muestran aunque las sugerencias sigan cargando. Una nueva apertura vuelve a mostrar las filas esqueleto, nunca la lista vieja. Lo verifican los tests de carga de GH-1013 en `CustomerSearchSheet.test.tsx` y la tabla de `searchView` en `customerSearch.test.ts`.
 - **Lectura fallida:** muestra "Customers did not load." con "Try again" y sin la línea de sin coincidencias. El reintento conserva lo tipeado y el foco en el campo, y una segunda falla vuelve a mostrar el aviso. Una relectura fallida sobre datos ya cargados conserva las filas sin aviso, y una falla de sugerencias no muestra filas recientes ni aviso. Lo verifican los tests de falla de GH-1013.

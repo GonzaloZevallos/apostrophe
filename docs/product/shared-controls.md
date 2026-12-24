@@ -1,5 +1,3 @@
-# Controles compartidos
-
 ## Jobs
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
@@ -58,7 +56,7 @@ Qué es un enlace y qué es una acción lo decide `docs/product/icon-and-text-ru
 
 - **Un toque para volver a buscar**: un test comprueba que borrar con el puntero vacía el texto y que el foco nunca sale del campo.
 - **Borrar no hace nada más**: un test comprueba que Enter sobre la × borra y no llega al `onKeyDown` de quien contiene el campo. Otro comprueba que Enter mantenido sobre la × no llega a ningún manejador ni envía un formulario.
-- **Borrar no cierra la Sheet**: en la Customer search y en "Pick a customer", un test comprueba que borrar deja la Sheet abierta, el foco en el campo y a nadie elegido.
+- **Borrar no cierra la Sheet**: en la Customer search (`CustomerSearchSheet.test.tsx`) y en "Pick a customer" (`VentaDetalle.test.tsx`), un test comprueba que borrar deja la Sheet abierta, el foco en el campo y a nadie elegido.
 - **El botón presionado se ve y queda adentro**: un test del CSS comprueba que el botón presionado no pinta fondo propio, que el disco está a 9 px o más de los bordes del botón y que queda detrás de la ×. El spec e2e `web/e2e/pressed.spec.ts` lo mantiene presionado en el teléfono, en claro y en oscuro.
 - **Listo para otras pantallas**: hay un test por cada prop opcional de `SearchField` y uno que lo usa sin placeholder.
 
