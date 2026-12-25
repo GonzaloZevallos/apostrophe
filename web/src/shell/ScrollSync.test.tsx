@@ -7,11 +7,13 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { setJustRecorded, takeJustRecorded, type JustRecorded } from '../justRecorded'
 import { CUSTOMER, CUSTOMER_PAYMENT, CUSTOMERS, HOME, LOGIN, pathTo } from '../routes'
 import { revealOffset } from './revealPlan'
 import ScrollSync from './ScrollSync'
 import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES, type Scroller } from './scroller'
+import { accountRowKey } from '../screens/clientes/accountRows'
 
 const VIEWPORT_HEIGHT = 800
 
@@ -525,4 +527,219 @@ test('nothing of the offsets reaches browser storage or history state', async ()
   expect(window.localStorage.length).toBe(0)
   expect(window.sessionStorage.length).toBe(0)
   expect(router.state.location.state).toBeNull()
+})
+
+describe('a Payment just saved from the Customer\'s card', () => {
+  const ENTRY: JustRecorded = { customerId: 9, kind: 'payment', id: 5 }
+  const CARD = pathTo(CUSTOMER, { id: 9 })
+  const RECORD = pathTo(CUSTOMER_PAYMENT, { id: 9 })
+  /** The row sits at 1200-1250 of the document and the band is 0-700: centred at 1225 - 350. */
+  const REVEALED = 875
+  const fixtures: HTMLElement[] = []
+
+  /** The card as `revealTarget` reads it. jsdom has no layout: the row's box is its place in the
+   * document less the fake's offset, a pinned box its place in the viewport. */
+  function cardPage(fake: Fake, { settled = true, at = 1200 } = {}) {
+    const card = document.createElement('main')
+    if (settled) card.setAttribute('data-account-settled', '')
+    const pinned = document.createElement('p')
+    pinned.className = 'aviso-flotante'
+    document.body.append(card, pinned)
+    fixtures.push(card, pinned)
+    let rowAt = at
+    const row = document.createElement('p')
+    row.setAttribute('data-account-row', accountRowKey(ENTRY))
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [top, height] = this === row ? [rowAt - fake.y, 50] : this === pinned ? [700, 100] : [0, 0]
+      return { top, bottom: top + height, width: 300, height } as DOMRect
+    })
+    return {
+      addRow: () => card.append(row),
+      settle: () => card.setAttribute('data-account-settled', ''),
+      moveRow: (to: number) => {
+        rowAt = to
+      },
+    }
+  }
+
+  /** The real return: the card left scrolled, Record payment over it, the save, and back. */
+  async function saveFromCard(fake: Fake) {
+    const router = mount(fake, CARD)
+    fake.userScroll(500)
+    await go(router, RECORD, { state: { underneath: 'card' } })
+    setJustRecorded(ENTRY)
+    await go(router, -1)
+    return router
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('innerHeight', VIEWPORT_HEIGHT)
+  })
+
+  afterEach(() => {
+    takeJustRecorded()
+    cleanup()
+    fixtures.splice(0).forEach((element) => element.remove())
+    vi.restoreAllMocks()
+  })
+
+  test.each([
+    ['phone', false],
+    ['computer', true],
+  ])('on a %s the return starts at the top and shows the row, not the offset left behind', async (_, computer) => {
+    useComputer(computer)
+    const fake = fakeScroller()
+    cardPage(fake).addRow()
+
+    await saveFromCard(fake)
+    expect(fake.y).toBe(0)
+    await frames(fake, SETTLE_FRAMES)
+
+    expect(fake.y).toBe(REVEALED)
+  })
+
+  /** Leaves the card and comes back: it lands on whatever offset was remembered for the visit. */
+  async function leaveAndReturn(fake: Fake, router: ReturnType<typeof mount>) {
+    await go(router, '/c')
+    await go(router, -1)
+    await frames(fake, SETTLE_FRAMES + 1)
+  }
+
+  test('the wait holds for a row that arrives late', async () => {
+    const fake = fakeScroller()
+    const page = cardPage(fake)
+    await saveFromCard(fake)
+    await frames(fake, 50)
+    expect(fake.y).toBe(0)
+
+    page.addRow()
+    await frames(fake, SETTLE_FRAMES)
+
+    expect(fake.y).toBe(REVEALED)
+  })
+
+  test('a row that never arrives leaves the card at the top, and the ceiling remembers where the page is', async () => {
+    const fake = fakeScroller()
+    cardPage(fake)
+    const router = await saveFromCard(fake)
+    await frames(fake, 50)
+    expect(fake.y).toBe(0)
+    fake.userScroll(300)
+    await act(async () => {
+      fake.elapse(CEILING_MS)
+    })
+    expect(fake.pendingFrames).toBe(0)
+
+    await leaveAndReturn(fake, router)
+
+    expect(fake.y).toBe(300)
+  })
+
+  test('a row on a card that is not settled waits for it, then is measured where the settled card put it', async () => {
+    const fake = fakeScroller()
+    const page = cardPage(fake, { settled: false })
+    page.addRow()
+    await saveFromCard(fake)
+    await frames(fake, 20)
+    expect(fake.y).toBe(0)
+
+    fake.setHeight(1900)
+    page.moveRow(1100)
+    page.settle()
+    await frames(fake, SETTLE_FRAMES + 1)
+
+    expect(fake.y).toBe(775)
+  })
+
+  test('the row is measured in the frame that reveals it, not in an earlier one', async () => {
+    const fake = fakeScroller()
+    const page = cardPage(fake)
+    page.addRow()
+    await saveFromCard(fake)
+    await frames(fake, SETTLE_FRAMES - 1)
+
+    page.moveRow(1000)
+    await frames(fake, 1)
+
+    expect(fake.y).toBe(675)
+  })
+
+  test('a row already clear with the card at the top leaves the page there', async () => {
+    const fake = fakeScroller()
+    cardPage(fake, { at: 300 }).addRow()
+    await saveFromCard(fake)
+    const moves = fake.scrolls.length
+
+    await frames(fake, SETTLE_FRAMES + 1)
+
+    expect(fake.y).toBe(0)
+    expect(fake.scrolls).toHaveLength(moves)
+  })
+
+  test('input cancels the wait: the page is not moved afterwards, and its place is what is remembered', async () => {
+    const fake = fakeScroller()
+    const page = cardPage(fake)
+    const router = await saveFromCard(fake)
+    fake.userScroll(40)
+    fake.touch()
+
+    page.addRow()
+    await frames(fake, SETTLE_FRAMES + 1)
+    expect(fake.y).toBe(40)
+
+    await leaveAndReturn(fake, router)
+    expect(fake.y).toBe(40)
+  })
+
+  test('a page scrolled during the wait with no input event is not moved when the row arrives', async () => {
+    const fake = fakeScroller()
+    const page = cardPage(fake)
+    const router = await saveFromCard(fake)
+    fake.userScroll(300)
+
+    page.addRow()
+    await frames(fake, SETTLE_FRAMES + 1)
+    expect(fake.y).toBe(300)
+
+    await leaveAndReturn(fake, router)
+    expect(fake.y).toBe(300)
+  })
+
+  test('another target drops the entry, and a later visit to the card does not reveal', async () => {
+    const fake = fakeScroller()
+    cardPage(fake).addRow()
+    const router = mount(fake, '/a')
+    setJustRecorded(ENTRY)
+
+    await go(router, pathTo(CUSTOMER, { id: 3 }))
+    await go(router, CARD)
+    await frames(fake, SETTLE_FRAMES + 1)
+
+    expect(fake.y).toBe(0)
+    expect(takeJustRecorded()).toBeNull()
+  })
+
+  test('a change of state alone does not take the entry', async () => {
+    const fake = fakeScroller()
+    const router = mount(fake, CARD)
+    setJustRecorded(ENTRY)
+
+    await go(router, CARD, { state: { depth: 1 } })
+
+    expect(takeJustRecorded()).toEqual(ENTRY)
+  })
+
+  test('on a computer a move between the two panes reveals too', async () => {
+    useComputer(true)
+    const fake = fakeScroller()
+    cardPage(fake).addRow()
+    const router = mount(fake, CUSTOMERS)
+    fake.userScroll(500)
+    setJustRecorded(ENTRY)
+
+    await go(router, CARD)
+    await frames(fake, SETTLE_FRAMES)
+
+    expect(fake.y).toBe(REVEALED)
+  })
 })

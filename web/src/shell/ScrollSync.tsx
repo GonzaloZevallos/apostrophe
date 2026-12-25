@@ -15,19 +15,27 @@
  *   - A restore or keep waits until no Loading marker is on the page and the document height
  *     has held for two frames, then sets `min(offset, maximum scroll)` once. A touch, a wheel,
  *     a key or a new navigation ends the wait. The 5 s ceiling is only a net.
- *   - The scroller can also reveal a row in the clear band (`revealPlan.ts`).
+ *   - The one exception (Payment reveal, docs/product/payment-reveal.md): the first change of
+ *     path after a Payment was saved from a Customer's card takes that entry (`justRecorded.ts`).
+ *     If it leads to that card, nothing is decided by `decideScroll`: the page goes to the top,
+ *     the same wait holds until the settled card shows the row, and the row is revealed in the
+ *     clear band (`revealPlan.ts`), unless the page has left the top by then. However that wait
+ *     ends, the offset remembered is where the page is.
  * The scroller (the window by default) is injected so a test drives frames by hand.
  */
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 import { LOADING_MARKER } from '../components/Loading'
+import { takeJustRecorded } from '../justRecorded'
+import { CUSTOMER, pathTo } from '../routes'
 import { revealOffset } from './revealPlan'
+import { revealTarget } from './revealTarget'
 import { decideScroll, type PlaceInHistory } from './scrollPlan'
 import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES, type Scroller } from './scroller'
 import { useViewport } from './useViewport'
 
-/** The seller's own inputs: any of them ends a pending restore. */
+/** The seller's own inputs: any of them ends a pending wait. */
 const INPUT_EVENTS = ['touchstart', 'wheel', 'keydown'] as const
 
 /** The window as a scroller: the only place the page is actually scrolled. */
@@ -127,7 +135,7 @@ interface Sync {
   entry: string
   place: PlaceInHistory
   offsets: Map<string, number>
-  /** A restore or keep is waiting for this entry: its offset is not written meanwhile. */
+  /** A restore, keep or reveal is waiting for this entry: its offset is not written meanwhile. */
   pending: boolean
   cancelWait: (() => void) | null
 }
@@ -169,6 +177,31 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
       return stopWaiting
     }
     if (current.entry === entry) return stopWaiting
+
+    // Taken on the first change of screen after the save, whatever it leads to.
+    const recorded = current.place.pathname === place.pathname ? null : takeJustRecorded()
+    if (recorded !== null && place.pathname === pathTo(CUSTOMER, { id: recorded.customerId })) {
+      current.entry = entry
+      current.place = place
+      current.pending = true
+      scroller.setY(0)
+      remember(current.offsets, entry, 0)
+      const reveal: Wait = {
+        ready: () => revealTarget(recorded) !== null,
+        apply: () => {
+          // A page away from the top was moved by the seller: it stays theirs.
+          if (scroller.y() > 0) return
+          const target = revealTarget(recorded)
+          if (target !== null) scroller.reveal(target.row, target.band)
+        },
+      }
+      current.cancelWait = waitThenScroll(scroller, reveal, () => {
+        current.cancelWait = null
+        current.pending = false
+        remember(current.offsets, entry, scroller.y())
+      })
+      return stopWaiting
+    }
 
     const decision = decideScroll(current.place, place, action, viewportNow.current)
     const previous = current.offsets.get(current.entry)
