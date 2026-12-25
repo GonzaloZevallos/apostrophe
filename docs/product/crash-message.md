@@ -36,6 +36,12 @@ Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la mue
 - Una lista que sigue viva queda a la vista y se puede usar. Por ejemplo, si New product se rompe en la computadora, la tarjeta queda al lado de la lista de Products.
 - Solo se ocultan los paneles muertos (`.behind-pane` y los paneles `[inert]`), nunca una lista viva ni la Navigation.
 
+### Cómo se ve
+
+- La tarjeta tiene la misma disposición que la de "That's gone" y ocupa el ancho libre. Nunca usa el recuadro de aviso ámbar.
+- Los íconos son decorativos y la oración se anuncia como una alerta.
+- Sus textos son `common:somethingWentWrong` y `common:reload`, nunca `common:genericError`.
+
 ## Reload
 
 - Vuelve a cargar por completo la misma dirección, con un toque.
