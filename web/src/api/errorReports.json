@@ -73,6 +73,9 @@
     "kind": "TypeError",
     "route": "/sales/:id",
     "release": "0123abc",
-    "frames": [{ "chunk": "index-Bx1_a9.js", "line": 12, "column": 40 }]
+    "frames": [
+      { "chunk": "index-Bx1_a9.js", "line": 12, "column": 40 },
+      { "chunk": "vendor-C7d2.js", "line": 1, "column": 2048 }
+    ]
   }
 }

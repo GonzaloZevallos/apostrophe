@@ -1,10 +1,10 @@
 """`web/src/api/errorReports.json` is what the API and the front agree on: the marker
-header, and the kinds, route templates and fields of a front error report. The front
+header, and the kinds, route templates and fields of a Front report. The front
 checks its side in `web/src/api/errorReports.test.ts`; the API never reads the file."""
 
 import json
 from collections.abc import Callable
-from dataclasses import fields
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +50,10 @@ def assert_is_a_report(example: dict[str, Any]) -> None:
         example["route"],
         example["release"],
     ), "the domain changes the example"
+    # Read back from the report: the local `frames` would already hold a change of `Frame`.
+    assert [asdict(frame) for frame in report.frames] == example["frames"], (
+        "the domain changes the example's frames"
+    )
     assert report.route != "", "the example has no route"
     assert report.release != "unknown", "the example has no release"
     assert report.frames, "the example has no frames"
@@ -108,3 +112,29 @@ def altered(change: Change) -> str:
 def test_a_front_that_differs_is_refused(change: Change, refusal: str) -> None:
     with pytest.raises(AssertionError, match=refusal):
         assert_is_the_contract(altered(change))
+
+
+@pytest.mark.parametrize(
+    ("owner", "field", "rewrite"),
+    [
+        (Frame, "chunk", lambda chunk: f"x{chunk}"),
+        (Frame, "line", lambda line: line + 1),
+        (Frame, "column", lambda column: column + 1),
+        (FrontReport, "frames", lambda frames: frames[:1]),
+        (FrontReport, "frames", lambda frames: frames[::-1]),
+    ],
+    ids=["chunk", "line", "column", "all but one dropped", "reordered"],
+)
+def test_a_domain_that_changes_the_frames_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    owner: type[Frame] | type[FrontReport],
+    field: str,
+    rewrite: Callable[[Any], object],
+) -> None:
+    def rewriting(built: object) -> None:
+        object.__setattr__(built, field, rewrite(getattr(built, field)))
+
+    monkeypatch.setattr(owner, "__post_init__", rewriting)
+
+    with pytest.raises(AssertionError, match="the domain changes the example's frames"):
+        assert_is_the_contract(CONTRACT.read_text(encoding="utf-8"))
