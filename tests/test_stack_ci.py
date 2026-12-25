@@ -1723,7 +1723,7 @@ def test_every_job_ci_ok_needs_has_a_judge_or_is_changes() -> None:
     assert set(_needs(WORKFLOW["jobs"]["ci-ok"])) <= judged
 
 
-# --- the security job ------------------------------------------------------------------------------
+# --- the security job ----------------------------------------------------------------------------
 
 
 def _security_step(workflow: Data, run: str) -> Data:
