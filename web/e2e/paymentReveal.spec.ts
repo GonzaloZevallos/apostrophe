@@ -77,7 +77,8 @@ async function saveAndExpectRow(
   toast: string,
   beforeReveal?: (row: Promise<Locator>, until: ReturnType<typeof steppedClock>) => Promise<void>,
 ): Promise<Locator> {
-  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + STEP_MS))
+  const elapsed = await page.evaluate(() => performance.now()) // the page's fake ms since the clock's install
+  await page.clock.pauseAt(new Date(PAGE_CLOCK_START.getTime() + elapsed + STEP_MS))
   const until = steppedClock(page)
   const saved = savedPaymentRow(page)
   await expectToast(page, toast, async () => {

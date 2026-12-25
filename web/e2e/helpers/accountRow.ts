@@ -4,6 +4,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { revealOffset } from '../../src/shell/revealPlan.js'
+import { customerNewSaleLink } from './sale.js'
 
 /** Starts listening for the Payment's save; call it before tapping Save, await it afterwards. */
 export async function savedPaymentRow(page: Page): Promise<Locator> {
@@ -41,10 +42,8 @@ export async function rowProblems(
   const problems: string[] = []
   if (found.top < -1 || found.bottom > height + 1) problems.push(`the row is outside the viewport: ${found.top} to ${found.bottom}`)
 
-  const pinned: [string, Locator][] = [
-    // The pinned footer is the box around its button.
-    ['the "New sale to" footer', page.getByRole('link', { name: /^New sale to / }).locator('xpath=..')],
-  ]
+  // The pinned footer is the box around its button.
+  const pinned: [string, Locator][] = [['the pinned footer', customerNewSaleLink(page).locator('xpath=..')]]
   // The bottom bar is the phone's; a computer's navigation is the side rail.
   if (width < 900) pinned.push(['the bottom bar', page.getByRole('navigation', { name: 'Navigation' })])
   // The clear band, by the rule of `revealTarget.ts`: each box takes from the half its centre is in.
