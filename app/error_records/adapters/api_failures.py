@@ -15,6 +15,8 @@ from fastapi.routing import iter_route_contexts
 from starlette.routing import BaseRoute
 from starlette.types import Scope
 
+from app.route_template import route_template_of
+
 if TYPE_CHECKING:
     from app.error_records.application.recorder import ErrorRecorder
 
@@ -95,7 +97,7 @@ def record_failure(scope: Scope, exc: BaseException) -> None:
         background = any(module == "starlette.background" for module, _ in frames)
         state = scope["app"].state
         # Background work has no route, even though the request that scheduled it had one.
-        route = "" if background else state.route_templates.get(id(scope.get("route")), "")
+        route = "" if background else route_template_of(scope)
         recorder: ErrorRecorder = state.error_recorder  # `State` is untyped
         recorder.record(type(failure).__name__, _place(scope, frames, background), route)
         return
