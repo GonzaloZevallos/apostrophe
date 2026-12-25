@@ -47,5 +47,6 @@
   "^src/api/fixtures/unitVariants\\.ts$",
   "^src/screens/clientes/SameNameNotice\\.tsx$",
   "^src/components/CrashScreen\\.tsx$",
-  "^src/components/reloadPage\\.ts$"
+  "^src/components/reloadPage\\.ts$",
+  "^src/shell/revealTarget\\.ts$"
 ]

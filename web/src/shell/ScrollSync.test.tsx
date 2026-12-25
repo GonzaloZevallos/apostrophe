@@ -9,6 +9,7 @@ import { StrictMode } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CUSTOMER, CUSTOMER_PAYMENT, CUSTOMERS, HOME, LOGIN, pathTo } from '../routes'
+import { revealOffset } from './revealPlan'
 import ScrollSync from './ScrollSync'
 import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES, type Scroller } from './scroller'
 
@@ -34,6 +35,10 @@ function fakeScroller(initialHeight = 2000) {
       scrolls.push(top)
       state.y = Math.min(Math.max(0, top), maxY())
       scrollListeners.forEach((listener) => listener())
+    },
+    reveal: (row, band) => {
+      const top = revealOffset({ row, band, y: state.y, maxY: maxY() })
+      if (top !== 'stay') scroller.setY(top)
     },
     onScroll: (listener) => {
       scrollListeners.add(listener)
