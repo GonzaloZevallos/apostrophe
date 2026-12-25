@@ -77,6 +77,33 @@ All of them run in CI and are what the agentic system runs (`.agentic/stack.yaml
 - `tests/architecture/`: the hexagon import rules.
 - `tests/migrations/test_schema.py`: the migrations build exactly the declared tables.
 
+### Refresh the e2e times
+
+`scripts/e2e_times.json` holds the measured seconds of the e2e suite, for splitting it
+across CI shards. To refresh it, pick a finished push to `master` run: it runs every suite,
+while a pull request run may select only some. The run must have a single attempt
+(`run_attempt` is 1), because a re-run mixes attempts, and no retried e2e test.
+
+List its jobs, then download the log of every `e2e-shard (N)` job into a directory outside
+the checkout. Logs are never committed.
+
+```sh
+gh api --paginate repos/GonzaloZevallos/apostrophe/actions/runs/<id>/jobs
+gh api --allow-escape-sequences repos/GonzaloZevallos/apostrophe/actions/jobs/<job id>/logs > <log>
+uv run --no-project python -m scripts.e2e_times --run <id> <log> [<log> ...]
+```
+
+Read what the command prints:
+
+- `retried:` a test was retried, and the file was written all the same. Restore the file with
+  git and use another run.
+- `dropped:` a key of the old file is not in the new one. Check that each one is expected.
+
+A newer run's times win: the command replaces the whole file, which is never merged or
+edited by hand. Playwright prints minutes with one decimal, so a phone standard test is
+known only to within 3 s. The docstring of `scripts/e2e_times.py` says what the command
+refuses.
+
 ## Changing the schema
 
 Declare the table in its capability's `adapters/tables.py` (listed in `app/tables.py`),

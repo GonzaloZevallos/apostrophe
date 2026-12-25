@@ -3,6 +3,7 @@ of a run's shards and the command that writes the times file."""
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Literal
@@ -442,6 +443,43 @@ def test_refuses_an_unreadable_times_file(tmp_path: Path) -> None:
         read_times(tmp_path)
 
     assert str(refused.value) == f"{tmp_path}: cannot be read: Is a directory"
+
+
+PHONE_STANDARD = (
+    "mobile.spec.ts › phone standard at 320x568, claro",
+    "mobile.spec.ts › phone standard at 320x568, oscuro",
+    "mobile.spec.ts › phone standard at 375x812, claro",
+    "mobile.spec.ts › phone standard at 375x812, oscuro",
+    "mobile.spec.ts › phone standard at 430x932, claro",
+    "mobile.spec.ts › phone standard at 430x932, oscuro",
+    "mobile.spec.ts › phone standard at 246x437, claro",
+    "mobile.spec.ts › phone standard at 246x437, oscuro",
+)
+
+
+def _faults(times: dict[str, float]) -> list[str]:
+    """What the committed times file must not have."""
+    return [
+        *(f"not above 0: {key}" for key, seconds in times.items() if seconds <= 0),
+        *(f"no time: {key}" for key in PHONE_STANDARD if key not in times),
+    ]
+
+
+def test_faults_a_time_of_zero_or_less_and_a_missing_phone_standard_test(tmp_path: Path) -> None:
+    times = {**dict.fromkeys(PHONE_STANDARD[1:], 1.0), "a.spec.ts": 0, "b.spec.ts": -1}
+    path = _json(tmp_path, json.dumps({"seconds": times}))
+
+    assert _faults(read_times(path)) == [
+        "not above 0: a.spec.ts",
+        "not above 0: b.spec.ts",
+        "no time: mobile.spec.ts › phone standard at 320x568, claro",
+    ]
+
+
+def test_the_committed_times_file_times_every_phone_standard_test() -> None:
+    committed = Path(__file__).resolve().parents[1] / "scripts" / "e2e_times.json"
+
+    assert _faults(read_times(committed)) == []
 
 
 def _result(

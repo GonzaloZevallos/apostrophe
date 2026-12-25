@@ -23,7 +23,7 @@ import { stubViewport } from '../../test-viewport'
 import { StrictMode } from 'react'
 import { LIMITS, SAMPLES } from '../../copy/limits'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, useLocation, type InitialEntry } from 'react-router'
@@ -40,6 +40,7 @@ import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { readNewSaleState } from '../../components/feedback'
 import { isInApp } from '../../components/useBackOr'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
+import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ClienteFicha from './ClienteFicha'
 import CobroRoute from './CobroRoute'
 import Shell from '../../shell/Shell'
@@ -120,7 +121,7 @@ const SETTLED_CUSTOMER = {
 const EMPTY_ACCOUNT = { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account
 
 function dispatchFetch(
-  responses: Record<string, () => Response>,
+  responses: Record<string, () => Response | Promise<Response>>,
 ): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
   return (input, init) => {
     const url = typeof input === 'string' ? input : input.toString()
@@ -140,6 +141,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   consumePaymentReturn()
+  focusManager.setFocused(undefined)
 })
 
 test('a customer that is gone shows the gone screen, with a way back to the list', async () => {
@@ -1407,4 +1409,129 @@ test('a loaded header is not a link or a button, hides its avatar, and holds the
   expect(target[0]).toHaveAttribute('tabindex', '-1')
   expect(nameRow().querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
   expect(nameRow().querySelector('[aria-hidden="true"]')).toHaveTextContent('FE')
+})
+
+function networkFailure(): Promise<Response> {
+  return Promise.reject(new TypeError('Failed to fetch'))
+}
+
+function accountRegion(): HTMLElement {
+  return screen.getByRole('region', { name: CUSTOMERS_TEXT.accountHeading })
+}
+
+function expectBalanceAndNewSale(): void {
+  expect(screen.getByText('$ 11.000')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'New sale to Ana' })).toBeInTheDocument()
+}
+
+test('an account read that fails with no network says so under the Account heading, and the balance and New sale stay', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': networkFailure,
+    }),
+  )
+  renderFicha('1')
+
+  expect(await screen.findByText(SIN_CONEXION_MENSAJE)).toBeInTheDocument()
+  expect(within(accountRegion()).getByText(SIN_CONEXION_MENSAJE)).toBeInTheDocument()
+  expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
+  expectBalanceAndNewSale()
+})
+
+test('an account read that answers 500 shows the generic error under the Account heading, and the balance and New sale stay', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(500, {}),
+    }),
+  )
+  renderFicha('1')
+
+  await screen.findByRole('link', { name: 'New sale to Ana' })
+  expect(await within(accountRegion()).findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+  expect(screen.queryByText(SIN_CONEXION_MENSAJE)).not.toBeInTheDocument()
+  expectBalanceAndNewSale()
+})
+
+/** The app reads again when its window is focused: the customer and the account, both. */
+function readAgain(): void {
+  act(() => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  })
+}
+
+/** `GET /customers/1` answers Ana every time; the account answers with whatever `answer.account` holds then. */
+function stubAccount(first: () => Response | Promise<Response>): { account: () => Response | Promise<Response> } {
+  const answer = { account: first }
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => answer.account(),
+    }),
+  )
+  return answer
+}
+
+function expectNoAccountNotice(): void {
+  expect(screen.queryByText(SIN_CONEXION_MENSAJE)).not.toBeInTheDocument()
+  expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
+}
+
+test('a cached empty account says nothing until a read of it fails, and the notice leaves when rows arrive', async () => {
+  let emptyReads = 0
+  const answer = stubAccount(() => {
+    emptyReads += 1
+    return jsonResponse(200, EMPTY_ACCOUNT)
+  })
+  renderFicha('1')
+
+  await screen.findByRole('link', { name: 'New sale to Ana' })
+  await waitFor(() => expect(emptyReads).toBe(1))
+  await act(async () => undefined)
+  expectNoAccountNotice()
+
+  answer.account = () => jsonResponse(500, {})
+  readAgain()
+  expect(await within(accountRegion()).findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+
+  let release: ((response: Response) => void) | undefined
+  answer.account = () => new Promise<Response>((resolve) => (release = resolve))
+  readAgain()
+  await waitFor(() => expect(release).toBeDefined())
+  await act(async () => release?.(jsonResponse(200, OWING_ACCOUNT)))
+
+  expect(await within(accountRegion()).findByText('Left owing')).toBeInTheDocument()
+  expectNoAccountNotice()
+})
+
+test('a first account read that failed is replaced by the rows when a later read succeeds', async () => {
+  const answer = stubAccount(networkFailure)
+  renderFicha('1')
+  expect(await screen.findByText(SIN_CONEXION_MENSAJE)).toBeInTheDocument()
+
+  answer.account = () => jsonResponse(200, OWING_ACCOUNT)
+  readAgain()
+
+  expect(await within(accountRegion()).findByText('Left owing')).toBeInTheDocument()
+  expectNoAccountNotice()
+})
+
+test('with rows drawn, a read that fails keeps them and shows no notice', async () => {
+  let failedReads = 0
+  const answer = stubAccount(() => jsonResponse(200, OWING_ACCOUNT))
+  renderFicha('1')
+  await screen.findByText('Left owing')
+
+  answer.account = () => {
+    failedReads += 1
+    return jsonResponse(500, {})
+  }
+  readAgain()
+  await waitFor(() => expect(failedReads).toBe(1))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+
+  expect(within(accountRegion()).getByText('Left owing')).toBeInTheDocument()
+  expectNoAccountNotice()
 })

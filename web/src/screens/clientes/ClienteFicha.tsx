@@ -239,6 +239,8 @@ export default function ClienteFicha() {
         <h2 id="cuenta-cliente-titulo" className="rotulo cuenta-cliente__encabezado">
           {CUSTOMERS_TEXT.accountHeading}
         </h2>
+        {/* A failed read with nothing to draw must not look like an empty history. */}
+        {account.isError && rows.length === 0 && (account.error instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />)}
         {rows.map((row, index) => (
           <AccountRowLine key={rowKey(row)} row={row}>
             {deleteIndices.has(index) && row.kind !== 'sale' && (
