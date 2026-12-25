@@ -49,6 +49,8 @@ classDiagram
   }
   class view_sales {
   }
+  class void_effect {
+  }
   assign_customer --> errors
   assign_customer --> ports
   delete_sale --> errors
@@ -62,6 +64,8 @@ classDiagram
   view_sales --> errors
   view_sales --> ports
   view_sales --> sale_bill
+  view_sales --> void_effect
+  void_effect --> ports
 ```
 
 #### adapters
@@ -382,6 +386,10 @@ classDiagram
     most_sold_product_ids(start: date, end: date, limit: int) list~int~
     recent_customer_ids(limit: int) list~int~
   }
+  class OnTheSpotEffect {
+    amount : int
+    method : str
+  }
   class OwingSales {
     owed_of(customer_ids: Collection~int~) Mapping~int, int~
     settlement_of(customer_id: int, without_sale_id: int #124; None) CustomerSettlement
@@ -410,6 +418,7 @@ classDiagram
     still_owing : bool
     total_quantity_by_unit : QuantityByUnit
     view
+    void_effect
   }
   class SaleNotFound {
     code : ClassVar~str~
@@ -452,8 +461,13 @@ classDiagram
     find(key: SaveKey) HeldSaveKey #124; None
     hold(key: SaveKey, fingerprint: str, sale_id: int, answer: str) None
   }
+  class VoidEffect {
+    balance_after : BalanceAfter #124; None
+    on_the_spot : OnTheSpotEffect #124; None
+  }
   ListedSale --> SaleView : view
   SaleDetail --> SaleView : view
+  SaleDetail --> VoidEffect : void_effect
 ```
 
 ## adapters
@@ -462,6 +476,11 @@ classDiagram
 classDiagram
   class AssignCustomerIn {
     customer_id : int
+  }
+  class BalanceAfterOut {
+    balance
+    standing : Literal
+    of(after: BalanceAfter) 'BalanceAfterOut'
   }
   class BillPaymentOut {
     model_config : ConfigDict
@@ -483,6 +502,11 @@ classDiagram
     product_id : int
     quantity
     special_price : MoneyAmount #124; None
+  }
+  class OnTheSpotEffectOut {
+    amount
+    method : str
+    of(effect: OnTheSpotEffect) 'OnTheSpotEffectOut'
   }
   class OwingIn {
     kind : Literal~'owing'~
@@ -549,6 +573,7 @@ classDiagram
     total
     total_quantity
     total_quantity_by_unit : list~QuantityOfUnitOut~
+    void_effect
     of(detail: SaleDetail) 'SaleDetailOut'
   }
   class SaleIn {
@@ -675,6 +700,11 @@ classDiagram
     recent_customer_ids : list~int~
     of(ids: NewSaleSuggestionIds) 'SuggestionsOut'
   }
+  class VoidEffectOut {
+    balance_after : BalanceAfterOut #124; None
+    on_the_spot : OnTheSpotEffectOut #124; None
+    of(effect: VoidEffect) 'VoidEffectOut'
+  }
   class _FixedSettings {
     current() PricingSettings
   }
@@ -685,6 +715,7 @@ classDiagram
     current() MoneyFormat
   }
   SaleBillOut --> BillPaymentOut : payment
+  SaleDetailOut --> VoidEffectOut : void_effect
   SaleLineDetailOut --> LineCostOut : cost
   SaleLineDetailOut --|> SaleLineOut
   SaleListCustomerOut --|> SaleCustomerOut

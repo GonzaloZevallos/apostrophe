@@ -777,3 +777,7 @@ _Avoid_: log, crash report, trace, telemetry, incident, alert
 **Front report**:
 Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Todavía ninguna ruta lo recibe. _In the app_: no tiene palabra propia.
 _Avoid_: crash report, client error, telemetry, stack trace
+
+**Void effect**:
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: todavía no tiene palabra propia y ninguna pantalla lo muestra.
+_Avoid_: void preview, refund, reversal, Undo, delete impact

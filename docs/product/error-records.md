@@ -6,6 +6,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 
 - **Operator (principal):** Cuando un vendedor me dice que algo se rompió, o cuando reviso la instalación (después de una actualización, por ejemplo), quiero ver qué errores inesperados hubo, dónde, cuántas veces y desde cuándo, para poder hacerlos arreglar sin depender de que el vendedor se acuerde o los reproduzca.
 - **Operator (release):** Cuando encuentro un error en los Error records, sobre todo después de actualizar la instalación, quiero saber qué versión de la API estaba corriendo cuando falló, para saber si una actualización ya lo arregló o si todavía tengo que hacerlo arreglar.
+- **Operator (marca de primer uso):** Cuando reviso la instalación, después de una actualización o de que un vendedor me diga que algo se rompió, quiero que una falla al guardar la marca de primer uso del Onboarding aparezca junto con los demás errores inesperados, para poder hacer arreglar la causa sin que un vendedor tenga que notarla o reproducirla.
 - **User:** Cuando la app falla mientras trabajo, quiero que me lo diga con claridad y tener una forma de seguir, para volver al trabajo sin preguntarme si la app está muerta.
 
 ## Qué es
@@ -46,13 +47,13 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 - Una falla de la API que la app no decidió, con o sin Session.
 - Una falla del Upkeep por fuera de las causas que explica Out of date.
+- Una falla de la base de datos al guardar la marca de primer uso del Onboarding, aunque el User reciba la respuesta de siempre. Cada pedido que falla deja un solo registro, con la plantilla de su ruta. Como una lectura posterior vuelve a intentar guardar la marca, el conteo dice cuántos pedidos fallaron, no cuántos Businesses o Users están afectados.
 
 **Planned in GH-1905 (not yet in the code)**:
 
 - Un error no capturado en el front.
 - Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
 - Fallas de fondo o ya capturadas que hay que arreglar:
-  - una falla al guardar la marca de primer uso del Onboarding;
   - una Sale que muestra "Payment can't be shown". Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
 ## Qué no se registra
@@ -70,7 +71,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 ## Reglas del registro
 
 - **Planned in GH-1905 (not yet in the code)**: **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
-- **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). **Planned in GH-1905 (not yet in the code)**: en el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
+- **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). Una falla ya capturada en el Onboarding también conserva su respuesta cuando no se puede registrar (`get_first_run` en `app/onboarding/adapters/first_run_router.py`). **Planned in GH-1905 (not yet in the code)**: en el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
 - Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
 - El directorio sale de `APOSTROPHE_ERROR_RECORDS_DIR`; por defecto es `~/apostrophe-error-records`. Lo usa una sola app en marcha a la vez.
 - Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.
@@ -117,12 +118,13 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Métricas
 
-**Planned in GH-1905 (not yet in the code)**, salvo la 4:
+**Planned in GH-1905 (not yet in the code)**, salvo la 4 y la 5:
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
 3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no.
 4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
+5. **La falla de la marca de primer uso queda registrada sin que el User lo note.** Cada pedido en el que la base de datos no puede guardar la marca deja exactamente un registro, sin ningún dato de muestra marcado, y una lectura sana no deja ninguno. La respuesta es la misma aunque el registro no se pueda escribir. Lo prueban los tests.
 
 ## Fuera de alcance
 

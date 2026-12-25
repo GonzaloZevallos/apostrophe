@@ -98,6 +98,7 @@ src_sales-->src_domain
 src_sales-->src_flash
 src_sales-->src_format
 src_sales-->src_i18n
+src_sales-->src_routes_ts
 src_sales-->src_screens
 src_sales-->src_share
 src_screens-->src_api

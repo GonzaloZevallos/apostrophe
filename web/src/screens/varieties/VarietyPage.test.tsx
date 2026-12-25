@@ -476,7 +476,7 @@ describe("an archived variety's summary line and its one action", () => {
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent(/^18 g\s*Archived$/)
     expect(rows[1]).toHaveTextContent('$ 11.000 x g')
-    expect(screen.getByText('Archived')).toHaveClass('insignia')
+    expect(screen.getByText('Archived', { selector: '.insignia' })).toHaveClass('insignia')
     expect(screen.queryByText('Hidden') !== null).toBe(hidden)
     expect(rows[2]).toHaveTextContent(hidden ? 'Hidden' : /^$/)
     expect(screen.queryByText(/baja|ok|sold out|no entries/)).not.toBeInTheDocument()
