@@ -44,6 +44,7 @@ import Loading from '../../components/Loading'
 import { formatDateShort } from '../../format/dates'
 import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
+import AccountHeading from './AccountHeading'
 import AccountRowLine from './AccountRowLine'
 import { rowKey, shownRows } from './accountRows'
 import { COMMON_TEXT } from '../../copy/common'
@@ -244,9 +245,7 @@ export default function ClienteFicha() {
       )}
 
       <section className="cuenta-cliente" aria-labelledby="cuenta-cliente-titulo">
-        <h2 id="cuenta-cliente-titulo" className="rotulo cuenta-cliente__encabezado">
-          {CUSTOMERS_TEXT.accountHeading}
-        </h2>
+        <AccountHeading live />
         {/* A failed read with nothing to draw must not look like an empty history. */}
         {account.isError && rows.length === 0 && (account.error instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />)}
         {shownRows(rows).map((row) => (
