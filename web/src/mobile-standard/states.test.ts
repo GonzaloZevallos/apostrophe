@@ -11,7 +11,7 @@ import { offendersAsProblems, stateNameProblems, type WalkState } from './states
 import { isConvertedRow } from '../i18n/step.ts'
 import { NO_PRICE_HINT } from '../copy/sales.ts'
 import { DAY_BEFORE_PIN } from './pin.ts'
-import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, TWELVE_VARIETIES } from './statesRecords.ts'
+import { ANCIENT_VARIETY, checklistOf, pinnedCatalogOf, SAMPLE_PRODUCT, SAMPLE_PRODUCT_NAMES, SAMPLE_TYPED_CUSTOMER, TWELVE_VARIETIES } from './statesRecords.ts'
 import {
   DETAIL_PAID_METHOD,
   DETAIL_PAID_NO_METHOD,
@@ -51,6 +51,12 @@ describe('a walked state that holds a read', () => {
     expect(state?.holds?.test(pathOf('http://api.test/customers/3/account'))).toBe(true)
     expect(state?.holds?.test(pathOf('http://api.test/customers/3'))).toBe(false)
     expect(state?.holds?.test(pathOf('http://api.test/customers/3/account/x'))).toBe(false)
+  })
+
+  it('answers the Customer with no figure there, so only the Account is judged as loading', () => {
+    const state = STATES.find((candidate) => candidate.screen === 'customer/account-loading')
+    const customer = state?.reads?.find((read) => read.path.test(pathOf('http://api.test/customers/3')))
+    expect(customer?.body).toBe(SAMPLE_TYPED_CUSTOMER)
   })
 
   it('holds nothing in the open and locked states, which are read loaded', () => {
