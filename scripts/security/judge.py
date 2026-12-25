@@ -117,12 +117,15 @@ def _untouched(
     renames, then, for those left, as it is written. Both take the renamed path. Entries are
     matched by count: each base entry accounts for one head entry at most."""
     moved = [replace(each, location=_moved(each.location, renames)) for each in base_entries]
+    # Taken first: otherwise an entry already at a new path could be spent on a moved one, and
+    # a head entry the change left alone would look added.
+    unmoved = [old if old == new else None for old, new in zip(base_entries, moved, strict=True)]
     keys: list[_Key | None] = [None] * len(head_entries)
     used: set[int] = set()
-    for readings in (moved, base_entries):
+    for readings in (unmoved, moved, base_entries):
         unused: defaultdict[ExceptionEntry, list[int]] = defaultdict(list)
         for index, reading in enumerate(readings):
-            if index not in used:
+            if reading is not None and index not in used:
                 unused[reading].append(index)
         for position, entry in enumerate(head_entries):
             if keys[position] is None and unused[entry]:

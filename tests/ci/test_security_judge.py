@@ -340,6 +340,17 @@ def test_an_entry_of_a_moved_file_counts_as_untouched_once(
     assert verdict == Verdict(_passes(lines), lines)
 
 
+@pytest.mark.parametrize(
+    "base_entries", [[OLD, replace(OLD, location=Y)][::step] for step in (1, -1)]
+)
+def test_an_entry_already_at_the_new_path_does_not_make_an_untouched_one_look_added(
+    base_entries: list[ExceptionEntry],
+) -> None:
+    verdict = _judge(entries=base_entries, base_entries=base_entries, renames=MOVE)
+
+    assert verdict.passed
+
+
 def test_a_moved_file_keeps_its_gitleaks_entry_because_the_fingerprint_is_not_rewritten() -> None:
     location = FingerprintLocation(f"{'a' * 40}:app/x.py:rule-1:7")
     found = Finding(Tool.GITLEAKS, "rule-1", location)
