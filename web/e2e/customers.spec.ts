@@ -28,7 +28,6 @@ import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { uniqueTag } from './helpers/unique.js'
 import { seedLedger } from './helpers/ledger.js'
 import { bottomBar, bottomChromeTop } from './helpers/chrome.js'
-import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
 
 /** The customer's card, never the list beside it on a computer (the list holds the search box):
  * its "Te debe" and "Credit" are what these specs read. */
@@ -467,6 +466,7 @@ test('at 320 with large text the message stays on one line and ends in an ellips
   expect(await sidewaysOverflow(page)).toBe(0)
 })
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
+import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
 
 /** A Customer with no phone: the card's header holds the name and no phone line, no dash, no
  * 'No phone' and no label (the header has no role or text of its own, so it is found by its class). */
