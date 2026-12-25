@@ -133,3 +133,19 @@ Cita docs/adr/0072-una-corrida-manual-de-ci-yml-en-un-sha-juzga-el-head-con-el-w
   3. Un dispatch en un ref de rama que no es master queda en rojo.
   4. Un sha corto queda en rojo.
 
+## Addendum GH-1957: el e2e se reparte por tiempo medido
+
+- **Por tiempo y no por cantidad.** El `--shard` de Playwright reparte por cantidad de tests, y en la
+  corrida 51514560130 un shard tardó varias veces más que los otros. Ahora `web/scripts/e2e.sh` toma
+  `--shard=N/M`, lista los tests, pide a `scripts/ci_e2e.py plan` la parte N según los segundos de
+  `scripts/e2e_times.json` y corre Playwright con `--test-list`. Un listado o un plan que falla queda en
+  rojo y nunca corre sin repartir. `ci.yml` no cambia.
+- **Archivos enteros, con una excepción declarada:** `mobile.spec.ts`, cuyos tests `phone standard at ...`
+  se empaquetan uno por uno (`PACKED_ALONE`).
+- **El control de tests perdidos.** Después de una corrida verde, cada shard comprueba con
+  `ci_e2e verify` que corrió exactamente lo que le tocaba: uno de menos o de más lo pone en rojo.
+- **`mobile-setup`** corre en cada shard con un test de teléfono y es la única excepción a que cada test
+  corra exactamente una vez.
+- **Selección.** `scripts/ci_e2e.py`, `scripts/e2e_times.py` y `scripts/e2e_times.json` están en
+  `SELECTOR_INPUTS` y en `affected_fallback`: un cambio en el reparto corre la suite completa.
+- **La regla de la mediana para agregar shards se mantiene.** Un reparto desparejo no pone nada en rojo.
