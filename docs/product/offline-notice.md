@@ -4,17 +4,18 @@
 - **Cuando** se corta la conexión mientras trabajo en la computadora, **quiero** que me avisen que estoy sin conexión sin perder de vista dónde estoy ni qué puedo hacer después, **para poder** conservar mi lugar, saber que lo que veo puede estar desactualizado y decidir si espero o vuelvo a intentar.
 - **Cuando** toco Collect en una venta que acabo de armar en el teléfono, **quiero** que el guardado termine o falle a la vista, sin perder nada de lo que tipeé, **para** entregar el pedido sabiendo si la venta quedó registrada. (Parte 2 de GH-872, antes del flip de GH-496: la sirven la retención del volver mientras Collect guarda, el Offline notice en un guardado fallido por red y el refresco de las listas tras un guardado exitoso. Viene del trabajo de BRIEF "When I hand over an order…", juzgado por una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo, y ninguna vendedora lo ve hasta el flip).
 - **Cuando** vuelvo a la app en medio de algo y no puede leer de nuevo mi sesión, **quiero** que la pantalla quede como la dejé, **para poder** seguir sin buscar dónde estaba ni tipear otra vez. (GH-2043; vale cuando falla solo esa lectura: si además fallan las lecturas propias de la pantalla, vale la regla de esa pantalla.)
+- **Cuando** tengo abierta la ficha de un Customer en el celular, o acabo de eliminar uno de sus Payments, y la app no logra volver a leerla, **quiero** conservar todo lo que estaba viendo y que me digan que la lectura falló, **para poder** seguir atendiendo al Customer sin tomar cifras viejas por actuales. (GH-2043: acá lo sirven el título solo, "You're offline", en la línea del título de la cuenta, y que una nueva lectura fallida de la sesión no reemplace la ficha; la regla completa de la línea está en newest-first.md y customers.md.)
 
 # Offline notice
 
 ## Qué es
 
-El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con una sola excepción con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
+El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con dos excepciones con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
 
 - **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
 - **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale, Settings → Business → Withdrawal reasons al eliminar un motivo y, desde la parte 2 de GH-872, el lugar de rechazo en línea de la Collect Sheet cuando el guardado de la Sale falla con `NetworkError` (ver "Collect Sheet"). #1420 suma la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types; la parte 1 de GH-871 todavía no lo dibuja (decisión 1 del humano en GH-1402): con esa lectura fallida, la Sheet solo deja las marcas de precio y no ofrece Collect.
 
-En todos los lugares dice exactamente lo mismo. El formulario queda abierto y conserva lo tipeado, así que se puede volver a guardar cuando vuelve la conexión; una solicitud posterior que sale bien saca el aviso, y uno que vuelve a fallar sin red muestra el mismo aviso, sin apilarse.
+En todos los lugares dice exactamente lo mismo, salvo en las excepciones con nombre. Tras un guardado fallido, el formulario queda abierto y conserva lo tipeado, así que se puede volver a guardar cuando vuelve la conexión; una solicitud posterior que sale bien saca el aviso, y uno que vuelve a fallar sin red muestra el mismo aviso, sin apilarse.
 
 "Uno solo" se refiere al banner global: nunca hay dos banners en pantalla (ver "Dónde se muestra", criterio 4). Un aviso en línea es el segundo lugar del mismo aviso, no un segundo banner ni una excepción: puede verse junto al banner mientras falta la red, y se dibuja sin el envoltorio del banner (`div.aviso-sin-conexion`), así que el conteo del banner sigue siendo exactamente uno. Cómo se apilan en el teléfono el banner y los avisos en línea de New sale (la Collect Sheet incluida) se mira cuando la parte flip de GH-496 monte la Sheet (aclaración del PM en la parte 1 de GH-871).
 
@@ -38,24 +39,32 @@ Antes de esta parte, en el anfitrión sin ruta un volver del sistema durante un 
 ## Excepciones
 
 - **Customer search (GH-1013, decisión del dueño del 2026-12-08):** cuando falla la lectura de Customers de la Sheet "Choose a customer" de New sale, la Sheet muestra en lugar de las filas su propio aviso, "Customers did not load." con el Attention icon y "Try again" (customer-search.md). Lo muestra ante cualquier falla de esa lectura, la de red incluida, y no es un Offline notice: no dice "You're offline" ni la línea de detalle. El banner global sigue apareciendo igual cuando la app pierde la red, así que sin conexión pueden verse los dos, y nunca dicen lo mismo. Cómo se apilan en el teléfono se mira cuando la parte flip de GH-496 monte la Sheet.
+- **Línea del título de la cuenta de un Customer (GH-2043, decisión del dueño de una sola línea):** cuando hay filas de la cuenta en pantalla y una nueva lectura de la cuenta o del Customer falla por falta de red, el mensaje va al lado de "Account", en el lugar de "running balance", y dice solo el título, "You're offline", sin la línea de detalle.
+  - Lo dibuja `AccountHeading` (`web/src/screens/clientes/AccountHeading.tsx`), no `SinConexion`, con el mismo texto `common:offline`, el Attention icon y `role=status`. Ocupa una sola línea a la misma altura, no mueve ni tapa nada y queda hasta que una lectura salga bien, también mientras se vuelve a intentar.
+  - Vale solo en esa línea y solo con filas en pantalla. Sin ninguna fila cargada, debajo del título de la cuenta va el aviso en línea de siempre, con su título y su detalle.
+  - Puede verse junto con el banner global, que no cambia: uno dice que el dispositivo está sin conexión y el otro que esas cifras no se pudieron leer. En la computadora el banner sigue empujando la pantalla hacia abajo, y eso no es un movimiento de este mensaje.
+  - Una lectura que queda en espera porque el dispositivo ya está sin conexión todavía no falló: en ese estado avisa el banner global.
+  - Una falla de `GET /auth/me` sola no enciende este mensaje: depende solo de las lecturas de la ficha (abajo, "Cuando falla una nueva lectura de la sesión").
+  - La regla completa de la línea, con el mensaje ante cualquier otra falla, está en newest-first.md.
 
 ## Cuando falla una nueva lectura de la sesión (GH-2043)
 
 Al volver a la app se lee de nuevo `GET /auth/me`, la lectura que sostiene todas las pantallas con la sesión iniciada (`GatedLayout`).
 
 - **Con la sesión ya cargada**, una nueva lectura de `GET /auth/me` que falla, por red o por un error del servidor, no saca nada de la pantalla por sí sola: si es la única que falla, la pantalla actual no se desmonta y conserva lo tipeado y cualquier Sheet abierta. El nombre del Business, el idioma, el Money format y la fecha de hoy siguen siendo los de la última lectura que salió bien.
-- **Si además fallan las lecturas propias de la pantalla**, vale la regla de esa pantalla. Algunos formularios todavía se reemplazan por su aviso (abajo, "Límites conocidos").
+- **Si además fallan las lecturas propias de la pantalla**, vale la regla de esa pantalla. La ficha del Customer queda entera; la lista de Customers y algunos formularios todavía se reemplazan por su aviso (abajo, "Límites conocidos").
 - **Nada nuevo anuncia la falla de `GET /auth/me`**, en ninguna pantalla. Cada pantalla sigue avisando sus propias lecturas fallidas, y el banner global sigue avisando que el dispositivo está sin conexión.
 - **Un 401** sigue yendo al inicio de sesión.
 - **Una primera lectura fallida**, sin nada cargado todavía, sigue mostrando el aviso en línea de `GatedLayout` si faltó la red, o el reintento genérico ante cualquier otro error.
 
 ### Límites conocidos
 
-Quedan como estaban, cada uno para un trabajo aparte:
+Que nada se pierde cuando fallan las lecturas propias de una pantalla se promete solo para la ficha del Customer. Quedan como estaban, cada uno para un trabajo aparte:
 
+- **La lista de Customers.** En la computadora, donde está al lado de la ficha, eliminar un Payment también vuelve a leer la lista, y si esa lectura falla su aviso reemplaza las filas mientras la ficha queda entera (customers.md).
 - **Estos formularios.** Si al volver a la app falla una lectura propia del formulario, su aviso lo reemplaza aunque los datos ya estuvieran cargados, y lo tipeado se pierde:
   - editar un Customer;
-  - Record payment;
+  - Record payment (la ficha del Customer que está detrás sí queda);
   - editar una Stock entry;
   - agregar una Stock entry desde un Product;
   - editar un Stock withdrawal.
@@ -81,6 +90,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - Cualquier otro lugar que use el texto sin red como rótulo de una acción sigue la misma regla; un lugar que solo muestra el estado usa el título.
 - Excepción: el "Try again" del aviso de falla de la Customer search conserva su propio rótulo ante cualquier falla, la de red incluida, porque no usa el texto sin red y la oración de su aviso ya dice qué falló (decisión del dueño del 2026-12-08, GH-1013).
 - El Collect de la Collect Sheet no es un botón de reintento sin red: conserva su propio rótulo, y el Offline notice queda como estado en el lugar de rechazo.
+- El mensaje de la línea del título de la cuenta de un Customer tampoco es un botón: solo muestra el estado y no se puede tocar.
 
 ## Cómo se ve
 
@@ -90,6 +100,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - En un teléfono angosto, las dos líneas se parten dentro del recuadro y el título nunca se corta.
 - En el teléfono cumple el estándar móvil sin ningún infractor nuevo en el Mobile check; un hallazgo sobre la línea de detalle se corrige en los tokens, nunca se agrega a una lista.
 - Se juzga contra el estado 'Sin conexión' de `docs/product/design-system/pantallas/Estados.dc.html` según el Drawing as guide. Las capturas del registro de pantallas (`EstadosSinConexion`, `EstadosSinConexionCompu` y sus versiones oscuras) esperan "You're offline".
+- El mensaje de la línea del título de la cuenta no usa este recuadro: va en la misma línea, en `--deuda` y con el tamaño de letra del título de la cuenta (arriba, "Excepciones").
 
 ## Lo que no hace
 
@@ -99,10 +110,12 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - No reemplaza el aviso de falla de la Customer search, que es de esa Sheet (arriba, "Excepciones").
 - No depende del service worker ni del origen (accounts.md, Sin red).
 - En la Collect Sheet no dice si un guardado que perdió la conexión llegó al servidor ni evita una segunda Sale en un reintento.
+- En la ficha de un Customer no promete trabajo sin conexión: se puede seguir leyendo la ficha y abrir "New sale to <name>", pero guardar esa Sale necesita conexión.
+- No promete que la lista de Customers ni los formularios nombrados arriba ("Límites conocidos") conserven lo que muestran cuando fallan sus propias lecturas.
 
 ## Métricas (parte 1)
 
-- **Mismas dos líneas en todos lados**: en el banner global y en el aviso en línea se leen "You're offline" y "apostrophe needs a connection.", con 0 apariciones de la frase vieja en `web/` y `scripts/design/`.
+- **Mismas dos líneas en todos lados**: en el banner global y en el aviso en línea se leen "You're offline" y "apostrophe needs a connection.", con 0 apariciones de la frase vieja en `web/` y `scripts/design/`. La excepción con nombre es la línea del título de la cuenta de un Customer, que dice solo el título.
 - **Reintento con nombre**: todo botón de reintento sin red se lee "You're offline · Try again"; ninguno se rotula solo con el título. La excepción con nombre es el "Try again" de la Customer search.
 - **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
 - **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
@@ -122,6 +135,13 @@ Vitest con Testing Library mediante `web/src/test/newSaleHost.tsx` y la Collect 
 ## Métricas (nueva lectura de la sesión, GH-2043)
 
 - **La sesión sola no se lleva la pantalla (Vitest)**: con `me` ya cargado, si falla solo una nueva lectura de `GET /auth/me`, cortada o con un 500, la pantalla sigue montada (el mismo nodo del DOM, con lo tipeado) y hay 0 avisos de `GatedLayout`. Una primera lectura fallida sigue mostrando su aviso, y un 401 sigue yendo al inicio de sesión.
+
+## Métricas (línea del título de la cuenta, GH-2043)
+
+- **Nada se pierde (Vitest, con la API simulada en `fetch`)**: con filas en pantalla, tras una nueva lectura fallida de la cuenta, del Customer o de las dos después de eliminar un Payment, el Balance, las filas y "New sale to <name>" siguen en pantalla: 0 elementos perdidos de la ficha. Lo mismo si al volver a la app fallan `me`, el Customer y la cuenta.
+- **Siempre dicho**: en cada uno de esos casos hay exactamente un mensaje en la línea del título; sin red dice "You're offline" con `role=status` y sin la línea de detalle. Sigue durante el intento siguiente y se va cuando una lectura sale bien.
+- **Nada se mueve (Playwright, `web/e2e/customers.spec.ts`)**: con una solicitud cortada y con un 500, a 390, 320 y 246 px y en un ancho de computadora, la primera fila se mueve 0 px antes, durante y después de la recuperación, y el mensaje ocupa una sola línea.
+- **Sin filas, el aviso completo**: una primera lectura de la cuenta fallida por red sigue mostrando el título y el detalle debajo del título de la cuenta.
 
 ## Dónde se muestra (parte 2 de GH-1073)
 

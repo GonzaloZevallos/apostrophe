@@ -7,8 +7,8 @@ tools directory is where `install.sh` put gitleaks. Without event and ref, a `ch
 local one and its base is where the branch left `origin/master`. It exits 0 when the scan passed,
 1 when the judge failed it, and 2 for bad usage or a scan that could not be done.
 
-The self-check that proves a run can catch a key is still missing, so this is not a finished
-gate.
+Every run starts with the self-check of `samples.py`: it proves that a planted key is caught
+before anything runs on the root. A self-check that does not pass is a scan that could not be done.
 
 Limits:
 - A merge commit's own changes are not seen.
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -35,6 +35,7 @@ from scripts.security.exceptions import (
 from scripts.security.judge import Mode, Scope, Verdict, judge
 from scripts.security.leaks import find_leaks
 from scripts.security.process import Runner, ToolFailureError, run
+from scripts.security.samples import Core, self_check
 
 _ROOT = Path(__file__).resolve().parents[2]
 _FILE_NAME = "security-exceptions.toml"
@@ -132,8 +133,8 @@ def scan(
     """Scans the repository at `root` and returns the judge's verdict. Prints nothing and raises
     when the scan cannot be done. `base` is a full commit id, or None when there is none.
 
-    The later sample reads `.verdict`: `samples.py` must import nothing from this module and
-    receives this function as a callable."""
+    The self-check runs this too: `samples.py` imports nothing from this module and receives a
+    closure over this function that returns `.verdict`."""
     shallow = _git(
         root,
         runner,
@@ -182,6 +183,7 @@ def main(
     root: Path = _ROOT,
     runner: Runner = run,
     today: date | None = None,
+    sample: Callable[[Core, Runner], None] = self_check,
 ) -> int:
     """0 passed, 1 the judge failed it, 2 bad usage or the scan could not be done."""
     if len(argv) not in (2, 4) or argv[0] not in tuple(Mode):
@@ -191,9 +193,15 @@ def main(
     try:
         mode = Mode(argv[0])
         today = today or datetime.now(UTC).date()
+        tools_dir = Path(argv[1])
+
+        def core(sample_root: Path, sample_mode: Mode, since: str | None) -> Verdict:
+            return scan(sample_root, tools_dir, sample_mode, since, today, runner).verdict
+
+        sample(core, runner)
         event, ref = argv[2:] if len(argv) == 4 else (None, None)
         base = _resolve_base(root, runner, event, ref) if mode is Mode.CHANGE else None
-        result = scan(root, Path(argv[1]), mode, base, today, runner)
+        result = scan(root, tools_dir, mode, base, today, runner)
         for line in result.verdict.lines:
             print(line)
         if mode is Mode.CHANGE and base is None:
