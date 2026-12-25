@@ -19,6 +19,7 @@ subgraph src["src"]
   src_fontsReady_ts["fontsReady.ts"]
   src_format["format"]
   src_i18n["i18n"]
+  src_justRecorded_ts["justRecorded.ts"]
   src_main_tsx["main.tsx"]
   src_paymentReturn_ts["paymentReturn.ts"]
   src_phone["phone"]
@@ -108,6 +109,7 @@ src_screens-->src_domain
 src_screens-->src_flash
 src_screens-->src_format
 src_screens-->src_i18n
+src_screens-->src_justRecorded_ts
 src_screens-->src_paymentReturn_ts
 src_screens-->src_phone
 src_screens-->src_results

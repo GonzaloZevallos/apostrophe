@@ -383,3 +383,25 @@ def test_settings_built_by_hand_keep_no_error_records_and_know_no_release() -> N
 
     assert settings.error_records_dir is None
     assert settings.release == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("a" * 40, "a" * 40),
+        (None, "unknown"),
+        ("", "unknown"),
+        ("not-a-commit", "unknown"),
+    ],
+    ids=["valid", "missing", "empty", "malformed"],
+)
+def test_from_env_reads_the_release_and_never_refuses_it(
+    monkeypatch: pytest.MonkeyPatch, raw: str | None, expected: str
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
+    if raw is None:
+        monkeypatch.delenv("APOSTROPHE_RELEASE", raising=False)
+    else:
+        monkeypatch.setenv("APOSTROPHE_RELEASE", raw)
+
+    assert Settings.from_env().release == expected

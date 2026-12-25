@@ -45,7 +45,7 @@ import { formatDateShort } from '../../format/dates'
 import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import AccountRowLine from './AccountRowLine'
-import { deleteRowIndices, rowKey } from './accountRows'
+import { rowKey, shownRows } from './accountRows'
 import { COMMON_TEXT } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ContentArea from '../../components/ContentArea'
@@ -62,17 +62,20 @@ function deletePaymentTitle(payment: { amount: number; method: string; paid_on: 
 function CardFrame({
   editTo,
   ref,
+  settled,
   after,
   children,
 }: {
   editTo?: string
   ref?: Ref<HTMLElement>
+  /** Nothing the card draws is still being read; the root says so with `data-account-settled`. */
+  settled?: boolean
   /** What sits after the body, outside it (the delete-payment dialog). */
   after?: ReactNode
   children: ReactNode
 }) {
   return (
-    <ContentArea as="main" className="pantalla" ref={ref}>
+    <ContentArea as="main" className="pantalla" ref={ref} data-account-settled={settled ? '' : undefined}>
       <div className="cuerpo">
         <CustomerCardTopRow editTo={editTo} />
         {children}
@@ -120,9 +123,10 @@ export default function ClienteFicha() {
   // short of it would clamp the offset.
   const root = useRef<HTMLElement>(null)
   const accountAnswered = account.isError || (account.data !== undefined && !account.isFetching)
+  const settled = data !== undefined && !isFetching && accountAnswered
   useReturnToPlace({
     root,
-    ready: data !== undefined && !isFetching && accountAnswered,
+    ready: settled,
     customerId,
     fallback: cardHeading,
   })
@@ -187,7 +191,6 @@ export default function ClienteFicha() {
   }
 
   const rows = account.data?.rows ?? []
-  const deleteIndices = deleteRowIndices(rows)
 
   const confirmDialog =
     confirmingDelete === null ? null : (
@@ -202,7 +205,12 @@ export default function ClienteFicha() {
     )
 
   return (
-    <CardFrame ref={root} editTo={pathTo(CUSTOMER_EDIT, { id: customerId })} after={confirmDialog}>
+    <CardFrame
+      ref={root}
+      settled={settled}
+      editTo={pathTo(CUSTOMER_EDIT, { id: customerId })}
+      after={confirmDialog}
+    >
       <CustomerCardHeader live customer={data} />
       {feedback !== null && <Notice {...feedback} />}
       {accountGone && <Notice kind="notice" refusal={GONE_NOTICE} />}
@@ -241,9 +249,9 @@ export default function ClienteFicha() {
         </h2>
         {/* A failed read with nothing to draw must not look like an empty history. */}
         {account.isError && rows.length === 0 && (account.error instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />)}
-        {rows.map((row, index) => (
+        {shownRows(rows).map((row) => (
           <AccountRowLine key={rowKey(row)} row={row}>
-            {deleteIndices.has(index) && row.kind !== 'sale' && (
+            {row.kind === 'payment' && (
               <Boton
                 variant="icon"
                 action="delete"

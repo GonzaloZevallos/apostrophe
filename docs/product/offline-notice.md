@@ -3,6 +3,7 @@
 - Cuando estoy trabajando en el teléfono y la app no puede llegar al servidor, sea al abrirla o al guardar algo como una Sale, un Customer o una configuración, quiero que el aviso me diga claramente que estoy sin conexión y que la app necesita conexión, así sé que el problema es mi señal y no la app, y no pienso que algo que guardé se perdió sin enterarme.
 - **Cuando** se corta la conexión mientras trabajo en la computadora, **quiero** que me avisen que estoy sin conexión sin perder de vista dónde estoy ni qué puedo hacer después, **para poder** conservar mi lugar, saber que lo que veo puede estar desactualizado y decidir si espero o vuelvo a intentar.
 - **Cuando** toco Collect en una venta que acabo de armar en el teléfono, **quiero** que el guardado termine o falle a la vista, sin perder nada de lo que tipeé, **para** entregar el pedido sabiendo si la venta quedó registrada. (Parte 2 de GH-872, antes del flip de GH-496: la sirven la retención del volver mientras Collect guarda, el Offline notice en un guardado fallido por red y el refresco de las listas tras un guardado exitoso. Viene del trabajo de BRIEF "When I hand over an order…", juzgado por una venta registrada desde el teléfono en menos de un minuto; no es un trabajo nuevo, y ninguna vendedora lo ve hasta el flip).
+- **Cuando** vuelvo a la app en medio de algo y no puede leer de nuevo mi sesión, **quiero** que la pantalla quede como la dejé, **para poder** seguir sin buscar dónde estaba ni tipear otra vez. (GH-2043; vale cuando falla solo esa lectura: si además fallan las lecturas propias de la pantalla, vale la regla de esa pantalla.)
 
 # Offline notice
 
@@ -37,6 +38,29 @@ Antes de esta parte, en el anfitrión sin ruta un volver del sistema durante un 
 ## Excepciones
 
 - **Customer search (GH-1013, decisión del dueño del 2026-12-08):** cuando falla la lectura de Customers de la Sheet "Choose a customer" de New sale, la Sheet muestra en lugar de las filas su propio aviso, "Customers did not load." con el Attention icon y "Try again" (customer-search.md). Lo muestra ante cualquier falla de esa lectura, la de red incluida, y no es un Offline notice: no dice "You're offline" ni la línea de detalle. El banner global sigue apareciendo igual cuando la app pierde la red, así que sin conexión pueden verse los dos, y nunca dicen lo mismo. Cómo se apilan en el teléfono se mira cuando la parte flip de GH-496 monte la Sheet.
+
+## Cuando falla una nueva lectura de la sesión (GH-2043)
+
+Al volver a la app se lee de nuevo `GET /auth/me`, la lectura que sostiene todas las pantallas con la sesión iniciada (`GatedLayout`).
+
+- **Con la sesión ya cargada**, una nueva lectura de `GET /auth/me` que falla, por red o por un error del servidor, no saca nada de la pantalla por sí sola: si es la única que falla, la pantalla actual no se desmonta y conserva lo tipeado y cualquier Sheet abierta. El nombre del Business, el idioma, el Money format y la fecha de hoy siguen siendo los de la última lectura que salió bien.
+- **Si además fallan las lecturas propias de la pantalla**, vale la regla de esa pantalla. Algunos formularios todavía se reemplazan por su aviso (abajo, "Límites conocidos").
+- **Nada nuevo anuncia la falla de `GET /auth/me`**, en ninguna pantalla. Cada pantalla sigue avisando sus propias lecturas fallidas, y el banner global sigue avisando que el dispositivo está sin conexión.
+- **Un 401** sigue yendo al inicio de sesión.
+- **Una primera lectura fallida**, sin nada cargado todavía, sigue mostrando el aviso en línea de `GatedLayout` si faltó la red, o el reintento genérico ante cualquier otro error.
+
+### Límites conocidos
+
+Quedan como estaban, cada uno para un trabajo aparte:
+
+- **Estos formularios.** Si al volver a la app falla una lectura propia del formulario, su aviso lo reemplaza aunque los datos ya estuvieran cargados, y lo tipeado se pierde:
+  - editar un Customer;
+  - Record payment;
+  - editar una Stock entry;
+  - agregar una Stock entry desde un Product;
+  - editar un Stock withdrawal.
+
+  Cada uno necesita su propia decisión sobre dónde va el mensaje mientras los campos siguen en pantalla.
 
 ## Qué dice
 
@@ -95,6 +119,10 @@ Vitest con Testing Library mediante `web/src/test/newSaleHost.tsx` y la Collect 
 - **Los demás usuarios de la guarda**: un usuario de `useLeaveGuard` sin `hold` sigue bloqueando y preguntando exactamente como antes.
 - vitest y web en verde.
 
+## Métricas (nueva lectura de la sesión, GH-2043)
+
+- **La sesión sola no se lleva la pantalla (Vitest)**: con `me` ya cargado, si falla solo una nueva lectura de `GET /auth/me`, cortada o con un 500, la pantalla sigue montada (el mismo nodo del DOM, con lo tipeado) y hay 0 avisos de `GatedLayout`. Una primera lectura fallida sigue mostrando su aviso, y un 401 sigue yendo al inicio de sesión.
+
 ## Dónde se muestra (parte 2 de GH-1073)
 
 El **Offline notice** es el único aviso global que dice que el dispositivo no tiene conexión. Su texto y el momento en que aparece y desaparece son de accounts.md ("You're offline", con su línea de detalle) y no cambian acá. Este archivo dice solo dónde se muestra, según el ancho y según si la pantalla tiene el marco de la app (el Shell). Los toasts no son el Offline notice y no los gobierna este archivo.
@@ -119,7 +147,7 @@ Lo que cuenta como teléfono o computadora lo decide solo `useViewport` (`web/sr
 
 - **El aviso en sí.** Es el `SinConexion` de la parte 1, con su mismo panel, su mismo texto (título y línea de detalle) y su mismo ícono, dentro de `div.aviso-sin-conexion`. No es un control ni un **Tappable notice**. Lleva el Attention icon, el título y la línea de detalle, como el bloque de dos líneas del dibujo; su forma viene del componente, no del lugar.
 - **Computadora, pantallas con el Shell.** El aviso es el primer hijo de `.columna-principal`, en sus dos variantes (con barra y `columna-principal--sin-bar`), arriba de la flecha de regreso y de la fila del título. Está en el flujo normal: empuja la pantalla hacia abajo y se va con el scroll, así que en una columna larga sale de la vista. Ocupa el ancho de la columna, como lo dibuja `EstadosSinConexionCompu`. Su envoltorio lleva el padding `var(--espacio-lg) var(--margen-pantalla) 0`, solo con tokens y sin insets propios, porque `.disposicion` ya los aplica. La barra lateral y su "+ New sale" siguen visibles y se pueden tocar. Un modal de computadora (`.capa`) se dibuja encima del aviso, igual que antes.
-- **Computadora, pantallas sin el Shell.** Son Sign in, la aceptación de una **Invitation**, el reseteo de contraseña (`/reset/{token}`), el **Onboarding** y el estado pendiente o fallido de `me` en `GatedLayout`. El aviso es una fila simple en el flujo, arriba de la página y fuera de `.aviso-flotante`, con el modificador `aviso-sin-conexion--pagina`. Ese modificador suma al padding los insets `--inset-arriba`, `--inset-derecha` y `--inset-izquierda`. La página baja debajo de la fila. Si `me` falla con un `NetworkError`, se ven el aviso y el aviso en línea de `GatedLayout`.
+- **Computadora, pantallas sin el Shell.** Son Sign in, la aceptación de una **Invitation**, el reseteo de contraseña (`/reset/{token}`), el **Onboarding** y el estado pendiente o fallido de la primera lectura de `me` en `GatedLayout`. El aviso es una fila simple en el flujo, arriba de la página y fuera de `.aviso-flotante`, con el modificador `aviso-sin-conexion--pagina`. Ese modificador suma al padding los insets `--inset-arriba`, `--inset-derecha` y `--inset-izquierda`. La página baja debajo de la fila. Si la primera lectura de `me` falla con un `NetworkError`, se ven el aviso y el aviso en línea de `GatedLayout`; con `me` ya cargado, una nueva lectura fallida de `me` no saca nada por sí sola ("Cuando falla una nueva lectura de la sesión").
 - **Teléfono.** El aviso sigue en `.aviso-flotante`, sobre una Sheet abierta, exactamente como antes. Ahí `.aviso-flotante .aviso-sin-conexion` no lleva padding propio, así que se ve igual que antes. El Shell no dibuja ningún aviso en el teléfono.
 - **Toasts.** Siguen en `.aviso-flotante`, sin ningún cambio.
 - **Cambio de tamaño.** Cruzar los 900 px mueve el aviso de un lugar al otro en un solo commit. Nunca hay cero avisos ni dos.
@@ -142,7 +170,7 @@ Lo que cuenta como teléfono o computadora lo decide solo `useViewport` (`web/sr
 ### Restricciones
 
 - Esta parte no cambia el texto del aviso (lo fijó la parte 1) ni el momento en que se muestra (accounts.md), y no hay cambios en el **Copy module**.
-- No se tocan `GatedLayout`, `format/breakpoints.ts` ni los toasts.
+- La parte 2 de GH-1073 no toca `GatedLayout`, `format/breakpoints.ts` ni los toasts. El cambio de `GatedLayout` ante una nueva lectura fallida es de GH-2043 ("Cuando falla una nueva lectura de la sesión").
 - La computadora no recibe pulido dedicado más allá de la forma del dibujo (**Phone first**).
 - En el CSS, solo tokens. No crece ninguna lista de infractores, ni se agranda ninguna tolerancia ni ningún control.
 - El aviso nunca se vuelve a poner en `.aviso-flotante` en la computadora, ni visible ni oculto, para satisfacer un localizador del e2e. Cada uso del aviso como referencia en el e2e se migra en la misma tarea que lo mueve (D-69509906).
@@ -170,6 +198,6 @@ Lo que cuenta como teléfono o computadora lo decide solo `useViewport` (`web/sr
   - el punto central del "+ New sale" de la barra lateral cae sobre ese link (`elementFromPoint`), y un clic real en él llega a New sale.
 
   En `/login` a 1280x900 hay un solo aviso, fuera de `.aviso-flotante`, y su borde inferior queda a la altura del borde superior del lockup de Sign in, o por encima.
-- **En la columna, no flotando (criterio 2)**: en la computadora, `web/e2e/insets.spec.ts` comprueba que el aviso está en `.columna-principal` y no tiene `position: fixed`. Si `me` de `GatedLayout` falla con `NetworkError`, se ven el aviso y el aviso en línea (Vitest).
+- **En la columna, no flotando (criterio 2)**: en la computadora, `web/e2e/insets.spec.ts` comprueba que el aviso está en `.columna-principal` y no tiene `position: fixed`. Si la primera lectura de `me` de `GatedLayout` falla con `NetworkError`, se ven el aviso y el aviso en línea (Vitest).
 - **El teléfono y los toasts no cambian (criterio 3)**: los viewports de teléfono de `insets.spec.ts` conservan la prueba de sin conexión. El margen del toast se lee del flash de Save de Registrar cobro, en el formulario que el spec ya abrió, una sola vez, en el último viewport (computadora). El spec pasa dos veces seguidas.
 - **Como el dibujo**: Design capture en claro y en oscuro de `EstadosSinConexionCompu`, juzgada a ojo, con una nota de que el aviso a lo ancho de la columna es la forma del bloque "Sin conexión" del dibujo leído en la computadora. En la revisión final de la parte 2 de GH-1073, las dos filas dieron `ok`.

@@ -1,19 +1,21 @@
 /**
  * `GatedLayout` at the screen seam: `GET /auth/me` is the gated branch's one query
- * (plan, "Session"). A dropped network shows "Sin conexión" instead of a blank page
- * that never recovers; a server error shows the generic retry, never a refusal
- * (`accounts.md`, "Sin red" / "Avisos en cada pantalla"). A successful `me` renders whatever is
- * nested under it.
+ * (plan, "Session"). On the first read, with no `me` yet, a dropped network shows
+ * "Sin conexión" instead of a blank page that never recovers, and a server error shows
+ * the generic retry, never a refusal (`accounts.md`, "Sin red" / "Avisos en cada pantalla").
+ * A successful `me` renders whatever is nested under it, and a later read of `me` that
+ * fails does not take it down, unless it answers 401, which renders nothing.
  */
 
 import { HOME } from '../routes'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Profiler, useLayoutEffect } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useOutletContext } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { keys } from '../api/keys'
-import { getMe } from '../api/me'
+import { getMe, type Me } from '../api/me'
 import {
   LANGUAGE_LOAD_TIMEOUT_MS,
   resetToBootLanguage,
@@ -310,4 +312,72 @@ test('after "Sign out" nothing asks /auth/me again on the way to Entrar', async 
   })
 
   expect(meCalls()).toBe(1)
+})
+
+// A later read of "me" that fails, once one has succeeded.
+const LOADED_ME = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-02', shown_language: 'en', money: { symbol: '$', decimals: 0 } }
+
+function LoadedScreen() {
+  const me = useOutletContext<Me>()
+  return (
+    <>
+      <input aria-label="note" />
+      <Price />
+      <p>{`${me.business_name}, ${me.today}`}</p>
+    </>
+  )
+}
+
+async function renderLoaded() {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(200, LOADED_ME))))
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[HOME]}>
+        <Routes>
+          <Route element={<GatedLayout />}>
+            <Route index element={<LoadedScreen />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await screen.findByRole('textbox', { name: 'note' })
+  return { queryClient, container }
+}
+
+/** Reads "me" again with `answer`, and returns once the failure has reached the component. */
+async function failNextRead(queryClient: QueryClient, answer: () => Promise<Response>) {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(answer))
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: keys.me() })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(queryClient.getQueryState(keys.me())?.status).toBe('error')
+}
+
+test.each([
+  ['a dropped request', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['a 500', () => Promise.resolve(new Response('internal error', { status: 500 }))],
+])('%s on a later GET /auth/me keeps the loaded screen mounted', async (_failure, answer) => {
+  const { queryClient } = await renderLoaded()
+  const input = screen.getByRole('textbox', { name: 'note' })
+  await userEvent.type(input, 'two boxes')
+
+  await failNextRead(queryClient, answer)
+
+  expect(screen.getByRole('textbox', { name: 'note' })).toBe(input)
+  expect(input).toHaveValue('two boxes')
+  expect(screen.getByText('$ 11.001 / $11.000')).toBeInTheDocument()
+  expect(screen.getByText('La Huerta, 2026-10-02')).toBeInTheDocument()
+  expect(screen.queryByText(common.offline)).not.toBeInTheDocument()
+  expect(screen.queryByText(common.genericError)).not.toBeInTheDocument()
+})
+
+test('a 401 on a later GET /auth/me renders nothing, although "me" is cached', async () => {
+  const { queryClient, container } = await renderLoaded()
+
+  await failNextRead(queryClient, () => Promise.resolve(jsonResponse(401, {})))
+
+  expect(container).toBeEmptyDOMElement()
 })

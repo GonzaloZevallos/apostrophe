@@ -55,6 +55,7 @@ Criterios de éxito:
    - Un saldo corrido por debajo de cero se lee "In your favor $ X", nunca como una deuda negativa.
    - Un Payment equivocado se puede eliminar, una sola vez y desde su única fila, y la cuenta y el Balance lo siguen al instante.
    - Prueba en el celular: el vendedor contesta "cuánto me debés y por qué" leyendo la ficha una vez, sin sumar nada de cabeza.
+   - En pantalla, la ficha muestra este mismo libro al revés, de la fila más nueva a la más vieja ([newest-first.md](newest-first.md)). El orden con que se calcula no cambia.
 6. **Las fechas de los Payments se conservan**: un Payment conserva su propia fecha y su medio, así que Cash (#7) cuenta el dinero el día en que entró, nunca en la fecha de la Sale.
 7. **Los Businesses nunca se mezclan, nada se filtra**: un Payment pertenece a un Customer de su propio Business y usa un Payment method de su propio Business (ADR-0004). El Customer, el Payment o el medio de otro Business no existe (404). Ningún monto ni nombre va a un error, un log, la consola ni el almacenamiento del navegador (ADR-0005).
 8. **Sin curl, y el navegador no calcula nada**: todo se hace desde el celular. Todo Balance, Owing since, **Settlement**, saldo corrido y marca de Payment parcial que se muestra o se lee sale de la API.
@@ -254,7 +255,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
 
 - Muestra "Owes you $ X since dd/mm" como una etiqueta chica sobre una cifra grande. Para un Credit muestra "Credit $ X", de la misma manera, sin "since". Con un Balance de $0 no muestra ninguno de los dos.
 - "Record payment" se muestra solo cuando el Balance es mayor que $0. Si no, está oculto.
-- **La cuenta** abre con la etiqueta "Account · running balance" y lista las filas de la API ("La cuenta", arriba) en su orden, sin reordenarlas. El front no calcula ningún saldo ni ninguna marca: lee el saldo corrido de cada fila.
+- **La cuenta** abre con la etiqueta "Account · running balance" y lista las filas de la API ("La cuenta", arriba) exactamente al revés, de la más nueva a la más vieja ([newest-first.md](newest-first.md)), sin volver a ordenarlas. El front no calcula ningún saldo ni ninguna marca: lee el saldo corrido de cada fila.
   - Cada fila muestra su fecha, un título (con una sublínea debajo solo en las filas de Sale), y a la derecha su monto sobre "balance $ X", en Tabular figures. Un monto nunca se parte entre "$" y su cifra.
   - **Una Sale**: el título "Sale #N", con su Sale number. Su sublínea es una de estas:
     - "Paid · <medio>" para una Sale pagada en el momento, que no tiene fila de Payment propia; solo una fila pagada que no trae medio dice "Paid" a secas;
@@ -297,6 +298,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
   - El foco vuelve al "Collect" (o "Record payment") que se tocó.
   - Cuando el Payment salda todo el Balance y la fila del Customer sale de "Owed to you", la lista queda en el mismo desplazamiento y las filas se cierran; nada salta arriba de todo. En Customers el foco va a la lista de la vista "Owed to you", o a "Nobody owes you" cuando ya nadie debe; en Home, a su título "Owed to you". Desde la vista "All", el foco cae en el campo de búsqueda hasta que #942 lo lleve a la opción elegida del control.
   - Esto vale solo para este flujo; la restauración del scroll en el resto de la app no es parte de los pagos.
+  - **Descartar con el guardado en curso**: si ese guardado después sale bien, la app no vuelve a navegar. El Payment queda registrado y cuenta en la cuenta y en el Balance la próxima vez que la ficha carga sus datos.
 - **La Sheet**:
   - "All: $ X" completa el monto con todo el Balance en un toque;
   - la fecha viene completa con hoy;

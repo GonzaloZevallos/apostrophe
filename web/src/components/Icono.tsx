@@ -38,6 +38,7 @@ export const ICON_NAMES = [
   'salirSesion',
   'archivar',
   'restaurar',
+  'recargar',
   'probar',
   'salidaStock',
   'atencion',
@@ -165,6 +166,9 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
   ),
   restaurar: (
     <><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4.5h4.5" /></>
+  ),
+  recargar: (
+    <><path d="M5 10a7.5 7.5 0 0 1 13.2-2.6" /><path d="M18.5 3.5v4.2h-4.2" /><path d="M19 14a7.5 7.5 0 0 1-13.2 2.6" /><path d="M5.5 20.5v-4.2h4.2" /></>
   ),
   probar: (
     <><path d="M9.5 3.5h5" /><path d="M10.5 3.5v5.2L5 18.5A1.6 1.6 0 0 0 6.4 21h11.2a1.6 1.6 0 0 0 1.4-2.5l-5.5-9.8V3.5" /></>

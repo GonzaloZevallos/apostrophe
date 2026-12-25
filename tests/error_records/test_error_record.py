@@ -5,7 +5,11 @@ from typing import Any
 
 import pytest
 
-from app.error_records.domain.record import ErrorRecord, InvalidErrorRecord
+from app.error_records.domain.record import (
+    ErrorRecord,
+    InvalidErrorRecord,
+    release_or_unknown,
+)
 
 REFUSAL = "an Error record field does not have the accepted shape"
 WHEN = datetime(2026, 12, 24, 10, 30, tzinfo=UTC)
@@ -74,6 +78,28 @@ def test_release_accepts(release: str) -> None:
 )
 def test_release_refuses(release: str) -> None:
     refuse(release=release)
+
+
+@pytest.mark.parametrize("raw", ["unknown", "0123abc", "a" * 40])
+def test_release_or_unknown_keeps_an_accepted_release(raw: str) -> None:
+    assert release_or_unknown(raw) == raw
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "",
+        "abcdef",
+        "a" * 41,
+        "ABCDEF0",
+        " 0123abc ",
+        "0123abc\n",
+        "abcdefg",
+        "0123ab\uff11",
+    ],
+)
+def test_release_or_unknown_turns_anything_else_into_unknown(raw: str) -> None:
+    assert release_or_unknown(raw) == "unknown"
 
 
 @pytest.mark.parametrize("kind", ["ValueError", "_Private", "E2", "K" * 100])
