@@ -419,6 +419,50 @@ test('the account is a ledger: Sale #N, one row per Payment, "In your favor" fro
   expect(screen.getAllByRole('button', { name: 'Delete payment' })).toHaveLength(2)
 })
 
+/** The account's rows as drawn, top to bottom: everything in the Account region under its heading. */
+function shownAccountRows(): HTMLElement[] {
+  const [, ...rows] = screen.getByRole('region', { name: 'Account · running balance' }).children
+  return rows as HTMLElement[]
+}
+
+// Two rows in the API's order: the last one's `running_balance` is the customer's balance.
+const OWING_TWICE_ACCOUNT = {
+  balance: 8000,
+  owing_since: '2026-09-14',
+  standing: 'owes',
+  age_days: 10,
+  still_owing: [],
+  rows: [
+    ...OWING_ACCOUNT.rows,
+    {
+      kind: 'payment',
+      date: '2026-09-20',
+      running_balance: 8000,
+      standing: 'owes',
+      is_partial: true,
+      payment: { id: 5, paid_on: '2026-09-20', amount: 3000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
+    },
+  ],
+} satisfies Account
+
+test.each([
+  ['in credit', CREDIT_CUSTOMER, accountFixture, 'Credit', '$ 2.000', 'In your favor $ 2.000'],
+  ['owing', { ...OWING_CUSTOMER, balance: 8000 }, OWING_TWICE_ACCOUNT, 'Owes you', '$ 8.000', 'balance $ 8.000'],
+])('a customer %s reads the Balance again as the running balance of the first row', async (_case, customer, account, label, balance, running) => {
+  api.mockImplementation(
+    dispatchFetch({
+      [`GET /customers/${customer.id}`]: () => jsonResponse(200, customer),
+      [`GET /customers/${customer.id}/account`]: () => jsonResponse(200, account),
+    }),
+  )
+  renderFicha(String(customer.id))
+
+  await screen.findByText('Left owing')
+  const block = screen.getByText(label).parentElement as HTMLElement
+  expect(within(block).getByText(balance)).toBeInTheDocument()
+  expect(within(shownAccountRows()[0] as HTMLElement).getByText(running)).toBeInTheDocument()
+})
+
 test('an account row for a sale sold by the kilo shows no quantity: the account read carries no lines', async () => {
   // The Sale #3 row comes from a Sale with a kilogram line, but `GET /customers/:id/account` sends
   // only its number, total and running balance, so the row has no quantity to write in any Unit.
@@ -543,6 +587,29 @@ test('a payment that takes the balance below zero offers Delete payment, and del
   expect(screen.queryByRole('button', { name: 'Delete payment' })).not.toBeInTheDocument()
 })
 
+// Payment 6 is the last of the API's three rows, so reversed it is the first: its position
+// changes (Payment 5 is the middle one and would keep its own).
+test('Delete payment deletes the Payment in the tapped row, wherever that row is shown', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
+      'GET /customers/2/account': () => jsonResponse(200, accountFixture),
+      'DELETE /payments/6': () => new Response(null, { status: 204 }),
+    }),
+  )
+  renderFicha('2')
+
+  await screen.findByText('Left owing')
+  const tapped = shownAccountRows().find((row) => within(row).queryByText('$ 8.000') !== null) as HTMLElement
+  await userEvent.click(within(tapped).getByRole('button', { name: 'Delete payment' }))
+
+  expect(screen.getByText('Delete the payment of $ 8.000 (Transfer) from 25/09?')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+
+  await waitFor(() => expect(api).toHaveBeenCalledWith('/payments/6', expect.objectContaining({ method: 'DELETE' })))
+  expect(api).not.toHaveBeenCalledWith('/payments/5', expect.anything())
+})
+
 test('Delete payment on a payment already gone closes the dialog and shows the gone notice', async () => {
   api.mockImplementation(
     dispatchFetch({
@@ -631,6 +698,43 @@ test('a sale paid on the spot offers no Delete payment', async () => {
 
   expect(await screen.findByText('Paid · Cash')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Delete payment' })).not.toBeInTheDocument()
+})
+
+/** The `n`th row of a long ledger, with the text the card writes for it: Sales with their own
+ * number, Payments with their own amount, every figure below the thousands separator. */
+function ledgerEntry(n: number): { row: Account['rows'][number]; text: string } {
+  const common = { date: '2026-09-01', running_balance: n, standing: 'owes' as const }
+  if (n % 2 === 1) {
+    return {
+      row: { ...common, kind: 'sale', number: n, sale: { id: n, total: n, how_paid: 'owing', payment_method: null } },
+      text: `01/09Sale #${n}Left owing$ ${n}balance $ ${n}`,
+    }
+  }
+  return {
+    row: {
+      ...common,
+      kind: 'payment',
+      is_partial: true,
+      payment: { id: n, paid_on: '2026-09-01', amount: n, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
+    },
+    text: `01/09Payment · Cash$ ${n}balance $ ${n}`,
+  }
+}
+
+test('a long history shows every row, the ledger\'s last one first and its first one last', async () => {
+  const count = 300
+  const rows = Array.from({ length: count }, (_, i) => ledgerEntry(i + 1).row)
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(200, { ...OWING_ACCOUNT, rows } satisfies Account),
+    }),
+  )
+  renderFicha('1')
+
+  await screen.findByText('Sale #1')
+  const newestFirst = Array.from({ length: count }, (_, i) => ledgerEntry(count - i).text)
+  expect(shownAccountRows().map((row) => row.textContent)).toEqual(newestFirst)
 })
 
 test('registering a payment shows "Payment saved · still owing $ X" when something remains', async () => {

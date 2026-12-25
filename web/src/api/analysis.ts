@@ -2,7 +2,9 @@
  * Types and the call for `GET /analysis` (plan, "Response contract"; pinned by
  * `analysis-contract` in `app/results/adapters/schemas.py`). The backend works out
  * every figure, mark, sort, share and percentage (CODING_STANDARDS.md section 10):
- * this module only mirrors that frozen shape — it computes nothing of its own.
+ * this module mirrors that frozen shape and computes nothing of its own. The one thing its view
+ * changes is the order of `weeks` and `months`, which the wire sends oldest first and the view
+ * holds newest first.
  */
 
 import type { Sold } from '../domain/sold'
@@ -300,6 +302,7 @@ export interface AnalysisView {
   readonly today: string
   readonly first_record: string | null
   readonly month: AnalysisMonthView
+  /** `weeks` and `months` are newest first: the current period, then each one back. */
   readonly weeks: readonly AnalysisWeekView[]
   readonly months: readonly AnalysisMonthRowView[]
   readonly weekdays: readonly AnalysisWeekday[]
@@ -479,16 +482,17 @@ function refuseSoldUnitOutsideProductUnits(view: AnalysisView, units: readonly U
 
 /** The wire `Analysis` with `product_units` read once, first, every pending quantity read through
  * `assertPendingReadable`, every Unit through `isUnit` and every period's Sold through `readSold`, then
- * every Sold Unit checked against `product_units`; every other field is copied as it came. Throws on the
- * first unreadable one. */
+ * every Sold Unit checked against `product_units`; `weeks` and `months` come out reversed, as copies, and
+ * every other field is copied as it came. Periods are read in wire order, and it throws on the first
+ * unreadable one. */
 export function toAnalysisView(wire: Analysis): AnalysisView {
   const units = readProductUnits(wire.product_units)
   const view: AnalysisView = {
     today: wire.today,
     first_record: wire.first_record,
     month: toAnalysisMonthView(wire.month, units),
-    weeks: wire.weeks.map((week) => toAnalysisWeekView(week, units)),
-    months: wire.months.map((row) => toAnalysisMonthRowView(row, units)),
+    weeks: wire.weeks.map((week) => toAnalysisWeekView(week, units)).reverse(),
+    months: wire.months.map((row) => toAnalysisMonthRowView(row, units)).reverse(),
     weekdays: wire.weekdays,
     since_first_record: wire.since_first_record === null ? null : toSinceFirstRecordView(wire.since_first_record),
     month_expenses: wire.month_expenses,
