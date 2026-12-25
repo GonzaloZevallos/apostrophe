@@ -682,6 +682,13 @@ textarea.campo__input {
   text-decoration: none;
 }
 
+/* The crash card (`CrashScreen`): fills its pane also where the pane's container is
+ * `display: contents` or a flex row, where it would shrink to the width of its sentence. */
+.crash-screen {
+  flex: 1;
+  min-width: 0;
+}
+
 .aviso-flotante {
   position: fixed;
   top: calc(var(--inset-arriba) + var(--espacio-md));

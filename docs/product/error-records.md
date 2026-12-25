@@ -47,13 +47,11 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 
 ## Reglas del registro
 
-**Planned in GH-1905 (not yet in the code)**:
-
-- **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
-- **Registrar nunca empeora las cosas.** Si un registro no se puede escribir o mandar, la persona no ve nada de más, la respuesta original no cambia y esa falla no genera más reportes.
-- Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación.
+- **Planned in GH-1905 (not yet in the code)**: **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
+- **Planned in GH-1905 (not yet in the code)**: **Registrar nunca empeora las cosas.** Si un registro no se puede escribir o mandar, la persona no ve nada de más, la respuesta original no cambia y esa falla no genera más reportes.
+- Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
 - Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.
-- El endpoint que recibe los errores del front exige una Session y tiene un límite, así que no sirve para llenar el disco. Un pedido sin Session se rechaza y no registra nada.
+- **Planned in GH-1905 (not yet in the code)**: El endpoint que recibe los errores del front exige una Session y tiene un límite, así que no sirve para llenar el disco. Un pedido sin Session se rechaza y no registra nada.
 
 ## Qué ve el Operator
 
@@ -87,11 +85,9 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 
 ## Límites conocidos
 
-**Planned in GH-1905 (not yet in the code)**:
-
-- Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
-- Un error del front que no llega a la instalación se puede perder.
-- En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
+- **Planned in GH-1905 (not yet in the code)**: Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
+- **Planned in GH-1905 (not yet in the code)**: Un error del front que no llega a la instalación se puede perder.
+- **Planned in GH-1905 (not yet in the code)**: En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
 - La rotación y el tope borran los registros viejos.
 
 ## Métricas

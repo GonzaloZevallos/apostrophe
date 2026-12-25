@@ -6,16 +6,22 @@
 
 ```mermaid
 classDiagram
+  class adapters {
+  }
   class application {
   }
   class domain {
   }
   class error_records {
   }
+  class file_store {
+  }
   class record {
   }
   class recorder {
   }
+  file_store --> record
+  file_store --> recorder
   recorder --> record
 ```
 
@@ -54,4 +60,10 @@ classDiagram
 
 ## adapters
 
-No such layer in this package.
+```mermaid
+classDiagram
+  class FileErrorRecords {
+    append(record: ErrorRecord) None
+    start() None
+  }
+```

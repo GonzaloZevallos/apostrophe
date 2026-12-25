@@ -45,7 +45,7 @@ import { formatDateShort } from '../../format/dates'
 import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
 import AccountRowLine from './AccountRowLine'
-import { deleteRowIndices, rowKey } from './accountRows'
+import { rowKey, shownRows } from './accountRows'
 import { COMMON_TEXT } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ContentArea from '../../components/ContentArea'
@@ -187,7 +187,6 @@ export default function ClienteFicha() {
   }
 
   const rows = account.data?.rows ?? []
-  const deleteIndices = deleteRowIndices(rows)
 
   const confirmDialog =
     confirmingDelete === null ? null : (
@@ -239,9 +238,11 @@ export default function ClienteFicha() {
         <h2 id="cuenta-cliente-titulo" className="rotulo cuenta-cliente__encabezado">
           {CUSTOMERS_TEXT.accountHeading}
         </h2>
-        {rows.map((row, index) => (
+        {/* A failed read with nothing to draw must not look like an empty history. */}
+        {account.isError && rows.length === 0 && (account.error instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />)}
+        {shownRows(rows).map((row) => (
           <AccountRowLine key={rowKey(row)} row={row}>
-            {deleteIndices.has(index) && row.kind !== 'sale' && (
+            {row.kind === 'payment' && (
               <Boton
                 variant="icon"
                 action="delete"

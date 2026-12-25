@@ -137,5 +137,7 @@
   "owedSummaryDays8to30": "⟦8–30 đåýš·~·~⟧",
   "owedSummaryOver30": "⟦Öṽèř 30 đåýš·~·~·⟧",
   "saleSavedTo": "⟦<lead>Šåłè ťö</lead> <name>{{name}}</name> <tail>šåṽèđ</tail>·~·~·⟧",
-  "undo": "⟦Ûňđö·~⟧"
+  "undo": "⟦Ûňđö·~⟧",
+  "somethingWentWrong": "⟦Šöṁèťĥìňĝ ŵèňť ŵřöňĝ.·~·~·~·~⟧",
+  "reload": "⟦Řèłöåđ·~·⟧"
 }

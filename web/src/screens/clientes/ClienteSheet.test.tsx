@@ -15,7 +15,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { router as appRouter } from '../../router'
 import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_NEW, CUSTOMERS, pathTo } from '../../routes'
 import type { Viewport } from '../../routes'
-import { COMMON_TEXT } from '../../copy/common'
+import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
+import { CUSTOMERS_TEXT } from '../../copy/customers'
+import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { baselineText } from '../../i18n/testing'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../../test/behindPane'
 import { flipViewport, renderWithViewport } from '../../test-viewport'
@@ -164,6 +166,29 @@ describe('on a phone, a direct address', () => {
     expect(pane.querySelector('a, button')).toBeNull()
   })
 
+  test('the card behind shows the account newest first, like the card', async () => {
+    const account = {
+      ...ACCOUNT,
+      rows: [
+        ...ACCOUNT.rows,
+        { kind: 'payment', date: '2026-09-20', running_balance: 8000, standing: 'owes', is_partial: true, payment: { id: 5, paid_on: '2026-09-20', amount: 3000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } } },
+        { kind: 'sale', date: '2026-09-25', running_balance: 11000, standing: 'owes', number: 2, sale: { id: 11, total: 3000, how_paid: 'owing', payment_method: null } },
+      ],
+    } satisfies Account
+    renderApp([{ pathname: EDIT }], 'phone', { 'GET /customers/1/account': () => jsonResponse(200, account) })
+
+    await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
+    const pane = behindPane()
+    const heading = await within(pane).findByText(CUSTOMERS_TEXT.accountHeading)
+    // The rows have no role of their own: they are what follows the heading in its section.
+    const [, ...rows] = (heading.parentElement as HTMLElement).children
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '25/09Sale #2Left owing$ 3.000balance $ 11.000',
+      '20/09Payment · Cash$ 3.000balance $ 8.000',
+      '14/09Sale #1Left owing$ 11.000balance $ 11.000',
+    ])
+  })
+
   test('the card behind shows phone_display, not the stored phone', async () => {
     renderApp([{ pathname: EDIT }], 'phone')
 
@@ -226,6 +251,32 @@ describe('on a phone, a direct address', () => {
     const pane = behindPane()
     await waitFor(() => expect(pane).toHaveTextContent('+54 9 11 2233-4455'))
     expect(pane).not.toHaveTextContent('+5491122334455')
+  })
+
+  test.each<[string, () => Promise<Response>]>([
+    ['with no network', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['with a 500', () => Promise.resolve(jsonResponse(500, {}))],
+  ])('the card behind shows no message when the account read fails %s', async (_case, fail) => {
+    const reads: Promise<Response>[] = []
+    renderApp([{ pathname: EDIT }], 'phone', {
+      'GET /customers/1/account': () => {
+        const read = fail()
+        reads.push(read)
+        return read
+      },
+    })
+
+    await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
+    const pane = behindPane()
+    await waitFor(() => expect(pane).toHaveTextContent('Ana Pérez'))
+    await waitFor(() => expect(reads).not.toHaveLength(0))
+    await act(async () => {
+      await Promise.allSettled(reads)
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+
+    expect(pane).not.toHaveTextContent(SIN_CONEXION_MENSAJE)
+    expect(pane).not.toHaveTextContent(ERROR_GENERICO_MENSAJE)
   })
 
   test('the pane is empty while the data is pending', async () => {
