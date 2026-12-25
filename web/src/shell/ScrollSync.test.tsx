@@ -579,10 +579,7 @@ describe('a Payment just saved from the Customer\'s card', () => {
     vi.restoreAllMocks()
   })
 
-  test.each([
-    ['phone', false],
-    ['computer', true],
-  ])('on a %s the return starts at the top and shows the row, not the offset left behind', async (_, computer) => {
+  test.each([['phone', false], ['computer', true]])('on a %s the return starts at the top and shows the row, not the offset left behind', async (_, computer) => {
     useComputer(computer)
     const fake = fakeScroller()
     cardPage(fake).addRow()
@@ -614,16 +611,15 @@ describe('a Payment just saved from the Customer\'s card', () => {
     expect(fake.y).toBe(REVEALED)
   })
 
-  test('a row that never arrives leaves the card at the top, and the ceiling remembers where the page is', async () => {
+  test.each([['the ceiling', (fake: Fake) => fake.elapse(CEILING_MS)], ['input', (fake: Fake) => fake.touch()]])(
+    'a row that never arrives leaves the card at the top, and %s remembers where the page is', async (_, end) => {
     const fake = fakeScroller()
     cardPage(fake)
     const router = await saveFromCard(fake)
     await frames(fake, 50)
     expect(fake.y).toBe(0)
     fake.userScroll(300)
-    await act(async () => {
-      fake.elapse(CEILING_MS)
-    })
+    await act(async () => void end(fake))
     expect(fake.pendingFrames).toBe(0)
 
     await leaveAndReturn(fake, router)
