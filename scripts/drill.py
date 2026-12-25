@@ -1,10 +1,10 @@
-"""Restores a database copy into a scratch path and proves it intact — integrity, row
-counts and recency — with no effect on the running app (PRD criterion 3).
+"""Proves an already decrypted database copy can be recovered — integrity, row counts
+and recency — with no effect on the running app (PRD criterion 3).
 
 Functions over plain SQLite file paths, imported straight into
-`tests/deploy/test_drill.py`; the CLI (`main`) refuses a scratch target equal to the
-app's own configured database, prints the report on stdout and says a failure in one
-fixed line on stderr, telling a damaged copy from a machine that could not run the drill.
+`tests/deploy/test_drill.py`; the CLI (`main`) checks the copy in a temporary directory
+of its own, removes it, then prints the report on stdout and says a failure in one fixed
+line on stderr, telling a damaged copy from a machine that could not run the drill.
 """
 
 from __future__ import annotations
@@ -14,17 +14,16 @@ import os
 import shutil
 import sqlite3
 import sys
+import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NoReturn, TextIO
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
 # `app/settings.py`'s own `DEFAULT_DATABASE_URL`, duplicated rather than imported:
 # this script stays standalone from `app` (the same choice `scripts/backup_copy.py`
-# makes), since it must also run from a plain CLI invocation with no package on
-# `sys.path` beyond its own directory.
+# makes).
 DEFAULT_DATABASE_URL = "sqlite:///./apostrophe.db"
 DATABASE_URL_KEY = "APOSTROPHE_DATABASE_URL"
 
@@ -40,13 +39,14 @@ COPY_AGE_WARNING = (
 MACHINE_CODES = frozenset(
     {sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR}
 )
-# The two failure lines of `main`: the only words it says about a failure.
+# The failure lines of `main`: the only words it says about a failure.
 CHECK_FAILED_LINE = "check failed: the copy is damaged or cannot be read."
 COULD_NOT_RUN_LINE = "drill could not run on this machine: this says nothing about the copy."
-
-
-class RestoreTargetIsTheLiveDatabase(RuntimeError):
-    pass
+TEMPORARY_PREFIX = "apostrophe-drill-"
+MAY_REMAIN_LINE = (
+    "decrypted data may remain: the temporary directory could not be removed. "
+    f"Delete the {TEMPORARY_PREFIX}* directory by hand."
+)
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,14 @@ class DrillReport:
     integrity: str | Unread
     row_counts: dict[str, int] | Unread
     latest_change: datetime | None | Unread
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    """What the work leaves to be printed once its directory has been removed."""
+
+    report: str | None
+    failure_line: str | None
 
 
 def is_machine_problem(code: int | None) -> bool:
@@ -211,9 +219,7 @@ def resolve_live_database_url(env: Mapping[str, str], dotenv_path: Path) -> str:
     . ./.env; set +a` makes any assignment there overwrite a pre-existing export of
     the same name — then the real environment (whatever `.env` left untouched), then
     `Settings`' own default (`app/settings.py`'s `DEFAULT_DATABASE_URL`). Unset or
-    empty counts the same as absent — the app falls back to the default either way,
-    and so must the drill's refusal, or it fails open exactly there (the case this
-    function closes)."""
+    empty counts the same as absent — the app falls back to the default either way."""
     from_dotenv = _load_dotenv(dotenv_path).get(DATABASE_URL_KEY, "")
     if from_dotenv:
         return from_dotenv
@@ -232,28 +238,6 @@ def _reading[T](read: Callable[[Path], T], db_path: Path) -> T | Unread:
         if is_machine_problem(getattr(error, "sqlite_errorcode", None)):
             raise
         return Unread()
-
-
-def restore_and_check(
-    source: Path,
-    target: Path,
-    configured_database_url: str,
-    *,
-    app_root: Path = REPO_ROOT,
-) -> DrillReport:
-    """Copies `source` into the scratch `target` and reports on it — never on the
-    running app's own database (PRD criterion 3: no effect on it). `app_root` is where
-    a relative `configured_database_url` is resolved from; it defaults to this
-    repository's root, the directory `scripts/serve.sh` runs the app from."""
-    configured_path = sqlite_path(configured_database_url, app_root)
-    if configured_path is not None and target.resolve() == configured_path:
-        raise RestoreTargetIsTheLiveDatabase(str(target))
-    shutil.copyfile(source, target)
-    return DrillReport(
-        integrity=_reading(integrity, target),
-        row_counts=_reading(row_counts, target),
-        latest_change=_reading(latest_change, target),
-    )
 
 
 def _report_text(report: DrillReport, now: datetime) -> str:
@@ -277,11 +261,11 @@ def _report_text(report: DrillReport, now: datetime) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
-def _discard_stdout() -> None:
-    """Points stdout's descriptor at `os.devnull`, so that what could not be written is
-    not flushed again at shutdown, with a message and an exit status of CPython's own."""
+def _discard(stream: TextIO) -> None:
+    """Points the stream's descriptor at `os.devnull`, so that what could not be written
+    is not flushed again at shutdown, with a message and an exit status of CPython's own."""
     try:
-        descriptor = sys.stdout.fileno()
+        descriptor = stream.fileno()
         devnull = os.open(os.devnull, os.O_WRONLY)
         os.dup2(devnull, descriptor)
     except (AttributeError, OSError, ValueError):
@@ -294,33 +278,98 @@ def _write_report(text: str) -> None:
         sys.stdout.write(text)
         sys.stdout.flush()
     except Exception:
-        _discard_stdout()
+        _discard(sys.stdout)
         raise
+
+
+def _write_failure(text: str) -> None:
+    """The one way to stderr. With that stream closed, `print` and `argparse` write on
+    stdout instead; here what cannot be said is lost and the exit status stands."""
+    try:
+        sys.stderr.write(f"{text}\n")
+        sys.stderr.flush()
+    except Exception:
+        _discard(sys.stderr)
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # `message` repeats what was typed, a path perhaps: it is never written.
+        _write_failure(f"{self.format_usage()}error: wrong arguments; nothing was opened.")
+        self.exit(2)
 
 
 def _machine_clock() -> datetime:
     return datetime.now(UTC)
 
 
+def _check(source: Path, directory: Path, clock: Callable[[], datetime]) -> _Outcome:
+    """Copies `source` into `directory` and reports on the copy. Prints nothing."""
+    try:
+        copy = directory / "copy.db"
+        shutil.copyfile(source, copy)
+        report = DrillReport(
+            integrity=_reading(integrity, copy),
+            row_counts=_reading(row_counts, copy),
+            latest_change=_reading(latest_change, copy),
+        )
+        text = _report_text(report, clock())
+    except Exception:
+        return _Outcome(None, COULD_NOT_RUN_LINE)
+    unread = isinstance(report.row_counts, Unread) or isinstance(report.latest_change, Unread)
+    passed = report.integrity == "ok" and not unread
+    return _Outcome(text, None if passed else CHECK_FAILED_LINE)
+
+
+def _is_gone(directory: str) -> bool:
+    """Only `FileNotFoundError` proves it: any other answer leaves the doubt."""
+    try:
+        os.lstat(directory)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def _check_in_own_directory(source: Path, clock: Callable[[], datetime]) -> _Outcome:
+    try:
+        # `dir` is named: a bare call silently falls back to another directory when
+        # `TMPDIR` is unusable, and decrypted data would land where nobody looks.
+        directory = tempfile.mkdtemp(prefix=TEMPORARY_PREFIX, dir=os.environ.get("TMPDIR") or None)
+    except Exception:
+        return _Outcome(None, COULD_NOT_RUN_LINE)
+    try:
+        outcome = _check(source, Path(directory), clock)
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
+    if _is_gone(directory):
+        return outcome
+    return _Outcome(outcome.report, MAY_REMAIN_LINE)
+
+
 def main(argv: list[str], *, clock: Callable[[], datetime] = _machine_clock) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="the backup copy to restore")
-    parser.add_argument("target", type=Path, help="the scratch path to restore it into")
+    parser = _Parser(
+        prog="python -m scripts.drill",
+        allow_abbrev=False,
+        description="Check that a decrypted database copy can be recovered.",
+    )
+    parser.add_argument(
+        "source", type=Path, metavar="<copy.db>", help="the decrypted database copy to check"
+    )
     args = parser.parse_args(argv)
 
-    try:
-        configured_url = resolve_live_database_url(os.environ, DEFAULT_DOTENV_PATH)
-        report = restore_and_check(args.source, args.target, configured_url)
-        _write_report(_report_text(report, clock()))
-    except RestoreTargetIsTheLiveDatabase:
-        raise
-    except Exception:
-        print(COULD_NOT_RUN_LINE, file=sys.stderr)
-        return 1
-    unread = isinstance(report.row_counts, Unread) or isinstance(report.latest_change, Unread)
-    if report.integrity == "ok" and not unread:
+    outcome = _check_in_own_directory(args.source, clock)
+    line = outcome.failure_line
+    if outcome.report is not None:
+        try:
+            _write_report(outcome.report)
+        except Exception:
+            if line != MAY_REMAIN_LINE:
+                line = COULD_NOT_RUN_LINE
+    if line is None:
         return 0
-    print(CHECK_FAILED_LINE, file=sys.stderr)
+    _write_failure(line)
     return 1
 
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv6Network, collapse_addresses, ip_network
 from pathlib import Path
 
+from app.error_records.domain.record import UNKNOWN_RELEASE, release_or_unknown
 from app.shared.copy import OperatorText, missing_keys, operator_translator
 from app.shared.copy.messages import po_path
 from app.shared.language import ENGLISH, TEST_LOCALE, Language
@@ -93,8 +94,9 @@ class Settings:
     api_docs: bool = False
     # APOSTROPHE_ERROR_RECORDS_DIR, held unexpanded; `None` keeps no Error records.
     error_records_dir: Path | None = None
-    # The running release, written into each Error record; not read from the environment.
-    release: str = "unknown"
+    # APOSTROPHE_RELEASE: the commit the code was at when the app started, written into
+    # each Error record, or `unknown`. A bad value never stops start-up.
+    release: str = UNKNOWN_RELEASE
 
     def __post_init__(self) -> None:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
@@ -175,6 +177,7 @@ class Settings:
             error_records_dir=Path(
                 os.environ.get("APOSTROPHE_ERROR_RECORDS_DIR") or DEFAULT_ERROR_RECORDS_DIR
             ),
+            release=release_or_unknown(os.environ.get("APOSTROPHE_RELEASE", "")),
         )
 
 

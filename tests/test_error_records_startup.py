@@ -1,5 +1,6 @@
 """The Error records store as `create_app` wires it, entered through `TestClient`."""
 
+import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -52,6 +53,35 @@ def test_the_recorder_of_the_app_writes_with_its_release_and_clock(tmp_path: Pat
 
     written = (tmp_path / "records" / "errors-000001.jsonl").read_text(encoding="ascii")
     assert '"when": "2026-10-02T18:00:00+00:00", "release": "unknown"' in written
+
+
+@pytest.mark.parametrize(
+    ("raw", "written_release"),
+    [("a" * 40, "a" * 40), (None, "unknown"), ("not-a-commit", "unknown")],
+    ids=["valid", "missing", "malformed"],
+)
+def test_a_stored_record_carries_the_release_read_from_the_environment_at_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw: str | None, written_release: str
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
+    monkeypatch.setenv("APOSTROPHE_DATABASE_URL", "sqlite://")
+    for name in ("APOSTROPHE_PUBLIC_URL", "APOSTROPHE_TRUSTED_PROXIES"):
+        monkeypatch.delenv(name, raising=False)
+    if raw is None:
+        monkeypatch.delenv("APOSTROPHE_RELEASE", raising=False)
+    else:
+        monkeypatch.setenv("APOSTROPHE_RELEASE", raw)
+    app = create_app(
+        Settings.from_env(), telegram=FakeTelegram(), upkeep_ticker=False, clock=MovableClock(NOW)
+    )
+    # The code is updated while the app runs: the record keeps the commit it started at.
+    monkeypatch.setenv("APOSTROPHE_RELEASE", "b" * 40)
+
+    with TestClient(app):
+        app.state.error_recorder.record("ValueError", "app.main.run", "/sales")
+
+    stored = tmp_path / "error-records" / "errors-000001.jsonl"
+    assert json.loads(stored.read_text(encoding="ascii"))["release"] == written_release
 
 
 def test_without_a_directory_nothing_is_created_or_logged(

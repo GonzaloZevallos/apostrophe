@@ -23,6 +23,8 @@ Dónde está cada pantalla (pestañas, barra lateral, More, Settings, el marco y
 
 **Cuando** abro la app en el teléfono, **quiero** iniciar sesión una vez y quedarme adentro, **para poder** registrar una venta en segundos, mientras nadie más en la red ni quien adivine contraseñas entra.
 
+**Cuando** vuelvo a la app en medio de algo y no puede leer de nuevo mi sesión, **quiero** que la pantalla quede como la dejé, **para poder** seguir sin buscar dónde estaba ni tipear otra vez. (GH-2043; vale cuando falla solo esa lectura: si además fallan las lecturas propias de la pantalla, vale la regla de esa pantalla.)
+
 **Cuando** sé mi contraseña pero ya no la quiero (se la dije a alguien, la tipeé en un dispositivo compartido o creo que se filtró), **quiero** definir una nueva yo mismo desde el teléfono en pocos toques, **para que** quien conocía la anterior quede afuera de mi negocio al instante y yo siga trabajando en este dispositivo sin pedirle nada a nadie.
 
 **Cuando** me olvidé la contraseña y no puedo entrar a mi negocio, **quiero** que el Operator me dé un link que me deje elegir yo mismo una contraseña nueva, una sola vez y dentro de un día, **para poder** volver a mis números el mismo día, mientras nadie más (el Operator incluido) conoce ni elige mi contraseña y se cierra la sesión de cada dispositivo que la tenía iniciada como yo.
@@ -591,6 +593,7 @@ Estos estados los dibuja `Estados` (GH-49), con el estilo renovado a partir del 
 - **Salir de un formulario o una Sheet** con cambios sin guardar pregunta antes de descartar, y uno sin tocar se cierra al instante (navigation.md). La pregunta de New sale es "Discard the sale?" (sales.md). La Forgot sheet no tiene nada que guardar, así que siempre se cierra al instante.
 - **Los rechazos** se muestran en línea y conservan lo tipeado. La única excepción: una contraseña actual incorrecta vacía "Current password".
 - **Sin red** muestra "You're offline" y debajo "apostrophe needs a connection." ([offline-notice.md](offline-notice.md)); un error del servidor muestra un reintento genérico. Única excepción al reintento solo a pedido: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
+- **Volver a leer la sesión (GH-2043)**: si `GET /auth/me` ya respondió una vez y una nueva lectura falla, por red o por un error del servidor, esa falla por sí sola no saca nada de la pantalla actual, y nada nuevo la anuncia. Si además fallan las lecturas propias de la pantalla, vale la regla de esa pantalla. Un 401 sigue yendo al inicio de sesión, y una primera lectura fallida sigue mostrando el aviso ([offline-notice.md](offline-notice.md)).
 - **Un registro que ya no está** responde 404 tanto si se borró, como si nunca existió o si pertenece a otro Business (ADR-0004). La app nunca dice quién lo borró ni que alguna vez existió.
   - **Guardar una edición, confirmar un borrado o deshacer** sobre un registro que ya no está:
     - el formulario o el diálogo se cierra y lo tipeado se descarta;
