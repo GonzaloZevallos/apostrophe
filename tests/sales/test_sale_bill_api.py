@@ -8,6 +8,7 @@ such a sale; the use-case test covers it.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -360,9 +361,11 @@ class SpyOwingSales:
     def owed_of(self, customer_ids: Collection[int]) -> Mapping[int, int]:
         return self._real.owed_of(customer_ids)
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
-        real = self._real.settlement_of(customer_id)
-        return CustomerSettlement(real.balance, self._bend(real))
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
+        real = self._real.settlement_of(customer_id, without_sale_id)
+        return replace(real, still_owed=self._bend(real))
 
 
 def _spy(app: FastAPI, bend: Callable[[CustomerSettlement], dict[int, int]]) -> None:
