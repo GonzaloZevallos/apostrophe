@@ -185,7 +185,10 @@ npm --prefix web ci
 npm --prefix web run build    # the front, served by the backend from web/dist
 scripts/serve.sh              # http://localhost:8000
 scripts/invite-business.sh    # prints a one-time link to open the first business
+scripts/list-errors.sh        # lists recorded errors, grouped by kind and place
 ```
+
+A successful `scripts/list-errors.sh` does not mean there are no errors: read what it prints.
 
 Before updating: if your `APOSTROPHE_TRUSTED_PROXIES` trusts every address, correct it
 (see `.env.example`), or the app will not start.
