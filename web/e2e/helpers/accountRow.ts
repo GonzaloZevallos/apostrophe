@@ -5,7 +5,6 @@
  */
 
 import type { Locator, Page } from '@playwright/test'
-import { accountRowKey } from '../../src/screens/clientes/accountRows.js'
 import { revealOffset } from '../../src/shell/revealPlan.js'
 
 /** Starts listening for the Payment's save; call it before tapping Save, await it afterwards. */
@@ -14,7 +13,9 @@ export function savedPaymentRow(page: Page): Promise<Locator> {
     .waitForResponse((response) => response.request().method() === 'POST' && /\/customers\/\d+\/payments$/.test(response.url()))
     .then(async (response) => {
       const saved: { payment: { id: number } } = await response.json()
-      return page.locator(`[data-account-row="${accountRowKey({ kind: 'payment', id: saved.payment.id })}"]`)
+      // What `accountRowKey` makes for a Payment. Its module cannot be imported here: its own imports
+      // have no file extension, which the specs' module resolution refuses.
+      return page.locator(`[data-account-row="payment-${saved.payment.id}"]`)
     })
 }
 
