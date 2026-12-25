@@ -381,7 +381,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia. Nunca toca la app en marcha ni compara con la base viva, y si no puede confirmar que borró lo descifrado, esa corrida no pasa y lo avisa. Todavía ningún comando hace una Sealed copy, así que no hay una real sobre la que correrlo (docs/product/restore-drill.md).
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Todavía ningún comando hace una Sealed copy, así que no hay una real sobre la que correrla (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -773,3 +773,7 @@ _Avoid_: reverse order, descending, latest first, sort order, orden cronológico
 **Error record**:
 El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: log, crash report, trace, telemetry, incident, alert
+
+**Void effect**:
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: todavía no tiene palabra propia y ninguna pantalla lo muestra.
+_Avoid_: void preview, refund, reversal, Undo, delete impact

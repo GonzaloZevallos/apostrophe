@@ -72,6 +72,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Tunnel](product/tunnel.md)
 - [Undo](product/undo.md)
 - [Varieties](product/varieties.md)
+- [Void effect](product/void-effect.md)
 
 El contrato de diseño del front está en [el sistema de diseño](product/design-system/).
 

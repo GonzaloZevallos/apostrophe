@@ -124,8 +124,9 @@ age, and does not change the result. A reading that failed is left out of the re
 
 The copy passes only when integrity is `ok`, no reading failed and every table matches its
 recorded count: exit status 0 and no failure line. A database with no tables does not
-pass. When the drill does not pass it exits 1 and its last line, on stderr, is one of
-these:
+pass. When the drill does not pass it exits 1, or 128 plus the signal number when it was
+interrupted, and its last line, on stderr, is one of these (when stderr cannot be written,
+the line is lost and the exit status is the only sign):
 
 - `drill failed: the copy cannot be opened.` — check each cause: a wrong identity, or an
   identity file that is not a plain X25519 one (post-quantum, or protected with a
@@ -140,17 +141,27 @@ these:
   counts.` — get another copy. When they are known, the same line goes on with
   `Tables that differ: <name>, <name>.`
 - `drill could not run on this machine: this says nothing about the copy.` — fix the
-  machine (disk space, permissions, memory, `TMPDIR`) and run the drill again.
+  machine (disk space, permissions, memory, `TMPDIR`) and run the drill again. A report
+  that cannot be written in full (stdout closed, a full disk, a pipe closed early) ends this
+  way too.
+- `drill interrupted: this run gives no verdict on the copy.` — the run was interrupted:
+  exit status 129 (SIGHUP, a closed terminal), 130 (SIGINT, Ctrl+C) or 143 (SIGTERM, an
+  ordinary `kill`). It gives no verdict, good or bad, even with a report above it. Run the
+  drill again.
 - `decrypted data may remain: the temporary directory could not be removed. Delete the
   apostrophe-drill-* directory by hand.` — that run gives no verdict on the copy, good or
   bad, even with a report above it. First delete the `apostrophe-drill-*` directory by
-  hand, then fix what blocked the removal, then run the drill again.
+  hand, then fix what blocked the removal, then run the drill again. After an interruption
+  the exit status is still 128 plus the signal number.
 
 The `apostrophe-drill-*` directory is made in `TMPDIR` when it is set. When it is not,
 Python picks the first usable of `TEMP`, `TMP`, `/tmp`, `/var/tmp`, `/usr/tmp` and the
 directory the drill was run from: normally `/tmp` when neither `TEMP` nor `TMP` is set.
-Until signals are handled, an interrupted drill can leave it there with decrypted data in
-it, and so can a SIGKILL or a power cut: find it and delete it by hand.
+Ctrl+C, a closed terminal and an ordinary `kill` now clean up. A forced end (such as a
+SIGKILL, a power cut or `Ctrl+\`) or a failed removal can still leave `apostrophe-drill-*`
+there, under the system temporary directory or `TMPDIR`, with decrypted data in it. A
+failed removal is reported with the `decrypted data may remain` line; a forced end leaves
+no line, so look for the directory and delete it by hand.
 
 Every command below runs from the repository root and stays out of its working tree:
 start with `umask 077; d="$(mktemp -d)"`, and finish with `rm -rf "$d"` once you have
