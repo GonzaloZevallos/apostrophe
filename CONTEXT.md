@@ -765,3 +765,7 @@ _Avoid_: VPN, port forwarding, published install, deploy, ngrok
 **Sealed copy**:
 Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. Lleva los conteos para poder compararlos después, pero abrirla no hace esa comparación; todavía ningún comando la hace ni la abre (docs/product/restore-drill.md). _In the app_: no tiene palabra propia.
 _Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
+
+**Newest first**:
+La regla de que toda lista de cosas que ya pasaron va de lo más nuevo a lo más viejo, salvo una cuyo propio job es ocuparse primero de lo más viejo: "Owed to you" en Customers y Home, la vista previa de Record payment y el Reminder con sus Sales still owing; un gráfico no es una lista y va de izquierda a derecha. Por ahora se aplica solo a la cuenta del Customer, y su regla completa vive en `docs/product/newest-first.md`. En la app: no tiene palabra propia.
+_Avoid_: reverse order, descending, latest first, sort order, orden cronológico
