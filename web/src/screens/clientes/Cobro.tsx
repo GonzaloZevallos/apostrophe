@@ -76,8 +76,8 @@ export interface CobroProps {
   titleRef: RefObject<HTMLSpanElement | null>
   /** "Cerrar": the host's one `leave`. */
   onCancel: () => void
-  /** A payment was saved and its toast is armed: the host disarms its guard and leaves. */
-  onDone: () => void
+  /** The payment with this id was saved and its toast is armed: the host disarms its guard and leaves. */
+  onDone: (paymentId: number) => void
   /** The customer or the payment is gone: the host disarms its guard and takes the gone exit. */
   onGone: () => void
   onDirtyChange: (dirty: boolean) => void
@@ -223,7 +223,7 @@ export default function Cobro({
           ? PAYMENTS_TEXT.savedStillOwing(money.money(recorded.after.balance))
           : PAYMENTS_TEXT.saved,
       )
-      onDone()
+      onDone(recorded.payment.id)
     } catch (caught) {
       if (caught instanceof ApiError && isPaymentGone(caught.code)) {
         onGone()
