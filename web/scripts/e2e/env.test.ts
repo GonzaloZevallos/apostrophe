@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { mobileEnv, mobileLanguage } from '../../e2e/env.ts'
+import { e2eEnv, mobileEnv, mobileLanguage } from '../../e2e/env.ts'
 
 const VARIABLE = 'APOSTROPHE_FORCED_LANGUAGE'
 
@@ -37,5 +37,25 @@ describe('mobileEnv', () => {
     expect(mobileEnv()).not.toHaveProperty(VARIABLE)
     vi.stubEnv(VARIABLE, 'en-XA')
     expect(mobileEnv()).toMatchObject({ [VARIABLE]: 'en-XA' })
+  })
+})
+
+describe('the Error records directory', () => {
+  const RECORDS = 'APOSTROPHE_ERROR_RECORDS_DIR'
+
+  test('e2eEnv names a directory of its own port under web/e2e/.tmp', () => {
+    vi.stubEnv('APOSTROPHE_E2E_WORKER_PORT', '4321')
+    expect(e2eEnv()[RECORDS]).toBe('web/e2e/.tmp/error-records-4321')
+    vi.stubEnv('APOSTROPHE_E2E_WORKER_PORT', '4322')
+    expect(e2eEnv()[RECORDS]).toBe('web/e2e/.tmp/error-records-4322')
+  })
+})
+
+describe('the phone check Error records directory', () => {
+  test('mobileEnv names a directory of its own port under web/e2e/.tmp', () => {
+    vi.stubEnv('APOSTROPHE_E2E_MOBILE_PORT', '4321')
+    expect(mobileEnv().APOSTROPHE_ERROR_RECORDS_DIR).toBe('web/e2e/.tmp/error-records-mobile-4321')
+    vi.stubEnv('APOSTROPHE_E2E_MOBILE_PORT', '4322')
+    expect(mobileEnv().APOSTROPHE_ERROR_RECORDS_DIR).toBe('web/e2e/.tmp/error-records-mobile-4322')
   })
 })
