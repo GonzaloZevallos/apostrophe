@@ -194,6 +194,14 @@ The API documentation (`/docs`, `/redoc` and `/openapi.json`) is off. `APOSTROPH
 turns it on. Warning: anyone who can reach the app then sees it, without signing in, through
 a tunnel too.
 
+Each Error record names the release that was running: the git commit the code was at when the
+app started. `scripts/serve.sh` takes it from git, so `APOSTROPHE_RELEASE` is normally left
+unset: git's answer wins over it, and a value left by hand goes stale at the next update. A
+record says `unknown` when git could not answer, or the app was started another way, and no
+valid value (7 to 40 lowercase hex characters) was given. The records are kept in
+`APOSTROPHE_ERROR_RECORDS_DIR`, by default `~/apostrophe-error-records`; only one running app
+may use a directory.
+
 The full guide (reaching it from a phone, running every check, changing the schema) is in
 [docs/development.md](docs/development.md).
 

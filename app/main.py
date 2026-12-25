@@ -76,6 +76,7 @@ from app.pinned_catalog.adapters.ticker import run_ticker
 from app.pinned_catalog.adapters.token_cipher import TokenCipher
 from app.pinned_catalog.adapters.upkeep_trigger import schedule_upkeep
 from app.pinned_catalog.application.channel_telegram import ChannelTelegram
+from app.pinned_catalog.application.ports import UnexpectedFailures
 from app.pinned_catalog.application.push import BusinessLocks
 from app.pricing_settings.adapters.opening import PricingSettingsOpening
 from app.pricing_settings.adapters.router import router as pricing_settings_router
@@ -285,7 +286,11 @@ def create_app(
         if settings.error_records_dir is None
         else FileErrorRecords(settings.error_records_dir, clock)
     )
-    app.state.error_recorder = ErrorRecorder(error_records, settings.release, clock)
+    error_recorder = ErrorRecorder(error_records, settings.release, clock)
+    app.state.error_recorder = error_recorder
+    # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
+    pinned_catalog_failures: UnexpectedFailures = error_recorder
+    app.state.pinned_catalog_failures = pinned_catalog_failures
     # `telegram=None` means the real adapter; every test but `telegram_http`'s own
     # injects a fake through this same keyword (the plan's invariant). The ticker
     # itself and the trigger dependency are the `upkeep` subtask's: this flag is only

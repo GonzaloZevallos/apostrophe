@@ -4,16 +4,17 @@
  * ADR-0044: drawn by its own route, so a direct link or a reload opens it with the customer
  * chosen); on a phone it is a bottom sheet over that screen (`Cobro.dc.html`), a dialog
  * on both. The host owns the queries, the gone, error and loading
- * states, the leave guard and where the form goes: "Cerrar", Escape, the backdrop and a save
- * all end in one `leave`, which goes back by history or, with none (a direct link), to
+ * states, the leave guard and where the form goes: "Cerrar", Escape and the backdrop end in one
+ * `leave`, and a save in `onDone`; both go back by history or, with none (a direct link), to
  * Clientes. The three closing gestures do nothing while the save is in flight or while the
- * leave confirmation is showing. The balance, the standing and the date come from the API
- * (`GET /customers/{id}`): the browser computes none.
+ * leave confirmation is showing. A save that settles after the seller has left (the discard is
+ * confirmed, or the host is unmounted) does nothing here. The balance, the standing and the
+ * date come from the API (`GET /customers/{id}`): the browser computes none.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useOutletContext, useParams } from 'react-router'
+import { useLocation, useOutletContext, useParams } from 'react-router'
 import { ApiError, NetworkError } from '../../api/client'
 import { getCustomer } from '../../api/customers'
 import { keys } from '../../api/keys'
@@ -28,8 +29,9 @@ import { SheetStackProvider } from '../../components/useSheetStack'
 import { useBackOr } from '../../components/useBackOr'
 import { useGoneExit } from '../../components/useGoneExit'
 import { useLeaveGuard } from '../../components/useLeaveGuard'
+import { setJustRecorded } from '../../justRecorded'
 import { consumePaymentReturn, setPaymentReturn } from '../../paymentReturn'
-import { CUSTOMERS } from '../../routes'
+import { CUSTOMERS, hasPaymentUnderneath, readPaymentUnderneath } from '../../routes'
 import { useViewport } from '../../shell/useViewport'
 import Cobro from './Cobro'
 import CobroFrame from './CobroFrame'
@@ -58,6 +60,7 @@ function CobroHost() {
   const me = useOutletContext<Me>()
   const computer = useViewport() === 'computer'
   const back = useBackOr(CUSTOMERS)
+  const { state: entryState } = useLocation()
   const goneExit = useGoneExit('customer-payment', { id: customerId })
   const [dirty, setDirty] = useState(false)
   const [sending, setSending] = useState(false)
@@ -70,6 +73,18 @@ function CobroHost() {
     queryFn: () => getCustomer(customerId),
   })
 
+  // Whether the seller has left. A ref, not state: a save in flight holds the `onDone` of the
+  // render in which Save was tapped. It is set by the discard click itself, because the router
+  // publishes `blocker.state` in a transition, and by the unmount.
+  const leftRef = useRef(false)
+  useLayoutEffect(() => {
+    // StrictMode runs the effect twice: the body undoes the first cleanup.
+    leftRef.current = false
+    return () => {
+      leftRef.current = true
+    }
+  }, [])
+
   // The one way out of every close gesture: none does anything while the save is in
   // flight or while the leave confirmation is showing.
   const blocked = blocker.state === 'blocked'
@@ -81,14 +96,21 @@ function CobroHost() {
     back()
   }, [sending, blocked, back, customerId])
 
-  // A save leaves the hand-off: the origin focuses this customer's control.
-  function onDone(): void {
+  // A save leaves the hand-off: the origin focuses this customer's control. One opened from the
+  // card also records which row is new.
+  function onDone(paymentId: number): void {
+    if (leftRef.current) return
     disarm()
     setPaymentReturn(Number(customerId))
+    // Both checks: with no state at all `readPaymentUnderneath` answers `card` too.
+    if (hasPaymentUnderneath(entryState) && readPaymentUnderneath(entryState) === 'card') {
+      setJustRecorded({ customerId: Number(customerId), kind: 'payment', id: paymentId })
+    }
     back()
   }
 
   function onGone(): void {
+    if (leftRef.current) return
     disarm()
     goneExit()
   }
@@ -166,7 +188,13 @@ function CobroHost() {
     >
       {blocked && (
         <LeaveConfirm
-          blocker={blocker}
+          blocker={{
+            ...blocker,
+            proceed: () => {
+              leftRef.current = true
+              blocker.proceed()
+            },
+          }}
           question={PAYMENTS_TEXT.discardThePayment}
           detail={COMMON_TEXT.losesWhatYouEntered}
           keepLabel={COMMON_TEXT.noKeepEntering}

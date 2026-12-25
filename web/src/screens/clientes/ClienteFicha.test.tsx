@@ -15,6 +15,7 @@
 
 import { choosePaymentMethod } from '../../components/selectorTestKit'
 import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_PAYMENT, CUSTOMERS, HOME, SALE_NEW, pathTo } from '../../routes'
+import { keys } from '../../api/keys'
 import { consumePaymentReturn, setPaymentReturn } from '../../paymentReturn'
 import { inAppState } from '../../components/inAppState'
 import { useGoneNotice } from '../../components/goneExit'
@@ -42,6 +43,7 @@ import { isInApp } from '../../components/useBackOr'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ClienteFicha from './ClienteFicha'
+import { accountRowKey } from './accountRows'
 import CobroRoute from './CobroRoute'
 import Shell from '../../shell/Shell'
 import { stubFetchWithSettings } from '../stubFetchWithSettings'
@@ -81,7 +83,11 @@ function Flash() {
   )
 }
 
-function renderFicha(id: string, entries: InitialEntry[] = [pathTo(CUSTOMER, { id })]) {
+function renderFicha(id: string, entries?: InitialEntry[]) {
+  return renderFichaWithClient(id, entries).router
+}
+
+function renderFichaWithClient(id: string, entries: InitialEntry[] = [pathTo(CUSTOMER, { id })]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
@@ -104,7 +110,7 @@ function renderFicha(id: string, entries: InitialEntry[] = [pathTo(CUSTOMER, { i
       </SheetRouterProvider>
     </QueryClientProvider>,
   )
-  return router
+  return { router, queryClient }
 }
 
 const SETTLED_CUSTOMER = {
@@ -419,6 +425,50 @@ test('the account is a ledger: Sale #N, one row per Payment, "In your favor" fro
   expect(screen.getAllByRole('button', { name: 'Delete payment' })).toHaveLength(2)
 })
 
+/** The account's rows as drawn, top to bottom: everything in the Account region under its heading. */
+function shownAccountRows(): HTMLElement[] {
+  const [, ...rows] = screen.getByRole('region', { name: 'Account · running balance' }).children
+  return rows as HTMLElement[]
+}
+
+// Two rows in the API's order: the last one's `running_balance` is the customer's balance.
+const OWING_TWICE_ACCOUNT = {
+  balance: 8000,
+  owing_since: '2026-09-14',
+  standing: 'owes',
+  age_days: 10,
+  still_owing: [],
+  rows: [
+    ...OWING_ACCOUNT.rows,
+    {
+      kind: 'payment',
+      date: '2026-09-20',
+      running_balance: 8000,
+      standing: 'owes',
+      is_partial: true,
+      payment: { id: 5, paid_on: '2026-09-20', amount: 3000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
+    },
+  ],
+} satisfies Account
+
+test.each([
+  ['in credit', CREDIT_CUSTOMER, accountFixture, 'Credit', '$ 2.000', 'In your favor $ 2.000'],
+  ['owing', { ...OWING_CUSTOMER, balance: 8000 }, OWING_TWICE_ACCOUNT, 'Owes you', '$ 8.000', 'balance $ 8.000'],
+])('a customer %s reads the Balance again as the running balance of the first row', async (_case, customer, account, label, balance, running) => {
+  api.mockImplementation(
+    dispatchFetch({
+      [`GET /customers/${customer.id}`]: () => jsonResponse(200, customer),
+      [`GET /customers/${customer.id}/account`]: () => jsonResponse(200, account),
+    }),
+  )
+  renderFicha(String(customer.id))
+
+  await screen.findByText('Left owing')
+  const block = screen.getByText(label).parentElement as HTMLElement
+  expect(within(block).getByText(balance)).toBeInTheDocument()
+  expect(within(shownAccountRows()[0] as HTMLElement).getByText(running)).toBeInTheDocument()
+})
+
 test('an account row for a sale sold by the kilo shows no quantity: the account read carries no lines', async () => {
   // The Sale #3 row comes from a Sale with a kilogram line, but `GET /customers/:id/account` sends
   // only its number, total and running balance, so the row has no quantity to write in any Unit.
@@ -543,6 +593,29 @@ test('a payment that takes the balance below zero offers Delete payment, and del
   expect(screen.queryByRole('button', { name: 'Delete payment' })).not.toBeInTheDocument()
 })
 
+// Payment 6 is the last of the API's three rows, so reversed it is the first: its position
+// changes (Payment 5 is the middle one and would keep its own).
+test('Delete payment deletes the Payment in the tapped row, wherever that row is shown', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/2': () => jsonResponse(200, CREDIT_CUSTOMER),
+      'GET /customers/2/account': () => jsonResponse(200, accountFixture),
+      'DELETE /payments/6': () => new Response(null, { status: 204 }),
+    }),
+  )
+  renderFicha('2')
+
+  await screen.findByText('Left owing')
+  const tapped = shownAccountRows().find((row) => within(row).queryByText('$ 8.000') !== null) as HTMLElement
+  await userEvent.click(within(tapped).getByRole('button', { name: 'Delete payment' }))
+
+  expect(screen.getByText('Delete the payment of $ 8.000 (Transfer) from 25/09?')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+
+  await waitFor(() => expect(api).toHaveBeenCalledWith('/payments/6', expect.objectContaining({ method: 'DELETE' })))
+  expect(api).not.toHaveBeenCalledWith('/payments/5', expect.anything())
+})
+
 test('Delete payment on a payment already gone closes the dialog and shows the gone notice', async () => {
   api.mockImplementation(
     dispatchFetch({
@@ -631,6 +704,43 @@ test('a sale paid on the spot offers no Delete payment', async () => {
 
   expect(await screen.findByText('Paid · Cash')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Delete payment' })).not.toBeInTheDocument()
+})
+
+/** The `n`th row of a long ledger, with the text the card writes for it: Sales with their own
+ * number, Payments with their own amount, every figure below the thousands separator. */
+function ledgerEntry(n: number): { row: Account['rows'][number]; text: string } {
+  const common = { date: '2026-09-01', running_balance: n, standing: 'owes' as const }
+  if (n % 2 === 1) {
+    return {
+      row: { ...common, kind: 'sale', number: n, sale: { id: n, total: n, how_paid: 'owing', payment_method: null } },
+      text: `01/09Sale #${n}Left owing$ ${n}balance $ ${n}`,
+    }
+  }
+  return {
+    row: {
+      ...common,
+      kind: 'payment',
+      is_partial: true,
+      payment: { id: n, paid_on: '2026-09-01', amount: n, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
+    },
+    text: `01/09Payment · Cash$ ${n}balance $ ${n}`,
+  }
+}
+
+test('a long history shows every row, the ledger\'s last one first and its first one last', async () => {
+  const count = 300
+  const rows = Array.from({ length: count }, (_, i) => ledgerEntry(i + 1).row)
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(200, { ...OWING_ACCOUNT, rows } satisfies Account),
+    }),
+  )
+  renderFicha('1')
+
+  await screen.findByText('Sale #1')
+  const newestFirst = Array.from({ length: count }, (_, i) => ledgerEntry(count - i).text)
+  expect(shownAccountRows().map((row) => row.textContent)).toEqual(newestFirst)
 })
 
 test('registering a payment shows "Payment saved · still owing $ X" when something remains', async () => {
@@ -1534,4 +1644,94 @@ test('with rows drawn, a read that fails keeps them and shows no notice', async 
 
   expect(within(accountRegion()).getByText('Left owing')).toBeInTheDocument()
   expectNoAccountNotice()
+})
+
+// The card's markers: which Account row is which (`data-account-row`, the shared key) and
+// whether the card has settled (`data-account-settled`, on its root).
+
+function accountRow(key: string): HTMLElement {
+  const row = document.querySelector<HTMLElement>(`[data-account-row="${key}"]`)
+  if (row === null) throw new Error(`the card draws no account row ${key}`)
+  return row
+}
+
+test('each account row carries the key of its Sale or Payment', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(200, accountFixture),
+    }),
+  )
+  renderFicha('1')
+
+  await screen.findByText('Sale #3')
+  expect(accountRow(accountRowKey({ kind: 'sale', id: 10 }))).toHaveTextContent('Sale #3')
+  expect(accountRow(accountRowKey({ kind: 'payment', id: 5 }))).toHaveTextContent('Payment · Cash')
+  expect(accountRow(accountRowKey({ kind: 'payment', id: 6 }))).toHaveTextContent('Payment · Transfer')
+})
+
+function heldResponse(): { response: Promise<Response>; answer: (response: Response) => void } {
+  let answer: (response: Response) => void = () => undefined
+  const response = new Promise<Response>((resolve) => {
+    answer = resolve
+  })
+  return { response, answer: (value) => answer(value) }
+}
+
+test('the card says it has settled only once both the Customer and the account have answered', async () => {
+  const customer = heldResponse()
+  const account = heldResponse()
+  api.mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    return url === '/customers/1/account' ? account.response : customer.response
+  })
+  renderFicha('1')
+
+  // The Customer read is in flight.
+  expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+  expect(screen.getByRole('main')).not.toHaveAttribute('data-account-settled')
+
+  // The Customer has answered and the account read is in flight.
+  customer.answer(jsonResponse(200, OWING_CUSTOMER))
+  await screen.findByRole('link', { name: 'Record payment' })
+  await settle()
+  expect(screen.getByRole('main')).not.toHaveAttribute('data-account-settled')
+
+  account.answer(jsonResponse(200, OWING_ACCOUNT))
+  await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-account-settled', ''))
+})
+
+test('the card has not settled while the Customer is being read again, though its account has answered', async () => {
+  const again = heldResponse()
+  let customerReads = 0
+  api.mockImplementation((input, init) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url === '/customers/1/account') return Promise.resolve(jsonResponse(200, OWING_ACCOUNT))
+    if (url !== '/customers/1' || (init?.method ?? 'GET') !== 'GET') return Promise.resolve(jsonResponse(404, {}))
+    customerReads += 1
+    return customerReads === 1 ? Promise.resolve(jsonResponse(200, OWING_CUSTOMER)) : again.response
+  })
+  const { queryClient } = renderFichaWithClient('1')
+
+  await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-account-settled', ''))
+
+  act(() => {
+    void queryClient.invalidateQueries({ queryKey: keys.customer('1'), exact: true })
+  })
+  await waitFor(() => expect(screen.getByRole('main')).not.toHaveAttribute('data-account-settled'))
+
+  again.answer(jsonResponse(200, OWING_CUSTOMER))
+  await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-account-settled', ''))
+})
+
+test('a failed account read counts as answered', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(500, {}),
+    }),
+  )
+  renderFicha('1')
+
+  await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-account-settled', ''))
 })

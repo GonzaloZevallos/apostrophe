@@ -5,15 +5,20 @@ A directory holds segments `errors-000001.jsonl`, ..., one record per line, and 
 the time from which the records are kept. Segments are never renamed. The lock covers
 threads only, so one process uses a directory. Nothing is `fsync`ed. The store raises on
 an I/O failure; `ErrorRecorder` is what never does.
+
+`FileErrorRecordsReader` is the `ErrorRecordsReader` port over the same files: it only reads,
+so it takes no lock and creates or changes nothing.
 """
 
 import json
 import os
 import re
 import threading
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from app.error_records.application.list_errors import StoredRecords
 from app.error_records.application.recorder import Clock
 from app.error_records.domain.record import ErrorRecord
 
@@ -169,3 +174,52 @@ class FileErrorRecords:
             self._drop_oldest(directory, segments, self._max_segments - 1)
             number += 1
         _write(directory / f"errors-{number:06d}.jsonl", os.O_APPEND, line)
+
+
+@dataclass(frozen=True)
+class _SegmentRead:
+    """What one attempt to read a segment gave."""
+
+    records: tuple[ErrorRecord, ...] = ()
+    has_damaged_line: bool = False
+    is_unopened: bool = False
+    has_torn_tail: bool = False
+    """The last line has no newline and does not decode."""
+
+
+def _read_segment(path: Path) -> _SegmentRead:
+    try:
+        content = path.read_bytes()
+    except FileNotFoundError:
+        return _SegmentRead()  # Rotated away since the listing.
+    except OSError:
+        return _SegmentRead(is_unopened=True)
+    lines = content.split(b"\n")
+    if not lines[-1]:
+        lines.pop()  # After the final newline, or all there is in an empty segment.
+    decoded = [_decode(line) for line in lines]
+    return _SegmentRead(
+        tuple(record for record in decoded if record is not None),
+        has_damaged_line=None in decoded,
+        has_torn_tail=bool(decoded) and decoded[-1] is None and not content.endswith(b"\n"),
+    )
+
+
+class FileErrorRecordsReader:
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    def read(self) -> StoredRecords:
+        directory = self._directory.expanduser()
+        paths = [path for _, path in _segments(directory)]
+        reads = [_read_segment(path) for path in paths]
+        if reads and reads[-1].has_torn_tail:
+            # An append may be in flight: the second attempt replaces the first whole.
+            reads[-1] = _read_segment(paths[-1])
+        # `since` last: read earlier, it could claim older coverage than the records.
+        return StoredRecords(
+            tuple(record for read in reads for record in read.records),
+            _read_since(directory),
+            any(read.has_damaged_line for read in reads),
+            any(read.is_unopened for read in reads),
+        )

@@ -35,6 +35,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { keys } from '../../api/keys'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import paymentFixture from '../../api/fixtures/payment.json'
 import paymentPreviewFixture from '../../api/fixtures/payment-preview.json'
 import customerFixture from '../../api/fixtures/customer.json'
 import customerNoPhoneFixture from '../../api/fixtures/customer-no-phone.json'
@@ -1639,7 +1640,7 @@ test('after a save the return waits for the debtors refetch the save triggers: f
       withPaymentMethods((url: string, init?: RequestInit) => {
         if (init?.method === 'POST' && url === `/customers/${customerFixture.id}/payments`) {
           saved = true
-          return Promise.resolve(jsonResponse(201, paymentPreviewFixture))
+          return Promise.resolve(jsonResponse(201, paymentFixture))
         }
         if (saved && isDebtorsRead(url)) return held
         return fetchApp(url)

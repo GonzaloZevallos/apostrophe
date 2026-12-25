@@ -381,7 +381,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-Un script que el Operator ejecuta a mano para restaurar el backup en un destino de prueba, nunca en la app en marcha. Informa el chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
+Un script que el Operator ejecuta a mano sobre una copia ya descifrada de la base de datos, `python -m scripts.drill <copy.db>`, para saber si se puede recuperar; nunca toca la app en marcha. La comprueba en un directorio temporal propio, que borra antes de imprimir, e informa el chequeo de integridad, los conteos de filas y la hora del último cambio. Si no puede confirmar que lo borró, avisa que pueden quedar datos descifrados y esa corrida no da ningún veredicto (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -765,6 +765,10 @@ _Avoid_: VPN, port forwarding, published install, deploy, ngrok
 **Sealed copy**:
 Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. Lleva los conteos para poder compararlos después, pero abrirla no hace esa comparación; todavía ningún comando la hace ni la abre (docs/product/restore-drill.md). _In the app_: no tiene palabra propia.
 _Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
+
+**Newest first**:
+La regla de que toda lista de cosas que ya pasaron va de lo más nuevo a lo más viejo, salvo una cuyo propio job es ocuparse primero de lo más viejo: "Owed to you" en Customers y Home, la vista previa de Record payment y el Reminder con sus Sales still owing; un gráfico no es una lista y va de izquierda a derecha. Por ahora se aplica solo a la cuenta del Customer, y su regla completa vive en `docs/product/newest-first.md`. En la app: no tiene palabra propia.
+_Avoid_: reverse order, descending, latest first, sort order, orden cronológico
 
 **Error record**:
 El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.

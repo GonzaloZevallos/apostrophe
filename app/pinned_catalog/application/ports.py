@@ -126,6 +126,12 @@ class SettingsWriter(Protocol):
         ...
 
 
+class UnexpectedFailures(Protocol):
+    def record_failure(self, failure: Exception) -> None:
+        """Keeps a trace of a failure Out of date does not explain, for the Operator."""
+        ...
+
+
 class DueBusinesses(Protocol):
     def due(self, today: date) -> list[int]:
         """Every business with a pin published and not yet checked today — the

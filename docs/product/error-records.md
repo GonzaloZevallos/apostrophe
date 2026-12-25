@@ -5,6 +5,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 ## Jobs
 
 - **Operator (principal):** Cuando un vendedor me dice que algo se rompió, o cuando reviso la instalación (después de una actualización, por ejemplo), quiero ver qué errores inesperados hubo, dónde, cuántas veces y desde cuándo, para poder hacerlos arreglar sin depender de que el vendedor se acuerde o los reproduzca.
+- **Operator (release):** Cuando encuentro un error en los Error records, sobre todo después de actualizar la instalación, quiero saber qué versión de la API estaba corriendo cuando falló, para saber si una actualización ya lo arregló o si todavía tengo que hacerlo arreglar.
 - **User:** Cuando la app falla mientras trabajo, quiero que me lo diga con claridad y tener una forma de seguir, para volver al trabajo sin preguntarme si la app está muerta.
 
 ## Qué es
@@ -22,13 +23,35 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 - Nunca guarda nombres de Customers, Phone numbers, montos, cuerpos de pedidos, valores de la consulta, tokens ni contraseñas (`CODING_STANDARDS.md` sección 9, ADR-0005). Tampoco el texto del mensaje de error, el Business ni el User.
 - La plantilla de la ruta nunca lleva los ids ni los valores reales de una dirección. El trabajo de fondo no tiene ruta, así que el campo queda vacío.
 
+## El release
+
+El release de un registro de la API es el commit de git que estaba corriendo. Es un commit en hexadecimal (de 7 a 40 caracteres, en minúscula) o `unknown`, nunca un valor adivinado o mal formado.
+
+"Corriendo" quiere decir el commit en el que estaba el código cuando arrancó la app. Actualizar el código sin reiniciar no cambia lo que dicen los registros nuevos.
+
+| Situación | Release del registro |
+|---|---|
+| Se arrancó con `scripts/serve.sh` y git puede responder | El commit completo que da git, aunque `.env` o el entorno tengan otro valor |
+| Git no puede responder, o la app se arrancó de otra forma, y hay un `APOSTROPHE_RELEASE` válido | El valor puesto a mano |
+| Git no puede responder, o la app se arrancó de otra forma, y no hay ningún valor | `unknown` |
+| El valor que se usaría está vacío o mal formado | `unknown` |
+
+- Con el arranque normal (`scripts/serve.sh`) el Operator no configura nada. `APOSTROPHE_RELEASE` se deja sin valor, porque uno puesto a mano queda viejo en la próxima actualización; mantenerlo al día es tarea de quien lo pone.
+- Un release que falta o está mal formado, o un git que falta o falla, nunca frena el arranque ni muestra un aviso nuevo. Tampoco cuesta el registro: el error se guarda igual, con `unknown`.
+- Los registros ya guardados con `unknown` quedan como están; nunca se completan después.
+- La app no decide si un error está arreglado: da el commit, y la comparación la hace el Operator.
+- **Planned in GH-1905 (not yet in the code)**: el release de un error del front.
+
 ## Qué se registra
 
 - Una falla de la API que la app no decidió, con o sin Session.
-- **Planned in GH-1905 (not yet in the code)**: Un error no capturado en el front.
-- **Planned in GH-1905 (not yet in the code)**: Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
-- **Planned in GH-1905 (not yet in the code)**: Fallas de fondo o ya capturadas que hay que arreglar:
-  - una falla del Upkeep por fuera de las causas que explica Out of date;
+- Una falla del Upkeep por fuera de las causas que explica Out of date.
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Un error no capturado en el front.
+- Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
+- Fallas de fondo o ya capturadas que hay que arreglar:
   - una falla al guardar la marca de primer uso del Onboarding;
   - una Sale que muestra "Payment can't be shown". Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
@@ -37,15 +60,19 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 - Los rechazos que la app explica, el Login brake incluido.
 - Una Session vencida.
 - Una página que no existe.
-- **Planned in GH-1905 (not yet in the code)**: Un teléfono sin señal.
-- **Planned in GH-1905 (not yet in the code)**: Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
-- **Planned in GH-1905 (not yet in the code)**: Las fallas de los scripts propios del Operator, que las ve en la terminal.
+- Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Un teléfono sin señal.
+- Las fallas de los scripts propios del Operator, que las ve en la terminal.
 
 ## Reglas del registro
 
 - **Planned in GH-1905 (not yet in the code)**: **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
 - **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). **Planned in GH-1905 (not yet in the code)**: en el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
 - Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
+- El directorio sale de `APOSTROPHE_ERROR_RECORDS_DIR`; por defecto es `~/apostrophe-error-records`. Lo usa una sola app en marcha a la vez.
 - Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.
 - **Planned in GH-1905 (not yet in the code)**: El endpoint que recibe los errores del front exige una Session y tiene un límite, así que no sirve para llenar el disco. Un pedido sin Session se rechaza y no registra nada.
 
@@ -81,6 +108,8 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 
 ## Límites conocidos
 
+- El release no dice si la computadora tenía cambios locales sin commitear.
+- No está verificado si git puede responder en la instalación publicada (Render), así que ahí no se promete un commit; si no puede, valen las reglas de "El release".
 - **Planned in GH-1905 (not yet in the code)**: Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - **Planned in GH-1905 (not yet in the code)**: Un error del front que no llega a la instalación se puede perder.
 - **Planned in GH-1905 (not yet in the code)**: En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
@@ -88,11 +117,12 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 
 ## Métricas
 
-**Planned in GH-1905 (not yet in the code)**:
+**Planned in GH-1905 (not yet in the code)**, salvo la 4:
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
 3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no.
+4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
 
 ## Fuera de alcance
 
@@ -100,3 +130,5 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 - Una pantalla para ver los errores.
 - Cualquier servicio externo de errores o monitoreo.
 - Recuperar el trabajo sin guardar.
+- Comparar versiones o marcar errores como arreglados.
+- Usar el valor de commit propio de Render.

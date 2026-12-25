@@ -1,4 +1,4 @@
-"""ErrorRecorder.start and ErrorRecorder.record over a fake ErrorRecords."""
+"""ErrorRecorder.start, record and record_failure over a fake ErrorRecords."""
 
 import logging
 from datetime import UTC, datetime
@@ -158,3 +158,53 @@ def test_no_error_records_accepts_both_calls_in_silence(
     recorder.record("ValueError", "app.main.run", "/sales")
 
     assert caplog.records == []
+
+
+def _a_failure() -> Exception:
+    try:
+        raise ValueError(SECRET)
+    except ValueError as failure:
+        return failure
+
+
+def test_record_failure_keeps_the_class_and_the_place_with_an_empty_route(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    records = FakeErrorRecords()
+
+    ErrorRecorder(records, "0123abc", clock).record_failure(_a_failure())
+
+    assert records.appended == [ErrorRecord(WHEN, "0123abc", "ValueError", "outside-app", "")]
+    assert "secret" not in repr(records.appended)
+    assert caplog.records == []
+
+
+def test_record_failure_over_a_store_that_fails_logs_one_line_without_the_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    records = FailingErrorRecords()
+
+    ErrorRecorder(records, "0123abc", clock).record_failure(_a_failure())
+
+    assert records.appends == 1
+    assert_only_the_fixed_line(caplog, NOT_KEPT)
+
+
+class UnreadableFailure(Exception):
+    """A failure whose traceback cannot be read, so deriving its place raises."""
+
+    def __getattribute__(self, name: str) -> object:
+        if name == "__traceback__":
+            raise RuntimeError(SECRET)
+        return super().__getattribute__(name)
+
+
+def test_record_failure_that_cannot_derive_the_place_raises_nothing_and_logs_one_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    records = FakeErrorRecords()
+
+    ErrorRecorder(records, "0123abc", clock).record_failure(UnreadableFailure(SECRET))
+
+    assert records.appended == []
+    assert_only_the_fixed_line(caplog, NOT_KEPT)
