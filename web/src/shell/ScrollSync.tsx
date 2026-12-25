@@ -78,8 +78,8 @@ interface Wait {
   apply: () => void
 }
 
-/** The one wait for the page to settle: then `apply`, then `onEnd`. The returned function stops
- * the wait without calling either. */
+/** The one wait for the page to settle: then `apply`, then `onEnd`. Input or the ceiling run only
+ * `onEnd`. The returned function stops the wait without calling either. */
 function waitThenScroll(scroller: Scroller, { ready, apply }: Wait, onEnd: (how: WaitEnd) => void): () => void {
   let stable = 0
   let lastHeight = scroller.height()
