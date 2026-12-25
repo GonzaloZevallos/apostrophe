@@ -166,11 +166,10 @@ describe('on a phone, a direct address', () => {
   })
 
   test('the card behind shows the account newest first, like the card', async () => {
-    const [sale] = ACCOUNT.rows
     const account = {
       ...ACCOUNT,
       rows: [
-        sale,
+        ...ACCOUNT.rows,
         { kind: 'payment', date: '2026-09-20', running_balance: 8000, standing: 'owes', is_partial: true, payment: { id: 5, paid_on: '2026-09-20', amount: 3000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } } },
         { kind: 'sale', date: '2026-09-25', running_balance: 11000, standing: 'owes', number: 2, sale: { id: 11, total: 3000, how_paid: 'owing', payment_method: null } },
       ],
