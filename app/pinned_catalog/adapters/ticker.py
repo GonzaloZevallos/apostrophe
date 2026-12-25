@@ -1,6 +1,7 @@
 """The day-change ticker (plan, "Day change" / ADR-0014): calls `sync_all_published`
 once at startup and then every 300 seconds, off the event loop (`asyncio.to_thread`),
-catching everything per tick so one bad tick never stops the next. `app/main.py`'s
+catching everything per tick so one bad tick never stops the next; a failure caught
+there leaves an Error record. `app/main.py`'s
 `lifespan` starts it only when `app.state.pinned_catalog_upkeep_ticker` is true, and
 cancels it on shutdown (plan's "Process model": correct only because
 `scripts/serve.sh` runs a single process).
@@ -16,7 +17,7 @@ from sqlalchemy.engine import Engine
 from starlette.datastructures import State
 
 from app.clock import Clock, business_day
-from app.pinned_catalog.adapters.safe_upkeep import run_upkeep_safely
+from app.pinned_catalog.adapters.safe_upkeep import record_unexpected, run_upkeep_safely
 from app.pinned_catalog.adapters.sql_due import SqlDueBusinesses
 from app.pinned_catalog.application.sync_all import sync_all_published
 
@@ -33,11 +34,10 @@ async def run_ticker(state: State) -> None:
     while True:
         try:
             await asyncio.to_thread(_tick, state, business_day(clock()))
-        except Exception:
+        except Exception as failure:
             # `run_upkeep_safely` already contains every per-business failure; this is
             # only a backstop against the due-businesses query itself failing, so one
             # bad tick never stops the next (the plan's own "catching everything per
-            # tick"). It carries nothing to log beyond what `run_upkeep_safely` already
-            # logs per business.
-            pass
+            # tick"). It logs nothing and leaves an Error record.
+            record_unexpected(state, failure)
         await asyncio.sleep(INTERVAL_SECONDS)
