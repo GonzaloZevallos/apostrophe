@@ -106,7 +106,7 @@ Criterios de éxito:
 16. **Perder el servidor es recuperable.**
     - En el peor caso se pierde menos de 1 minuto de trabajo reciente (Sales, Payments, Stock entries), gracias al registro de escrituras de 24 horas de Turso.
     - Más allá de esas 24 horas, el respaldo tiene que ser la copia diaria cifrada, con un límite de pérdida de un día. Hoy no corre ninguna, así que esta parte del criterio todavía no se cumple (`docs/product/daily-copy.md`).
-    - Un **Restore drill** restaura el backup en un destino de prueba y comprueba que está intacto (integridad, conteos de filas, actualidad), sin efecto sobre la app en marcha.
+    - Un **Restore drill** abre una Sealed copy, comprueba que está sana y que cada tabla tiene los conteos registrados en ella, y pasa o falla, sin efecto sobre la app en marcha ([restore-drill.md](restore-drill.md)). Una restauración a un punto en el tiempo de Turso se comprueba aparte, a mano.
 17. **Reconstruible desde el repositorio.**
     - `deploy/README.md` documenta cada paso para levantar la instalación desde cero.
     - No hay ningún secreto en el repositorio.
@@ -552,13 +552,14 @@ Estos grupos de Settings (navigation.md) reemplazan a la antigua pantalla Busine
 - **`deploy/README.md`** da cada paso desde cero: el servicio de Render, la configuración de Turso, la identidad de `age`, el repositorio privado de copias y el monitor de UptimeRobot.
   - El límite de red y el TLS de Render reemplazan el escuchar en `127.0.0.1` detrás de un proxy inverso.
 - **Restore drill**: un script que el Operator corre a mano, sin temporizador y sin canal de notificación.
-  - Restaura en un destino de prueba, sin efecto sobre la app en marcha, desde la restauración a un punto en el tiempo de Turso o desde una copia cifrada del repositorio privado, si hay alguna.
-  - Cada corrida informa el resultado del chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
-  - Su frecuencia está fijada en `deploy/README.md`: una vez antes de salir en vivo, después de cualquier cambio en cómo se configuran la app o su backup, y una vez por mes.
+  - Recibe solo una Sealed copy y pasa o falla. El comando, los resultados y las líneas de falla están en [restore-drill.md](restore-drill.md). Todavía ningún comando hace una Sealed copy, así que no se puede correr sobre una real.
+  - Una restauración a un punto en el tiempo de Turso no pasa por el Restore drill: se comprueba aparte, a mano, con los pasos de `deploy/README.md`.
+  - Su frecuencia está fijada en `deploy/README.md`: una vez antes de salir en vivo, después de cualquier cambio en cómo se configuran la app o su backup, y una vez por mes. Mientras no haya Sealed copies, esas corridas no se pueden cumplir.
 - **Publicar tiene una condición previa**:
   - A nadie se le da la dirección pública hasta que se cumplan los criterios 14–17.
   - Mientras tanto se puede seguir invitando a quienes venden en la red de casa.
   - Publicar es cosa de la instalación entera: cada Business pasa a ser alcanzable a la vez, separado solo por el aislamiento de Sessions (ADR-0004).
+  - Antes de salir en vivo hacen falta dos comprobaciones a mano y separadas: que el Restore drill pase sobre una Sealed copy real (todavía no es posible), y que una Sale registrada menos de 1 minuto antes de la hora elegida esté en la restauración de Turso a esa hora. El último cambio que informa el Restore drill no prueba ese límite.
 - **Sin superficie de administración** (ADR-0002):
   - El estado de los frenos y los resultados del Restore drill se leen desde fuera de la app: los logs y la salida del Restore drill. La salud del backup diario no se lee hoy en ningún lado, porque no corre ninguna copia.
   - No se ve ni se hace nada desde una Session iniciada, y la app no suma ninguna pantalla, ruta ni acceso de navegación para eso. Settings no guarda ninguna configuración del Operator.
@@ -752,8 +753,8 @@ Estos estados los dibuja `Estados` (GH-49), con el estilo renovado a partir del 
     - el endpoint de salud no responde ningún nombre, id ni conteo de Business.
   - **Reconstruible (criterio 17)**: un control de que el repositorio no tiene ninguna credencial de Turso, identidad `age` ni otro secreto.
   - **Restore drill (criterio 16)**:
-    - Automatizado: contra una copia de prueba local, el Restore drill produce la integridad, los conteos de filas y el último cambio.
-    - A mano: la corrida antes de salir en vivo muestra, a partir del campo de actualidad, que la restauración está dentro del límite de menos de 1 minuto.
+    - Automatizado: sobre Sealed copies de prueba, el Restore drill pasa con una sana y falla con cada caso de [restore-drill.md](restore-drill.md).
+    - A mano, antes de salir en vivo: las dos comprobaciones separadas de "La instalación publicada".
 - **Gate en verde (criterios 39–40)**: el control completo de tests del backend (`uv run --no-project pytest -n auto`) está en verde, con los pasados iguales a los recolectados y 0 errores; los tests existentes de duración de la Session pasan sin cambios. El PR nombra la causa del rojo, y lista cualquier otro test que compare una fecha fija con la fecha real (o dice que no se encontró ninguno).
 
 ## Fuera de alcance
