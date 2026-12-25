@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from 'vitest'
-import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, pathTo } from '../routes'
+import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, CUSTOMER_PAYMENT, SALES, pathTo } from '../routes'
 import { FROM_ACCOUNT, accountEntry } from './accountEntry'
 
 const card = pathTo(CUSTOMER, { id: 7 })
@@ -19,7 +19,7 @@ test('another marker answers null', () => {
   expect(accountEntry({ from: card })).toBeNull()
 })
 
-test.each([CUSTOMERS, CUSTOMER_NEW, '/sales', '/customers/7/payments/new', '', 'nowhere'])(
+test.each([CUSTOMERS, CUSTOMER_NEW, SALES, pathTo(CUSTOMER_PAYMENT, { id: 7 }), '', 'nowhere'])(
   'a path that is not a Customer card (%s) answers null',
   (from) => {
     expect(accountEntry({ ...FROM_ACCOUNT, from })).toBeNull()

@@ -660,9 +660,10 @@ const offline = (): Promise<Response> => Promise.reject(new TypeError('Failed to
 /** The sale in the shell, with the Customer card's two reads already in the cache. */
 function renderInShell(state: unknown, answer: () => Promise<Response>) {
   const read = vi.fn(answer)
-  vi.mocked(fetch).mockImplementation((input) =>
-    String(input).endsWith('/sales/10') ? read() : Promise.resolve(jsonResponse(404, {})),
-  )
+  vi.mocked(fetch).mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    return url.endsWith('/sales/10') ? read() : Promise.resolve(jsonResponse(404, {}))
+  })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   for (const key of CARD_KEYS) client.setQueryData(key, { saved: true })
   const router = createMemoryRouter(
