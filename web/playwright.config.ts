@@ -41,11 +41,11 @@ const readyOn = (port: number): RegExp =>
   new RegExp(`Uvicorn running on http://${E2E_HOST.replace(/\./g, '\\.')}:${port}\\b`)
 
 // One cell walks every registry screen twice (loaded, then held); a cell's own budget.
-// Measured (GH-53 integration, ADR-0048): all eight cells together, pinned to two cores
-// (`taskset -c 0,1 npx playwright test --project=mobile --workers=3 --timeout=1800000`), took 238.9 to 246.2 s each,
-// slowest 430x932 claro at 246.2 s: a margin of 59% under 600 s (the rule is at least 25%). On a
-// loaded 16-core box the slowest cells took 294 to 305 s (GH-53 delivery gate), about half the
-// ceiling. The CI job is not measured: CI is off for billing (human decision, GH-53).
+// Eight cells at three workers in CI (run 51514560130): 324 to 330 s each, a margin of 45%
+// under 600 s (the rule is at least 25%). One cell alone (375x812 claro, GH-1958), pinned to two
+// cores of a 16-core box at load 4 to 10 from other jobs: 432 s = open 114, settle 143,
+// quiet 101, steps 39, collectors 19, rest 16. No wait was changed:
+// docs/evidence/GH-1958-phone-cell-time.md.
 const MOBILE_TEST_TIMEOUT_MS = 600_000
 
 // Read once. The caller names the directory (a run never overwrites an earlier one); the
@@ -102,7 +102,7 @@ export default defineConfig({
   // every request for that host to its own worker's real server.
   projects: [
     // Listed first on purpose: Playwright queues projects in this order, and the eight phone
-    // cells are the longest tests by far (about 4 min each alone, 6 under load), so queued last
+    // cells are the longest tests by far (324 to 330 s each in CI), so queued last
     // they left two workers idle while the last round of cells ran, and the whole run crossed
     // the gate's 1500 s with every test green. The order is pinned by
     // src/architecture/e2eShape.test.ts.
