@@ -12,7 +12,7 @@ from typing import Protocol, cast
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -38,7 +38,9 @@ from app.customers.adapters.phone_countries_router import router as phone_countr
 from app.customers.adapters.router import router as customers_router
 from app.customers.application.ports import LastSales
 from app.db import make_engine
+from app.error_records.adapters.api_failures import MARKER_HEADERS, record_failure, route_templates
 from app.error_records.adapters.file_store import FileErrorRecords
+from app.error_records.adapters.uvicorn_log import filter_server_log
 from app.error_records.application.recorder import ErrorRecorder, ErrorRecords, NoErrorRecords
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
@@ -192,7 +194,14 @@ async def _refused(request: Request, exc: Exception) -> JSONResponse:
 _METHODS_WITH_AMOUNT = frozenset({"POST", "PUT", "PATCH"})
 
 
-async def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResponse:
+def _api_failure(request: Request, exc: Exception) -> PlainTextResponse:
+    # A failure nobody decided on: today's answer plus the marker. A plain `def`, so the
+    # record is written off the event loop; Starlette re-raises `exc` afterwards.
+    record_failure(request.scope, exc)
+    return PlainTextResponse("Internal Server Error", status_code=500, headers=MARKER_HEADERS)
+
+
+def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, MoneyNotRepresentable)
     if request.method in _METHODS_WITH_AMOUNT:
         # A write carrying a body whose amount is finer than the business's decimals reaches
@@ -209,8 +218,11 @@ async def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResp
         )
     # A stored amount finer than the business's decimals is an integrity failure, never a
     # refusal of the request: 500, with the exception's own fixed literal and no amount.
+    record_failure(request.scope, exc)
     return JSONResponse(
-        status_code=500, content={"detail": str(exc), "code": MoneyNotRepresentable.code}
+        status_code=500,
+        content={"detail": str(exc), "code": MoneyNotRepresentable.code},
+        headers=MARKER_HEADERS,
     )
 
 
@@ -288,6 +300,7 @@ def create_app(
     app.add_exception_handler(RequestValidationError, _without_request_data)
     app.add_exception_handler(Refused, _refused)
     app.add_exception_handler(MoneyNotRepresentable, _stored_amount_not_whole)
+    app.add_exception_handler(Exception, _api_failure)
     # A factory, not an instance: `get_business_opening` builds it over the request's
     # own `Session`. `CompositeOpening` composes every capability that seeds something
     # at opening, so a new one joins here, not as a second keyword argument on
@@ -454,6 +467,9 @@ def create_app(
     # Not `upkeep_gated` either: only a save that changed the symbol or the decimals may
     # touch the pin, and its router decides (ADR-0014).
     app.include_router(money_format_router, dependencies=gated)
+    # After the last router: a failure's Error record names its route from this map.
+    app.state.route_templates = route_templates(app.routes)
+    filter_server_log()
 
     if settings.web_dist is not None:
         if not (settings.web_dist / "index.html").is_file():

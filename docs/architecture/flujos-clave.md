@@ -290,3 +290,24 @@ sequenceDiagram
 `accept_invitation` llama al puerto [app/accounts/application/ports.py](../../app/accounts/application/ports.py) `BusinessOpening` solo en la rama de Business nuevo, antes del único commit (pasos 3 a 5); una Invitation para sumarse a un Business existente no abre nada.
 
 [app/onboarding/application/use_cases.py](../../app/onboarding/application/use_cases.py) `record_pass` guarda y confirma una sola vez, y termina el Onboarding cuando se cumplen los dos pasos obligatorios y cada paso opcional está hecho o pasado; `advance`, en el mismo archivo, hace lo mismo sin registrar un pase.
+
+## Una falla inesperada de la API
+
+El handler de `Exception` de [app/main.py](../../app/main.py) registra la falla y contesta lo mismo de siempre más el encabezado marcador. Starlette vuelve a lanzar la excepción y el filtro de [uvicorn_log](../../app/error_records/adapters/uvicorn_log.py) deja en el log solo el nombre de la clase.
+
+```mermaid
+sequenceDiagram
+    participant S as Starlette
+    participant H as Handler de Exception
+    participant F as record_failure
+    participant R as ErrorRecorder
+    participant E as ErrorRecords
+    participant U as uvicorn.error
+    S->>H: excepción sin manejar
+    H->>F: scope y excepción
+    F->>R: tipo, lugar y plantilla de la ruta
+    R->>E: append(ErrorRecord)
+    H-->>S: 500 con el marcador
+    S->>U: vuelve a lanzar y se registra en el log
+    U->>U: el filtro saca mensaje y traceback
+```
