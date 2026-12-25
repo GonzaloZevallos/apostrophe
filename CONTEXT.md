@@ -773,3 +773,7 @@ _Avoid_: reverse order, descending, latest first, sort order, orden cronológico
 **Error record**:
 El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: log, crash report, trace, telemetry, incident, alert
+
+**Void effect**:
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: todavía no tiene palabra propia y ninguna pantalla lo muestra.
+_Avoid_: void preview, refund, reversal, Undo, delete impact

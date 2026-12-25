@@ -25,13 +25,18 @@
  * meanwhile (`sale.not_found`, `sale.customer_not_found`) — follows the same gone
  * path `removeSale` already takes: `GONE_NOTICE` on `Ventas` (PRD: "assigning a
  * customer, deleting or undoing shows 'Eso ya no está. La lista ya está al día.'").
+ *
+ * Opened from a Customer's Account (`accountEntry`), the back arrow names that Customer once a
+ * loaded Sale gives the name (`useBackParent`); a later read that fails keeps it. A gone Sale
+ * declares nothing, and drops the Customer card's cached reads so going back never shows the old
+ * Account.
  */
 
-import { SALES } from '../../routes'
+import { CUSTOMER, SALES } from '../../routes'
 import { useEffect, useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { matchPath, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError, NetworkError } from '../../api/client'
 import type { Customer } from '../../api/customers'
 import { invalidateResource, keys } from '../../api/keys'
@@ -58,7 +63,9 @@ import SaleCustomerCard from './SaleCustomerCard'
 import SaleDetailCard from './SaleDetailCard'
 import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
+import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
+import { useBackParent } from '../../shell/useBackParent'
 import ContentArea from '../../components/ContentArea'
 
 export const CUSTOMER_ALREADY_ASSIGNED_MESSAGE = SALES_TEXT.saleHasCustomer
@@ -143,6 +150,21 @@ function VentaDetalleScreen() {
     queryKey: keys.sale(saleId),
     queryFn: () => getSale(saleId),
   })
+
+  const saleGone = error instanceof ApiError && isGone(error.code)
+  const accountPath = accountEntry(location.state)
+  const customerName = data?.customer?.name
+  const namesCustomer = accountPath !== null && !saleGone && customerName !== undefined && customerName.trim() !== ''
+  useBackParent('sale', namesCustomer ? { title: customerName } : undefined)
+
+  useEffect(() => {
+    if (!saleGone || accountPath === null) return
+    const customerId = matchPath(CUSTOMER, accountPath)?.params.id
+    if (customerId === undefined) return
+    invalidateResource(queryClient, 'sales', { refetchType: 'none' })
+    queryClient.removeQueries({ queryKey: keys.customer(customerId) })
+    queryClient.removeQueries({ queryKey: keys.customerAccount(customerId) })
+  }, [saleGone, accountPath, queryClient])
 
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -252,7 +274,7 @@ function VentaDetalleScreen() {
   }
 
   if (isError) {
-    if (error instanceof ApiError && isGone(error.code)) {
+    if (saleGone) {
       return <GoneScreen label={COMMON_TEXT.sales} to={SALES} />
     }
     if (error instanceof NetworkError) {
