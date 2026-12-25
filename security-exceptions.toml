@@ -3,3 +3,73 @@
 # tool's location: `package` (npm-audit, pip-audit), `path` and `code` (semgrep) or
 # `fingerprint` (gitleaks). This file is public. Read CODING_STANDARDS.md section 8 before
 # adding an entry.
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "1d4c54b58e34c4f5e0f1eee5a6900a9e5edf9364:tests/test_no_secrets.py:age-secret-key:112"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "4efb9330f05877e14d235f5bda6e5c4501d14283:tests/test_no_secrets.py:age-secret-key:117"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:age-secret-key:57"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "8c48e37c4ed3b92219c45f8e28315e64f89e7c54:tests/test_no_secrets.py:age-secret-key:117"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "a772ac016021edf3adfaabb2b6610d1485242604:tests/test_no_secrets.py:age-secret-key:112"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "b26b58ff145477083792223f17256ae915741dcb:tests/test_no_secrets.py:age-secret-key:112"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "c3c39a52f69d38df2f3f273a1680f97e661002c9:tests/test_no_secrets.py:age-secret-key:117"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "generic-api-key"
+fingerprint = "22433194d7373e99d64479046d4f6882b9229cf9:tests/test_no_secrets.py:generic-api-key:82"
+reason = "Invented assignment, the bad example that tests the repository's own secret scanner, not a credential of any service."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "generic-api-key"
+fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:generic-api-key:78"
+reason = "Invented assignment, the bad example that tests the repository's own secret scanner, not a credential of any service."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "jwt"
+fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:jwt:64"
+reason = "Invented JWT-shaped example that tests the repository's own secret scanner, not a token any service issued."
+expires = 2027-03-25

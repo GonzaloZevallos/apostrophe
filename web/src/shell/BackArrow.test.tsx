@@ -366,3 +366,61 @@ test('the round look is its own root, with the same button name, the whole text 
   expect(plain.container.querySelectorAll('.flecha-atras--redonda')).toHaveLength(0)
   expect(plain.container.querySelector('svg')).toBeNull()
 })
+
+/** A Sale's screen as far as the arrow is concerned: it declares the Customer's name once the
+ * held read answers, and nothing when it has none to declare. */
+function SaleStub({ read }: { read: Promise<string | undefined> }) {
+  const [name, setName] = useState<string>()
+  useEffect(() => {
+    void read.then(setName)
+  }, [read])
+  useBackParent('sale', name === undefined ? undefined : { title: name })
+  return <p>{name === undefined ? 'No name' : `Named ${name}`}</p>
+}
+
+function renderSale(read: Promise<string | undefined>) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <MoneyFormatProvider format={ME.money}><Outlet context={ME} /></MoneyFormatProvider>,
+        children: [
+          {
+            element: <Shell />,
+            children: [
+              { path: SALE, handle: { screen: 'sale' }, element: <SaleStub read={read} /> },
+              { path: SALES, handle: { screen: 'sales' }, element: <p>Sales list</p> },
+            ],
+          },
+        ],
+      },
+    ],
+    { initialEntries: [pathTo(SALE, { id: 7 })] },
+  )
+  render(
+    <Client>
+      <RouterProvider router={router} />
+    </Client>,
+  )
+  return router
+}
+
+test("a sale reads '‹ Sales' until its screen declares a name, then that name, falling back to Sales", async () => {
+  const user = userEvent.setup()
+  let settle: (name: string) => void = () => undefined
+  const router = renderSale(new Promise((resolve) => (settle = resolve)))
+  expect(backs()).toEqual(['‹ Sales'])
+
+  await act(async () => settle('Ana Pérez'))
+
+  expect(backs()).toEqual(['‹ Ana Pérez'])
+  await user.click(screen.getByRole('button', { name: '‹ Ana Pérez' }))
+  expect(router.state.location.pathname).toBe(SALES)
+})
+
+test("a sale whose screen declares nothing keeps '‹ Sales'", async () => {
+  renderSale(Promise.resolve(undefined))
+
+  expect(await screen.findByText('No name')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '‹ Sales' })).toHaveTextContent('‹ Sales')
+  expect(backs()).toEqual(['‹ Sales'])
+})

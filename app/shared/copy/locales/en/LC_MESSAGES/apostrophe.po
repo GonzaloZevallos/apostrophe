@@ -22,6 +22,33 @@ msgstr "print a link that opens one new business"
 msgid "operator.accounts.help_reset_password"
 msgstr "print a link that lets one user choose a new password"
 
+msgid "operator.errors.help"
+msgstr "list recorded errors, grouped by kind and place"
+
+msgid "operator.errors.since"
+msgstr "Records go back to {oldest}. An error may have first happened before that. Times are in Argentina time."
+
+msgid "operator.errors.group_line"
+msgstr "{kind} at {place} · times: {count} · first {first_seen} · last {last_seen} · release {release} · route {route}"
+
+msgid "operator.errors.no_route"
+msgstr "none"
+
+msgid "operator.errors.unknown_value"
+msgstr "unknown"
+
+msgid "operator.errors.none"
+msgstr "No errors recorded since {since}. Times are in Argentina time."
+
+msgid "operator.errors.unreadable"
+msgstr "Could not read the error records. This does not mean there were no errors."
+
+msgid "operator.errors.partial"
+msgstr "Some records could not be read, so the list and counts are incomplete."
+
+msgid "operator.errors.partial_empty"
+msgstr "Some records could not be read. The rest hold no errors."
+
 msgid "operator.import.dry_run"
 msgstr "Dry run: {business_name}"
 
