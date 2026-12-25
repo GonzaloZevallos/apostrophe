@@ -1,7 +1,8 @@
 /**
- * `.crash-screen` as `app.css` declares it, read as raw text. Without `flex: 1; min-width: 0` the
+ * What `app.css` says about the crash card, read as raw text. Without `flex: 1; min-width: 0` the
  * card shrinks to the width of its sentence in a pane that is `display: contents` or a flex row,
- * so only a rule that applies at every width counts: one inside an at-rule does not.
+ * and without the pane rule a dead copy of another screen stays beside it. Both must apply at
+ * every width, so only a rule outside every at-rule counts.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -33,24 +34,43 @@ function topLevelRules(source: string): { selector: string; body: string }[] {
   return rules
 }
 
-/** What `.crash-screen`'s rules fail to say, the last declaration of each property winning. */
-function crashScreenProblems(source: string): string[] {
+/** What `selector`'s rules fail to declare of `expected`, the last declaration of each property winning. */
+function problemsOf(source: string, selector: string, expected: Record<string, string>): string[] {
   const declared = new Map<string, string>()
-  for (const { selector, body } of topLevelRules(source)) {
-    if (!selector.split(',').some((part) => part.trim() === '.crash-screen')) continue
-    for (const declaration of body.split(';')) {
+  for (const rule of topLevelRules(source)) {
+    if (!rule.selector.split(',').some((part) => part.trim() === selector)) continue
+    for (const declaration of rule.body.split(';')) {
       const colon = declaration.indexOf(':')
       if (colon === -1) continue
       declared.set(declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim())
     }
   }
-  return Object.entries({ flex: '1', 'min-width': '0' })
+  return Object.entries(expected)
     .filter(([property, value]) => declared.get(property) !== value)
-    .map(([property, value]) => `.crash-screen: ${property} is not ${value}`)
+    .map(([property, value]) => `${selector}: ${property} is not ${value}`)
+}
+
+function crashScreenProblems(source: string): string[] {
+  return problemsOf(source, '.crash-screen', { flex: '1', 'min-width': '0' })
+}
+
+/** The dead panes a crashed route can leave: each hidden only where the card is in the column. */
+const DEAD_PANES = [
+  '.columna-principal:has(.crash-screen) .behind-pane',
+  '.columna-principal:has(.crash-screen) .cobro-paneles > [inert]',
+  '.columna-principal:has(.crash-screen) .variedades-paneles > [inert]',
+]
+
+function paneProblems(source: string): string[] {
+  return DEAD_PANES.flatMap((selector) => problemsOf(source, selector, { display: 'none' }))
 }
 
 const NO_FLEX = '.crash-screen: flex is not 1'
 const NO_MIN_WIDTH = '.crash-screen: min-width is not 0'
+
+const hidden = (selectors: string[]) => `${selectors.join(',\n')} { display: none; }`
+const notHidden = (index: number) => `${DEAD_PANES[index]}: display is not none`
+const [BEHIND = '', COBRO = '', VARIETIES = ''] = DEAD_PANES
 
 describe('CrashScreen CSS', () => {
   test('the shipped stylesheet lets the card fill its pane', () => {
@@ -65,5 +85,19 @@ describe('CrashScreen CSS', () => {
     ['a later rule that overrides flex', '.crash-screen { flex: 1; min-width: 0; }\n.crash-screen { flex: none; }', [NO_FLEX]],
   ])('refuses %s', (_, fixture, problems) => {
     expect(crashScreenProblems(fixture)).toEqual(problems)
+  })
+
+  test('the shipped stylesheet hides every dead pane beside the card, at every width', () => {
+    expect(paneProblems(css)).toEqual([])
+  })
+
+  test.each([
+    ['a pane selector left out', hidden([BEHIND, COBRO]), [notHidden(2)]],
+    ['the rule only inside a media query', `@media (max-width: 899.98px) { ${hidden(DEAD_PANES)} }`, [notHidden(0), notHidden(1), notHidden(2)]],
+    ['a sibling combinator in place of :has', hidden([BEHIND, COBRO, '.crash-screen ~ [inert]']), [notHidden(2)]],
+    ['a later rule that shows a pane again', `${hidden(DEAD_PANES)}\n${COBRO} { display: block; }`, [notHidden(1)]],
+    ['a pane that is only faded', `${hidden([COBRO, VARIETIES])}\n${BEHIND} { opacity: 0; }`, [notHidden(0)]],
+  ])('refuses %s', (_, fixture, problems) => {
+    expect(paneProblems(fixture)).toEqual(problems)
   })
 })

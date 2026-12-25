@@ -774,6 +774,10 @@ _Avoid_: reverse order, descending, latest first, sort order, orden cronológico
 El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: log, crash report, trace, telemetry, incident, alert
 
+**Crash message**:
+Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección sin conservar lo tipeado. Nunca muestra texto técnico ni deja un Error record, y no es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
+_Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
+
 **Front report**:
 Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Todavía ninguna ruta lo recibe. _In the app_: no tiene palabra propia.
 _Avoid_: crash report, client error, telemetry, stack trace
