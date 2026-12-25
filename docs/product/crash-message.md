@@ -31,6 +31,7 @@ Vale primero para el teléfono, y también para la computadora y para quien toda
 - Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la muestra cuando se rompe: la salida es Reload.
 - En la computadora, Record payment y New price no muestran la barra lateral, y tampoco la muestran cuando se rompen.
 - La flecha de volver se queda solo donde la dibuja `Shell`, como en el detalle de una Sale, en el teléfono y en la computadora. Donde la dibuja la propia pantalla, como en las páginas de un Product en el teléfono, se va con ella.
+- En el detalle de una Sale que se rompió, la flecha dice siempre `‹ Sales`, también si la Sale se abrió desde la cuenta de un Customer y antes mostraba su nombre: la pantalla rota ya no puede darlo. Igual vuelve por el historial, a la pantalla anterior ([Flecha de volver](back-arrow.md)).
 
 ### Lo que queda alrededor
 
