@@ -3488,7 +3488,8 @@ a.boton--enlace {
 /* The long generic sentence needs a line of 303px, measured in Chromium with Geist loaded: the
  * heading 53, the gap 8, the icon 22, the gap 4 and the sentence 216. At 21.65em (303px) and
  * under, the short one, a text of its own, takes its place. After the base rule, which a
- * container query does not outrank. */
+ * container query does not outrank. The short one is 150px and still ends in an ellipsis on a
+ * narrower line: at a 246px viewport it gets 111px. */
 @container linea-cuenta (max-width: 21.65em) {
   .cuenta-cliente__frase--larga {
     display: none;
