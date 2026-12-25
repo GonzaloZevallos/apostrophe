@@ -292,7 +292,11 @@ def _write_report(text: str) -> None:
         raise
 
 
-def main(argv: list[str]) -> int:
+def _machine_clock() -> datetime:
+    return datetime.now(UTC)
+
+
+def main(argv: list[str], *, clock: Callable[[], datetime] = _machine_clock) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="the backup copy to restore")
     parser.add_argument("target", type=Path, help="the scratch path to restore it into")
@@ -301,7 +305,7 @@ def main(argv: list[str]) -> int:
     try:
         configured_url = resolve_live_database_url(os.environ, DEFAULT_DOTENV_PATH)
         report = restore_and_check(args.source, args.target, configured_url)
-        _write_report(_report_text(report, datetime.now(UTC)))
+        _write_report(_report_text(report, clock()))
     except RestoreTargetIsTheLiveDatabase:
         raise
     except Exception:

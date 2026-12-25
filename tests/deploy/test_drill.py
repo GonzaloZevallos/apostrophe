@@ -42,6 +42,7 @@ from scripts.drill import (
     sqlite_path,
     utc_time,
 )
+from tests.conftest import MovableClock
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 
@@ -513,7 +514,9 @@ def no_live_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def _run(
     source: Path, capsys: pytest.CaptureFixture[str], target: Path | None = None
 ) -> tuple[int, str, str]:
-    status = main([str(source), str(target or source.parent / "scratch.db")])
+    status = main(
+        [str(source), str(target or source.parent / "scratch.db")], clock=MovableClock(NOW)
+    )
     out, err = capsys.readouterr()
     return status, out, err
 
@@ -530,7 +533,7 @@ def _with_a_sale(path: Path, recorded_at: str) -> Path:
 def test_a_sound_copy_prints_the_report_and_passes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    recorded = (datetime.now(UTC) - timedelta(hours=1)).isoformat(sep=" ", timespec="seconds")
+    recorded = (NOW - timedelta(hours=1)).isoformat(sep=" ", timespec="seconds")
     copy = _database(
         tmp_path / "sound.db",
         "CREATE TABLE sale (recorded_at TEXT)",
