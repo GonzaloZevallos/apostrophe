@@ -21,7 +21,6 @@ from scripts.security.exceptions import (
 )
 
 _MAX_DAYS = 365
-_FAIL = "FAIL "
 # Exactly these; any other npm severity, or none, can fail.
 _PRINT_ONLY = frozenset({"info", "low", "moderate"})
 
@@ -55,6 +54,18 @@ class Verdict:
 
 class UndeclaredScopeError(Exception):
     """A tool has findings and nothing says whether its scope is `changed` or `whole`."""
+
+
+@dataclass(frozen=True)
+class _Line:
+    """One line to print, and whether what it says fails the verdict."""
+
+    text: str
+    fails: bool = False
+
+
+def _failure(text: str) -> _Line:
+    return _Line(f"FAIL {text}", fails=True)
 
 
 def _moved(location: Location, renames: Mapping[str, str]) -> Location:
@@ -135,6 +146,88 @@ def _untouched(
     return keys
 
 
+def _judge_entries(
+    head_entries: Sequence[ExceptionEntry], untouched: Sequence[_Key | None], today: date
+) -> tuple[list[_Line], dict[_Key, list[int]]]:
+    """The lines about the entries at head and, for each key, the numbers of those that excuse.
+
+    `untouched` is what `_untouched` says about the same entries."""
+    lines: list[_Line] = []
+    excusing: defaultdict[_Key, list[int]] = defaultdict(list)
+    for number, (entry, kept) in enumerate(zip(head_entries, untouched, strict=True), 1):
+        about = f"{_subject(_key(entry))}, expires {entry.expires}"
+        expired = entry.expires < today
+        over_cap = (entry.expires - today).days > _MAX_DAYS
+        if kept is not None:
+            # Today's date changes nothing about an entry the change did not touch.
+            excusing[kept].append(number)
+            if expired:
+                lines.append(_Line(f"notice, expired entry {number}: {about}"))
+        elif expired:
+            lines.append(_failure(f"expired entry {number}: {about}"))
+        elif over_cap:
+            lines.append(
+                _failure(f"entry {number} expires more than {_MAX_DAYS} days ahead: {about}")
+            )
+        else:
+            excusing[_key(entry)].append(number)
+    return lines, excusing
+
+
+def _judge_findings(
+    head: Sequence[Finding],
+    excusing: Mapping[_Key, Sequence[int]],
+    debt: Mapping[_Key, int],
+    scopes: Mapping[Tool, Scope],
+) -> list[_Line]:
+    """The lines about the findings at head that no entry excuses, sorted by their text.
+
+    `debt` counts what was already unexcused at the base; only changed scope forgives it."""
+    found: defaultdict[_Key, list[Finding]] = defaultdict(list)
+    for finding in head:
+        found[_key(finding)].append(finding)
+    lines: list[_Line] = []
+    for key, occurrences in found.items():
+        count = len(occurrences)
+        unexcused = max(0, count - len(excusing.get(key, ())))
+        if not unexcused:
+            continue
+        about = f"{_subject(key)}{_line_numbers(occurrences)}"
+        if not any(map(_can_fail, occurrences)):
+            lines.append(_Line(f"print only: {about}: {unexcused} of {count} not excused"))
+            continue
+        forgivable = debt.get(key, 0) if scopes[key[0]] is Scope.CHANGED else 0
+        failing = max(0, unexcused - forgivable)
+        forgiven = unexcused - failing
+        if failing:
+            lines.append(_failure(f"{about}: {failing} of {count} not excused"))
+        if forgiven:
+            lines.append(
+                _Line(f"forgiven, already at the base: {about}: {forgiven} of {count} not excused")
+            )
+    return sorted(lines, key=lambda line: line.text)
+
+
+def _unused_entries(
+    head: Sequence[Finding],
+    head_entries: Sequence[ExceptionEntry],
+    excusing: Mapping[_Key, Sequence[int]],
+) -> list[_Line]:
+    """A line for each key with more entries that excuse than findings to excuse."""
+    found = Counter(map(_key, head))
+    lines: list[_Line] = []
+    for key, numbers in excusing.items():
+        unused = len(numbers) - found[key]
+        if unused > 0:
+            entries = ", ".join(
+                f"entry {number} (expires {head_entries[number - 1].expires})" for number in numbers
+            )
+            lines.append(
+                _failure(f"unused: {entries}: {_subject(key)}: {unused} of {len(numbers)} not used")
+            )
+    return lines
+
+
 def judge(
     *,
     mode: Mode,
@@ -158,63 +251,13 @@ def judge(
     if undeclared:
         raise UndeclaredScopeError(f"no scope declared for {', '.join(undeclared)}")
 
-    lines: list[str] = []
-    excusing: defaultdict[_Key, list[int]] = defaultdict(list)
     untouched = _untouched(head_entries, base_entries, renames)
-    for number, (entry, kept) in enumerate(zip(head_entries, untouched, strict=True), 1):
-        about = f"{_subject(_key(entry))}, expires {entry.expires}"
-        expired = entry.expires < today
-        over_cap = (entry.expires - today).days > _MAX_DAYS
-        if kept is not None:
-            # Today's date changes nothing about an entry the change did not touch.
-            excusing[kept].append(number)
-            if expired:
-                lines.append(f"notice, expired entry {number}: {about}")
-        elif expired:
-            lines.append(f"{_FAIL}expired entry {number}: {about}")
-        elif over_cap:
-            lines.append(f"{_FAIL}entry {number} expires more than {_MAX_DAYS} days ahead: {about}")
-        else:
-            excusing[_key(entry)].append(number)
-
-    found: defaultdict[_Key, list[Finding]] = defaultdict(list)
-    for finding in head:
-        found[_key(finding)].append(finding)
-    before = Counter(_key(each, renames) for each in base)
-    excused_at_base = Counter(_key(each, renames) for each in base_entries)
-    finding_lines: list[str] = []
-    for key, occurrences in found.items():
-        count = len(occurrences)
-        unexcused = max(0, count - len(excusing.get(key, ())))
-        if not unexcused:
-            continue
-        about = f"{_subject(key)}{_line_numbers(occurrences)}"
-        if not any(map(_can_fail, occurrences)):
-            finding_lines.append(f"print only: {about}: {unexcused} of {count} not excused")
-            continue
-        debt = 0
-        if scopes[key[0]] is Scope.CHANGED:
-            debt = max(0, before[key] - excused_at_base[key])
-        failing = max(0, unexcused - debt)
-        forgiven = unexcused - failing
-        if failing:
-            finding_lines.append(f"{_FAIL}{about}: {failing} of {count} not excused")
-        if forgiven:
-            finding_lines.append(
-                f"forgiven, already at the base: {about}: {forgiven} of {count} not excused"
-            )
-    lines.extend(sorted(finding_lines))
-
+    lines, excusing = _judge_entries(head_entries, untouched, today)
+    # Subtracting counters keeps only what is above zero.
+    debt = Counter(_key(each, renames) for each in base) - Counter(
+        _key(each, renames) for each in base_entries
+    )
+    lines += _judge_findings(head, excusing, debt, scopes)
     if full:
-        for key, numbers in excusing.items():
-            unused = len(numbers) - len(found.get(key, ()))
-            if unused > 0:
-                entries = ", ".join(
-                    f"entry {number} (expires {head_entries[number - 1].expires})"
-                    for number in numbers
-                )
-                lines.append(
-                    f"{_FAIL}unused: {entries}: {_subject(key)}: "
-                    f"{unused} of {len(numbers)} not used"
-                )
-    return Verdict(not any(line.startswith(_FAIL) for line in lines), tuple(lines))
+        lines += _unused_entries(head, head_entries, excusing)
+    return Verdict(not any(line.fails for line in lines), tuple(line.text for line in lines))

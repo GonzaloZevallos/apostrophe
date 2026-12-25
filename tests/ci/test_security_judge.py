@@ -109,21 +109,6 @@ def test_full_mode(
     assert _judge(head, entries=entries, mode=Mode.FULL) == Verdict(not lines, lines)
 
 
-def test_full_mode_ignores_the_base_the_renames_and_the_scopes() -> None:
-    verdict = judge(
-        mode=Mode.FULL,
-        today=TODAY,
-        head=[FOUND],
-        base=[FOUND],
-        head_entries=[EXCUSE],
-        base_entries=[],
-        renames={"app/x.py": "app/y.py"},
-        scopes={},
-    )
-
-    assert verdict == Verdict(True, ())
-
-
 OLD = replace(EXCUSE, expires=PAST)
 FAILS_ONE = f"FAIL {SUBJECT}: 1 of 1 not excused"
 FORGIVEN = f"forgiven, already at the base: {SUBJECT}: 1 of 1 not excused"
@@ -132,6 +117,24 @@ NOTICE = f"notice, expired entry 1: {SUBJECT}, expires 2027-02-28"
 
 def _passes(lines: Sequence[str]) -> bool:
     return not any(line.startswith("FAIL") for line in lines)
+
+
+def test_full_mode_ignores_the_base_the_renames_and_the_scopes() -> None:
+    # In `change` mode this expired entry is untouched and would only print a notice.
+    verdict = judge(
+        mode=Mode.FULL,
+        today=TODAY,
+        head=[FOUND],
+        base=[FOUND],
+        head_entries=[OLD],
+        base_entries=[OLD],
+        renames={"app/x.py": "app/y.py"},
+        scopes={},
+    )
+
+    assert verdict == Verdict(
+        False, (f"FAIL expired entry 1: {SUBJECT}, expires 2027-02-28", FAILS_ONE)
+    )
 
 
 @pytest.mark.parametrize(
@@ -338,6 +341,14 @@ def test_an_entry_of_a_moved_file_counts_as_untouched_once(
     verdict = _judge([FOUND_Y], [FOUND], entries, [OLD], renames=MOVE, scope=Scope.WHOLE)
 
     assert verdict == Verdict(_passes(lines), lines)
+
+
+def test_removing_the_entry_of_a_moved_file_fails_in_changed_scope() -> None:
+    verdict = _judge([FOUND_Y], [FOUND], base_entries=[EXCUSE], renames=MOVE)
+
+    assert verdict == Verdict(
+        False, ("FAIL semgrep rule rule-1 at path app/y.py: 1 of 1 not excused",)
+    )
 
 
 @pytest.mark.parametrize(
