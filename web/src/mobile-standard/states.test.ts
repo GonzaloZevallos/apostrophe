@@ -56,7 +56,7 @@ describe('a walked state that holds a read', () => {
   it('answers the Customer with no figure there, so only the Account is judged as loading', () => {
     const state = STATES.find((candidate) => candidate.screen === 'customer/account-loading')
     const customer = state?.reads?.find((read) => read.path.test(pathOf('http://api.test/customers/3')))
-    expect(customer?.body).toMatchObject({ phone: null, phone_display: null, balance: 0, owing_since: null })
+    expect(customer?.body).toMatchObject({ phone: null, phone_display: null, balance: 0, owing_since: null, standing: 'settled' })
   })
 
   it('holds nothing in the open and locked states, which are read loaded', () => {

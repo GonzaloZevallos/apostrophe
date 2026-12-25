@@ -1820,7 +1820,7 @@ test('tapping a Sale row opens the Sale with the Account marker and no name in h
   await userEvent.click(within(accountRegion()).getByRole('link', { name: /Sale #3/ }))
 
   expect(router.state.location.pathname).toBe(pathTo(SALE, { id: 10 }))
-  expect(router.state.location.state).toEqual({ enteredFrom: 'customer', inApp: true, from: pathTo(CUSTOMER, { id: 1 }) })
+  expect(router.state.location.state).toEqual(inAppState({ pathname: pathTo(CUSTOMER, { id: 1 }) }, { enteredFrom: 'customer' }))
 })
 
 function accountLoading(): HTMLElement | null {
@@ -1866,7 +1866,7 @@ test('the card behind a sheet draws the Account rows with no links', async () =>
     }),
   )
   const router = createMemoryRouter([
-    { element: <Flash />, children: [{ path: '/', element: <CustomerCardBehind customerId="1" /> }] },
+    { element: <Flash />, children: [{ path: HOME, element: <CustomerCardBehind customerId="1" /> }] },
   ])
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
