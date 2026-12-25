@@ -26,14 +26,17 @@ Vale primero para el teléfono, y también para la computadora y para quien toda
 | Una pantalla, o el marco de una sección (Home, Settings, Products, Customers) | Se queda donde esa dirección la muestra normalmente |
 | El marco que la dibuja o alguno que lo contiene (`Shell`, `GatedLayout`, `Root`) | No se muestra |
 | Onboarding, Sign in, Invitation, Reset | No se muestra: estas direcciones nunca la tienen |
-| Una dirección desconocida | Como la muestra normalmente esa dirección |
+| Una dirección desconocida | Como la muestra normalmente esa dirección: hoy lleva a Home, así que vale el caso de Home |
 
-Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la muestra cuando se rompe: la salida es Reload.
+- Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la muestra cuando se rompe: la salida es Reload.
+- En la computadora, Record payment y New price no muestran la barra lateral, y tampoco la muestran cuando se rompen.
+- La flecha de volver del teléfono se queda solo donde la dibuja `Shell`, como en el detalle de una Sale. Donde la dibuja la propia pantalla, como en las páginas de un Product, se va con ella.
 
 ### Lo que queda alrededor
 
 - Detrás de un formulario o de una Sheet que se rompió no queda una copia muerta de la pantalla de atrás, ni en el teléfono ni en la computadora.
 - Una lista que sigue viva queda a la vista y se puede usar. Por ejemplo, si New product se rompe en la computadora, la tarjeta queda al lado de la lista de Products.
+- Si se rompe el marco de una sección, la tarjeta ocupa el lugar de la sección entera, con su lista incluida.
 - Solo se ocultan los paneles muertos (`.behind-pane` y los paneles `[inert]`), nunca una lista viva ni la Navigation.
 
 ### Cómo se ve
@@ -47,6 +50,7 @@ Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la mue
 - Vuelve a cargar por completo la misma dirección, con un toque.
 - Si la causa sigue ahí, aparece otra vez la misma tarjeta.
 - No conserva nada de lo tipeado: una Sale in progress vive solo en memoria y se pierde.
+- Una Sheet que estaba abierta sobre un formulario no se vuelve a abrir.
 
 ## Go to Home
 
@@ -58,7 +62,7 @@ Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la mue
 
 ## Reglas
 
-- Toda ruta que dibuja algo usa `CrashScreen` como su `errorElement`, sin ningún envoltorio. Un test recorre las rutas y falla si a alguna le falta.
+- Toda ruta que dibuja algo usa `CrashScreen` como su `errorElement`, sin ningún envoltorio. Lo pone un solo lugar de `web/src/router.tsx` para toda la tabla de rutas, y un test las recorre y falla si a alguna le falta.
 - La tarjeta no recibe props ni depende del router, de una lectura ni de un provider de la app, así que se puede dibujar donde sea que haya fallado algo.
 - Nada lee el error capturado, y la tarjeta no agrega ningún registro ni reporte.
 - La oración es propia de la tarjeta. "Something went wrong. Try again." es otro mensaje, para una acción que no terminó.
@@ -72,7 +76,7 @@ Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la mue
 
 ## Métricas
 
-1. **Siempre el mismo mensaje.** Cuando se rompe una pantalla, el marco de una sección o un marco de la app, con la sesión iniciada o no, hay exactamente un aviso con "Something went wrong." y 0 apariciones del texto del error o de la página del router. Hay 0 rutas que dibujan algo sin la tarjeta. Lo prueba `web/src/router.crash.test.tsx`.
+1. **Siempre el mismo mensaje.** Cuando se rompe una pantalla, el marco de una sección o un marco de la app, con la sesión iniciada o no, hay exactamente un aviso con "Something went wrong." y 0 apariciones del texto del error o de la página del router. Hay 0 rutas que dibujan algo sin la tarjeta. Lo prueba `web/src/router.crash.test.tsx`: rompe pantallas representativas, los cuatro marcos de sección, `Shell`, `GatedLayout`, `Root`, Onboarding y Sign in, y cubre las demás rutas, Invitation y Reset incluidas, con el recorrido de la tabla.
 2. **Reload recarga de verdad.** Un toque hace una carga completa de la misma dirección. Lo prueba `web/e2e/crashScreen.spec.ts`.
 3. **Nada muerto parece vivo.** Con un formulario roto hay 0 paneles muertos a la vista, en el teléfono y en la computadora, y una lista viva sigue presente y usable. Lo prueban los dos archivos anteriores y `web/src/components/CrashScreen.css.test.ts`.
 4. **Cumple en el teléfono.** El Mobile check recorre el estado `sale/crash-card` con 0 infractores nuevos.
