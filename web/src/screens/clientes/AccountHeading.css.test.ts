@@ -1,6 +1,7 @@
 /**
- * The account heading line's rules as `app.css` declares them, read as raw text. No browser draws
- * the failure message yet, so a rule dropped from the stylesheet fails here by name.
+ * The account heading line's rules as `app.css` declares them, read as raw text, so a rule dropped
+ * from the stylesheet, or a sentence swap moved out of its container step, fails here by name. What
+ * the line looks like is measured in `e2e/customers.spec.ts`.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -13,6 +14,7 @@ const MESSAGE = '.cuenta-cliente__aviso'
 const ICON = `${MESSAGE} > .aviso-ambar__icono`
 const SENTENCE = '.cuenta-cliente__frase'
 const SHORT_SENTENCE = '.cuenta-cliente__frase--corta'
+const LONG_SENTENCE = '.cuenta-cliente__frase--larga'
 
 interface Rule {
   selectors: string[]
@@ -77,6 +79,71 @@ function lineProblems(source: string): string[] {
   }
   return problems
 }
+
+/** An `@container linea-cuenta` rule whose only condition is an `em` max-width, with its body. */
+const STEP = /@container\s+linea-cuenta\s*\(max-width:\s*\d+(?:\.\d+)?em\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g
+
+/** What is wrong with the swap of the long sentence for the short one, as a list of problems. */
+function swapProblems(source: string): string[] {
+  const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '')
+  const steps = [...stripped.matchAll(STEP)]
+  const step = steps[0]
+  if (steps.length !== 1 || step === undefined) return [`${steps.length} em steps of linea-cuenta, not one`]
+
+  const problems: string[] = []
+  const displays = (rules: Rule[], selector: string) =>
+    rules
+      .filter((rule) => rule.selectors.includes(selector))
+      .flatMap((rule) => [...rule.body.matchAll(/(?:^|[\s;])display:\s*([a-z-]+)/g)].map((found) => found[1]))
+  const inside = rulesOf(step[1] ?? '')
+  if (displays(inside, LONG_SENTENCE).join() !== 'none') problems.push('the step does not hide the long sentence')
+  const short = displays(inside, SHORT_SENTENCE)
+  if (short.length !== 1 || short[0] === 'none') problems.push('the step does not show the short sentence')
+
+  // A container query adds no specificity: the base rule that hides the short sentence comes first.
+  const before = rulesOf(stripped.slice(0, step.index))
+  if (!displays(before, SHORT_SENTENCE).includes('none')) problems.push('the step is not after the base rule')
+
+  const outside = rulesOf(stripped.slice(0, step.index) + stripped.slice(step.index + step[0].length))
+  if (displays(outside, LONG_SENTENCE).length > 0 || displays(outside, SHORT_SENTENCE).join() !== 'none') {
+    problems.push('the sentences are swapped outside the step')
+  }
+  return problems
+}
+
+describe('account heading sentence swap CSS', () => {
+  const BASE = `${SHORT_SENTENCE} { display: none; }`
+  const SWAP = `${LONG_SENTENCE} { display: none; } ${SHORT_SENTENCE} { display: block; }`
+  const step = (width: string) => `@container linea-cuenta (max-width: ${width}) { ${SWAP} }`
+
+  test('the shipped stylesheet swaps them in one step after the base rule', () => {
+    expect(swapProblems(css)).toEqual([])
+  })
+
+  test('accepts the base rule followed by one em step', () => {
+    expect(swapProblems(`${BASE} ${step('20em')}`)).toEqual([])
+  })
+
+  test.each([
+    { title: 'no step', source: BASE, problem: '0 em steps of linea-cuenta, not one' },
+    { title: 'a px step', source: `${BASE} ${step('300px')}`, problem: '0 em steps of linea-cuenta, not one' },
+    { title: 'two steps', source: `${BASE} ${step('20em')} ${step('10em')}`, problem: '2 em steps of linea-cuenta, not one' },
+    { title: 'an unconditional swap', source: `${BASE} ${SWAP} ${step('20em')}`, problem: 'the sentences are swapped outside the step' },
+    { title: 'a step before the base rule', source: `${step('20em')} ${BASE}`, problem: 'the step is not after the base rule' },
+    {
+      title: 'a step that hides nothing',
+      source: `${BASE} @container linea-cuenta (max-width: 20em) { ${SHORT_SENTENCE} { display: block; } }`,
+      problem: 'the step does not hide the long sentence',
+    },
+    {
+      title: 'a step that shows nothing',
+      source: `${BASE} @container linea-cuenta (max-width: 20em) { ${LONG_SENTENCE} { display: none; } }`,
+      problem: 'the step does not show the short sentence',
+    },
+  ])('rejects $title', ({ source, problem }) => {
+    expect(swapProblems(source)).toContain(problem)
+  })
+})
 
 describe('account heading line CSS', () => {
   test('the shipped stylesheet declares the line as planned', () => {

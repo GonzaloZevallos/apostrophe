@@ -3438,11 +3438,6 @@ a.boton--enlace {
   flex-direction: column;
 }
 
-.cuenta-cliente__encabezado {
-  margin: 0;
-  padding: 18px 0 6px;
-}
-
 /* The heading line of `AccountHeading`: the heading and, beside it, a failed read's message.
  * A named container that carries the font size, so an `em` step of a container query resolves
  * against these 14px. */
@@ -3488,6 +3483,20 @@ a.boton--enlace {
 
 .cuenta-cliente__frase--corta {
   display: none;
+}
+
+/* The long generic sentence needs a line of 303px, measured in Chromium with Geist loaded: the
+ * heading 53, the gap 8, the icon 22, the gap 4 and the sentence 216. At 21.65em (303px) and
+ * under, the short one, a text of its own, takes its place. After the base rule, which a
+ * container query does not outrank. */
+@container linea-cuenta (max-width: 21.65em) {
+  .cuenta-cliente__frase--larga {
+    display: none;
+  }
+
+  .cuenta-cliente__frase--corta {
+    display: inline;
+  }
 }
 
 .cuenta-cliente__fila {
