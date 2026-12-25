@@ -31,7 +31,7 @@ from scripts.backup_copy import (
     open_sealed,
     seal,
 )
-from tests.deploy.age_keys import PYRAGE, Key, _Identity, _key
+from tests.deploy.age_keys import PYRAGE, Key, _Identity, _key, _sealed
 
 ROOT = Path(__file__).resolve().parents[2]
 COUNTS = {"alembic_version": 1, "customer": 3, "sale": 0}
@@ -332,13 +332,6 @@ def _tar(
             member.size = len(entry[1])
             archive.addfile(member, io.BytesIO(entry[1]))
     return buffer.getvalue()
-
-
-def _sealed(directory: Path, key: Key, plaintext: bytes) -> Path:
-    path = directory / "built.age"
-    recipient = PYRAGE.x25519.Recipient.from_str(key.recipient)
-    path.write_bytes(PYRAGE.encrypt(plaintext, [recipient]))
-    return path
 
 
 def _open_refused(

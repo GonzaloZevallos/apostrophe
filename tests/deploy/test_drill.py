@@ -50,7 +50,7 @@ from scripts.drill import (
     utc_time,
 )
 from tests.conftest import MovableClock
-from tests.deploy.age_keys import PYRAGE, Key, _key
+from tests.deploy.age_keys import Key, _key, _sealed
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -561,14 +561,6 @@ def _tar(members: Mapping[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def _encrypted(directory: Path, key: Key, plaintext: bytes) -> Path:
-    """What `seal` refuses to write, encrypted by hand."""
-    path = directory / "built.age"
-    recipient = PYRAGE.x25519.Recipient.from_str(key.recipient)
-    path.write_bytes(PYRAGE.encrypt(plaintext, [recipient]))
-    return path
-
-
 # Builds, for one case, the Sealed copy and the identity file the drill is given.
 Arguments = Callable[[Path, Key], tuple[Path, Path]]
 
@@ -598,12 +590,12 @@ def _cut_sealed_copy(directory: Path, key: Key) -> tuple[Path, Path]:
 
 
 def _holding(members: Mapping[str, bytes]) -> Arguments:
-    return lambda directory, key: (_encrypted(directory, key, _tar(members)), key.identity_file)
+    return lambda directory, key: (_sealed(directory, key, _tar(members)), key.identity_file)
 
 
 def _bare_database(directory: Path, key: Key) -> tuple[Path, Path]:
     copy = _with_a_sale(directory / "bare.db", "2026-10-04 11:00:00")
-    return _encrypted(directory, key, copy.read_bytes()), key.identity_file
+    return _sealed(directory, key, copy.read_bytes()), key.identity_file
 
 
 DATABASE_ALONE = {"apostrophe.db": b"any bytes: the counts are read first"}
@@ -772,11 +764,11 @@ def test_a_hostile_table_name_cannot_forge_a_line_of_the_report(
 
 @pytest.mark.parametrize(
     ("recorded", "line"),
-    [({"sale": 1}, CHECK_FAILED), ({"sale": 2}, _differ("sale"))],
+    [(None, CHECK_FAILED), ({"sale": 2}, _differ("sale"))],
     ids=["matching counts", "a different count"],
 )
 def test_an_unsound_copy_shows_every_reading_and_fails(
-    recorded: dict[str, int], line: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    recorded: dict[str, int] | None, line: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     copy = _unsound(tmp_path / "unsound.db")
 
@@ -829,7 +821,7 @@ def test_a_file_that_is_not_a_database_shows_no_reading(
 
 @pytest.mark.parametrize(
     ("recorded", "line"),
-    [({"sale": 1}, CHECK_FAILED), ({"sale": 2}, _differ("sale"))],
+    [(None, CHECK_FAILED), ({"sale": 2}, _differ("sale"))],
     ids=["matching counts", "a different count"],
 )
 @pytest.mark.parametrize(
@@ -839,7 +831,7 @@ def test_a_file_that_is_not_a_database_shows_no_reading(
 )
 def test_a_latest_change_that_cannot_be_read_leaves_its_block_out(
     stored: str,
-    recorded: dict[str, int],
+    recorded: dict[str, int] | None,
     line: str,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -881,8 +873,7 @@ def test_a_machine_problem_wins_over_damage_found_in_the_same_run(
 
     monkeypatch.setattr(drill, "row_counts", full_disk)
 
-    # The recorded counts are literal: the replaced reading is the drill's own.
-    assert _drill(_unsound(tmp_path / "unsound.db"), capsys, {"sale": 1}) == (1, "", COULD_NOT_RUN)
+    assert _drill(_unsound(tmp_path / "unsound.db"), capsys) == (1, "", COULD_NOT_RUN)
 
 
 COMMAND = [sys.executable, "-m", "scripts.drill"]
@@ -1000,16 +991,16 @@ def _delete_the_leftover(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("recorded", "report"),
+    ("changed", "report"),
     [
-        ({"sale": 1}, SALE_REPORT),
+        ({}, SALE_REPORT),
         ({"sale": 2}, SALE_REPORT),
         (None, ""),
     ],
     ids=["sound copy", "failing copy", "copy that cannot be opened"],
 )
 def test_a_directory_that_stays_is_said_and_the_report_is_kept(
-    recorded: dict[str, int] | None,
+    changed: dict[str, int] | None,
     report: str,
     tmp_path: Path,
     temporary_root: Path,
@@ -1019,8 +1010,8 @@ def test_a_directory_that_stays_is_said_and_the_report_is_kept(
     key = _key(tmp_path)
     copy = _with_a_sale(tmp_path / "copy.db", "2026-10-04 11:00:00")
     sealed = tmp_path / "no-such.age"
-    if recorded is not None:
-        sealed = _sealed_copy(copy, recorded, key)
+    if changed is not None:
+        sealed = _sealed_copy(copy, {**row_counts(copy), **changed}, key)
 
     with monkeypatch.context() as patched:
         patched.setattr(shutil, "rmtree", lambda *args, **kwargs: None)
@@ -1079,7 +1070,8 @@ def test_a_failure_line_that_cannot_be_written_keeps_the_status_and_the_report(
     redirect: str, tmp_path: Path, temporary_root: Path
 ) -> None:
     key = _key(tmp_path)
-    sealed = _sealed_copy(_unsound(tmp_path / "unsound.db"), {"sale": 1}, key)
+    copy = _unsound(tmp_path / "unsound.db")
+    sealed = _sealed_copy(copy, row_counts(copy), key)
 
     run = _subprocess(_command(sealed, key), temporary_root, redirect=redirect)
 

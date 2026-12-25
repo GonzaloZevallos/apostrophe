@@ -171,7 +171,7 @@ def latest_change(db_path: Path) -> datetime | None:
 
 
 def compare_counts(a: dict[str, int], b: dict[str, int]) -> list[str]:
-    """The tables whose row count differs between two copies, named only — never a
+    """The tables whose recorded and counted row counts differ, named only — never a
     count or a row (CODING_STANDARDS section 9's principle, applied to backups too)."""
     tables = sorted(set(a) | set(b))
     return [table for table in tables if a.get(table) != b.get(table)]

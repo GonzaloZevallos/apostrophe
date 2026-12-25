@@ -64,3 +64,10 @@ def _key(directory: Path, name: str = "identity") -> Key:
         f"# created: 2026-12-24T00:00:00Z\n# public key: {recipient}\n{identity}\n"
     )
     return Key(identity_file, recipient)
+
+
+def _sealed(directory: Path, key: Key, plaintext: bytes) -> Path:
+    path = directory / "built.age"
+    recipient = PYRAGE.x25519.Recipient.from_str(key.recipient)
+    path.write_bytes(PYRAGE.encrypt(plaintext, [recipient]))
+    return path
