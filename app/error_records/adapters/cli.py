@@ -41,7 +41,6 @@ def main(argv: list[str] | None = None) -> int:
             lines, code = [text("operator.errors.unreadable")], 1
         except Exception:
             return _refused(exc, text)
-    # Outside the `try` above: a failed write is not a failed read.
     if code:
         _complain(lines[0])
         return code
