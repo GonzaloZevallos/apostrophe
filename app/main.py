@@ -194,7 +194,7 @@ async def _refused(request: Request, exc: Exception) -> JSONResponse:
 _METHODS_WITH_AMOUNT = frozenset({"POST", "PUT", "PATCH"})
 
 
-def _api_failure(request: Request, exc: Exception) -> PlainTextResponse:
+def answer_api_failure(request: Request, exc: Exception) -> PlainTextResponse:
     # A failure nobody decided on: today's answer plus the marker. A plain `def`, so the
     # record is written off the event loop; Starlette re-raises `exc` afterwards.
     record_failure(request.scope, exc)
@@ -300,7 +300,7 @@ def create_app(
     app.add_exception_handler(RequestValidationError, _without_request_data)
     app.add_exception_handler(Refused, _refused)
     app.add_exception_handler(MoneyNotRepresentable, _stored_amount_not_whole)
-    app.add_exception_handler(Exception, _api_failure)
+    app.add_exception_handler(Exception, answer_api_failure)
     # A factory, not an instance: `get_business_opening` builds it over the request's
     # own `Session`. `CompositeOpening` composes every capability that seeds something
     # at opening, so a new one joins here, not as a second keyword argument on

@@ -14,7 +14,7 @@ _FAILED: Final = "the app raised an unexpected exception"
 _NOT_RUNNING: Final = "the app failed to start or stop"
 
 
-def _without_frames(record: logging.LogRecord) -> str:
+def _where_it_failed() -> str:
     """A failed start or shutdown: the class name and where it happened, taken from the
     live exception and never from the text. Chained causes are left out."""
     _, exc, trace = sys.exc_info()
@@ -28,14 +28,14 @@ def _without_frames(record: logging.LogRecord) -> str:
     return "\n".join(lines)
 
 
-class _WithoutExceptionText(logging.Filter):
+class WithoutExceptionText(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             if record.exc_info:
                 kind = record.exc_info[0]
                 text = _FAILED if kind is None else f"{_FAILED}: {kind.__name__}"
             elif _TRACEBACK in record.getMessage():
-                text = _without_frames(record)
+                text = _where_it_failed()
             else:
                 return True
         except Exception:
@@ -49,7 +49,7 @@ class _WithoutExceptionText(logging.Filter):
 
 
 # One object: `addFilter` ignores one the logger already holds, so apps do not stack them.
-UVICORN_FILTER: Final = _WithoutExceptionText()
+UVICORN_FILTER: Final = WithoutExceptionText()
 
 
 def filter_server_log() -> None:

@@ -9,11 +9,14 @@ import inspect
 import logging
 from collections.abc import Sequence
 from types import TracebackType
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from fastapi.routing import iter_route_contexts
 from starlette.routing import BaseRoute
 from starlette.types import Scope
+
+if TYPE_CHECKING:
+    from app.error_records.application.recorder import ErrorRecorder
 
 # Also in `web/src/api/errorReports.json`; the API never reads that file.
 MARKER_HEADER: Final[str] = "X-Apostrophe-Api-Failure"
@@ -93,9 +96,8 @@ def record_failure(scope: Scope, exc: BaseException) -> None:
         state = scope["app"].state
         # Background work has no route, even though the request that scheduled it had one.
         route = "" if background else state.route_templates.get(id(scope.get("route")), "")
-        state.error_recorder.record(
-            type(failure).__name__, _place(scope, frames, background), route
-        )
+        recorder: ErrorRecorder = state.error_recorder  # `State` is untyped
+        recorder.record(type(failure).__name__, _place(scope, frames, background), route)
         return
     except Exception:
         pass

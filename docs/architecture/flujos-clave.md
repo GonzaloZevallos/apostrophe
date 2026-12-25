@@ -303,7 +303,7 @@ sequenceDiagram
   participant Failure as record_failure
   participant Recorder as ErrorRecorder
   participant Store as ErrorRecords
-  participant Filter as filter_server_log
+  participant Filter as WithoutExceptionText
   Server->>Handler: the unhandled exception
   Handler->>Failure: scope and exception
   Failure->>Recorder: kind, place and route template
@@ -316,11 +316,11 @@ sequenceDiagram
 
 | Paso | Archivo | Símbolo |
 | --- | --- | --- |
-| 1 | [app/main.py](../../app/main.py) | `create_app` |
+| 1 | [app/main.py](../../app/main.py) | `answer_api_failure` |
 | 2 | [app/error_records/adapters/api_failures.py](../../app/error_records/adapters/api_failures.py) | `record_failure` |
 | 3 | [app/error_records/application/recorder.py](../../app/error_records/application/recorder.py) | `ErrorRecorder` |
 | 4 | [app/error_records/application/recorder.py](../../app/error_records/application/recorder.py) | `ErrorRecords` |
-| 5 | [app/main.py](../../app/main.py) | `create_app` |
-| 6 | [app/error_records/adapters/uvicorn_log.py](../../app/error_records/adapters/uvicorn_log.py) | `filter_server_log` |
+| 5 | [app/main.py](../../app/main.py) | `answer_api_failure` |
+| 6 | [app/error_records/adapters/uvicorn_log.py](../../app/error_records/adapters/uvicorn_log.py) | `WithoutExceptionText` |
 
 El filtro que instala `filter_server_log` deja solo el nombre de la clase. El handler lo registra `create_app`; el mismo `record_failure` sirve al 500 de un monto guardado que no es entero.
