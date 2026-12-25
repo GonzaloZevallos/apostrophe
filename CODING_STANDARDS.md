@@ -59,8 +59,8 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 ## 7. Observability
 
-- Nothing is emitted yet, on purpose. A capability that starts emitting says what and
-  where in its plan, under section 9's rules for personal data.
+- A capability that starts emitting says what and where in its plan (section 9 applies); each new capability's plan says how a failure in it is noticed.
+- An API failure the app did not decide on leaves one [Error record](docs/product/error-records.md), with its five fields and no personal data.
 
 ## 8. Security and performance
 

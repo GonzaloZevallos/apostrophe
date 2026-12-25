@@ -8,6 +8,8 @@
 classDiagram
   class adapters {
   }
+  class api_failures {
+  }
   class application {
   }
   class domain {
@@ -24,6 +26,9 @@ classDiagram
   }
   class recorder {
   }
+  class uvicorn_log {
+  }
+  api_failures ..> recorder
   file_store --> list_errors
   file_store --> record
   file_store --> recorder
@@ -106,6 +111,11 @@ classDiagram
   }
   class FileErrorRecordsReader {
     read() StoredRecords
+  }
+  class RouteUnderTwoPrefixes {
+  }
+  class WithoutExceptionText {
+    filter(record: logging.LogRecord) bool
   }
   class _SegmentRead {
     has_damaged_line : bool

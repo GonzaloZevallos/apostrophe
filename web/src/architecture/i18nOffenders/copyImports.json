@@ -28,6 +28,7 @@
   {"file":"src/screens/analisis/marks.ts","imports":["analysis.ts"],"issue":353},
   {"file":"src/screens/analisis/pendingSuffix.ts","imports":["analysis.ts"],"issue":353},
   {"file":"src/screens/analisisCards.ts","imports":["analysis.ts"],"issue":353},
+  {"file":"src/screens/clientes/AccountHeading.tsx","imports":["customers.ts"],"issue":351},
   {"file":"src/screens/clientes/ClienteFicha.tsx","imports":["customers.ts"],"issue":351},
   {"file":"src/screens/clientes/ClienteFila.tsx","imports":["customers.ts"],"issue":351},
   {"file":"src/screens/clientes/ClienteForm.tsx","imports":["customers.ts"],"issue":351},

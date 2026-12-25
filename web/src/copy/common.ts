@@ -35,6 +35,7 @@ export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'notice', key: 'common:offlineDetail' },
   { kind: 'notice', key: 'common:offlineRetry' },
   { kind: 'notice', key: 'common:genericError' },
+  { kind: 'notice', key: 'common:genericErrorShort' },
   { kind: 'notice', key: 'common:saleSavedTo' },
   { kind: 'notice', key: 'common:undoSaleOffline' },
   { kind: 'notice', key: 'common:undoSaleFailed' },

@@ -18,6 +18,7 @@ subgraph src["src"]
       src_screens_analisis_pendingSuffix_ts["pendingSuffix.ts"]
     end
     subgraph src_screens_clientes["clientes"]
+      src_screens_clientes_AccountHeading_tsx["AccountHeading.tsx"]
       src_screens_clientes_AccountRowLine_tsx["AccountRowLine.tsx"]
       src_screens_clientes_ClienteFicha_tsx["ClienteFicha.tsx"]
       src_screens_clientes_ClienteFila_tsx["ClienteFila.tsx"]
@@ -308,6 +309,7 @@ src_screens_analisis_CostLines_tsx-->src_screens_analisisCost_ts
 src_screens_analisis_CostLines_tsx-->src_screens_analisis_AmountRow_tsx
 src_screens_catalogCopy_ts-->src_screens_telegramPreview_ts
 src_screens_clientes_AccountRowLine_tsx-->src_screens_clientes_accountRows_ts
+src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_AccountHeading_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_AccountRowLine_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerCardHeader_tsx
 src_screens_clientes_ClienteFicha_tsx-->src_screens_clientes_CustomerCardTopRow_tsx
