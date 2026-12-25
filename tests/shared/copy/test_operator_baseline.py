@@ -12,7 +12,7 @@ from app.shared.copy.messages import po_path
 from app.shared.language import ENGLISH
 
 BASELINE = Path(__file__).resolve().parents[3] / "app" / "shared" / "copy" / "en.baseline.json"
-AREAS = ("accounts", "import", "removal")
+AREAS = ("accounts", "errors", "import", "removal")
 
 
 def baseline() -> dict[str, dict[str, object]]:
@@ -26,7 +26,7 @@ def operator_baseline() -> dict[str, dict[str, object]]:
 
 def test_every_baseline_key_names_its_area_and_a_line() -> None:
     for key, entry in operator_baseline().items():
-        assert re.fullmatch(r"operator\.(accounts|import|removal)\.[a-z_]+", key), key
+        assert re.fullmatch(r"operator\.(accounts|errors|import|removal)\.[a-z_]+", key), key
         assert key.split(".")[1] == entry["area"]
         assert entry["area"] in AREAS
 
