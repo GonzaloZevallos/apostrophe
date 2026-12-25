@@ -43,7 +43,7 @@ Por ahora la regla se aplica solo a la cuenta del Customer. Este documento no af
 - **Un solo lugar lo decide**: `shownRows`, en `web/src/screens/clientes/accountRows.ts`, devuelve una copia invertida de las filas de la API. Nunca ordena, recorta, filtra ni modifica las filas que recibe.
 - **La vista previa de Record payment** sigue con lo más viejo primero, porque su job es saldar primero la deuda más vieja.
 
-Qué dice cada fila está en `payments.md`; el resto de la ficha, en `customers.md`.
+Qué dice cada fila está en `payments.md`; el resto de la ficha, en `customers.md`, incluido qué se ve cuando la cuenta no se pudo leer (su criterio 73).
 
 ## Métricas
 
