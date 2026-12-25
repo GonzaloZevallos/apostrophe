@@ -56,5 +56,5 @@ desde la ficha de un Customer toma esa entrada (`web/src/justRecorded.ts`), sea 
   Vale también donde `decideScroll` diría `none`, entre dos paneles. Si la página ya salió de arriba, no la mueve.
 - **`ScrollSync` sigue siendo el único dueño** del scroll: `revealTarget` solo lee el DOM.
 - **Los ids viven solo en memoria**, nunca en una URL, en el estado del historial ni en el almacenamiento.
-- Termine como termine la espera del reveal, se recuerda el offset donde quedó la página. `top`, `restore`,
-  `keep` y `none` no cambian. Regla completa: `docs/product/payment-reveal.md`.
+- Si la espera del reveal termina en esa ficha (reveal, toque o tope), se recuerda el offset donde quedó
+  la página. `top`, `restore`, `keep` y `none` no cambian. Regla completa: `docs/product/payment-reveal.md`.

@@ -19,8 +19,8 @@
  *     path after a Payment was saved from a Customer's card takes that entry (`justRecorded.ts`).
  *     If it leads to that card, nothing is decided by `decideScroll`: the page goes to the top,
  *     the same wait holds until the settled card shows the row, and the row is revealed in the
- *     clear band (`revealPlan.ts`), unless the page has left the top by then. However that wait
- *     ends, the offset remembered is where the page is.
+ *     clear band (`revealPlan.ts`), unless the page has left the top by then. When the wait ends
+ *     on that card (reveal, input or ceiling) the offset remembered is where the page is.
  * The scroller (the window by default) is injected so a test drives frames by hand.
  */
 
