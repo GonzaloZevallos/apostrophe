@@ -4065,9 +4065,9 @@ a.boton--enlace {
   text-align: right;
 }
 
-/* The current week — always the table's last row, `weeks[]` being "oldest first,
-   at most 8", the current week included (plan): no date math here, just a position
-   in the array the API already ordered. A row can carry this shading and the
+/* The current week — always the table's first row, the view's `weeks` being newest
+   first, at most 8, the current week included: no date math here, just a position
+   in the list the reader already ordered. A row can carry this shading and the
    "mejor" tag at once. */
 .analisis__fila-actual {
   background: var(--superficie);

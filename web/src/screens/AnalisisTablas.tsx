@@ -191,7 +191,7 @@ export function TablaSemanas({
         <tbody>
           {weeks.map((week, index) => {
             const figures = withNoSales(periodFigures(week, money), noSales)
-            const current = index === weeks.length - 1
+            const current = index === 0
             return (
               <Fragment key={week.first_day}>
                 <tr className={current ? 'analisis__fila-actual' : undefined}>

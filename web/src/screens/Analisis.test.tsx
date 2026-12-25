@@ -301,6 +301,74 @@ test('the computer table carries headers, the margin stack, pending marks and th
   expect(within(monthTable).getByText('Cash')).toBeInTheDocument()
 })
 
+/** The name of a group that takes it from another element: a phone card's title, or the Period cell
+ * above a table's cost lines. */
+const nameOf = (group: HTMLElement): string =>
+  document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent ?? ''
+
+const WEEKS_NEWEST_FIRST = ['28/09', '21/09', '14/09', '07/09', '31/08', '24/08', '17/08', '10/08']
+const MONTHS_NEWEST_FIRST = [
+  'October 2026',
+  'September 2026',
+  'August 2026',
+  'July 2026',
+  'June 2026',
+  'May 2026',
+]
+
+describe.each(['phone', 'computer'] as const)('weeks and months at %s width', (viewport) => {
+  // In `analysis.json` the Best week is also the current one; here it is an older one, so each mark
+  // is told apart from the other and from a position.
+  const bestIsOlder: Analysis = {
+    ...analysisFixture,
+    weeks: analysisFixture.weeks.map((week) => ({ ...week, best: week.first_day === '2026-08-31' })),
+  }
+
+  /** What one period shows: on the phone its card, on the computer its figure row and its cost sub-row. */
+  function partsOfPeriod(name: string): HTMLElement[] {
+    const group = screen.getByRole('group', { name })
+    if (viewport === 'phone') return [group]
+    const costRow = group.closest('tr') as HTMLElement
+    const periodCell = document.getElementById(group.getAttribute('aria-labelledby') ?? '') as HTMLElement
+    return [periodCell.closest('tr') as HTMLElement, costRow]
+  }
+
+  test('both list the current period first and go back, each with its own figures', async () => {
+    renderAnalisis(async () => jsonResponse(200, bestIsOlder), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const weeks = screen.getAllByRole('group', { name: /^\d{2}\/\d{2}$/ })
+    expect(weeks.map(nameOf)).toEqual(WEEKS_NEWEST_FIRST)
+    const months = screen.getAllByRole('group', { name: /^[A-Z][a-z]+ \d{4}$/ })
+    expect(months.map(nameOf)).toEqual(MONTHS_NEWEST_FIRST)
+
+    const sales = [...WEEKS_NEWEST_FIRST, ...MONTHS_NEWEST_FIRST].map((name) => [name, partsOfPeriod(name)[0]!] as const)
+    const expected = [30000, 21000, 24000, 19000, 22000, 20000, 18000, 15000, 83818, 86000, 75000, 60000, 55000, 40000]
+    for (const [i, [name, shown]] of sales.entries()) {
+      expect(shown, name).toHaveTextContent(money.money(expected[i]!))
+    }
+  })
+
+  test('only the week of 28/09 is the current one and only the week of 31/08 the best one', async () => {
+    renderAnalisis(async () => jsonResponse(200, bestIsOlder), viewport)
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const currentClass = viewport === 'phone' ? 'analisis__tarjeta--actual' : 'analisis__fila-actual'
+    const marked = WEEKS_NEWEST_FIRST.flatMap((name) =>
+      partsOfPeriod(name)
+        .filter((part) => part.classList.contains(currentClass))
+        .map(() => name),
+    )
+    // The computer marks both rows of the week: its figures and its cost lines.
+    expect(marked).toEqual(viewport === 'phone' ? ['28/09'] : ['28/09', '28/09'])
+
+    const bestMark = viewport === 'phone' ? BEST_WEEK_MARK : BEST_WEEK_TABLE_MARK
+    const best = WEEKS_NEWEST_FIRST.filter((name) => within(partsOfPeriod(name)[0]!).queryByText(bestMark) !== null)
+    expect(best).toEqual(['31/08'])
+    expect(screen.getAllByText(bestMark)).toHaveLength(1)
+  })
+})
+
 describe.each(['phone', 'computer'] as const)('"None stood out" at %s width', (viewport) => {
 test('shows once when every week is $0', async () => {
   const noBestFixture = {
