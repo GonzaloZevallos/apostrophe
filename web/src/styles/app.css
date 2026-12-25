@@ -3463,6 +3463,53 @@ a.boton--enlace {
   padding: 18px 0 6px;
 }
 
+/* The heading line of `AccountHeading`: the heading and, beside it, a failed read's message.
+ * A named container that carries the font size, so an `em` step of a container query resolves
+ * against these 14px. */
+.cuenta-cliente__linea {
+  container-type: inline-size;
+  container-name: linea-cuenta;
+  display: flex;
+  gap: var(--espacio-sm);
+  padding: 18px 0 6px;
+  font-size: 14px;
+}
+
+.cuenta-cliente__linea > .rotulo {
+  margin: 0;
+}
+
+/* Only beside a message: alone, the heading shrinks and wraps as any text does. */
+.cuenta-cliente__linea > h2:not(:only-child) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cuenta-cliente__aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  min-width: 0;
+  color: var(--deuda);
+}
+
+/* The 22px icon must not make the 21px line taller. */
+.cuenta-cliente__aviso > .aviso-ambar__icono {
+  margin-block: calc(-1 * var(--espacio-xs));
+}
+
+/* The ellipsis sits on each sentence: `text-overflow` does not reach flex items. */
+.cuenta-cliente__frase {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cuenta-cliente__frase--corta {
+  display: none;
+}
+
 .cuenta-cliente__fila {
   display: flex;
   flex-wrap: wrap;

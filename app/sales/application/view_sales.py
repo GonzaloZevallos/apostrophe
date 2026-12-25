@@ -17,6 +17,7 @@ from app.sales.application.ports import (
     SaleViews,
 )
 from app.sales.application.sale_bill import sale_bill_of, view_payment
+from app.sales.application.void_effect import VoidEffect, void_effect_of
 from app.sales.domain.sale_bill import SaleBill, SalePayment
 from app.shared.pricing_settings import PricingSettings
 from app.shared.unit import QuantityByUnit
@@ -33,7 +34,8 @@ def get_sale(views: SaleViews, sale_id: int) -> SaleView:
 class SaleDetail:
     """What `GET /sales/{id}` shows: the labelled sale, each line's cost of goods,
     whether settlement still shows it as owed, its Payment state (`None` when its
-    payment facts cannot be reconciled) and its sale bill (`None` in the same case)."""
+    payment facts cannot be reconciled), its sale bill (`None` in the same case) and its
+    Void effect (both figures `None` in that case)."""
 
     view: SaleView
     costs: list[LineCost]
@@ -41,6 +43,7 @@ class SaleDetail:
     payment: SalePayment | None
     bill: SaleBill | None
     total_quantity_by_unit: QuantityByUnit
+    void_effect: VoidEffect
 
 
 def get_sale_detail(
@@ -52,18 +55,19 @@ def get_sale_detail(
 ) -> SaleDetail:
     """`GET /sales/{id}`'s own read (ADR-0009): the labelled sale together with each
     line's cost of goods, allocated fresh from the stock lots as they stand now, and
-    its `still_owing`, its Payment state and its sale bill, all from one
-    `settlement_of` read — none for a sale without a customer, which settlement never
-    sees."""
+    its `still_owing`, its Payment state, its sale bill and its Void effect, all from
+    one `settlement_of` read — none for a sale without a customer, which settlement
+    never sees."""
     view = get_sale(views, sale_id)
     costs = line_costs.for_sale(view.sale)
     settlement = CustomerSettlement(0, {})
     if view.customer is not None:
-        settlement = owing_sales.settlement_of(view.customer.id)
+        settlement = owing_sales.settlement_of(view.customer.id, without_sale_id=sale_id)
     still_owing, payment = _payment_facts(view, settlement.still_owed)
     bill = sale_bill_of(view, payment, settlement.balance, business_names)
     by_unit = QuantityByUnit((line.unit, line.line.quantity) for line in view.lines)
-    return SaleDetail(view, costs, still_owing, payment, bill, by_unit)
+    effect = void_effect_of(view, payment, settlement.without_sale)
+    return SaleDetail(view, costs, still_owing, payment, bill, by_unit, effect)
 
 
 @dataclass(frozen=True)

@@ -727,6 +727,36 @@
         "title": "AverageMarginOut",
         "type": "object"
       },
+      "BalanceAfterOut": {
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Balance"
+          },
+          "standing": {
+            "enum": [
+              "owes",
+              "credit",
+              "settled"
+            ],
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "balance",
+          "standing"
+        ],
+        "title": "BalanceAfterOut",
+        "type": "object"
+      },
       "BestSellerOut": {
         "properties": {
           "name": {
@@ -3145,6 +3175,31 @@
         "title": "MoveIn",
         "type": "object"
       },
+      "OnTheSpotEffectOut": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Amount"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ],
+        "title": "OnTheSpotEffectOut",
+        "type": "object"
+      },
       "Origin": {
         "enum": [
           "purchase",
@@ -5462,6 +5517,9 @@
             },
             "title": "Total Quantity By Unit",
             "type": "array"
+          },
+          "void_effect": {
+            "$ref": "#/components/schemas/VoidEffectOut"
           }
         },
         "required": [
@@ -5481,7 +5539,8 @@
           "payment_state",
           "still_owed",
           "paid",
-          "bill"
+          "bill",
+          "void_effect"
         ],
         "title": "SaleDetailOut",
         "type": "object"
@@ -5554,6 +5613,17 @@
             ],
             "title": "Payment"
           },
+          "save_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Save Key"
+          },
           "shipping_charged": {
             "anyOf": [
               {
@@ -5566,17 +5636,6 @@
             ],
             "default": "0",
             "title": "Shipping Charged"
-          },
-          "save_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Save Key"
           }
         },
         "required": [
@@ -6765,6 +6824,37 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VoidEffectOut": {
+        "description": "What Voiding the sale would do to the money (CONTEXT.md: Void effect); a figure\nthat cannot be given is `null`.",
+        "properties": {
+          "balance_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BalanceAfterOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on_the_spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnTheSpotEffectOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "on_the_spot",
+          "balance_after"
+        ],
+        "title": "VoidEffectOut",
         "type": "object"
       },
       "WeekOut": {

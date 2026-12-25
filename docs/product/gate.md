@@ -76,6 +76,17 @@ Criterios de éxito:
 3. Un pull request que agrega o cambia un spec e2e vio pasar ese spec en GitHub antes de pedir el merge.
 4. Cada test, doc y ADR que nombra los jobs que frenan el merge coincide con `ci:`, y ninguno sigue diciendo que e2e no frena nada.
 
+### Un resultado pronto, sin que intervenga una persona
+
+**Cuando** una tarea manda su cambio por el Gate, **quiero** (como el dueño que maneja el sistema de desarrollo) un resultado pronto que se ponga en rojo solo ante una regresión real del producto, **para que** el cambio se integre sin esperar a un shard lento y sin que una persona tenga que intervenir.
+
+Antes de esto (GH-1891), el e2e se repartía por cantidad de tests y no por tiempo. En la corrida 51514560130 (2026-12-24), el paso `npm run e2e` tardó 17 min 14 s, 4 min 14 s, 3 min 11 s y 2 min 27 s en los cuatro shards, y todo el CI esperaba al primero. Una corrida que además esperaba un runner podía pasar el límite de 25 minutos del sistema, y la tarea se frenaba hasta que una persona la retomaba.
+
+Criterios de éxito:
+
+1. **Tiempo.** En la suite completa, el shard de e2e más lento tarda como máximo 1,4 veces el promedio, medido en el paso `npm run e2e`.
+2. **Cobertura.** Cada test seleccionado corre en exactamente un shard (salvo `mobile-setup`, ver «Cómo se reparte el e2e en shards»), con la suite completa y con una selección reducida. No se quita ni se saltea ningún test, y ninguno recibe un timeout más largo.
+
 ## Comportamiento
 
 ### El tiempo en los tests
@@ -118,7 +129,7 @@ Criterios de éxito:
 
 Decisión del dueño del 2026-11-03, que reemplaza la regla anterior de "nunca se reintenta" y "el workflow no tiene ningún bucle de re-run" (GH-563, addenda de ADR-0040 y ADR-0067).
 
-- **En CI, un test que falla se reintenta una sola vez, solo él.** Playwright con `retries: 1`, pytest con `--reruns 1` y vitest con `retry: 1`, los tres solo cuando `CI` está definida. La excepción escrita son los tres grupos `describe.serial` (`navigation.spec.ts`, `scrollOnNavigate.spec.ts` y `barFit.spec.ts`), que reintentan enteros.
+- **En CI, un test que falla se reintenta una sola vez, solo él.** Playwright con `retries: 1`, pytest con `--reruns 1` y vitest con `retry: 1`, los tres solo cuando `CI` está definida. La excepción escrita son los siete grupos seriales de seis archivos, que reintentan enteros: `navigation.spec.ts`, `scrollOnNavigate.spec.ts`, `barFit.spec.ts` (dos), `customersTitleRow.spec.ts`, `owedSummary.spec.ts` y `chartsSpike.spec.ts` (este con `describe.configure({ mode: 'serial' })`).
 - **Un pase en el reintento es verde y se reporta como flake.** El test cuenta como pasado, y el job `ci-ok` imprime en su log una línea `agentic-flakes: ` con un JSON `{"v":1,"check":"<nombre>","tests":["<id>"]}` en el formato de agentic-system #464 (`agentic/core/process/domain/ci.py` en el commit `d052f6d74429ef4f2a34dc416b3aea27abeeed8a`, el mismo que cita el docstring de `scripts/ci_flaky.py`). Solo lleva ids de tests, nunca mensajes ni salida capturada. El reporte es evidencia, nunca un veredicto: no cambia el resultado de ningún job.
 - **El umbral y el issue los abre el sistema (#464).** Este repo no abre el issue ni fija el umbral; solo produce el reporte.
 - **Un test que falla dos veces es rojo.** El job queda en rojo y el head no se integra.
@@ -126,6 +137,18 @@ Decisión del dueño del 2026-11-03, que reemplaza la regla anterior de "nunca s
 - **Sin `skip`, cuarentena ni aserción aflojada**, como antes. Un reintento en verde no registra el spec como correcto: queda en el reporte como flake.
 - **Un flake sigue siendo un defecto del Gate**, no ruido con el que convivir. Un test que aparece como flake en el reporte se arregla, como #428; si el spec lo agrega o cambia el pull request, el head no se integra hasta que se arregle.
 - Si un job `e2e-shard` se cancela o llega a su `timeout-minutes` (30), se vuelve a correr una sola vez, solo para distinguir un flake de una regresión. El workflow no tiene ningún bucle de re-run fuera del reintento por test.
+
+### Cómo se reparte el e2e en shards (GH-1891)
+
+- **Por tiempo medido, del más largo al más corto.** Los archivos e2e, los de teléfono y los de computadora, se reparten en shards por el tiempo que tardan, con el mismo método que las áreas de pytest (el más largo primero); el peso de un área de pytest es su cantidad de tests y acá es el tiempo medido. Nunca por cantidad de tests.
+- **Solo un archivo declarado se divide**, hoy `mobile.spec.ts`, cuyos tests `phone standard at ...` se reparten uno por uno. Un grupo `describe.serial` va siempre entero en un solo shard. Declarar otro archivo es un cambio deliberado de `PACKED_ALONE` (`scripts/e2e_times.py`).
+- **Cada test seleccionado corre en exactamente un shard**, con la suite completa y con una selección reducida. La única excepción es `mobile-setup`, que prepara el servidor de teléfono y corre en cada shard que tiene un test de teléfono. Lo prueba un test sobre el reparto, que es parte del Gate: un test que deja de correr en silencio escondería regresiones. Además, después de una corrida verde de Playwright, cada shard comprueba que corrió exactamente lo que le tocaba, y si no, queda en rojo. El reintento único de CI ocurre dentro del mismo shard y no cuenta como una segunda corrida.
+- **Los tiempos viven en un solo archivo del repo.** Salen de los reportes que CI ya produce, y cualquiera lo actualiza a mano en un paso simple. No se actualiza solo.
+  - Un archivo e2e sin tiempo cuenta como la mediana, nunca como cero.
+  - Un tiempo de un archivo que ya no existe se ignora.
+  - Unos tiempos viejos pueden hacer el reparto menos parejo, pero nunca dejan un test afuera ni lo corren dos veces.
+- **Cuatro shards en la suite completa.** Una selección reducida conserva su propia regla para cuántos usa. Más shards piden más runners, y esperar un runner es parte de lo que lleva una corrida más allá de los 25 minutos.
+- **Un reparto desparejo nunca pone el Gate en rojo**, porque no es una regresión del producto. El objetivo de 1,4 veces el promedio se muestra en el pull request que cambia el reparto, con los tiempos de antes y de después.
 
 ### Listas de infractores del texto en el front (GH-379, parte 2)
 
@@ -372,6 +395,8 @@ No hay telemetría. Se leen de la evidencia de la tarea y de la revisión.
 - **Master en verde (mismo job, criterio 2):** la primera corrida de CI de master después del merge tiene todos los jobs en verde, e2e incluido. La evidencia nombra la causa de cada rojo arreglado, y la revisión confirma que no se agregó ningún `skip`, `fixme`, reintento propio de un spec ni aserción aflojada.
 - **Spec visto pasar (mismo job, criterio 3):** la corrida e2e propia del pull request en GitHub está en verde antes de pedir el merge, con su link en la evidencia.
 - **Textos alineados (mismo job, criterio 4):** buscar los textos que dicen que e2e no frena nada y la lista de jobs que frenan el merge no encuentra ningún texto que no coincida con `ci:`, ni ningún ADR que lo contradiga sin un hallazgo `outside`.
+- **Shards parejos (job "Un resultado pronto", criterio 1):** el pull request que cambia el reparto muestra los tiempos del paso `npm run e2e` de cada shard en la suite completa, antes y después. El más lento tarda como máximo 1,4 veces el promedio. La base es 17 min 14 s contra un promedio de unos 6 min 46 s, unas 2,5 veces.
+- **Ningún test perdido ni repetido (mismo job, criterio 2):** el test sobre el reparto pasa con la suite completa y con una selección reducida, y cubre un archivo sin tiempo y uno repartido entre shards. La revisión confirma que no se quitó ni se salteó ningún test y que ningún timeout creció.
 
 ## Fuera de alcance
 
@@ -379,6 +404,8 @@ No hay telemetría. Se leen de la evidencia de la tarea y de la revisión.
 - El código de producción que lee legítimamente el reloj real.
 - Repetir las corridas con la fecha corrida en cada corrida del Gate.
 - Aserciones de tiempo de cualquier tipo (ADR-0038).
+- Un control del Gate sobre lo parejo que es el reparto de shards, o que los tiempos se actualicen solos.
+- Más shards o más runners para la suite e2e completa como forma de emparejar el reparto.
 - Un tope a cuántas celdas puede traer una pantalla alcanzable, una fila nueva o una primera vez que se juzga.
 - Cambiar el propio estándar de touch-target o touch-action, o arreglar las celdas que se vuelven visibles.
 - Cambiar cómo se calcula el ordinal de un target: la regla de renumeración acepta el ordinal tal como es.

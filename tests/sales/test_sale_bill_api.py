@@ -8,6 +8,7 @@ such a sale; the use-case test covers it.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -360,9 +361,11 @@ class SpyOwingSales:
     def owed_of(self, customer_ids: Collection[int]) -> Mapping[int, int]:
         return self._real.owed_of(customer_ids)
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
-        real = self._real.settlement_of(customer_id)
-        return CustomerSettlement(real.balance, self._bend(real))
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
+        real = self._real.settlement_of(customer_id, without_sale_id)
+        return replace(real, still_owed=self._bend(real))
 
 
 def _spy(app: FastAPI, bend: Callable[[CustomerSettlement], dict[int, int]]) -> None:
@@ -376,8 +379,11 @@ def _without_bill_and_owing(detail: dict[str, Any]) -> dict[str, Any]:
     return {
         k: v
         for k, v in detail.items()
-        if k not in ("bill", "still_owing", "payment_state", "still_owed")
+        if k not in ("bill", "still_owing", "payment_state", "still_owed", "void_effect")
     }
+
+
+NO_VOID_EFFECT = {"on_the_spot": None, "balance_after": None}
 
 
 def test_a_sale_dropped_from_settlement_answers_200_with_no_bill_and_the_rest_unchanged(
@@ -395,6 +401,7 @@ def test_a_sale_dropped_from_settlement_answers_200_with_no_bill_and_the_rest_un
 
     assert spied["bill"] is None
     assert spied["still_owing"] is False
+    assert spied["void_effect"] == NO_VOID_EFFECT
     assert _without_bill_and_owing(spied) == _without_bill_and_owing(plain)
 
 
@@ -410,4 +417,5 @@ def test_a_cash_sale_reported_as_owed_answers_200_with_no_bill_and_the_rest_unch
 
     assert spied["bill"] is None
     assert spied["still_owing"] is True
+    assert spied["void_effect"] == NO_VOID_EFFECT
     assert _without_bill_and_owing(spied) == _without_bill_and_owing(plain)
