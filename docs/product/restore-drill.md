@@ -13,10 +13,10 @@ El formato de la Sealed copy y las reglas para sellarla se definen en [sealed-co
 ## Estado actual
 
 - El Restore drill se corre desde la raíz del repositorio con `uv run --locked python -m scripts.drill <copy.age> --identity <file>`. Los pasos están en la sección 6 de `deploy/README.md`.
-- Todavía ningún comando hace una Sealed copy y no corre ninguna copia diaria, así que no hay una real sobre la que correrlo. Mientras tanto, la corrida mensual y la de antes de salir en vivo no se pueden cumplir.
+- `python -m scripts.daily_copy` hace una Sealed copy de la base viva y la sube al repositorio privado, pero ninguna copia está programada. Hasta que el Operator haga la primera, no hay una real sobre la que correr la prueba, y la corrida mensual y la de antes de salir en vivo no se pueden cumplir.
 - Está probado sobre Sealed copies de prueba. Eso no demuestra que los datos reales se puedan recuperar.
-- `open_sealed` ya tiene quien la llame: el Restore drill. `seal`, la función que escribe una Sealed copy, todavía no.
-- Las copias que ya pueda haber en el repositorio privado tienen el formato anterior, sin conteos registrados. El Restore drill responde que no se pueden abrir, y eso no quiere decir que la clave esté mal ni que la copia esté perdida.
+- `open_sealed` la llama el Restore drill, y `seal`, la función que escribe una Sealed copy, la llama `scripts.daily_copy`.
+- Las copias que el repositorio privado tuviera de antes de ese comando tienen el formato anterior, sin conteos registrados. El Restore drill responde que no se pueden abrir, y eso no quiere decir que la clave esté mal ni que la copia esté perdida.
 
 ## Cómo corre
 
