@@ -10,7 +10,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 
 ## Qué es
 
-**Planned in GH-1905 (not yet in the code)**:
+**Planned in GH-1905 (not yet in the code)**, salvo el mensaje de una pantalla que se rompe al dibujarse, que ya existe ([Crash message](crash-message.md)):
 
 Un error inesperado de la app deja un **Error record** en la computadora que corre la instalación, sin datos personales. El Operator los lee con un solo comando. Ningún User los ve y ninguna pantalla los muestra. Cuando el error afecta a la persona, la app le muestra un mensaje legible y una forma de seguir, nunca una pantalla en blanco.
 
@@ -47,7 +47,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 **Planned in GH-1905 (not yet in the code)**:
 
 - Una falla de la API que la app no decidió, con o sin Session.
-- Un error no capturado en el front.
+- Un error no capturado en el front, y una pantalla que se rompe al dibujarse. Hoy el Crash message se muestra pero no deja ningún registro.
 - Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
 - Fallas de fondo o ya capturadas que hay que arreglar:
   - una falla del Upkeep por fuera de las causas que explica Out of date;
@@ -87,19 +87,20 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Qué ve el User
 
-**Planned in GH-1905 (not yet in the code)**: salvo el Offline notice y el mensaje "Something went wrong. Try again.", que ya existen.
+La regla completa de una pantalla que se rompe al dibujarse vive en [Crash message](crash-message.md). Ya existen ese mensaje con **Reload**, el Offline notice y el mensaje "Something went wrong. Try again.". Lo que falta lleva su marca en la tabla.
 
 | Situación | Qué pasa |
 |---|---|
-| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong.", **Reload** y **Go to Home** |
-| Se rompe Home | Lo mismo, sin **Go to Home**, que llevaría a la misma falla |
+| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong." y **Reload**. **Planned in GH-1905 (not yet in the code)**: también **Go to Home** |
+| Se rompe Home | El mismo mensaje, solo con **Reload**: **Go to Home** llevaría a la misma falla |
 | Se rompe una pantalla antes de iniciar sesión | Lo mismo, solo con **Reload** |
-| No se puede dibujar la app entera | El mismo mensaje, sin la Navigation |
-| Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again."; nunca falla en silencio |
-| Un error sin efecto visible | No se muestra nada; se registra |
+| Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
+| La app falla por fuera de sus rutas y no se puede dibujar entera | **Planned in GH-1905 (not yet in the code)**: el mismo mensaje, sin la Navigation |
+| Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
+| Un error sin efecto visible | No se muestra nada. **Planned in GH-1905 (not yet in the code)**: se registra |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
-- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra, así que la salida son las dos acciones.
+- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que la salida es la acción del mensaje: hoy, **Reload**.
 - El mensaje no muestra códigos ni texto técnico y no tiene botón para reportar. Al User nunca se le pide que reporte nada.
 - Nunca dice que algo se guardó o no se guardó. El trabajo sin guardar, como una Sale in progress, no se recupera.
 - El comportamiento es el mismo en el teléfono y en la computadora, sin pulido dedicado para esta última.
@@ -115,11 +116,11 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Métricas
 
-**Planned in GH-1905 (not yet in the code)**, salvo la 4:
+**Planned in GH-1905 (not yet in the code)**, salvo la 4 y la parte ya entregada de la 3:
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
-3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no.
+3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no. Ya se cumple cuando se rompe algo dentro de las rutas de la app, con las métricas de [Crash message](crash-message.md); falta lo que falla por fuera de ellas.
 4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
 
 ## Fuera de alcance
