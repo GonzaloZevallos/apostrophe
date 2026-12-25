@@ -12,6 +12,8 @@ classDiagram
   }
   class application {
   }
+  class cli {
+  }
   class domain {
   }
   class error_records {
@@ -29,6 +31,8 @@ classDiagram
   class uvicorn_log {
   }
   api_failures ..> recorder
+  cli --> application
+  cli --> file_store
   file_store --> list_errors
   file_store --> record
   file_store --> recorder
