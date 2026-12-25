@@ -82,7 +82,12 @@ export function deleteRowIndices(rows: readonly AccountRow[]): ReadonlySet<numbe
   return indices
 }
 
-/** A row's React key, from the id its own kind carries (never its index). */
+/** The key of the row of this Sale or Payment: the one place its shape is written. */
+export function accountRowKey({ kind, id }: { kind: AccountRow['kind']; id: number }): string {
+  return `${kind}-${id}`
+}
+
+/** A row's key, from the id its own kind carries (never its index). */
 export function rowKey(row: AccountRow): string {
-  return row.kind === 'sale' ? `sale-${row.sale.id}` : `payment-${row.payment.id}`
+  return accountRowKey({ kind: row.kind, id: row.kind === 'sale' ? row.sale.id : row.payment.id })
 }

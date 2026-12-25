@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import type { AccountRow } from '../../api/payments'
 import { formatDateShort } from '../../format/dates'
 import { useMoney } from '../../format/moneyContext'
-import { type BalanceTone, ledgerRowView } from './accountRows'
+import { type BalanceTone, ledgerRowView, rowKey } from './accountRows'
 
 /** The balance line's class, by the tone `ledgerRowView` chose: amber only for what is
  * owed, the neutral/blue accent for a credit, plain ink for a settled balance. */
@@ -22,7 +22,7 @@ export default function AccountRowLine({ row, children }: { row: AccountRow; chi
   const money = useMoney()
   const view = ledgerRowView(row, money)
   return (
-    <div className="cuenta-cliente__fila">
+    <div className="cuenta-cliente__fila" data-account-row={rowKey(row)}>
       <span className="cuenta-cliente__fecha">{formatDateShort(row.date)}</span>
       <div className="cuenta-cliente__texto">
         <span className="cuenta-cliente__titulo">{view.title}</span>
