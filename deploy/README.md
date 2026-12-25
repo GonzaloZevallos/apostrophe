@@ -110,8 +110,9 @@ old; it measures the last recorded change, not the copy's age, and does not chan
 result. A reading that failed is left out of the report.
 
 Exit status 0 with no failure line means the check passed. No table lines under
-`row counts:` means there is nothing to recover, even though the drill exits 0. Otherwise
-it exits 1 and its last line, on stderr, is one of:
+`row counts:` means there is nothing to recover, even though the drill exits 0. When the
+copy does not pass it exits 1 and its last line, on stderr, is one of the two below (the
+refusal of the live database, described further down, ends in a Python traceback instead):
 
 - `check failed: the copy is damaged or cannot be read.` — get another copy.
 - `drill could not run on this machine: this says nothing about the copy.` — fix the
