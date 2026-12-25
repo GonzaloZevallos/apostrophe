@@ -326,6 +326,10 @@ classDiagram
 
 ```mermaid
 classDiagram
+  class BalanceAfter {
+    balance : int
+    standing : Literal
+  }
   class BusinessNames {
     current() str #124; None
   }
@@ -335,6 +339,7 @@ classDiagram
   class CustomerSettlement {
     balance : int
     still_owed : Mapping~int, int~
+    without_sale : BalanceAfter #124; None
   }
   class HeldSaveKey {
     answer : str
@@ -379,7 +384,7 @@ classDiagram
   }
   class OwingSales {
     owed_of(customer_ids: Collection~int~) Mapping~int, int~
-    settlement_of(customer_id: int) CustomerSettlement
+    settlement_of(customer_id: int, without_sale_id: int #124; None) CustomerSettlement
     still_owing(customer_ids: Collection~int~) frozenset~int~
   }
   class PriceBook {
