@@ -8,7 +8,6 @@ tests fail.
 from __future__ import annotations
 
 import errno
-import importlib
 import io
 import json
 import os
@@ -18,10 +17,9 @@ import subprocess
 import sys
 import tarfile
 from collections.abc import Buffer, Callable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, Protocol, cast
+from typing import Literal, cast
 
 import pytest
 
@@ -33,64 +31,11 @@ from scripts.backup_copy import (
     open_sealed,
     seal,
 )
+from tests.deploy.age_keys import PYRAGE, Key, _Identity, _key
 
 ROOT = Path(__file__).resolve().parents[2]
 COUNTS = {"alembic_version": 1, "customer": 3, "sale": 0}
 DATABASE = b"SQLite format 3\x00" + bytes(range(256)) * 8
-
-
-class _Recipient(Protocol):
-    def __str__(self) -> str: ...
-
-
-class _RecipientType(Protocol):
-    def from_str(self, text: str, /) -> _Recipient: ...
-
-
-class _Identity(Protocol):
-    def to_public(self) -> _Recipient: ...
-
-    def __str__(self) -> str: ...
-
-
-class _IdentityType(Protocol):
-    def generate(self) -> _Identity: ...
-
-    def from_str(self, text: str, /) -> _Identity: ...
-
-
-class _X25519(Protocol):
-    Identity: _IdentityType
-    Recipient: _RecipientType
-
-
-class _Pyrage(Protocol):
-    x25519: _X25519
-    DecryptError: type[Exception]
-
-    def decrypt(self, ciphertext: bytes, identities: list[_Identity]) -> bytes: ...
-
-    def encrypt(self, plaintext: bytes, recipients: list[_Recipient]) -> bytes: ...
-
-
-PYRAGE = cast(_Pyrage, importlib.import_module("pyrage"))
-
-
-@dataclass(frozen=True)
-class Key:
-    identity_file: Path
-    recipient: str
-
-
-def _key(directory: Path, name: str = "identity") -> Key:
-    """A new identity, in the file `age-keygen` would write."""
-    identity = PYRAGE.x25519.Identity.generate()
-    recipient = str(identity.to_public())
-    identity_file = directory / f"{name}.txt"
-    identity_file.write_text(
-        f"# created: 2026-12-24T00:00:00Z\n# public key: {recipient}\n{identity}\n"
-    )
-    return Key(identity_file, recipient)
 
 
 def _identity(key: Key) -> _Identity:
