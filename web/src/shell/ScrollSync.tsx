@@ -15,12 +15,14 @@
  *   - A restore or keep waits until no Loading marker is on the page and the document height
  *     has held for two frames, then sets `min(offset, maximum scroll)` once. A touch, a wheel,
  *     a key or a new navigation ends the wait. The 5 s ceiling is only a net.
+ *   - The scroller can also reveal a row in the clear band (`revealPlan.ts`).
  * The scroller (the window by default) is injected so a test drives frames by hand.
  */
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 import { LOADING_MARKER } from '../components/Loading'
+import { revealOffset } from './revealPlan'
 import { decideScroll, type PlaceInHistory } from './scrollPlan'
 import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES, type Scroller } from './scroller'
 import { useViewport } from './useViewport'
@@ -34,6 +36,10 @@ const windowScroller: Scroller = {
   maxY: () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
   height: () => document.documentElement.scrollHeight,
   setY: (top) => window.scrollTo({ top, left: 0, behavior: 'instant' }),
+  reveal: (row, band) => {
+    const top = revealOffset({ row, band, y: windowScroller.y(), maxY: windowScroller.maxY() })
+    if (top !== 'stay') windowScroller.setY(top)
+  },
   onScroll: (listener) => {
     window.addEventListener('scroll', listener, { passive: true })
     return () => window.removeEventListener('scroll', listener)
@@ -65,9 +71,16 @@ function remember(offsets: Map<string, number>, entry: string, offset: number): 
 
 type WaitEnd = 'applied' | 'input' | 'ceiling'
 
-/** Waits for the page to settle, then sets `min(target, maximum)` once. The returned function
- * stops the wait without calling `onEnd`. */
-function waitThenScroll(scroller: Scroller, target: number, onEnd: (how: WaitEnd) => void): () => void {
+interface Wait {
+  /** Asked every frame: while it is false the page is not settled. */
+  ready: () => boolean
+  /** Runs once, only when the wait ends as applied. */
+  apply: () => void
+}
+
+/** The one wait for the page to settle: then `apply`, then `onEnd`. The returned function stops
+ * the wait without calling either. */
+function waitThenScroll(scroller: Scroller, { ready, apply }: Wait, onEnd: (how: WaitEnd) => void): () => void {
   let stable = 0
   let lastHeight = scroller.height()
   let stopped = false
@@ -92,13 +105,14 @@ function waitThenScroll(scroller: Scroller, target: number, onEnd: (how: WaitEnd
   function end(how: WaitEnd): void {
     if (stopped) return
     stop()
-    if (how === 'applied') scroller.setY(Math.min(target, scroller.maxY()))
+    // Before `onEnd`, which lets the scroll listener write again: it must see the offset applied.
+    if (how === 'applied') apply()
     onEnd(how)
   }
   function step(): void {
     cancelFrame = null
     const height = scroller.height()
-    if (loading() || height !== lastHeight) stable = 0
+    if (loading() || !ready() || height !== lastHeight) stable = 0
     else stable += 1
     lastHeight = height
     if (stable >= SETTLE_FRAMES) end('applied')
@@ -179,7 +193,8 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
       return stopWaiting
     }
     current.pending = true
-    current.cancelWait = waitThenScroll(scroller, target, (how) => {
+    const wait: Wait = { ready: () => true, apply: () => scroller.setY(Math.min(target, scroller.maxY())) }
+    current.cancelWait = waitThenScroll(scroller, wait, (how) => {
       current.cancelWait = null
       current.pending = false
       if (how === 'input') remember(current.offsets, entry, scroller.y())
