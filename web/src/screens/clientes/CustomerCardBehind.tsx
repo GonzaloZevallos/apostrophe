@@ -14,6 +14,7 @@ import { getAccount } from '../../api/payments'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import { formatDateShort } from '../../format/dates'
 import { useMoney } from '../../format/moneyContext'
+import AccountHeading from './AccountHeading'
 import AccountRowLine from './AccountRowLine'
 import { rowKey, shownRows } from './accountRows'
 import CustomerCardTopRow from './CustomerCardTopRow'
@@ -58,7 +59,7 @@ export default function CustomerCardBehind({ customerId }: { customerId: string 
         )}
         {account.data !== undefined && (
           <section className="cuenta-cliente">
-            <span className="rotulo cuenta-cliente__encabezado">{CUSTOMERS_TEXT.accountHeading}</span>
+            <AccountHeading live={false} />
             {shownRows(account.data.rows).map((row) => (
               <AccountRowLine key={rowKey(row)} row={row} />
             ))}

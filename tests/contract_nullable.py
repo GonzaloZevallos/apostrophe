@@ -203,6 +203,8 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "bill.payment.still_owed": "integer",
         "bill.payment.paid": "integer",
         "bill.balance": "integer",
+        "void_effect.on_the_spot": ShapeOf("sale-detail-gift", "void_effect.on_the_spot"),
+        "void_effect.balance_after": ShapeOf("sale-detail", "void_effect.balance_after"),
     },
     "sale-detail-gift": {
         "payment_method": ShapeOf("sale-detail-gift", "payment_method"),
@@ -221,6 +223,8 @@ NULLABLE: Mapping[str, Mapping[str, JsonType | ShapeOf]] = {
         "bill.payment.still_owed": "integer",
         "bill.payment.paid": "integer",
         "bill.balance": "integer",
+        "void_effect.on_the_spot": ShapeOf("sale-detail-gift", "void_effect.on_the_spot"),
+        "void_effect.balance_after": ShapeOf("sale-detail", "void_effect.balance_after"),
     },
     "withdrawal": {
         "note": "string",

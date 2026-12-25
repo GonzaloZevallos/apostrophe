@@ -180,8 +180,10 @@ describe('on a phone, a direct address', () => {
     await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
     const pane = behindPane()
     const heading = await within(pane).findByText(CUSTOMERS_TEXT.accountHeading)
-    // The rows have no role of their own: they are what follows the heading in its section.
-    const [, ...rows] = (heading.parentElement as HTMLElement).children
+    // The rows have no role of their own: they are what follows the heading line, the `header`
+    // around the heading's text, in its section.
+    const line = heading.parentElement as HTMLElement
+    const [, ...rows] = (line.parentElement as HTMLElement).children
     expect(rows.map((row) => row.textContent)).toEqual([
       '25/09Sale #2Left owing$ 3.000balance $ 11.000',
       '20/09Payment · Cash$ 3.000balance $ 8.000',

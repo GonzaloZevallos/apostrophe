@@ -203,7 +203,7 @@ function BarSlotView({ slot, barPlace }: { slot: BarSlot; barPlace: BarPlace }) 
   }
 }
 
-/** The one slot a record-labelled card's `useBackParent` writes and `BackArrow` reads. */
+/** The one slot a card's `useBackParent` writes and `BackArrow` reads (`BackTitledScreen`). */
 function useBackParentStore(): BackParentStore {
   const [slot, setSlot] = useState<BackParentSlot>()
   const write = useCallback((next: BackParentSlot) => setSlot(next), [])

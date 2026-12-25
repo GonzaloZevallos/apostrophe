@@ -156,6 +156,10 @@ interface DetailStub extends Omit<StubSale, 'customer' | 'lines'> {
   lines: (StubSale['lines'][number] & { cost: { costed: number | null; pending_quantity: number } })[]
   total_quantity_by_unit: { unit: StubUnit; quantity: number }[]
   bill: null
+  void_effect: {
+    on_the_spot: { amount: number; method: string } | null
+    balance_after: { balance: number; standing: 'owes' | 'credit' | 'settled' } | null
+  }
 }
 
 /** A payment method name of exactly 60 characters (the test in `states.test.ts` counts them). */
@@ -180,6 +184,7 @@ function detailWith(payment: DetailPayment, withLine = true, lines: StubSale['li
     payment_method: payment.payment_method,
     total_quantity_by_unit: [{ unit: 'gram', quantity: 1000 }],
     bill: null,
+    void_effect: { on_the_spot: null, balance_after: null },
   }
 }
 
@@ -557,5 +562,13 @@ export const SALES_STATES: readonly WalkState[] = [
     steps: [{ click: SALES_TEXT.noCustomer }],
     visible: SALES_TEXT.assignCustomer,
     offendersAs: 'VentaDetalle',
+  },
+  {
+    // The crash card, with the bar and the back arrow: the detail's lines are read with no guard, so `null` throws while it draws.
+    screen: 'sale/crash-card',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: common('common:somethingWentWrong'),
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: { ...DETAIL_UNPAID, lines: null } }],
   },
 ]

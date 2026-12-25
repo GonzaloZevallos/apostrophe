@@ -689,6 +689,20 @@ textarea.campo__input {
   min-width: 0;
 }
 
+/* No tap delay or double-tap zoom on the card's Reload. Scoped to the card, not on `.boton`, so
+ * no other screen's listed touch-action offender changes. */
+.crash-screen .boton {
+  touch-action: manipulation;
+}
+
+/* A crashed form or sheet leaves the dead copy of the screen it was opened over beside its card
+ * (`BehindPane`, and the inert panes behind a modal): none is drawn. A live pane is never inert. */
+.columna-principal:has(.crash-screen) .behind-pane,
+.columna-principal:has(.crash-screen) .cobro-paneles > [inert],
+.columna-principal:has(.crash-screen) .variedades-paneles > [inert] {
+  display: none;
+}
+
 .aviso-flotante {
   position: fixed;
   top: calc(var(--inset-arriba) + var(--espacio-md));
@@ -917,14 +931,34 @@ textarea.campo__input {
 }
 
 /* The arrow is a thumb target (`ventasTelefono.spec.ts` measures every button at 44 px): its
- * box is 44 px tall and the negative margin gives back what it adds, so the card's header
- * does not move. */
+ * box is at least 44 px both ways and the negative margin gives back what one line adds, so the
+ * card's header does not move. A long word wraps: the padding keeps one line centred in the box
+ * and the further lines grow it downwards. */
 .flecha-atras .boton--enlace {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
+  min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
   margin-block: calc((19px - var(--alto-tocable)) / 2);
+  padding-block: calc((var(--alto-tocable) - 19px) / 2);
+  text-align: start;
   touch-action: manipulation;
+}
+
+/* The "‹" and the word are two boxes, so no line break falls between them. The space after the
+ * "‹" is generated here: the flex box renders no lone space. */
+.flecha-atras__signo {
+  flex: none;
+  white-space: pre;
+}
+
+.flecha-atras__signo::after {
+  content: ' ';
+}
+
+.flecha-atras__palabra {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The round look of the same arrow, for a card that draws it in its own title row (ADR
@@ -3438,11 +3472,6 @@ a.boton--enlace {
   flex-direction: column;
 }
 
-.cuenta-cliente__encabezado {
-  margin: 0;
-  padding: 18px 0 6px;
-}
-
 /* The heading line of `AccountHeading`: the heading and, beside it, a failed read's message.
  * A named container that carries the font size, so an `em` step of a container query resolves
  * against these 14px. */
@@ -3488,6 +3517,21 @@ a.boton--enlace {
 
 .cuenta-cliente__frase--corta {
   display: none;
+}
+
+/* The long generic sentence needs a line of 303px, measured in Chromium with Geist loaded: the
+ * heading 53, the gap 8, the icon 22, the gap 4 and the sentence 216. At 21.65em (303px) and
+ * under, the short one, a text of its own, takes its place. After the base rule, which a
+ * container query does not outrank. The short one is 150px and still ends in an ellipsis on a
+ * narrower line: at a 246px viewport it gets 111px. */
+@container linea-cuenta (max-width: 21.65em) {
+  .cuenta-cliente__frase--larga {
+    display: none;
+  }
+
+  .cuenta-cliente__frase--corta {
+    display: inline;
+  }
 }
 
 .cuenta-cliente__fila {
