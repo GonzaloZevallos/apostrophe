@@ -102,7 +102,9 @@ monitor (outside any session) learns nothing about who uses the installation.
 ## 6. The restore drill (`scripts/drill.py`)
 
 Run by hand — there is no timer and no notification channel (PRD: no new admin
-surface). A run prints its report on stdout: `integrity:` (`ok` or `not sound`),
+surface). A run checks the copy in a temporary directory of its own and removes that
+directory before it prints anything. It prints its report on stdout: `integrity:` (`ok` or
+`not sound`),
 `row counts:` (one table per line, to compare against the live figures you expect) and
 `latest change:` (the newest across `sale`, `payment`, `stock_entry` and `expense`, in
 UTC, or `none recorded`). A `warning:` line follows when that change is more than 2 days
@@ -111,24 +113,27 @@ result. A reading that failed is left out of the report.
 
 Exit status 0 with no failure line means the check passed. No table lines under
 `row counts:` means there is nothing to recover, even though the drill exits 0. When the
-copy does not pass it exits 1 and its last line, on stderr, is one of the two below (the
-refusal of the live database, described further down, ends in a Python traceback instead):
+copy does not pass it exits 1 and its last line, on stderr, is one of the three below:
 
 - `check failed: the copy is damaged or cannot be read.` — get another copy.
 - `drill could not run on this machine: this says nothing about the copy.` — fix the
-  machine (disk space, permissions, memory, the paths you typed) and run the drill again.
+  machine (disk space, permissions, memory, `TMPDIR`, the paths you typed) and run the
+  drill again.
+- `decrypted data may remain: the temporary directory could not be removed. Delete the
+  apostrophe-drill-* directory by hand.` — that run gives no verdict on the copy, good or
+  bad, even with a report above it. First delete the `apostrophe-drill-*` directory by
+  hand, then fix what blocked the removal, then run the drill again.
 
 ```
-test -s <restored-copy.db> &&
-uv run --no-project python scripts/drill.py <restored-copy.db> <scratch-path.db>
+test -s <copy.db> &&
+uv run --no-project python -m scripts.drill <copy.db>
 ```
 
-The script refuses a scratch path equal to `APOSTROPHE_DATABASE_URL`'s own file — it
-is read from the environment the drill runs in, so run it with the same `.env` the app
-would use, pointed at a path that is plainly not that file. Use a scratch name that is
-new, in a directory made for this run, with no `-wal` or `-journal` file of that name
-beside it: a leftover one can mix another database into the check and make the verdict
-wrong.
+The `apostrophe-drill-*` directory is made in `TMPDIR` when it is set. When it is not,
+Python picks the first usable of `TEMP`, `TMP`, `/tmp`, `/var/tmp`, `/usr/tmp` and the
+directory the drill was run from: normally `/tmp` when neither `TEMP` nor `TMP` is set. An
+interrupted drill, a SIGKILL or a power cut can leave it there with decrypted data in it:
+find it and delete it by hand.
 
 Every command below runs from the repository root and stays out of its working tree:
 start with `umask 077; d="$(mktemp -d)"`, and finish with `rm -rf "$d"` once you have
@@ -152,7 +157,7 @@ git clone --depth 1 --single-branch --branch <name> \
   git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/copy"
 age -d -i identity.txt -o "$d/restored.db" "$d/copy/<name>"
 test -s "$d/restored.db" &&
-uv run --no-project python scripts/drill.py "$d/restored.db" "$d/scratch.db"
+uv run --no-project python -m scripts.drill "$d/restored.db"
 rm -rf "$d"
 ```
 

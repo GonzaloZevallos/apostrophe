@@ -381,7 +381,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-Un script que el Operator ejecuta a mano para restaurar el backup en un destino de prueba, nunca en la app en marcha. Informa el chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
+Un script que el Operator ejecuta a mano sobre una copia ya descifrada de la base de datos, `python -m scripts.drill <copy.db>`, para saber si se puede recuperar; nunca toca la app en marcha. La comprueba en un directorio temporal propio, que borra antes de imprimir, e informa el chequeo de integridad, los conteos de filas y la hora del último cambio. Si no puede confirmar que lo borró, avisa que pueden quedar datos descifrados y esa corrida no da ningún veredicto (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:

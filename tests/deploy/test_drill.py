@@ -1,15 +1,18 @@
 """The restore drill, at `main` and its pure functions, over real SQLite files (PRD
 criterion 3): the readings, the report and its warning, a damaged copy told apart from a
-machine problem, the count comparison and the scratch-target refusal.
+machine problem, the count comparison, and the drill's own temporary directory.
 """
 
 from __future__ import annotations
 
 import os
+import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -26,8 +29,6 @@ from app.settings import DEFAULT_DATABASE_URL as APP_DEFAULT_DATABASE_URL
 from scripts import drill
 from scripts.drill import (
     DEFAULT_DATABASE_URL,
-    RestoreTargetIsTheLiveDatabase,
-    Unread,
     _load_dotenv,
     compare_counts,
     copy_age_warning,
@@ -37,7 +38,6 @@ from scripts.drill import (
     main,
     printable_name,
     resolve_live_database_url,
-    restore_and_check,
     row_counts,
     sqlite_path,
     utc_time,
@@ -45,6 +45,18 @@ from scripts.drill import (
 from tests.conftest import MovableClock
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def temporary_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """The drill's temporary root, which every case must leave empty."""
+    root = tmp_path / "temporary"
+    root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(root))
+    monkeypatch.delenv("TMPDIR", raising=False)  # a developer's own would win
+    yield root
+    assert list(root.iterdir()) == []
 
 
 def _migrated_file(path: Path) -> None:
@@ -324,28 +336,6 @@ def test_the_warning_speaks_once_the_copy_is_more_than_two_days_old() -> None:
     )
 
 
-def test_restoring_into_the_configured_live_database_is_refused(
-    source: Path, tmp_path: Path
-) -> None:
-    live = tmp_path / "live.db"
-
-    with pytest.raises(RestoreTargetIsTheLiveDatabase):
-        restore_and_check(source, live, f"sqlite:///{live}")
-
-
-def test_restoring_into_a_genuine_scratch_path_reports_the_three_fields(
-    source: Path, tmp_path: Path
-) -> None:
-    scratch = tmp_path / "scratch.db"
-
-    report = restore_and_check(source, scratch, "sqlite:///does-not-exist.db")
-
-    assert report.integrity == "ok"
-    assert not isinstance(report.row_counts, Unread)
-    assert report.row_counts["payment"] == 1
-    assert report.latest_change == NOW
-
-
 def test_drills_own_default_matches_the_apps_default_database_url() -> None:
     # The two are duplicated on purpose (scripts/drill.py stays importable with no
     # `app` package on `sys.path`); this is the guard against the one drifting from
@@ -397,70 +387,11 @@ def test_resolve_live_database_url_reads_an_exported_quoted_dotenv_assignment(
     tmp_path: Path,
 ) -> None:
     # A .env written the way a human reaches for first (`export NAME="value"`) must
-    # not be read as silent — that would fall back to the default and fail open.
+    # not be read as silent.
     dotenv = tmp_path / ".env"
     dotenv.write_text('export APOSTROPHE_DATABASE_URL="sqlite:///from_dotenv.db"\n')
 
     assert resolve_live_database_url({}, dotenv) == "sqlite:///from_dotenv.db"
-
-
-def test_restoring_into_the_default_database_is_refused_when_the_variable_is_unset(
-    source: Path, tmp_path: Path
-) -> None:
-    # The blocking case the previous review found: `APOSTROPHE_DATABASE_URL` unset
-    # in the drill's own shell is exactly the shell the app itself runs in when
-    # nobody set it — it then falls back to `Settings`' own default, a *relative*
-    # path, resolved against the app's own working directory (`app_root` here).
-    app_root = tmp_path
-    live = app_root / "apostrophe.db"
-    resolved = resolve_live_database_url({}, app_root / ".env")
-
-    with pytest.raises(RestoreTargetIsTheLiveDatabase):
-        restore_and_check(source, live, resolved, app_root=app_root)
-
-
-def test_restoring_into_the_live_database_named_only_in_dotenv_is_refused(
-    source: Path, tmp_path: Path
-) -> None:
-    app_root = tmp_path
-    dotenv = app_root / ".env"
-    dotenv.write_text("APOSTROPHE_DATABASE_URL=sqlite:///from_dotenv.db\n")
-    live = app_root / "from_dotenv.db"
-    resolved = resolve_live_database_url({}, dotenv)
-
-    with pytest.raises(RestoreTargetIsTheLiveDatabase):
-        restore_and_check(source, live, resolved, app_root=app_root)
-
-
-def test_restoring_into_the_dotenv_database_is_refused_though_the_environment_names_another(
-    source: Path, tmp_path: Path
-) -> None:
-    # The case the previous review found failing open: the shell's own
-    # APOSTROPHE_DATABASE_URL and .env's disagree, and .env is the one the running
-    # app actually ends up on (serve.sh sources .env last). A drill that trusted the
-    # shell's value here would accept a target that is, in fact, the live database.
-    app_root = tmp_path
-    dotenv = app_root / ".env"
-    dotenv.write_text("APOSTROPHE_DATABASE_URL=sqlite:///from_dotenv.db\n")
-    env = {"APOSTROPHE_DATABASE_URL": "sqlite:///from_env.db"}
-    live = app_root / "from_dotenv.db"
-    resolved = resolve_live_database_url(env, dotenv)
-
-    with pytest.raises(RestoreTargetIsTheLiveDatabase):
-        restore_and_check(source, live, resolved, app_root=app_root)
-
-
-def test_a_scratch_path_elsewhere_is_still_accepted_once_the_variable_is_unset(
-    source: Path, tmp_path: Path
-) -> None:
-    app_root = tmp_path / "repo"
-    app_root.mkdir()
-    scratch = tmp_path / "scratch.db"
-    resolved = resolve_live_database_url({}, app_root / ".env")
-
-    report = restore_and_check(source, scratch, resolved, app_root=app_root)
-
-    assert report.integrity == "ok"
 
 
 def test_the_dotenv_reader_keeps_no_key_but_the_database_url(tmp_path: Path) -> None:
@@ -498,25 +429,22 @@ def test_sqlite_path_names_the_file_a_sqlite_url_names(
 
 CHECK_FAILED = "check failed: the copy is damaged or cannot be read.\n"
 COULD_NOT_RUN = "drill could not run on this machine: this says nothing about the copy.\n"
+MAY_REMAIN = (
+    "decrypted data may remain: the temporary directory could not be removed. "
+    "Delete the apostrophe-drill-* directory by hand.\n"
+)
 WARNING = (
     "warning: the latest recorded change is more than 2 days old. "
     "This measures the last recorded change, not the age of the copy.\n"
 )
+UNSOUND_REPORT = (
+    "integrity: not sound\nrow counts:\n  sale: 1\n"
+    "latest change: 2020-01-01 00:00:00+00:00\n" + WARNING
+)
 
 
-@pytest.fixture
-def no_live_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Keeps `main` away from this checkout's own `.env` and environment."""
-    monkeypatch.setattr(drill, "DEFAULT_DOTENV_PATH", tmp_path / "no.env")
-    monkeypatch.setenv("APOSTROPHE_DATABASE_URL", f"sqlite:///{tmp_path / 'live.db'}")
-
-
-def _run(
-    source: Path, capsys: pytest.CaptureFixture[str], target: Path | None = None
-) -> tuple[int, str, str]:
-    status = main(
-        [str(source), str(target or source.parent / "scratch.db")], clock=MovableClock(NOW)
-    )
+def _run(source: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
+    status = main([str(source)], clock=MovableClock(NOW))
     out, err = capsys.readouterr()
     return status, out, err
 
@@ -529,7 +457,35 @@ def _with_a_sale(path: Path, recorded_at: str) -> Path:
     )
 
 
-@pytest.mark.usefixtures("no_live_database")
+def test_a_migrated_copy_is_read_and_passes(
+    source: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out, err = _run(source, capsys)
+
+    assert (status, err) == (0, "")
+    assert out.startswith("integrity: ok\n")
+    assert "  payment: 1\n" in out
+    assert out.endswith("latest change: 2026-10-04 12:00:00+00:00\n")
+
+
+def test_the_directory_is_private_while_the_readings_run(
+    source: Path,
+    temporary_root: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[int, Path]] = []
+
+    def watched(db_path: Path) -> str:
+        seen.append((stat.S_IMODE(db_path.parent.stat().st_mode), db_path.parent.parent))
+        return integrity(db_path)
+
+    monkeypatch.setattr(drill, "integrity", watched)
+
+    assert _run(source, capsys)[0] == 0
+    assert seen == [(0o700, temporary_root)]
+
+
 def test_a_sound_copy_prints_the_report_and_passes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -549,7 +505,6 @@ def test_a_sound_copy_prints_the_report_and_passes(
     )
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_an_old_latest_change_is_warned_about_and_the_copy_still_passes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -563,7 +518,6 @@ def test_an_old_latest_change_is_warned_about_and_the_copy_still_passes(
     )
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_a_database_with_no_tables_passes_with_nothing_recorded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -576,7 +530,6 @@ def test_a_database_with_no_tables_passes_with_nothing_recorded(
     )
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_a_hostile_table_name_cannot_forge_a_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -589,7 +542,6 @@ def test_a_hostile_table_name_cannot_forge_a_line(
     )
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_an_unsound_copy_shows_every_reading_and_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -597,13 +549,11 @@ def test_an_unsound_copy_shows_every_reading_and_fails(
 
     assert _run(copy, capsys) == (
         1,
-        "integrity: not sound\nrow counts:\n  sale: 1\n"
-        "latest change: 2020-01-01 00:00:00+00:00\n" + WARNING,
+        UNSOUND_REPORT,
         CHECK_FAILED,
     )
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_a_truncated_copy_is_damage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     copy = tmp_path / "truncated.db"
     _migrated_file(copy)
@@ -616,7 +566,6 @@ def test_a_truncated_copy_is_damage(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 
 @pytest.mark.parametrize("missing", [1, 500])
-@pytest.mark.usefixtures("no_live_database")
 def test_a_copy_cut_by_less_than_a_page_is_damage(
     missing: int, source: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -637,7 +586,6 @@ def test_a_copy_cut_by_less_than_a_page_is_damage(
     assert "  filler: 200\n" in out
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_a_file_that_is_not_a_database_shows_no_reading(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -652,7 +600,6 @@ def test_a_file_that_is_not_a_database_shows_no_reading(
     ["'yesterday'", "42", "'0001-01-01 00:00:00+01:00'", "CAST(x'ff' AS TEXT)"],
     ids=["not a date", "not text", "out of range", "not UTF-8"],
 )
-@pytest.mark.usefixtures("no_live_database")
 def test_a_latest_change_that_cannot_be_read_leaves_its_block_out(
     stored: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -665,24 +612,25 @@ def test_a_latest_change_that_cannot_be_read_leaves_its_block_out(
     assert _run(copy, capsys) == (1, "integrity: ok\nrow counts:\n  sale: 1\n", CHECK_FAILED)
 
 
-@pytest.mark.usefixtures("no_live_database")
-def test_a_copy_that_cannot_be_written_is_a_machine_problem(
-    source: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_a_mistyped_source_path_is_a_machine_problem(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert _run(source, capsys, tmp_path / "missing" / "scratch.db") == (1, "", COULD_NOT_RUN)
+    assert _run(tmp_path / "no-such.db", capsys) == (1, "", COULD_NOT_RUN)
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_a_reading_the_machine_cannot_do_prints_no_report(
-    source: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    source: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # SQLite cannot open a `-wal` that is a directory: a real CANTOPEN inside the readings.
-    (tmp_path / "scratch.db-wal").mkdir()
+    def beside_an_unopenable_wal(db_path: Path) -> str:
+        # SQLite cannot open a `-wal` that is a directory: a real CANTOPEN in the readings.
+        db_path.with_name(f"{db_path.name}-wal").mkdir()
+        return integrity(db_path)
+
+    monkeypatch.setattr(drill, "integrity", beside_an_unopenable_wal)
 
     assert _run(source, capsys) == (1, "", COULD_NOT_RUN)
 
 
-@pytest.mark.usefixtures("no_live_database")
 def test_a_machine_problem_wins_over_damage_found_in_the_same_run(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -700,37 +648,19 @@ def test_a_machine_problem_wins_over_damage_found_in_the_same_run(
     assert _run(_unsound(tmp_path / "unsound.db"), capsys) == (1, "", COULD_NOT_RUN)
 
 
-def test_a_dotenv_that_cannot_be_read_is_a_machine_problem(
-    source: Path,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    dotenv = tmp_path / "broken.env"
-    dotenv.write_bytes(b"\xff\xfe")
-    monkeypatch.setattr(drill, "DEFAULT_DOTENV_PATH", dotenv)
-
-    assert _run(source, capsys) == (1, "", COULD_NOT_RUN)
-    assert not (tmp_path / "scratch.db").exists()
+COMMAND = [sys.executable, "-m", "scripts.drill"]
 
 
-@pytest.mark.usefixtures("no_live_database")
-def test_the_live_database_refusal_prints_neither_failure_line(
-    source: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with pytest.raises(RestoreTargetIsTheLiveDatabase):
-        _run(source, capsys, tmp_path / "live.db")
-
-    assert capsys.readouterr() == ("", "")
-    assert not (tmp_path / "live.db").exists()
-
-
-def _subprocess(command: list[str], stdout: int) -> subprocess.CompletedProcess[str]:
+def _subprocess(
+    command: list[str], root: Path, *, redirect: str = "", **environment: str
+) -> subprocess.CompletedProcess[str]:
+    if redirect:
+        command = ["sh", "-c", f'exec "$@" {redirect}', "sh", *command]
     return subprocess.run(
         command,
-        cwd=drill.REPO_ROOT,
-        stdout=stdout,
-        stderr=subprocess.PIPE,
+        cwd=REPO_ROOT,
+        env={**os.environ, "TMPDIR": str(root), **environment},
+        capture_output=True,
         text=True,
         check=False,
     )
@@ -740,11 +670,9 @@ def _subprocess(command: list[str], stdout: int) -> subprocess.CompletedProcess[
     "redirect", [">/dev/full", ">&-"], ids=["stdout on a full device", "stdout closed"]
 )
 def test_a_report_that_cannot_be_written_is_a_machine_problem(
-    redirect: str, source: Path, tmp_path: Path
+    redirect: str, source: Path, temporary_root: Path
 ) -> None:
-    command = [sys.executable, "scripts/drill.py", str(source), str(tmp_path / "scratch.db")]
-
-    run = _subprocess(["sh", "-c", f'exec "$@" {redirect}', "sh", *command], subprocess.DEVNULL)
+    run = _subprocess([*COMMAND, str(source)], temporary_root, redirect=redirect)
 
     assert (run.returncode, run.stderr) == (1, COULD_NOT_RUN)
 
@@ -762,21 +690,177 @@ def test_a_report_that_cannot_be_written_is_a_machine_problem(
     ],
     ids=["I/O error", "out of memory"],
 )
-def test_a_machine_that_fails_while_reading_prints_no_report(starve: str, tmp_path: Path) -> None:
+def test_a_machine_that_fails_while_reading_prints_no_report(
+    starve: str, tmp_path: Path, temporary_root: Path
+) -> None:
     copy = _database(
         tmp_path / "wal.db", "PRAGMA journal_mode = WAL", "CREATE TABLE sale (recorded_at TEXT)"
     )
     assert copy.stat().st_size < 16384  # the copy itself fits under the limit
 
-    def run(before: str, scratch: str) -> subprocess.CompletedProcess[str]:
-        script = f"import sys; from scripts.drill import main; {before}; "
-        script += "sys.exit(main(sys.argv[1:]))"
-        command = [sys.executable, "-c", script, str(copy), str(tmp_path / scratch)]
-        return _subprocess(command, subprocess.PIPE)
-
-    control = run("pass", "control.db")
-    starved = run(starve, "scratch.db")
+    control = _patched("pass", copy, temporary_root)
+    starved = _patched(starve, copy, temporary_root)
 
     # The same copy passes on a healthy machine: the limit is what stops the drill.
     assert (control.returncode, control.stderr) == (0, "")
     assert (starved.returncode, starved.stdout, starved.stderr) == (1, "", COULD_NOT_RUN)
+
+
+def _patched(
+    before: str, copy: Path, root: Path, *, redirect: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """`main` in a process of its own, after `before` has broken something in it. `-B`,
+    so that a file size limit cannot cut a `.pyc` short."""
+    script = f"import sys; from scripts.drill import main; {before}; "
+    script += "sys.exit(main(sys.argv[1:]))"
+    command = [sys.executable, "-B", "-c", script, str(copy)]
+    return _subprocess(command, root, redirect=redirect)
+
+
+def test_a_copy_that_cannot_be_written_is_a_machine_problem(
+    source: Path, temporary_root: Path
+) -> None:
+    limit = "import resource; "
+    limit += "resource.setrlimit(resource.RLIMIT_FSIZE, (4096, resource.RLIM_INFINITY))"
+
+    control = _patched("pass", source, temporary_root)
+    starved = _patched(limit, source, temporary_root)
+
+    assert (control.returncode, control.stderr) == (0, "")
+    assert (starved.returncode, starved.stdout, starved.stderr) == (1, "", COULD_NOT_RUN)
+
+
+def test_a_temporary_root_that_does_not_exist_is_not_replaced_by_another(
+    source: Path, tmp_path: Path
+) -> None:
+    fallback = tmp_path / "fallback"
+    fallback.mkdir()
+
+    run = _subprocess([*COMMAND, str(source)], tmp_path / "missing", TEMP=str(fallback))
+
+    assert (run.returncode, run.stdout, run.stderr) == (1, "", COULD_NOT_RUN)
+    assert list(fallback.iterdir()) == []
+
+
+def _delete_the_leftover(root: Path) -> None:
+    """Asserts the drill's directory was left in `root`, and removes it."""
+    (leftover,) = root.iterdir()
+    assert leftover.name.startswith("apostrophe-drill-")
+    shutil.rmtree(leftover)
+
+
+@pytest.mark.parametrize("sound", [True, False], ids=["sound copy", "failing copy"])
+def test_a_directory_that_stays_is_said_and_the_report_is_kept(
+    sound: bool,
+    tmp_path: Path,
+    temporary_root: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if sound:
+        copy = _database(tmp_path / "copy.db", "PRAGMA user_version = 1")
+        report = "integrity: ok\nrow counts:\nlatest change: none recorded\n"
+    else:
+        copy, report = _unsound(tmp_path / "copy.db"), UNSOUND_REPORT
+
+    with monkeypatch.context() as patched:
+        patched.setattr(shutil, "rmtree", lambda *args, **kwargs: None)
+        assert _run(copy, capsys) == (1, report, MAY_REMAIN)
+
+    _delete_the_leftover(temporary_root)
+
+
+def test_a_directory_that_cannot_be_looked_for_is_not_taken_as_removed(
+    source: Path,
+    tmp_path: Path,
+    temporary_root: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    aside = tmp_path / "aside"
+
+    def then_the_root_becomes_a_file(db_path: Path) -> datetime | None:
+        latest = latest_change(db_path)
+        temporary_root.rename(aside)
+        temporary_root.write_text("")
+        return latest
+
+    monkeypatch.setattr(drill, "latest_change", then_the_root_becomes_a_file)
+
+    status, out, err = _run(source, capsys)
+
+    assert (status, err) == (1, MAY_REMAIN)  # `lstat` raises `NotADirectoryError`
+    assert out.startswith("integrity: ok\n")
+    temporary_root.unlink()
+    aside.rename(temporary_root)
+    _delete_the_leftover(temporary_root)
+
+
+def test_the_directory_that_stays_is_said_over_a_report_that_cannot_be_written(
+    source: Path, temporary_root: Path
+) -> None:
+    keep = "import shutil; shutil.rmtree = lambda *args, **kwargs: None"
+
+    run = _patched(keep, source, temporary_root, redirect=">/dev/full")
+
+    assert (run.returncode, run.stderr) == (1, MAY_REMAIN)
+    _delete_the_leftover(temporary_root)
+
+
+UNWRITABLE_STDERR = pytest.mark.parametrize(
+    "redirect", ["2>/dev/full", "2>&-"], ids=["stderr on a full device", "stderr closed"]
+)
+USAGE = "usage: python -m scripts.drill [-h] <copy.db>\n"
+WRONG_ARGUMENTS = USAGE + "error: wrong arguments; nothing was opened.\n"
+
+
+@UNWRITABLE_STDERR
+def test_a_failure_line_that_cannot_be_written_keeps_the_status_and_the_report(
+    redirect: str, tmp_path: Path, temporary_root: Path
+) -> None:
+    copy = _unsound(tmp_path / "unsound.db")
+
+    run = _subprocess([*COMMAND, str(copy)], temporary_root, redirect=redirect)
+
+    assert (run.returncode, run.stdout) == (1, UNSOUND_REPORT)
+
+
+@UNWRITABLE_STDERR
+def test_a_usage_error_that_cannot_be_written_puts_nothing_on_stdout(
+    redirect: str, temporary_root: Path
+) -> None:
+    run = _subprocess(COMMAND, temporary_root, redirect=redirect)
+
+    assert (run.returncode, run.stdout) == (2, "")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["secret-copy.db", "secret-scratch.db"],
+        ["--secret", "secret-copy.db"],
+        ["--hel"],
+    ],
+    ids=["no path", "the old two paths", "unknown option", "abbreviated option"],
+)
+def test_wrong_usage_opens_nothing_and_repeats_nothing_typed(
+    argv: list[str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda **kwargs: pytest.fail("a directory was made"))
+
+    with pytest.raises(SystemExit) as stopped:
+        main(argv)
+
+    assert stopped.value.code == 2
+    assert capsys.readouterr() == ("", WRONG_ARGUMENTS)
+
+
+def test_wrong_usage_of_the_command_creates_no_file(tmp_path: Path, temporary_root: Path) -> None:
+    source, target = tmp_path / "secret-copy.db", tmp_path / "secret-scratch.db"
+
+    run = _subprocess([*COMMAND, str(source), str(target)], temporary_root)
+
+    assert (run.returncode, run.stdout, run.stderr) == (2, "", WRONG_ARGUMENTS)
+    assert not source.exists()
+    assert not target.exists()
