@@ -24,17 +24,20 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 
 ## Qué se registra
 
+- Una falla del Upkeep por fuera de las causas que explica Out of date.
+
 **Planned in GH-1905 (not yet in the code)**:
 
 - Una falla de la API que la app no decidió, con o sin Session.
 - Un error no capturado en el front.
 - Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
 - Fallas de fondo o ya capturadas que hay que arreglar:
-  - una falla del Upkeep por fuera de las causas que explica Out of date;
   - una falla al guardar la marca de primer uso del Onboarding;
   - una Sale que muestra "Payment can't be shown". Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
 ## Qué no se registra
+
+- Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
 
 **Planned in GH-1905 (not yet in the code)**:
 
@@ -42,7 +45,6 @@ Un error inesperado de la app deja un **Error record** en la computadora que cor
 - Una Session vencida.
 - Una página que no existe.
 - Un teléfono sin señal.
-- Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
 - Las fallas de los scripts propios del Operator, que las ve en la terminal.
 
 ## Reglas del registro
