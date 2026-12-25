@@ -1,14 +1,17 @@
 import { expect, it } from 'vitest'
 import errorReports from './errorReports.json'
 
-/** An HTTP header name of the app's own; the API's side is `tests/test_error_report_contract.py`. */
-const isMarkerHeader = (name: string) => /^X-Apostrophe(-[A-Za-z]+)+$/.test(name)
+/** That the name is the API's own is held by `tests/test_error_report_contract.py`. */
+const declaresTheMarker = (declaration: object) => {
+  const [first, ...others] = Object.entries(declaration)
+  return others.length === 0 && /^marker,X-Apostrophe(-[A-Za-z]+)+$/.test(String(first))
+}
 
-it('names the marker header of an API failure', () => {
-  expect(isMarkerHeader(errorReports.marker)).toBe(true)
+it('declares the marker header of an API failure and nothing else', () => {
+  expect(declaresTheMarker(errorReports)).toBe(true)
 })
 
-it('refuses a name that is not a header of the app', () => {
-  expect(isMarkerHeader('')).toBe(false)
-  expect(isMarkerHeader('X-Apostrophe Api')).toBe(false)
+it('refuses another name or anything beside the marker', () => {
+  expect(declaresTheMarker({ marker: 'X-Apostrophe Api' })).toBe(false)
+  expect(declaresTheMarker({ marker: 'X-Apostrophe-Api', other: '' })).toBe(false)
 })
