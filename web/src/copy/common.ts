@@ -38,6 +38,7 @@ export const LIMITED_COPY: readonly KeyedCopy[] = [
   { kind: 'notice', key: 'common:saleSavedTo' },
   { kind: 'notice', key: 'common:undoSaleOffline' },
   { kind: 'notice', key: 'common:undoSaleFailed' },
+  { kind: 'notice', key: 'common:somethingWentWrong' },
 ]
 export const LONG_REFUSALS: readonly string[] = []
 
