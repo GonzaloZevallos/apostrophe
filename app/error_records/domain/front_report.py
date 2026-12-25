@@ -100,7 +100,7 @@ ROUTE_TEMPLATES: frozenset[str] = frozenset(
 
 class InvalidFrontReport(ValueError):
     def __init__(self) -> None:
-        super().__init__("a front error report field does not have the accepted shape")
+        super().__init__("a Front report field does not have the accepted shape")
 
 
 def _is_position(value: object) -> bool:

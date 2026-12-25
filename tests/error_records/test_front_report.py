@@ -17,7 +17,7 @@ from app.error_records.domain.front_report import (
 )
 from app.error_records.domain.record import ErrorRecord
 
-REFUSAL = "a front error report field does not have the accepted shape"
+REFUSAL = "a Front report field does not have the accepted shape"
 LONE_SURROGATE = "\ud800"
 
 

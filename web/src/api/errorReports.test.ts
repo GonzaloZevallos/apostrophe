@@ -18,7 +18,7 @@ const declaresTheRoutes = (routes: readonly string[]) =>
   routes.length === paths.length &&
   paths.every((path) => routes.includes(path))
 
-it('declares the marker header of an API failure and the lists of a front error report', () => {
+it('declares the marker header of an API failure and the lists of a Front report', () => {
   expect(declaresTheContract(errorReports)).toBe(true)
 })
 
