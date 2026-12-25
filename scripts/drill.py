@@ -1,9 +1,10 @@
 """Restores a database copy into a scratch path and proves it intact — integrity, row
 counts and recency — with no effect on the running app (PRD criterion 3).
 
-Pure functions over plain SQLite file paths, imported straight into
-`tests/deploy/test_drill.py`; the CLI (`main`) is a thin wrapper that refuses a
-scratch target equal to the app's own configured database.
+Functions over plain SQLite file paths, imported straight into
+`tests/deploy/test_drill.py`; the CLI (`main`) refuses a scratch target equal to the
+app's own configured database, prints the report on stdout and says a failure in one
+fixed line on stderr, telling a damaged copy from a machine that could not run the drill.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import os
 import shutil
 import sqlite3
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,7 +32,17 @@ DATABASE_URL_KEY = "APOSTROPHE_DATABASE_URL"
 # `recorded_at` elsewhere (a catalog edit, say) says nothing about lost work.
 RECENCY_TABLES = ("sale", "payment", "stock_entry", "expense")
 COPY_AGE_WARNING_DAYS = 2
-COPY_AGE_WARNING = "la copia diaria más nueva tiene más de 2 días"
+COPY_AGE_WARNING = (
+    "warning: the latest recorded change is more than 2 days old. "
+    "This measures the last recorded change, not the age of the copy."
+)
+# Primary SQLite result codes that speak of this machine, not of the file being read.
+MACHINE_CODES = frozenset(
+    {sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR}
+)
+# The two failure lines of `main`: the only words it says about a failure.
+CHECK_FAILED_LINE = "check failed: the copy is damaged or cannot be read."
+COULD_NOT_RUN_LINE = "drill could not run on this machine: this says nothing about the copy."
 
 
 class RestoreTargetIsTheLiveDatabase(RuntimeError):
@@ -39,20 +50,57 @@ class RestoreTargetIsTheLiveDatabase(RuntimeError):
 
 
 @dataclass(frozen=True)
+class Unread:
+    """A reading the copy did not allow — never the same as a reading that found nothing."""
+
+
+@dataclass(frozen=True)
 class DrillReport:
-    integrity: str
-    row_counts: dict[str, int]
-    latest_change: datetime | None
+    integrity: str | Unread
+    row_counts: dict[str, int] | Unread
+    latest_change: datetime | None | Unread
+
+
+def is_machine_problem(code: int | None) -> bool:
+    """Whether a SQLite error code blames this machine rather than the copy. A short
+    read is a truncated copy, though its primary code is an I/O error; an error with no
+    code (text that is not UTF-8, say) is damage too."""
+    if code is None or code == sqlite3.SQLITE_IOERR_SHORT_READ:
+        return False
+    return code & 0xFF in MACHINE_CODES
+
+
+def printable_name(name: str) -> str:
+    """A table name as it is safe to print: a hostile one cannot forge or break a line."""
+    return name if name.isascii() and name.isprintable() else ascii(name)
+
+
+def utc_time(value: str) -> datetime:
+    """A stored time in UTC: one with no offset already is UTC, one with an offset is
+    converted. Anything that is no such time is a `ValueError` (or `TypeError`)."""
+    try:
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC)
+    except OverflowError as error:
+        raise ValueError("stored time out of range") from error
 
 
 def integrity(db_path: Path) -> str:
-    """`"ok"` when the file is sound; otherwise the first problem SQLite reports."""
+    """`"ok"` when the file is sound, `"not sound"` otherwise — never SQLite's own text.
+
+    A database is a whole number of pages. A copy cut inside its last page is not, and
+    `integrity_check` alone can miss it, reading the lost bytes as zeros."""
+    size = db_path.stat().st_size  # as restored, before SQLite opens it
     connection = sqlite3.connect(db_path)
     try:
         row = connection.execute("PRAGMA integrity_check").fetchone()
+        page_size = connection.execute("PRAGMA page_size").fetchone()[0]
     finally:
         connection.close()
-    return str(row[0]) if row is not None else "no result"
+    sound = size % page_size == 0 and row is not None and row[0] == "ok"
+    return "ok" if sound else "not sound"
 
 
 def row_counts(db_path: Path) -> dict[str, int]:
@@ -65,10 +113,11 @@ def row_counts(db_path: Path) -> dict[str, int]:
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         ]
-        return {
-            table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
-            for table in sorted(tables)
-        }
+        counts: dict[str, int] = {}
+        for table in sorted(tables):
+            quoted = table.replace('"', '""')
+            counts[table] = connection.execute(f'SELECT COUNT(*) FROM "{quoted}"').fetchone()[0]
+        return counts
     finally:
         connection.close()
 
@@ -93,7 +142,7 @@ def latest_change(db_path: Path) -> datetime | None:
             value = connection.execute(f'SELECT MAX(recorded_at) FROM "{table}"').fetchone()[0]
             if value is None:
                 continue
-            parsed = datetime.fromisoformat(value).replace(tzinfo=UTC)
+            parsed = utc_time(value)
             if latest is None or parsed > latest:
                 latest = parsed
         return latest
@@ -108,10 +157,10 @@ def compare_counts(a: dict[str, int], b: dict[str, int]) -> list[str]:
     return [table for table in tables if a.get(table) != b.get(table)]
 
 
-def copy_age_warning(latest_copy: datetime, now: datetime) -> str | None:
-    """The PRD's fallback bound (one day) has real slack before it bites; this warns
-    once the daily copy itself is stale, well before that bound is at risk."""
-    age_days = (now - latest_copy).total_seconds() / 86400
+def copy_age_warning(latest_change: datetime, now: datetime) -> str | None:
+    """Warns when the latest recorded change is more than 2 days old. It measures that
+    change, not the age of the copy, which the drill does not know."""
+    age_days = (now - latest_change).total_seconds() / 86400
     return COPY_AGE_WARNING if age_days > COPY_AGE_WARNING_DAYS else None
 
 
@@ -174,6 +223,17 @@ def resolve_live_database_url(env: Mapping[str, str], dotenv_path: Path) -> str:
     return DEFAULT_DATABASE_URL
 
 
+def _reading[T](read: Callable[[Path], T], db_path: Path) -> T | Unread:
+    """One reading, caught on its own: damage leaves it `Unread`, while a machine
+    problem is raised, so no reading already obtained reaches the report."""
+    try:
+        return read(db_path)
+    except (sqlite3.Error, ValueError, TypeError) as error:
+        if is_machine_problem(getattr(error, "sqlite_errorcode", None)):
+            raise
+        return Unread()
+
+
 def restore_and_check(
     source: Path,
     target: Path,
@@ -190,28 +250,78 @@ def restore_and_check(
         raise RestoreTargetIsTheLiveDatabase(str(target))
     shutil.copyfile(source, target)
     return DrillReport(
-        integrity=integrity(target),
-        row_counts=row_counts(target),
-        latest_change=latest_change(target),
+        integrity=_reading(integrity, target),
+        row_counts=_reading(row_counts, target),
+        latest_change=_reading(latest_change, target),
     )
 
 
-def main(argv: list[str]) -> int:
+def _report_text(report: DrillReport, now: datetime) -> str:
+    """The whole report, in ASCII. A reading that is `Unread` leaves out its block."""
+    lines: list[str] = []
+    if not isinstance(report.integrity, Unread):
+        lines.append(f"integrity: {report.integrity}")
+    if not isinstance(report.row_counts, Unread):
+        lines.append("row counts:")
+        lines.extend(
+            f"  {printable_name(table)}: {count}" for table, count in report.row_counts.items()
+        )
+    latest = report.latest_change
+    if latest is None:
+        lines.append("latest change: none recorded")
+    elif not isinstance(latest, Unread):
+        lines.append(f"latest change: {latest.isoformat(sep=' ', timespec='seconds')}")
+        warning = copy_age_warning(latest, now)
+        if warning is not None:
+            lines.append(warning)
+    return "".join(f"{line}\n" for line in lines)
+
+
+def _discard_stdout() -> None:
+    """Points stdout's descriptor at `os.devnull`, so that what could not be written is
+    not flushed again at shutdown, with a message and an exit status of CPython's own."""
+    try:
+        descriptor = sys.stdout.fileno()
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, descriptor)
+    except (AttributeError, OSError, ValueError):
+        # No stream (closed at startup), or one with no descriptor: nothing to flush.
+        pass
+
+
+def _write_report(text: str) -> None:
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except Exception:
+        _discard_stdout()
+        raise
+
+
+def _machine_clock() -> datetime:
+    return datetime.now(UTC)
+
+
+def main(argv: list[str], *, clock: Callable[[], datetime] = _machine_clock) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="the backup copy to restore")
     parser.add_argument("target", type=Path, help="the scratch path to restore it into")
     args = parser.parse_args(argv)
 
-    configured_url = resolve_live_database_url(os.environ, DEFAULT_DOTENV_PATH)
-    report = restore_and_check(args.source, args.target, configured_url)
-    print(f"integrity: {report.integrity}")
-    print(f"row counts: {report.row_counts}")
-    print(f"latest change: {report.latest_change}")
-    if report.latest_change is not None:
-        warning = copy_age_warning(report.latest_change, datetime.now(UTC))
-        if warning is not None:
-            print(warning)
-    return 0 if report.integrity == "ok" else 1
+    try:
+        configured_url = resolve_live_database_url(os.environ, DEFAULT_DOTENV_PATH)
+        report = restore_and_check(args.source, args.target, configured_url)
+        _write_report(_report_text(report, clock()))
+    except RestoreTargetIsTheLiveDatabase:
+        raise
+    except Exception:
+        print(COULD_NOT_RUN_LINE, file=sys.stderr)
+        return 1
+    unread = isinstance(report.row_counts, Unread) or isinstance(report.latest_change, Unread)
+    if report.integrity == "ok" and not unread:
+        return 0
+    print(CHECK_FAILED_LINE, file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

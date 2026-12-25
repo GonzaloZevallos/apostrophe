@@ -271,7 +271,7 @@ def _attempts(shard: Shard) -> dict[_Test, list[Result]]:
     return tests
 
 
-def _is_setup(file: str) -> bool:
+def is_setup(file: str) -> bool:
     return file.endswith(".setup.ts")
 
 
@@ -302,7 +302,7 @@ def combine(shards: Sequence[Shard], required: Set[str]) -> Combined:
             _, file, _, _, title = test
             seen.add(file)
             first = ran_in.setdefault(test, shard.number)
-            if first != shard.number and not _is_setup(file):
+            if first != shard.number and not is_setup(file):
                 raise E2eTimesError(
                     f"shards {first} and {shard.number} both hold the test {file}, {title}"
                 )
@@ -318,7 +318,7 @@ def combine(shards: Sequence[Shard], required: Set[str]) -> Combined:
     totals: dict[str, float] = {}
     for key, by_shard in times.items():
         # A setup file runs again in every shard that needs it: the largest run is its cost.
-        if _is_setup(file_of(key)):
+        if is_setup(file_of(key)):
             total = max(map(math.fsum, by_shard))
         else:
             total = math.fsum(seconds for found in by_shard for seconds in found)
