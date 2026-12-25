@@ -703,7 +703,7 @@ function renderInShell(state: unknown, answer: () => Promise<Response>) {
   }
   const saved = (): boolean[] => CARD_KEYS.map((key) => client.getQueryState(key) !== undefined)
   const status = (): string | undefined => client.getQueryState(keys.sale('10'))?.status
-  return { reread, saved, status }
+  return { reread, saved, status, router }
 }
 
 const arrows = (): string[] => screen.queryAllByRole('button', { name: /^‹ / }).map((back) => back.textContent ?? '')
@@ -923,8 +923,8 @@ test('Copy does not drop the pending question', async () => {
   expect(question()).toBeInTheDocument()
 })
 
-test('a read finding the sale gone, opened from the Account, goes to Sales and removes both queries', async () => {
-  const { saved } = renderInShell(ACCOUNT, vi.fn(goneAnswer).mockImplementationOnce(loaded))
+test('a read finding the sale gone, opened from the Account, replaces the page with Sales and removes both queries', async () => {
+  const { saved, router } = renderInShell(ACCOUNT, vi.fn(goneAnswer).mockImplementationOnce(loaded))
   await saleTitle()
 
   await tap('Void')
@@ -932,4 +932,9 @@ test('a read finding the sale gone, opened from the Account, goes to Sales and r
   expect(await screen.findByText('That is gone. The list is up to date.')).toBeInTheDocument()
   expect(screen.getByText('lista de ventas')).toBeInTheDocument()
   expect(saved()).toEqual([false, false])
+
+  // Back does not return to the gone Sale's page.
+  await act(() => router.navigate(-1))
+  expect(screen.getByText('lista de ventas')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: `Sale #${SALE.number}` })).not.toBeInTheDocument()
 })
