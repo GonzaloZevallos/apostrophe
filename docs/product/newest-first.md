@@ -47,11 +47,12 @@ Qué dice cada fila está en `payments.md`; el resto de la ficha, en `customers.
 
 ## Métricas
 
-- **Orden exacto (criterio 1)**: los tests de `shownRows` cubren una Sale y un Payment del mismo día en los dos órdenes de registro, un empate de `recorded_at` (el orden de la API invertido tal como vino), un Credit y que las filas recibidas queden sin modificar. 100% aprobados.
-- **Ninguna fila de menos (criterio 1)**: un test de la ficha, con la API simulada en `fetch` y varios cientos de filas, muestra primera la última del libro y última la primera. 0 filas faltantes.
-- **La primera fila es el Balance (criterio 2)**: en los tests de la ficha, el saldo corrido de la primera fila es igual al Balance, 0 diferencias.
-- **El Payment tocado (criterio 3)**: un test de la ficha muestra que eliminar manda el id del Payment de la fila tocada.
+- **Orden exacto (criterio 1)**: los tests de `shownRows` cubren una Sale y un Payment del mismo día en los dos órdenes de registro, un empate de `recorded_at` (el front no recibe ese campo, así que se prueba con filas de la misma fecha: el orden de la API invertido tal como vino), un Credit y que las filas recibidas queden sin modificar. 100% aprobados.
+- **Ninguna fila de menos (criterio 1)**: un test de la ficha, con la API simulada en `fetch` y 300 filas, compara la lista entera con el libro al revés: primera la última del libro y última la primera. 0 filas faltantes.
+- **La primera fila es el Balance (criterio 2)**: en los tests de la ficha, con un Customer que debe y con uno con Credit, el saldo corrido de la primera fila es igual al Balance, 0 diferencias.
+- **El Payment tocado (criterio 3)**: un test de la ficha, con un Payment cuya posición cambia al invertir el libro, muestra que la confirmación nombra ese Payment y que eliminar manda el id del Payment de la fila tocada.
 - **El mismo orden atrás**: un test muestra que `CustomerCardBehind` dibuja las filas en el mismo orden que la ficha.
+- **De punta a punta**: en `web/e2e/payments.spec.ts`, el Payment recién registrado es la primera fila de la cuenta.
 - **Diseño**: las comparaciones de `ClienteFicha` y `ClientesCompu` se miran antes de entregar. El orden de las filas es el cambio pedido; cualquier otra diferencia visible con un dibujo aprobado va al dueño.
 
 ## Fuera de alcance
