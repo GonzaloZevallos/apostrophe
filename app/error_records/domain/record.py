@@ -24,6 +24,8 @@ _PARAMETER = re.compile(rf"\{{{_NAME}\}}|:{_NAME}")
 _LITERAL = re.compile(r"[A-Za-z0-9_.-]+")
 _DIGITS = re.compile(r"[0-9]+")
 
+UNKNOWN_RELEASE = "unknown"
+
 _MAX_RELEASE = 40
 _MAX_KIND = 100
 _MAX_PLACE = 300
@@ -37,6 +39,12 @@ class InvalidErrorRecord(ValueError):
 
 def _fits(value: object, maximum: int, shape: re.Pattern[str]) -> bool:
     return type(value) is str and len(value) <= maximum and shape.fullmatch(value) is not None
+
+
+def release_or_unknown(raw: str) -> str:
+    """`raw` as a release the record accepts, or `UNKNOWN_RELEASE`: a caller that holds
+    an unchecked value uses this, so a bad one costs the release and never the record."""
+    return raw if _fits(raw, _MAX_RELEASE, _RELEASE) else UNKNOWN_RELEASE
 
 
 def _is_segment(segment: str) -> bool:
