@@ -773,3 +773,7 @@ _Avoid_: reverse order, descending, latest first, sort order, orden cronológico
 **Error record**:
 El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: log, crash report, trace, telemetry, incident, alert
+
+**Payment reveal**:
+Al volver a la ficha de un Customer después de guardar un Payment abierto desde ella, la app muestra entera la fila de ese Payment en la cuenta, una sola vez y sin importar su fecha, en lugar de recuperar el lugar anterior. Un toque o un scroll de quien vende lo cancela, y si la fila no llega en 5 segundos la ficha queda arriba, sin mensaje (docs/product/payment-reveal.md). _In the app_: no tiene palabra propia.
+_Avoid_: highlight, scroll to row, jump, auto-scroll, focus, note
