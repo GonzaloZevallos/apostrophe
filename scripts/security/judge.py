@@ -1,0 +1,217 @@
+"""Decides which security findings fail, given the findings and the dated exceptions.
+
+This is the only module that decides whether a finding passes. It reads no clock, starts no
+process and opens no file: the caller hands it everything, today's date included."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from enum import StrEnum
+
+from scripts.security.exceptions import (
+    CodeLocation,
+    ExceptionEntry,
+    FingerprintLocation,
+    Location,
+    PackageLocation,
+    Tool,
+)
+
+_MAX_DAYS = 365
+_FAIL = "FAIL "
+# Exactly these; any other npm severity, or none, can fail.
+_PRINT_ONLY = frozenset({"info", "low", "moderate"})
+
+_Key = tuple[Tool, str, Location]
+
+
+class Mode(StrEnum):
+    CHANGE = "change"
+    FULL = "full"
+
+
+class Scope(StrEnum):
+    CHANGED = "changed"
+    WHOLE = "whole"
+
+
+@dataclass(frozen=True)
+class Finding:
+    tool: Tool
+    rule: str
+    location: Location
+    line: int | None = None
+    severity: str | None = None
+
+
+@dataclass(frozen=True)
+class Verdict:
+    passed: bool
+    lines: tuple[str, ...]
+
+
+class UndeclaredScopeError(Exception):
+    """A tool has findings and nothing says whether its scope is `changed` or `whole`."""
+
+
+def _moved(location: Location, renames: Mapping[str, str]) -> Location:
+    """Where `location` is after the change. One lookup on the original path, never chained.
+    Only a `path` moves: a fingerprint names a commit, where the file keeps its old name."""
+    if isinstance(location, CodeLocation):
+        return replace(location, path=renames.get(location.path, location.path))
+    return location
+
+
+def _key(item: Finding | ExceptionEntry, renames: Mapping[str, str] | None = None) -> _Key:
+    """What entries and findings are matched by: line and severity are not part of it."""
+    return item.tool, item.rule, _moved(item.location, renames or {})
+
+
+def _escaped(value: str) -> str:
+    """`value` on one line, and unable to disguise what is printed around it."""
+    # `repr` of a character that is not printable is its Python escape, between quotes.
+    return "".join(each if each.isprintable() else repr(each)[1:-1] for each in value)
+
+
+def _where(location: Location) -> str:
+    match location:
+        case PackageLocation():
+            return f"package {_escaped(location.package)}"
+        case CodeLocation():
+            return f"path {_escaped(location.path)}"
+        case FingerprintLocation():
+            return f"fingerprint {_escaped(location.fingerprint)}"
+
+
+def _subject(key: _Key) -> str:
+    """What a line is about. Never the code of a location."""
+    tool, rule, location = key
+    return f"{tool} rule {_escaped(rule)} at {_where(location)}"
+
+
+def _line_numbers(occurrences: Sequence[Finding]) -> str:
+    """Only a path needs them: a package has none and a fingerprint already holds its own."""
+    numbers = sorted(
+        each.line
+        for each in occurrences
+        if each.line is not None and isinstance(each.location, CodeLocation)
+    )
+    return f" lines {', '.join(map(str, numbers))}" if numbers else ""
+
+
+def _can_fail(finding: Finding) -> bool:
+    return finding.tool is not Tool.NPM_AUDIT or finding.severity not in _PRINT_ONLY
+
+
+def _untouched(
+    head_entries: Sequence[ExceptionEntry],
+    base_entries: Sequence[ExceptionEntry],
+    renames: Mapping[str, str],
+) -> list[_Key | None]:
+    """For each head entry, the key it excuses if the change left it untouched, else None.
+
+    Untouched means equal in all fields to a base entry: first as that entry reads after the
+    renames, then, for those left, as it is written. Both take the renamed path. Entries are
+    matched by count: each base entry accounts for one head entry at most."""
+    moved = [replace(each, location=_moved(each.location, renames)) for each in base_entries]
+    keys: list[_Key | None] = [None] * len(head_entries)
+    used: set[int] = set()
+    for readings in (moved, base_entries):
+        unused: defaultdict[ExceptionEntry, list[int]] = defaultdict(list)
+        for index, reading in enumerate(readings):
+            if index not in used:
+                unused[reading].append(index)
+        for position, entry in enumerate(head_entries):
+            if keys[position] is None and unused[entry]:
+                index = unused[entry].pop()
+                used.add(index)
+                keys[position] = _key(base_entries[index], renames)
+    return keys
+
+
+def judge(
+    *,
+    mode: Mode,
+    today: date,
+    head: Sequence[Finding],
+    base: Sequence[Finding],
+    head_entries: Sequence[ExceptionEntry],
+    base_entries: Sequence[ExceptionEntry],
+    renames: Mapping[str, str],
+    scopes: Mapping[Tool, Scope],
+) -> Verdict:
+    """Whether `head` passes, and what to print about it.
+
+    `today` is the date in UTC. `renames` maps old paths to new ones."""
+    full = mode is Mode.FULL
+    if full:
+        # With no base, every entry counts as added and every finding as new.
+        base, base_entries, renames = (), (), {}
+        scopes = dict.fromkeys(Tool, Scope.WHOLE)
+    undeclared = sorted({finding.tool for finding in head} - set(scopes))
+    if undeclared:
+        raise UndeclaredScopeError(f"no scope declared for {', '.join(undeclared)}")
+
+    lines: list[str] = []
+    excusing: defaultdict[_Key, list[int]] = defaultdict(list)
+    untouched = _untouched(head_entries, base_entries, renames)
+    for number, (entry, kept) in enumerate(zip(head_entries, untouched, strict=True), 1):
+        about = f"{_subject(_key(entry))}, expires {entry.expires}"
+        expired = entry.expires < today
+        over_cap = (entry.expires - today).days > _MAX_DAYS
+        if kept is not None:
+            # Today's date changes nothing about an entry the change did not touch.
+            excusing[kept].append(number)
+            if expired:
+                lines.append(f"notice, expired entry {number}: {about}")
+        elif expired:
+            lines.append(f"{_FAIL}expired entry {number}: {about}")
+        elif over_cap:
+            lines.append(f"{_FAIL}entry {number} expires more than {_MAX_DAYS} days ahead: {about}")
+        else:
+            excusing[_key(entry)].append(number)
+
+    found: defaultdict[_Key, list[Finding]] = defaultdict(list)
+    for finding in head:
+        found[_key(finding)].append(finding)
+    before = Counter(_key(each, renames) for each in base)
+    excused_at_base = Counter(_key(each, renames) for each in base_entries)
+    finding_lines: list[str] = []
+    for key, occurrences in found.items():
+        count = len(occurrences)
+        unexcused = max(0, count - len(excusing.get(key, ())))
+        if not unexcused:
+            continue
+        about = f"{_subject(key)}{_line_numbers(occurrences)}"
+        if not any(map(_can_fail, occurrences)):
+            finding_lines.append(f"print only: {about}: {unexcused} of {count} not excused")
+            continue
+        debt = 0
+        if scopes[key[0]] is Scope.CHANGED:
+            debt = max(0, before[key] - excused_at_base[key])
+        failing = max(0, unexcused - debt)
+        forgiven = unexcused - failing
+        if failing:
+            finding_lines.append(f"{_FAIL}{about}: {failing} of {count} not excused")
+        if forgiven:
+            finding_lines.append(
+                f"forgiven, already at the base: {about}: {forgiven} of {count} not excused"
+            )
+    lines.extend(sorted(finding_lines))
+
+    if full:
+        for key, numbers in excusing.items():
+            unused = len(numbers) - len(found.get(key, ()))
+            if unused > 0:
+                entries = ", ".join(
+                    f"entry {number} (expires {head_entries[number - 1].expires})"
+                    for number in numbers
+                )
+                lines.append(
+                    f"{_FAIL}unused: {entries}: {_subject(key)}: "
+                    f"{unused} of {len(numbers)} not used"
+                )
+    return Verdict(not any(line.startswith(_FAIL) for line in lines), tuple(lines))
