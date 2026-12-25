@@ -4,8 +4,9 @@ import errorReports from './errorReports.json'
 
 /** That the marker's name, the kinds, the routes and the example are the API's own is held
  * by `tests/test_error_report_contract.py`. */
-const declaresTheContract = (declaration: { marker?: unknown }) =>
+const declaresTheContract = (declaration: object) =>
   Object.keys(declaration).sort().join() === 'example,kinds,marker,routes' &&
+  'marker' in declaration &&
   /^X-Apostrophe(-[A-Za-z]+)+$/.test(String(declaration.marker))
 
 const paths: readonly string[] = [...SCREENS, ...OUTSIDE]
