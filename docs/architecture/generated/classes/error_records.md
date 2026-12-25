@@ -18,6 +18,8 @@ classDiagram
   }
   class list_errors {
   }
+  class place {
+  }
   class record {
   }
   class recorder {
@@ -26,6 +28,7 @@ classDiagram
   file_store --> record
   file_store --> recorder
   list_errors --> record
+  recorder --> place
   recorder --> record
 ```
 
@@ -64,6 +67,7 @@ classDiagram
   }
   class ErrorRecorder {
     record(kind: str, place: str, route: str) None
+    record_failure(failure: Exception, route: str) None
     start() None
   }
   class ErrorRecords {
