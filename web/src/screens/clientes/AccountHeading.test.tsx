@@ -58,3 +58,16 @@ test('generic: one alert outside the heading holds both sentences', () => {
   expect(alert).not.toHaveAttribute('title')
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
+
+// `e2e/payments.spec.ts` reads the newest movement as the first `div` of the account section.
+test.each([true, false])('with live=%s the line is no div: the first div of its section is the first row', (live) => {
+  render(
+    <section aria-label="Account">
+      <AccountHeading live={live} />
+      <div>newest row</div>
+    </section>,
+  )
+
+  const section = screen.getByRole('region', { name: 'Account' })
+  expect(section.querySelector(':scope > div')).toBe(screen.getByText('newest row'))
+})
