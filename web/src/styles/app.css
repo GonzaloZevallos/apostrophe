@@ -689,6 +689,14 @@ textarea.campo__input {
   min-width: 0;
 }
 
+/* A crashed form or sheet leaves the dead copy of the screen it was opened over beside its card
+ * (`BehindPane`, and the inert panes behind a modal): none is drawn. A live pane is never inert. */
+.columna-principal:has(.crash-screen) .behind-pane,
+.columna-principal:has(.crash-screen) .cobro-paneles > [inert],
+.columna-principal:has(.crash-screen) .variedades-paneles > [inert] {
+  display: none;
+}
+
 .aviso-flotante {
   position: fixed;
   top: calc(var(--inset-arriba) + var(--espacio-md));
