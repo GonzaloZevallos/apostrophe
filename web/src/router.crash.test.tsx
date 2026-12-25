@@ -32,17 +32,17 @@ import {
 import { stubViewport } from './test-viewport'
 import { aProduct } from './test/products'
 
-/** What a mocked module throws, so a test can prove the card shows none of it. */
-const THROWN = 'thrown-by-a-mocked-module'
-
 const crash = vi.hoisted(() => {
   const throwing = new Set<string>()
+  /** What a mocked module throws, so a test can prove the card shows none of it. */
+  const message = 'thrown-by-a-mocked-module'
   return {
+    message,
     throwing,
     /** `component`, throwing while it draws for as long as `name` is in `throwing`. */
     on<Props>(name: string, component: (props: Props) => ReactNode) {
       return (props: Props) => {
-        if (throwing.has(name)) throw new Error('thrown-by-a-mocked-module')
+        if (throwing.has(name)) throw new Error(message)
         return component(props)
       }
     },
@@ -159,7 +159,7 @@ async function expectTheCard(): Promise<HTMLElement> {
   expect(alert).toHaveTextContent(/^Something went wrong\.$/)
   expect(screen.getAllByRole('alert')).toHaveLength(1)
   expect(screen.getAllByText('Something went wrong.')).toHaveLength(1)
-  expect(document.body).not.toHaveTextContent(THROWN)
+  expect(document.body).not.toHaveTextContent(crash.message)
   expect(document.body).not.toHaveTextContent('Unexpected Application Error')
   return alert
 }
@@ -263,12 +263,26 @@ const CARD_SELECTORS = css
   .map((selector) => selector.trim())
   .filter((selector) => selector.includes(':has(.crash-screen)'))
 
+/** Every dead pane in `root`: what a crashed form can leave behind the card. */
+const deadPanes = (root: ParentNode) => [...root.querySelectorAll('.behind-pane, [inert]')]
+
+/** jsdom lays nothing out, so a pane is matched by each selector with its `:has` taken off. */
+const rulesFor = (pane: Element) =>
+  CARD_SELECTORS.filter((selector) => pane.matches(selector.replace(':has(.crash-screen)', '')))
+
 describe('a crashed form over another screen', () => {
   silenceCaughtErrors()
 
   const BEHIND = '.columna-principal:has(.crash-screen) .behind-pane'
   const VARIETY_PANE = '.columna-principal:has(.crash-screen) .variedades-paneles > [inert]'
   const COBRO_PANE = '.columna-principal:has(.crash-screen) .cobro-paneles > [inert]'
+
+  test('collects a behind-pane that is not inert, and finds no rule for an unknown inert pane', () => {
+    const page = document.createElement('div')
+    page.innerHTML = '<div class="columna-principal"><div class="behind-pane"></div><div inert></div></div>'
+
+    expect(deadPanes(page).map(rulesFor)).toEqual([[BEHIND], []])
+  })
 
   // Each pane lists the selectors that match it: New product's behind-pane is also a direct child
   // of the Products panes, so two do.
@@ -282,11 +296,8 @@ describe('a crashed form over another screen', () => {
     await openCrashing(name, address, viewport)
 
     const alert = await expectTheCard()
-    const dead = [...document.querySelectorAll('[inert]')]
+    const dead = deadPanes(document)
     expect(dead).toHaveLength(panes.length)
-    // jsdom lays nothing out, so each pane is matched by the selector with its `:has` taken off.
-    const rulesFor = (pane: Element) =>
-      CARD_SELECTORS.filter((selector) => pane.matches(selector.replace(':has(.crash-screen)', '')))
     expect(dead.map(rulesFor)).toEqual(panes)
     for (const selector of panes.flat()) {
       const column = selector.slice(0, selector.indexOf(':has('))
