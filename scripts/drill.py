@@ -4,7 +4,9 @@ with no effect on the running app (PRD criterion 3).
 The readings are functions over plain SQLite file paths, imported straight into
 `tests/deploy/test_drill.py`; the CLI (`main`) opens the copy in a temporary directory of
 its own, checks it, removes it, then prints the report on stdout and says a failure in one
-fixed line on stderr, telling a bad copy from a machine that could not run the drill.
+fixed line on stderr, telling a bad copy from a machine that could not run the drill. An
+interruption (SIGINT, SIGHUP or SIGTERM) removes the directory too, and ends the run with
+no verdict and an exit status of 128 plus the signal.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import signal
 import sqlite3
 import sys
 import tempfile
@@ -19,6 +22,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from types import FrameType
 from typing import NoReturn, TextIO
 
 from scripts.backup_copy import (
@@ -59,6 +63,9 @@ MAY_REMAIN_LINE = (
     "decrypted data may remain: the temporary directory could not be removed. "
     f"Delete the {TEMPORARY_PREFIX}* directory by hand."
 )
+INTERRUPTED_LINE = "drill interrupted: this run gives no verdict on the copy."
+# The interruptions the drill cleans up after: a closed terminal, Ctrl+C and a plain `kill`.
+SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 
 
 @dataclass(frozen=True)
@@ -79,6 +86,37 @@ class _Outcome:
 
     report: str | None
     failure_line: str | None
+
+
+class _Interrupted(BaseException):
+    """What a caught signal raises. It is no `Exception`, so nothing that answers an
+    ordinary failure can take it for one."""
+
+
+def _ignore_signals() -> None:
+    for signum in SIGNALS:
+        signal.signal(signum, signal.SIG_IGN)
+
+
+@dataclass
+class _Run:
+    """What one `main` call must still know when an interruption leaves nothing returned."""
+
+    signal_number: int | None = None
+    directory: str | None = None
+    report_unflushed: bool = False
+
+    def interrupt(self, signum: int, frame: FrameType | None) -> None:
+        # The record comes first: raised inside a finalizer, the exception goes nowhere.
+        if self.signal_number is None:
+            self.signal_number = signum
+        _ignore_signals()
+        raise _Interrupted
+
+
+def _say_nothing(unraisable: object) -> None:
+    """In place of `sys.unraisablehook`: of two signals at almost the same moment, CPython
+    reports the second through it, as exception text."""
 
 
 def is_machine_problem(code: int | None) -> bool:
@@ -293,13 +331,11 @@ def _discard(stream: TextIO) -> None:
         pass
 
 
-def _write_report(text: str) -> None:
-    try:
-        sys.stdout.write(text)
-        sys.stdout.flush()
-    except Exception:
-        _discard(sys.stdout)
-        raise
+def _write_report(text: str, run: _Run) -> None:
+    run.report_unflushed = True
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    run.report_unflushed = False
 
 
 def _write_failure(text: str) -> None:
@@ -361,22 +397,37 @@ def _is_gone(directory: str) -> bool:
     return False
 
 
-def _check_in_own_directory(
-    sealed: Path, identity_file: Path, clock: Callable[[], datetime]
-) -> _Outcome:
-    try:
-        # `dir` is named: a bare call silently falls back to another directory when
-        # `TMPDIR` is unusable, and decrypted data would land where nobody looks.
-        directory = tempfile.mkdtemp(prefix=TEMPORARY_PREFIX, dir=os.environ.get("TMPDIR") or None)
-    except Exception:
-        return _Outcome(None, COULD_NOT_RUN_LINE)
-    try:
-        outcome = _check(sealed, identity_file, Path(directory), clock)
-    finally:
+def _remove(directory: str | None) -> None:
+    if directory is not None:
         shutil.rmtree(directory, ignore_errors=True)
-    if _is_gone(directory):
-        return outcome
-    return _Outcome(outcome.report, MAY_REMAIN_LINE)
+
+
+def _check_in_own_directory(
+    sealed: Path, identity_file: Path, clock: Callable[[], datetime], run: _Run
+) -> _Outcome:
+    """Checks `sealed` in a directory of its own, removed before this returns or raises.
+    An interruption can cut one removal short, so there are two."""
+    try:
+        try:
+            # Read first, changing nothing: the call that blocks runs pending handlers, and
+            # one that raises there takes the previous mask with it.
+            unblocked = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+            try:
+                # No signal may fall between a directory that exists and its recorded name.
+                signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+                # `dir` is named: a bare call silently falls back to another directory when
+                # `TMPDIR` is unusable, and decrypted data would land where nobody looks.
+                directory = tempfile.mkdtemp(
+                    prefix=TEMPORARY_PREFIX, dir=os.environ.get("TMPDIR") or None
+                )
+                run.directory = directory
+            finally:
+                signal.pthread_sigmask(signal.SIG_SETMASK, unblocked)
+            return _check(sealed, identity_file, Path(directory), clock)
+        finally:
+            _remove(run.directory)
+    finally:
+        _remove(run.directory)
 
 
 def main(argv: list[str], *, clock: Callable[[], datetime] = _machine_clock) -> int:
@@ -395,18 +446,44 @@ def main(argv: list[str], *, clock: Callable[[], datetime] = _machine_clock) -> 
     )
     args = parser.parse_args(argv)
 
-    outcome = _check_in_own_directory(args.sealed, args.identity, clock)
-    line = outcome.failure_line
-    if outcome.report is not None:
+    run = _Run()
+    previous = {signum: signal.getsignal(signum) for signum in SIGNALS}
+    previous_hook = sys.unraisablehook
+    # The line of a path that assigns no other: none can pass by saying nothing.
+    line: str | None = COULD_NOT_RUN_LINE
+    try:
         try:
-            _write_report(outcome.report)
+            sys.unraisablehook = _say_nothing
+            for signum in SIGNALS:
+                signal.signal(signum, run.interrupt)
+            outcome = _check_in_own_directory(args.sealed, args.identity, clock, run)
+            line = outcome.failure_line
+            # The record is asked: an interruption a finalizer swallowed reaches only it.
+            if run.signal_number is None and outcome.report is not None:
+                _write_report(outcome.report, run)
         except Exception:
-            if line != MAY_REMAIN_LINE:
-                line = COULD_NOT_RUN_LINE
-    if line is None:
-        return 0
-    _write_failure(line)
-    return 1
+            line = COULD_NOT_RUN_LINE
+        _ignore_signals()
+    except _Interrupted:
+        pass
+
+    try:
+        if run.report_unflushed:
+            _discard(sys.stdout)
+        if run.directory is not None and not _is_gone(run.directory):
+            line = MAY_REMAIN_LINE
+        elif run.signal_number is not None:
+            line = INTERRUPTED_LINE
+        if line is not None:
+            _write_failure(line)
+    finally:
+        for signum, handler in previous.items():
+            # `None` is a handler that was not installed from Python: it cannot be put back.
+            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
+        sys.unraisablehook = previous_hook
+    if run.signal_number is not None:
+        return 128 + run.signal_number
+    return 0 if line is None else 1
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import stat
 import subprocess
@@ -20,6 +21,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import FrameType
 
 import pytest
 from sqlalchemy.orm import Session
@@ -880,7 +882,12 @@ COMMAND = [sys.executable, "-m", "scripts.drill"]
 
 
 def _subprocess(
-    command: list[str], root: Path, *, redirect: str = "", **environment: str
+    command: list[str],
+    root: Path,
+    *,
+    redirect: str = "",
+    stdout: int = subprocess.PIPE,
+    **environment: str,
 ) -> subprocess.CompletedProcess[str]:
     if redirect:
         command = ["sh", "-c", f'exec "$@" {redirect}', "sh", *command]
@@ -888,7 +895,8 @@ def _subprocess(
         command,
         cwd=REPO_ROOT,
         env={**os.environ, "TMPDIR": str(root), **environment},
-        capture_output=True,
+        stdout=stdout,
+        stderr=subprocess.PIPE,
         text=True,
         check=False,
     )
@@ -1145,3 +1153,290 @@ def test_wrong_usage_of_the_command_creates_no_file(tmp_path: Path, temporary_ro
     assert (run.returncode, run.stdout, run.stderr) == (2, "", WRONG_ARGUMENTS)
     assert not source.exists()
     assert not target.exists()
+
+
+INTERRUPTED = "drill interrupted: this run gives no verdict on the copy.\n"
+SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+Handler = Callable[[int, FrameType | None], None]
+
+
+def _recording(received: list[int]) -> Handler:
+    def record(signum: int, frame: FrameType | None) -> None:
+        received.append(signum)
+
+    return record
+
+
+@pytest.fixture
+def own_handlers() -> Iterator[dict[signal.Signals, Handler]]:
+    """A handler of the test's own for each signal the drill catches, so that a drill that
+    catches none fails an assertion instead of killing the worker. None may be reached."""
+    received: list[int] = []
+    handlers = {signum: _recording(received) for signum in SIGNALS}
+    previous = {signum: signal.signal(signum, handler) for signum, handler in handlers.items()}
+    yield handlers
+    for signum, handler in previous.items():
+        signal.signal(signum, handler)
+    assert received == []
+
+
+@pytest.mark.parametrize(
+    ("signum", "status"),
+    [(signal.SIGHUP, 129), (signal.SIGINT, 130), (signal.SIGTERM, 143)],
+    ids=["SIGHUP", "SIGINT", "SIGTERM"],
+)
+@pytest.mark.usefixtures("own_handlers")
+def test_an_interrupted_reading_removes_the_directory_and_gives_no_verdict(
+    signum: signal.Signals,
+    status: int,
+    temporary_root: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[int, int]] = []
+
+    def interrupted(db_path: Path) -> str:
+        modes = (db_path.stat().st_mode, db_path.parent.stat().st_mode)
+        seen.append((stat.S_IMODE(modes[0]), stat.S_IMODE(modes[1])))
+        signal.raise_signal(signum)
+        pytest.fail("the signal did not stop the reading")
+
+    monkeypatch.setattr(drill, "integrity", interrupted)
+    key = _key(tmp_path)
+
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys) == (status, "", INTERRUPTED)
+    assert seen == [(0o600, 0o700)]
+    assert list(temporary_root.iterdir()) == []
+
+
+def _interrupting_integrity(db_path: Path) -> str:
+    signal.raise_signal(signal.SIGTERM)
+    pytest.fail("the signal did not stop the reading")
+
+
+@pytest.mark.usefixtures("own_handlers")
+def test_an_interrupted_run_whose_directory_stays_says_only_that(
+    temporary_root: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(drill, "integrity", _interrupting_integrity)
+    key = _key(tmp_path)
+    sealed = _sale_copy(tmp_path, key)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(shutil, "rmtree", lambda *args, **kwargs: None)
+        assert _run(sealed, key.identity_file, capsys) == (143, "", MAY_REMAIN)
+
+    _delete_the_leftover(temporary_root)
+
+
+@pytest.mark.usefixtures("own_handlers")
+def test_a_signal_just_after_the_directory_is_made_leaves_no_directory(
+    temporary_root: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    make = tempfile.mkdtemp
+    made: list[str] = []
+
+    def then_interrupted(prefix: str, dir: str | None) -> str:
+        made.append(make(prefix=prefix, dir=dir))
+        signal.raise_signal(signal.SIGTERM)
+        return made[0]
+
+    key = _key(tmp_path)
+    sealed = _sale_copy(tmp_path, key)
+    monkeypatch.setattr(tempfile, "mkdtemp", then_interrupted)
+
+    assert _run(sealed, key.identity_file, capsys) == (143, "", INTERRUPTED)
+    assert len(made) == 1
+    assert list(temporary_root.iterdir()) == []
+
+
+@pytest.mark.usefixtures("own_handlers")
+def test_a_signal_during_the_first_removal_leaves_no_directory(
+    temporary_root: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    remove = shutil.rmtree
+    removals: list[str] = []
+
+    def interrupted_once(path: str, ignore_errors: bool) -> None:
+        removals.append(path)
+        if len(removals) == 1:
+            signal.raise_signal(signal.SIGTERM)
+        remove(path, ignore_errors=ignore_errors)
+
+    key = _key(tmp_path)
+    sealed = _sale_copy(tmp_path, key)
+    monkeypatch.setattr(shutil, "rmtree", interrupted_once)
+
+    assert _run(sealed, key.identity_file, capsys) == (143, "", INTERRUPTED)
+    assert list(temporary_root.iterdir()) == []
+
+
+@pytest.mark.usefixtures("own_handlers")
+def test_a_signal_swallowed_by_a_finalizer_still_interrupts_and_prints_no_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Signalling:
+        def __del__(self) -> None:
+            signal.raise_signal(signal.SIGTERM)
+
+    def finalizing(db_path: Path) -> str:
+        Signalling()  # collected at once: what its `__del__` raises goes nowhere
+        return integrity(db_path)
+
+    monkeypatch.setattr(drill, "integrity", finalizing)
+    key = _key(tmp_path)
+
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys) == (143, "", INTERRUPTED)
+
+
+def test_an_interrupted_write_of_the_report_is_not_tried_again_at_shutdown(
+    tmp_path: Path, temporary_root: Path
+) -> None:
+    # The report sits in the buffer of a full device when the signal arrives.
+    interrupted = "import signal; sys.stdout.flush = lambda: "
+    interrupted += "(delattr(sys.stdout, 'flush'), signal.raise_signal(signal.SIGTERM))"
+    key = _key(tmp_path)
+
+    run = _patched(
+        interrupted, _sale_copy(tmp_path, key), key, temporary_root, redirect=">/dev/full"
+    )
+
+    assert (run.returncode, run.stderr) == (143, INTERRUPTED)
+
+
+def _sigterm_as_the_first_signal_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A SIGTERM just before the drill, done with its work, sets the first signal to
+    ignored. Once only: the drill's own handler sets them too."""
+    set_handler = signal.signal
+    sent: list[int] = []
+
+    def wrapped(signum: int, handler: Handler | int | None) -> object:
+        if handler == signal.SIG_IGN and not sent:
+            sent.append(signal.SIGTERM)
+            signal.raise_signal(signal.SIGTERM)
+        return set_handler(signum, handler)
+
+    monkeypatch.setattr(signal, "signal", wrapped)
+
+
+def _failing_integrity(db_path: Path) -> str:
+    raise RuntimeError("an ordinary failure")
+
+
+@pytest.mark.parametrize(
+    ("reading", "report"),
+    [(_failing_integrity, ""), (integrity, SALE_REPORT)],
+    ids=["over a machine problem", "over a pass already printed"],
+)
+@pytest.mark.usefixtures("own_handlers")
+def test_an_interruption_after_the_work_is_still_the_last_word(
+    reading: Callable[[Path], str],
+    report: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(drill, "integrity", reading)
+    _sigterm_as_the_first_signal_is_ignored(monkeypatch)
+    key = _key(tmp_path)
+
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys) == (143, report, INTERRUPTED)
+
+
+@pytest.mark.usefixtures("own_handlers")
+def test_a_signal_once_all_are_ignored_does_not_change_a_finished_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_handler = signal.signal
+    sent: list[int] = []
+
+    def wrapped(signum: int, handler: Handler | int | None) -> object:
+        previous = set_handler(signum, handler)
+        if not sent and all(signal.getsignal(each) == signal.SIG_IGN for each in SIGNALS):
+            for each in SIGNALS:
+                sent.append(each)
+                signal.raise_signal(each)
+        return previous
+
+    monkeypatch.setattr(signal, "signal", wrapped)
+    key = _key(tmp_path)
+
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys) == (0, SALE_REPORT, "")
+    assert sent == list(SIGNALS)
+
+
+@pytest.mark.parametrize(
+    "reading", [integrity, _interrupting_integrity], ids=["run to the end", "interrupted"]
+)
+def test_the_handlers_the_hook_and_the_mask_are_left_as_they_were(
+    reading: Callable[[Path], str],
+    own_handlers: dict[signal.Signals, Handler],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hook = sys.unraisablehook
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+    monkeypatch.setattr(drill, "integrity", reading)
+    key = _key(tmp_path)
+
+    _run(_sale_copy(tmp_path, key), key.identity_file, capsys)
+
+    assert {signum: signal.getsignal(signum) for signum in SIGNALS} == own_handlers
+    assert sys.unraisablehook is hook
+    assert signal.pthread_sigmask(signal.SIG_BLOCK, ()) == mask
+
+
+def test_two_signals_at_once_print_no_exception_text(tmp_path: Path, temporary_root: Path) -> None:
+    # Both are pending when they are unblocked, so CPython finds the second one's handler
+    # already ignored: one sent after the other would be dropped and prove nothing.
+    together = "import signal; from scripts import drill; "
+    together += "both = (signal.SIGHUP, signal.SIGTERM); "
+    together += "drill.integrity = lambda path: ("
+    together += "signal.pthread_sigmask(signal.SIG_BLOCK, both), "
+    together += "[signal.raise_signal(each) for each in both], "
+    together += "signal.pthread_sigmask(signal.SIG_UNBLOCK, both))"
+    key = _key(tmp_path)
+
+    run = _patched(together, _sale_copy(tmp_path, key), key, temporary_root)
+
+    assert (run.returncode, run.stdout, run.stderr) == (129, "", INTERRUPTED)
+
+
+def test_a_report_into_a_pipe_closed_early_is_a_machine_problem(
+    tmp_path: Path, temporary_root: Path
+) -> None:
+    key = _key(tmp_path)
+    command = _command(_sale_copy(tmp_path, key), key)
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+
+    try:
+        run = _subprocess(command, temporary_root, stdout=write_end)
+    finally:
+        os.close(write_end)
+
+    assert (run.returncode, run.stderr) == (1, COULD_NOT_RUN)
+
+
+@UNWRITABLE_STDERR
+def test_an_interruption_that_cannot_be_said_keeps_its_status(
+    redirect: str, tmp_path: Path, temporary_root: Path
+) -> None:
+    interrupted = "import signal; from scripts import drill; "
+    interrupted += "drill.integrity = lambda path: signal.raise_signal(signal.SIGTERM)"
+    key = _key(tmp_path)
+
+    run = _patched(interrupted, _sale_copy(tmp_path, key), key, temporary_root, redirect=redirect)
+
+    assert (run.returncode, run.stdout) == (143, "")
