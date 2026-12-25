@@ -57,7 +57,7 @@ La Save key es una clave opcional de 1 a 128 caracteres ASCII visibles. Identifi
 - Cada búsqueda y cada inserción se acotan al `business_id` de `CurrentBusinessId`.
 - Una clave usada en otro Business es indistinguible de una nunca vista.
 - Ningún log ni detalle de error lleva la clave, la huella ni el cuerpo.
-- Una repetición no escribe ninguna línea de log. `log_unreconciled` corre solo al armar la primera respuesta, y un pedido que pierde la carrera puede repetirla. Una primera respuesta guardada con `payment: null` se repite tal como está.
+- Una repetición no escribe ninguna línea de log ni deja ningún Error record. `UnreconciledReporter.report` corre solo al armar la primera respuesta, y un pedido que pierde la carrera puede repetir la línea y dejar un registro también. Una primera respuesta guardada con `payment: null` se repite tal como está.
 - `content_fingerprint` y `first_answer` nunca llegan al Business export.
 - `sale_save_key.sale_id` es ON DELETE SET NULL: eliminar una Sale nunca libera su clave.
 
