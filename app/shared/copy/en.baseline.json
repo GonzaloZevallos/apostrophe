@@ -19,6 +19,42 @@
     "area": "accounts",
     "text": "print a link that lets one user choose a new password"
   },
+  "operator.errors.help": {
+    "area": "errors",
+    "text": "list recorded errors, grouped by kind and place"
+  },
+  "operator.errors.since": {
+    "area": "errors",
+    "text": "Records go back to {oldest}. An error may have first happened before that. Times are in Argentina time."
+  },
+  "operator.errors.group_line": {
+    "area": "errors",
+    "text": "{kind} at {place} · times: {count} · first {first_seen} · last {last_seen} · release {release} · route {route}"
+  },
+  "operator.errors.no_route": {
+    "area": "errors",
+    "text": "none"
+  },
+  "operator.errors.unknown_value": {
+    "area": "errors",
+    "text": "unknown"
+  },
+  "operator.errors.none": {
+    "area": "errors",
+    "text": "No errors recorded since {since}. Times are in Argentina time."
+  },
+  "operator.errors.unreadable": {
+    "area": "errors",
+    "text": "Could not read the error records. This does not mean there were no errors."
+  },
+  "operator.errors.partial": {
+    "area": "errors",
+    "text": "Some records could not be read, so the list and counts are incomplete."
+  },
+  "operator.errors.partial_empty": {
+    "area": "errors",
+    "text": "Some records could not be read. The rest hold no errors."
+  },
   "operator.import.dry_run": {
     "area": "import",
     "text": "Dry run: {business_name}"
