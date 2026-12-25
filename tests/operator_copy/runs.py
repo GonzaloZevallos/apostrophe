@@ -69,7 +69,8 @@ from tests.business_removal.adapters.seed import (
 )
 from tests.business_removal.money_fakes import FakeMoneyFormat
 from tests.conftest import FRONT_HEADERS, NOW, MovableClock
-from tests.error_records.stored import line, store
+from tests.error_records.stored import line as stored_line
+from tests.error_records.stored import store
 from tests.spreadsheet_import.test_cli import _save_mapping, _save_workbook, _workbook
 
 GROUPS = ("accounts", "removal", "import", "report", "errors")
@@ -461,7 +462,7 @@ def _report(capture: Capture, text: OperatorText) -> None:
 def _errors(capture: Capture, monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
     records = root / "error-records"
     damaged = b"{\n"
-    store(records / "incomplete", line(route="") + damaged, since=None)
+    store(records / "incomplete", stored_line(route="") + damaged, since=None)
     store(records / "none")
     store(records / "damaged", damaged)
     # The last one is never made: a missing directory.
