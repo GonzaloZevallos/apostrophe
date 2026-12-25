@@ -76,9 +76,11 @@ export interface CobroProps {
   titleRef: RefObject<HTMLSpanElement | null>
   /** "Cerrar": the host's one `leave`. */
   onCancel: () => void
-  /** The payment with this id was saved and its toast is armed: the host disarms its guard and leaves. */
+  /** The payment with this id was saved and its toast is armed: the host disarms its guard and
+   *  leaves, unless the seller has already left. */
   onDone: (paymentId: number) => void
-  /** The customer or the payment is gone: the host disarms its guard and takes the gone exit. */
+  /** The customer or the payment is gone: the host disarms its guard and takes the gone exit,
+   *  unless the seller has already left. */
   onGone: () => void
   onDirtyChange: (dirty: boolean) => void
   onSendingChange: (sending: boolean) => void

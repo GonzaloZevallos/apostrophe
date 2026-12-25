@@ -90,7 +90,7 @@ function fakeApi() {
 function renderRouter(router: RouterProviderProps['router']): QueryClient {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  renderWithViewport('phone', () =>
+  const { unmount } = renderWithViewport('phone', () =>
     render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
@@ -101,12 +101,12 @@ function renderRouter(router: RouterProviderProps['router']): QueryClient {
       </StrictMode>,
     ),
   )
-  return queryClient
+  return { queryClient, unmount }
 }
 
 function renderFrom(...entries: string[]) {
   const router = createMemoryRouter(appRouter.routes, { initialEntries: entries })
-  return { router, queryClient: renderRouter(router) }
+  return { router, ...renderRouter(router) }
 }
 
 async function openFromCard(router: RouterProviderProps['router']): Promise<void> {
@@ -182,7 +182,7 @@ describe('a save that settles after the discard', () => {
     const router = createBrowserRouter(appRouter.routes)
     const go = window.history.go.bind(window.history)
     try {
-      const queryClient = renderRouter(router)
+      const { queryClient } = renderRouter(router)
       await openFromCard(router)
       const mutation = await save(queryClient)
       await act(() => router.navigate(-1))
@@ -210,6 +210,40 @@ describe('a save that settles after the discard', () => {
       router.dispose()
       window.history.replaceState(null, '', HOME)
     }
+  })
+})
+
+// No discard click here: only the unmount says the seller has left.
+describe('a save that settles after the host is unmounted with no discard', () => {
+  async function unmountWithSaveInFlight() {
+    const api = fakeApi()
+    const { router, queryClient, unmount } = renderFrom(CUSTOMERS)
+    await openFromCard(router)
+    const mutation = await save(queryClient)
+    unmount()
+    return { api, router, mutation }
+  }
+
+  test('a success does not navigate and writes neither the hand-off nor the entry', async () => {
+    const { api, router, mutation } = await unmountWithSaveInFlight()
+
+    api.answer(201, RECORDED)
+    await consumed(mutation)
+
+    expect(mutation.state.status).toBe('success')
+    expect(router.state.location.pathname).toBe(PAYMENT)
+    expect(peekPaymentReturn()).toBeNull()
+    expect(takeJustRecorded()).toBeNull()
+  })
+
+  test('a refusal that says the Customer is gone does not navigate', async () => {
+    const { api, router, mutation } = await unmountWithSaveInFlight()
+
+    api.answer(404, { code: 'payment.customer_not_found' })
+    await consumed(mutation)
+
+    expect(mutation.state.status).toBe('error')
+    expect(router.state.location.pathname).toBe(PAYMENT)
   })
 })
 
