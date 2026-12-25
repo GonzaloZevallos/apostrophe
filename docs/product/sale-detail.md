@@ -127,6 +127,8 @@ Cómo puede terminar la lectura:
 | Cualquier otra falla | Ninguna pregunta: la pantalla queda, con el error genérico |
 | La Session terminó | Lo de siempre en toda la app, sin aviso ni navegación propios de esta pantalla |
 
+El aviso de la lectura (Offline notice o error genérico) va justo debajo de Void y nunca mueve el botón; el de un borrado que falla sigue debajo del título.
+
 Una lectura que falla no borra nada. Un toque nuevo saca el aviso anterior y lee de nuevo. Sin conexión no queda nada en espera, y nada corre solo cuando la conexión vuelve.
 
 **Lo que descarta la pregunta.** Si después de tocar Void quien vende hace otra cosa, la pregunta pendiente o abierta se descarta para siempre:
