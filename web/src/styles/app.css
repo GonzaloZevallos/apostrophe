@@ -689,6 +689,12 @@ textarea.campo__input {
   min-width: 0;
 }
 
+/* No tap delay or double-tap zoom on the card's Reload. Scoped to the card, not on `.boton`, so
+ * no other screen's listed touch-action offender changes. */
+.crash-screen .boton {
+  touch-action: manipulation;
+}
+
 /* A crashed form or sheet leaves the dead copy of the screen it was opened over beside its card
  * (`BehindPane`, and the inert panes behind a modal): none is drawn. A live pane is never inert. */
 .columna-principal:has(.crash-screen) .behind-pane,
