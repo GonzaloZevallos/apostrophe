@@ -454,8 +454,8 @@ def test_failing_entries_for_one_rule_and_path_are_told_apart_by_their_number() 
     [
         ("a\nb", "a\\nb"),
         ("a\r\x1b[2Kb", "a\\r\\x1b[2Kb"),
-        ("a b", "a\\u2028b"),
-        ("a‮b", "a\\u202eb"),
+        ("a\u2028b", "a\\u2028b"),
+        ("a\u202eb", "a\\u202eb"),
         ("a\ud800b", "a\\ud800b"),
         ("año café.py", "año café.py"),
     ],
