@@ -14,6 +14,7 @@ from typing import Any, NoReturn, cast
 import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from sqlalchemy.engine import Engine
 from starlette.types import Receive, Send
 
@@ -96,7 +97,7 @@ def kinds_places_routes(directory: Path) -> list[tuple[str, str, str]]:
     return [(r["kind"], r["place"], r["route"]) for r in records(directory)]
 
 
-def assert_marked_500(answer: Any) -> None:
+def assert_marked_500(answer: Response) -> None:
     assert (answer.status_code, answer.text) == (500, "Internal Server Error")
     assert answer.headers["content-type"] == "text/plain; charset=utf-8"
     assert MARKER_HEADER in answer.headers
