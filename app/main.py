@@ -38,6 +38,8 @@ from app.customers.adapters.phone_countries_router import router as phone_countr
 from app.customers.adapters.router import router as customers_router
 from app.customers.application.ports import LastSales
 from app.db import make_engine
+from app.error_records.adapters.file_store import FileErrorRecords
+from app.error_records.application.recorder import ErrorRecorder, ErrorRecords, NoErrorRecords
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
 from app.expenses.adapters.expenses_ledger import SqlExpensesLedger
@@ -216,6 +218,8 @@ async def _stored_amount_not_whole(request: Request, exc: Exception) -> JSONResp
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Starlette's `State` is untyped; `create_app` always assigns an `Engine`.
     upgrade_to_head(cast(Engine, app.state.engine))
+    # Never raises: an app whose Error records store cannot start still boots.
+    cast(ErrorRecorder, app.state.error_recorder).start()
     # The day-change ticker (ADR-0014): started only when asked, so the test app
     # (`upkeep_ticker=False`) never races a background sync against its own
     # assertions. Exposed on `app.state` so a test can prove it stops on shutdown.
@@ -263,6 +267,13 @@ def create_app(
     app.state.hasher = hasher or PasswordHasher()
     app.state.public_url = settings.public_url
     app.state.settings = settings
+    # Neither store touches a file here; `lifespan` starts the recorder.
+    error_records: ErrorRecords = (
+        NoErrorRecords()
+        if settings.error_records_dir is None
+        else FileErrorRecords(settings.error_records_dir, clock)
+    )
+    app.state.error_recorder = ErrorRecorder(error_records, settings.release, clock)
     # `telegram=None` means the real adapter; every test but `telegram_http`'s own
     # injects a fake through this same keyword (the plan's invariant). The ticker
     # itself and the trigger dependency are the `upkeep` subtask's: this flag is only
