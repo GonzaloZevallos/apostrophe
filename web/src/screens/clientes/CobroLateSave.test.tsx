@@ -6,7 +6,7 @@
  */
 
 import { type Mutation, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { RouterProvider, type RouterProviderProps, createBrowserRouter, createMemoryRouter } from 'react-router'
@@ -211,6 +211,26 @@ describe('a save that settles after the discard', () => {
       window.history.replaceState(null, '', HOME)
     }
   })
+})
+
+// No discard click here: the unmount alone must mark the seller as left.
+test.each([
+  ['a save', 201, RECORDED, 'success'],
+  ['a refusal that says the Customer is gone', 404, { code: 'payment.customer_not_found' }, 'error'],
+])('%s that settles after the host unmounted with no discard does not navigate', async (_name, status, body, outcome) => {
+  const api = fakeApi()
+  const { router, queryClient } = renderFrom(CUSTOMERS)
+  await openFromCard(router)
+  const mutation = await save(queryClient)
+  cleanup()
+
+  api.answer(status, body)
+  await consumed(mutation)
+
+  expect(mutation.state.status).toBe(outcome)
+  expect(router.state.location.pathname).toBe(PAYMENT)
+  expect(peekPaymentReturn()).toBeNull()
+  expect(takeJustRecorded()).toBeNull()
 })
 
 test('a save that succeeds while the discard question is still showing leaves as today', async () => {
