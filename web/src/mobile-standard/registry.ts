@@ -104,6 +104,8 @@ export const STATE_NAMES: readonly string[] = [
   'customer/owed-summary',
   'customer/owed-summary-zero-bucket',
   'customer/owed-summary-nine-digits',
+  'customer/account-offline',
+  'customer/account-error',
   'EntradasTodas',
   'EntradasConfirmarBorradoKilogramo',
   'EntradasConfirmarBorradoSinCantidad',

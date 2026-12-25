@@ -171,6 +171,7 @@ Criterios de éxito:
 69. **Nada vacío.** Un Customer sin número o sin tipo no deja en el encabezado ninguna línea vacía, etiqueta, guion ni "No phone".
 70. **El encabezado no salta.** El encabezado tiene el mismo alto mientras carga, ante las dos fallas y una vez cargado con un nombre de una línea, así la ficha de abajo no se mueve.
 71. **Nada se pierde ni se duplica.** El teléfono, tal como `phone_display`, y el tipo pasan del bloque `.formulario` al encabezado; cada dato se ve una sola vez, en la ficha y en la tarjeta de atrás.
+73. **Una cuenta que no se pudo leer no está vacía.** Cuando la lectura de la cuenta de un Customer falla, su ficha nunca la muestra como una cuenta vacía.
 
 ## Comportamiento
 
@@ -413,9 +414,10 @@ Criterios de éxito:
     - El bloque `.formulario`, con el teléfono en un campo rotulado "Phone" y la línea del tipo con su ícono, ya no está. Cada dato se ve una sola vez.
     - En la computadora, el panel de la ficha lleva el mismo encabezado, sin pulido propio y sin cambios en el marco.
   - "Owes you $ X since dd/mm" o "Credit $ X" (ninguno para un Balance de $0), la cuenta, "Record payment" solo cuando el Balance es mayor que $0, y "Delete payment" en los Payments posteriores (`payments.md`). Este bloque (`ficha-deuda`) no cambia en la parte 2 de GH-833: lo reemplaza otra parte de GH-833;
+  - **si la cuenta no se pudo leer** y no hay ninguna fila cargada (una cuenta vacía ya guardada incluida), debajo del título de la cuenta va el aviso: "sin conexión" cuando falla la red, el reintento genérico en cualquier otro caso ([newest-first.md](newest-first.md)). El encabezado, el Balance, "Record payment" y "New sale to <name>" no cambian;
   - **"New sale to <name>"**, que abre New sale con ese Customer ya elegido (sales.md). La ficha muestra la barra con su + en el celular (navigation.md), y el + abre una New sale en blanco; "New sale to <name>" es la acción propia de la ficha.
   - Agregar un número más adelante es la edición ordinaria de la ficha, con su "Edit"; no hay ningún aviso para completarlo.
-- **La tarjeta de atrás** (`CustomerCardBehind`) dibuja el mismo encabezado que la ficha (`CustomerCardHeader` con `live={false}`): el mismo avatar, nombre, tipo y número agrupado, con las mismas reglas para lo que falta. El nombre no lleva `tabIndex` ni `data-place`, así que no es destino de foco. Ya no tiene el campo con etiqueta del teléfono ni la línea del tipo. Dibuja la misma fila de arriba sin el link "Edit", así no se mueve bajo la Sheet.
+- **La tarjeta de atrás** (`CustomerCardBehind`) dibuja el mismo encabezado que la ficha (`CustomerCardHeader` con `live={false}`): el mismo avatar, nombre, tipo y número agrupado, con las mismas reglas para lo que falta. El nombre no lleva `tabIndex` ni `data-place`, así que no es destino de foco. Ya no tiene el campo con etiqueta del teléfono ni la línea del tipo. Dibuja la misma fila de arriba sin el link "Edit", así no se mueve bajo la Sheet. Cuando la lectura de la cuenta falla, `CustomerCardBehind` no muestra ningún aviso.
 - **Los selectores de Customer de New sale** (el selector de `NuevaVenta` y el paso de Customer de `NuevaVentaCliente`) muestran junto a cada nombre el mismo número agrupado. Nada más cambia en ellos: ni su búsqueda, ni su orden, ni lo que se elige.
 - **El número nunca se corta**: en los cinco lugares se muestra sin puntos suspensivos y nunca se oculta.
   - En la fila de Customers y en los selectores de New sale va en una sola línea, con la tipografía, el tamaño, la posición y el color que ya tenía la línea del número.
