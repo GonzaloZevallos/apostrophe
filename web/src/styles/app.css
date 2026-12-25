@@ -917,14 +917,34 @@ textarea.campo__input {
 }
 
 /* The arrow is a thumb target (`ventasTelefono.spec.ts` measures every button at 44 px): its
- * box is 44 px tall and the negative margin gives back what it adds, so the card's header
- * does not move. */
+ * box is at least 44 px both ways and the negative margin gives back what one line adds, so the
+ * card's header does not move. A long word wraps: the padding keeps one line centred in the box
+ * and the further lines grow it downwards. */
 .flecha-atras .boton--enlace {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
+  min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
   margin-block: calc((19px - var(--alto-tocable)) / 2);
+  padding-block: calc((var(--alto-tocable) - 19px) / 2);
+  text-align: start;
   touch-action: manipulation;
+}
+
+/* The "‹" and the word are two boxes, so no line break falls between them. The space after the
+ * "‹" is generated here: the flex box renders no lone space. */
+.flecha-atras__signo {
+  flex: none;
+  white-space: pre;
+}
+
+.flecha-atras__signo::after {
+  content: ' ';
+}
+
+.flecha-atras__palabra {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The round look of the same arrow, for a card that draws it in its own title row (ADR

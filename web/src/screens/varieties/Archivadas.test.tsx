@@ -274,7 +274,7 @@ describe("an archived variety's page", () => {
     const { router } = renderAt(pathTo(VARIETY, { id: 4 }))
     expect(await screen.findByRole('heading', { name: 'Alfa Vieja' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '‹ Archived' })).toBeTruthy()
-    expect(screen.getByText('Archived')).toBeTruthy()
+    expect(screen.getByText('Archived', { selector: '.insignia' })).toBeTruthy()
     expect(screen.getByText('7 g', { exact: false })).toBeTruthy()
     for (const gone of [
       '+ Entry',

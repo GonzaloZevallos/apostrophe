@@ -3,7 +3,7 @@
  * the text at 130 % on a 320 px phone (`docs/product/shared-controls.md`), measured in a real
  * browser: jsdom lays nothing out. The bar's + is the icon-only button: no padding, and its icon
  * centred. A long name in a button still ends in an ellipsis, and a row's buttons stay clear of
- * its name.
+ * its name. The plain back arrow wraps a long name whole and keeps a 44 px target both ways.
  */
 
 import { FRONT_HEADER } from '../src/api/client.js'
@@ -18,6 +18,7 @@ import {
   STOCK_ENTRY_NEW,
   VARIETY,
   VARIETY_NEW,
+  VARIETY_PRICES,
   WITHDRAWAL_NEW,
   pathTo,
 } from '../src/routes.js'
@@ -41,6 +42,10 @@ const VARIETY_LINK_HEIGHT = 60
 const CONTROL_GAP = 8
 /** `--espacio-xs`, between a quantity and its Unit. */
 const QUANTITY_GAP = 4
+/** `--alto-tocable`, the least a thumb target measures. */
+const TARGET = 44
+/** The layout height a one-line back arrow takes: one line of its text. */
+const ARROW_LINE = 19
 /** 60 characters each, and more than a 320 px button holds on one line. */
 const LONG_NAME = 'Maria de los Angeles Fernandez Etcheverry de la Cruz Ramirez'
 const UNKNOWN_NAME = 'Juan Bautista Sebastian Arrieta Goicoechea y Larralde Mendes'
@@ -298,4 +303,79 @@ test('a quantity keeps a gap before a Unit other than grams, and a large amount 
     return [parseFloat(style.paddingLeft), parseFloat(style.paddingRight)]
   })
   expect(sides, 'the large amount’s side padding').toEqual([SIDE_PADDING, SIDE_PADDING])
+})
+
+test('the plain back arrow wraps a long name whole and keeps a 44 px target at 320 px', async ({ page }) => {
+  await signUpNewBusiness(page)
+  const unbroken = 'Extraordinariamente'.repeat(4).slice(0, 60)
+  const words = 'Rosas rojas de tallo largo importadas para ramos de novia'
+  const short = 'Al'
+  const ids = new Map<string, number>()
+  for (const name of [unbroken, words, short]) {
+    const made = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name } })
+    expect(made.ok(), await made.text()).toBe(true)
+    ids.set(name, ((await made.json()) as { id: number }).id)
+  }
+
+  for (const [name, id] of ids) {
+    await page.goto(pathTo(VARIETY_PRICES, { id }))
+    const back = page.getByRole('button', { name: `‹ ${name}`, exact: true })
+    await expect(back).toBeVisible()
+    const title = page.getByText('Prices', { exact: true })
+    await expect(title).toBeVisible()
+    const titleTop = await title.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return range.getBoundingClientRect().top
+    })
+    const drawn = await back.evaluate((element) => {
+      const nodes: Text[] = []
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (node.textContent!.trim() !== '') nodes.push(node as Text)
+      }
+      const [sign, word] = [nodes[0]!, nodes[1]!]
+      const rectsOf = (node: Text, from: number, to: number): DOMRect[] => {
+        const range = document.createRange()
+        range.setStart(node, from)
+        range.setEnd(node, to)
+        return [...range.getClientRects()]
+      }
+      const linesOf = (rects: DOMRect[]): number => new Set(rects.map((rect) => Math.round(rect.top))).size
+      const signRects = rectsOf(sign, 0, sign.length)
+      const wordRects = rectsOf(word, 0, word.length)
+      const style = getComputedStyle(element)
+      const box = element.getBoundingClientRect()
+      return {
+        signTop: signRects[0]!.top,
+        firstLetterTop: rectsOf(word, 0, 1)[0]!.top,
+        lines: linesOf(wordRects),
+        brokenWords: [...word.data.matchAll(/\S+/g)]
+          .filter((match) => linesOf(rectsOf(word, match.index, match.index + match[0].length)) > 1)
+          .map((match) => match[0]),
+        textBottom: Math.max(...wordRects.map((rect) => rect.bottom)),
+        textWidth: Math.max(...wordRects.map((rect) => rect.right)) - signRects[0]!.left,
+        width: box.width,
+        height: box.height,
+        layoutHeight: box.height + parseFloat(style.marginTop) + parseFloat(style.marginBottom),
+      }
+    })
+
+    expect(Math.abs(drawn.signTop - drawn.firstLetterTop), `${name}: the ‹ on another line`).toBeLessThanOrEqual(1)
+    expect(drawn.textBottom, `${name}: over the title`).toBeLessThanOrEqual(titleTop + TOLERANCE)
+    expect(drawn.width, `${name}: target width`).toBeGreaterThanOrEqual(TARGET - TOLERANCE)
+    expect(drawn.height, `${name}: target height`).toBeGreaterThanOrEqual(TARGET - TOLERANCE)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow, `${name}: sideways overflow`).toBeLessThanOrEqual(0)
+    if (name === unbroken) expect(drawn.lines, 'the unbroken name: lines').toBeGreaterThan(1)
+    if (name === words) {
+      expect(drawn.lines, 'several words: lines').toBeGreaterThan(1)
+      expect(drawn.brokenWords, 'several words: broken inside a word').toEqual([])
+    }
+    if (name === short) {
+      expect(drawn.height, 'one line: height').toBeCloseTo(TARGET, 0)
+      expect(drawn.layoutHeight, 'one line: layout height').toBeCloseTo(ARROW_LINE, 0)
+      expect(drawn.textWidth, 'the short arrow’s text must be narrower than the target').toBeLessThan(TARGET)
+    }
+  }
 })
