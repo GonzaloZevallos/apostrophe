@@ -119,9 +119,7 @@ def test_records_of_a_kind_and_place_are_one_group_across_releases_and_routes() 
         record(at(10), release="ccccccc", route="/products"),
     )
 
-    assert listed == (
-        ErrorGroup("ValueError", "app.main.run", 3, at(10), at(12), "bbbbbbb", ""),
-    )
+    assert listed == (ErrorGroup("ValueError", "app.main.run", 3, at(10), at(12), "bbbbbbb", ""),)
 
 
 def test_groups_go_newest_last_seen_first_then_by_kind_then_by_place() -> None:
