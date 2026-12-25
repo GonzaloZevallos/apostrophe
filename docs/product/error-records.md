@@ -78,8 +78,6 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Qué ve el Operator
 
-**Planned in GH-1905 (not yet in the code)**:
-
 - Un comando lista los últimos errores, con una línea por grupo del mismo tipo y lugar, y primero el visto más recientemente.
 - Cada línea muestra el tipo, el lugar, cuántas veces, la primera y la última vez que se vio, el release más reciente y la plantilla de la ruta. Si el grupo ocurrió en varias rutas, muestra la más reciente.
 - Las horas van en hora de Argentina, para compararlas con lo que cuenta un vendedor.
