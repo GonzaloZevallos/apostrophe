@@ -41,12 +41,14 @@ classDiagram
     api_docs : bool
     database_auth_token : str #124; None
     database_url : str
+    error_records_dir : Path #124; None
     export_dir : Path
     forced_language : Language #124; None
     locales_dir : Path
     operator_language : Language
     public_url : str
     public_url_is_https : bool
+    release : str
     secret_key : str
     selectable_languages : tuple~Language, ...~
     trusted_proxies : tuple~str, ...~

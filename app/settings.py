@@ -19,6 +19,8 @@ DEFAULT_PUBLIC_URL = "http://localhost:8000"
 # Where a removed business's export file is written (app/business_removal); never
 # served, never inside the repository.
 DEFAULT_EXPORT_DIR = "~/apostrophe-exports"
+# Where the installation keeps its Error records (app/error_records).
+DEFAULT_ERROR_RECORDS_DIR = "~/apostrophe-error-records"
 # The gettext catalogs (docs/adr/0050), next to the code that reads them.
 DEFAULT_LOCALES_DIR = Path(__file__).resolve().parent / "shared" / "copy" / "locales"
 # How many missing key ids an `IncompleteLanguage` diagnostic names.
@@ -89,6 +91,10 @@ class Settings:
     # APOSTROPHE_API_DOCS: whether the app serves /docs, /redoc and /openapi.json,
     # which anyone who can reach it then reads without signing in.
     api_docs: bool = False
+    # APOSTROPHE_ERROR_RECORDS_DIR, held unexpanded; `None` keeps no Error records.
+    error_records_dir: Path | None = None
+    # The running release, written into each Error record; not read from the environment.
+    release: str = "unknown"
 
     def __post_init__(self) -> None:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
@@ -165,6 +171,10 @@ class Settings:
             forced_language=_forced_language(os.environ.get("APOSTROPHE_FORCED_LANGUAGE", "")),
             export_dir=Path(os.environ.get("APOSTROPHE_EXPORT_DIR", DEFAULT_EXPORT_DIR)),
             api_docs=_api_docs(os.environ.get("APOSTROPHE_API_DOCS", "")),
+            # `or`, so an empty variable is never `Path("")`, which would be the checkout.
+            error_records_dir=Path(
+                os.environ.get("APOSTROPHE_ERROR_RECORDS_DIR") or DEFAULT_ERROR_RECORDS_DIR
+            ),
         )
 
 

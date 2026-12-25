@@ -134,3 +134,7 @@ Geist is the typeface of every screen, at weights 400, 500, 600 and 700, bundled
 ### Tabular figures
 
 A figure the eye scans down a column, along a row or in a total draws its digits tabular: one rule in `web/src/styles/app.css` sets `font-variant-numeric: tabular-nums` on the figure classes (`cifra-xl`, `cifra-l`, `cifra-m`, `cifra-s`, `cifra-n`), and never on `html`, `body` or `:root`. Covered: money, quantities in grams, percentages shown as figures and Days left. Not covered: dates and times, phone numbers, a count inside a sentence ("3 customers", "and 3 g without cost") and free text. The Mobile check enforces it in the rendered page with the `tabular-figures` rule: a visible element whose whole text is a figure and whose computed `font-variant-numeric` lacks `tabular-nums` fails. That rule has no offenders file; a violation is fixed by putting the figure in its class, never listed.
+
+## Visual bar
+
+**Newest first.** Every list of things that already happened goes from newest to oldest. The only exception is a list whose own job is to deal with the oldest first: "Owed to you" in Customers and Home, the Record payment preview, and the Reminder with its Sales still owing. Charts are not lists and stay left to right.

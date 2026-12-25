@@ -354,3 +354,32 @@ def test_the_refusal_names_only_the_first_five_missing_keys(tmp_path: Path) -> N
     message = str(excinfo.value)
     assert "k.1" in message
     assert "k.7" not in message
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("/srv/records", Path("/srv/records")),
+        (None, Path("~/apostrophe-error-records")),
+        # Never `Path("")`, which would be the checkout.
+        ("", Path("~/apostrophe-error-records")),
+    ],
+    ids=["set", "unset", "empty"],
+)
+def test_from_env_reads_the_error_records_directory_unexpanded(
+    monkeypatch: pytest.MonkeyPatch, raw: str | None, expected: Path
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
+    if raw is None:
+        monkeypatch.delenv("APOSTROPHE_ERROR_RECORDS_DIR")
+    else:
+        monkeypatch.setenv("APOSTROPHE_ERROR_RECORDS_DIR", raw)
+
+    assert Settings.from_env().error_records_dir == expected
+
+
+def test_settings_built_by_hand_keep_no_error_records_and_know_no_release() -> None:
+    settings = Settings(secret_key="k")
+
+    assert settings.error_records_dir is None
+    assert settings.release == "unknown"

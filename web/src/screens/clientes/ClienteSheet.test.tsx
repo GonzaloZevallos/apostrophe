@@ -16,6 +16,7 @@ import { router as appRouter } from '../../router'
 import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_NEW, CUSTOMERS, pathTo } from '../../routes'
 import type { Viewport } from '../../routes'
 import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
+import { CUSTOMERS_TEXT } from '../../copy/customers'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { baselineText } from '../../i18n/testing'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../../test/behindPane'
@@ -163,6 +164,29 @@ describe('on a phone, a direct address', () => {
     expect(row).not.toBeNull()
     expect(row).toBeEmptyDOMElement()
     expect(pane.querySelector('a, button')).toBeNull()
+  })
+
+  test('the card behind shows the account newest first, like the card', async () => {
+    const account = {
+      ...ACCOUNT,
+      rows: [
+        ...ACCOUNT.rows,
+        { kind: 'payment', date: '2026-09-20', running_balance: 8000, standing: 'owes', is_partial: true, payment: { id: 5, paid_on: '2026-09-20', amount: 3000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } } },
+        { kind: 'sale', date: '2026-09-25', running_balance: 11000, standing: 'owes', number: 2, sale: { id: 11, total: 3000, how_paid: 'owing', payment_method: null } },
+      ],
+    } satisfies Account
+    renderApp([{ pathname: EDIT }], 'phone', { 'GET /customers/1/account': () => jsonResponse(200, account) })
+
+    await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
+    const pane = behindPane()
+    const heading = await within(pane).findByText(CUSTOMERS_TEXT.accountHeading)
+    // The rows have no role of their own: they are what follows the heading in its section.
+    const [, ...rows] = (heading.parentElement as HTMLElement).children
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '25/09Sale #2Left owing$ 3.000balance $ 11.000',
+      '20/09Payment · Cash$ 3.000balance $ 8.000',
+      '14/09Sale #1Left owing$ 11.000balance $ 11.000',
+    ])
   })
 
   test('the card behind shows phone_display, not the stored phone', async () => {
