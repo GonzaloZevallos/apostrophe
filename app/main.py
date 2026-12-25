@@ -56,6 +56,7 @@ from app.money_format.adapters.router import router as money_format_router
 from app.onboarding.adapters.first_run_router import router as first_run_router
 from app.onboarding.adapters.opening import OnboardingOpening
 from app.onboarding.adapters.router import router as onboarding_router
+from app.onboarding.application.ports import UnexpectedFailures as OnboardingUnexpectedFailures
 from app.payment_methods.adapters.any_usage import AnyUsage
 from app.payment_methods.adapters.babel_defaults import BabelMethodDefaults
 from app.payment_methods.adapters.opening import PaymentMethodsOpening
@@ -291,6 +292,8 @@ def create_app(
     # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
     pinned_catalog_failures: UnexpectedFailures = error_recorder
     app.state.pinned_catalog_failures = pinned_catalog_failures
+    onboarding_failures: OnboardingUnexpectedFailures = error_recorder
+    app.state.onboarding_failures = onboarding_failures
     # `telegram=None` means the real adapter; every test but `telegram_http`'s own
     # injects a fake through this same keyword (the plan's invariant). The ticker
     # itself and the trigger dependency are the `upkeep` subtask's: this flag is only

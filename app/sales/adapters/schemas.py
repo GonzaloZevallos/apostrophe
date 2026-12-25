@@ -12,9 +12,17 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from app.money_schema import MoneyAmount, MoneyOut
 from app.payments.adapters.schemas import PaymentMethodLabelOut
 from app.products.adapters.schemas import QuantityOut
-from app.sales.application.ports import LineCost, SaleView, SaleViewCustomer, SaleViewLine
+from app.sales.application.ports import (
+    BalanceAfter,
+    LineCost,
+    SaleView,
+    SaleViewCustomer,
+    SaleViewLine,
+    Standing,
+)
 from app.sales.application.suggest_for_new_sale import NewSaleSuggestionIds
 from app.sales.application.view_sales import SaleDetail
+from app.sales.application.void_effect import OnTheSpotEffect, VoidEffect
 from app.sales.domain.pricing import PricingRule
 from app.sales.domain.sale import Sale
 from app.sales.domain.sale_bill import (
@@ -299,6 +307,40 @@ class QuantityOfUnitOut(BaseModel):
     quantity: QuantityOut
 
 
+class OnTheSpotEffectOut(BaseModel):
+    amount: MoneyOut
+    method: str
+
+    @classmethod
+    def of(cls, effect: OnTheSpotEffect) -> "OnTheSpotEffectOut":
+        return cls(amount=Decimal(effect.amount), method=effect.method)
+
+
+class BalanceAfterOut(BaseModel):
+    balance: MoneyOut
+    standing: Standing
+
+    @classmethod
+    def of(cls, after: BalanceAfter) -> "BalanceAfterOut":
+        return cls(balance=Decimal(after.balance), standing=after.standing)
+
+
+class VoidEffectOut(BaseModel):
+    """What Voiding the sale would do to the money (CONTEXT.md: Void effect); a figure
+    that cannot be given is `null`."""
+
+    on_the_spot: OnTheSpotEffectOut | None
+    balance_after: BalanceAfterOut | None
+
+    @classmethod
+    def of(cls, effect: VoidEffect) -> "VoidEffectOut":
+        spot, after = effect.on_the_spot, effect.balance_after
+        return cls(
+            on_the_spot=None if spot is None else OnTheSpotEffectOut.of(spot),
+            balance_after=None if after is None else BalanceAfterOut.of(after),
+        )
+
+
 class SaleDetailOut(BaseModel):
     """`GET /sales/{id}`'s own shape, never the list's: the same labelled read shape as
     `SaleOut` (docs/adr/0011), plus each line's cost of goods, allocated fresh on this
@@ -322,6 +364,7 @@ class SaleDetailOut(BaseModel):
     still_owed: MoneyOut | None
     paid: MoneyOut | None
     bill: SaleBillOut | None
+    void_effect: VoidEffectOut
 
     @classmethod
     def of(cls, detail: SaleDetail) -> "SaleDetailOut":
@@ -353,6 +396,7 @@ class SaleDetailOut(BaseModel):
             still_owed=_owed_out(detail.payment),
             paid=_paid_out(detail.payment),
             bill=None if detail.bill is None else SaleBillOut.of(detail.bill),
+            void_effect=VoidEffectOut.of(detail.void_effect),
         )
 
 
