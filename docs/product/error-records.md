@@ -1,0 +1,110 @@
+# Error records
+
+Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no existe. Cada parte de GH-1905 saca solo las marcas de lo que entrega.
+
+## Jobs
+
+- **Operator (principal):** Cuando un vendedor me dice que algo se rompió, o cuando reviso la instalación (después de una actualización, por ejemplo), quiero ver qué errores inesperados hubo, dónde, cuántas veces y desde cuándo, para poder hacerlos arreglar sin depender de que el vendedor se acuerde o los reproduzca.
+- **User:** Cuando la app falla mientras trabajo, quiero que me lo diga con claridad y tener una forma de seguir, para volver al trabajo sin preguntarme si la app está muerta.
+
+## Qué es
+
+**Planned in GH-1905 (not yet in the code)**:
+
+Un error inesperado de la app deja un **Error record** en la computadora que corre la instalación, sin datos personales. El Operator los lee con un solo comando. Ningún User los ve y ninguna pantalla los muestra. Cuando el error afecta a la persona, la app le muestra un mensaje legible y una forma de seguir, nunca una pantalla en blanco.
+
+## Qué guarda un Error record
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Solo estos campos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código.
+- Se arma a partir de esa lista de campos permitidos, nunca sacando valores conocidos de algo más grande. La lista alcanza también a los valores: lo que manda el front se controla contra la forma esperada, y un texto libre nunca se guarda tal como llegó.
+- Nunca guarda nombres de Customers, Phone numbers, montos, cuerpos de pedidos, valores de la consulta, tokens ni contraseñas (`CODING_STANDARDS.md` sección 9, ADR-0005). Tampoco el texto del mensaje de error, el Business ni el User.
+- La plantilla de la ruta nunca lleva los ids ni los valores reales de una dirección. El trabajo de fondo no tiene ruta, así que el campo queda vacío.
+
+## Qué se registra
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Una falla de la API que la app no decidió, con o sin Session.
+- Un error no capturado en el front.
+- Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
+- Fallas de fondo o ya capturadas que hay que arreglar:
+  - una falla del Upkeep por fuera de las causas que explica Out of date;
+  - una falla al guardar la marca de primer uso del Onboarding;
+  - una Sale que muestra "Payment can't be shown". Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
+
+## Qué no se registra
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Los rechazos que la app explica, el Login brake incluido.
+- Una Session vencida.
+- Una página que no existe.
+- Un teléfono sin señal.
+- Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
+- Las fallas de los scripts propios del Operator, que las ve en la terminal.
+
+## Reglas del registro
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
+- **Registrar nunca empeora las cosas.** Si un registro no se puede escribir o mandar, la persona no ve nada de más, la respuesta original no cambia y esa falla no genera más reportes.
+- Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación.
+- Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.
+- El endpoint que recibe los errores del front exige una Session y tiene un límite, así que no sirve para llenar el disco. Un pedido sin Session se rechaza y no registra nada.
+
+## Qué ve el Operator
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Un comando lista los últimos errores, con una línea por grupo del mismo tipo y lugar, y primero el visto más recientemente.
+- Cada línea muestra el tipo, el lugar, cuántas veces, la primera y la última vez que se vio, el release más reciente y la plantilla de la ruta. Si el grupo ocurrió en varias rutas, muestra la más reciente.
+- Las horas van en hora de Argentina, para compararlas con lo que cuenta un vendedor.
+- La salida dice hasta cuándo se remontan los registros, así la primera vez vista no se lee como la primera real después de un descarte.
+- Sin registros, el comando lo dice con claridad.
+- La salida está en inglés, como la de los demás scripts del Operator.
+
+## Qué ve el User
+
+**Planned in GH-1905 (not yet in the code)**: salvo el Offline notice y el mensaje "Something went wrong. Try again.", que ya existen.
+
+| Situación | Qué pasa |
+|---|---|
+| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong.", **Reload** y **Go to Home** |
+| Se rompe Home | Lo mismo, sin **Go to Home**, que llevaría a la misma falla |
+| Se rompe una pantalla antes de iniciar sesión | Lo mismo, solo con **Reload** |
+| No se puede dibujar la app entera | El mismo mensaje, sin la Navigation |
+| Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again."; nunca falla en silencio |
+| Un error sin efecto visible | No se muestra nada; se registra |
+| Se cayó la red | El Offline notice, como siempre; no se registra nada |
+
+- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra, así que la salida son las dos acciones.
+- El mensaje no muestra códigos ni texto técnico y no tiene botón para reportar. Al User nunca se le pide que reporte nada.
+- Nunca dice que algo se guardó o no se guardó. El trabajo sin guardar, como una Sale in progress, no se recupera.
+- El comportamiento es el mismo en el teléfono y en la computadora, sin pulido dedicado para esta última.
+
+## Límites conocidos
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
+- Un error del front que no llega a la instalación se puede perder.
+- En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
+- La rotación y el tope borran los registros viejos.
+
+## Métricas
+
+**Planned in GH-1905 (not yet in the code)**:
+
+1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
+2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
+3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no.
+
+## Fuera de alcance
+
+- Avisarle al dueño en su teléfono cuando aparece un tipo de error nuevo (más adelante).
+- Una pantalla para ver los errores.
+- Cualquier servicio externo de errores o monitoreo.
+- Recuperar el trabajo sin guardar.

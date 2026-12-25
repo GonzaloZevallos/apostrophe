@@ -104,21 +104,28 @@ function OnboardingStepFrame({
   }
 
   async function skip(kind: Skip): Promise<void> {
+    // A required step never reaches here: the buttons are only drawn for the optional.
+    if (!isOptional(slug)) return
     setAskingSkip(null)
     setFailure(null)
     setSending(true)
     try {
-      // A required step never reaches here: the buttons are only drawn for the optional.
-      if (kind === 'one' && isOptional(slug)) onAnswer(await sendPass(slug, 'skipped'))
-      else if (kind === 'rest') onAnswer(await sendSkipRest())
+      const answer = kind === 'one' ? await sendPass(slug, 'skipped') : await sendSkipRest()
+      disarm()
+      // A skip that lands never releases the controls: the next screen unmounts this step,
+      // and until it is committed the old one is still on screen and must take no tap.
+      await afterProgress(answer, navigate, queryClient)
     } catch (caught) {
-      if (caught instanceof NetworkError) setFailure('offline')
-      else if (caught instanceof ApiError && isGone(caught.code)) {
+      if (caught instanceof NetworkError) {
+        setFailure('offline')
+        setSending(false)
+      } else if (caught instanceof ApiError && isGone(caught.code)) {
         disarm()
         void navigate(HOME)
-      } else setFailure('error')
-    } finally {
-      setSending(false)
+      } else {
+        setFailure('error')
+        setSending(false)
+      }
     }
   }
 

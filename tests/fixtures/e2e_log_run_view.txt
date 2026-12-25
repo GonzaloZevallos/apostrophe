@@ -1,0 +1,8 @@
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	﻿2026-12-24T05:09:47.7871595Z e2e: shard 2 of 4
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z [2mRunning [22m2[2m tests using [22m3[2m workers[22m
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z   ✓    1 [mobile] › e2e/layoutRules.spec.ts:110:1 › the fixture page fails with exactly the layout rules (1.7s)
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z   [32m✓[39m  [2m  2 [22m[mobile] › e2e/layoutRules.spec.ts:119:3 › raw-control: a bare textarea[33m (retry #1)[39m[2m (525ms)[22m
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z     1.1 invented step title (2ms)
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z   ✓  12.3 [mobile] › e2e/invented.spec.ts:1:1 › an invented step line (2ms)
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z   1 flaky
+e2e-shard (2)	Run npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS	2026-12-24T05:09:47.7871595Z     [mobile] › e2e/layoutRules.spec.ts:119:3 › raw-control: a bare textarea ────

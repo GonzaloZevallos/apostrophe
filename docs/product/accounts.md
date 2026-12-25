@@ -94,7 +94,7 @@ Criterios de éxito:
 7. Nada inventado: ninguna cifra de relleno, y ningún acceso de navegación a algo que todavía no existe.
 14. **Nada se debilita en internet.**
    - Quien vende inicia sesión y trabaja desde cualquier red con las mismas garantías que en la red de casa: ADR-0002, ADR-0004 y ADR-0005.
-   - Por HTTPS la cookie de la Session es `Secure`. Esto se fija en la configuración, nunca se deduce de la solicitud.
+   - Por HTTPS la cookie de la Session es `Secure`. Lo decide la configuración junto con la conexión directa; ninguna cabecera de una conexión que no es de confianza lo cambia. La regla completa y su única excepción, la red de casa junto a un Tunnel, están en [tunnel.md](tunnel.md).
    - El http plano en la red de casa sigue funcionando sin cambios.
 15. **Se frena el adivinado por email y por dirección.**
    - Una dirección que prueba muchos emails queda bloqueada.
@@ -222,7 +222,7 @@ Criterios de éxito, eliminar un Business:
 Criterios de éxito, el test de seguridad de la cookie (seguimiento de GH-130):
 
 37. **Mismo resultado cualquier día.** El test de seguridad de la cookie usa solo una hora fija que se le entrega mediante el reloj inyectado (ADR-0001) y da el mismo resultado sea cual sea la fecha real, anterior o posterior, sin editar su hora fija. Nada en él lee el reloj real.
-38. **La regla sigue probada.** Sigue afirmando que `Secure` está presente cuando HTTPS está configurado, ausente si no, y nunca se deduce del esquema ni de las cabeceras de la solicitud (criterio 14). No se quita ni se afloja ninguna aserción.
+38. **La regla sigue probada.** Los tests afirman que `Secure` está presente cuando la dirección pública es https, ausente en una instalación http sin Tunnel, y que ninguna cabecera de una conexión que no es de confianza la cambia (criterio 14). La excepción de la red de casa y la lectura de `X-Forwarded-Proto` desde un proxy de confianza se prueban según [tunnel.md](tunnel.md). Ninguna aserción se quita ni se afloja: solo se reemplaza por otra al menos igual de estricta.
 39. **No cambia ningún comportamiento del producto.** La Session sigue durando 30 días, como una cookie y un token. El código del producto que lea mal la fecha real es un ítem de bug aparte.
 40. **El Gate significa algo.** El control completo de tests del backend está en verde.
 
@@ -238,8 +238,9 @@ Criterios de éxito, el test de seguridad de la cookie (seguimiento de GH-130):
 - **Contraseña**: de al menos 10 caracteres; se guarda solo como hash.
 - **Inicio de sesión**: el email y la contraseña devuelven una Session que dura 30 días, como una cookie y un token. Una contraseña incorrecta y un email desconocido reciben la misma respuesta.
 - **Cookie de la Session**:
-  - Es `Secure` solo cuando HTTPS está configurado para el deploy, y nunca se deduce del esquema ni de las cabeceras de la solicitud.
-  - En el http plano de la red de casa no es `Secure`, como antes.
+  - Es `Secure` cuando la dirección pública es https, y también cuando un proxy de confianza informa que la solicitud llegó por https. La única excepción es una conexión directa desde la red de casa junto a un Tunnel; la regla completa está en [tunnel.md](tunnel.md).
+  - En una instalación http de la red de casa sin Tunnel no es `Secure`, como antes.
+  - La decisión técnica está en [ADR-20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme](../adr/20261224-the-session-cookie-is-secure-by-the-direct-peer-and-the-forwarded-scheme.md).
 - **Login brakes**: dos, en `/auth/login` y en un Password change. Las rutas de Invitation y de reseteo no tienen ninguno.
   - **Por email**: cinco fallos seguidos de un email lo bloquean por 15 minutos, incluso con la contraseña correcta. Un inicio de sesión, un Password change o un reseteo exitosos reinician el conteo de ese email.
   - **Por dirección**: 20 inicios de sesión fallidos desde una misma dirección de origen en 15 minutos bloquean los inicios de sesión de esa dirección por 15 minutos. Un éxito nunca reinicia este conteo.
@@ -742,7 +743,7 @@ Estos estados los dibuja `Estados` (GH-49), con el estilo renovado a partir del 
     - un éxito que reinicia solo el conteo del email;
     - la misma respuesta 429 y la misma demora de ambos bloqueos, sin revelar nada.
   - **Origen de la dirección (criterio 15)**: la cabecera reenviada se usa solo desde el proxy de confianza configurado y se ignora desde cualquier otro lugar.
-  - **Cookie (criterios 14, 37–38)**: `Secure` está presente cuando HTTPS está configurado y ausente si no, y nunca sigue al esquema ni a las cabeceras de la solicitud. El test usa solo la hora fija que se le entrega y da el mismo resultado con la fecha real movida antes y después, sin cambiar su propia hora fija; sus aserciones nunca son menos.
+  - **Cookie (criterios 14, 37–38)**: `Secure` está presente cuando la dirección pública es https y ausente en una instalación http sin Tunnel, y ninguna cabecera de una conexión que no es de confianza la cambia; los casos del Tunnel y de la red de casa se miden en [tunnel.md](tunnel.md). El test usa solo la hora fija que se le entrega y da el mismo resultado con la fecha real movida antes y después, sin cambiar su propia hora fija; sus aserciones nunca son menos.
   - **Sin filtraciones (criterios 14, 15)**:
     - ninguna línea de log del camino de inicio de sesión contiene una dirección de origen, un email ni un token;
     - el endpoint de salud no responde ningún nombre, id ni conteo de Business.
