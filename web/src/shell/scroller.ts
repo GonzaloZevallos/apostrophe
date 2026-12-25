@@ -5,6 +5,8 @@
  * Nothing here touches the page's scroll: that is `ScrollSync.tsx` alone.
  */
 
+import type { Span } from './revealPlan'
+
 /** How many animation frames the document height has to hold before the page is settled. */
 export const SETTLE_FRAMES = 2
 /** The wait's ceiling: a net that stops the observer, never the normal way out. */
@@ -20,6 +22,9 @@ export interface Scroller {
   height(): number
   /** Puts the page at `top`. Only `ScrollSync` implements it on the real window. */
   setY(top: number): void
+  /** Brings `row` into `band`, both in viewport coordinates, or leaves the page where it is.
+   * Only `ScrollSync` implements it on the real window. */
+  reveal(row: Span, band: Span): void
   onScroll(listener: () => void): () => void
   /** The seller's own input (touch, wheel, key): it ends a wait. */
   onInput(listener: () => void): () => void
