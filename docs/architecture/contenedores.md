@@ -19,6 +19,7 @@ C4Container
   ContainerDb(records, "Error records", "JSON Lines files", "Capped, on the installation's machine")
   System_Ext(turso, "Turso", "Hosts the database")
   System_Ext(telegram, "Telegram", "Shows the Pinned catalog")
+  System_Ext(copies, "Backup repository", "Keeps the encrypted copies")
   Rel(user, front, "Uses", "HTTPS")
   Rel(front, api, "Calls", "JSON")
   Rel(api, db, "Reads and writes")
@@ -28,6 +29,7 @@ C4Container
   Rel(jobs, telegram, "Edits the Pinned catalog")
   Rel(operator, cli, "Runs")
   Rel(cli, db, "Reads and writes")
+  Rel(cli, copies, "Lists the copies of")
   Rel(db, turso, "Lives in")
 ```
 
@@ -43,4 +45,4 @@ C4Container
 
   [scripts/serve.sh](../../scripts/serve.sh) arranca sin `--workers` justamente porque el candado por Business de ese trabajo vive en la memoria de un solo proceso.
 - **Comandos del Operator**: [app/accounts/adapters/cli.py](../../app/accounts/adapters/cli.py) `main` (invitaciones y links de restablecimiento), [app/business_removal/adapters/cli.py](../../app/business_removal/adapters/cli.py) `main` (baja de un Business) y los envoltorios [scripts/invite-business.sh](../../scripts/invite-business.sh), [scripts/reset-password.sh](../../scripts/reset-password.sh), [scripts/remove-business.sh](../../scripts/remove-business.sh) e [scripts/import-spreadsheet.sh](../../scripts/import-spreadsheet.sh).
-- **Backup**: no es parte del proceso de la app y hoy no hay ninguna copia programada. Los scripts existen: [scripts/backup_copy.py](../../scripts/backup_copy.py) `snapshot`, que toma una copia de la base SQLite en uso sin modificarla, y `seal`, que cifra con age en un solo archivo una copia de la base y los conteos de filas de sus tablas, y `open_sealed`, que abre ese archivo y devuelve la base y sus conteos; `snapshot` y `seal` no los llama nadie todavía. El ensayo de restauración, [scripts/drill.py](../../scripts/drill.py) `main`, abre con esa última función una Sealed copy en un directorio temporal propio, la comprueba, compara sus conteos (`compare_counts`) y borra el directorio.
+- **Backup**: no es parte del proceso de la app y hoy no hay ninguna copia programada. Los scripts existen: [scripts/backup_copy.py](../../scripts/backup_copy.py) `snapshot`, que toma una copia de la base SQLite en uso sin modificarla, y `seal`, que cifra con age en un solo archivo una copia de la base y los conteos de filas de sus tablas, y `open_sealed`, que abre ese archivo y devuelve la base y sus conteos; `snapshot` y `seal` no los llama nadie todavía. El ensayo de restauración, [scripts/drill.py](../../scripts/drill.py) `main`, abre con esa última función una Sealed copy en un directorio temporal propio, la comprueba, compara sus conteos (`compare_counts`) y borra el directorio. [scripts/daily_copy.py](../../scripts/daily_copy.py) `main`, con `--check`, lista el repositorio privado de copias y dice si la copia más nueva tiene como mucho 26 horas; no escribe en el repositorio ni abre la base.
