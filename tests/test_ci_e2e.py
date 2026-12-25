@@ -426,6 +426,29 @@ def test_setup_tests_and_the_errors_of_a_run_are_not_judged() -> None:
     assert compare(_owed("one"), results) == Difference((), ())
 
 
+def test_a_failed_serial_group_leaves_its_later_tests_missing() -> None:
+    """The shapes a real run writes, with `retries: 1`: two projects, a spec per project."""
+    shapes: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+        ("skips in the body", "skipped", ("skipped",)),
+        ("fails once and then passes", "passed", ("failed", "passed")),
+        ("first", "passed", ("failed", "failed")),
+        ("second", "passed", ("skipped", "skipped")),
+        ("third", "passed", ("skipped", "skipped")),
+    )
+    projects = ("mobile", "second")
+    listed = tuple((p, "a.spec.ts", (title,)) for p in projects for title, _, _ in shapes)
+    (units,) = shard_units(_listing(*listed), {}, 1)
+    results = _run(
+        *(
+            _spec("a.spec.ts", title, _entry(project, expected, *statuses))
+            for project in projects
+            for title, expected, statuses in shapes
+        )
+    )
+    missing = tuple(_test(title, p) for p in projects for title in ("second", "third"))
+    assert compare(units, results) == Difference(missing, ())
+
+
 @pytest.mark.parametrize(
     ("results", "message"),
     [
