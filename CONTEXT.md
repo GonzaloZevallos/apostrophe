@@ -775,5 +775,5 @@ El registro que deja un error inesperado de la API o del front en la computadora
 _Avoid_: log, crash report, trace, telemetry, incident, alert
 
 **Payment reveal**:
-Al volver a la ficha de un Customer después de guardar un Payment abierto desde ella, la app muestra entera la fila de ese Payment en la cuenta, una sola vez y sin importar su fecha, en lugar de recuperar el lugar anterior. Un toque o un scroll de quien vende lo cancela, y si la fila no llega en 5 segundos la ficha queda arriba, sin mensaje (docs/product/payment-reveal.md). _In the app_: no tiene palabra propia.
-_Avoid_: highlight, scroll to row, jump, auto-scroll, focus, note
+Lo que hace la ficha de un Customer al volver de guardar un Payment abierto desde ella: empieza arriba y muestra entera la fila de ese Payment en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
+_Avoid_: highlight, jump, auto-scroll, scroll restoration, note

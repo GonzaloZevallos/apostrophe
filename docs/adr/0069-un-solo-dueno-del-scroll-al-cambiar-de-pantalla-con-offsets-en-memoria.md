@@ -45,3 +45,16 @@ criterios 21 a 23) define la regla; aquí se decide cómo se cumple. El número 
   `ScrollSync`; el hook conserva solo el foco.
 - Una segunda etapa de contenido sin marcador de `Loading` que llegue más de dos cuadros tarde se asienta
   contra la primera: límite aceptado.
+
+## Addendum 2026-12-25 (GH-2080): el reveal del Payment recién guardado
+
+Una excepción a la tabla de `decideScroll`: el primer cambio de `pathname` después de guardar un Payment
+desde la ficha de un Customer toma esa entrada (`web/src/justRecorded.ts`), sea cual sea el destino.
+
+- **Se decide antes que `decideScroll`.** Si el destino es la ficha de ese Customer, `ScrollSync` va arriba
+  y usa la misma espera hasta que la ficha asentada muestra la fila; entonces la centra en la franja libre.
+  Vale también donde `decideScroll` diría `none`, entre dos paneles. Si la página ya salió de arriba, no la mueve.
+- **`ScrollSync` sigue siendo el único dueño** del scroll: `revealTarget` solo lee el DOM.
+- **Los ids viven solo en memoria**, nunca en una URL, en el estado del historial ni en el almacenamiento.
+- Termine como termine la espera del reveal, se recuerda el offset donde quedó la página. `top`, `restore`,
+  `keep` y `none` no cambian. Regla completa: `docs/product/payment-reveal.md`.
