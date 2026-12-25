@@ -6,7 +6,7 @@
  */
 
 import { type Mutation, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { RouterProvider, type RouterProviderProps, createBrowserRouter, createMemoryRouter } from 'react-router'
@@ -90,7 +90,7 @@ function fakeApi() {
 function renderRouter(router: RouterProviderProps['router']): QueryClient {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const { unmount } = renderWithViewport('phone', () =>
+  renderWithViewport('phone', () =>
     render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
@@ -101,12 +101,12 @@ function renderRouter(router: RouterProviderProps['router']): QueryClient {
       </StrictMode>,
     ),
   )
-  return { queryClient, unmount }
+  return queryClient
 }
 
 function renderFrom(...entries: string[]) {
   const router = createMemoryRouter(appRouter.routes, { initialEntries: entries })
-  return { router, ...renderRouter(router) }
+  return { router, queryClient: renderRouter(router) }
 }
 
 async function openFromCard(router: RouterProviderProps['router']): Promise<void> {
@@ -182,7 +182,7 @@ describe('a save that settles after the discard', () => {
     const router = createBrowserRouter(appRouter.routes)
     const go = window.history.go.bind(window.history)
     try {
-      const { queryClient } = renderRouter(router)
+      const queryClient = renderRouter(router)
       await openFromCard(router)
       const mutation = await save(queryClient)
       await act(() => router.navigate(-1))
@@ -213,38 +213,24 @@ describe('a save that settles after the discard', () => {
   })
 })
 
-// No discard click here: only the unmount says the seller has left.
-describe('a save that settles after the host is unmounted with no discard', () => {
-  async function unmountWithSaveInFlight() {
-    const api = fakeApi()
-    const { router, queryClient, unmount } = renderFrom(CUSTOMERS)
-    await openFromCard(router)
-    const mutation = await save(queryClient)
-    unmount()
-    return { api, router, mutation }
-  }
+// No discard click here: the unmount alone must mark the seller as left.
+test.each([
+  ['a save', 201, RECORDED, 'success'],
+  ['a refusal that says the Customer is gone', 404, { code: 'payment.customer_not_found' }, 'error'],
+])('%s that settles after the host unmounted with no discard does not navigate', async (_name, status, body, outcome) => {
+  const api = fakeApi()
+  const { router, queryClient } = renderFrom(CUSTOMERS)
+  await openFromCard(router)
+  const mutation = await save(queryClient)
+  cleanup()
 
-  test('a success does not navigate and writes neither the hand-off nor the entry', async () => {
-    const { api, router, mutation } = await unmountWithSaveInFlight()
+  api.answer(status, body)
+  await consumed(mutation)
 
-    api.answer(201, RECORDED)
-    await consumed(mutation)
-
-    expect(mutation.state.status).toBe('success')
-    expect(router.state.location.pathname).toBe(PAYMENT)
-    expect(peekPaymentReturn()).toBeNull()
-    expect(takeJustRecorded()).toBeNull()
-  })
-
-  test('a refusal that says the Customer is gone does not navigate', async () => {
-    const { api, router, mutation } = await unmountWithSaveInFlight()
-
-    api.answer(404, { code: 'payment.customer_not_found' })
-    await consumed(mutation)
-
-    expect(mutation.state.status).toBe('error')
-    expect(router.state.location.pathname).toBe(PAYMENT)
-  })
+  expect(mutation.state.status).toBe(outcome)
+  expect(router.state.location.pathname).toBe(PAYMENT)
+  expect(peekPaymentReturn()).toBeNull()
+  expect(takeJustRecorded()).toBeNull()
 })
 
 test('a save that succeeds while the discard question is still showing leaves as today', async () => {
