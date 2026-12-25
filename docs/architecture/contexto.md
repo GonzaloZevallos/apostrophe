@@ -28,7 +28,7 @@ C4Context
 
 - **User**: una persona que inicia sesión y trabaja en exactamente un Business ([CONTEXT.md](../../CONTEXT.md)). Entra por el navegador, contra la app que sirve [app/main.py](../../app/main.py) `create_app`, y cada pedido queda atado a su Business por la sesión ([modelo-de-datos.md](modelo-de-datos.md)).
 - **Customer**: nunca inicia sesión. Ve el Catalog solo como el Pinned catalog del canal de Telegram del Business; lo edita la app, ver más abajo.
-- **Operator**: quien instala y mantiene la app. Lo hace desde la terminal: [scripts/invite-business.sh](../../scripts/invite-business.sh) llama a [app/accounts/adapters/cli.py](../../app/accounts/adapters/cli.py) `main`, y [scripts/remove-business.sh](../../scripts/remove-business.sh) y [scripts/import-spreadsheet.sh](../../scripts/import-spreadsheet.sh) son los otros comandos suyos.
+- **Operator**: quien instala y mantiene la app. Lo hace desde la terminal: [scripts/invite-business.sh](../../scripts/invite-business.sh) llama a [app/accounts/adapters/cli.py](../../app/accounts/adapters/cli.py) `main`; [scripts/list-errors.sh](../../scripts/list-errors.sh) lista los errores registrados, agrupados por kind y place; y [scripts/reset-password.sh](../../scripts/reset-password.sh), [scripts/remove-business.sh](../../scripts/remove-business.sh) y [scripts/import-spreadsheet.sh](../../scripts/import-spreadsheet.sh) también son comandos suyos.
 
 ## Sistemas externos
 
