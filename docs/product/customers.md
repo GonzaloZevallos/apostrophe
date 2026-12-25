@@ -50,6 +50,8 @@
 
 **Cuando** abro la ficha de un Customer, casi siempre para cobrar una deuda, mandar un Reminder o chequear quién es, **quiero** ver arriba quién es (nombre, Customer type y teléfono), **para** saber que tengo a la persona correcta antes de hacer nada con su cuenta. (Parte 2 de GH-833: lo sirve el encabezado `CustomerCardHeader` de la ficha y de la tarjeta de atrás.)
 
+**Cuando** un cliente me escribe o lo tengo adelante, o acabo de registrar una Sale o un Payment, **quiero** abrir su ficha en el celular y ver lo último que pasó arriba de todo en su cuenta, **para poder** contestarle o confirmarlo en el momento sin recorrer la historia vieja. (Parte 1 de GH-1980: lo sirve el orden de la cuenta en la ficha y en la tarjeta de atrás, definido en [newest-first.md](newest-first.md).)
+
 # Clientes
 
 Las personas a quienes un **Business** le vende, cada una identificada dentro de ese Business por su propio registro, y vistas solo por ese Business (ADR-0004). El nombre es la forma en que un **User** reconoce a un **Customer**; el **Phone number** es un dato de contacto opcional.
@@ -171,6 +173,7 @@ Criterios de éxito:
 69. **Nada vacío.** Un Customer sin número o sin tipo no deja en el encabezado ninguna línea vacía, etiqueta, guion ni "No phone".
 70. **El encabezado no salta.** El encabezado tiene el mismo alto mientras carga, ante las dos fallas y una vez cargado con un nombre de una línea, así la ficha de abajo no se mueve.
 71. **Nada se pierde ni se duplica.** El teléfono, tal como `phone_display`, y el tipo pasan del bloque `.formulario` al encabezado; cada dato se ve una sola vez, en la ficha y en la tarjeta de atrás.
+72. **Lo último, arriba** (parte 1 de GH-1980). La cuenta de la ficha y de la tarjeta de atrás va de la fila más nueva a la más vieja, exactamente al revés del libro, en el celular y en la computadora ([newest-first.md](newest-first.md)).
 
 ## Comportamiento
 
@@ -412,10 +415,10 @@ Criterios de éxito:
     - **Mientras carga y en las dos ramas de falla** el encabezado se dibuja vacío, sin avatar, texto ni `data-place`, y conserva el alto del avatar (`min-height: var(--avatar-tamano)`). Así el contenido no se mueve cuando llega un Customer con un nombre de una línea. Un nombre o un tipo que se parten pueden agrandar el encabezado cargado, porque es contenido que llega. El tipo que llega tarde no mueve nada, porque va al lado del nombre. "That is gone." no dibuja encabezado.
     - El bloque `.formulario`, con el teléfono en un campo rotulado "Phone" y la línea del tipo con su ícono, ya no está. Cada dato se ve una sola vez.
     - En la computadora, el panel de la ficha lleva el mismo encabezado, sin pulido propio y sin cambios en el marco.
-  - "Owes you $ X since dd/mm" o "Credit $ X" (ninguno para un Balance de $0), la cuenta, "Record payment" solo cuando el Balance es mayor que $0, y "Delete payment" en los Payments posteriores (`payments.md`). Este bloque (`ficha-deuda`) no cambia en la parte 2 de GH-833: lo reemplaza otra parte de GH-833;
+  - "Owes you $ X since dd/mm" o "Credit $ X" (ninguno para un Balance de $0), la cuenta, "Record payment" solo cuando el Balance es mayor que $0, y "Delete payment" en los Payments posteriores (`payments.md`). La cuenta se muestra de la fila más nueva a la más vieja ([newest-first.md](newest-first.md)). Este bloque (`ficha-deuda`) no cambia en la parte 2 de GH-833: lo reemplaza otra parte de GH-833;
   - **"New sale to <name>"**, que abre New sale con ese Customer ya elegido (sales.md). La ficha muestra la barra con su + en el celular (navigation.md), y el + abre una New sale en blanco; "New sale to <name>" es la acción propia de la ficha.
   - Agregar un número más adelante es la edición ordinaria de la ficha, con su "Edit"; no hay ningún aviso para completarlo.
-- **La tarjeta de atrás** (`CustomerCardBehind`) dibuja el mismo encabezado que la ficha (`CustomerCardHeader` con `live={false}`): el mismo avatar, nombre, tipo y número agrupado, con las mismas reglas para lo que falta. El nombre no lleva `tabIndex` ni `data-place`, así que no es destino de foco. Ya no tiene el campo con etiqueta del teléfono ni la línea del tipo. Dibuja la misma fila de arriba sin el link "Edit", así no se mueve bajo la Sheet.
+- **La tarjeta de atrás** (`CustomerCardBehind`) dibuja el mismo encabezado que la ficha (`CustomerCardHeader` con `live={false}`): el mismo avatar, nombre, tipo y número agrupado, con las mismas reglas para lo que falta. El nombre no lleva `tabIndex` ni `data-place`, así que no es destino de foco. Ya no tiene el campo con etiqueta del teléfono ni la línea del tipo. Dibuja la misma fila de arriba sin el link "Edit", así no se mueve bajo la Sheet. Muestra la cuenta en el mismo orden que la ficha, de la fila más nueva a la más vieja ([newest-first.md](newest-first.md)).
 - **Los selectores de Customer de New sale** (el selector de `NuevaVenta` y el paso de Customer de `NuevaVentaCliente`) muestran junto a cada nombre el mismo número agrupado. Nada más cambia en ellos: ni su búsqueda, ni su orden, ni lo que se elige.
 - **El número nunca se corta**: en los cinco lugares se muestra sin puntos suspensivos y nunca se oculta.
   - En la fila de Customers y en los selectores de New sale va en una sola línea, con la tipografía, el tamaño, la posición y el color que ya tenía la línea del número.
