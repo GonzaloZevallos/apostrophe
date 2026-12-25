@@ -1,6 +1,6 @@
 # Flujos clave
 
-Cuatro recorridos, de punta a punta, tal como el código los hace hoy: iniciar sesión, registrar una venta con pago en el acto, mover stock y abrir un Business nuevo. Cada diagrama numera sus flechas con `autonumber` y termina en una tabla **Fuentes** con una fila por flecha: el paso, el archivo y el símbolo que lo define. Las flechas de vuelta (`-->>`) también llevan número. Los componentes que intervienen están en [componentes.md](componentes.md).
+Cinco recorridos, de punta a punta, tal como el código los hace hoy: iniciar sesión, registrar una venta con pago en el acto, mover stock, abrir un Business nuevo y una falla inesperada de la API. Cada diagrama numera sus flechas con `autonumber` y termina en una tabla **Fuentes** con una fila por flecha: el paso, el archivo y el símbolo que lo define. Las flechas de vuelta (`-->>`) también llevan número. Los componentes que intervienen están en [componentes.md](componentes.md).
 
 ## Iniciar sesión
 
@@ -293,21 +293,34 @@ sequenceDiagram
 
 ## Una falla inesperada de la API
 
-El handler de `Exception` de [app/main.py](../../app/main.py) registra la falla y contesta lo mismo de siempre más el encabezado marcador. Starlette vuelve a lanzar la excepción y el filtro de [uvicorn_log](../../app/error_records/adapters/uvicorn_log.py) deja en el log solo el nombre de la clase.
+Una falla que la app no decidió deja un Error record y contesta lo mismo de siempre más el encabezado marcador. Starlette vuelve a lanzar la excepción, así que uvicorn la escribe en su log, filtrada.
 
 ```mermaid
 sequenceDiagram
-    participant S as Starlette
-    participant H as Handler de Exception
-    participant F as record_failure
-    participant R as ErrorRecorder
-    participant E as ErrorRecords
-    participant U as uvicorn.error
-    S->>H: excepción sin manejar
-    H->>F: scope y excepción
-    F->>R: tipo, lugar y plantilla de la ruta
-    R->>E: append(ErrorRecord)
-    H-->>S: 500 con el marcador
-    S->>U: vuelve a lanzar y se registra en el log
-    U->>U: el filtro saca mensaje y traceback
+  autonumber
+  participant Server
+  participant Handler
+  participant Failure as record_failure
+  participant Recorder as ErrorRecorder
+  participant Store as ErrorRecords
+  participant Filter as filter_server_log
+  Server->>Handler: the unhandled exception
+  Handler->>Failure: scope and exception
+  Failure->>Recorder: kind, place and route template
+  Recorder->>Store: append
+  Handler-->>Server: 500 with the marker
+  Server->>Filter: the re-raised exception, logged
 ```
+
+**Fuentes**
+
+| Paso | Archivo | Símbolo |
+| --- | --- | --- |
+| 1 | [app/main.py](../../app/main.py) | `create_app` |
+| 2 | [app/error_records/adapters/api_failures.py](../../app/error_records/adapters/api_failures.py) | `record_failure` |
+| 3 | [app/error_records/application/recorder.py](../../app/error_records/application/recorder.py) | `ErrorRecorder` |
+| 4 | [app/error_records/application/recorder.py](../../app/error_records/application/recorder.py) | `ErrorRecords` |
+| 5 | [app/main.py](../../app/main.py) | `create_app` |
+| 6 | [app/error_records/adapters/uvicorn_log.py](../../app/error_records/adapters/uvicorn_log.py) | `filter_server_log` |
+
+El filtro que instala `filter_server_log` deja solo el nombre de la clase. El handler lo registra `create_app`; el mismo `record_failure` sirve al 500 de un monto guardado que no es entero.
