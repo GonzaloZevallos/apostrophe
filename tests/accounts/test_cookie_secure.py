@@ -3,7 +3,9 @@
 `Settings` — one http, one https with a trusted proxy configured.
 
 The module fixes every input it depends on: its own client address, an environment with
-no `APOSTROPHE_*` variable, and a clock handed to `create_app`. The any-day test moves the
+no `APOSTROPHE_*` variable but `APOSTROPHE_ERROR_RECORDS_DIR` (the suite's own throwaway
+directory, so a helper that fell back to `Settings.from_env` could not reach the default
+one), and a clock handed to `create_app`. The any-day test moves the
 real date under the one place the app reads it (`app.clock.datetime`, the name
 `system_clock` looks up on every call)."""
 
@@ -56,9 +58,12 @@ SETTINGS_BY_NAME = {"http": HTTP_SETTINGS, "https": HTTPS_SETTINGS}
 @pytest.fixture(autouse=True)
 def _no_apostrophe_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     # Every `Settings` here is explicit, so nothing reads the environment today; this keeps
-    # it that way if a helper ever falls back to `Settings.from_env`.
+    # it that way if a helper ever falls back to `Settings.from_env`. The one exception is the
+    # suite's Error records directory (`tests/conftest.py`): without it such a helper would
+    # reach the default directory.
     for name in [name for name in os.environ if name.startswith("APOSTROPHE_")]:
-        monkeypatch.delenv(name, raising=False)
+        if name != "APOSTROPHE_ERROR_RECORDS_DIR":
+            monkeypatch.delenv(name, raising=False)
 
 
 def _attributes(set_cookie_header: str) -> SimpleCookie:
