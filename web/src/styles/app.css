@@ -931,14 +931,34 @@ textarea.campo__input {
 }
 
 /* The arrow is a thumb target (`ventasTelefono.spec.ts` measures every button at 44 px): its
- * box is 44 px tall and the negative margin gives back what it adds, so the card's header
- * does not move. */
+ * box is at least 44 px both ways and the negative margin gives back what one line adds, so the
+ * card's header does not move. A long word wraps: the padding keeps one line centred in the box
+ * and the further lines grow it downwards. */
 .flecha-atras .boton--enlace {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
+  min-width: var(--alto-tocable);
   min-height: var(--alto-tocable);
   margin-block: calc((19px - var(--alto-tocable)) / 2);
+  padding-block: calc((var(--alto-tocable) - 19px) / 2);
+  text-align: start;
   touch-action: manipulation;
+}
+
+/* The "‹" and the word are two boxes, so no line break falls between them. The space after the
+ * "‹" is generated here: the flex box renders no lone space. */
+.flecha-atras__signo {
+  flex: none;
+  white-space: pre;
+}
+
+.flecha-atras__signo::after {
+  content: ' ';
+}
+
+.flecha-atras__palabra {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The round look of the same arrow, for a card that draws it in its own title row (ADR
@@ -3455,6 +3475,53 @@ a.boton--enlace {
 .cuenta-cliente__encabezado {
   margin: 0;
   padding: 18px 0 6px;
+}
+
+/* The heading line of `AccountHeading`: the heading and, beside it, a failed read's message.
+ * A named container that carries the font size, so an `em` step of a container query resolves
+ * against these 14px. */
+.cuenta-cliente__linea {
+  container-type: inline-size;
+  container-name: linea-cuenta;
+  display: flex;
+  gap: var(--espacio-sm);
+  padding: 18px 0 6px;
+  font-size: 14px;
+}
+
+.cuenta-cliente__linea > .rotulo {
+  margin: 0;
+}
+
+/* Only beside a message: alone, the heading shrinks and wraps as any text does. */
+.cuenta-cliente__linea > h2:not(:only-child) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cuenta-cliente__aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  min-width: 0;
+  color: var(--deuda);
+}
+
+/* The 22px icon must not make the 21px line taller. */
+.cuenta-cliente__aviso > .aviso-ambar__icono {
+  margin-block: calc(-1 * var(--espacio-xs));
+}
+
+/* The ellipsis sits on each sentence: `text-overflow` does not reach flex items. */
+.cuenta-cliente__frase {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cuenta-cliente__frase--corta {
+  display: none;
 }
 
 .cuenta-cliente__fila {

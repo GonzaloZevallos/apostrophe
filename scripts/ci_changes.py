@@ -50,6 +50,9 @@ SELECTOR_INPUTS = (
     "scripts/e2e_screen_specs.json",
     "scripts/affected.py",
     "scripts/ci_vitest.py",
+    "scripts/ci_e2e.py",
+    "scripts/e2e_times.py",
+    "scripts/e2e_times.json",
 )
 
 STACK_PATH: Final = ".agentic/stack.yaml"

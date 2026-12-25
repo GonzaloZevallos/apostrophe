@@ -44,31 +44,33 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Qué se registra
 
+- Una falla de la API que la app no decidió, con o sin Session.
+- Una falla del Upkeep por fuera de las causas que explica Out of date.
+
 **Planned in GH-1905 (not yet in the code)**:
 
-- Una falla de la API que la app no decidió, con o sin Session.
 - Un error no capturado en el front, y una pantalla que se rompe al dibujarse. Hoy el Crash message se muestra pero no deja ningún registro.
 - Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
 - Fallas de fondo o ya capturadas que hay que arreglar:
-  - una falla del Upkeep por fuera de las causas que explica Out of date;
   - una falla al guardar la marca de primer uso del Onboarding;
   - una Sale que muestra "Payment can't be shown". Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
 ## Qué no se registra
 
-**Planned in GH-1905 (not yet in the code)**:
-
 - Los rechazos que la app explica, el Login brake incluido.
 - Una Session vencida.
 - Una página que no existe.
-- Un teléfono sin señal.
 - Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
+
+**Planned in GH-1905 (not yet in the code)**:
+
+- Un teléfono sin señal.
 - Las fallas de los scripts propios del Operator, que las ve en la terminal.
 
 ## Reglas del registro
 
 - **Planned in GH-1905 (not yet in the code)**: **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
-- **Planned in GH-1905 (not yet in the code)**: **Registrar nunca empeora las cosas.** Si un registro no se puede escribir o mandar, la persona no ve nada de más, la respuesta original no cambia y esa falla no genera más reportes.
+- **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). **Planned in GH-1905 (not yet in the code)**: en el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
 - Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
 - El directorio sale de `APOSTROPHE_ERROR_RECORDS_DIR`; por defecto es `~/apostrophe-error-records`. Lo usa una sola app en marcha a la vez.
 - Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.

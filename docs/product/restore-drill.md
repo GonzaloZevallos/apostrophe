@@ -1,33 +1,34 @@
 # Restore drill
 
-La prueba que el Operator ejecuta a mano para saber si una copia ya descifrada de la base de datos se puede recuperar. Trabaja en un directorio temporal propio, que borra antes de imprimir, y nunca toca la app en marcha. Informa el chequeo de integridad, los conteos de filas y la hora del último cambio de la copia. Ningún User la ve y no aparece en ninguna pantalla. Cuándo se hace una copia, dónde se guarda y cuál es la más nueva se define en `docs/product/daily-copy.md`.
+La prueba que el Operator ejecuta a mano para saber si una **Sealed copy** se puede recuperar. Recibe la copia cifrada y el archivo de identidad, la abre en un directorio temporal propio, comprueba que la base de datos está sana y que cada tabla tiene la cantidad de filas registrada en la copia, borra ese directorio y recién entonces imprime. Pasa o falla, y nunca toca la app en marcha. Ningún User la ve y no aparece en ninguna pantalla. Cuándo se hace una copia, dónde se guarda y cuál es la más nueva se define en `docs/product/daily-copy.md`.
 
-El formato de la **Sealed copy**, la copia que lleva sus propios conteos, y las reglas para sellarla se definen en [sealed-copy.md](sealed-copy.md); esta página dice cómo `open_sealed` abre una.
+El formato de la Sealed copy y las reglas para sellarla se definen en [sealed-copy.md](sealed-copy.md); esta página dice cómo `open_sealed` abre una y cómo la juzga el Restore drill.
 
 ## Jobs
 
 - Cuando la base de datos viva se pierde o se daña, yo, el Operator, quiero un solo archivo cifrado que tenga la base de datos y la cantidad de filas de cada tabla, y que solo abra mi identidad, para poder comprobar que lo que recuperé es lo que se copió, de todos los Businesses, sin exponer los datos de nadie mientras tanto.
-- Cuando tengo una copia ya descifrada de la base de datos de la instalación, sea en una prueba de rutina, antes de publicar la app o después de perder datos, yo, el Operator, quiero un veredicto claro sobre si se puede recuperar, sin que la prueba deje otra copia descifrada, para saber si confiar en ella, buscar otra copia o arreglar mi máquina, y si la prueba dejó datos que tengo que borrar.
+- Cuando necesito saber si una copia cifrada puede traer de vuelta los Businesses (en una prueba de rutina, antes de salir en vivo o después de perder datos), yo, el Operator, quiero darle la Sealed copy y mi identidad a un solo comando y que me diga si pasa o falla, para poder confiar en esa copia, buscar otra o arreglar mi máquina, sin descifrar a mano, sin juzgar conteos a ojo y sin dejar datos descifrados.
+- Cuando un Restore drill que empecé se corta antes de terminar (Ctrl+C, una terminal cerrada, un `kill`) o no puede escribir su salida, yo, el Operator, quiero que borre lo que descifró y termine como una corrida que no pasó, para que los datos de ningún Business queden descifrados en mi computadora sin que yo lo sepa y para no tomar nunca una corrida sin terminar por una que pasó.
 
 ## Estado actual
 
-- El Restore drill se corre desde la raíz del repositorio con `uv run --no-project python -m scripts.drill <copy.db>`, sobre una copia ya descifrada. Los pasos están en la sección 6 de `deploy/README.md`.
-- La Sealed copy existe solo como formato, con una función que la escribe (`seal`) y otra que la abre (`open_sealed`), las dos en `scripts/backup_copy.py`.
-- Nada las llama todavía: ningún comando, script ni paso de `deploy/README.md`.
-- Hoy no corre ninguna copia diaria. Las copias que pueda haber en el repositorio privado no son Sealed copies y no llevan conteos propios.
-- El Restore drill informa los conteos de la copia, pero todavía no los compara con los de una Sealed copy.
+- El Restore drill se corre desde la raíz del repositorio con `uv run --locked python -m scripts.drill <copy.age> --identity <file>`. Los pasos están en la sección 6 de `deploy/README.md`.
+- Todavía ningún comando hace una Sealed copy y no corre ninguna copia diaria, así que no hay una real sobre la que correrlo. Mientras tanto, la corrida mensual y la de antes de salir en vivo no se pueden cumplir.
+- Está probado sobre Sealed copies de prueba. Eso no demuestra que los datos reales se puedan recuperar.
+- `open_sealed` ya tiene quien la llame: el Restore drill. `seal`, la función que escribe una Sealed copy, todavía no.
+- Las copias que ya pueda haber en el repositorio privado tienen el formato anterior, sin conteos registrados. El Restore drill responde que no se pueden abrir, y eso no quiere decir que la clave esté mal ni que la copia esté perdida.
 
 ## Cómo corre
 
-1. **Trabaja.** Crea un directorio `apostrophe-drill-*` con permisos 0700, en el directorio temporal del sistema o en el que diga `TMPDIR`. Copia ahí el archivo y hace tres lecturas.
-2. **Borra.** Elimina ese directorio y comprueba que ya no esté.
+1. **Trabaja.** Crea un directorio `apostrophe-drill-*` con permisos 0700, en el directorio temporal del sistema o en el que diga `TMPDIR`. Abre ahí la Sealed copy, hace tres lecturas y compara los conteos con los registrados.
+2. **Borra.** Elimina ese directorio y comprueba que ya no esté. Solo cuenta como borrado cuando el sistema responde que no existe. También lo hace cuando la corrida se interrumpe.
 3. **Imprime.** Muestra el informe, si lo hay, y al final la línea de falla, si corresponde.
 
-El Operator da solo la ruta de la copia. La prueba escribe únicamente dentro de su directorio: no cambia ni borra la copia recibida, y ninguna ruta tipeada puede terminar pisada.
+El Operator da la ruta de la copia y la del archivo de identidad, que es obligatorio. La prueba escribe únicamente dentro de su directorio: no cambia ni borra la copia ni la identidad. Ya no acepta una base de datos descifrada, y nunca abre la base de datos viva ni compara con ella.
 
 ### Uso equivocado y ayuda
 
-- Con argumentos equivocados, también con la forma vieja de dos rutas, muestra por stderr el uso y `error: wrong arguments; nothing was opened.`, y termina con 2. No repite nada de lo tipeado, y no abre ni crea nada.
+- Con argumentos equivocados muestra por stderr el uso y `error: wrong arguments; nothing was opened.`, y termina con 2. Vale también para la forma vieja de dos rutas, para la falta de `--identity` y para una abreviatura como `--ident`. No repite nada de lo tipeado, y no abre ni crea nada.
 - `-h` o `--help` muestra la ayuda por stdout y termina con 0, sin abrir ni crear nada.
 
 ## El informe
@@ -55,39 +56,71 @@ La línea `warning:` sale justo después de `latest change:` cuando ese cambio t
 
 ## El veredicto
 
-Si el comando termina con 0 y sin línea de falla, la copia pasó. Una falla se dice en una sola línea fija, en inglés, por stderr y al final:
+La copia pasa solo si se cumplen las tres cosas: la integridad es `ok`, ninguna lectura falló y cada tabla tiene exactamente la cantidad de filas registrada. Una tabla que falta, que sobra o que tiene otra cantidad la hace fallar. Una base sin tablas tampoco pasa.
+
+Si el comando termina con 0 y sin línea de falla, la copia pasó. Deciden la última línea y el número con que termina, no el informe que haya arriba. Una falla se dice en una sola línea fija, en inglés, por stderr y al final:
 
 | Qué pasó | Qué se imprime | Línea de falla | Termina con | Qué hacer |
 |---|---|---|---|---|
-| La copia está sana | El informe, con el aviso si corresponde | Ninguna | 0 | Comparar los conteos con los esperados |
-| La copia está dañada o no se puede leer | Las lecturas que salieron bien, con el aviso si corresponde | `check failed: the copy is damaged or cannot be read.` | 1 | Buscar otra copia |
-| La prueba no pudo correr | Ningún informe, salvo lo que ya hubiera salido si lo que falló fue la impresión | `drill could not run on this machine: this says nothing about the copy.` | 1 | Arreglar la máquina y correrla de nuevo |
-| No se pudo confirmar que el directorio temporal se borró | El informe, si lo hay | `decrypted data may remain: the temporary directory could not be removed. Delete the apostrophe-drill-* directory by hand.` | 1 | Borrar el directorio a mano y seguir los pasos de abajo |
+| La copia está sana y todos los conteos coinciden | El informe, con el aviso si corresponde | Ninguna | 0 | Nada: la copia pasó |
+| La base está dañada, no se puede leer o no coincide con sus conteos | Las lecturas que salieron bien, con el aviso si corresponde | `check failed: the copy is damaged, cannot be read or does not match its recorded counts.` | 1 | Buscar otra copia |
+| La Sealed copy no se puede abrir | Ningún informe | `drill failed: the copy cannot be opened.` | 1 | Revisar las causas de abajo |
+| Los conteos registrados faltan o son inválidos | Ningún informe | `drill failed: the row counts in the copy are absent or malformed.` | 1 | Buscar otra copia |
+| Falta la biblioteca de cifrado | Ningún informe | `drill could not run: the encryption library is not installed.` | 1 | Correrla con `uv run --locked`, que la instala |
+| La prueba no pudo correr, o no pudo escribir su informe entero | Ningún informe, salvo lo que ya hubiera salido si lo que falló fue la impresión | `drill could not run on this machine: this says nothing about the copy.` | 1 | Arreglar la máquina o la salida y correrla de nuevo |
+| La corrida se interrumpió y el directorio temporal se borró | Ningún informe, salvo lo que ya hubiera salido | `drill interrupted: this run gives no verdict on the copy.` | 128 más el número de la señal | Correrla de nuevo |
+| No se pudo confirmar que el directorio temporal se borró | El informe, si lo hay | `decrypted data may remain: the temporary directory could not be removed. Delete the apostrophe-drill-* directory by hand.` | 1, o 128 más el número de la señal si además se interrumpió | Borrar el directorio a mano y seguir los pasos de abajo |
 
-Si no se puede escribir en stderr, la línea de falla se pierde y la única señal es el número con que termina, que no cambia.
+Cuando se sabe qué tablas difieren, la línea `check failed` sigue, en el mismo renglón, con ` Tables that differ: <name>, <name>.` Los nombres se escapan igual que en el informe, y la línea nunca muestra cantidades. Si los conteos no se pudieron leer, sale sin nombres.
+
+### Cuando no se puede escribir la salida
+
+- Si el informe no se puede escribir entero (stdout cerrado, un disco lleno, un pipe que se cerró antes), la corrida nunca pasa: da la línea `drill could not run on this machine` y termina con 1. Una interrupción o un borrado fallido ganan sobre esa línea.
+- Si no se puede escribir en stderr, la línea de falla se pierde y la única señal es el número con que termina, que no cambia.
+
+### Cuando la corrida se interrumpe
+
+Ctrl+C (SIGINT), una terminal cerrada (SIGHUP) y un `kill` común (SIGTERM) cortan la prueba, que igual borra su directorio. Al final sale `drill interrupted: this run gives no verdict on the copy.` y termina con 128 más el número de la señal: 130 con Ctrl+C, 129 con la terminal cerrada y 143 con `kill`.
+
+- Esa corrida no da ningún veredicto, ni bueno ni malo, aunque arriba haya un informe. El Operator la corre de nuevo.
+- La interrupción gana sobre la línea de que la prueba no pudo correr en esta máquina.
+- Si además falla el borrado, sale solo la línea `decrypted data may remain`, porque los datos que quedan en disco importan más. El número sigue siendo 128 más el de la señal.
+- Una señal que llega al final, cuando el informe ya salió entero y la prueba ya no las atiende, no convierte una corrida terminada en una interrumpida.
+
+### Cuando la copia no se puede abrir
+
+La línea `the copy cannot be opened` no distingue la causa, a propósito. El Operator revisa:
+
+- que la identidad sea la de esa copia y sea una clave X25519 simple, sin contraseña;
+- que las dos rutas estén bien escritas;
+- que los dos archivos se puedan leer (permisos o un error de lectura);
+- que el archivo cifrado no esté dañado ni cortado;
+- que sea una Sealed copy: un archivo sin la base de datos adentro da esta línea, y también una copia del formato anterior, que no por eso está perdida.
 
 ### Cuando pueden quedar datos descifrados
 
-La línea `decrypted data may remain` reemplaza a cualquiera de las otras dos. Una corrida que termina así no pasó y no da ningún veredicto sobre la copia, ni bueno ni malo, aunque arriba haya un informe. También puede salir sin informe, cuando falló el trabajo mismo. El Operator:
+La línea `decrypted data may remain` reemplaza a cualquiera de las otras. Una corrida que termina así no pasó y no da ningún veredicto sobre la copia, ni bueno ni malo, aunque arriba haya un informe. También puede salir sin informe, cuando falló el trabajo mismo o la corrida se interrumpió. El Operator:
 
 1. Borra a mano el directorio `apostrophe-drill-*`. Va primero porque los datos descifrados son lo urgente.
 2. Arregla lo que impidió borrarlo.
 3. Corre la prueba de nuevo.
 
-Una corrida interrumpida, un SIGKILL o un corte de luz también pueden dejar ese directorio con datos descifrados, sin ninguna línea que lo avise. Hay que buscarlo y borrarlo a mano.
+Un final forzado, como un SIGKILL, un corte de luz o `Ctrl+\`, también puede dejar ese directorio con datos descifrados, y sin ninguna línea que lo avise. Después de uno hay que buscar `apostrophe-drill-*` en el directorio temporal del sistema, o en el que diga `TMPDIR`, y borrarlo a mano.
 
 ### Copia dañada o problema de la máquina
 
-- **Es daño:** una copia cortada, un archivo que no es una base de datos, un último cambio que no es una fecha, un texto que no es UTF-8 y cualquier otro error de SQLite que no esté en el punto siguiente.
-- **Es un problema de la máquina:** disco lleno, un archivo que no se puede abrir, un directorio temporal que no se puede crear o es de solo lectura, un error de lectura o escritura del disco, quedarse sin memoria y cualquier otra falla inesperada.
+- **Es daño:** una base cortada, un archivo que adentro no es una base de datos, un último cambio que no es una fecha, un texto que no es UTF-8 y cualquier otro error de SQLite que no esté en el punto siguiente.
+- **Es un problema de la máquina:** disco lleno, no poder escribir la base abierta, un directorio temporal que no se puede crear o es de solo lectura, un error de lectura o escritura del disco durante las lecturas, quedarse sin memoria y cualquier otra falla inesperada.
 - Si en la misma corrida hay daño y un problema de la máquina, gana el problema de la máquina: las lecturas ya hechas se descartan, porque no son de fiar.
 
 ### Límites conocidos
 
 - Un error de lectura del disco que SQLite informa dentro del chequeo de integridad puede verse como `not sound`.
-- La prueba dice si la copia se puede leer, no si tiene los datos esperados. Una base sana sin tablas pasa y termina con 0, con `row counts:` sin ninguna línea debajo: ahí no hay nada para recuperar.
-- Una ruta de origen mal escrita recibe la línea de que la prueba no pudo correr en esta máquina.
-- La prueba juzga solo el archivo que recibe. Un `-wal` o `-journal` que esté al lado no se copia ni se lee, así que los cambios que existan solo ahí no se comprueban, y la prueba no lo avisa.
+- Una copia o una identidad que la máquina no puede leer recibe la línea de que la copia no se puede abrir, no la de la máquina.
+- Que pase habla solo de esa copia: está sana y coincide con los conteos registrados en ella. No dice si es reciente, no la compara con la base viva y no prueba quién la hizo.
+- Los conteos comparan cantidades. Una fila editada, sin que cambie cuántas hay, no se nota.
+- No comprueba el límite de pérdida de menos de 1 minuto. Eso se comprueba aparte y a mano, con una restauración a un punto en el tiempo de Turso.
+- Atiende solo SIGINT, SIGHUP y SIGTERM, y solo mientras trabaja. Una señal que llega antes de que empiece a atenderlas, cuando todavía no hay directorio, o después de que deja de hacerlo, cuando ya se borró o se avisó que no, corta el comando como a cualquier programa de Python, sin la línea `drill interrupted`.
 
 ## Sealed copy
 
@@ -95,7 +128,7 @@ Un solo archivo cifrado con `age` que tiene la base de datos de la instalación,
 
 - Se abre solo con la identidad del Operator.
 - También se abre con el comando estándar `age -d`, sin el código de la app: adentro hay un tar con `apostrophe.db` y `counts.json`.
-- Lleva los conteos registrados cuando se hizo, para poder compararlos después de abrirla. Abrirla no hace esa comparación.
+- Lleva los conteos registrados cuando se hizo. `open_sealed` los devuelve sin compararlos; la comparación la hace el Restore drill.
 - `counts.json` tiene la forma `{"tables": {"<table>": <rows>}}`.
 
 ### Conteos válidos
@@ -135,20 +168,24 @@ La copia tiene nombres, teléfonos y saldos de los Customers de todos los Busine
 - El tar sin cifrar nunca se escribe en disco.
 - La Sealed copy y la base de datos abierta por `open_sealed` se crean con permisos 0600.
 - Ningún mensaje de error propio de la Sealed copy muestra el texto de la excepción de origen, datos de las filas ni un secreto.
-- El Restore drill trabaja en un directorio propio con permisos 0700 y lo borra antes de imprimir. Si no puede confirmar que se borró, lo dice y termina con 1.
-- Nada de lo que imprime el Restore drill lleva el texto de una excepción, una ruta, una dirección configurada, datos de las filas ni un secreto.
-- El Restore drill no lee la configuración de la app ni escribe en la base de datos viva.
+- El Restore drill trabaja en un directorio propio con permisos 0700 y lo borra antes de imprimir, también cuando lo interrumpen con Ctrl+C, al cerrar la terminal o con un `kill` común. Si no puede confirmar que se borró, lo dice y nunca termina con 0.
+- Nada de lo que imprime el Restore drill lleva el texto de una excepción, una ruta, una dirección configurada, datos de las filas ni un secreto. Los nombres de tabla sí se muestran, escapados si hace falta.
+- El Restore drill no lee la configuración de la app, no abre la base de datos viva y no escribe en ella.
 
 ## Métricas
 
-No se registra ningún dato de uso. Se juzga con los tests, salvo la última, que se comprueba a mano en la entrega:
+No se registra ningún dato de uso. Se juzga con los tests, salvo las dos últimas, que se comprueban a mano en la entrega:
 
 - Sealed copies que al abrirse devuelven otros bytes u otros conteos que los sellados: 0.
-- Copias malas tomadas como buenas, al abrir una Sealed copy o en el Restore drill: 0.
-- Problemas de la máquina informados como una copia mala, entre los que se pueden provocar: 0.
+- Copias dañadas, ilegibles, sin tablas o que no coinciden con sus conteos registrados y terminan con 0 en el Restore drill: 0.
+- Casos de la tabla del veredicto que no dan exactamente su salida, su línea y su número: 0.
+- Problemas de la máquina informados como una copia dañada, entre los que se pueden provocar: 0.
 - Lecturas fallidas del Restore drill mostradas como 0 o como `none recorded`: 0.
-- Corridas terminadas del Restore drill que dejan su directorio temporal y terminan con 0, o que no lo avisan cuando se puede escribir en stderr: 0.
+- Corridas del Restore drill, terminadas o interrumpidas por una señal que atiende, que dejan su directorio temporal y terminan con 0, o que no lo avisan cuando se puede escribir en stderr: 0.
+- Corridas con una interrupción registrada, o con un informe que no se pudo escribir entero, que terminan con 0: 0.
+- Corridas interrumpidas que no terminan con 128 más el número de la señal: 0.
 - Usos equivocados del Restore drill que abren o crean algo, o que repiten lo tipeado: 0.
 - Salidas del Restore drill con el texto de una excepción, una ruta, una dirección configurada, datos de las filas o un secreto: 0.
 - Tar sin cifrar escritos en disco, o archivos de la Sealed copy creados con permisos distintos de 0600: 0.
 - La Sealed copy se abre con el comando estándar `age -d`: sí.
+- El Restore drill pasa con una identidad escrita por el `age-keygen -pq=false` oficial: sí.

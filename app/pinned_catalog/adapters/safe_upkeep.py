@@ -4,11 +4,13 @@ tries once to record `telegram_unreachable` through `push.py`'s own
 `record_unreachable` (swallowing a second failure rather than letting the sync's own
 bookkeeping fail loudly), and logs exactly one fixed WARNING line naming only the
 exception's class — no business id, chat, token or text (CODING_STANDARDS section 9),
-the product's first emitted log line (section 7).
+the product's first emitted log line (section 7). A failure Out of date does not explain
+is also handed to the `UnexpectedFailures` port, which keeps an Error record of it.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections.abc import Callable
 from datetime import date
@@ -29,9 +31,24 @@ from app.pinned_catalog.adapters.sql_recorder import SqlPinRecorder
 from app.pinned_catalog.adapters.sql_snapshot import SqlPinSnapshots
 from app.pinned_catalog.adapters.telegram_holder import PinnedCatalogTelegram
 from app.pinned_catalog.adapters.token_cipher import TokenCipher
+from app.pinned_catalog.application.ports import UnexpectedFailures
 from app.pinned_catalog.application.push import BusinessLocks, push, record_unreachable
+from app.pinned_catalog.domain.errors import (
+    BotCannotPost,
+    MessageGone,
+    TelegramUnreachable,
+    TooLong,
+)
 
 logger = logging.getLogger("apostrophe.pinned_catalog")
+
+_EXPLAINED_BY_OUT_OF_DATE = (TelegramUnreachable, BotCannotPost, MessageGone, TooLong)
+
+
+def record_unexpected(state: State, failure: Exception) -> None:
+    """Never raises: a record that cannot be kept changes nothing for the caller."""
+    with contextlib.suppress(Exception):
+        cast(UnexpectedFailures, state.pinned_catalog_failures).record_failure(failure)
 
 
 def run_upkeep_safely(state: State, business_id: int, today: date) -> None:
@@ -56,3 +73,5 @@ def run_upkeep_safely(state: State, business_id: int, today: date) -> None:
             record_unreachable(snapshots, recorder, locks, business_id, today)
         except Exception:
             pass  # the bookkeeping attempt itself failed; the WARNING above still fired
+        if not isinstance(exc, _EXPLAINED_BY_OUT_OF_DATE):
+            record_unexpected(state, exc)

@@ -48,6 +48,7 @@ function fakeScroller() {
       scrollListeners.add(listener)
       return () => scrollListeners.delete(listener)
     },
+    reveal: () => undefined,
     onInput: () => () => undefined,
     frame: (callback) => {
       frames.push(callback)

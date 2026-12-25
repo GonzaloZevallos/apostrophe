@@ -12,6 +12,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Protocol
 
+from app.error_records.application.place import place_of
 from app.error_records.domain.record import ErrorRecord
 
 Clock = Callable[[], datetime]
@@ -61,5 +62,17 @@ class ErrorRecorder:
             return
         except Exception:
             pass
+        with contextlib.suppress(Exception):
+            _LOG.warning(_NOT_KEPT)
+
+    def record_failure(self, failure: Exception, route: str = "") -> None:
+        """A record of an exception: its class name and its place, never its text."""
+        try:
+            kind, place = type(failure).__name__, place_of(failure)
+        except Exception:
+            pass
+        else:
+            self.record(kind, place, route)
+            return
         with contextlib.suppress(Exception):
             _LOG.warning(_NOT_KEPT)
