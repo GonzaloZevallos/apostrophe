@@ -148,20 +148,40 @@ def test_a_parent_repository_is_never_asked(
     assert _serve(root, _env(tmp_path) | {"APOSTROPHE_RELEASE": BY_HAND}) == f"set:{BY_HAND}"
 
 
-@pytest.mark.parametrize("variable", ["GIT_DIR", "GIT_COMMON_DIR"])
-def test_an_inherited_git_variable_does_not_point_at_another_repository(
-    tmp_path: Path, variable: str
-) -> None:
+def test_an_inherited_git_dir_does_not_point_at_another_repository(tmp_path: Path) -> None:
     other = tmp_path / "other"
-    _repository(tmp_path, other, "another repository, same branch name")
+    _repository(tmp_path, other, "another repository")
     root = tmp_path / "checkout"
     commit = _repository(tmp_path, root, "the running code")
-    # A packed branch, as `git gc` leaves it, is what an inherited common directory
-    # answers for.
-    for repository in (other, root):
-        _git(tmp_path, repository, "pack-refs", "--all")
 
-    assert _serve(root, _env(tmp_path) | {variable: str(other / ".git")}) == f"set:{commit}"
+    assert _serve(root, _env(tmp_path) | {"GIT_DIR": str(other / ".git")}) == f"set:{commit}"
+
+
+def test_an_inherited_git_common_dir_does_not_point_at_another_repository(
+    tmp_path: Path,
+) -> None:
+    other = tmp_path / "other"
+    _repository(tmp_path, other, "another repository")
+    _git(tmp_path, other, "branch", "side")
+    main = tmp_path / "main"
+    _repository(tmp_path, main, "the main checkout")
+    # A linked worktree keeps its branch in the common directory, so an inherited one
+    # would answer with the other repository's branch of the same name.
+    root = tmp_path / "linked"
+    _git(tmp_path, main, "worktree", "add", "--quiet", "-b", "side", str(root))
+    commit = _commit(tmp_path, root, "the running code")
+
+    env = _env(tmp_path) | {"GIT_COMMON_DIR": str(other / ".git")}
+
+    assert _serve(root, env) == f"set:{commit}"
+
+
+def test_an_inherited_git_common_dir_does_not_hide_this_repository(tmp_path: Path) -> None:
+    root = tmp_path / "checkout"
+    commit = _repository(tmp_path, root, "the running code")
+    env = _env(tmp_path) | {"GIT_COMMON_DIR": str(tmp_path / "not-a-repository")}
+
+    assert _serve(root, env) == f"set:{commit}"
 
 
 def test_a_repository_with_no_commits_leaves_the_value_set_by_hand(tmp_path: Path) -> None:
