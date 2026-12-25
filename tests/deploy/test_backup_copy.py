@@ -1,5 +1,6 @@
-"""`scripts.backup_copy.snapshot` over real SQLite files in temporary directories: it never
-changes the source's main file, and every error it classifies comes from SQLite itself.
+"""`scripts.backup_copy.snapshot` and `check_source` over real SQLite files in temporary
+directories: neither changes the source's main file, and every error they classify comes from
+SQLite itself.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ import shutil
 import sqlite3
 import stat
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from scripts import backup_copy
-from scripts.backup_copy import SourceBusy, SourceUnusable, snapshot
+from scripts.backup_copy import SourceBusy, SourceUnusable, check_source, snapshot
 
 SCHEMA = """
 CREATE TABLE customer (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
@@ -268,3 +269,58 @@ def test_a_rollback_mode_snapshot_keeps_the_schema_and_leaves_the_source_as_it_w
     assert source.read_bytes() == before
     assert _schema(destination) == _schema(source)
     assert _sales(destination) == [(1, 1, 100)]
+
+
+# --- check_source -----------------------------------------------------------------
+
+
+def _emptied(path: Path) -> None:
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute("CREATE TABLE gone (id)")
+        connection.execute("DROP TABLE gone")
+
+
+def _garbage(path: Path) -> None:
+    path.write_bytes(b"not a database, whatever its name says " * 100)
+
+
+def test_check_source_passes_a_database_with_tables_and_leaves_it_as_it_was(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    before = source.read_bytes()
+
+    check_source(source)
+
+    assert source.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("make", [_emptied, _garbage], ids=["no tables", "not a database"])
+def test_check_source_refuses_and_leaves_the_source_as_it_was(
+    make: Callable[[Path], None], tmp_path: Path
+) -> None:
+    source = tmp_path / "source.db"
+    make(source)
+    before = source.read_bytes()
+
+    with pytest.raises(SourceUnusable):
+        check_source(source)
+
+    assert source.read_bytes() == before
+
+
+def test_check_source_finds_a_locked_source_busy_and_leaves_it_as_it_was(tmp_path: Path) -> None:
+    source = tmp_path / "source.db"
+    _create(source)
+    # Read before the lock: closing any descriptor of the file would drop it.
+    before = source.read_bytes()
+
+    with closing(sqlite3.connect(source)) as holder:
+        holder.execute("BEGIN EXCLUSIVE")
+
+        with pytest.raises(SourceBusy):
+            check_source(source)
+
+    assert source.read_bytes() == before
