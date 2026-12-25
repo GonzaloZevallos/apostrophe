@@ -236,7 +236,8 @@ interface ScreenBase {
   /**
    * Marks a card whose parent's word depends on the record shown (a variety's name). Such a
    * leaf draws its back only from an override the screen declared for this very record
-   * (`useBackParent`), and nothing until then. Only a screen marked here may call the hook.
+   * (`useBackParent`), and nothing until then. The hook also accepts a Sale, which is not marked:
+   * its back shows its parent until the screen declares a word (`BackTitledScreen`).
    */
   backLabel?: 'record'
   /** The route is a modal on a computer: the shell draws no side rail behind its scrim. The
@@ -463,7 +464,8 @@ export const SCREENS = [
   screen({ id: 'onboarding-done', path: ONBOARDING_DONE, declaredKind: 'form', titleKey: 'common:done', parent: 'home' }),
 ] as const satisfies readonly Screen[]
 
-/** The ids marked `backLabel: 'record'`: the only screens `useBackParent` accepts, by type. */
+/** The ids marked `backLabel: 'record'`; `useBackParent` accepts these and `sale`, by type
+ * (`BackTitledScreen`). */
 export type RecordLabelledScreen = Extract<(typeof SCREENS)[number], { backLabel: 'record' }>['id']
 
 /** The Onboarding's screens: drawn by `OnboardingLayout`, outside `Shell` (onboarding.md). */
