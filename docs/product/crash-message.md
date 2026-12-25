@@ -30,7 +30,7 @@ Vale primero para el teléfono, y también para la computadora y para quien toda
 
 - Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la muestra cuando se rompe: la salida es Reload.
 - En la computadora, Record payment y New price no muestran la barra lateral, y tampoco la muestran cuando se rompen.
-- La flecha de volver del teléfono se queda solo donde la dibuja `Shell`, como en el detalle de una Sale. Donde la dibuja la propia pantalla, como en las páginas de un Product, se va con ella.
+- La flecha de volver se queda solo donde la dibuja `Shell`, como en el detalle de una Sale, en el teléfono y en la computadora. Donde la dibuja la propia pantalla, como en las páginas de un Product en el teléfono, se va con ella.
 
 ### Lo que queda alrededor
 
@@ -48,6 +48,7 @@ Vale primero para el teléfono, y también para la computadora y para quien toda
 ## Reload
 
 - Vuelve a cargar por completo la misma dirección, con un toque.
+- Un doble toque en el botón no hace zoom (`touch-action: manipulation`, solo en el botón de esta tarjeta).
 - Si la causa sigue ahí, aparece otra vez la misma tarjeta.
 - No conserva nada de lo tipeado: una Sale in progress vive solo en memoria y se pierde.
 - Una Sheet que estaba abierta sobre un formulario no se vuelve a abrir.
