@@ -175,7 +175,7 @@ function periodRows(figures: PeriodFigure[]): CardRow[] {
   )
 }
 
-/** `current` is the position of the week in the list (the last one), which the screen
+/** `current` is the position of the week in the list (the first one), which the screen
  * knows; `best` is the backend's answer. */
 export function weekCard(
   week: AnalysisWeekView,

@@ -682,6 +682,13 @@ textarea.campo__input {
   text-decoration: none;
 }
 
+/* The crash card (`CrashScreen`): fills its pane also where the pane's container is
+ * `display: contents` or a flex row, where it would shrink to the width of its sentence. */
+.crash-screen {
+  flex: 1;
+  min-width: 0;
+}
+
 .aviso-flotante {
   position: fixed;
   top: calc(var(--inset-arriba) + var(--espacio-md));
@@ -4065,9 +4072,9 @@ a.boton--enlace {
   text-align: right;
 }
 
-/* The current week — always the table's last row, `weeks[]` being "oldest first,
-   at most 8", the current week included (plan): no date math here, just a position
-   in the array the API already ordered. A row can carry this shading and the
+/* The current week — always the table's first row, the view's `weeks` being newest
+   first, at most 8, the current week included: no date math here, just a position
+   in the list the reader already ordered. A row can carry this shading and the
    "mejor" tag at once. */
 .analisis__fila-actual {
   background: var(--superficie);

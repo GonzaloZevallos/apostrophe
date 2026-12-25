@@ -247,14 +247,14 @@ test('Análisis reads Cost of goods sold, Stock shortfall, Marketing and Own use
   ).toHaveCount(1)
   // A week with no sales reads a real $ 0.
   await expect(weekCosts.filter({ hasText: 'Cost of goods sold $ 0' }).first()).toBeVisible()
-  // The current week, its last row, has the fully pending shortfall and own use.
-  await expect(weekCosts.last()).toContainText('Stock shortfall 1 g without cost')
-  await expect(weekCosts.last()).toContainText('Own use 1 g without cost')
-  await expect(weekCosts.first()).not.toContainText('Stock shortfall')
+  // The current week, its first row, has the fully pending shortfall and own use.
+  await expect(weekCosts.first()).toContainText('Stock shortfall 1 g without cost')
+  await expect(weekCosts.first()).toContainText('Own use 1 g without cost')
+  await expect(weekCosts.last()).not.toContainText('Stock shortfall')
   // A past month, fully pending promotion; only the current month has the shortfall.
   await expect(monthCosts.filter({ hasText: 'Marketing 2 g without cost' })).toHaveCount(1)
   await expect(monthCosts.filter({ hasText: 'Stock shortfall 1 g without cost' })).toHaveCount(1)
-  await expect(monthCosts.last()).toContainText('Stock shortfall 1 g without cost')
+  await expect(monthCosts.first()).toContainText('Stock shortfall 1 g without cost')
 
   // The header and "Desde el primer registro": fully pending, grams only.
   const header = page.locator('.cuerpo > div').filter({ hasText: 'You sold in the month' }).first()
@@ -274,7 +274,7 @@ test('Análisis reads Cost of goods sold, Stock shortfall, Marketing and Own use
   await page.setViewportSize({ width: 390, height: 844 })
   const phoneWeeks = page.locator('.analisis__semanas > .analisis__tarjeta')
   await expect(phoneWeeks.filter({ hasText: 'Cost of goods sold $ 10.000 and 5 g without cost' })).toHaveCount(1)
-  await expect(phoneWeeks.last()).toContainText('Stock shortfall 1 g without cost')
+  await expect(phoneWeeks.first()).toContainText('Stock shortfall 1 g without cost')
   await expect(page.locator('.analisis__meses > .analisis__tarjeta').filter({ hasText: 'Marketing 2 g without cost' })).toHaveCount(1)
 
   // Screenshots for the PR: header, the rows and the since-the-first-record block, per
@@ -450,7 +450,9 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
     const edges = await page.locator('.analisis__semanas > .analisis__tarjeta').evaluateAll((cards) =>
       cards.map((card) => getComputedStyle(card).borderInlineStartWidth),
     )
-    expect(edges.at(-1)).not.toBe(edges[0])
+    const [currentEdge, ...otherEdges] = edges
+    expect(otherEdges.length).toBeGreaterThan(0)
+    for (const edge of otherEdges) expect(currentEdge).not.toBe(edge)
   }
 
   // At 900 px the weeks table scrolls sideways inside its container with the Period cell and the
@@ -463,8 +465,8 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   const inside = await container.evaluate((node) => {
     const box = node.getBoundingClientRect()
     const period = node.querySelector('.analisis__tabla--periodos tbody .analisis__celda-periodo')?.getBoundingClientRect()
-    const costs = node.querySelectorAll('.analisis__fila-costos .analisis__costos')
-    const cost = costs[costs.length - 1]?.getBoundingClientRect()
+    // The current week's, the first: it holds the wide, partly pending cost this measures.
+    const cost = node.querySelector('.analisis__fila-costos .analisis__costos')?.getBoundingClientRect()
     return {
       scrolls: node.scrollWidth > node.clientWidth,
       period: period !== undefined && period.left >= box.left - 0.5 && period.left <= box.right,
