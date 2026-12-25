@@ -20,6 +20,8 @@ classDiagram
   }
   class file_store {
   }
+  class front_report {
+  }
   class list_errors {
   }
   class place {
@@ -36,6 +38,7 @@ classDiagram
   file_store --> list_errors
   file_store --> record
   file_store --> recorder
+  front_report --> record
   list_errors --> record
   recorder --> place
   recorder --> record
@@ -52,7 +55,23 @@ classDiagram
     route : str
     when : datetime
   }
+  class Frame {
+    chunk : str
+    column : int
+    line : int
+  }
+  class FrontErrorKind {
+    name
+  }
+  class FrontReport {
+    frames : tuple~Frame, ...~
+    kind : str
+    release : str
+    route : str
+  }
   class InvalidErrorRecord {
+  }
+  class InvalidFrontReport {
   }
 ```
 
