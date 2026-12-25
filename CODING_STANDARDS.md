@@ -72,7 +72,13 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 - Add an entry only for a finding the plan or brief names; review objects to any other (a `path`-only edit after a file move is exempt).
 - The fix deletes its entry; a file move updates `path` if the entry is still valid.
 - `code` never holds a secret: fix a hardcoded credential or reword its harmless placeholder. A real leaked key is rotated; an exception never replaces that.
-- The exceptions file is public; inline and tool-native suppressions are refused. Only its shape is checked for now, so review checks `expires`.
+- The exceptions file is public; inline and tool-native suppressions are refused.
+- CI's `security` job and the weekly workflow run one command; only gitleaks is connected to it today. Locally (Linux x86-64), install outside the repository, then scan:
+  `bash scripts/security/install.sh <dir>` and `uv run --no-project python -m scripts.security.scan <change|full> <dir>`.
+- `change` scans the change's commits and fails an entry the change adds or edits if it is expired or more than 365 days ahead. `full` scans all of `HEAD`, applies that to every entry and also fails unused ones.
+  Review still judges the reason and whether the plan or brief names the finding.
+- A squash or rebase merge, or a rewritten branch, invalidates gitleaks fingerprints. GitHub's failed-workflow email is the only notice of a red weekly run,
+  and GitHub disables schedules in a public repository after 60 days without activity. Logs are public.
 
 ## 9. Business isolation and privacy
 
