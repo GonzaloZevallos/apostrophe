@@ -52,6 +52,8 @@
 
 **Cuando** un cliente me escribe o lo tengo adelante, o acabo de registrar una Sale o un Payment, **quiero** abrir su ficha en el celular y ver lo último que pasó arriba de todo en su cuenta, **para poder** contestarle o confirmarlo en el momento sin recorrer la historia vieja. (Parte 1 de GH-1980: lo sirve el orden de la cuenta en la ficha y en la tarjeta de atrás, definido en [newest-first.md](newest-first.md).)
 
+**Cuando** miro la cuenta de un Customer en el celular, muchas veces con ese Customer preguntándome qué debe, y veo una Sale que no reconozco, **quiero** abrirla desde su fila y volver adonde estaba, **para poder** revisar o explicar ese cargo sin perder mi lugar. (Parte 3 de GH-1948: lo sirven las filas de Sale de la cuenta en la ficha y la flecha de volver del detalle, definida en [sale-detail.md](sale-detail.md).)
+
 # Clientes
 
 Las personas a quienes un **Business** le vende, cada una identificada dentro de ese Business por su propio registro, y vistas solo por ese Business (ADR-0004). El nombre es la forma en que un **User** reconoce a un **Customer**; el **Phone number** es un dato de contacto opcional.
@@ -175,6 +177,7 @@ Criterios de éxito:
 71. **Nada se pierde ni se duplica.** El teléfono, tal como `phone_display`, y el tipo pasan del bloque `.formulario` al encabezado; cada dato se ve una sola vez, en la ficha y en la tarjeta de atrás.
 72. **Lo último, arriba** (parte 1 de GH-1980). La cuenta de la ficha y de la tarjeta de atrás va de la fila más nueva a la más vieja, exactamente al revés del libro, en el celular y en la computadora ([newest-first.md](newest-first.md)).
 73. **Una cuenta que no se pudo leer no está vacía.** Cuando la lectura de la cuenta de un Customer falla, su ficha nunca la muestra como una cuenta vacía.
+74. **De la cuenta a la Sale, y de vuelta** (parte 3 de GH-1948). Toda fila de Sale de la cuenta (pagada, con deuda o sin nada para pagar) abre su propia Sale en un toque. Una sola acción de volver, con la flecha o con el gesto del teléfono, deja al vendedor en la misma ficha, en la misma posición o en la más cercana posible.
 
 ## Comportamiento
 
@@ -418,9 +421,12 @@ Criterios de éxito:
     - En la computadora, el panel de la ficha lleva el mismo encabezado, sin pulido propio y sin cambios en el marco.
   - "Owes you $ X since dd/mm" o "Credit $ X" (ninguno para un Balance de $0), la cuenta, "Record payment" solo cuando el Balance es mayor que $0, y "Delete payment" en los Payments posteriores (`payments.md`). La cuenta se muestra de la fila más nueva a la más vieja ([newest-first.md](newest-first.md)). Este bloque (`ficha-deuda`) no cambia en la parte 2 de GH-833: lo reemplaza otra parte de GH-833;
   - **si la cuenta no se pudo leer** y no hay ninguna fila cargada (una cuenta vacía ya guardada incluida), debajo del título de la cuenta va el aviso: "sin conexión" cuando falla la red, el reintento genérico en cualquier otro caso ([newest-first.md](newest-first.md)). El encabezado, el Balance, "Record payment" y "New sale to <name>" no cambian;
+  - **abrir una Sale** (parte 3 de GH-1948): cada fila de Sale de la cuenta es un link a su detalle. Conserva el texto, los colores y la disposición de siempre, sin chevron, color de link ni subrayado, y solo reacciona mientras se la presiona. Se anuncia como link con el propio texto de la fila, sin otra etiqueta, mide al menos 44 px de alto y muestra el foco de teclado habitual en la computadora. Las filas de Payment no se abren;
+  - **al volver de una Sale**, la ficha conserva sus datos y la posición. Si la Sale ya no existía, la ficha se vuelve a leer y nunca muestra la lista vieja con esa Sale;
+  - **mientras la primera lectura de la cuenta está pendiente**, su sección muestra el estado de carga (nombre accesible `Loading`), así nunca parece una historia vacía;
   - **"New sale to <name>"**, que abre New sale con ese Customer ya elegido (sales.md). La ficha muestra la barra con su + en el celular (navigation.md), y el + abre una New sale en blanco; "New sale to <name>" es la acción propia de la ficha.
   - Agregar un número más adelante es la edición ordinaria de la ficha, con su "Edit"; no hay ningún aviso para completarlo.
-- **La tarjeta de atrás** (`CustomerCardBehind`) dibuja el mismo encabezado que la ficha (`CustomerCardHeader` con `live={false}`): el mismo avatar, nombre, tipo y número agrupado, con las mismas reglas para lo que falta. El nombre no lleva `tabIndex` ni `data-place`, así que no es destino de foco. Ya no tiene el campo con etiqueta del teléfono ni la línea del tipo. Dibuja la misma fila de arriba sin el link "Edit", así no se mueve bajo la Sheet. Muestra la cuenta en el mismo orden que la ficha, de la fila más nueva a la más vieja ([newest-first.md](newest-first.md)). Cuando la lectura de la cuenta falla, `CustomerCardBehind` no muestra ningún aviso.
+- **La tarjeta de atrás** (`CustomerCardBehind`) dibuja el mismo encabezado que la ficha (`CustomerCardHeader` con `live={false}`): el mismo avatar, nombre, tipo y número agrupado, con las mismas reglas para lo que falta. El nombre no lleva `tabIndex` ni `data-place`, así que no es destino de foco. Ya no tiene el campo con etiqueta del teléfono ni la línea del tipo. Dibuja la misma fila de arriba sin el link "Edit", así no se mueve bajo la Sheet. Muestra la cuenta en el mismo orden que la ficha, de la fila más nueva a la más vieja ([newest-first.md](newest-first.md)). Cuando la lectura de la cuenta falla, `CustomerCardBehind` no muestra ningún aviso. Sus filas de Sale no son links.
 - **Los selectores de Customer de New sale** (el selector de `NuevaVenta` y el paso de Customer de `NuevaVentaCliente`) muestran junto a cada nombre el mismo número agrupado. Nada más cambia en ellos: ni su búsqueda, ni su orden, ni lo que se elige.
 - **El número nunca se corta**: en los cinco lugares se muestra sin puntos suspensivos y nunca se oculta.
   - En la fila de Customers y en los selectores de New sale va en una sola línea, con la tipografía, el tamaño, la posición y el color que ya tenía la línea del número.

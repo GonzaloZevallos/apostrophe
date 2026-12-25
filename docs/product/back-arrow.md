@@ -1,6 +1,6 @@
 ## Jobs
 
-- **Cuando** estoy en la cuenta de un Customer y una de sus Sales necesita una mirada más de cerca (qué se llevó, cómo la pagó, qué se debe todavía), **quiero** abrir esa Sale y volver a ese mismo Customer, **para** contestarle o seguir con su cuenta sin tener que buscarlo de nuevo. (GH-2061. La parte 1 prepara el detalle de la Sale y la flecha de volver; el trabajo se completa recién con la parte 2, que agrega el link en las filas de la cuenta).
+- **Cuando** estoy en la cuenta de un Customer y una de sus Sales necesita una mirada más de cerca (qué se llevó, cómo la pagó, qué se debe todavía), **quiero** abrir esa Sale y volver a ese mismo Customer, **para** contestarle o seguir con su cuenta sin tener que buscarlo de nuevo. (GH-2061. La parte 1 preparó el detalle de la Sale y la flecha de volver; la parte 2 completó el trabajo con el link en las filas de Sale de la cuenta).
 - **Cuando** me muevo entre pantallas entre pedidos o en medio de un chat con un cliente, **quiero** que cada pantalla me dé la misma forma de salir y volver, **para poder** volver con el cliente sin buscar ni perder mi lugar. (Es el trabajo de navigation.md; acá lo sirve que la flecha diga entero, y sin tapar nada, el nombre de la pantalla a la que vuelve).
 
 # Flecha de volver
@@ -8,10 +8,6 @@
 La flecha de volver es el "‹ {pantalla o registro}" que muestra cada tarjeta o detalle. Este archivo define qué palabra lleva la del detalle de una Sale y cómo se dibuja un nombre largo. Qué pantallas la llevan y adónde va cada una lo define navigation.md ("Marco y camino de vuelta: una sola regla").
 
 ![VentaDetalle](../assets/screens/VentaDetalle.webp)
-
-## Qué se alcanza hoy
-
-Desde la parte 1 de GH-2061, lo único que quien vende puede ver es que un nombre largo pasa entero a otra línea. Nada en la app abre todavía una Sale con la marca de la cuenta, así que el nombre del Customer en la flecha de una Sale y el descarte de los datos guardados de su ficha están construidos, pero no se alcanzan hasta la parte 2.
 
 ## Un nombre largo
 
@@ -23,6 +19,7 @@ Rige para toda flecha de texto; la flecha redonda no cambia.
 - El objetivo táctil mide al menos 44 px de ancho y de alto, también con un nombre de dos letras.
 - Una flecha de una sola línea conserva su tamaño y su lugar.
 - El nombre accesible sigue siendo el texto completo, "‹ {nombre}".
+- D-8ecb8c1d no se aplica: cubre acciones con palabra, y esta es la vuelta.
 
 ## La flecha del detalle de una Sale
 
@@ -40,7 +37,7 @@ Es la misma flecha de texto de las demás pantallas (decisión del dueño, Desig
 
 **Abierta desde cualquier otro lado:** dice `‹ Sales` en todo momento.
 
-- En todos los casos vuelve por el historial. Sin una pantalla anterior de la app, va a Sales.
+- En todos los casos vuelve por el historial, igual que el gesto de volver del teléfono. Sin una pantalla anterior de la app, la flecha va a Sales.
 - Nunca muestra un "‹" sin palabra ni un nombre en blanco.
 - Las palabras y los destinos de las demás flechas no cambian.
 
@@ -62,11 +59,10 @@ Es la misma flecha de texto de las demás pantallas (decisión del dueño, Desig
 
 ## Fuera de esta capacidad
 
-- El link en las filas de la cuenta de un Customer (parte 2 de GH-2061).
 - Dónde queda el scroll al volver (navigation.md).
 
 ## Métricas
 
 - **Se lee entero:** a 320 px, el 100 % de los nombres largos y de las palabras muy largas se lee completo en una flecha de texto, con 0 superposiciones, 0 scroll horizontal y un objetivo táctil de al menos 44 px de ancho y de alto. Se juzga en el teléfono, y lo mide en un navegador real `web/e2e/sharedControls.spec.ts`.
-- **Sabe adónde vuelve:** la flecha del detalle de una Sale dice lo que indica la tabla en cada estado, con 0 casos de "‹" sin palabra o de nombre en blanco. Hasta la parte 2 se juzga con tests que escriben el estado de entrada.
-- **Nunca vuelve a datos viejos:** solo una Sale que ya no existe y que se abrió desde la cuenta descarta los datos guardados de la ficha. Con una falla de red o del servidor, o abierta desde otro lado, se descartan 0. Hasta la parte 2 se juzga con los mismos tests.
+- **Sabe adónde vuelve:** la flecha del detalle de una Sale dice lo que indica la tabla en cada estado, con 0 casos de "‹" sin palabra o de nombre en blanco.
+- **Nunca vuelve a datos viejos:** solo una Sale que ya no existe y que se abrió desde la cuenta descarta los datos guardados de la ficha. Con una falla de red o del servidor, o abierta desde otro lado, se descartan 0.

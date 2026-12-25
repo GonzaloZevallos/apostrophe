@@ -5,7 +5,7 @@
 - Cuando abro una de mis Sales, muchas veces con el Customer esperando o su chat abierto, quiero ver de un vistazo si está saldada y, si no, cuánto falta de ella y cuánto ya está cubierto, para darle la cifra exacta o cobrarle sin abrir su cuenta ni hacer cuentas. (GH-1279 parte 2. Las situaciones principales son un Customer que pregunta por una Sale pagada en parte y la vendedora que está por cobrar o recordar la deuda. Revisar una Sale vieja buscando un error es secundario, y este cambio no lo ayuda ni lo perjudica).
 - Cuando abro una Sale registrada para revisar qué se llevó un Customer (para contestarle, para confirmar antes de compartir el Sale bill o para corregir un error), quiero que la cantidad de cada línea se vea en la Unit propia de su Product ("1,25 kg", "3 u"), para leerla bien sin tener que acordarme de cómo vendo cada Product. (GH-1394, parte de GH-390; es el criterio 4, "Assume nothing", aplicado a una pantalla que la vendedora ya usa en el teléfono).
 - Cuando anulo una Sale que cargué por error o que se cayó, quiero que la confirmación me diga qué vuelve al Stock, en la Unit propia de cada Product, para comprobar que estoy anulando la Sale correcta antes de confirmar y confiar en que mi Stock queda bien. (Parte 2 de GH-1596, parte de GH-390. Sirve al trabajo del Brief "stock per variety to stay right" y al criterio 4, "Assume nothing". El trabajo es comprobar la Sale antes de algo que no se puede deshacer, no aprender cantidades: las líneas de arriba ya muestran cada cantidad en su Unit).
-- Cuando miro la cuenta de un Customer en el celular, muchas veces con ese Customer preguntándome qué debe, y veo una Sale que no reconozco, quiero abrirla desde su fila y volver adonde estaba, para poder revisar o explicar ese cargo sin perder mi lugar. (Parte 3 de GH-1948: lo sirven acá la flecha de volver del detalle, descrita en "La flecha de volver", y en [customers.md](customers.md) las filas de Sale de la cuenta en la ficha).
+- Cuando miro la cuenta de un Customer en el celular, muchas veces con ese Customer preguntándome qué debe, y veo una Sale que no reconozco, quiero abrirla desde su fila y volver adonde estaba, para poder revisar o explicar ese cargo sin perder mi lugar. (Parte 3 de GH-1948. El trabajo es ver qué fue esa Sale; anularla desde la cuenta, o cambiar adónde lleva anularla, no es parte de él. Acá lo sirven la flecha de volver y la Sale que ya no existe; las filas que la abren están en `customers.md`).
 
 # Detalle de una Sale
 
@@ -25,21 +25,9 @@ Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copi
 
 El detalle no ofrece cobrar. Record payment se abre con "Collect" desde una fila de deudor de Customers o de Home, o desde la ficha del Customer, nunca desde una Sale.
 
+Al detalle se llega, entre otros caminos, desde una fila de Sale de la cuenta de un Customer (parte 3 de GH-1948, ver "Abierta desde la cuenta de un Customer").
+
 GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy.
-
-## La flecha de volver
-
-El detalle no tiene un control de volver propio (ADR-0049): usa la flecha del marco. Por regla general dice `‹ Sales`. La única excepción es una Sale abierta desde la cuenta de un Customer, en su ficha (parte 3 de GH-1948):
-
-- **Abierta desde la cuenta**, la flecha lleva el nombre de ese Customer y vuelve a su ficha. La ficha conserva sus datos y queda en la misma posición o en la más cercana posible; la posición la maneja `ScrollSync` (ADR-0069), sin código propio del detalle.
-- **El nombre sale solo de la Sale cargada**, nunca del historial. Mientras ninguna Sale cargada lo da, o si está en blanco, la flecha dice `‹ Sales`, aunque igual vuelve a la ficha.
-- **Si la Sale ya no existe**, la flecha dice `‹ Sales` y también vuelve a la ficha, que se vuelve a leer: nunca muestra la lista vieja con esa Sale.
-- **Cualquier otra falla de lectura** (sin conexión, un error del servidor) no quita el nombre que ya dio una Sale cargada ni borra los datos de la ficha.
-- **Abierta desde cualquier otro lugar**, la flecha dice `‹ Sales` en todo momento.
-- **El gesto de volver del teléfono** lleva al mismo lugar que la flecha.
-- **Anular** la Sale termina siempre en Sales, también cuando se la abrió desde la cuenta.
-
-Solo `web/src/sales/accountEntry.ts` interpreta la marca del historial que dice que la Sale se abrió desde la cuenta. Esa marca nunca lleva un nombre.
 
 ## La pantalla, de arriba hacia abajo
 
@@ -52,7 +40,7 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - Aparece solo donde el dispositivo puede compartir, mientras ningún Share falló en esta apertura y la Sale tiene Sale bill.
    - Queda deshabilitado y ocupado (`aria-busy`) mientras el Sale bill carga o se vuelve a leer.
    - Es el único Share de la pantalla.
-   - El detalle no tiene un control de volver propio (ADR-0049): su camino de vuelta es la flecha del marco (ver "La flecha de volver").
+   - El detalle no tiene un control de volver propio (ADR-0049): su camino de vuelta es la flecha del marco. Qué dice esa flecha está en "Abierta desde la cuenta de un Customer".
 2. **El aviso "Sale saved" con Undo**: igual que antes, justo debajo de la fila del título.
 3. **`SaleCustomerCard`**. Recibe una sola prop `payment`, `Pick<Sale,'payment_state'|'still_owed'|'paid'|'total'|'payment_method'>`, que le pasa `VentaDetalle.tsx`. Ya no muestra el chip de pago (`SalePaymentChip`), que sigue solo en la tarjeta de la lista de Sales y nunca vuelve al detalle. La tarjeta es una columna (`SaleCustomerCard.css`) y tiene:
    - la fila del Customer (`.sale-customer-card__who`), con el avatar con las iniciales del Customer, o el ícono de persona sin Customer, los dos decorativos;
@@ -81,6 +69,15 @@ Ya no existen en el detalle:
 - la cantidad de una línea sin su unidad;
 - la cifra de gramos de la confirmación de Void, leída de `total_quantity` con `formatGrams` (parte 2 de GH-1596).
 
+## Abierta desde la cuenta de un Customer
+
+Parte 3 de GH-1948. Cada fila de Sale de la cuenta, en la ficha de un Customer, abre este detalle (`customers.md`). Se juzga primero en el celular; la computadora conserva la misma capacidad, sin pulido dedicado.
+
+- **La flecha de volver**: si la Sale se abrió desde la cuenta de un Customer, vuelve a la ficha de ese Customer y lleva su nombre cuando la Sale cargada lo da; mientras no lo da, si está en blanco o si la Sale ya no existe, dice `‹ Sales`, aunque igual vuelve a la ficha. Abierta desde cualquier otro lugar, dice `‹ Sales`. Las flechas de las demás pantallas conservan sus palabras y su destino. La definición completa de la flecha está en [back-arrow.md](back-arrow.md).
+- **Volver**, con la flecha o con el gesto del teléfono, es una sola acción: va siempre por el historial y deja a la vendedora en la misma ficha, con sus datos, en la misma posición o en la más cercana posible. La posición la maneja `ScrollSync` (ADR-0069); el detalle no agrega nada para eso.
+- **Si la Sale ya no existe**, se ve la pantalla de siempre, con "Back to Sales" sin cambios. Además, la lista de Sales queda marcada como desactualizada, sin volver a pedirla en el momento, y se descartan los datos guardados de la ficha y de su cuenta. Así, al volver, la ficha se lee de nuevo y nunca muestra la lista vieja con esa Sale; hasta que responde se ve su estado de carga, o el de falla.
+- **Anular** desde el detalle sigue terminando en Sales, también cuando se abrió desde la cuenta.
+
 ## El bloque de pago
 
 El bloque muestra el mismo Payment state y las mismas cifras que el chip de la tarjeta en la lista de Sales, de otra forma, y nunca los vuelve a calcular. Todo sale de `paymentBlockView`, `paymentBlockText` y `paymentBarStyle` en `salePayment.ts`, la única fuente de las oraciones de Payment state del bloque (payment-state.md). Esas funciones nunca llaman a `paymentView` ni a `paymentText` y no usan las claves `sales:card.payment.*`.
@@ -92,7 +89,7 @@ El orden de lectura de cada variante sale del orden del DOM, nunca de `order` de
 - **Sin pagar**: primero el bloque `.sale-payment-block`, con la cifra de lo que falta en su propio elemento sin cortes de línea (`--deuda`) y después la oración "owed · nothing covered yet" (`--tinta2`). No hay barra. Después, la fila del avatar con el nombre y la fecha.
 - **Pagada en parte**: el mismo bloque, con la oración "still owed · {paid} covered" y la cifra cubierta en su propio elemento sin cortes de línea. La oración nunca nombra el medio de pago, porque `paid` es lo que cubrió el Settlement y puede no haber llegado por ese medio (decisión del dueño en GH-1279 parte 2). Después, la barra y, al final, la fila del avatar. La barra es una pista fina de 6 px en `--linea`, `aria-hidden` y sin texto. Su relleno, en `--acento`, es `min(100%, calc(var(--paid) / var(--total) * 100%))`. `--paid` y `--total` se declaran y se fijan solo en `paymentBarStyle`, así que el front no calcula ninguna proporción.
 - **Pagada**: primero la fila del avatar. Después, un check decorativo `aria-hidden` en `--tinta2` y la oración "Paid · {method}", o "Paid" cuando no hay Payment method, en `--tinta2`, sin fondo ni pastilla. El nombre del medio va en su propio elemento, el único con `overflow-wrap: anywhere`. El check no es el Attention icon, porque una Sale pagada no pide ninguna acción ni informa ninguna falla.
-- **Desconocido**: primero la fila del avatar. Después, el Attention icon y "Payment can't be shown", la misma oración que el chip de la lista (las dos cambian juntas en el barrido de contracciones). No hay cifra ni barra, y nunca un $0. Para revisar la cuenta, la vendedora vuelve atrás, abre Customers y abre la cuenta del Customer: el detalle no tiene un link a la cuenta.
+- **Desconocido**: primero la fila del avatar. Después, el Attention icon y "Payment can't be shown", la misma oración que el chip de la lista (las dos cambian juntas en el barrido de contracciones). No hay cifra ni barra, y nunca un $0. Para revisar la cuenta, la vendedora vuelve atrás, abre Customers y abre la cuenta del Customer: el detalle no tiene un link a la cuenta. Si abrió la Sale desde esa cuenta, volver ya la deja ahí.
 - **Sin Customer**: siempre es el caso de pagada. Muestra "No customer", la línea de pagada y, debajo, "Assign customer". No hay Collect.
 
 En pantalla:
@@ -136,7 +133,7 @@ Void nunca anula de un toque: siempre abre una confirmación, el `ConfirmDialog`
 ### Estados
 
 - **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
-- **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md). Lo que dice la flecha en esos casos, cuando la Sale se abrió desde la cuenta de un Customer, está en "La flecha de volver".
+- **Una Sale que ya no existe** y los **errores de carga**: se ven como siempre (accounts.md). Lo que cambia al volver cuando la Sale se abrió desde la cuenta está en "Abierta desde la cuenta de un Customer".
 - **Unidad cambiada después de la Sale**: la línea muestra la Unit actual del Product, tal como la traen las lecturas de Sales. Es una fricción aceptada.
 - **Cifra de Void ilegible**: la confirmación muestra "Its stock goes back." y se puede anular igual.
 
@@ -173,6 +170,7 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok. Tampoco hubo captura ni recorrido de la app en marcha en GH-1394: la línea con unidad se juzgó leyendo el código, y la línea partida a 320 px con el texto al 130 % la cubren el estado `sale/lines-units-long` y el Mobile check.
 - Parte 2 de GH-1596: no hubo recorrido de la app en marcha ni Design capture de `EstadosConfirmar`; la confirmación se juzgó leyendo el código y los tests. Falta mirar en un teléfono a 390 px cómo se parte una pregunta larga con varias Units.
+- Parte 3 de GH-1948: no se citó ningún dibujo aprobado de la flecha de volver con un nombre largo, así que esa comparación no está verificada. Un dibujo aprobado que la muestre de otra forma va al dueño.
 - El nombre del Product en una línea del detalle todavía se corta con puntos suspensivos en un teléfono angosto. El diseño validado de GH-1394 y la decisión del dueño de GH-1345 (Design 1: A) dicen que el nombre pasa completo a otra línea y nunca se corta. El corte ya existía antes de GH-1394; queda para una tarea posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264:
@@ -209,5 +207,6 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 - **Una cifra por Unit al anular** (parte 2 de GH-1596): el 100 % de las confirmaciones de Void de una Sale con cantidades legibles escribe una cifra por Unit, en el orden del servidor y unidas con " · ", sin sumar nunca Units distintas (Testing Library: "1,5 kg", unidades, exactamente "2 g go back to stock.", dos Units en orden del servidor y [0 kg, 2 g] que muestra solo "2 g").
 - **Ninguna cifra inventada al anular** (parte 2 de GH-1596): en cada caso ilegible (lista vacía, solo ceros, cifra ilegible, cantidad como texto, campo faltante, Unit desconocida) la confirmación dice "Its stock goes back.", sin cifra, con "Yes, void" habilitado y sin error en pantalla.
 - **Nada más cambia al anular** (parte 2 de GH-1596): "This can't be undone", "Yes, void", "No, keep it", el borrado y su aviso quedan iguales; en un Business en gramos la pregunta solo cambia por el espacio sin corte entre cifra y "g", y los e2e cambian solo por `NBSP`.
-- **De vuelta a la cuenta** (parte 3 de GH-1948): desde una Sale abierta en la cuenta de un Customer, una sola acción de volver, con la flecha o con el gesto del teléfono, deja al vendedor en la misma ficha, en la misma posición o en la más cercana posible (e2e a 320 px de ancho, con un nombre de 60 caracteres en la flecha y sin scroll horizontal).
-- **La flecha nunca engaña** (parte 3 de GH-1948): dice el nombre del Customer solo cuando la Sale se abrió desde su cuenta y una Sale cargada da ese nombre; en cualquier otro caso dice `‹ Sales`.
+- **De la cuenta a la Sale en un toque** (parte 3 de GH-1948): el 100 % de las filas de Sale de la cuenta (pagada, con deuda y sin nada para pagar) abre su propia Sale; ninguna fila de Payment ni de la tarjeta de atrás es un link (tests de `ClienteFicha`).
+- **De vuelta al mismo lugar** (parte 3 de GH-1948): una sola acción de volver deja la misma ficha en la misma posición o en la más cercana posible (un e2e con una cuenta larga, que no controla el lugar exacto de una fila). Después de una Sale que ya no existe, los datos guardados de la ficha quedan descartados (test de `VentaDetalle`).
+- **La flecha dice adónde va** (parte 3 de GH-1948): con el nombre, antes del nombre y abierta desde otro lugar, la flecha nunca muestra un "‹" solo ni un nombre en blanco, y las flechas de las demás pantallas conservan sus palabras y su destino (tests de `BackArrow` y de `accountEntry`).
