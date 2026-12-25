@@ -1,39 +1,29 @@
 /**
- * The Account row a save has just recorded, as the seller must find it (Payment reveal): whole in
- * the viewport, under nothing pinned, and with the page where the reveal's rule puts it. The row is
- * found by the id in the save's own response, never by its place in the Account.
+ * The Account row a save has just recorded (Payment reveal), found by the id in the save's response.
  */
 
 import type { Locator, Page } from '@playwright/test'
 import { revealOffset } from '../../src/shell/revealPlan.js'
 
 /** Starts listening for the Payment's save; call it before tapping Save, await it afterwards. */
-export function savedPaymentRow(page: Page): Promise<Locator> {
-  return page
-    .waitForResponse((response) => response.request().method() === 'POST' && /\/customers\/\d+\/payments$/.test(response.url()))
-    .then(async (response) => {
-      const saved: { payment: { id: number } } = await response.json()
-      // What `accountRowKey` makes for a Payment. Its module cannot be imported here: its own imports
-      // have no file extension, which the specs' module resolution refuses.
-      return page.locator(`[data-account-row="payment-${saved.payment.id}"]`)
-    })
+export async function savedPaymentRow(page: Page): Promise<Locator> {
+  const response = await page.waitForResponse((r) => r.request().method() === 'POST' && /\/customers\/\d+\/payments$/.test(r.url()))
+  const saved: { payment: { id: number } } = await response.json()
+  // What `accountRowKey` makes for a Payment. Its module cannot be imported here: its own imports
+  // have no file extension, which the specs' module resolution refuses.
+  return page.locator(`[data-account-row="payment-${saved.payment.id}"]`)
 }
 
-interface Box {
-  top: number
-  bottom: number
-}
+type Box = Pick<DOMRect, 'top' | 'bottom'>
 
 async function boxOf(element: Locator): Promise<Box | null> {
-  if ((await element.count()) === 0) return null
-  const box = await element.boundingBox()
+  const box = (await element.count()) === 0 ? null : await element.boundingBox()
   return box === null || box.width === 0 || box.height === 0 ? null : { top: box.y, bottom: box.y + box.height }
 }
 
 /**
- * What is wrong with how the row is shown, one line each; empty when nothing is. `toast` is the
- * text of a notice the row must not be under either. With `atOffset`, the page must also be where
- * the rule puts it from the top: a page restored to an old place can show the row by chance.
+ * What is wrong with how the row is shown, one line each; `toast` is a notice it must not be under
+ * either. `atOffset` also asks for the rule's offset: a restored page can show the row by chance.
  */
 export async function rowProblems(
   page: Page,

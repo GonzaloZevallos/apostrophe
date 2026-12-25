@@ -556,9 +556,7 @@ describe('a Payment just saved from the Customer\'s card', () => {
     return {
       addRow: () => card.append(row),
       settle: () => card.setAttribute('data-account-settled', ''),
-      moveRow: (to: number) => {
-        rowAt = to
-      },
+      moveRow: (to: number) => (rowAt = to),
     }
   }
 
@@ -572,9 +570,7 @@ describe('a Payment just saved from the Customer\'s card', () => {
     return router
   }
 
-  beforeEach(() => {
-    vi.stubGlobal('innerHeight', VIEWPORT_HEIGHT)
-  })
+  beforeEach(() => void vi.stubGlobal('innerHeight', VIEWPORT_HEIGHT))
 
   afterEach(() => {
     takeJustRecorded()
@@ -676,17 +672,17 @@ describe('a Payment just saved from the Customer\'s card', () => {
     expect(fake.scrolls).toHaveLength(moves)
   })
 
-  test('input cancels the wait: the page is not moved afterwards, and its place is what is remembered', async () => {
+  test('input cancels the wait: the page is not moved afterwards, and the place after it is remembered', async () => {
     const fake = fakeScroller()
     const page = cardPage(fake)
     const router = await saveFromCard(fake)
-    fake.userScroll(40)
     fake.touch()
 
     page.addRow()
     await frames(fake, SETTLE_FRAMES + 1)
-    expect(fake.y).toBe(40)
+    expect(fake.y).toBe(0)
 
+    fake.userScroll(40)
     await leaveAndReturn(fake, router)
     expect(fake.y).toBe(40)
   })

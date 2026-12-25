@@ -1,8 +1,7 @@
 /**
  * Payment reveal (docs/product/payment-reveal.md, ADR-0069) at a phone's width: a Payment saved from
- * the Customer's card opens the card with its row in view, whatever its date. The page's clock is
- * paused from Save until the toast has been checked, and stepped by hand: nothing here depends on
- * how long the toast or the reveal's ceiling take on the machine.
+ * the Customer's card opens it with the row in view, whatever its date. The page's clock is paused
+ * from Save and stepped by hand: nothing depends on how long the toast or the ceiling take.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -19,14 +18,12 @@ const PAGE_CLOCK_START = new Date('2030-01-01T12:00:00Z')
 const STEP_MS = 50
 /** The toast's own time, which is under the reveal's 5 s ceiling. */
 const TOAST_MS = 2500
-const PHONE = { width: 390, height: 844 }
 
 const scrollY = (page: Page): Promise<number> => page.evaluate(() => window.scrollY)
 
-const daysBefore = (date: string, days: number): string =>
-  new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
+const daysBefore = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
 
-/** A customer owing sixteen sales of $ 1.000, all of today: an earlier payment sits below them all. */
+/** A customer owing sixteen sales of $ 1.000: a history several screens long. */
 async function makeLongHistory(page: Page): Promise<void> {
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
@@ -74,10 +71,7 @@ function steppedClock(page: Page) {
   }
 }
 
-/**
- * Saves the filled payment with the clock paused, checks the row while the toast shows, lets the
- * toast go and checks it again. `beforeReveal` runs right after the tap on Save.
- */
+/** Saves with the clock paused and checks the row with the toast and after it; `beforeReveal` follows the tap. */
 async function saveAndExpectRow(
   page: Page,
   toast: string,
@@ -100,7 +94,7 @@ async function saveAndExpectRow(
   return row
 }
 
-test.use({ viewport: PHONE })
+test.use({ viewport: { width: 390, height: 844 } })
 
 test('a payment saved from the card opens it with the new row in view; closing keeps the place', async ({ page }) => {
   test.setTimeout(300_000)
@@ -118,8 +112,12 @@ test('a payment saved from the card opens it with the new row in view; closing k
   await fillPayment(page, { amount: '1000', date: daysBefore(await today(), 10) })
   const earlier = await saveAndExpectRow(page, 'Payment saved · still owing $ 14.000')
 
-  // With the page back at the top the earlier row is far below, and is reported so.
-  await page.evaluate(() => window.scrollTo(0, 0))
+  // From the end of the page farther from the row, the helper reports it out of view.
+  await earlier.evaluate((element) => {
+    const { scrollHeight } = document.documentElement
+    const lower = element.getBoundingClientRect().top + window.scrollY > scrollHeight / 2
+    window.scrollTo(0, lower ? 0 : scrollHeight)
+  })
   expect(await rowProblems(page, earlier, { atOffset: true })).toContainEqual(expect.stringContaining('outside the viewport'))
 
   // Closing without saving keeps the place.
@@ -136,16 +134,11 @@ test('a payment saved from the card opens it with the new row in view; closing k
   // The payment that clears the debt, with the customer's read held until the row is there.
   await fillPayment(page, { amount: 'all', date: daysBefore(await today(), 20) })
   let release: () => void = () => undefined
-  const released = new Promise<void>((resolve) => {
-    release = resolve
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(/\/customers\/\d+$/, async (route) => {
+    if (route.request().method() === 'GET' && route.request().resourceType() === 'fetch') await released
+    await route.continue()
   })
-  await page.route(
-    (url) => /^\/customers\/\d+$/.test(url.pathname),
-    async (route) => {
-      if (route.request().method() === 'GET' && route.request().resourceType() === 'fetch') await released
-      await route.continue()
-    },
-  )
   await saveAndExpectRow(page, 'Payment saved', async (row, until) => {
     const held = await row
     await until(() => held.count(), 1)
