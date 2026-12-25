@@ -66,7 +66,6 @@ Usar la base de datos viva como destino de prueba se rechaza antes de copiar nad
 - La prueba dice si la copia se puede leer, no si tiene los datos esperados. Una base sana sin tablas pasa y termina con 0, con `row counts:` sin ninguna línea debajo: ahí no hay nada para recuperar.
 - Una ruta de origen mal escrita recibe la línea de que la prueba no pudo correr en esta máquina.
 - Un archivo `-wal` o `-journal` que haya quedado al lado del destino de prueba, con su mismo nombre, puede mezclar otra base en el chequeo y dar un veredicto equivocado. Conviene usar un nombre nuevo, en un directorio creado para esa corrida.
-- Una copia a la que le faltan solo unos pocos bytes del final puede pasar como sana, porque SQLite no lo detecta.
 
 ## Sealed copy
 

@@ -615,6 +615,28 @@ def test_a_truncated_copy_is_damage(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert "malformed" not in out
 
 
+@pytest.mark.parametrize("missing", [1, 500])
+@pytest.mark.usefixtures("no_live_database")
+def test_a_copy_cut_by_less_than_a_page_is_damage(
+    missing: int, source: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # With rows in the last page, SQLite reads the lost bytes as zeros and every query,
+    # `PRAGMA integrity_check` included, answers as if the copy were whole.
+    _database(
+        source,
+        "CREATE TABLE filler (note TEXT)",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200) "
+        "INSERT INTO filler SELECT hex(zeroblob(250)) FROM n",
+    )
+    os.truncate(source, source.stat().st_size - missing)
+
+    status, out, err = _run(source, capsys)
+
+    assert (status, err) == (1, CHECK_FAILED)
+    assert out.startswith("integrity: not sound\nrow counts:\n")
+    assert "  filler: 200\n" in out
+
+
 @pytest.mark.usefixtures("no_live_database")
 def test_a_file_that_is_not_a_database_shows_no_reading(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -741,11 +763,20 @@ def test_a_report_that_cannot_be_written_is_a_machine_problem(
     ids=["I/O error", "out of memory"],
 )
 def test_a_machine_that_fails_while_reading_prints_no_report(starve: str, tmp_path: Path) -> None:
-    copy = _database(tmp_path / "wal.db", "PRAGMA journal_mode = WAL", "CREATE TABLE sale (n)")
+    copy = _database(
+        tmp_path / "wal.db", "PRAGMA journal_mode = WAL", "CREATE TABLE sale (recorded_at TEXT)"
+    )
     assert copy.stat().st_size < 16384  # the copy itself fits under the limit
-    script = f"import sys; from scripts.drill import main; {starve}; sys.exit(main(sys.argv[1:]))"
-    command = [sys.executable, "-c", script, str(copy), str(tmp_path / "scratch.db")]
 
-    run = _subprocess(command, subprocess.PIPE)
+    def run(before: str, scratch: str) -> subprocess.CompletedProcess[str]:
+        script = f"import sys; from scripts.drill import main; {before}; "
+        script += "sys.exit(main(sys.argv[1:]))"
+        command = [sys.executable, "-c", script, str(copy), str(tmp_path / scratch)]
+        return _subprocess(command, subprocess.PIPE)
 
-    assert (run.returncode, run.stdout, run.stderr) == (1, "", COULD_NOT_RUN)
+    control = run("pass", "control.db")
+    starved = run(starve, "scratch.db")
+
+    # The same copy passes on a healthy machine: the limit is what stops the drill.
+    assert (control.returncode, control.stderr) == (0, "")
+    assert (starved.returncode, starved.stdout, starved.stderr) == (1, "", COULD_NOT_RUN)

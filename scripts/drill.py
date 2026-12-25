@@ -88,13 +88,19 @@ def utc_time(value: str) -> datetime:
 
 
 def integrity(db_path: Path) -> str:
-    """`"ok"` when the file is sound, `"not sound"` otherwise — never SQLite's own text."""
+    """`"ok"` when the file is sound, `"not sound"` otherwise — never SQLite's own text.
+
+    A database is a whole number of pages. A copy cut inside its last page is not, and
+    `integrity_check` alone can miss it, reading the lost bytes as zeros."""
+    size = db_path.stat().st_size  # as restored, before SQLite opens it
     connection = sqlite3.connect(db_path)
     try:
         row = connection.execute("PRAGMA integrity_check").fetchone()
+        page_size = connection.execute("PRAGMA page_size").fetchone()[0]
     finally:
         connection.close()
-    return "ok" if row is not None and row[0] == "ok" else "not sound"
+    sound = size % page_size == 0 and row is not None and row[0] == "ok"
+    return "ok" if sound else "not sound"
 
 
 def row_counts(db_path: Path) -> dict[str, int]:
