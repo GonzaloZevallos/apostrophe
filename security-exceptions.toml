@@ -1,0 +1,5 @@
+# Security findings that are accepted for a while, one `[[exception]]` table per finding.
+# Each has `tool`, `rule`, `reason`, `expires` (a TOML date, at most 365 days ahead) and the
+# tool's location: `package` (npm-audit, pip-audit), `path` and `code` (semgrep) or
+# `fingerprint` (gitleaks). This file is public. Read CODING_STANDARDS.md section 8 before
+# adding an entry.

@@ -769,3 +769,7 @@ _Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
 **Newest first**:
 La regla de que toda lista de cosas que ya pasaron va de lo más nuevo a lo más viejo, salvo una cuyo propio job es ocuparse primero de lo más viejo: "Owed to you" en Customers y Home, la vista previa de Record payment y el Reminder con sus Sales still owing; un gráfico no es una lista y va de izquierda a derecha. Por ahora se aplica solo a la cuenta del Customer, y su regla completa vive en `docs/product/newest-first.md`. En la app: no tiene palabra propia.
 _Avoid_: reverse order, descending, latest first, sort order, orden cronológico
+
+**Error record**:
+El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
+_Avoid_: log, crash report, trace, telemetry, incident, alert
