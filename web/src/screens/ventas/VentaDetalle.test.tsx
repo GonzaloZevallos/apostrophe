@@ -12,19 +12,24 @@
  * VIP customer, no customer at all).
  */
 
-import { SALE as SALE_ROUTE, SALES, pathTo } from '../../routes'
+import { CUSTOMER, SALE as SALE_ROUTE, SALES, pathTo } from '../../routes'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import SALE from '../../api/fixtures/sale-detail.json'
+import { keys } from '../../api/keys'
+import type { Me } from '../../api/me'
 import Notice from '../../components/Notice'
 import { readFeedback, saleJustSaved } from '../../components/feedback'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import VentaDetalle from './VentaDetalle'
 import { formatWeekdayDay } from '../../format/dates'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { FROM_ACCOUNT } from '../../sales/accountEntry'
+import Shell from '../../shell/Shell'
+import { SHOWN_EN } from '../../test/shownLanguage'
 
 /** Stands in for the real `Ventas` screen, just enough to show what `VentaDetalle`
  * navigated back with (plan, invariants: history state is only ever read through
@@ -638,4 +643,153 @@ test.each([
   expect(screen.getByRole('button', { name: 'Yes, void' })).toBeEnabled()
   expect(screen.getByText("This can't be undone.")).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// Opened from a Customer's Account. The shell is rendered too: it draws the back arrow that shows
+// what the screen declared. The state is written here, as the Account's row links will write it.
+
+const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
+const CARD = pathTo(CUSTOMER, { id: SALE.customer.id })
+const CARD_KEYS = [keys.customer(String(SALE.customer.id)), keys.customerAccount(String(SALE.customer.id))]
+const ACCOUNT = { ...FROM_ACCOUNT, from: CARD }
+const loaded = (): Promise<Response> => Promise.resolve(jsonResponse(200, SALE))
+const goneAnswer = (): Promise<Response> => Promise.resolve(jsonResponse(404, { code: 'sale.not_found' }))
+const serverError = (): Promise<Response> => Promise.resolve(jsonResponse(500, {}))
+const offline = (): Promise<Response> => Promise.reject(new TypeError('Failed to fetch'))
+
+/** The sale in the shell, with the Customer card's two reads already in the cache. */
+function renderInShell(state: unknown, answer: () => Promise<Response>) {
+  const read = vi.fn(answer)
+  vi.mocked(fetch).mockImplementation((input) =>
+    String(input).endsWith('/sales/10') ? read() : Promise.resolve(jsonResponse(404, {})),
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  for (const key of CARD_KEYS) client.setQueryData(key, { saved: true })
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Outlet context={ME} />,
+        children: [
+          {
+            element: <Shell />,
+            children: [
+              { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe /> },
+              { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
+            ],
+          },
+        ],
+      },
+    ],
+    { initialEntries: [{ pathname: pathTo(SALE_ROUTE, { id: 10 }), state }] },
+  )
+  render(
+    <QueryClientProvider client={client}>
+      <MoneyFormatProvider format={ME.money}>
+        <SheetRouterProvider router={router}>
+          <RouterProvider router={router} />
+        </SheetRouterProvider>
+      </MoneyFormatProvider>
+    </QueryClientProvider>,
+  )
+  /** Reads the sale again and waits for that read to settle and be drawn. */
+  const reread = async (next: () => Promise<Response>): Promise<void> => {
+    read.mockImplementation(next)
+    await act(() => client.refetchQueries({ queryKey: keys.sale('10') }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: `Sale #${SALE.number}` })).not.toBeInTheDocument())
+  }
+  const saved = (): boolean[] => CARD_KEYS.map((key) => client.getQueryState(key) !== undefined)
+  const status = (): string | undefined => client.getQueryState(keys.sale('10'))?.status
+  return { reread, saved, status }
+}
+
+const arrows = (): string[] => screen.queryAllByRole('button', { name: /^‹ / }).map((back) => back.textContent ?? '')
+const saleTitle = () => screen.findByRole('heading', { name: `Sale #${SALE.number}` })
+
+test('a sale opened from the Account reads Sales while loading, then the Customer’s name exactly as saved', async () => {
+  let answer: (response: Response) => void = () => undefined
+  renderInShell(ACCOUNT, () => new Promise((resolve) => (answer = resolve)))
+  expect(arrows()).toEqual(['‹ Sales'])
+
+  await act(async () => answer(jsonResponse(200, { ...SALE, customer: { ...SALE.customer, name: '  Ana  Pérez ' } })))
+
+  await saleTitle()
+  expect(arrows()).toEqual(['‹   Ana  Pérez '])
+})
+
+test.each([
+  ['with no Customer', null],
+  ['whose Customer name is blank', { ...SALE.customer, name: '   ' }],
+])('a sale %s opened from the Account reads Sales', async (_case, customer) => {
+  renderInShell(ACCOUNT, () => Promise.resolve(jsonResponse(200, { ...SALE, customer })))
+
+  await saleTitle()
+  expect(arrows()).toEqual(['‹ Sales'])
+})
+
+test.each([
+  ['no state', undefined],
+  ['another marker', { enteredFrom: 'settings', from: CARD }],
+  ['a path that is no Customer card', { ...FROM_ACCOUNT, from: SALES }],
+])('a loaded sale with %s reads Sales', async (_case, state) => {
+  renderInShell(state, loaded)
+
+  await saleTitle()
+  expect(arrows()).toEqual(['‹ Sales'])
+})
+
+test.each([
+  ['offline', offline],
+  ['with a server error', serverError],
+])('a sale opened from the Account whose first read fails %s reads Sales and keeps both queries', async (_case, answer) => {
+  const { saved, status } = renderInShell(ACCOUNT, answer)
+
+  await waitFor(() => expect(status()).toBe('error'))
+  expect(arrows()).toEqual(['‹ Sales'])
+  expect(saved()).toEqual([true, true])
+})
+
+test('gone on the first read, opened from the Account: Sales, and the Customer card’s queries are removed', async () => {
+  const { saved } = renderInShell(ACCOUNT, goneAnswer)
+
+  expect(await screen.findByRole('link', { name: 'Back to Sales' })).toBeInTheDocument()
+  expect(arrows()).toEqual(['‹ Sales'])
+  expect(saved()).toEqual([false, false])
+})
+
+test('a later read failing offline keeps the name', async () => {
+  const { reread, saved } = renderInShell(ACCOUNT, loaded)
+  await saleTitle()
+
+  await reread(offline)
+
+  expect(arrows()).toEqual(['‹ Ana Pérez'])
+  expect(saved()).toEqual([true, true])
+})
+
+test('a later read failing with a 500 keeps the name and both queries', async () => {
+  const { reread, saved } = renderInShell(ACCOUNT, loaded)
+  await saleTitle()
+
+  await reread(serverError)
+
+  expect(arrows()).toEqual(['‹ Ana Pérez'])
+  expect(saved()).toEqual([true, true])
+})
+
+test('a later read finding the sale gone drops the name and removes both queries', async () => {
+  const { reread, saved } = renderInShell(ACCOUNT, loaded)
+  await saleTitle()
+  expect(arrows()).toEqual(['‹ Ana Pérez'])
+
+  await reread(goneAnswer)
+
+  expect(arrows()).toEqual(['‹ Sales'])
+  expect(saved()).toEqual([false, false])
+})
+
+test('a gone sale opened from elsewhere leaves both queries', async () => {
+  const { saved } = renderInShell(undefined, goneAnswer)
+
+  expect(await screen.findByRole('link', { name: 'Back to Sales' })).toBeInTheDocument()
+  expect(saved()).toEqual([true, true])
 })
