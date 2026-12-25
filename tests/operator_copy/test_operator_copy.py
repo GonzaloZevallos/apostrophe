@@ -37,7 +37,7 @@ from tests.operator_copy.runs import (
 
 BASELINE = Path(__file__).resolve().parents[2] / "app" / "shared" / "copy" / "en.baseline.json"
 GERMAN = Language("de")
-SEGMENT = re.compile(r"⟦.*?⟧")
+SEGMENT = re.compile(r"⟦[^⟦⟧]*⟧")  # innermost: a text may be a value of another
 FORMAT_TOKEN = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}|%[A-Za-z]")
 LETTER = re.compile(r"[^\W\d_]")
 PLANTED = "Sin traducir"
@@ -54,7 +54,9 @@ def baseline_keys() -> set[str]:
 
 def letters_left(text: str, data: set[str]) -> str:
     """What is still a word once the `⟦…⟧` segments, the data and the format tokens go."""
-    rest = SEGMENT.sub("", text)
+    rest = text
+    while (stripped := SEGMENT.sub("", rest)) != rest:
+        rest = stripped
     for value in sorted(data, key=len, reverse=True):
         if value:
             rest = rest.replace(value, "")
@@ -142,6 +144,7 @@ def test_every_baseline_key_is_rendered_by_some_run(
         ("removal", "operator.removal.count_dry"),
         ("import", "operator.import.refused"),
         ("report", "operator.import.counts_heading"),
+        ("errors", "operator.errors.group_line"),
     ],
 )
 def test_a_planted_literal_fails_the_sweep(
