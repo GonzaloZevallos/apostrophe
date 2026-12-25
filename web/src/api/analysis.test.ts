@@ -19,7 +19,7 @@ const fresh = (): Analysis => structuredClone(analysisFixture)
 const grams = (quantity: number) => [{ unit: 'gram', quantity }]
 const UNREADABLE = 'pending quantity is not a readable quantity'
 
-/** The period of a list that starts its own name: a week by its first day, a month row by its month. */
+/** Finds a period by its date, so no test depends on the list order: a week by its first day, a month row by its month. */
 function weekOf<Week extends { first_day: string }>(weeks: readonly Week[], firstDay: string): Week {
   const week = weeks.find((one) => one.first_day === firstDay)
   if (week === undefined) throw new Error(`no week starts on ${firstDay}`)
