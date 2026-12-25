@@ -299,16 +299,38 @@ const OFFLINE_SENTENCE = "You're offline"
 const COMPUTER = 1280
 type Failure = 'dropped' | '500'
 
+/** The Customer read and the account read of the card on screen. */
+function cardReadsOf(page: Page): (url: URL) => boolean {
+  const card = new URL(page.url()).pathname
+  return (url) => url.pathname === card || url.pathname === `${card}/account`
+}
+
 /** Makes the card's reads fail, and returns the way back to answering them. */
 async function failTheCardReads(page: Page, failure: Failure): Promise<() => Promise<void>> {
-  const card = new URL(page.url()).pathname
-  const reads = (url: URL) => url.pathname === card || url.pathname === `${card}/account`
+  const reads = cardReadsOf(page)
   await page.route(reads, (route) => {
     // The card's own address is also the Customer read's: only the reads fail.
     if (route.request().resourceType() !== 'fetch') return route.continue()
     return failure === 'dropped' ? route.abort() : route.fulfill({ status: 500, json: {} })
   })
   return () => page.unroute(reads)
+}
+
+/** Holds the card's next reads in flight until released, so the recovery can be measured. */
+async function holdTheCardReads(page: Page): Promise<{ held: () => number; release: () => void; stop: () => Promise<void> }> {
+  const reads = cardReadsOf(page)
+  let held = 0
+  let release: () => void = () => undefined
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(reads, async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.continue()
+    held += 1
+    await released
+    return route.continue()
+  })
+  return { held: () => held, release, stop: () => page.unroute(reads) }
 }
 
 async function readAgain(page: Page): Promise<void> {
@@ -404,8 +426,17 @@ test('a failed re-read says so on one heading line and moves nothing, at every w
       expect(await sidewaysOverflow(page)).toBe(0)
 
       await recover()
+      const recovery = await holdTheCardReads(page)
       await readAgain(page)
+      // Both reads are in flight: the message stays and nothing has moved.
+      await expect.poll(recovery.held).toBe(2)
+      await expect(message).toHaveCount(1)
+      expect((await rectOf(line)).height).toBe(lineBefore.height)
+      expect(await rectOf(firstRow)).toEqual(rowBefore)
+
+      recovery.release()
       await expect(message).toHaveCount(0)
+      await recovery.stop()
       await expectSettledAndDrawn(page)
       expect(await rectOf(firstRow)).toEqual(rowBefore)
     }

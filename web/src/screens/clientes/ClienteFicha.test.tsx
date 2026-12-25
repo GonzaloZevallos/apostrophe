@@ -1857,6 +1857,9 @@ test.each(FAILED_READS)(
     await waitFor(() => expect(failureMessages()).toHaveLength(1))
     const text = kind === 'offline' ? SIN_CONEXION_MENSAJE : ERROR_GENERICO_MENSAJE
     expect(within(accountRegion()).getByText(text)).toBeInTheDocument()
+    // Under the heading, not on its line.
+    const headingLine = screen.getByRole('heading', { name: CUSTOMERS_TEXT.accountHeading }).parentElement
+    expect(headingLine).not.toContainElement(failureMessages()[0] as HTMLElement)
     expect(within(accountRegion()).queryByText('apostrophe needs a connection.') !== null).toBe(kind === 'offline')
     expect(screen.getByRole('link', { name: 'New sale to Ana' })).toBeInTheDocument()
   },
