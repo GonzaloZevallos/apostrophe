@@ -154,18 +154,6 @@ def test_the_money_500_leaves_one_record_and_sends_the_marker(
     ]
 
 
-def test_the_money_422_neither_records_nor_marks(
-    failing: TestClient, records_dir: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(manage_reasons, "add_reason", not_whole)
-
-    answer = failing.post("/api/withdrawal-reasons", json={"name": "Gift"})
-
-    assert answer.status_code == 422, answer.text
-    assert MARKER_HEADER not in answer.headers
-    assert records(records_dir) == []
-
-
 def test_a_store_that_fails_leaves_the_answer_the_same(
     failing: TestClient, records_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -188,6 +176,7 @@ def test_refusals_and_expired_sessions_and_unknown_pages_leave_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(ApplyMoneyFormat, "execute", rescale_fails)
+    monkeypatch.setattr(manage_reasons, "add_reason", not_whole)  # a write: the money 422
 
     rescale = failing.put("/api/money-format", json={"symbol": "$", "decimals": 2})
     answers = [
@@ -195,12 +184,13 @@ def test_refusals_and_expired_sessions_and_unknown_pages_leave_nothing(
         failing.get("/stock/entries/999999"),
         failing.post("/api/withdrawal-reasons", json={}),
         failing.get("/no-such-page"),
+        failing.post("/api/withdrawal-reasons", json={"name": "Gift"}),
     ]
     clock.set(clock() + SESSION_LIFETIME + timedelta(seconds=1))
     answers.append(failing.get("/stock/entries/7"))
 
-    assert [answer.status_code for answer in answers] == [500, 404, 422, 404, 401]
-    assert [MARKER_HEADER in answer.headers for answer in answers] == [False] * 5
+    assert [answer.status_code for answer in answers] == [500, 404, 422, 404, 422, 401]
+    assert [MARKER_HEADER in answer.headers for answer in answers] == [False] * 6
     assert records(records_dir) == []
 
 
@@ -400,13 +390,8 @@ def test_nothing_personal_reaches_a_record_or_the_log(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     marks = [
-        "Marked-Name",
-        "+5491155550000",
-        "987654.25",
-        "marked-body",
-        "marked-query",
-        "marked-token",
-        "marked-password",
+        *("Marked-Name", "+5491155550000", "987654.25", "marked-body"),
+        *("marked-query", "marked-token", "marked-password"),
     ]
 
     def fail(*args: object, **kwargs: object) -> NoReturn:
