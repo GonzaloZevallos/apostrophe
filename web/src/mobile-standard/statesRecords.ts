@@ -564,6 +564,22 @@ export const RECORDS_STATES: readonly WalkState[] = [
       { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account },
     ],
   },
+  // The account read alone fails, so the real back end answers the customer and the Balance is walked beside the
+  // notice. No `offendersAs`: ClienteFicha's listed cell is "Delete payment", not drawn without rows.
+  {
+    screen: 'customer/account-offline',
+    route: CUSTOMER.replace(':id', '{debtor}'),
+    steps: [],
+    visible: common('common:offline'),
+    reads: [{ path: /^\/customers\/\d+\/account$/, status: 0, offline: true }],
+  },
+  {
+    screen: 'customer/account-error',
+    route: CUSTOMER.replace(':id', '{debtor}'),
+    steps: [],
+    visible: common('common:genericError'),
+    reads: [{ path: /^\/customers\/\d+\/account$/, status: 500 }],
+  },
   {
     // The first load held (aria-busy, the segment skeleton, no figure and no empty wording), then the search answered.
     screen: 'ClientesBusqueda',

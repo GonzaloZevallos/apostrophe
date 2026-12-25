@@ -15,7 +15,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { router as appRouter } from '../../router'
 import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_NEW, CUSTOMERS, pathTo } from '../../routes'
 import type { Viewport } from '../../routes'
-import { COMMON_TEXT } from '../../copy/common'
+import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
+import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { baselineText } from '../../i18n/testing'
 import { behindPane, expectBehindPane, expectBehindPaneEmpty } from '../../test/behindPane'
 import { flipViewport, renderWithViewport } from '../../test-viewport'
@@ -226,6 +227,32 @@ describe('on a phone, a direct address', () => {
     const pane = behindPane()
     await waitFor(() => expect(pane).toHaveTextContent('+54 9 11 2233-4455'))
     expect(pane).not.toHaveTextContent('+5491122334455')
+  })
+
+  test.each<[string, () => Promise<Response>]>([
+    ['with no network', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['with a 500', () => Promise.resolve(jsonResponse(500, {}))],
+  ])('the card behind shows no message when the account read fails %s', async (_case, fail) => {
+    const reads: Promise<Response>[] = []
+    renderApp([{ pathname: EDIT }], 'phone', {
+      'GET /customers/1/account': () => {
+        const read = fail()
+        reads.push(read)
+        return read
+      },
+    })
+
+    await screen.findByRole('dialog', { name: COMMON_TEXT.editCustomer })
+    const pane = behindPane()
+    await waitFor(() => expect(pane).toHaveTextContent('Ana Pérez'))
+    await waitFor(() => expect(reads).not.toHaveLength(0))
+    await act(async () => {
+      await Promise.allSettled(reads)
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+
+    expect(pane).not.toHaveTextContent(SIN_CONEXION_MENSAJE)
+    expect(pane).not.toHaveTextContent(ERROR_GENERICO_MENSAJE)
   })
 
   test('the pane is empty while the data is pending', async () => {
