@@ -298,6 +298,7 @@ Cuatro campos que se suman a la respuesta de la cuenta para recordarle la deuda 
   - El foco vuelve al "Collect" (o "Record payment") que se tocó.
   - Cuando el Payment salda todo el Balance y la fila del Customer sale de "Owed to you", la lista queda en el mismo desplazamiento y las filas se cierran; nada salta arriba de todo. En Customers el foco va a la lista de la vista "Owed to you", o a "Nobody owes you" cuando ya nadie debe; en Home, a su título "Owed to you". Desde la vista "All", el foco cae en el campo de búsqueda hasta que #942 lo lleve a la opción elegida del control.
   - Esto vale solo para este flujo; la restauración del scroll en el resto de la app no es parte de los pagos.
+  - **Descartar con el guardado en curso**: si ese guardado después sale bien, la app no vuelve a navegar. El Payment queda registrado y cuenta en la cuenta y en el Balance la próxima vez que la ficha carga sus datos.
 - **La Sheet**:
   - "All: $ X" completa el monto con todo el Balance en un toque;
   - la fecha viene completa con hoy;

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import type { HowPaid, Standing } from '../../api/payments'
 import type { AccountRow, Payment } from '../../api/payments'
 import { moneyFormatter } from '../../format/money'
-import { ledgerRowView as ledgerRowViewWith, rowKey, shownRows } from './accountRows'
+import { accountRowKey, ledgerRowView as ledgerRowViewWith, rowKey, shownRows } from './accountRows'
 
 const MONEY = moneyFormatter({ symbol: '$', decimals: 0 })
 
@@ -68,6 +68,13 @@ test('the API\'s rows are left unmutated', () => {
 test('row keys come from the ids of each kind', () => {
   expect(rowKey(sale(4))).toBe('sale-4')
   expect(rowKey(paymentRow(8))).toBe('payment-8')
+})
+
+test('the key built from a kind and an id is the row\'s own key, for a Sale and a Payment', () => {
+  expect(accountRowKey({ kind: 'sale', id: 4 })).toBe('sale-4')
+  expect(accountRowKey({ kind: 'sale', id: 4 })).toBe(rowKey(sale(4)))
+  expect(accountRowKey({ kind: 'payment', id: 8 })).toBe('payment-8')
+  expect(accountRowKey({ kind: 'payment', id: 8 })).toBe(rowKey(paymentRow(8)))
 })
 
 function saleWith(howPaid: HowPaid, standing: Standing, running: number, methodName = 'Cash'): AccountRow {
