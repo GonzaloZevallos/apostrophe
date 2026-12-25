@@ -32,7 +32,7 @@ warning: the latest recorded change is more than 2 days old. This measures the l
 
 - **`integrity:`** dice `ok` o `not sound`, nunca el texto de SQLite.
 - **`row counts:`** lista una tabla por línea, en orden alfabético. Un nombre que no es ASCII imprimible se muestra escapado, para que no pueda agregar ni falsificar una línea.
-- **`latest change:`** es el cambio más nuevo entre `sale`, `payment`, `stock_entry` y `expense`, en UTC, con `+00:00` y al segundo. Una hora guardada sin zona se lee como UTC.
+- **`latest change:`** es el cambio más nuevo entre `sale`, `payment`, `stock_entry` y `expense`, en UTC, con `+00:00` y al segundo. Una hora guardada sin zona se lee como UTC y una con zona se convierte a UTC.
 - `none recorded` aparece solo cuando la copia se pudo leer y no tiene ningún registro en esas tablas.
 - Una lectura que falló no muestra ni su etiqueta ni un valor. Nunca se muestra como 0 ni como `none recorded`.
 
@@ -65,6 +65,8 @@ Usar la base de datos viva como destino de prueba se rechaza antes de copiar nad
 - Un error de lectura del disco que SQLite informa dentro del chequeo de integridad puede verse como `not sound`.
 - La prueba dice si la copia se puede leer, no si tiene los datos esperados. Una base sana sin tablas pasa y termina con 0, con `row counts:` sin ninguna línea debajo: ahí no hay nada para recuperar.
 - Una ruta de origen mal escrita recibe la línea de que la prueba no pudo correr en esta máquina.
+- Un archivo `-wal` o `-journal` que haya quedado al lado del destino de prueba, con su mismo nombre, puede mezclar otra base en el chequeo y dar un veredicto equivocado. Conviene usar un nombre nuevo, en un directorio creado para esa corrida.
+- Una copia a la que le faltan solo unos pocos bytes del final puede pasar como sana, porque SQLite no lo detecta.
 
 ## Sealed copy
 

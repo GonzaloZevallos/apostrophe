@@ -102,9 +102,20 @@ monitor (outside any session) learns nothing about who uses the installation.
 ## 6. The restore drill (`scripts/drill.py`)
 
 Run by hand — there is no timer and no notification channel (PRD: no new admin
-surface). Each run reports three things: the integrity check, row counts (compared
-against the live figures you expect) and the latest change across `sale`, `payment`,
-`stock_entry` and `expense`.
+surface). A run prints its report on stdout: `integrity:` (`ok` or `not sound`),
+`row counts:` (one table per line, to compare against the live figures you expect) and
+`latest change:` (the newest across `sale`, `payment`, `stock_entry` and `expense`, in
+UTC, or `none recorded`). A `warning:` line follows when that change is more than 2 days
+old; it measures the last recorded change, not the copy's age, and does not change the
+result. A reading that failed is left out of the report.
+
+Exit status 0 with no failure line means the check passed. No table lines under
+`row counts:` means there is nothing to recover, even though the drill exits 0. Otherwise
+it exits 1 and its last line, on stderr, is one of:
+
+- `check failed: the copy is damaged or cannot be read.` — get another copy.
+- `drill could not run on this machine: this says nothing about the copy.` — fix the
+  machine (disk space, permissions, memory, the paths you typed) and run the drill again.
 
 ```
 test -s <restored-copy.db> &&
@@ -113,7 +124,10 @@ uv run --no-project python scripts/drill.py <restored-copy.db> <scratch-path.db>
 
 The script refuses a scratch path equal to `APOSTROPHE_DATABASE_URL`'s own file — it
 is read from the environment the drill runs in, so run it with the same `.env` the app
-would use, pointed at a path that is plainly not that file.
+would use, pointed at a path that is plainly not that file. Use a scratch name that is
+new, in a directory made for this run, with no `-wal` or `-journal` file of that name
+beside it: a leftover one can mix another database into the check and make the verdict
+wrong.
 
 Every command below runs from the repository root and stays out of its working tree:
 start with `umask 077; d="$(mktemp -d)"`, and finish with `rm -rf "$d"` once you have
