@@ -205,6 +205,9 @@ test('a seller records, settles, undoes and traces payments, from the front alon
   await page.getByRole('link', { name: 'Carla Pérez' }).first().click()
   // Three rows: the first sale, its cobro, and the new cobro that takes the balance below zero.
   await expect(page.locator('.cuenta-cliente__fila')).toHaveCount(3)
+  // Newest first (newest-first.md): the cobro just taken is the first row under the heading.
+  const account = page.getByRole('region', { name: 'Account · running balance' })
+  await expect(account.locator(':scope > div').first()).toContainText('In your favor')
   const creditRow = page.locator('.cuenta-cliente__fila').filter({ hasText: 'In your favor' })
   await expect(creditRow).toHaveCount(1)
   // Every cobro offers "Delete payment" once: the first's, and the one in your favor.
