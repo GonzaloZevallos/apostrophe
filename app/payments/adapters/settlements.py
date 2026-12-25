@@ -12,13 +12,14 @@ already uses for stock.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import replace
 
 from sqlalchemy.orm import Session
 
 from app.customers.application.ports import CustomerBalance
 from app.payments.adapters.sql_ledgers import SqlLedgers
 from app.payments.domain.settlement import settle
-from app.sales.application.ports import CustomerSettlement
+from app.sales.application.ports import BalanceAfter, CustomerSettlement
 
 
 class SqlBalances:
@@ -55,11 +56,21 @@ class SqlOwingSales:
             sale_id for sale_id, still_owed in self.owed_of(customer_ids).items() if still_owed > 0
         )
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
         ledger = self._ledgers.for_customers([customer_id]).get(customer_id)
         if ledger is None:
             return CustomerSettlement(0, {})
         result = settle(ledger)
+        without_sale: BalanceAfter | None = None
+        # Membership is the ledger's: `result.sales` omits a sale paid in full on the spot.
+        if any(sale.id == without_sale_id for sale in ledger.sales):
+            kept = tuple(sale for sale in ledger.sales if sale.id != without_sale_id)
+            after = settle(replace(ledger, sales=kept))
+            without_sale = BalanceAfter(after.balance, after.standing)
         return CustomerSettlement(
-            result.balance, {sale.sale_id: sale.still_owed for sale in result.sales}
+            result.balance,
+            {sale.sale_id: sale.still_owed for sale in result.sales},
+            without_sale,
         )

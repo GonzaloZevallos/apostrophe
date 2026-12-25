@@ -65,7 +65,8 @@ by hand, outside git.
 ## 3. The `age` identity and recipient
 
 1. Generate one keypair on a machine that is **not** Render, Turso or GitHub, e.g. your
-   own laptop: `age-keygen -o identity.txt`.
+   own laptop: `age-keygen -pq=false -o identity.txt`. Keep `-pq=false`: by default
+   `age-keygen` v1.4.0 makes a post-quantum key, which this project's code rejects.
 2. Commit only the **recipient** line it prints (`age1…`) to
    `deploy/age-recipient.txt`, replacing the placeholder already there. A recipient is
    a public key: this file has nothing to protect.
@@ -102,42 +103,58 @@ monitor (outside any session) learns nothing about who uses the installation.
 ## 6. The restore drill (`scripts/drill.py`)
 
 Run by hand — there is no timer and no notification channel (PRD: no new admin
-surface). A run checks the copy in a temporary directory of its own and removes that
-directory before it prints anything. It prints its report on stdout: `integrity:` (`ok` or
-`not sound`),
-`row counts:` (one table per line, to compare against the live figures you expect) and
-`latest change:` (the newest across `sale`, `payment`, `stock_entry` and `expense`, in
-UTC, or `none recorded`). A `warning:` line follows when that change is more than 2 days
-old; it measures the last recorded change, not the copy's age, and does not change the
-result. A reading that failed is left out of the report.
+surface). It takes a Sealed copy, one `age` file holding the database and the row count of
+each of its tables, and the plain X25519 identity file of section 3. From the repository
+root:
 
-Exit status 0 with no failure line means the check passed. No table lines under
-`row counts:` means there is nothing to recover, even though the drill exits 0. When the
-copy does not pass it exits 1 and its last line, on stderr, is one of the three below:
+```
+uv run --locked python -m scripts.drill <copy.age> --identity <file>
+```
 
-- `check failed: the copy is damaged or cannot be read.` — get another copy.
+**No command makes a copy in this format yet, and no daily copy runs.** There is no real
+copy to run the drill on, so the monthly and go-live drills cannot be met.
+
+A run opens the copy in a temporary directory of its own, checks it, compares each
+table's row count with the recorded one and removes that directory before it prints
+anything. It prints its report on stdout: `integrity:` (`ok` or `not sound`), `row counts:`
+(one table per line) and `latest change:` (the newest across `sale`, `payment`,
+`stock_entry` and `expense`, in UTC, or `none recorded`). A `warning:` line follows when
+that change is more than 2 days old; it measures the last recorded change, not the copy's
+age, and does not change the result. A reading that failed is left out of the report.
+
+The copy passes only when integrity is `ok`, no reading failed and every table matches its
+recorded count: exit status 0 and no failure line. A database with no tables does not
+pass. When the drill does not pass it exits 1 and its last line, on stderr, is one of
+these:
+
+- `drill failed: the copy cannot be opened.` — check each cause: a wrong identity, or an
+  identity file that is not a plain X25519 one (post-quantum, or protected with a
+  passphrase); a mistyped path to the copy or to the identity file; a file that cannot be
+  read (permissions or a read error); a damaged or cut `.age` file; no database inside; a
+  copy in the earlier format (below).
+- `drill failed: the row counts in the copy are absent or malformed.` — the copy cannot be
+  checked; get another copy.
+- `drill could not run: the encryption library is not installed.` — run it with
+  `uv run --locked`, as above, which installs the library.
+- `check failed: the copy is damaged, cannot be read or does not match its recorded
+  counts.` — get another copy. When they are known, the same line goes on with
+  `Tables that differ: <name>, <name>.`
 - `drill could not run on this machine: this says nothing about the copy.` — fix the
-  machine (disk space, permissions, memory, `TMPDIR`, the paths you typed) and run the
-  drill again.
+  machine (disk space, permissions, memory, `TMPDIR`) and run the drill again.
 - `decrypted data may remain: the temporary directory could not be removed. Delete the
   apostrophe-drill-* directory by hand.` — that run gives no verdict on the copy, good or
   bad, even with a report above it. First delete the `apostrophe-drill-*` directory by
   hand, then fix what blocked the removal, then run the drill again.
 
-```
-test -s <copy.db> &&
-uv run --no-project python -m scripts.drill <copy.db>
-```
-
 The `apostrophe-drill-*` directory is made in `TMPDIR` when it is set. When it is not,
 Python picks the first usable of `TEMP`, `TMP`, `/tmp`, `/var/tmp`, `/usr/tmp` and the
-directory the drill was run from: normally `/tmp` when neither `TEMP` nor `TMP` is set. An
-interrupted drill, a SIGKILL or a power cut can leave it there with decrypted data in it:
-find it and delete it by hand.
+directory the drill was run from: normally `/tmp` when neither `TEMP` nor `TMP` is set.
+Until signals are handled, an interrupted drill can leave it there with decrypted data in
+it, and so can a SIGKILL or a power cut: find it and delete it by hand.
 
 Every command below runs from the repository root and stays out of its working tree:
 start with `umask 077; d="$(mktemp -d)"`, and finish with `rm -rf "$d"` once you have
-read the report. If a run is interrupted before that last command, `$d` is left behind
+read the result. If a run is interrupted before that last command, `$d` is left behind
 with decrypted data in it — find it and remove it by hand. An interrupted point-in-time
 check (below) also leaves its temporary Turso database: find `apostrophe-restore-…` in
 `turso db list` and destroy it by hand.
@@ -157,9 +174,15 @@ git clone --depth 1 --single-branch --branch <name> \
   git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/copy"
 age -d -i identity.txt -o "$d/restored.db" "$d/copy/<name>"
 test -s "$d/restored.db" &&
-uv run --no-project python -m scripts.drill "$d/restored.db"
+sqlite3 -readonly "$d/restored.db" "PRAGMA integrity_check"
 rm -rf "$d"
 ```
+
+Only a printed `ok` is a pass.
+
+The copies already in the backups repository are in the earlier format, with no recorded
+counts: check them with the block above. The drill answers that they cannot be opened,
+which does not mean that the key is wrong or that the copy is lost.
 
 `scripts/newest_backup.py` is the only way to choose which copy is newest — it reads the
 branch names, never a commit time. The monthly drill also checks the latest copy's size:
@@ -275,9 +298,9 @@ This is planned hosting: the Turso commands below have not been exercised.
 
 ## 8. Go-live gate checklist (PRD: publishing is a gate for the whole installation)
 
-- [ ] The restore drill (section 6) passes against a real restored copy.
-- [ ] A sale recorded on the published app is still there after a Turso point-in-time
-      restore to a scratch target.
+- [ ] The restore drill (section 6) passes on a real Sealed copy.
+- [ ] A sale recorded on the published app less than 1 minute before the chosen time is
+      still there after a Turso point-in-time restore to that time, into a scratch target.
 - [ ] A daily copy runs and its newest copy is under 2 days old (none is scheduled today).
 - [ ] Two-network check: from network A, 20 failed logins lock network A's address;
       from network B, a correct login still succeeds.
