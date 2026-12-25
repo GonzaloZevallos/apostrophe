@@ -46,6 +46,13 @@ describe('a walked state that holds a read', () => {
     expect(state?.holds?.test('http://api.test/other')).toBe(false)
   })
 
+  it('holds the Account read alone in the Account loading state, so the card is read with it loading', () => {
+    const state = STATES.find((candidate) => candidate.screen === 'customer/account-loading')
+    expect(state?.holds?.test(pathOf('http://api.test/customers/3/account'))).toBe(true)
+    expect(state?.holds?.test(pathOf('http://api.test/customers/3'))).toBe(false)
+    expect(state?.holds?.test(pathOf('http://api.test/customers/3/account/x'))).toBe(false)
+  })
+
   it('holds nothing in the open and locked states, which are read loaded', () => {
     for (const name of ['customer/country-selector-open', 'customer/country-selector-locked']) {
       expect(STATES.find((candidate) => candidate.screen === name)?.holds, name).toBeUndefined()

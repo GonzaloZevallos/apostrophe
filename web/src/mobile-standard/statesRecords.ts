@@ -564,6 +564,16 @@ export const RECORDS_STATES: readonly WalkState[] = [
       { path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account },
     ],
   },
+  {
+    // The account read alone held (the walk's held pass): the Account's loading state drawn beside the customer.
+    // Released, the read is answered empty, so no row of the card's own listed offenders is drawn.
+    screen: 'customer/account-loading',
+    route: CUSTOMER.replace(':id', '{debtor}'),
+    steps: [],
+    visible: CUSTOMERS_TEXT.accountHeading,
+    holds: /^\/customers\/\d+\/account$/,
+    reads: [{ path: /^\/customers\/\d+\/account$/, status: 200, body: { balance: 0, owing_since: null, standing: 'settled', age_days: null, still_owing: [], rows: [] } satisfies Account }],
+  },
   // The account read alone fails, so the real back end answers the customer and the Balance is walked beside the
   // notice. No `offendersAs`: ClienteFicha's listed cell is "Delete payment", not drawn without rows.
   {
