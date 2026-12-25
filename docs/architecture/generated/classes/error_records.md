@@ -16,12 +16,16 @@ classDiagram
   }
   class file_store {
   }
+  class list_errors {
+  }
   class record {
   }
   class recorder {
   }
+  file_store --> list_errors
   file_store --> record
   file_store --> recorder
+  list_errors --> record
   recorder --> record
 ```
 
@@ -44,6 +48,20 @@ classDiagram
 
 ```mermaid
 classDiagram
+  class ErrorGroup {
+    count : int
+    first_seen : datetime
+    kind : str
+    last_seen : datetime
+    place : str
+    release : str
+    route : str
+  }
+  class ErrorList {
+    groups : tuple~ErrorGroup, ...~
+    is_incomplete : bool
+    since : datetime #124; None
+  }
   class ErrorRecorder {
     record(kind: str, place: str, route: str) None
     start() None
@@ -52,9 +70,25 @@ classDiagram
     append(record: ErrorRecord) None
     start() None
   }
+  class ErrorRecordsReader {
+    read() StoredRecords
+  }
   class NoErrorRecords {
     append(record: ErrorRecord)* None
     start()* None
+  }
+  class NoErrorsSince {
+    since : datetime
+  }
+  class OnlyDamagedLines {
+  }
+  class StoredRecords {
+    has_damaged_line : bool
+    has_unopened_segment : bool
+    records : tuple~ErrorRecord, ...~
+    since : datetime #124; None
+  }
+  class Unreadable {
   }
 ```
 
@@ -65,5 +99,14 @@ classDiagram
   class FileErrorRecords {
     append(record: ErrorRecord) None
     start() None
+  }
+  class FileErrorRecordsReader {
+    read() StoredRecords
+  }
+  class _SegmentRead {
+    has_damaged_line : bool
+    has_torn_tail : bool
+    is_unopened : bool
+    records : tuple~ErrorRecord, ...~
   }
 ```
