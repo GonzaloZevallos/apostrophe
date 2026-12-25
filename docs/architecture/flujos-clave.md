@@ -323,4 +323,4 @@ sequenceDiagram
 | 5 | [app/main.py](../../app/main.py) | `answer_api_failure` |
 | 6 | [app/error_records/adapters/uvicorn_log.py](../../app/error_records/adapters/uvicorn_log.py) | `WithoutExceptionText` |
 
-El filtro que instala `filter_server_log` deja solo el nombre de la clase. El handler lo registra `create_app`; el mismo `record_failure` sirve al 500 de un monto guardado que no es entero.
+El filtro que instala `filter_server_log` deja solo el nombre de la clase y, si falla el arranque o el cierre, también el archivo, la línea y la función de cada frame. El handler lo registra `create_app`; el mismo `record_failure` sirve al 500 de un monto guardado que no es entero.
