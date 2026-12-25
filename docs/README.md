@@ -9,6 +9,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Accounts](product/accounts.md)
 - [API documentation](product/api-documentation.md)
 - [Análisis](product/analysis.md)
+- [Back arrow](product/back-arrow.md)
 - [Brand](product/brand.md)
 - [Bulk steps](product/bulk-steps.md)
 - [Catalog](product/catalog.md)
