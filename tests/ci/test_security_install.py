@@ -1,4 +1,4 @@
-"""`scripts/security/install.sh`, run as a process: its two refusals, neither needing the network."""
+"""`scripts/security/install.sh`, run as a process: its two refusals, which need no network."""
 
 from __future__ import annotations
 
