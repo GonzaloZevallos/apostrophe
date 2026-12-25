@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
@@ -306,9 +306,11 @@ class BentOwingSales:
     def owed_of(self, customer_ids: Collection[int]) -> Mapping[int, int]:
         return self._bent(self._real.owed_of(customer_ids))
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
-        real = self._real.settlement_of(customer_id)
-        return CustomerSettlement(real.balance, self._bent(real.still_owed))
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
+        real = self._real.settlement_of(customer_id, without_sale_id)
+        return replace(real, still_owed=self._bent(real.still_owed))
 
 
 def _bend(app: FastAPI, bend: Mapping[int, int | None]) -> None:
@@ -434,7 +436,9 @@ def test_recording_a_sale_the_settlement_does_not_list_still_answers_201(
         def owed_of(self, customer_ids: Collection[int]) -> Mapping[int, int]:
             return {}
 
-        def settlement_of(self, customer_id: int) -> CustomerSettlement:
+        def settlement_of(
+            self, customer_id: int, without_sale_id: int | None = None
+        ) -> CustomerSettlement:
             return CustomerSettlement(0, {})
 
     def factory(session: Session, business_id: int) -> OwingSales:
@@ -484,9 +488,11 @@ class BentOutsideTheTotal:
     def owed_of(self, customer_ids: Collection[int]) -> Mapping[int, int]:
         return self._bent(self._real.owed_of(customer_ids))
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
-        real = self._real.settlement_of(customer_id)
-        return CustomerSettlement(real.balance, self._bent(real.still_owed))
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
+        real = self._real.settlement_of(customer_id, without_sale_id)
+        return replace(real, still_owed=self._bent(real.still_owed))
 
 
 def test_recording_a_sale_bent_outside_the_total_answers_201_with_paid_null(

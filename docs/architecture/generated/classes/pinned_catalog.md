@@ -92,6 +92,8 @@ classDiagram
   router --> sql_snapshot
   router --> telegram_holder
   router --> token_cipher
+  safe_upkeep --> errors
+  safe_upkeep --> ports
   safe_upkeep --> push
   safe_upkeep --> sql_recorder
   safe_upkeep --> sql_snapshot
@@ -282,6 +284,9 @@ classDiagram
   class TestSendResult {
     previous_pin_left : bool
     settings
+  }
+  class UnexpectedFailures {
+    record_failure(failure: Exception) None
   }
   PinSnapshot --> PinFacts : pin
   PinSnapshot --> SettingsSnapshot : settings

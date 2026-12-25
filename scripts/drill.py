@@ -1,10 +1,10 @@
-"""Proves an already decrypted database copy can be recovered — integrity, row counts
-and recency — with no effect on the running app (PRD criterion 3).
+"""Proves a Sealed copy can be recovered — integrity, recorded row counts and recency —
+with no effect on the running app (PRD criterion 3).
 
-Functions over plain SQLite file paths, imported straight into
-`tests/deploy/test_drill.py`; the CLI (`main`) checks the copy in a temporary directory
-of its own, removes it, then prints the report on stdout and says a failure in one fixed
-line on stderr, telling a damaged copy from a machine that could not run the drill.
+The readings are functions over plain SQLite file paths, imported straight into
+`tests/deploy/test_drill.py`; the CLI (`main`) opens the copy in a temporary directory of
+its own, checks it, removes it, then prints the report on stdout and says a failure in one
+fixed line on stderr, telling a bad copy from a machine that could not run the drill.
 """
 
 from __future__ import annotations
@@ -20,6 +20,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import NoReturn, TextIO
+
+from scripts.backup_copy import (
+    EncryptionLibraryMissing,
+    RowCountsInvalid,
+    SealedCopyUnreadable,
+    open_sealed,
+)
 
 # `app/settings.py`'s own `DEFAULT_DATABASE_URL`, duplicated rather than imported:
 # this script stays standalone from `app` (the same choice `scripts/backup_copy.py`
@@ -40,7 +47,12 @@ MACHINE_CODES = frozenset(
     {sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR}
 )
 # The failure lines of `main`: the only words it says about a failure.
-CHECK_FAILED_LINE = "check failed: the copy is damaged or cannot be read."
+CANNOT_OPEN_LINE = "drill failed: the copy cannot be opened."
+BAD_COUNTS_LINE = "drill failed: the row counts in the copy are absent or malformed."
+NO_LIBRARY_LINE = "drill could not run: the encryption library is not installed."
+CHECK_FAILED_LINE = (
+    "check failed: the copy is damaged, cannot be read or does not match its recorded counts."
+)
 COULD_NOT_RUN_LINE = "drill could not run on this machine: this says nothing about the copy."
 TEMPORARY_PREFIX = "apostrophe-drill-"
 MAY_REMAIN_LINE = (
@@ -159,10 +171,18 @@ def latest_change(db_path: Path) -> datetime | None:
 
 
 def compare_counts(a: dict[str, int], b: dict[str, int]) -> list[str]:
-    """The tables whose row count differs between two copies, named only — never a
+    """The tables whose recorded and counted row counts differ, named only — never a
     count or a row (CODING_STANDARDS section 9's principle, applied to backups too)."""
     tables = sorted(set(a) | set(b))
     return [table for table in tables if a.get(table) != b.get(table)]
+
+
+def check_failed_line(differing: list[str]) -> str:
+    """The line of a copy that does not pass: table names alone, never a count."""
+    if not differing:
+        return CHECK_FAILED_LINE
+    names = ", ".join(printable_name(table) for table in differing)
+    return f"{CHECK_FAILED_LINE} Tables that differ: {names}."
 
 
 def copy_age_warning(latest_change: datetime, now: datetime) -> str | None:
@@ -303,22 +323,31 @@ def _machine_clock() -> datetime:
     return datetime.now(UTC)
 
 
-def _check(source: Path, directory: Path, clock: Callable[[], datetime]) -> _Outcome:
-    """Copies `source` into `directory` and reports on the copy. Prints nothing."""
+def _check(
+    sealed: Path, identity_file: Path, directory: Path, clock: Callable[[], datetime]
+) -> _Outcome:
+    """Opens `sealed` into `directory` and reports on its database. Prints nothing."""
     try:
-        copy = directory / "copy.db"
-        shutil.copyfile(source, copy)
+        copy, recorded = open_sealed(sealed, identity_file, directory)
         report = DrillReport(
             integrity=_reading(integrity, copy),
             row_counts=_reading(row_counts, copy),
             latest_change=_reading(latest_change, copy),
         )
         text = _report_text(report, clock())
+    except SealedCopyUnreadable:
+        return _Outcome(None, CANNOT_OPEN_LINE)
+    except RowCountsInvalid:
+        return _Outcome(None, BAD_COUNTS_LINE)
+    except EncryptionLibraryMissing:
+        return _Outcome(None, NO_LIBRARY_LINE)
     except Exception:
         return _Outcome(None, COULD_NOT_RUN_LINE)
-    unread = isinstance(report.row_counts, Unread) or isinstance(report.latest_change, Unread)
-    passed = report.integrity == "ok" and not unread
-    return _Outcome(text, None if passed else CHECK_FAILED_LINE)
+    counted = report.row_counts
+    differing = [] if isinstance(counted, Unread) else compare_counts(recorded, counted)
+    unread = isinstance(counted, Unread) or isinstance(report.latest_change, Unread)
+    passed = report.integrity == "ok" and not unread and not differing
+    return _Outcome(text, None if passed else check_failed_line(differing))
 
 
 def _is_gone(directory: str) -> bool:
@@ -332,7 +361,9 @@ def _is_gone(directory: str) -> bool:
     return False
 
 
-def _check_in_own_directory(source: Path, clock: Callable[[], datetime]) -> _Outcome:
+def _check_in_own_directory(
+    sealed: Path, identity_file: Path, clock: Callable[[], datetime]
+) -> _Outcome:
     try:
         # `dir` is named: a bare call silently falls back to another directory when
         # `TMPDIR` is unusable, and decrypted data would land where nobody looks.
@@ -340,7 +371,7 @@ def _check_in_own_directory(source: Path, clock: Callable[[], datetime]) -> _Out
     except Exception:
         return _Outcome(None, COULD_NOT_RUN_LINE)
     try:
-        outcome = _check(source, Path(directory), clock)
+        outcome = _check(sealed, identity_file, Path(directory), clock)
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     if _is_gone(directory):
@@ -352,14 +383,19 @@ def main(argv: list[str], *, clock: Callable[[], datetime] = _machine_clock) -> 
     parser = _Parser(
         prog="python -m scripts.drill",
         allow_abbrev=False,
-        description="Check that a decrypted database copy can be recovered.",
+        description="Check that a Sealed copy can be recovered.",
     )
+    parser.add_argument("sealed", type=Path, metavar="<copy.age>", help="the Sealed copy to check")
     parser.add_argument(
-        "source", type=Path, metavar="<copy.db>", help="the decrypted database copy to check"
+        "--identity",
+        type=Path,
+        required=True,
+        metavar="<file>",
+        help="the age identity file that opens it",
     )
     args = parser.parse_args(argv)
 
-    outcome = _check_in_own_directory(args.source, clock)
+    outcome = _check_in_own_directory(args.sealed, args.identity, clock)
     line = outcome.failure_line
     if outcome.report is not None:
         try:

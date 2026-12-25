@@ -1,18 +1,23 @@
-"""The restore drill, at `main` and its pure functions, over real SQLite files (PRD
-criterion 3): the readings, the report and its warning, a damaged copy told apart from a
-machine problem, the count comparison, and the drill's own temporary directory.
+"""The restore drill, at `main`, the command and its pure functions, over real SQLite files
+and real Sealed copies (PRD criterion 3): the readings, the report and its warning, a
+damaged copy told apart from a machine problem, the count comparison, and the drill's own
+temporary directory. Every identity is a throwaway made here.
 """
 
 from __future__ import annotations
 
+import io
+import json
 import os
 import shutil
 import sqlite3
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -27,9 +32,11 @@ from app.payment_methods.adapters.tables import PaymentMethodRow
 from app.payments.adapters.tables import PaymentRow
 from app.settings import DEFAULT_DATABASE_URL as APP_DEFAULT_DATABASE_URL
 from scripts import drill
+from scripts.backup_copy import seal, snapshot
 from scripts.drill import (
     DEFAULT_DATABASE_URL,
     _load_dotenv,
+    check_failed_line,
     compare_counts,
     copy_age_warning,
     integrity,
@@ -43,6 +50,7 @@ from scripts.drill import (
     utc_time,
 )
 from tests.conftest import MovableClock
+from tests.deploy.age_keys import Key, _key, _sealed
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -427,8 +435,13 @@ def test_sqlite_path_names_the_file_a_sqlite_url_names(
     assert sqlite_path(url, tmp_path) == named
 
 
-CHECK_FAILED = "check failed: the copy is damaged or cannot be read.\n"
+CHECK_FAILED = (
+    "check failed: the copy is damaged, cannot be read or does not match its recorded counts.\n"
+)
 COULD_NOT_RUN = "drill could not run on this machine: this says nothing about the copy.\n"
+CANNOT_OPEN = "drill failed: the copy cannot be opened.\n"
+BAD_COUNTS = "drill failed: the row counts in the copy are absent or malformed.\n"
+NO_LIBRARY = "drill could not run: the encryption library is not installed.\n"
 MAY_REMAIN = (
     "decrypted data may remain: the temporary directory could not be removed. "
     "Delete the apostrophe-drill-* directory by hand.\n"
@@ -443,10 +456,85 @@ UNSOUND_REPORT = (
 )
 
 
-def _run(source: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
-    status = main([str(source)], clock=MovableClock(NOW))
+def _sealed_copy(database: Path, counts: Mapping[str, int], key: Key) -> Path:
+    """The Sealed copy of `database`, recording `counts`, for `key` alone."""
+    recipient_file = database.with_name(f"{database.name}.recipient")
+    recipient_file.write_text(f"{key.recipient}\n")
+    sealed = database.with_name(f"{database.name}.age")
+    seal(database, counts, sealed, recipient_file)
+    return sealed
+
+
+def _arguments(sealed: Path, identity_file: Path) -> list[str]:
+    return [str(sealed), "--identity", str(identity_file)]
+
+
+def _run(
+    sealed: Path, identity_file: Path, capsys: pytest.CaptureFixture[str]
+) -> tuple[int, str, str]:
+    status = main(_arguments(sealed, identity_file), clock=MovableClock(NOW))
     out, err = capsys.readouterr()
     return status, out, err
+
+
+def _differ(names: str) -> str:
+    return f"{CHECK_FAILED.removesuffix(chr(10))} Tables that differ: {names}.\n"
+
+
+@pytest.mark.parametrize(
+    ("differing", "line"),
+    [
+        ([], CHECK_FAILED),
+        (["payment", "sale"], _differ("payment, sale")),
+        (["x\nintegrity: ok"], _differ("'x\\nintegrity: ok'")),
+    ],
+    ids=["no table known", "two tables", "a hostile name"],
+)
+def test_the_check_failed_line_names_the_tables_that_differ(
+    differing: list[str], line: str
+) -> None:
+    assert f"{check_failed_line(differing)}\n" == line
+
+
+SALE_REPORT = "integrity: ok\nrow counts:\n  sale: 1\nlatest change: 2026-10-04 11:00:00+00:00\n"
+
+
+@pytest.mark.parametrize(
+    ("statements", "recorded", "report", "names"),
+    [
+        ((), {"sale": 1, "customer": 0}, SALE_REPORT, "customer"),
+        (
+            ("CREATE TABLE extra (n)",),
+            {"sale": 1},
+            SALE_REPORT.replace("  sale", "  extra: 0\n  sale"),
+            "extra",
+        ),
+        ((), {"sale": 2}, SALE_REPORT, "sale"),
+        (
+            ('CREATE TABLE "x\nintegrity: ok" (n)',),
+            {"sale": 1},
+            SALE_REPORT.replace("  sale: 1", "  sale: 1\n  'x\\nintegrity: ok': 0"),
+            "'x\\nintegrity: ok'",
+        ),
+    ],
+    ids=["a missing table", "an extra table", "a different count", "a hostile name"],
+)
+def test_a_table_that_differs_fails_and_is_named(
+    statements: tuple[str, ...],
+    recorded: dict[str, int],
+    report: str,
+    names: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    key = _key(tmp_path)
+    copy = _database(_with_a_sale(tmp_path / "copy.db", "2026-10-04 11:00:00"), *statements)
+
+    assert _run(_sealed_copy(copy, recorded, key), key.identity_file, capsys) == (
+        1,
+        report,
+        _differ(names),
+    )
 
 
 def _with_a_sale(path: Path, recorded_at: str) -> Path:
@@ -457,10 +545,123 @@ def _with_a_sale(path: Path, recorded_at: str) -> Path:
     )
 
 
-def test_a_migrated_copy_is_read_and_passes(
-    source: Path, capsys: pytest.CaptureFixture[str]
+def _sale_copy(directory: Path, key: Key) -> Path:
+    """A Sealed copy that passes."""
+    copy = _with_a_sale(directory / "copy.db", "2026-10-04 11:00:00")
+    return _sealed_copy(copy, row_counts(copy), key)
+
+
+def _tar(members: Mapping[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:") as archive:
+        for name, content in members.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content))
+    return buffer.getvalue()
+
+
+# Builds, for one case, the Sealed copy and the identity file the drill is given.
+Arguments = Callable[[Path, Key], tuple[Path, Path]]
+
+
+def _wrong_identity(directory: Path, key: Key) -> tuple[Path, Path]:
+    return _sale_copy(directory, key), _key(directory, "wrong").identity_file
+
+
+def _mistyped_copy(directory: Path, key: Key) -> tuple[Path, Path]:
+    return directory / "no-such.age", key.identity_file
+
+
+def _mistyped_identity(directory: Path, key: Key) -> tuple[Path, Path]:
+    return _sale_copy(directory, key), directory / "no-such.txt"
+
+
+def _binary_identity(directory: Path, key: Key) -> tuple[Path, Path]:
+    identity_file = directory / "binary.txt"
+    identity_file.write_bytes(b"\x80\x81\x82")
+    return _sale_copy(directory, key), identity_file
+
+
+def _cut_sealed_copy(directory: Path, key: Key) -> tuple[Path, Path]:
+    sealed = _sale_copy(directory, key)
+    os.truncate(sealed, sealed.stat().st_size - 100)
+    return sealed, key.identity_file
+
+
+def _holding(members: Mapping[str, bytes]) -> Arguments:
+    return lambda directory, key: (_sealed(directory, key, _tar(members)), key.identity_file)
+
+
+def _bare_database(directory: Path, key: Key) -> tuple[Path, Path]:
+    copy = _with_a_sale(directory / "bare.db", "2026-10-04 11:00:00")
+    return _sealed(directory, key, copy.read_bytes()), key.identity_file
+
+
+DATABASE_ALONE = {"apostrophe.db": b"any bytes: the counts are read first"}
+
+
+@pytest.mark.parametrize(
+    ("build", "line"),
+    [
+        pytest.param(_wrong_identity, CANNOT_OPEN, id="wrong identity"),
+        pytest.param(_mistyped_copy, CANNOT_OPEN, id="mistyped copy path"),
+        pytest.param(_mistyped_identity, CANNOT_OPEN, id="mistyped identity path"),
+        pytest.param(_binary_identity, CANNOT_OPEN, id="binary identity file"),
+        pytest.param(_cut_sealed_copy, CANNOT_OPEN, id="cut age file"),
+        pytest.param(
+            _holding({"counts.json": json.dumps({"tables": {"sale": 1}}).encode()}),
+            CANNOT_OPEN,
+            id="no database inside",
+        ),
+        pytest.param(_bare_database, CANNOT_OPEN, id="bare database encrypted"),
+        pytest.param(_holding(DATABASE_ALONE), BAD_COUNTS, id="absent counts"),
+        pytest.param(
+            _holding({**DATABASE_ALONE, "counts.json": b'{"tables": {}}'}),
+            BAD_COUNTS,
+            id="malformed counts",
+        ),
+    ],
+)
+def test_a_copy_that_gives_no_database_says_its_one_line(
+    build: Arguments, line: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    status, out, err = _run(source, capsys)
+    sealed, identity_file = build(tmp_path, _key(tmp_path))
+
+    assert _run(sealed, identity_file, capsys) == (1, "", line)
+
+
+def test_without_the_encryption_library_the_drill_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = _key(tmp_path)
+    sealed = _sale_copy(tmp_path, key)
+    monkeypatch.setitem(sys.modules, "pyrage", None)
+
+    assert _run(sealed, key.identity_file, capsys) == (1, "", NO_LIBRARY)
+
+
+def test_an_unexpected_failure_says_nothing_of_its_own(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing(db_path: Path) -> str:
+        raise RuntimeError(f"secret text about {db_path}")
+
+    monkeypatch.setattr(drill, "integrity", failing)
+    key = _key(tmp_path)
+
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys) == (1, "", COULD_NOT_RUN)
+
+
+def test_a_snapshot_sealed_with_its_own_counts_passes(
+    source: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    key = _key(tmp_path)
+    copy = tmp_path / "snapshot.db"
+    snapshot(source, copy, time.monotonic() + 5)
+    sealed = _sealed_copy(copy, row_counts(copy), key)
+
+    status, out, err = _run(sealed, key.identity_file, capsys)
 
     assert (status, err) == (0, "")
     assert out.startswith("integrity: ok\n")
@@ -468,22 +669,41 @@ def test_a_migrated_copy_is_read_and_passes(
     assert out.endswith("latest change: 2026-10-04 12:00:00+00:00\n")
 
 
-def test_the_directory_is_private_while_the_readings_run(
-    source: Path,
+def test_the_database_and_its_directory_are_private_while_the_readings_run(
     temporary_root: Path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    seen: list[tuple[int, Path]] = []
+    seen: list[tuple[int, int, Path]] = []
 
     def watched(db_path: Path) -> str:
-        seen.append((stat.S_IMODE(db_path.parent.stat().st_mode), db_path.parent.parent))
+        seen.append(
+            (
+                stat.S_IMODE(db_path.stat().st_mode),
+                stat.S_IMODE(db_path.parent.stat().st_mode),
+                db_path.parent.parent,
+            )
+        )
         return integrity(db_path)
 
     monkeypatch.setattr(drill, "integrity", watched)
+    key = _key(tmp_path)
 
-    assert _run(source, capsys)[0] == 0
-    assert seen == [(0o700, temporary_root)]
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys)[0] == 0
+    assert seen == [(0o600, 0o700, temporary_root)]
+
+
+def _drill(
+    copy: Path,
+    capsys: pytest.CaptureFixture[str],
+    recorded: Mapping[str, int] | None = None,
+) -> tuple[int, str, str]:
+    """Seals the database at `copy`, with its own counts unless `recorded` says otherwise,
+    and runs the drill over it."""
+    key = _key(copy.parent)
+    sealed = _sealed_copy(copy, row_counts(copy) if recorded is None else recorded, key)
+    return _run(sealed, key.identity_file, capsys)
 
 
 def test_a_sound_copy_prints_the_report_and_passes(
@@ -498,7 +718,7 @@ def test_a_sound_copy_prints_the_report_and_passes(
         f"INSERT INTO sale VALUES ('{recorded}')",
     )
 
-    assert _run(copy, capsys) == (
+    assert _drill(copy, capsys) == (
         0,
         f"integrity: ok\nrow counts:\n  alembic_version: 1\n  sale: 1\nlatest change: {recorded}\n",
         "",
@@ -510,7 +730,7 @@ def test_an_old_latest_change_is_warned_about_and_the_copy_still_passes(
 ) -> None:
     copy = _with_a_sale(tmp_path / "old.db", "2020-01-01 10:00:00.123456")
 
-    assert _run(copy, capsys) == (
+    assert _drill(copy, capsys) == (
         0,
         "integrity: ok\nrow counts:\n  sale: 1\n"
         "latest change: 2020-01-01 10:00:00+00:00\n" + WARNING,
@@ -518,72 +738,76 @@ def test_an_old_latest_change_is_warned_about_and_the_copy_still_passes(
     )
 
 
-def test_a_database_with_no_tables_passes_with_nothing_recorded(
+def test_a_database_with_no_tables_fails(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     copy = _database(tmp_path / "empty.db", "PRAGMA user_version = 1")
 
-    assert _run(copy, capsys) == (
-        0,
+    assert _drill(copy, capsys, {"sale": 0}) == (
+        1,
         "integrity: ok\nrow counts:\nlatest change: none recorded\n",
-        "",
+        _differ("sale"),
     )
 
 
-def test_a_hostile_table_name_cannot_forge_a_line(
+def test_a_hostile_table_name_cannot_forge_a_line_of_the_report(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     copy = _database(tmp_path / "hostile.db", 'CREATE TABLE "x\nintegrity: ok" (n)')
 
-    assert _run(copy, capsys) == (
+    assert _drill(copy, capsys) == (
         0,
         "integrity: ok\nrow counts:\n  'x\\nintegrity: ok': 0\nlatest change: none recorded\n",
         "",
     )
 
 
+@pytest.mark.parametrize(
+    ("recorded", "line"),
+    [(None, CHECK_FAILED), ({"sale": 2}, _differ("sale"))],
+    ids=["matching counts", "a different count"],
+)
 def test_an_unsound_copy_shows_every_reading_and_fails(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    recorded: dict[str, int] | None, line: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     copy = _unsound(tmp_path / "unsound.db")
 
-    assert _run(copy, capsys) == (
-        1,
-        UNSOUND_REPORT,
-        CHECK_FAILED,
-    )
+    assert _drill(copy, capsys, recorded) == (1, UNSOUND_REPORT, line)
 
 
-def test_a_truncated_copy_is_damage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    copy = tmp_path / "truncated.db"
-    _migrated_file(copy)
-    os.truncate(copy, copy.stat().st_size // 2)
-
-    status, out, err = _run(copy, capsys)
-
-    assert (status, err) == (1, CHECK_FAILED)
-    assert "malformed" not in out
-
-
-@pytest.mark.parametrize("missing", [1, 500])
-def test_a_copy_cut_by_less_than_a_page_is_damage(
-    missing: int, source: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # With rows in the last page, SQLite reads the lost bytes as zeros and every query,
-    # `PRAGMA integrity_check` included, answers as if the copy were whole.
-    _database(
-        source,
+def _filled(path: Path) -> Path:
+    """A database whose last pages hold rows."""
+    return _database(
+        path,
         "CREATE TABLE filler (note TEXT)",
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200) "
         "INSERT INTO filler SELECT hex(zeroblob(250)) FROM n",
     )
-    os.truncate(source, source.stat().st_size - missing)
 
-    status, out, err = _run(source, capsys)
 
-    assert (status, err) == (1, CHECK_FAILED)
-    assert out.startswith("integrity: not sound\nrow counts:\n")
-    assert "  filler: 200\n" in out
+def test_a_truncated_copy_is_damage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    copy = _filled(tmp_path / "truncated.db")
+    recorded = row_counts(copy)  # read before the damage
+    os.truncate(copy, copy.stat().st_size // 2)
+
+    assert _drill(copy, capsys, recorded) == (1, "", CHECK_FAILED)
+
+
+@pytest.mark.parametrize("missing", [1, 500])
+def test_a_copy_cut_by_less_than_a_page_is_damage(
+    missing: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # With rows in the last page, SQLite reads the lost bytes as zeros and every query,
+    # `PRAGMA integrity_check` included, answers as if the copy were whole.
+    copy = _filled(tmp_path / "cut.db")
+    recorded = row_counts(copy)  # read before the damage
+    os.truncate(copy, copy.stat().st_size - missing)
+
+    assert _drill(copy, capsys, recorded) == (
+        1,
+        "integrity: not sound\nrow counts:\n  filler: 200\nlatest change: none recorded\n",
+        CHECK_FAILED,
+    )
 
 
 def test_a_file_that_is_not_a_database_shows_no_reading(
@@ -592,16 +816,25 @@ def test_a_file_that_is_not_a_database_shows_no_reading(
     copy = tmp_path / "text.db"
     copy.write_bytes(b"not a database\n" * 100)
 
-    assert _run(copy, capsys) == (1, "", CHECK_FAILED)
+    assert _drill(copy, capsys, {"sale": 1}) == (1, "", CHECK_FAILED)
 
 
+@pytest.mark.parametrize(
+    ("recorded", "line"),
+    [(None, CHECK_FAILED), ({"sale": 2}, _differ("sale"))],
+    ids=["matching counts", "a different count"],
+)
 @pytest.mark.parametrize(
     "stored",
     ["'yesterday'", "42", "'0001-01-01 00:00:00+01:00'", "CAST(x'ff' AS TEXT)"],
     ids=["not a date", "not text", "out of range", "not UTF-8"],
 )
 def test_a_latest_change_that_cannot_be_read_leaves_its_block_out(
-    stored: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    stored: str,
+    recorded: dict[str, int] | None,
+    line: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     copy = _database(
         tmp_path / "damaged.db",
@@ -609,17 +842,11 @@ def test_a_latest_change_that_cannot_be_read_leaves_its_block_out(
         f"INSERT INTO sale VALUES ({stored})",
     )
 
-    assert _run(copy, capsys) == (1, "integrity: ok\nrow counts:\n  sale: 1\n", CHECK_FAILED)
-
-
-def test_a_mistyped_source_path_is_a_machine_problem(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert _run(tmp_path / "no-such.db", capsys) == (1, "", COULD_NOT_RUN)
+    assert _drill(copy, capsys, recorded) == (1, "integrity: ok\nrow counts:\n  sale: 1\n", line)
 
 
 def test_a_reading_the_machine_cannot_do_prints_no_report(
-    source: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def beside_an_unopenable_wal(db_path: Path) -> str:
         # SQLite cannot open a `-wal` that is a directory: a real CANTOPEN in the readings.
@@ -627,8 +854,9 @@ def test_a_reading_the_machine_cannot_do_prints_no_report(
         return integrity(db_path)
 
     monkeypatch.setattr(drill, "integrity", beside_an_unopenable_wal)
+    key = _key(tmp_path)
 
-    assert _run(source, capsys) == (1, "", COULD_NOT_RUN)
+    assert _run(_sale_copy(tmp_path, key), key.identity_file, capsys) == (1, "", COULD_NOT_RUN)
 
 
 def test_a_machine_problem_wins_over_damage_found_in_the_same_run(
@@ -645,7 +873,7 @@ def test_a_machine_problem_wins_over_damage_found_in_the_same_run(
 
     monkeypatch.setattr(drill, "row_counts", full_disk)
 
-    assert _run(_unsound(tmp_path / "unsound.db"), capsys) == (1, "", COULD_NOT_RUN)
+    assert _drill(_unsound(tmp_path / "unsound.db"), capsys) == (1, "", COULD_NOT_RUN)
 
 
 COMMAND = [sys.executable, "-m", "scripts.drill"]
@@ -666,13 +894,22 @@ def _subprocess(
     )
 
 
+def _command(sealed: Path, key: Key) -> list[str]:
+    return [*COMMAND, *_arguments(sealed, key.identity_file)]
+
+
+@pytest.mark.parametrize("sound", [True, False], ids=["sound copy", "failing copy"])
 @pytest.mark.parametrize(
     "redirect", [">/dev/full", ">&-"], ids=["stdout on a full device", "stdout closed"]
 )
 def test_a_report_that_cannot_be_written_is_a_machine_problem(
-    redirect: str, source: Path, temporary_root: Path
+    redirect: str, sound: bool, tmp_path: Path, temporary_root: Path
 ) -> None:
-    run = _subprocess([*COMMAND, str(source)], temporary_root, redirect=redirect)
+    key = _key(tmp_path)
+    copy = _with_a_sale(tmp_path / "copy.db", "2026-10-04 11:00:00")
+    sealed = _sealed_copy(copy, {"sale": 1 if sound else 2}, key)
+
+    run = _subprocess(_command(sealed, key), temporary_root, redirect=redirect)
 
     assert (run.returncode, run.stderr) == (1, COULD_NOT_RUN)
 
@@ -696,10 +933,12 @@ def test_a_machine_that_fails_while_reading_prints_no_report(
     copy = _database(
         tmp_path / "wal.db", "PRAGMA journal_mode = WAL", "CREATE TABLE sale (recorded_at TEXT)"
     )
-    assert copy.stat().st_size < 16384  # the copy itself fits under the limit
+    assert copy.stat().st_size < 16384  # the database itself fits under the limit
+    key = _key(tmp_path)
+    sealed = _sealed_copy(copy, row_counts(copy), key)  # here: only the child is starved
 
-    control = _patched("pass", copy, temporary_root)
-    starved = _patched(starve, copy, temporary_root)
+    control = _patched("pass", sealed, key, temporary_root)
+    starved = _patched(starve, sealed, key, temporary_root)
 
     # The same copy passes on a healthy machine: the limit is what stops the drill.
     assert (control.returncode, control.stderr) == (0, "")
@@ -707,36 +946,38 @@ def test_a_machine_that_fails_while_reading_prints_no_report(
 
 
 def _patched(
-    before: str, copy: Path, root: Path, *, redirect: str = ""
+    before: str, sealed: Path, key: Key, root: Path, *, redirect: str = ""
 ) -> subprocess.CompletedProcess[str]:
     """`main` in a process of its own, after `before` has broken something in it. `-B`,
     so that a file size limit cannot cut a `.pyc` short."""
     script = f"import sys; from scripts.drill import main; {before}; "
     script += "sys.exit(main(sys.argv[1:]))"
-    command = [sys.executable, "-B", "-c", script, str(copy)]
+    command = [sys.executable, "-B", "-c", script, *_arguments(sealed, key.identity_file)]
     return _subprocess(command, root, redirect=redirect)
 
 
-def test_a_copy_that_cannot_be_written_is_a_machine_problem(
-    source: Path, temporary_root: Path
+def test_a_database_that_cannot_be_written_is_a_machine_problem(
+    source: Path, tmp_path: Path, temporary_root: Path
 ) -> None:
     limit = "import resource; "
     limit += "resource.setrlimit(resource.RLIMIT_FSIZE, (4096, resource.RLIM_INFINITY))"
+    key = _key(tmp_path)
+    sealed = _sealed_copy(source, row_counts(source), key)
 
-    control = _patched("pass", source, temporary_root)
-    starved = _patched(limit, source, temporary_root)
+    control = _patched("pass", sealed, key, temporary_root)
+    starved = _patched(limit, sealed, key, temporary_root)
 
     assert (control.returncode, control.stderr) == (0, "")
     assert (starved.returncode, starved.stdout, starved.stderr) == (1, "", COULD_NOT_RUN)
 
 
-def test_a_temporary_root_that_does_not_exist_is_not_replaced_by_another(
-    source: Path, tmp_path: Path
-) -> None:
+def test_a_temporary_root_that_does_not_exist_is_not_replaced_by_another(tmp_path: Path) -> None:
     fallback = tmp_path / "fallback"
     fallback.mkdir()
+    key = _key(tmp_path)
+    command = _command(_sale_copy(tmp_path, key), key)
 
-    run = _subprocess([*COMMAND, str(source)], tmp_path / "missing", TEMP=str(fallback))
+    run = _subprocess(command, tmp_path / "missing", TEMP=str(fallback))
 
     assert (run.returncode, run.stdout, run.stderr) == (1, "", COULD_NOT_RUN)
     assert list(fallback.iterdir()) == []
@@ -749,29 +990,37 @@ def _delete_the_leftover(root: Path) -> None:
     shutil.rmtree(leftover)
 
 
-@pytest.mark.parametrize("sound", [True, False], ids=["sound copy", "failing copy"])
+@pytest.mark.parametrize(
+    ("changed", "report"),
+    [
+        ({}, SALE_REPORT),
+        ({"sale": 2}, SALE_REPORT),
+        (None, ""),
+    ],
+    ids=["sound copy", "failing copy", "copy that cannot be opened"],
+)
 def test_a_directory_that_stays_is_said_and_the_report_is_kept(
-    sound: bool,
+    changed: dict[str, int] | None,
+    report: str,
     tmp_path: Path,
     temporary_root: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    if sound:
-        copy = _database(tmp_path / "copy.db", "PRAGMA user_version = 1")
-        report = "integrity: ok\nrow counts:\nlatest change: none recorded\n"
-    else:
-        copy, report = _unsound(tmp_path / "copy.db"), UNSOUND_REPORT
+    key = _key(tmp_path)
+    copy = _with_a_sale(tmp_path / "copy.db", "2026-10-04 11:00:00")
+    sealed = tmp_path / "no-such.age"
+    if changed is not None:
+        sealed = _sealed_copy(copy, {**row_counts(copy), **changed}, key)
 
     with monkeypatch.context() as patched:
         patched.setattr(shutil, "rmtree", lambda *args, **kwargs: None)
-        assert _run(copy, capsys) == (1, report, MAY_REMAIN)
+        assert _run(sealed, key.identity_file, capsys) == (1, report, MAY_REMAIN)
 
     _delete_the_leftover(temporary_root)
 
 
 def test_a_directory_that_cannot_be_looked_for_is_not_taken_as_removed(
-    source: Path,
     tmp_path: Path,
     temporary_root: Path,
     capsys: pytest.CaptureFixture[str],
@@ -786,8 +1035,9 @@ def test_a_directory_that_cannot_be_looked_for_is_not_taken_as_removed(
         return latest
 
     monkeypatch.setattr(drill, "latest_change", then_the_root_becomes_a_file)
+    key = _key(tmp_path)
 
-    status, out, err = _run(source, capsys)
+    status, out, err = _run(_sale_copy(tmp_path, key), key.identity_file, capsys)
 
     assert (status, err) == (1, MAY_REMAIN)  # `lstat` raises `NotADirectoryError`
     assert out.startswith("integrity: ok\n")
@@ -797,11 +1047,12 @@ def test_a_directory_that_cannot_be_looked_for_is_not_taken_as_removed(
 
 
 def test_the_directory_that_stays_is_said_over_a_report_that_cannot_be_written(
-    source: Path, temporary_root: Path
+    tmp_path: Path, temporary_root: Path
 ) -> None:
     keep = "import shutil; shutil.rmtree = lambda *args, **kwargs: None"
+    key = _key(tmp_path)
 
-    run = _patched(keep, source, temporary_root, redirect=">/dev/full")
+    run = _patched(keep, _sale_copy(tmp_path, key), key, temporary_root, redirect=">/dev/full")
 
     assert (run.returncode, run.stderr) == (1, MAY_REMAIN)
     _delete_the_leftover(temporary_root)
@@ -810,7 +1061,7 @@ def test_the_directory_that_stays_is_said_over_a_report_that_cannot_be_written(
 UNWRITABLE_STDERR = pytest.mark.parametrize(
     "redirect", ["2>/dev/full", "2>&-"], ids=["stderr on a full device", "stderr closed"]
 )
-USAGE = "usage: python -m scripts.drill [-h] <copy.db>\n"
+USAGE = "usage: python -m scripts.drill [-h] --identity <file> <copy.age>\n"
 WRONG_ARGUMENTS = USAGE + "error: wrong arguments; nothing was opened.\n"
 
 
@@ -818,9 +1069,11 @@ WRONG_ARGUMENTS = USAGE + "error: wrong arguments; nothing was opened.\n"
 def test_a_failure_line_that_cannot_be_written_keeps_the_status_and_the_report(
     redirect: str, tmp_path: Path, temporary_root: Path
 ) -> None:
+    key = _key(tmp_path)
     copy = _unsound(tmp_path / "unsound.db")
+    sealed = _sealed_copy(copy, row_counts(copy), key)
 
-    run = _subprocess([*COMMAND, str(copy)], temporary_root, redirect=redirect)
+    run = _subprocess(_command(sealed, key), temporary_root, redirect=redirect)
 
     assert (run.returncode, run.stdout) == (1, UNSOUND_REPORT)
 
@@ -838,11 +1091,26 @@ def test_a_usage_error_that_cannot_be_written_puts_nothing_on_stdout(
     "argv",
     [
         [],
+        ["secret-copy.age"],
+        ["--identity", "secret-identity.txt"],
+        ["secret-copy.age", "--identity"],
+        ["secret-copy.age", "--ident", "secret-identity.txt"],
         ["secret-copy.db", "secret-scratch.db"],
-        ["--secret", "secret-copy.db"],
+        ["secret-copy.db", "secret-scratch.db", "--identity", "secret-identity.txt"],
+        ["--secret", "secret-copy.age", "--identity", "secret-identity.txt"],
         ["--hel"],
     ],
-    ids=["no path", "the old two paths", "unknown option", "abbreviated option"],
+    ids=[
+        "nothing",
+        "no identity",
+        "no copy",
+        "identity without its file",
+        "abbreviated identity",
+        "the old two paths",
+        "two paths with an identity",
+        "unknown option",
+        "abbreviated help",
+    ],
 )
 def test_wrong_usage_opens_nothing_and_repeats_nothing_typed(
     argv: list[str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
@@ -854,6 +1122,19 @@ def test_wrong_usage_opens_nothing_and_repeats_nothing_typed(
 
     assert stopped.value.code == 2
     assert capsys.readouterr() == ("", WRONG_ARGUMENTS)
+
+
+def test_help_exits_0_and_creates_nothing(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda **kwargs: pytest.fail("a directory was made"))
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["--help"])
+
+    out, err = capsys.readouterr()
+    assert (stopped.value.code, err) == (0, "")
+    assert out.startswith(USAGE)
 
 
 def test_wrong_usage_of_the_command_creates_no_file(tmp_path: Path, temporary_root: Path) -> None:

@@ -9,7 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.sales.domain.pricing import VarietyPricing
 from app.sales.domain.sale import CustomerFact, Sale, SaleLine
@@ -145,6 +145,18 @@ class SaleViews(Protocol):
         ...
 
 
+Standing = Literal["owes", "credit", "settled"]
+
+
+@dataclass(frozen=True)
+class BalanceAfter:
+    """A customer's signed `balance` and its `standing`, both as `settle()` gives them
+    for a ledger with one sale taken out (ADR-0012)."""
+
+    balance: int
+    standing: Standing
+
+
 @dataclass(frozen=True)
 class CustomerSettlement:
     """One customer's settlement as sales reads it: the signed `balance` and, per sale
@@ -152,10 +164,16 @@ class CustomerSettlement:
     every sale with a customer not paid on the spot in full, a paid one at 0, and a
     Deposit sale (paid in part on the spot) at what is still owed on it. Sales paid on
     the spot in full and sales with no customer are absent. It is read-only. No Deposit
-    is recorded before GH-1083 part 3, which makes `settle()` report one."""
+    is recorded before GH-1083 part 3, which makes `settle()` report one.
+
+    `without_sale` is the balance and standing that `settle()` gives with one given sale
+    out of the ledger (ADR-0012). It is `None` when no sale id was given, or the sale is
+    not in this customer's ledger. A sale paid on the spot in full is absent from
+    `still_owed` and still gets an answer."""
 
     balance: int
     still_owed: Mapping[int, int]
+    without_sale: BalanceAfter | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "still_owed", MappingProxyType(dict(self.still_owed)))
@@ -187,13 +205,20 @@ class OwingSales(Protocol):
         `still_owing` is exactly the ids of this mapping above 0."""
         ...
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
         """The customer's balance and the amount still owed per sale for every sale
         `settle()` reports: a sale not paid on the spot, a paid one at 0, and a Deposit
         sale (paid in part on the spot) at what is still owed on it. Sales paid on the
         spot in full and sales with no customer are absent. No Deposit is recorded
         before GH-1083 part 3, which makes `settle()` report one. A customer with no
-        ledger answers a balance of 0 and an empty mapping."""
+        ledger answers a balance of 0 and an empty mapping.
+
+        With `without_sale_id`, `without_sale` also holds the balance and standing that
+        `settle()` gives with that sale out of the ledger (ADR-0012), a sale paid on the
+        spot in full included. It is `None` when no id is given, or the sale is not in
+        this customer's ledger."""
         ...
 
 
