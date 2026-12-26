@@ -16,7 +16,6 @@ when the audits run, a vulnerable package, is caught before anything of its kind
 root. A self-check that does not pass is a scan that could not be done.
 
 Limits:
-- A merge commit's own changes are not seen by gitleaks.
 - The head's exceptions are read from the working tree, while the scan reads commits.
 - `full` fails as unused a valid entry of a tool that is not connected yet, `pip-audit` among
   them."""
@@ -221,7 +220,7 @@ def main(
     root: Path = _ROOT,
     runner: Runner = run,
     today: date | None = None,
-    sample: Callable[[Core, Runner], None] = self_check,
+    sample: Callable[[Core, Runner, date], None] = self_check,
     audit_sample: Callable[[Runner, date], None] = audit_self_check,
 ) -> int:
     """0 passed, 1 the judge failed it, 2 bad usage or the scan could not be done."""
@@ -238,7 +237,7 @@ def main(
             found = scan(sample_root, tools_dir, sample_mode, since, today, runner, audits=False)
             return found.verdict
 
-        sample(core, runner)
+        sample(core, runner, today)
         event, ref = argv[2:] if len(argv) == 4 else (None, None)
         base = _resolve_base(root, runner, event, ref) if mode is Mode.CHANGE else None
         audits = _needs_audits(root, runner, mode, base)
@@ -251,7 +250,7 @@ def main(
             print("the base was not resolved: the range is the whole history of HEAD")
         print(f"range: {result.log_range}")
         print(f"commits in range: {result.commits}")
-        print(f"merges in range whose own changes are not seen: {result.merges}")
+        print(f"merges in range, resolutions scanned: {result.merges}")
         audited = "ran" if audits else "did not run"
         if mode is Mode.CHANGE and base is None:
             audited += "; with no base, every audit finding counts as new"
