@@ -68,7 +68,7 @@ Criterios de éxito:
     - Cada una de esas cifras es exactamente la que responde la API para ese mes. Para el mes en curso, las Purchases y el Cash coinciden con Month de Home. El Average sale no tiene equivalente en Home, así que no se compara con Home.
     - Un mes sin ventas dice "No sales" y nunca muestra $0 como promedio. Un Cash negativo conserva su signo menos, y ningún estado depende solo del color.
 18. **Cada fila, completa** (parte 2 de GH-879):
-    - Cada fila de semana y de mes muestra, en este orden: Average sale, Sold, You gave away, Cost of goods sold, Stock shortfall cuando el período lo tiene, cada Withdrawal reason, Expenses, Purchases, Profit y Cash. Las ventas siguen siendo el titular de cada tarjeta. Sold y You gave away son dos cifras, nunca una sola línea. Unas Purchases de $0 se muestran como "$ 0", porque son un monto real.
+    - Cada tarjeta de semana y de mes del teléfono muestra, en este orden: Average sale, Sold, You gave away, Cost of goods sold, Stock shortfall cuando el período lo tiene, cada Withdrawal reason, Expenses, Purchases, Profit y Cash. Las ventas siguen siendo el titular de cada tarjeta. La computadora muestra las mismas cifras en las columnas y la segunda línea de `docs/product/analysis-layout.md`. Sold y You gave away son dos cifras, nunca una sola línea. Unas Purchases de $0 se muestran como "$ 0", porque son un monto real.
     - Nada se esconde ni se junta. En el teléfono, a 320 px y a 246 px y con cifras de nueve dígitos, las líneas Average sale, Purchases y Cash no se parten, conservan su "$" y su signo menos, y la pantalla no se desplaza de costado. En la computadora, las tablas de semanas y de meses siguen `docs/product/analysis-layout.md`.
     - Un período sin ventas dice "No sales" en el Average sale, nunca $0. Una cifra de costo toda pendiente muestra solo "N g without cost"; una con parte pendiente, su monto más "and N g without cost". Lo negativo conserva el signo menos, y nada depende solo del color.
     - Cada cifra es exactamente la que responde la API, y la pantalla no calcula nada. Las filas dicen "You gave away"; las tarjetas de producto y la cabecera del mes conservan "given away". Las dos redacciones son a propósito.
@@ -225,7 +225,7 @@ Se llega con el segmento Home | Analysis de Home en el teléfono y desde la barr
 
 ### Semana por semana (últimas 8) y mes por mes (últimos 12)
 
-- **Cada fila**: las ventas son su titular (la cifra principal de la tarjeta en el teléfono, la columna Sales en la computadora), y después vienen, en este orden (desde la parte 2 de GH-879):
+- **Cada fila**: las ventas son su titular (la cifra principal de la tarjeta en el teléfono, la columna Sales en la computadora), y después vienen las cifras que siguen (desde la parte 2 de GH-879), en este orden en la tarjeta del teléfono; la computadora las reparte en columnas y segunda línea según `docs/product/analysis-layout.md`:
   1. Average sale;
   2. cantidad vendida ("Sold");
   3. Gift cost ("You gave away"), en plata desde la parte 2 de GH-1438;
@@ -296,7 +296,7 @@ Decisión del dueño del 2026-12-13: "You gave away" muestra el costo total de l
 - **You gave away**: la etiqueta "You gave away" (`ANALYSIS_TEXT.regalaste`); la misma clave la rotula en la computadora. Desde la parte 2 de GH-1438 su cifra es el Gift cost del período, en plata (ver "Lo regalado, en plata"), nunca una cantidad.
 - **Ceros**: un período sin cantidad vendida nunca queda en blanco; cómo se escribe ese cero está en `docs/product/sold-quantity.md`. Un período sin Gifts muestra "$ 0" en You gave away. El cero de una fila de Product va en su propia Unit ("0 kg", "0 u", "0 g"), nunca "0 g" fijo (ver `docs/product/sold-quantity.md`).
 - **Purchases**: la etiqueta "Purchases" seguida de la cifra; un período sin Purchases muestra "$ 0", porque es un monto real.
-- **Cash**: sigue siendo la última cifra de la fila, con su signo menos cuando es negativo.
+- **Cash**: sigue siendo la última cifra de la tarjeta del teléfono y la última columna en la computadora, con su signo menos cuando es negativo.
 - **Dos redacciones a propósito**: las filas de semana y de mes dicen "You gave away"; las tarjetas de producto y la cabecera del mes conservan "given away" (`ANALYSIS_TEXT.regalados`).
 - **Tablas de la computadora**: las columnas, la segunda línea de cada fila, el lugar de la marca de Best week y el sombreado de la semana actual están en `docs/product/analysis-layout.md`.
 - **Las marcas**:
@@ -389,7 +389,7 @@ Lo que lleva la API:
   - Desde la parte 2 de GH-1438, el "You gave away" de las filas y el "given away" de la cabecera muestran el Gift cost en plata (ver "Lo regalado, en plata").
   - Fuera de la cabecera del mes y de las tablas de semanas y de meses, la disposición de la computadora no cambia.
   - La disposición del teléfono nunca la cambia, y la línea de fecha, el segmento, el avatar y la tarjeta Expenses no se dibujan.
-- **Filas de semana y de mes**: en el teléfono son tarjetas (ver En el teléfono). En la computadora, el Cost of goods sold, el Stock shortfall y las líneas de los Withdrawal reasons van en la subfila `.analisis__fila-costos` de cada fila. Cada cifra va en palabras, y lo pendiente y lo negativo se dicen con una palabra o un signo, nunca solo con el color, en los dos temas.
+- **Filas de semana y de mes**: en el teléfono son tarjetas (ver En el teléfono). En la computadora, las cifras que no son columna van en la segunda línea de cada fila (`docs/product/analysis-layout.md`). Cada cifra va en palabras, y lo pendiente y lo negativo se dicen con una palabra o un signo, nunca solo con el color, en los dos temas.
 - **Las cifras del Dibujo 9**:
   - las de la cabecera del mes se muestran desde la parte 1 de GH-879;
   - las de las filas de semana y de mes se muestran desde la parte 2 de GH-879;

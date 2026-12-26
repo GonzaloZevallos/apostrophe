@@ -571,6 +571,8 @@ test('Sales, Profit and Cash of a nine-digit week and month are whole from 900 p
       for (const row of rows) {
         const amountIn = (column: string, text: string) =>
           row.getByRole('cell').nth(headers.indexOf(column)).getByText(text, { exact: true })
+        // No rule parts a row from its own second line.
+        await expect(row.getByRole('cell').first()).toHaveCSS('border-bottom-width', '0px')
         const places = []
         for (const [column, text] of [
           [COMMON_TEXT.sales, '$ 999.999.999'],

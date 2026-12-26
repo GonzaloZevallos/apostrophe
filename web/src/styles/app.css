@@ -4218,6 +4218,11 @@ a.boton--enlace {
   padding-left: var(--espacio-md);
 }
 
+/* No rule between a row and its own second line: the rule separates one period from the next. */
+.analisis__tabla--periodos tr:not(.analisis__fila-costos) td {
+  border-bottom: 0;
+}
+
 /* On the second line a Withdrawal reason's name gives way, never its amount. */
 .analisis__tabla--periodos .analisis__monto-etiqueta {
   overflow-wrap: anywhere;
