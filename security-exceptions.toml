@@ -137,3 +137,11 @@ path = "scripts/docs/adr_ids.py"
 code = "JOINED_PREFIX = re.compile(rf\"(docs/adr/|ADR-) (?={ID_TEXT}|[0-9]{{8}})\")"
 reason = "The id pattern it looks ahead for splits at hyphens only, so it cannot backtrack badly; it reads this repository's documents."
 expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.regex_dos"
+path = "app/error_records/domain/place_table.py"
+code = "_SOURCE_PLACE = re.compile(rf\"src/(?:{_SEGMENT}/)*{_SEGMENT}#[A-Za-z_$][A-Za-z0-9_$]*\")"
+reason = "`is_place` bounds the length before the pattern runs, no segment can hold the `/` that separates it from the next, so it does not backtrack over them, and our own build writes the table."
+expires = 2027-03-25
