@@ -210,16 +210,11 @@ def test_record_failure_that_cannot_derive_the_place_raises_nothing_and_logs_one
     assert_only_the_fixed_line(caplog, NOT_KEPT)
 
 
-@pytest.mark.parametrize(
-    ("release", "stored"),
-    [("fedcba9", "fedcba9"), (None, "0123abc")],
-    ids=["its own", "the server's"],
-)
-def test_a_record_carries_the_release_given_or_the_server_s(
-    release: str | None, stored: str
-) -> None:
+def test_a_record_carries_the_release_given_or_else_the_server_s() -> None:
     records = FakeErrorRecords()
+    recorder = ErrorRecorder(records, "0123abc", clock)
 
-    ErrorRecorder(records, "0123abc", clock).record("TypeError", "unmapped", "", release)
+    recorder.record("TypeError", "unmapped", "", "fedcba9")
+    recorder.record("TypeError", "unmapped", "")
 
-    assert [record.release for record in records.appended] == [stored]
+    assert [record.release for record in records.appended] == ["fedcba9", "0123abc"]

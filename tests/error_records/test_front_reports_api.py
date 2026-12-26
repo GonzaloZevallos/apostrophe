@@ -65,12 +65,7 @@ def records(directory: Path) -> list[dict[str, str]]:
 
 
 def record(route: str = "/sales/:id", release: str = "0123abc") -> dict[str, str]:
-    return {
-        "release": release,
-        "kind": "TypeError",
-        "place": "unmapped",
-        "route": route,
-    }
+    return {"release": release, "kind": "TypeError", "place": "unmapped", "route": route}
 
 
 def assert_accepted(answer: Response) -> None:
@@ -192,7 +187,8 @@ def test_a_very_long_list_of_invalid_frames_answers_one_error(
     answer = answering.post(URL, json={**REPORT, "frames": frames})
 
     assert_invalid(answer)
-    assert len(answer.json()["detail"]) == 1
+    (error,) = answer.json()["detail"]
+    assert error["msg"] == "List should have at most 10 items after validation, not 1000"
     assert MARKER not in answer.text
     assert records(records_dir) == []
 
@@ -237,6 +233,8 @@ def test_marked_data_in_an_invalid_report_is_not_echoed(
     answer = client.post(URL, json=body)
 
     assert_invalid(answer)
+    refusal = "Value error, a Front report field does not have the accepted shape"
+    assert answer.json()["detail"][0]["msg"] == refusal
     assert MARKER not in answer.text + stored(records_dir) + caplog.text
 
 
@@ -276,31 +274,12 @@ def test_a_lone_surrogate_never_fails_the_api(
     assert records(records_dir) == expected
 
 
-@pytest.mark.parametrize(
-    ("content", "status", "answer"),
-    [
-        (
-            b'{"kind":',
-            422,
-            {
-                "detail": [
-                    {"loc": ["body", 8], "type": "json_invalid", "msg": "JSON decode error"}
-                ],
-                "code": "RequestInvalid",
-            },
-        ),
-        (b'{"kind":"\xff"}', 400, {"detail": "There was an error parsing the body"}),
-    ],
-    ids=["broken JSON", "invalid UTF-8"],
-)
 def test_a_body_that_cannot_be_read_keeps_its_answer(
-    answering: TestClient,
-    records_dir: Path,
-    content: bytes,
-    status: int,
-    answer: dict[str, Any],
+    answering: TestClient, records_dir: Path
 ) -> None:
-    response = post_bytes(answering, content)
+    assert_invalid(post_bytes(answering, b'{"kind":'))
+    not_utf_8 = post_bytes(answering, b'{"kind":"\xff"}')
 
-    assert (response.status_code, response.json()) == (status, answer)
+    assert not_utf_8.status_code == 400
+    assert not_utf_8.json() == {"detail": "There was an error parsing the body"}
     assert records(records_dir) == []

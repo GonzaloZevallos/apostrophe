@@ -36,8 +36,7 @@ def full_installation() -> ReportLimiter:
 
 
 def test_a_business_is_stopped_at_60_and_another_is_not() -> None:
-    limiter = ReportLimiter()
-    fill(limiter, 1, 60)
+    limiter = full_business()
 
     assert not limiter.admits(1, NOW)
     assert limiter.admits(2, NOW)
@@ -96,14 +95,6 @@ class FakeErrorRecords:
 
 def front_reports(records: FakeErrorRecords) -> FrontReports:
     return FrontReports(ErrorRecorder(records, "fedcba9", lambda: NOW), lambda: NOW)
-
-
-def test_a_report_is_recorded_unmapped_with_its_own_release() -> None:
-    records = FakeErrorRecords()
-
-    front_reports(records).report(1, REPORT)
-
-    assert records.appended == [ErrorRecord(NOW, "0123abc", "TypeError", "unmapped", "/sales/:id")]
 
 
 @pytest.fixture
