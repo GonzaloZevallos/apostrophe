@@ -1229,17 +1229,87 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     expect(rowsOf(productCard!).some((text) => text.includes('You gave away'))).toBe(false)
   })
 
-  test('computer: every column header is found by name, and Grams is gone', async () => {
+  test.each(['Week', 'Month'] as const)('computer: the %s table has six columns, in order', async (period) => {
     renderAnalisis(async () => jsonResponse(200, quiet), 'computer')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
-    for (const [period, label] of [['Week', 'weeks'], ['Month', 'months']] as const) {
-      const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
-      for (const name of ['Sales', 'Average sale', 'Sold', 'You gave away', 'Expenses', 'Purchases', 'Profit', 'Cash']) {
-        expect(within(table).getByRole('columnheader', { name }), `${label}: ${name}`).toBeInTheDocument()
-      }
-      expect(within(table).queryByRole('columnheader', { name: 'Grams' })).toBeNull()
-      expect(within(table).getAllByRole('columnheader')).toHaveLength(9)
+    const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      period,
+      'Sales',
+      'Average sale',
+      'Sold',
+      'Profit',
+      'Cash',
+    ])
+  })
+
+  /** The fixture with a different figure in every field of the week of 10/08 and of May (the first
+   * rows on the wire), both with a shortfall, two withdrawal reasons and something pending, so each
+   * text is found once. */
+  function distinct() {
+    const clone = structuredClone(analysisFixture)
+    const figures = {
+      sales: 910000,
+      average_sale: 920000,
+      quantity_sold_by_unit: [{ unit: 'gram', quantity: 10 }],
+      gift_cost: { amount: 930000, pending_by_unit: [], all_pending: false },
+      cost_of_goods: { amount: 940000, pending_quantity_by_unit: [], all_pending: false },
+      shortfall: { amount: 950000, pending_quantity_by_unit: [], all_pending: false },
+      withdrawals: [
+        { reason_id: 1, name: 'Marketing', amount: 960000, pending: false, pending_quantity_by_unit: [] },
+        { reason_id: 2, name: 'Own use', amount: null, pending: true, pending_quantity_by_unit: [{ unit: 'gram', quantity: 4 }] },
+      ],
+      expenses: 970000,
+      purchases: 980000,
+      profit: { amount: 990000, pending_quantity_by_unit: [{ unit: 'gram', quantity: 7 }] },
+      cash: -999000,
+    }
+    Object.assign(clone.weeks[0]!, figures)
+    Object.assign(clone.months[0]!, figures)
+    return clone
+  }
+
+  const SECOND_LINE = [
+    `You gave away ${money.money(930000)}`,
+    `Cost of goods sold ${money.money(940000)}`,
+    `Stock shortfall ${money.money(950000)}`,
+    `Marketing ${money.money(960000)}`,
+    'Own use 4 g without cost',
+    `Expenses ${money.money(970000)}`,
+    `Purchases ${money.money(980000)}`,
+  ]
+
+  test.each([
+    ['Week', formatDateShort('2026-08-10')],
+    ['Month', formatMonthLong('2026-05')],
+  ])('computer: every figure of a %s is in its row or its second line, once', async (period, name) => {
+    renderAnalisis(async () => jsonResponse(200, distinct()), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const table = screen.getByRole('columnheader', { name: period }).closest('table') as HTMLElement
+    const row = figureRowOf(table, name)
+    const second = within(table).getByRole('group', { name })
+    const read = (node: HTMLElement) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+    expect(within(second).getAllByRole('group').map(read)).toEqual(SECOND_LINE)
+    for (const amount of [910000, 920000, 930000, 940000, 950000, 960000, 970000, 980000, 990000, -999000]) {
+      const text = money.money(amount)
+      const found = [row, second].flatMap((line) => within(line).queryAllByText(text))
+      expect(found, text).toHaveLength(1)
+    }
+    const cells = within(row).getAllByRole('cell')
+    expect(cells.map(read)).toEqual([
+      name,
+      money.money(910000),
+      money.money(920000),
+      '10 g',
+      `${money.money(990000)} and 7 g without cost`,
+      money.money(-999000),
+    ])
+    // Each amount sits in an element of its own, apart from a mark beside it.
+    for (const [at, amount] of [[1, 910000], [2, 920000], [4, 990000], [5, -999000]] as const) {
+      expect(within(cells[at]!).getByText(money.money(amount)).tagName).toBe('SPAN')
     }
   })
 
@@ -1254,49 +1324,30 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     expect(within(figureRowOf(table, '17/08')).getAllByRole('cell')[column]).toHaveTextContent(/^\$ [\d.]+$/)
   })
 
-  test('computer: only the Period cell of each figure row is sticky, the sub-row cell never; Best week stays in Profit', async () => {
+  test('computer: "best" is in the Sales cell of the Best week and in no other cell', async () => {
     renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
 
     const table = screen.getByRole('columnheader', { name: 'Week' }).closest('table') as HTMLElement
-    const headers = within(table).getAllByRole('columnheader')
-    expect(headers[0]!.classList.contains('analisis__celda-periodo')).toBe(true)
-    headers.slice(1).forEach((header) => expect(header.classList.contains('analisis__celda-periodo')).toBe(false))
-
-    const rows = within(table).getAllByRole('row').slice(1)
-    const costRows = rows.filter((row) => row.classList.contains('analisis__fila-costos'))
-    const figureRows = rows.filter((row) => !row.classList.contains('analisis__fila-costos'))
-    expect(figureRows).toHaveLength(analysisFixture.weeks.length)
-    for (const row of figureRows) {
-      const [period, ...rest] = within(row).getAllByRole('cell')
-      expect(period!.classList.contains('analisis__celda-periodo')).toBe(true)
-      rest.forEach((cell) => expect(cell.classList.contains('analisis__celda-periodo')).toBe(false))
-    }
-    for (const row of costRows) {
-      const cells = within(row).getAllByRole('cell')
-      expect(cells).toHaveLength(1)
-      expect(cells[0]!.classList.contains('analisis__celda-periodo')).toBe(false)
-      expect(cells[0]).toHaveAttribute('colspan', String(headers.length))
-    }
-
-    const profit = headers.findIndex((header) => header.textContent === 'Profit')
+    const sales = within(table).getAllByRole('columnheader').findIndex((header) => header.textContent === 'Sales')
+    expect(analysisFixture.weeks.filter((week) => week.best)).toHaveLength(1)
     analysisFixture.weeks.forEach((week) => {
       const cells = within(figureRowOf(table, formatDateShort(week.first_day))).getAllByRole('cell')
-      expect(within(cells[profit]!).queryByText(BEST_WEEK_TABLE_MARK) !== null).toBe(week.best)
       cells.forEach((cell, at) => {
-        if (at !== profit) expect(within(cell).queryByText(BEST_WEEK_TABLE_MARK)).toBeNull()
+        expect(within(cell).queryByText(BEST_WEEK_TABLE_MARK) !== null).toBe(week.best && at === sales)
       })
+      // The mark stays outside the amount, so it never splits the figure.
+      expect(within(cells[sales]!).getByText(money.money(week.sales))).not.toHaveTextContent(BEST_WEEK_TABLE_MARK)
     })
   })
 
   test.each([0, 1])('the cost text of week %i is the same on the phone card and in the computer sub-row', async (at) => {
     const week = pendingRowFixture().weeks[at]!
     const name = formatDateShort(week.first_day)
+    const isCost = (text: string) => /^(Cost of goods sold|Stock shortfall|Marketing|Own use)/.test(text)
     renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'phone')
     await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-    const onPhone = rowsOf(screen.getByRole('group', { name })).filter((text) =>
-      /^(Cost of goods sold|Stock shortfall|Marketing|Own use)/.test(text),
-    )
+    const onPhone = rowsOf(screen.getByRole('group', { name })).filter(isCost)
     cleanup()
 
     renderAnalisis(async () => jsonResponse(200, pendingRowFixture()), 'computer')
@@ -1305,6 +1356,7 @@ describe('a week or month row shows Average sale, Sold, You gave away and Purcha
     const onComputer = within(sub)
       .getAllByRole('group')
       .map((line) => (line.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .filter(isCost)
     expect(onPhone.length).toBeGreaterThanOrEqual(1)
     expect(onComputer).toEqual(onPhone)
     if (at === 1) expect(onComputer[0]).toContain('and 1,5 g without cost')
@@ -1347,15 +1399,12 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
   }
   const ZERO: WireGift = { amount: 0, pending_by_unit: [], all_pending: false }
 
-  /** The "You gave away" cell of the edited week or month row, found by its column header. */
-  function giftedCell(columnName: 'Week' | 'Month'): HTMLElement {
+  /** The "You gave away" figure on the second line of the edited week or month row. */
+  function giftedLine(columnName: 'Week' | 'Month'): HTMLElement {
     const table = screen.getByRole('columnheader', { name: columnName }).closest('table')
     if (table === null) throw new Error('the header is not inside a table')
-    const column = within(table)
-      .getAllByRole('columnheader')
-      .findIndex((header) => header.textContent === 'You gave away')
     const edited = columnName === 'Week' ? formatDateShort('2026-08-10') : formatMonthLong('2026-05')
-    return within(figureRowOf(table, edited)).getAllByRole('cell')[column]!
+    return rowOf(rowOf(table, edited), 'You gave away')
   }
 
   test('a period with no Gifts reads "$ 0" on a week card, a month card and the header', async () => {
@@ -1386,7 +1435,7 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     }
   })
 
-  test('the computer column reads the same three forms', async () => {
+  test('the computer second line reads the same three forms', async () => {
     for (const [gift, text] of [
       [ZERO, '$ 0'],
       [PARTLY, `$ 1.200${MARK_PARTLY}`],
@@ -1394,8 +1443,8 @@ describe('the Gift cost under "You gave away" and "given away"', () => {
     ] as const) {
       renderAnalisis(async () => jsonResponse(200, withGift(gift)), 'computer')
       await screen.findByText(SINCE_FIRST_RECORD_LABEL)
-      expect(collapsed(giftedCell('Week'))).toBe(text)
-      expect(collapsed(giftedCell('Month'))).toBe(text)
+      expect(collapsed(giftedLine('Week'))).toBe(`You gave away ${text}`)
+      expect(collapsed(giftedLine('Month'))).toBe(`You gave away ${text}`)
       cleanup()
     }
   })
@@ -1502,7 +1551,7 @@ describe('the period Sold per Unit on the cards and in the computer column', () 
     screen
       .getAllByRole('row')
       .map((row) => within(row).queryAllByRole('cell'))
-      .filter((cells) => cells.length === 9)
+      .filter((cells) => cells.length === 6)
       .map((cells) => cells[3] as HTMLElement)
 
   /** The last amount of a Sold line with its suffix: a number and its Unit, then " sold" (not "Cost of goods sold"). */
