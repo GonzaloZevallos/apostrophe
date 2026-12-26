@@ -1,6 +1,6 @@
 import { act, fireEvent, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { type ReactElement, type ReactNode, useMemo } from 'react'
+import { createRef, type ReactElement, type ReactNode, useMemo } from 'react'
 import { createMemoryRouter, RouterProvider, useBlocker, useNavigate } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { useLeaveQuestion } from '../screens/ventas/leaveQuestion'
@@ -96,6 +96,38 @@ function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () =
     />
   )
 }
+
+test('on close, focus goes to the named target rather than the element focused when it opened', async () => {
+  const target = createRef<HTMLButtonElement>()
+  const dialog = (
+    <ConfirmDialog
+      title="Delete the sale?"
+      detail="It cannot be undone"
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      returnFocusTo={target}
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />
+  )
+  const page = (open: boolean) => (
+    <>
+      <button ref={target}>Ask</button>
+      <button>Elsewhere</button>
+      {open && dialog}
+    </>
+  )
+  const { rerender } = render(page(false))
+  screen.getByRole('button', { name: 'Elsewhere' }).focus()
+  rerender(page(true))
+  // "No" takes focus in a microtask.
+  await act(async () => undefined)
+  expect(screen.getByRole('button', { name: 'No, keep it' })).toHaveFocus()
+
+  rerender(page(false))
+
+  expect(screen.getByRole('button', { name: 'Ask' })).toHaveFocus()
+})
 
 const locked = () => document.documentElement.classList.contains('html--confirmando')
 

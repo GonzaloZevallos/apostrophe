@@ -43,7 +43,7 @@ def test_the_whole_command_for_a_range(log_range: str) -> None:
     ]
 
 
-def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_three() -> None:
+def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_five() -> None:
     inherited = {
         "PATH": "/usr/bin",
         "GITHUB_SHA": "kept",
@@ -61,7 +61,32 @@ def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_three
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_NO_REPLACE_OBJECTS": "1",
+        "npm_config_userconfig": "/dev/null",
+        "npm_config_globalconfig": "/dev/null/npmrc",
     }
+
+
+def test_the_cleaned_environment_keeps_only_where_files_live_of_npm_uv_and_pip() -> None:
+    kept = {
+        "NPM_CONFIG_CACHE": "/caches/npm-upper",
+        "npm_config_cache": "/caches/npm",
+        "UV_CACHE_DIR": "/caches/uv",
+        "UV_PYTHON_INSTALL_DIR": "/pythons",
+    }
+    dropped = {
+        "NPM_CONFIG_REGISTRY": "http://elsewhere.invalid",
+        "npm_config_omit": "dev",
+        "Npm_Config_Audit_Level": "critical",
+        "NPM_CONFIG_USERCONFIG": "/home/someone/.npmrc",
+        "UV_INDEX_URL": "http://elsewhere.invalid",
+        "PIP_INDEX_URL": "http://elsewhere.invalid",
+    }
+
+    cleaned = cleaned_environment({**kept, **dropped})
+
+    assert {name: cleaned[name] for name in kept} == kept
+    assert not set(dropped) & set(cleaned)
+    assert cleaned["npm_config_userconfig"] == "/dev/null"
 
 
 def test_the_real_runner_applies_the_cleaned_environment_in_the_given_directory(

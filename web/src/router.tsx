@@ -27,6 +27,7 @@
 
 import type { ReactElement } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import CrashScreen from './components/CrashScreen'
 import Root from './Root'
 import Analisis from './screens/Analisis'
 import Entrar from './screens/Entrar'
@@ -205,7 +206,18 @@ const shellChildren: RouteObject[] = [
   },
 ]
 
-export const router = createBrowserRouter([
+/** Gives every route that draws something the crash card as its error element. */
+function withCrashScreen(routes: RouteObject[]): RouteObject[] {
+  return routes.map((route) => {
+    const draws = route.element !== undefined || route.Component !== undefined || route.lazy !== undefined
+    const crash = draws ? { errorElement: <CrashScreen /> } : {}
+    // An index route takes no children, so it keeps its own branch to stay a `RouteObject`.
+    if (route.index) return { ...route, ...crash }
+    return { ...route, ...crash, children: route.children && withCrashScreen(route.children) }
+  })
+}
+
+const routes: RouteObject[] = [
   {
     element: <Root />,
     children: [
@@ -224,4 +236,6 @@ export const router = createBrowserRouter([
       { path: CATCH_ALL, element: <Navigate to={HOME} replace /> },
     ],
   },
-])
+]
+
+export const router = createBrowserRouter(withCrashScreen(routes))

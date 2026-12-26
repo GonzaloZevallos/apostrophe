@@ -33,6 +33,7 @@ subgraph src["src"]
     src_sales_useSaleBillShare_ts["useSaleBillShare.ts"]
     src_sales_useSaleDraft_ts["useSaleDraft.ts"]
     src_sales_useUndoSale_ts["useUndoSale.ts"]
+    src_sales_useVoidSale_ts["useVoidSale.ts"]
   end
 end
 src_sales_collectReturn_ts-->src_sales_newSalePricing_ts

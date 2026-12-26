@@ -17,6 +17,7 @@ subgraph src["src"]
     src_shell_offlineBannerSlot_tsx["offlineBannerSlot.tsx"]
     src_shell_productsTabClick_ts["productsTabClick.ts"]
     src_shell_revealPlan_ts["revealPlan.ts"]
+    src_shell_revealTarget_ts["revealTarget.ts"]
     src_shell_scrollPlan_ts["scrollPlan.ts"]
     src_shell_scroller_ts["scroller.ts"]
     src_shell_useBackParent_ts["useBackParent.ts"]
@@ -28,6 +29,7 @@ end
 src_shell_BackArrow_tsx-->src_shell_useBackParent_ts
 src_shell_BackArrow_tsx-->src_shell_useViewport_ts
 src_shell_ScrollSync_tsx-->src_shell_revealPlan_ts
+src_shell_ScrollSync_tsx-->src_shell_revealTarget_ts
 src_shell_ScrollSync_tsx-->src_shell_scrollPlan_ts
 src_shell_ScrollSync_tsx-->src_shell_scroller_ts
 src_shell_ScrollSync_tsx-->src_shell_useViewport_ts
@@ -40,5 +42,6 @@ src_shell_Shell_tsx-->src_shell_useLeafScreen_ts
 src_shell_Shell_tsx-->src_shell_useOfflineBannerSlot_ts
 src_shell_Shell_tsx-->src_shell_useViewport_ts
 src_shell_offlineBannerSlot_tsx-->src_shell_useOfflineBannerSlot_ts
+src_shell_revealTarget_ts-->src_shell_revealPlan_ts
 src_shell_scroller_ts-->src_shell_revealPlan_ts
 ```
