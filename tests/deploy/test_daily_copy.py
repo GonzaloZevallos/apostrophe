@@ -608,6 +608,7 @@ NOT_CONFIRMED = f"{FAILED}the push was not confirmed; the copy may have arrived.
 NOT_REPORTED = f"{FAILED}the copy was pushed, but the result could not be reported.\n"
 CUT_COPYING = f"{CUT}while copying the database.\n"
 CUT_FINISHING = f"{CUT}while finishing; the copy was pushed.\n"
+WAITING = "while waiting for the backups repository."
 MAY_REMAIN = (
     "unencrypted data may remain: the temporary directory could not be removed. "
     f"Delete the {PREFIX}* directory by hand.\n"
@@ -650,7 +651,6 @@ def _for(
 
 @pytest.fixture
 def ready(remote: Path, database: Path, key: Key, temporary_root: Path) -> daily_copy.Inputs:
-    """The inputs of a run that succeeds."""
     return _for(remote, database)
 
 
@@ -702,31 +702,12 @@ def test_a_run_pushes_one_sealed_copy_that_the_drill_and_the_check_accept(
     )
     assert drill.main([str(pushed), "--identity", str(key.identity_file)]) == 0
     assert "customer: 1" in capsys.readouterr().out
+    for module, name in ((drill, "resolve_live_database_url"), (backup_copy, "check_source")):
+        monkeypatch.setattr(module, name, lambda *args: pytest.fail("--check asked for it"))
     assert _check(inputs, capsys) == _passed(_name(), NOW)
 
 
-def test_a_check_never_looks_for_the_database(
-    remote: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _store(remote, NOW - HOUR)
-    for module, name in ((drill, "resolve_live_database_url"), (backup_copy, "check_source")):
-        monkeypatch.setattr(module, name, lambda *args: pytest.fail("the database was asked for"))
-
-    assert _check(_inputs(remote), capsys)[0] == 0
-
-
 # --- a run that fails -------------------------------------------------------------
-
-
-def _fails(remote: Path, inputs: daily_copy.Inputs, capsys: pytest.CaptureFixture[str]) -> str:
-    """The one line of a run that fails, which leaves the repository as it was."""
-    _store(remote, NOW - HOUR)
-    before = _refs(remote)
-
-    status, out, err = _copy(inputs, capsys)
-
-    assert (status, out, _refs(remote)) == (1, "", before)
-    return err
 
 
 @pytest.mark.parametrize(
@@ -831,8 +812,11 @@ def test_a_step_that_fails_says_its_own_line_and_pushes_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     broken(monkeypatch, remote)
+    _store(remote, NOW - HOUR)  # a copy that must survive the failure
+    before = _refs(remote)
 
-    assert _fails(remote, ready, capsys) == line
+    assert _copy(ready, capsys) == (1, "", line)
+    assert _refs(remote) == before
 
 
 @pytest.mark.parametrize(
@@ -890,9 +874,6 @@ def test_a_success_line_that_cannot_be_written_says_the_copy_was_pushed(
     assert _refs(remote).count("\n") == 1
 
 
-# --- a locked database ------------------------------------------------------------
-
-
 def test_a_lock_released_before_the_deadline_is_waited_for(
     ready: daily_copy.Inputs,
     database: Path,
@@ -932,9 +913,6 @@ def test_a_busy_snapshot_is_retried(
     assert _copy(replace(ready, deadline=time.monotonic() + 60), capsys)[::2] == (0, "")
 
 
-# --- a directory that stays -------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("signalled", "status"), [(False, 1), (True, 143)], ids=["a run", "an interrupted run"]
 )
@@ -964,9 +942,6 @@ def test_a_directory_that_stays_is_the_only_thing_said(
     shutil.rmtree(leftover)
 
 
-# --- signals during a run ---------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("signum", "module", "name", "line"),
     [
@@ -974,12 +949,7 @@ def test_a_directory_that_stays_is_the_only_thing_said(
         (signal.SIGINT, drill, "integrity", "while copying the database."),
         (signal.SIGTERM, drill, "integrity", "while copying the database."),
         (signal.SIGTERM, drill, "sqlite_path", "while finding the database."),
-        (
-            signal.SIGTERM,
-            BackupRepository,
-            "list_heads",
-            "while waiting for the backups repository.",
-        ),
+        (signal.SIGTERM, BackupRepository, "list_heads", WAITING),
         (signal.SIGTERM, drill, "row_counts", "while counting the rows of the copy."),
         (signal.SIGTERM, backup_copy, "seal", "while encrypting the copy."),
         (signal.SIGTERM, BackupRepository, "push", "while pushing the copy; it may have arrived."),
@@ -1086,9 +1056,6 @@ def test_sigterm_to_a_run_waiting_for_the_database_leaves_nothing(
 
     assert (child.returncode, out, err) == (143, "", CUT_COPYING)
     assert list(root.iterdir()) == []
-
-
-# --- the real paths of a run ------------------------------------------------------
 
 
 @pytest.mark.usefixtures("home", "temporary_root")

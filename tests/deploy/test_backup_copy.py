@@ -11,7 +11,7 @@ import sqlite3
 import stat
 import time
 from collections.abc import Callable, Iterator
-from contextlib import closing, contextmanager
+from contextlib import AbstractContextManager, closing, contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -284,31 +284,27 @@ def _garbage(path: Path) -> None:
     path.write_bytes(b"not a database, whatever its name says " * 100)
 
 
-def test_check_source_passes_a_database_with_tables_and_leaves_it_as_it_was(
-    tmp_path: Path,
-) -> None:
-    source = tmp_path / "source.db"
-    _create(source)
-    before = source.read_bytes()
-
-    check_source(source)
-
-    assert source.read_bytes() == before
-    assert list(tmp_path.iterdir()) == [source]
-
-
-@pytest.mark.parametrize("make", [_emptied, _garbage], ids=["no tables", "not a database"])
-def test_check_source_refuses_and_leaves_the_source_as_it_was(
-    make: Callable[[Path], None], tmp_path: Path
+@pytest.mark.parametrize(
+    ("make", "outcome"),
+    [
+        (_create, nullcontext()),
+        (_emptied, pytest.raises(SourceUnusable)),
+        (_garbage, pytest.raises(SourceUnusable)),
+    ],
+    ids=["tables", "no tables", "not a database"],
+)
+def test_check_source_judges_a_source_and_leaves_it_as_it_was(
+    make: Callable[[Path], None], outcome: AbstractContextManager[object], tmp_path: Path
 ) -> None:
     source = tmp_path / "source.db"
     make(source)
     before = source.read_bytes()
 
-    with pytest.raises(SourceUnusable):
+    with outcome:
         check_source(source)
 
     assert source.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [source]
 
 
 def test_check_source_finds_a_locked_source_busy_and_leaves_it_as_it_was(tmp_path: Path) -> None:
