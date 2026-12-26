@@ -249,7 +249,6 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 - Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea, y `EstadosConfirmar.webp` con la pregunta por Unit y la línea del pago.
 - Escribir el precio de una línea por Unit, en una parte posterior de GH-390 si el dueño lo pide.
 - GH-1279 parte 3.
-- El aviso después de anular, "Sale deleted · the grams go back to stock" (`common:saleDeletedGramsBack`), sigue diciendo gramos hasta que llegue la parte que renombra el aviso de Undo. Mientras tanto la confirmación puede decir "kg" y el aviso "grams": es una fricción aceptada y breve.
 - La confirmación de eliminación de una Stock withdrawal y su cifra siguen en gramos hasta #1376.
 
 ## Métricas
