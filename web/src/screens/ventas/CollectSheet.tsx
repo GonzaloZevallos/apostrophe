@@ -36,7 +36,11 @@
  * drawn over it, and the button's name stays the full text.
  *
  * Under the Total, first in the `inert={saving}` block, sits `DateShippingNoteRow` (date, shipping,
- * note). The Note writes the draft, which the body already reads.
+ * note). The Note writes the draft, which the body already reads. Loading shows in the Total row only.
+ *
+ * What is above Collect keeps its height while the total loads, arrives, goes or fails
+ * (`docs/product/collect-button.md`): the row holds the reprice note's lines (`noteHold`), and Change
+ * keeps its line while Received is typed.
  *
  * "Owes it" is always offered, last in "How they pay". With no Customer the line saying owing needs one
  * follows from the choice and the draft, not from a tap on Collect (`docs/product/owes-it.md`); the tap
@@ -221,6 +225,8 @@ export default function CollectSheet({
   const owing = effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds)?.kind === 'owing'
   const showShort = short && total !== null
   const change = total === null ? null : changeFor(received, total, money.format)
+  // The Change row keeps its line from the typed Received, never from the figure, which goes with the total.
+  const holdsChange = received.trim() !== ''
 
   // The label is measured on mount, when its text or the saving state changes, and on every resize.
   // The full text is always in it, so the label can come back to it. With no figure the label is the short
@@ -434,7 +440,7 @@ export default function CollectSheet({
           <DateShippingNoteRow
             draft={draft}
             repriceNote={view.note === null ? null : SALES_TEXT.repriceNote(formatDateShort(view.note.date))}
-            noteLoading={view.figure.kind === 'loading'}
+            noteHold={{ sentence: SALES_TEXT.repriceNote(formatDateShort(state.date)), openingDate: snapshot.date }}
             shippingRefusal={shippingRefusal}
           />
           {/* A tap on a field whose list failed reads the list again; the Selector shows its own failure line. */}
@@ -478,7 +484,7 @@ export default function CollectSheet({
                   {SALES_TEXT.receivedHelp}
                 </span>
               </div>
-              <div role="status" className="cobro__vuelto">
+              <div role="status" className={holdsChange ? 'cobro__vuelto cobro__vuelto--held' : 'cobro__vuelto'}>
                 {change !== null && (
                   <>
                     <span>{SALES_TEXT.changeLabel}</span> <span className="cifra-n cobro__importe">{money.money(change)}</span>

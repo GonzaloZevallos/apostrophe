@@ -24,6 +24,9 @@ DEFAULT_EXPORT_DIR = "~/apostrophe-exports"
 DEFAULT_ERROR_RECORDS_DIR = "~/apostrophe-error-records"
 # The gettext catalogs (docs/adr/0050), next to the code that reads them.
 DEFAULT_LOCALES_DIR = Path(__file__).resolve().parent / "shared" / "copy" / "locales"
+# Where the front's build writes its place tables (web/scripts/placeTables.ts), read to
+# name the source of a front error; never served.
+DEFAULT_PLACE_TABLES_DIR = Path(__file__).resolve().parent.parent / "web" / "place-tables"
 # How many missing key ids an `IncompleteLanguage` diagnostic names.
 _NAMED_MISSING_KEYS = 5
 
@@ -97,6 +100,8 @@ class Settings:
     # APOSTROPHE_RELEASE: the commit the code was at when the app started, written into
     # each Error record, or `unknown`. A bad value never stops start-up.
     release: str = UNKNOWN_RELEASE
+    # The front's place tables; `None` reads none, so a front error's place is `unmapped`.
+    place_tables_dir: Path | None = None
 
     def __post_init__(self) -> None:
         # Parse first: a CIDR that cannot be parsed is refused on its own, whether or
@@ -178,6 +183,7 @@ class Settings:
                 os.environ.get("APOSTROPHE_ERROR_RECORDS_DIR") or DEFAULT_ERROR_RECORDS_DIR
             ),
             release=release_or_unknown(os.environ.get("APOSTROPHE_RELEASE", "")),
+            place_tables_dir=DEFAULT_PLACE_TABLES_DIR,
         )
 
 

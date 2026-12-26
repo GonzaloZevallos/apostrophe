@@ -29,7 +29,10 @@
     "void": "Void",
     "yesVoid": "Yes, void",
     "confirm": {
-      "paymentDeleted": "Its payment of {{amount}} ({{method}}) is deleted too."
+      "paymentDeleted": "Its payment of {{amount}} ({{method}}) is deleted too.",
+      "willOwe": "{{customer}} will owe you {{amount}}.",
+      "willHaveCredit": "{{customer}} will have a credit of {{amount}}.",
+      "willOweNothing": "{{customer}} will owe you nothing."
     },
     "heading": "Detail",
     "total": "Total",

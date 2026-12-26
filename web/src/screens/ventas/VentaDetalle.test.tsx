@@ -1042,7 +1042,7 @@ test('while Undo deletes, Void, Undo and Assign customer are off, Share and Copy
   expectWorking()
 })
 
-test('while "Yes, void" deletes, the same three are off behind the question, and a failure gives them back with the focus on Void', async () => {
+test('while "Yes, void" deletes, the same three are off, and a failure gives them back with the focus on Void', async () => {
   await openSale(NO_CUSTOMER, saleJustSaved())
   const read = holdNext()
   await tap('Void')
@@ -1054,7 +1054,7 @@ test('while "Yes, void" deletes, the same three are off behind the question, and
 
   await tap('Yes, void')
 
-  expect(question()).toBeInTheDocument()
+  expect(question()).not.toBeInTheDocument()
   expectFaded()
 
   await answer(jsonResponse(500, {}))

@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useOutletContext } from 'react-router'
-import SettingsAvatar from '../../components/SettingsAvatar'
+import PhoneHeaderRow from '../../components/PhoneHeaderRow'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { listSales } from '../../api/sales'
@@ -75,10 +75,11 @@ export default function Ventas() {
     <ContentArea as="main" className="pantalla">
       <div className="cuerpo">
         <div className="ventas__cabecera">
-          <div className="cabecera-fila cabecera-fila--envoltura">
+          {computer ? (
             <span className="encabezado__titulo">{COMMON_TEXT.sales}</span>
-            <SettingsAvatar />
-          </div>
+          ) : (
+            <PhoneHeaderRow text={COMMON_TEXT.sales} look="title" as="span" />
+          )}
 
           <Pestanas
             items={SALES_PERIODS}
