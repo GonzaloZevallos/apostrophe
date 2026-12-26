@@ -101,7 +101,7 @@ jobs:
       - run: npm --prefix web ci --no-fund --no-audit
       - run: |-
           { sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -0r sudo rm -fv
-      - run: npx --prefix web playwright install --with-deps chromium
+      - run: bash scripts/ci/install-browser.sh
       - run: npm --prefix web run typecheck
       - run: npm --prefix web run lint
       - run: npm --prefix web run build
@@ -166,7 +166,7 @@ jobs:
       - run: npm --prefix web ci --no-fund --no-audit
       - run: |-
           { sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -0r sudo rm -fv
-      - run: npx --prefix web playwright install --with-deps chromium
+      - run: bash scripts/ci/install-browser.sh
       - env:
           BASE_REF: ${{ needs.changes.outputs.base_ref }}
         run: |-
@@ -307,7 +307,7 @@ jobs:
       - run: npm --prefix web ci --no-fund --no-audit
       - run: |-
           { sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } | xargs -0r sudo rm -fv
-      - run: npx --prefix web playwright install --with-deps chromium
+      - run: bash scripts/ci/install-browser.sh
       - run: npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS
         env:
           SHARD: ${{ matrix.shard }}/${{ needs.changes.outputs.e2e_shards }}

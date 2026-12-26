@@ -240,6 +240,40 @@ describe('a chunk with no source map and no code of its own to map', () => {
   })
 })
 
+describe('the table the API reads in its own tests', () => {
+  /** `tests/error_records/test_place_table_files.py` reads it too: the two hold one format. */
+  const SHARED = new URL('./fixtures/place-tables/', import.meta.url)
+  const CHUNK = 'shared-table.js'
+
+  /**
+   * In place of the bundler's map, so that an upgrade that minifies another way changes nothing.
+   * Line 1: `getStock` from column 10, nothing from column 20. Line 2: `request` from column 0.
+   */
+  const FIXED_MAP = JSON.stringify({
+    version: 3,
+    sources: ['../../src/api/stock.ts', '../../src/api/client.ts'],
+    sourcesContent: ['export function getStock(): void {}\n', 'export function request(): void {}\n'],
+    mappings: 'UAAgB,U;ACAA',
+  })
+  const fixedMap: Plugin = {
+    name: 'fixed-map',
+    generateBundle(_output, bundle) {
+      const map = bundle[`assets/${CHUNK}.map`]
+      if (map?.type === 'asset') map.source = FIXED_MAP
+    },
+  }
+
+  it('is what the plugin writes for that chunk', async () => {
+    const root = fixture({ 'src/main.ts': "console.log('mark-shared-table')\n" })
+
+    await buildFixture(root, { plugins: [fixedMap], build: { rolldownOptions: { output: { entryFileNames: `assets/${CHUNK}` } } } })
+
+    const written = path.join(root, 'place-tables')
+    expect(readdirSync(written)).toEqual(readdirSync(SHARED))
+    expect(tableOf(root, CHUNK)).toEqual(JSON.parse(readFileSync(new URL(`${CHUNK}.json`, SHARED), 'utf-8')))
+  })
+})
+
 describe('the config of the front', () => {
   async function pluginNames(option: PluginOption): Promise<string[]> {
     const resolved = await option

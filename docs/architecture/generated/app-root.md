@@ -46,6 +46,7 @@ classDiagram
     forced_language : Language #124; None
     locales_dir : Path
     operator_language : Language
+    place_tables_dir : Path #124; None
     public_url : str
     public_url_is_https : bool
     release : str

@@ -1,6 +1,7 @@
 """Runs the pinned Semgrep over a set of files and returns what it found, for the judge.
 
-The caller hands the files as texts. They are written to a temporary tree, beside a copy of the
+`analyze` takes the files as texts; `scan_head` and `scan_base` read the source files of a commit
+and hand them to it. The texts are written to a temporary tree, beside a copy of the
 installed rules, and Semgrep is run there on each of them by name. A `.mts` or `.cts` file is
 written with `.ts` after its name, and reported under its own.
 
@@ -12,15 +13,17 @@ What the run does not see:
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from scripts.security.exceptions import CodeLocation, Tool
 from scripts.security.judge import Finding
-from scripts.security.process import ProcessResult, Runner, ToolFailureError
+from scripts.security.process import ProcessResult, Runner, ToolFailureError, git_output
 
 _TOOL = "semgrep"
 _BINARY = "semgrep-env/bin/semgrep"
@@ -30,9 +33,20 @@ _RULES = "semgrep-rules"
 _PARSE_ERRORS = frozenset({"PartialParsing", "Syntax error"})
 # The name of the rules copy, which Semgrep puts before every rule id.
 _RULE_PREFIX = "rules."
+# The files known to parse only in part, each explained in the known limits of the ADR
+# docs/adr/20261225-semgrep-with-rules-fetched-at-a-pinned-commit.md.
+PARSED_IN_PART = frozenset({"web/src/api/paymentMethods.ts"})
 # Semgrep does not take these for TypeScript.
 _RENAMED = (".mts", ".cts")
 _INSTALL = "install it with scripts/security/install.sh"
+# Where a commit's source files are looked for.
+_ROOTS = ("app", "scripts", "deploy", "web/src", "web/scripts")
+_EXTENSIONS = (".py", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
+# The modes of a regular file. A symlink is 120000 and a submodule 160000.
+_REGULAR = frozenset({"100644", "100755"})
+_COMMIT = re.compile(r"HEAD|[0-9a-f]{40}")
+# One entry of `git ls-tree -z`: mode, type, object id and path. A tree is never listed with `-r`.
+_ENTRY = re.compile(r"([0-7]{6}) (?:blob|commit) ([0-9a-f]{40})\t(.+)", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -217,3 +231,135 @@ def analyze(files: Mapping[str, str], tools_dir: Path, runner: Runner) -> Analys
         _prepare(rules, work, files, names)
         result = runner(build_command(binary, work, list(names)), work / "tree")
         return _read_outcome(result, work / "report.json", files, names)
+
+
+@dataclass(frozen=True)
+class CommitScan:
+    findings: tuple[Finding, ...] = ()
+    # Sorted paths of the files that were not fully read.
+    not_fully_read: tuple[str, ...] = ()
+
+
+def _is_test(path: str) -> bool:
+    """Whether `path` is a test or a sample of one. When unsure it is not, and it is scanned."""
+    *directories, name = path.split("/")
+    return (
+        fnmatchcase(name, "*.test.*")
+        or fnmatchcase(name, "*.spec.*")
+        or path.startswith("web/src/test/")
+        or "fixtures" in directories
+    )
+
+
+def _refuse_not_utf_8(step: str, paths: Sequence[str]) -> None:
+    if paths:
+        raise ToolFailureError("git", f"{step}: {', '.join(sorted(paths))}")
+
+
+def source_files(root: Path, commit: str, runner: Runner) -> dict[str, str]:
+    """The object id of every file of `commit` to scan, by its path. Reads no content.
+
+    They are the regular files under `app`, `scripts`, `deploy`, `web/src` and `web/scripts`
+    with a Python, TypeScript or JavaScript extension, tests left out. Symlinks, submodules and
+    other languages are out."""
+    if not _COMMIT.fullmatch(commit):
+        raise ToolFailureError("git", "the commit is not HEAD or a full 40-character id")
+    listing = git_output(
+        root, runner, "could not list the files", "ls-tree", "-r", "-z", commit, "--", *_ROOTS
+    )
+    *entries, rest = listing.split("\0")
+    matches = [_ENTRY.fullmatch(entry) for entry in entries]
+    if rest or not all(matches):
+        raise ToolFailureError("git", "the file listing does not have the expected shape")
+    files = {
+        match[3]: match[2]
+        for match in filter(None, matches)
+        if match[1] in _REGULAR and match[3].endswith(_EXTENSIONS) and not _is_test(match[3])
+    }
+    # The runner replaces what is not UTF-8, so the name would not be the file's.
+    _refuse_not_utf_8("listed paths are not UTF-8", [each for each in files if "\ufffd" in each])
+    return files
+
+
+def _read_texts(root: Path, files: Mapping[str, str], runner: Runner) -> dict[str, str]:
+    """The text of each file, read by its object id: one git process per file, so the cost is
+    linear in the files in scope."""
+    texts = {
+        path: git_output(root, runner, f"could not read {path}", "cat-file", "blob", oid)
+        for path, oid in files.items()
+    }
+    replaced = [path for path, text in texts.items() if "\ufffd" in text]
+    _refuse_not_utf_8("files are not UTF-8", replaced)
+    return texts
+
+
+def _scan_commit(
+    root: Path,
+    tools_dir: Path,
+    commit: str,
+    changed: Set[str] | None,
+    runner: Runner,
+) -> tuple[tuple[str, ...], Analysis]:
+    """The requested paths and what Semgrep says of their content at `commit`."""
+    files = source_files(root, commit, runner)
+    if changed is not None:
+        files = {path: oid for path, oid in files.items() if path in changed}
+    texts = _read_texts(root, files, runner)
+    return tuple(texts), analyze(texts, tools_dir, runner)
+
+
+def _refuse(step: str, paths: Sequence[str]) -> None:
+    if paths:
+        raise _failure(f"{step}: {', '.join(sorted(paths))}")
+
+
+def scan_head(
+    root: Path,
+    tools_dir: Path,
+    commit: str,
+    runner: Runner,
+    changed: Set[str] | None = None,
+) -> CommitScan:
+    """What Semgrep reports in the source files of `commit`, the head of a change. `changed`
+    narrows the scan to those of its paths that are source files.
+
+    Every requested file must have been read whole: one not reported as scanned fails the run,
+    and so does a parse error, except in a path of `PARSED_IN_PART`, which is returned as not
+    fully read and fails the run once it parses cleanly. This module only returns those paths:
+    the later work that connects `scan.py` prints them."""
+    requested, analysis = _scan_commit(root, tools_dir, commit, changed, runner)
+    parse_errors = set(analysis.parse_errors)
+    _refuse("files not reported as scanned", analysis.unscanned)
+    _refuse("files did not parse fully", sorted(parse_errors - PARSED_IN_PART))
+    _refuse(
+        "files now parse fully, remove them from PARSED_IN_PART in "
+        "scripts/security/static_analysis.py",
+        sorted(PARSED_IN_PART.intersection(requested) - parse_errors),
+    )
+    return CommitScan(analysis.findings, analysis.parse_errors)
+
+
+def scan_base(
+    root: Path,
+    tools_dir: Path,
+    commit: str,
+    runner: Runner,
+    changed: Set[str] | None = None,
+) -> CommitScan:
+    """What Semgrep reports in the source files of `commit`, the base of a change. `changed`
+    narrows the scan to those of its paths that are source files.
+
+    A file with a parse error or not reported as scanned forgives nothing: its findings are
+    dropped and its path is returned, except that a path of `PARSED_IN_PART` with a parse error
+    keeps them. Any other failure raises, as at head. This module only returns those paths: the
+    later work that connects `scan.py` prints them."""
+    _, analysis = _scan_commit(root, tools_dir, commit, changed, runner)
+    parse_errors = set(analysis.parse_errors)
+    unscanned = set(analysis.unscanned)
+    dropped = unscanned | (parse_errors - PARSED_IN_PART)
+    findings = tuple(
+        finding
+        for finding in analysis.findings
+        if not (isinstance(finding.location, CodeLocation) and finding.location.path in dropped)
+    )
+    return CommitScan(findings, tuple(sorted(parse_errors | unscanned)))
