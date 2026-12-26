@@ -2458,6 +2458,61 @@
         "title": "FirstRunOut",
         "type": "object"
       },
+      "FrameIn": {
+        "properties": {
+          "chunk": {
+            "title": "Chunk",
+            "type": "string"
+          },
+          "column": {
+            "title": "Column",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk",
+          "line",
+          "column"
+        ],
+        "title": "FrameIn",
+        "type": "object"
+      },
+      "FrontReportIn": {
+        "properties": {
+          "frames": {
+            "items": {
+              "$ref": "#/components/schemas/FrameIn"
+            },
+            "maxItems": 10,
+            "title": "Frames",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "release": {
+            "title": "Release",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "route",
+          "release",
+          "frames"
+        ],
+        "title": "FrontReportIn",
+        "type": "object"
+      },
       "GiftCostOut": {
         "description": "What a closed period's Gifts cost (ADR-0058: the amount serialises as `cost_of_goods`\ndoes). It only copies the domain `GiftCost`: `amount` is `null` exactly when every gram\ngiven is pending, never 0.",
         "properties": {
@@ -9603,6 +9658,45 @@
         "summary": "Preview Payment",
         "tags": [
           "payments"
+        ]
+      }
+    },
+    "/error-reports": {
+      "post": {
+        "operationId": "report_front_error_error_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrontReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Front Error",
+        "tags": [
+          "error records"
         ]
       }
     },

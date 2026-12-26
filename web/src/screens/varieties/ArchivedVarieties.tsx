@@ -1,6 +1,6 @@
 /**
  * `Archivadas` (`/varieties/archived`; `varieties.md`, "Archivadas"): a card (the shell draws its
- * "‹ Variedades") and no "+ Nueva venta", listing the archived varieties by name
+ * "‹ Variedades", and a computer's rail has its "+ Nueva venta"), listing the archived varieties by name
  * (`Archivadas.dc.html`, `ArchivadasCompu.dc.html`). Each row is marked "Archivada" (the neutral
  * Insignia) and "Oculta" when the variety is hidden, and has "Restaurar", one tap with no
  * confirmation. A row opens the variety's own page, read-only. With none, a fixed line says so,

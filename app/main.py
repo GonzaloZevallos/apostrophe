@@ -40,7 +40,9 @@ from app.customers.application.ports import LastSales
 from app.db import make_engine
 from app.error_records.adapters.api_failures import MARKER_HEADERS, record_failure, route_templates
 from app.error_records.adapters.file_store import FileErrorRecords
+from app.error_records.adapters.front_reports_router import router as front_reports_router
 from app.error_records.adapters.uvicorn_log import filter_server_log
+from app.error_records.application.front_reports import FrontReports
 from app.error_records.application.recorder import ErrorRecorder, ErrorRecords, NoErrorRecords
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
@@ -290,6 +292,8 @@ def create_app(
     )
     error_recorder = ErrorRecorder(error_records, settings.release, clock)
     app.state.error_recorder = error_recorder
+    # One per app: it holds the limit of what the front may make this installation keep.
+    app.state.front_reports = FrontReports(error_recorder, clock)
     # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
     pinned_catalog_failures: UnexpectedFailures = error_recorder
     app.state.pinned_catalog_failures = pinned_catalog_failures
@@ -478,6 +482,7 @@ def create_app(
     # Not `upkeep_gated` either: only a save that changed the symbol or the decimals may
     # touch the pin, and its router decides (ADR-0014).
     app.include_router(money_format_router, dependencies=gated)
+    app.include_router(front_reports_router, dependencies=gated)
     # After the last router: a failure's Error record names its route from this map.
     app.state.route_templates = route_templates(app.routes)
     filter_server_log()

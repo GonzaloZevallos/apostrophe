@@ -568,7 +568,7 @@ export const SALES_STATES: readonly WalkState[] = [
     screen: 'sale/crash-card',
     route: SALE.replace(':id', '{owing_sale}'),
     steps: [],
-    visible: common('common:somethingWentWrong'),
+    visible: common('common:reload'),
     reads: [{ path: SALE_DETAIL_PATH, status: 200, body: { ...DETAIL_UNPAID, lines: null } }],
   },
 ]
