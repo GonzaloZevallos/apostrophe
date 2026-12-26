@@ -7,7 +7,7 @@
  *
  * Everything the shell decides comes from the leaf route's registry entry (`routes.ts`),
  * found through the route's `handle.screen`: `chromeOf` (`chrome.ts`) turns it into the
- * chrome (a root shows the bar and "+ Nueva venta", a card the bar and a "‹ parent" arrow, a
+ * chrome (a root shows the bar and "+ Nueva venta", a card those two and a "‹ parent" arrow, a
  * form neither; the rail goes only for a registry `modalOnComputer`), and
  * `placeOf(id, viewport)` says which entry each surface marks. Never the pathname, never
  * history, so a reload or a saved link marks the same entry. At most one entry per surface

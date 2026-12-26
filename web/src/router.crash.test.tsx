@@ -14,6 +14,7 @@ import { queryClient } from './queryClient'
 import { router } from './router'
 import css from './styles/app.css?raw'
 import {
+  ANALYSIS,
   CUSTOMERS,
   CUSTOMER_NEW,
   CUSTOMER_PAYMENT,
@@ -52,6 +53,10 @@ const crash = vi.hoisted(() => {
 vi.mock('./screens/Gastos', async (importOriginal) => {
   const original = await importOriginal<typeof import('./screens/Gastos')>()
   return { ...original, default: crash.on('Gastos', original.default) }
+})
+vi.mock('./screens/Analisis', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./screens/Analisis')>()
+  return { ...original, default: crash.on('Analisis', original.default) }
 })
 vi.mock('./screens/Inicio', async (importOriginal) => {
   const original = await importOriginal<typeof import('./screens/Inicio')>()
@@ -238,6 +243,30 @@ describe('a crash while drawing', () => {
 
     await expectTheCard()
     expect(screen.queryAllByRole('navigation', { name: 'Navigation' })).toEqual([])
+  })
+
+  test.each<[string, string, string, Viewport]>([
+    ['a screen', 'Gastos', EXPENSES, 'phone'],
+    ['Analysis', 'Analisis', ANALYSIS, 'computer'],
+    ['an Onboarding address', 'OnboardingLayout', ONBOARDING, 'phone'],
+  ])('of %s offers Reload and Go to Home', async (_, name, address, viewport) => {
+    await openCrashing(name, address, viewport)
+
+    await expectTheCard()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+    // The exact name: the Navigation has its own "Home" link.
+    expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', HOME)
+  })
+
+  test.each<[string, string, string, Viewport]>([
+    ['Home', 'Inicio', HOME, 'phone'],
+    ['Sign in', 'Entrar', LOGIN, 'phone'],
+  ])('of %s offers Reload alone', async (_, name, address, viewport) => {
+    await openCrashing(name, address, viewport)
+
+    await expectTheCard()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Go to Home' })).not.toBeInTheDocument()
   })
 
   test('of New product on a computer leaves the product list present and usable', async () => {

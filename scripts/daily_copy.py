@@ -1,10 +1,11 @@
 """The Operator's command on the daily backup copies (`docs/product/daily-copy.md`). With no
 argument it makes a Sealed copy of the live SQLite database, pushes it to the private
-backups repository and says so in one line on stdout; it deletes no copy. `--check` says
-whether the newest copy there is recent enough, in one pass line. A failure is one fixed
-line on stderr. Both wait up to ten minutes for what they can retry. An interruption
-(SIGINT, SIGHUP or SIGTERM) removes the unencrypted files, names the step it cut and ends
-with an exit status of 128 plus the signal.
+backups repository, then deletes the expired copies there and says in one line on stdout
+what was pushed. `--check` says whether the newest copy there is recent enough, in one pass
+line, and deletes nothing. A failure is one fixed line on stderr. Both wait up to ten
+minutes for what they can retry; the deletion is not retried and is outside that wait. An
+interruption (SIGINT, SIGHUP or SIGTERM) removes the unencrypted files, names the step it
+cut and ends with an exit status of 128 plus the signal.
 """
 
 from __future__ import annotations
@@ -26,9 +27,10 @@ from typing import NoReturn, TextIO
 
 from scripts import backup_copy, backup_repository, drill
 from scripts.backup_repository import BackupRepository, OperationFailed, TooLarge, Unreachable
-from scripts.newest_backup import MalformedListing, copy_name, newest_as_of
+from scripts.newest_backup import MalformedListing, copy_name, expired, newest_as_of
 
 GIT_TIMEOUT_SECONDS = 30
+EXPIRY_TIMEOUT_SECONDS = 60  # for each git call of the deletion step, whatever the deadline
 WAIT_SECONDS = 600  # no new attempt starts after this
 PAUSE_SECONDS = 5.0
 MAX_AGE = timedelta(hours=26)
@@ -79,6 +81,10 @@ _SEAL = _of_a_run("the copy could not be encrypted.", "while encrypting the copy
 _PUSH = _of_a_run(
     "the push was not confirmed; the copy may have arrived.",
     "while pushing the copy; it may have arrived.",
+)
+_DELETE = _of_a_run(
+    "the new copy was pushed, but the deletion of expired copies was not confirmed.",
+    "while deleting expired copies; the new copy was pushed.",
 )
 _FINISH = _of_a_run(
     "the copy was pushed, but the result could not be reported.",
@@ -244,9 +250,12 @@ def _check(run: _Run, inputs: Inputs) -> str | None:
     return None if written else NOT_WRITTEN_LINE
 
 
-def _copy_and_push(run: _Run, inputs: Inputs, database: Path, directory: Path) -> str:
+def _copy_and_push(
+    run: _Run, inputs: Inputs, database: Path, directory: Path
+) -> tuple[str, datetime]:
     """Takes, counts, seals and pushes the copy, every file of it inside `directory`.
-    Returns the name it was pushed under; any failure is raised."""
+    Returns the name it was pushed under and the time that name carries; any failure is
+    raised."""
     copy = directory / backup_copy.DATABASE_MEMBER
     _retried(
         run,
@@ -269,7 +278,17 @@ def _copy_and_push(run: _Run, inputs: Inputs, database: Path, directory: Path) -
         BackupRepository(inputs.remote, inputs.key_path, timeout).push(sealed)
 
     _retried(run, push, OperationFailed, inputs)
-    return sealed.name
+    return sealed.name, taken_at
+
+
+def _delete_expired(run: _Run, inputs: Inputs, taken_at: datetime) -> None:
+    """Deletes the copies that are expired as of `taken_at`, with one attempt at each
+    operation; any failure is raised."""
+    run.enter(_DELETE)
+    repository = BackupRepository(inputs.remote, inputs.key_path, EXPIRY_TIMEOUT_SECONDS)
+    names = expired(repository.list_heads(), taken_at)
+    run.stop_if_signalled()  # one swallowed since the step began deletes nothing
+    repository.delete(names)
 
 
 def _is_gone(directory: str) -> bool:
@@ -289,8 +308,9 @@ def _remove(directory: str | None) -> None:
 
 
 def _push_from_own_directory(run: _Run, inputs: Inputs, database: Path) -> str:
-    """`_copy_and_push` in a directory of its own, removed before this returns or raises.
-    An interruption can cut one removal short, so there are two, as in `scripts/drill.py`."""
+    """`_copy_and_push` and then `_delete_expired`, with a directory of their own, removed
+    before this returns or raises. Returns the name pushed. An interruption can cut one
+    removal short, so there are two, as in `scripts/drill.py`."""
     try:
         try:
             # Read first, changing nothing: the call that blocks runs pending handlers, and
@@ -307,7 +327,8 @@ def _push_from_own_directory(run: _Run, inputs: Inputs, database: Path) -> str:
                 run.directory = directory
             finally:
                 signal.pthread_sigmask(signal.SIG_SETMASK, unblocked)
-            name = _copy_and_push(run, inputs, database, Path(directory))
+            name, taken_at = _copy_and_push(run, inputs, database, Path(directory))
+            _delete_expired(run, inputs, taken_at)
             run.enter(_FINISH)
         finally:
             _remove(run.directory)
@@ -345,8 +366,9 @@ def main(argv: list[str], *, inputs: Inputs | None = None) -> int:
         prog="python -m scripts.daily_copy",
         allow_abbrev=False,
         description=(
-            "Make a Sealed copy of the database and push it to the backups repository, "
-            "or, with --check, say whether the newest copy there is recent enough."
+            "Make a Sealed copy of the database, push it to the backups repository and "
+            "delete the expired copies there, or, with --check, say whether the newest "
+            "copy there is recent enough."
         ),
     )
     parser.add_argument(

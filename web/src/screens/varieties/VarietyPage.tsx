@@ -1,8 +1,8 @@
 /**
  * `VarietyPage` (`VariedadDetalle.dc.html`; varieties.md, "A variety's page"): one variety
  * on its own page. It receives its id only as a prop (`VarietyRoute` is the one reader of
- * the route's `:id`). A detail (the shell draws its back: "‹ Variedades", or "‹ Archivadas"), no "+ Nueva venta" (the route declares
- * `chrome: 'card'`). One summary line; "+ Entrada", "Nuevo precio" and "Sacar del stock" (the
+ * the route's `:id`). A detail (the shell draws its back: "‹ Variedades", or "‹ Archivadas"; the route declares
+ * `chrome: 'card'`, so a computer's rail has its "+ Nueva venta"). One summary line; "+ Entrada", "Nuevo precio" and "Sacar del stock" (the
  * withdrawal form with this variety chosen); four read-only
  * sections. Forms open over the page by history state (`varietyForms.ts`); the "Edit product"
  * form is rendered here, so are the other two (`ThresholdForm`, `CatalogAttributesForm`), and a state that
