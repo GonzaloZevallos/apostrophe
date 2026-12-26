@@ -221,7 +221,7 @@ Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Ass
 - Share y Copy funcionan.
 - Que "Void" también se atenúe es decisión del dueño en GH-2136. Ningún dibujo aprobado muestra este estado.
 - "Yes, void" cierra la pregunta en el momento.
-- Nunca hay un segundo borrado a la vez, ni con dos toques seguidos, ni con la otra acción, ni desde una pantalla reabierta.
+- Desde la pantalla de la Sale nunca hay un segundo borrado a la vez, ni con dos toques seguidos, ni con la otra acción, ni desde una pantalla reabierta.
 - Si un borrado está corriendo o ya terminó se lee solo de la caché de mutaciones, nunca del estado de la pantalla.
 
 ### Cómo termina
@@ -248,6 +248,8 @@ Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Ass
 ### Límites
 
 Aceptado: quien se va y no vuelve no se entera de cómo terminó el borrado, tampoco si falló.
+
+El Undo del aviso de New sale (`useUndoSale`) no lo ve la pantalla de la Sale, ni al revés: si se cruzan, pueden salir dos `DELETE`, y el que llega después normalmente encuentra que la Sale ya no existe y lo dice. La Sale se borra una sola vez.
 
 Quedan para más adelante:
 - una pantalla abierta después de que el borrado salió bien muestra la pantalla de siempre de una Sale que ya no existe;
