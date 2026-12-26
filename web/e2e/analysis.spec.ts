@@ -595,6 +595,132 @@ test('Sales, Profit and Cash of a nine-digit week and month are whole from 900 p
   expect(aside!.x).toBeGreaterThanOrEqual(weeks!.x + weeks!.width)
 })
 
+/** The shared fixture with two weekdays in a 2 to 1 ratio, a $0 one, rows of very different
+ * text lengths, and expense blocks with a long category name and nine-digit amounts. */
+function layoutAnalysis() {
+  const base = structuredClone(analysisFixture)
+  const sales = [499999999, 999999998, 0, 5, 1200, 30000, 7]
+  const counts = [1, 999, 0, 1, 25, 3, 12345]
+  const longName = `Categoría ${'Larguísimo'.repeat(5)}`
+  const expenses = <Block extends typeof base.month_expenses>(block: Block): Block => ({
+    ...block,
+    categories: block.categories.map((category) => ({ ...category, name: longName, total: NINE_DIGITS })),
+    purchases: NINE_DIGITS,
+  })
+  return {
+    ...base,
+    weekdays: base.weekdays.map((day, at) => ({ ...day, sales: sales[at]!, count: counts[at]! })),
+    month_expenses: expenses(base.month_expenses),
+    since_first_record_expenses: expenses(base.since_first_record_expenses),
+  }
+}
+
+async function openLayoutAnalysis(page: Page): Promise<void> {
+  await signUpNewBusiness(page)
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    if (request.resourceType() !== 'fetch' || request.method() !== 'GET') return route.fallback()
+    if (/\/analysis$/.test(new URL(request.url()).pathname)) return route.fulfill({ json: layoutAnalysis() })
+    return route.fallback()
+  })
+  await page.goto(ANALYSIS)
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(7)
+}
+
+/** The track and the fill of one weekday's bar: the row's only child with no text, and its child. */
+async function weekdayBar(page: Page, day: string): Promise<{ left: number; track: number; fill: number }> {
+  return page.getByRole('complementary').getByText(day, { exact: true }).evaluate((label) => {
+    const track = Array.from(label.parentElement!.children).find((child) => child.textContent === '')!
+    const box = track.getBoundingClientRect()
+    return { left: box.left, track: box.width, fill: track.firstElementChild!.getBoundingClientRect().width }
+  })
+}
+
+test('the seven weekday bars share one scale, at phone and computer widths', async ({ page }) => {
+  await openLayoutAnalysis(page)
+  for (const width of [246, 320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const bars = []
+    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) bars.push(await weekdayBar(page, day))
+    const [mon, tue, wed] = bars as [(typeof bars)[number], (typeof bars)[number], (typeof bars)[number]]
+    for (const bar of bars) {
+      expect(Math.abs(bar.track - tue.track), `equal tracks at ${width} px`).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(bar.left - tue.left), `tracks start together at ${width} px`).toBeLessThanOrEqual(0.5)
+    }
+    expect(tue.track, `a track to read at ${width} px`).toBeGreaterThanOrEqual(48)
+    expect(Math.abs(tue.fill - tue.track), `the best day fills its track at ${width} px`).toBeLessThanOrEqual(1)
+    expect(Math.abs(tue.fill - 2 * mon.fill), `2 to 1 at ${width} px`).toBeLessThanOrEqual(1)
+    expect(wed.fill, `no bar for a $ 0 day at ${width} px`).toBe(0)
+  }
+})
+
+test('on the computer the month selector is below the title and above every figure', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openLayoutAnalysis(page)
+  const title = await page.getByRole('heading', { level: 1, name: 'Analysis' }).boundingBox()
+  const selector = await page.getByRole('button', { name: 'Previous month' }).boundingBox()
+  expect(selector!.y).toBeGreaterThanOrEqual(title!.y + title!.height)
+  const figures = await page.getByRole('main').getByText(/\$\s-?\d/).all()
+  expect(figures.length).toBeGreaterThan(0)
+  for (const figure of figures) {
+    expect((await figure.boundingBox())!.y).toBeGreaterThanOrEqual(selector!.y + selector!.height)
+  }
+})
+
+test('no Analysis amount takes more than one line, at any width', async ({ page }) => {
+  await openLayoutAnalysis(page)
+  for (const width of [320, 390, 900, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    const found = await page.getByRole('main').evaluate((main) => {
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
+      const split: string[] = []
+      let amounts = 0
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const match of (node.textContent ?? '').matchAll(/\$\s-?\d[\d.,]*/g)) {
+          const range = document.createRange()
+          range.setStart(node, match.index)
+          range.setEnd(node, match.index + match[0].length)
+          const tops = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top)))
+          amounts += 1
+          if (tops.size > 1) split.push(match[0])
+        }
+      }
+      return { amounts, split }
+    })
+    expect(found.amounts).toBeGreaterThan(0)
+    expect(found.split, `amounts on two lines at ${width} px`).toEqual([])
+  }
+})
+
+test('each section title starts at the left edge of what it names and sits closer to it', async ({ page }) => {
+  await openLayoutAnalysis(page)
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(7)
+    for (const title of await page.getByRole('heading', { level: 2 }).all()) {
+      const place = await title.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        let above: Element = node
+        while (above.previousElementSibling === null) above = above.parentElement!
+        const box = node.getBoundingClientRect()
+        const next = node.nextElementSibling!.getBoundingClientRect()
+        return {
+          text: range.getClientRects()[0]!.left - box.left,
+          edge: box.left - next.left,
+          below: next.top - box.bottom,
+          above: box.top - above.previousElementSibling!.getBoundingClientRect().bottom,
+        }
+      })
+      const name = `${await title.textContent()} at ${width} px`
+      expect(Math.abs(place.text), name).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(place.edge), name).toBeLessThanOrEqual(0.5)
+      // The aside's first title has nothing above it on the computer: its column starts there.
+      if (place.above >= 0) expect(place.below, name).toBeLessThan(place.above)
+    }
+  }
+})
+
 test('Análisis shows the Gift cost under "given away", its marker on its own line, at 320 px and 246 px', async ({
   page,
 }) => {

@@ -337,7 +337,8 @@ Lo que lleva la API:
 ### Por día de la semana, desde el First record
 
 - **Cada día de la semana, de lunes a domingo**: el total de ventas y la cantidad de ventas, según la fecha de cada venta en hora argentina. Los Stock withdrawals nunca cuentan.
-- **Best weekday**: el de mayor total de ventas; si hay empate, el día que va antes en el orden de lunes a domingo. Cuando todos los días están en $0, no se marca ninguno.
+- **Best weekday**: el de mayor total de ventas; si hay empate, el día que va antes en el orden de lunes a domingo. Cuando todos los días están en $0, ninguno lo es. La regla vale para `best` en la API; la pantalla no lo marca.
+- El título del bloque, sus barras y la ausencia de marca están en `docs/product/analysis-layout.md`.
 
 ### Desde el First record
 
@@ -387,7 +388,7 @@ Lo que lleva la API:
   - Desde la parte 1 de GH-879, la cabecera del mes suma sus tres líneas (Average sale, Purchases, Cash) en el mismo orden que en el teléfono.
   - Desde la parte 2 de GH-879, las tablas de semanas y de meses suman las cifras de "Las cifras del Dibujo 9 en las filas"; sus columnas y su segunda línea están en `docs/product/analysis-layout.md`.
   - Desde la parte 2 de GH-1438, el "You gave away" de las filas y el "given away" de la cabecera muestran el Gift cost en plata (ver "Lo regalado, en plata").
-  - Fuera de la cabecera del mes y de las tablas de semanas y de meses, la disposición de la computadora no cambia.
+  - Fuera de la cabecera del mes, las tablas de semanas y de meses y lo que define `docs/product/analysis-layout.md`, la disposición de la computadora no cambia.
   - La disposición del teléfono nunca la cambia, y la línea de fecha, el segmento, el avatar y la tarjeta Expenses no se dibujan.
 - **Filas de semana y de mes**: en el teléfono son tarjetas (ver En el teléfono). En la computadora, las cifras que no son columna van en la segunda línea de cada fila (`docs/product/analysis-layout.md`). Cada cifra va en palabras, y lo pendiente y lo negativo se dicen con una palabra o un signo, nunca solo con el color, en los dos temas.
 - **Las cifras del Dibujo 9**:
@@ -401,7 +402,7 @@ Lo que lleva la API:
 
 ### En el teléfono (debajo del corte de 900 px)
 
-- **El selector de mes primero**: es el primer control del contenido de Analysis, después del encabezado, el segmento Home | Analysis y la tarjeta Expenses. La regla de orden que Expenses aplica a su propio selector de mes está acotada a Expenses y nunca llega a Analysis.
+- **El selector de mes primero**: es el primer control del contenido de Analysis, después del encabezado, el segmento Home | Analysis y la tarjeta Expenses; en la computadora, debajo del h1 (`docs/product/analysis-layout.md`). La regla de orden que Expenses aplica a su propio selector de mes está acotada a Expenses y nunca llega a Analysis.
 - **Una sola disposición a la vez**:
   - En ancho de teléfono, las tres secciones (por producto, últimas 8 semanas, últimos 12 meses) se muestran como listas de tarjetas, y no hay ninguna tabla en la página.
   - En ancho de computadora se muestran como tablas, y no hay ninguna tarjeta en la página.
@@ -435,7 +436,7 @@ Lo que lleva la API:
 
 ## Métricas
 
-- **Respuestas sin cuentas (criterio 1)**: una prueba del front sobre un negocio sembrado lee, solo desde la pantalla, el mejor y el peor producto por Margin, la Best week marcada, el Best weekday marcado y la Expense category más grande del mes. Cada una coincide con la respuesta esperada.
+- **Respuestas sin cuentas (criterio 1)**: una prueba del front sobre un negocio sembrado lee, solo desde la pantalla, el mejor y el peor producto por Margin, la Best week marcada, el Best weekday (por su barra más larga y su cifra: la pantalla no lo marca) y la Expense category más grande del mes. Cada una coincide con la respuesta esperada.
 - **Un solo cálculo (criterio 2)**:
   - En cada semana, cada mes y la ventana histórica de una historia sembrada, las ventas, el Cost of goods sold, el Stock shortfall, el costo de cada Withdrawal reason, las Expenses, el Profit y el Cash son iguales a las cifras de Resultados (#7) y a un cálculo directo. 0 diferencias.
   - Las ventas de la tabla de productos suman las ventas del mes menos su envío.
