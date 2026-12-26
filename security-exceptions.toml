@@ -73,3 +73,67 @@ rule = "jwt"
 fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:jwt:64"
 reason = "Invented JWT-shaped example that tests the repository's own secret scanner, not a token any service issued."
 expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.detect-redos"
+path = "web/src/i18n/keyShape.ts"
+code = "return KEY_SHAPE.test(text)"
+reason = "Linear pattern: each repeated group starts with a dot that the classes around it exclude, so there is one way to match."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop"
+path = "web/scripts/i18n/baseline.ts"
+code = "value = (value as Record<string, unknown>)[token]"
+reason = "The loop only reads, each step behind `Object.hasOwn`; nothing is assigned through the key."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.unsafe-dynamic-method"
+path = "web/src/components/paymentMethodIcons.ts"
+code = "return PAYMENT_METHOD_ICON_NAME[paymentMethodIconKey(key)]()"
+reason = "The key is one of a fixed set: `paymentMethodIconKey` turns anything else into the default."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.unsafe-dynamic-method"
+path = "web/src/screens/varieties/renderVarieties.tsx"
+code = "const override = overrides[key]"
+reason = "Test harness: the functions it calls are the ones each test passes in, and the app does not ship it."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.insecure-file-permissions"
+path = "app/business_removal/adapters/export_file.py"
+code = "os.chmod(resolved, 0o700)"
+reason = "0o700 is a directory open to its owner alone, the least that lets the owner use it."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.insecure-file-permissions"
+path = "app/error_records/adapters/file_store.py"
+code = "os.chmod(directory, 0o700)"
+reason = "0o700 is a directory open to its owner alone, the least that lets the owner use it."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.regex_dos"
+path = "scripts/docs/adr_ids.py"
+code = "_DATED_NAME = re.compile(r\"^([0-9]{8})((?:-[a-z0-9]+)+)\\.md$\")"
+reason = "Each repetition starts with a hyphen its class excludes, so it cannot backtrack badly; it reads this repository's file names."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.regex_dos"
+path = "scripts/docs/adr_ids.py"
+code = "JOINED_PREFIX = re.compile(rf\"(docs/adr/|ADR-) (?={ID_TEXT}|[0-9]{{8}})\")"
+reason = "The id pattern it looks ahead for splits at hyphens only, so it cannot backtrack badly; it reads this repository's documents."
+expires = 2027-03-25
