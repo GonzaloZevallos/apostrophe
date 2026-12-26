@@ -71,6 +71,12 @@ describe('moneyFormatter over money.vectors.json', () => {
     expect(moneyFormatter({ symbol: '$&', decimals: 0 }).keepTogether('a $& 5')).toBe('a $&\u00a05')
   })
 
+  test('a negative amount is kept together with its symbol, a bare minus is not', () => {
+    const money = moneyFormatter({ symbol: '$', decimals: 0 })
+    expect(money.keepTogether(money.money(-537500))).toBe('$ -537.500')
+    expect(money.keepTogether('A $ -x and a $ - 5')).toBe('A $ -x and a $ - 5')
+  })
+
   test('something that is not an amount is refused', () => {
     expect(() => moneyFormatter({ symbol: '$', decimals: 0 }).money('abc')).toThrow('Not an amount: abc')
   })
