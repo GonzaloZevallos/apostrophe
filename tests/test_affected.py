@@ -1,6 +1,6 @@
 """`scripts/affected.py` (ADR-0039): the wrapper behind the affected forms of `web-tests`
 and `web-e2e`. Every call goes through an injected command runner, so no test runs git
-or npm; the discovery tests read fixture trees under `tmp_path` and the real `web/src`.
+or npm; the discovery tests read fixture trees under `tmp_path` and the real `web/`.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from scripts.affected import (
+    MAX_LOCAL_SELECTED_FILES,
     REPO_ROOT,
     CommandResult,
     changed_paths,
@@ -20,6 +21,7 @@ from scripts.affected import (
 )
 
 BASE = "abc1234"
+GUARD_RUN = ["npm", "--prefix", "web", "test", "--", "src/routes.test.ts"]
 
 
 class FakeRunner:
@@ -254,15 +256,31 @@ def test_vitest_runs_the_guards_after_a_passing_changed_run(
 
 
 def test_vitest_exits_one_when_changed_selects_no_test_file(
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # `vitest run --changed` itself exits 0 here; the wrapper must not.
+    # `vitest run --changed` itself exits 0 here; the wrapper must not, even with green guards.
+    runner = FakeRunner(diff=["app/main.py"], selected=[], npm_codes=[0])
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 1
+
+    assert runner.npm_commands == [GUARD_RUN]
+    assert "affected: nothing selected -> guards only, then full" in capsys.readouterr().err
+
+
+def test_a_red_guard_run_on_an_empty_selection_returns_its_own_code(tmp_path: Path) -> None:
+    runner = FakeRunner(diff=["app/main.py"], selected=[], npm_codes=[7])
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 7
+
+    assert runner.npm_commands == [GUARD_RUN]
+
+
+def test_an_empty_selection_with_no_guard_runs_no_npm(tmp_path: Path) -> None:
     runner = FakeRunner(diff=["app/main.py"], selected=[])
 
-    assert main(["vitest", BASE], runner) == 1
+    assert main(["vitest", BASE], runner, _unguarded_tree(tmp_path)) == 1
 
     assert runner.npm_commands == []
-    assert "affected: nothing selected -> full" in capsys.readouterr().err
 
 
 def test_vitest_returns_the_code_of_a_failing_selection_listing() -> None:
@@ -293,28 +311,33 @@ def test_vitest_with_nothing_changed_runs_no_npm() -> None:
 
 
 def _guarded_tree(root: Path) -> Path:
-    """A fixture `web/src` whose guard set is exactly `src/routes.test.ts`."""
+    """A fixture `web/` whose guard set is exactly `src/routes.test.ts`."""
     return _tree(root, {"routes.test.ts": "import { readdirSync } from 'node:fs'"})
+
+
+def _unguarded_tree(root: Path) -> Path:
+    """A fixture `web/` with a test and no guard."""
+    return _tree(root, {"plain.test.ts": "expect(1)"})
 
 
 def _selection(count: int) -> list[str]:
     return [f"src/selected/{index}.test.ts" for index in range(count)]
 
 
-@pytest.mark.parametrize("total", [149, 150])
+@pytest.mark.parametrize("total", [MAX_LOCAL_SELECTED_FILES - 1, MAX_LOCAL_SELECTED_FILES])
 @pytest.mark.parametrize("guard_code", [0, 7])
 def test_vitest_up_to_the_limit_runs_both_passes(
     total: int, guard_code: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     runner = FakeRunner(
-        diff=["web/package.json"], selected=_selection(total - 1), npm_codes=[0, guard_code]
+        diff=["web/package.json"], selected=_selection(total), npm_codes=[0, guard_code]
     )
 
     assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == guard_code
 
     assert runner.npm_commands == [
         ["npm", "--prefix", "web", "test", "--", f"--changed={BASE}"],
-        ["npm", "--prefix", "web", "test", "--", "src/routes.test.ts"],
+        GUARD_RUN,
     ]
     err = capsys.readouterr().err
     assert "affected: changed" in err
@@ -322,25 +345,56 @@ def test_vitest_up_to_the_limit_runs_both_passes(
     assert "too large" not in err
 
 
-def test_vitest_over_the_limit_runs_no_test_and_exits_nine(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # 150 selected files plus the guard: 151.
-    runner = FakeRunner(diff=["web/package.json"], selected=_selection(150))
+def _too_large(count: int) -> str:
+    return (
+        f"affected: too large ({count} files besides the guards, limit "
+        f"{MAX_LOCAL_SELECTED_FILES}) -> guards only, full on GitHub"
+    )
 
-    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 9
+
+@pytest.mark.parametrize(("guard_code", "expected"), [(0, 9), (7, 7)])
+def test_vitest_over_the_limit_runs_only_the_guards(
+    guard_code: int, expected: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner = FakeRunner(
+        diff=["web/package.json"],
+        selected=_selection(MAX_LOCAL_SELECTED_FILES + 1),
+        npm_codes=[guard_code],
+    )
+
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == expected
+
+    assert runner.npm_commands == [GUARD_RUN]
+    assert _too_large(MAX_LOCAL_SELECTED_FILES + 1) in capsys.readouterr().err
+
+
+def test_over_the_limit_with_no_guard_runs_no_npm(tmp_path: Path) -> None:
+    runner = FakeRunner(
+        diff=["web/package.json"], selected=_selection(MAX_LOCAL_SELECTED_FILES + 1)
+    )
+
+    assert main(["vitest", BASE], runner, _unguarded_tree(tmp_path)) == 9
 
     assert runner.npm_commands == []
-    assert "affected: too large (151 files, limit 150) -> full on GitHub" in capsys.readouterr().err
+
+
+def test_a_passing_changed_run_with_no_guard_runs_no_second_npm(tmp_path: Path) -> None:
+    runner = FakeRunner(diff=["web/src/a.ts"], npm_codes=[0])
+
+    assert main(["vitest", BASE], runner, _unguarded_tree(tmp_path)) == 0
+
+    assert runner.npm_commands == [["npm", "--prefix", "web", "test", "--", f"--changed={BASE}"]]
 
 
 @pytest.mark.parametrize(
     "guard_listed_as",
     ["[unit] src/routes.test.ts", "/home/dev/repo/web/src/routes.test.ts"],
 )
-def test_a_guard_that_is_also_selected_counts_once(tmp_path: Path, guard_listed_as: str) -> None:
-    # 149 others plus the guard is 150; counting the guard twice would refuse the run.
-    runner = FakeRunner(diff=["web/src/a.ts"], selected=[*_selection(149), guard_listed_as])
+def test_a_selected_guard_does_not_use_up_the_limit(tmp_path: Path, guard_listed_as: str) -> None:
+    runner = FakeRunner(
+        diff=["web/src/a.ts"],
+        selected=[*_selection(MAX_LOCAL_SELECTED_FILES), guard_listed_as],
+    )
 
     assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 0
 
@@ -350,15 +404,17 @@ def test_a_guard_that_is_also_selected_counts_once(tmp_path: Path, guard_listed_
 def test_a_selected_path_that_cannot_be_placed_still_counts_as_one_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # 149 others plus the guard is 150; the `..` path is the 151st.
+    # The limit is used up; the `..` path is one over.
     runner = FakeRunner(
-        diff=["web/src/a.ts"], selected=[*_selection(149), "[unit] src/x/../y.test.ts"]
+        diff=["web/src/a.ts"],
+        selected=[*_selection(MAX_LOCAL_SELECTED_FILES), "[unit] src/x/../y.test.ts"],
+        npm_codes=[0],
     )
 
     assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 9
 
-    assert runner.npm_commands == []
-    assert "affected: too large (151 files, limit 150) -> full on GitHub" in capsys.readouterr().err
+    assert runner.npm_commands == [GUARD_RUN]
+    assert _too_large(MAX_LOCAL_SELECTED_FILES + 1) in capsys.readouterr().err
 
 
 def test_a_wrapper_never_passes_a_flag_that_accepts_an_empty_selection(tmp_path: Path) -> None:
@@ -390,13 +446,19 @@ def test_a_bad_command_line_is_refused_before_any_command_runs(
 # --- discover_guards: fixture trees ----------------------------------------------------
 
 
-def _tree(root: Path, files: dict[str, str]) -> Path:
-    web_src = root / "web" / "src"
+def _web_tree(root: Path, files: dict[str, str]) -> Path:
+    """A fixture `web/` holding `files`, named relative to it."""
+    web = root / "web"
     for name, text in files.items():
-        path = web_src / name
+        path = web / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
-    return web_src
+    return web
+
+
+def _tree(root: Path, files: dict[str, str]) -> Path:
+    """A fixture `web/` holding `files`, named relative to `web/src`."""
+    return _web_tree(root, {f"src/{name}": text for name, text in files.items()})
 
 
 @pytest.mark.parametrize(
@@ -411,13 +473,13 @@ def _tree(root: Path, files: dict[str, str]) -> Path:
     ],
 )
 def test_a_test_with_a_guard_pattern_of_its_own_is_found(tmp_path: Path, text: str) -> None:
-    web_src = _tree(tmp_path, {"a.test.ts": text})
+    web = _tree(tmp_path, {"a.test.ts": text})
 
-    assert discover_guards(web_src) == ["src/a.test.ts"]
+    assert discover_guards(web) == ["src/a.test.ts"]
 
 
 def test_a_test_is_found_through_a_one_level_helper_import(tmp_path: Path) -> None:
-    web_src = _tree(
+    web = _tree(
         tmp_path,
         {
             "sub/viaHelper.test.ts": "import { scan } from './scan'\nscan()",
@@ -427,11 +489,11 @@ def test_a_test_is_found_through_a_one_level_helper_import(tmp_path: Path) -> No
         },
     )
 
-    assert discover_guards(web_src) == ["src/sub/viaHelper.test.ts", "src/viaIndex.test.tsx"]
+    assert discover_guards(web) == ["src/sub/viaHelper.test.ts", "src/viaIndex.test.tsx"]
 
 
 def test_a_two_level_chain_is_not_found_the_stated_limit(tmp_path: Path) -> None:
-    web_src = _tree(
+    web = _tree(
         tmp_path,
         {
             "deep.test.ts": "import { a } from './a'\na()",
@@ -440,11 +502,11 @@ def test_a_two_level_chain_is_not_found_the_stated_limit(tmp_path: Path) -> None
         },
     )
 
-    assert discover_guards(web_src) == []
+    assert discover_guards(web) == []
 
 
 def test_a_plain_component_test_is_not_found(tmp_path: Path) -> None:
-    web_src = _tree(
+    web = _tree(
         tmp_path,
         {
             "Button.test.tsx": "import { Button } from './Button'\nrender(<Button />)",
@@ -452,11 +514,11 @@ def test_a_plain_component_test_is_not_found(tmp_path: Path) -> None:
         },
     )
 
-    assert discover_guards(web_src) == []
+    assert discover_guards(web) == []
 
 
 def test_a_test_file_imported_by_a_test_is_not_a_helper(tmp_path: Path) -> None:
-    web_src = _tree(
+    web = _tree(
         tmp_path,
         {
             "a.test.ts": "import './b.test'",
@@ -464,14 +526,36 @@ def test_a_test_file_imported_by_a_test_is_not_a_helper(tmp_path: Path) -> None:
         },
     )
 
-    assert discover_guards(web_src) == ["src/b.test.ts"]
+    assert discover_guards(web) == ["src/b.test.ts"]
+
+
+def test_guards_are_found_under_src_and_scripts_and_no_third_folder(tmp_path: Path) -> None:
+    reads = "import { readdirSync } from 'node:fs'"
+    web = _web_tree(
+        tmp_path,
+        {
+            "src/b.test.ts": reads,
+            "scripts/i18n/a.test.ts": reads,
+            "node_modules/pkg/c.test.ts": reads,
+            "e2e/d.test.ts": reads,
+        },
+    )
+
+    assert discover_guards(web) == ["scripts/i18n/a.test.ts", "src/b.test.ts"]
+
+
+def test_a_tree_without_a_scripts_folder_still_lists_its_guards(tmp_path: Path) -> None:
+    web = _web_tree(tmp_path, {"src/a.test.ts": "import { readdirSync } from 'node:fs'"})
+
+    assert not (web / "scripts").exists()
+    assert discover_guards(web) == ["src/a.test.ts"]
 
 
 # --- discover_guards: the real tree ----------------------------------------------------
 
 
 def test_the_real_tree_holds_every_known_whole_tree_guard() -> None:
-    found = set(discover_guards(REPO_ROOT / "web" / "src"))
+    found = set(discover_guards(REPO_ROOT / "web"))
 
     assert {
         "src/architecture/forbiddenApis.real.test.ts",
@@ -484,4 +568,10 @@ def test_the_real_tree_holds_every_known_whole_tree_guard() -> None:
         "src/architecture/installShell.test.ts",
         "src/components/inAppState.test.ts",
         "src/routes.test.ts",
+        "src/architecture/e2eToastRule.test.ts",
+        "src/architecture/soldLeaves.test.ts",
+        "scripts/i18n/baseline.real.test.ts",
+        "scripts/i18n/copyLimits.real.test.ts",
+        "scripts/i18n/resolve.real.test.ts",
+        "scripts/i18n/refusals.baseline.test.ts",
     } <= found
