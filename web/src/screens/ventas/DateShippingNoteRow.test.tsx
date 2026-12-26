@@ -19,9 +19,10 @@ interface HostProps {
   repriceNote?: string | null
   noteLoading?: boolean
   shippingRefusal?: string | null
+  noteHold?: { sentence: string; openingDate: string } | null
 }
 
-function Host({ today = TODAY, decimals = 0, repriceNote, noteLoading, shippingRefusal }: HostProps) {
+function Host({ today = TODAY, decimals = 0, repriceNote, noteLoading, shippingRefusal, noteHold }: HostProps) {
   const draft = useSaleDraft({ today })
   return (
     <MoneyFormatProvider format={{ symbol: '$', decimals }}>
@@ -30,6 +31,7 @@ function Host({ today = TODAY, decimals = 0, repriceNote, noteLoading, shippingR
         repriceNote={repriceNote}
         noteLoading={noteLoading}
         shippingRefusal={shippingRefusal}
+        noteHold={noteHold}
       />
     </MoneyFormatProvider>
   )
@@ -285,5 +287,73 @@ describe('the note, the loading mark and the shipping refusal', () => {
     expect(shippingInput().getAttribute('aria-describedby')).toBe(refusal.id)
     expect(refusal).toBeVisible()
     refusalOnly.unmount()
+  })
+})
+
+// jsdom sees no layout: these prove what the held space adds to the page; the e2e spec proves its height.
+describe('the space held for the note', () => {
+  const HOLD = { sentence: 'Prices updated for 03/11', openingDate: TODAY }
+  const OTHER_DAY = '2026-11-03'
+  /** The invisible sizer: it has no role, name or text to be found by, only the words it draws. */
+  const sizer = () => document.querySelector('[data-sizer]')
+  const pickDate = (date: string) => fireEvent.change(dateInput(), { target: { value: date } })
+
+  test('space is held while the row is open or the date is not the opening one', async () => {
+    render(<Host noteHold={HOLD} />)
+    expect(sizer()).toBeNull()
+    await open()
+    expect(sizer()).not.toBeNull()
+    pickDate(OTHER_DAY)
+    await open()
+    expect(sizer()).not.toBeNull()
+    await open()
+    pickDate(TODAY)
+    await open()
+    expect(sizer()).toBeNull()
+  })
+
+  test('the sizer has the sentence to draw and no text, role or id, and is hidden from everyone', async () => {
+    render(<Host noteHold={HOLD} />)
+    await open()
+    const span = sizer() as HTMLElement
+    expect(span).toHaveAttribute('data-sizer', HOLD.sentence)
+    expect(span).toHaveAttribute('aria-hidden', 'true')
+    expect(span).toHaveClass('campo__ayuda')
+    expect(span.childNodes).toHaveLength(0)
+    const wrapper = span.parentElement as HTMLElement
+    expect(wrapper.childNodes).toHaveLength(1)
+    for (const element of [wrapper, span]) {
+      expect(element).not.toHaveAttribute('role')
+      expect(element).not.toHaveAttribute('id')
+    }
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status')).not.toContainElement(wrapper)
+    expect(screen.queryByText(HOLD.sentence)).toBeNull()
+  })
+
+  test('the status element is the same when the row opens or closes and when the space becomes held', async () => {
+    const { rerender } = render(<Host noteHold={HOLD} />)
+    const status = screen.getByRole('status')
+    await open()
+    expect(screen.getByRole('status')).toBe(status)
+    pickDate(OTHER_DAY)
+    rerender(<Host noteHold={HOLD} repriceNote={HOLD.sentence} />)
+    await open()
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent(HOLD.sentence)
+    expect(sizer()).not.toBeNull()
+  })
+
+  test.each([
+    ['no noteHold', undefined],
+    ['a null noteHold', null],
+  ])('with %s the status sits straight in the row body, with nothing held', async (_name, noteHold) => {
+    render(<Host noteHold={noteHold} />)
+    const body = () => document.getElementById(row().getAttribute('aria-controls') as string)
+    expect(screen.getByRole('status').parentElement).toBe(body())
+    await open()
+    pickDate(OTHER_DAY)
+    expect(screen.getByRole('status').parentElement).toBe(body())
+    expect(sizer()).toBeNull()
   })
 })
