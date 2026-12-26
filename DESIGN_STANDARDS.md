@@ -139,4 +139,4 @@ A figure the eye scans down a column, along a row or in a total draws its digits
 
 **Newest first.** Every list of things that already happened goes from newest to oldest. The only exception is a list whose own job is to deal with the oldest first: "Owed to you" in Customers and Home, the Record payment preview, and the Reminder with its Sales still owing. Charts are not lists and stay left to right.
 
-**Nothing shared moves.** An element that repeats across screens has the same box on all of them, also while loading. Test: `web/e2e/nothingSharedMoves.spec.ts` (the five Tab roots at 320 and 390 px).
+**Nothing shared moves.** An element that repeats across screens has the same box on all of them, also while loading. Test: `web/e2e/nothingSharedMoves.spec.ts` (the five Tab roots at 320 and 390 px; on a computer, the side rail and the page titles of the computer's root tabs at 1280 px, with data only, the titles' top edge apart from the spec's named exceptions).

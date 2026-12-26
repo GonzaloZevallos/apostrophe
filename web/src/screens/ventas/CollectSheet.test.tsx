@@ -1126,6 +1126,34 @@ test('clearing the date keeps the date, makes no request and keeps the total', a
   expect(view.requests).toHaveLength(asked)
 })
 
+/** The Date, shipping and note row's status region: after the Sheet's warnings, before Change. */
+const noteRegion = () => screen.getAllByRole('status')[1] as HTMLElement
+
+test('while the prices load the date row shows no loading mark: the Total row has the only one', async () => {
+  const user = userEvent.setup()
+  mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) })
+  await ready()
+  await setDate(user, PAST)
+  await waitFor(() => expect(totalRow().querySelector('[aria-hidden="true"]')).not.toBeNull())
+  expect(noteRegion()).toBeEmptyDOMElement()
+})
+
+test("the reprice note's space is held for the chosen date from the opening date on, and stays empty of text", async () => {
+  const user = userEvent.setup()
+  mountOn({ products: (date) => (date === PAST ? 'held' : rosa(1000)) })
+  await ready()
+  // The sizer has no role, name or text to be found by, only the words it draws.
+  const sizer = () => document.querySelector('[data-sizer]')
+  expect(sizer()).toBeNull()
+  await setDate(user, PAST)
+  await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+  expect(sizer()).toHaveAttribute('data-sizer', NOTE_PAST)
+  expect(screen.queryByText(NOTE_PAST)).not.toBeInTheDocument()
+  await setDate(user, TODAY)
+  await user.click(screen.getByRole('button', { name: ROW_TITLE }))
+  expect(sizer()).toBeNull()
+})
+
 describe('the reprice note', () => {
   test('a shipping-only change never shows it, and the Total follows the shipping', async () => {
     const user = userEvent.setup()
