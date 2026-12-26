@@ -275,7 +275,7 @@ def test_a_run_that_cannot_be_trusted_is_a_failure_that_quotes_nothing(
     with pytest.raises(ToolFailureError) as raised:
         analyze(FILES, tools, FakeSemgrep(report, exit_code))
 
-    assert str(raised.value).startswith(f"semgrep failed: {message}")
+    assert str(raised.value) == f"semgrep failed: {message}"
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
     for text in (CHILD_OUTPUT, "Timeout", *FILES[DIGEST].split()):

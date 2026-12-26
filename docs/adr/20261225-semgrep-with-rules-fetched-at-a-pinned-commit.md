@@ -68,7 +68,15 @@ Semgrep desde ese árbol, nombrando cada archivo. El comando exacto está en `bu
   quitan del entorno limpio común porque git, gitleaks y npm lo comparten. Las variables `SEMGREP_*` sí se quitan ahí.
 - `SEMGREP_SETTINGS_FILE` y `SEMGREP_LOG_FILE` apuntan a la carpeta temporal, porque por defecto van a `HOME`. El de
   configuración nunca es el dispositivo nulo: Semgrep reemplaza ese archivo.
-- `--legacy --oss-only`, sin métricas ni chequeo de versión, y con los comentarios que suprimen hallazgos apagados.
+- `--legacy`: corre el CLI de Python de la instalación. Sin la opción, Semgrep 1.190.0 ejecuta el primer
+  `pysemgrep` que encuentra en `PATH`, que puede ser de otra instalación.
+- `--oss-only`: usa solo el motor abierto aunque la configuración de quien corre pida el Pro, así el resultado no
+  depende de una cuenta.
+- `--metrics=off`: sin eso, Semgrep puede mandar datos de uso a su servidor, según de dónde vengan las reglas y si hay
+  una sesión iniciada.
+- `--disable-version-check`: la versión está fijada, así que preguntar por una nueva es un pedido de red que no sirve.
+- Los comentarios que suprimen hallazgos van apagados: la única forma de perdonar un hallazgo es una entrada en
+  `security-exceptions.toml`.
 - `--max-target-bytes=0` y `--timeout=0`: sin límite. No se fija un límite de tiempo: ninguna regla resultó
   demasiado lenta en el árbol completo.
 - Las reglas se nombran con la ruta relativa `../rules`, así el ID de cada regla no depende de dónde se instalaron;
