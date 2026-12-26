@@ -55,10 +55,12 @@ class ErrorRecorder:
         with contextlib.suppress(Exception):
             _LOG.warning(_NOT_STARTED)
 
-    def record(self, kind: str, place: str, route: str) -> None:
+    def record(self, kind: str, place: str, route: str, release: str | None = None) -> None:
+        """`release` is for an error of another build than this server's; None is ours."""
         try:
             when = self._clock()
-            self._records.append(ErrorRecord(when, self._release, kind, place, route))
+            of = self._release if release is None else release
+            self._records.append(ErrorRecord(when, of, kind, place, route))
             return
         except Exception:
             pass
