@@ -79,3 +79,20 @@ Failure lines as printed: 180 in all, 90 at each width.
     [secure-origin] › e2e/nothingSharedMoves.spec.ts:225:5 › nothing shared moves on a phone › at 390 px every tab and state keeps the shared elements in place 
   3 passed (3.4m)
 ```
+
+## Green run, after the fix
+
+- Command: `npm run e2e -- nothingSharedMoves.spec.ts`, from `web/`
+- Commit: `cdb5a5310617ccb675e9e28b24d10e9b69cf341b`
+
+```
+Running 5 tests using 1 worker
+
+  ✓  1 [secure-origin] › e2e/nothingSharedMoves.spec.ts:225:5 › nothing shared moves on a phone › at 320 px every tab and state keeps the shared elements in place (26.3s)
+  ✓  2 [secure-origin] › e2e/nothingSharedMoves.spec.ts:225:5 › nothing shared moves on a phone › at 390 px every tab and state keeps the shared elements in place (25.5s)
+  ✓  3 [secure-origin] › e2e/nothingSharedMoves.spec.ts:253:3 › nothing shared moves on a phone › a tab whose reads fail is refused as not having reached its data (17.9s)
+  ✓  4 [secure-origin] › e2e/nothingSharedMoves.spec.ts:267:1 › the comparison refuses a gap over 0.5 px between tabs or states, and no other (5ms)
+  ✓  5 [secure-origin] › e2e/nothingSharedMoves.spec.ts:280:1 › a screen without the shared elements is refused one missing element at a time (17.2s)
+
+  5 passed (2.0m)
+```
