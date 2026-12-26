@@ -38,6 +38,12 @@ SWEEP_FILES = [
     "tests/migrations/test_business_ownership.py",
     "tests/migrations/test_naming.py",
     "tests/architecture/test_architecture.py",
+    "tests/docs/test_docs_repo.py",
+    "tests/docs/test_front.py",
+    "tests/test_adr_numbers.py",
+    "tests/test_e2e_screen_specs.py",
+    "tests/test_refusal_codes.py",
+    "tests/test_contract_shapes.py",
 ]
 # The only pytest options that leave the selection of tests alone.
 _FLAGS = {"-q", "-x"}

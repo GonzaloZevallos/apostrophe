@@ -5,8 +5,9 @@
 #   <target dir>/pip-audit/bin/pip-audit   the pinned pip-audit, in its own uv environment
 #   <target dir>/semgrep-env/bin/semgrep   the pinned Semgrep, in its own uv environment
 #   <target dir>/semgrep-rules/            the rules of the directories listed in RULE_DIRECTORIES,
-#                                          from semgrep/semgrep-rules at one pinned commit, with
-#                                          their relative paths; replaced whole on every install
+#                                          without the files listed in REMOVED_RULE_FILES, from
+#                                          semgrep/semgrep-rules at one pinned commit, with their
+#                                          relative paths; replaced whole on every install
 #
 # To bump:
 #   gitleaks   GITLEAKS_VERSION and GITLEAKS_SHA256 below, the checksum being the one in the
@@ -15,8 +16,10 @@
 #              `uv lock --project scripts/security/tools/semgrep`.
 #   pip-audit  the version in tools/pip-audit/pyproject.toml, then the lock, with
 #              `uv lock --project scripts/security/tools/pip-audit`.
-#   the rules  RULES_COMMIT below, a full commit id. Check RULE_DIRECTORIES against the tree at
-#              that commit, and read its LICENSE: the rules are never copied into this repository.
+#   the rules  RULES_COMMIT below, a full commit id. Check RULE_DIRECTORIES and
+#              REMOVED_RULE_FILES against the tree at that commit (a removed file that is gone or
+#              renamed fails the install), and read its LICENSE: the rules are never copied into
+#              this repository.
 #   After bumping Semgrep or the rules, repeat the checks listed in
 #   docs/adr/20261225-semgrep-with-rules-fetched-at-a-pinned-commit.md.
 #
@@ -37,6 +40,20 @@ RULE_DIRECTORIES=(
   javascript/browser/security
   typescript/lang/security
   typescript/react/security
+)
+# Rule files of those directories that are not installed: each holds one rule that flags a
+# construct by its mere presence, and every match in this repository was read and is safe. The
+# reason for each is in docs/adr/20261225-semgrep-with-rules-fetched-at-a-pinned-commit.md.
+REMOVED_RULE_FILES=(
+  python/lang/security/audit/formatted-sql-query.yaml
+  python/sqlalchemy/security/sqlalchemy-execute-raw-query.yaml
+  python/sqlalchemy/security/audit/avoid-sqlalchemy-text.yaml
+  javascript/lang/security/audit/detect-non-literal-regexp.yaml
+  javascript/lang/security/html-in-template-string.yaml
+  python/lang/security/audit/dangerous-subprocess-use-audit.yaml
+  python/lang/security/audit/dynamic-urllib-use-detected.yaml
+  python/lang/security/use-defused-xml.yaml
+  python/lang/security/use-defused-xml-parse.yaml
 )
 
 GITLEAKS_VERSION="8.30.1"
@@ -125,6 +142,11 @@ trap 'rm -rf "$downloads" "$staging"' EXIT
 
 fetch_rules "$downloads/rules-clone"
 select_rules "$downloads/rules-clone" "$downloads/rules"
+# Without `-f`, so that a name that is stale after a bump fails the install.
+if ! rm -- "${REMOVED_RULE_FILES[@]/#/$downloads/rules/}"; then
+  echo "install.sh: a file listed in REMOVED_RULE_FILES is not among the rules of commit $RULES_COMMIT" >&2
+  exit 1
+fi
 
 # Frozen, not locked: the install does not depend on the machine's own uv settings.
 UV_PROJECT_ENVIRONMENT="$target/pip-audit" \
