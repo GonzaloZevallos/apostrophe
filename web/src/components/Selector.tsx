@@ -10,7 +10,8 @@
  *   that must swap the field switches it to `loading` instead of re-keying it.
  * - On a computer the field opens an inline dropdown, kept in local state and never in the sheet
  *   stack. Its Escape stops the event so the form's own Escape does not fire.
- * - Search folds text only through `selectorSearch.ts` and matches `label` only. The clearing row
+ * - The search is the shared `SearchField`; `Selector` only places it and keeps focus off the space
+ *   around it. It folds text only through `selectorSearch.ts` and matches `label` only. The clearing row
  *   and the empty-set message sit outside the filter. An optional field shows its clearing row only
  *   while it holds a choice: with none, the field already reads the empty wording, so the list
  *   starts at the first option and never repeats the wording as a row.
@@ -38,6 +39,7 @@ import { useViewport } from '../shell/useViewport'
 import { assignRef } from './assignRef'
 import Boton from './Boton'
 import Icono from './Icono'
+import { SearchField } from './SearchField'
 import { matchesQuery } from './selectorSearch'
 import Sheet from './Sheet'
 import { useLoading } from './useLoading'
@@ -157,6 +159,19 @@ function rowClass(item: Item, active: boolean): string {
 /** `list` drawn in `host` when the screen gave one, in place otherwise. */
 function inListHost(host: HTMLElement | null | undefined, list: ReactNode): ReactNode {
   return host ? createPortal(list, host) : list
+}
+
+/**
+ * Focus guard, not clear handling: a press in the gap around the search field, or just outside its rounded
+ * corners, would move focus to `.selector` (`tabIndex={-1}`) and the dropdown would stop hearing keys. A
+ * native listener, as on New sale's Customer wrapper: the wrapper is not a control.
+ */
+function keepSearchFocus(wrapper: HTMLDivElement): () => void {
+  function onMouseDown(event: MouseEvent): void {
+    if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+  }
+  wrapper.addEventListener('mousedown', onMouseDown)
+  return () => wrapper.removeEventListener('mousedown', onMouseDown)
 }
 
 export default function Selector(props: SelectorProps) {
@@ -408,32 +423,33 @@ export default function Selector(props: SelectorProps) {
   }
 
   const search = showSearch && (
-    <input
-      ref={(element) => {
-        searchRef.current = element
-        if (!computer) initialFocus.current = element
-      }}
-      className="selector-lista__buscar"
-      type="search"
-      inputMode="search"
-      autoComplete="off"
-      enterKeyHint="search"
-      aria-label={t('common:search')}
-      placeholder={t('common:search')}
-      aria-activedescendant={computer ? `${ids}-row-${activeIndex}` : undefined}
-      value={query}
-      onChange={(event) => {
-        setQuery(event.target.value)
-        setActiveKey(null)
-      }}
-      onKeyDown={onSearchKeyDown}
-      onFocus={() => {
-        searchFocused.current = true
-      }}
-      onBlur={() => {
-        searchFocused.current = false
-      }}
-    />
+    <div
+      className="selector-lista__busqueda"
+      ref={keepSearchFocus}
+    >
+      <SearchField
+        label={t('common:search')}
+        placeholder={t('common:search')}
+        clearLabel={t('common:clear')}
+        value={query}
+        onChange={(next) => {
+          setQuery(next)
+          setActiveKey(null)
+        }}
+        inputRef={(element) => {
+          searchRef.current = element
+          if (!computer) initialFocus.current = element
+        }}
+        activeDescendant={computer ? `${ids}-row-${activeIndex}` : undefined}
+        onKeyDown={onSearchKeyDown}
+        onFocus={() => {
+          searchFocused.current = true
+        }}
+        onBlur={() => {
+          searchFocused.current = false
+        }}
+      />
+    </div>
   )
 
   function rowBody(item: Item, isCurrent: boolean): ReactNode {
