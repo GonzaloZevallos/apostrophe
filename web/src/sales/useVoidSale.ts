@@ -6,7 +6,8 @@
  * another history entry) leaves it silent however its read ends.
  *
  * The deletion ("El borrado compartido"): one keyed mutation, so it ends even if the seller
- * leaves, and every page of that Sale reads from the mutation cache whether it is running or done.
+ * leaves, and every page of that Sale reads from the mutation cache whether it is running or done:
+ * any page of a Sale deleted this way leaves, and only one that saw it running announces it.
  * Its options do cache work only; what the screen hears goes through the page that is still there.
  */
 
@@ -28,11 +29,17 @@ interface Deletion {
   reason: DeletionReason
 }
 
-/** What the hook needs of the page: its cached Sale's Customer and how its own read stands. */
+/** The deletion records already announced, by any page: one toast per record. */
+const announced = new WeakSet<Mutation<DeletedSale, Error, Deletion>>()
+
+/** What the hook needs of the page: its cached Sale's Customer, how its own read stands and the
+ * history entry it was rendered for. The router's own state moves ahead of the page inside a
+ * navigation's transition, so it cannot say which entry a render is of. */
 interface SalePage {
   customerId: number | null
   readError: Error | null
   fetchStatus: FetchStatus
+  entry: string
 }
 
 interface VoidCallbacks {
@@ -40,8 +47,9 @@ interface VoidCallbacks {
   onGone: () => void
   onOffline: (step: FailedStep) => void
   onFailed: (step: FailedStep) => void
-  /** The deletion this page saw running succeeded: the page should leave. */
-  onDeleted: (deletion: { reason: DeletionReason }) => void
+  /** A deletion of this Sale succeeded: the page should leave. `announce` when this page saw it
+   * running and nothing has announced it yet. */
+  onDeleted: (deletion: { reason: DeletionReason; announce: boolean }) => void
 }
 
 /** A Sale id is reused after a delete, so a deletion is a Sale's only with its Sale number too. */
@@ -54,7 +62,7 @@ function isOfSale(variables: unknown, saleId: string, saleNumber: number | undef
 export function useVoidSale(
   saleId: string,
   saleNumber: number | undefined,
-  { customerId, readError, fetchStatus }: SalePage,
+  { customerId, readError, fetchStatus, entry }: SalePage,
   { onGone, onOffline, onFailed, onDeleted }: VoidCallbacks,
 ) {
   const queryClient = useQueryClient()
@@ -64,12 +72,13 @@ export function useVoidSale(
   // A read is pending or a question is open. A ref, so two taps in one tick send one GET.
   const held = useRef(false)
   const attempt = useRef(0)
-  const entry = useRef('')
+  // The history entry the Void read was asked from.
+  const readEntry = useRef('')
   // The entry this instance last sent a deletion from, and whether the seller has since left it.
   const sentFrom = useRef<{ entry: string; left: boolean } | null>(null)
-  // The record this instance saw running, with the entry it saw it on, and the one it left for.
+  // The record this instance saw running, with the entry it saw it on, and what it last left for.
   const [seen, setSeen] = useState<{ record: object; entry: string } | null>(null)
-  const leftFor = useRef<object | null>(null)
+  const leftFor = useRef<{ record: object; entry: string } | null>(null)
 
   // No callback here may touch the screen or read this render's Sale: they run after unmount.
   // Nothing is returned either, so no refetch delays `success`.
@@ -109,21 +118,24 @@ export function useVoidSale(
   })
   const mine = records.filter((record) => isOfSale(record.variables, saleId, saleNumber))
   const running = mine.find((record) => record.status === 'pending')
-  if (running !== undefined && seen?.record !== running.mutation) {
-    setSeen({ record: running.mutation, entry: router.state.location.key })
+  if (running !== undefined && (seen?.record !== running.mutation || seen.entry !== entry)) {
+    setSeen({ record: running.mutation, entry })
   } else if (seen !== null && !mine.some((record) => record.mutation === seen.record)) {
     setSeen(null)
   }
-  const done = mine.find((record) => record.status === 'success' && record.mutation === seen?.record)
+  const done = mine.find((record) => record.status === 'success')
   // A read that failed for another reason keeps the page on its error.
   const readBroke = readError !== null && !(readError instanceof ApiError && isGone(readError.code))
   const leaving = done !== undefined && !readBroke
 
   useEffect(() => {
     if (!leaving || done?.variables === undefined || fetchStatus === 'fetching') return
-    if (leftFor.current === done.mutation || router.state.location.key !== seen?.entry) return
-    leftFor.current = done.mutation
-    onDeleted({ reason: done.variables.reason })
+    if (router.state.location.key !== entry) return
+    if (leftFor.current?.record === done.mutation && leftFor.current.entry === entry) return
+    leftFor.current = { record: done.mutation, entry }
+    const announce = seen?.record === done.mutation && seen.entry === entry && !announced.has(done.mutation)
+    if (announce) announced.add(done.mutation)
+    onDeleted({ reason: done.variables.reason, announce })
   })
 
   /** Asked of the cache at tap time, so two taps in one tick send one DELETE. */
@@ -153,7 +165,7 @@ export function useVoidSale(
   useEffect(
     () =>
       router.subscribe(({ location }) => {
-        if (held.current && location.key !== entry.current) cancel()
+        if (held.current && location.key !== readEntry.current) cancel()
         // Left for good: going back to the entry does not revive the deletion's notice.
         const sent = sentFrom.current
         if (sent !== null && location.key !== sent.entry) sent.left = true
@@ -170,7 +182,7 @@ export function useVoidSale(
 
   async function read(token: number): Promise<void> {
     // A read can settle just before it is cancelled, so both are compared after the await.
-    const dropped = () => token !== attempt.current || router.state.location.key !== entry.current
+    const dropped = () => token !== attempt.current || router.state.location.key !== readEntry.current
     try {
       const sale = await queryClient.fetchQuery({
         queryKey: keys.voidRead(saleId),
@@ -200,7 +212,7 @@ export function useVoidSale(
   function ask(): boolean {
     if (held.current || findRunning() !== undefined) return false
     held.current = true
-    entry.current = router.state.location.key
+    readEntry.current = router.state.location.key
     attempt.current += 1
     setReading(true)
     void read(attempt.current)
@@ -222,7 +234,7 @@ export function useVoidSale(
     )
     // The page that sent it has seen it, even if the answer beats the next render.
     const record = findRunning()
-    if (record !== undefined) setSeen({ record, entry: sent.entry })
+    if (record !== undefined) setSeen({ record, entry })
   }
 
   /** "Yes, void". */
