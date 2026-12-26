@@ -1,6 +1,6 @@
 ## Jobs
 
-- **Cuando** estoy en la cuenta de un Customer y una de sus Sales necesita una mirada más de cerca (qué se llevó, cómo la pagó, qué se debe todavía), **quiero** abrir esa Sale y volver a ese mismo Customer, **para** contestarle o seguir con su cuenta sin tener que buscarlo de nuevo. (GH-2061. La parte 1 preparó el detalle de la Sale y la flecha de volver; la parte 2 completó el trabajo con el link en las filas de Sale de la cuenta).
+- **Cuando** estoy en la cuenta de un Customer y una de sus Sales necesita una mirada más de cerca (qué se llevó, cómo la pagó, qué se debe todavía), **quiero** abrir esa Sale y volver a ese mismo Customer, **para** contestarle o seguir con su cuenta sin tener que buscarlo de nuevo. (GH-2061. La parte 1 preparó el detalle de la Sale y la flecha de volver; la parte 2 completó el trabajo con el link en las filas de Sale de la cuenta, definido en [customers.md](customers.md)).
 - **Cuando** me muevo entre pantallas entre pedidos o en medio de un chat con un cliente, **quiero** que cada pantalla me dé la misma forma de salir y volver, **para poder** volver con el cliente sin buscar ni perder mi lugar. (Es el trabajo de navigation.md; acá lo sirve que la flecha diga entero, y sin tapar nada, el nombre de la pantalla a la que vuelve).
 
 # Flecha de volver
@@ -25,7 +25,7 @@ Rige para toda flecha de texto; la flecha redonda no cambia.
 
 Es la misma flecha de texto de las demás pantallas (decisión del dueño, Design 1: A).
 
-**Abierta desde la cuenta de un Customer:**
+**Abierta desde la cuenta de un Customer** (desde una fila de Sale de su ficha, [customers.md](customers.md)):
 
 | Estado de la Sale | La flecha dice |
 |---|---|
@@ -35,11 +35,13 @@ Es la misma flecha de texto de las demás pantallas (decisión del dueño, Desig
 | Ya no existe, en la primera lectura o en una posterior | `‹ Sales` |
 | Cargada sin nombre de Customer, o con uno en blanco | `‹ Sales` |
 
+También cuando dice `‹ Sales`, la flecha vuelve a la ficha de ese Customer.
+
 **Abierta desde cualquier otro lado:** dice `‹ Sales` en todo momento.
 
 - En todos los casos vuelve por el historial, igual que el gesto de volver del teléfono. Sin una pantalla anterior de la app, la flecha va a Sales.
 - Nunca muestra un "‹" sin palabra ni un nombre en blanco.
-- Las palabras y los destinos de las demás flechas no cambian.
+- Las flechas de las demás pantallas conservan sus palabras y su destino.
 
 ## Una Sale que ya no existe
 
