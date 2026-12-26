@@ -1,5 +1,5 @@
 """`scripts/security/leaks.py`, `merges.py` and `process.py`, with a fake runner: no network, no
-gitleaks. Only the merge driver pin runs real git.
+gitleaks. Real git runs for the merge driver pin and for the repository of merge lines.
 
 Every recorded report is invented: a commit id of one repeated digit, a made-up rule name."""
 
@@ -19,7 +19,6 @@ from scripts.security.judge import Finding
 from scripts.security.leaks import (
     build_command,
     build_merge_log_command,
-    build_tree_command,
     find_leaks,
     read_outcome,
 )
@@ -72,27 +71,6 @@ def test_the_whole_command_that_reads_the_merges(log_range: str) -> None:
         *OPTIONS.split(),
         "--format=merge %H",
         log_range,
-    ]
-
-
-def test_the_whole_command_over_the_tree_of_merge_lines() -> None:
-    command = build_tree_command(Path("/tools/gitleaks"), Path("/scratch/report.json"))
-
-    assert command == [
-        "/tools/gitleaks",
-        "dir",
-        "--ignore-gitleaks-allow",
-        "--redact=100",
-        "--no-banner",
-        "--log-level",
-        "error",
-        "--exit-code",
-        "10",
-        "--report-format",
-        "json",
-        "--report-path",
-        "/scratch/report.json",
-        ".",
     ]
 
 
@@ -310,6 +288,7 @@ class FakeRunner:
         rev_list: ProcessResult | None = None,
         log: ProcessResult | None = None,
         tree: tuple[int, str] = (0, "[]"),
+        tree_git: ProcessResult | None = None,
     ) -> None:
         self.exit_code = exit_code
         self.content = content
@@ -317,25 +296,30 @@ class FakeRunner:
         self.rev_list = rev_list or ProcessResult(0, "", "")
         self.log = log or ProcessResult(0, "", "")
         self.tree = tree
+        self.tree_git = tree_git
         self.calls: list[tuple[list[str], Path]] = []
         self.git_calls: list[list[str]] = []
         self.report = Path()
-        # What the tree held when gitleaks was run over it.
+        # What the commit of merge lines held when gitleaks was run over it.
         self.files: dict[str, str] = {}
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        in_the_tree = cwd.name == "tree"
         if command[0] == "git":
+            if in_the_tree:
+                return self.tree_git or run(command, cwd)
             self.git_calls.append(list(command))
             return self.rev_list if command[1] == "rev-list" else self.log
         self.calls.append((list(command), cwd))
         self.report = Path(command[command.index("--report-path") + 1])
         assert not self.report.exists()
         assert self.report.parent.is_dir()
-        if command[1] == "dir":
+        if in_the_tree:
+            names = run(["git", "ls-tree", "-r", "-z", "--name-only", "HEAD"], cwd).stdout
             self.files = {
-                each.relative_to(cwd).as_posix(): each.read_bytes().decode()
-                for each in cwd.rglob("*")
-                if each.is_file()
+                name: run(["git", "show", f"HEAD:{name}"], cwd).stdout
+                for name in names.split("\0")
+                if name
             }
             assert not self.report.is_relative_to(cwd)
             exit_code, content = self.tree
@@ -565,9 +549,10 @@ def _log(*paths: str) -> ProcessResult:
 
 
 def _leak(*names: str, line: int = 3) -> tuple[int, str]:
-    """What gitleaks reports for the files `names` of the tree."""
+    """What gitleaks reports for the files `names` of the commit of merge lines."""
+    made = "5" * 40
     return 10, json.dumps(
-        [{"RuleID": RULE, "Fingerprint": f"{MERGE}/{name}:{RULE}:{line}"} for name in names]
+        [{"RuleID": RULE, "Fingerprint": f"{made}:{MERGE}/{name}:{RULE}:{line}"} for name in names]
     )
 
 
@@ -584,7 +569,7 @@ def test_a_leak_in_a_merge_is_fingerprinted_with_the_merge_the_path_and_the_line
         FingerprintLocation(f"{MERGE}:dir/a:b.txt:{RULE}:3"),
     ]
     command, tree = runner.calls[1]
-    assert command == build_tree_command(tools.resolve() / "gitleaks", runner.report)
+    assert command == build_command(tools.resolve() / "gitleaks", "HEAD", runner.report)
     assert tree.name == "tree"
     assert not tree.parent.exists()
     assert runner.git_calls == [
@@ -593,30 +578,26 @@ def test_a_leak_in_a_merge_is_fingerprinted_with_the_merge_the_path_and_the_line
     ]
 
 
-def test_each_added_line_is_written_at_its_number_behind_a_blank_start(scanned: Path) -> None:
-    runner = FakeRunner(log=_log("a.txt"))
+def test_each_added_line_is_committed_at_its_number(scanned: Path) -> None:
+    runner = FakeRunner(log=_log("a.txt"), tree=_leak("a.txt", line=1))
 
-    find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+    (finding,) = find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
 
-    ((name, content),) = runner.files.items()
-    assert name == f"{MERGE}/a.txt"
-    first, *rest = content.split("\n")
-    # gitleaks takes a file for binary by marks up to byte 32769, and would not read it.
-    assert first.isspace() and len(first) > 32_773
-    assert rest == ["", "key", ""]
+    assert runner.files == {f"{MERGE}/a.txt": "\n\nkey\n"}
+    # A match can start on one of the blank lines in front of an added one.
+    assert finding.location == FingerprintLocation(f"{MERGE}:a.txt:{RULE}:1")
 
 
 @pytest.mark.parametrize(
     ("path", "written"),
     [
-        ("a.gz", "a~gz"),
-        ("notes.GZ.txt", "notes~GZ.txt"),
-        ("a.tar.br", "a~tar~br"),
-        ("v.zip/x.7z", "v.zip/x~7z"),
-        ("pkg/values.yaml", "pkg/values.yaml"),
+        (".gitattributes", ".gitattributes~"),
+        ("sub/.GitAttributes", "sub/.GitAttributes~"),
+        ("sub/.git/x", "sub/.git~/x"),
+        ("a.tar.gz", "a.tar.gz"),
     ],
 )
-def test_a_name_gitleaks_would_take_for_an_archive_is_written_under_another(
+def test_a_name_git_would_obey_is_committed_under_another(
     scanned: Path, path: str, written: str
 ) -> None:
     runner = FakeRunner(log=_log(path), tree=_leak(written))
@@ -625,6 +606,32 @@ def test_a_name_gitleaks_would_take_for_an_archive_is_written_under_another(
 
     assert list(runner.files) == [f"{MERGE}/{written}"]
     assert finding.location == FingerprintLocation(f"{MERGE}:{path}:{RULE}:3")
+
+
+def test_an_added_ignore_rule_does_not_keep_a_file_out_of_the_commit(scanned: Path) -> None:
+    log = ProcessResult(0, _log(".gitignore", "a.txt").stdout.replace("+key", "+*"), "")
+    runner = FakeRunner(log=log)
+
+    find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+
+    assert sorted(runner.files) == [f"{MERGE}/.gitignore", f"{MERGE}/a.txt"]
+
+
+def test_merge_lines_git_cannot_commit_fail_and_leave_nothing_behind(
+    scanned: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(scratch))
+    runner = FakeRunner(log=_log("a"), tree_git=ProcessResult(128, CHILD_OUTPUT, CHILD_OUTPUT))
+
+    with pytest.raises(ToolFailureError) as raised:
+        find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+
+    step = "could not commit the merge lines to scan"
+    assert str(raised.value) == f"git failed: {step} (exit code 128)"
+    assert len(runner.calls) == 1
+    assert list(scratch.iterdir()) == []
 
 
 def test_no_added_lines_means_no_run_over_a_tree(scanned: Path) -> None:
@@ -676,7 +683,7 @@ def test_an_octopus_merge_or_a_failed_search_for_one_stops_before_gitleaks(
             "git failed: it wrote to stderr reading the merges (exit code 0)",
         ),
         (
-            _log("a.gz", "a~gz"),
+            _log(".gitattributes", ".gitattributes~"),
             (0, "[]"),
             "gitleaks failed: two merge files take the same name in the scan tree",
         ),

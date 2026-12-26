@@ -605,7 +605,7 @@ class SeeingRunner(FakeRunner):
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
         if Path(command[0]).name != "gitleaks":
             return super().__call__(command, cwd)
-        if command[1] == "dir":
+        if cwd.name == "tree":
             found = self._in_the_tree(cwd)
         else:
             on_sample = cwd.resolve() != self.real_root
@@ -618,7 +618,7 @@ class SeeingRunner(FakeRunner):
 
     def _in_the_tree(self, tree: Path) -> list[str]:
         return [
-            f"{each.relative_to(tree).as_posix()}:{RESOLVED.rule}:{number}"
+            f"{'5' * 40}:{each.relative_to(tree).as_posix()}:{RESOLVED.rule}:{number}"
             for each in tree.rglob(RESOLVED.path)
             for number, line in enumerate(each.read_text().split("\n"), 1)
             if "gh" + "p_" in line

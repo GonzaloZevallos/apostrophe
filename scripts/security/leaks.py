@@ -2,10 +2,11 @@
 
 The range is `HEAD` or `<40 lowercase hex>..HEAD`; nothing else is accepted.
 
-Two gitleaks runs share the range. `gitleaks git` reads the commits that are not merges. A merge
+Two `gitleaks git` runs share the range. The first reads the commits that are not merges. A merge
 is read for what it holds that git's automatic merge does not (`--remerge-diff`): gitleaks does not
 read that output itself, so those lines are written to a temporary tree, `<merge id>/<path>`, each
-at its line number, and `gitleaks dir` reads the tree.
+at its line number, and the second run reads that tree, committed to a throwaway repository. Not
+`gitleaks dir`: it passes over some files and can lose a key in a long one, without saying so.
 
 What the scan does not see or does not control:
 - Settings in the repository's own `.git/config`, other than those the log options override,
@@ -46,13 +47,19 @@ _LOG_OPTIONS = (
 )
 
 
-# Archive extensions `gitleaks dir` knows a file by, anywhere in its name: it would not read it.
-_ARCHIVE_DOT = re.compile(
-    r"\.(?=7z|br|bz2|gz|lz|mz|rar|s2|sz|tar|xz|zip|zst|zz)", re.IGNORECASE
+# In the scan tree git would obey these names: `.git` hides its directory from the commit, and
+# `.gitattributes` can rewrite what is committed.
+_STEERING = (".git", ".gitattributes")
+# Commits the scan tree with nothing of the user's: no hooks, no attributes, no background upkeep.
+_COMMIT_TREE = (
+    "git",
+    *("-c", "user.name=secret scan"),
+    *("-c", "user.email=scan@example.invalid"),
+    *("-c", f"core.hooksPath={os.devnull}"),
+    *("-c", f"core.attributesFile={os.devnull}"),
+    *("-c", "gc.auto=0"),
+    *("-c", "maintenance.auto=false"),
 )
-# `gitleaks dir` does not read a file that starts like a binary one. The farthest mark it looks for
-# is at byte 32769, so this much blank space in front of line 1 hides every one.
-_PADDING = " " * 33_000
 
 
 def _checked(log_range: str) -> str:
@@ -80,8 +87,8 @@ def _flags(report: Path) -> list[str]:
 
 
 def build_command(binary: Path, log_range: str, report: Path) -> list[str]:
-    """The gitleaks command for the commits that are not merges. Raises `ToolFailureError` for a
-    range it does not accept."""
+    """The gitleaks command for the commits of `log_range` that are not merges, which also reads the
+    commit of merge lines. Raises `ToolFailureError` for a range it does not accept."""
     options = " ".join((*_LOG_OPTIONS, "--no-merges", _checked(log_range)))
     return [str(binary), "git", *_flags(report), "--log-opts", options]
 
@@ -96,11 +103,6 @@ def build_merge_log_command(log_range: str) -> list[str]:
         f"--format={FORMAT}",
         _checked(log_range),
     ]
-
-
-def build_tree_command(binary: Path, report: Path) -> list[str]:
-    """The gitleaks command for the tree of merge lines, run from inside that tree."""
-    return [str(binary), "dir", *_flags(report), "."]
 
 
 def _load(report: Path, exit_code: int) -> object:
@@ -182,19 +184,18 @@ def _merge_lines(root: Path, log_range: str, runner: Runner) -> tuple[AddedLine,
 
 def _write_tree(tree: Path, lines: tuple[AddedLine, ...]) -> Mapping[str, str]:
     """Writes each merge's added lines under `tree`, blank lines between them. Returns, for every
-    file written, the name gitleaks will report it by and the `<merge id>:<path>` it stands for."""
+    file written, its name in the tree and the `<merge id>:<path>` it stands for."""
     files: dict[tuple[str, str], dict[int, str]] = {}
     for each in lines:
         files.setdefault((each.commit, each.path), {})[each.line] = each.text
     names: dict[str, str] = {}
     for (commit, path), added in files.items():
-        parent, slash, base = path.rpartition("/")
-        name = f"{commit}/{parent}{slash}{_ARCHIVE_DOT.sub('~', base)}"
+        parts = (f"{part}~" if part.lower() in _STEERING else part for part in path.split("/"))
+        name = "/".join((commit, *parts))
         if name in names:
             raise ToolFailureError(_TOOL, "two merge files take the same name in the scan tree")
         names[name] = f"{commit}:{path}"
-        text = [added.get(number, "") for number in range(1, max(added) + 1)]
-        text[0] = _PADDING + text[0]
+        text = (added.get(number, "") for number in range(1, max(added) + 1))
         content = "".join(f"{line}\n" for line in text).encode("utf-8")
         try:
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
@@ -208,6 +209,18 @@ def _write_tree(tree: Path, lines: tuple[AddedLine, ...]) -> Mapping[str, str]:
     return names
 
 
+def _commit_tree(tree: Path, runner: Runner) -> None:
+    for arguments in (
+        ("init", "--quiet", "--template="),
+        ("add", "--all", "--force"),
+        ("commit", "--quiet", "--message=merge lines"),
+    ):
+        result = runner([*_COMMIT_TREE, *arguments], tree)
+        if result.exit_code != 0:
+            step = "could not commit the merge lines to scan"
+            raise ToolFailureError("git", step, result.exit_code)
+
+
 def _scan_merges(
     binary: Path, lines: tuple[AddedLine, ...], runner: Runner
 ) -> tuple[Finding, ...]:
@@ -216,16 +229,18 @@ def _scan_merges(
         tree.mkdir()
         report = Path(directory) / "report.json"
         names = _write_tree(tree, lines)
+        _commit_tree(tree, runner)
 
         def committed(fingerprint: str) -> str:
-            """`<merge id>:<path>:<rule>:<line>` for a file of the tree; else as it came, which
-            the shape check refuses."""
-            parts = fingerprint.rsplit(":", 2)
+            """`<merge id>:<path>:<rule>:<line>` for a match in a file of the tree; for any other
+            fingerprint an empty string, which the shape check refuses."""
+            # What gitleaks reports starts with the id of the throwaway commit.
+            parts = fingerprint.partition(":")[2].rsplit(":", 2)
             if len(parts) != 3 or parts[0] not in names:
                 return ""
             return ":".join((names[parts[0]], *parts[1:]))
 
-        result = runner(build_tree_command(binary, report), tree)
+        result = runner(build_command(binary, "HEAD", report), tree)
         return read_outcome(result, report, committed)
 
 
