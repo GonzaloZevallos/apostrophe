@@ -992,7 +992,9 @@ function fakeTwoSales(overrides: Record<string, () => Response | Promise<Respons
   )
 }
 
-const puts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url]) => url)
+/** The PUTs sent, spelled as `dispatchFetch`'s routes are. */
+const puts = () =>
+  vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url]) => `PUT ${String(url)}`)
 
 async function openSale10() {
   const app = renderDetalle()
@@ -1063,7 +1065,7 @@ test('a choice made offline on Sale 10 is sent to Sale 10 when the connection re
   act(() => onlineManager.setOnline(true))
 
   await assignmentEnded(app)
-  expect(puts()).toEqual(['/sales/10/customer'])
+  expect(puts()).toEqual(['PUT /sales/10/customer'])
 })
 
 test.each([
@@ -1193,7 +1195,7 @@ test.each([
   await createThenLeave(app)
 
   await post.answer(jsonResponse(201, NEW_NICO))
-  await waitFor(() => expect(puts()).toEqual(['/sales/10/customer']))
+  await waitFor(() => expect(puts()).toEqual(['PUT /sales/10/customer']))
   await assignmentEnded(app)
 
   expectStayedOnSale11(app)
@@ -1211,7 +1213,7 @@ test('a late choice made for Sale 10 does not clear Sale 11’s own refusal', as
   expect(await screen.findByText(REFUSED_WORDS)).toBeInTheDocument()
 
   await post.answer(jsonResponse(201, NEW_NICO))
-  await waitFor(() => expect(puts()).toEqual(['/sales/11/customer', '/sales/10/customer']))
+  await waitFor(() => expect(puts()).toEqual(['PUT /sales/11/customer', 'PUT /sales/10/customer']))
   await assignmentEnded(app)
 
   expect(screen.getByText(REFUSED_WORDS)).toBeInTheDocument()
