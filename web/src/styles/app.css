@@ -4203,46 +4203,24 @@ a.boton--enlace {
   background: var(--superficie);
 }
 
-/* The week and month tables (`analisis__tabla--periodos`): nine columns that scroll sideways in
-   their container instead of squashing, with the Period column fixed at the left edge. Only the
-   Period cell and the cost-lines block inside the sub-row stick; the sub-row's own cell never
-   does. A sticky cell needs an opaque fill, so it takes the page's own and, on the current
-   week's rows, the shading, and its edge is an inset line, never a border (the table collapses
-   no borders here). The variety table's container scrolls too, so nine-digit figures in it never
-   widen the page. Tables render only at computer width. */
+/* The week and month tables (`analisis__tabla--periodos`): six columns whose whole amounts set
+   their minimum width, so they never scroll sideways; when that and the aside do not fit side by
+   side, the aside drops below (`.analisis__principal`). The variety table scrolls in its own
+   container and adds no width of its own to that minimum, so nine-digit figures in it never widen
+   the page. Tables render only at computer width. */
 .analisis__tabla-contenedor--variedades {
   overflow-x: auto;
+  contain: inline-size;
 }
 
-.analisis__tabla-contenedor--semanas,
-.analisis__tabla-contenedor--meses {
-  overflow-x: auto;
-  container-type: inline-size;
+.analisis__tabla--periodos th + th,
+.analisis__tabla--periodos td + td {
+  padding-left: var(--espacio-md);
 }
 
-.analisis__tabla--periodos {
-  min-width: 960px;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.analisis__tabla--periodos .analisis__celda-periodo {
-  position: sticky;
-  left: var(--inset-izquierda);
-  z-index: 1;
-  padding-right: var(--espacio-md);
-  background: var(--papel);
-  box-shadow: inset -1px 0 0 var(--linea);
-}
-
-.analisis__tabla--periodos .analisis__fila-actual .analisis__celda-periodo {
-  background: var(--superficie);
-}
-
-.analisis__tabla--periodos .analisis__fila-costos .analisis__costos {
-  position: sticky;
-  left: var(--inset-izquierda);
-  max-inline-size: 100cqi;
+/* On the second line a Withdrawal reason's name gives way, never its amount. */
+.analisis__tabla--periodos .analisis__monto-etiqueta {
+  overflow-wrap: anywhere;
 }
 
 .analisis__celda-margen {
@@ -4258,7 +4236,6 @@ a.boton--enlace {
 }
 
 .analisis__etiqueta-mejor {
-  margin-left: var(--espacio-xs);
   font-weight: 600;
   color: var(--acento);
 }
@@ -4491,6 +4468,8 @@ a.boton--enlace {
 
   .analisis__principal {
     flex: 999 1 420px;
+    /* Never narrower than the week and month tables' whole amounts: the aside wraps first. */
+    min-width: min-content;
   }
 
   .analisis__aside {

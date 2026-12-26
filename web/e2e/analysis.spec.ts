@@ -14,9 +14,11 @@ import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { ANALYSIS, STOCK_ENTRY_NEW, VARIETIES, VARIETY_NEW, WITHDRAWAL_NEW } from '../src/routes.js'
 import { expect, paidInCash, test } from './fixtures.js'
 import { ANALYSIS_TEXT } from '../src/copy/analysis.js'
+import { COMMON_TEXT } from '../src/copy/common.js'
+import analysisFixture from '../src/api/fixtures/analysis.json' with { type: 'json' }
 import { expectToast } from './helpers/toast.js'
 import { expectPath } from './helpers/url.js'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
 import { openAnalysis, openGastos } from './helpers/openScreens.js'
@@ -237,7 +239,9 @@ test('Análisis reads Cost of goods sold, Stock shortfall, Marketing and Own use
   expect(weekRows).toBeGreaterThan(2)
   for (const costs of [weekCosts, monthCosts]) {
     for (let i = 0; i < (await costs.count()); i += 1) {
-      await expect(costs.nth(i)).toContainText('Cost of goods sold')
+      for (const label of ['You gave away', 'Cost of goods sold', 'Expenses', 'Purchases']) {
+        await expect(costs.nth(i)).toContainText(label)
+      }
     }
   }
 
@@ -455,26 +459,13 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
     for (const edge of otherEdges) expect(currentEdge).not.toBe(edge)
   }
 
-  // At 900 px the weeks table scrolls sideways inside its container with the Period cell and the
-  // first cost line kept in view, and the page itself does not scroll sideways.
+  // At 900 px neither the week nor the month table scrolls sideways, and neither does the page,
+  // with this business's own nine-digit figures.
   await page.setViewportSize({ width: 900, height: 900 })
   await page.goto(ANALYSIS)
   await expect(page.getByText('You sold in the month')).toBeVisible()
-  const container = page.locator('.analisis__tabla-contenedor--semanas')
-  await container.evaluate((node) => { node.scrollLeft = node.scrollWidth })
-  const inside = await container.evaluate((node) => {
-    const box = node.getBoundingClientRect()
-    const period = node.querySelector('.analisis__tabla--periodos tbody .analisis__celda-periodo')?.getBoundingClientRect()
-    // The current week's, the first: it holds the wide, partly pending cost this measures.
-    const cost = node.querySelector('.analisis__fila-costos .analisis__costos')?.getBoundingClientRect()
-    return {
-      scrolls: node.scrollWidth > node.clientWidth,
-      period: period !== undefined && period.left >= box.left - 0.5 && period.left <= box.right,
-      cost: cost !== undefined && cost.left >= box.left - 0.5 && cost.right <= box.right + 0.5,
-      page: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    }
-  })
-  expect(inside).toEqual({ scrolls: true, period: true, cost: true, page: true })
+  await expect(periodTables(page)).toHaveCount(2)
+  for (const table of await periodTables(page).all()) expect(await sidewaysScroll(table)).toEqual([])
 
   // Growing only the height moves nothing: the month arrows keep their tops, the floating
   // "Nueva venta" button keeps its distance from the viewport's bottom edge, and the document does
@@ -491,6 +482,115 @@ test('Análisis cards fit at 320 px and at 246 px with a 60-character name and n
   await adoptCss(page, '.analisis.pantalla { min-height: 100dvh; flex: 0 1 auto }')
   expect((await tallerMoves(page)).join(' '), 'screen minimum height back').toContain('documento-mas-alto-que-la-ventana')
   expect(consoleMessages).toEqual([])
+})
+
+/** The week and month tables, told apart from the variety table by their Cash column. */
+function periodTables(page: Page): Locator {
+  return page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: COMMON_TEXT.cash, exact: true }) })
+}
+
+/** What scrolls sideways around a table: the page, its container, or a table wider than that container. */
+async function sidewaysScroll(table: Locator): Promise<string[]> {
+  return table.evaluate((node) => {
+    const root = document.documentElement
+    const container = node.parentElement as HTMLElement
+    const found: string[] = []
+    if (root.scrollWidth > root.clientWidth) found.push(`page ${root.scrollWidth} > ${root.clientWidth}`)
+    if (container.scrollWidth > container.clientWidth) found.push(`container ${container.scrollWidth} > ${container.clientWidth}`)
+    const wider = node.getBoundingClientRect().width - container.getBoundingClientRect().width
+    if (wider > 0.5) found.push(`table ${wider} px wider than its container`)
+    return found
+  })
+}
+
+/** Where an amount is drawn: its line boxes, its edges, and whether the window and its table's container hold it. */
+async function placeOf(amount: Locator) {
+  return amount.evaluate((node) => {
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const box = node.getBoundingClientRect()
+    const container = (node.closest('table')?.parentElement as HTMLElement).getBoundingClientRect()
+    return {
+      lines: range.getClientRects().length,
+      left: box.left,
+      right: box.right,
+      inWindow: box.left >= 0 && box.right <= document.documentElement.clientWidth + 0.5,
+      inContainer: box.left >= container.left - 0.5 && box.right <= container.right + 0.5,
+    }
+  })
+}
+
+const NINE_DIGITS = 999999999
+
+/** The shared fixture with nine-digit figures on every Product, week and month row, the Profit partly pending. */
+function nineDigitAnalysis() {
+  const base = structuredClone(analysisFixture)
+  const wide = <Period extends (typeof base.weeks)[number] | (typeof base.months)[number]>(period: Period): Period => ({
+    ...period,
+    sales: NINE_DIGITS,
+    average_sale: NINE_DIGITS,
+    expenses: NINE_DIGITS,
+    purchases: NINE_DIGITS,
+    profit: { amount: -NINE_DIGITS, pending_quantity_by_unit: [{ unit: 'gram', quantity: 123456789 }] },
+    cash: -NINE_DIGITS,
+  })
+  return {
+    ...base,
+    month: {
+      ...base.month,
+      products: base.month.products.map((variety) => ({ ...variety, sales_without_shipping: NINE_DIGITS })),
+    },
+    weeks: base.weeks.map(wide),
+    months: base.months.map(wide),
+  }
+}
+
+test('Sales, Profit and Cash of a nine-digit week and month are whole from 900 px up, with no sideways scroll', async ({
+  page,
+}) => {
+  await signUpNewBusiness(page)
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    if (request.resourceType() !== 'fetch' || request.method() !== 'GET') return route.fallback()
+    if (/\/analysis$/.test(new URL(request.url()).pathname)) return route.fulfill({ json: nineDigitAnalysis() })
+    return route.fallback()
+  })
+
+  for (const width of [900, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(ANALYSIS)
+    await expect(periodTables(page)).toHaveCount(2)
+
+    for (const table of await periodTables(page).all()) {
+      expect(await sidewaysScroll(table), `${width} px`).toEqual([])
+
+      const headers = await table.getByRole('columnheader').allTextContents()
+      // The figure rows: the header row has no cell and the second line has one.
+      const rows = (await table.getByRole('row').all()).slice(1).filter((_, index) => index % 2 === 0)
+      expect(rows.length).toBeGreaterThan(0)
+      for (const row of rows) {
+        const amountIn = (column: string, text: string) =>
+          row.getByRole('cell').nth(headers.indexOf(column)).getByText(text, { exact: true })
+        const places = []
+        for (const [column, text] of [
+          [COMMON_TEXT.sales, '$ 999.999.999'],
+          [COMMON_TEXT.profit, '$ -999.999.999'],
+          [COMMON_TEXT.cash, '$ -999.999.999'],
+        ] as const) {
+          const place = await placeOf(amountIn(column, text))
+          expect(place, `${column} at ${width} px`).toMatchObject({ lines: 1, inWindow: true, inContainer: true })
+          places.push(place)
+        }
+        const [, profit, cash] = places
+        expect(cash!.left - profit!.right, `a gap between Profit and Cash at ${width} px`).toBeGreaterThanOrEqual(4)
+      }
+    }
+  }
+
+  // At the widest window the aside stays beside the tables, not below them.
+  const aside = await page.getByRole('complementary').boundingBox()
+  const weeks = await periodTables(page).first().boundingBox()
+  expect(aside!.x).toBeGreaterThanOrEqual(weeks!.x + weeks!.width)
 })
 
 test('Análisis shows the Gift cost under "given away", its marker on its own line, at 320 px and 246 px', async ({
