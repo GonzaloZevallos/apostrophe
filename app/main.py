@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import date
 from functools import partial
+from pathlib import Path
 from typing import Protocol, cast
 
 from fastapi import Depends, FastAPI, Request
@@ -258,6 +259,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await ticker_task
 
 
+def _place_tables(directory: Path | None) -> PlaceTables:
+    return NoPlaceTables() if directory is None else PlaceTableFiles(directory)
+
+
 def create_app(
     settings: Settings | None = None,
     engine: Engine | None = None,
@@ -298,12 +303,9 @@ def create_app(
     error_recorder = ErrorRecorder(error_records, settings.release, clock)
     app.state.error_recorder = error_recorder
     # One per app: it holds the limit of what the front may make this installation keep.
-    place_tables: PlaceTables = (
-        NoPlaceTables()
-        if settings.place_tables_dir is None
-        else PlaceTableFiles(settings.place_tables_dir)
+    app.state.front_reports = FrontReports(
+        error_recorder, clock, _place_tables(settings.place_tables_dir)
     )
-    app.state.front_reports = FrontReports(error_recorder, clock, place_tables)
     # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
     pinned_catalog_failures: UnexpectedFailures = error_recorder
     app.state.pinned_catalog_failures = pinned_catalog_failures
