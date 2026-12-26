@@ -20,8 +20,8 @@ import BotonLink from '../../components/BotonLink'
 import ContentArea from '../../components/ContentArea'
 import { PRODUCTS_SEGMENTS } from '../../components/fixedSets'
 import Pestanas from '../../components/Pestanas'
+import PhoneHeaderRow from '../../components/PhoneHeaderRow'
 import { SearchField } from '../../components/SearchField'
-import SettingsAvatar from '../../components/SettingsAvatar'
 import { VARIETY_NEW } from '../../routes'
 import type { ProductsView } from './ProductsBody'
 import { CatalogBody, ProductsNotices, StockBody } from './ProductsPhoneBodies'
@@ -47,17 +47,13 @@ export default function ProductsPhone({ view }: { view: ProductsView }) {
   return (
     <ContentArea as="main" className="pantalla variedades">
       <div className="cuerpo">
-        <div className="productos-cabecera" ref={title}>
-          <h1 className="encabezado__titulo">{t('common:varieties')}</h1>
-          <BotonLink
-            to={VARIETY_NEW}
-            variant="icon"
-            action="add"
-            ariaLabel={t('common:newVariety')}
-            className="productos-cabecera__nueva"
-          />
-          <SettingsAvatar />
-        </div>
+        <PhoneHeaderRow
+          ref={title}
+          text={t('common:varieties')}
+          look="title"
+          as="h1"
+          actions={<BotonLink to={VARIETY_NEW} variant="icon" action="add" ariaLabel={t('common:newVariety')} />}
+        />
         <SearchField
           label={t('products:searchLabel')}
           placeholder={t('products:searchPlaceholder')}

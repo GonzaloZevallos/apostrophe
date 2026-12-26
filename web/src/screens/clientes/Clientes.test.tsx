@@ -815,7 +815,7 @@ test('on a phone the header holds the title and a round "New customer" with no v
   renderClientes()
 
   const nuevo = await screen.findByRole('link', { name: 'New customer' })
-  const header = nuevo.closest('.clientes__encabezado')
+  const header = nuevo.closest('.phone-header-row')
   expect(header).not.toBeNull()
   expect(within(header as HTMLElement).getByText('Customers')).toBeInTheDocument()
   expect(nuevo).toHaveTextContent('')
