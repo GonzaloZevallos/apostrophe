@@ -22,7 +22,7 @@ Un ADR da el motivo de una decisión; lo que el sistema hace hoy se afirma en la
 | [0014](../adr/0014-upkeep-runs-after-the-commit-and-compares-text-before-sending.md) | el mantenimiento corre después del commit y solo envía si el texto cambió |  |
 | [0015](../adr/0015-business-removal-reflects-the-schema-and-deletes-what-it-exported.md) | la baja de un Business sigue el esquema y borra exactamente lo que exportó |  |
 | [0016](../adr/0016-render-turso-and-uptimerobot-replace-the-oracle-vm.md) | Render, Turso y UptimeRobot son el hosting planeado; hoy la base es un archivo local con un comando de copia diaria que agenda el dueño |  |
-| [0017](../adr/0017-deploying-render-turso-backups-and-the-restore-drill.md) | el despliegue en Render y Turso, la copia diaria cifrada y el simulacro de restauración |  |
+| [0017](../adr/0017-deploying-render-turso-backups-and-the-restore-drill.md) | el despliegue previsto en Render y Turso, la copia diaria cifrada que hace la máquina del operador y el simulacro de restauración |  |
 | [0018](../adr/0018-the-spreadsheet-import-plans-through-owner-ports-then-writes-once.md) | la importación de planillas planifica por los puertos de cada dueño y escribe una vez |  |
 | [0019](../adr/0019-a-reset-link-exists-only-while-live-and-is-spent-in-one-statement.md) | un enlace de restablecimiento existe solo mientras puede servir y se gasta en una sentencia |  |
 | [0020](../adr/0020-period-figures-are-summed-once-in-results.md) | las cifras de un período se suman una sola vez en resultados |  |
