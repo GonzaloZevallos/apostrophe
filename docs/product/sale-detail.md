@@ -113,7 +113,7 @@ Void nunca anula de un toque: primero vuelve a leer la Sale y, si sigue siendo l
 
 Cada toque en Void vuelve a pedir la Sale, y la pregunta se arma entera con esa respuesta, nunca con la copia que ya tenía la pantalla. La lectura vive en `web/src/sales/useVoidSale.ts`, con su propia clave de caché (`keys.voidRead`), separada de la del detalle: por eso una lectura que falla nunca reemplaza la pantalla por un error, y tampoco actualiza lo que se ve detrás de la pregunta.
 
-- Un toque hace una sola lectura y abre como máximo una pregunta. Los toques de más mientras lee, o mientras corre un borrado (el de Undo incluido), no hacen nada.
+- Un toque hace una sola lectura y abre como máximo una pregunta. Los toques de más mientras lee, con la pregunta abierta o mientras corre un borrado (el de Undo incluido) no hacen nada.
 - Mientras lee, el botón se ve igual y lleva `aria-busy`. Nunca queda deshabilitado, porque al cerrar la pregunta el foco vuelve a él.
 - Ningún dato de la Sale va a un log ni a una dirección.
 
@@ -127,9 +127,9 @@ Cómo puede terminar la lectura:
 | Cualquier otra falla | Ninguna pregunta: la pantalla queda, con el error genérico |
 | La Session terminó | Lo de siempre en toda la app, sin aviso ni navegación propios de esta pantalla |
 
-El aviso de la lectura (Offline notice o error genérico) va justo debajo de Void y nunca mueve el botón; el de un borrado que falla sigue debajo del título.
+El aviso de la lectura (Offline notice o error genérico) va justo debajo de Void, así que al aparecer nunca mueve el botón; el de un borrado que falla sigue debajo del título.
 
-Una lectura que falla no borra nada. Un toque nuevo saca el aviso anterior y lee de nuevo. Sin conexión no queda nada en espera, y nada corre solo cuando la conexión vuelve.
+Una lectura que falla no borra nada. Un toque nuevo saca el aviso anterior, sea de la lectura o de un borrado que falló, y lee de nuevo; el de una asignación de Customer que falló queda. Sin conexión no queda nada en espera, y nada corre solo cuando la conexión vuelve.
 
 **Lo que descarta la pregunta.** Si después de tocar Void quien vende hace otra cosa, la pregunta pendiente o abierta se descarta para siempre:
 - tocar Undo, que sigue siendo un solo toque, sin pregunta y sin lectura extra; si Undo falla, la pregunta sigue descartada;
@@ -139,8 +139,11 @@ Una lectura que falla no borra nada. Un toque nuevo saca el aviso anterior y lee
 Una lectura descartada no muestra nada ni lleva a ningún lado, termine como termine, y el próximo toque en Void lee de nuevo. Share y Copy no descartan la pregunta.
 
 **Límites aceptados:**
-- con una conexión lenta, nada cambia en pantalla entre el toque y la pregunta o el aviso: no hay texto de carga ni spinner;
-- las cifras son una foto del momento de la lectura: un cambio posterior, con la pregunta abierta, no la actualiza.
+- con una conexión lenta, nada cambia en pantalla entre el toque y la pregunta o el aviso: no hay texto de carga ni spinner. La lectura no tiene un límite de tiempo propio, y salir de la pantalla la descarta;
+- las cifras son una foto del momento de la lectura: un cambio posterior, con la pregunta abierta, no la actualiza;
+- un aviso que se saca no deja su lugar vacío: al tocar Void después de un borrado que falló, el botón puede subir, y al sacar el aviso de la lectura puede correrse una pantalla desplazada hasta el final. El toque ya quedó registrado;
+- la pantalla no se desplaza hasta el aviso: en una Sale larga, el aviso debajo de Void puede quedar fuera de la vista;
+- si también falló sin conexión "Assign customer", pueden verse dos Offline notice iguales.
 
 ### La pregunta
 
@@ -194,6 +197,7 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok. Tampoco hubo captura ni recorrido de la app en marcha en GH-1394: la línea con unidad se juzgó leyendo el código, y la línea partida a 320 px con el texto al 130 % la cubren el estado `sale/lines-units-long` y el Mobile check.
 - Parte 2 de GH-1596: no hubo recorrido de la app en marcha ni Design capture de `EstadosConfirmar`; la confirmación se juzgó leyendo el código y los tests. Falta mirar en un teléfono a 390 px cómo se parte una pregunta larga con varias Units.
+- GH-2111: las imágenes cubrieron solo la pantalla en reposo, en teléfono y computadora, en claro y en oscuro. La lectura en curso, el aviso debajo de Void, la pregunta y la llegada a Sales se juzgaron leyendo el código y los tests. Falta recorrerlos en la app en marcha, en un teléfono, con una Sale larga y sin conexión.
 - Las líneas de pago y de Balance en la pregunta de Void, y la forma nueva del borrado, llegan en partes posteriores del trabajo de Void, que se apoyan en la lectura de GH-2111.
 - El nombre del Product en una línea del detalle todavía se corta con puntos suspensivos en un teléfono angosto. El diseño validado de GH-1394 y la decisión del dueño de GH-1345 (Design 1: A) dicen que el nombre pasa completo a otra línea y nunca se corta. El corte ya existía antes de GH-1394; queda para una tarea posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
