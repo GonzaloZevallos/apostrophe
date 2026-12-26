@@ -104,7 +104,15 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 **Qué guarda**
 
-- El tipo, la plantilla de la ruta y el release del propio reporte, nunca el del servidor, con el lugar `unmapped`.
+- El tipo, la plantilla de la ruta y el release del propio reporte, nunca el del servidor, y el lugar en el código (`FrontReports` en `app/error_records/application/front_reports.py`).
+- El lugar es el archivo y la declaración del fuente, por ejemplo `src/api/stock.ts#getStock`, así que errores en lugares distintos forman grupos distintos. Sale de las tablas que escribe el build del front en `web/place-tables/` (`web/scripts/placeTables.ts`, `PlaceTableFiles` en `app/error_records/adapters/place_table_files.py`), que nunca se sirven.
+- Se toma el primer frame que se resuelve, salteando `src/api/client.ts` cuando otro frame se resuelve (`chosen_place` en `app/error_records/domain/place_table.py`).
+- El lugar queda `unmapped` cuando ningún frame se resuelve, y eso nunca cambia la respuesta ni deja una línea de log (`FrontReports`, `PlaceTable.place_at`). Pasa cuando:
+  - no hay tabla para el chunk, o está dañada;
+  - la posición es de código que no es del front;
+  - la pestaña tiene un build más viejo que el checkout, o de más de los 30 días que se guardan las tablas (`prune` en `web/scripts/placeTables.ts`);
+  - el nombre de la declaración no es ASCII.
+- Un directorio de tablas roto o que falta no avisa nada: solo se nota porque los errores del front salen como `unmapped` en `scripts/list-errors.sh`.
 - Los frames se controlan pero no se guardan. Ningún valor de un frame ni el Business llega a un registro o a una línea de log.
 
 **El límite**
@@ -148,7 +156,8 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 - El release no dice si la computadora tenía cambios locales sin commitear.
 - No está verificado si git puede responder en la instalación publicada (Render), así que ahí no se promete un commit; si no puede, valen las reglas de "El release".
-- El registro que sale de un Front report no dice el lugar en el código: lleva `unmapped`. Por eso, en el comando del Operator todos los errores del front del mismo tipo comparten una sola línea, que muestra solo la ruta más reciente.
+- Los errores del front del mismo tipo que quedan `unmapped` (ver "El endpoint de los errores del front") comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente (`list_errors` en `app/error_records/application/list_errors.py`).
+- Si el frame donde ocurrió el error no se resuelve y otro sí, el registro nombra ese otro, que puede ser el de quien lo llamó (`FrontReports` en `app/error_records/application/front_reports.py`).
 - **Planned in GH-1905 (not yet in the code)**: Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - **Planned in GH-1905 (not yet in the code)**: Un error del front que no llega a la instalación se puede perder.
 - **Planned in GH-1905 (not yet in the code)**: En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
@@ -164,7 +173,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
 5. **La falla de la marca de primer uso queda registrada sin que el User lo note.** Cada pedido en el que la base de datos no puede guardar la marca deja exactamente un registro, sin ningún dato de muestra marcado, y una lectura sana no deja ninguno. La respuesta es la misma aunque el registro no se pueda escribir. Lo prueban los tests.
 6. **La instalación recibe un error del front sin riesgo.** Lo prueban los tests:
-   - Un reporte válido con Session, dentro del límite y con el guardado funcionando, deja exactamente un registro con su tipo, su plantilla de ruta, su propio release y el lugar `unmapped`.
+   - Un reporte válido con Session, dentro del límite y con el guardado funcionando, deja exactamente un registro con su tipo, su plantilla de ruta, su propio release y el lugar que dan las tablas del build, o `unmapped` si ningún frame se resuelve.
    - Ningún texto libre, dato de muestra marcado, valor de un frame ni id de Business llega a un registro o a una línea de log, y ninguna respuesta de error repite lo que eligió quien mandó el pedido.
    - Sin Session no se registra nada, y lo que pasa cualquiera de los dos límites se descarta.
    - Un reporte descartado o que no se pudo guardar responde 204 igual, ningún cuerpo produce un 500 y una falla al registrar no crea otro registro.
