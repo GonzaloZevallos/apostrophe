@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ApiError, FRONT_HEADER, NetworkError, UnparseableAnswer, UnreadableAnswer, del, get, getBlob, patch, post, put, putBody } from './client'
+import { ApiError, FRONT_HEADER, NetworkError, UNKNOWN_CODE, UnparseableAnswer, UnreadableAnswer, del, get, getBlob, patch, post, put, putBody } from './client'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -64,6 +64,14 @@ describe('get', () => {
     expect(error).toMatchObject({ message: 'network error' })
   })
 
+  test.each([500, 401])('a refused %i whose body is cut off midway is a NetworkError', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cutResponse(status)))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'network error' })
+  })
+
   test('a 200 that is not JSON is an UnparseableAnswer, an UnreadableAnswer and no NetworkError', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>secret', { status: 200 })))
 
@@ -74,13 +82,21 @@ describe('get', () => {
     expect(error).toMatchObject({ message: 'quantity.unreadable' })
   })
 
+  test('a 401 whose body is null is an ApiError without a code', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, null)))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 401, code: UNKNOWN_CODE, fields: {}, message: 'request refused: unknown' })
+  })
+
   test('an unrecognised refusal body still becomes an ApiError, not a crash', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('not json', { status: 500 }))
     vi.stubGlobal('fetch', fetchMock)
 
     const error = await get('/business').catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ApiError)
-    expect(error).toMatchObject({ status: 500, code: 'unknown' })
+    expect(error).toMatchObject({ status: 500, code: 'unknown', message: 'request refused: unknown' })
   })
 })
 
@@ -208,6 +224,15 @@ describe('getBlob', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(getBlob('/api/business/logo')).rejects.toBeInstanceOf(NetworkError)
+  })
+
+  test('turns an image cut off midway into a NetworkError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cutResponse(200)))
+
+    const error = await getBlob('/api/business/logo').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'network error' })
   })
 })
 

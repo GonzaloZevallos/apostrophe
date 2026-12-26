@@ -19,8 +19,8 @@ export class ApiError extends Error {
   }
 }
 
-/** The network dropped, or the server never answered: never an `ApiError`, which
- * carries a rule the backend itself refused. */
+/** The network dropped, so the server never answered or its answer was cut off midway:
+ * never an `ApiError`, which carries a rule the backend itself refused. */
 export class NetworkError extends Error {
   constructor() {
     super('network error')
@@ -64,9 +64,20 @@ export const UNKNOWN_CODE = 'unknown'
  * that carries it came from the app. */
 export const FRONT_HEADER = { 'X-Apostrophe-Front': '1' } as const
 
+/** The `ApiError` a refused answer's parsed body stands for. A body that is not an object
+ * (`null` included) carries no code. */
+function refusal(status: number, body: unknown): ApiError {
+  const parsed: ErrorBody = typeof body === 'object' && body !== null ? body : {}
+  const code = typeof parsed.code === 'string' ? parsed.code : UNKNOWN_CODE
+  return new ApiError(status, code, {
+    ...(typeof parsed.count === 'number' ? { count: parsed.count } : {}),
+    ...(typeof parsed.field === 'string' ? { field: parsed.field } : {}),
+  })
+}
+
 /** Calls `fetch` for every path here, adding `FRONT_HEADER` to anything but a GET: a thrown
  * `fetch` is a `NetworkError`, a response that is not ok an `ApiError` built from its JSON
- * `code`/`count`/`field`. */
+ * `code`/`count`/`field`, or a `NetworkError` when that body is cut off. */
 async function request(
   path: string,
   init: RequestInit & { method: string; headers: Record<string, string> },
@@ -80,12 +91,7 @@ async function request(
     throw new NetworkError()
   }
   if (!response.ok) {
-    const parsed: ErrorBody = await response.json().catch(() => ({}) as ErrorBody)
-    const code = typeof parsed.code === 'string' ? parsed.code : UNKNOWN_CODE
-    throw new ApiError(response.status, code, {
-      ...(typeof parsed.count === 'number' ? { count: parsed.count } : {}),
-      ...(typeof parsed.field === 'string' ? { field: parsed.field } : {}),
-    })
+    throw refusal(response.status, await readJson(response, () => refusal(response.status, {})))
   }
   return response
 }
@@ -115,7 +121,11 @@ export async function getBlob(path: string): Promise<Blob> {
     cache: 'no-store',
     headers: { Accept: 'image/png, image/jpeg, application/json' },
   })
-  return response.blob()
+  try {
+    return await response.blob()
+  } catch {
+    throw new NetworkError()
+  }
 }
 
 /** A raw upload: `body` goes to `fetch` as it is, never stringified, with the caller's
