@@ -263,6 +263,15 @@ def test_a_docs_or_scripts_path_selects_the_always_shard_only(
     assert result.vitest is guards
 
 
+def test_the_selected_guards_include_one_under_web_scripts(tmp_path: Path) -> None:
+    root = make_tree(tmp_path)
+    write(root, "web/scripts/i18n/limits.test.ts", "readFileSync('x')\n")
+
+    result = selected(["README.md"], root)
+
+    assert result.vitest_files == ["scripts/i18n/limits.test.ts", "src/guard.test.ts"]
+
+
 def test_a_json_under_an_area_selects_the_closure_of_that_area(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
     write(root, "app/catalog/seed.json", "{}")

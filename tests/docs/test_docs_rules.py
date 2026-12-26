@@ -15,6 +15,8 @@ from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import PurePosixPath
 
+import pytest
+
 from scripts.docs.links import extract_links, mermaid_blocks, participant_aliases
 
 
@@ -75,11 +77,29 @@ def _normalise(source: str, target: str) -> str | None:
     return resolved
 
 
+def reach_instruction(page: str) -> str:
+    """Where the link to an unreached `page` goes, by the folder the page is in."""
+    path = PurePosixPath(page)
+    folder, name = path.parent.as_posix(), path.name
+    if folder == "docs/product":
+        return f"add `[...](product/{name})` to the list in docs/README.md"
+    if folder == "docs/architecture" and name != "README.md":
+        return f"add `[...]({name})` to docs/architecture/README.md"
+    if folder == "docs/adr":
+        return (
+            f"link it as `[...](../adr/{name})` from the hand-written docs/product/ page of its "
+            "capability, which must itself be linked from docs/README.md. The ADR index is "
+            "generated on master and must not be edited"
+        )
+    return "add a link in docs/README.md"
+
+
 def reach_problems(
     start: str, pages: Iterable[str], links: Mapping[str, list[str]], depth: int = 2
 ) -> list[str]:
-    """Pages not reached from `start` within `depth` clicks. `links` maps a page to the raw
-    targets the extractor found on it; `#fragment` is stripped and leaves are ignored."""
+    """Pages not reached from `start` within `depth` clicks, each with where to link it. `links`
+    maps a page to the raw targets the extractor found on it; `#fragment` is stripped and leaves
+    are ignored."""
     seen = {start}
     queue: deque[tuple[str, int]] = deque([(start, 0)])
     while queue:
@@ -92,7 +112,8 @@ def reach_problems(
                 seen.add(reached)
                 queue.append((reached, clicks + 1))
     return [
-        f"{page} is more than {depth} clicks from {start}" for page in sorted(set(pages) - seen)
+        f"{page} is more than {depth} clicks from {start}: {reach_instruction(page)}"
+        for page in sorted(set(pages) - seen)
     ]
 
 
@@ -168,7 +189,29 @@ def test_reach_follows_two_clicks_and_no_further() -> None:
     ]
 
     assert reach_problems("docs/README.md", pages, links) == [
-        "docs/architecture/deep.md is more than 2 clicks from docs/README.md"
+        "docs/architecture/deep.md is more than 2 clicks from docs/README.md: "
+        "add `[...](deep.md)` to docs/architecture/README.md"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("page", "instruction"),
+    [
+        ("docs/product/x.md", "add `[...](product/x.md)` to the list in docs/README.md"),
+        ("docs/architecture/x.md", "add `[...](x.md)` to docs/architecture/README.md"),
+        (
+            "docs/adr/x.md",
+            "link it as `[...](../adr/x.md)` from the hand-written docs/product/ page of its "
+            "capability, which must itself be linked from docs/README.md. The ADR index is "
+            "generated on master and must not be edited",
+        ),
+        ("docs/specs/x.md", "add a link in docs/README.md"),
+        ("docs/architecture/README.md", "add a link in docs/README.md"),
+    ],
+)
+def test_an_unreached_page_is_told_where_to_add_its_link(page: str, instruction: str) -> None:
+    assert reach_problems("docs/README.md", [page], {}) == [
+        f"{page} is more than 2 clicks from docs/README.md: {instruction}"
     ]
 
 
