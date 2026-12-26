@@ -602,6 +602,21 @@ async function openVoidConfirmation(figures: unknown): Promise<string> {
   return sentence.textContent ?? ''
 }
 
+test("the Void confirmation names the payment of the Sale read at the tap, not the page's", async () => {
+  const paid = (amount: number, method: string) =>
+    jsonResponse(200, { ...SALE, void_effect: { on_the_spot: { amount, method }, balance_after: null } })
+  vi.mocked(fetch).mockResolvedValueOnce(paid(1000, 'Cash'))
+  vi.mocked(fetch).mockResolvedValueOnce(paid(4000, 'Transferencia'))
+  renderDetalle()
+  await screen.findByText('Sale #2')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Void' }))
+  const dialog = await screen.findByRole('alertdialog')
+
+  expect(within(dialog).getByText(`Its payment of $${NBSP}4.000 (Transferencia) is deleted too.`, { normalizer: (text) => text })).toBeVisible()
+  expect(within(dialog).queryByText(/\(Cash\)/)).not.toBeInTheDocument()
+})
+
 test.each([
   ['kilograms', [{ unit: 'kilogram', quantity: 1.5 }], `1,5${NBSP}kg`],
   ['units', [{ unit: 'unit', quantity: 5 }], `5${NBSP}u`],

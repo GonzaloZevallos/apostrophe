@@ -84,6 +84,39 @@ test('without an attention line nothing extra shows, no sentence and no icon', (
   expect(screen.getByRole('alertdialog').querySelector('svg')).toBeNull()
 })
 
+/** What stands under the title, each element's text in order; each must be a detail line. */
+function linesUnder(title: string): (string | null)[] {
+  const heading = screen.getByText(title)
+  const lines = Array.from(heading.parentElement?.children ?? []).slice(1)
+  for (const line of lines) {
+    expect(line.tagName).toBe('SPAN')
+    expect(line).toHaveClass('confirmacion__detalle', { exact: true })
+  }
+  return lines.map((line) => line.textContent)
+}
+
+test.each([
+  ['a string as one line', 'Back to $ 9.000 from 12/09', ['Back to $ 9.000 from 12/09']],
+  [
+    'a list as one line each, keeping every symbol beside its figure',
+    ['Its payment of $ 5.000 (Cash) is deleted too.', 'Back to $ 9.000 from 12/09'],
+    ['Its payment of $ 5.000 (Cash) is deleted too.', 'Back to $ 9.000 from 12/09'],
+  ],
+])('the detail shows %s', (_name, detail, expected) => {
+  render(
+    <ConfirmDialog
+      title="Delete the sale?"
+      detail={detail}
+      confirmText="Yes, void"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+
+  expect(linesUnder('Delete the sale?')).toEqual(expected)
+})
+
 function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () => void } }) {
   return (
     <ConfirmDialog

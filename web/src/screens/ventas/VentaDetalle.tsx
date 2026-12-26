@@ -9,7 +9,7 @@
  * in the API but are left out here, as they were before this rebuild.
  * "Borrás
  * la venta" is confirmed
- * with `Antes de borrar`, naming the date and the amount of the Sale read again at the tap
+ * with `Antes de borrar` (`VoidSaleConfirm`), drawn from the Sale read again at the tap
  * (`useVoidSale`); "Venta guardada" with
  * Deshacer (`Estados`) is this screen's own banner, read once through
  * `readFeedback`/`clearSaleJustSaved` and cleared from history state so a refresh
@@ -41,22 +41,16 @@ import { matchPath, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError, NetworkError } from '../../api/client'
 import type { Customer } from '../../api/customers'
 import { invalidateResource, keys } from '../../api/keys'
-import { assignCustomer, deleteSale, getSale, type SaleDetail } from '../../api/sales'
+import { assignCustomer, deleteSale, getSale } from '../../api/sales'
 import { isGone, resolveOverride, type RefusalCode } from '../../api/refusals'
 import AvisoExito from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
-import ConfirmDialog from '../../components/ConfirmDialog'
 import { clearSaleJustSaved, gone, readFeedback, SALE_SAVED, toast } from '../../components/feedback'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneScreen from '../../components/GoneScreen'
 import SinConexion from '../../components/SinConexion'
 import Loading from '../../components/Loading'
 import { SheetStackProvider, useSheet } from '../../components/useSheetStack'
-import { isUnit, type Unit } from '../../domain/units'
-import { formatDateShort } from '../../format/dates'
-import type { MoneyFormatter } from '../../format/money'
-import { useMoney } from '../../format/moneyContext'
-import { formatQuantityByUnit } from '../../format/quantity'
 import { GENERIC_REFUSAL } from './NuevaVenta'
 import NuevaVentaCliente from './NuevaVentaCliente'
 import SaleBillButton from './SaleBillButton'
@@ -67,6 +61,7 @@ import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
 import { useVoidSale } from '../../sales/useVoidSale'
+import VoidSaleConfirm from '../../sales/VoidSaleConfirm'
 import { useBackParent } from '../../shell/useBackParent'
 import ContentArea from '../../components/ContentArea'
 
@@ -84,31 +79,6 @@ const ASSIGN_OVERRIDES: Partial<Record<RefusalCode, { message: string; refetch: 
 
 export const UNDO_WINDOW_MS = 5000
 
-/** What goes back to Stock, one figure per Unit in server order, or null when any entry cannot be
- * read (not an object, a quantity that is not a number, a Unit that is not one of the seven):
- * the confirmation then says it without a figure rather than invent one. Never throws. */
-function stockBackText(value: unknown): string | null {
-  if (!Array.isArray(value)) return null
-  const list: readonly unknown[] = value
-  const entries: { unit: Unit; quantity: number }[] = []
-  for (const entry of list) {
-    if (typeof entry !== 'object' || entry === null) return null
-    if (!('quantity' in entry) || !('unit' in entry)) return null
-    const { quantity, unit } = entry
-    if (typeof quantity !== 'number' || !isUnit(unit)) return null
-    entries.push({ unit, quantity })
-  }
-  return formatQuantityByUnit(entries)
-}
-
-function deleteTitle(sale: SaleDetail, money: MoneyFormatter): string {
-  const total = money.money(sale.total)
-  const day = formatDateShort(sale.date)
-  const quantity = stockBackText(sale.total_quantity_by_unit)
-  if (quantity === null || quantity === '') return SALES_TEXT.deleteSaleConfirmNoQuantity(total, day)
-  return SALES_TEXT.deleteSaleConfirm(total, day, quantity)
-}
-
 const DELETE_TOAST = 'common:saleDeleted'
 const UNDO_TOAST = 'common:saleDeletedStockBack'
 
@@ -122,7 +92,6 @@ export default function VentaDetalle() {
 }
 
 function VentaDetalleScreen() {
-  const money = useMoney()
   const { id } = useParams<{ id: string }>()
   const saleId = id ?? ''
   const location = useLocation()
@@ -419,12 +388,9 @@ function VentaDetalleScreen() {
       )}
 
       {voiding.question !== null && (
-        <ConfirmDialog
-          title={deleteTitle(voiding.question, money)}
+        <VoidSaleConfirm
+          sale={voiding.question}
           returnFocusTo={voidOpener}
-          detail={COMMON_TEXT.cannotUndo}
-          confirmText={t('sales:detail.yesVoid')}
-          cancelText={COMMON_TEXT.noKeep}
           onConfirm={() => {
             if (!deleting) void removeSale('borrar')
           }}

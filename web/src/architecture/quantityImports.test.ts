@@ -160,15 +160,19 @@ describe('EntriesList', () => {
 })
 
 describe('VentaDetalle', () => {
-  const source = (
-    import.meta.glob('../screens/ventas/VentaDetalle.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-  )['../screens/ventas/VentaDetalle.tsx']
+  const sources = import.meta.glob(['../screens/ventas/VentaDetalle.tsx', '../sales/VoidSaleConfirm.tsx'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>
 
   test('the delete confirmation reads no money quantity writer and never total_quantity', () => {
-    expect(source).toBeDefined()
-    expect(moneyQuantityImports(source ?? '')).toEqual([])
-    expect(source).not.toContain('formatGrams')
-    expect(source).not.toMatch(/total_quantity\b/)
+    expect(Object.keys(sources).map(baseName).sort()).toEqual(['VentaDetalle', 'VoidSaleConfirm'])
+    for (const [path, source] of Object.entries(sources)) {
+      expect(moneyQuantityImports(source), `${baseName(path)} imports a gram-only writer from format/money`).toEqual([])
+      expect(source, `${baseName(path)} names formatGrams`).not.toContain('formatGrams')
+      expect(source, `${baseName(path)} reads total_quantity`).not.toMatch(/total_quantity\b/)
+    }
   })
 
   test('the guard refuses a source that reads total_quantity', () => {

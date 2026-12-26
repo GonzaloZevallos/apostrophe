@@ -2725,6 +2725,12 @@ a.boton--enlace {
   user-select: none;
 }
 
+/* A Payment method's name has no length the line can count on; the phone block already wraps
+ * every confirmation's detail, this one wraps the Void question's on a computer. */
+.venta-detalle > .confirmacion .confirmacion__detalle {
+  overflow-wrap: anywhere;
+}
+
 /* The sale bill's own wrapper (`SaleBillButton`): it lays its children out as the actions row
  * does, and its Share/Copy takes no tap delay or double-tap zoom. Scoped here, not on `.boton`,
  * so no other screen's listed touch-action offender changes. */
