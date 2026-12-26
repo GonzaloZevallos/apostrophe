@@ -7906,6 +7906,27 @@ a.boton--enlace {
   padding-bottom: var(--espacio-md);
 }
 
+/* The date price notice and the invisible sizer that holds its lines share one cell, the whole width. */
+.cobro__repreciado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cobro__repreciado > * {
+  grid-area: 1 / 1;
+}
+
+.cobro__repreciado-medida {
+  visibility: hidden;
+}
+
+/* The `/ ''` form gives the drawn words an empty alternative text; Safari before 17.4 drops that
+ * declaration and keeps the first. */
+.cobro__repreciado-medida::before {
+  content: attr(data-sizer);
+  content: attr(data-sizer) / '';
+}
+
 /* Change is secondary to the Collect total: the muted ink, laid out like the Total row. */
 .cobro__vuelto {
   display: flex;
@@ -7918,6 +7939,13 @@ a.boton--enlace {
 /* Empty, the status region stays in the accessibility tree but leaves the block's flow, so it adds no gap. */
 .cobro__vuelto:empty {
   position: absolute;
+}
+
+/* With Received typed the row keeps its line while the total is away (collect-button.md). This rule has
+ * the specificity of the `:empty` one above, so it wins only by coming after it. */
+.cobro__vuelto.cobro__vuelto--held {
+  position: static;
+  min-height: 1lh;
 }
 
 /* The Collect label always holds its full text and never wraps or shrinks; when it overflows its
