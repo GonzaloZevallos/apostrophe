@@ -7,8 +7,7 @@ summary: "El análisis estático de seguridad es Semgrep y no CodeQL: `scripts/s
 # Semgrep, con las reglas bajadas en un commit fijo
 
 GH-2116 (parte 1 de GH-1973). El instalador de seguridad deja Semgrep y sus reglas junto a gitleaks. El módulo que
-lo corre, `scripts/security/static_analysis.py`, ya existe (GH-2149), pero `python -m scripts.security.scan` todavía no
-lo llama: conectarlo es de las partes siguientes, que suman a este ADR.
+lo corre es `scripts/security/static_analysis.py` (GH-2149), y `python -m scripts.security.scan` lo llama (GH-2118).
 
 ## Por qué Semgrep y no CodeQL
 
@@ -119,6 +118,29 @@ Semgrep desde ese árbol, nombrando cada archivo. El comando exacto está en `bu
   pedido. Cualquier otro error, incluidos un tiempo agotado, falta de memoria o una regla rota, hace fallar la corrida,
   porque Semgrep termina con código 0 aun con errores en el informe.
 
+### Qué escanea cada corrida
+
+`scan.py` elige el alcance de Semgrep y `static_analysis.py` elige los archivos.
+
+- **Todo el alcance en HEAD, sin escanear la base** (no se perdona nada): en `full`, en un `change` sin base resuelta, y
+  en uno que toca `scripts/security/`, `scripts/docs/ci-fetch.sh` o `scripts/ci_changes.py`, o que cambia
+  `security-exceptions.toml` de cualquier forma.
+- **Solo las rutas cambiadas, en HEAD y en la base** (se perdona lo que ya estaba): en cualquier otro `change`. Un
+  archivo movido va con sus dos nombres.
+
+El alcance de gitleaks es otro: compara solo sus propias entradas, porque una entrada de otra herramienta no cambia qué
+claves puede excusar. Semgrep se amplía ante cualquier cambio del archivo de excepciones. Ampliar Semgrep no cambia el
+rango de commits de gitleaks ni cuándo corren las auditorías de dependencias.
+
+La salida nombra con `not fully read:` las rutas que no se leyeron completas en HEAD y con `not read at base:` las de la
+base.
+
+### Las muestras
+
+Cada corrida empieza por un repositorio descartable con un archivo inseguro en `app/` y otro en `web/src/`, armados en
+tiempo de ejecución, uno de ellos en una línea con el comentario que suprime hallazgos. Los dos tienen que fallar en
+`change` y en `full`, cada uno con su regla, ruta y línea; si no, el escaneo no se puede hacer.
+
 ## Qué repetir al subir Semgrep o las reglas
 
 Sobre una instalación real, con archivos inventados:
@@ -140,6 +162,8 @@ Sobre una instalación real, con archivos inventados:
 
 - **Parseo parcial:** `web/src/api/paymentMethods.ts` no parsea completo: queda sin analizar la llave de cierre de
   una interfaz. No hay otra versión para probar: 1.190.0 era la más nueva publicada el 2026-12-26.
+- Para una ruta de `PARSED_IN_PART`, el escaneo imprime `not read at base:` aunque solo quedó sin leer un fragmento, y
+  sus hallazgos de la base siguen contando.
 - Un archivo que por sus palabras ninguna regla puede alcanzar no se parsea, así que no se sabe si parsea.
 - Semgrep lee parte del Python roto sin informar error de parseo.
 - **Reglas de flujo de datos (`taint`):** con la máquina cargada, Semgrep puede no informar un hallazgo en una función
