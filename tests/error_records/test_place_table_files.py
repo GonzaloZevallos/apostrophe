@@ -10,7 +10,8 @@ from app.error_records.adapters.place_table_files import PlaceTableFiles
 from app.error_records.domain.front_report import Frame
 from app.error_records.domain.place_table import InvalidPlaceTable, PlaceTable
 
-SHARED_TABLES = Path(__file__).resolve().parents[2] / "web" / "scripts" / "fixtures" / "place-tables"
+CHECKOUT = Path(__file__).resolve().parents[2]
+SHARED_TABLES = CHECKOUT / "web" / "scripts" / "fixtures" / "place-tables"
 STOCK = "src/api/stock.ts#getStock"
 CLIENT = "src/api/client.ts#request"
 
