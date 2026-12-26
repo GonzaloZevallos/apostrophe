@@ -1,5 +1,5 @@
 /** The Sale page's shared deletion (`sale-detail.md`, "El borrado compartido"), at the screen seam:
- * Testing Library, `fetch` faked, every response held until the order under test releases it. */
+ * Testing Library, `fetch` faked, the responses whose order matters held until the test ends them. */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
@@ -120,6 +120,17 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** Whether the gone screen is drawn at any moment from now on, however briefly. */
+function watchForGoneScreen(): () => boolean {
+  const records: MutationRecord[] = []
+  const observer = new MutationObserver((batch) => records.push(...batch))
+  observer.observe(document.body, { childList: true, subtree: true })
+  return () =>
+    [...records, ...observer.takeRecords()].some((record) =>
+      [...record.addedNodes].some((node) => node.textContent?.includes('Back to Sales')),
+    )
+}
+
 async function expectSales(words: string, { router }: App): Promise<void> {
   expect(await screen.findByText('sales list')).toBeInTheDocument()
   expect(screen.getByText(words)).toBeInTheDocument()
@@ -219,9 +230,11 @@ test('it shows Loading while its own read runs, and leaves even when that read f
   await end(deleted)
   expect(await screen.findByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
+  const goneScreenDrawn = watchForGoneScreen()
   await endRead(gone)
 
   await expectSales('Sale deleted', app)
+  expect(goneScreenDrawn()).toBe(false)
 })
 
 test('the same id with another Sale number opens normally, while the old one deletes and after', async () => {

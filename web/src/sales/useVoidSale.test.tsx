@@ -253,7 +253,7 @@ describe('the deletion', () => {
   ])('ending %s, it tells the page that sent it and frees both actions', async (_name, ending, expected) => {
     const end = holdRead()
     const screen = renderVoid()
-    screen.client.setQueryData(keys.sale('10'), SALE)
+    const sale = await watch(screen.client, keys.sale('10'))
 
     await screen.tap('confirmVoid')
     await finish(screen, end, ending)
@@ -262,6 +262,7 @@ describe('the deletion', () => {
     expect(calls).toEqual(expected)
     expect(screen.result.current).toMatchObject({ deleting: false, busy: false, leaving: false })
     expect(stale(screen, keys.sale('10'))).toBe(true)
+    expect(sale).not.toHaveBeenCalled()
     expect(screen.ask()).toBe(true)
   })
 
@@ -304,20 +305,22 @@ describe('the deletion', () => {
     expect(screen.called()).toEqual([])
   })
 
-  test('success refetches the Sales list on screen, not the Sale, and stales Stock and Customers', async () => {
+  test('success refetches the Sales list and Customer on screen, not the Sale, and stales Stock', async () => {
     const screen = renderVoid()
     const list = await watch(screen.client, keys.sales('2026-12-01', '2026-12-31'))
     const sale = await watch(screen.client, keys.sale('10'))
+    // Staled with `sales` already, so only the `customers` step reads it again.
+    const customer = await watch(screen.client, keys.customer('1'))
     screen.client.setQueryData(keys.stock(), [])
-    screen.client.setQueryData(keys.customer('1'), {})
     vi.mocked(fetch).mockResolvedValueOnce(deleted())
 
     await screen.tap('confirmVoid')
 
     await waitFor(() => expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'void' }))
     expect(list).toHaveBeenCalledTimes(1)
+    expect(customer).toHaveBeenCalledTimes(1)
     expect(sale).not.toHaveBeenCalled()
-    expect([keys.sale('10'), keys.stock(), keys.customer('1')].map((key) => stale(screen, key))).toEqual([true, true, true])
+    expect([keys.sale('10'), keys.stock()].map((key) => stale(screen, key))).toEqual([true, true])
   })
 
   test("another Sale's Void read in flight at the success still opens its question", async () => {
