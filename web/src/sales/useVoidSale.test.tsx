@@ -210,6 +210,76 @@ describe('the deletion', () => {
     return read
   }
 
+  /** A query on screen with no cache, each of whose reads ends when the test says. */
+  function firstLoad(client: QueryClient, queryKey: readonly unknown[], options: { gcTime?: number; staleTime?: number } = {}) {
+    const releases: ((value: string) => void)[] = []
+    const read = vi.fn(() => new Promise<string>((resolve) => releases.push(resolve)))
+    const shown: unknown[] = []
+    new QueryObserver(client, { queryKey, queryFn: read, ...options }).subscribe(({ data }) => shown.push(data))
+    /** Ends the latest read first, so an older one that is still kept would answer last. */
+    const release = (...values: string[]) =>
+      act(async () => {
+        for (let index = values.length - 1; index >= 0; index -= 1) releases[index](values[index])
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    return { read, shown, release }
+  }
+
+  /** The options of the reads outside every resource prefix, at their real call sites. */
+  const frozen = { gcTime: 0, staleTime: Infinity }
+  const frozenReads: [string, readonly unknown[]][] = [
+    ['Home', keys.panel()],
+    ['an Analysis', keys.analysis('2026-12')],
+    ['a Record payment preview', keys.paymentPreview('1', '2026-12-26', 5000)],
+  ]
+  const firstLoads: [string, readonly unknown[], (typeof frozen)?][] = [
+    ['a Sales list', keys.sales('2026-12-01', '2026-12-31')],
+    ['Stock', keys.stock()],
+    ['a Customer', keys.customer('1')],
+    ["a Customer's account", keys.customerAccount('1')],
+    ['search', keys.search('ana')],
+    ['Catalog', keys.catalog()],
+    ["another Sale's page", keys.sale('11')],
+    ...frozenReads.map(([name, key]): [string, readonly unknown[], typeof frozen] => [name, key, frozen]),
+  ]
+  test.each(firstLoads)('%s still on its first load at the success is read again', async (_name, queryKey, options) => {
+    vi.mocked(fetch).mockResolvedValueOnce(deleted())
+    const screen = renderVoid()
+    const query = firstLoad(screen.client, queryKey, options)
+
+    await screen.tap('undo')
+    await waitFor(() => expect(query.read).toHaveBeenCalledTimes(2))
+    await query.release('before', 'after')
+
+    expect(screen.client.getQueryData(queryKey)).toBe('after')
+    expect(query.shown).not.toContain('before')
+    expect(query.read).toHaveBeenCalledTimes(2)
+  })
+
+  test("the deleted Sale's own first load is left running", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(deleted())
+    const screen = renderVoid()
+    const query = firstLoad(screen.client, keys.sale('10'))
+
+    await screen.tap('undo')
+    await waitFor(() => expect(screen.called()).toEqual(['onDeleted']))
+    await query.release('own')
+
+    expect(screen.client.getQueryData(keys.sale('10'))).toBe('own')
+    expect(query.read).toHaveBeenCalledTimes(1)
+  })
+
+  test('a Home, an Analysis and a preview that already have their figures are not read again', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(deleted())
+    const screen = renderVoid()
+    const reads = await Promise.all(frozenReads.map(([, key]) => watch(screen.client, key)))
+
+    await screen.tap('undo')
+    await waitFor(() => expect(screen.called()).toEqual(['onDeleted']))
+
+    reads.forEach((read) => expect(read).not.toHaveBeenCalled())
+  })
+
   test.each(['confirmVoid', 'undo'] as const)('%s sends one DELETE, also with two taps in one tick', async (action) => {
     vi.mocked(fetch).mockResolvedValueOnce(fresh())
     const screen = renderVoid()

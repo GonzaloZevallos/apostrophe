@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type FetchStatus, type Mutation, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query'
 import { ApiError, NetworkError } from '../api/client'
-import { invalidateResource, keys } from '../api/keys'
+import { cancelFirstLoads, invalidateResource, keys, restartFrozenFirstLoads } from '../api/keys'
 import { isGone } from '../api/refusals'
 import { type DeletedSale, deleteSale, getSale, type SaleDetail } from '../api/sales'
 import { useRouterHandle } from '../components/useSheetStack'
@@ -79,6 +79,8 @@ export function useVoidSale(
     networkMode: 'always',
     gcTime: Infinity,
     onSuccess: (_answer, deletion) => {
+      // First: a first load kept running would answer the refetches below with what it read before.
+      cancelFirstLoads(queryClient, ['sales', 'stock'], keys.sale(deletion.saleId))
       // `keys.sale(id)` is only marked stale: reading the deleted Sale again would answer 404.
       invalidateResource(queryClient, 'sales', { refetchType: 'none' })
       const [sales, id] = keys.sale(deletion.saleId)
@@ -89,6 +91,7 @@ export function useVoidSale(
       })
       invalidateResource(queryClient, 'customers')
       invalidateResource(queryClient, 'stock')
+      restartFrozenFirstLoads(queryClient)
     },
     onError: (_error, deletion) => {
       void queryClient.invalidateQueries({ queryKey: keys.sale(deletion.saleId), exact: true, refetchType: 'none' })
