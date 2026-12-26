@@ -1,7 +1,8 @@
 """`scripts/security/samples.py`, through its entry functions: real git, a fake core and a fake
 npm.
 
-No gitleaks runs here: the fake core answers in the shape of the judge's lines. No npm either."""
+No gitleaks or Semgrep runs here: the fake core answers in the shape of the judge's lines. No npm
+either."""
 
 from __future__ import annotations
 
@@ -17,10 +18,12 @@ from scripts.security.judge import Mode, Verdict
 from scripts.security.process import ProcessResult, ToolFailureError, run
 from scripts.security.samples import (
     AUDIT_PACKAGE,
+    INSECURE,
     PIP_AUDIT_PACKAGE,
     PLACEHOLDER,
     PLANTED,
     RESOLVED,
+    PlantedCode,
     PlantedKey,
     audit_self_check,
     self_check,
@@ -49,12 +52,20 @@ def catches_both(root: Path, mode: Mode, base: str | None) -> Verdict:
     return Verdict(False, tuple(caught(root, each) for each in PLANTED))
 
 
+def caught_code(planted: PlantedCode) -> str:
+    """The judge's line for the insecure line `planted`."""
+    where = f"path {planted.path} lines {planted.line}"
+    return f"FAIL semgrep rule {planted.rule} at {where}: 1 of 1 not excused"
+
+
 def seeing(root: Path, mode: Mode, base: str | None) -> Verdict:
     """A core that is right about every sample repository."""
     if (root / RESOLVED.path).exists():
         return Verdict(False, (caught(root, RESOLVED),))
     if (root / PLACEHOLDER.path).exists():
         return Verdict(True, ())
+    if (root / INSECURE[0].path).exists():
+        return Verdict(False, tuple(map(caught_code, INSECURE)))
     return catches_both(root, mode, base)
 
 
@@ -233,6 +244,74 @@ def test_a_sample_merge_that_did_not_happen_is_a_broken_sample(branch: str, prob
         self_check(seeing, skipping, TODAY)
 
     assert str(raised.value) == f"self-check failed: {problem}"
+
+
+def test_the_insecure_samples_are_committed_over_an_empty_base_and_scanned_in_both_modes() -> None:
+    calls: list[tuple[Mode, str | None]] = []
+    bases: list[str] = []
+    python, typescript = INSECURE
+
+    def core(root: Path, mode: Mode, base: str | None) -> Verdict:
+        if not (root / python.path).exists():
+            return seeing(root, mode, base)
+        calls.append((mode, base))
+        bases.append(git(root, "rev-parse", "HEAD~1"))
+        # Anything under `scripts/security/`, or the exceptions file, would widen the first run.
+        assert git(root, "diff", "--name-only", "HEAD~1", "HEAD").splitlines() == [
+            python.path,
+            typescript.path,
+        ]
+        marked = []
+        for planted in INSECURE:
+            lines = (root / planted.path).read_text().split("\n")
+            line = lines[planted.line - 1]
+            assert lines.count(line) == 1
+            marked.append("no" + "sem" + "grep" in line)
+        assert sorted(marked) == [False, True]
+        return seeing(root, mode, base)
+
+    self_check(core, run, TODAY)
+
+    assert python.path.startswith("app/") and python.path.endswith(".py")
+    assert typescript.path.startswith("web/src/") and typescript.path.endswith(".ts")
+    assert calls == [(Mode.CHANGE, bases[0]), (Mode.FULL, None)]
+
+
+@pytest.mark.parametrize("mode_missed", list(Mode))
+@pytest.mark.parametrize("missing", INSECURE, ids=lambda each: each.path)
+def test_an_insecure_sample_that_is_not_caught_fails(
+    missing: PlantedCode, mode_missed: Mode
+) -> None:
+    def core(root: Path, mode: Mode, base: str | None) -> Verdict:
+        verdict = seeing(root, mode, base)
+        if not (root / missing.path).exists() or mode is not mode_missed:
+            return verdict
+        line = caught_code(missing)
+        others = tuple(each for each in verdict.lines if each != line)
+        # None of these names the missing line: a longer line number, another rule and a line
+        # that does not fail.
+        near = (
+            line.replace(f"lines {missing.line}:", f"lines {missing.line}0:"),
+            line.replace(f"rule {missing.rule}", f"rule {missing.rule}-other"),
+            f"forgiven, already at the base: {line.removeprefix('FAIL ')}",
+        )
+        return Verdict(False, (*others, *near))
+
+    over = r"[0-9a-f]{40}\.\.HEAD" if mode_missed is Mode.CHANGE else "HEAD"
+    step = f"the insecure line in {re.escape(missing.path)} was not caught over {over}"
+    expected = f"^self-check failed: {step}$"
+    with pytest.raises(ToolFailureError, match=expected):
+        self_check(core, run, TODAY)
+
+
+def test_insecure_samples_in_a_verdict_that_passes_are_not_caught() -> None:
+    def core(root: Path, mode: Mode, base: str | None) -> Verdict:
+        verdict = seeing(root, mode, base)
+        insecure = (root / INSECURE[0].path).exists()
+        return Verdict(True, verdict.lines) if insecure else verdict
+
+    with pytest.raises(ToolFailureError, match=r"the insecure line in app/.* was not caught"):
+        self_check(core, run, TODAY)
 
 
 class FakeAudits:
