@@ -15,7 +15,7 @@
  * and sold to (its duration is not measured, docs/adr/0038), and that nothing personal reaches the console or the browser's own storage.
  */
 
-import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALES, SALE_NEW, VARIETIES } from '../src/routes.js'
+import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, SALE, SALES, SALE_NEW, VARIETIES } from '../src/routes.js'
 import type { Locator, Page } from '@playwright/test'
 import { expectPath } from './helpers/url.js'
 import { openAllCustomers } from './helpers/openScreens.js'
@@ -478,3 +478,47 @@ async function expectNoPhoneLine(page: Page) {
   await expect(header).not.toContainText('No phone')
   await expect(header).not.toContainText('Phone')
 }
+
+test.describe('a Sale opened from its Account row, on a phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  test('the linked row keeps its layout, the arrow names the Customer and back returns to the same scroll', async ({
+    page,
+  }) => {
+    await signUpNewBusiness(page)
+    // The longest name the server takes.
+    const name = uniqueTag().padEnd(60, 'x')
+    await seedLedger(page, name, 9)
+
+    const link = page.getByRole('region', { name: /^Account/ }).getByRole('link').nth(5)
+    const date = await rectOf(link.getByText(/^\d{2}\/\d{2}$/))
+    const text = await rectOf(link.getByText(/^Sale #\d+$/).locator('..'))
+    const figures = await rectOf(link.getByText(/^balance /).locator('..'))
+    const row = await rectOf(link.locator('..'))
+    expect(text.x).toBeGreaterThanOrEqual(date.x + date.width)
+    expect(text.y).toBeLessThan(date.y + date.height)
+    expect(date.y).toBeLessThan(text.y + text.height)
+    expect(Math.abs(row.x + row.width - (figures.x + figures.width))).toBeLessThanOrEqual(SUBPIXEL)
+
+    await link.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const left = await page.evaluate(() => window.scrollY)
+    expect(left).toBeGreaterThan(0)
+    await link.click()
+
+    await expectPath(page, SALE)
+    const back = page.getByRole('button', { name: `‹ ${name}` })
+    await expect(back).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+
+    await back.click()
+    await expectPath(page, CUSTOMER)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (wanted) => Math.abs(window.scrollY - Math.min(wanted, document.documentElement.scrollHeight - window.innerHeight)),
+          left,
+        ),
+      )
+      .toBeLessThanOrEqual(SUBPIXEL)
+  })
+})

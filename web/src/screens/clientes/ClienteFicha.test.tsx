@@ -14,7 +14,7 @@
  */
 
 import { choosePaymentMethod } from '../../components/selectorTestKit'
-import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_PAYMENT, CUSTOMERS, HOME, SALE_NEW, pathTo } from '../../routes'
+import { CUSTOMER, CUSTOMER_EDIT, CUSTOMER_PAYMENT, CUSTOMERS, HOME, SALE, SALE_NEW, pathTo } from '../../routes'
 import { keys } from '../../api/keys'
 import { consumePaymentReturn, setPaymentReturn } from '../../paymentReturn'
 import { inAppState } from '../../components/inAppState'
@@ -100,6 +100,7 @@ function renderFichaWithClient(id: string, entries: InitialEntry[] = [pathTo(CUS
           { path: CUSTOMER_PAYMENT, element: <CobroRoute /> },
           { path: CUSTOMERS, element: <span>la lista</span> },
           { path: SALE_NEW, element: <NuevaVentaStub /> },
+          { path: SALE, element: <span>the Sale</span> },
         ],
       },
     ],
@@ -1718,6 +1719,161 @@ test('a failed account read counts as answered', async () => {
   renderFicha('1')
 
   await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-account-settled', ''))
+})
+
+// A Sale row opens its Sale (GH-2061): one row of each kind of Sale, and a Payment.
+const EVERY_KIND_ACCOUNT = {
+  balance: 11000,
+  owing_since: '2026-09-14',
+  standing: 'owes',
+  age_days: 10,
+  still_owing: [],
+  rows: [
+    {
+      kind: 'sale',
+      date: '2026-09-10',
+      running_balance: 0,
+      standing: 'settled',
+      number: 1,
+      sale: { id: 8, total: 4000, how_paid: 'paid', payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
+    },
+    {
+      kind: 'sale',
+      date: '2026-09-12',
+      running_balance: 0,
+      standing: 'settled',
+      number: 2,
+      sale: { id: 9, total: 0, how_paid: 'none', payment_method: null },
+    },
+    ...OWING_ACCOUNT.rows,
+    {
+      kind: 'payment',
+      date: '2026-09-20',
+      running_balance: 8000,
+      standing: 'owes',
+      is_partial: true,
+      payment: { id: 5, paid_on: '2026-09-20', amount: 3000, payment_method: { id: 1, name: 'Cash', icon: 'banknote' } },
+    },
+  ],
+} satisfies Account
+
+async function renderEveryKind() {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(200, EVERY_KIND_ACCOUNT),
+    }),
+  )
+  const router = renderFicha('1')
+  await screen.findByText('Sale #3')
+  return router
+}
+
+test('each Sale row, paid, left owing or with nothing to pay, links to its own Sale, named by its own text', async () => {
+  await renderEveryKind()
+
+  const links = within(accountRegion()).getAllByRole('link')
+  const expected: [number, RegExp][] = [
+    [10, /^14\/09\s*Sale #3\s*Left owing\s*\$ 11\.000\s*balance \$ 11\.000$/],
+    [9, /^12\/09\s*Sale #2\s*Nothing to pay\s*\$ 0\s*balance \$ 0$/],
+    [8, /^10\/09\s*Sale #1\s*Paid · Cash\s*\$ 4\.000\s*balance \$ 0$/],
+  ]
+  expect(links).toHaveLength(expected.length)
+  expected.forEach(([id, name], index) => {
+    expect(links[index]).toHaveAttribute('href', pathTo(SALE, { id }))
+    expect(links[index]).toHaveAccessibleName(name)
+    expect(links[index]).not.toHaveAttribute('aria-label')
+  })
+})
+
+test('a Payment row has no link, and no link holds a button', async () => {
+  await renderEveryKind()
+
+  const payment = accountRow(accountRowKey({ kind: 'payment', id: 5 }))
+  expect(within(payment).queryByRole('link')).not.toBeInTheDocument()
+  expect(within(payment).getByRole('button', { name: 'Delete payment' })).toBeInTheDocument()
+  for (const link of within(accountRegion()).getAllByRole('link')) {
+    expect(within(link).queryByRole('button')).not.toBeInTheDocument()
+  }
+})
+
+test('tapping a Sale row opens the Sale with the Account marker and no name in history state', async () => {
+  const router = await renderEveryKind()
+
+  await userEvent.click(within(accountRegion()).getByRole('link', { name: /Sale #3/ }))
+
+  expect(router.state.location.pathname).toBe(pathTo(SALE, { id: 10 }))
+  expect(router.state.location.state).toEqual(inAppState({ pathname: pathTo(CUSTOMER, { id: 1 }) }, { enteredFrom: 'customer' }))
+})
+
+function accountLoading(): HTMLElement | null {
+  return within(accountRegion()).queryByRole('progressbar', { name: 'Loading' })
+}
+
+test('the Account shows Loading while its first read is pending, and only the failed-read line once it fails', async () => {
+  const account = heldResponse()
+  stubAccount(() => account.response)
+  renderFicha('1')
+
+  await screen.findByRole('link', { name: 'New sale to Ana' })
+  expect(accountLoading()).toBeInTheDocument()
+  expectNoAccountNotice()
+
+  await act(async () => account.answer(jsonResponse(500, {})))
+
+  expect(await within(accountRegion()).findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+  expect(accountLoading()).not.toBeInTheDocument()
+})
+
+test('the Account shows no Loading while an account it already read is read again', async () => {
+  const answer = stubAccount(() => jsonResponse(200, EMPTY_ACCOUNT))
+  const { queryClient } = renderFichaWithClient('1')
+  await waitFor(() => expect(screen.getByRole('main')).toHaveAttribute('data-account-settled', ''))
+
+  const again = heldResponse()
+  answer.account = () => again.response
+  act(() => {
+    void queryClient.invalidateQueries({ queryKey: keys.customerAccount('1') })
+  })
+  await waitFor(() => expect(screen.getByRole('main')).not.toHaveAttribute('data-account-settled'))
+
+  expect(accountLoading()).not.toBeInTheDocument()
+  await act(async () => again.answer(jsonResponse(200, EMPTY_ACCOUNT)))
+})
+
+test('a Customer re-read that fails during the first account read leaves the failed line and no Loading', async () => {
+  const account = heldResponse()
+  const answer = stubBoth()
+  answer.account = () => account.response
+  renderFicha('1')
+  await screen.findByRole('link', { name: 'New sale to Ana' })
+
+  answer.customer = () => jsonResponse(500, {})
+  readAgain()
+
+  expect(await within(accountRegion()).findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+  expect(accountLoading()).not.toBeInTheDocument()
+})
+
+test('the card behind a sheet draws the Account rows with no links', async () => {
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => jsonResponse(200, OWING_CUSTOMER),
+      'GET /customers/1/account': () => jsonResponse(200, EVERY_KIND_ACCOUNT),
+    }),
+  )
+  const router = createMemoryRouter([
+    { element: <Flash />, children: [{ path: HOME, element: <CustomerCardBehind customerId="1" /> }] },
+  ])
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+
+  expect(await screen.findByText('Sale #3')).toBeInTheDocument()
+  expect(screen.getByText('Sale #1')).toBeInTheDocument()
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 
 // A failed re-read over a card already shown keeps the card and says so on the Account heading line

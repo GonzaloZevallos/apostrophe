@@ -130,6 +130,30 @@ def _classified(error: sqlite3.Error) -> SourceBusy | SourceUnusable:
     return SourceUnusable()
 
 
+def _read_only(source: Path) -> sqlite3.Connection:
+    """The one way a source is opened: `mode=ro`, so it is neither changed nor created."""
+    try:
+        uri = source.resolve().as_uri() + "?mode=ro"
+        # `timeout=0`: the default 5 second busy timeout would delay a caller's deadline.
+        return sqlite3.connect(uri, uri=True, timeout=0)
+    except sqlite3.Error as error:
+        raise _classified(error) from None
+
+
+def check_source(source: Path) -> None:
+    """Raises `SourceUnusable` for a `source` with no tables or that is no database, and
+    `SourceBusy` (a caller may retry) for a lock or a hot journal. It reads nothing but
+    `sqlite_master`, and never changes or creates the source.
+    """
+    with closing(_read_only(source)) as reader:
+        try:
+            table = reader.execute(HAS_TABLES).fetchone()
+        except sqlite3.Error as error:
+            raise _classified(error) from None
+    if table is None:
+        raise SourceUnusable
+
+
 def snapshot(source: Path, destination: Path, deadline: float) -> None:
     """Writes a consistent copy of `source`, in the same journal mode, into the new file
     `destination`, created with mode 0600.
@@ -148,13 +172,7 @@ def snapshot(source: Path, destination: Path, deadline: float) -> None:
         if _is_lock(status) and time.monotonic() >= deadline:
             raise SourceBusy
 
-    try:
-        # `timeout=0`: the default 5 second busy timeout would delay the deadline.
-        uri = source.resolve().as_uri() + "?mode=ro"
-        reader = sqlite3.connect(uri, uri=True, timeout=0)
-    except sqlite3.Error as error:
-        raise _classified(error) from None
-    with closing(reader):
+    with closing(_read_only(source)) as reader:
         descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         try:
             os.close(descriptor)
