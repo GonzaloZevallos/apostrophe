@@ -601,3 +601,10 @@ export function screenAtPath(pathname: string): Screen | undefined {
 export function isPublicPath(path: string): boolean {
   return [LOGIN, INVITATION, RESET].some((template) => matchesTemplate(path, template))
 }
+
+/** Whether the crash card at `pathname` offers Go to Home beside Reload: everywhere but Home
+ * and the public pages, with or without a trailing slash (crash-message.md). */
+export function offersGoToHome(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || HOME
+  return path !== HOME && !isPublicPath(path)
+}
