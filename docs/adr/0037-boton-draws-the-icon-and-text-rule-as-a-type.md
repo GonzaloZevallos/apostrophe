@@ -166,3 +166,18 @@ destructive action, drawn in `pantallas/VariedadDetalle.dc.html`: a 2 px outline
 - **Contrast.** The README's contrast table lists `--critico` as text on `--papel`, `--superficie`,
   `--deuda-fondo` and `--acento-suave`, in both themes; `tests/test_design_contrast.py` computes
   the ratios. No token value changes.
+
+## Amendment (GH-2017): `ButtonAnchor`, an action that is a full document load
+
+The crash card's "Go to Home" leaves a crashed app, so it must load the document anew.
+`BotonLink` navigates inside the app, and `Boton` draws a `<button>`.
+
+- **`ButtonAnchor` is the third author of an action**, beside `Boton` and `BotonLink`. It is a
+  local, unexported function in `web/src/components/CrashScreen.tsx` that draws a plain `<a>`
+  with `botonVisual`'s class and content.
+- **It exists only for an action that must be a full document load.** An action that navigates
+  inside the app stays a `BotonLink`.
+- **Its props are typed to its one use** (`href` is Home, `variant` is secondary), so a second
+  use has to widen them in view of a reviewer.
+- The control scan lists it in `VISUAL_WRAPPERS`, so its `variant` is read at the call site and
+  its pressed state stays guarded.
