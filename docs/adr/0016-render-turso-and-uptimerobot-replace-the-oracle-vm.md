@@ -1,10 +1,15 @@
 ---
 status: accepted
 date: 2026-10-04
-summary: "Render, Turso y UptimeRobot reemplazan la máquina virtual anterior"
+summary: "Render, Turso y UptimeRobot son el hosting planeado; hoy la base es un archivo local con un comando de copia diaria que agenda el dueño"
 ---
 
 # Render, Turso and UptimeRobot replace the Oracle VM, Caddy, DuckDNS, Litestream and Backblaze B2
+
+**2026-12-26:** three statements below are superseded: Render and Turso as today's hosting,
+the daily GitHub Actions backup workflow (in *Decision* and *Consequences*) and the
+one-minute loss bound. **The one-minute bound is not met today.** See the
+[amendment](#amendment-2026-12-26-what-runs-today).
 
 Publishing the app on the internet (#12) first considered a single Ampere A1 VM on
 Oracle Cloud Always Free, with Caddy terminating TLS for a DuckDNS subdomain, Litestream
@@ -54,3 +59,13 @@ systemd units restarting the app and the backup on failure (decided with the hum
   human's own earlier decision (2026-10-03), overridden the next day (2026-10-04) in
   favor of managed hosting that leaves no VM, reverse proxy or systemd unit for a single
   operator to provision and keep patched.
+
+## Amendment (2026-12-26): what runs today
+
+The chosen operation today is a local database, a daily copy and an accepted loss of about a
+day. It is in force once the owner installs the schedule; until then the loss is everything
+since the last run.
+
+The copy comes from `python -m scripts.daily_copy` on the app's machine, and no backup
+workflow exists. Continuous replication is future work in #1540. Render and Turso are planned
+hosting. The owner's steps are in `deploy/README.md`, sections 10 to 13.

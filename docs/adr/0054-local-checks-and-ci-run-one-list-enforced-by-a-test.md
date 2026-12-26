@@ -17,8 +17,8 @@ type-checked locally failed on GitHub's runner.
   command or a named `CI_ONLY` entry. `tests/test_stack_ci.py` enforces it, with `ci:` absent and with it
   present, and when `ci:` is present, each of its names is a job id and every check runs in a gated job.
 - **`CI_ONLY` entries, each with its reason** (in the test):
-  - `npx --prefix web playwright install --with-deps chromium`: the runner needs the root `--with-deps`
-    form of `setup.web-browsers`.
+  - `bash scripts/ci/install-browser.sh`: runs the root `--with-deps` form of `setup.web-browsers`, which
+    the runner needs, with a limit per attempt and retries.
   - `npm --prefix web run e2e`: off locally by the owner's decision of 2026-10-26, not reopened here.
 - **mypy sees `scripts/`.** `[tool.mypy]` carries `mypy_path = "scripts/design"` and
   `explicit_package_bases = true`, so `import sample_app` resolves as it does at run time. Nothing is
