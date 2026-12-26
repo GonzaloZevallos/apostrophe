@@ -14,8 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from scripts.security.exceptions import FingerprintLocation, load_exceptions
 from scripts.security.process import ProcessResult, Runner, ToolFailureError, run
-from scripts.security.samples import AUDIT_PACKAGE, PLANTED, Core
+from scripts.security.samples import AUDIT_PACKAGE, PLACEHOLDER, PLANTED, RESOLVED, Core
 from scripts.security.scan import main
 
 TODAY = date(2030, 1, 15)
@@ -142,7 +143,7 @@ def repo(tmp_path: Path) -> Repo:
 Output = pytest.CaptureFixture[str]
 
 
-def passing_sample(core: Core, runner: Runner) -> None:
+def passing_sample(core: Core, runner: Runner, today: date) -> None:
     """A self-check that passed, for the tests about the real scan."""
 
 
@@ -176,7 +177,7 @@ def test_a_full_run_with_no_findings_passes_and_reports_the_range(
     assert capsys.readouterr().out.splitlines() == [
         "range: HEAD",
         "commits in range: 1",
-        "merges in range whose own changes are not seen: 0",
+        "merges in range, resolutions scanned: 0",
         AUDITED,
     ]
 
@@ -311,7 +312,7 @@ def test_a_change_run_scans_from_the_base_of_its_event(
     assert capsys.readouterr().out.splitlines() == [
         f"range: {base}..HEAD",
         "commits in range: 1",
-        "merges in range whose own changes are not seen: 0",
+        "merges in range, resolutions scanned: 0",
         NOT_AUDITED,
     ]
     assert runner.audited == []
@@ -630,7 +631,7 @@ def test_merges_in_range_are_counted(repo: Repo, capsys: Output) -> None:
 
     out = capsys.readouterr().out
     assert "commits in range: 2" in out
-    assert "merges in range whose own changes are not seen: 1" in out
+    assert "merges in range, resolutions scanned: 1" in out
 
 
 @pytest.mark.parametrize(
@@ -644,7 +645,7 @@ def test_merges_in_range_are_counted(repo: Repo, capsys: Output) -> None:
 def test_a_self_check_that_does_not_pass_exits_2_before_anything_runs_on_the_root(
     repo: Repo, capsys: Output, raised: Exception, said: str
 ) -> None:
-    def sample(core: Core, runner: Runner) -> None:
+    def sample(core: Core, runner: Runner, today: date) -> None:
         raise raised
 
     runner = FakeRunner()
@@ -673,7 +674,7 @@ def test_the_default_self_check_is_the_real_one_and_a_blind_gitleaks_does_not_pa
 
 
 class SeeingRunner(FakeRunner):
-    """A gitleaks that reports the planted keys anywhere but in `real_root`, which is clean."""
+    """A gitleaks that reports the samples' keys, and nothing in `real_root`, which is clean."""
 
     def __init__(self, real_root: Path) -> None:
         super().__init__()
@@ -683,20 +684,35 @@ class SeeingRunner(FakeRunner):
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
         if Path(command[0]).name != "gitleaks":
             return super().__call__(command, cwd)
-        on_sample = cwd.resolve() != self.real_root
-        self.ranges.append((on_sample, command[command.index("--log-opts") + 1].split()[-1]))
-        entries = []
-        if on_sample:
-            commit = run(["git", "rev-parse", "HEAD"], cwd).stdout.strip()
-            entries = [
-                {
-                    "RuleID": each.rule,
-                    "Fingerprint": f"{commit}:{each.path}:{each.rule}:{each.line}",
-                }
-                for each in PLANTED
-            ]
+        if cwd.name == "tree":
+            found = self._in_the_tree(cwd)
+        else:
+            on_sample = cwd.resolve() != self.real_root
+            log_range = command[command.index("--log-opts") + 1].split()[-1]
+            self.ranges.append((on_sample, log_range))
+            found = self._in_the_commits(cwd, log_range) if on_sample else []
+        entries = [{"RuleID": each.split(":")[-2], "Fingerprint": each} for each in found]
         Path(command[command.index("--report-path") + 1]).write_text(json.dumps(entries))
         return ProcessResult(10 if entries else 0, "", "")
+
+    def _in_the_tree(self, tree: Path) -> list[str]:
+        return [
+            f"{'5' * 40}:{each.relative_to(tree).as_posix()}:{RESOLVED.rule}:{number}"
+            for each in tree.rglob(RESOLVED.path)
+            for number, line in enumerate(each.read_text().split("\n"), 1)
+            if "gh" + "p_" in line
+        ]
+
+    def _in_the_commits(self, root: Path, log_range: str) -> list[str]:
+        if (root / PLANTED[0].path).exists():
+            commit = run(["git", "rev-parse", "HEAD"], root).stdout.strip()
+            return [f"{commit}:{each.path}:{each.rule}:{each.line}" for each in PLANTED]
+        # The excused placeholder, which only the whole history holds.
+        if log_range == "HEAD" and (root / PLACEHOLDER.path).exists():
+            (excused,) = load_exceptions((root / EXCEPTIONS).read_text())
+            assert isinstance(excused.location, FingerprintLocation)
+            return [excused.location.fingerprint]
+        return []
 
 
 def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
@@ -707,9 +723,11 @@ def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
 
     assert main(["full", str(repo.tools)], root=repo.root, runner=runner, today=TODAY) == 0
 
-    (narrow, history, real) = runner.ranges
-    assert narrow[0] and re.fullmatch(r"[0-9a-f]{40}\.\.HEAD", narrow[1])
-    assert history == (True, "HEAD")
+    (*samples, real) = runner.ranges
+    assert len(samples) == 6
+    for narrow, history in zip(samples[::2], samples[1::2], strict=True):
+        assert narrow[0] and re.fullmatch(r"[0-9a-f]{40}\.\.HEAD", narrow[1])
+        assert history == (True, "HEAD")
     assert real == (False, "HEAD")
     assert runner.audited == [{AUDIT_PACKAGE}, {PACKAGE}]
     assert capsys.readouterr().out.splitlines()[0] == "range: HEAD"
