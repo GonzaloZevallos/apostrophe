@@ -8,6 +8,7 @@
 - Cuando miro la cuenta de un Customer en el celular, muchas veces con ese Customer preguntándome qué debe, y veo una Sale que no reconozco, quiero abrirla desde su fila y volver adonde estaba, para poder revisar o explicar ese cargo sin perder mi lugar. (Parte 3 de GH-1948. El trabajo es ver qué fue esa Sale; anularla desde la cuenta, o cambiar adónde lleva anularla, no es parte de él. Acá lo sirven la flecha de volver y la Sale que ya no existe; las filas que la abren están en `customers.md`).
 - Cuando estoy por anular una Sale en una pantalla que puede llevar un rato abierta, quiero que la app vuelva a leer la Sale antes de preguntarme, para decidir sobre la Sale tal como está ahora y que nunca me pregunte por una que ya no existe. (GH-2111. La lectura no agrega ningún toque ni ninguna decisión).
 - Cuando una Sale que registré no tendría que existir y la anulo o la deshago desde su pantalla, en el teléfono y con poco tiempo, quiero que esa única decisión se lleve hasta el final aunque pase a otra cosa, para seguir trabajando sin esperar y confiar en mis Sales, en lo que me debe cada Customer y en mi Stock. (GH-2166, parte de GH-2136. "Hasta el final" es seguir hasta su respuesta el borrado que ya se mandó; no promete que salga bien).
+- Cuando acabo de borrar una Sale desde su propia pantalla, con Void o con Undo, y sigo moviéndome en el teléfono mientras la app todavía se pone al día, quiero que todo lugar al que llegue ya trate esa Sale como borrada, para no dudar de que el borrado funcionó ni actuar sobre un Stock o un Balance desactualizado. (GH-2155, parte de GH-2136. El problema principal es la confianza; el toque de más en la pantalla de una Sale que ya no existe es secundario. No se conoce ningún reclamo ni frecuencia: es un hueco que había dejado GH-2166).
 - Cuando estoy por anular una Sale que se pagó en el momento, entera o en parte, quiero ver qué pago se borra con ella, con su monto y su medio, para decidir si la anulo sabiendo qué registro de plata estoy borrando. (Parte 1 de GH-2133. Vale con o sin Customer. Cómo queda el Balance del Customer es una parte posterior).
 
 # Detalle de una Sale
@@ -30,7 +31,7 @@ El detalle no ofrece cobrar. Record payment se abre con "Collect" desde una fila
 
 Al detalle se llega, entre otros caminos, desde una fila de Sale de la cuenta de un Customer (parte 3 de GH-1948, ver "Abierta desde la cuenta de un Customer").
 
-GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. GH-2111 hizo que Void vuelva a leer la Sale antes de preguntar. La parte 1 de GH-2133 hizo que la confirmación de Void diga qué pago se borra con la Sale. GH-2166 hizo que Void y Undo compartan un solo borrado. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy, y en "La confirmación" de Void, que no menciona la línea del pago.
+GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. GH-2111 hizo que Void vuelva a leer la Sale antes de preguntar. La parte 1 de GH-2133 hizo que la confirmación de Void diga qué pago se borra con la Sale. GH-2166 hizo que Void y Undo compartan un solo borrado. GH-2155 hizo que, después de un borrado que salió bien, toda pantalla de esa Sale lleve a Sales y ninguna primera carga anterior la vuelva a mostrar. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy, y en "La confirmación" de Void, que no menciona la línea del pago.
 
 ## La pantalla, de arriba hacia abajo
 
@@ -78,7 +79,7 @@ Parte 3 de GH-1948. Cada fila de Sale de la cuenta, en la ficha de un Customer, 
 
 - **La flecha de volver**: si la Sale se abrió desde la cuenta de un Customer, vuelve a la ficha de ese Customer y lleva su nombre cuando la Sale cargada lo da; mientras no lo da, si está en blanco o si la Sale ya no existe, dice `‹ Sales`, aunque igual vuelve a la ficha. Abierta desde cualquier otro lugar, dice `‹ Sales`. Las flechas de las demás pantallas conservan sus palabras y su destino. La definición completa de la flecha está en [back-arrow.md](back-arrow.md).
 - **Volver**, con la flecha o con el gesto del teléfono, es una sola acción: va siempre por el historial y deja a la vendedora en la misma ficha, con sus datos, en la misma posición o en la más cercana posible. La posición la maneja `ScrollSync` (ADR-0069); el detalle no agrega nada para eso.
-- **Si la Sale ya no existe**, se ve la pantalla de siempre, con "Back to Sales" sin cambios; si lo descubre el toque en Void, o la respuesta de un borrado en la pantalla que lo empezó, se llega a Sales con el aviso de siempre. En todos los casos, además, la lista de Sales queda marcada como desactualizada, sin volver a pedirla en el momento, y se descartan los datos guardados de la ficha y de su cuenta. Así, al volver, la ficha se lee de nuevo y nunca muestra la lista vieja con esa Sale; hasta que responde se ve su estado de carga, o el de falla.
+- **Si la Sale ya no existe**, se ve la pantalla de siempre, con "Back to Sales" sin cambios; si lo descubre el toque en Void, o la respuesta de un borrado en la pantalla que lo empezó, se llega a Sales con el aviso de siempre. En todos los casos, además, la lista de Sales queda marcada como desactualizada, sin volver a pedirla en el momento, y se descartan los datos guardados de la ficha y de su cuenta. Así, al volver, la ficha se lee de nuevo y nunca muestra la lista vieja con esa Sale; hasta que responde se ve su estado de carga, o el de falla. La excepción es una Sale que quien vende borró desde su propia pantalla: lleva a Sales, sin esa pantalla (ver "El borrado compartido").
 - **Anular** desde el detalle sigue terminando en Sales, también cuando se abrió desde la cuenta, salvo que quien vende ya se haya ido de la pantalla (ver "El borrado compartido").
 
 ## El bloque de pago
@@ -192,7 +193,7 @@ Antes de esta línea, quien vende tenía que leer el pago en la pantalla y saber
 ### Estados
 
 - **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
-- **Una Sale que ya no existe** y los **errores de carga**: se ven como siempre (accounts.md). Si la Sale desapareció con la pantalla ya abierta, el toque en Void lo descubre (ver "La lectura antes de la pregunta"). Lo que cambia al volver cuando la Sale se abrió desde la cuenta está en "Abierta desde la cuenta de un Customer".
+- **Una Sale que ya no existe** y los **errores de carga**: se ven como siempre (accounts.md). Si la Sale desapareció con la pantalla ya abierta, el toque en Void lo descubre (ver "La lectura antes de la pregunta"). Una Sale que quien vende borró desde su propia pantalla lleva a Sales mientras la app conserva sus datos (ver "El borrado compartido"). Lo que cambia al volver cuando la Sale se abrió desde la cuenta está en "Abierta desde la cuenta de un Customer".
 - **Unidad cambiada después de la Sale**: la línea muestra la Unit actual del Product, tal como la traen las lecturas de Sales. Es una fricción aceptada.
 - **Cifra de Void ilegible**: la confirmación muestra "Its stock goes back." y se puede anular igual.
 - **Pago ilegible al anular**: la confirmación no muestra la línea del pago y se puede anular igual.
@@ -232,9 +233,9 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 
 ## El borrado compartido
 
-GH-2166, parte de GH-2136. "Void", después de "Yes, void", y "Undo", de un toque y sin pregunta, usan un solo borrado, que sigue hasta su respuesta aunque quien vende se vaya de la pantalla. Vive en `web/src/sales/useVoidSale.ts`, con la clave `keys.saleDeletion()`, y es el único camino para borrar una Sale desde su pantalla, siempre con `DELETE /api/sales/{id}`. El Undo del aviso de New sale (`useUndoSale`) tiene el suyo y no cambia.
+GH-2166 y GH-2155, parte de GH-2136. "Void", después de "Yes, void", y "Undo", de un toque y sin pregunta, usan un solo borrado, que sigue hasta su respuesta aunque quien vende se vaya de la pantalla. Vive en `web/src/sales/useVoidSale.ts`, con la clave `keys.saleDeletion()`, y es el único camino para borrar una Sale desde su pantalla, siempre con `DELETE /api/sales/{id}`. El Undo del aviso de New sale (`useUndoSale`) tiene el suyo y no cambia.
 
-"Esa Sale" es siempre el mismo id con el mismo Sale number. "La pantalla que lo empezó" es esa misma apertura, todavía a la vista y en la misma entrada del historial. Cualquier otra apertura es una pantalla reabierta.
+"Esa Sale" es siempre el mismo id con el mismo Sale number. "La pantalla que lo empezó" es esa misma apertura, todavía a la vista y en la misma entrada del historial. Cualquier otra apertura es una pantalla reabierta, también una página más vieja de esa Sale a la que se llega al volver.
 
 ### Mientras corre
 
@@ -253,15 +254,17 @@ Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Ass
 | Situación | Qué ve quien vende |
 |---|---|
 | Salió bien, en una pantalla de esa Sale que lo vio correr | Sales, en lugar de esa entrada del historial, con un solo aviso: "Sale deleted" después de "Void", "Sale deleted · its stock goes back" después de "Undo" |
+| Salió bien, en una pantalla de esa Sale que no lo vio correr, como una página más vieja a la que se vuelve | El estado de carga y después Sales, en lugar de esa entrada del historial, sin ningún aviso y sin pasar por la pantalla de una Sale que ya no existe |
 | La Sale ya no existía, en la pantalla que lo empezó | Sales, con el aviso de siempre de que ya no está |
 | Sin conexión u otra falla, en la pantalla que lo empezó | La pantalla queda, con el Offline notice o el error genérico debajo del título |
 | La Session terminó | Lo de siempre en toda la app, nada propio de esta pantalla |
-| Quien vende se fue | Ninguna navegación ni aviso donde esté. Si salió bien, una lista de Sales a la vista deja de mostrar esa Sale |
+| Quien vende se fue | Ninguna navegación ni aviso donde esté. Si salió bien, una lista de Sales a la vista deja de mostrar esa Sale, y volver a una pantalla de esa Sale lleva a Sales, sin aviso |
 | Falla, sin conexión o ya no existía, en una pantalla reabierta | La pantalla queda, sin aviso, y las dos acciones vuelven a funcionar |
-| Otra Sale con el mismo id y otro Sale number | Se abre normalmente |
+| Otra Sale con el mismo id y otro Sale number | Se abre normalmente y se puede anular como siempre |
 
-- Cuando sale bien, la pantalla que lo vio correr muestra el estado de carga hasta irse a Sales. Se va cuando su propia lectura de la Sale deja de estar en curso; una lectura en pausa no la retiene.
-- Si la propia lectura de la pantalla falló por otro motivo que no sea que la Sale ya no existe, la pantalla no se va a Sales y sigue mostrando ese error.
+- Cuando sale bien, toda pantalla de esa Sale muestra el estado de carga hasta irse a Sales. Se va cuando su propia lectura de la Sale deja de estar en curso; una lectura en pausa no la retiene.
+- Si la propia lectura de la pantalla falló por otro motivo que no sea que la Sale ya no existe, sin conexión incluido, la pantalla no se va a Sales y sigue mostrando ese error. Vale también para una página más vieja.
+- Un borrado que salió bien da como máximo un aviso.
 - Cuando sale bien, las cifras de Customers y de Stock se vuelven a leer, y la Sale borrada no se vuelve a pedir.
 - Después de una falla, "Void" y "Assign customer" vuelven a funcionar, y "Undo" también, si su aviso todavía está a la vista.
 - El aviso de una falla se muestra solo en su propia Sale. Si quien vende dejó la entrada del historial donde empezó el borrado, la falla no muestra nada, aunque después vuelva.
@@ -269,15 +272,24 @@ Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Ass
 - Salir de la pantalla descarta una lectura pendiente o una pregunta abierta, nunca un borrado ya enviado.
 - La computadora se comporta igual, sin trabajo propio.
 
+### Las lecturas que empezaron antes del borrado (GH-2155)
+
+Una pantalla abierta que todavía espera su primera carga cuando el borrado sale bien puede estar por recibir una respuesta de antes, con la Sale borrada o con las cifras viejas. Esa respuesta se descarta y la pantalla vuelve a cargar sola: nunca muestra esa Sale ni esas cifras, y quien vende no tiene que recargar.
+
+- Vale para todo lo que el borrado cambia: la lista de Sales, el Stock, los Customers con su Balance, los Payments, la búsqueda y el Catalog.
+- La lectura de la propia Sale borrada queda afuera: el borrado no la corta ni la vuelve a pedir.
+- La lectura que hace "Void" en otra Sale nunca se corta: su pregunta se abre igual.
+
 ### Límites
 
-Aceptado: quien se va y no vuelve no se entera de cómo terminó el borrado, tampoco si falló.
+Aceptado:
+- quien se va y no vuelve no se entera de cómo terminó el borrado, tampoco si falló;
+- cuando la app ya no tiene los datos de la Sale, por ejemplo después de una recarga completa, volver a ella muestra la pantalla de siempre de una Sale que ya no existe. No se guarda nada en el dispositivo;
+- una lectura cuya pantalla se cerró antes de que respondiera el borrado todavía puede terminar y quedar guardada. Ninguna pantalla la está esperando, así que queda fuera de esta regla.
 
 El Undo del aviso de New sale (`useUndoSale`) no lo ve la pantalla de la Sale, ni al revés: si se cruzan, pueden salir dos `DELETE`, y el que llega después normalmente encuentra que la Sale ya no existe y lo dice. La Sale se borra una sola vez.
 
 Quedan para más adelante:
-- una pantalla abierta después de que el borrado salió bien muestra la pantalla de siempre de una Sale que ya no existe;
-- una lista cuya primera carga empezó antes del borrado puede seguir mostrando la Sale;
 - una pantalla reabierta cuya propia lectura descubre que la Sale ya no existe, antes de que responda el borrado, muestra la pantalla de siempre;
 - una pantalla reabierta no vuelve a leer por su cuenta cuando otra persona ya había borrado la Sale;
 - una asignación que responde que la Sale o el Customer ya no existe, mientras la pantalla espera su propia lectura, puede llevar a Sales con el aviso de siempre;
@@ -334,9 +346,12 @@ Quedan para más adelante:
 - **Nunca por una Sale que ya no está** (GH-2111): si la lectura no la encuentra, o vuelve con otro Sale number, no hay pregunta y quien vende llega a Sales con el aviso de siempre.
 - **Una falla no borra ni tapa nada** (GH-2111): cuando la lectura falla, nada se borra, la Sale sigue en pantalla con el motivo, un toque nuevo lee de nuevo y nada corre solo al volver la conexión. Una Session terminada sigue el camino de siempre de la app.
 - **Ninguna pregunta fuera de lugar** (GH-2111): después de Undo, de abrir "Assign customer" o de salir de la pantalla, la pregunta pendiente no aparece nunca, termine como termine la lectura.
-- **El borrado termina y no se lleva a nadie** (GH-2166): quien se fue de la pantalla nunca recibe una navegación ni un aviso de ese borrado, tampoco al volver. Si salió bien, una lista de Sales a la vista deja de mostrar la Sale, y las cifras de Customers y de Stock se vuelven a leer (tests de `useVoidSale` y de `VentaDetalle.deletion`).
+- **El borrado termina y no se lleva a nadie** (GH-2166, corregida en GH-2155): quien se fue de la pantalla no recibe ninguna navegación ni aviso de ese borrado donde esté. Si salió bien y vuelve a una pantalla de esa Sale, llega a Sales, sin aviso; si falló, al volver no hay navegación ni aviso. Si salió bien, una lista de Sales a la vista deja de mostrar la Sale, y las cifras de Customers y de Stock se vuelven a leer (tests de `useVoidSale` y de `VentaDetalle.deletion`).
 - **Una decisión, un borrado** (GH-2166): cada confirmación manda un solo `DELETE`, también con dos toques seguidos o desde una pantalla reabierta. Después de una falla, las dos acciones vuelven a funcionar.
 - **El resultado nunca confunde** (GH-2166): una falla nunca parece un éxito, el aviso de que salió bien aparece una sola vez, y nada se muestra en otra Sale, tampoco en una con el mismo id y otro Sale number.
+- **Volver nunca muestra una Sale que borré** (GH-2155): mientras la app conserva los datos de la Sale, el 100 % de las páginas más viejas de una Sale borrada desde su pantalla lleva a Sales, sin la pantalla ni el aviso de que ya no existe en el camino, y sin un segundo aviso de borrado (tests de `VentaDetalle.deletion`).
+- **Ninguna carga anterior la trae de vuelta** (GH-2155): después de un borrado que salió bien, ninguna pantalla abierta que esperaba su primera carga muestra la Sale borrada ni el Stock, el Balance u otra cifra de antes, y carga de nuevo sola (tests de `useVoidSale`, con una lista de Sales y una lectura de Stock).
+- **Nada más queda atrapado** (GH-2155): otra Sale, también una con el mismo id y otro Sale number, se abre y se anula como siempre, y una página más vieja cuya lectura falla por otro motivo sigue mostrando ese error (tests de `useVoidSale` y de `VentaDetalle.deletion`).
 - **El pago que se borra, a la vista** (parte 1 de GH-2133): el 100 % de las confirmaciones de Void del detalle con un On-the-spot payment legible dice su monto y su medio antes de "Yes, void", con o sin Customer. Un pago parcial muestra lo pagado, nunca el total de la Sale.
 - **Ningún pago inventado** (parte 1 de GH-2133): sin On-the-spot payment, o con uno ilegible, no hay línea del pago, $0, renglón vacío ni error, y se puede anular igual. La cifra es siempre la de la lectura nueva, aunque difiera de la que tenía la pantalla.
 - **Anular cuesta lo mismo** (parte 1 de GH-2133): ningún toque, paso ni decisión de más; la pregunta, "This can't be undone.", "Yes, void" y "No, keep it" quedan palabra por palabra.
