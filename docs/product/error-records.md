@@ -87,11 +87,11 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Qué ve el User
 
-La regla completa de una pantalla que se rompe al dibujarse vive en [Crash message](crash-message.md). Ya existen ese mensaje con **Reload**, el Offline notice y el mensaje "Something went wrong. Try again.". Lo que falta lleva su marca en la tabla.
+La regla completa de una pantalla que se rompe al dibujarse vive en [Crash message](crash-message.md). Ya existen ese mensaje con **Reload** y **Go to Home**, el Offline notice y el mensaje "Something went wrong. Try again.". Lo que falta lleva su marca en la tabla.
 
 | Situación | Qué pasa |
 |---|---|
-| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong." y **Reload**. **Planned in GH-1905 (not yet in the code)**: también **Go to Home** |
+| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong." y **Reload**, y debajo **Go to Home** |
 | Se rompe Home | El mismo mensaje, solo con **Reload**: **Go to Home** llevaría a la misma falla |
 | Se rompe una pantalla antes de iniciar sesión | Lo mismo, solo con **Reload** |
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
@@ -100,7 +100,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Un error sin efecto visible | No se muestra nada. **Planned in GH-1905 (not yet in the code)**: se registra |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
-- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que la salida es la acción del mensaje: hoy, **Reload**.
+- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.
 - El mensaje no muestra códigos ni texto técnico y no tiene botón para reportar. Al User nunca se le pide que reporte nada.
 - Nunca dice que algo se guardó o no se guardó. El trabajo sin guardar, como una Sale in progress, no se recupera.
 - El comportamiento es el mismo en el teléfono y en la computadora, sin pulido dedicado para esta última.
