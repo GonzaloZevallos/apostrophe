@@ -1,8 +1,9 @@
 /**
- * The only module that calls `fetch` (plan, invariants): every screen reaches the
- * backend through the functions here, never through `fetch` or `XMLHttpRequest`
- * directly. The front never reads a response's `detail` (plan, "Refusals"): only its
- * `code`, carried by `ApiError`.
+ * The one door to the backend (plan, invariants): every screen reaches it through the
+ * functions here, never through `fetch` or `XMLHttpRequest` directly. The one other caller of
+ * `fetch` is `errorReports/report.ts`, which sends a Front report and reads nothing back. The
+ * front never reads a response's `detail` (plan, "Refusals"): only its `code`, carried by
+ * `ApiError`.
  */
 
 export class ApiError extends Error {

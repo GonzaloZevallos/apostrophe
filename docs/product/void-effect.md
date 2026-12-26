@@ -1,14 +1,21 @@
 ## Jobs
 
-- Cuando estoy por anular una Sale, quiero saber qué pago se borra con ella y cómo queda después el Balance del Customer, para confirmar o echarme atrás sin sorpresas sobre quién le debe a quién. (GH-2059. Sirve al trabajo del Brief "so I know who owes me what and since when". Por ahora solo existe la respuesta de la API: la vendedora recibe el beneficio cuando la confirmación de Void la muestre, en una tarea posterior).
+- Cuando estoy por anular una Sale, quiero saber qué pago se borra con ella y cómo queda después el Balance del Customer, para confirmar o echarme atrás sin sorpresas sobre quién le debe a quién. (GH-2059. Sirve al trabajo del Brief "so I know who owes me what and since when". Desde la parte 1 de GH-2133 la confirmación de Void del detalle de la Sale muestra el pago; el Balance llega en una parte posterior).
+- Cuando estoy por anular una Sale que se pagó en el momento, entera o en parte, quiero ver qué pago se borra con ella, con su monto y su medio, para decidir si la anulo sabiendo qué registro de plata estoy borrando. (Parte 1 de GH-2133. Vale con o sin Customer).
 
 # Void effect
 
 El Void effect dice qué pasaría con la plata si se anulara una Sale en este momento: qué On-the-spot payment se borra con ella y cómo queda el Balance de su Customer. Lo responde `GET /sales/{id}` en el campo `void_effect`, que está siempre presente. Leerlo no anula ni guarda nada.
 
-Todavía ninguna pantalla lo lee. La confirmación de Void sigue como la describe `sale-detail.md`, en "La confirmación de Void".
+## Dónde se ve
 
-Hoy la vendedora anula primero y mira después la cuenta del Customer, o abre antes la cuenta y saca el resultado de memoria. Lo segundo falla fácil: el On-the-spot payment se va con la Sale, mientras que los Payments posteriores quedan y saldan otra deuda o dejan un Credit. Es una suposición a partir de cómo funciona el producto, no algo observado.
+- **La confirmación de Void del detalle de la Sale** muestra el pago de `on_the_spot`: "Its payment of {monto} ({medio}) is deleted too." (parte 1 de GH-2133). Cuándo aparece y en qué orden se define en `sale-detail.md`, en "La línea del pago".
+- **El Balance** (`balance_after`) todavía no se muestra en ninguna pantalla.
+- **La cuenta del Customer** todavía no muestra ninguna de estas cifras.
+
+La pantalla no confía en la forma del campo: si `void_effect` falta o el pago no se puede leer, no muestra la línea del pago, y la Sale se puede anular igual.
+
+Para saber cómo queda el Balance, hoy la vendedora anula primero y mira después la cuenta del Customer, o abre antes la cuenta y saca el resultado de memoria. Lo segundo falla fácil: el On-the-spot payment se va con la Sale, mientras que los Payments posteriores quedan y saldan otra deuda o dejan un Credit. Es una suposición a partir de cómo funciona el producto, no algo observado.
 
 ## Qué responde
 
@@ -43,14 +50,16 @@ Primero se decide el 404; después, la fila de los datos de pago que no se puede
 
 ## Fuera de esta definición
 
-- La confirmación de Void que muestre estas cifras y su texto, en una tarea posterior.
+- La línea del Balance en la confirmación de Void y su texto, en una parte posterior.
+- Estas cifras en la cuenta del Customer, en una tarea posterior.
 - Cómo se reparten los Payments posteriores entre las demás Sales: solo se responde el Balance que queda.
 - Cómo se borra una Sale, que no cambia.
 
 ## Métricas
 
-Se juzgan sobre la respuesta de la API.
+Las tres primeras se juzgan sobre la respuesta de la API; la última, sobre la confirmación de Void del detalle.
 
 - **Lo anunciado es lo que pasa**: en toda Sale con Customer y datos de pago que se concilian, `balance` y `standing` coinciden con los de la cuenta del Customer después de borrar de verdad la Sale, sin nada registrado en el medio. Se comprueba con un Customer que queda debiendo, uno en cero, uno con Credit y uno cuyo Balance no cambia.
 - **El pago es el que se hizo**: `on_the_spot` da siempre lo pagado en el momento, con su Payment method, también cuando fue parcial. Ningún Payment posterior se anuncia como borrado.
 - **Ninguna cifra inventada**: toda cifra que no se puede dar es null, nunca 0, y un cero real es 0 con `settled`.
+- **El pago llega a la pregunta** (parte 1 de GH-2133): todo `on_the_spot` legible se lee, con su monto y su medio, antes de "Yes, void"; uno nulo o ilegible no muestra ninguna línea ni impide anular.

@@ -9,6 +9,7 @@ flowchart LR
 subgraph src["src"]
   subgraph src_components["components"]
     src_components_AnswerButton_tsx["AnswerButton.tsx"]
+    src_components_AppBoundary_tsx["AppBoundary.tsx"]
     src_components_AuthPage_tsx["AuthPage.tsx"]
     src_components_Avatar_tsx["Avatar.tsx"]
     src_components_AvisoAmbar_tsx["AvisoAmbar.tsx"]
@@ -80,6 +81,7 @@ subgraph src["src"]
     src_components_useVisualViewport_ts["useVisualViewport.ts"]
   end
 end
+src_components_AppBoundary_tsx-->src_components_CrashScreen_tsx
 src_components_AuthPage_tsx-->src_components_BrandMark_tsx
 src_components_AuthPage_tsx-->src_components_ContentArea_tsx
 src_components_AvisoAmbar_tsx-->src_components_Icono_tsx

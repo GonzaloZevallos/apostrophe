@@ -32,6 +32,10 @@ classDiagram
   }
   class place {
   }
+  class place_table {
+  }
+  class place_table_files {
+  }
   class record {
   }
   class recorder {
@@ -46,11 +50,15 @@ classDiagram
   file_store --> recorder
   front_report --> record
   front_reports --> front_report
+  front_reports --> place_table
   front_reports --> recorder
   front_reports_router --> front_reports
   front_reports_router --> front_reports_schemas
   front_reports_schemas --> front_report
   list_errors --> record
+  place_table --> record
+  place_table_files --> front_report
+  place_table_files --> place_table
   recorder --> place
   recorder --> record
 ```
@@ -83,6 +91,13 @@ classDiagram
   class InvalidErrorRecord {
   }
   class InvalidFrontReport {
+  }
+  class InvalidPlaceTable {
+  }
+  class PlaceTable {
+    lines : dict~str, object~
+    places : list~object~
+    place_at(line: int, column: int) str #124; None
   }
 ```
 
@@ -126,7 +141,13 @@ classDiagram
   class NoErrorsSince {
     since : datetime
   }
+  class NoPlaceTables {
+    table_for(frame: Frame) PlaceTable #124; None
+  }
   class OnlyDamagedLines {
+  }
+  class PlaceTables {
+    table_for(frame: Frame) PlaceTable #124; None
   }
   class ReportLimiter {
     admits(business_id: int, now: datetime) bool
@@ -163,6 +184,9 @@ classDiagram
     release
     route
     to_front_report() FrontReport
+  }
+  class PlaceTableFiles {
+    table_for(frame: Frame) PlaceTable #124; None
   }
   class RouteUnderTwoPrefixes {
   }
