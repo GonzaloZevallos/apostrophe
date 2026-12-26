@@ -2,6 +2,7 @@
 # install.sh <target dir> installs the security scanners, for Linux x86-64. It needs git and uv.
 # What it installs, and where:
 #   <target dir>/gitleaks                  the pinned gitleaks
+#   <target dir>/pip-audit/bin/pip-audit   the pinned pip-audit, in its own uv environment
 #   <target dir>/semgrep-env/bin/semgrep   the pinned Semgrep, in its own uv environment
 #   <target dir>/semgrep-rules/            the rules of the directories listed in RULE_DIRECTORIES,
 #                                          from semgrep/semgrep-rules at one pinned commit, with
@@ -12,11 +13,13 @@
 #              release's published checksums file. They live here and nowhere else.
 #   Semgrep    the version in tools/semgrep/pyproject.toml, then the lock, with
 #              `uv lock --project scripts/security/tools/semgrep`.
+#   pip-audit  the version in tools/pip-audit/pyproject.toml, then the lock, with
+#              `uv lock --project scripts/security/tools/pip-audit`.
 #   the rules  RULES_COMMIT below, a full commit id. Check RULE_DIRECTORIES against the tree at
 #              that commit, and read its LICENSE: the rules are never copied into this repository.
 #
-# A run that fails leaves any previous rules in place, but its target must not be used: gitleaks
-# or Semgrep may already be new.
+# A run that fails leaves any previous rules in place, but its target must not be used: gitleaks,
+# Semgrep or pip-audit may already be new.
 set -euo pipefail
 
 RULES_REPOSITORY="https://github.com/semgrep/semgrep-rules"
@@ -120,6 +123,10 @@ trap 'rm -rf "$downloads" "$staging"' EXIT
 
 fetch_rules "$downloads/rules-clone"
 select_rules "$downloads/rules-clone" "$downloads/rules"
+
+# Frozen, not locked: the install does not depend on the machine's own uv settings.
+UV_PROJECT_ENVIRONMENT="$target/pip-audit" \
+  uv sync --frozen --project "$(dirname "${BASH_SOURCE[0]}")/tools/pip-audit"
 
 archive="$downloads/gitleaks.tar.gz"
 fetch gitleaks "$GITLEAKS_VERSION" \
