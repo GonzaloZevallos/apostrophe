@@ -788,12 +788,17 @@ def test_a_change_to_the_audit_entries_themselves_audits(
 
 
 @pytest.mark.parametrize(
-    "after",
-    [excused(tool="npm-audit") + KEPT, KEPT + excused()],
-    ids=["a gitleaks entry added", "the entries reordered"],
+    ("before", "after"),
+    [
+        (excused(), excused() + KEPT),
+        (excused() + excused(tool="pip-audit"), excused(tool="pip-audit") + excused()),
+    ],
+    ids=["a gitleaks entry added", "the audit entries reordered"],
 )
-def test_entries_that_leave_the_audit_entries_alone_audit_nothing(repo: Repo, after: str) -> None:
-    repo.write(EXCEPTIONS, excused())
+def test_entries_that_leave_the_audit_entries_alone_audit_nothing(
+    repo: Repo, before: str, after: str
+) -> None:
+    repo.write(EXCEPTIONS, before)
     repo.commit()
     start_change(repo)
     repo.write(EXCEPTIONS, after)

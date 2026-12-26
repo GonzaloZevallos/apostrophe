@@ -73,12 +73,15 @@ def _finding(advisory: dict[object, object], exit_code: int) -> Finding:
 
 def _advisories(vulnerabilities: dict[object, object], exit_code: int) -> tuple[Finding, ...]:
     """One finding per (advisory, package), from the objects in every `via`. A name in a `via`
-    only says the entry is vulnerable through another one, so it must be there."""
+    only says the entry is vulnerable through another one, so it must be there. npm also writes an
+    entry's own name, for a package that depends on itself: never as the whole `via`."""
     findings: dict[tuple[str, object], Finding] = {}
-    for entry in vulnerabilities.values():
+    for name, entry in vulnerabilities.items():
         via = entry.get("via") if isinstance(entry, dict) else None
         if not isinstance(via, list) or not via:
             raise _malformed("an entry has no via", exit_code)
+        if all(each == name for each in via):
+            raise _malformed("an entry names only itself", exit_code)
         for each in via:
             if isinstance(each, str):
                 if each not in vulnerabilities:

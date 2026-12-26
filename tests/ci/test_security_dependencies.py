@@ -104,6 +104,15 @@ def test_one_advisory_in_two_packages_is_two_findings() -> None:
     ]
 
 
+def test_an_entry_may_name_itself_beside_an_advisory() -> None:
+    # npm writes this for a package that depends on a vulnerable version of itself.
+    document = report(vulnerability("minimist", MINIMIST, "minimist"))
+
+    assert read_npm_report(answered(document, 1)) == (
+        found("GHSA-xvch-5gv4-984h", "minimist", "critical"),
+    )
+
+
 def test_a_clean_exit_with_findings_passes_them_to_the_judge() -> None:
     document = report(vulnerability("minimist", advisory("minimist", "GHSA-aaaa-bbbb-cccc", "low")))
 
@@ -129,6 +138,9 @@ def one_via(*via: object) -> dict[str, Any]:
     return report(vulnerability("minimist", MINIMIST, *via))
 
 
+EACH_OTHER = report(vulnerability("mkdirp", "other"), vulnerability("other", "mkdirp"))
+
+
 @pytest.mark.parametrize(
     ("document", "exit_code", "problem"),
     [
@@ -146,8 +158,13 @@ def one_via(*via: object) -> dict[str, Any]:
             "the report covers no packages",
         ),
         (report(total=0), 0, "the report covers no packages"),
-        (report(vulnerability("mkdirp", "mkdirp")), 1, "vulnerabilities with no advisory"),
-        (report(vulnerability("mkdirp", "mkdirp")), 0, "vulnerabilities with no advisory"),
+        (EACH_OTHER, 1, "vulnerabilities with no advisory"),
+        (EACH_OTHER, 0, "vulnerabilities with no advisory"),
+        (
+            report(vulnerability("minimist", MINIMIST), vulnerability("mkdirp", "mkdirp")),
+            1,
+            "an entry names only itself",
+        ),
         (one_via("absent"), 1, "a via names no entry of the report"),
         (one_via(7), 1, "a via is neither an advisory nor a name"),
         (report(vulnerability("minimist")), 1, "an entry has no via"),
