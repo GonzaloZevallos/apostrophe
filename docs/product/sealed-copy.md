@@ -8,9 +8,9 @@ La persona es el Operator, nunca un User. Nada de esto se ve en la app.
 
 ## Estado actual
 
-`seal` la escribe y `open_sealed` la abre, las dos en [scripts/backup_copy.py](../../scripts/backup_copy.py). El Restore drill llama a `open_sealed`, compara los conteos y pasa o falla ([restore-drill.md](restore-drill.md)). A `seal` todavía no la llama nada: ningún comando hace una Sealed copy. Hasta que una tarea posterior haga y guarde copias, el riesgo de perder datos no baja.
+`seal` la escribe y `open_sealed` la abre, las dos en [scripts/backup_copy.py](../../scripts/backup_copy.py). El Restore drill llama a `open_sealed`, compara los conteos y pasa o falla ([restore-drill.md](restore-drill.md)). A `seal` la llama `python -m scripts.daily_copy`, que hace una Sealed copy de la base viva y la sube al repositorio privado ([daily-copy.md](daily-copy.md)). Ninguna copia está programada: el riesgo de perder datos baja solo cuando el Operator corre ese comando.
 
-Una Sealed copy no es la copia diaria de [daily-copy.md](daily-copy.md) (hoy no hay ninguna copia programada) ni un Business export, que tiene los datos de un solo Business. Las copias que ya estén en el repositorio privado tampoco lo son: tienen el formato anterior, sin conteos registrados.
+Una Sealed copy es el formato del archivo; cuándo se hace, cómo se llama y dónde se guarda se define en [daily-copy.md](daily-copy.md). No es un Business export, que tiene los datos de un solo Business. Las copias que el repositorio privado tuviera de antes de ese comando tampoco son Sealed copies: tienen el formato anterior, sin conteos registrados.
 
 ## Qué tiene el archivo
 
@@ -50,7 +50,7 @@ Abrirla así no compara los conteos: eso lo hace el Restore drill. Lo que queda 
 Son las reglas que sigue `seal`:
 
 - Se sella para un solo destinatario, con su clave pública. Para abrir se pueden ofrecer varias identidades, y alcanza con que una corresponda.
-- Lleva los conteos que `seal` recibe, sin compararlos con la base: que estén los de todas las tablas, y que sean los de la base que se sella, es obligación de quien lo llama.
+- Lleva los conteos que `seal` recibe, sin compararlos con la base: que estén los de todas las tablas, y que sean los de la base que se sella, es obligación de quien lo llama. `scripts.daily_copy` los cuenta sobre la copia ya terminada, nunca sobre la base viva.
 - El tar sin cifrar nunca se escribe en el disco.
 - El archivo se crea con permisos solo para su dueño (0600) desde el primer momento.
 - Nunca pisa un archivo que ya existe. Si falla, borra solo el que creó ese intento.
@@ -58,7 +58,7 @@ Son las reglas que sigue `seal`:
 
 ## Cómo se juzga
 
-Así se va a juzgar una Sealed copy real; no son resultados ya demostrados, porque todavía no hay ninguna:
+Así se juzga una Sealed copy real. Los tests lo comprueban con copias de prueba; sobre los datos reales lo demuestra recién el Restore drill que el Operator corre con su identidad:
 
 1. Con la identidad del Operator, el `age -d` oficial la abre sin el código de la app y da un tar con `apostrophe.db` y `counts.json`.
 2. Sin esa identidad no se puede leer nada del contenido: ni datos, ni nombres de tablas, ni conteos. Sí se ve que el archivo existe, cuánto pesa y que es de `age`.
@@ -66,4 +66,4 @@ Así se va a juzgar una Sealed copy real; no son resultados ya demostrados, porq
 
 ## Métricas
 
-No se registra ningún dato de uso. Las métricas de sellar, abrir y comprobar una Sealed copy están en [restore-drill.md](restore-drill.md).
+No se registra ningún dato de uso. Las métricas de sellar, abrir y comprobar una Sealed copy están en [restore-drill.md](restore-drill.md), y las de hacerla y subirla, en [daily-copy.md](daily-copy.md).
