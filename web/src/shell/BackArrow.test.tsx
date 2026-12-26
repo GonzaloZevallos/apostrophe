@@ -98,8 +98,8 @@ function RecordStub({ screen: id }: { screen: RecordLabelledScreen }) {
   return shown.detail === null ? <p>That is gone.</p> : <Declare screen={id} detail={shown.detail} />
 }
 
-/** The shell asks `GET /first-run` on a root, so it needs a client; the read fails here and the
- * shell draws normally. */
+/** The shell asks `GET /first-run` on a computer, on every screen but a form, so it needs a client;
+ * the read fails here and the shell draws normally. */
 function Client({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
