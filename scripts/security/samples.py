@@ -8,7 +8,7 @@ committed line matches a secret pattern.
 The core is handed in by the caller, so this module imports nothing from `scan.py`.
 
 For the dependency audits, it writes an npm manifest and lock with one old, vulnerable package and
-audits them."""
+audits them, and then does the same with a requirements file for pip-audit."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from scripts.security.dependencies import audit_npm
+from scripts.security.dependencies import audit_npm, audit_requirements
 from scripts.security.exceptions import Tool
-from scripts.security.judge import Mode, Scope, Verdict, judge
+from scripts.security.judge import Finding, Mode, Scope, Verdict, judge
 from scripts.security.process import Runner, ToolFailureError
 
 Core = Callable[[Path, Mode, str | None], Verdict]
@@ -42,6 +42,10 @@ PLANTED = (_PLAIN, _MARKED)
 # An old version with a long-published critical advisory, and no dependencies of its own.
 AUDIT_PACKAGE = "minimist"
 _AUDIT_VERSION = "1.2.5"
+PIP_AUDIT_PACKAGE = "pyyaml"
+_PIP_AUDIT_VERSION = "5.3.1"
+# Invented: pip-audit wants a hash and does not compare it with PyPI's.
+_HASH_PIECES = ("5d0c", "9a1e", "b347", "f268") * 4
 
 # Nothing of the machine's: a bare CI runner has no identity, and a developer's may sign or hook.
 _GIT = (
@@ -135,15 +139,10 @@ def _write_vulnerable_project(directory: Path) -> None:
     (directory / "package-lock.json").write_text(json.dumps(lock), encoding="utf-8")
 
 
-def audit_self_check(runner: Runner, today: date) -> None:
-    """Raises unless an npm audit of the vulnerable package fails its verdict. `today` is the
-    judge's date.
-
-    What the audit raises goes through: a tool that failed has not caught anything."""
-    with tempfile.TemporaryDirectory(prefix="security-sample-") as scratch:
-        directory = Path(scratch)
-        _write_vulnerable_project(directory)
-        findings = audit_npm(directory, runner)
+def _require_caught(
+    findings: tuple[Finding, ...], tool: Tool, package: str, ecosystem: str, today: date
+) -> None:
+    """Raises unless `findings` fail a verdict that names `tool` and `package`."""
     verdict = judge(
         mode=Mode.CHANGE,
         today=today,
@@ -152,10 +151,31 @@ def audit_self_check(runner: Runner, today: date) -> None:
         head_entries=(),
         base_entries=(),
         renames={},
-        scopes={Tool.NPM_AUDIT: Scope.CHANGED},
+        scopes={tool: Scope.CHANGED},
     )
     # The closing colon and space, so that a longer name cannot pass for this one.
-    named = f"at package {AUDIT_PACKAGE}: "
-    failed = any(each.startswith("FAIL npm-audit ") and named in each for each in verdict.lines)
+    named = f"at package {package}: "
+    failed = any(each.startswith(f"FAIL {tool} ") and named in each for each in verdict.lines)
     if verdict.passed or not failed:
-        raise ToolFailureError("self-check", "the vulnerable npm package was not caught")
+        raise ToolFailureError("self-check", f"the vulnerable {ecosystem} package was not caught")
+
+
+def audit_self_check(tools_dir: Path, runner: Runner, today: date) -> None:
+    """Raises unless the npm audit and then pip-audit each fail the verdict on their vulnerable
+    package. `tools_dir` is where `install.sh` put pip-audit; `today` is the judge's date.
+
+    What an audit raises goes through: a tool that failed has not caught anything."""
+    with tempfile.TemporaryDirectory(prefix="security-sample-") as scratch:
+        directory = Path(scratch)
+        _write_vulnerable_project(directory)
+        findings = audit_npm(directory, runner)
+    _require_caught(findings, Tool.NPM_AUDIT, AUDIT_PACKAGE, "npm", today)
+    with tempfile.TemporaryDirectory(prefix="security-sample-") as scratch:
+        directory = Path(scratch)
+        requirements = directory / "requirements.txt"
+        digest = "".join(_HASH_PIECES)
+        requirements.write_text(
+            f"{PIP_AUDIT_PACKAGE}=={_PIP_AUDIT_VERSION} --hash=sha256:{digest}\n", encoding="utf-8"
+        )
+        findings = audit_requirements(requirements, tools_dir, directory / "cache", runner)
+    _require_caught(findings, Tool.PIP_AUDIT, PIP_AUDIT_PACKAGE, "Python", today)

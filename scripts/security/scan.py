@@ -3,13 +3,14 @@
     python -m scripts.security.scan <change|full> <tools dir> [<event> <ref>]
 
 `change` scans the commits since the base of the event, `full` the whole history of HEAD. The
-tools directory is where `install.sh` put gitleaks. Without event and ref, a `change` run is a
-local one and its base is where the branch left `origin/master`. It exits 0 when the scan passed,
-1 when the judge failed it, and 2 for bad usage or a scan that could not be done.
+tools directory is where `install.sh` put gitleaks and pip-audit. Without event and ref, a
+`change` run is a local one and its base is where the branch left `origin/master`. It exits 0 when
+the scan passed, 1 when the judge failed it, and 2 for bad usage or a scan that could not be done.
 
-The dependency audits cover npm only, with the `npm` of the machine. They run in `full`, in a
-`change` run with no resolved base, and in one that changes a dependency file, the scan itself or
-an audit exception. `change` then audits HEAD and the base, so only what the change brings fails.
+The dependency audits cover npm, with the `npm` of the machine, and Python, with the machine's
+`uv` and the installed `pip-audit`. They run in `full`, in a `change` run with no resolved base,
+and in one that changes a dependency file, the scan itself or an audit exception. `change` then
+audits HEAD and the base, so only what the change brings fails.
 
 Every run starts with the self-checks of `samples.py`: they prove that a planted key, and then,
 when the audits run, a vulnerable package, is caught before anything of its kind runs on the
@@ -18,12 +19,13 @@ root. A self-check that does not pass is a scan that could not be done.
 Limits:
 - A merge commit's own changes are not seen by gitleaks.
 - The head's exceptions are read from the working tree, while the scan reads commits.
-- `full` fails as unused a valid entry of a tool that is not connected yet, `pip-audit` among
-  them."""
+- `full` fails as unused a valid entry of a tool that is not connected yet: only Semgrep may
+  remain unconnected."""
 
 from __future__ import annotations
 
 import sys
+import tempfile
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -31,7 +33,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from scripts.ci_changes import MASTER_REF, PR_BASE, base_argv, merge_base_from_git
-from scripts.security.dependencies import NPM_FILES, audit_commit
+from scripts.security.dependencies import NPM_FILES, PYTHON_FILES, audit_commit
 from scripts.security.exceptions import (
     ExceptionEntry,
     ExceptionsError,
@@ -50,7 +52,7 @@ _FILE_NAME = "security-exceptions.toml"
 _SCAN_DIRECTORY = "scripts/security/"
 _SCAN_FILES = frozenset({"scripts/docs/ci-fetch.sh", "scripts/ci_changes.py"})
 # A change to one of these can bring a dependency in.
-_DEPENDENCY_FILES = frozenset({*NPM_FILES, "uv.lock", "pyproject.toml"})
+_DEPENDENCY_FILES = frozenset({*NPM_FILES, *PYTHON_FILES})
 _AUDIT_TOOLS = (Tool.NPM_AUDIT, Tool.PIP_AUDIT)
 _USAGE = "usage: python -m scripts.security.scan <change|full> <tools dir> [<event> <ref>]"
 
@@ -198,9 +200,12 @@ def scan(
     base_findings: tuple[Finding, ...] = ()
     scopes = {Tool.GITLEAKS: scope}
     if audits:
-        head += audit_commit(root, "HEAD", runner, at_base=False)
-        if mode is Mode.CHANGE and base is not None:
-            base_findings = audit_commit(root, base, runner, at_base=True)
+        # One cache for both commits, so that an unchanged package is asked about once.
+        with tempfile.TemporaryDirectory(prefix="pip-audit-cache-") as directory:
+            cache = Path(directory)
+            head += audit_commit(root, "HEAD", tools_dir, cache, runner, at_base=False)
+            if mode is Mode.CHANGE and base is not None:
+                base_findings = audit_commit(root, base, tools_dir, cache, runner, at_base=True)
         scopes |= dict.fromkeys(_AUDIT_TOOLS, Scope.CHANGED)
     verdict = judge(
         mode=mode,
@@ -222,7 +227,7 @@ def main(
     runner: Runner = run,
     today: date | None = None,
     sample: Callable[[Core, Runner], None] = self_check,
-    audit_sample: Callable[[Runner, date], None] = audit_self_check,
+    audit_sample: Callable[[Path, Runner, date], None] = audit_self_check,
 ) -> int:
     """0 passed, 1 the judge failed it, 2 bad usage or the scan could not be done."""
     if len(argv) not in (2, 4) or argv[0] not in tuple(Mode):
@@ -243,7 +248,7 @@ def main(
         base = _resolve_base(root, runner, event, ref) if mode is Mode.CHANGE else None
         audits = _needs_audits(root, runner, mode, base)
         if audits:
-            audit_sample(runner, today)
+            audit_sample(tools_dir, runner, today)
         result = scan(root, tools_dir, mode, base, today, runner, audits=audits)
         for line in result.verdict.lines:
             print(line)
@@ -255,7 +260,7 @@ def main(
         audited = "ran" if audits else "did not run"
         if mode is Mode.CHANGE and base is None:
             audited += "; with no base, every audit finding counts as new"
-        print(f"dependency audits (npm only): {audited}")
+        print(f"dependency audits (npm and Python): {audited}")
     except (ToolFailureError, ExceptionsError) as error:
         print(f"the scan could not be done: {error}")
         return 2
