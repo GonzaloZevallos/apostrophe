@@ -68,8 +68,7 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 - Workflow actions are pinned by commit, `uses: owner/name@<40 hex> # vX.Y.Z` (`tests/ci/test_workflow_pins.py`). To bump one by hand, find the new tag's commit with
   `git ls-remote --tags https://github.com/<owner>/<name>` (the `^{}` line if any, not the tag object), replace it in every file, update the comment. No Dependabot: nothing warns of an outdated action.
 - A security finding is excused only in `security-exceptions.toml`, one `[[exception]]` per finding: `tool`, `rule`, `reason`, `expires` (TOML date, at most 365 days ahead) and
-  `package` (`npm-audit`, `pip-audit`), `path` and `code` (`semgrep`; `code` is the first matched line) or `fingerprint` (`gitleaks`, `commit:file:rule:line`).
-- The secret scan reads merge resolutions too: what a committed merge holds that git's automatic merge does not, fingerprinted with the merge's id.
+  `package` (`npm-audit`, `pip-audit`), `path` and `code` (`semgrep`; `code` is the first matched line) or `fingerprint` (`gitleaks`, `commit:file:rule:line`). The secret scan reads merge resolutions too, under the merge's id.
 - Add an entry only for a finding the plan or brief names; review objects to any other (a `path`-only edit after a file move is exempt).
 - The fix deletes its entry; a file move updates `path` if the entry is still valid.
 - `code` never holds a secret: fix a hardcoded credential or reword its harmless placeholder. A real leaked key is rotated; an exception never replaces that.
