@@ -183,16 +183,18 @@ docs:
 # `ci`: the check-run name of ci.yml that gates a merge (agentic-system ADR-0045, GH-216
 # amendment): with it, `agentic merge` decides from GitHub's CI on the reviewed head instead of
 # rerunning every check locally. Only `ci-ok` is named: it `needs` every other job (changes,
-# checks, web, docs, pytest, vitest, e2e-shard, e2e, coverage) and reads the `changes` flags, so a suite
-# skipped as unaffected counts as passed and a suite that failed or was skipped without a "false"
-# flag does not. Every check below runs in a job `ci-ok` needs: in full, in shards or as the
-# selection of ADR-0067, so outside the push to `master` `web-tests` may run only selected test files
-# (tests/test_stack_ci.py, CI_FORMS; ADR-0054, ADR-0067). `docs` runs no declared check:
+# checks, web, docs, security, pytest, vitest, e2e-shard, e2e, coverage) and reads the `changes`
+# flags, so a suite skipped as unaffected counts as passed and a suite that failed or was skipped
+# without a "false" flag does not. Every check below runs in a job `ci-ok` needs: in full, in shards
+# or as the selection of ADR-0067, so outside the push to `master` `web-tests` may run only selected
+# test files (tests/test_stack_ci.py, CI_FORMS; ADR-0054, ADR-0067). `docs` runs no declared check:
 # `generate`, which fails only when generation fails, the owned-path guard (warnings only), the
-# Mermaid render, the offline link check and the OpenAPI breaking-change check (ADR-0066). e2e runs only in CI, as CI_ONLY (tests/test_stack_ci.py): the
-# owner's rule is that GitHub CI judges end-to-end tests (GH-699), and it gates the merge through
-# `ci-ok`, which needs `e2e`. `ci-ok` needs every job except those `UNGATED_JOBS` declares
-# (tests/test_stack_ci.py): `regen` commits master's owned docs after a merge and gates nothing.
+# Mermaid render, the offline link check and the OpenAPI breaking-change check (ADR-0066).
+# `security` runs no declared check either: the secret scan is CI_ONLY. e2e runs only in CI, as
+# CI_ONLY (tests/test_stack_ci.py): the owner's rule is that GitHub CI judges end-to-end tests
+# (GH-699), and it gates the merge through `ci-ok`, which needs `e2e`. `ci-ok` needs every job except
+# those `UNGATED_JOBS` declares (tests/test_stack_ci.py): `regen` commits master's owned docs after a
+# merge and gates nothing.
 ci: [ci-ok]
 # `ci_dispatch` (agentic-system commit 0ca8e14c, PR #476, GH-462): how the system judges a head that
 # touches `.github/` without trusting that head's own workflow. It dispatches the base's

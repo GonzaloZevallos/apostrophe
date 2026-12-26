@@ -235,13 +235,14 @@ test('Void shows on every sale: a settled one, one with no customer and one with
 
 test('Void asks "Antes de borrar" naming the date, the amount and the grams returning to stock, then deletes on "Yes, void" and returns to Ventas with the plain toast', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, SALE))
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, SALE))
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, DELETED))
   renderDetalle()
   await screen.findByText('Sale #2')
 
   await userEvent.click(screen.getByRole('button', { name: 'Void' }))
   expect(
-    screen.getByText('Delete the sale of $ 11.000 from 14/09? 3,5 g go back to stock.'),
+    await screen.findByText('Delete the sale of $ 11.000 from 14/09? 3,5 g go back to stock.'),
   ).toBeInTheDocument()
   expect(screen.getByText("This can't be undone.")).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'No, keep it' })).toBeInTheDocument()
@@ -257,17 +258,18 @@ test('Void asks "Antes de borrar" naming the date, the amount and the grams retu
 })
 
 test('"No, keep it" closes the void confirmation and keeps the sale', async () => {
-  vi.mocked(fetch).mockResolvedValue(jsonResponse(200, SALE))
+  // A body reads once, and the Void read is a second GET.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(jsonResponse(200, SALE)))
   renderDetalle()
   await screen.findByText('Sale #2')
 
   await userEvent.click(screen.getByRole('button', { name: 'Void' }))
-  await userEvent.click(screen.getByRole('button', { name: 'No, keep it' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'No, keep it' }))
 
   expect(
     screen.queryByText('Delete the sale of $ 11.000 from 14/09? 3,5 g go back to stock.'),
   ).not.toBeInTheDocument()
-  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
 
 test('right after a save, Deshacer deletes the sale with no confirmation and shows that its stock goes back', async () => {
@@ -329,12 +331,13 @@ test('opening the detail without the just-saved marker never shows Deshacer', as
 
 test('a sale already gone when deleted shows the gone notice and returns to Ventas', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, SALE))
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, SALE))
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(404, { code: 'sale.not_found' }))
   renderDetalle()
   await screen.findByText('Sale #2')
 
   await userEvent.click(screen.getByRole('button', { name: 'Void' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Yes, void' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Yes, void' }))
 
   expect(await screen.findByText('That is gone. The list is up to date.')).toBeInTheDocument()
 })
@@ -590,7 +593,7 @@ const ASKS = `Delete the sale of $${NBSP}11.000 from 14/09?`
 async function openVoidConfirmation(figures: unknown): Promise<string> {
   const { total_quantity_by_unit: _kept, ...withoutField } = SALE
   const body = figures === undefined ? withoutField : { ...SALE, total_quantity_by_unit: figures }
-  vi.mocked(fetch).mockResolvedValue(jsonResponse(200, body))
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(jsonResponse(200, body)))
   renderDetalle()
   await screen.findByText('Sale #2')
   await userEvent.click(screen.getByRole('button', { name: 'Void' }))
@@ -700,7 +703,7 @@ function renderInShell(state: unknown, answer: () => Promise<Response>) {
   }
   const saved = (): boolean[] => CARD_KEYS.map((key) => client.getQueryState(key) !== undefined)
   const status = (): string | undefined => client.getQueryState(keys.sale('10'))?.status
-  return { reread, saved, status }
+  return { reread, saved, status, router }
 }
 
 const arrows = (): string[] => screen.queryAllByRole('button', { name: /^‹ / }).map((back) => back.textContent ?? '')
@@ -793,4 +796,145 @@ test('a gone sale opened from elsewhere leaves both queries', async () => {
 
   expect(await screen.findByRole('link', { name: 'Back to Sales' })).toBeInTheDocument()
   expect(saved()).toEqual([true, true])
+})
+
+/** Holds the next request until the returned function answers it. */
+function holdNext(): (response: Response) => Promise<void> {
+  let release: (response: Response) => void = () => undefined
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)))
+  return (response) =>
+    act(async () => {
+      release(response)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+}
+
+/** The page loaded with `sale`; every later request is the test's to queue. */
+async function openSale(sale: unknown = SALE, state?: unknown): Promise<void> {
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, sale))
+  renderDetalle(state)
+  await screen.findByText('Sale #2')
+}
+
+const voidButton = () => screen.getByRole('button', { name: 'Void' })
+const tap = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const question = () => screen.queryByRole('alertdialog')
+
+test('the question shows the figures read at the tap, and the page behind keeps its own', async () => {
+  await openSale()
+  const read = { ...SALE, total: 12000, date: '2026-09-20', total_quantity_by_unit: [{ unit: 'gram', quantity: 7 }] }
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, read))
+
+  await tap('Void')
+
+  expect(await screen.findByText('Delete the sale of $ 12.000 from 20/09? 7 g go back to stock.')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Detail' })).getByText('$ 11.000')).toBeInTheDocument()
+})
+
+test('while reading, Void is busy and never disabled, and closing the question gives it back the focus', async () => {
+  await openSale()
+  const answer = holdNext()
+
+  await tap('Void')
+  expect(voidButton()).toHaveAttribute('aria-busy', 'true')
+  expect(voidButton()).toBeEnabled()
+  await tap('Void')
+  expect(fetch).toHaveBeenCalledTimes(2)
+  screen.getByRole('button', { name: 'Copy' }).focus()
+  await answer(jsonResponse(200, SALE))
+
+  expect(voidButton()).not.toHaveAttribute('aria-busy')
+  await tap('No, keep it')
+  expect(voidButton()).toHaveFocus()
+})
+
+test.each([
+  ['offline', () => Promise.reject(new TypeError('Failed to fetch')), "You're offline"],
+  ['with a server error', serverError, 'Something went wrong. Try again.'],
+])('a read failing %s keeps the page, with its notice after Void until the next tap', async (_case, failing, words) => {
+  await openSale()
+  vi.mocked(fetch).mockImplementationOnce(failing)
+
+  await tap('Void')
+
+  const notice = await screen.findByText(words)
+  expect(voidButton().compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
+  expect(question()).not.toBeInTheDocument()
+
+  holdNext()
+  await tap('Void')
+  expect(screen.queryByText(words)).not.toBeInTheDocument()
+})
+
+test('Undo drops the pending question even when it fails, and the next tap reads again', async () => {
+  await openSale(SALE, saleJustSaved())
+  const answer = holdNext()
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(500, {}))
+
+  await tap('Void')
+  await tap('Undo')
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  await answer(jsonResponse(200, SALE))
+  expect(question()).not.toBeInTheDocument()
+
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, SALE))
+  await tap('Void')
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a tap while Undo is deleting reads nothing', async () => {
+  await openSale(SALE, saleJustSaved())
+  holdNext()
+
+  await tap('Undo')
+  await tap('Void')
+
+  expect(voidButton()).not.toHaveAttribute('aria-busy')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+test.each(['while the sheet is open', 'after the sheet closed without choosing'])(
+  'Assign customer drops the pending question, answered %s',
+  async (when) => {
+    await openSale({ ...SALE, customer: null })
+    const answer = holdNext()
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(jsonResponse(200, [])))
+
+    await tap('Void')
+    await tap('Assign customer')
+    if (when !== 'while the sheet is open') await tap('Close')
+    await answer(jsonResponse(200, SALE))
+
+    expect(question()).not.toBeInTheDocument()
+    expect(voidButton()).not.toHaveAttribute('aria-busy')
+  },
+)
+
+test('Copy does not drop the pending question', async () => {
+  await openSale()
+  const answer = holdNext()
+
+  await tap('Void')
+  await tap('Copy')
+  await answer(jsonResponse(200, SALE))
+
+  expect(question()).toBeInTheDocument()
+})
+
+test('a read finding the sale gone, opened from the Account, replaces the page with Sales and removes both queries', async () => {
+  const { saved, router } = renderInShell(ACCOUNT, vi.fn(goneAnswer).mockImplementationOnce(loaded))
+  await saleTitle()
+
+  await tap('Void')
+
+  expect(await screen.findByText('That is gone. The list is up to date.')).toBeInTheDocument()
+  expect(screen.getByText('lista de ventas')).toBeInTheDocument()
+  expect(saved()).toEqual([false, false])
+
+  // Back does not return to the gone Sale's page.
+  await act(() => router.navigate(-1))
+  expect(screen.getByText('lista de ventas')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: `Sale #${SALE.number}` })).not.toBeInTheDocument()
 })
