@@ -107,8 +107,9 @@ export default function ConfirmDialog({
     <div ref={root} className="confirmacion" role="alertdialog" aria-modal="true" aria-label={title}>
       <span className="confirmacion__texto">
         <span className="confirmacion__titulo">{money.keepTogether(title)}</span>
-        {lines.map((line) => (
-          <span key={line} className="confirmacion__detalle">
+        {/* Keyed by place, so new words (a language switch) are written into the same element. */}
+        {lines.map((line, place) => (
+          <span key={place} className="confirmacion__detalle">
             {money.keepTogether(line)}
           </span>
         ))}

@@ -117,6 +117,25 @@ test.each([
   expect(linesUnder('Delete the sale?')).toEqual(expected)
 })
 
+test('a string detail that changes its words stays the same element', () => {
+  const dialog = (detail: string) => (
+    <ConfirmDialog
+      title="Delete the price?"
+      detail={detail}
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />
+  )
+  const { rerender } = render(dialog('Back to the price from 12/09'))
+  const line = screen.getByText('Back to the price from 12/09')
+
+  rerender(dialog('Back to the price from 13/09'))
+
+  expect(screen.getByText('Back to the price from 13/09')).toBe(line)
+})
+
 function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () => void } }) {
   return (
     <ConfirmDialog
