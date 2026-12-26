@@ -4,7 +4,7 @@ Medido el 2026-12-26 sobre el commit `960e1c8aeae90f889a4ba3ccf1546c62f7d05e94`,
 
 ## Caso
 
-**Redondeo (`Rounding`).** Sólo difiere una altura, por 0,0000019 px CSS (menos de 1/128), los píxeles son idénticos y se leyeron todos los cuadros planeados (2 de 2, `complete`).
+**Redondeo (`Rounding`).** Sólo difiere una altura, por 0,0000019 px CSS (menos de 1/128), los píxeles son idénticos (excluidos los elementos fijados y la sombra del botón `+`, ver [Comparación de píxeles](#comparación-de-píxeles)) y se leyeron todos los cuadros planeados (2 de 2, `complete`).
 
 ## Comando y nota
 
@@ -35,7 +35,7 @@ No se midió en un teléfono real, ni en Safari, ni a escala 3.
 
 ## Comparación de píxeles
 
-Los dos cuadros planeados (desplazamientos 0 y 274) no sirven para comparar el ícono: ocupa las filas 238 a 243 de la página y a 274 ya quedó fuera de la vista. Por eso se parcheó una **copia del repo** fuera del worktree (nada de la copia se commitea):
+Los dos cuadros planeados (desplazamientos 0 y 274) no sirven para comparar el ícono: ocupa las filas 238 a 242 de la página (cinco) y a 274 ya quedó fuera de la vista. Por eso se parcheó una **copia del repo** fuera del worktree (nada de la copia se commitea):
 
 ```js
 // take-shot.mjs, al final de readFrame: en cada lectura, imagen y tamaños sin redondear antes y después
@@ -59,7 +59,7 @@ Tamaños leídos en la misma sesión que cada imagen (ancho x alto sin redondear
 | 175 | 4,125 x 4,124996185302734 (4,13 x 4,12) |
 | 274 (cuadro 1) | 4,125 x 4,124998092651367 (4,13 x 4,12) |
 
-El par 0 y 175 muestra la misma diferencia que rechaza la fila, con el ícono entero a la vista en los dos. Resultado, comparando las mismas filas de la página:
+El par 0 y 175 muestra el mismo cambio redondeado que rechaza la fila (de 4,13 a 4,12), con el ícono entero a la vista en los dos. Sin redondear, el cambio en 175 es de unos 0,0000038 px, el doble que en el cuadro 1, y sigue muy por debajo de 1/128. Resultado, comparando las mismas filas de la página:
 
 | Comparación (0 contra 175) | Escala 1 | Escala 2 |
 | --- | --- | --- |
