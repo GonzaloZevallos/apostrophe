@@ -4,6 +4,8 @@
 
 Afina el job de saber quién me debe qué y desde cuándo (`payments.md`). "Acabo de registrar" abarca solo lo que el vendedor encuentra arriba cuando mira la cuenta, no en qué lugar queda la página después de guardar.
 
+**Cuando** tengo abierta la ficha de un Customer en el celular, o acabo de eliminar uno de sus Payments, y la app no logra volver a leerla, **quiero** conservar todo lo que estaba viendo y que me digan que la lectura falló, **para poder** seguir atendiendo al Customer sin tomar cifras viejas por actuales. (GH-2043: acá lo sirve la línea del título de la cuenta, "Cuando la cuenta no se puede leer".)
+
 # Lo más nuevo primero
 
 El orden en que la app muestra lo que ya pasó. Antes, la cuenta de un **Customer** iba de lo más viejo a lo más nuevo: el vendedor leía el **Balance** arriba y bajaba hasta el final para encontrar la **Sale** o el **Payment** que lo explicaba. Cuanto más tiempo llevaba comprando el Customer, más había que bajar.
@@ -31,6 +33,8 @@ Por ahora la regla se aplica solo a la cuenta del Customer. Este documento no af
 
 ### La cuenta del Customer
 
+![La ficha de un Customer en el teléfono](../assets/screens/ClienteFicha.webp)
+
 - **El orden**: la cuenta se muestra como el libro que da la API, exactamente al revés y sin volver a ordenarlo. Las filas del mismo día, o con el mismo momento de registro, se invierten tal como vinieron.
 - **"Lo más nuevo" es lo último del libro.** Una Sale o un Payment registrado tarde, con una fecha anterior, conserva su lugar en el libro, así que puede no ser la primera fila.
 - **Las cifras**: cada fila conserva su propio saldo corrido y la pantalla no calcula ninguno. El orden con que se calcula el libro no cambia; está en la adenda "Account order and running balance (GH-829)" de [ADR-0012](../adr/0012-settlement-is-worked-out-on-read-and-the-balance-guard-is-one-statement.md) y resumido en `payments.md`.
@@ -43,7 +47,14 @@ Por ahora la regla se aplica solo a la cuenta del Customer. Este documento no af
 - **Un solo lugar lo decide**: `shownRows`, en `web/src/screens/clientes/accountRows.ts`, devuelve una copia invertida de las filas de la API. Nunca ordena, recorta, filtra ni modifica las filas que recibe.
 - **La vista previa de Record payment** sigue con lo más viejo primero, porque su job es saldar primero la deuda más vieja.
 
-Qué dice cada fila está en `payments.md`; el resto de la ficha, en `customers.md`, incluido qué se ve cuando la cuenta no se pudo leer (su criterio 73).
+Qué dice cada fila está en `payments.md`; el resto de la ficha, en `customers.md`, incluido qué se ve cuando la cuenta no se pudo leer (su criterio 73; la regla completa de la línea del título está abajo, en "Cuando la cuenta no se puede leer").
+
+### Cuando la cuenta no se puede leer
+
+- **Con filas en pantalla**, la ficha queda como está y el aviso ocupa la línea del título de la cuenta: "Account" queda y el mensaje reemplaza a "running balance", a la misma altura, con el Attention icon, hasta que una lectura salga bien, también mientras se vuelve a intentar. Vale si falla la lectura de la cuenta o la del Customer; si fallan las dos, se muestra la de la cuenta. Nunca hay una segunda línea, un aviso flotante ni un hueco, y nada se mueve ni se tapa.
+- Sin red dice "You're offline", sin la línea de detalle (offline-notice.md, "Excepciones"). Ante cualquier otra falla dice "Something went wrong. Try again." o, cuando no entra, "Something went wrong.", que es un texto propio y nunca un recorte. Con el tamaño de letra normal, el corto toma el lugar del largo cuando la línea mide 303 px o menos; cuenta el ancho de la línea, no el de la ventana. Si tampoco entra, con letra muy grande o en una pantalla de 246 px, termina en "…".
+- **Sin ninguna fila cargada**, el aviso de siempre va debajo del título de la cuenta.
+- `CustomerCardBehind`, la tarjeta detrás de Edit customer, nunca muestra el mensaje. La ficha real detrás de Record payment sí puede mostrarlo.
 
 ## Métricas
 
@@ -53,6 +64,7 @@ Qué dice cada fila está en `payments.md`; el resto de la ficha, en `customers.
 - **El Payment tocado (criterio 3)**: un test de la ficha, con un Payment cuya posición cambia al invertir el libro, muestra que la confirmación nombra ese Payment y que eliminar manda el id del Payment de la fila tocada.
 - **El mismo orden atrás**: un test muestra que `CustomerCardBehind` dibuja las filas en el mismo orden que la ficha.
 - **De punta a punta**: en `web/e2e/payments.spec.ts`, el Payment recién registrado es la primera fila de la cuenta.
+- **Cuando la cuenta no se puede leer (GH-2043)**: 0 elementos perdidos de la ficha, exactamente un mensaje y 0 px de movimiento de la primera fila; el detalle está en offline-notice.md, "Métricas (línea del título de la cuenta, GH-2043)".
 - **Diseño**: las comparaciones de `ClienteFicha` y `ClientesCompu` se miran antes de entregar. El orden de las filas es el cambio pedido; cualquier otra diferencia visible con un dibujo aprobado va al dueño.
 
 ## Fuera de alcance
