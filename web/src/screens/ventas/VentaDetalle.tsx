@@ -112,11 +112,13 @@ function deleteTitle(sale: SaleDetail, money: MoneyFormatter): string {
 const DELETE_TOAST = 'common:saleDeleted'
 const UNDO_TOAST = 'common:saleDeletedStockBack'
 
-/** One sheet stack per screen (ADR-0027): Asignar cliente is level 1, Nuevo cliente level 2. */
+/** One sheet stack per screen (ADR-0027): Asignar cliente is level 1, Nuevo cliente level 2.
+ * The screen is keyed by the Sale, so no notice, wait or Undo window outlives its Sale. */
 export default function VentaDetalle() {
+  const { id: saleId = '' } = useParams<{ id: string }>()
   return (
     <SheetStackProvider>
-      <VentaDetalleScreen />
+      <VentaDetalleScreen key={saleId} />
     </SheetStackProvider>
   )
 }
@@ -382,7 +384,7 @@ function VentaDetalleScreen() {
           language={i18n.language}
           payment={sale}
           onAssign={sale.customer === null ? assignSheet.open : undefined}
-          assignDisabled={refreshing}
+          assignDisabled={refreshing || deleting}
         />
 
         <SaleDetailCard
@@ -406,7 +408,13 @@ function VentaDetalleScreen() {
         </div>
 
         <div className="venta-detalle__botones">
-          <Boton variant="secondary" icon="tacho" ariaBusy={voiding.busy ? true : undefined} onClick={askToVoid}>
+          <Boton
+            variant="secondary"
+            icon="tacho"
+            ariaBusy={voiding.busy || deleting ? true : undefined}
+            ariaDisabled={deleting ? true : undefined}
+            onClick={askToVoid}
+          >
             {t('sales:detail.void')}
           </Boton>
         </div>

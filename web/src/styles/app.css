@@ -7271,6 +7271,11 @@ a.boton--enlace {
   min-height: var(--alto-tocable);
   padding: 0 var(--espacio-xs);
 }
+/* While a deletion runs Deshacer fades like Void and Assign customer (`.boton:disabled`). */
+.venta-guardada .boton--enlace:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 /* Pressed Deshacer keeps the bar's --boton fill (GH-113). `.boton--enlace` is in the
  * transparent `:active` group, whose --superficie fill would put --boton-texto ink on a
  * light panel in both themes (about 1.6:1 and 2.0:1 measured). This rule's specificity,
