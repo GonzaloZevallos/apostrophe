@@ -210,7 +210,8 @@ The full guide (reaching it from a phone, running every check, changing the sche
 [docs/development.md](docs/development.md).
 
 It isn't online yet ([#12](https://github.com/GonzaloZevallos/apostrophe/issues/12)). The
-planned hosting (Render, Turso, UptimeRobot and an encrypted daily backup) is written up in
+encrypted daily copy exists as a command the owner runs or schedules; Render, Turso and
+UptimeRobot are the planned hosting. Both are written up in
 [deploy/README.md](deploy/README.md).
 
 ## Reach it from outside through a Cloudflare Tunnel
