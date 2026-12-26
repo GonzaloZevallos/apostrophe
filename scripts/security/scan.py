@@ -1,25 +1,33 @@
-"""Scans commits for leaked keys and dependencies for known advisories, and asks the judge.
+"""Scans commits for leaked keys, source files for insecure code and dependencies for known
+advisories, and asks the judge.
 
     python -m scripts.security.scan <change|full> <tools dir> [<event> <ref>]
 
 `change` scans the commits since the base of the event, `full` the whole history of HEAD. The
-tools directory is where `install.sh` put gitleaks and pip-audit. Without event and ref, a
-`change` run is a local one and its base is where the branch left `origin/master`. It exits 0 when
-the scan passed, 1 when the judge failed it, and 2 for bad usage or a scan that could not be done.
+tools directory is where `install.sh` put gitleaks, pip-audit, Semgrep and its rules. Without
+event and ref, a `change` run is a local one and its base is where the branch left
+`origin/master`. It exits 0 when the scan passed, 1 when the judge failed it, and 2 for bad usage
+or a scan that could not be done.
+
+Semgrep scans source files, which `static_analysis.py` chooses, and has its own scope:
+- the whole scope at HEAD, and nothing at the base, in `full`, in a `change` run with no resolved
+  base, and in one that touches the scan or changes `security-exceptions.toml` in any way;
+- otherwise the changed paths, at HEAD and at the base, so that what was already at the base is
+  forgiven.
+The paths it did not read whole are printed.
 
 The dependency audits cover npm, with the `npm` of the machine, and Python, with the machine's
 `uv` and the installed `pip-audit`. They run in `full`, in a `change` run with no resolved base,
 and in one that changes a dependency file, the scan itself or an audit exception. `change` then
 audits HEAD and the base, so only what the change brings fails.
 
-Every run starts with the self-checks of `samples.py`: they prove that a planted key, and then,
-when the audits run, a vulnerable package, is caught before anything of its kind runs on the
-root. A self-check that does not pass is a scan that could not be done.
+Every run starts with the self-checks of `samples.py`: they prove that a planted key and an
+insecure line of code, and then, when the audits run, a vulnerable package, are caught before
+anything of its kind runs on the root. A self-check that does not pass is a scan that could not
+be done.
 
 Limits:
-- The head's exceptions are read from the working tree, while the scan reads commits.
-- `full` fails as unused a valid entry of a tool that is not connected yet: only Semgrep may
-  remain unconnected."""
+- The head's exceptions are read from the working tree, while the scan reads commits."""
 
 from __future__ import annotations
 
@@ -44,6 +52,7 @@ from scripts.security.judge import Finding, Mode, Scope, Verdict, judge
 from scripts.security.leaks import find_leaks
 from scripts.security.process import Runner, ToolFailureError, git_output, run
 from scripts.security.samples import Core, audit_self_check, self_check
+from scripts.security.static_analysis import scan_base, scan_head
 
 _ROOT = Path(__file__).resolve().parents[2]
 _FILE_NAME = "security-exceptions.toml"
@@ -62,6 +71,9 @@ class ScanResult:
     log_range: str
     commits: int
     merges: int
+    # The paths Semgrep did not read whole, at HEAD and at the base.
+    not_fully_read: tuple[str, ...]
+    not_read_at_base: tuple[str, ...]
 
 
 def _base_entries(root: Path, runner: Runner, base: str) -> tuple[ExceptionEntry, ...]:
@@ -177,10 +189,16 @@ def scan(
     base_entries: tuple[ExceptionEntry, ...] = ()
     renames: dict[str, str] = {}
     scope = Scope.WHOLE
+    # The paths Semgrep is narrowed to; None for the whole scope.
+    narrowed: set[str] | None = None
     if mode is Mode.CHANGE and base is not None:
         base_entries = _base_entries(root, runner, base)
         renames = _renames(root, runner, base)
-        touched = any(map(_belongs_to_the_scan, _changed_paths(root, runner, base)))
+        changed = set(_changed_paths(root, runner, base))
+        touched = any(map(_belongs_to_the_scan, changed))
+        # Any change to the exceptions file, not only to Semgrep's entries.
+        if not touched and _FILE_NAME not in changed:
+            narrowed = changed
         if not touched and _entries_of(head_entries, Tool.GITLEAKS) == _entries_of(
             base_entries, Tool.GITLEAKS
         ):
@@ -194,17 +212,26 @@ def scan(
         root, runner, "could not count the merges", "rev-list", "--count", "--merges", log_range
     )
     head = find_leaks(root, tools_dir, log_range, runner)
+    analysed_head = scan_head(root, tools_dir, "HEAD", runner, narrowed)
+    head += analysed_head.findings
     # None for the leaks: the range holds only the change's commits, so nothing in it was there
     # before.
     base_findings: tuple[Finding, ...] = ()
-    scopes = {Tool.GITLEAKS: scope}
+    semgrep_scope = Scope.WHOLE
+    not_read_at_base: tuple[str, ...] = ()
+    if base is not None and narrowed is not None:
+        analysed_base = scan_base(root, tools_dir, base, runner, narrowed)
+        base_findings = analysed_base.findings
+        not_read_at_base = analysed_base.not_fully_read
+        semgrep_scope = Scope.CHANGED
+    scopes = {Tool.GITLEAKS: scope, Tool.SEMGREP: semgrep_scope}
     if audits:
         # One cache for both commits, so that an unchanged package is asked about once.
         with tempfile.TemporaryDirectory(prefix="pip-audit-cache-") as directory:
             cache = Path(directory)
             head += audit_commit(root, "HEAD", tools_dir, cache, runner, at_base=False)
             if mode is Mode.CHANGE and base is not None:
-                base_findings = audit_commit(root, base, tools_dir, cache, runner, at_base=True)
+                base_findings += audit_commit(root, base, tools_dir, cache, runner, at_base=True)
         scopes |= dict.fromkeys(_AUDIT_TOOLS, Scope.CHANGED)
     verdict = judge(
         mode=mode,
@@ -216,7 +243,14 @@ def scan(
         renames=renames,
         scopes=scopes,
     )
-    return ScanResult(verdict, log_range, int(commits), int(merges))
+    return ScanResult(
+        verdict,
+        log_range,
+        int(commits),
+        int(merges),
+        analysed_head.not_fully_read,
+        not_read_at_base,
+    )
 
 
 def main(
@@ -251,6 +285,10 @@ def main(
         result = scan(root, tools_dir, mode, base, today, runner, audits=audits)
         for line in result.verdict.lines:
             print(line)
+        for path in result.not_fully_read:
+            print(f"not fully read: {path}")
+        for path in result.not_read_at_base:
+            print(f"not read at base: {path}")
         if mode is Mode.CHANGE and base is None:
             print("the base was not resolved: the range is the whole history of HEAD")
         print(f"range: {result.log_range}")
