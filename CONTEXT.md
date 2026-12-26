@@ -699,7 +699,7 @@ Eliminar con un toque, sin confirmación, la última Sale guardada desde New sal
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
 **Offline notice**:
-El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global y en el aviso en línea, sin prometer ni ofrecer reintentar (docs/product/offline-notice.md). Nunca hay más de un banner global en pantalla (en el teléfono flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell); un aviso en línea, en el lugar de avisos de una pantalla después de una solicitud que falló, es el mismo aviso en su segundo lugar y puede verse junto al banner. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), decisión del dueño del 2026-12-08, GH-1013; _In the app_: You're offline.
+El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global (nunca más de uno en pantalla) y en el aviso en línea de una pantalla, que puede verse junto al banner; no promete ni ofrece reintentar (docs/product/offline-notice.md). Tiene dos excepciones con nombre: el aviso de falla de la Customer search ("Customers did not load." con "Try again", decisión del dueño del 2026-12-08, GH-1013) y la línea del título de la cuenta de un Customer con filas en pantalla, que muestra solo el título, sin el detalle (GH-2043). _In the app_: You're offline.
 _Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
@@ -774,6 +774,10 @@ _Avoid_: reverse order, descending, latest first, sort order, orden cronológico
 El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: log, crash report, trace, telemetry, incident, alert
 
+**Crash message**:
+Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección sin conservar lo tipeado. Nunca muestra texto técnico ni deja un Error record, y no es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
+_Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
+
 **Front report**:
 Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Todavía ninguna ruta lo recibe. _In the app_: no tiene palabra propia.
 _Avoid_: crash report, client error, telemetry, stack trace
@@ -781,3 +785,7 @@ _Avoid_: crash report, client error, telemetry, stack trace
 **Void effect**:
 Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: todavía no tiene palabra propia y ninguna pantalla lo muestra.
 _Avoid_: void preview, refund, reversal, Undo, delete impact
+
+**Payment reveal**:
+Lo que hace la ficha de un Customer al volver de guardar un Payment abierto desde ella: empieza arriba y muestra entera la fila de ese Payment en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
+_Avoid_: highlight, jump, auto-scroll, scroll restoration, note

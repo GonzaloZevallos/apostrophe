@@ -56,8 +56,8 @@ export async function expectNewSaleOpen(page: Page): Promise<void> {
 }
 
 /** The "New sale to <name>" link on a Customer's page (its pinned footer): the entry, and what a layout spec measures. */
-export function customerNewSaleLink(page: Page, customer: string): Locator {
-  return page.getByRole('link', { name: `New sale to ${customer}` })
+export function customerNewSaleLink(page: Page, customer?: string): Locator {
+  return page.getByRole('link', { name: customer === undefined ? /^New sale to / : `New sale to ${customer}` })
 }
 
 /** Opens New sale from `from`; a sale opens with no customer chosen. */

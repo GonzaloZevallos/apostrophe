@@ -88,6 +88,7 @@ src_results-->src_copy
 src_results-->src_domain
 src_results-->src_format
 src_router_tsx-->src_Root_tsx
+src_router_tsx-->src_components
 src_router_tsx-->src_routes_ts
 src_router_tsx-->src_screens
 src_router_tsx-->src_shell
@@ -132,6 +133,7 @@ src_shell-->src_copy
 src_shell-->src_flash
 src_shell-->src_format
 src_shell-->src_i18n
+src_shell-->src_justRecorded_ts
 src_shell-->src_routes_ts
 src_shell-->src_sales
 src_shell-->src_screens
