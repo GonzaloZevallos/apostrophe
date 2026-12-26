@@ -13,9 +13,10 @@
  */
 
 import { CUSTOMER, SALE as SALE_ROUTE, SALES, pathTo } from '../../routes'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import SALE from '../../api/fixtures/sale-detail.json'
@@ -30,6 +31,7 @@ import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { FROM_ACCOUNT } from '../../sales/accountEntry'
 import Shell from '../../shell/Shell'
 import { SHOWN_EN } from '../../test/shownLanguage'
+import { PHONE_COUNTRIES } from '../stubFetchWithSettings'
 
 /** Stands in for the real `Ventas` screen, just enough to show what `VentaDetalle`
  * navigated back with (plan, invariants: history state is only ever read through
@@ -66,16 +68,19 @@ function renderDetalle(initialState?: unknown) {
     ],
     { initialEntries: [{ pathname: pathTo(SALE_ROUTE, { id: 10 }), state: initialState }] },
   )
+  // StrictMode, as `main.tsx` runs the app: every effect is set up, cleaned up and set up again.
   render(
-    <QueryClientProvider client={queryClient}>
-<MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
-      <SheetRouterProvider router={router}>
-        <RouterProvider router={router} />
-      </SheetRouterProvider>
-    </MoneyFormatProvider>
-</QueryClientProvider>,
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <MoneyFormatProvider format={{ symbol: '$', decimals: 0 }}>
+          <SheetRouterProvider router={router}>
+            <RouterProvider router={router} />
+          </SheetRouterProvider>
+        </MoneyFormatProvider>
+      </QueryClientProvider>
+    </StrictMode>,
   )
-  return { router }
+  return { router, queryClient }
 }
 
 beforeEach(() => {
@@ -84,6 +89,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  onlineManager.setOnline(true)
   Reflect.deleteProperty(navigator, 'share')
   Reflect.deleteProperty(navigator, 'clipboard')
   Reflect.deleteProperty(window, 'isSecureContext')
@@ -362,7 +368,7 @@ const NICO = { id: 5, name: 'Nico', vip: true }
  * mutation fires, so a plain FIFO queue of `mockResolvedValueOnce` cannot tell
  * them apart reliably. */
 function dispatchFetch(
-  responses: Record<string, () => Response>,
+  responses: Record<string, () => Response | Promise<Response>>,
 ): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
   return (input, init) => {
     const url = typeof input === 'string' ? input : input.toString()
@@ -1058,4 +1064,315 @@ test('a deletion running on Sale 10 neither fades Sale 11 nor shows it the failu
 
   expect(screen.getByRole('heading', { level: 1, name: 'Sale #3' })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// An assignment belongs to the Sale and the history entry it was made on. The router goes from
+// Sale 10 to Sale 11 on the same route, as the app does.
+
+const SALE_11 = { ...NO_CUSTOMER, id: 11, number: 3 }
+const GONE_WORDS = 'That is gone. The list is up to date.'
+const REFUSED_WORDS = 'This sale already has a customer.'
+
+const refusedAnswer = () => jsonResponse(409, { code: 'sale.customer_already_assigned' })
+const goneSaleAnswer = () => jsonResponse(404, { code: 'sale.not_found' })
+
+/** A request the test ends when it chooses: with an answer, or as a dropped connection. */
+function heldRequest() {
+  let resolve: (response: Response) => void = () => undefined
+  let reject: (error: Error) => void = () => undefined
+  const promise = new Promise<Response>((onAnswer, onFailure) => {
+    resolve = onAnswer
+    reject = onFailure
+  })
+  return {
+    promise,
+    answer: (response: Response) => act(async () => resolve(response)),
+    fail: () => act(async () => reject(new TypeError('Failed to fetch'))),
+  }
+}
+
+type Held = ReturnType<typeof heldRequest>
+
+function fakeTwoSales(overrides: Record<string, () => Response | Promise<Response>> = {}): void {
+  vi.mocked(fetch).mockImplementation(
+    dispatchFetch({
+      'GET /sales/10': () => jsonResponse(200, NO_CUSTOMER),
+      'GET /sales/11': () => jsonResponse(200, SALE_11),
+      'GET /customers?q=Nico': () => jsonResponse(200, [NICO_SEARCH_RESULT]),
+      ...overrides,
+    }),
+  )
+}
+
+/** The PUTs sent, spelled as `dispatchFetch`'s routes are. */
+const puts = () =>
+  vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url]) => `PUT ${String(url)}`)
+
+async function openSale10() {
+  const app = renderDetalle()
+  await screen.findByRole('heading', { name: 'Sale #2' })
+  return app
+}
+
+async function searchNico(): Promise<void> {
+  await tap('Assign customer')
+  fireEvent.change(screen.getByPlaceholderText('Phone or name'), { target: { value: 'Nico' } })
+  await screen.findByText('Nico')
+}
+
+async function chooseNico(): Promise<void> {
+  await userEvent.click(screen.getByText('Nico'))
+  await waitFor(() => expect(screen.queryByText('Pick a customer')).not.toBeInTheDocument())
+}
+
+/** Chooses Nico on the page shown, and waits for the PUT to be on its way. */
+async function assignNico(): Promise<void> {
+  await searchNico()
+  await chooseNico()
+  await waitFor(() => expect(puts().length).toBeGreaterThan(0))
+}
+
+type App = Awaited<ReturnType<typeof openSale10>>
+
+/** As `goToSale11`, over `fakeTwoSales`: it queues no answer of its own. */
+async function moveToSale11({ router }: App): Promise<void> {
+  await act(() => router.navigate(pathTo(SALE_ROUTE, { id: 11 })))
+  await screen.findByRole('heading', { name: 'Sale #3' })
+}
+
+async function goBackToSale10({ router }: App): Promise<void> {
+  await act(() => router.navigate(-1))
+  await screen.findByRole('heading', { name: 'Sale #2' })
+}
+
+/** Every request of an assignment has ended, and what follows its answer has run. */
+async function assignmentEnded({ queryClient }: App): Promise<void> {
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+
+function expectNoAssignNotice(): void {
+  expect(screen.queryByText('Customer assigned')).not.toBeInTheDocument()
+  expect(screen.queryByText("You're offline")).not.toBeInTheDocument()
+  expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+}
+
+function expectStayedOnSale11({ router }: App): void {
+  expect(router.state.location.pathname).toBe(pathTo(SALE_ROUTE, { id: 11 }))
+  expect(screen.getByRole('heading', { name: 'Sale #3' })).toBeInTheDocument()
+  expectNoAssignNotice()
+}
+
+const invalidated = ({ queryClient }: App, id: string) => queryClient.getQueryState(keys.sale(id))?.isInvalidated
+
+test('a choice made offline on Sale 10 is sent to Sale 10 when the connection returns on Sale 11', async () => {
+  fakeTwoSales()
+  const app = await openSale10()
+  await searchNico()
+  act(() => onlineManager.setOnline(false))
+  await chooseNico()
+  expect(puts()).toEqual([])
+
+  await act(() => app.router.navigate(pathTo(SALE_ROUTE, { id: 11 })))
+  act(() => onlineManager.setOnline(true))
+
+  await assignmentEnded(app)
+  expect(puts()).toEqual(['PUT /sales/10/customer'])
+})
+
+test.each([
+  ['offline', (put: Held) => put.fail(), { sale10: false, sale11: false }],
+  ['refused', (put: Held) => put.answer(refusedAnswer()), { sale10: true, sale11: false }],
+  ['gone', (put: Held) => put.answer(goneSaleAnswer()), { sale10: true, sale11: true }],
+])('Sale 10’s assignment answered %s on Sale 11 shows nothing there, nor back on Sale 10', async (_case, settle, stale) => {
+  const put = heldRequest()
+  fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
+  const app = await openSale10()
+  await assignNico()
+  await moveToSale11(app)
+
+  await settle(put)
+  await assignmentEnded(app)
+
+  expectStayedOnSale11(app)
+  expect(invalidated(app, '10')).toBe(stale.sale10)
+  expect(invalidated(app, '11')).toBe(stale.sale11)
+  await goBackToSale10(app)
+  expectNoAssignNotice()
+})
+
+test('Sale 10’s assignment succeeding on Sale 11 shows nothing and leaves nothing busy, there or back on Sale 10', async () => {
+  stubShareAndCopy()
+  const put = heldRequest()
+  fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
+  const app = await openSale10()
+  await assignNico()
+  await moveToSale11(app)
+
+  await put.answer(jsonResponse(200, { ...SALE, customer: NICO }))
+  await assignmentEnded(app)
+
+  expectStayedOnSale11(app)
+  expect(invalidated(app, '10')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
+
+  // The fake still answers Sale 10 with no Customer, so a notice or a wait left behind would show.
+  await goBackToSale10(app)
+  expectNoAssignNotice()
+  expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
+})
+
+test('a success arriving on another history entry of the same Sale shows nothing and leaves nothing busy', async () => {
+  stubShareAndCopy()
+  const put = heldRequest()
+  fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
+  const app = await openSale10()
+  await assignNico()
+  // Same Sale, so the screen stays mounted: only the history entry changes.
+  await act(() => app.router.navigate(pathTo(SALE_ROUTE, { id: 10 })))
+
+  await put.answer(jsonResponse(200, { ...SALE, customer: NICO }))
+  await assignmentEnded(app)
+
+  // The fake still answers Sale 10 with no Customer, so a notice or a wait left behind would show.
+  expectNoAssignNotice()
+  expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
+})
+
+test('leaving for Sale 11 before Sale 10’s new detail arrives does not leave Sale 11 busy', async () => {
+  stubShareAndCopy()
+  const reread = heldRequest()
+  let gets = 0
+  fakeTwoSales({
+    'GET /sales/10': () => (++gets === 1 ? jsonResponse(200, NO_CUSTOMER) : reread.promise),
+    'PUT /sales/10/customer': () => jsonResponse(200, { ...SALE, customer: NICO }),
+  })
+  const app = await openSale10()
+  await assignNico()
+  await waitFor(() => expect(gets).toBe(2))
+  expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled()
+
+  await moveToSale11(app)
+
+  expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
+})
+
+test.each([
+  ['a refusal', () => Promise.resolve(refusedAnswer()), REFUSED_WORDS],
+  ['an offline notice', () => Promise.reject(new TypeError('Failed to fetch')), "You're offline"],
+])('%s shown on Sale 10 is not drawn on Sale 11', async (_case, answer, words) => {
+  fakeTwoSales({ 'PUT /sales/10/customer': answer })
+  const app = await openSale10()
+  await assignNico()
+  expect(await screen.findByText(words)).toBeInTheDocument()
+
+  await moveToSale11(app)
+
+  expectNoAssignNotice()
+  expect(screen.queryByText(words)).not.toBeInTheDocument()
+})
+
+test('"Customer assigned" showing on Sale 10 does not follow the seller to Sale 11', async () => {
+  let assigned = false
+  fakeTwoSales({
+    'GET /sales/10': () => jsonResponse(200, assigned ? { ...SALE, customer: NICO } : NO_CUSTOMER),
+    'PUT /sales/10/customer': () => {
+      assigned = true
+      return jsonResponse(200, { ...SALE, customer: NICO })
+    },
+  })
+  const app = await openSale10()
+  await assignNico()
+  expect(await screen.findByText('Customer assigned')).toBeInTheDocument()
+
+  await moveToSale11(app)
+
+  expect(screen.queryByText('Customer assigned')).not.toBeInTheDocument()
+})
+
+const NEW_NICO = { ...NICO_SEARCH_RESULT, id: 6 }
+
+/** On Sale 10, submits "New customer" and leaves the sheets and the Sale while `POST /customers` is held. */
+async function createThenLeave(app: App): Promise<void> {
+  await tap('Assign customer')
+  await tap('New customer')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Nico')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Create customer' })).toBeEnabled())
+  await tap('Create customer')
+  await act(() => app.router.navigate(-2))
+  await moveToSale11(app)
+}
+
+function fakeLateCreate(post: Held, overrides: Record<string, () => Response | Promise<Response>>): void {
+  fakeTwoSales({
+    'GET /phone-countries': () => jsonResponse(200, PHONE_COUNTRIES),
+    'POST /customers': () => post.promise,
+    ...overrides,
+  })
+}
+
+test.each([
+  ['success', () => jsonResponse(200, { ...SALE, customer: NICO })],
+  ['gone', goneSaleAnswer],
+])('a Customer created after the seller left Sale 10 is assigned to Sale 10, and a %s answer stays silent', async (_case, answer) => {
+  const post = heldRequest()
+  fakeLateCreate(post, { 'PUT /sales/10/customer': answer })
+  const app = await openSale10()
+  await createThenLeave(app)
+
+  await post.answer(jsonResponse(201, NEW_NICO))
+  await waitFor(() => expect(puts()).toEqual(['PUT /sales/10/customer']))
+  await assignmentEnded(app)
+
+  expectStayedOnSale11(app)
+})
+
+test('a late choice made for Sale 10 does not clear Sale 11’s own refusal', async () => {
+  const post = heldRequest()
+  fakeLateCreate(post, {
+    'PUT /sales/10/customer': () => jsonResponse(200, { ...SALE, customer: NICO }),
+    'PUT /sales/11/customer': refusedAnswer,
+  })
+  const app = await openSale10()
+  await createThenLeave(app)
+  await assignNico()
+  expect(await screen.findByText(REFUSED_WORDS)).toBeInTheDocument()
+
+  await post.answer(jsonResponse(201, NEW_NICO))
+  await waitFor(() => expect(puts()).toEqual(['PUT /sales/11/customer', 'PUT /sales/10/customer']))
+  await assignmentEnded(app)
+
+  expect(screen.getByText(REFUSED_WORDS)).toBeInTheDocument()
+})
+
+test('a gone answer arriving after the seller left the page and came back takes them nowhere', async () => {
+  const put = heldRequest()
+  fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
+  const app = await openSale10()
+  await assignNico()
+  await act(() => app.router.navigate(SALES))
+  await goBackToSale10(app)
+
+  await put.answer(goneSaleAnswer())
+  await assignmentEnded(app)
+
+  expect(app.router.state.location.pathname).toBe(pathTo(SALE_ROUTE, { id: 10 }))
+  expectNoAssignNotice()
+})
+
+test('the seller who stays on the page sees "Customer assigned" when a slow answer arrives', async () => {
+  const put = heldRequest()
+  fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
+  const app = await openSale10()
+  await assignNico()
+
+  await put.answer(jsonResponse(200, { ...SALE, customer: NICO }))
+  await assignmentEnded(app)
+
+  expect(screen.getByText('Customer assigned')).toBeInTheDocument()
 })

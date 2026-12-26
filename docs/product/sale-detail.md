@@ -22,7 +22,7 @@ El detalle de una Sale (`/sales/:id`, `web/src/screens/ventas/VentaDetalle.tsx`)
 - el total;
 - la Note.
 
-Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez. La Sale se anula con Void, siempre a través de su confirmación, que se arma con una lectura nueva de la Sale (ver "La confirmación de Void").
+Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez. La asignación va siempre a la Sale en la que se hizo, también si quedó en pausa sin conexión. Su respuesta, buena o mala, se ve solo en la pantalla desde la que se hizo: si quien vende ya se fue, no hay aviso ni cambio de pantalla, tampoco al volver a esa Sale, que muestra cómo quedó. La Sale se anula con Void, siempre a través de su confirmación, que se arma con una lectura nueva de la Sale (ver "La confirmación de Void").
 
 El detalle no ofrece cobrar. Record payment se abre con "Collect" desde una fila de deudor de Customers o de Home, o desde la ficha del Customer, nunca desde una Sale.
 
@@ -34,7 +34,7 @@ GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc
 
 Hay una sola disposición para todo ancho: en la computadora se ve la del teléfono, sin pulido dedicado (Phone first). La pantalla llama una sola vez a `useSaleBillShare`, arriba de todo y antes de los estados de error y de carga, con:
 - `state`: cargando mientras no hay datos y, si no, listo con `data.bill`;
-- `refreshing`: mientras corre una asignación de Customer, o mientras se espera que el detalle leído de nuevo traiga el Customer asignado;
+- `refreshing`: mientras corre una asignación de Customer, o mientras se espera que el detalle leído de nuevo traiga el Customer asignado a esa misma Sale;
 - `onCopied`: muestra el aviso "Bill copied".
 
 1. **La fila del título**: un grupo (`role=group`) cuyo nombre es el h1 "Sale #N" (`sales:detail.title` seguido del Sale number). Contiene un botón redondo de solo ícono con el nombre accesible "Share" (`sales:detail.share`, regla del dueño D-8ecb8c1d).
