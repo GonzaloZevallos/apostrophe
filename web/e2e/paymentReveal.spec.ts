@@ -5,6 +5,7 @@
  * long the toast or the ceiling take.
  */
 
+import { stripVTControlCharacters } from 'node:util'
 import type { Locator, Page } from '@playwright/test'
 import { CUSTOMER, CUSTOMERS, CUSTOMER_NEW, VARIETIES } from '../src/routes.js'
 import { choosePaymentMethod, expect, test } from './fixtures.js'
@@ -231,4 +232,36 @@ test('a sale saved from the card opens it with the new row in view, also when da
     await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), before)
     expect(await rowProblems(page, row)).toContainEqual(expect.stringMatching(/outside the viewport|is under /))
   }
+})
+
+test('the page clock refuses a test that could outlast its pause', async ({ page }) => {
+  test.setTimeout(300_001)
+  await expect(installPageClock(page)).rejects.toThrow("installPageClock: the test's timeout is 300001 ms; it must be from 1 to 300000 ms")
+})
+
+test('a save that is not sent or not answered says which', async ({ page }) => {
+  // A page of its own, with one button that saves nothing and one whose save is never answered.
+  await page.route('http://paused-save.test/**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'text/html',
+          body: `<button>Idle</button><button onclick="fetch('/held', { method: 'POST' })">Send</button>`,
+        })
+      : undefined,
+  )
+  await page.goto('http://paused-save.test/')
+  const clock = await installPageClock(page)
+  await clock.pause()
+  const stopsAt = (button: string, path: string) =>
+    pausedSave(page, clock, (request) => request.url().endsWith(path), () => page.getByRole('button', { name: button }).click())
+
+  const failureOf = (save: Promise<unknown>): Promise<string> =>
+    save.then(
+      () => 'answered',
+      (error: unknown) => stripVTControlCharacters(String(error)),
+    )
+
+  const [idle, held] = await Promise.all([failureOf(stopsAt('Idle', '/never')), failureOf(stopsAt('Send', '/held'))])
+  expect(idle).toContain('Received: "tapped, request not sent"')
+  expect(held).toContain('Received: "sent, no answer"')
 })
