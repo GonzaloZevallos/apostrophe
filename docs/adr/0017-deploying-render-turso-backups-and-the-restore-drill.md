@@ -10,8 +10,8 @@ summary: "el despliegue previsto en Render y Turso, la copia diaria cifrada que 
 Amended 2026-10-04: the backup destination and the R2 secret-scan pattern are
 superseded; see *Amendment* below.
 
-Amended 2026-12-26: text above the last amendment that names the backup workflow or its
-test is history; see *Amendment (2026-12-26)*.
+Amended 2026-12-26: text above the last amendment that names the backup workflow, its test
+or the Turso dump is history; see *Amendment (2026-12-26)*.
 
 Part of #12, #27. ADR-0016 picked Render, Turso and UptimeRobot over the earlier
 Oracle/Caddy/Litestream plan. This records the shape the deploy files, the backup and
@@ -201,8 +201,9 @@ so an artifact is not a private place for the encrypted copy, however well it is
 
 ## Amendment (2026-12-26): the Operator's machine makes the daily copy
 
-**Supersedes**, in the second amendment, the workflow, its environment, guards and email;
-its destination and pruning stand. Tests, in `tests/deploy/`, replace `test_backup_workflow.py`.
+**Supersedes** the Decision's *Backup read path* bullet and the first Consequence (no Turso
+dump is made) and, in the second amendment, the workflow, its environment, guards and email;
+its destination and pruning stand. Tests in `tests/deploy/` replace `test_backup_workflow.py`.
 
 - **Changed.** The copy runs from the Operator's machine, when run by hand or once the owner
   installs the schedule. One encrypted tar holds the database and the counts, encrypted with
