@@ -5193,25 +5193,6 @@ a.boton--enlace {
   align-self: flex-start;
 }
 
-/* The Products phone title block (`ProductsPhone`): a plain div that scrolls with the screen, one
- * nowrap row. The heading takes what is left; the 44 px "New product" button and the avatar keep
- * their size. 12 px between the targets leaves 8 px between the button and the avatar's 44 px
- * box, whose -4 px margins eat 4 px of the gap. The button is `.boton-icono` (44 x 44, round) with
- * the `.boton-icono--contorno` border: --superficie, --tinta and --linea, the neutral round "+" of
- * Clientes.dc.html, never green (green is the avatar's). The same look at every phone width: the
- * labelled pill does not fit the row at 246 px, so nothing here switches by width. */
-.productos-cabecera {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--espacio-md);
-}
-
-.productos-cabecera > .encabezado__titulo {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 /* The neutral round add (Products' and Customers' phone title rows, New sale's results table): the
  * plain `.boton-icono` surface and ink (--superficie, --tinta) with a --linea ring, never --boton.
  * The ring is inside the 44 px target: a link is content-box by default, so without border-box it
@@ -5219,11 +5200,6 @@ a.boton--enlace {
 .boton-icono--contorno {
   box-sizing: border-box;
   border: 1px solid var(--linea);
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.productos-cabecera__nueva {
   user-select: none;
   touch-action: manipulation;
 }
@@ -7036,26 +7012,14 @@ a.boton--enlace {
   text-decoration: none;
 }
 
-/* Clientes' header (Clientes.dc.html): the title on the left, "New customer" (icon + word) at
- * the end of the same row. Tokens only. */
+/* Clientes' header on a computer (Clientes.dc.html): the title on the left, "New customer" (icon +
+ * word) at the end of the same row; the phone draws `PhoneHeaderRow`. Tokens only. */
 .clientes__encabezado {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--espacio-md);
-}
-
-/* On the phone the row is one line: the title is cut by `.cabecera-fila`, the round add and the
- * avatar keep their 44 px. */
-@media (max-width: 899.98px) {
-  .clientes__encabezado {
-    flex-wrap: nowrap;
-  }
-
-  .clientes__encabezado > .boton-icono {
-    flex-shrink: 0;
-  }
 }
 
 .clientes__encabezado > .boton,

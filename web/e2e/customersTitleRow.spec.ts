@@ -27,6 +27,8 @@ interface Row {
   titleWhole: boolean
   pageWidth: number
   viewport: number
+  /** Where the avatar ends when it sits at the row's right edge: only its own margin offsets it. */
+  avatarEdge: number
 }
 
 async function measureRow(page: Page): Promise<Row> {
@@ -37,6 +39,8 @@ async function measureRow(page: Page): Promise<Row> {
   await expect(avatar).toBeVisible()
   const [addBox, avatarBox] = await Promise.all([add.boundingBox(), avatar.boundingBox()])
   if (addBox === null || avatarBox === null) throw new Error('the row is not drawn')
+  const avatarMarginRight = await avatar.evaluate((node) => parseFloat(getComputedStyle(node).marginRight))
+  const rowRight = await page.locator('.phone-header-row').evaluate((node) => node.getBoundingClientRect().right)
   const titleWhole = await title.evaluate((node) => node.scrollWidth <= node.clientWidth)
   const { pageWidth, viewport } = await page.evaluate(() => ({
     pageWidth: document.documentElement.scrollWidth,
@@ -51,6 +55,7 @@ async function measureRow(page: Page): Promise<Row> {
     titleWhole,
     pageWidth,
     viewport,
+    avatarEdge: rowRight - avatarMarginRight,
   }
 }
 
@@ -80,6 +85,7 @@ test.describe.serial('the Customers title row on a phone', () => {
       expect(row.addRight).toBeLessThanOrEqual(row.viewport + TOLERANCE)
       expect(row.avatarRight).toBeLessThanOrEqual(row.viewport + TOLERANCE)
       expect(row.pageWidth, 'the page scrolls sideways').toBeLessThanOrEqual(row.viewport)
+      expect(Math.abs(row.avatarRight - row.avatarEdge), "the avatar is not at the row's right edge").toBeLessThanOrEqual(TOLERANCE)
     })
   }
 
