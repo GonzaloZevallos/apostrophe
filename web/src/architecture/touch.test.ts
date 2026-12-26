@@ -424,6 +424,7 @@ const SELECTABLE: Record<string, string> = Object.fromEntries(
     '.bloque-deben__datos',
     '.variedad-fila',
     '.catalogo__fila-nombre',
+    '.cuenta-cliente__enlace',
   ].map(
     (cls) => [cls, 'row text is data and stays selectable, as today (#77)'],
   ),

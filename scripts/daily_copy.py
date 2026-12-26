@@ -1,27 +1,32 @@
-"""The Operator's command on the daily backup copies. `--check` says whether the newest copy
-in the private backups repository is recent enough (`docs/product/daily-copy.md`): one pass
-line on stdout, or one fixed line on stderr. It waits up to ten minutes for the repository.
-An interruption (SIGINT, SIGHUP or SIGTERM) ends the run with no verdict and an exit status
-of 128 plus the signal.
+"""The Operator's command on the daily backup copies (`docs/product/daily-copy.md`). With no
+argument it makes a Sealed copy of the live SQLite database, pushes it to the private
+backups repository and says so in one line on stdout; it deletes no copy. `--check` says
+whether the newest copy there is recent enough, in one pass line. A failure is one fixed
+line on stderr. Both wait up to ten minutes for what they can retry. An interruption
+(SIGINT, SIGHUP or SIGTERM) removes the unencrypted files, names the step it cut and ends
+with an exit status of 128 plus the signal.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import signal
 import sys
+import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType
 from typing import NoReturn, TextIO
 
-from scripts import backup_repository
-from scripts.backup_repository import BackupRepository, Unreachable
-from scripts.newest_backup import MalformedListing, newest_as_of
+from scripts import backup_copy, backup_repository, drill
+from scripts.backup_repository import BackupRepository, OperationFailed, TooLarge, Unreachable
+from scripts.newest_backup import MalformedListing, copy_name, newest_as_of
 
 GIT_TIMEOUT_SECONDS = 30
 WAIT_SECONDS = 600  # no new attempt starts after this
@@ -33,8 +38,52 @@ NOT_REACHED_LINE = "check failed: the backups repository could not be reached."
 NOT_WRITTEN_LINE = "check failed: the result could not be written."
 COULD_NOT_RUN_LINE = "check could not run on this machine: this says nothing about the copies."
 INTERRUPTED_LINE = "check interrupted: this run gives no verdict on the copies."
+TOO_LARGE_LINE = "daily copy failed: the encrypted copy is over the size limit and was not pushed."
+TEMPORARY_PREFIX = "apostrophe-daily-copy-"
+MAY_REMAIN_LINE = (
+    "unencrypted data may remain: the temporary directory could not be removed. "
+    f"Delete the {TEMPORARY_PREFIX}* directory by hand."
+)
 # A closed terminal, Ctrl+C and a plain `kill`.
 SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+# Where `.env` and a relative database path are, whatever directory the caller is in.
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+@dataclass(frozen=True)
+class _Step:
+    """What `main` says when this step fails or is interrupted."""
+
+    failure_line: str
+    interruption_line: str
+
+
+def _of_a_run(failure: str, interruption: str) -> _Step:
+    return _Step(f"daily copy failed: {failure}", f"daily copy interrupted {interruption}")
+
+
+_CHECK = _Step(COULD_NOT_RUN_LINE, INTERRUPTED_LINE)
+_FIND = _of_a_run(
+    "the database could not be found or cannot be used.", "while finding the database."
+)
+_WAIT = _of_a_run(
+    "the backups repository could not be reached.", "while waiting for the backups repository."
+)
+_TAKE = _of_a_run(
+    "the database could not be copied, or its copy is damaged.", "while copying the database."
+)
+_COUNT = _of_a_run(
+    "the rows of the copy could not be counted.", "while counting the rows of the copy."
+)
+_SEAL = _of_a_run("the copy could not be encrypted.", "while encrypting the copy.")
+_PUSH = _of_a_run(
+    "the push was not confirmed; the copy may have arrived.",
+    "while pushing the copy; it may have arrived.",
+)
+_FINISH = _of_a_run(
+    "the copy was pushed, but the result could not be reported.",
+    "while finishing; the copy was pushed.",
+)
 
 
 @dataclass(frozen=True)
@@ -44,11 +93,19 @@ class Inputs:
     clock: Callable[[], datetime]
     deadline: float  # an instant of `time.monotonic()`
     pause: float  # seconds between two attempts
+    recipient_file: Path
+    dotenv_path: Path
+    environment: Mapping[str, str]
+    base_dir: Path  # what a relative database path starts from
 
 
 class _Interrupted(BaseException):
     """What a caught signal raises. It is no `Exception`, so nothing that answers an
     ordinary failure can take it for one."""
+
+
+class _DamagedCopy(Exception):
+    """The finished copy does not pass its integrity check."""
 
 
 def _ignore_signals() -> None:
@@ -60,7 +117,9 @@ def _ignore_signals() -> None:
 class _Run:
     """What one `main` call must still know when an interruption leaves nothing returned."""
 
+    step: _Step
     signal_number: int | None = None
+    directory: str | None = None
     report_unflushed: bool = False
 
     def interrupt(self, signum: int, frame: FrameType | None) -> None:
@@ -74,6 +133,11 @@ class _Run:
         """Called before each step, so that none starts after a swallowed interruption."""
         if self.signal_number is not None:
             raise _Interrupted
+
+    def enter(self, step: _Step) -> None:
+        # Checked first: an interruption names the step it happened in, not the next one.
+        self.stop_if_signalled()
+        self.step = step
 
 
 def _say_nothing(unraisable: object) -> None:
@@ -103,20 +167,20 @@ def _write_failure(text: str) -> None:
         _discard(sys.stderr)
 
 
-def _wait_for_listing(
-    run: _Run, repository: BackupRepository, deadline: float, pause: float
-) -> str | None:
-    """The listing, asked for at least once, or `None` when the next attempt would start
-    after `deadline`."""
+def _retried[T](
+    run: _Run, attempt: Callable[[], T], retried_on: type[Exception], inputs: Inputs
+) -> T:
+    """What `attempt` returns. It is tried at least once, and again while it raises
+    `retried_on`, which is raised on when the next attempt would start after the deadline."""
     while True:
         run.stop_if_signalled()
         try:
-            return repository.list_heads()
-        except Unreachable:
+            return attempt()
+        except retried_on:
             run.stop_if_signalled()
-            if time.monotonic() + pause > deadline:
-                return None
-        time.sleep(pause)
+            if time.monotonic() + inputs.pause > inputs.deadline:
+                raise
+        time.sleep(inputs.pause)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -137,14 +201,31 @@ def _real_inputs() -> Inputs:
         clock=_machine_clock,
         deadline=time.monotonic() + WAIT_SECONDS,
         pause=PAUSE_SECONDS,
+        recipient_file=backup_copy.RECIPIENT_FILE,
+        dotenv_path=_ROOT / ".env",
+        environment=os.environ,
+        base_dir=_ROOT,
     )
+
+
+def _write_result(run: _Run, line: str) -> bool:
+    """Whether the one line on stdout was written."""
+    try:
+        run.report_unflushed = True
+        sys.stdout.write(f"{line}\n")
+        sys.stdout.flush()
+        run.report_unflushed = False
+    except Exception:
+        return False
+    return True
 
 
 def _check(run: _Run, inputs: Inputs) -> str | None:
     """The failure line, or `None` once the pass line is written."""
     repository = BackupRepository(inputs.remote, inputs.key_path, GIT_TIMEOUT_SECONDS)
-    listing = _wait_for_listing(run, repository, inputs.deadline, inputs.pause)
-    if listing is None:
+    try:
+        listing = _retried(run, repository.list_heads, Unreachable, inputs)
+    except Unreachable:
         return NOT_REACHED_LINE
     run.stop_if_signalled()
     now = inputs.clock().replace(microsecond=0)
@@ -159,44 +240,137 @@ def _check(run: _Run, inputs: Inputs) -> str | None:
         return TOO_OLD_LINE
     taken = latest.created_at.isoformat()
     run.stop_if_signalled()
+    written = _write_result(run, f"newest copy is recent enough: {latest.name}, taken {taken}")
+    return None if written else NOT_WRITTEN_LINE
+
+
+def _copy_and_push(run: _Run, inputs: Inputs, database: Path, directory: Path) -> str:
+    """Takes, counts, seals and pushes the copy, every file of it inside `directory`.
+    Returns the name it was pushed under; any failure is raised."""
+    copy = directory / backup_copy.DATABASE_MEMBER
+    _retried(
+        run,
+        lambda: backup_copy.snapshot(database, copy, inputs.deadline),
+        backup_copy.SourceBusy,
+        inputs,
+    )
+    taken_at = inputs.clock().replace(microsecond=0)
+    if drill.integrity(copy) != "ok":
+        raise _DamagedCopy
+    run.enter(_COUNT)
+    counts = drill.row_counts(copy)
+    run.enter(_SEAL)
+    sealed = directory / copy_name(taken_at, str(os.getpid()))
+    backup_copy.seal(copy, counts, sealed, inputs.recipient_file)
+    run.enter(_PUSH)
+
+    def push() -> None:
+        timeout = max(inputs.deadline - time.monotonic(), GIT_TIMEOUT_SECONDS)
+        BackupRepository(inputs.remote, inputs.key_path, timeout).push(sealed)
+
+    _retried(run, push, OperationFailed, inputs)
+    return sealed.name
+
+
+def _is_gone(directory: str) -> bool:
+    """Only `FileNotFoundError` proves it: any other answer leaves the doubt."""
     try:
-        run.report_unflushed = True
-        sys.stdout.write(f"newest copy is recent enough: {latest.name}, taken {taken}\n")
-        sys.stdout.flush()
-        run.report_unflushed = False
-    except Exception:
-        return NOT_WRITTEN_LINE
-    return None
+        os.lstat(directory)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def _remove(directory: str | None) -> None:
+    if directory is not None:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+def _push_from_own_directory(run: _Run, inputs: Inputs, database: Path) -> str:
+    """`_copy_and_push` in a directory of its own, removed before this returns or raises.
+    An interruption can cut one removal short, so there are two, as in `scripts/drill.py`."""
+    try:
+        try:
+            # Read first, changing nothing: the call that blocks runs pending handlers, and
+            # one that raises there takes the previous mask with it.
+            unblocked = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+            try:
+                # No signal may fall between a directory that exists and its recorded name.
+                signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+                # `dir` is named: a bare call silently falls back to another directory when
+                # `TMPDIR` is unusable, and unencrypted data would land where nobody looks.
+                directory = tempfile.mkdtemp(
+                    prefix=TEMPORARY_PREFIX, dir=os.environ.get("TMPDIR") or None
+                )
+                run.directory = directory
+            finally:
+                signal.pthread_sigmask(signal.SIG_SETMASK, unblocked)
+            name = _copy_and_push(run, inputs, database, Path(directory))
+            run.enter(_FINISH)
+        finally:
+            _remove(run.directory)
+    finally:
+        _remove(run.directory)
+    return name
+
+
+def _make_copy(run: _Run, inputs: Inputs) -> str | None:
+    """A whole run: the failure line, or `None` once the success line is written. A failure
+    with no line of its own is raised, and `main` answers it with the current step's."""
+    url = drill.resolve_live_database_url(inputs.environment, inputs.dotenv_path)
+    database = drill.sqlite_path(url, inputs.base_dir)
+    if database is None or not database.is_file():
+        return run.step.failure_line
+    with suppress(backup_copy.SourceBusy):  # the copy waits for it
+        backup_copy.check_source(database)
+    run.enter(_WAIT)
+    repository = BackupRepository(inputs.remote, inputs.key_path, GIT_TIMEOUT_SECONDS)
+    _retried(run, repository.list_heads, Unreachable, inputs)
+    run.enter(_TAKE)
+    try:
+        name = _push_from_own_directory(run, inputs, database)
+    except TooLarge:
+        return TOO_LARGE_LINE
+    if run.directory is not None and not _is_gone(run.directory):
+        return MAY_REMAIN_LINE
+    run.stop_if_signalled()
+    written = _write_result(run, f"daily copy pushed: {name}, of {database}")
+    return None if written else run.step.failure_line
 
 
 def main(argv: list[str], *, inputs: Inputs | None = None) -> int:
     parser = _Parser(
         prog="python -m scripts.daily_copy",
         allow_abbrev=False,
-        description="Say whether the newest backup copy is recent enough.",
+        description=(
+            "Make a Sealed copy of the database and push it to the backups repository, "
+            "or, with --check, say whether the newest copy there is recent enough."
+        ),
     )
     parser.add_argument(
         "--check",
         action="store_true",
-        required=True,
-        help="check that the newest copy is at most 26 hours old",
+        help="only check that the newest copy is at most 26 hours old",
     )
-    parser.parse_args(argv)
+    check = parser.parse_args(argv).check
 
-    run = _Run()
+    run = _Run(step=_CHECK if check else _FIND)
     previous = {signum: signal.getsignal(signum) for signum in SIGNALS}
     previous_hook = sys.unraisablehook
     # The line of a path that assigns no other: none can pass by saying nothing.
-    line: str | None = COULD_NOT_RUN_LINE
+    line: str | None = run.step.failure_line
     try:
         try:
             sys.unraisablehook = _say_nothing
             for signum in SIGNALS:
                 signal.signal(signum, run.interrupt)
+            work = _check if check else _make_copy
             # Built here, so that what fails in it is answered like any other failure.
-            line = _check(run, inputs if inputs is not None else _real_inputs())
+            line = work(run, inputs if inputs is not None else _real_inputs())
         except Exception:
-            line = COULD_NOT_RUN_LINE
+            line = run.step.failure_line
         _ignore_signals()
     except _Interrupted:
         pass
@@ -204,9 +378,11 @@ def main(argv: list[str], *, inputs: Inputs | None = None) -> int:
     try:
         if run.report_unflushed:
             _discard(sys.stdout)
+        if run.directory is not None and not _is_gone(run.directory):
+            line = MAY_REMAIN_LINE
         # The record is asked: an interruption a finalizer swallowed reaches only it.
-        if run.signal_number is not None:
-            line = INTERRUPTED_LINE
+        elif run.signal_number is not None:
+            line = run.step.interruption_line
         if line is not None:
             _write_failure(line)
     finally:
