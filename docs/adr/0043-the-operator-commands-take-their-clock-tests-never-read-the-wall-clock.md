@@ -97,7 +97,8 @@ is no allowlist.
   two workers, still differ.
 - **Page clocks start at a literal.** Where a spec fakes the browser's clock
   (`pressed.spec.ts`), it installs it at a literal instant and reads the fake time with
-  `performance.now()`.
+  `performance.now()`. *(The read with `performance.now()` is superseded by the amendment
+  "GH-2158" below.)*
 - **No pinned e2e clock.** *(Superseded by the amendment "e2e-anchored-clock" below.)* The
   e2e backend runs on the real clock by design, so a spec takes "today" from
   `GET /auth/me`, never from the browser.
@@ -172,3 +173,24 @@ given, and no longer the boundary of every business. A shifted run that must cro
 starts one minute before that business's own midnight. The injected clock, the wall-clock guards and
 the rule that tests never read the real clock are unchanged, and after the time-zone part no code asks
 for today through `BUSINESS_TIMEZONE`, a literal zone name or `datetime.now`.
+
+## Amendment (GH-2158): a page clock is paused ahead of it, by one helper
+
+Two specs paused the page's clock at its elapsed time plus one step, read while it ran. On a
+slow machine that instant had passed: `Cannot fast-forward to the past`. This supersedes the
+`performance.now()` read in the web amendment's "Page clocks start at a literal".
+
+1. **One module drives the clock.** `web/e2e/helpers/clock.ts` installs it and returns
+   `pause`, `step` and `resume`.
+2. **The instant is never computed while the clock runs.** It comes from the literal start,
+   a literal stride and the steps issued, and is fixed at install and in `resume` before the
+   restart. The helper refuses a test whose timeout exceeds the stride or is disabled.
+3. **The stride is 300 s.** TanStack's `gcTime` is 5 minutes on the same faked clock, so a
+   longer jump would drop cached reads. A query left during an earlier paused stretch can
+   still expire at the next pause.
+4. **The clock is paused before the tap that saves**, and the save is tapped through
+   `helpers/pausedSave.ts`, which names where it stopped.
+5. **Guard.** `findClockDriving` in `wallClock.ts`, run by `noWallClock.test.ts`, refuses
+   `.clock.` followed by `install`, `pauseAt`, `runFor`, `fastForward`, `resume` or
+   `setSystemTime` in any other `e2e` file. `setFixedTime` is allowed. It reads text, so an
+   aliased or destructured `clock` gets past it.
