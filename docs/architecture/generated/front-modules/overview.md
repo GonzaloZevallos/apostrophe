@@ -15,6 +15,7 @@ subgraph src["src"]
   src_copy["copy"]
   src_customerTypes["customerTypes"]
   src_domain["domain"]
+  src_errorReports["errorReports"]
   src_flash["flash"]
   src_fontsReady_ts["fontsReady.ts"]
   src_format["format"]
@@ -68,6 +69,9 @@ src_customerTypes-->src_api
 src_customerTypes-->src_copy
 src_domain-->src_components
 src_domain-->src_format
+src_errorReports-->src_api
+src_errorReports-->src_queryClient_ts
+src_errorReports-->src_routes_ts
 src_flash-->src_api
 src_flash-->src_components
 src_format-->src_copy
@@ -75,6 +79,7 @@ src_format-->src_domain
 src_i18n-->src_api
 src_i18n-->src_copy
 src_main_tsx-->src_App_tsx
+src_main_tsx-->src_errorReports
 src_main_tsx-->src_fontsReady_ts
 src_main_tsx-->src_i18n
 src_main_tsx-->src_shell

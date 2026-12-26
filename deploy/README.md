@@ -1,11 +1,19 @@
 # Deploy, from zero (docs/adr/0016, docs/adr/0017)
 
-Render hosts the app, Turso hosts the database and UptimeRobot watches `/health`. **No
-daily copy runs yet**, and no command makes a copy today. This repository is public, so encrypted copies go to the private
+The planned hosting is Render for the app, Turso for the database and UptimeRobot watching
+`/health`. `python -m scripts.daily_copy` makes an encrypted copy of the local SQLite
+database and pushes it; **a copy runs daily only once the owner installs the schedule** of
+[section 11](#11-schedule). This repository is public, so encrypted copies go to the private
 repository `GonzaloZevallos/apostrophe-backups`, one branch per copy (docs/adr/0017's
 second amendment; the first one, Cloudflare R2, needed a credit card even on its free
 tier). No secret of any kind lives in this repository: everything below with a value is set
 by hand, outside git.
+
+For the daily copy, do sections 3 and 4, then
+[10, before the first real run](#10-before-the-first-real-run) and
+[11, the schedule](#11-schedule). See also
+[12, secrets off the machine](#12-secrets-off-the-machine) and
+[13, after a crash](#13-after-a-crash).
 
 ## 1. Turso
 
@@ -64,23 +72,74 @@ by hand, outside git.
 
 ## 3. The `age` identity and recipient
 
-1. Generate one keypair on a machine that is **not** Render, Turso or GitHub, e.g. your
-   own laptop: `age-keygen -pq=false -o identity.txt`. Keep `-pq=false`: by default
-   `age-keygen` v1.4.0 makes a post-quantum key, which this project's code rejects.
+1. Generate one keypair on a computer **other than the one that runs the app** (and not on
+   Render, Turso or GitHub), or write it straight onto removable media:
+   `age-keygen -pq=false -o <identity file>`, where `<identity file>` is a path outside this
+   checkout. Keep `-pq=false`: by default `age-keygen` v1.4.0 makes a post-quantum key,
+   which this project's code rejects. An `identity.txt` already on the app's machine must
+   be moved off it before the first copy.
 2. Commit only the **recipient** line it prints (`age1…`) to
-   `deploy/age-recipient.txt`, replacing the placeholder already there. A recipient is
+   `deploy/age-recipient.txt`, replacing the line already there. A recipient is
    a public key: this file has nothing to protect.
-3. Keep `identity.txt` — the line starting `AGE-SECRET-KEY-1…` — off every provider
-   this plan uses. Store it wherever you already keep a password or a key outside this
-   project (a password manager, a safe). It is never pasted into Render, Turso or
-   GitHub, and never committed: `tests/test_no_secrets.py` fails the build if it ever
-   is.
+3. Keep the identity file — the line starting `AGE-SECRET-KEY-1…` — off the app's machine
+   and off every provider this plan uses. Store it wherever you already keep a password or a
+   key outside this project (a password manager, a safe). It is never pasted into Render,
+   Turso or GitHub, and never committed: `tests/test_no_secrets.py` fails the build if it
+   ever is.
 
 ## 4. The private backups repository
 
 The owner does this by hand, once: create the repository `apostrophe-backups` under the
 same account, **private**, with "Add a README" ticked, and confirm its default branch is
 `main`. `main` is never a copy.
+
+**The deploy key**, on the app's machine. It has no passphrase, so that a scheduled run can
+use it:
+
+```
+mkdir -p ~/.config/apostrophe && chmod 700 ~/.config/apostrophe
+ssh-keygen -t ed25519 -N '' -C apostrophe-backup -f ~/.config/apostrophe/backup_deploy_key
+chmod 600 ~/.config/apostrophe/backup_deploy_key
+cat ~/.config/apostrophe/backup_deploy_key.pub
+```
+
+Add the printed public half to the backups repository (Settings, Deploy keys) with "Allow
+write access" ticked. Whoever holds this key can delete copies.
+
+**Rotating the key**, only after section 10 has been done once, because step 4 is a real run
+that also deletes expired copies. In this order:
+
+1. Create the new key under another name:
+   ```
+   ssh-keygen -t ed25519 -N '' -C apostrophe-backup -f ~/.config/apostrophe/backup_deploy_key.new
+   cat ~/.config/apostrophe/backup_deploy_key.new.pub
+   ```
+2. Add that public half as a deploy key with "Allow write access".
+3. Set the current key aside and move the new one into its place:
+   ```
+   k=~/.config/apostrophe/backup_deploy_key
+   mv "$k" "$k.old" && mv "$k.pub" "$k.old.pub" &&
+   mv "$k.new" "$k" && mv "$k.new.pub" "$k.pub" && chmod 600 "$k"
+   ```
+4. From the checkout root, run `.venv/bin/python -m scripts.daily_copy` and wait for
+   `daily copy pushed:`. `--check` is not enough: it only reads. If the run fails, put the
+   old key back and find out why:
+   ```
+   k=~/.config/apostrophe/backup_deploy_key
+   mv "$k" "$k.new" && mv "$k.pub" "$k.new.pub" &&
+   mv "$k.old" "$k" && mv "$k.old.pub" "$k.pub"
+   ```
+5. Only after that line, remove the old key on GitHub, then
+   `rm ~/.config/apostrophe/backup_deploy_key.old ~/.config/apostrophe/backup_deploy_key.old.pub`.
+
+**The database file.** Only its owner should read it. With the path of section 10, step 4:
+
+```
+db=/absolute/path/apostrophe.db
+for f in "$db" "$db-journal" "$db-wal" "$db-shm"; do
+  if [ -e "$f" ]; then chmod 600 "$f"; fi
+done
+```
 
 **The host key.** `deploy/github_known_hosts` pins GitHub's ed25519 SSH host key, the one
 SSH to the backups repository is to be checked against. Check it by hand when you touch it:
@@ -90,9 +149,11 @@ SSH to the backups repository is to be checked against. Check it by hand when yo
 of `api.github.com/meta`). `tests/deploy/test_github_known_hosts.py` pins the same
 fingerprint.
 
-**Size.** A copy must stay under 90 MB, because GitHub refuses a file over 100 MB. Nothing
-enforces that limit today. When a copy gets near it, the remedy is to move the destination
-through a new ADR-0017 amendment, not to raise the limit here.
+**Size.** A copy must stay under 90 MB, because GitHub refuses a file over 100 MB. A copy
+over 90 MB is refused before anything is sent, with
+`daily copy failed: the encrypted copy is over the size limit and was not pushed.` When a
+copy gets near it, the remedy is to move the destination through a new ADR-0017 amendment,
+not to raise the limit here.
 
 ## 5. UptimeRobot
 
@@ -111,8 +172,9 @@ root:
 uv run --locked python -m scripts.drill <copy.age> --identity <file>
 ```
 
-**No command makes a copy in this format yet, and no daily copy runs.** There is no real
-copy to run the drill on, so the monthly and go-live drills cannot be met.
+**`python -m scripts.daily_copy` makes a copy in this format.** It runs daily only once the
+owner installs the schedule of section 11. The first real copy exists after the first run of
+section 10; until then there is none to run the drill on.
 
 A run opens the copy in a temporary directory of its own, checks it, compares each
 table's row count with the recorded one and removes that directory before it prints
@@ -172,9 +234,9 @@ check (below) also leaves its temporary Turso database: find `apostrophe-restore
 
 **An `age`-encrypted copy** (a branch of the private backups repository, named
 `backup-<UTC %Y%m%dT%H%M%SZ>-<run_id>.db.age` and holding one file of the same name — the
-one format this README and `scripts/newest_backup.py`'s own filter share). No daily copy
-runs yet, so there is only what that repository already holds. The restore uses your own
-SSH access to the private repository, never a deploy key:
+one format this README and `scripts/newest_backup.py`'s own filter share). Until the
+schedule of section 11 is installed, that repository gains a copy only when one is run by
+hand. The restore uses your own SSH access to the private repository, never a deploy key:
 
 ```
 umask 077; d="$(mktemp -d)"
@@ -183,21 +245,24 @@ git ls-remote --heads git@github.com:GonzaloZevallos/apostrophe-backups.git \
 # read that command's `name:` and `created_at:` lines, then:
 git clone --depth 1 --single-branch --branch <name> \
   git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/copy"
-age -d -i identity.txt -o "$d/restored.db" "$d/copy/<name>"
+age -d -i <identity file> -o "$d/restored.db" "$d/copy/<name>"
 test -s "$d/restored.db" &&
 sqlite3 -readonly "$d/restored.db" "PRAGMA integrity_check"
 rm -rf "$d"
 ```
 
-Only a printed `ok` is a pass.
+Only a printed `ok` is a pass. `<identity file>` is the identity of section 3, outside this
+checkout; on the app's machine, read it only from removable media, never from a copy there.
+If it is on removable media, unmount and unplug it afterwards.
 
-The copies already in the backups repository are in the earlier format, with no recorded
+Copies made before `scripts.daily_copy` are in the earlier format, with no recorded
 counts: check them with the block above. The drill answers that they cannot be opened,
-which does not mean that the key is wrong or that the copy is lost.
+which does not mean that the key is wrong or that the copy is lost. A copy that
+`scripts.daily_copy` made is checked with the drill instead (section 10, step 7).
 
 `scripts/newest_backup.py` is the only way to choose which copy is newest — it reads the
 branch names, never a commit time. The monthly drill also checks the latest copy's size:
-90 MB (section 4) is a limit, not a guard, and a copy close to it means the destination
+a copy over 90 MB (section 4) is not pushed, and one close to it means the destination
 needs moving.
 
 **Turso's point-in-time restore**, for anything inside the last 24 hours. This is planned
@@ -254,7 +319,7 @@ it is not the one this run made. After any other failure of the create, look for
 **Cadence**: once before going live (the go-live gate, section 8), after any change to
 how the app or its backup is configured, and monthly thereafter — the same cadence the
 30-day retention is sized against. That 30-day rule lives in `scripts/newest_backup.py`,
-and nothing prunes today.
+and each successful `scripts.daily_copy` run deletes the expired copies.
 
 ## 7. Cut-over — "Pasar los datos de casa a Turso"
 
@@ -312,7 +377,7 @@ This is planned hosting: the Turso commands below have not been exercised.
 - [ ] The restore drill (section 6) passes on a real Sealed copy.
 - [ ] A sale recorded on the published app less than 1 minute before the chosen time is
       still there after a Turso point-in-time restore to that time, into a scratch target.
-- [ ] A daily copy runs and its newest copy is under 2 days old (none is scheduled today).
+- [ ] A daily copy runs and `.venv/bin/python -m scripts.daily_copy --check` passes.
 - [ ] Two-network check: from network A, 20 failed logins lock network A's address;
       from network B, a correct login still succeeds.
 
@@ -323,3 +388,206 @@ Nobody gets the public URL until every box above is checked.
 Deploy while no invitation is being accepted and no price is being recorded: migration
 0014 adds the `pricing_settings` row every business needs and the `price_entry.vip_price`
 column, and the previous release does neither, so the two versions must not run side by side.
+
+## 10. Before the first real run
+
+A real run pushes a copy and then **deletes** the expired ones. Do these in order, after
+sections 3 and 4.
+
+1. **Clock.** Run `date -u` and compare it with a phone. With a clock more than 30 days
+   ahead, a successful run deletes every real copy except the new one.
+2. **What the run will delete.** Use your own SSH access, never the deploy key. From the
+   repository root, list once and feed both queries:
+   ```
+   listing="$(git ls-remote --heads git@github.com:GonzaloZevallos/apostrophe-backups.git)" && {
+     printf '%s\n' "$listing" | uv run --no-project python scripts/newest_backup.py expired --now "$(date -u +%Y%m%dT%H%M%SZ)"
+     printf '%s\n' "$listing" | uv run --no-project python scripts/newest_backup.py
+   }
+   ```
+   The first command names the expired copies, the second shows the newest one. Both are
+   needed: `expired` never lists the current newest copy, but the run lists again after its
+   push, so today's newest is deleted too if it is over 30 days old. If the listing itself
+   fails, neither script runs: fix the access and repeat, because it says nothing about the
+   copies. After a listing that worked,
+   `error: no valid backup copy found in the listing` (exit status 1) means there is nothing
+   to lose. Clone any copy worth keeping, still encrypted, to a place you choose:
+   ```
+   git clone --depth 1 --single-branch --branch <name> \
+     git@github.com:GonzaloZevallos/apostrophe-backups.git <a place you choose>/<name>
+   ```
+3. **Identity.** It is kept off the app's machine. Where it is kept,
+   `age-keygen -y <identity file>` (a path outside the checkout) must print the line in
+   `deploy/age-recipient.txt`. If it is on removable media, unmount and unplug it
+   afterwards.
+4. **Database path.** `.env` must hold a literal
+   `APOSTROPHE_DATABASE_URL=sqlite:////absolute/path/apostrophe.db`, with no `$HOME`, `~`,
+   spaces or trailing comment: `scripts/serve.sh` lets the shell expand the value and the
+   copy's own reader does not, so the two could name different files. The app need not be
+   stopped first.
+   1. From the checkout root, in the environment that normally starts the app, print the URL
+      the app uses:
+      ```
+      bash -c 'set -a; if [ -f .env ]; then . ./.env; fi; printf "%s\n" "${APOSTROPHE_DATABASE_URL:-sqlite:///./apostrophe.db}"'
+      ```
+   2. Still in the checkout root, run `realpath` on what follows `sqlite:///` and note the
+      path it prints.
+   3. `test -s <that path>` must succeed (exit status 0).
+   4. Write the line in `.env`, with that path and so four slashes, replacing any other line
+      that sets it.
+   5. Run the command of the first item again: it must print the URL you just wrote.
+   6. Restart the app and confirm that the existing sales show. If they do not, stop here.
+5. **Environment.** From the checkout root, `uv sync --locked`, repeated after any update
+   that changes `uv.lock`. If the checkout is also used for development, run
+   `uv sync --locked --extra dev` instead: the plain command removes that extra.
+6. **Test the key.** `.venv/bin/python -m scripts.daily_copy --check`. On a repository with
+   no copies, `check failed: there is no copy dated up to now.` with exit status 1 is the
+   expected good result. If there are only old copies,
+   `check failed: the newest copy is more than 26 hours old.` also proves that the key can
+   read. A wrong or unregistered key takes about 10 minutes of retries before
+   `check failed: the backups repository could not be reached.` Write access is proved only
+   by the first copy.
+7. **First copy, by hand.** `.venv/bin/python -m scripts.daily_copy` prints
+   `daily copy pushed: <name>, of <database path>`: compare that path with the one noted in
+   step 4. Then run the drill before relying on the copy. Run it on the computer that holds
+   the identity, from its own clone of this repository, with your own SSH access and the
+   exact `<name>` printed:
+   ```
+   umask 077; d="$(mktemp -d)" &&
+   git clone --depth 1 --single-branch --branch <name> \
+     git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/copy" &&
+   uv run --locked python -m scripts.drill "$d/copy/<name>" --identity <identity file, outside the checkout>
+   rm -rf "$d"
+   ```
+   It must pass (section 6). The one exception: with the identity on removable media and no
+   second computer, the drill may run on the app's machine with the media mounted. Read the
+   identity from the media, never copy it, and unmount and unplug the media afterwards. If
+   the checkout there is used for development, add `--extra dev` to `uv run --locked`.
+
+## 11. Schedule
+
+Only after section 10. Two systemd user services and two timers run the copy at 04:00 and
+the check at 10:00, local time. The check must be at least two hours after the copy, or a
+missed copy would still be under 26 hours old.
+
+Run `mkdir -p ~/.config/systemd/user` and create these four files in it, replacing
+`/path/to/apostrophe` with the checkout's absolute path.
+
+`apostrophe-daily-copy.service`:
+
+```
+[Unit]
+Description=Apostrophe daily copy
+
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/apostrophe
+ExecStart=/usr/bin/flock %t/apostrophe-daily-copy.lock /path/to/apostrophe/.venv/bin/python -m scripts.daily_copy
+TimeoutStartSec=30min
+```
+
+`apostrophe-daily-copy.timer`:
+
+```
+[Unit]
+Description=Apostrophe daily copy, every day
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+```
+
+`apostrophe-daily-copy-check.service`:
+
+```
+[Unit]
+Description=Apostrophe daily copy check
+
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/apostrophe
+ExecStartPre=/usr/bin/sleep 300
+ExecStart=/usr/bin/flock %t/apostrophe-daily-copy.lock /path/to/apostrophe/.venv/bin/python -m scripts.daily_copy --check
+TimeoutStartSec=1h
+```
+
+`apostrophe-daily-copy-check.timer`:
+
+```
+[Unit]
+Description=Apostrophe daily copy check, every day
+
+[Timer]
+OnCalendar=*-*-* 10:00:00
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+```
+
+The services never load `.env` and have no `Restart=`. The check sleeps first, so that a
+catch-up copy goes ahead of it. The time limits are not 10 minutes because the last push and
+the deletion can run past the retries, and the check also sleeps and waits for the lock;
+they are finite so that a hung run cannot hold the lock forever.
+
+Turn the schedule on and confirm that both timers are listed:
+
+```
+loginctl enable-linger "$USER"
+systemctl --user daemon-reload
+systemctl --user enable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer
+systemctl --user list-timers
+```
+
+To suspend the schedule, always disable the timers as well as stopping them, because `stop`
+alone leaves them enabled for the next boot:
+
+```
+systemctl --user disable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer
+```
+
+Enabling them again can start a missed run at once. A copy delayed by more than five minutes
+can cause a false alarm from the check; no data is lost.
+
+Read the results of both units, in order, with:
+
+```
+journalctl --user -u apostrophe-daily-copy.service -u apostrophe-daily-copy-check.service
+```
+
+Failures appear only there, and nobody is warned if the machine is off.
+
+## 12. Secrets off the machine
+
+Keep the `age` identity and a saved copy of `APOSTROPHE_SECRET_KEY` outside the machine and
+out of the backups repository. Save the secret key again if it changes.
+
+- Without the identity **no copy can be opened**.
+- Without the secret key every record is recovered, but each Business types its Telegram bot
+  token again in Settings, Integrations.
+
+The identity never stays on the machine. The secret key is in use there, in `.env`, so what
+must exist elsewhere is its saved copy.
+
+## 13. After a crash
+
+A SIGKILL or a power cut can leave a temporary directory with unencrypted data. First
+confirm that no copy or drill is running: the first command prints nothing, and the second
+says neither `active` nor `activating`.
+
+```
+pgrep -af 'scripts\.(daily_copy|drill)'
+systemctl --user is-active apostrophe-daily-copy.service apostrophe-daily-copy-check.service
+```
+
+Then look in `TMPDIR` or the system temporary directory (section 6 says which):
+
+```
+find "${TMPDIR:-/tmp}" -maxdepth 1 -type d \( -name 'apostrophe-daily-copy-*' -o -name 'apostrophe-drill-*' \)
+```
+
+Remove each directory it prints, by its printed path: `rm -rf <printed path>`.
