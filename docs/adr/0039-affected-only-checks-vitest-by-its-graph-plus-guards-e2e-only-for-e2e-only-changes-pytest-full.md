@@ -111,3 +111,44 @@ frena a las demás tareas.
 - **Riesgo conocido:** los códigos de los procesos hijos pasan tal cual, así que un hijo
   que salga con 9 por su cuenta (Node lo hace ante un argumento inválido) se lee como "no
   decidió nada". CI igual juzga el head.
+
+## Agregado (2026-12-26): los guards corren con cualquier diff
+
+Los guards que leen todo el árbol se descubrían bien, pero no siempre corrían: el wrapper
+salía antes de la pasada de guards cuando `--changed` no seleccionaba nada y cuando la
+selección era demasiado grande. Los rojos aparecían recién en GitHub (GH-2197).
+
+- **Selección vacía:** el wrapper imprime
+  `affected: nothing selected -> guards only, full on GitHub` y corre los guards solos. Si
+  fallan, sale con el código de esa corrida; si pasan, sale con `TOO_LARGE_EXIT` (9). Antes
+  salía con 1, que para un chequeo `full_on_ci` es un rojo sin ningún test que arreglar.
+- **Selección demasiado grande:** imprime
+  `affected: too large (<n> files besides the guards, limit 29) -> guards only, full on GitHub`
+  y corre los guards solos. Si fallan, sale con el código de esa corrida; si pasan, sale con
+  `TOO_LARGE_EXIT` (9).
+- **Sin guards no hay pasada:** con la lista vacía el wrapper no llama a `npm test`, que sin
+  archivos correría toda la suite.
+- **Descubrimiento:** `discover_guards` busca en `web/src` y en `web/scripts`, nunca en todo
+  `web/`. Sigue siendo la única definición del conjunto, y la usa también
+  `scripts/ci_changes.py`, así que la selección de CI en un pull request solo gana guards. Los
+  patrones y el límite de un nivel de helpers no cambian.
+- **El límite** es `MAX_LOCAL_SELECTED_FILES = 29` y cuenta solo los archivos seleccionados
+  que no son guards. Con 29 todavía corre; con 30 no. El valor es 150 menos los 121 guards
+  que encontraba el descubrimiento anterior (solo `web/src`) el 2026-12-26: deja el mismo
+  margen que había ese día.
+- **Medido** el 2026-12-26, 16 núcleos, `CHECK_WORKERS=4`, carga de 1 minuto antes y después:
+  121 guards en 252,7 s (12,53 -> 8,85) y, con `web/scripts`, 137 guards en 351,1 s
+  (17,20 -> 14,49). La máquina nunca estuvo libre y la segunda corrida tuvo más carga, así que
+  la diferencia no se puede atribuir solo a los 16 archivos nuevos.
+- **Costo conocido:** un diff que no selecciona ningún test del front ahora paga la pasada de
+  guards. El descubrimiento lee cada archivo de test de `web/src` y `web/scripts` y sus
+  imports de un nivel.
+
+Reemplaza, del agregado del 2026-12-24: **El límite** (la constante, su valor y que el
+wrapper no ejecutaba ningún test), **Qué se cuenta** (los guards ya no entran), **Margen** y
+**El conjunto de guards crece con el árbol** (el árbol ya no gasta el límite). Siguen
+vigentes **Sale con 9, no con 1**, que ahora vale cuando los guards pasan, también con la
+selección vacía, y **Riesgo conocido**. De la decisión original reemplaza, en los puntos 3 y
+8 (c), que una selección vacía salga con 1 y que los guards corran solo después de una
+selección no vacía y en verde (un `--changed` en rojo sigue sin correrlos); la carpeta del
+punto 4; y, en las consecuencias, que el descubrimiento lea solo `web/src`.

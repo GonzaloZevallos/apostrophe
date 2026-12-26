@@ -19,6 +19,7 @@ import {
   DETAIL_PART_PAID_METHOD_60,
   DETAIL_UNKNOWN,
   DETAIL_UNPAID,
+  DETAIL_VOID_LONG,
   SALE_DETAIL_STUBS,
   TWELVE_PRODUCTS,
   UNKNOWN_PAYMENT_SALES,
@@ -427,14 +428,14 @@ describe('the states that judge the answers of a confirmation', () => {
       (state) => state.screen,
     )
     expect(flagged.sort()).toEqual(expected.sort())
-    expect(flagged).toHaveLength(12)
+    expect(flagged).toHaveLength(13)
   })
 })
 
 describe('the stubbed Sale details of the payment block', () => {
   it('are bodies the API type accepts', () => {
     const typed = SALE_DETAIL_STUBS satisfies readonly SaleDetail[]
-    expect(typed).toHaveLength(7)
+    expect(typed).toHaveLength(8)
   })
 
   const read = (sale: (typeof SALE_DETAIL_STUBS)[number], symbol = '$', decimals = 0) =>
@@ -471,6 +472,72 @@ describe('the stubbed Sale details of the payment block', () => {
     const me = state?.reads?.find((stub) => stub.path.test('/auth/me'))
     expect(me?.body).toMatchObject({ money: { symbol: 'ABCD', decimals: 2 } })
     expect(state?.reads?.find((stub) => stub.path.test(SALE.replace(':id', '5')))?.body).toBe(DETAIL_PART_PAID_ABCD)
+  })
+})
+
+describe('the walked Void confirmation with long texts', () => {
+  const state = STATES.find((candidate) => candidate.screen === 'VentaConfirmarAnularLargo')
+
+  it('walks VentaBorrar\'s steps on the long stub, judged as a confirmation and with no offenders borrowed', () => {
+    const borrar = STATES.find((candidate) => candidate.screen === 'VentaBorrar')
+    expect(state).toMatchObject({ answers: true, route: borrar?.route, steps: borrar?.steps, visible: borrar?.visible })
+    expect(state?.offendersAs).toBeUndefined()
+    expect(state?.reads).toHaveLength(1)
+    expect(state?.reads?.[0]?.path.test(SALE.replace(':id', '5'))).toBe(true)
+    expect(state?.reads?.[0]).toMatchObject({ status: 200, body: DETAIL_VOID_LONG })
+  })
+
+  const stub = DETAIL_VOID_LONG
+  const nineDigits = (figure: number | undefined): boolean => /^\d{9}$/.test(String(Math.abs(figure ?? 0)))
+
+  /** Every number under `value` too large for the page behind the question, named by its path: a Total that long overflows at 320 px (#1396). */
+  function largeFigures(value: unknown, path: string): string[] {
+    if (typeof value === 'number') return Math.abs(value) < 100_000 ? [] : [`${path} is a large figure outside void_effect`]
+    if (typeof value !== 'object' || value === null) return []
+    return Object.entries(value).flatMap(([key, inner]) => largeFigures(inner, path === '' ? key : `${path}.${key}`))
+  }
+
+  /** Why `candidate` is not the long stub this state needs; empty when it is. */
+  function longStubProblems(candidate: typeof stub): string[] {
+    const { void_effect: effect, ...outside } = candidate
+    const { customer, payment_method: method, lines } = outside
+    const problems: string[] = []
+    if (!/^\S{60}$/.test(customer.name)) problems.push('customer.name is not 60 characters without spaces')
+    if (method?.name.length !== 60) problems.push('payment_method.name is not 60 characters')
+    if (effect.on_the_spot?.method.length !== 60) problems.push('void_effect.on_the_spot.method is not 60 characters')
+    if (!nineDigits(effect.on_the_spot?.amount)) problems.push('void_effect.on_the_spot.amount is not nine digits')
+    if (!nineDigits(effect.balance_after?.balance)) problems.push('void_effect.balance_after.balance is not nine digits')
+    if (lines.length === 0) problems.push('there is no line')
+    return [...problems, ...largeFigures(outside, '')]
+  }
+
+  it('carries two names of sixty characters and nine-digit figures in void_effect only', () => {
+    expect(longStubProblems(stub)).toEqual([])
+  })
+
+  const BIG = 123_456_789
+  const effect = stub.void_effect
+  const spot = { amount: BIG, method: stub.payment_method?.name ?? '' }
+  const after = { balance: -BIG, standing: 'credit' as const }
+  const line = (changes: Partial<(typeof stub.lines)[number]>) => ({ lines: stub.lines.map((each) => ({ ...each, ...changes })) })
+
+  it.each<[string, Partial<typeof stub>, string]>([
+    ['a Customer name with a space', { customer: { ...stub.customer, name: `${'a'.repeat(30)} ${'b'.repeat(29)}` } }, 'customer.name is not 60 characters without spaces'],
+    ['a Customer name of 59 characters', { customer: { ...stub.customer, name: 'a'.repeat(59) } }, 'customer.name is not 60 characters without spaces'],
+    ['a short method name', { payment_method: { id: 2, name: 'Cash', icon: 'banknote' } }, 'payment_method.name is not 60 characters'],
+    ['a short On-the-spot method', { void_effect: { ...effect, on_the_spot: { ...spot, method: 'Cash' } } }, 'void_effect.on_the_spot.method is not 60 characters'],
+    ['an eight-digit On-the-spot amount', { void_effect: { ...effect, on_the_spot: { ...spot, amount: 12_345_678 } } }, 'void_effect.on_the_spot.amount is not nine digits'],
+    ['no Balance', { void_effect: { ...effect, balance_after: null } }, 'void_effect.balance_after.balance is not nine digits'],
+    ['a ten-digit Balance', { void_effect: { ...effect, balance_after: { ...after, balance: -1_234_567_890 } } }, 'void_effect.balance_after.balance is not nine digits'],
+    ['no line', { lines: [] }, 'there is no line'],
+    ['a nine-digit total', { total: BIG }, 'total is a large figure outside void_effect'],
+    ['a nine-digit line total', line({ line_total: BIG }), 'lines.0.line_total is a large figure outside void_effect'],
+    ['a nine-digit price', line({ price_per_gram: BIG }), 'lines.0.price_per_gram is a large figure outside void_effect'],
+    ['a nine-digit still_owed', { still_owed: BIG }, 'still_owed is a large figure outside void_effect'],
+    ['a nine-digit paid', { paid: BIG }, 'paid is a large figure outside void_effect'],
+    ['a nine-digit shipping', { shipping_charged: BIG }, 'shipping_charged is a large figure outside void_effect'],
+  ])('rejects a stub with %s', (_name, changes, problem) => {
+    expect(longStubProblems({ ...stub, ...changes })).toEqual([problem])
   })
 })
 

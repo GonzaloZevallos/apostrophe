@@ -112,24 +112,69 @@ def _fake(directory: Path, name: str, script: str) -> None:
     (directory / name).chmod(0o755)
 
 
-def test_pip_audit_is_synced_frozen_into_the_target_before_the_gitleaks_download(
-    tmp_path: Path,
-) -> None:
-    fake, log = _fake_tools(tmp_path, git_exit=0)
-    record = tmp_path / "record"
-    listed = re.search(r"^RULE_DIRECTORIES=\(\n(.*?)^\)", SCRIPT.read_text(), re.M | re.S)
+def _listed(name: str) -> list[str]:
+    """The entries of the bash array `name` of the script."""
+    listed = re.search(rf"^{name}=\(\n(.*?)^\)", SCRIPT.read_text(), re.M | re.S)
     assert listed is not None
-    # The rules come before any `uv`, so this `git` checks out one rule file for each directory.
+    return listed[1].split()
+
+
+def _fake_checkout(fake: Path, rule_files: list[str]) -> None:
+    """A fake Linux x86-64 whose `git` checks out one made-up rule file for each listed directory,
+    and `rule_files`."""
     checkout = (
         'while [ "$1" != -C ]; do shift; done\n'
         'if [ "$3" = checkout ]; then\n'
-        f"  for each in {' '.join(listed[1].split())}; do\n"
+        f"  for each in {' '.join(_listed('RULE_DIRECTORIES'))}; do\n"
         '    mkdir -p "$2/$each" && : > "$2/$each/made-up.yaml"\n'
+        "  done\n"
+        f"  for each in {' '.join(rule_files)}; do\n"
+        '    mkdir -p "$2/${each%/*}" && : > "$2/$each"\n'
         "  done\n"
         "fi"
     )
     _fake(fake, "git", checkout)
     _fake(fake, "uname", 'case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac')
+
+
+def test_a_removed_rule_file_that_is_not_at_the_commit_fails_the_install(tmp_path: Path) -> None:
+    fake, log = _fake_tools(tmp_path, git_exit=0)
+    stale, *present = _listed("REMOVED_RULE_FILES")
+    _fake_checkout(fake, present)
+
+    result = _install(tmp_path, "tools", path_first=fake, retry_delay="0")
+
+    assert result.returncode != 0
+    assert stale in result.stderr
+    assert "a file listed in REMOVED_RULE_FILES is not among the rules" in result.stderr
+    # Neither `uv` nor `curl` was reached.
+    assert not log.exists()
+    assert _nothing_published(tmp_path / "tools")
+
+
+def test_the_removed_rule_files_are_not_published(tmp_path: Path) -> None:
+    fake, _ = _fake_tools(tmp_path, git_exit=0)
+    removed = _listed("REMOVED_RULE_FILES")
+    _fake_checkout(fake, removed)
+    # Every later step succeeds, so the install reaches the publication of the rules.
+    for name in ("uv", "curl", "sha256sum", "tar"):
+        _fake(fake, name, "exit 0")
+
+    result = _install(tmp_path, "tools", path_first=fake, retry_delay="0")
+
+    assert result.returncode == 0, result.stderr
+    rules = tmp_path / "tools" / "semgrep-rules"
+    published = {path.relative_to(rules).as_posix() for path in rules.rglob("*") if path.is_file()}
+    assert published == {f"{each}/made-up.yaml" for each in _listed("RULE_DIRECTORIES")}
+
+
+def test_pip_audit_is_synced_frozen_into_the_target_before_the_gitleaks_download(
+    tmp_path: Path,
+) -> None:
+    fake, log = _fake_tools(tmp_path, git_exit=0)
+    record = tmp_path / "record"
+    # The rules come before any `uv`, so this `git` checks out every file the script needs.
+    _fake_checkout(fake, _listed("REMOVED_RULE_FILES"))
     _fake(fake, "uv", f'printf "%s\\n" "$UV_PROJECT_ENVIRONMENT" "$@" > "{record}"\nexit 7')
 
     result = _install(tmp_path, "tools", path_first=fake, retry_delay="0")

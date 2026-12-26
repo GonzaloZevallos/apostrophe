@@ -326,7 +326,7 @@ def scan_head(
     Every requested file must have been read whole: one not reported as scanned fails the run,
     and so does a parse error, except in a path of `PARSED_IN_PART`, which is returned as not
     fully read and fails the run once it parses cleanly. This module only returns those paths:
-    the later work that connects `scan.py` prints them."""
+    `scan.py` prints them."""
     requested, analysis = _scan_commit(root, tools_dir, commit, changed, runner)
     parse_errors = set(analysis.parse_errors)
     _refuse("files not reported as scanned", analysis.unscanned)
@@ -351,8 +351,8 @@ def scan_base(
 
     A file with a parse error or not reported as scanned forgives nothing: its findings are
     dropped and its path is returned, except that a path of `PARSED_IN_PART` with a parse error
-    keeps them. Any other failure raises, as at head. This module only returns those paths: the
-    later work that connects `scan.py` prints them."""
+    keeps them. Any other failure raises, as at head. This module only returns those paths:
+    `scan.py` prints them."""
     _, analysis = _scan_commit(root, tools_dir, commit, changed, runner)
     parse_errors = set(analysis.parse_errors)
     unscanned = set(analysis.unscanned)

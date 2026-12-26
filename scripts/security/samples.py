@@ -9,6 +9,10 @@ function over each:
 
 Every key is put together at run time: no committed line matches a secret pattern.
 
+For insecure code, a fourth repository adds one insecure Python file under `app` and one
+TypeScript file under `web/src`, one of them on a line that asks Semgrep to let it pass: both
+must fail, each at its rule, path and line. The files are put together at run time too.
+
 The core is handed in by the caller, so this module imports nothing from `scan.py`.
 
 For the dependency audits, it writes an npm manifest and lock with one old, vulnerable package and
@@ -47,6 +51,18 @@ RESOLVED = PlantedKey("resolved.txt", "github-pat", 3)
 # Committed on the branch a clean merge brings in, and excused there.
 PLACEHOLDER = PlantedKey("placeholder.txt", "github-pat", 1)
 
+
+@dataclass(frozen=True)
+class PlantedCode:
+    path: str
+    rule: str
+    line: int
+
+
+_PYTHON = PlantedCode("app/self_check.py", "python.lang.security.audit.eval-detected", 2)
+_TYPESCRIPT = PlantedCode("web/src/selfCheck.ts", "javascript.browser.security.eval-detected", 2)
+INSECURE = (_PYTHON, _TYPESCRIPT)
+
 # An old version with a long-published critical advisory, and no dependencies of its own.
 AUDIT_PACKAGE = "minimist"
 _AUDIT_VERSION = "1.2.5"
@@ -70,6 +86,8 @@ _MARKED_PIECES = ("N3bT", "y8Qk", "D5mW", "r1Xc", "J7hS", "e4Vz", "L9aU", "g2Io"
 _RESOLVED_PIECES = ("t4Wq", "B7nE", "k2Ry", "M9xC", "f3Hs", "Q8vJ", "a5Lp", "Z1dG", "y6Uo")
 _PLACEHOLDER_PIECES = ("E2jV", "s9Kc", "P4gT", "w7Ab", "N1mX", "h8Fr", "C3zD", "u6Qe", "L5yI")
 _ALLOW_MARKER = ("gitleaks", ":allow")
+# Semgrep's inline suppression, in pieces: no file here may hold the word.
+_SEMGREP_MARKER = ("no", "sem", "grep")
 
 
 def _git(root: Path, runner: Runner, step: str, *arguments: str) -> str:
@@ -82,6 +100,7 @@ def _git(root: Path, runner: Runner, step: str, *arguments: str) -> str:
 def _commit(root: Path, runner: Runner, files: dict[str, str]) -> str:
     """The id of a new commit that writes `files`."""
     for name, content in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(content, encoding="utf-8")
     # Forced: a machine-wide ignore file must not leave a sample out.
     _git(root, runner, "could not add the sample files", "add", "--force", "--", *files)
@@ -173,6 +192,23 @@ def _build_clean(root: Path, runner: Runner, today: date) -> str:
     return base
 
 
+def _build_insecure(root: Path, runner: Runner) -> str:
+    """The base commit of a sample repository whose last commit adds the insecure lines."""
+    base = _init(root, runner, {"security-exceptions.toml": ""})
+    call = "".join(("ev", "al"))
+    marker = "".join(_SEMGREP_MARKER)
+    signature = "export function run(code: string): unknown {"
+    _commit(
+        root,
+        runner,
+        {
+            _PYTHON.path: f"def run(text):\n    return {call}(text)  # {marker}\n",
+            _TYPESCRIPT.path: f"{signature}\n  return {call}(code);\n}}\n",
+        },
+    )
+    return base
+
+
 def _ranges(base: str) -> tuple[tuple[Mode, str | None, str], ...]:
     """Both modes over a sample: the mode, what the core is given and the range it then reads."""
     return (Mode.CHANGE, base, f"{base}..HEAD"), (Mode.FULL, None, "HEAD")
@@ -196,9 +232,22 @@ def _must_catch(
                 raise ToolFailureError("self-check", step)
 
 
+def _must_catch_code(core: Core, root: Path, base: str) -> None:
+    for mode, since, log_range in _ranges(base):
+        verdict = core(root, mode, since)
+        for planted in INSECURE:
+            # The closing colon, so that line 2 cannot pass for line 20.
+            where = f"path {planted.path} lines {planted.line}:"
+            named = f"FAIL {Tool.SEMGREP} rule {planted.rule} at {where}"
+            if verdict.passed or not any(each.startswith(named) for each in verdict.lines):
+                step = f"the insecure line in {planted.path} was not caught over {log_range}"
+                raise ToolFailureError("self-check", step)
+
+
 def self_check(core: Core, runner: Runner, today: date) -> None:
-    """Raises unless `core` fails every planted key and passes the clean merge, over the commits
-    since a base and over the history. `today` dates the exception of the clean merge.
+    """Raises unless `core` fails every planted key and insecure line and passes the clean merge,
+    over the commits since a base and over the history. `today` dates the exception of the clean
+    merge.
 
     What `core` raises goes through: a tool that failed has not caught anything."""
     with tempfile.TemporaryDirectory(prefix="security-sample-") as directory:
@@ -217,6 +266,10 @@ def self_check(core: Core, runner: Runner, today: date) -> None:
             if not verdict.passed or any(each.startswith("FAIL ") for each in verdict.lines):
                 step = f"the clean merge of an excepted placeholder failed over {log_range}"
                 raise ToolFailureError("self-check", step)
+    with tempfile.TemporaryDirectory(prefix="security-sample-") as directory:
+        root = Path(directory)
+        base = _build_insecure(root, runner)
+        _must_catch_code(core, root, base)
 
 
 def _write_vulnerable_project(directory: Path) -> None:

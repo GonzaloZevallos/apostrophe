@@ -1,14 +1,17 @@
 ---
 status: accepted
 date: 2026-10-04
-amended: 2026-10-04
-summary: "el despliegue en Render y Turso, la copia diaria cifrada y el simulacro de restauración"
+amended: 2026-12-26
+summary: "el despliegue previsto en Render y Turso, la copia diaria cifrada que hace la máquina del operador y el simulacro de restauración"
 ---
 
 # Deploying: Render, Turso, the daily encrypted backup and the restore drill
 
 Amended 2026-10-04: the backup destination and the R2 secret-scan pattern are
 superseded; see *Amendment* below.
+
+Amended 2026-12-26: text above the last amendment that names the backup workflow, its test
+or the Turso dump is history; see *Amendment (2026-12-26)*.
 
 Part of #12, #27. ADR-0016 picked Render, Turso and UptimeRobot over the earlier
 Oracle/Caddy/Litestream plan. This records the shape the deploy files, the backup and
@@ -23,9 +26,8 @@ the restore drill actually take (deploy-and-backups subtask).
   configured trusted proxy). It binds every interface on `${PORT:-${APOSTROPHE_PORT:-8000}}`:
   `$PORT` is Render's own convention, `$APOSTROPHE_PORT` the home network's.
 - **Migration**: the schema is migrated only by `upgrade_to_head`, inside
-  `app.main`'s `lifespan`, once, at startup. `render.yaml` has no pre-deploy command;
-  `.github/workflows/backup.yml` runs no migration of its own.
-  `tests/test_serve_script.py` fails on either.
+  `app.main`'s `lifespan`, once, at startup. `render.yaml` has no pre-deploy command, and
+  `tests/test_serve_script.py` fails if it gains one.
 - **Backup read path**: a read-only Turso database token authenticates libSQL's own
   client protocol, not the `turso` CLI's `db shell .dump`, which needs an
   account-level login. `scripts/backup_copy.py` takes the dump itself instead, a table
@@ -196,3 +198,30 @@ so an artifact is not a private place for the encrypted copy, however well it is
   backup data.
 - `scripts/drill.py` is unchanged: its `copy_age_warning` still measures how recent the
   restored data is, not how old the copy is.
+
+## Amendment (2026-12-26): the Operator's machine makes the daily copy
+
+**Supersedes** the Decision's *Backup read path* bullet and the first Consequence (no Turso
+dump is made) and, in the second amendment, the workflow, its environment, guards and email;
+its destination and pruning stand. Tests in `tests/deploy/` replace `test_backup_workflow.py`.
+
+- **Changed.** The copy runs from the Operator's machine, when run by hand or once the owner
+  installs the schedule. One encrypted tar holds the database and the counts, encrypted with
+  `pyrage` (`test_sealed_copy.py::test_the_sealed_copy_holds_the_database_and_the_counts`).
+  New files are private (`test_backup_copy.py::test_the_snapshot_is_readable_by_its_owner_alone`).
+  Retries happen inside the run, and a copy dated in the future is no proof of freshness
+  (`test_daily_copy.py`: `test_an_unconfirmed_push_is_retried_with_the_same_sealed_copy`,
+  `test_a_copy_dated_well_ahead_does_not_hide_that_the_newest_is_too_old`).
+- **Still in force.** The pinned host key (`test_github_known_hosts.py`, and
+  `test_the_ssh_command_pins_the_key_and_the_known_hosts` in `test_backup_repository.py`).
+  In that file too: no forced push (`test_a_branch_with_other_content_is_not_overwritten`),
+  the 90 MB limit (`test_the_default_limit_is_ninety_megabytes`) and atomic pruning
+  (`test_a_branch_the_remote_refuses_to_delete_keeps_the_others`). No credential in a URL or
+  argument (no test guards this in the code). Restores use the owner's own access
+  (`test_backup_documents.py::test_no_document_tells_the_restore_to_use_the_deploy_key`).
+- **No longer in force.** The GitHub environment, the Turso token, the failed-run email.
+- **Risk.** A clock jumping forward can prune older history while the new copy survives.
+- **Reasons for the owner's steps.** Removable media beats a copy on an SSD, where deleting
+  may not erase. `&&`, because a pipe would hide a failure of `age`. A child shell does not
+  see an unexported variable, hence `d="$d" bash`. A half-finished move is undone, not run
+  again: a second run would separate the database from its side files.
