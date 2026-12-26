@@ -1,5 +1,5 @@
 """`scripts/security/scan.py`, through its entry function: real git in a temporary repository, a
-fake gitleaks, a fake npm and a fixed date.
+fake gitleaks, a fake Semgrep, a fake npm and a fixed date.
 
 Every finding is invented: a commit id of one repeated digit, made-up rule, package and advisory
 names."""
@@ -18,6 +18,7 @@ from scripts.security.exceptions import FingerprintLocation, load_exceptions
 from scripts.security.process import ProcessResult, Runner, ToolFailureError, run
 from scripts.security.samples import (
     AUDIT_PACKAGE,
+    INSECURE,
     PIP_AUDIT_PACKAGE,
     PLACEHOLDER,
     PLANTED,
@@ -37,6 +38,30 @@ PYTHON_PACKAGE = "made-up-python-package"
 ADVISORY = "GHSA-aaaa-bbbb-cccc"
 # What `FakeRunner` says about a package: its advisory and the severity of it.
 HIGH = (ADVISORY, "high")
+# What the fake Semgrep takes for insecure, and the rule it reports it under.
+INSECURE_CALL = "eval("
+PY_RULE = "python.lang.security.audit.eval-detected"
+TS_RULE = "javascript.browser.security.eval-detected"
+# A file holding this is one the fake Semgrep cannot parse.
+UNPARSABLE = "unparsable"
+
+
+def semgrep_report(tree: Path, files: Sequence[str]) -> dict[str, object]:
+    """Semgrep's report about `files` of `tree`: a result for every line with `INSECURE_CALL`,
+    and a parse error for every file with `UNPARSABLE`."""
+    results: list[object] = []
+    errors: list[object] = []
+    for name in files:
+        text = (tree / name).read_text()
+        rule = PY_RULE if name.endswith(".py") else TS_RULE
+        results += [
+            {"check_id": f"rules.{rule}", "path": name, "start": {"line": number}}
+            for number, line in enumerate(text.split("\n"), 1)
+            if INSECURE_CALL in line
+        ]
+        if UNPARSABLE in text:
+            errors.append({"type": "PartialParsing", "path": name})
+    return {"results": results, "errors": errors, "paths": {"scanned": list(files)}}
 
 
 def npm_lock(*packages: str) -> str:
@@ -115,9 +140,9 @@ def pip_audit_report(
 
 class FakeRunner:
     """Real git; for gitleaks, a report of `fingerprints` where the command says it goes; for
-    npm, a report of the lock it is run on, and for `uv export` and pip-audit the same for the
-    Python lock, where only the packages in `vulnerable` have an advisory. Any other command is
-    an error."""
+    Semgrep, `semgrep_report` of the files it is given; for npm, a report of the lock it is run
+    on, and for `uv export` and pip-audit the same for the Python lock, where only the packages in
+    `vulnerable` have an advisory. Any other command is an error."""
 
     def __init__(
         self,
@@ -134,12 +159,24 @@ class FakeRunner:
         self.caches: list[str] = []
         self.calls: list[list[str]] = []
         self.roots: list[Path] = []
+        # The files of each Semgrep run.
+        self.analysed: list[set[str]] = []
+
+    def semgrep(self, command: Sequence[str], tree: Path) -> ProcessResult:
+        files = command[command.index("../rules") + 1 :]
+        self.analysed.append(set(files))
+        (output,) = (each for each in command if each.startswith("--output="))
+        report = Path(output.removeprefix("--output="))
+        report.write_text(json.dumps(semgrep_report(tree, files)))
+        return ProcessResult(0, CHILD_OUTPUT, CHILD_OUTPUT)
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
         self.calls.append(list(command))
         self.roots.append(cwd)
         if command[0] == "git":
             return run(command, cwd)
+        if "../rules" in command:
+            return self.semgrep(command, cwd)
         if list(command[:2]) == ["npm", "audit"]:
             packages, document, code = npm_report(cwd, self.vulnerable)
             self.audited.append(packages)
@@ -177,6 +214,10 @@ def repo(tmp_path: Path) -> Repo:
     pip_audit = tmp_path / "tools" / "pip-audit" / "bin" / "pip-audit"
     pip_audit.parent.mkdir(parents=True)
     pip_audit.write_text("")
+    for name in ("semgrep-env/bin/semgrep", "semgrep-rules/made-up.yaml"):
+        file = tmp_path / "tools" / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("")
     made = Repo(tmp_path / "root")
     made.git("init", "--quiet", "--initial-branch", "master")
     made.write(EXCEPTIONS, "")
@@ -723,12 +764,14 @@ def test_the_default_self_check_is_the_real_one_and_a_blind_gitleaks_does_not_pa
 
 
 class SeeingRunner(FakeRunner):
-    """A gitleaks that reports the samples' keys, and nothing in `real_root`, which is clean."""
+    """A gitleaks that reports the samples' keys, and nothing in `real_root`, which is clean. The
+    runs over the sample of insecure code, which holds no key, are kept apart."""
 
     def __init__(self, real_root: Path) -> None:
         super().__init__()
         self.real_root = real_root.resolve()
         self.ranges: list[tuple[bool, str]] = []
+        self.code_ranges: list[tuple[bool, str]] = []
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
         if Path(command[0]).name != "gitleaks":
@@ -738,7 +781,8 @@ class SeeingRunner(FakeRunner):
         else:
             on_sample = cwd.resolve() != self.real_root
             log_range = command[command.index("--log-opts") + 1].split()[-1]
-            self.ranges.append((on_sample, log_range))
+            of_code = (cwd / INSECURE[0].path).exists()
+            (self.code_ranges if of_code else self.ranges).append((on_sample, log_range))
             found = self._in_the_commits(cwd, log_range) if on_sample else []
         entries = [{"RuleID": each.split(":")[-2], "Fingerprint": each} for each in found]
         Path(command[command.index("--report-path") + 1]).write_text(json.dumps(entries))
@@ -778,6 +822,9 @@ def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
         assert narrow[0] and re.fullmatch(r"[0-9a-f]{40}\.\.HEAD", narrow[1])
         assert history == (True, "HEAD")
     assert real == (False, "HEAD")
+    # The sample of insecure code, in both modes; the root here holds no source file.
+    assert [on_sample for on_sample, _ in runner.code_ranges] == [True, True]
+    assert runner.analysed == [{each.path for each in INSECURE}] * 2
     assert runner.audited == [{AUDIT_PACKAGE}, {PACKAGE}]
     assert runner.python_audited == [{PIP_AUDIT_PACKAGE}, {PYTHON_PACKAGE}]
     assert capsys.readouterr().out.splitlines()[0] == "range: HEAD"
@@ -1111,3 +1158,258 @@ def test_a_missing_pip_audit_binary_exits_2(repo: Repo, capsys: Output) -> None:
         "the scan could not be done: pip-audit failed: no binary in the tools directory, "
         "install it with scripts/security/install.sh\n"
     )
+
+
+# An insecure line with a made-up name in it, which no output may carry.
+INSECURE_LINE = "eval(what_the_code_says)"
+
+
+def semgrep_failure(path: str, rule: str, line: int) -> str:
+    return f"FAIL semgrep rule {rule} at path {path} lines {line}: 1 of 1 not excused"
+
+
+def test_an_insecure_line_fails_and_the_output_shows_path_line_and_rule_but_no_code(
+    repo: Repo, capsys: Output
+) -> None:
+    repo.write("app/bad.py", f"x = 1\n{INSECURE_LINE}\n")
+    repo.write("web/src/bad.ts", f"{INSECURE_LINE};\n")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(), "full") == 1
+
+    out = capsys.readouterr().out
+    assert semgrep_failure("app/bad.py", PY_RULE, 2) in out.splitlines()
+    assert semgrep_failure("web/src/bad.ts", TS_RULE, 1) in out.splitlines()
+    assert "what_the_code_says" not in out
+
+
+def change_with_debt(repo: Repo, path: str = "app/debt.py") -> None:
+    """An insecure line already at the base of a change."""
+    repo.write(path, f"{INSECURE_LINE}\n" + "a_line_of_the_file = 1\n" * 10)
+    repo.commit()
+    start_change(repo)
+
+
+def test_existing_debt_is_forgiven_in_a_change_of_the_file_that_holds_it(
+    repo: Repo, capsys: Output
+) -> None:
+    change_with_debt(repo)
+    repo.write("app/debt.py", f"{INSECURE_LINE}\nanother = 2\n")
+    repo.write("web/src/untouched.ts", "nothing\n")
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert runner.analysed == [{"app/debt.py", "web/src/untouched.ts"}, {"app/debt.py"}]
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"forgiven, already at the base: semgrep rule {PY_RULE} at path app/debt.py lines 1: "
+        "1 of 1 not excused"
+    )
+
+
+def test_an_unchanged_file_is_not_analysed_in_a_change(repo: Repo) -> None:
+    change_with_debt(repo)
+    repo.write("app/other.py", "x = 1\n")
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert runner.analysed == [{"app/other.py"}]
+
+
+def test_a_renamed_file_keeps_its_debt_forgiven_under_its_new_name(
+    repo: Repo, capsys: Output
+) -> None:
+    change_with_debt(repo)
+    repo.git("mv", "app/debt.py", "app/moved.py")
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert runner.analysed == [{"app/moved.py"}, {"app/debt.py"}]
+    assert "forgiven, already at the base: " in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["scripts/security/anything.py", "scripts/ci_changes.py", "scripts/docs/ci-fetch.sh"],
+)
+def test_a_change_to_the_scan_analyses_everything_and_forgives_nothing(
+    repo: Repo, capsys: Output, path: str
+) -> None:
+    change_with_debt(repo)
+    repo.write(path, "changed\n")
+    repo.commit()
+
+    assert_whole_analysis(repo, capsys, "change")
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [("", excused()), (excused(), ""), (excused() + KEPT, KEPT + excused())],
+    ids=["an entry of another tool added", "removed", "reordered"],
+)
+def test_any_change_to_the_exceptions_file_analyses_everything(
+    repo: Repo, capsys: Output, before: str, after: str
+) -> None:
+    repo.write(EXCEPTIONS, before)
+    change_with_debt(repo)
+    repo.write(EXCEPTIONS, after)
+    repo.commit()
+
+    assert_whole_analysis(repo, capsys, "change")
+
+
+@pytest.mark.parametrize("mode", ["full", "change"])
+def test_a_full_run_and_one_with_no_base_analyse_everything(
+    repo: Repo, capsys: Output, mode: str
+) -> None:
+    change_with_debt(repo)
+    one_more_commit(repo)
+
+    assert_whole_analysis(repo, capsys, mode, "schedule", "refs/heads/master")
+
+
+def assert_whole_analysis(repo: Repo, capsys: Output, *arguments: str) -> None:
+    """The run analyses every source file of HEAD and nothing of the base, so debt fails."""
+    runner = FakeRunner()
+
+    assert scan(repo, runner, *arguments) == 1
+
+    (analysed,) = runner.analysed
+    assert "app/debt.py" in analysed
+    assert semgrep_failure("app/debt.py", PY_RULE, 1) in capsys.readouterr().out.splitlines()
+
+
+# The one path that `static_analysis.py` lets parse only in part.
+PARTIAL = "web/src/api/paymentMethods.ts"
+
+
+def lines_about_unread_files(out: str) -> list[str]:
+    return [each for each in out.splitlines() if each.startswith("not ")]
+
+
+def test_a_file_unreadable_at_the_base_and_clean_at_head_passes_and_is_printed(
+    repo: Repo, capsys: Output
+) -> None:
+    repo.write("app/broken.py", f"{UNPARSABLE}\n{INSECURE_LINE}\n")
+    repo.commit()
+    start_change(repo)
+    repo.write("app/broken.py", "x = 1\n")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(), "change") == 0
+
+    assert lines_about_unread_files(capsys.readouterr().out) == ["not read at base: app/broken.py"]
+
+
+def test_a_file_unreadable_at_the_base_forgives_nothing_of_it_at_head(
+    repo: Repo, capsys: Output
+) -> None:
+    repo.write("app/broken.py", f"{UNPARSABLE}\n{INSECURE_LINE}\n")
+    repo.commit()
+    start_change(repo)
+    repo.write("app/broken.py", f"{INSECURE_LINE}\n")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(), "change") == 1
+
+    out = capsys.readouterr().out
+    assert semgrep_failure("app/broken.py", PY_RULE, 1) in out.splitlines()
+    assert "not read at base: app/broken.py" in out.splitlines()
+
+
+@pytest.mark.parametrize("mode", ["full", "change"])
+def test_a_file_not_fully_read_at_head_is_printed_on_every_run(
+    repo: Repo, capsys: Output, mode: str
+) -> None:
+    start_change(repo)
+    repo.write(PARTIAL, f"{UNPARSABLE}\n")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(), mode) == 0
+
+    assert lines_about_unread_files(capsys.readouterr().out) == [f"not fully read: {PARTIAL}"]
+
+
+@pytest.mark.parametrize(
+    "added",
+    [excused(), entry("2030-06-01", tool="semgrep", path="app/debt.py", code=INSECURE_LINE)],
+    ids=["an npm audit entry", "a semgrep entry"],
+)
+def test_widening_semgrep_for_the_exceptions_file_leaves_the_gitleaks_range_narrow(
+    repo: Repo, added: str
+) -> None:
+    change_with_debt(repo)
+    base = repo.git("rev-parse", "HEAD")
+    repo.write(EXCEPTIONS, added)
+    repo.commit()
+    runner = FakeRunner()
+
+    scan(repo, runner, "change")
+
+    assert runner.scanned_range == f"{base}..HEAD"
+    assert runner.analysed == [{"app/debt.py"}]
+
+
+def test_removing_a_semgrep_entry_that_is_still_needed_fails_the_change(
+    repo: Repo, capsys: Output
+) -> None:
+    needed = entry(
+        "2030-06-01", tool="semgrep", rule=PY_RULE, path="app/debt.py", code=INSECURE_LINE
+    )
+    repo.write(EXCEPTIONS, needed)
+    change_with_debt(repo)
+
+    assert scan(repo, FakeRunner(), "change") == 0
+
+    repo.write(EXCEPTIONS, "")
+    repo.commit()
+    assert scan(repo, FakeRunner(), "change") == 1
+    assert semgrep_failure("app/debt.py", PY_RULE, 1) in capsys.readouterr().out.splitlines()
+
+
+class BrokenSemgrep(FakeRunner):
+    """A Semgrep that exits with `exit_code` and writes `document` as its report, or none."""
+
+    def __init__(self, exit_code: int, document: str | None) -> None:
+        super().__init__()
+        self.exit_code, self.document = exit_code, document
+
+    def semgrep(self, command: Sequence[str], tree: Path) -> ProcessResult:
+        if self.document is not None:
+            (output,) = (each for each in command if each.startswith("--output="))
+            Path(output.removeprefix("--output=")).write_text(self.document)
+        return ProcessResult(self.exit_code, CHILD_OUTPUT, CHILD_OUTPUT)
+
+
+RULE_DID_NOT_LOAD = json.dumps(
+    {
+        "results": [],
+        "errors": [{"type": "Rule parse error", "message": CHILD_OUTPUT}],
+        "paths": {"scanned": ["app/a.py"]},
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "document", "said"),
+    [
+        (2, None, "unexpected exit status (exit code 2)"),
+        (0, RULE_DID_NOT_LOAD, "the report holds an error that is not a parse error"),
+        (0, CHILD_OUTPUT, "the report is missing or unreadable"),
+    ],
+    ids=["a crash", "a rule that does not load", "unreadable output"],
+)
+def test_a_semgrep_that_cannot_be_trusted_exits_2_with_its_own_message(
+    repo: Repo, capsys: Output, exit_code: int, document: str | None, said: str
+) -> None:
+    repo.write("app/a.py", "x = 1\n")
+    repo.commit()
+
+    assert scan(repo, BrokenSemgrep(exit_code, document), "full") == 2
+
+    assert capsys.readouterr() == (f"the scan could not be done: semgrep failed: {said}\n", "")
