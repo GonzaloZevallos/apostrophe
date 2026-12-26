@@ -92,6 +92,9 @@ export const keys = {
   saleFormCustomers: () => ['sale-form', 'customers'] as const,
   sales: (dateFrom: string, dateTo: string) => [PREFIX.sales, { dateFrom, dateTo }] as const,
   sale: (id: string) => [PREFIX.sales, id] as const,
+  // The read before the Void question (`useVoidSale`): never `sale(id)`, whose failed read
+  // would replace the Sale's page with an error screen.
+  voidRead: (id: string) => [PREFIX.sales, 'void-read', id] as const,
   stock: () => [PREFIX.stock] as const,
   archivedStock: () => [PREFIX.stock, 'archived'] as const,
   stockEntry: (id: string) => [PREFIX.stock, 'entries', id] as const,

@@ -10,7 +10,7 @@
  * (ADR-0004).
  */
 
-import { CUSTOMERS, CUSTOMER_EDIT, SALE_NEW, paymentLink, pathTo } from '../../routes'
+import { CUSTOMERS, CUSTOMER_EDIT, SALE, SALE_NEW, paymentLink, pathTo } from '../../routes'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router'
@@ -107,7 +107,7 @@ export default function ClienteFicha() {
   const [deletePaymentOffline, setDeletePaymentOffline] = useState(false)
   const [deletePaymentFailed, setDeletePaymentFailed] = useState(false)
 
-  const { data, error, isPending, isError, isFetching } = useQuery({
+  const { data, error, isFetching } = useQuery({
     queryKey: keys.customer(customerId),
     queryFn: () => getCustomer(customerId),
   })
@@ -162,10 +162,13 @@ export default function ClienteFicha() {
     }
   }
 
-  if (isError) {
-    if (error instanceof ApiError && isGone(error.code)) {
-      return <GoneScreen label={COMMON_TEXT.customers} to={CUSTOMERS} />
-    }
+  // Only the Customer read says the Customer is gone, even over a card already shown.
+  if (error instanceof ApiError && isGone(error.code)) {
+    return <GoneScreen label={COMMON_TEXT.customers} to={CUSTOMERS} />
+  }
+
+  // With nothing to draw, the whole card is the failure or the loading marker.
+  if (data === undefined) {
     if (error instanceof NetworkError) {
       return (
         <CardFrame>
@@ -174,15 +177,14 @@ export default function ClienteFicha() {
         </CardFrame>
       )
     }
-    return (
-      <CardFrame>
-        <CustomerCardHeader live />
-        <ErrorGenerico />
-      </CardFrame>
-    )
-  }
-
-  if (isPending || data === undefined) {
+    if (error !== null) {
+      return (
+        <CardFrame>
+          <CustomerCardHeader live />
+          <ErrorGenerico />
+        </CardFrame>
+      )
+    }
     return (
       <CardFrame>
         <CustomerCardHeader live />
@@ -192,6 +194,10 @@ export default function ClienteFicha() {
   }
 
   const rows = account.data?.rows ?? []
+  // One failure for the card's two reads, the account's first. Both keep their `error` while they
+  // read again over cached data, so it stays until a read succeeds.
+  const readError = account.error ?? error
+  const failure = readError === null ? undefined : readError instanceof NetworkError ? 'offline' : 'generic'
 
   const confirmDialog =
     confirmingDelete === null ? null : (
@@ -245,11 +251,13 @@ export default function ClienteFicha() {
       )}
 
       <section className="cuenta-cliente" aria-labelledby="cuenta-cliente-titulo">
-        <AccountHeading live />
+        <AccountHeading live failure={rows.length > 0 ? failure : undefined} />
+        {/* The first read only: a re-read keeps what is drawn. Never beside the failed-read line. */}
+        {account.isPending && failure === undefined && <Loading />}
         {/* A failed read with nothing to draw must not look like an empty history. */}
-        {account.isError && rows.length === 0 && (account.error instanceof NetworkError ? <SinConexion /> : <ErrorGenerico />)}
+        {rows.length === 0 && failure !== undefined && (failure === 'offline' ? <SinConexion /> : <ErrorGenerico />)}
         {shownRows(rows).map((row) => (
-          <AccountRowLine key={rowKey(row)} row={row}>
+          <AccountRowLine key={rowKey(row)} row={row} to={row.kind === 'sale' ? pathTo(SALE, { id: row.sale.id }) : undefined}>
             {row.kind === 'payment' && (
               <Boton
                 variant="icon"

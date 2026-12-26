@@ -90,6 +90,7 @@ from app.results.adapters.router import router as results_router
 from app.sales.adapters.last_sales import SqlLastSales
 from app.sales.adapters.router import router as sales_router
 from app.sales.adapters.sales_ledger import SqlSalesLedger
+from app.sales.application.ports import UnexpectedStates
 from app.search.adapters.router import router as search_router
 from app.settings import Settings
 from app.shared.copy import CopyCatalog
@@ -294,6 +295,8 @@ def create_app(
     app.state.pinned_catalog_failures = pinned_catalog_failures
     onboarding_failures: OnboardingUnexpectedFailures = error_recorder
     app.state.onboarding_failures = onboarding_failures
+    sales_unexpected_states: UnexpectedStates = error_recorder
+    app.state.sales_unexpected_states = sales_unexpected_states
     # `telegram=None` means the real adapter; every test but `telegram_http`'s own
     # injects a fake through this same keyword (the plan's invariant). The ticker
     # itself and the trigger dependency are the `upkeep` subtask's: this flag is only

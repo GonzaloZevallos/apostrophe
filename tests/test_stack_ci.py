@@ -9,6 +9,8 @@ the suites are skipped only by their `changes` flag, and the `e2e` aggregator (t
 the always-on ones that carries `always()`) is pinned apart: it needs `changes` and `e2e-shard`,
 reads only `needs.e2e-shard.result` and runs no checkout, no `uv` and no check;
 every job `ci-ok` needs has a judge in `scripts/ci_verdict.py` (except `changes`);
+the `security` job never skips, passes over no failure, installs then scans and gives `scan.py`
+the event and ref through env: (`_security_problems`);
 end-to-end is judged by GitHub CI only (owner's rule, GH-699): `npm --prefix web run e2e` is
 `CI_ONLY`, no local check runs Playwright, `stack.yaml` has no `ci_covers`, and `ci-ok` needs `e2e`;
 the workflow's permissions, concurrency, fetch depth, fork guard, hidden-file uploads and output
@@ -64,6 +66,11 @@ APT_CLEANUP_RUN = (
 APT_SOURCE_HOST = "packages.microsoft.com"
 VITEST_RUN = "npm --prefix web test -- --coverage $VITEST_ARGS"
 E2E_RUN = 'npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS'
+SECURITY_INSTALL_RUN = 'bash scripts/security/install.sh "$RUNNER_TEMP/security-tools"'
+SECURITY_SCAN_RUN = (
+    "uv run --no-project python -m scripts.security.scan change "
+    '"$RUNNER_TEMP/security-tools" "$EVENT" "$REF"'
+)
 E2E_GATE_RUN = 'test "$RESULT" = success || { echo "e2e shards: $RESULT"; exit 1; }'
 E2E_GATE_IF = "always() && needs.changes.outputs.e2e == 'true'"
 E2E_GATE_RESULT = "${{ needs.e2e-shard.result }}"
@@ -165,6 +172,13 @@ CI_ONLY: dict[str, str] = {
     VERDICT_RUN: "the merge condition: one verdict over every job's result and the `changes` flags",
     E2E_GATE_RUN: "the `e2e` aggregator: green only when every `e2e-shard` is",
     E2E_RUN: "end-to-end is judged by GitHub CI only (owner's rule, GH-699)",
+    SECURITY_INSTALL_RUN: (
+        "installs the `security` job's pinned scanners outside the repository; Linux x86-64 only"
+    ),
+    SECURITY_SCAN_RUN: (
+        "the `security` job's scan of the change's commits; it needs the installed scanners and "
+        "the event's base"
+    ),
     "uv run --no-project python -m scripts.docs.owned_guard": "needs the merge-base with master",
     PACK_RUN: "packs master's regenerated owned docs for the `regen` job; only a master push does",
     FAILED_DOCS_RUN: "the summary line that says a red `docs` job left master's docs unregenerated",
@@ -217,12 +231,13 @@ CI_FORMS: dict[str, str] = {
 }
 
 # Jobs that always run: no `if:` other than `always()`.
-NO_SKIP_JOBS = ("changes", "checks", "web", "docs", "coverage", "ci-ok")
+NO_SKIP_JOBS = ("changes", "checks", "web", "docs", "security", "coverage", "ci-ok")
 SUITE_JOBS = ("pytest", "vitest", "e2e-shard")
 # The aggregator over the `e2e-shard` matrix: the one check-run named exactly `e2e` (GH-453).
 E2E_GATE = "e2e"
 E2E_SHARD = "e2e-shard"
 COVERAGE = "coverage"
+SECURITY = "security"
 OUTPUT_PREFIXES = ("needs.changes.outputs.", "steps.vitest-args.outputs.")
 EXPECTED_CONCURRENCY = {
     "group": GROUP,
@@ -359,6 +374,44 @@ def _structure_problems(
     problems.extend(_coverage_problems(jobs))
     problems.extend(_expression_problems(workflow))
     problems.extend(_browser_problems(workflow))
+    problems.extend(_security_problems(jobs))
+    return problems
+
+
+def _security_problems(jobs: Data) -> list[str]:
+    """The `security` job never skips and never passes over a failure, scans the whole history's
+    checkout without keeping the token, and hands `scan.py` the event and ref through env:."""
+    security = cast("Data | None", jobs.get(SECURITY))
+    if security is None:
+        return [f"there is no {SECURITY!r} job"]
+    problems: list[str] = []
+    if "needs" in security:
+        problems.append(f"job {SECURITY!r} has `needs`; it runs in parallel")
+    steps = _steps(security)
+    for key in ("if", "continue-on-error"):
+        if any(key in node for node in (security, *steps)):
+            problems.append(f"job {SECURITY!r} carries `{key}` on the job or a step")
+    checkouts = [cast("Data", step.get("with", {})) for step in _checkouts(security)]
+    if not checkouts or any(given.get("fetch-depth") != 0 for given in checkouts):
+        problems.append(f"the {SECURITY!r} checkout does not set fetch-depth: 0")
+    if not checkouts or any(given.get("persist-credentials") is not False for given in checkouts):
+        problems.append(f"the {SECURITY!r} checkout does not set persist-credentials: false")
+    runs = [str(step.get("run", "")).strip() for step in steps]
+    if (
+        runs.count(SECURITY_INSTALL_RUN) != 1
+        or runs.count(SECURITY_SCAN_RUN) != 1
+        or runs.index(SECURITY_INSTALL_RUN) > runs.index(SECURITY_SCAN_RUN)
+    ):
+        problems.append(f"job {SECURITY!r} does not run the installer once, then the scan once")
+    expected = {"EVENT": EVENT_EXPRESSION, "REF": REF_EXPRESSION}
+    if any(
+        step.get("env") != expected
+        for step, run in zip(steps, runs, strict=True)
+        if run == SECURITY_SCAN_RUN
+    ):
+        problems.append(f"the scan step of {SECURITY!r} env is not exactly EVENT, REF")
+    if security.get("timeout-minutes") != 10:
+        problems.append(f"job {SECURITY!r} `timeout-minutes` is not 10")
     return problems
 
 
@@ -845,7 +898,7 @@ def test_a_ci_ok_without_always_is_refused() -> None:
     assert "'ci-ok' does not carry `if: always()`" in _problems(workflow)
 
 
-@pytest.mark.parametrize("job", ["checks", "web", "changes", "docs"])
+@pytest.mark.parametrize("job", ["checks", "web", "changes", "docs", "security"])
 def test_a_skip_if_on_an_always_on_job_is_refused(job: str) -> None:
     workflow = _mutated()
     workflow["jobs"][job]["if"] = "needs.changes.outputs.pytest == 'true'"
@@ -1668,6 +1721,98 @@ def test_an_always_on_a_job_other_than_the_aggregator_is_refused() -> None:
 def test_every_job_ci_ok_needs_has_a_judge_or_is_changes() -> None:
     judged = {*SUITES, *ALWAYS_JOBS, *WARN_JOBS, CHANGES}
     assert set(_needs(WORKFLOW["jobs"]["ci-ok"])) <= judged
+
+
+# --- the security job ----------------------------------------------------------------------------
+
+
+def _security_step(workflow: Data, run: str) -> Data:
+    return next(s for s in _steps(workflow["jobs"][SECURITY]) if s.get("run") == run)
+
+
+def test_a_workflow_without_the_security_job_is_refused() -> None:
+    workflow = _mutated()
+    del workflow["jobs"][SECURITY]
+    assert "there is no 'security' job" in _problems(workflow)
+
+
+def test_a_security_job_that_waits_for_another_is_refused() -> None:
+    workflow = _mutated()
+    workflow["jobs"][SECURITY]["needs"] = "changes"
+    assert "job 'security' has `needs`; it runs in parallel" in _problems(workflow)
+
+
+@pytest.mark.parametrize(("key", "value"), [("if", "always()"), ("continue-on-error", True)])
+def test_a_security_job_or_step_that_may_skip_or_fail_quietly_is_refused(
+    key: str, value: object
+) -> None:
+    message = f"job 'security' carries `{key}` on the job or a step"
+    workflow = _mutated()
+    workflow["jobs"][SECURITY][key] = value
+    assert message in _problems(workflow)
+
+    workflow = _mutated()
+    _security_step(workflow, SECURITY_SCAN_RUN)[key] = value
+    assert message in _problems(workflow)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        ("fetch-depth", 1, "the 'security' checkout does not set fetch-depth: 0"),
+        (
+            "persist-credentials",
+            True,
+            "the 'security' checkout does not set persist-credentials: false",
+        ),
+    ],
+)
+def test_a_security_checkout_shallow_or_keeping_the_token_is_refused(
+    key: str, value: object, message: str
+) -> None:
+    workflow = _mutated()
+    _checkouts(workflow["jobs"][SECURITY])[0]["with"][key] = value
+    assert message in _problems(workflow)
+    del _checkouts(workflow["jobs"][SECURITY])[0]["with"][key]
+    assert message in _problems(workflow)
+
+
+def test_a_security_job_without_one_install_then_one_scan_is_refused() -> None:
+    message = "job 'security' does not run the installer once, then the scan once"
+    for run in (SECURITY_INSTALL_RUN, SECURITY_SCAN_RUN):
+        workflow = _mutated()
+        _security_step(workflow, run)["run"] = f"{run} || true"
+        assert message in _problems(workflow)
+
+        workflow = _mutated()
+        workflow["jobs"][SECURITY]["steps"].append(_security_step(workflow, run))
+        assert message in _problems(workflow)
+
+    workflow = _mutated()
+    steps = workflow["jobs"][SECURITY]["steps"]
+    steps.append(steps.pop(steps.index(_security_step(workflow, SECURITY_INSTALL_RUN))))
+    assert message in _problems(workflow)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {},
+        {"EVENT": EVENT_EXPRESSION},
+        {"EVENT": "push", "REF": REF_EXPRESSION},
+        {"EVENT": EVENT_EXPRESSION, "REF": REF_EXPRESSION, "SHA": SHA_REF},
+    ],
+)
+def test_a_scan_step_without_exactly_the_event_and_ref_env_is_refused(env: Data) -> None:
+    workflow = _mutated()
+    _security_step(workflow, SECURITY_SCAN_RUN)["env"] = env
+    assert "the scan step of 'security' env is not exactly EVENT, REF" in _problems(workflow)
+
+
+def test_a_security_job_without_its_hang_guard_is_refused() -> None:
+    workflow = _mutated()
+    del workflow["jobs"][SECURITY]["timeout-minutes"]
+    assert "job 'security' `timeout-minutes` is not 10" in _problems(workflow)
 
 
 def test_a_ci_ok_need_with_no_judge_is_refused() -> None:

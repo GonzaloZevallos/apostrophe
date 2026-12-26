@@ -1,20 +1,21 @@
 """`scripts/security/scan.py`, through its entry function: real git in a temporary repository, a
-fake gitleaks and a fixed date.
+fake gitleaks, a fake npm and a fixed date.
 
-Every finding is invented: a commit id of one repeated digit, a made-up rule name."""
+Every finding is invented: a commit id of one repeated digit, made-up rule, package and advisory
+names."""
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 from scripts.security.process import ProcessResult, Runner, ToolFailureError, run
-from scripts.security.samples import PLANTED, Core
+from scripts.security.samples import AUDIT_PACKAGE, PLANTED, Core
 from scripts.security.scan import main
 
 TODAY = date(2030, 1, 15)
@@ -23,6 +24,39 @@ FINGERPRINT = f"{'1' * 40}:dir/a.txt:{RULE}:3"
 # Stands for what a child might print: no output may carry it.
 CHILD_OUTPUT = "what-the-child-printed"
 EXCEPTIONS = "security-exceptions.toml"
+PACKAGE = "made-up-package"
+ADVISORY = "GHSA-aaaa-bbbb-cccc"
+# What `FakeRunner` says about a package: its advisory and the severity of it.
+HIGH = (ADVISORY, "high")
+
+
+def npm_lock(*packages: str) -> str:
+    installed = {f"node_modules/{each}": {"version": "1.0.0"} for each in packages}
+    return json.dumps({"lockfileVersion": 3, "packages": {"": {}, **installed}})
+
+
+def npm_report(cwd: Path, vulnerable: Mapping[str, tuple[str, str]]) -> tuple[set[str], str, int]:
+    """The packages of the lock in `cwd`, npm's report about them and its exit code."""
+    lock = json.loads((cwd / "package-lock.json").read_text())
+    packages = {each.removeprefix("node_modules/") for each in lock["packages"] if each}
+    vulnerabilities = {
+        name: {
+            "name": name,
+            "via": [
+                {
+                    "name": name,
+                    "url": f"https://github.com/advisories/{vulnerable[name][0]}",
+                    "severity": vulnerable[name][1],
+                }
+            ],
+        }
+        for name in packages & set(vulnerable)
+    }
+    document = {
+        "vulnerabilities": vulnerabilities,
+        "metadata": {"dependencies": {"total": len(packages)}},
+    }
+    return packages, json.dumps(document), 1 if vulnerabilities else 0
 
 
 class Repo:
@@ -48,19 +82,34 @@ class Repo:
 
 
 class FakeRunner:
-    """Real git; for gitleaks, a report of `fingerprints` where the command says it goes."""
+    """Real git; for gitleaks, a report of `fingerprints` where the command says it goes; for
+    npm, a report of the lock it is run on, where only the packages in `vulnerable` have an
+    advisory. Any other command is an error."""
 
-    def __init__(self, *fingerprints: str, stderr: str = "") -> None:
+    def __init__(
+        self,
+        *fingerprints: str,
+        stderr: str = "",
+        vulnerable: Mapping[str, tuple[str, str]] | None = None,
+    ) -> None:
         self.fingerprints = fingerprints
         self.stderr = stderr
+        self.vulnerable = vulnerable or {}
+        # The packages of each lock npm was run on.
+        self.audited: list[set[str]] = []
         self.calls: list[list[str]] = []
         self.roots: list[Path] = []
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
         self.calls.append(list(command))
         self.roots.append(cwd)
-        if Path(command[0]).name != "gitleaks":
+        if command[0] == "git":
             return run(command, cwd)
+        if list(command[:2]) == ["npm", "audit"]:
+            packages, document, code = npm_report(cwd, self.vulnerable)
+            self.audited.append(packages)
+            return ProcessResult(code, document, CHILD_OUTPUT)
+        assert Path(command[0]).name == "gitleaks", "a command no test answers"
         report = Path(command[command.index("--report-path") + 1])
         entries = [{"RuleID": RULE, "Fingerprint": each} for each in self.fingerprints]
         report.write_text(json.dumps(entries))
@@ -81,6 +130,10 @@ def repo(tmp_path: Path) -> Repo:
     made = Repo(tmp_path / "root")
     made.git("init", "--quiet", "--initial-branch", "master")
     made.write(EXCEPTIONS, "")
+    made.write("uv.lock", "version = 1\n")
+    made.write("pyproject.toml", "[project]\n")
+    made.write("web/package.json", "{}\n")
+    made.write("web/package-lock.json", npm_lock(PACKAGE))
     made.commit()
     made.git("update-ref", "refs/remotes/origin/master", "HEAD")
     return made
@@ -93,9 +146,23 @@ def passing_sample(core: Core, runner: Runner) -> None:
     """A self-check that passed, for the tests about the real scan."""
 
 
+def passing_audit_sample(runner: Runner, today: date) -> None:
+    """An audit self-check that passed, for the tests about the real scan."""
+
+
 def scan(repo: Repo, runner: FakeRunner, mode: str, *rest: str) -> int:
-    argv = [mode, str(repo.tools), *rest]
-    return main(argv, root=repo.root, runner=runner, today=TODAY, sample=passing_sample)
+    return main(
+        [mode, str(repo.tools), *rest],
+        root=repo.root,
+        runner=runner,
+        today=TODAY,
+        sample=passing_sample,
+        audit_sample=passing_audit_sample,
+    )
+
+
+AUDITED = "dependency audits (npm only): ran"
+NOT_AUDITED = "dependency audits (npm only): did not run"
 
 
 def test_a_full_run_with_no_findings_passes_and_reports_the_range(
@@ -110,6 +177,7 @@ def test_a_full_run_with_no_findings_passes_and_reports_the_range(
         "range: HEAD",
         "commits in range: 1",
         "merges in range whose own changes are not seen: 0",
+        AUDITED,
     ]
 
 
@@ -186,6 +254,7 @@ def test_without_a_given_date_the_clock_says_an_old_entry_has_expired(
         root=repo.root,
         runner=FakeRunner(FINGERPRINT),
         sample=passing_sample,
+        audit_sample=passing_audit_sample,
     )
 
     assert code == 1
@@ -243,7 +312,9 @@ def test_a_change_run_scans_from_the_base_of_its_event(
         f"range: {base}..HEAD",
         "commits in range: 1",
         "merges in range whose own changes are not seen: 0",
+        NOT_AUDITED,
     ]
+    assert runner.audited == []
 
 
 @pytest.mark.parametrize(
@@ -513,8 +584,16 @@ def test_a_shallow_clone_exits_2(repo: Repo, capsys: Output) -> None:
     repo.git("clone", "--quiet", "--depth", "1", repo.root.as_uri(), str(clone))
     runner = FakeRunner()
 
-    argv = ["full", str(repo.tools)]
-    assert main(argv, root=clone, runner=runner, today=TODAY, sample=passing_sample) == 2
+    code = main(
+        ["full", str(repo.tools)],
+        root=clone,
+        runner=runner,
+        today=TODAY,
+        sample=passing_sample,
+        audit_sample=passing_audit_sample,
+    )
+
+    assert code == 2
 
     assert "the repository is shallow" in capsys.readouterr().out
 
@@ -624,6 +703,7 @@ def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
     repo: Repo, capsys: Output
 ) -> None:
     runner = SeeingRunner(repo.root)
+    runner.vulnerable = {AUDIT_PACKAGE: (ADVISORY, "critical")}
 
     assert main(["full", str(repo.tools)], root=repo.root, runner=runner, today=TODAY) == 0
 
@@ -631,4 +711,266 @@ def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
     assert narrow[0] and re.fullmatch(r"[0-9a-f]{40}\.\.HEAD", narrow[1])
     assert history == (True, "HEAD")
     assert real == (False, "HEAD")
+    assert runner.audited == [{AUDIT_PACKAGE}, {PACKAGE}]
     assert capsys.readouterr().out.splitlines()[0] == "range: HEAD"
+
+
+@pytest.mark.parametrize(
+    ("path", "content"),
+    [
+        ("uv.lock", "version = 2\n"),
+        ("pyproject.toml", "[project]\nname = 'made-up'\n"),
+        ("web/package.json", '{"private": true}\n'),
+        ("web/package-lock.json", npm_lock(PACKAGE, "another")),
+        ("scripts/security/anything.py", "changed\n"),
+        ("scripts/ci_changes.py", "changed\n"),
+        ("scripts/docs/ci-fetch.sh", "changed\n"),
+    ],
+)
+def test_a_change_to_a_dependency_file_or_to_the_scan_audits_head_and_base(
+    repo: Repo, capsys: Output, path: str, content: str
+) -> None:
+    start_change(repo)
+    repo.write(path, content)
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert len(runner.audited) == 2
+    assert capsys.readouterr().out.splitlines()[-1] == AUDITED
+
+
+@pytest.mark.parametrize(
+    "path", ["web/src/package.json", "package-lock.json", "web/uv.lock", "app/pyproject.toml"]
+)
+def test_a_file_that_only_looks_like_a_dependency_file_audits_nothing(
+    repo: Repo, path: str
+) -> None:
+    start_change(repo)
+    repo.write(path, "changed\n")
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert runner.audited == []
+
+
+def excused(*, tool: str = "npm-audit", reason: str = "invented", package: str = PACKAGE) -> str:
+    made = entry("2030-06-01", tool=tool, rule=ADVISORY, package=package)
+    return made.replace('"invented"', json.dumps(reason))
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("", excused(tool="pip-audit")),
+        (excused(), excused(reason="another reason")),
+        (excused(tool="pip-audit"), excused(tool="pip-audit", package="another")),
+        (excused() + excused(), excused()),
+    ],
+    ids=["added", "edited, the same total", "another package", "one of two identical removed"],
+)
+def test_a_change_to_the_audit_entries_themselves_audits(
+    repo: Repo, before: str, after: str
+) -> None:
+    repo.write(EXCEPTIONS, before)
+    repo.commit()
+    start_change(repo)
+    repo.write(EXCEPTIONS, after)
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert len(runner.audited) == 2
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (excused(), excused() + KEPT),
+        (excused() + excused(tool="pip-audit"), excused(tool="pip-audit") + excused()),
+    ],
+    ids=["a gitleaks entry added", "the audit entries reordered"],
+)
+def test_entries_that_leave_the_audit_entries_alone_audit_nothing(
+    repo: Repo, before: str, after: str
+) -> None:
+    repo.write(EXCEPTIONS, before)
+    repo.commit()
+    start_change(repo)
+    repo.write(EXCEPTIONS, after)
+    repo.commit()
+    runner = FakeRunner()
+
+    assert scan(repo, runner, "change") == 0
+
+    assert runner.audited == []
+
+
+def add_package(repo: Repo, name: str) -> None:
+    """A change on top of `origin/master` that adds `name` to the npm lock."""
+    start_change(repo)
+    repo.write("web/package-lock.json", npm_lock(PACKAGE, name))
+    repo.commit()
+
+
+def test_an_advisory_at_the_base_and_at_head_is_forgiven_in_a_change(
+    repo: Repo, capsys: Output
+) -> None:
+    add_package(repo, "another")
+    runner = FakeRunner(vulnerable={PACKAGE: HIGH})
+
+    assert scan(repo, runner, "change") == 0
+
+    assert runner.audited == [{PACKAGE, "another"}, {PACKAGE}]
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"forgiven, already at the base: npm-audit rule {ADVISORY} at package {PACKAGE}: "
+        "1 of 1 not excused"
+    )
+
+
+@pytest.mark.parametrize("severity", ["high", "critical"])
+def test_an_advisory_only_at_head_fails_the_change(
+    repo: Repo, capsys: Output, severity: str
+) -> None:
+    add_package(repo, "another")
+
+    assert scan(repo, FakeRunner(vulnerable={"another": (ADVISORY, severity)}), "change") == 1
+
+    failed = f"FAIL npm-audit rule {ADVISORY} at package another: 1 of 1 not excused"
+    assert failed in capsys.readouterr().out.splitlines()
+
+
+def test_a_full_run_audits_head_only_and_reports_every_advisory(repo: Repo, capsys: Output) -> None:
+    runner = FakeRunner(vulnerable={PACKAGE: HIGH})
+
+    assert scan(repo, runner, "full") == 1
+
+    assert runner.audited == [{PACKAGE}]
+    assert f"FAIL npm-audit rule {ADVISORY}" in capsys.readouterr().out
+
+
+def test_a_lower_severity_is_printed_and_passes(repo: Repo, capsys: Output) -> None:
+    assert scan(repo, FakeRunner(vulnerable={PACKAGE: (ADVISORY, "moderate")}), "full") == 0
+
+    assert f"print only: npm-audit rule {ADVISORY}" in capsys.readouterr().out
+
+
+def test_with_no_base_every_audit_finding_is_new_and_the_line_says_so(
+    repo: Repo, capsys: Output
+) -> None:
+    one_more_commit(repo)
+    runner = FakeRunner(vulnerable={PACKAGE: HIGH})
+
+    assert scan(repo, runner, "change", "schedule", "refs/heads/master") == 1
+
+    out = capsys.readouterr().out.splitlines()
+    assert runner.audited == [{PACKAGE}]
+    assert out[-1] == f"{AUDITED}; with no base, every audit finding counts as new"
+    assert out[0].startswith("FAIL npm-audit ")
+
+
+def test_removing_an_audit_entry_that_is_still_needed_fails_the_change(
+    repo: Repo, capsys: Output
+) -> None:
+    repo.write(EXCEPTIONS, excused())
+    repo.commit()
+    start_change(repo)
+    repo.write(EXCEPTIONS, "")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(vulnerable={PACKAGE: HIGH}), "change") == 1
+
+    assert f"FAIL npm-audit rule {ADVISORY}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["web/package.json", "web/package-lock.json"])
+def test_with_a_file_missing_at_the_base_nothing_is_forgiven(repo: Repo, name: str) -> None:
+    content = (repo.root / name).read_text()
+    repo.git("rm", "--quiet", name)
+    repo.commit()
+    start_change(repo)
+    repo.write(name, content)
+    repo.commit()
+    runner = FakeRunner(vulnerable={PACKAGE: HIGH})
+
+    assert scan(repo, runner, "change") == 1
+
+    assert runner.audited == [{PACKAGE}]
+
+
+def test_a_missing_lock_at_head_exits_2_and_is_never_skipped(repo: Repo, capsys: Output) -> None:
+    repo.git("rm", "--quiet", "web/package-lock.json")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(), "full") == 2
+
+    assert capsys.readouterr().out == (
+        "the scan could not be done: npm-audit failed: a dependency file is missing at HEAD\n"
+    )
+
+
+class UnreachableRegistry(FakeRunner):
+    """npm as it answers when the service cannot be asked."""
+
+    def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        if command[0] == "npm":
+            document = {"message": CHILD_OUTPUT, "error": {"summary": "", "detail": ""}}
+            return ProcessResult(1, json.dumps(document), CHILD_OUTPUT)
+        return super().__call__(command, cwd)
+
+
+def test_a_service_failure_exits_2_without_what_npm_printed(repo: Repo, capsys: Output) -> None:
+    assert scan(repo, UnreachableRegistry(), "full") == 2
+
+    assert capsys.readouterr() == (
+        "the scan could not be done: npm-audit failed: the report holds an error (exit code 1)\n",
+        "",
+    )
+
+
+def test_an_audit_self_check_that_does_not_pass_exits_2_before_the_real_scan(
+    repo: Repo, capsys: Output
+) -> None:
+    dates: list[date] = []
+
+    def blind(runner: Runner, today: date) -> None:
+        dates.append(today)
+        raise ToolFailureError("self-check", "made up")
+
+    runner = FakeRunner()
+    code = main(
+        ["full", str(repo.tools)],
+        root=repo.root,
+        runner=runner,
+        today=TODAY,
+        sample=passing_sample,
+        audit_sample=blind,
+    )
+
+    assert code == 2
+    assert capsys.readouterr().out == "the scan could not be done: self-check failed: made up\n"
+    assert dates == [TODAY]
+    assert runner.audited == []
+    assert not any("--log-opts" in each for each in runner.calls)
+
+
+def test_the_audit_self_check_does_not_run_when_the_audits_do_not(repo: Repo) -> None:
+    one_more_commit(repo)
+
+    def unwanted(runner: Runner, today: date) -> None:
+        raise ToolFailureError("self-check", "it ran")
+
+    code = main(
+        ["change", str(repo.tools), "pull_request", "refs/pull/1/merge"],
+        root=repo.root,
+        runner=FakeRunner(),
+        today=TODAY,
+        sample=passing_sample,
+        audit_sample=unwanted,
+    )
+
+    assert code == 0

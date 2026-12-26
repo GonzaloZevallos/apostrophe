@@ -82,6 +82,7 @@ export const STATE_NAMES: readonly string[] = [
   'sale/lines-units-long',
   'sale/payment-part-paid',
   'sale/payment-no-customer',
+  'sale/crash-card',
   // Getting in and the shared Estados (`states-getting-in`).
   'EntrarFreno',
   'EntrarOlvido',
@@ -104,6 +105,7 @@ export const STATE_NAMES: readonly string[] = [
   'customer/owed-summary',
   'customer/owed-summary-zero-bucket',
   'customer/owed-summary-nine-digits',
+  'customer/account-loading',
   'customer/account-offline',
   'customer/account-error',
   'EntradasTodas',

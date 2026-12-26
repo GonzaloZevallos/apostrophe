@@ -162,6 +162,7 @@ CI runs all of this on every pull request, and one job, `ci-ok`, gates the merge
 - `ruff` and strict `mypy` on the backend, typecheck and lint on the frontend. Nothing is
   silenced: the system refuses edits that add `# type: ignore`, `noqa` or `@ts-ignore`.
 - pytest, Vitest and Playwright end-to-end tests against the real backend, with coverage.
+- A scan of the change's commits for leaked keys and of the npm dependencies it brings in for high or critical advisories, repeated every week over master's history.
 - Know these before adding a route or a table:
   - `tests/test_gated_routes.py`: every route answers 401 without a session.
   - `tests/test_business_isolation.py`: no route reaches another business's records.

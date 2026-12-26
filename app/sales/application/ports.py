@@ -296,6 +296,17 @@ class HeldSaveKey:
     sale_id: int | None
 
 
+class UnexpectedStates(Protocol):
+    """Keeps an Error record of a state no request should reach. It takes names only:
+    no Sale, Customer or Business is ever handed to it.
+
+    Sales never imports `app.error_records`: `app/main.py` wires the recorder onto
+    `app.state.sales_unexpected_states`.
+    """
+
+    def record(self, kind: str, place: str, route: str) -> None: ...
+
+
 class SaveKeys(Protocol):
     """The Save keys of one business (CONTEXT.md: Save key). Built for it; every
     statement filters on it.

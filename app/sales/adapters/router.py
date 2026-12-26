@@ -29,7 +29,7 @@ from app.sales.adapters.schemas import (
 from app.sales.adapters.sql_sales import SqlSales
 from app.sales.adapters.sql_save_keys import SqlSaveKeys
 from app.sales.adapters.sql_suggestions import SqlNewSaleSuggestions
-from app.sales.adapters.unreconciled import log_unreconciled
+from app.sales.adapters.unreconciled import UnreconciledReporter
 from app.sales.application import view_sales
 from app.sales.application.assign_customer import assign_customer as assign_customer_use_case
 from app.sales.application.delete_sale import delete_sale as delete_sale_use_case
@@ -143,11 +143,19 @@ def get_business_names(session: SessionDep, business_id: CurrentBusinessId) -> B
     return SqlBusinessNames(session, business_id)
 
 
+def get_unreconciled_reporter(
+    request: Request, business_id: CurrentBusinessId
+) -> UnreconciledReporter:
+    # Reads nothing of `app.state`: the reporter does, and only for a broken sale.
+    return UnreconciledReporter(request.scope, business_id)
+
+
 MoneyFormatDep = Annotated[MoneyFormatReader, Depends(get_money_format)]
 LineCostsDep = Annotated[LineCosts, Depends(get_line_costs)]
 PricingSettingsDep = Annotated[PricingSettingsReader, Depends(get_pricing_settings)]
 OwingSalesDep = Annotated[OwingSales, Depends(get_owing_sales)]
 BusinessNamesDep = Annotated[BusinessNames, Depends(get_business_names)]
+UnreconciledDep = Annotated[UnreconciledReporter, Depends(get_unreconciled_reporter)]
 
 
 as_http = TranslateErrors(
@@ -210,6 +218,7 @@ def _record_keyed(
     today: date,
     clock: Clock,
     business_id: int,
+    unreconciled: UnreconciledReporter,
 ) -> Response:
     # `save_key` is built by the caller before any line is read, so an invalid key is
     # refused first.
@@ -237,7 +246,7 @@ def _record_keyed(
         save_key=save_key,
         save_keys=SqlSaveKeys(session, business_id),
         render_answer=lambda stored: _sale_out(
-            sales, owing_sales, pricing_settings, stored.id, business_id
+            sales, owing_sales, pricing_settings, stored.id, unreconciled
         ).model_dump_json(),
     )
     # The same raw string for the first success and for every replay.
@@ -257,6 +266,7 @@ def record_sale(
     today: TodayDep,
     clock: ClockDep,
     business_id: CurrentBusinessId,
+    unreconciled: UnreconciledDep,
 ) -> SaleOut | Response:
     with as_http:
         if body.save_key is not None:
@@ -273,6 +283,7 @@ def record_sale(
                 today,
                 clock,
                 business_id,
+                unreconciled,
             )
         method = (
             PaymentMethodId(body.payment.payment_method_id)
@@ -296,7 +307,7 @@ def record_sale(
             left_owing=isinstance(body.payment, OwingIn),
             recorded_at=clock(),
         )
-        return _sale_out(sales, owing_sales, pricing_settings, sale.id, business_id)
+        return _sale_out(sales, owing_sales, pricing_settings, sale.id, unreconciled)
 
 
 @router.get("")
@@ -304,12 +315,13 @@ def list_sales(
     sales: SalesDep,
     owing_sales: OwingSalesDep,
     pricing_settings: PricingSettingsDep,
-    business_id: CurrentBusinessId,
+    unreconciled: UnreconciledDep,
     date_from: date | None = None,
     date_to: date | None = None,
 ) -> list[SaleOut]:
     listed = view_sales.list_sales(sales, owing_sales, pricing_settings, date_from, date_to)
-    return [_out(item, business_id) for item in listed]
+    unreconciled.report([item.view.number for item in listed if item.payment is None])
+    return [_out(item) for item in listed]
 
 
 @router.get("/suggestions")
@@ -326,12 +338,11 @@ def get_sale(
     line_costs: LineCostsDep,
     owing_sales: OwingSalesDep,
     business_names: BusinessNamesDep,
-    business_id: CurrentBusinessId,
+    unreconciled: UnreconciledDep,
 ) -> SaleDetailOut:
     with as_http:
         detail = view_sales.get_sale_detail(sales, line_costs, owing_sales, business_names, sale_id)
-        if detail.payment is None:
-            log_unreconciled(business_id, detail.view.number)
+        unreconciled.report([detail.view.number] if detail.payment is None else [])
         return SaleDetailOut.of(detail)
 
 
@@ -344,11 +355,11 @@ def assign_customer(
     owing_sales: OwingSalesDep,
     pricing_settings: PricingSettingsDep,
     session: SessionDep,
-    business_id: CurrentBusinessId,
+    unreconciled: UnreconciledDep,
 ) -> SaleOut:
     with as_http:
         sale = assign_customer_use_case(sales, customer_facts, session, sale_id, body.customer_id)
-        return _sale_out(sales, owing_sales, pricing_settings, sale.id, business_id)
+        return _sale_out(sales, owing_sales, pricing_settings, sale.id, unreconciled)
 
 
 def _view_of(sales: SqlSales, sale_id: int | None) -> SaleView:
@@ -358,11 +369,7 @@ def _view_of(sales: SqlSales, sale_id: int | None) -> SaleView:
     return view
 
 
-def _out(listed: ListedSale, business_id: int) -> SaleOut:
-    # One log line per sale whose payment facts cannot be reconciled, on every response
-    # that carries it (docs/product/sales.md).
-    if listed.payment is None:
-        log_unreconciled(business_id, listed.view.number)
+def _out(listed: ListedSale) -> SaleOut:
     return SaleOut.of(listed.view, listed.still_owing, listed.payment, listed.customer_type_name)
 
 
@@ -371,10 +378,12 @@ def _sale_out(
     owing_sales: OwingSales,
     pricing_settings: PricingSettingsReader,
     sale_id: int | None,
-    business_id: int,
+    unreconciled: UnreconciledReporter,
 ) -> SaleOut:
     view = _view_of(sales, sale_id)
-    return _out(view_sales.read_sale(view, owing_sales, pricing_settings), business_id)
+    listed = view_sales.read_sale(view, owing_sales, pricing_settings)
+    unreconciled.report([view.number] if listed.payment is None else [])
+    return _out(listed)
 
 
 @router.delete("/{sale_id}", status_code=200)
