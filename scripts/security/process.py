@@ -45,6 +45,12 @@ def _is_inherited_setting(name: str) -> bool:
 
 
 def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
+    """`inherited` with nothing left that changes what git reads or what a scanner reports.
+
+    `merge.regen.driver`, the merge driver `.gitattributes` names, is pinned to git's plain text
+    merge: the scan of merges redoes each merge, and a clone's own driver would change what it
+    reports. Another custom driver needs a pin of its own, and the other settings of a
+    repository's `.git/config` still apply."""
     """`inherited` with nothing left that changes what git reads or what a scanner reports."""
     kept = {name: value for name, value in inherited.items() if not _is_inherited_setting(name)}
     return {
@@ -52,6 +58,9 @@ def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "merge.regen.driver",
+        "GIT_CONFIG_VALUE_0": "git merge-file %A %O %B",
         "npm_config_userconfig": os.devnull,
         # Not the same path: npm refuses to load one file twice.
         "npm_config_globalconfig": f"{os.devnull}/npmrc",

@@ -11,7 +11,7 @@ import type { CopyKey } from './i18n/resources.generated.ts'
  * Every screen under `Shell` is declared once with `screen()` and is exactly one `kind` per viewport (the
  * Onboarding's forms too, though `OnboardingLayout` draws them instead of `Shell`):
  *   - `root`: a place of its own (the bar or the rail marks it); shows the bar and "+ Nueva venta".
- *   - `card`: a detail; shows the bar and a "‹ parent" arrow, no "+ Nueva venta".
+ *   - `card`: a detail; shows the bar and "+ Nueva venta", plus a "‹ parent" arrow.
  *   - `form`: a form or sheet; shows neither, and closes with "Cerrar".
  * Every route outside `Shell` (the public pages and the catch-all) is declared with
  * `outside()`; a route is one or the other, never both, never neither.
@@ -600,4 +600,11 @@ export function screenAtPath(pathname: string): Screen | undefined {
 /** Whether `path` is one of the public pages (Entrar, an invitation, a reset). */
 export function isPublicPath(path: string): boolean {
   return [LOGIN, INVITATION, RESET].some((template) => matchesTemplate(path, template))
+}
+
+/** Whether the crash card at `pathname` offers Go to Home beside Reload: everywhere but Home
+ * and the public pages, with or without a trailing slash (crash-message.md). */
+export function offersGoToHome(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || HOME
+  return path !== HOME && !isPublicPath(path)
 }

@@ -211,27 +211,14 @@ test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry op
 
       await page.goto(root)
       let counter: Counter = { taps: 0 }
-      if (computer && root === VARIETIES) {
-        // Variedades selects its first variety on its own, and a variety's page is a card: a
-        // card never shows "+ Nueva venta" (navigation.md, "Marco y camino de vuelta"), the rail
-        // included. So the sale is not one tap from here on a computer; the tab roots that
-        // stay roots (the others) are measured below.
-        await settled(page, computer)
-        await expect(
-          page.locator('.riel-lateral').getByRole('link', { name: /New sale$/ }),
-          label,
-        ).toHaveCount(0)
-      } else {
-        // The phone's entry is the bar's + (shown on every screen with the bar, Gastos included);
-        // the computer's is the rail's "New sale".
-        await tap(
-          counter,
-          computer ? newSaleEntryComputer(page) : newSaleEntry(page),
-        )
-        await expectPath(page, SALE_NEW)
-        await expectNewSaleOpen(page)
-        measure(`sale ${root}`, device, counter.taps)
-      }
+      // On a computer Variedades lands on a variety's card, which keeps the rail's "New sale".
+      await settled(page, computer && root === VARIETIES)
+      // The phone's entry is the bar's + (shown on every screen with the bar, Gastos included);
+      // the computer's is the rail's "New sale".
+      await tap(counter, computer ? newSaleEntryComputer(page) : newSaleEntry(page))
+      await expectPath(page, SALE_NEW)
+      await expectNewSaleOpen(page)
+      measure(`sale ${root}`, device, counter.taps)
 
       if (root === HOME || root === CUSTOMERS) {
         await page.goto(root)
@@ -313,6 +300,8 @@ test('the sale form, Registrar cobro, Publish within 2 taps and a stock entry op
     }
     expect(phone, `phone: ${key}`).toBeGreaterThan(0)
     expect(phone, `phone: ${key}`).toBeLessThanOrEqual(phoneBudget(key))
+    // An unmeasured entry stays at 0, which would pass `computer <= phone`.
+    expect(computer, `computer: ${key}`).toBeGreaterThan(0)
     expect(computer, `computer: ${key}`).toBeLessThanOrEqual(phone)
   }
   // Stock entry and withdrawal: Products, Stock, the action from every other root; two from Products.
