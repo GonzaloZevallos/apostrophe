@@ -201,6 +201,7 @@ export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'help', key: 'sales:detail.payment.unknown' },
   { kind: 'help', key: 'sales:detail.customer.none' },
   { kind: 'help', key: 'sales:card.item', args: { quantity: SAMPLES.quantityWithUnit } },
+  { kind: 'notice', key: 'sales:detail.confirm.paymentDeleted' },
 ]
 
 /** The sales card's accessible name holds a customer, the items, the payment and the total: over 80 by design (it is read, never drawn). */

@@ -140,5 +140,6 @@
   "saleSavedTo": "<lead>Sale to</lead> <name>{{name}}</name> <tail>saved</tail>",
   "undo": "Undo",
   "somethingWentWrong": "Something went wrong.",
-  "reload": "Reload"
+  "reload": "Reload",
+  "goToHome": "Go to Home"
 }

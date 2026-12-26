@@ -2,7 +2,8 @@
  * What `app.css` says about the crash card, read as raw text. Without `flex: 1; min-width: 0` the
  * card shrinks to the width of its sentence in a pane that is `display: contents` or a flex row,
  * and without the pane rule a dead copy of another screen stays beside it. Both must apply at
- * every width, so only a rule outside every at-rule counts.
+ * every width, so only a rule outside every at-rule counts. Go to Home sits outside the card, so
+ * without its own rule it stretches across the pane and loses the side padding Reload gets inside.
  */
 
 import { describe, expect, test } from 'vitest'
@@ -65,6 +66,15 @@ function paneProblems(source: string): string[] {
   return DEAD_PANES.flatMap((selector) => problemsOf(source, selector, { display: 'none' }))
 }
 
+const GO_HOME = '.crash-screen .cuerpo > .boton'
+
+function goHomeProblems(source: string): string[] {
+  return problemsOf(source, GO_HOME, { 'align-self': 'center', padding: '0 var(--espacio-xxl)' })
+}
+
+const NO_CENTRE = `${GO_HOME}: align-self is not center`
+const NO_PADDING = `${GO_HOME}: padding is not 0 var(--espacio-xxl)`
+
 const NO_FLEX = '.crash-screen: flex is not 1'
 const NO_MIN_WIDTH = '.crash-screen: min-width is not 0'
 
@@ -99,5 +109,18 @@ describe('CrashScreen CSS', () => {
     ['a pane that is only faded', `${hidden([COBRO, VARIETIES])}\n${BEHIND} { opacity: 0; }`, [notHidden(0)]],
   ])('refuses %s', (_, fixture, problems) => {
     expect(paneProblems(fixture)).toEqual(problems)
+  })
+
+  test('the shipped stylesheet centres Go to Home under the card, padded like Reload', () => {
+    expect(goHomeProblems(css)).toEqual([])
+  })
+
+  test.each([
+    ['no align-self', `${GO_HOME} { padding: 0 var(--espacio-xxl); }`, [NO_CENTRE]],
+    ['no padding', `${GO_HOME} { align-self: center; }`, [NO_PADDING]],
+    ['a smaller padding', `${GO_HOME} { align-self: center; padding: 0 var(--espacio-lg); }`, [NO_PADDING]],
+    ['the rule only inside a media query', `@media (min-width: 900px) { ${GO_HOME} { align-self: center; padding: 0 var(--espacio-xxl); } }`, [NO_CENTRE, NO_PADDING]],
+  ])('refuses %s', (_, fixture, problems) => {
+    expect(goHomeProblems(fixture)).toEqual(problems)
   })
 })

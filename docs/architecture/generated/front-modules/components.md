@@ -42,6 +42,8 @@ subgraph src["src"]
     src_components_PasswordField_tsx["PasswordField.tsx"]
     src_components_PaymentMethodGlyph_tsx["PaymentMethodGlyph.tsx"]
     src_components_Pestanas_tsx["Pestanas.tsx"]
+    src_components_PhoneHeaderRow_css["PhoneHeaderRow.css"]
+    src_components_PhoneHeaderRow_tsx["PhoneHeaderRow.tsx"]
     src_components_PinnedActions_tsx["PinnedActions.tsx"]
     src_components_QuantityField_tsx["QuantityField.tsx"]
     src_components_QuantityInput_tsx["QuantityInput.tsx"]
@@ -96,6 +98,7 @@ src_components_ContentArea_tsx-->src_components_useLoading_ts
 src_components_CrashScreen_tsx-->src_components_Boton_tsx
 src_components_CrashScreen_tsx-->src_components_ContentArea_tsx
 src_components_CrashScreen_tsx-->src_components_Icono_tsx
+src_components_CrashScreen_tsx-->src_components_botonVisual_tsx
 src_components_CrashScreen_tsx-->src_components_reloadPage_ts
 src_components_DateRow_tsx-->src_components_FieldRefusal_tsx
 src_components_ErrorGenerico_tsx-->src_components_AvisoAmbar_tsx
@@ -114,6 +117,8 @@ src_components_PaymentMethodGlyph_tsx-->src_components_Icono_tsx
 src_components_PaymentMethodGlyph_tsx-->src_components_paymentMethodIcons_ts
 src_components_Pestanas_tsx-->src_components_botonVisual_tsx
 src_components_Pestanas_tsx-->src_components_fixedSets_ts
+src_components_PhoneHeaderRow_tsx-->src_components_PhoneHeaderRow_css
+src_components_PhoneHeaderRow_tsx-->src_components_SettingsAvatar_tsx
 src_components_QuantityField_tsx-->src_components_FieldRefusal_tsx
 src_components_QuantityField_tsx-->src_components_useQuantityText_ts
 src_components_QuantityInput_tsx-->src_components_FieldRefusal_tsx
