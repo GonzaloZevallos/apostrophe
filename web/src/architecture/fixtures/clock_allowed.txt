@@ -1,0 +1,6 @@
+// A comment may name page.clock.pauseAt(later).
+/* So may a block: page.clock.runFor(50) */
+await context.clock.setFixedTime(PINNED_INSTANT)
+const clock = await installPageClock(page)
+await clock.pause()
+await clock.resume()

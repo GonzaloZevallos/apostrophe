@@ -7,13 +7,15 @@
 import { describe, expect, it } from 'vitest'
 import allowedForms from './fixtures/allowed_forms.txt?raw'
 import bareFakeTimers from './fixtures/bare_fake_timers.txt?raw'
+import clockAllowed from './fixtures/clock_allowed.txt?raw'
+import clockDriving from './fixtures/clock_driving.txt?raw'
 import commented from './fixtures/commented.txt?raw'
 import computedFakeTimers from './fixtures/computed_fake_timers.txt?raw'
 import computedSetSystemTime from './fixtures/computed_set_system_time.txt?raw'
 import pinnedFakeTimers from './fixtures/pinned_fake_timers.txt?raw'
 import pinnedSetSystemTime from './fixtures/pinned_set_system_time.txt?raw'
 import wallClock from './fixtures/wall_clock.txt?raw'
-import { findWallClockReads } from './wallClock.js'
+import { findClockDriving, findWallClockReads } from './wallClock.js'
 
 describe('findWallClockReads', () => {
   it('flags each way of reading the real clock', () => {
@@ -44,5 +46,22 @@ describe('findWallClockReads', () => {
 
   it('leaves dates built from arguments, a UTC date and the monotonic timer alone', () => {
     expect(findWallClockReads(allowedForms)).toEqual([])
+  })
+})
+
+describe('findClockDriving', () => {
+  it('flags each call that drives the page clock', () => {
+    expect(findClockDriving(clockDriving)).toEqual([
+      { line: 1, method: 'install' },
+      { line: 2, method: 'pauseAt' },
+      { line: 3, method: 'runFor' },
+      { line: 4, method: 'fastForward' },
+      { line: 5, method: 'resume' },
+      { line: 7, method: 'setSystemTime' },
+    ])
+  })
+
+  it('allows a fixed time, a comment and the helper that drives the clock', () => {
+    expect(findClockDriving(clockAllowed)).toEqual([])
   })
 })
