@@ -5,6 +5,7 @@
 - Cuando abro una de mis Sales, muchas veces con el Customer esperando o su chat abierto, quiero ver de un vistazo si está saldada y, si no, cuánto falta de ella y cuánto ya está cubierto, para darle la cifra exacta o cobrarle sin abrir su cuenta ni hacer cuentas. (GH-1279 parte 2. Las situaciones principales son un Customer que pregunta por una Sale pagada en parte y la vendedora que está por cobrar o recordar la deuda. Revisar una Sale vieja buscando un error es secundario, y este cambio no lo ayuda ni lo perjudica).
 - Cuando abro una Sale registrada para revisar qué se llevó un Customer (para contestarle, para confirmar antes de compartir el Sale bill o para corregir un error), quiero que la cantidad de cada línea se vea en la Unit propia de su Product ("1,25 kg", "3 u"), para leerla bien sin tener que acordarme de cómo vendo cada Product. (GH-1394, parte de GH-390; es el criterio 4, "Assume nothing", aplicado a una pantalla que la vendedora ya usa en el teléfono).
 - Cuando anulo una Sale que cargué por error o que se cayó, quiero que la confirmación me diga qué vuelve al Stock, en la Unit propia de cada Product, para comprobar que estoy anulando la Sale correcta antes de confirmar y confiar en que mi Stock queda bien. (Parte 2 de GH-1596, parte de GH-390. Sirve al trabajo del Brief "stock per variety to stay right" y al criterio 4, "Assume nothing". El trabajo es comprobar la Sale antes de algo que no se puede deshacer, no aprender cantidades: las líneas de arriba ya muestran cada cantidad en su Unit).
+- Cuando estoy por anular una Sale en una pantalla que puede llevar un rato abierta, quiero que la app vuelva a leer la Sale antes de preguntarme, para decidir sobre la Sale tal como está ahora y que nunca me pregunte por una que ya no existe. (GH-2111. La lectura no agrega ningún toque ni ninguna decisión).
 
 # Detalle de una Sale
 
@@ -20,11 +21,11 @@ El detalle de una Sale (`/sales/:id`, `web/src/screens/ventas/VentaDetalle.tsx`)
 - el total;
 - la Note.
 
-Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez. La Sale se anula con Void, siempre a través de su confirmación (ver "La confirmación de Void").
+Desde ahí el Sale bill se comparte con Share, en la fila del título, o se copia con Copy, en su bloque. A una Sale without a customer se le puede asignar un Customer, una sola vez. La Sale se anula con Void, siempre a través de su confirmación, que se arma con una lectura nueva de la Sale (ver "La confirmación de Void").
 
 El detalle no ofrece cobrar. Record payment se abre con "Collect" desde una fila de deudor de Customers o de Home, o desde la ficha del Customer, nunca desde una Sale.
 
-GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy.
+GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. GH-2111 hizo que Void vuelva a leer la Sale antes de preguntar. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy.
 
 ## La pantalla, de arriba hacia abajo
 
@@ -55,7 +56,7 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - la Note como párrafo sin etiqueta, solo cuando no está en blanco.
 5. **Los avisos y los errores**: "Customer assigned", "Bill copied", sin conexión y el error de asignar, como antes.
 6. **El bloque del Sale bill** (`SaleBillButton`, presentacional, con las props `share` y `hasBill`): un grupo con el nombre "Sharing the bill" (`sales:bill.actionsName`), nunca "Sale bill". Su única acción es Copy, con ícono y texto, y nunca ofrece Share. Detalle en `sale-bill.md`.
-7. **La fila de Void**: igual que antes, la última de la pantalla (ver `sales.md`, Void). Su confirmación se describe en "La confirmación de Void".
+7. **La fila de Void**: se ve igual que antes, la última de la pantalla (ver `sales.md`, Void). La lectura antes de la pregunta y la confirmación se describen en "La confirmación de Void".
 
 Ya no existen en el detalle:
 - la línea de resumen (gramos · Customer · cómo se pagó), `summaryLine` y `paymentSummary`;
@@ -106,7 +107,45 @@ Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, co
 
 (La imagen puede mostrar todavía la pregunta de antes, con la cifra en gramos; gana el texto).
 
-Void nunca anula de un toque: siempre abre una confirmación, el `ConfirmDialog` compartido de siempre (ver `sales.md`, Void, criterios 66 a 68, y `confirmation.md`). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit).
+Void nunca anula de un toque: primero vuelve a leer la Sale y, si sigue siendo la misma, abre una confirmación, el `ConfirmDialog` compartido de siempre (ver `sales.md`, Void, criterios 66 a 68, y `confirmation.md`). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit).
+
+### La lectura antes de la pregunta (GH-2111)
+
+Cada toque en Void vuelve a pedir la Sale, y la pregunta se arma entera con esa respuesta, nunca con la copia que ya tenía la pantalla. La lectura vive en `web/src/sales/useVoidSale.ts`, con su propia clave de caché (`keys.voidRead`), separada de la del detalle: por eso una lectura que falla nunca reemplaza la pantalla por un error, y tampoco actualiza lo que se ve detrás de la pregunta.
+
+- Un toque hace una sola lectura y abre como máximo una pregunta. Los toques de más mientras lee, con la pregunta abierta o mientras corre un borrado (el de Undo incluido) no hacen nada.
+- Mientras lee, el botón se ve igual y lleva `aria-busy`. Nunca queda deshabilitado, porque al cerrar la pregunta el foco vuelve a él.
+- Ningún dato de la Sale va a un log ni a una dirección.
+
+Cómo puede terminar la lectura:
+
+| Resultado | Qué ve quien vende |
+|---|---|
+| La Sale se leyó | La pregunta, con las cifras recién leídas |
+| La Sale ya no existe, o vuelve con otro Sale number | Ninguna pregunta: va a Sales, con el aviso de siempre de que ya no está y la lista al día. Volver no lleva de nuevo a esa pantalla |
+| Sin conexión | Ninguna pregunta: la pantalla queda, con el Offline notice |
+| Cualquier otra falla | Ninguna pregunta: la pantalla queda, con el error genérico |
+| La Session terminó | Lo de siempre en toda la app, sin aviso ni navegación propios de esta pantalla |
+
+El aviso de la lectura (Offline notice o error genérico) va justo debajo de Void, así que al aparecer nunca mueve el botón; el de un borrado que falla sigue debajo del título.
+
+Una lectura que falla no borra nada. Un toque nuevo saca el aviso anterior, sea de la lectura o de un borrado que falló, y lee de nuevo; el de una asignación de Customer que falló queda. Sin conexión no queda nada en espera, y nada corre solo cuando la conexión vuelve.
+
+**Lo que descarta la pregunta.** Si después de tocar Void quien vende hace otra cosa, la pregunta pendiente o abierta se descarta para siempre:
+- tocar Undo, que sigue siendo un solo toque, sin pregunta y sin lectura extra; si Undo falla, la pregunta sigue descartada;
+- abrir "Assign customer", aunque se cierre sin elegir a nadie;
+- salir de la pantalla.
+
+Una lectura descartada no muestra nada ni lleva a ningún lado, termine como termine, y el próximo toque en Void lee de nuevo. Share y Copy no descartan la pregunta.
+
+**Límites aceptados:**
+- con una conexión lenta, nada cambia en pantalla entre el toque y la pregunta o el aviso: no hay texto de carga ni spinner. La lectura no tiene un límite de tiempo propio, y salir de la pantalla la descarta;
+- las cifras son una foto del momento de la lectura: un cambio posterior, con la pregunta abierta, no la actualiza;
+- un aviso que se saca no deja su lugar vacío: al tocar Void después de un borrado que falló, el botón puede subir, y al sacar el aviso de la lectura puede correrse una pantalla desplazada hasta el final. El toque ya quedó registrado;
+- la pantalla no se desplaza hasta el aviso: en una Sale larga, el aviso debajo de Void puede quedar fuera de la vista;
+- si también falló sin conexión "Assign customer", pueden verse dos Offline notice iguales.
+
+### La pregunta
 
 - La pregunta nunca lee `total_quantity` ni `formatGrams`; ese campo ya no existe en el tipo `SaleDetail` de `web/src/api/sales.ts`. Lee `total_quantity_by_unit`, que sigue obligatorio en el tipo; los fixtures JSON del detalle no cambiaron.
 - `stockBackText(value: unknown): string | null`, privada del módulo de `VentaDetalle.tsx`, devuelve null salvo que `value` sea una lista en la que cada entrada es un objeto no nulo con una `quantity` de tipo número y una `unit` que es una de las siete claves de Unit. El chequeo de la clave es `isUnit` de `web/src/domain/units.ts`, la única fuente; las siete claves nunca se vuelven a tipear y no se exportó nada nuevo. Nunca lanza un error.
@@ -114,14 +153,14 @@ Void nunca anula de un toque: siempre abre una confirmación, el `ConfirmDialog`
 - Con una cifra legible, la pregunta es `SALES_TEXT.deleteSaleConfirm(money, day, quantity)`: "Delete the sale of $X from dd/mm? {quantity} go back to stock." Por ejemplo "1,5 kg go back to stock.", "5 u go back to stock.", "2 g go back to stock." (con espacio sin corte entre cifra y abreviatura) y, con varias Units, "1,5 kg · 3 u go back to stock.". El tercer parámetro de `deleteSaleConfirm` se llama `quantity`.
 - Cuando el resultado es null o vacío, la pregunta es `SALES_TEXT.deleteSaleConfirmNoQuantity(money, day)`: "Delete the sale of $X from dd/mm? Its stock goes back.", sin ninguna cifra. Pasa con una lista vacía, una lista de solo ceros, una cifra ilegible (1.234), una cantidad mandada como texto, el campo faltante, una Unit que no es una de las siete (sola o junto a una legible), una entrada nula o un valor que no es una lista.
 - "This can't be undone", "Yes, void" y "No, keep it" no cambian, ni su orden dibujado. "Yes, void" está siempre habilitado: el Stock vuelve se muestre o no la cifra. No es un mapeador que rechaza: la pantalla nunca falla ni muestra un error por la cifra.
-- "No, keep it" cierra la confirmación sin tocar la Sale. El borrado, su resultado y su aviso quedan como estaban.
+- "No, keep it" cierra la confirmación sin tocar la Sale, y el foco vuelve a Void. El borrado, su resultado y su aviso quedan como estaban.
 - En el teléfono, una pregunta larga con varias Units se parte dentro de la tarjeta, que crece en alto; el espacio sin corte mantiene cada cifra entera con su abreviatura.
 - Lo cubren los tests de Testing Library de `VentaDetalle.test.tsx`, a través de la pantalla con la API falsa en `fetch`, y un guard en `web/src/architecture/quantityImports.test.ts` que lee el código de `VentaDetalle.tsx` y exige que no importe cantidades del módulo de dinero ni contenga `formatGrams` ni `total_quantity`. En los e2e, la confirmación en gramos se busca con la constante `NBSP` de `web/e2e/helpers/text.ts` (`sales.spec.ts`, `payments.spec.ts`).
 
 ### Estados
 
 - **Cargando**: por ahora sigue el estado de carga compartido de antes, con el título vacío, `Loading` y el bloque con Copy deshabilitado y ocupado. Nada se puede tocar, y no aparece ningún dígito ni símbolo de moneda. El estado de carga con la forma de la pantalla cargada llega con #1265.
-- **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md).
+- **Una Sale que ya no existe** y los **errores de carga**: sin cambios (accounts.md). Si la Sale desapareció con la pantalla ya abierta, el toque en Void lo descubre (ver "La lectura antes de la pregunta").
 - **Unidad cambiada después de la Sale**: la línea muestra la Unit actual del Product, tal como la traen las lecturas de Sales. Es una fricción aceptada.
 - **Cifra de Void ilegible**: la confirmación muestra "Its stock goes back." y se puede anular igual.
 
@@ -158,6 +197,8 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 
 - Las Design captures en claro y en oscuro a 320, 375 y 430 px contra `VentaDetalle` y `VentaDetalleOscuro` no llegaron a la revisión. No se compararon la separación entre Copy y Void a 320 px, el relleno del Share redondo ni si la fila del título conserva su alto sin Share. La captura de GH-1279 parte 2 cubre solo la pagada en parte (la ruta `/sales/{owing_sale}`), y la comparación de las cuatro pantallas de VentaDetalle dio ok. Tampoco hubo captura ni recorrido de la app en marcha en GH-1394: la línea con unidad se juzgó leyendo el código, y la línea partida a 320 px con el texto al 130 % la cubren el estado `sale/lines-units-long` y el Mobile check.
 - Parte 2 de GH-1596: no hubo recorrido de la app en marcha ni Design capture de `EstadosConfirmar`; la confirmación se juzgó leyendo el código y los tests. Falta mirar en un teléfono a 390 px cómo se parte una pregunta larga con varias Units.
+- GH-2111: las imágenes cubrieron solo la pantalla en reposo, en teléfono y computadora, en claro y en oscuro. La lectura en curso, el aviso debajo de Void, la pregunta y la llegada a Sales se juzgaron leyendo el código y los tests. Falta recorrerlos en la app en marcha, en un teléfono, con una Sale larga y sin conexión.
+- Las líneas de pago y de Balance en la pregunta de Void, y la forma nueva del borrado, llegan en partes posteriores del trabajo de Void, que se apoyan en la lectura de GH-2111.
 - El nombre del Product en una línea del detalle todavía se corta con puntos suspensivos en un teléfono angosto. El diseño validado de GH-1394 y la decisión del dueño de GH-1345 (Design 1: A) dicen que el nombre pasa completo a otra línea y nunca se corta. El corte ya existía antes de GH-1394; queda para una tarea posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264:
@@ -194,3 +235,7 @@ No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to
 - **Una cifra por Unit al anular** (parte 2 de GH-1596): el 100 % de las confirmaciones de Void de una Sale con cantidades legibles escribe una cifra por Unit, en el orden del servidor y unidas con " · ", sin sumar nunca Units distintas (Testing Library: "1,5 kg", unidades, exactamente "2 g go back to stock.", dos Units en orden del servidor y [0 kg, 2 g] que muestra solo "2 g").
 - **Ninguna cifra inventada al anular** (parte 2 de GH-1596): en cada caso ilegible (lista vacía, solo ceros, cifra ilegible, cantidad como texto, campo faltante, Unit desconocida) la confirmación dice "Its stock goes back.", sin cifra, con "Yes, void" habilitado y sin error en pantalla.
 - **Nada más cambia al anular** (parte 2 de GH-1596): "This can't be undone", "Yes, void", "No, keep it", el borrado y su aviso quedan iguales; en un Business en gramos la pregunta solo cambia por el espacio sin corte entre cifra y "g", y los e2e cambian solo por `NBSP`.
+- **La pregunta es sobre la Sale de ahora** (GH-2111): el 100 % de las preguntas de Void muestra la Sale leída después de ese toque; un toque da una sola lectura y como máximo una pregunta.
+- **Nunca por una Sale que ya no está** (GH-2111): si la lectura no la encuentra, o vuelve con otro Sale number, no hay pregunta y quien vende llega a Sales con el aviso de siempre.
+- **Una falla no borra ni tapa nada** (GH-2111): cuando la lectura falla, nada se borra, la Sale sigue en pantalla con el motivo, un toque nuevo lee de nuevo y nada corre solo al volver la conexión. Una Session terminada sigue el camino de siempre de la app.
+- **Ninguna pregunta fuera de lugar** (GH-2111): después de Undo, de abrir "Assign customer" o de salir de la pantalla, la pregunta pendiente no aparece nunca, termine como termine la lectura.
