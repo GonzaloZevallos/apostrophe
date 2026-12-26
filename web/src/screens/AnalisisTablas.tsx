@@ -153,7 +153,7 @@ export function TablaVariedades({ products }: { products: AnalysisView['month'][
             <tr key={variety.product_id}>
               <td>{variety.name}</td>
               <td className="analisis__num cifra-n">
-                {money.money(variety.sales_without_shipping)}
+                {money.keepTogether(money.money(variety.sales_without_shipping))}
               </td>
               <td className="analisis__num cifra-n">
                 {variety.share_percent !== null ? `${variety.share_percent}%` : ''}
@@ -161,12 +161,12 @@ export function TablaVariedades({ products }: { products: AnalysisView['month'][
               <td className="analisis__num cifra-n">{rowQuantityText(variety.quantity_sold, variety.unit)}</td>
               <td className="analisis__num cifra-n">{rowQuantityText(variety.quantity_gifted, variety.unit)}</td>
               <td className="analisis__num cifra-n">
-                {money.money(variety.cost.costed)}
+                {money.keepTogether(money.money(variety.cost.costed))}
                 {productPendingMark(variety.cost.pending)}
               </td>
               <td className="analisis__num analisis__celda-margen cifra-n">
                 <span className="cifra-n">
-                  {money.money(variety.margin.amount)}
+                  {money.keepTogether(money.money(variety.margin.amount))}
                   {productPendingMark(variety.margin.pending)}
                 </span>
                 {variety.margin.percent !== null && (

@@ -24,11 +24,12 @@ import { flipViewport, stubViewport } from '../test-viewport'
 import type { Viewport } from '../routes'
 import { rowOf } from './analisis/rowOf'
 import Analisis, {
-  BEST_WEEKDAY_MARK,
   BEST_WEEK_MARK,
   BEST_WEEK_TABLE_MARK,
   NO_BEST_WEEK_LINE,
+  PURCHASES_NOTE,
   SINCE_FIRST_RECORD_LABEL,
+  VARIETY_TOTAL_NOTE,
 } from './Analisis'
 import { baselineText, testT } from '../i18n/testing'
 import { MoneyFormatProvider } from '../format/MoneyFormatProvider'
@@ -150,7 +151,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('reads the best and worst variety by margin, the best week, the best weekday and the largest category', async () => {
+test('reads the best and worst variety by margin, the best week and the largest category', async () => {
   renderAnalisis(async (url) => {
     expect(url.toString()).toBe('/analysis?month=2026-10')
     return jsonResponse(200, analysisFixture)
@@ -170,9 +171,6 @@ test('reads the best and worst variety by margin, the best week, the best weekda
 
   // The fixture's last week (28/9) carries `best: true`.
   expect(screen.getAllByText(BEST_WEEK_MARK)).toHaveLength(1)
-
-  // The fixture's Friday (weekday 5) carries `best: true`.
-  expect(screen.getAllByText(BEST_WEEKDAY_MARK)).toHaveLength(1)
 
   // The month's largest expense category ("Insumos", $ 4.000) is readable on screen.
   const insumos = screen.getAllByText('Insumos')[0]!
@@ -1761,5 +1759,73 @@ describe('a Product row in its own Unit', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(testT('common:genericError'))
     expect(screen.queryByText(testT('common:offline'))).not.toBeInTheDocument()
     expect(screen.queryByText(/Flor A/)).not.toBeInTheDocument()
+  })
+})
+
+describe('the weekday block, the section titles and the month selector', () => {
+  test('no weekday is marked, at either width, though the API still says which was best', async () => {
+    expect(analysisFixture.weekdays.some((day) => day.best)).toBe(true)
+    for (const viewport of ['phone', 'computer'] as const) {
+      renderAnalisis(async () => jsonResponse(200, analysisFixture), viewport)
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      expect(screen.queryByText(/best day/i)).toBeNull()
+      cleanup()
+    }
+  })
+
+  test('the weekday block names its span', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture))
+    expect(await screen.findByRole('heading', { name: 'By day of the week · since your first record' })).toBeInTheDocument()
+  })
+
+  test('the seven section titles are headings and the notes are not', async () => {
+    for (const viewport of ['phone', 'computer'] as const) {
+      renderAnalisis(async () => jsonResponse(200, analysisFixture), viewport)
+      await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+      expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+        ANALYSIS_TEXT.porVariedad,
+        ANALYSIS_TEXT.semanaASemanaUltimas,
+        ANALYSIS_TEXT.mesAMesUltimos,
+        ANALYSIS_TEXT.porDiaDeLa,
+        SINCE_FIRST_RECORD_LABEL,
+        ANALYSIS_TEXT.gastosDelMes,
+        ANALYSIS_TEXT.gastosDesdeElPrimer,
+      ])
+      // The since-the-first-record block is still named by its title.
+      expect(screen.getByRole('group', { name: SINCE_FIRST_RECORD_LABEL })).toBeInTheDocument()
+      for (const note of [VARIETY_TOTAL_NOTE, PURCHASES_NOTE]) {
+        for (const node of screen.getAllByText(note)) {
+          expect(screen.getAllByRole('heading').some((heading) => heading.contains(node))).toBe(false)
+        }
+      }
+      cleanup()
+    }
+  })
+
+  test('on the computer the month selector comes before every figure', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const selector = screen.getByRole('button', { name: 'Previous month' })
+    const figures = screen.getAllByText(/\$\s-?\d/)
+    expect(figures.length).toBeGreaterThan(0)
+    for (const figure of figures) {
+      expect(selector.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  test('the product table keeps each amount with its symbol, a negative one too', async () => {
+    renderAnalisis(async () => jsonResponse(200, analysisFixture), 'computer')
+    await screen.findByText(SINCE_FIRST_RECORD_LABEL)
+
+    const table = screen.getByRole('columnheader', { name: 'Margin' }).closest('table') as HTMLElement
+    // jsdom lays nothing out: what can be read here is that no amount holds a space it can
+    // break at. The browser run measures the lines.
+    const amounts = within(table)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent ?? '')
+      .filter((text) => text.includes('$'))
+    expect(amounts.some((text) => text.includes('$\u00a0-5.000'))).toBe(true)
+    for (const text of amounts) expect(text).not.toMatch(/\$ /)
   })
 })

@@ -4029,12 +4029,53 @@ a.boton--enlace {
   gap: var(--espacio-md);
 }
 
-.analisis__dia {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-sm);
+/* The seven weekdays share one grid, so no row's text changes the width of its bar's track. The
+   default is the narrow layout: the day and its bar, then the amount and the count below, in all
+   seven rows together. With room, the four sit on one line (`@container` below). */
+.analisis__dias-marco {
+  container-type: inline-size;
   font-size: 14px;
+}
+
+.analisis__dias {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--espacio-sm);
+}
+
+.analisis__dia {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--espacio-xs);
+}
+
+.analisis__dia > .analisis__barra-pista {
+  min-width: 0;
+}
+
+.analisis__dia-texto {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--espacio-sm);
+}
+
+@container (min-width: 21em) {
+  .analisis__dias {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  }
+
+  .analisis__dia-texto {
+    display: contents;
+  }
+
+  .analisis__dia-texto > span {
+    justify-self: end;
+    white-space: nowrap;
+  }
 }
 
 .analisis__barra-pista {
@@ -4158,6 +4199,52 @@ a.boton--enlace {
 .analisis__gastos {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+/* A section's title (`.seccion` gives its size and weight): the left edge of what it names, in
+   full ink. Among the column's blocks it takes back part of the gap below it, so it sits closer
+   to its content than to the block before. */
+.analisis__titulo {
+  margin: 0 0 var(--espacio-sm);
+  color: var(--tinta);
+}
+
+.analisis__principal > .analisis__titulo,
+.analisis__aside > .analisis__titulo {
+  margin-bottom: calc(-1 * var(--espacio-md));
+}
+
+/* Its rows are inset and padded: the title lines up with them and needs no space of its own. */
+.analisis__historico > .analisis__titulo {
+  margin: 0 var(--margen-pantalla);
+}
+
+/* An amount never breaks, at any width: the name beside it gives way. */
+.analisis .cifra-xl,
+.analisis .analisis__dia-cifra {
+  white-space: nowrap;
+}
+
+/* An expense category's name ends in an ellipsis and its subtotal stays whole. The last
+   row (the purchases line, with its note) is not a name: it wraps and is never cut. */
+.analisis .analisis__gastos > .gastos__categoria-cabecera:not(:last-child) > .gastos__categoria-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analisis .analisis__gastos > .gastos__categoria-cabecera:last-child > .gastos__categoria-nombre {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.analisis .gastos__categoria-subtotal {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* `AnalisisCompu.dc.html`'s own tables (variety, week and month). `Analisis.tsx`
@@ -4355,40 +4442,12 @@ a.boton--enlace {
      width, as the sale detail's total does, so nine digits and their "$" fit at 246 px. */
   .analisis .cifra-xl {
     font-size: clamp(20px, 8.5vw, 54px);
-    white-space: nowrap;
-  }
-
-  .analisis .analisis__monto-cifra,
-  .analisis .analisis__dia-cifra {
-    white-space: nowrap;
   }
 
   /* The aside: the page's column may not be wider than the screen, whatever it holds. */
   .analisis .analisis__aside,
-  .analisis .analisis__dias,
-  .analisis .analisis__gastos {
+  .analisis .analisis__dias {
     min-width: 0;
-  }
-
-  /* An expense category's name ends in an ellipsis and its subtotal stays whole. The last
-     row (the purchases line, with its note) is not a name: it wraps and is never cut. */
-  .analisis .analisis__gastos > .gastos__categoria-cabecera:not(:last-child) > .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .analisis .analisis__gastos > .gastos__categoria-cabecera:last-child > .gastos__categoria-nombre {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow-wrap: break-word;
-  }
-
-  .analisis .gastos__categoria-subtotal {
-    flex: none;
-    white-space: nowrap;
   }
 }
 
@@ -4480,6 +4539,11 @@ a.boton--enlace {
   .analisis__aside {
     flex: 1 1 300px;
     max-width: 380px;
+  }
+
+  /* Expenses puts its month selector after its header; in Analysis it stays first, as written. */
+  .analisis .gastos__mes {
+    order: 0;
   }
 
   /* `InicioCompu`: Te deben and Lo que te queda sit side by side instead of
