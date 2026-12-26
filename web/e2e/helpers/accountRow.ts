@@ -3,24 +3,37 @@
  * and what is wrong with how it is shown.
  */
 
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Request, Response } from '@playwright/test'
 import { revealOffset } from '../../src/shell/revealPlan.js'
 import { customerNewSaleLink } from './sale.js'
 
-/** Starts listening for the Payment's save; call it before tapping Save, await it afterwards. */
-export async function savedPaymentRow(page: Page): Promise<Locator> {
-  const response = await page.waitForResponse((r) => r.request().method() === 'POST' && /\/customers\/\d+\/payments$/.test(r.url()))
-  const saved: { payment: { id: number } } = await response.json()
-  // What `accountRowKey` makes for a Payment. Its module cannot be imported here: its own imports
-  // have no file extension, which the specs' module resolution refuses.
-  return page.locator(`[data-account-row="payment-${saved.payment.id}"]`)
+/** A save that records an Account row: its request, and the row the answer to it names. */
+export interface SavedRow {
+  isSave: (request: Request) => boolean
+  rowOf: (page: Page, response: Response) => Promise<Locator>
 }
 
-/** Starts listening for a Sale's save; call it before the tap that saves, await it afterwards. */
-export async function savedSaleRow(page: Page): Promise<Locator> {
-  const response = await page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/sales'))
-  const saved: { id: number } = await response.json()
-  return page.locator(`[data-account-row="sale-${saved.id}"]`)
+export const paymentRow: SavedRow = {
+  isSave: (request) => request.method() === 'POST' && /\/customers\/\d+\/payments$/.test(request.url()),
+  async rowOf(page, response) {
+    const saved: { payment: { id: number } } = await response.json()
+    // What `accountRowKey` makes for a Payment. Its module cannot be imported here: its own imports
+    // have no file extension, which the specs' module resolution refuses.
+    return page.locator(`[data-account-row="payment-${saved.payment.id}"]`)
+  },
+}
+
+/** For a spec on the running clock: listens for the Payment's save; call it before tapping Save. */
+export async function savedPaymentRow(page: Page): Promise<Locator> {
+  return paymentRow.rowOf(page, await page.waitForResponse((response) => paymentRow.isSave(response.request())))
+}
+
+export const saleRow: SavedRow = {
+  isSave: (request) => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/sales'),
+  async rowOf(page, response) {
+    const saved: { id: number } = await response.json()
+    return page.locator(`[data-account-row="sale-${saved.id}"]`)
+  },
 }
 
 type Box = Pick<DOMRect, 'top' | 'bottom'>
