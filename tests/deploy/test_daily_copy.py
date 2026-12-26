@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -530,6 +530,7 @@ def test_help_does_nothing(
 
     out, err = capsys.readouterr()
     assert (exited.value.code, out.startswith(USAGE), err) == (0, True, "")
+    assert "expired" in out
 
 
 # --- the real inputs --------------------------------------------------------------
@@ -609,6 +610,7 @@ NOT_REPORTED = f"{FAILED}the copy was pushed, but the result could not be report
 CUT_COPYING = f"{CUT}while copying the database.\n"
 CUT_FINISHING = f"{CUT}while finishing; the copy was pushed.\n"
 WAITING = "while waiting for the backups repository."
+DELETING = "while deleting expired copies; the new copy was pushed."
 MAY_REMAIN = (
     "unencrypted data may remain: the temporary directory could not be removed. "
     f"Delete the {PREFIX}* directory by hand.\n"
@@ -662,6 +664,33 @@ def _copy(inputs: daily_copy.Inputs, capsys: pytest.CaptureFixture[str]) -> tupl
 
 def _name() -> str:
     return copy_name(NOW, str(os.getpid()))
+
+
+def _branches(remote: Path) -> list[str]:
+    return sorted(line.split("refs/heads/")[1] for line in _refs(remote).splitlines())
+
+
+def test_a_run_deletes_the_copies_older_than_30_days_and_no_other(
+    ready: daily_copy.Inputs,
+    remote: Path,
+    database: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    age = timedelta(days=30)
+    kept = _store(remote, NOW - age)
+    _store(remote, NOW - age - timedelta(seconds=1))
+    reads: list[None] = []
+
+    def once() -> datetime:
+        if reads:
+            pytest.fail("the clock was read a second time")
+        reads.append(None)
+        return NOW + timedelta(microseconds=999999)
+
+    status, out, err = _copy(replace(ready, clock=once), capsys)
+
+    assert (status, out, err) == (0, f"daily copy pushed: {_name()}, of {database}\n", "")
+    assert _branches(remote) == sorted([kept, _name()])
 
 
 def test_a_run_pushes_one_sealed_copy_that_the_drill_and_the_check_accept(
@@ -727,6 +756,153 @@ def test_a_database_that_cannot_be_used_fails_before_the_repository_is_asked_for
     assert _copy(_for(tmp_path / "absent.git", source), capsys) == (1, "", NOT_FOUND)
 
     assert source.exists() == (content is not None)
+
+
+NOT_DELETED = (
+    f"{FAILED}the new copy was pushed, but the deletion of expired copies was not confirmed.\n"
+)
+CUT_DELETING = f"{CUT}{DELETING}\n"
+
+
+def _expired_copy(remote: Path) -> str:
+    return _store(remote, NOW - timedelta(days=31))
+
+
+def _second_listing(monkeypatch: pytest.MonkeyPatch, then: Callable[[str], str]) -> list[float]:
+    """The first `list_heads` of the run is the real one; a later one gives `then` of the
+    real text. Returns the timeout of every call."""
+    timeouts: list[float] = []
+    listed = BackupRepository.list_heads
+
+    def listing(repository: BackupRepository) -> str:
+        timeouts.append(repository.timeout)
+        text = listed(repository)
+        return text if len(timeouts) == 1 else then(text)
+
+    monkeypatch.setattr(BackupRepository, "list_heads", listing)
+    return timeouts
+
+
+def _as_listed(text: str) -> str:
+    return text
+
+
+def _unreachable(text: str) -> str:
+    raise Unreachable
+
+
+def _malformed(text: str) -> str:
+    return "not a listing\n"
+
+
+def _unexpected(text: str) -> str:
+    raise RuntimeError("a secret")
+
+
+@pytest.mark.parametrize(
+    ("second", "denied", "deletions"),
+    [
+        (_as_listed, True, 1),  # the remote refuses the real deletion
+        (_unreachable, False, 0),
+        (_malformed, False, 0),
+        (_unexpected, False, 0),
+    ],
+    ids=["refused deletion", "unreachable listing", "malformed listing", "unexpected"],
+)
+def test_a_failed_deletion_keeps_the_copies_and_is_not_retried(
+    second: Callable[[str], str],
+    denied: bool,
+    deletions: int,
+    ready: daily_copy.Inputs,
+    remote: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old = _expired_copy(remote)
+    if denied:
+        deny = ["git", "--git-dir", str(remote), "config", "receive.denyDeletes", "true"]
+        subprocess.run(deny, check=True)
+    listings = _second_listing(monkeypatch, second)
+    asked: list[Collection[str]] = []
+    delete = BackupRepository.delete
+
+    def deleting(repository: BackupRepository, names: Collection[str]) -> None:
+        asked.append(names)
+        delete(repository, names)
+
+    monkeypatch.setattr(BackupRepository, "delete", deleting)
+    # Room for many attempts, so that a retry would pause and be seen.
+    monkeypatch.setattr(daily_copy, "time", _Time(lambda: pytest.fail("it was retried")))
+
+    assert _copy(replace(ready, deadline=1600.0, pause=5), capsys) == (1, "", NOT_DELETED)
+
+    assert (len(listings), len(asked)) == (2, deletions)
+    assert _branches(remote) == sorted([old, _name()])
+
+
+def test_the_deletion_has_60_seconds_per_git_call_whatever_the_deadline(
+    ready: daily_copy.Inputs, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listings = _second_listing(monkeypatch, _as_listed)
+    deletions: list[float] = []
+    delete = BackupRepository.delete
+
+    def deleting(repository: BackupRepository, names: Collection[str]) -> None:
+        deletions.append(repository.timeout)
+        delete(repository, names)
+
+    monkeypatch.setattr(BackupRepository, "delete", deleting)
+
+    assert _copy(ready, capsys)[::2] == (0, "")
+
+    assert (listings, deletions) == ([30, 60], [60])
+
+
+@pytest.mark.parametrize(
+    ("method", "swallowed", "line"),
+    [
+        ("list_heads", False, CUT_DELETING),
+        ("list_heads", True, CUT_DELETING),
+        ("push", True, f"{CUT}while pushing the copy; it may have arrived.\n"),
+    ],
+    ids=["raised in the listing", "swallowed in the listing", "swallowed in the push"],
+)
+@pytest.mark.usefixtures("own_handlers")
+def test_a_signal_before_the_deletion_deletes_nothing(
+    method: str,
+    swallowed: bool,
+    line: str,
+    ready: daily_copy.Inputs,
+    remote: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old = _expired_copy(remote)
+
+    def signalled() -> None:
+        if swallowed:
+            _SignalsWhenDropped()
+        else:
+            _raise(signal.SIGTERM)
+
+    if method == "push":
+        push = BackupRepository.push
+
+        def pushing(repository: BackupRepository, path: Path) -> None:
+            push(repository, path)
+            signalled()
+
+        monkeypatch.setattr(BackupRepository, "push", pushing)
+    else:
+
+        def after_listing(text: str) -> str:
+            signalled()
+            return text
+
+        _second_listing(monkeypatch, after_listing)
+
+    assert _copy(ready, capsys) == (143, "", line)
+    assert _branches(remote) == sorted([old, _name()])
 
 
 Break = Callable[[pytest.MonkeyPatch, Path], None]  # given the remote
@@ -812,6 +988,7 @@ def test_a_step_that_fails_says_its_own_line_and_pushes_nothing(
 ) -> None:
     broken(monkeypatch, remote)
     _store(remote, NOW - HOUR)  # a copy that must survive the failure
+    _expired_copy(remote)  # and one that only a confirmed push may delete
     before = _refs(remote)
 
     assert _copy(ready, capsys) == (1, "", line)
@@ -952,8 +1129,9 @@ def test_a_directory_that_stays_is_the_only_thing_said(
         (signal.SIGTERM, drill, "row_counts", "while counting the rows of the copy."),
         (signal.SIGTERM, backup_copy, "seal", "while encrypting the copy."),
         (signal.SIGTERM, BackupRepository, "push", "while pushing the copy; it may have arrived."),
+        (signal.SIGTERM, BackupRepository, "delete", DELETING),
     ],
-    ids=["SIGHUP", "SIGINT", "SIGTERM", "find", "wait", "count", "seal", "push"],
+    ids=["SIGHUP", "SIGINT", "SIGTERM", "find", "wait", "count", "seal", "push", "delete"],
 )
 @pytest.mark.usefixtures("own_handlers")
 def test_a_signal_removes_the_directory_and_names_its_step(
