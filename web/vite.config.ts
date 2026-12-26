@@ -19,6 +19,7 @@ const API_SEGMENTS = [
   'api',
   'expenses',
   'expense-categories',
+  'error-reports',
   'health',
   'docs',
   'redoc',

@@ -103,9 +103,7 @@ def test_a_report_is_recorded_unmapped_with_its_own_release() -> None:
 
     front_reports(records).report(1, REPORT)
 
-    assert records.appended == [
-        ErrorRecord(NOW, "0123abc", "TypeError", "unmapped", "/sales/:id")
-    ]
+    assert records.appended == [ErrorRecord(NOW, "0123abc", "TypeError", "unmapped", "/sales/:id")]
 
 
 @pytest.fixture
