@@ -363,8 +363,8 @@ def _raise(signum: signal.Signals) -> NoReturn:
 class _Time:
     """In place of the `time` module of `daily_copy`: only a pause moves it."""
 
-    def __init__(self, on_sleep: Callable[[], object] = lambda: None) -> None:
-        self.now = 1000.0
+    def __init__(self, on_sleep: Callable[[], object] = lambda: None, now: float = 1000) -> None:
+        self.now = now
         self.pauses: list[float] = []
         self._on_sleep = on_sleep
 
@@ -707,9 +707,6 @@ def test_a_run_pushes_one_sealed_copy_that_the_drill_and_the_check_accept(
     assert _check(inputs, capsys) == _passed(_name(), NOW)
 
 
-# --- a run that fails -------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "content",
     [None, b"", b"not a database, whatever its name says " * 100],
@@ -781,6 +778,8 @@ def _without_a_recipient(monkeypatch: pytest.MonkeyPatch, remote: Path) -> None:
 
 def _oversized(monkeypatch: pytest.MonkeyPatch, remote: Path) -> None:
     _around_seal(monkeypatch, lambda sealed: os.truncate(sealed, 94371841))  # sparse
+    # A clock well before the deadline, so that a retry would pause.
+    monkeypatch.setattr(daily_copy, "time", _Time(lambda: pytest.fail("it was retried"), -60))
 
 
 def _refusing_the_push(monkeypatch: pytest.MonkeyPatch, remote: Path) -> None:
