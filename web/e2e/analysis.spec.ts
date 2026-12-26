@@ -509,7 +509,7 @@ async function placeOf(amount: Locator) {
     const range = document.createRange()
     range.selectNodeContents(node)
     const box = node.getBoundingClientRect()
-    const container = (node.closest('table')?.parentElement as HTMLElement).getBoundingClientRect()
+    const container = node.closest('table')!.parentElement!.getBoundingClientRect()
     return {
       lines: range.getClientRects().length,
       left: box.left,
