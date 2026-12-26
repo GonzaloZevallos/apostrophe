@@ -8,6 +8,7 @@ import './styles/app.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { installErrorHooks, rootErrorOptions } from './errorReports/hooks'
 import { fontsReady } from './fontsReady'
 import { bootLanguage, startLanguage } from './i18n/language'
 import { startKeepFocusVisible } from './shell/keepFocusVisible'
@@ -17,6 +18,9 @@ import { startThemeSync } from './theme/theme'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('index.html has no #root')
+
+// Before anything is awaited, so that no later failure goes unheard.
+installErrorHooks(window)
 
 // ADR-0026, as the owner's decision of 2026-10-29 amends it: the device's theme before the
 // first render, Entrar included, and all of it before anything is awaited. With nothing
@@ -34,7 +38,7 @@ if (bootLanguage !== 'en') await startLanguage()
 // The first screen is laid out in Geist, not in the fallback face it would swap out of.
 await fontsReady(document.fonts)
 
-createRoot(root).render(
+createRoot(root, rootErrorOptions).render(
   <StrictMode>
     <App />
   </StrictMode>,
