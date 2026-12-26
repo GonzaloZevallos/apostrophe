@@ -3540,14 +3540,34 @@ a.boton--enlace {
   }
 }
 
-.cuenta-cliente__fila {
+/* A row and, when it opens a Sale, the link around its content lay that content out alike. */
+.cuenta-cliente__fila,
+.cuenta-cliente__enlace {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: 12px;
   row-gap: 4px;
+}
+
+.cuenta-cliente__fila {
   padding: 13px 0;
   border-bottom: 1px solid var(--deuda-linea);
+}
+
+/* A linked row's vertical padding is the link's, so it is part of the target. */
+.cuenta-cliente__fila--enlace {
+  padding-block: 0;
+}
+
+.cuenta-cliente__enlace {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--alto-tocable);
+  padding: 13px 0;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
 }
 
 .cuenta-cliente__fila:last-child {
@@ -6741,7 +6761,8 @@ a.boton--enlace {
  *   .riel-lateral__ajustes, .mas__item, .ajustes__item, .mas-info__boton, .sale-card,
  *   .fila-gasto, .fila-entrada, .fila-entrada__enlace, .lista-clientes__fila,
  *   .bloque-deben__titulo, .bloque-deben__fila, .bloque-deben__datos, .fila-stock--enlace, .variedad-item,
- *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .pestanas__opcion,
+ *   .variedad-fila, .variedades__todas, .catalogo__fila-nombre, .cuenta-cliente__enlace,
+ *   .pestanas__opcion,
  *   .selector-pago__opcion, .gastos__mes-boton, .encabezado__volver, .historial-fila__borrar;
  *   resting on --superficie or --papel itself, so --linea is the fill cue (these come after
  *   the --superficie group): .ajustes-tema__opcion and .inicio-segmento, plain and
@@ -6817,6 +6838,7 @@ a.boton--enlace {
     .variedad-fila,
     .variedades__todas,
     .catalogo__fila-nombre,
+    .cuenta-cliente__enlace,
     .pestanas__opcion,
     .selector-pago__opcion,
     .gastos__mes-boton,

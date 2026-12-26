@@ -16,8 +16,8 @@
  *     has held for two frames, then sets `min(offset, maximum scroll)` once. A touch, a wheel,
  *     a key or a new navigation ends the wait. The 5 s ceiling is only a net.
  *   - The one exception (Payment reveal, docs/product/payment-reveal.md): the first change of
- *     path after a Payment was saved from a Customer's card takes that entry (`justRecorded.ts`).
- *     If it leads to that card, nothing is decided by `decideScroll`: the page goes to the top,
+ *     path after a save left a note (a Payment or a Sale, `justRecorded.ts`) takes that note.
+ *     If it leads to that Customer's card, nothing is decided by `decideScroll`: the page goes to the top,
  *     the same wait holds until the settled card shows the row, and the row is revealed in the
  *     clear band (`revealPlan.ts`), unless the page has left the top by then. When the wait ends
  *     on that card (reveal, input or ceiling) the offset remembered is where the page is.

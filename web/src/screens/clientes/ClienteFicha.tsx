@@ -10,7 +10,7 @@
  * (ADR-0004).
  */
 
-import { CUSTOMERS, CUSTOMER_EDIT, SALE_NEW, paymentLink, pathTo } from '../../routes'
+import { CUSTOMERS, CUSTOMER_EDIT, SALE, SALE_NEW, paymentLink, pathTo } from '../../routes'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router'
@@ -252,10 +252,12 @@ export default function ClienteFicha() {
 
       <section className="cuenta-cliente" aria-labelledby="cuenta-cliente-titulo">
         <AccountHeading live failure={rows.length > 0 ? failure : undefined} />
+        {/* The first read only: a re-read keeps what is drawn. Never beside the failed-read line. */}
+        {account.isPending && failure === undefined && <Loading />}
         {/* A failed read with nothing to draw must not look like an empty history. */}
         {rows.length === 0 && failure !== undefined && (failure === 'offline' ? <SinConexion /> : <ErrorGenerico />)}
         {shownRows(rows).map((row) => (
-          <AccountRowLine key={rowKey(row)} row={row}>
+          <AccountRowLine key={rowKey(row)} row={row} to={row.kind === 'sale' ? pathTo(SALE, { id: row.sale.id }) : undefined}>
             {row.kind === 'payment' && (
               <Boton
                 variant="icon"
