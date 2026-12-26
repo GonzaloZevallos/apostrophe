@@ -12,10 +12,13 @@
 - Cuando estoy eligiendo el Customer al que pertenece una Sale y lo que tipeé está mal o no encuentra a nadie, quiero vaciar la búsqueda con un toque y seguir tipeando, para encontrar a la persona correcta sin borrar letra por letra ni perder lo que estaba haciendo.
 - Cuando busco un Customer en la lista, o un Product mientras armo una venta en el teléfono, quiero tipear parte de lo que busco y borrarlo con un toque, para volver a buscar sin perder mi lugar ni el teclado.
 - Cuando registro algo que quizá no pasó hoy, como una Expense que pagué antes o Stock que entró hace unos días, quiero ver de un vistazo en qué día va a quedar, para guardarlo sin archivarlo en el día o el año equivocado.
+- Cuando cambio de pestaña en el celular, ocupado y con poco tiempo, quiero que todo lo que las pestañas comparten (el avatar "Settings", el título o la fecha, la barra de abajo y su +) quede exactamente donde estaba, para que solo cambie el contenido y pueda tocar sin volver a buscar nada.
 
 ## Alcance
 
 Esta definición dice cómo se ven los controles compartidos de los formularios. No cambia qué hace, valida ni guarda ninguno. Cada regla vale en todas las pantallas que usan el control, en claro y en oscuro, en el teléfono y en la computadora.
+
+También dice dónde queda lo que se repite entre las pestañas del celular.
 
 ## Reglas
 
@@ -31,6 +34,24 @@ Esta definición dice cómo se ven los controles compartidos de los formularios.
   - Las partes de un mismo control no cuentan como controles separados: la cifra, la abreviatura de la Unit y los botones − y + de un Quantity field son un solo control.
   - Es un mínimo: nunca achica un espacio que ya es mayor.
 - **Accesibilidad:** cada control conserva su rol y su nombre accesible.
+
+## Lo que se repite entre pestañas no se mueve
+
+Vale en el teléfono (menos de 900 px), en Home, Analysis, Sales, Customers y Products.
+
+- Un elemento que se repite entre pestañas tiene la misma caja en todas. Son el avatar "Settings", el título o la fecha, la fila que los contiene, la barra de abajo y su +.
+- En el título o la fecha se comparan el borde izquierdo y el centro vertical, porque el texto de cada pestaña es distinto. En la fila se compara el alto.
+- Vale también entre los estados de una misma pestaña: mientras carga, con error, vacía, sin conexión y con datos.
+- La fila es una sola, `PhoneHeaderRow` (`web/src/components/PhoneHeaderRow.tsx`): primero el título o la fecha, después las acciones y al final el avatar. Ninguna pestaña cambia con reglas propias su alto, su espacio interior, su alineación ni su borde derecho.
+- Cada encabezado conserva lo suyo: Home y Analysis muestran la fecha; Sales, Customers y Products, su título.
+- El botón redondo "+" del encabezado de una pestaña es propio de esa pestaña y no se compara.
+- El Offline notice flota sobre la página y no empuja el encabezado (offline-notice.md).
+
+### Métricas
+
+- **Nada compartido salta**: a 320 y 390 px, diferencias de más de 0,5 px entre dos pestañas en el mismo estado, o entre dos estados de la misma pestaña: 0, sin excepciones, según `web/e2e/nothingSharedMoves.spec.ts`.
+- **El control detecta el defecto**: el mismo spec falla con distancias reales sobre el código anterior al arreglo y pasa después sin aflojarse, según `docs/evidence/GH-2138/guard.md`.
+- **Una pestaña nueva entra sola**: el spec toma las pestañas del registro de pantallas, nunca de una lista escrita a mano.
 
 ## Encabezado de una Sheet
 
