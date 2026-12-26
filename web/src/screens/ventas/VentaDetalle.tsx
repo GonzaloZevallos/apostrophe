@@ -18,7 +18,15 @@
  * cliente" sheet `NuevaVenta` uses (`NuevaVentaCliente`), with `allowNone={false}`
  * so "Sin cliente" never shows here (PM round 4). On success the toast "Cliente
  * asignado" shows in place — no navigation, so it is a local `AvisoExito`, not a
- * history-state toast. If a partner assigned one first, `sale.customer_already_assigned`
+ * history-state toast.
+ *
+ * One component instance serves Sale 10 and then Sale 11, so an assignment carries its
+ * Sale id in the mutation's variables, and its answer changes the screen only on the
+ * history entry it was made from (the Sale's page or its Customer sheet). The notice,
+ * the failure and the wait for the new detail each keep their Sale's id. The cache work
+ * runs wherever the seller is.
+ *
+ * If a partner assigned one first, `sale.customer_already_assigned`
  * shows its own fixed message (through `RefusalCode`/`resolveOverride`, like every
  * other screen's refusal handling) and the detail is invalidated so it refreshes
  * with the customer now on it; lines are never repriced (PRD, "Detalle de venta").
@@ -51,7 +59,7 @@ import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneScreen from '../../components/GoneScreen'
 import SinConexion from '../../components/SinConexion'
 import Loading from '../../components/Loading'
-import { SheetStackProvider, useSheet } from '../../components/useSheetStack'
+import { SheetStackProvider, useRouterHandle, useSheet } from '../../components/useSheetStack'
 import { isUnit, type Unit } from '../../domain/units'
 import { formatDateShort } from '../../format/dates'
 import type { MoneyFormatter } from '../../format/money'
@@ -112,6 +120,16 @@ function deleteTitle(sale: SaleDetail, money: MoneyFormatter): string {
 const DELETE_TOAST = 'common:saleDeleted'
 const UNDO_TOAST = 'common:saleDeletedStockBack'
 
+/** What an assignment was made from, taken from the render that drew its sheet: the Sale, and
+ * the history entries of that Sale's page and of the sheet over it (ADR-0027). */
+interface AssignOrigin {
+  saleId: string
+  pageKey: string | null
+  sheetKey: string
+}
+
+type AssignFailure = { saleId: string; kind: 'offline' } | { saleId: string; kind: 'refused'; message: string }
+
 /** One sheet stack per screen (ADR-0027): Asignar cliente is level 1, Nuevo cliente level 2. */
 export default function VentaDetalle() {
   return (
@@ -130,6 +148,16 @@ function VentaDetalleScreen() {
   const titleId = useId()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const router = useRouterHandle()
+  // Set in the setup, not only at creation: StrictMode runs the cleanup once on a live page.
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const [feedback] = useState(() => readFeedback(location.state))
   const justSaved = feedback?.kind === 'saved'
@@ -188,17 +216,22 @@ function VentaDetalleScreen() {
   const [deleteFailed, setDeleteFailed] = useState(false)
 
   const assignSheet = useSheet(1)
-  const [assignError, setAssignError] = useState<string | null>(null)
-  const [assignOffline, setAssignOffline] = useState(false)
+  // The page's history entry at the "Assign customer" tap.
+  const [pageKey, setPageKey] = useState<string | null>(null)
+  // Kept with its Sale's id, like `voidNotice`.
+  const [assignFailure, setAssignFailure] = useState<AssignFailure | null>(null)
   // One notice slot: "Customer assigned" and "Bill copied" share the one `AvisoExito` and timer.
-  const [notice, setNotice] = useState<'assigned' | 'copied' | null>(null)
+  const [notice, setNotice] = useState<'copied' | { assignedTo: string } | null>(null)
   // After a successful PUT the detail is read again; the sale bill stays busy until the loaded
   // detail shows the customer (never a timestamp: a focus refetch that began before the PUT can
-  // still answer the detail from before it).
-  const [awaitingAssigned, setAwaitingAssigned] = useState(false)
+  // still answer the detail from before it). Holds the id of the Sale it waits for.
+  const [awaitingAssigned, setAwaitingAssigned] = useState<string | null>(null)
 
+  // Variables only: a mutation paused offline takes each render's `mutationFn`, and that
+  // render's `saleId` may be another Sale's by then.
   const assignMutation = useMutation({
-    mutationFn: (customerId: number) => assignCustomer(saleId, customerId),
+    mutationFn: (assignment: { saleId: string; customerId: number }) =>
+      assignCustomer(assignment.saleId, assignment.customerId),
   })
 
   useEffect(() => {
@@ -209,51 +242,66 @@ function VentaDetalleScreen() {
 
   const assignedCustomerArrived = data !== undefined && data.customer !== null
   // Derived while rendering, not in an effect: the wait ends the render the detail shows the
-  // customer, or the query errors.
-  if (awaitingAssigned && (isError || assignedCustomerArrived)) setAwaitingAssigned(false)
+  // customer, or the query errors. Only the read of the Sale it waits for can end it.
+  if (awaitingAssigned === saleId && (isError || assignedCustomerArrived)) setAwaitingAssigned(null)
+  const refreshing = assignMutation.isPending || (awaitingAssigned === saleId && data?.customer === null)
 
   // The one share of the screen, called before the error and pending returns: the title row taps
   // `onTap`, the block taps `onCopy`.
   const share = useSaleBillShare({
     state: data === undefined ? { kind: 'loading' } : { kind: 'ready', bill: data.bill },
-    refreshing: assignMutation.isPending || (awaitingAssigned && data?.customer === null),
+    refreshing,
     onCopied: () => setNotice('copied'),
   })
 
-  async function onCustomerChosen(customer: Customer | null): Promise<void> {
+  function openAssignSheet(): void {
+    setPageKey(location.key)
+    assignSheet.open()
+  }
+
+  async function onCustomerChosen(customer: Customer | null, origin: AssignOrigin): Promise<void> {
     if (customer === null) return // `allowNone={false}`: the sheet never offers it here.
-    setAssignError(null)
-    setAssignOffline(false)
-    try {
-      await assignMutation.mutateAsync(customer.id)
+    setAssignFailure((failure) => (failure?.saleId === origin.saleId ? null : failure))
+    const failed = await assignMutation.mutateAsync({ saleId: origin.saleId, customerId: customer.id }).then(
+      () => null,
+      (caught: unknown) => ({ caught }),
+    )
+    // Judged once, after the request settles: is the seller still where they made it?
+    const { key } = router.state.location
+    const onEntry = mounted.current && (key === origin.pageKey || key === origin.sheetKey)
+
+    if (failed === null) {
       // The detail is read back from `GET /sales/{id}`, never rebuilt from the PUT's
       // answer: the sale bill's balance comes from the settlement pass only that read
       // runs (ADR-0053), and the PUT's `SaleOut` carries no bill and no line cost
-      // (ADR-0009). `keys.sale(saleId)` shares the `sales` prefix, so this refetches it.
-      setAwaitingAssigned(true)
+      // (ADR-0009). `keys.sale(id)` shares the `sales` prefix, so this refetches it.
+      if (onEntry) setAwaitingAssigned(origin.saleId)
       invalidateResource(queryClient, 'sales')
-      setNotice('assigned')
-    } catch (caught) {
-      if (caught instanceof ApiError && isGone(caught.code)) {
-        // The sale, or the customer just chosen, is gone (a partner deleted
-        // either meanwhile): the same gone path `removeSale` takes below.
-        // `refetchType: 'none'`: this screen's own `keys.sale(saleId)` query is
-        // still mounted for one more tick and would otherwise refetch into a 404
-        // the browser logs on its own (keys.ts).
-        invalidateResource(queryClient, 'sales', { refetchType: 'none' })
-        navigate(SALES, { replace: true, state: gone() })
-      } else if (caught instanceof ApiError) {
-        const override = resolveOverride(ASSIGN_OVERRIDES, caught.code)
-        setAssignError(override?.message ?? GENERIC_REFUSAL)
-        if (override?.refetch === true) {
-          void queryClient.invalidateQueries({ queryKey: keys.sale(saleId) })
-        }
-      } else if (caught instanceof NetworkError) {
-        setAssignOffline(true)
-      } else {
-        setAssignError(GENERIC_REFUSAL)
-      }
+      if (onEntry) setNotice({ assignedTo: origin.saleId })
+      return
     }
+
+    const { caught } = failed
+    if (caught instanceof ApiError && isGone(caught.code)) {
+      // The sale, or the customer just chosen, is gone (a partner deleted
+      // either meanwhile): the same gone path `removeSale` takes below.
+      // `refetchType: 'none'`: this screen's own `keys.sale(saleId)` query is
+      // still mounted for one more tick and would otherwise refetch into a 404
+      // the browser logs on its own (keys.ts).
+      invalidateResource(queryClient, 'sales', { refetchType: 'none' })
+      if (onEntry) navigate(SALES, { replace: true, state: gone() })
+      return
+    }
+    const override = caught instanceof ApiError ? resolveOverride(ASSIGN_OVERRIDES, caught.code) : undefined
+    if (override?.refetch === true) {
+      void queryClient.invalidateQueries({ queryKey: keys.sale(origin.saleId) })
+    }
+    if (!onEntry) return
+    setAssignFailure(
+      caught instanceof NetworkError
+        ? { saleId: origin.saleId, kind: 'offline' }
+        : { saleId: origin.saleId, kind: 'refused', message: override?.message ?? GENERIC_REFUSAL },
+    )
   }
 
   function askToVoid(event: MouseEvent<HTMLElement>): void {
@@ -336,7 +384,6 @@ function VentaDetalleScreen() {
     )
   }
   const sale = data
-  const refreshing = assignMutation.isPending || (awaitingAssigned && sale.customer === null)
 
   return (
     <ContentArea as="main" className="pantalla venta-detalle">
@@ -381,7 +428,7 @@ function VentaDetalleScreen() {
           date={sale.date}
           language={i18n.language}
           payment={sale}
-          onAssign={sale.customer === null ? assignSheet.open : undefined}
+          onAssign={sale.customer === null ? openAssignSheet : undefined}
           assignDisabled={refreshing}
         />
 
@@ -392,14 +439,16 @@ function VentaDetalleScreen() {
           note={sale.note}
         />
 
-        {notice === 'assigned' && <AvisoExito texto={SALES_TEXT.customerAssigned} />}
+        {notice !== 'copied' && notice?.assignedTo === saleId && <AvisoExito texto={SALES_TEXT.customerAssigned} />}
         {notice === 'copied' && <AvisoExito texto={t('sales:bill.copied')} />}
-        {assignOffline && <SinConexion />}
-        {assignError !== null && (
-          <span className="campo__error" role="alert">
-            {assignError}
-          </span>
-        )}
+        {assignFailure?.saleId === saleId &&
+          (assignFailure.kind === 'offline' ? (
+            <SinConexion />
+          ) : (
+            <span className="campo__error" role="alert">
+              {assignFailure.message}
+            </span>
+          ))}
 
         <div className="venta-detalle__acciones">
           <SaleBillButton share={share} hasBill={sale.bill !== null} />
@@ -415,7 +464,12 @@ function VentaDetalleScreen() {
       </div>
 
       {assignSheet.isOpen && (
-        <NuevaVentaCliente allowNone={false} onChosen={(customer) => void onCustomerChosen(customer)} />
+        // The origin is this render's: "New customer" calls `onChosen` after its own request,
+        // when the seller may already be on another Sale.
+        <NuevaVentaCliente
+          allowNone={false}
+          onChosen={(customer) => void onCustomerChosen(customer, { saleId, pageKey, sheetKey: location.key })}
+        />
       )}
 
       {voiding.question !== null && (
