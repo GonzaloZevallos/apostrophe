@@ -308,22 +308,27 @@ describe('takeShot reading on after a miss', () => {
     }
   }
 
+  // What a page does on a scroll, done inside the `scrollTo` call: a `scroll` event arrives only at the
+  // browser's next rendering update, which a read of the page can beat.
+  const onScrollTo = (react: string) =>
+    `<script>{ const jump = window.scrollTo.bind(window); window.scrollTo = (to) => { jump(to); ${react} } }</script>`
+
   // 3000 px: frames at 0, 812, 1624 and 2188. The hero grows on the first scroll, so frame 1 misses;
   // `later` runs on every scroll beyond it.
   const jumps = (later = '') =>
     html(
       `<div id="hero" class="hero" style="height:600px;background:${RED}"></div>${bands([2400, GREEN])}
-       <script>addEventListener('scroll', () => {
+       ${onScrollTo(`
          if (scrollY === 812) document.getElementById('hero').style.height = '600.515625px'
          if (scrollY > 1000) { ${later} }
-       })</script>`,
+       `)}`,
     )
   const collapses = (extra = '') =>
     html(
       `<div id="header" class="header" style="height:200px;background:${RED}"></div>${bands([1000, GREEN])}
        <div style="height:300px"><div style="position:sticky;top:0;height:60px;background:${BLUE}"></div></div>
        ${bands([600, PURPLE])}${extra}
-       <script>addEventListener('scroll', () => { document.getElementById('header').style.height = '50px' }, { once: true })</script>`,
+       ${onScrollTo(`if (scrollY > 0) document.getElementById('header').style.height = '50px'`)}`,
     )
 
   const recorded = async (markup: string) => {
