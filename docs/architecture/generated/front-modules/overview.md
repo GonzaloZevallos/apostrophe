@@ -133,6 +133,7 @@ src_shell-->src_copy
 src_shell-->src_flash
 src_shell-->src_format
 src_shell-->src_i18n
+src_shell-->src_justRecorded_ts
 src_shell-->src_routes_ts
 src_shell-->src_sales
 src_shell-->src_screens
