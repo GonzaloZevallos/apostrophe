@@ -14,6 +14,7 @@ For the daily copy, do sections 3 and 4, then
 [11, the schedule](#11-schedule). See also
 [12, secrets off the machine](#12-secrets-off-the-machine) and
 [13, after a crash](#13-after-a-crash).
+To recover from a copy, see [14, recover for real](#14-recover-for-real).
 
 ## 1. Turso
 
@@ -165,16 +166,40 @@ monitor (outside any session) learns nothing about who uses the installation.
 
 Run by hand — there is no timer and no notification channel (PRD: no new admin
 surface). It takes a Sealed copy, one `age` file holding the database and the row count of
-each of its tables, and the plain X25519 identity file of section 3. From the repository
-root:
-
-```
-uv run --locked python -m scripts.drill <copy.age> --identity <file>
-```
+each of its tables, and the plain X25519 identity file of section 3. **The drill never touches
+the real database. Never paste the private key (that file) in a chat, an issue or a log.**
 
 **`python -m scripts.daily_copy` makes a copy in this format.** It runs daily only once the
 owner installs the schedule of section 11. The first real copy exists after the first run of
 section 10; until then there is none to run the drill on.
+
+Run these from the checkout root, in one terminal:
+1. **Clock and directory.** `date -u` must agree with a phone; if not, fix the clock. Then
+   `umask 077; d="$(mktemp -d "${TMPDIR:-/tmp}/apostrophe-restore-XXXXXX")"`, after which
+   `ls -ld "$d"` must show `drwx------`; if not, stop.
+2. **Identity.** Mount its removable media; give `--identity` the mounted path, without copying
+   (`ls <file>` must find it). Only if it must be copied, copy it to `"$d/identity.txt"` and
+   nowhere else (media is preferred: deleting does not guarantee that an SSD has erased it).
+3. **Choose** the newest copy:
+   ```
+   git ls-remote --heads git@github.com:GonzaloZevallos/apostrophe-backups.git \
+     | uv run --no-project python scripts/newest_backup.py --now "$(date -u +%Y%m%dT%H%M%SZ)"
+   ```
+   `name:` and `created_at:` should be what you expect. A copy `skipped, dated in the future`
+   is a candidate too. On an `error:` line, fix what it names (usually access) and repeat.
+4. **Clone** each candidate with your own SSH access, never the deploy key:
+   ```
+   git clone --depth 1 --single-branch --branch <name> \
+     git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/<name>"
+   ```
+   `ls -l "$d/<name>/<name>"` must show the copy and its size; if not, check name and access.
+5. **Drill** each candidate:
+   `uv run --locked python -m scripts.drill "$d/<name>/<name>" --identity <file>`.
+   It passes with exit status 0 and no failure line; if not, see the result lines below.
+6. Doing section 14? Do this step only when section 14 tells you to. **Clean up**, even
+   after a failure: `rm -rf "$d"`, then `udisksctl unmount -b /dev/<device>` and remove the
+   media. `ls "$d"` must find nothing and `lsblk` no mount point for the device; if not,
+   close what is using it and repeat.
 
 A run opens the copy in a temporary directory of its own, checks it, compares each
 table's row count with the recorded one and removes that directory before it prints
@@ -225,40 +250,18 @@ there, under the system temporary directory or `TMPDIR`, with decrypted data in 
 failed removal is reported with the `decrypted data may remain` line; a forced end leaves
 no line, so look for the directory and delete it by hand.
 
+**Copies in the earlier format** (made before `scripts.daily_copy`, no recorded counts): the
+drill cannot open them, which does not mean a wrong key or a lost copy. After steps 1 to 4,
+`age -d -i <file> -o "$d/restored.db" "$d/<name>/<name>"` gives the database, and
+`sqlite3 -readonly "$d/restored.db" "PRAGMA integrity_check"` must print `ok` (if not, try
+another copy). Then do step 6. They can remain for up to 30 days after they were made.
+
 Every command below runs from the repository root and stays out of its working tree:
 start with `umask 077; d="$(mktemp -d)"`, and finish with `rm -rf "$d"` once you have
 read the result. If a run is interrupted before that last command, `$d` is left behind
 with decrypted data in it — find it and remove it by hand. An interrupted point-in-time
 check (below) also leaves its temporary Turso database: find `apostrophe-restore-…` in
 `turso db list` and destroy it by hand.
-
-**An `age`-encrypted copy** (a branch of the private backups repository, named
-`backup-<UTC %Y%m%dT%H%M%SZ>-<run_id>.db.age` and holding one file of the same name — the
-one format this README and `scripts/newest_backup.py`'s own filter share). Until the
-schedule of section 11 is installed, that repository gains a copy only when one is run by
-hand. The restore uses your own SSH access to the private repository, never a deploy key:
-
-```
-umask 077; d="$(mktemp -d)"
-git ls-remote --heads git@github.com:GonzaloZevallos/apostrophe-backups.git \
-  | uv run --no-project python scripts/newest_backup.py
-# read that command's `name:` and `created_at:` lines, then:
-git clone --depth 1 --single-branch --branch <name> \
-  git@github.com:GonzaloZevallos/apostrophe-backups.git "$d/copy"
-age -d -i <identity file> -o "$d/restored.db" "$d/copy/<name>"
-test -s "$d/restored.db" &&
-sqlite3 -readonly "$d/restored.db" "PRAGMA integrity_check"
-rm -rf "$d"
-```
-
-Only a printed `ok` is a pass. `<identity file>` is the identity of section 3, outside this
-checkout; on the app's machine, read it only from removable media, never from a copy there.
-If it is on removable media, unmount and unplug it afterwards.
-
-Copies made before `scripts.daily_copy` are in the earlier format, with no recorded
-counts: check them with the block above. The drill answers that they cannot be opened,
-which does not mean that the key is wrong or that the copy is lost. A copy that
-`scripts.daily_copy` made is checked with the drill instead (section 10, step 7).
 
 `scripts/newest_backup.py` is the only way to choose which copy is newest — it reads the
 branch names, never a commit time. The monthly drill also checks the latest copy's size:
@@ -316,7 +319,7 @@ If the create failed because a database with that name already exists, do NOT de
 it is not the one this run made. After any other failure of the create, look for the name in
 `turso db list` (`docs.turso.tech/cli/db/list`, checked 2026-12-24) before destroying.
 
-**Cadence**: once before going live (the go-live gate, section 8), after any change to
+**Cadence**: once before relying on the copy (and at the go-live gate), after any change to
 how the app or its backup is configured, and monthly thereafter — the same cadence the
 30-day retention is sized against. That 30-day rule lives in `scripts/newest_backup.py`,
 and each successful `scripts.daily_copy` run deletes the expired copies.
@@ -374,7 +377,7 @@ This is planned hosting: the Turso commands below have not been exercised.
 
 ## 8. Go-live gate checklist (PRD: publishing is a gate for the whole installation)
 
-- [ ] The restore drill (section 6) passes on a real Sealed copy.
+- [ ] The drill of section 6 passes on the newest Sealed copy.
 - [ ] A sale recorded on the published app less than 1 minute before the chosen time is
       still there after a Turso point-in-time restore to that time, into a scratch target.
 - [ ] A daily copy runs and `.venv/bin/python -m scripts.daily_copy --check` passes.
@@ -587,7 +590,113 @@ systemctl --user is-active apostrophe-daily-copy.service apostrophe-daily-copy-c
 Then look in `TMPDIR` or the system temporary directory (section 6 says which):
 
 ```
-find "${TMPDIR:-/tmp}" -maxdepth 1 -type d \( -name 'apostrophe-daily-copy-*' -o -name 'apostrophe-drill-*' \)
+find "${TMPDIR:-/tmp}" -maxdepth 1 -type d \( -name 'apostrophe-daily-copy-*' -o -name 'apostrophe-drill-*' -o -name 'apostrophe-restore-*' \)
 ```
 
 Remove each directory it prints, by its printed path: `rm -rf <printed path>`.
+
+## 14. Recover for real
+
+**This replaces the live database**; a routine drill ends at section 6. If damage was noticed
+late, read *When the newest copy may already hold the damage* below first. Before starting:
+- If the old machine is lost, stolen or may still be running, first remove its deploy key on
+  GitHub (backups repository, Settings, Deploy keys) until it is no longer listed: it could
+  keep pushing stale copies that become the newest.
+- On the same machine, run instead the command below (`stop` alone leaves the timers enabled
+  for the next boot); `systemctl --user list-timers` must then list neither.
+  `systemctl --user disable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer`
+- A replacement machine needs `git`, `uv` 0.12, Node 24, `age`, your own SSH access and a fresh
+  clone of `master`. The same machine rebuilds only if its checkout was moved back, after
+  `git pull` on `master`. Build with `uv venv --python 3.13`, `uv sync --locked`,
+  `npm --prefix web ci` and `npm --prefix web run build`; each must exit 0, or fix its report.
+- The checkout is at least as new as the release that made the copy (`git log -1` shows its
+  date; if older, pull): startup migrates a schema forward and never back.
+- `.env` holds the saved `APOSTROPHE_SECRET_KEY` and the literal absolute database URL
+  (section 10, step 4); `stat -c %a .env` must print `600`, or `chmod 600 .env`. The
+  database's directory must exist (`ls -d <directory>`), or create it.
+
+1. Do steps 1 to 5 of section 6 and **do not clean up yet**. Of two candidates, restore the
+   one with the later `latest change:`. Never restore a copy that fails the drill. If none
+   passes, choose again with `--now` at least 6 minutes before the oldest failed copy's time,
+   or clean up (section 6) and stop. `drill could not run on this machine` and
+   `drill interrupted` are not failures of the copy: fix the cause and drill again.
+2. Decrypt and extract, joined with `&&` and not a pipe:
+   ```
+   age -d -i <file> -o "$d/copy.tar" "$d/<name>/<name>" && tar -xf "$d/copy.tar" -C "$d" apostrophe.db
+   ```
+   `ls -l "$d/apostrophe.db"` must show a non-empty file; if not, fix what was reported.
+3. Stop the app with Ctrl+C in the `serve.sh` terminal. Then run
+   ```
+   for pid in $(pgrep -f 'uvicorn app\.main:create_app'); do readlink "/proc/$pid/cwd"; done
+   ```
+   This checkout's path (`pwd -P`) must not appear; if it does, stop that app. Other paths are
+   other apps: leave them alone. This misses an app run by another user, or started from
+   another checkout against the same database: stop those yourself.
+4. Move the old database aside and place the restored one: paste this whole block at the
+   checkout root, editing only `db` (for a symlink, the real path, as in the copy's `daily copy
+   pushed:` line). The old files are never deleted; never commit their directory.
+```
+d="$d" bash <<'EOF'
+set -euo pipefail
+db=/absolute/path/apostrophe.db
+test -s "$d/apostrophe.db"
+command -v pgrep >/dev/null
+for pid in $(pgrep -f 'uvicorn app\.main:create_app' || true); do
+  if [ "$(readlink "/proc/$pid/cwd")" = "$(pwd -P)" ]; then
+    echo "the app is still running: $pid"; exit 1
+  fi
+done
+env_db="$(sed -n 's|^APOSTROPHE_DATABASE_URL=sqlite:///||p' .env)"
+test -n "$env_db"
+test "$(realpath -m -- "$env_db")" = "$db"
+aside="$(dirname -- "$db")/apostrophe-before-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -m 700 "$aside"
+echo "old files go to: $aside"
+if [ -e "$db" ]; then mv "$db" "$aside/"; fi
+if [ -e "$db-journal" ]; then mv "$db-journal" "$aside/"; fi
+if [ -e "$db-wal" ]; then mv "$db-wal" "$aside/"; fi
+if [ -e "$db-shm" ]; then mv "$db-shm" "$aside/"; fi
+install -m 600 "$d/apostrophe.db" "$db"
+echo "the restored file is in place: $db"
+EOF
+```
+5. The block ends with `the restored file is in place:`. If not, **do not start the app**: the old
+   files are in the original place, the aside directory or both, and none was deleted.
+   - No `old files go to:` line: nothing moved. If silent, check `db`, `.env`, step 2; re-run.
+   - That line was printed: **do not run the block again** (one exception below). If
+     `ls -la <aside>` shows the main database file, any file now at `db` is the new one:
+     `mv <db> "$d/partial.db"`. If not, the file at `db` is the old database: leave it.
+     Return the old files with `mv -n <aside>/* "$(dirname -- <db>)"/`; `ls -A <aside>` must
+     then print nothing. If anything remains, do not start the app or touch `<aside>` or `db`; do
+     step 7's clean-up, then stop. Otherwise fix the cause and go on from step 3.
+   - Exception, only on a new machine that never held the database, when `ls -A <aside>`
+     prints nothing: any file at `db` is the partial new one, so `mv <db> "$d/partial.db"`
+     and run the block again. Never do this on the original machine.
+6. Only after that last line, start the app with `scripts/serve.sh` (or fix what it
+   reports). Sign in and, before use, compare the newest records with the drill's `latest
+   change:`. If they differ, record nothing, stop the app, clean up (section 6) and start
+   again with an older copy (`--now`, as in step 1). The first aside holds the newest data.
+7. Now do section 6's clean-up step. However section 14 ends, also on giving up, do it.
+8. On a replacement machine the backups repository exists: do not create it again. Repeat
+   only *The deploy key* (a new key), *The database file* and *The host key* of section 4,
+   then sections 10 and 11. On the same machine, first save any old copy still needed, still
+   encrypted (section 10, step 2): a missed run can start at once and delete copies over 30
+   days old. Then run the command below; `systemctl --user list-timers` must list both.
+   `systemctl --user enable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer`
+
+### When the newest copy may already hold the damage
+For rows lost or wrong, noticed late, only this differs:
+- As soon as damage is suspected, stop the app and run
+  `systemctl --user disable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer`.
+  Let a copy in progress finish, or run `systemctl --user stop apostrophe-daily-copy.service`.
+  Go on once `systemctl --user is-active apostrophe-daily-copy.service` says `inactive`/`failed`.
+- In section 6's step 3 change only the `--now` value: a UTC time at least 6 minutes before
+  the damage (the script accepts copies dated up to 5 minutes after `--now`). This command
+  takes this machine's local time and subtracts the 6 minutes; check the UTC it prints:
+  `date -u -d "@$(( $(date -d '<YYYY-MM-DD HH:MM>' +%s) - 360 ))" +%Y%m%dT%H%M%SZ`
+- Later copies are named as skipped. That is expected: do not drill or compare them.
+- A passing drill shows that the copy is sound, not that it predates the damage. At step 6,
+  look for the damage before recording anything. If it is still there, stop the app, do
+  section 6's clean-up step and repeat with an earlier time.
+- All recorded after that copy is lost from the app; the first database moved aside keeps it.
+- Before enabling the timers again, save any older copy still needed, still encrypted.

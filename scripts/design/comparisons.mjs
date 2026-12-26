@@ -590,7 +590,10 @@ try {
       if (sides[side].path === null && !sides[side].reason) sides[side].reason = named('could not take the shot', side)
     }
     // A built-only row, and a row with no design, is captured when its built PNG exists: the design side is not asked for.
-    Object.assign(entry, rowCapture(builtStandsIn ? { design: { path: sides.built.path, reason: null }, built: sides.built } : sides))
+    const row = rowCapture(builtStandsIn ? { design: { path: sides.built.path, reason: null }, built: sides.built } : sides)
+    // Field by field, so that nothing but these two is ever written on the entry.
+    entry.capture = row.capture
+    if (row.reasons) entry.reasons = row.reasons
     if (withoutDesign) entry.reasons = { ...entry.reasons, design: NO_DESIGN }
     if (ctx.census) {
       const censusSides = Object.entries(ctx.census).filter(

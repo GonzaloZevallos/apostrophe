@@ -95,6 +95,9 @@ export const keys = {
   // The read before the Void question (`useVoidSale`): never `sale(id)`, whose failed read
   // would replace the Sale's page with an error screen.
   voidRead: (id: string) => [PREFIX.sales, 'void-read', id] as const,
+  // The mutation key of the Sale page's one deletion (`useVoidSale`): it names mutations, not
+  // queries, so it sits outside the `Resource` prefixes and nothing invalidates it.
+  saleDeletion: () => ['sale-deletion'] as const,
   stock: () => [PREFIX.stock] as const,
   archivedStock: () => [PREFIX.stock, 'archived'] as const,
   stockEntry: (id: string) => [PREFIX.stock, 'entries', id] as const,
