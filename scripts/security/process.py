@@ -46,9 +46,7 @@ def _is_inherited_setting(name: str) -> bool:
 
 def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
     """`inherited` with nothing left that changes what git reads or what a scanner reports."""
-    kept = {
-        name: value for name, value in inherited.items() if not _is_inherited_setting(name)
-    }
+    kept = {name: value for name, value in inherited.items() if not _is_inherited_setting(name)}
     return {
         **kept,
         "GIT_CONFIG_GLOBAL": os.devnull,
@@ -58,6 +56,14 @@ def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
         # Not the same path: npm refuses to load one file twice.
         "npm_config_globalconfig": f"{os.devnull}/npmrc",
     }
+
+
+def git_output(root: Path, runner: Runner, step: str, *arguments: str) -> str:
+    """What git printed. A git command that failed is a tool failure, never an empty answer."""
+    result = runner(["git", *arguments], root)
+    if result.exit_code != 0:
+        raise ToolFailureError("git", step, result.exit_code)
+    return result.stdout
 
 
 def run(command: Sequence[str], cwd: Path) -> ProcessResult:

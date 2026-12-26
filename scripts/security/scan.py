@@ -34,7 +34,7 @@ from scripts.security.exceptions import (
 )
 from scripts.security.judge import Mode, Scope, Verdict, judge
 from scripts.security.leaks import find_leaks
-from scripts.security.process import Runner, ToolFailureError, run
+from scripts.security.process import Runner, ToolFailureError, git_output, run
 from scripts.security.samples import Core, self_check
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -53,17 +53,9 @@ class ScanResult:
     merges: int
 
 
-def _git(root: Path, runner: Runner, step: str, *arguments: str) -> str:
-    """What git printed. A git command that failed is a tool failure, never an empty answer."""
-    result = runner(["git", *arguments], root)
-    if result.exit_code != 0:
-        raise ToolFailureError("git", step, result.exit_code)
-    return result.stdout
-
-
 def _base_entries(root: Path, runner: Runner, base: str) -> tuple[ExceptionEntry, ...]:
     """The entries of the exceptions file at `base`; none when that commit has no such file."""
-    listed = _git(
+    listed = git_output(
         root,
         runner,
         "could not list the exceptions file at the base",
@@ -72,7 +64,7 @@ def _base_entries(root: Path, runner: Runner, base: str) -> tuple[ExceptionEntry
     if not listed:
         return ()
     # Not `git show`, which can pass the file through a textconv filter.
-    text = _git(
+    text = git_output(
         root,
         runner,
         "could not read the exceptions file at the base",
@@ -86,7 +78,7 @@ def _base_entries(root: Path, runner: Runner, base: str) -> tuple[ExceptionEntry
 
 def _renames(root: Path, runner: Runner, base: str) -> dict[str, str]:
     """Old path to new path, for the files renamed between `base` and HEAD."""
-    listed = _git(
+    listed = git_output(
         root,
         runner,
         "could not list the renames",
@@ -99,7 +91,7 @@ def _renames(root: Path, runner: Runner, base: str) -> dict[str, str]:
 
 def _changed_paths(root: Path, runner: Runner, base: str) -> list[str]:
     """Every path that differs between `base` and HEAD, a moved file under both names."""
-    listed = _git(
+    listed = git_output(
         root,
         runner,
         "could not list the changed paths",
@@ -135,7 +127,7 @@ def scan(
 
     The self-check runs this too: `samples.py` imports nothing from this module and receives a
     closure over this function that returns `.verdict`."""
-    shallow = _git(
+    shallow = git_output(
         root,
         runner,
         "could not tell whether the repository is shallow",
@@ -159,8 +151,10 @@ def scan(
             scope = Scope.CHANGED
 
     log_range = f"{base}..HEAD" if scope is Scope.CHANGED else "HEAD"
-    commits = _git(root, runner, "could not count the commits", "rev-list", "--count", log_range)
-    merges = _git(
+    commits = git_output(
+        root, runner, "could not count the commits", "rev-list", "--count", log_range
+    )
+    merges = git_output(
         root, runner, "could not count the merges", "rev-list", "--count", "--merges", log_range
     )
     verdict = judge(
