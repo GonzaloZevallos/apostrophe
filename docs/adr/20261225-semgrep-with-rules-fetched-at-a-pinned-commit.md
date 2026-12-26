@@ -6,9 +6,9 @@ summary: "El análisis estático de seguridad es Semgrep y no CodeQL: `scripts/s
 
 # Semgrep, con las reglas bajadas en un commit fijo
 
-GH-2116 (parte 1 de GH-1973). El instalador de seguridad deja Semgrep y sus reglas junto a gitleaks. Todavía nada
-corre Semgrep: las partes siguientes agregan el módulo que lo corre y lo conectan a `python -m scripts.security.scan`,
-y suman a este ADR.
+GH-2116 (parte 1 de GH-1973). El instalador de seguridad deja Semgrep y sus reglas junto a gitleaks. El módulo que
+lo corre, `scripts/security/static_analysis.py`, ya existe (GH-2149), pero `python -m scripts.security.scan` todavía no
+lo llama: conectarlo es de las partes siguientes, que suman a este ADR.
 
 ## Por qué Semgrep y no CodeQL
 
@@ -58,3 +58,52 @@ También quedan afuera las reglas de otros lenguajes y las genéricas. **Sumar u
 - Instalar pide red hacia GitHub y PyPI. Si las reglas no bajan después de tres intentos, el instalador lo marca
   como falla de infraestructura de CI.
 - Las versiones no se actualizan solas. Para subirlas, la cabecera de `install.sh` dice qué cambiar.
+
+## Cómo se corre
+
+El módulo recibe los archivos como texto, los escribe en un árbol temporal junto a una copia real de las reglas y corre
+Semgrep desde ese árbol, nombrando cada archivo. El comando exacto está en `build_command`; las razones:
+
+- `env -u PYTHONPATH -u PYTHONHOME`: sin eso, un paquete puesto en `PYTHONPATH` reemplaza código de Semgrep. No se
+  quitan del entorno limpio común porque git, gitleaks y npm lo comparten. Las variables `SEMGREP_*` sí se quitan ahí.
+- `SEMGREP_SETTINGS_FILE` y `SEMGREP_LOG_FILE` apuntan a la carpeta temporal, porque por defecto van a `HOME`. El de
+  configuración nunca es el dispositivo nulo: Semgrep reemplaza ese archivo.
+- `--legacy --oss-only`, sin métricas ni chequeo de versión, y con los comentarios que suprimen hallazgos apagados.
+- `--max-target-bytes=0` y `--timeout=0`: sin límite. No se fija un límite de tiempo: ninguna regla resultó
+  demasiado lenta en el árbol completo.
+- Las reglas se nombran con la ruta relativa `../rules`, así el ID de cada regla no depende de dónde se instalaron;
+  el módulo le quita el prefijo `rules.`.
+- Un `.mts` o `.cts` se escribe con `.ts` detrás de su nombre y se informa con el propio.
+- El texto de un hallazgo se lee del archivo escaneado en la línea informada: sin login, el campo `lines` del informe
+  no trae el código.
+- Solo se aceptan como error de parseo los tipos `PartialParsing` y `Syntax error` que además nombren un archivo
+  pedido. Cualquier otro error, incluidos un tiempo agotado, falta de memoria o una regla rota, hace fallar la corrida,
+  porque Semgrep termina con código 0 aun con errores en el informe.
+
+## Qué repetir al subir Semgrep o las reglas
+
+Sobre una instalación real, con archivos inventados:
+
+- un patrón plantado se informa en un `.d.ts`, en un `.mts` escrito como `x.mts.ts` y en un `.d.mts` escrito como
+  `x.d.mts.ts`;
+- con un `HOME` temporal vacío no se escribe nada en él;
+- el ID empieza con `rules.` y es idéntico desde dos carpetas de instalación;
+- ejecutables falsos `semgrep`, `pysemgrep` y `semgrep-core` primeros en `PATH` nunca se ejecutan;
+- un paquete `semgrep` falso en `PYTHONPATH` nunca se importa;
+- las reglas que usan `paths:` (hoy ninguna): correr un archivo que deban alcanzar, en una ruta como la del
+  repositorio;
+- los tipos de error de parseo aceptados, `PartialParsing` y `Syntax error`, y la forma del campo `type`;
+- un archivo vacío aparece en `paths.scanned` (hoy sí, con cero bytes).
+
+## Límites conocidos
+
+- **Parseo parcial:** `web/src/api/paymentMethods.ts` no parsea completo: queda sin analizar la llave de cierre de
+  una interfaz. No hay otra versión para probar: 1.190.0 era la más nueva publicada el 2026-12-26.
+- Un archivo que por sus palabras ninguna regla puede alcanzar no se parsea, así que no se sabe si parsea.
+- Semgrep lee parte del Python roto sin informar error de parseo.
+
+## Árbol completo
+
+El 2026-12-26, en el commit `c621ecccb72992428daff4f314c194598bbd983b`, se corrieron 1167 archivos de `app`,
+`scripts`, `deploy`, `web/src` y `web/scripts`, sin las pruebas ni las muestras, en 35 segundos. Todos figuraron en
+`paths.scanned`, incluidos los 81 de cero bytes.
