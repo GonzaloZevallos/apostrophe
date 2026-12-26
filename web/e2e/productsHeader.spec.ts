@@ -58,11 +58,13 @@ interface Row {
   gaps: number[]
   title: { scrollWidth: number; clientWidth: number }
   boxes: { title: Box; action: Box; avatar: Box }
+  rowRight: number
+  avatarMarginRight: number
 }
 
 /** The title row as it lays out now: natural widths, the boxes, the gaps between neighbours and the title's clip. */
 async function measureRow(page: Page): Promise<Row> {
-  return page.locator('.productos-cabecera').evaluate((row) => {
+  return page.locator('.phone-header-row').evaluate((row) => {
     const read = (element: Element): Box => {
       const { left, right, top, bottom, width, height } = element.getBoundingClientRect()
       return { left, right, top, bottom, width, height }
@@ -81,6 +83,8 @@ async function measureRow(page: Page): Promise<Row> {
     const needed = natural + boxes.action.width + boxes.avatar.width + gap * 2
     return {
       available: row.getBoundingClientRect().width,
+      rowRight: row.getBoundingClientRect().right,
+      avatarMarginRight: parseFloat(getComputedStyle(avatar).marginRight),
       needed,
       gaps,
       title: { scrollWidth: title.scrollWidth, clientWidth: title.clientWidth },
@@ -111,7 +115,7 @@ async function resolveToken(page: Page, name: string, property: 'color' | 'backg
     ({ token, prop }) => {
       const probe = document.createElement('span')
       probe.style[prop] = `var(${token})`
-      document.querySelector('.productos-cabecera')?.appendChild(probe)
+      document.querySelector('.phone-header-row')?.appendChild(probe)
       const resolved = getComputedStyle(probe)[prop]
       probe.remove()
       return resolved
@@ -134,13 +138,18 @@ function rowProblems(row: Row): string[] {
       found.push(`${name} is ${box.width.toFixed(2)} x ${box.height.toFixed(2)}, under ${TARGET}`)
     }
   }
+  // The avatar ends at the row's right edge: its own margin is the only offset.
+  const avatarEdge = row.rowRight - row.avatarMarginRight
+  if (Math.abs(avatar.right - avatarEdge) > TOLERANCE) {
+    found.push(`the avatar ends at ${avatar.right.toFixed(2)}, not at the row's right edge ${avatarEdge.toFixed(2)}`)
+  }
   if (row.title.scrollWidth > row.title.clientWidth) {
     found.push(`the title is clipped: scrollWidth ${row.title.scrollWidth} over clientWidth ${row.title.clientWidth}`)
   }
   return found
 }
 
-test('the row check rejects a clipped title, a gap under 8 px, a small action and a wrapped row', () => {
+test('the row check rejects a clipped title, a gap under 8 px, a small action, a wrapped row and an avatar short of the edge', () => {
   const box = (left: number, top: number, width: number, height: number): Box => ({
     left,
     right: left + width,
@@ -155,6 +164,8 @@ test('the row check rejects a clipped title, a gap under 8 px, a small action an
     gaps: [12, 8],
     title: { scrollWidth: 90, clientWidth: 90 },
     boxes: { title: box(0, 0, 90, 44), action: box(102, 0, 44, 44), avatar: box(154, 0, 44, 44) },
+    rowRight: 194,
+    avatarMarginRight: -4,
   }
   expect(rowProblems(whole)).toEqual([])
   expect(
@@ -170,6 +181,7 @@ test('the row check rejects a clipped title, a gap under 8 px, a small action an
     'action is 40.00 x 44.00, under 44',
     'the title is clipped: scrollWidth 95 over clientWidth 90',
   ])
+  expect(rowProblems({ ...whole, rowRight: 272 })).toEqual(["the avatar ends at 198.00, not at the row's right edge 276.00"])
 })
 
 test.describe('the Products phone title row', () => {
@@ -211,7 +223,7 @@ test.describe('the Products phone title row', () => {
         const dark = await page.evaluate(() => document.documentElement.getAttribute('data-tema') === 'oscuro')
         expect(dark, 'the page follows the emulated scheme').toBe(cell.theme === 'dark')
 
-        const scaled = cell.scale === 1 ? [] : await applyTextScale(page, '.productos-cabecera', cell.scale)
+        const scaled = cell.scale === 1 ? [] : await applyTextScale(page, '.phone-header-row', cell.scale)
         if (cell.scale !== 1) await expectTextScaled(page, scaled, cell.scale)
         const row = await measureRow(page)
         if (cell.scale !== 1) await expectTextScaled(page, scaled, cell.scale)

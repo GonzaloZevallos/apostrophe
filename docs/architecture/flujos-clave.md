@@ -1,6 +1,6 @@
 # Flujos clave
 
-Cinco recorridos, de punta a punta, tal como el código los hace hoy: iniciar sesión, registrar una venta con pago en el acto, mover stock, abrir un Business nuevo y una falla inesperada de la API. Cada diagrama numera sus flechas con `autonumber` y termina en una tabla **Fuentes** con una fila por flecha: el paso, el archivo y el símbolo que lo define. Las flechas de vuelta (`-->>`) también llevan número. Los componentes que intervienen están en [componentes.md](componentes.md).
+Seis recorridos, de punta a punta, tal como el código los hace hoy: iniciar sesión, registrar una venta con pago en el acto, mover stock, abrir un Business nuevo, una falla inesperada de la API y la copia diaria con su revisión. Cada diagrama numera sus flechas con `autonumber` y termina en una tabla **Fuentes** con una fila por flecha: el paso, el archivo y el símbolo que lo define. Las flechas de vuelta (`-->>`) también llevan número. Los componentes que intervienen están en [componentes.md](componentes.md).
 
 ## Iniciar sesión
 
@@ -324,3 +324,103 @@ sequenceDiagram
 | 6 | [app/error_records/adapters/uvicorn_log.py](../../app/error_records/adapters/uvicorn_log.py) | `WithoutExceptionText` |
 
 El filtro que instala `filter_server_log` deja solo el nombre de la clase y, si falla el arranque o el cierre, también el archivo, la línea y la función de cada frame. El handler lo registra `create_app`; el mismo `record_failure` sirve al 500 de un monto guardado que no es entero.
+
+## La copia diaria y su revisión
+
+El Operator corre el comando a mano: ninguna copia está programada. Una corrida hace una Sealed copy, la sube al repositorio privado de copias y, con la subida confirmada, borra las copias vencidas. Con `--check` solo dice si la copia más nueva es reciente. El comportamiento completo está en [daily-copy.md](../product/daily-copy.md).
+
+### Hacer, subir y limpiar
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Operator
+  participant Command
+  participant Drill
+  participant Copy
+  participant Names
+  participant Repo as BackupRepository
+  Operator->>Command: python -m scripts.daily_copy
+  Command->>Drill: which database is live
+  Drill-->>Command: the path of the SQLite file
+  Command->>Copy: check_source
+  loop until the repository answers, up to the deadline
+    Command->>Repo: list_heads
+  end
+  loop while the database is busy, up to the deadline
+    Command->>Copy: snapshot
+  end
+  Command->>Command: read the clock once
+  Command->>Drill: integrity of the copy
+  Command->>Drill: row_counts of the copy
+  Command->>Names: copy_name
+  Command->>Copy: seal
+  loop until the push is confirmed, up to the deadline
+    Command->>Repo: push
+  end
+  Command->>Repo: list_heads, one attempt
+  Command->>Names: expired, as of the same clock reading
+  Names-->>Command: the expired names
+  Command->>Repo: delete, one attempt
+  Command-->>Operator: the success line
+```
+
+**Fuentes**
+
+| Paso | Archivo | Símbolo |
+| --- | --- | --- |
+| 1 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `main` |
+| 2 | [scripts/drill.py](../../scripts/drill.py) | `resolve_live_database_url` |
+| 3 | [scripts/drill.py](../../scripts/drill.py) | `sqlite_path` |
+| 4 | [scripts/backup_copy.py](../../scripts/backup_copy.py) | `check_source` |
+| 5 | [scripts/backup_repository.py](../../scripts/backup_repository.py) | `list_heads` |
+| 6 | [scripts/backup_copy.py](../../scripts/backup_copy.py) | `snapshot` |
+| 7 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `Inputs` |
+| 8 | [scripts/drill.py](../../scripts/drill.py) | `integrity` |
+| 9 | [scripts/drill.py](../../scripts/drill.py) | `row_counts` |
+| 10 | [scripts/newest_backup.py](../../scripts/newest_backup.py) | `copy_name` |
+| 11 | [scripts/backup_copy.py](../../scripts/backup_copy.py) | `seal` |
+| 12 | [scripts/backup_repository.py](../../scripts/backup_repository.py) | `push` |
+| 13 | [scripts/backup_repository.py](../../scripts/backup_repository.py) | `list_heads` |
+| 14 | [scripts/newest_backup.py](../../scripts/newest_backup.py) | `expired` |
+| 15 | [scripts/newest_backup.py](../../scripts/newest_backup.py) | `expired` |
+| 16 | [scripts/backup_repository.py](../../scripts/backup_repository.py) | `delete` |
+| 17 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `main` |
+
+Los pasos 5, 6 y 12 comparten un plazo de diez minutos y cada uno hace al menos un intento. El 13 y el 16 quedan fuera de ese plazo: no se reintentan y cada llamada a git tiene 60 segundos. El paso 16 borra todas las copias o ninguna, en un solo push atómico que nunca se fuerza, y con una lista vacía no ejecuta nada. Los archivos sin cifrar viven en un directorio temporal privado, que se borra después del paso 16 (o apenas algo falla) y antes del 17.
+
+Una falla deja una sola línea fija en stderr, la del paso que falló, y termina con 1. Si falla el borrado de las vencidas, la copia nueva ya está subida y la línea lo dice; una corrida posterior borra lo que haya quedado. Ante SIGINT, SIGTERM o SIGHUP no empieza ningún paso más, el directorio temporal se borra, sale la línea de interrupción del paso y el código es 128 más el número de la señal. Si se juntan varias cosas, gana el aviso de que el directorio temporal puede seguir ahí, después la señal y después la falla.
+
+### Revisar con `--check`
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Operator
+  participant Command
+  participant Names
+  participant Repo as BackupRepository
+  Operator->>Command: python -m scripts.daily_copy --check
+  loop until the repository answers, up to the deadline
+    Command->>Repo: list_heads
+  end
+  Repo-->>Command: the listing
+  Command->>Command: read the clock
+  Command->>Names: newest_as_of
+  Names-->>Command: the newest copy that counts
+  Command-->>Operator: the pass line or a failure line
+```
+
+**Fuentes**
+
+| Paso | Archivo | Símbolo |
+| --- | --- | --- |
+| 1 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `main` |
+| 2 | [scripts/backup_repository.py](../../scripts/backup_repository.py) | `list_heads` |
+| 3 | [scripts/backup_repository.py](../../scripts/backup_repository.py) | `list_heads` |
+| 4 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `Inputs` |
+| 5 | [scripts/newest_backup.py](../../scripts/newest_backup.py) | `newest_as_of` |
+| 6 | [scripts/newest_backup.py](../../scripts/newest_backup.py) | `NewestAsOf` |
+| 7 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `main` |
+
+La revisión no abre la base ni escribe en el repositorio. Pasa si la copia del paso 6 tiene como mucho 26 horas. Un listado que no se completa se reintenta hasta diez minutos; uno mal formado, no. Una señal corta la revisión con una línea que no da veredicto y el código 128 más el número de la señal.

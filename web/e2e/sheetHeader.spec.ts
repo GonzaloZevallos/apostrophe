@@ -98,7 +98,7 @@ test.describe('New sale', () => {
   async function openSale(page: Page, from: 'bar' | 'sidebar'): Promise<void> {
     await signUpNewBusiness(page)
     await createPricedProduct(page, 'Rosa')
-    // A product's page draws no New sale entry.
+    // Start from Home, a tab root.
     await page.goto(HOME)
     await openNewSale(page, from)
   }
