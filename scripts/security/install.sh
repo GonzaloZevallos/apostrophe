@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Installs the pinned gitleaks as <target dir>/gitleaks, for Linux x86-64. Its version and checksum
-# live here and nowhere else; the checksum is the one in the release's published checksums file.
+# Installs the pinned scanners in <target dir>, for Linux x86-64: pip-audit as
+# <target dir>/pip-audit/bin/pip-audit and gitleaks as <target dir>/gitleaks. pip-audit's version is
+# pinned in tools/pip-audit, with its own lock, and it is synced with the machine's uv and its
+# settings. The version and checksum of gitleaks live here and nowhere else; the checksum is the one
+# in the release's published checksums file.
 set -euo pipefail
 
 GITLEAKS_VERSION="8.30.1"
@@ -17,6 +20,14 @@ if [ "$platform" != "Linux x86_64" ]; then
   echo "install.sh: only Linux x86-64 is supported, found $platform" >&2
   exit 2
 fi
+
+# Absolute, because uv resolves a relative environment against the project.
+case "$target" in
+  /*) ;;
+  *) target="$PWD/$target" ;;
+esac
+UV_PROJECT_ENVIRONMENT="$target/pip-audit" \
+  uv sync --frozen --project "$(dirname "${BASH_SOURCE[0]}")/tools/pip-audit"
 
 source "$(dirname "${BASH_SOURCE[0]}")/../docs/ci-fetch.sh"
 
