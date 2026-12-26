@@ -215,7 +215,12 @@ const FIRST_RUN_WRITES: readonly Resource[] = ['varieties', 'stock', 'pinnedCata
  * 9: nothing of that kind belongs there, caught by the e2e run's own zero-message
  * assertion). The default (`undefined`, TanStack's own 'active') is unchanged for
  * every other call site, where the screen invalidating stays on the same page and
- * wants its own query refetched right away. */
+ * wants its own query refetched right away.
+ *
+ * The first-run read never takes it, and always refetches a mounted query: `/first-run` is
+ * not the deleted record, so it cannot answer that 404, and the Shell keeps it mounted from
+ * a card to a root, so nothing else would read it again and its missing-price line would
+ * stay wrong. */
 export function invalidateResource(
   queryClient: QueryClient,
   resource: Resource,
@@ -232,7 +237,7 @@ export function invalidateResource(
     queryClient.removeQueries({ queryKey: keys.panel() })
   }
   if (FIRST_RUN_WRITES.includes(resource)) {
-    queryClient.invalidateQueries({ queryKey: keys.firstRun(), refetchType: options?.refetchType })
+    queryClient.invalidateQueries({ queryKey: keys.firstRun() })
   }
 }
 

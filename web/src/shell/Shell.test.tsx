@@ -5,8 +5,8 @@
  *
  * The bar is Inicio, Ventas, Clientes and Variedades; the rail is the first four, a
  * divider, Gastos and Análisis, and the Settings gear. "+ Nueva venta" is fixed,
- * apart from the tabs, and only a root shows it. A card shows the bar and a "‹ parent" arrow,
- * a form neither. jsdom lays nothing out, so each surface is checked through its markup and
+ * apart from the tabs, and a root and a card show it. A card also shows the bar and a
+ * "‹ parent" arrow; a form shows none of the three. jsdom lays nothing out, so each surface is checked through its markup and
  * `useViewport` is mocked per case for the viewport (its own test owns `matchMedia`).
  */
 
@@ -150,6 +150,12 @@ function rail(container: HTMLElement): HTMLElement {
   return container.querySelector('.riel-lateral') as HTMLElement
 }
 
+/** "New sale" is in the rail and nowhere outside it (the rail is in the markup on a phone too). */
+function expectNewSaleOnlyInRail(container: HTMLElement): void {
+  const inRail = within(rail(container)).getByRole('link', { name: 'New sale' })
+  expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([inRail])
+}
+
 /** The entries a surface marks as the current page. */
 function current(nav: HTMLElement): string[] {
   return [...nav.querySelectorAll('[aria-current="page"]')].map((link) => link.textContent ?? '')
@@ -257,13 +263,13 @@ test.each([
 
 test.each([
   ['a root', HOME, true],
-  ['a card: a sale', pathTo(SALE, { id: 7 }), false],
-  ['a card: a customer, the detail pane of Clientes', pathTo(CUSTOMER, { id: 3 }), false],
-  ['a card: a variety, the detail pane of Variedades', pathTo(VARIETY, { id: 2 }), false],
+  ['a card: a sale', pathTo(SALE, { id: 7 }), true],
+  ['a card: a customer, the detail pane of Clientes', pathTo(CUSTOMER, { id: 3 }), true],
+  ['a card: a variety, the detail pane of Variedades', pathTo(VARIETY, { id: 2 }), true],
   ['a root: Clientes', CUSTOMERS, true],
   ['a root: Variedades', VARIETIES, true],
   ['a root on a computer: Gastos', EXPENSES, true],
-  ['a card: Configuración', SETTINGS, false],
+  ['a card: Configuración', SETTINGS, true],
   ['a form: the sale', SALE_NEW, false],
 ])('%s: the rail shows "New sale" %s, by the screen\'s kind alone', (_kind, path, inRail) => {
   const { container } = renderShell([path], { computer: true })
@@ -278,8 +284,8 @@ test('a form: the sale, at computer width, draws no "+ New sale" and no bar +', 
   expect(screen.queryAllByRole('link', { name: /New sale/ })).toEqual([])
 })
 
-// The chrome rule by what the seller can find: "+ Nueva venta" only on a tab root, a "‹ parent"
-// arrow on a card, neither on a form. Controls are found by role and accessible name.
+// The chrome rule by what the seller can find: "+ Nueva venta" on a tab root and on a card, a
+// "‹ parent" arrow on a card, neither on a form. Controls are found by role and accessible name.
 test.each([
   ['Home', HOME],
   ['Products', VARIETIES],
@@ -294,11 +300,11 @@ test.each([
 test.each([
   ['the catalog on a phone', CATALOG, false, '‹ Products'],
   ['the catalog on a computer', CATALOG, true, '‹ Products'],
-])('a card (%s) shows its "‹ parent" arrow; it has the bar\'s + and no "+ New sale"', (_name, path, computer, arrow) => {
-  renderShell([path], { computer })
+])('a card (%s) shows its "‹ parent" arrow; it has the bar\'s + and the rail\'s "New sale"', (_name, path, computer, arrow) => {
+  const { container } = renderShell([path], { computer })
 
   expect(screen.getByRole('button', { name: arrow })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /New sale/ })).not.toBeInTheDocument()
+  expectNewSaleOnlyInRail(container)
   // The bar stays in the markup on a computer (CSS hides it); the + is the phone's entry.
   expect(screen.getByRole('link', { name: PLUS_NAME })).toBeInTheDocument()
 })
@@ -306,10 +312,10 @@ test.each([
 // A variety's back names the loaded record, so the shell shows no arrow for it until its screen
 // declares one (never a bare '‹' or the registry's 'Product'); it shows the bar's + all the same.
 test('a card that is a variety on a phone shows no arrow before its screen declares one, and has the bar\'s +', () => {
-  renderShell([pathTo(VARIETY, { id: 2 })])
+  const { container } = renderShell([pathTo(VARIETY, { id: 2 })])
 
   expect(screen.queryByRole('button', { name: /^‹ / })).not.toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /New sale/ })).not.toBeInTheDocument()
+  expectNewSaleOnlyInRail(container)
   expect(screen.getByRole('link', { name: PLUS_NAME })).toBeInTheDocument()
 })
 
@@ -336,10 +342,10 @@ test('the price form on a computer draws no side rail, and on a phone the rail s
   expect(other.container.querySelector('.riel-lateral')).not.toBeNull()
 })
 
-test('on a phone a detail pane has the bar\'s + and no "+ New sale" link', () => {
-  renderShell([pathTo(VARIETY, { id: 2 })])
+test('on a phone a detail pane has the bar\'s + and no "New sale" link outside the rail', () => {
+  const { container } = renderShell([pathTo(VARIETY, { id: 2 })])
 
-  expect(screen.queryAllByRole('link', { name: /New sale/ })).toHaveLength(0)
+  expectNewSaleOnlyInRail(container)
   expect(screen.getAllByRole('link', { name: PLUS_NAME })).toHaveLength(1)
 })
 
@@ -599,6 +605,16 @@ for (const theme of ['claro', 'oscuro'] as const) {
       const describedBy = link.getAttribute('aria-describedby')
       expect(describedBy === null ? null : document.getElementById(describedBy)?.textContent).toBe(MISSING_LINE)
     }
+  })
+
+  test(`computer: a card says it too, the rail's "New sale" tied to the line (${theme})`, async () => {
+    chooseTheme(theme)
+    const { container } = renderShell([pathTo(VARIETY, { id: 2 })], { computer: true, firstRun: checklist(false) })
+
+    const line = await within(rail(container)).findByText(MISSING_LINE)
+    const link = within(rail(container)).getByRole('link', { name: 'New sale' })
+    expect(line.id).not.toBe('')
+    expect(link).toHaveAttribute('aria-describedby', line.id)
   })
 
   test(`phone: no missing line and no /first-run request, the + says nothing of it (${theme})`, async () => {
