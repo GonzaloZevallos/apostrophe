@@ -36,8 +36,11 @@ Las demoras, retenciones y bloqueos eran temporales y no quedaron en el código.
 - `env -u CI taskset -c 0,1 npm --prefix web run e2e -- pressed -g "keeps 4.5:1" --repeat-each=20`:
   40 pasaron (7.6m). `-g` elige los dos tests de Undo.
 - `env -u CI taskset -c 0,1 npm --prefix web run e2e -- paymentReveal --repeat-each=5`: 20 pasaron (3.2m).
-- El resto hasta 20, `... paymentReveal -g "saved from the card" --repeat-each=15` (tope de 540 s):
-  exit 0;   30 passed (7.9m) ; tests en verde listados: 30 de 30
+- El archivo entero con `--repeat-each=20` no entra en el tope de 10 minutos de un comando, así que
+  las otras 15 vueltas fueron en dos partes, con las mismas variables:
+  - `... paymentReveal -g "saved from the card" --repeat-each=15`: 30 pasaron (7.9m).
+  - `... paymentReveal -g "page clock refuses|says which" --repeat-each=15`: 30 pasaron (3.0m).
+- En total, cada uno de los cuatro tests de `paymentReveal.spec.ts` corrió 20 veces sin fallas.
 
 ## Otros archivos
 
