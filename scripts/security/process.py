@@ -1,5 +1,5 @@
-"""How the security scripts start another program: with git's and gitleaks's inherited settings
-removed, and with failures that never carry what the program printed."""
+"""How the security scripts start another program: with the inherited settings of git, gitleaks,
+npm, uv and pip removed, and with failures that never carry what the program printed."""
 
 from __future__ import annotations
 
@@ -31,19 +31,39 @@ class ToolFailureError(Exception):
         super().__init__(f"{tool} failed: {step}{code}")
 
 
+# These only say where files live, so dropping them would change nothing but the time it takes.
+# npm reads its settings in any letter case.
+_KEPT_NPM = "npm_config_cache"
+_KEPT_UV = frozenset({"UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR"})
+
+
+def _is_inherited_setting(name: str) -> bool:
+    """Whether `name` could change what git reads or what a scanner covers, asks or reports."""
+    if name.lower().startswith("npm_config_"):
+        return name.lower() != _KEPT_NPM
+    return name.startswith(("GIT_", "GITLEAKS_", "UV_", "PIP_")) and name not in _KEPT_UV
+
+
 def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
-    """`inherited` with nothing left that changes what git reads or what gitleaks reports."""
-    kept = {
-        name: value
-        for name, value in inherited.items()
-        if not name.startswith(("GIT_", "GITLEAKS_"))
-    }
+    """`inherited` with nothing left that changes what git reads or what a scanner reports."""
+    kept = {name: value for name, value in inherited.items() if not _is_inherited_setting(name)}
     return {
         **kept,
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_NO_REPLACE_OBJECTS": "1",
+        "npm_config_userconfig": os.devnull,
+        # Not the same path: npm refuses to load one file twice.
+        "npm_config_globalconfig": f"{os.devnull}/npmrc",
     }
+
+
+def git_output(root: Path, runner: Runner, step: str, *arguments: str) -> str:
+    """What git printed. A git command that failed is a tool failure, never an empty answer."""
+    result = runner(["git", *arguments], root)
+    if result.exit_code != 0:
+        raise ToolFailureError("git", step, result.exit_code)
+    return result.stdout
 
 
 def run(command: Sequence[str], cwd: Path) -> ProcessResult:
