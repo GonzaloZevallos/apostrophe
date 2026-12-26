@@ -17,6 +17,7 @@ from scripts.security.judge import Mode, Verdict
 from scripts.security.process import ProcessResult, ToolFailureError, run
 from scripts.security.samples import (
     AUDIT_PACKAGE,
+    PIP_AUDIT_PACKAGE,
     PLACEHOLDER,
     PLANTED,
     RESOLVED,
@@ -234,15 +235,25 @@ def test_a_sample_merge_that_did_not_happen_is_a_broken_sample(branch: str, prob
     assert str(raised.value) == f"self-check failed: {problem}"
 
 
-class FakeNpm:
-    """Reports `severity` for `package`, or nothing without one. Keeps the files it was shown."""
+class FakeAudits:
+    """npm reports `severity` for `package`, or nothing without one; pip-audit reports an advisory
+    for `python_package`, or nothing without one. Keeps the files each was shown."""
 
-    def __init__(self, severity: str | None, package: str = AUDIT_PACKAGE) -> None:
+    def __init__(
+        self,
+        severity: str | None = "critical",
+        package: str = AUDIT_PACKAGE,
+        python_package: str | None = PIP_AUDIT_PACKAGE,
+    ) -> None:
         self.severity = severity
         self.package = package
+        self.python_package = python_package
         self.shown: list[tuple[Path, object, object]] = []
+        self.python_shown: list[tuple[str, Path, Path]] = []
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        if Path(command[0]).name == "pip-audit":
+            return self.pip_audit(command)
         assert list(command[:2]) == ["npm", "audit"]
         manifest = json.loads((cwd / "package.json").read_text())
         lock = json.loads((cwd / "package-lock.json").read_text())
@@ -261,14 +272,37 @@ class FakeNpm:
         }
         return ProcessResult(1 if vulnerabilities else 0, json.dumps(document), "")
 
+    def pip_audit(self, command: Sequence[str]) -> ProcessResult:
+        requirements = Path(command[command.index("-r") + 1])
+        line = requirements.read_text()
+        cache = Path(command[command.index("--cache-dir") + 1])
+        self.python_shown.append((line, requirements, cache))
+        name, version = line.split()[0].split("==")
+        found = [{"id": "PYSEC-0000-1"}]
+        vulns = found if self.python_package == name else []
+        dependencies = [{"name": name, "version": version, "vulns": vulns}]
+        # A report about another package than the one asked for, when the case says so.
+        if self.python_package not in (name, None):
+            dependencies.append({"name": self.python_package, "version": version, "vulns": found})
+        code = 0 if self.python_package is None else 1
+        return ProcessResult(code, json.dumps({"dependencies": dependencies}), "")
+
+
+@pytest.fixture
+def tools(tmp_path: Path) -> Path:
+    binary = tmp_path / "pip-audit" / "bin" / "pip-audit"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("")
+    return tmp_path
+
 
 @pytest.mark.parametrize("severity", ["critical", "high"])
-def test_an_audit_that_fails_the_sample_package_is_caught(severity: str) -> None:
-    npm = FakeNpm(severity)
+def test_audits_that_fail_both_sample_packages_are_caught(tools: Path, severity: str) -> None:
+    fake = FakeAudits(severity)
 
-    audit_self_check(npm, TODAY)
+    audit_self_check(tools, fake, TODAY)
 
-    ((directory, manifest, lock),) = npm.shown
+    ((directory, manifest, lock),) = fake.shown
     assert isinstance(manifest, dict) and isinstance(lock, dict)
     # A dev dependency in both, so that the self-check proves dev packages are covered.
     assert list(manifest["devDependencies"]) == [AUDIT_PACKAGE]
@@ -276,6 +310,9 @@ def test_an_audit_that_fails_the_sample_package_is_caught(severity: str) -> None
     assert lock["packages"][""] == manifest
     assert lock["packages"][f"node_modules/{AUDIT_PACKAGE}"]["dev"] is True
     assert not directory.exists()
+    ((line, requirements, cache),) = fake.python_shown
+    assert re.fullmatch(rf"{PIP_AUDIT_PACKAGE}==[0-9.]+ --hash=sha256:[0-9a-f]{{64}}\n", line)
+    assert not requirements.exists() and not cache.parent.exists()
 
 
 @pytest.mark.parametrize(
@@ -284,17 +321,37 @@ def test_an_audit_that_fails_the_sample_package_is_caught(severity: str) -> None
     ids=["nothing found", "only printed", "another package"],
 )
 def test_an_audit_that_does_not_fail_the_sample_package_is_not_caught(
-    severity: str | None, package: str
+    tools: Path, severity: str | None, package: str
 ) -> None:
     expected = "^self-check failed: the vulnerable npm package was not caught$"
 
     with pytest.raises(ToolFailureError, match=expected):
-        audit_self_check(FakeNpm(severity, package), TODAY)
+        audit_self_check(tools, FakeAudits(severity, package), TODAY)
 
 
-def test_a_failed_npm_audit_is_not_a_caught_package() -> None:
+@pytest.mark.parametrize(
+    ("python_package", "expected"),
+    [
+        (None, "self-check failed: the vulnerable Python package was not caught"),
+        # The report does not cover what was asked: the parser's side refuses it first.
+        ("another", "pip-audit failed: the reports do not cover exactly the exported packages"),
+    ],
+    ids=["nothing found", "another package"],
+)
+def test_a_pip_audit_that_does_not_fail_the_sample_package_is_not_caught(
+    tools: Path, python_package: str | None, expected: str
+) -> None:
+    with pytest.raises(ToolFailureError, match=f"^{expected}$"):
+        audit_self_check(tools, FakeAudits(python_package=python_package), TODAY)
+
+
+@pytest.mark.parametrize("tool", ["npm", "pip-audit"])
+def test_a_failed_audit_is_not_a_caught_package(tools: Path, tool: str) -> None:
     def broken(command: Sequence[str], cwd: Path) -> ProcessResult:
-        return ProcessResult(1, "{}", "")
+        if Path(command[0]).name == tool:
+            return ProcessResult(1, "{}", "")
+        return FakeAudits()(command, cwd)
 
-    with pytest.raises(ToolFailureError, match="^npm-audit failed: "):
-        audit_self_check(broken, TODAY)
+    failed = "npm-audit" if tool == "npm" else "pip-audit"
+    with pytest.raises(ToolFailureError, match=f"^{failed} failed: "):
+        audit_self_check(tools, broken, TODAY)

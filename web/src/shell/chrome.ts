@@ -1,7 +1,7 @@
 /**
  * What the shell draws around a screen, decided in one place and from the registry alone:
  * the chrome comes only from the screen's kind (`kindOf`; a root shows the bar and the rail's "+ Nueva venta", a
- * card the bar and a "‹ parent" arrow, a form neither), plus the registry's explicit
+ * card those two and a "‹ parent" arrow, a form neither), plus the registry's explicit
  * `modalOnComputer`, which is the only thing that hides the side rail. Nothing is inferred
  * from a screen's `pane` or from its id, so `Shell` compares no screen id and a new modal
  * route says so in its own registry entry (ADR-0045).
@@ -26,7 +26,7 @@ export function chromeOf(screen: Screen, viewport: Viewport): Chrome {
     // The rail and the bar are both in the markup and CSS picks one, so each reads the kind of
     // the viewport it is drawn on; the arrow is drawn on both, so it reads the real viewport.
     // A card that draws its own back in its title row (`backInTitleRow`) gets none from the shell.
-    railNuevaVenta: kindOf(screen, 'computer') === 'root',
+    railNuevaVenta: kindOf(screen, 'computer') !== 'form',
     bar: kindOf(screen, 'phone') !== 'form',
     backArrow: kindOf(screen, viewport) === 'card' && screen.backInTitleRow !== true,
   }

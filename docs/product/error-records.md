@@ -7,6 +7,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 - **Operator (principal):** Cuando un vendedor me dice que algo se rompió, o cuando reviso la instalación (después de una actualización, por ejemplo), quiero ver qué errores inesperados hubo, dónde, cuántas veces y desde cuándo, para poder hacerlos arreglar sin depender de que el vendedor se acuerde o los reproduzca.
 - **Operator (release):** Cuando encuentro un error en los Error records, sobre todo después de actualizar la instalación, quiero saber qué versión de la API estaba corriendo cuando falló, para saber si una actualización ya lo arregló o si todavía tengo que hacerlo arreglar.
 - **Operator (marca de primer uso):** Cuando reviso la instalación, después de una actualización o de que un vendedor me diga que algo se rompió, quiero que una falla al guardar la marca de primer uso del Onboarding aparezca junto con los demás errores inesperados, para poder hacer arreglar la causa sin que un vendedor tenga que notarla o reproducirla.
+- **Operator (errores del front):** Cuando algo se rompe en el front mientras un vendedor con la sesión iniciada está trabajando, quiero que mi propia instalación guarde un Error record con qué tipo de error fue, en qué pantalla y en qué release, sin datos personales, para enterarme y hacerlo arreglar sin que el vendedor tenga que notarlo, recordarlo o describirlo.
 - **User:** Cuando la app falla mientras trabajo, quiero que me lo diga con claridad y tener una forma de seguir, para volver al trabajo sin preguntarme si la app está muerta.
 
 ## Qué es
@@ -74,7 +75,45 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
 - El directorio sale de `APOSTROPHE_ERROR_RECORDS_DIR`; por defecto es `~/apostrophe-error-records`. Lo usa una sola app en marcha a la vez.
 - Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.
-- **Planned in GH-1905 (not yet in the code)**: El endpoint que recibe los errores del front exige una Session y tiene un límite, así que no sirve para llenar el disco. Un pedido sin Session se rechaza y no registra nada.
+- El endpoint que recibe los errores del front exige una Session y tiene un límite, así que no sirve para llenar el disco. Un pedido sin Session se rechaza y no registra nada. Sus reglas están en "El endpoint de los errores del front".
+
+## El endpoint de los errores del front
+
+`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. Todavía ninguna parte del front lo llama, así que por ahora un error del front sigue sin dejar registro.
+
+**Qué recibe**
+
+- Un tipo de error, una ruta, un release y una lista de hasta 10 frames, que puede estar vacía. Los cuatro campos son obligatorios, igual que los tres de cada frame (`chunk`, `line`, `column`).
+- Los tipos y las plantillas de ruta salen de listas cerradas. `NetworkError` y `AbortError` no son tipos aceptados.
+
+**Qué responde**
+
+| Situación | Respuesta | Registro |
+|---|---|---|
+| Reporte válido, dentro del límite | 204 sin cuerpo | Uno |
+| Reporte válido, por encima del límite | 204 sin cuerpo | Ninguno: se descarta |
+| Reporte válido que no se pudo guardar | 204 sin cuerpo | Ninguno, y la falla no genera otro registro ni una línea de log nueva |
+| Ruta fuera de la lista, o release inválido | 204 sin cuerpo | Uno, con la ruta vacía o el release `unknown`; nunca el valor que llegó |
+| Campos desconocidos | 204 sin cuerpo: se ignoran | Uno, sin ellos |
+| Tipo fuera de la lista, demasiados frames, un campo que falta o de otro tipo, o JSON roto | El 422 de siempre | Ninguno |
+| UTF-8 inválido | El 400 de siempre | Ninguno |
+| Sin Session | 401 | Ninguno |
+
+- Ningún cuerpo hace que responda 500, y ninguna respuesta de error repite una clave o un valor elegido por quien mandó el pedido.
+- Una ruta o un release con un carácter que no se puede codificar nunca se guarda tal como llegó: queda vacía o `unknown`, o el reporte se rechaza con el 422 sin dejar registro.
+
+**Qué guarda**
+
+- El tipo, la plantilla de la ruta y el release del propio reporte, nunca el del servidor, con el lugar `unmapped`.
+- Los frames se controlan pero no se guardan. Ningún valor de un frame ni el Business llega a un registro o a una línea de log.
+
+**El límite**
+
+- Se aceptan hasta 60 reportes por Business en 10 minutos y hasta 300 por hora en toda la instalación. Lo que pasa cualquiera de los dos se descarta.
+- Un Business que llega a su límite no gasta el de otro; el de la instalación lo comparten todos.
+- Un reporte deja de contar cuando cumple exactamente 10 minutos para el límite del Business, o 1 hora para el de la instalación.
+- Los descartados y los rechazados no cuentan. Uno aceptado cuenta aunque después no se pueda guardar.
+- El Business sale de la Session y se usa solo para el límite.
 
 ## Qué ve el Operator
 
@@ -87,11 +126,11 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## Qué ve el User
 
-La regla completa de una pantalla que se rompe al dibujarse vive en [Crash message](crash-message.md). Ya existen ese mensaje con **Reload**, el Offline notice y el mensaje "Something went wrong. Try again.". Lo que falta lleva su marca en la tabla.
+La regla completa de una pantalla que se rompe al dibujarse vive en [Crash message](crash-message.md). Ya existen ese mensaje con **Reload** y **Go to Home**, el Offline notice y el mensaje "Something went wrong. Try again.". Lo que falta lleva su marca en la tabla.
 
 | Situación | Qué pasa |
 |---|---|
-| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong." y **Reload**. **Planned in GH-1905 (not yet in the code)**: también **Go to Home** |
+| Se rompe una pantalla | El mensaje ocupa el lugar de la pantalla: el Attention icon, "Something went wrong." y **Reload**, y debajo **Go to Home** |
 | Se rompe Home | El mismo mensaje, solo con **Reload**: **Go to Home** llevaría a la misma falla |
 | Se rompe una pantalla antes de iniciar sesión | Lo mismo, solo con **Reload** |
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
@@ -100,7 +139,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Un error sin efecto visible | No se muestra nada. **Planned in GH-1905 (not yet in the code)**: se registra |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
-- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que la salida es la acción del mensaje: hoy, **Reload**.
+- La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.
 - El mensaje no muestra códigos ni texto técnico y no tiene botón para reportar. Al User nunca se le pide que reporte nada.
 - Nunca dice que algo se guardó o no se guardó. El trabajo sin guardar, como una Sale in progress, no se recupera.
 - El comportamiento es el mismo en el teléfono y en la computadora, sin pulido dedicado para esta última.
@@ -109,6 +148,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 - El release no dice si la computadora tenía cambios locales sin commitear.
 - No está verificado si git puede responder en la instalación publicada (Render), así que ahí no se promete un commit; si no puede, valen las reglas de "El release".
+- El registro que sale de un Front report no dice el lugar en el código: lleva `unmapped`. Por eso, en el comando del Operator todos los errores del front del mismo tipo comparten una sola línea, que muestra solo la ruta más reciente.
 - **Planned in GH-1905 (not yet in the code)**: Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - **Planned in GH-1905 (not yet in the code)**: Un error del front que no llega a la instalación se puede perder.
 - **Planned in GH-1905 (not yet in the code)**: En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
@@ -116,13 +156,18 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 ## Métricas
 
-**Planned in GH-1905 (not yet in the code)**, salvo la 4, la 5 y la parte ya entregada de la 3:
+**Planned in GH-1905 (not yet in the code)**, salvo la 4, la 5, la 6 y la parte ya entregada de la 3:
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
 3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no. Ya se cumple cuando se rompe algo dentro de las rutas de la app, con las métricas de [Crash message](crash-message.md); falta lo que falla por fuera de ellas.
 4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
 5. **La falla de la marca de primer uso queda registrada sin que el User lo note.** Cada pedido en el que la base de datos no puede guardar la marca deja exactamente un registro, sin ningún dato de muestra marcado, y una lectura sana no deja ninguno. La respuesta es la misma aunque el registro no se pueda escribir. Lo prueban los tests.
+6. **La instalación recibe un error del front sin riesgo.** Lo prueban los tests:
+   - Un reporte válido con Session, dentro del límite y con el guardado funcionando, deja exactamente un registro con su tipo, su plantilla de ruta, su propio release y el lugar `unmapped`.
+   - Ningún texto libre, dato de muestra marcado, valor de un frame ni id de Business llega a un registro o a una línea de log, y ninguna respuesta de error repite lo que eligió quien mandó el pedido.
+   - Sin Session no se registra nada, y lo que pasa cualquiera de los dos límites se descarta.
+   - Un reporte descartado o que no se pudo guardar responde 204 igual, ningún cuerpo produce un 500 y una falla al registrar no crea otro registro.
 
 ## Fuera de alcance
 

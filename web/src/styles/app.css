@@ -689,10 +689,16 @@ textarea.campo__input {
   min-width: 0;
 }
 
-/* No tap delay or double-tap zoom on the card's Reload. Scoped to the card, not on `.boton`, so
- * no other screen's listed touch-action offender changes. */
+/* No tap delay or double-tap zoom on the card's Reload and Go to Home. Scoped to the card, not on
+ * `.boton`, so no other screen's listed touch-action offender changes. */
 .crash-screen .boton {
   touch-action: manipulation;
+}
+
+/* Go to Home, below the card and outside it: centred, and padded like the card's Reload. */
+.crash-screen .cuerpo > .boton {
+  align-self: center;
+  padding: 0 var(--espacio-xxl);
 }
 
 /* A crashed form or sheet leaves the dead copy of the screen it was opened over beside its card
@@ -7264,6 +7270,11 @@ a.boton--enlace {
   opacity: 0.8;
   min-height: var(--alto-tocable);
   padding: 0 var(--espacio-xs);
+}
+/* While a deletion runs Deshacer fades like Void and Assign customer (`.boton:disabled`). */
+.venta-guardada .boton--enlace:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 /* Pressed Deshacer keeps the bar's --boton fill (GH-113). `.boton--enlace` is in the
  * transparent `:active` group, whose --superficie fill would put --boton-texto ink on a
