@@ -381,7 +381,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Todavía ningún comando hace una Sealed copy, así que no hay una real sobre la que correrla (docs/product/restore-drill.md).
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -763,7 +763,7 @@ La conexión que abre un programa (`cloudflared`) desde la misma computadora que
 _Avoid_: VPN, port forwarding, published install, deploy, ngrok
 
 **Sealed copy**:
-Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. El Restore drill la abre y compara esos conteos con los de la base que trae; todavía ningún comando hace una (docs/product/sealed-copy.md). _In the app_: no tiene palabra propia.
+Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. La hace y la sube al repositorio privado `python -m scripts.daily_copy`, que el Operator corre a mano porque ninguna copia está programada (docs/product/daily-copy.md), y el Restore drill la abre y compara esos conteos con los de la base que trae (docs/product/sealed-copy.md). _In the app_: no tiene palabra propia.
 _Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
 
 **Newest first**:
@@ -787,5 +787,5 @@ Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-s
 _Avoid_: void preview, refund, reversal, Undo, delete impact
 
 **Payment reveal**:
-Lo que hace la ficha de un Customer al volver de guardar un Payment abierto desde ella: empieza arriba y muestra entera la fila de ese Payment en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
+Lo que hace la ficha de un Customer al volver de guardar un Payment o una Sale abiertos desde ella: empieza arriba y muestra entera la fila de ese Payment o de esa Sale en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
 _Avoid_: highlight, jump, auto-scroll, scroll restoration, note

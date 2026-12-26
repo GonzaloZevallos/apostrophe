@@ -50,6 +50,7 @@ criterios 21 a 23) define la regla; aquí se decide cómo se cumple. El número 
 
 Una excepción a la tabla de `decideScroll`: el primer cambio de `pathname` después de guardar un Payment
 desde la ficha de un Customer toma esa entrada (`web/src/justRecorded.ts`), sea cual sea el destino.
+Una Sale guardada desde la ficha deja la misma nota (GH-1946, parte 3).
 
 - **Se decide antes que `decideScroll`.** Si el destino es la ficha de ese Customer, `ScrollSync` va arriba
   y usa la misma espera hasta que la ficha asentada muestra la fila; entonces la centra en la franja libre.
