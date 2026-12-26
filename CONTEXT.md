@@ -775,15 +775,15 @@ El registro que deja un error inesperado de la API o del front en la computadora
 _Avoid_: log, crash report, trace, telemetry, incident, alert
 
 **Crash message**:
-Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, o de la app entera cuando no se puede dibujar, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección; salvo en Home y en las direcciones públicas, suma debajo Go to Home, que abre Home con una carga completa. Ninguna de las dos acciones conserva lo tipeado. Nunca muestra texto técnico ni deja un Error record, y no es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
+Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, o de la app entera cuando no se puede dibujar, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección; salvo en Home y en las direcciones públicas, suma debajo Go to Home, que abre Home con una carga completa. Ninguna de las dos acciones conserva lo tipeado. Nunca muestra texto técnico y el mensaje en sí no registra nada: la rotura de una pantalla, con una Session, se reporta aparte (Front report). No es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
 _Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
 
 **Front report**:
-Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Lo recibe `POST /error-reports`, con Session y dentro de un límite, y todavía ninguna parte del front lo manda (docs/product/error-records.md). _In the app_: no tiene palabra propia.
+Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Lo recibe `POST /error-reports`, con Session y dentro de un límite. El front lo manda cuando nadie atrapó un error y hay una Session (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: crash report, client error, telemetry, stack trace
 
 **Void effect**:
-Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: todavía no tiene palabra propia y ninguna pantalla lo muestra.
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: no tiene palabra propia; se lee en la línea del pago de la confirmación de Void del detalle de la Sale ("Its payment of {amount} ({method}) is deleted too."), y el Balance todavía no se muestra.
 _Avoid_: void preview, refund, reversal, Undo, delete impact
 
 **Payment reveal**:

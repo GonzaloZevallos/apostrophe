@@ -28,6 +28,9 @@
   "detail": {
     "void": "Void",
     "yesVoid": "Yes, void",
+    "confirm": {
+      "paymentDeleted": "Its payment of {{amount}} ({{method}}) is deleted too."
+    },
     "heading": "Detail",
     "total": "Total",
     "shipping": "Shipping charged",
