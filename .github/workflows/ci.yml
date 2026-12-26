@@ -239,6 +239,29 @@ jobs:
       - if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |-
           echo "master's owned docs are not regenerated: this run's docs job failed" >> "$GITHUB_STEP_SUMMARY"
+  # Leaked keys and later scanners, all behind one command; no `if:` and no `needs`, so it never skips.
+  # The timeout only guards against a hang.
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.13"
+      - run: uv venv --python 3.13
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: bash scripts/security/install.sh "$RUNNER_TEMP/security-tools"
+      - env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: uv run --no-project python -m scripts.security.scan change "$RUNNER_TEMP/security-tools" "$EVENT" "$REF"
   # Commits master's owned docs after a merge as the Actions bot. Deliberately outside `ci-ok`
   # (ADR-0066, amended): it installs nothing and only hands the packed docs to regen-publish.sh.
   regen:
@@ -371,7 +394,7 @@ jobs:
         run: |-
           echo "Coverage failed: no pytest data from $(printf '%s' "$MATRIX" | jq '.include | length') shards (a shard failed before uploading, or none ran)." | tee -a "$GITHUB_STEP_SUMMARY" && exit 1
   ci-ok:
-    needs: [changes, checks, web, docs, pytest, vitest, e2e-shard, e2e, coverage]
+    needs: [changes, checks, web, docs, security, pytest, vitest, e2e-shard, e2e, coverage]
     if: always()
     runs-on: ubuntu-24.04
     steps:

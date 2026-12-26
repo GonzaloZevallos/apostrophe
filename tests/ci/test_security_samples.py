@@ -1,9 +1,11 @@
-"""`scripts/security/samples.py`, through its entry function: real git and a fake core.
+"""`scripts/security/samples.py`, through its entry functions: real git, a fake core and a fake
+npm.
 
-No gitleaks runs here: the fake core answers in the shape of the judge's lines."""
+No gitleaks runs here: the fake core answers in the shape of the judge's lines. No npm either."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from datetime import date
@@ -13,7 +15,15 @@ import pytest
 
 from scripts.security.judge import Mode, Verdict
 from scripts.security.process import ProcessResult, ToolFailureError, run
-from scripts.security.samples import PLACEHOLDER, PLANTED, RESOLVED, PlantedKey, self_check
+from scripts.security.samples import (
+    AUDIT_PACKAGE,
+    PLACEHOLDER,
+    PLANTED,
+    RESOLVED,
+    PlantedKey,
+    audit_self_check,
+    self_check,
+)
 
 TODAY = date(2030, 1, 15)
 
@@ -222,3 +232,69 @@ def test_a_sample_merge_that_did_not_happen_is_a_broken_sample(branch: str, prob
         self_check(seeing, skipping, TODAY)
 
     assert str(raised.value) == f"self-check failed: {problem}"
+
+
+class FakeNpm:
+    """Reports `severity` for `package`, or nothing without one. Keeps the files it was shown."""
+
+    def __init__(self, severity: str | None, package: str = AUDIT_PACKAGE) -> None:
+        self.severity = severity
+        self.package = package
+        self.shown: list[tuple[Path, object, object]] = []
+
+    def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        assert list(command[:2]) == ["npm", "audit"]
+        manifest = json.loads((cwd / "package.json").read_text())
+        lock = json.loads((cwd / "package-lock.json").read_text())
+        self.shown.append((cwd, manifest, lock))
+        vulnerabilities = {}
+        if self.severity is not None:
+            advisory = {
+                "name": self.package,
+                "url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+                "severity": self.severity,
+            }
+            vulnerabilities[self.package] = {"name": self.package, "via": [advisory]}
+        document = {
+            "vulnerabilities": vulnerabilities,
+            "metadata": {"dependencies": {"total": 1}},
+        }
+        return ProcessResult(1 if vulnerabilities else 0, json.dumps(document), "")
+
+
+@pytest.mark.parametrize("severity", ["critical", "high"])
+def test_an_audit_that_fails_the_sample_package_is_caught(severity: str) -> None:
+    npm = FakeNpm(severity)
+
+    audit_self_check(npm, TODAY)
+
+    ((directory, manifest, lock),) = npm.shown
+    assert isinstance(manifest, dict) and isinstance(lock, dict)
+    # A dev dependency in both, so that the self-check proves dev packages are covered.
+    assert list(manifest["devDependencies"]) == [AUDIT_PACKAGE]
+    assert "dependencies" not in manifest
+    assert lock["packages"][""] == manifest
+    assert lock["packages"][f"node_modules/{AUDIT_PACKAGE}"]["dev"] is True
+    assert not directory.exists()
+
+
+@pytest.mark.parametrize(
+    ("severity", "package"),
+    [(None, AUDIT_PACKAGE), ("moderate", AUDIT_PACKAGE), ("critical", f"{AUDIT_PACKAGE}-other")],
+    ids=["nothing found", "only printed", "another package"],
+)
+def test_an_audit_that_does_not_fail_the_sample_package_is_not_caught(
+    severity: str | None, package: str
+) -> None:
+    expected = "^self-check failed: the vulnerable npm package was not caught$"
+
+    with pytest.raises(ToolFailureError, match=expected):
+        audit_self_check(FakeNpm(severity, package), TODAY)
+
+
+def test_a_failed_npm_audit_is_not_a_caught_package() -> None:
+    def broken(command: Sequence[str], cwd: Path) -> ProcessResult:
+        return ProcessResult(1, "{}", "")
+
+    with pytest.raises(ToolFailureError, match="^npm-audit failed: "):
+        audit_self_check(broken, TODAY)

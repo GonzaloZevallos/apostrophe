@@ -9,7 +9,8 @@
  * in the API but are left out here, as they were before this rebuild.
  * "Borrás
  * la venta" is confirmed
- * with `Antes de borrar`, naming the date and the amount; "Venta guardada" with
+ * with `Antes de borrar`, naming the date and the amount of the Sale read again at the tap
+ * (`useVoidSale`); "Venta guardada" with
  * Deshacer (`Estados`) is this screen's own banner, read once through
  * `readFeedback`/`clearSaleJustSaved` and cleared from history state so a refresh
  * or Back never resurrects it. "Asignar cliente" (`assign-customer`) shows only
@@ -33,7 +34,7 @@
  */
 
 import { CUSTOMER, SALES } from '../../routes'
-import { useEffect, useId, useState } from 'react'
+import { type MouseEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { matchPath, useLocation, useNavigate, useParams } from 'react-router'
@@ -65,6 +66,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
+import { useVoidSale } from '../../sales/useVoidSale'
 import { useBackParent } from '../../shell/useBackParent'
 import ContentArea from '../../components/ContentArea'
 
@@ -157,16 +159,30 @@ function VentaDetalleScreen() {
   const namesCustomer = accountPath !== null && !saleGone && customerName !== undefined && customerName.trim() !== ''
   useBackParent('sale', namesCustomer ? { title: customerName } : undefined)
 
-  useEffect(() => {
-    if (!saleGone || accountPath === null) return
-    const customerId = matchPath(CUSTOMER, accountPath)?.params.id
-    if (customerId === undefined) return
+  const accountCustomerId = accountPath === null ? undefined : matchPath(CUSTOMER, accountPath)?.params.id
+  const forgetGoneSale = useCallback(() => {
     invalidateResource(queryClient, 'sales', { refetchType: 'none' })
-    queryClient.removeQueries({ queryKey: keys.customer(customerId) })
-    queryClient.removeQueries({ queryKey: keys.customerAccount(customerId) })
-  }, [saleGone, accountPath, queryClient])
+    if (accountCustomerId === undefined) return
+    queryClient.removeQueries({ queryKey: keys.customer(accountCustomerId) })
+    queryClient.removeQueries({ queryKey: keys.customerAccount(accountCustomerId) })
+  }, [accountCustomerId, queryClient])
 
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  useEffect(() => {
+    if (saleGone && accountCustomerId !== undefined) forgetGoneSale()
+  }, [saleGone, accountCustomerId, forgetGoneSale])
+
+  // Kept with its Sale's id, so another Sale's page never draws it.
+  const [voidNotice, setVoidNotice] = useState<{ saleId: string; kind: 'offline' | 'failed' } | null>(null)
+  const voidOpener = useRef<HTMLElement | null>(null)
+  const voiding = useVoidSale(saleId, data?.number, {
+    onGone: () => {
+      forgetGoneSale()
+      navigate(SALES, { replace: true, state: gone() })
+    },
+    onOffline: () => setVoidNotice({ saleId, kind: 'offline' }),
+    onFailed: () => setVoidNotice({ saleId, kind: 'failed' }),
+  })
+
   const [deleting, setDeleting] = useState(false)
   const [deleteOffline, setDeleteOffline] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
@@ -240,8 +256,17 @@ function VentaDetalleScreen() {
     }
   }
 
+  function askToVoid(event: MouseEvent<HTMLElement>): void {
+    if (deleting || !voiding.ask()) return
+    voidOpener.current = event.currentTarget
+    setVoidNotice(null)
+    setDeleteOffline(false)
+    setDeleteFailed(false)
+  }
+
   async function removeSale(reason: 'borrar' | 'deshacer'): Promise<void> {
     setDeleting(true)
+    setVoidNotice(null)
     setDeleteOffline(false)
     setDeleteFailed(false)
     try {
@@ -269,7 +294,7 @@ function VentaDetalleScreen() {
       }
     } finally {
       setDeleting(false)
-      setConfirmingDelete(false)
+      voiding.close()
     }
   }
 
@@ -336,7 +361,14 @@ function VentaDetalleScreen() {
         {undoAvailable && (
           <div className="venta-guardada" role="status">
             <span className="venta-guardada__texto">{t(SALE_SAVED)}</span>
-            <Boton variant="undo" disabled={deleting} onClick={() => void removeSale('deshacer')}>
+            <Boton
+              variant="undo"
+              disabled={deleting}
+              onClick={() => {
+                voiding.cancel()
+                void removeSale('deshacer')
+              }}
+            >
               {SALES_TEXT.undo}
             </Boton>
           </div>
@@ -374,26 +406,29 @@ function VentaDetalleScreen() {
         </div>
 
         <div className="venta-detalle__botones">
-          <Boton variant="secondary" icon="tacho" onClick={() => setConfirmingDelete(true)}>
+          <Boton variant="secondary" icon="tacho" ariaBusy={voiding.busy ? true : undefined} onClick={askToVoid}>
             {t('sales:detail.void')}
           </Boton>
         </div>
+        {/* Below Void, so a notice never moves the button under the finger. */}
+        {voidNotice?.saleId === saleId && (voidNotice.kind === 'offline' ? <SinConexion /> : <ErrorGenerico />)}
       </div>
 
       {assignSheet.isOpen && (
         <NuevaVentaCliente allowNone={false} onChosen={(customer) => void onCustomerChosen(customer)} />
       )}
 
-      {confirmingDelete && (
+      {voiding.question !== null && (
         <ConfirmDialog
-          title={deleteTitle(sale, money)}
+          title={deleteTitle(voiding.question, money)}
+          returnFocusTo={voidOpener}
           detail={COMMON_TEXT.cannotUndo}
           confirmText={t('sales:detail.yesVoid')}
           cancelText={COMMON_TEXT.noKeep}
           onConfirm={() => {
             if (!deleting) void removeSale('borrar')
           }}
-          onCancel={() => setConfirmingDelete(false)}
+          onCancel={voiding.close}
         />
       )}
     </ContentArea>

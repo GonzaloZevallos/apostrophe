@@ -1,7 +1,7 @@
-"""Proves that a run of the scan can catch a leaked key, before the real scan is trusted.
+"""Proves that a run of the scan can catch what it looks for, before the real scan is trusted.
 
-It builds three throwaway git repositories with invented keys and runs the core function over
-each:
+For leaked keys, it builds three throwaway git repositories with invented keys and runs the core
+function over each:
 - two keys, one in a plain file and one in a file that `.gitattributes` marks `-diff`, on a line
   that asks gitleaks to let it pass: both must fail;
 - a key added while resolving a merge conflict: it must fail;
@@ -9,10 +9,14 @@ each:
 
 Every key is put together at run time: no committed line matches a secret pattern.
 
-The core is handed in by the caller, so this module imports nothing from `scan.py`."""
+The core is handed in by the caller, so this module imports nothing from `scan.py`.
+
+For the dependency audits, it writes an npm manifest and lock with one old, vulnerable package and
+audits them."""
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 from collections.abc import Callable
@@ -20,7 +24,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
-from scripts.security.judge import Mode, Verdict
+from scripts.security.dependencies import audit_npm
+from scripts.security.exceptions import Tool
+from scripts.security.judge import Mode, Scope, Verdict, judge
 from scripts.security.process import Runner, ToolFailureError
 
 Core = Callable[[Path, Mode, str | None], Verdict]
@@ -40,6 +46,10 @@ PLANTED = (_PLAIN, _MARKED)
 RESOLVED = PlantedKey("resolved.txt", "github-pat", 3)
 # Committed on the branch a clean merge brings in, and excused there.
 PLACEHOLDER = PlantedKey("placeholder.txt", "github-pat", 1)
+
+# An old version with a long-published critical advisory, and no dependencies of its own.
+AUDIT_PACKAGE = "minimist"
+_AUDIT_VERSION = "1.2.5"
 
 # Nothing of the machine's: a bare CI runner has no identity, and a developer's may sign or hook.
 _GIT = (
@@ -203,3 +213,51 @@ def self_check(core: Core, runner: Runner, today: date) -> None:
             if not verdict.passed or any(each.startswith("FAIL ") for each in verdict.lines):
                 step = f"the clean merge of an excepted placeholder failed over {log_range}"
                 raise ToolFailureError("self-check", step)
+
+
+def _write_vulnerable_project(directory: Path) -> None:
+    # A dev dependency, in the manifest and in the lock: every run that audits then proves that
+    # dev packages are covered.
+    manifest = {
+        "name": "self-check",
+        "version": "1.0.0",
+        "devDependencies": {AUDIT_PACKAGE: _AUDIT_VERSION},
+    }
+    lock = {
+        "name": "self-check",
+        "version": "1.0.0",
+        "lockfileVersion": 3,
+        "requires": True,
+        "packages": {
+            "": manifest,
+            f"node_modules/{AUDIT_PACKAGE}": {"version": _AUDIT_VERSION, "dev": True},
+        },
+    }
+    (directory / "package.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (directory / "package-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+
+
+def audit_self_check(runner: Runner, today: date) -> None:
+    """Raises unless an npm audit of the vulnerable package fails its verdict. `today` is the
+    judge's date.
+
+    What the audit raises goes through: a tool that failed has not caught anything."""
+    with tempfile.TemporaryDirectory(prefix="security-sample-") as scratch:
+        directory = Path(scratch)
+        _write_vulnerable_project(directory)
+        findings = audit_npm(directory, runner)
+    verdict = judge(
+        mode=Mode.CHANGE,
+        today=today,
+        head=findings,
+        base=(),
+        head_entries=(),
+        base_entries=(),
+        renames={},
+        scopes={Tool.NPM_AUDIT: Scope.CHANGED},
+    )
+    # The closing colon and space, so that a longer name cannot pass for this one.
+    named = f"at package {AUDIT_PACKAGE}: "
+    failed = any(each.startswith("FAIL npm-audit ") and named in each for each in verdict.lines)
+    if verdict.passed or not failed:
+        raise ToolFailureError("self-check", "the vulnerable npm package was not caught")

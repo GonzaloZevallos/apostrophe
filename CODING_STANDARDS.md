@@ -69,10 +69,10 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
   `git ls-remote --tags https://github.com/<owner>/<name>` (the `^{}` line if any, not the tag object), replace it in every file, update the comment. No Dependabot: nothing warns of an outdated action.
 - A security finding is excused only in `security-exceptions.toml`, one `[[exception]]` per finding: `tool`, `rule`, `reason`, `expires` (TOML date, at most 365 days ahead) and
   `package` (`npm-audit`, `pip-audit`), `path` and `code` (`semgrep`; `code` is the first matched line) or `fingerprint` (`gitleaks`, `commit:file:rule:line`). The secret scan reads merge resolutions too, under the merge's id.
-- Add an entry only for a finding the plan or brief names; review objects to any other (a `path`-only edit after a file move is exempt).
-- The fix deletes its entry; a file move updates `path` if the entry is still valid.
+- Add an entry only for a finding the plan or brief names; review objects to any other (a `path`-only edit after a file move is exempt). The fix deletes its entry; a file move updates `path` if the entry is still valid.
 - `code` never holds a secret: fix a hardcoded credential or reword its harmless placeholder. A real leaked key is rotated; an exception never replaces that.
-- The exceptions file is public; inline and tool-native suppressions are refused. Only its shape is checked for now, so review checks `expires`.
+- The exceptions file is public; inline and tool-native suppressions are refused. Connected today: gitleaks and `npm audit` (CI job `security`, and weekly). `npm audit` checks the packages of all platforms, dev, optional and peer ones included: a high or critical advisory fails, a lower one is printed. It runs in `full`, in `change` with no resolved base, and in a `change` that touches the npm or Python manifest or lock, the scan itself or an audit exception. A move between two versions with the same advisory is not introduced, so only `full` reports it. Locally: `bash scripts/security/install.sh <dir outside the repo>`, then `uv run --no-project python -m scripts.security.scan <change|full> <dir>`.
+- `change` fails an entry the change adds or edits if expired or over 365 days ahead; `full` does so for every entry and also fails unused ones; review still judges the reason and whether the plan or brief names the finding. A squash or rebase merge, or a rewritten branch, invalidates gitleaks fingerprints. GitHub's failed-workflow email is the only notice of a red weekly run; GitHub disables schedules in a public repository after 60 days without activity. Logs are public.
 
 ## 9. Business isolation and privacy
 
