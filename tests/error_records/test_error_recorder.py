@@ -208,3 +208,13 @@ def test_record_failure_that_cannot_derive_the_place_raises_nothing_and_logs_one
 
     assert records.appended == []
     assert_only_the_fixed_line(caplog, NOT_KEPT)
+
+
+def test_a_record_carries_the_release_given_or_else_the_server_s() -> None:
+    records = FakeErrorRecords()
+    recorder = ErrorRecorder(records, "0123abc", clock)
+
+    recorder.record("TypeError", "unmapped", "", "fedcba9")
+    recorder.record("TypeError", "unmapped", "")
+
+    assert [record.release for record in records.appended] == ["fedcba9", "0123abc"]

@@ -689,10 +689,16 @@ textarea.campo__input {
   min-width: 0;
 }
 
-/* No tap delay or double-tap zoom on the card's Reload. Scoped to the card, not on `.boton`, so
- * no other screen's listed touch-action offender changes. */
+/* No tap delay or double-tap zoom on the card's Reload and Go to Home. Scoped to the card, not on
+ * `.boton`, so no other screen's listed touch-action offender changes. */
 .crash-screen .boton {
   touch-action: manipulation;
+}
+
+/* Go to Home, below the card and outside it: centred, and padded like the card's Reload. */
+.crash-screen .cuerpo > .boton {
+  align-self: center;
+  padding: 0 var(--espacio-xxl);
 }
 
 /* A crashed form or sheet leaves the dead copy of the screen it was opened over beside its card

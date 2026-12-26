@@ -2,7 +2,8 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ANALYSIS, EXPENSES, HOME, INVITATION, LOGIN, ONBOARDING, RESET, pathTo } from '../routes'
 import CrashScreen from './CrashScreen'
 import Icono, { type NombreIcono } from './Icono'
 import { reloadPage } from './reloadPage'
@@ -21,9 +22,19 @@ function follows(first: Element, second: Element): boolean {
   return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 }
 
+/** Draws the card with the app at `address`. */
+function renderAt(address: string): void {
+  window.history.replaceState(null, '', address)
+  render(<CrashScreen />)
+}
+
 describe('CrashScreen', () => {
   beforeEach(() => {
     vi.mocked(reloadPage).mockClear()
+  })
+
+  afterEach(() => {
+    window.history.replaceState(null, '', HOME)
   })
 
   test('renders bare, as a main with the card classes and one alert', () => {
@@ -57,5 +68,43 @@ describe('CrashScreen', () => {
     expect(reloadPage).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Reload' }))
     expect(reloadPage).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    ['Home', HOME],
+    ['Sign in', LOGIN],
+    ['an Invitation', pathTo(INVITATION, { token: 'abc' })],
+    ['a Reset link', pathTo(RESET, { token: 'abc' })],
+  ])('at %s offers Reload alone', (_, address) => {
+    renderAt(address)
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Reload'])
+    expect(screen.queryAllByRole('link')).toEqual([])
+  })
+
+  test.each([
+    ['a screen', EXPENSES],
+    ['Analysis', ANALYSIS],
+    ['an Onboarding address', ONBOARDING],
+    ['an unknown address', '/no-such-screen'],
+    ['a screen with a trailing slash', `${EXPENSES}/`],
+  ])('at %s offers Reload and Go to Home', (_, address) => {
+    renderAt(address)
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Reload'])
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAccessibleName('Go to Home')
+    expect(links[0]).toHaveAttribute('href', HOME)
+  })
+
+  test('draws Go to Home after the card and outside it, with a decorative icon', () => {
+    renderAt(EXPENSES)
+    const card = screen.getByRole('alert').parentElement as HTMLElement
+    const link = screen.getByRole('link', { name: 'Go to Home' })
+    expect(card).toContainElement(screen.getByRole('button', { name: 'Reload' }))
+    expect(card).not.toContainElement(link)
+    expect(follows(card, link)).toBe(true)
+    const icons = [...link.querySelectorAll('svg')]
+    expect(icons.map((icon) => icon.innerHTML)).toEqual([drawingOf('inicio')])
+    expect(icons[0]).toHaveAttribute('aria-hidden', 'true')
   })
 })

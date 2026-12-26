@@ -499,7 +499,7 @@ function classesOf(tag: Tag, ctx: Context): string[] {
 // ---- the scan ------------------------------------------------------------------------
 
 /** The components that draw a `variant` of `botonVisual.tsx`'s class table. */
-const VISUAL_WRAPPERS = new Set(['Boton', 'BotonLink'])
+const VISUAL_WRAPPERS = new Set(['Boton', 'BotonLink', 'ButtonAnchor'])
 
 /** `variant` -> classes, from the `CLASS` table of `botonVisual.tsx`; null when there is none. */
 function variantClasses(masked: string | undefined): Map<string, string[]> | null {
@@ -535,7 +535,7 @@ export function scanControls(files: ReadonlyArray<SourceFile>): ScanResult {
 
   const sources = new Map(parsed.map(({ file, masked }) => [file.path, masked]))
 
-  // The classes `Boton` and `BotonLink` draw per `variant`, read from the table they share.
+  // The classes `VISUAL_WRAPPERS` draw per `variant`, read from the table they share.
   const visual = variantClasses(parsed.find(({ file }) => file.path.endsWith('components/botonVisual.tsx'))?.masked)
 
   // Components defined in the sources: a click handler passed to one is checked where the
