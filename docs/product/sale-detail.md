@@ -8,7 +8,8 @@
 - Cuando miro la cuenta de un Customer en el celular, muchas veces con ese Customer preguntándome qué debe, y veo una Sale que no reconozco, quiero abrirla desde su fila y volver adonde estaba, para poder revisar o explicar ese cargo sin perder mi lugar. (Parte 3 de GH-1948. El trabajo es ver qué fue esa Sale; anularla desde la cuenta, o cambiar adónde lleva anularla, no es parte de él. Acá lo sirven la flecha de volver y la Sale que ya no existe; las filas que la abren están en `customers.md`).
 - Cuando estoy por anular una Sale en una pantalla que puede llevar un rato abierta, quiero que la app vuelva a leer la Sale antes de preguntarme, para decidir sobre la Sale tal como está ahora y que nunca me pregunte por una que ya no existe. (GH-2111. La lectura no agrega ningún toque ni ninguna decisión).
 - Cuando una Sale que registré no tendría que existir y la anulo o la deshago desde su pantalla, en el teléfono y con poco tiempo, quiero que esa única decisión se lleve hasta el final aunque pase a otra cosa, para seguir trabajando sin esperar y confiar en mis Sales, en lo que me debe cada Customer y en mi Stock. (GH-2166, parte de GH-2136. "Hasta el final" es seguir hasta su respuesta el borrado que ya se mandó; no promete que salga bien).
-- Cuando estoy por anular una Sale que se pagó en el momento, entera o en parte, quiero ver qué pago se borra con ella, con su monto y su medio, para decidir si la anulo sabiendo qué registro de plata estoy borrando. (Parte 1 de GH-2133. Vale con o sin Customer. Cómo queda el Balance del Customer es una parte posterior).
+- Cuando estoy por anular una Sale que se pagó en el momento, entera o en parte, quiero ver qué pago se borra con ella, con su monto y su medio, para decidir si la anulo sabiendo qué registro de plata estoy borrando. (Parte 1 de GH-2133. Vale con o sin Customer).
+- Cuando estoy por anular una Sale, porque la cargué por error o porque se cayó, quiero saber qué me va a deber su Customer, o qué le va a quedar a favor, una vez que ya no esté, para confirmar o echarme atrás sin sorpresas. (Parte 2 de GH-2133. Sirve al trabajo del Brief "so I know who owes me what and since when". Una Sale without a customer no tiene Balance, así que para ella nada cambia).
 
 # Detalle de una Sale
 
@@ -30,7 +31,7 @@ El detalle no ofrece cobrar. Record payment se abre con "Collect" desde una fila
 
 Al detalle se llega, entre otros caminos, desde una fila de Sale de la cuenta de un Customer (parte 3 de GH-1948, ver "Abierta desde la cuenta de un Customer").
 
-GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. GH-2111 hizo que Void vuelva a leer la Sale antes de preguntar. La parte 1 de GH-2133 hizo que la confirmación de Void diga qué pago se borra con la Sale. GH-2166 hizo que Void y Undo compartan un solo borrado. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy, y en "La confirmación" de Void, que no menciona la línea del pago.
+GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc.html` y `VentaDetalleOscuro.dc.html`. La parte 1 construyó las dos tarjetas y la parte 2 (GH-1201) las conectó a la pantalla. GH-1279 parte 2 reemplazó el chip de pago del detalle por el bloque de pago en texto. GH-1394 agregó la abreviatura de la Unit a la cantidad de cada línea. La parte 2 de GH-1596 hizo que la confirmación de Void escriba lo que vuelve al Stock con una cifra por Unit. GH-2111 hizo que Void vuelva a leer la Sale antes de preguntar. La parte 1 de GH-2133 hizo que la confirmación de Void diga qué pago se borra con la Sale, y la parte 2, cómo queda el Balance del Customer. GH-2166 hizo que Void y Undo compartan un solo borrado. Donde `sales.md` todavía describe el detalle de antes, gana esta definición: pasa en "En pantalla: Sale #N" y en "El botón" del Sale bill, que mencionan la fecha dd/mm bajo el título, el total arriba, la línea de resumen, los gramos y el precio "per gram", Assign customer en la fila de acciones y un solo botón Share o Copy, y en "La confirmación" de Void, que no menciona la línea del pago ni la del Balance.
 
 ## La pantalla, de arriba hacia abajo
 
@@ -113,15 +114,23 @@ Cada variante tiene su WalkState en `web/src/mobile-standard/statesSales.ts`, co
 - Por decisión del dueño, el Total, lo que falta y lo cubierto de esos cuerpos tienen como máximo siete dígitos, para que el Total de 54 px del detalle entre a 320 px (#1396). Las líneas de `sale/lines-units-long` sí llevan montos de nueve dígitos, y su Total tiene siete. El cuerpo `ABCD` no dibuja ninguna Sale line, porque la fila de línea no entra con un símbolo de cuatro letras y decimales a 246 px.
 - Desde la parte 2 de GH-1596, `StubSaleDetail` y sus dos stubs ya no llevan `total_quantity`; `total_quantity_by_unit` sigue obligatorio.
 
+La confirmación de Void con textos largos tiene su propio estado, `VentaConfirmarAnularLargo`, descrito en "La línea del Balance".
+
 `web/e2e/saleDetailFigure.spec.ts`, en el proyecto `mobile`, comprueba a 320, 375, 430 y 246 px, en claro y en oscuro, que cada cifra sin cortes del bloque queda en una sola línea dentro del bloque, con Geist cargada, y que la cifra de lo que falta no baja de 12 px.
 
 ## La confirmación de Void
 
 ![EstadosConfirmar](../assets/screens/EstadosConfirmar.webp)
 
-(La imagen puede mostrar todavía la pregunta de antes, con la cifra en gramos y sin la línea del pago; gana el texto).
+(La imagen puede mostrar todavía la pregunta de antes, con la cifra en gramos y sin las líneas del pago y del Balance; gana el texto).
 
-Void nunca anula de un toque: primero vuelve a leer la Sale y, si sigue siendo la misma, abre una confirmación, el `ConfirmDialog` compartido de siempre (ver `sales.md`, Void, criterios 66 a 68, y `confirmation.md`). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit). Desde la parte 1 de GH-2133, debajo de la pregunta también dice qué pago se borra con la Sale.
+Void nunca anula de un toque: primero vuelve a leer la Sale y, si sigue siendo la misma, abre una confirmación, el `ConfirmDialog` compartido de siempre (ver `sales.md`, Void, criterios 66 a 68, y `confirmation.md`). Desde la parte 2 de GH-1596 la pregunta dice lo que vuelve al Stock en la Unit propia de cada Product, y nunca suma Units distintas (glosario: Stock, Unit). Desde GH-2133, debajo de la pregunta también dice qué pago se borra con la Sale (parte 1) y cómo queda el Balance del Customer (parte 2).
+
+La confirmación se lee en este orden:
+1. la pregunta;
+2. la línea del pago, cuando corresponde;
+3. la línea del Balance, cuando corresponde;
+4. "This can't be undone."
 
 La pregunta y sus líneas viven en un solo componente, `web/src/sales/VoidSaleConfirm.tsx`, que una tarea posterior va a usar también en la cuenta del Customer. Recibe la Sale recién leída, qué hacer con cada respuesta y a qué elemento devolver el foco. No hace ningún pedido ni sabe cómo se borra una Sale: la lectura, el borrado y el chequeo de que no haya un borrado en curso son de quien la dibuja; en el detalle, de `useVoidSale` (ver "El borrado compartido").
 
@@ -175,7 +184,7 @@ Una lectura descartada no muestra nada ni lleva a ningún lado, termine como ter
 
 ### La línea del pago (parte 1 de GH-2133)
 
-Anular una Sale borra también su On-the-spot payment. La confirmación lo dice en una línea propia, debajo de la pregunta y antes de "This can't be undone.": "Its payment of {monto} ({medio}) is deleted too." (`sales:detail.confirm.paymentDeleted`). Por ejemplo, "Its payment of $ 5.000 (Cash) is deleted too."
+Anular una Sale borra también su On-the-spot payment. La confirmación lo dice en una línea propia, debajo de la pregunta y antes de la línea del Balance: "Its payment of {monto} ({medio}) is deleted too." (`sales:detail.confirm.paymentDeleted`). Por ejemplo, "Its payment of $ 5.000 (Cash) is deleted too."
 
 - El monto y el medio salen solo de `void_effect.on_the_spot` (`void-effect.md`), en la Sale recién leída, nunca de la copia que ya tenía la pantalla. Es lo que se pagó en el momento, también cuando fue parcial, y nunca el total de la Sale. El front no calcula nada, y el monto va en el Money format del Business.
 - Aparece con o sin Customer.
@@ -185,9 +194,40 @@ Anular una Sale borra también su On-the-spot payment. La confirmación lo dice 
 - Las líneas son texto común en el `detail` de `ConfirmDialog`, que acepta un texto o una lista de textos, uno por renglón. Nunca van en `attention`, que lleva ícono.
 - Un nombre largo de medio se parte dentro de la confirmación, en el teléfono y en la computadora. En la computadora la regla vale solo para esta confirmación.
 - No agrega ningún toque, paso ni decisión.
-- Todavía no dice cómo queda el Balance del Customer: es una parte posterior.
 
 Antes de esta línea, quien vende tenía que leer el pago en la pantalla y saber por su cuenta que se borraba con la Sale. Es una suposición a partir de las definiciones, no algo observado.
+
+### La línea del Balance (parte 2 de GH-2133)
+
+La confirmación dice cómo queda el Balance del Customer sin la Sale, en una línea propia, después de la línea del pago y antes de "This can't be undone." La oración sale de la situación (`standing`) que manda la API:
+
+| `standing` | Línea | Clave |
+|---|---|---|
+| `owes` | "{customer} will owe you {monto}." | `sales:detail.confirm.willOwe` |
+| `credit` | "{customer} will have a credit of {monto}." | `sales:detail.confirm.willHaveCredit` |
+| `settled` | "{customer} will owe you nothing." | `sales:detail.confirm.willOweNothing` |
+
+- La cifra y la situación salen solo de `void_effect.balance_after` (`void-effect.md`), en la Sale recién leída. El front no calcula ninguna de las dos.
+- La oración se elige por `standing`, nunca por el signo de la cifra. El monto de un Credit se muestra en positivo, y todo monto va en el Money format del Business.
+- Aparece en toda Sale con Customer, también cuando el Balance no cambia: que quede igual también es una respuesta.
+- Una Sale without a customer no la tiene, aunque llegue una cifra, y conserva su línea del pago.
+- Es texto común en el `detail` de `ConfirmDialog`, como la línea del pago, y nunca va en `attention`.
+- Un nombre largo de Customer se parte en renglones, también a 320 px. Ningún nombre ni monto se corta.
+- No agrega ningún toque, paso ni decisión.
+
+**Cuándo no hay línea del Balance:**
+- la Sale no tiene Customer;
+- `void_effect` o `balance_after` falta, es null o no se puede leer; un número mandado como texto no es legible;
+- la situación no es una de las tres;
+- el nombre del Customer está en blanco o no se puede leer;
+- con `owes` o `credit`, el monto no es un número finito o se mostraría como cero; "will owe you nothing" nunca lo reemplaza;
+- con `settled`, la cifra no es un número finito, aunque la oración no la muestre.
+
+Todo se comprueba antes de darle formato. Cuando la línea no va, no queda un $0, un renglón vacío ni un error, y "Yes, void" sigue habilitado. Las líneas del pago y del Balance son independientes: que falte una nunca saca la otra.
+
+El Mobile check recorre la confirmación con textos largos en el estado `VentaConfirmarAnularLargo` (`web/src/mobile-standard/statesSales.ts`), sin `offendersAs` ni entradas de infractores: un nombre de Customer de 60 caracteres sin espacios, un medio de 60 caracteres y cifras de nueve dígitos solo en `void_effect`. El total de esa Sale es chico, porque un Total de nueve dígitos en la pantalla de atrás todavía no entra a 320 px (#1396).
+
+Antes de esta línea, quien vende anulaba y después miraba la cuenta del Customer, o abría antes la cuenta y sacaba el resultado de memoria. Es una suposición a partir de cómo funciona el producto, no algo observado.
 
 ### Estados
 
@@ -196,6 +236,7 @@ Antes de esta línea, quien vende tenía que leer el pago en la pantalla y saber
 - **Unidad cambiada después de la Sale**: la línea muestra la Unit actual del Product, tal como la traen las lecturas de Sales. Es una fricción aceptada.
 - **Cifra de Void ilegible**: la confirmación muestra "Its stock goes back." y se puede anular igual.
 - **Pago ilegible al anular**: la confirmación no muestra la línea del pago y se puede anular igual.
+- **Balance ilegible al anular**: la confirmación no muestra la línea del Balance y se puede anular igual.
 
 ### Diferencias con el dibujo aceptadas por el dueño (de #1116, publicadas el 2026-11-27)
 
@@ -226,9 +267,9 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 
 No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to stock."); escribir cada cifra en su Unit aplica la regla escrita del glosario, que gana sobre el dibujo; y una Sale con varias Units, que el dibujo no muestra, escribe una cifra por Unit unidas con " · ", el separador que la app ya usa para cifras por Unit (lista de Sales, marcas de Analysis). El separador y el orden del servidor son una decisión de PM, no del dueño, que el dueño puede revisar.
 
-### Diferencia con el dibujo aceptada por el dueño (parte 1 de GH-2133)
+### Diferencia con el dibujo aceptada por el dueño (GH-2133)
 
-1. **Línea del pago en la confirmación de Void**: el dibujo aprobado "Antes de borrar" (`Estados.dc.html`) no la muestra. La pantalla la agrega como una línea de texto, sin ícono, énfasis, color ni bloque aparte. Aceptado por el dueño el 2026-12-25.
+1. **Líneas del pago y del Balance en la confirmación de Void**: el dibujo aprobado "Antes de borrar" (`Estados.dc.html`) no las muestra. La pantalla las agrega como líneas de texto, sin ícono, énfasis, color ni bloque aparte. Aceptado por el dueño el 2026-12-25.
 
 ## El borrado compartido
 
@@ -291,7 +332,8 @@ Quedan para más adelante:
 - GH-2111: las imágenes cubrieron solo la pantalla en reposo, en teléfono y computadora, en claro y en oscuro. La lectura en curso, el aviso debajo de Void, la pregunta y la llegada a Sales se juzgaron leyendo el código y los tests. Falta recorrerlos en la app en marcha, en un teléfono, con una Sale larga y sin conexión.
 - Parte 1 de GH-2133: la captura de la confirmación en el teléfono abre una Sale sin On-the-spot payment, así que mostró solo el caso sin la línea del pago. La línea del pago con un nombre de medio de 60 caracteres se miró en la app en marcha, cambiando en el navegador la respuesta de la Sale: a 320 px de ancho el nombre se parte en renglones y a 1280 px entra en uno. Falta mirarla en un teléfono y con una Sale pagada de verdad en el momento.
 - GH-2166: no hubo recorrido final de la app en marcha ni capturas nuevas, porque la app de muestra no llegó a estar lista. El borrado compartido se juzgó leyendo el código y los tests. Falta recorrerlo en un teléfono con una conexión lenta: los controles atenuados, irse y volver, la pantalla reabierta, la falla sin conexión y la llegada a Sales con su aviso.
-- La línea del Balance en la pregunta de Void y la misma confirmación en la cuenta del Customer llegan en partes posteriores del trabajo de Void, que se apoyan en la lectura de GH-2111.
+- Parte 2 de GH-2133: la captura de la confirmación en el teléfono, en claro, mostró solo la línea del Balance con `credit`, sin la línea del pago. Las oraciones de `owes` y `settled`, las tres líneas juntas y los casos sin línea del Balance se juzgaron leyendo el código y los tests. Falta mirar en un teléfono a 320 px la confirmación con un nombre de Customer y un medio largos, y si hay que desplazar su texto para llegar a la línea del Balance.
+- La misma confirmación en la cuenta del Customer llega en partes posteriores del trabajo de Void, que se apoyan en la lectura de GH-2111.
 - El nombre del Product en una línea del detalle todavía se corta con puntos suspensivos en un teléfono angosto. El diseño validado de GH-1394 y la decisión del dueño de GH-1345 (Design 1: A) dicen que el nombre pasa completo a otra línea y nunca se corta. El corte ya existía antes de GH-1394; queda para una tarea posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
 - #1264:
@@ -301,7 +343,7 @@ Quedan para más adelante:
   - alinear `sales.md` con esta definición.
 - #1396: que el Total del detalle entre a 320 px con un monto de nueve dígitos, y que la fila de una Sale line entre con un símbolo de cuatro letras y decimales. Va primero al dueño como pregunta de diseño.
 - Las diferencias con el dibujo de GH-1279 parte 2, que decide el dueño.
-- Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea, y `EstadosConfirmar.webp` con la pregunta por Unit y la línea del pago.
+- Volver a tomar `VentaDetalle.webp` con el bloque de pago y con la unidad en cada línea, y `EstadosConfirmar.webp` con la pregunta por Unit y las líneas del pago y del Balance.
 - Escribir el precio de una línea por Unit, en una parte posterior de GH-390 si el dueño lo pide.
 - GH-1279 parte 3.
 - La confirmación de eliminación de una Stock withdrawal y su cifra siguen en gramos hasta #1376.
@@ -339,4 +381,7 @@ Quedan para más adelante:
 - **El resultado nunca confunde** (GH-2166): una falla nunca parece un éxito, el aviso de que salió bien aparece una sola vez, y nada se muestra en otra Sale, tampoco en una con el mismo id y otro Sale number.
 - **El pago que se borra, a la vista** (parte 1 de GH-2133): el 100 % de las confirmaciones de Void del detalle con un On-the-spot payment legible dice su monto y su medio antes de "Yes, void", con o sin Customer. Un pago parcial muestra lo pagado, nunca el total de la Sale.
 - **Ningún pago inventado** (parte 1 de GH-2133): sin On-the-spot payment, o con uno ilegible, no hay línea del pago, $0, renglón vacío ni error, y se puede anular igual. La cifra es siempre la de la lectura nueva, aunque difiera de la que tenía la pantalla.
-- **Anular cuesta lo mismo** (parte 1 de GH-2133): ningún toque, paso ni decisión de más; la pregunta, "This can't be undone.", "Yes, void" y "No, keep it" quedan palabra por palabra.
+- **Anular cuesta lo mismo** (GH-2133): ningún toque, paso ni decisión de más; la pregunta, "This can't be undone.", "Yes, void" y "No, keep it" quedan palabra por palabra.
+- **El Balance que queda, a la vista** (parte 2 de GH-2133): el 100 % de las confirmaciones de Void del detalle de una Sale con Customer y Balance legible dice cómo queda antes de "Yes, void", también cuando no cambia. El monto y la situación son los de la API, y coinciden con la cuenta del Customer después de anular si nada se registró ni cambió después de la lectura.
+- **Ningún Balance inventado** (parte 2 de GH-2133): si el Balance, su situación o el nombre del Customer no se pueden leer, no hay línea del Balance, $0, renglón vacío ni error; la línea del pago no cambia y se puede anular igual. "Will owe you nothing" aparece solo con `settled` y una cifra legible.
+- **Se lee entero a 320 px** (parte 2 de GH-2133): con un nombre de Customer y un medio de 60 caracteres y cifras de nueve dígitos en las dos líneas, ningún nombre ni monto de la confirmación se corta (estado `VentaConfirmarAnularLargo` del Mobile check, sin infractores nuevos).

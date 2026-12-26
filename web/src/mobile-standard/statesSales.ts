@@ -238,6 +238,19 @@ export const DETAIL_LINES_UNITS_LONG: DetailStub = {
   ],
 }
 
+/** A Customer name of exactly 60 characters with no space to wrap at (the test in `states.test.ts` counts them). */
+const CUSTOMER_60 = 'MariadelosAngelesFernandezdelaFuenteyGutierrezVillavicencioS'
+
+/** The longest Void confirmation: both long names and nine-digit figures in `void_effect`. The Sale's own total stays small, because a nine-digit Total on the page behind already overflows at 320 px (#1396), so the figures do not add up on purpose. */
+export const DETAIL_VOID_LONG: DetailStub = {
+  ...detailWith({ payment_state: 'paid', still_owed: 0, paid: null, total: 11_000, payment_method: { id: 2, name: METHOD_60, icon: 'banknote' } }),
+  customer: { id: 9100, name: CUSTOMER_60, vip: false },
+  void_effect: {
+    on_the_spot: { amount: 987_654_321, method: METHOD_60 },
+    balance_after: { balance: -999_999_999, standing: 'credit' },
+  },
+}
+
 /** Every stubbed Sale detail; `states.test.ts` checks them against the API's own type. */
 export const SALE_DETAIL_STUBS = [
   DETAIL_UNPAID,
@@ -247,6 +260,7 @@ export const SALE_DETAIL_STUBS = [
   DETAIL_UNKNOWN,
   DETAIL_PART_PAID_ABCD,
   DETAIL_LINES_UNITS_LONG,
+  DETAIL_VOID_LONG,
 ] as const
 
 /** The `GET /auth/me` answer that sets the Money format to `ABCD` with two decimals. */
@@ -397,6 +411,15 @@ export const SALES_STATES: readonly WalkState[] = [
     route: SALE.replace(':id', '{owing_sale}'),
     steps: [{ click: sales('sales:detail.void') }],
     visible: sales('sales:detail.yesVoid'),
+  },
+  {
+    // VentaBorrar with the longest lines the confirmation can read.
+    screen: 'VentaConfirmarAnularLargo',
+    answers: true,
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [{ click: sales('sales:detail.void') }],
+    visible: sales('sales:detail.yesVoid'),
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: DETAIL_VOID_LONG }],
   },
   {
     screen: 'CobroDesdeClientes',
