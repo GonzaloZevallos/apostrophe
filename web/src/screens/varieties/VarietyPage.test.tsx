@@ -612,11 +612,13 @@ describe('the actions and the sections', () => {
     expect(screen.getByRole('link', { name: 'New price' })).toHaveAttribute('href', pathTo(VARIETY_PRICE_NEW, { id: 1 }))
   })
 
-  test('the page is a detail: "‹ Products", the bar with its +, and no rail "+ New sale"', async () => {
+  test('the page is a detail: "‹ Products", the bar with its +, and "New sale" in the rail alone', async () => {
     const { router } = renderPage(VARIETY_ONE)
 
     const back = await screen.findByRole('button', { name: '‹ Products' })
-    expect(screen.queryByRole('link', { name: /New sale/ })).not.toBeInTheDocument()
+    // The rail is in the markup on a phone too (CSS hides it): it is the first navigation.
+    const [rail] = screen.getAllByRole('navigation', { name: 'Navigation' })
+    expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([within(rail as HTMLElement).getByRole('link', { name: 'New sale' })])
     expect(screen.getByRole('link', { name: 'Vender' })).toBeInTheDocument()
     expect(screen.getAllByRole('navigation').length).toBeGreaterThan(0)
     await userEvent.click(back)

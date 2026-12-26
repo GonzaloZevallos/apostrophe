@@ -151,9 +151,14 @@ function rail(container: HTMLElement): HTMLElement {
 }
 
 /** "New sale" is in the rail and nowhere outside it (the rail is in the markup on a phone too). */
-function expectNewSaleOnlyInRail(container: HTMLElement): void {
-  const inRail = within(rail(container)).getByRole('link', { name: 'New sale' })
+function expectNewSaleOnlyInRail(): void {
+  const inRail = within(sideRail()).getByRole('link', { name: 'New sale' })
   expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([inRail])
+}
+
+/** The rail by its role: the first navigation, ahead of the bar. */
+function sideRail(): HTMLElement {
+  return screen.getAllByRole('navigation', { name: 'Navigation' })[0] as HTMLElement
 }
 
 /** The entries a surface marks as the current page. */
@@ -301,10 +306,10 @@ test.each([
   ['the catalog on a phone', CATALOG, false, '‹ Products'],
   ['the catalog on a computer', CATALOG, true, '‹ Products'],
 ])('a card (%s) shows its "‹ parent" arrow; it has the bar\'s + and the rail\'s "New sale"', (_name, path, computer, arrow) => {
-  const { container } = renderShell([path], { computer })
+  renderShell([path], { computer })
 
   expect(screen.getByRole('button', { name: arrow })).toBeInTheDocument()
-  expectNewSaleOnlyInRail(container)
+  expectNewSaleOnlyInRail()
   // The bar stays in the markup on a computer (CSS hides it); the + is the phone's entry.
   expect(screen.getByRole('link', { name: PLUS_NAME })).toBeInTheDocument()
 })
@@ -312,10 +317,10 @@ test.each([
 // A variety's back names the loaded record, so the shell shows no arrow for it until its screen
 // declares one (never a bare '‹' or the registry's 'Product'); it shows the bar's + all the same.
 test('a card that is a variety on a phone shows no arrow before its screen declares one, and has the bar\'s +', () => {
-  const { container } = renderShell([pathTo(VARIETY, { id: 2 })])
+  renderShell([pathTo(VARIETY, { id: 2 })])
 
   expect(screen.queryByRole('button', { name: /^‹ / })).not.toBeInTheDocument()
-  expectNewSaleOnlyInRail(container)
+  expectNewSaleOnlyInRail()
   expect(screen.getByRole('link', { name: PLUS_NAME })).toBeInTheDocument()
 })
 
@@ -343,9 +348,9 @@ test('the price form on a computer draws no side rail, and on a phone the rail s
 })
 
 test('on a phone a detail pane has the bar\'s + and no "New sale" link outside the rail', () => {
-  const { container } = renderShell([pathTo(VARIETY, { id: 2 })])
+  renderShell([pathTo(VARIETY, { id: 2 })])
 
-  expectNewSaleOnlyInRail(container)
+  expectNewSaleOnlyInRail()
   expect(screen.getAllByRole('link', { name: PLUS_NAME })).toHaveLength(1)
 })
 
@@ -609,10 +614,10 @@ for (const theme of ['claro', 'oscuro'] as const) {
 
   test(`computer: a card says it too, the rail's "New sale" tied to the line (${theme})`, async () => {
     chooseTheme(theme)
-    const { container } = renderShell([pathTo(VARIETY, { id: 2 })], { computer: true, firstRun: checklist(false) })
+    renderShell([pathTo(VARIETY, { id: 2 })], { computer: true, firstRun: checklist(false) })
 
-    const line = await within(rail(container)).findByText(MISSING_LINE)
-    const link = within(rail(container)).getByRole('link', { name: 'New sale' })
+    const line = await within(sideRail()).findByText(MISSING_LINE)
+    const link = within(sideRail()).getByRole('link', { name: 'New sale' })
     expect(line.id).not.toBe('')
     expect(link).toHaveAttribute('aria-describedby', line.id)
   })
