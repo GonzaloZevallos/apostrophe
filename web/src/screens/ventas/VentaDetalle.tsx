@@ -179,7 +179,7 @@ function VentaDetalleScreen() {
     return () => clearTimeout(timer)
   }, [undoAvailable])
 
-  const { data, error, isPending, isError } = useQuery({
+  const { data, error, isPending, isError, fetchStatus } = useQuery({
     queryKey: keys.sale(saleId),
     queryFn: () => getSale(saleId),
   })
@@ -205,14 +205,21 @@ function VentaDetalleScreen() {
   // Kept with its Sale's id, so another Sale's page never draws it.
   const [voidNotice, setVoidNotice] = useState<{ saleId: string; kind: 'offline' | 'failed' } | null>(null)
   const voidOpener = useRef<HTMLElement | null>(null)
-  const voiding = useVoidSale(saleId, data?.number, {
-    onGone: () => {
-      forgetGoneSale()
-      navigate(SALES, { replace: true, state: gone() })
+  const voiding = useVoidSale(
+    saleId,
+    data?.number,
+    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus },
+    {
+      onGone: () => {
+        forgetGoneSale()
+        navigate(SALES, { replace: true, state: gone() })
+      },
+      onOffline: () => setVoidNotice({ saleId, kind: 'offline' }),
+      onFailed: () => setVoidNotice({ saleId, kind: 'failed' }),
+      onDeleted: ({ reason }) =>
+        navigate(SALES, { replace: true, state: toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) }),
     },
-    onOffline: () => setVoidNotice({ saleId, kind: 'offline' }),
-    onFailed: () => setVoidNotice({ saleId, kind: 'failed' }),
-  })
+  )
 
   const [deleting, setDeleting] = useState(false)
   const [deleteOffline, setDeleteOffline] = useState(false)
