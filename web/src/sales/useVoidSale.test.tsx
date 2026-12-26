@@ -222,7 +222,8 @@ describe('the deletion', () => {
     /** Ends the latest read first, so an older one that is still kept would answer last. */
     const release = (...values: string[]) =>
       act(async () => {
-        for (let index = values.length - 1; index >= 0; index -= 1) releases[index](values[index])
+        const ends = values.map((value, index) => () => releases[index]?.(value))
+        ends.reverse().forEach((end) => end())
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
     return { read, shown, release }
