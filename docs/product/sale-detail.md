@@ -42,13 +42,13 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - Queda deshabilitado y ocupado (`aria-busy`) mientras el Sale bill carga o se vuelve a leer.
    - Es el único Share de la pantalla.
    - El detalle no tiene un control de volver propio (ADR-0049): su camino de vuelta es la flecha del marco. Qué dice esa flecha está en "Abierta desde la cuenta de un Customer".
-2. **El aviso "Sale saved" con Undo**: igual que antes, justo debajo de la fila del título.
+2. **El aviso "Sale saved" con Undo**: igual que antes, justo debajo de la fila del título. Es de su propia Sale: nunca se muestra en otra, aunque quien vende pase a otra Sale mientras el aviso está a la vista. Undo queda deshabilitado y atenuado mientras corre un borrado empezado en esa pantalla (ver "El borrado en curso").
 3. **`SaleCustomerCard`**. Recibe una sola prop `payment`, `Pick<Sale,'payment_state'|'still_owed'|'paid'|'total'|'payment_method'>`, que le pasa `VentaDetalle.tsx`. Ya no muestra el chip de pago (`SalePaymentChip`), que sigue solo en la tarjeta de la lista de Sales y nunca vuelve al detalle. La tarjeta es una columna (`SaleCustomerCard.css`) y tiene:
    - la fila del Customer (`.sale-customer-card__who`), con el avatar con las iniciales del Customer, o el ícono de persona sin Customer, los dos decorativos;
    - el nombre como texto plano, nunca un link, o "No customer" (`sales:detail.customer.none`);
    - la fecha en el idioma que se muestra (`formatWeekdayDay`), con el día de la semana y el día, sin hora, sin canal y sin año;
    - el bloque de pago, descrito en "El bloque de pago";
-   - "Assign customer", solo cuando la Sale no tiene Customer, debajo del texto de pago. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir, mientras corre una asignación o mientras se espera el Customer asignado. Es un cambio aceptado por el dueño: un estado que el dibujo no muestra. No lleva texto de motivo, responde al toque sin demora (`touch-action: manipulation`, solo dentro de la tarjeta) y nunca hay Collect.
+   - "Assign customer", solo cuando la Sale no tiene Customer, debajo del texto de pago. Queda deshabilitado mientras el Sale bill se vuelve a leer, es decir, mientras corre una asignación o mientras se espera el Customer asignado, y también mientras corre un borrado empezado en esa pantalla (ver "El borrado en curso"). Es un cambio aceptado por el dueño: un estado que el dibujo no muestra. No lleva texto de motivo, responde al toque sin demora (`touch-action: manipulation`, solo dentro de la tarjeta) y nunca hay Collect.
 4. **`SaleDetailCard`**, una región con nombre "Detail":
    - una fila (`listitem`) por Sale line, como "{cantidad con su unidad} × Product · precio" (por ejemplo "1,25 kg × Product · $5.000"), con la insignia de la Pricing rule cuando no es list y el total de la línea a la derecha. Mientras las líneas de dos filas de #1280 no lleguen, la línea es una sola fila con ese orden;
    - la cantidad es `formatQuantity(h, unit)` de `web/src/format/quantity.ts` (por ejemplo "1,25 kg ×", "3 u ×", "10 g ×"), con `h` de `hundredthsOfWire(line.quantity)` y la `unit` que trae la Sale line (la Unit actual de su Product, obligatoria en el tipo de la línea), más un espacio sin corte y la "×". Las líneas en gramos también llevan la abreviatura: no hay un caso especial para los gramos, y la abreviatura sale de la clave de copy de cada Unit, nunca de un literal. La unidad va en el mismo texto que la cifra, con el mismo peso, color y Tabular figures (`cifra-n`), nunca como pastilla ni como sufijo atenuado. Es el mismo texto que escribe el Sale bill para esa cantidad y esa Unit. Si la cantidad no se puede leer (`h` nulo, algo que `QuantityOut` no envía), la línea no dibuja ni la cantidad ni la "×" y conserva el resto;
@@ -59,7 +59,7 @@ Hay una sola disposición para todo ancho: en la computadora se ve la del teléf
    - la Note como párrafo sin etiqueta, solo cuando no está en blanco.
 5. **Los avisos y los errores**: "Customer assigned", "Bill copied", sin conexión y el error de asignar, como antes.
 6. **El bloque del Sale bill** (`SaleBillButton`, presentacional, con las props `share` y `hasBill`): un grupo con el nombre "Sharing the bill" (`sales:bill.actionsName`), nunca "Sale bill". Su única acción es Copy, con ícono y texto, y nunca ofrece Share. Detalle en `sale-bill.md`.
-7. **La fila de Void**: se ve igual que antes, la última de la pantalla (ver `sales.md`, Void). La lectura antes de la pregunta y la confirmación se describen en "La confirmación de Void".
+7. **La fila de Void**: se ve igual que antes, salvo que se atenúa mientras corre un borrado empezado en esa pantalla (ver "El borrado en curso"), la última de la pantalla (ver `sales.md`, Void). La lectura antes de la pregunta y la confirmación se describen en "La confirmación de Void".
 
 Ya no existen en el detalle:
 - la línea de resumen (gramos · Customer · cómo se pagó), `summaryLine` y `paymentSummary`;
@@ -126,7 +126,7 @@ Void nunca anula de un toque: primero vuelve a leer la Sale y, si sigue siendo l
 Cada toque en Void vuelve a pedir la Sale, y la pregunta se arma entera con esa respuesta, nunca con la copia que ya tenía la pantalla. La lectura vive en `web/src/sales/useVoidSale.ts`, con su propia clave de caché (`keys.voidRead`), separada de la del detalle: por eso una lectura que falla nunca reemplaza la pantalla por un error, y tampoco actualiza lo que se ve detrás de la pregunta.
 
 - Un toque hace una sola lectura y abre como máximo una pregunta. Los toques de más mientras lee, con la pregunta abierta o mientras corre un borrado (el de Undo incluido) no hacen nada.
-- Mientras lee, el botón se ve igual y lleva `aria-busy`. Nunca queda deshabilitado, porque al cerrar la pregunta el foco vuelve a él.
+- Mientras lee, el botón se ve igual y lleva solo `aria-busy`. Nunca usa el `disabled` nativo, porque al cerrar la pregunta el foco vuelve a él.
 - Ningún dato de la Sale va a un log ni a una dirección.
 
 Cómo puede terminar la lectura:
@@ -155,7 +155,8 @@ Una lectura descartada no muestra nada ni lleva a ningún lado, termine como ter
 - las cifras son una foto del momento de la lectura: un cambio posterior, con la pregunta abierta, no la actualiza;
 - un aviso que se saca no deja su lugar vacío: al tocar Void después de un borrado que falló, el botón puede subir, y al sacar el aviso de la lectura puede correrse una pantalla desplazada hasta el final. El toque ya quedó registrado;
 - la pantalla no se desplaza hasta el aviso: en una Sale larga, el aviso debajo de Void puede quedar fuera de la vista;
-- si también falló sin conexión "Assign customer", pueden verse dos Offline notice iguales.
+- si también falló sin conexión "Assign customer", pueden verse dos Offline notice iguales;
+- una pantalla que se deja y se vuelve a abrir mientras corre un borrado no lo muestra como en curso, y sus controles responden.
 
 ### La pregunta
 
@@ -165,7 +166,7 @@ Una lectura descartada no muestra nada ni lleva a ningún lado, termine como ter
 - Con una cifra legible, la pregunta es `SALES_TEXT.deleteSaleConfirm(money, day, quantity)`: "Delete the sale of $X from dd/mm? {quantity} go back to stock." Por ejemplo "1,5 kg go back to stock.", "5 u go back to stock.", "2 g go back to stock." (con espacio sin corte entre cifra y abreviatura) y, con varias Units, "1,5 kg · 3 u go back to stock.". El tercer parámetro de `deleteSaleConfirm` se llama `quantity`.
 - Cuando el resultado es null o vacío, la pregunta es `SALES_TEXT.deleteSaleConfirmNoQuantity(money, day)`: "Delete the sale of $X from dd/mm? Its stock goes back.", sin ninguna cifra. Pasa con una lista vacía, una lista de solo ceros, una cifra ilegible (1.234), una cantidad mandada como texto, el campo faltante, una Unit que no es una de las siete (sola o junto a una legible), una entrada nula o un valor que no es una lista.
 - "This can't be undone", "Yes, void" y "No, keep it" no cambian, ni su orden dibujado. "Yes, void" está siempre habilitado: el Stock vuelve se muestre o no la cifra. No es un mapeador que rechaza: la pantalla nunca falla ni muestra un error por la cifra.
-- "No, keep it" cierra la confirmación sin tocar la Sale, y el foco vuelve a Void. El borrado, su resultado y su aviso quedan como estaban.
+- "No, keep it" cierra la confirmación sin tocar la Sale, y el foco vuelve a Void. Si el borrado ya está en curso, cerrarla no lo detiene (ver "El borrado en curso"). El borrado, su resultado y su aviso quedan como estaban.
 - En el teléfono, una pregunta larga con varias Units se parte dentro de la tarjeta, que crece en alto; el espacio sin corte mantiene cada cifra entera con su abreviatura.
 - Lo cubren los tests de Testing Library de `VentaDetalle.test.tsx`, a través de la pantalla con la API falsa en `fetch`, y un guard en `web/src/architecture/quantityImports.test.ts` que lee el código de `VentaDetalle.tsx` y exige que no importe cantidades del módulo de dinero ni contenga `formatGrams` ni `total_quantity`. En los e2e, la confirmación en gramos se busca con la constante `NBSP` de `web/e2e/helpers/text.ts` (`sales.spec.ts`, `payments.spec.ts`).
 
@@ -204,6 +205,17 @@ GH-1279 parte 2 toma el texto del pedido del dueño como el diseño del bloque d
 1. **Confirmación de Void sin cifra**: el dibujo aprobado `EstadosConfirmar` ("Antes de borrar", `docs/product/design-system/pantallas/Estados.dc.html`) siempre muestra la cifra de gramos que vuelven al Stock. Cuando no se puede leer ninguna cantidad, la pantalla dice "Delete the sale of $X from dd/mm? Its stock goes back.", sin cifra, con "Yes, void" habilitado. Decidido por el dueño el 2026-12-16 (Drawing 1: accept).
 
 No son diferencias: una Sale en gramos se lee como en el dibujo ("2 g go back to stock."); escribir cada cifra en su Unit aplica la regla escrita del glosario, que gana sobre el dibujo; y una Sale con varias Units, que el dibujo no muestra, escribe una cifra por Unit unidas con " · ", el separador que la app ya usa para cifras por Unit (lista de Sales, marcas de Analysis). El separador y el orden del servidor son una decisión de PM, no del dueño, que el dueño puede revisar.
+
+## El borrado en curso
+
+GH-2144, parte de GH-2136. Mientras corre un borrado, sea el de "Yes, void" o el de Undo, la pantalla que lo empezó, mientras sigue abierta, muestra "Void", "Undo" y "Assign customer" atenuados por igual, y ninguno responde. No hay texto nuevo y nada cambia de tamaño ni de lugar.
+
+- "Void" lleva `aria-busy` y `aria-disabled="true"`, nunca el `disabled` nativo: conserva el foco.
+- "Undo" y "Assign customer" quedan deshabilitados.
+- Share y Copy funcionan.
+- Que "Void" también se atenúe es decisión del dueño en GH-2136. Ningún dibujo aprobado muestra este estado.
+- "Yes, void" no cierra la pregunta por sí solo: se cierra cuando llega la respuesta. Cerrarla antes con "No, keep it" o con Escape no detiene el borrado.
+- Si el borrado falla, "Void" y "Assign customer" vuelven a funcionar, y "Undo" también, si su aviso todavía está a la vista.
 
 ## Pendiente
 
