@@ -6,15 +6,17 @@ is sound for this codebase alone, so this wrapper adds what each one cannot see:
 
 - `vitest` runs `--changed=<base>` (after checking that it selects something: vitest itself
   exits 0 on an empty selection), then the guard set: the tests that read the whole tree
-  (found from the tree itself on every run, never listed by hand). Before either run it
-  counts the test files of both, each once; over `MAX_LOCAL_TEST_FILES` it runs none and
-  exits `TOO_LARGE_EXIT` (9), which leaves the full suite to CI.
+  (found from the tree itself on every run, never listed by hand). The guard set runs
+  whatever the diff: on an empty selection, or over `MAX_LOCAL_SELECTED_FILES` selected
+  files that are not guards, it runs alone and the form then exits `TOO_LARGE_EXIT` (9),
+  which leaves the full suite to CI. A red guard run returns its own code in both.
 - `e2e` runs Playwright's `--only-changed=<base>` only when every changed path is a spec
   or a spec helper and the selection is not empty (Playwright exits 0 on an empty one); any
   other path exits 1 without building, so the gate runs the full form.
 
-An empty change list, a git failure and an empty selection all exit 1: the gate then runs
-the full check. The wrapper never passes a flag that accepts an empty selection.
+An empty change list, a git failure and an empty e2e selection exit 1: the gate then runs
+the full check. No empty selection ever exits 0, and the wrapper never passes a flag that
+accepts one.
 """
 
 from __future__ import annotations
@@ -42,6 +44,9 @@ WRAPPER_INPUTS = (
     "web/src/test-setup.ts",
 )
 
+# The folders below `web/` searched for guards. Never all of `web/`: that would walk
+# `node_modules`.
+GUARD_ROOTS = ("src", "scripts")
 # A test touching one of these reads the repository, not just its imports, so vitest's
 # import graph cannot tell when a change should select it.
 GUARD_PATTERNS = (
@@ -58,10 +63,12 @@ _PLAYWRIGHT_TOTAL = re.compile(r"^Total: (\d+) tests? in", re.MULTILINE)
 _TEST_FILE = re.compile(r"\.test\.tsx?$")
 _HELPER_SUFFIXES = ("", ".ts", ".tsx", "/index.ts")
 
-# More test files than this and `vitest` runs none of them here.
-MAX_LOCAL_TEST_FILES = 150
+# More selected test files than this, guards not counted, and `vitest` runs only the guards
+# here. 150 minus the 121 guards the `web/src` discovery found on 2026-12-26 (ADR-0039).
+MAX_LOCAL_SELECTED_FILES = 29
 # agentic-system ADR-0125: for a check CI runs in full (`full_on_ci`), exit 9 of the affected
-# form means "decided nothing, left to CI"; exit 1 is a red.
+# form means "decided nothing, left to CI"; exit 1 is a red. `vitest` exits it on a selection
+# that is too large and on an empty one.
 TOO_LARGE_EXIT = 9
 
 WEB_PREFIX: Final = "web/"
@@ -151,15 +158,15 @@ def _reads_the_tree(test: Path) -> bool:
     return False
 
 
-def discover_guards(web_src: Path) -> list[str]:
-    """Every test under `web_src` that reads the tree: its own text matches a guard
-    pattern, or one relative non-test import of it does (one level, no deeper). Errs
-    toward running: an extra guard costs seconds, a skipped one hides a failure. Paths
-    are relative to `web/`, sorted."""
-    web = web_src.parent
+def discover_guards(web: Path) -> list[str]:
+    """Every test under `web/src` and `web/scripts` that reads the tree: its own text matches a
+    guard pattern, or one relative non-test import of it does (one level, no deeper). Errs
+    toward running: an extra guard costs seconds, a skipped one hides a failure. Paths are
+    relative to `web/`, sorted."""
     tests = [
         path
-        for path in web_src.rglob("*.test.ts*")
+        for folder in GUARD_ROOTS
+        for path in (web / folder).rglob("*.test.ts*")
         if _TEST_FILE.search(path.name) and path.is_file()
     ]
     return sorted(path.relative_to(web).as_posix() for path in tests if _reads_the_tree(path))
@@ -180,21 +187,30 @@ def web_relative(raw: str) -> str | None:
     return path.removeprefix(WEB_PREFIX)
 
 
-def union_size(listed: Sequence[str], guards: Sequence[str]) -> int:
-    """How many test files the two vitest runs cover, each counted once. `listed` is vitest's
-    own listing and `guards` are web-relative; a listed path that `web_relative` cannot place
-    still counts, under its own text."""
+def selected_besides_guards(listed: Sequence[str], guards: Sequence[str]) -> int:
+    """How many test files vitest's own listing adds to the guard set, each counted once.
+    `guards` are web-relative; a listed path that `web_relative` cannot place still counts,
+    under its own text."""
     selected: set[str] = set()
     for line in listed:
         path = web_relative(line)
         selected.add(line if path is None else path)
-    return len((selected - {""}) | set(guards))
+    return len(selected - {""} - set(guards))
 
 
-def _vitest(base: str, run: Runner, web_src: Path) -> int:
+def _run_guards(guards: Sequence[str], run: Runner) -> int:
+    """The guard pass's exit code. With no guard it runs nothing and is green: `npm test`
+    with no file argument would run the whole suite."""
+    if not guards:
+        return 0
+    _say(f"affected: guards ({len(guards)} files)")
+    return run(["npm", "--prefix", "web", "test", "--", *guards], capture=False).returncode
+
+
+def _vitest(base: str, run: Runner, web: Path) -> int:
     changed_paths(base, run)
     # `vitest run --changed` exits 0 when it selects no test file ("No test files found,
-    # exiting with code 0"), so the selection is listed first and an empty one exits 1.
+    # exiting with code 0"), so the selection is listed first and an empty one never exits 0.
     listed = run(
         ["npx", "--no-install", "vitest", "list", f"--changed={base}", "--filesOnly"],
         capture=True,
@@ -202,20 +218,22 @@ def _vitest(base: str, run: Runner, web_src: Path) -> int:
     )
     if listed.returncode != 0:
         return listed.returncode
+    guards = discover_guards(web)
     if not listed.stdout.strip():
-        _say("affected: nothing selected -> full")
-        return 1
-    guards = discover_guards(web_src)
-    count = union_size(listed.stdout.splitlines(), guards)
-    if count > MAX_LOCAL_TEST_FILES:
-        _say(f"affected: too large ({count} files, limit {MAX_LOCAL_TEST_FILES}) -> full on GitHub")
-        return TOO_LARGE_EXIT
+        _say("affected: nothing selected -> guards only, full on GitHub")
+        return _run_guards(guards, run) or TOO_LARGE_EXIT
+    count = selected_besides_guards(listed.stdout.splitlines(), guards)
+    if count > MAX_LOCAL_SELECTED_FILES:
+        _say(
+            f"affected: too large ({count} files besides the guards, limit "
+            f"{MAX_LOCAL_SELECTED_FILES}) -> guards only, full on GitHub"
+        )
+        return _run_guards(guards, run) or TOO_LARGE_EXIT
     _say("affected: changed")
     selected = run(["npm", "--prefix", "web", "test", "--", f"--changed={base}"], capture=False)
     if selected.returncode != 0:
         return selected.returncode
-    _say(f"affected: guards ({len(guards)} files)")
-    return run(["npm", "--prefix", "web", "test", "--", *guards], capture=False).returncode
+    return _run_guards(guards, run)
 
 
 def _e2e(base: str, run: Runner) -> int:
@@ -243,12 +261,12 @@ def _e2e(base: str, run: Runner) -> int:
     ).returncode
 
 
-def main(argv: Sequence[str], run: Runner = run_command, web_src: Path = WEB / "src") -> int:
+def main(argv: Sequence[str], run: Runner = run_command, web: Path = WEB) -> int:
     if len(argv) != 2 or argv[0] not in ("vitest", "e2e") or argv[1].startswith("-"):
         _say("usage: affected.py <vitest|e2e> <base>")
         return 2
     command, base = argv
-    return _vitest(base, run, web_src) if command == "vitest" else _e2e(base, run)
+    return _vitest(base, run, web) if command == "vitest" else _e2e(base, run)
 
 
 if __name__ == "__main__":
