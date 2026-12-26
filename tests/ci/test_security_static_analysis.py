@@ -15,7 +15,15 @@ import pytest
 from scripts.security.exceptions import CodeLocation, Tool
 from scripts.security.judge import Finding
 from scripts.security.process import ProcessResult, ToolFailureError
-from scripts.security.static_analysis import Analysis, analyze, build_command
+from scripts.security.static_analysis import (
+    PARSED_IN_PART,
+    Analysis,
+    CommitScan,
+    analyze,
+    build_command,
+    scan_base,
+    scan_head,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RECORDED: dict[str, Any] = json.loads(
@@ -332,3 +340,327 @@ def test_the_recorded_version_is_the_pinned_one() -> None:
     pinned = tomllib.loads(project.read_text(encoding="utf-8"))["project"]["dependencies"]
 
     assert f"semgrep=={RECORDED['version']}" in pinned
+
+
+LISTED = "ls-tree -r -z HEAD -- app scripts deploy web/src web/scripts"
+
+
+class FakeRepository:
+    """A commit holding `files`, each a mode and a text. It hands Semgrep's command on."""
+
+    def __init__(
+        self,
+        files: Mapping[str, str],
+        semgrep: FakeSemgrep,
+        modes: Mapping[str, str] | None = None,
+        listing: str | None = None,
+    ) -> None:
+        self.semgrep = semgrep
+        self.git: list[str] = []
+        self.blobs: dict[str, str] = {}
+        entries: list[str] = []
+        for number, (path, text) in enumerate(files.items()):
+            oid = f"{number:040x}"
+            self.blobs[oid] = text
+            mode = (modes or {}).get(path, "100644")
+            kind = "commit" if mode == "160000" else "blob"
+            entries.append(f"{mode} {kind} {oid}\t{path}\0")
+        self.listing = "".join(entries) if listing is None else listing
+
+    def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        if command[0] != "git":
+            return self.semgrep(command, cwd)
+        self.git.append(" ".join(command[1:]))
+        if command[1] == "ls-tree":
+            return ProcessResult(0, self.listing, "")
+        assert list(command[1:3]) == ["cat-file", "blob"]
+        return ProcessResult(0, self.blobs[command[3]], "")
+
+
+def _clean(*scanned: str) -> FakeSemgrep:
+    """A run that finds nothing and says it scanned `scanned`."""
+
+    def change(report: dict[str, Any]) -> None:
+        report["results"] = []
+        report["errors"] = []
+        report["paths"]["scanned"] = list(scanned)
+
+    return FakeSemgrep(_report(change))
+
+
+def _no_errors(report: dict[str, Any]) -> None:
+    report["errors"] = []
+
+
+APP_FILES = {DIGEST: FILES[DIGEST], SOCKET: FILES[SOCKET]}
+
+
+def test_head_scans_the_blobs_of_the_listing_and_returns_the_findings(tools: Path) -> None:
+    semgrep = FakeSemgrep(_report(_no_errors))
+    repository = FakeRepository(APP_FILES, semgrep)
+
+    scan = scan_head(Path("/repo"), tools, "HEAD", repository)
+
+    assert scan == CommitScan(analyze(APP_FILES, tools, semgrep).findings, ())
+    assert repository.git == [
+        LISTED,
+        f"cat-file blob {0:040x}",
+        f"cat-file blob {1:040x}",
+    ]
+    assert semgrep.tree == {path: text.encode() for path, text in APP_FILES.items()}
+
+
+def test_head_scans_regular_source_files_that_are_not_tests(tools: Path) -> None:
+    kept = [
+        *(f"app/a.{each}" for each in ("py", "ts", "tsx", "mts", "cts")),
+        *(f"web/src/b.{each}" for each in ("js", "jsx", "mjs", "cjs", "d.ts")),
+        "scripts/run.py",
+        "app/test_orders.py",
+        "app/testing/clock.py",
+        "app/fixtures.py",
+        "web/scripts/test/build.ts",
+    ]
+    left_out = [
+        "app/readme.md",
+        "deploy/run.sh",
+        "app/a.pyc",
+        "web/src/a.test.ts",
+        "web/src/a.spec.tsx",
+        "web/scripts/a.test.mjs",
+        "web/src/test/setup.ts",
+        "web/src/test/deep/helper.ts",
+        "app/fixtures/data.py",
+        "scripts/x/fixtures/deep/data.py",
+    ]
+    files = {path: "" for path in [*kept, *left_out, "app/link.py", "app/module.py"]}
+    modes = {"app/link.py": "120000", "app/module.py": "160000", "scripts/run.py": "100755"}
+    scanned = [f"{path}.ts" if path.endswith(("mts", "cts")) else path for path in kept]
+    semgrep = _clean(*scanned)
+
+    scan_head(Path("/repo"), tools, "a" * 40, FakeRepository(files, semgrep, modes))
+
+    assert sorted(semgrep.tree) == sorted(scanned)
+
+
+@pytest.mark.parametrize(
+    "commit",
+    ["", "main", "HEAD~1", "HEAD\n", "a" * 39, "a" * 41, "A" * 40, "g" * 40, "--output=x"],
+)
+def test_a_commit_that_is_not_head_or_a_full_id_is_refused_before_git_runs(
+    tools: Path, commit: str
+) -> None:
+    repository = FakeRepository(APP_FILES, FakeSemgrep())
+
+    with pytest.raises(ToolFailureError) as raised:
+        scan_head(Path("/repo"), tools, commit, repository)
+
+    assert str(raised.value) == "git failed: the commit is not HEAD or a full 40-character id"
+    assert repository.git == []
+
+
+@pytest.mark.parametrize("changed", [set(), {"app/gone.py", "web/src/a.test.ts"}])
+def test_with_no_changed_file_in_the_list_semgrep_is_not_started(
+    tools: Path, changed: set[str]
+) -> None:
+    semgrep = FakeSemgrep()
+    repository = FakeRepository({**APP_FILES, "web/src/a.test.ts": "x"}, semgrep)
+
+    scan = scan_head(Path("/repo"), tools, "HEAD", repository, changed)
+
+    assert scan == CommitScan()
+    assert repository.git == [LISTED]
+    assert semgrep.commands == []
+
+
+def test_only_the_changed_files_of_the_list_are_read_and_scanned(tools: Path) -> None:
+    semgrep = _clean(SOCKET)
+    repository = FakeRepository(APP_FILES, semgrep)
+
+    scan_head(Path("/repo"), tools, "HEAD", repository, {SOCKET, "app/gone.py"})
+
+    assert repository.git == [LISTED, f"cat-file blob {1:040x}"]
+    assert list(semgrep.tree) == [SOCKET]
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [
+        f"100644 blob {'0' * 40}\tapp/a.py",
+        f"100644 blob {'0' * 40} app/a.py\0",
+        f"100644 tree {'0' * 40}\tapp\0",
+        "100644 blob abc\tapp/a.py\0",
+        "\0",
+    ],
+)
+def test_a_listing_entry_without_the_expected_shape_is_a_failure(
+    tools: Path, listing: str
+) -> None:
+    repository = FakeRepository({}, FakeSemgrep(), listing=listing)
+
+    with pytest.raises(ToolFailureError) as raised:
+        scan_head(Path("/repo"), tools, "HEAD", repository)
+
+    assert str(raised.value) == "git failed: the file listing does not have the expected shape"
+    assert repository.git == [LISTED]
+
+
+def test_listed_paths_that_are_not_utf_8_are_named_and_nothing_is_read(tools: Path) -> None:
+    files = {"app/z\ufffd.py": "", **APP_FILES, "app/a\ufffd.py": ""}
+    repository = FakeRepository(files, FakeSemgrep())
+
+    with pytest.raises(ToolFailureError) as raised:
+        scan_head(Path("/repo"), tools, "HEAD", repository)
+
+    assert str(raised.value) == (
+        "git failed: listed paths are not UTF-8: app/a\ufffd.py, app/z\ufffd.py"
+    )
+    assert repository.git == [LISTED]
+
+
+def test_files_whose_content_is_not_utf_8_are_named_and_not_quoted(tools: Path) -> None:
+    content = f"{CHILD_OUTPUT} \ufffd"
+    semgrep = FakeSemgrep()
+    files = {"app/z.py": content, **APP_FILES, "app/a.py": content}
+
+    with pytest.raises(ToolFailureError) as raised:
+        scan_head(Path("/repo"), tools, "HEAD", FakeRepository(files, semgrep))
+
+    assert str(raised.value) == "git failed: files are not UTF-8: app/a.py, app/z.py"
+    assert semgrep.commands == []
+
+
+NAMED = "web/src/api/paymentMethods.ts"
+NAMED_FILES = {DIGEST: FILES[DIGEST], NAMED: FILES[SOCKET]}
+
+
+def _named(report: dict[str, Any]) -> None:
+    """The recorded report, with the named path where the socket file was."""
+    report["results"][1]["path"] = NAMED
+    report["errors"][0]["path"] = NAMED
+    report["paths"]["scanned"] = [DIGEST, NAMED]
+
+
+def _unscanned(*paths: str) -> Change:
+    def change(report: dict[str, Any]) -> None:
+        for path in paths:
+            report["paths"]["scanned"].remove(path)
+
+    return change
+
+
+def _parse_errors_on(*paths: str) -> Change:
+    def change(report: dict[str, Any]) -> None:
+        report["errors"] = [{**report["errors"][0], "path": path} for path in paths]
+
+    return change
+
+
+def _found(scan: CommitScan) -> list[str]:
+    locations = [finding.location for finding in scan.findings]
+    return [each.path for each in locations if isinstance(each, CodeLocation)]
+
+
+@pytest.mark.parametrize(
+    ("files", "changes", "message"),
+    [
+        (
+            {**NAMED_FILES, "app/empty.py": ""},
+            (_named, _unscanned(NAMED, DIGEST), _parse_errors_on(DIGEST)),
+            f"files not reported as scanned: app/empty.py, {DIGEST}, {NAMED}",
+        ),
+        (
+            APP_FILES,
+            (_parse_errors_on(SOCKET, DIGEST),),
+            f"files did not parse fully: {DIGEST}, {SOCKET}",
+        ),
+        (
+            NAMED_FILES,
+            (_named, _parse_errors_on(DIGEST)),
+            f"files did not parse fully: {DIGEST}",
+        ),
+        (
+            NAMED_FILES,
+            (_named, _no_errors),
+            "files now parse fully, remove them from PARSED_IN_PART in "
+            f"scripts/security/static_analysis.py: {NAMED}",
+        ),
+    ],
+)
+def test_head_fails_on_a_file_that_was_not_read_as_expected(
+    tools: Path, files: Mapping[str, str], changes: tuple[Change, ...], message: str
+) -> None:
+    repository = FakeRepository(files, FakeSemgrep(_report(*changes)))
+
+    with pytest.raises(ToolFailureError) as raised:
+        scan_head(Path("/repo"), tools, "HEAD", repository)
+
+    assert str(raised.value) == f"semgrep failed: {message}"
+
+
+def test_head_passes_a_named_path_that_did_not_parse_and_keeps_its_findings(tools: Path) -> None:
+    repository = FakeRepository(NAMED_FILES, FakeSemgrep(_report(_named)))
+
+    scan = scan_head(Path("/repo"), tools, "HEAD", repository)
+
+    assert _found(scan) == [DIGEST, NAMED]
+    assert scan.not_fully_read == (NAMED,)
+
+
+def test_head_does_not_miss_a_named_path_that_was_not_requested(tools: Path) -> None:
+    repository = FakeRepository(NAMED_FILES, _clean(DIGEST))
+
+    assert scan_head(Path("/repo"), tools, "HEAD", repository, {DIGEST}) == CommitScan()
+
+
+@pytest.mark.parametrize(
+    ("files", "changes", "found", "not_fully_read"),
+    [
+        (APP_FILES, (), [DIGEST], (SOCKET,)),
+        (APP_FILES, (_no_errors, _unscanned(SOCKET)), [DIGEST], (SOCKET,)),
+        (APP_FILES, (_unscanned(DIGEST),), [], (DIGEST, SOCKET)),
+        (NAMED_FILES, (_named,), [DIGEST, NAMED], (NAMED,)),
+        (NAMED_FILES, (_named, _unscanned(NAMED)), [DIGEST], (NAMED,)),
+        (NAMED_FILES, (_named, _no_errors, _unscanned(NAMED)), [DIGEST], (NAMED,)),
+        (NAMED_FILES, (_named, _no_errors), [DIGEST, NAMED], ()),
+    ],
+)
+def test_base_drops_the_findings_of_a_file_it_could_not_read_and_returns_its_path(
+    tools: Path,
+    files: Mapping[str, str],
+    changes: tuple[Change, ...],
+    found: list[str],
+    not_fully_read: tuple[str, ...],
+) -> None:
+    repository = FakeRepository(files, FakeSemgrep(_report(*changes)))
+
+    scan = scan_base(Path("/repo"), tools, "b" * 40, repository)
+
+    assert _found(scan) == found
+    assert scan.not_fully_read == not_fully_read
+
+
+def test_base_reads_the_changed_blobs_of_its_commit(tools: Path) -> None:
+    repository = FakeRepository(APP_FILES, _clean(SOCKET))
+
+    scan_base(Path("/repo"), tools, "b" * 40, repository, {SOCKET})
+
+    listed = LISTED.replace("HEAD", "b" * 40)
+    assert repository.git == [listed, f"cat-file blob {1:040x}"]
+
+
+def test_base_fails_on_any_other_error_as_head_does(tools: Path) -> None:
+    semgrep = FakeSemgrep(_report(_first_error(type="Timeout")))
+
+    with pytest.raises(ToolFailureError) as raised:
+        scan_base(Path("/repo"), tools, "HEAD", FakeRepository(APP_FILES, semgrep))
+
+    assert str(raised.value) == f"semgrep failed: {NOT_PARSE}"
+
+
+def _absent(paths: Sequence[str]) -> list[str]:
+    return [path for path in paths if not (REPO_ROOT / path).is_file()]
+
+
+def test_every_named_path_exists_in_this_repository() -> None:
+    assert _absent(sorted(PARSED_IN_PART)) == []
+    assert _absent(["web/src/api/gone.ts"]) == ["web/src/api/gone.ts"]
