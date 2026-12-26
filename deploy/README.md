@@ -597,17 +597,18 @@ Remove each directory it prints, by its printed path: `rm -rf <printed path>`.
 
 ## 14. Recover for real
 
-**This replaces the live database**; a routine drill ends at section 6. Before starting:
+**This replaces the live database**; a routine drill ends at section 6. If damage was noticed
+late, read *When the newest copy may already hold the damage* below first. Before starting:
 - If the old machine is lost, stolen or may still be running, first remove its deploy key on
   GitHub (backups repository, Settings, Deploy keys) until it is no longer listed: it could
   keep pushing stale copies that become the newest.
 - On the same machine, run instead the command below (`stop` alone leaves the timers enabled
   for the next boot); `systemctl --user list-timers` must then list neither.
   `systemctl --user disable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer`
-- A replacement machine needs `git`, `uv` 0.12, Node 24, `age` and your own SSH access. In a
-  fresh clone of `master` run `uv venv --python 3.13`, `uv sync --locked`,
-  `npm --prefix web ci` and `npm --prefix web run build`; each must exit 0, or fix what it
-  reports. The same machine rebuilds only if its checkout was moved back: `git pull` on `master` first.
+- A replacement machine needs `git`, `uv` 0.12, Node 24, `age`, your own SSH access and a fresh
+  clone of `master`. The same machine rebuilds only if its checkout was moved back, after
+  `git pull` on `master`. Build with `uv venv --python 3.13`, `uv sync --locked`,
+  `npm --prefix web ci` and `npm --prefix web run build`; each must exit 0, or fix its report.
 - The checkout is at least as new as the release that made the copy (`git log -1` shows its
   date; if older, pull): startup migrates a schema forward and never back.
 - `.env` holds the saved `APOSTROPHE_SECRET_KEY` and the literal absolute database URL
@@ -666,15 +667,15 @@ EOF
      `ls -la <aside>` shows the main database file, any file now at `db` is the new one:
      `mv <db> "$d/partial.db"`. If not, the file at `db` is the old database: leave it.
      Return the old files with `mv -n <aside>/* "$(dirname -- <db>)"/`; `ls -A <aside>` must
-     then print nothing. If anything remains, stop: do not start the app and delete nothing.
-     Otherwise fix the cause and go on from step 3.
+     then print nothing. If anything remains, do not start the app or touch `<aside>` or `db`; do
+     step 7's clean-up, then stop. Otherwise fix the cause and go on from step 3.
    - Exception, only on a new machine that never held the database, when `ls -A <aside>`
      prints nothing: any file at `db` is the partial new one, so `mv <db> "$d/partial.db"`
      and run the block again. Never do this on the original machine.
 6. Only after that last line, start the app with `scripts/serve.sh` (or fix what it
    reports). Sign in and, before use, compare the newest records with the drill's `latest
    change:`. If they differ, record nothing, stop the app, clean up (section 6) and start
-   again with another copy. The first aside directory still holds the newest data.
+   again with an older copy (`--now`, as in step 1). The first aside holds the newest data.
 7. Now do section 6's clean-up step. However section 14 ends, also on giving up, do it.
 8. On a replacement machine the backups repository exists: do not create it again. Repeat
    only *The deploy key* (a new key), *The database file* and *The host key* of section 4,
@@ -685,11 +686,10 @@ EOF
 
 ### When the newest copy may already hold the damage
 For rows lost or wrong, noticed late, only this differs:
-- As soon as damage is suspected, run
-  `systemctl --user disable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer`
-  and stop the app. Let a copy in progress finish, or
-  `systemctl --user stop apostrophe-daily-copy.service`; then `systemctl --user is-active`
-  on that service must say neither `active` nor `activating`.
+- As soon as damage is suspected, stop the app and run
+  `systemctl --user disable --now apostrophe-daily-copy.timer apostrophe-daily-copy-check.timer`.
+  Let a copy in progress finish, or run `systemctl --user stop apostrophe-daily-copy.service`.
+  Go on once `systemctl --user is-active apostrophe-daily-copy.service` says `inactive`/`failed`.
 - In section 6's step 3 change only the `--now` value: a UTC time at least 6 minutes before
   the damage (the script accepts copies dated up to 5 minutes after `--now`). This command
   takes this machine's local time and subtracts the 6 minutes; check the UTC it prints:
@@ -698,6 +698,5 @@ For rows lost or wrong, noticed late, only this differs:
 - A passing drill shows that the copy is sound, not that it predates the damage. At step 6,
   look for the damage before recording anything. If it is still there, stop the app, do
   section 6's clean-up step and repeat with an earlier time.
-- Everything recorded after that copy is lost from the app, though the database first moved
-  aside still holds it.
+- All recorded after that copy is lost from the app; the first database moved aside keeps it.
 - Before enabling the timers again, save any older copy still needed, still encrypted.
