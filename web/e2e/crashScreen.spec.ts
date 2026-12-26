@@ -1,6 +1,6 @@
 /**
  * A crashed form in a real browser, at a phone and a computer width: "Record payment" shows the
- * crash card and no dead pane beside it. `GET /api/payment-methods` answered 200 `{}` makes the
+ * crash card and no dead pane beside it, and Go to Home below the card leaves it for Home. `GET /api/payment-methods` answered 200 `{}` makes the
  * form throw (`paymentMethods.ts` calls `.map` on it) and leaves the customer card behind it
  * whole. jsdom lays nothing out, so only here are the panes really hidden and the card sized.
  *
@@ -9,7 +9,7 @@
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import type { Page } from '@playwright/test'
-import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, VARIETIES, pathTo } from '../src/routes.js'
+import { CUSTOMER, CUSTOMER_NEW, CUSTOMER_PAYMENT, HOME, VARIETIES, pathTo } from '../src/routes.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
 import { OWING } from './helpers/paymentMethod.js'
@@ -107,5 +107,35 @@ for (const [width, viewport] of Object.entries(WIDTHS)) {
     await expect(deadPanes(page).filter({ visible: true })).toHaveCount(0)
     expect(await deletePaneRules(page)).toBeGreaterThan(0)
     await expect(deadPanes(page).filter({ visible: true }).first()).toBeVisible()
+  })
+}
+
+for (const [width, viewport] of Object.entries(WIDTHS)) {
+  test(`at a ${width} width, Go to Home sits below the crash card and loads Home anew`, async ({ page }) => {
+    await openCrashedPayment(page)
+    await page.setViewportSize(viewport)
+    await expectTheCard(page)
+
+    const link = page.getByRole('link', { name: 'Go to Home', exact: true })
+    // The card is what holds the sentence and Reload: the alert's parent.
+    const card = await page.getByRole('alert').locator('xpath=..').boundingBox()
+    const action = await link.boundingBox()
+    if (card === null || action === null) throw new Error('the card or Go to Home has no box')
+    expect(action.y).toBeGreaterThanOrEqual(card.y + card.height)
+    expect(Math.abs(action.x + action.width / 2 - (card.x + card.width / 2))).toBeLessThanOrEqual(1)
+    expect(action.width).toBeLessThan(card.width)
+    expect(action.width).toBeGreaterThanOrEqual(44)
+    expect(action.height).toBeGreaterThanOrEqual(44)
+
+    // A full page load drops what was written on the document.
+    await page.evaluate(() => {
+      document.documentElement.dataset.beforeReload = 'true'
+    })
+    const loaded = page.waitForEvent('load')
+    await link.click()
+    await loaded
+    await expect(page.locator('html')).not.toHaveAttribute('data-before-reload')
+    await expectPath(page, HOME)
+    await expect(page.getByRole('heading', { level: 1, name: 'Home', exact: true })).toBeVisible()
   })
 }
