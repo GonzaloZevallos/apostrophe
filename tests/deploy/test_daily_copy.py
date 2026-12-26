@@ -1140,12 +1140,15 @@ def test_a_signal_removes_the_directory_and_names_its_step(
     name: str,
     line: str,
     ready: daily_copy.Inputs,
+    remote: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(module, name, lambda *args: _raise(signum))
 
     assert _copy(ready, capsys) == (128 + signum, "", f"{CUT}{line}\n")
+    # Only the deletion comes after the push: there the new copy stays.
+    assert _branches(remote) == ([_name()] if name == "delete" else [])
 
 
 @pytest.mark.usefixtures("own_handlers")
