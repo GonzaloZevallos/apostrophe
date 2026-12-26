@@ -1,22 +1,24 @@
 # Copia diaria
 
-La copia cifrada de la base de datos viva pensada para guardarse todos los días en un repositorio privado, fuera de la máquina que corre la app. Hoy se hace solo cuando el Operator corre el comando a mano (ver "Estado actual"). Le sirve al Operator; ningún User la ve y no aparece en ninguna pantalla. Cada copia que hace el comando es una Sealed copy ([sealed-copy.md](sealed-copy.md)), y que se pueda restaurar lo comprueba el Restore drill ([restore-drill.md](restore-drill.md)).
+La copia cifrada de la base de datos viva pensada para guardarse todos los días en un repositorio privado, fuera de la máquina que corre la app. Hoy se hace solo cuando el Operator corre el comando a mano (ver "Estado actual"). La misma corrida borra las copias vencidas. Le sirve al Operator; ningún User la ve y no aparece en ninguna pantalla. Cada copia que hace el comando es una Sealed copy ([sealed-copy.md](sealed-copy.md)), y que se pueda restaurar lo comprueba el Restore drill ([restore-drill.md](restore-drill.md)).
 
 ## Jobs
 
 - Cuando la base de datos viva se pierde o se daña, yo, el Operator, quiero una copia cifrada reciente, guardada fuera de la máquina que corre la app, de la que pueda confiar que es de verdad la última, para poder restaurar todos los Businesses y perder como mucho cerca de un día de registros.
 - Cuando quiero saber si la instalación está cubierta si su base de datos se perdiera ahora mismo, en una revisión de rutina o antes de algo riesgoso como un deploy, yo, el Operator, quiero un solo comando que me diga si la copia más nueva del repositorio privado es lo bastante reciente, para enterarme de que las copias se frenaron antes de necesitar una.
 - Cuando la base de datos viva tiene registros que no existen en ningún otro lado (al final de un día de ventas, o antes de algo riesgoso como un deploy), yo, el Operator, quiero un solo comando que saque de esta máquina una copia cifrada y actual, para que, si pierdo la máquina o la base, pueda restaurar todos los Businesses y perder como mucho lo registrado desde esa corrida.
+- Cuando saco de la máquina de la app una copia nueva de toda la instalación, yo, el Operator, quiero que esa misma corrida saque las copias de más de 30 días y que el flujo esté escrito, para poder seguir restaurando todos los Businesses desde una copia reciente, que los datos viejos de los Customers no se acumulen fuera de la máquina y saber qué hace una corrida o una revisión sin leer el código.
+
+Restaurar todos los Businesses va primero: si limpiar y conservar una copia buena chocan, gana conservar la copia.
 
 ## Estado actual
 
-- `python -m scripts.daily_copy`, sin argumentos, hace una Sealed copy de la base de datos viva y la sube al repositorio privado.
-- Ninguna copia está programada: se hace una solo cuando el Operator corre el comando. Instalar la programación es un paso del dueño, y mientras no la instale, lo que se puede perder es todo lo registrado desde la última corrida.
+- `python -m scripts.daily_copy`, sin argumentos, hace una Sealed copy de la base de datos viva, la sube al repositorio privado y, con la subida confirmada, borra las copias vencidas.
+- Ninguna copia está programada: se hace una solo cuando el Operator corre el comando. Instalar la programación es un paso del dueño, y mientras no la instale, lo que se puede perder es todo lo registrado desde la última corrida. Tampoco se borra nada mientras nadie lo corra.
 - Para llegar al repositorio real hace falta la clave de deploy del dueño en la máquina.
-- El comando todavía no borra las copias vencidas, así que se acumulan. Lo hace una parte posterior de GH-1914.
 - El Operator puede revisar la copia más nueva con `python -m scripts.daily_copy --check`.
-- De las operaciones sobre el repositorio de copias que se definen más abajo, se usan la de listar y la de subir. Nada llama todavía a la de borrar.
 - El Restore drill y los comandos de `deploy/README.md` no usan todavía `--now` para elegir la copia más nueva. La protección contra copias con fecha futura rige para quien la pide y para `--check`, que la aplica siempre.
+- El recorrido de una corrida y el de una revisión están dibujados en [flujos-clave.md](../architecture/flujos-clave.md).
 
 ## Hacer y subir una copia
 
@@ -30,11 +32,12 @@ La copia cifrada de la base de datos viva pensada para guardarse todos los días
 4. **Contar las filas** de la copia, nunca las de la base viva.
 5. **Sellarla**, con el nombre armado con esa hora y el número del proceso como `run_id`.
 6. **Subirla.** Una subida sin confirmar se reintenta siempre con el mismo archivo sellado y el mismo nombre. Un archivo que supera el límite de tamaño termina la corrida en el momento, con su propia línea.
-7. **Limpiar e informar.** Recién cuando se confirma que el directorio temporal ya no está, sale por stdout una línea con la ruta completa de la base y el nombre de la copia nueva.
+7. **Borrar las copias vencidas**, solo con la subida confirmada (ver "Borrar las vencidas en una corrida").
+8. **Limpiar e informar.** Recién cuando se confirma que el directorio temporal ya no está, sale por stdout una línea con la ruta completa de la base y el nombre de la copia nueva. No dice cuántas copias se borraron.
 
 ### La espera
 
-Los pasos que se reintentan comparten un solo plazo de diez minutos. Cada uno hace al menos un intento, y reintenta solo si la pausa entra antes del plazo. Cada intento de subida tiene como mínimo 30 segundos, así que una corrida puede terminar un poco después de los diez minutos. Cualquier otra falla termina la corrida en el momento.
+Los pasos que se reintentan comparten un solo plazo de diez minutos. Cada uno hace al menos un intento, y reintenta solo si la pausa entra antes del plazo. Cada intento de subida tiene como mínimo 30 segundos. El borrado de las vencidas queda fuera de ese plazo: no se reintenta y cada llamada a git tiene hasta 60 segundos. Por las dos cosas, una corrida puede terminar después de los diez minutos. Cualquier otra falla termina la corrida en el momento.
 
 ### Cómo termina
 
@@ -46,10 +49,10 @@ Una corrida que no sale bien da una sola línea fija por stderr. Si se cumple m�
 | SIGINT, SIGTERM o SIGHUP | La línea de interrupción del paso en que ocurrió | 128 más el número de la señal |
 | La copia se subió, pero no se pudo escribir la línea de éxito | Una línea que dice que la copia se subió | 1 |
 | Falló un paso, también por un error inesperado | La línea de falla de ese paso | 1 |
-| El repositorio confirmó la subida y el directorio temporal ya no está | Una línea en stdout con la ruta completa de la base y el nombre de la copia nueva | 0 |
+| El repositorio confirmó la subida, el borrado de las vencidas terminó bien (también si no había ninguna) y el directorio temporal ya no está | Una línea en stdout con la ruta completa de la base y el nombre de la copia nueva | 0 |
 
 - **Nunca un éxito falso.** El 0 y la línea de éxito aparecen solo en la última situación.
-- **Nunca una pérdida falsa.** Una subida fallida dice que no se confirmó. Ni esa línea ni las de interrupción dicen que no se hizo ninguna copia, porque puede haber llegado.
+- **Nunca una pérdida falsa.** Una subida fallida dice que no se confirmó. Ni esa línea ni las de interrupción dicen que no se hizo ninguna copia, porque puede haber llegado. Las del borrado de las vencidas tampoco lo sugieren: en ese paso la copia nueva ya está subida.
 - **Después de una señal no empieza ningún paso**, y el directorio temporal igual se borra.
 - Si no se puede escribir en stderr, la línea se pierde y el código de salida no cambia.
 
@@ -96,15 +99,33 @@ Un final forzado, como un SIGKILL o un corte de luz, puede dejar el directorio t
 ## Uso equivocado y ayuda
 
 - Con argumentos incorrectos, el comando muestra el modo de uso y una línea fija, sin repetir lo tipeado, no hace nada y termina con 2.
-- `--help` muestra la ayuda, no hace nada y termina con 0.
-- Sin argumentos no es un uso equivocado: hace y sube una copia.
+- `--help` muestra la ayuda, que avisa que una corrida también borra las copias vencidas, no hace nada y termina con 0.
+- Sin argumentos no es un uso equivocado: hace y sube una copia, y borra las vencidas.
 
 ## Copias vencidas
 
-- `newest_backup.py expired --now <YYYYmmddTHHMMSSZ>` lista las copias de más de 30 días, de la más vieja a la más nueva, y nunca la más nueva. Una de exactamente 30 días se conserva.
-- Límite conocido: esta lista no deja afuera las copias con fecha futura. Mientras haya una, ella cuenta como la más nueva, y la última copia real pierde su protección: se listaría como vencida al pasar los 30 días. Hace falta una copia con fecha futura y más de 30 días sin una copia buena.
+- Una copia está vencida cuando tiene más de 30 días. Una de exactamente 30 días se conserva, y la más nueva nunca cuenta como vencida.
+- `newest_backup.py expired --now <YYYYmmddTHHMMSSZ>` las lista, de la más vieja a la más nueva.
+
+### Borrar las vencidas en una corrida
+
+- Pasa solo después de que el repositorio confirmó la subida y antes de borrar el directorio temporal. Si la subida falla, o si llega una señal antes de que empiece este paso, no se borra nada.
+- El repositorio se lista de nuevo y se borran exactamente las copias que la regla da por vencidas, todas o ninguna.
+- La edad se mide contra la misma hora que lleva el nombre de la copia nueva, así que la nueva nunca puede contar como vencida.
+- El listado y el borrado tienen un solo intento cada uno. Si algo falla, la copia nueva queda, la corrida termina con 1 y la línea fija de este paso, sin línea de éxito, y una corrida posterior borra lo que haya quedado.
+- Si una señal corta el paso, la copia nueva también queda y sale la línea de interrupción propia de este paso.
+- Ninguna de las dos líneas afirma que no se borró nada: un borrado sin confirmar puede haber llegado.
+- Borrada quiere decir que el repositorio ya no la ofrece. No promete que el proveedor haya eliminado físicamente los datos.
+- La regla también alcanza a las copias del formato anterior ([sealed-copy.md](sealed-copy.md)). La primera corrida exitosa contra el repositorio real borra todas las que tengan más de 30 días, y no está pensado para deshacerse: quien quiera conservar una la tiene que guardar antes.
+
+### Límites conocidos
+
+- **Copias con fecha futura.** La lista de vencidas no las deja afuera. Mientras haya una, ella cuenta como la más nueva, y la última copia real pierde su protección: `expired` la listaría al pasar los 30 días. En una corrida del comando eso no deja sin copia buena, porque la que se acaba de subir no está vencida.
+- **Reloj adelantado.** Si el reloj de la máquina está más de 30 días adelantado, una corrida exitosa da por vencidas todas las copias reales y las borra, y queda solo la nueva. Qué hacer con esto está sin decidir, y conviene decidirlo antes de la primera corrida contra el repositorio real.
 
 ## Operaciones sobre el repositorio de copias
+
+El comando usa las tres; `--check` usa solo la de listar.
 
 **Listar.** Devuelve las ramas tal como las lee `newest_backup.py`. Un repositorio vacío da un listado vacío, que es una respuesta válida.
 
@@ -144,12 +165,14 @@ Las copias tienen nombres, teléfonos y saldos de los Customers de todos los Bus
 No se registra ningún dato de uso. Se juzga con los tests:
 
 - Copias subidas por el comando sobre las que el Restore drill no pasa: 0.
-- Corridas que terminan con 0 sin una subida confirmada o sin confirmar que el directorio temporal se borró: 0.
+- Corridas que terminan con 0 sin una subida confirmada, sin haber terminado bien el borrado de las vencidas o sin confirmar que el directorio temporal se borró: 0.
 - Cambios en la base viva después de una corrida: 0.
 - Corridas, terminadas o interrumpidas por una señal que atienden, que dejan un archivo sin cifrar sin avisarlo cuando se puede escribir en stderr: 0.
-- Copias del repositorio borradas o reemplazadas por una corrida: 0.
+- Copias que la regla de los 30 días da por vencidas y siguen en el repositorio después de una corrida exitosa: 0.
+- Copias de 30 días o menos, o la más nueva, borradas por una corrida: 0.
+- Copias borradas por una corrida sin una subida confirmada: 0.
 - Pasos que fallan o se interrumpen sin que la línea diga cuál fue, salvo que otra línea la reemplace: 0.
-- Líneas de una subida sin confirmar o de una interrupción que dicen que no se hizo ninguna copia: 0.
+- Líneas de una subida sin confirmar, de un borrado fallido o de una interrupción que dicen que no se hizo ninguna copia: 0.
 - Copias existentes pisadas por una subida: 0.
 - Fallas que se leen como éxito o como un listado vacío: 0.
 - Borrados a medias: 0.
