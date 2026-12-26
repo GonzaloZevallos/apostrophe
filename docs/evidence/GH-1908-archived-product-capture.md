@@ -29,7 +29,7 @@ En cada corrida fue la única fila con `no se pudo capturar`.
 
 ## ¿Lo vería una persona en un teléfono?
 
-No. La diferencia es de unas dos millonésimas de px CSS y los píxeles decodificados son iguales, a escala 1 y a escala 2.
+No. La diferencia es de unas dos millonésimas de px CSS y los píxeles decodificados del ícono (sus filas y su caja) son iguales, a escala 1 y a escala 2. En el resto de las filas compartidas lo son al excluir los elementos fijados y la sombra del botón `+`.
 
 No se midió en un teléfono real, ni en Safari, ni a escala 3.
 
