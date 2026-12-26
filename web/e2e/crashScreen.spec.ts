@@ -4,7 +4,7 @@
  * form throw (`paymentMethods.ts` calls `.map` on it) and leaves the customer card behind it
  * whole. jsdom lays nothing out, so only here are the panes really hidden and the card sized.
  *
- * No `watchConsole` here: React logs the caught error to the console, on purpose.
+ * No `watchConsole` here: React Router logs the caught error to the console, on purpose.
  */
 
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
@@ -76,10 +76,24 @@ function deletePaneRules(page: Page): Promise<number> {
 
 for (const [width, viewport] of Object.entries(WIDTHS)) {
   test(`at a ${width} width, a crashed Record payment shows the card alone and Reload loads it again`, async ({ page }) => {
+    // Listening before the crash: the report leaves as soon as the form throws.
+    const reports: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/error-reports') {
+        reports.push(request.postData() ?? '')
+      }
+    })
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/error-reports')
     await openCrashedPayment(page)
     await page.setViewportSize(viewport)
 
     await expectTheCard(page)
+    expect((await answered).status()).toBe(204)
+    // One report for the crash, counted before Reload, which sends another.
+    expect(reports).toHaveLength(1)
+    const report = JSON.parse(reports[0] ?? '') as { route: string; frames: unknown[] }
+    expect(report.route).toBe(CUSTOMER_PAYMENT)
+    expect(report.frames.length).toBeGreaterThan(0)
     // The panes are in the page, so none being visible is the rule's doing.
     await expect(deadPanes(page).first()).toBeAttached()
     await expect(deadPanes(page).filter({ visible: true })).toHaveCount(0)

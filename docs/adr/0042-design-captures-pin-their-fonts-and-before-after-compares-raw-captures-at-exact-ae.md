@@ -117,7 +117,8 @@ the 150 ms debounces in `Clientes` and `Cobro`.
 
 **The in-flight counter covers `fetch` only**, an init script that wraps `window.fetch` before
 the app loads. That is every request channel the built app uses today:
-`web/src/architecture/forbiddenApis.ts` allows `fetch` only in `api/client.ts` and bans
+`web/src/architecture/forbiddenApis.ts` allows `fetch` only in `api/client.ts` and
+`errorReports/report.ts` (the Front report sender) and bans
 `XMLHttpRequest`, and `web/src` has no `lazy(` or `import(`, beacon, `EventSource` or
 `WebSocket`. The first lazy route, or any other request channel, must extend the counter in the
 same diff that adds it.
@@ -260,7 +261,8 @@ wait on `GET /pricing-settings`) are one instance, not the only one.
    answers whether the number of completed requests is unchanged since its previous call, and
    records it. The next `clock.runFor(16)` fires the notify timer and the render. `settleWith` and
    `settle.mjs` are unchanged: a frame that is not idle already resets the run.
-3. Every response the app reads is finite. `api/client.ts` holds the only `fetch` in `web/src`;
+3. Every response the app reads is finite. `api/client.ts` holds the only `fetch` in `web/src`
+   whose response is read (`errorReports/report.ts` sends a report and reads nothing back);
    there is no `EventSource`, stream reader, long poll or `refetchInterval`, and `retry` is off. A
    streaming or long-poll channel, or any new request channel, is excluded or counted by name in
    the diff that adds it. A body that never ends holds the counter until `withinTimeout` rejects,
