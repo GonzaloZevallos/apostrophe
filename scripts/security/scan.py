@@ -11,7 +11,6 @@ Every run starts with the self-check of `samples.py`: it proves that a planted k
 before anything runs on the root. A self-check that does not pass is a scan that could not be done.
 
 Limits:
-- A merge commit's own changes are not seen.
 - The head's exceptions are read from the working tree, while the scan reads commits.
 - `full` fails as unused a valid entry of a tool that is not connected yet."""
 
@@ -183,7 +182,7 @@ def main(
     root: Path = _ROOT,
     runner: Runner = run,
     today: date | None = None,
-    sample: Callable[[Core, Runner], None] = self_check,
+    sample: Callable[[Core, Runner, date], None] = self_check,
 ) -> int:
     """0 passed, 1 the judge failed it, 2 bad usage or the scan could not be done."""
     if len(argv) not in (2, 4) or argv[0] not in tuple(Mode):
@@ -198,7 +197,7 @@ def main(
         def core(sample_root: Path, sample_mode: Mode, since: str | None) -> Verdict:
             return scan(sample_root, tools_dir, sample_mode, since, today, runner).verdict
 
-        sample(core, runner)
+        sample(core, runner, today)
         event, ref = argv[2:] if len(argv) == 4 else (None, None)
         base = _resolve_base(root, runner, event, ref) if mode is Mode.CHANGE else None
         result = scan(root, tools_dir, mode, base, today, runner)
@@ -208,7 +207,7 @@ def main(
             print("the base was not resolved: the range is the whole history of HEAD")
         print(f"range: {result.log_range}")
         print(f"commits in range: {result.commits}")
-        print(f"merges in range whose own changes are not seen: {result.merges}")
+        print(f"merges in range, resolutions scanned: {result.merges}")
     except (ToolFailureError, ExceptionsError) as error:
         print(f"the scan could not be done: {error}")
         return 2

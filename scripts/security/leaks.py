@@ -2,8 +2,12 @@
 
 The range is `HEAD` or `<40 lowercase hex>..HEAD`; nothing else is accepted.
 
+Two gitleaks runs share the range. `gitleaks git` reads the commits that are not merges. A merge
+is read for what it holds that git's automatic merge does not (`--remerge-diff`): gitleaks does not
+read that output itself, so those lines are written to a temporary tree, `<merge id>/<path>`, each
+at its line number, and `gitleaks dir` reads the tree.
+
 What the scan does not see or does not control:
-- A merge commit's own diff is not read, so text added only while merging is not scanned.
 - Settings in the repository's own `.git/config`, other than those the log options override,
   still apply.
 - A shallow clone scans only the history it has, without saying so.
@@ -18,10 +22,12 @@ import json
 import os
 import re
 import tempfile
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from scripts.security.exceptions import FingerprintLocation, Tool
 from scripts.security.judge import Finding
+from scripts.security.merges import FORMAT, AddedLine, added_lines
 from scripts.security.process import ProcessResult, Runner, ToolFailureError
 
 _TOOL = "gitleaks"
@@ -40,15 +46,25 @@ _LOG_OPTIONS = (
 )
 
 
-def build_command(binary: Path, log_range: str, report: Path) -> list[str]:
-    """The one gitleaks command. Raises `ToolFailureError` for a range it does not accept."""
+# Archive extensions `gitleaks dir` knows a file by, anywhere in its name: it would not read it.
+_ARCHIVE_DOT = re.compile(
+    r"\.(?=7z|br|bz2|gz|lz|mz|rar|s2|sz|tar|xz|zip|zst|zz)", re.IGNORECASE
+)
+# `gitleaks dir` does not read a file that starts like a binary one. The farthest mark it looks for
+# is at byte 32769, so this much blank space in front of line 1 hides every one.
+_PADDING = " " * 33_000
+
+
+def _checked(log_range: str) -> str:
     if _RANGE.fullmatch(log_range) is None:
         raise ToolFailureError(
             _TOOL, "the range must be HEAD or a full commit id followed by ..HEAD"
         )
+    return log_range
+
+
+def _flags(report: Path) -> list[str]:
     return [
-        str(binary),
-        "git",
         "--ignore-gitleaks-allow",
         "--redact=100",
         "--no-banner",
@@ -60,9 +76,31 @@ def build_command(binary: Path, log_range: str, report: Path) -> list[str]:
         "json",
         "--report-path",
         str(report),
-        "--log-opts",
-        " ".join((*_LOG_OPTIONS, log_range)),
     ]
+
+
+def build_command(binary: Path, log_range: str, report: Path) -> list[str]:
+    """The gitleaks command for the commits that are not merges. Raises `ToolFailureError` for a
+    range it does not accept."""
+    options = " ".join((*_LOG_OPTIONS, "--no-merges", _checked(log_range)))
+    return [str(binary), "git", *_flags(report), "--log-opts", options]
+
+
+def build_merge_log_command(log_range: str) -> list[str]:
+    """The git command whose text `merges.added_lines` reads. Raises as `build_command` does."""
+    return [
+        "git",
+        *("-c", "core.quotePath=false"),
+        *("log", "--merges", "--remerge-diff", "--unified=0"),
+        *_LOG_OPTIONS,
+        f"--format={FORMAT}",
+        _checked(log_range),
+    ]
+
+
+def build_tree_command(binary: Path, report: Path) -> list[str]:
+    """The gitleaks command for the tree of merge lines, run from inside that tree."""
+    return [str(binary), "dir", *_flags(report), "."]
 
 
 def _load(report: Path, exit_code: int) -> object:
@@ -77,7 +115,9 @@ def _load(report: Path, exit_code: int) -> object:
     raise ToolFailureError(_TOOL, "the report is missing or unreadable", exit_code)
 
 
-def _finding(position: int, entry: object, exit_code: int) -> Finding:
+def _finding(
+    position: int, entry: object, exit_code: int, rename: Callable[[str], str]
+) -> Finding:
     """The finding in `entry`. Its fingerprint has the shape the exceptions loader accepts."""
 
     def malformed(problem: str) -> ToolFailureError:
@@ -90,14 +130,20 @@ def _finding(position: int, entry: object, exit_code: int) -> Finding:
         raise malformed("has no usable rule")
     fingerprint = entry.get("Fingerprint")
     shape = rf"[0-9a-f]{{40}}:.+:{re.escape(rule)}:[0-9]+"
+    if isinstance(fingerprint, str):
+        fingerprint = rename(fingerprint)
     if not isinstance(fingerprint, str) or re.fullmatch(shape, fingerprint) is None:
         raise malformed("has no usable fingerprint")
     return Finding(Tool.GITLEAKS, rule, FingerprintLocation(fingerprint))
 
 
-def read_outcome(result: ProcessResult, report: Path) -> tuple[Finding, ...]:
+def read_outcome(
+    result: ProcessResult, report: Path, rename: Callable[[str], str] = str
+) -> tuple[Finding, ...]:
     """The findings of a finished run, or `ToolFailureError` for a run that cannot be trusted:
-    git failing inside gitleaks still exits 0 with an empty report, and only stderr says so."""
+    git failing inside gitleaks still exits 0 with an empty report, and only stderr says so.
+
+    `rename` turns a reported fingerprint into the one the finding carries."""
     code = result.exit_code
     if code not in (0, _LEAKS_EXIT):
         raise ToolFailureError(_TOOL, "unexpected exit status", code)
@@ -110,7 +156,77 @@ def read_outcome(result: ProcessResult, report: Path) -> tuple[Finding, ...]:
         raise ToolFailureError(_TOOL, "a clean exit with findings in the report", code)
     if code == _LEAKS_EXIT and not entries:
         raise ToolFailureError(_TOOL, "a leak exit with no findings in the report", code)
-    return tuple(_finding(position, entry, code) for position, entry in enumerate(entries, 1))
+    return tuple(
+        _finding(position, entry, code, rename) for position, entry in enumerate(entries, 1)
+    )
+
+
+def _refuse_octopus_merges(root: Path, log_range: str, runner: Runner) -> None:
+    result = runner(["git", "rev-list", "--min-parents=3", log_range], root)
+    if result.exit_code != 0:
+        step = "could not look for merges with more than two parents"
+        raise ToolFailureError("git", step, result.exit_code)
+    if result.stdout.strip():
+        step = "the range holds a merge with more than two parents, which the scan cannot read"
+        raise ToolFailureError("git", step)
+
+
+def _merge_lines(root: Path, log_range: str, runner: Runner) -> tuple[AddedLine, ...]:
+    result = runner(build_merge_log_command(log_range), root)
+    if result.exit_code != 0:
+        raise ToolFailureError("git", "could not read the merges", result.exit_code)
+    if result.stderr.strip():
+        raise ToolFailureError("git", "it wrote to stderr reading the merges", result.exit_code)
+    return added_lines(result.stdout)
+
+
+def _write_tree(tree: Path, lines: tuple[AddedLine, ...]) -> Mapping[str, str]:
+    """Writes each merge's added lines under `tree`, blank lines between them. Returns, for every
+    file written, the name gitleaks will report it by and the `<merge id>:<path>` it stands for."""
+    files: dict[tuple[str, str], dict[int, str]] = {}
+    for each in lines:
+        files.setdefault((each.commit, each.path), {})[each.line] = each.text
+    names: dict[str, str] = {}
+    for (commit, path), added in files.items():
+        parent, slash, base = path.rpartition("/")
+        name = f"{commit}/{parent}{slash}{_ARCHIVE_DOT.sub('~', base)}"
+        if name in names:
+            raise ToolFailureError(_TOOL, "two merge files take the same name in the scan tree")
+        names[name] = f"{commit}:{path}"
+        text = [added.get(number, "") for number in range(1, max(added) + 1)]
+        text[0] = _PADDING + text[0]
+        content = "".join(f"{line}\n" for line in text).encode("utf-8")
+        try:
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_bytes(content)
+        except OSError:
+            # Raised outside this block, so our error holds no reference to this one.
+            pass
+        else:
+            continue
+        raise ToolFailureError(_TOOL, "could not write the merge lines to scan")
+    return names
+
+
+def _scan_merges(
+    binary: Path, lines: tuple[AddedLine, ...], runner: Runner
+) -> tuple[Finding, ...]:
+    with tempfile.TemporaryDirectory(prefix="gitleaks-merges-") as directory:
+        tree = Path(directory) / "tree"
+        tree.mkdir()
+        report = Path(directory) / "report.json"
+        names = _write_tree(tree, lines)
+
+        def committed(fingerprint: str) -> str:
+            """`<merge id>:<path>:<rule>:<line>` for a file of the tree; else as it came, which
+            the shape check refuses."""
+            parts = fingerprint.rsplit(":", 2)
+            if len(parts) != 3 or parts[0] not in names:
+                return ""
+            return ":".join((names[parts[0]], *parts[1:]))
+
+        result = runner(build_tree_command(binary, report), tree)
+        return read_outcome(result, report, committed)
 
 
 def find_leaks(root: Path, tools_dir: Path, log_range: str, runner: Runner) -> tuple[Finding, ...]:
@@ -127,7 +243,11 @@ def find_leaks(root: Path, tools_dir: Path, log_range: str, runner: Runner) -> t
     for name in _NATIVE_IGNORES:
         if os.path.lexists(root / name):
             raise ToolFailureError(_TOOL, f"{name} exists in the scanned root")
+    _checked(log_range)
+    _refuse_octopus_merges(root, log_range, runner)
     with tempfile.TemporaryDirectory(prefix="gitleaks-report-") as directory:
         report = Path(directory) / "report.json"
         result = runner(build_command(binary, log_range, report), root)
-        return read_outcome(result, report)
+        commits = read_outcome(result, report)
+    lines = _merge_lines(root, log_range, runner)
+    return commits + _scan_merges(binary, lines, runner) if lines else commits

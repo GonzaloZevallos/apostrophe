@@ -1,10 +1,13 @@
-"""`scripts/security/leaks.py` and `process.py`, with a fake runner: no network, no gitleaks.
+"""`scripts/security/leaks.py`, `merges.py` and `process.py`, with a fake runner: no network, no
+gitleaks. Only the merge driver pin runs real git.
 
 Every recorded report is invented: a commit id of one repeated digit, a made-up rule name."""
 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,8 +16,21 @@ import pytest
 
 from scripts.security.exceptions import FingerprintLocation, Tool, load_exceptions
 from scripts.security.judge import Finding
-from scripts.security.leaks import build_command, find_leaks, read_outcome
-from scripts.security.process import ProcessResult, ToolFailureError, cleaned_environment, run
+from scripts.security.leaks import (
+    build_command,
+    build_merge_log_command,
+    build_tree_command,
+    find_leaks,
+    read_outcome,
+)
+from scripts.security.merges import AddedLine, added_lines
+from scripts.security.process import (
+    ProcessResult,
+    Runner,
+    ToolFailureError,
+    cleaned_environment,
+    run,
+)
 
 BASE = "2" * 40
 OPTIONS = "--text --no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/ --no-color --root"
@@ -39,11 +55,48 @@ def test_the_whole_command_for_a_range(log_range: str) -> None:
         "--report-path",
         "/scratch/report.json",
         "--log-opts",
-        f"{OPTIONS} {log_range}",
+        f"{OPTIONS} --no-merges {log_range}",
     ]
 
 
-def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_three() -> None:
+@pytest.mark.parametrize("log_range", ["HEAD", f"{BASE}..HEAD"])
+def test_the_whole_command_that_reads_the_merges(log_range: str) -> None:
+    assert build_merge_log_command(log_range) == [
+        "git",
+        "-c",
+        "core.quotePath=false",
+        "log",
+        "--merges",
+        "--remerge-diff",
+        "--unified=0",
+        *OPTIONS.split(),
+        "--format=merge %H",
+        log_range,
+    ]
+
+
+def test_the_whole_command_over_the_tree_of_merge_lines() -> None:
+    command = build_tree_command(Path("/tools/gitleaks"), Path("/scratch/report.json"))
+
+    assert command == [
+        "/tools/gitleaks",
+        "dir",
+        "--ignore-gitleaks-allow",
+        "--redact=100",
+        "--no-banner",
+        "--log-level",
+        "error",
+        "--exit-code",
+        "10",
+        "--report-format",
+        "json",
+        "--report-path",
+        "/scratch/report.json",
+        ".",
+    ]
+
+
+def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_six() -> None:
     inherited = {
         "PATH": "/usr/bin",
         "GITHUB_SHA": "kept",
@@ -61,6 +114,9 @@ def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_three
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "merge.regen.driver",
+        "GIT_CONFIG_VALUE_0": "git merge-file %A %O %B",
     }
 
 
@@ -242,20 +298,49 @@ def test_a_finding_written_as_an_exception_entry_loads_with_the_same_location(
 
 
 class FakeRunner:
-    """Answers as gitleaks would, writing `content` where the command says the report goes."""
+    """Answers as git and gitleaks would, writing `content` where the command says the report
+    goes. `calls` holds the gitleaks runs and `git_calls` the others."""
 
-    def __init__(self, exit_code: int = 0, content: str | None = "[]", stderr: str = "") -> None:
+    def __init__(
+        self,
+        exit_code: int = 0,
+        content: str | None = "[]",
+        stderr: str = "",
+        *,
+        rev_list: ProcessResult | None = None,
+        log: ProcessResult | None = None,
+        tree: tuple[int, str] = (0, "[]"),
+    ) -> None:
         self.exit_code = exit_code
         self.content = content
         self.stderr = stderr
+        self.rev_list = rev_list or ProcessResult(0, "", "")
+        self.log = log or ProcessResult(0, "", "")
+        self.tree = tree
         self.calls: list[tuple[list[str], Path]] = []
+        self.git_calls: list[list[str]] = []
         self.report = Path()
+        # What the tree held when gitleaks was run over it.
+        self.files: dict[str, str] = {}
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        if command[0] == "git":
+            self.git_calls.append(list(command))
+            return self.rev_list if command[1] == "rev-list" else self.log
         self.calls.append((list(command), cwd))
         self.report = Path(command[command.index("--report-path") + 1])
         assert not self.report.exists()
         assert self.report.parent.is_dir()
+        if command[1] == "dir":
+            self.files = {
+                each.relative_to(cwd).as_posix(): each.read_bytes().decode()
+                for each in cwd.rglob("*")
+                if each.is_file()
+            }
+            assert not self.report.is_relative_to(cwd)
+            exit_code, content = self.tree
+            self.report.write_text(content)
+            return ProcessResult(exit_code, CHILD_OUTPUT, "")
         if self.content is not None:
             self.report.write_text(self.content)
         return ProcessResult(self.exit_code, CHILD_OUTPUT, self.stderr)
@@ -325,6 +410,7 @@ def test_any_other_range_is_refused_before_a_process_starts(scanned: Path, log_r
         "gitleaks failed: the range must be HEAD or a full commit id followed by ..HEAD"
     )
     assert runner.calls == []
+    assert runner.git_calls == []
 
 
 def test_a_missing_binary_is_a_failure_that_names_the_installer(scanned: Path) -> None:
@@ -368,3 +454,305 @@ def test_the_report_is_gone_after_success_and_after_failure(
 
     assert len(runner.calls) == 1
     assert not runner.report.parent.exists()
+
+
+MERGE = "3" * 40
+OTHER = "4" * 40
+# In the shape git 2.53 prints, with invented content that looks like headers.
+RECORDED = "\n".join(
+    [
+        f"merge {OTHER}",
+        f"merge {MERGE}",
+        "",
+        "diff --git a/gone.txt b/gone.txt",
+        "remerge CONFLICT (modify/delete): gone.txt deleted in 1111111 (x) and modified.",
+        "diff --git a/mode.sh b/mode.sh",
+        "old mode 100644",
+        "new mode 100755",
+        "diff --git a/my file ñ.txt b/my file ñ.txt",
+        "remerge warning: Cannot merge binary files: b.dat (1111111 (x) vs. 2222222 (x))",
+        "remerge CONFLICT (content): Merge conflict in my file ñ.txt",
+        "index 99fcddc..718629c 100644",
+        "--- a/my file ñ.txt\t",
+        "+++ b/my file ñ.txt\t",
+        "@@ -2,2 +2,3 @@ heading",
+        "-<<<<<<< 1111111 (x)",
+        "->>>>>>> 2222222 (x)",
+        "+++ b/looks",
+        "+@@ -1 +1 @@",
+        "+form\x0cfeed\r",
+        "diff --git a/gone b/gone",
+        "deleted file mode 100644",
+        "index af8a489..0000000",
+        "--- a/gone",
+        "+++ /dev/null",
+        "@@ -1 +0,0 @@",
+        "-merge " + "5" * 40,
+        "diff --git a/dir/new b/dir/new",
+        "new file mode 100644",
+        "index 0000000..8ba3a16",
+        "--- /dev/null",
+        "+++ b/dir/new",
+        "@@ -0,0 +7 @@",
+        "+last",
+        "\\ No newline at end of file",
+        "",
+    ]
+)
+
+
+def test_the_added_lines_of_a_recorded_log_have_their_merge_path_and_line() -> None:
+    assert added_lines(RECORDED) == (
+        AddedLine(MERGE, "my file ñ.txt", 2, "++ b/looks"),
+        AddedLine(MERGE, "my file ñ.txt", 3, "@@ -1 +1 @@"),
+        AddedLine(MERGE, "my file ñ.txt", 4, "form\x0cfeed\r"),
+        AddedLine(MERGE, "dir/new", 7, "last"),
+    )
+
+
+def test_context_between_joined_hunks_moves_the_line_number() -> None:
+    log = f"merge {MERGE}\ndiff --git a/a b/a\n+++ b/a\n@@ -1,2 +1,3 @@\n+x\n kept\n+y\n-z\n"
+
+    assert [(each.line, each.text) for each in added_lines(log)] == [(1, "x"), (3, "y")]
+
+
+def test_the_repr_of_an_added_line_hides_its_text() -> None:
+    assert CHILD_OUTPUT not in repr(AddedLine(MERGE, "a", 1, CHILD_OUTPUT))
+
+
+def _file(header: str, hunk: str = "@@ -0,0 +1 @@\n+x\n") -> str:
+    return f"merge {MERGE}\ndiff --git a/a b/a\n{header}\n{hunk}"
+
+
+UNKNOWN = "holds text the scan does not recognise"
+MISMATCH = "holds a hunk that does not match its counts"
+NO_FILE = "names a path that cannot be a file of the repository"
+
+
+@pytest.mark.parametrize(
+    ("log", "problem"),
+    [
+        (CHILD_OUTPUT, UNKNOWN),
+        (_file(CHILD_OUTPUT), UNKNOWN),
+        (_file("+++ c/a"), UNKNOWN),
+        (_file("Binary files a/a and b/a differ"), UNKNOWN),
+        (_file('+++ "b/a\\tb"'), "names a path git quotes"),
+        (_file("+++ b/a\ufffd"), "names a path that is not UTF-8"),
+        (_file("+++ b/../a"), NO_FILE),
+        (_file("+++ b//a"), NO_FILE),
+        (_file("+++ /dev/null"), "holds added lines of no file"),
+        (_file("+++ b/a", "@@ -0,0 +1 @@\n" + CHILD_OUTPUT), MISMATCH),
+        (_file("+++ b/a", "@@ -0,0 +1 @@\n-x\n"), MISMATCH),
+        (_file("+++ b/a", "@@ -0,0 +2 @@\n+x\n+y\n+z\n"), UNKNOWN),
+        (_file("+++ b/a", "@@ -0,0 +1,2 @@\n+x"), "ends inside a hunk"),
+    ],
+)
+def test_a_log_the_parser_cannot_read_is_a_failure_that_quotes_none_of_it(
+    log: str, problem: str
+) -> None:
+    with pytest.raises(ToolFailureError) as raised:
+        added_lines(log)
+
+    assert str(raised.value) == f"git failed: the merge log {problem}"
+
+
+def _log(*paths: str) -> ProcessResult:
+    """A merge that added the line `key` as line 3 of each of `paths`."""
+    files = "".join(
+        f"diff --git a/{each} b/{each}\n+++ b/{each}\n@@ -2,0 +3 @@\n+key\n" for each in paths
+    )
+    return ProcessResult(0, f"merge {MERGE}\n\n{files}", "")
+
+
+def _leak(*names: str, line: int = 3) -> tuple[int, str]:
+    """What gitleaks reports for the files `names` of the tree."""
+    return 10, json.dumps(
+        [{"RuleID": RULE, "Fingerprint": f"{MERGE}/{name}:{RULE}:{line}"} for name in names]
+    )
+
+
+def test_a_leak_in_a_merge_is_fingerprinted_with_the_merge_the_path_and_the_line(
+    scanned: Path,
+) -> None:
+    runner = FakeRunner(10, ONE, log=_log("dir/a:b.txt"), tree=_leak("dir/a:b.txt"))
+    tools = scanned.parent / "tools"
+
+    findings = find_leaks(scanned, tools, f"{BASE}..HEAD", runner)
+
+    assert [each.location for each in findings] == [
+        FingerprintLocation(f"{COMMIT}:dir/a.txt:{RULE}:3"),
+        FingerprintLocation(f"{MERGE}:dir/a:b.txt:{RULE}:3"),
+    ]
+    command, tree = runner.calls[1]
+    assert command == build_tree_command(tools.resolve() / "gitleaks", runner.report)
+    assert tree.name == "tree"
+    assert not tree.parent.exists()
+    assert runner.git_calls == [
+        ["git", "rev-list", "--min-parents=3", f"{BASE}..HEAD"],
+        build_merge_log_command(f"{BASE}..HEAD"),
+    ]
+
+
+def test_each_added_line_is_written_at_its_number_behind_a_blank_start(scanned: Path) -> None:
+    runner = FakeRunner(log=_log("a.txt"))
+
+    find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+
+    ((name, content),) = runner.files.items()
+    assert name == f"{MERGE}/a.txt"
+    first, *rest = content.split("\n")
+    # gitleaks takes a file for binary by marks up to byte 32769, and would not read it.
+    assert first.isspace() and len(first) > 32_773
+    assert rest == ["", "key", ""]
+
+
+@pytest.mark.parametrize(
+    ("path", "written"),
+    [
+        ("a.gz", "a~gz"),
+        ("notes.GZ.txt", "notes~GZ.txt"),
+        ("a.tar.br", "a~tar~br"),
+        ("v.zip/x.7z", "v.zip/x~7z"),
+        ("pkg/values.yaml", "pkg/values.yaml"),
+    ],
+)
+def test_a_name_gitleaks_would_take_for_an_archive_is_written_under_another(
+    scanned: Path, path: str, written: str
+) -> None:
+    runner = FakeRunner(log=_log(path), tree=_leak(written))
+
+    (finding,) = find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+
+    assert list(runner.files) == [f"{MERGE}/{written}"]
+    assert finding.location == FingerprintLocation(f"{MERGE}:{path}:{RULE}:3")
+
+
+def test_no_added_lines_means_no_run_over_a_tree(scanned: Path) -> None:
+    log = ProcessResult(0, f"merge {MERGE}\nmerge {OTHER}\n", "")
+    runner = FakeRunner(log=log)
+
+    assert find_leaks(scanned, scanned.parent / "tools", "HEAD", runner) == ()
+
+    assert [command[1] for command, _ in runner.calls] == ["git"]
+
+
+@pytest.mark.parametrize(
+    ("rev_list", "message"),
+    [
+        (
+            ProcessResult(0, f"{MERGE}\n", ""),
+            "git failed: the range holds a merge with more than two parents, "
+            "which the scan cannot read",
+        ),
+        (
+            ProcessResult(128, CHILD_OUTPUT, CHILD_OUTPUT),
+            "git failed: could not look for merges with more than two parents (exit code 128)",
+        ),
+    ],
+)
+def test_an_octopus_merge_or_a_failed_search_for_one_stops_before_gitleaks(
+    scanned: Path, rev_list: ProcessResult, message: str
+) -> None:
+    runner = FakeRunner(rev_list=rev_list)
+
+    with pytest.raises(ToolFailureError) as raised:
+        find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+
+    assert str(raised.value) == message
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    ("log", "tree", "message"),
+    [
+        (
+            ProcessResult(128, CHILD_OUTPUT, ""),
+            (0, "[]"),
+            "git failed: could not read the merges (exit code 128)",
+        ),
+        (
+            ProcessResult(0, "", CHILD_OUTPUT),
+            (0, "[]"),
+            "git failed: it wrote to stderr reading the merges (exit code 0)",
+        ),
+        (
+            _log("a.gz", "a~gz"),
+            (0, "[]"),
+            "gitleaks failed: two merge files take the same name in the scan tree",
+        ),
+        (
+            _log("x" * 300),
+            (0, "[]"),
+            "gitleaks failed: could not write the merge lines to scan",
+        ),
+        (_log("a"), (1, "[]"), "gitleaks failed: unexpected exit status (exit code 1)"),
+        (
+            _log("a"),
+            _leak("elsewhere"),
+            "gitleaks failed: finding 1 of the report has no usable fingerprint (exit code 10)",
+        ),
+    ],
+)
+def test_a_merge_that_cannot_be_read_fails_and_leaves_nothing_behind(
+    scanned: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    log: ProcessResult,
+    tree: tuple[int, str],
+    message: str,
+) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(scratch))
+    runner = FakeRunner(log=log, tree=tree)
+
+    with pytest.raises(ToolFailureError) as raised:
+        find_leaks(scanned, scanned.parent / "tools", "HEAD", runner)
+
+    assert str(raised.value) == message
+    assert list(scratch.iterdir()) == []
+
+
+def _unpinned(command: Sequence[str], cwd: Path) -> ProcessResult:
+    """The real runner, without the pin of the merge driver."""
+    environment = {
+        name: value
+        for name, value in cleaned_environment(os.environ).items()
+        if not name.startswith(("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY", "GIT_CONFIG_VALUE"))
+    }
+    done = subprocess.run(list(command), cwd=cwd, env=environment, capture_output=True, check=False)
+    return ProcessResult(done.returncode, done.stdout.decode(), done.stderr.decode())
+
+
+def test_a_clones_own_merge_driver_does_not_change_what_the_merges_added(tmp_path: Path) -> None:
+    identity = ["-c", "user.name=someone", "-c", "user.email=someone@example.invalid"]
+
+    def git(*arguments: str, exit_code: int = 0) -> None:
+        assert run(["git", *identity, *arguments], tmp_path).exit_code == exit_code
+
+    def commit(text: str) -> None:
+        (tmp_path / "doc.txt").write_text(text)
+        git("add", "--all")
+        git("commit", "--quiet", "--message", "a change")
+
+    def merged(runner: Runner) -> list[tuple[str, int]]:
+        result = runner(build_merge_log_command("HEAD"), tmp_path)
+        assert result.exit_code == 0
+        return [(each.path, each.line) for each in added_lines(result.stdout)]
+
+    git("init", "--quiet", "--initial-branch=main")
+    (tmp_path / ".gitattributes").write_text("doc.txt merge=regen\n")
+    commit("one\nbase\n")
+    git("checkout", "--quiet", "-b", "side")
+    commit("one\ntheirs\n")
+    git("checkout", "--quiet", "main")
+    commit("one\nours\n")
+    git("merge", "--no-ff", "side", exit_code=1)
+    commit("one\nours\nnew\n")
+    without_driver = merged(run)
+
+    git("config", "merge.regen.driver", "cp %B %A")
+
+    assert without_driver == [("doc.txt", 3)]
+    assert merged(run) == without_driver
+    assert merged(_unpinned) != without_driver
