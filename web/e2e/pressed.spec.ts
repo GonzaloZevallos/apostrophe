@@ -38,7 +38,10 @@ import { expectToast } from './helpers/toast.js'
 import type { Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
-import { fillSaleLine, payInFull, saveSale } from './helpers/sale.js'
+import { saleRow } from './helpers/accountRow.js'
+import { installPageClock, STEP_MS } from './helpers/clock.js'
+import { pausedSave } from './helpers/pausedSave.js'
+import { expectSaleReadyToSend, fillSaleLine, payInFull, saveSale } from './helpers/sale.js'
 import { railSettingsLink } from './helpers/chrome.js'
 import { whilePressed, type Look } from './helpers/pressed.js'
 import { uniqueTag } from './helpers/unique.js'
@@ -66,9 +69,6 @@ async function expectGearBoxClear(page: Page): Promise<void> {
   const row = await gear.locator('xpath=./*[1]').boundingBox()
   expect(row?.height).toBe(42)
 }
-/** The instant the page's fake clock starts at: a literal, so the spec reads no real clock. */
-const PAGE_CLOCK_START = new Date('2030-01-01T12:00:00Z')
-
 function expectFillChanged(name: string, found: { resting: Look; pressed: Look }): void {
   const fillChanged =
     found.pressed.boxShadow !== found.resting.boxShadow || found.pressed.fill !== found.resting.fill
@@ -472,17 +472,24 @@ test.describe('Undo', () => {
       await page.evaluate((value) => {
         if (value === 'oscuro') document.documentElement.setAttribute('data-tema', value)
       }, theme)
-      // The notice lasts 5 s (`UNDO_WINDOW_MS`): time runs for the save, then stops once the
-      // notice is up, so it cannot go while the button is read.
-      await page.clock.install({ time: PAGE_CLOCK_START })
+      // The notice lasts 5 s (`UNDO_WINDOW_MS`): the clock stops before the tap that saves and is
+      // stepped only until the notice is up, so it cannot go while the button is read.
+      const clock = await installPageClock(page)
       await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
       await payInFull(page, 'Cash')
-      await saveSale(page)
+      await expectSaleReadyToSend(page)
+      await clock.pause()
+      await pausedSave(page, clock, saleRow.isSave, () => saveSale(page))
+      await expect
+        .poll(
+          async () => {
+            await clock.step(STEP_MS)
+            return page.getByText('Sale to No customer saved').isVisible()
+          },
+          { intervals: [STEP_MS] },
+        )
+        .toBe(true)
       await expect(page.getByText('Sale to No customer saved')).toBeVisible()
-      // `performance.now()` counts the fake milliseconds since the install, so the page's
-      // clock is read from the start instant the spec chose, never from the real one.
-      const sinceInstall = await page.evaluate(() => performance.now())
-      await page.clock.pauseAt(new Date(PAGE_CLOCK_START.getTime() + sinceInstall + 50))
 
       const deshacer = '.aviso-exito__deshacer'
       // The fill behind Undo is its row's.
