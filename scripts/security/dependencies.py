@@ -131,8 +131,8 @@ def write_commit_files(
     """Writes the files at `paths` of `commit` into `directory`, each under its own name. False,
     with nothing written, when the commit lacks any of them."""
     for path in paths:
-        arguments = ("ls-tree", "-z", commit, "--", path)
-        if not git_output(root, runner, "could not list a dependency file", *arguments):
+        listing = ("ls-tree", "-z", commit, "--", path)
+        if not git_output(root, runner, "could not list a dependency file", *listing):
             return False
     for path in paths:
         # Not `git show`, which can pass the file through a textconv filter.

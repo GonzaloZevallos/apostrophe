@@ -1,9 +1,9 @@
 """Proves that a run of the scan can catch what it looks for, before the real scan is trusted.
 
-For leaked keys, it builds a throwaway git repository with two invented keys and runs the core function over it.
-One key is in a plain file. The other is in a file that `.gitattributes` marks `-diff`, on a line
-that asks gitleaks to let it pass. Both are put together at run time: no committed line matches a
-secret pattern.
+For leaked keys, it builds a throwaway git repository with two invented keys and runs the core
+function over it. One key is in a plain file. The other is in a file that `.gitattributes` marks
+`-diff`, on a line that asks gitleaks to let it pass. Both are put together at run time: no
+committed line matches a secret pattern.
 
 The core is handed in by the caller, so this module imports nothing from `scan.py`.
 
