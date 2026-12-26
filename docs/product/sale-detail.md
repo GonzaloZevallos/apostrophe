@@ -35,7 +35,7 @@ GH-1116 rediseñó el detalle en dos partes, según los dibujos `VentaDetalle.dc
 ## La pantalla, de arriba hacia abajo
 
 Hay una sola disposición para todo ancho: en la computadora se ve la del teléfono, sin pulido dedicado (Phone first). La pantalla llama una sola vez a `useSaleBillShare`, arriba de todo y antes de los estados de error y de carga, con:
-- `state`: cargando mientras no hay datos y, si no, listo con `data.bill`;
+- `state`: cargando mientras no hay datos, y también mientras la pantalla se va a Sales después de un borrado que salió bien; si no, listo con `data.bill`;
 - `refreshing`: mientras corre una asignación de Customer, o mientras se espera que el detalle leído de nuevo traiga el Customer asignado a esa misma Sale;
 - `onCopied`: muestra el aviso "Bill copied".
 
@@ -238,7 +238,7 @@ GH-2166, parte de GH-2136. "Void", después de "Yes, void", y "Undo", de un toqu
 
 ### Mientras corre
 
-Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Assign customer" atenuados por igual, y ninguno responde. No hay texto nuevo y nada cambia de tamaño ni de lugar.
+Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Assign customer" atenuados, y ninguno responde. No hay texto nuevo y nada cambia de tamaño ni de lugar.
 
 - "Void" lleva `aria-busy` y `aria-disabled="true"`, nunca el `disabled` nativo: conserva el foco.
 - "Undo" y "Assign customer" quedan deshabilitados.
@@ -280,7 +280,8 @@ Quedan para más adelante:
 - una lista cuya primera carga empezó antes del borrado puede seguir mostrando la Sale;
 - una pantalla reabierta cuya propia lectura descubre que la Sale ya no existe, antes de que responda el borrado, muestra la pantalla de siempre;
 - una pantalla reabierta no vuelve a leer por su cuenta cuando otra persona ya había borrado la Sale;
-- una asignación que responde que la Sale o el Customer ya no existe, mientras la pantalla espera su propia lectura, puede llevar a Sales con el aviso de siempre.
+- una asignación que responde que la Sale o el Customer ya no existe, mientras la pantalla espera su propia lectura, puede llevar a Sales con el aviso de siempre;
+- si Share o Copy ya había fallado, su aviso, o el texto para copiar a mano, sigue a la vista debajo del estado de carga hasta que la pantalla se va a Sales. No tendría que dibujarse ahí.
 
 ## Pendiente
 
@@ -289,6 +290,7 @@ Quedan para más adelante:
 - Parte 3 de GH-1948: no se citó ningún dibujo aprobado de la flecha de volver con un nombre largo, así que esa comparación no está verificada. Un dibujo aprobado que la muestre de otra forma va al dueño.
 - GH-2111: las imágenes cubrieron solo la pantalla en reposo, en teléfono y computadora, en claro y en oscuro. La lectura en curso, el aviso debajo de Void, la pregunta y la llegada a Sales se juzgaron leyendo el código y los tests. Falta recorrerlos en la app en marcha, en un teléfono, con una Sale larga y sin conexión.
 - Parte 1 de GH-2133: la captura de la confirmación en el teléfono abre una Sale sin On-the-spot payment, así que mostró solo el caso sin la línea del pago. La línea del pago con un nombre de medio de 60 caracteres se miró en la app en marcha, cambiando en el navegador la respuesta de la Sale: a 320 px de ancho el nombre se parte en renglones y a 1280 px entra en uno. Falta mirarla en un teléfono y con una Sale pagada de verdad en el momento.
+- GH-2166: no hubo recorrido final de la app en marcha ni capturas nuevas, porque la app de muestra no llegó a estar lista. El borrado compartido se juzgó leyendo el código y los tests. Falta recorrerlo en un teléfono con una conexión lenta: los controles atenuados, irse y volver, la pantalla reabierta, la falla sin conexión y la llegada a Sales con su aviso.
 - La línea del Balance en la pregunta de Void y la misma confirmación en la cuenta del Customer llegan en partes posteriores del trabajo de Void, que se apoyan en la lectura de GH-2111.
 - El nombre del Product en una línea del detalle todavía se corta con puntos suspensivos en un teléfono angosto. El diseño validado de GH-1394 y la decisión del dueño de GH-1345 (Design 1: A) dicen que el nombre pasa completo a otra línea y nunca se corta. El corte ya existía antes de GH-1394; queda para una tarea posterior.
 - #1265: el estado de carga con la forma de la pantalla cargada (`sales:detail.loading`), y comprobar que el paso "No customer" de `statesSales.ts` sigue cayendo en la tarjeta de la lista.
