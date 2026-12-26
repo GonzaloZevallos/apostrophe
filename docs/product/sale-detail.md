@@ -276,7 +276,8 @@ Toda pantalla de esa Sale, también una reabierta, muestra "Void", "Undo" y "Ass
 
 Una pantalla abierta que todavía espera su primera carga cuando el borrado sale bien puede estar por recibir una respuesta de antes, con la Sale borrada o con las cifras viejas. Esa respuesta se descarta y la pantalla vuelve a cargar sola: nunca muestra esa Sale ni esas cifras, y quien vende no tiene que recargar.
 
-- Vale para todo lo que el borrado cambia: la lista de Sales, el Stock, los Customers con su Balance, los Payments, la búsqueda y el Catalog.
+- Vale para todo lo que el borrado cambia: la lista de Sales, el Stock, los Customers con su Balance, los Payments, la búsqueda, el Catalog, Home, Analysis y la vista previa de Record payment, que dice cuánto va a seguir debiendo el Customer.
+- Home, Analysis y esa vista previa vuelven a cargar solo si todavía esperaban su primera respuesta. Si ya habían cargado, conservan sus cifras (ver "Límites").
 - La lectura de la propia Sale borrada queda afuera: el borrado no la corta ni la vuelve a pedir.
 - La lectura que hace "Void" en otra Sale nunca se corta: su pregunta se abre igual.
 
@@ -285,7 +286,8 @@ Una pantalla abierta que todavía espera su primera carga cuando el borrado sale
 Aceptado:
 - quien se va y no vuelve no se entera de cómo terminó el borrado, tampoco si falló;
 - cuando la app ya no tiene los datos de la Sale, por ejemplo después de una recarga completa, volver a ella muestra la pantalla de siempre de una Sale que ya no existe. No se guarda nada en el dispositivo;
-- una lectura cuya pantalla se cerró antes de que respondiera el borrado todavía puede terminar y quedar guardada. Ninguna pantalla la está esperando, así que queda fuera de esta regla.
+- una lectura cuya pantalla se cerró antes de que respondiera el borrado todavía puede terminar y quedar guardada. Ninguna pantalla la está esperando, así que queda fuera de esta regla;
+- Home y Analysis, si ya habían cargado antes de que el borrado saliera bien, conservan sus cifras hasta que quien vende sale de la pantalla, y la vista previa de Record payment conserva la suya hasta que se vuelve a pedir.
 
 El Undo del aviso de New sale (`useUndoSale`) no lo ve la pantalla de la Sale, ni al revés: si se cruzan, pueden salir dos `DELETE`, y el que llega después normalmente encuentra que la Sale ya no existe y lo dice. La Sale se borra una sola vez.
 
@@ -350,7 +352,7 @@ Quedan para más adelante:
 - **Una decisión, un borrado** (GH-2166): cada confirmación manda un solo `DELETE`, también con dos toques seguidos o desde una pantalla reabierta. Después de una falla, las dos acciones vuelven a funcionar.
 - **El resultado nunca confunde** (GH-2166): una falla nunca parece un éxito, el aviso de que salió bien aparece una sola vez, y nada se muestra en otra Sale, tampoco en una con el mismo id y otro Sale number.
 - **Volver nunca muestra una Sale que borré** (GH-2155): mientras la app conserva los datos de la Sale, el 100 % de las páginas más viejas de una Sale borrada desde su pantalla lleva a Sales, sin la pantalla ni el aviso de que ya no existe en el camino, y sin un segundo aviso de borrado (tests de `VentaDetalle.deletion`).
-- **Ninguna carga anterior la trae de vuelta** (GH-2155): después de un borrado que salió bien, ninguna pantalla abierta que esperaba su primera carga muestra la Sale borrada ni el Stock, el Balance u otra cifra de antes, y carga de nuevo sola (tests de `useVoidSale`, con una lista de Sales y una lectura de Stock).
+- **Ninguna carga anterior la trae de vuelta** (GH-2155): después de un borrado que salió bien, ninguna pantalla abierta que esperaba su primera carga muestra la Sale borrada ni el Stock, el Balance u otra cifra de antes, y carga de nuevo sola (tests de `useVoidSale`, con una lista de Sales, una lectura de Stock, Home, Analysis y la vista previa de Record payment).
 - **Nada más queda atrapado** (GH-2155): otra Sale, también una con el mismo id y otro Sale number, se abre y se anula como siempre, y una página más vieja cuya lectura falla por otro motivo sigue mostrando ese error (tests de `useVoidSale` y de `VentaDetalle.deletion`).
 - **El pago que se borra, a la vista** (parte 1 de GH-2133): el 100 % de las confirmaciones de Void del detalle con un On-the-spot payment legible dice su monto y su medio antes de "Yes, void", con o sin Customer. Un pago parcial muestra lo pagado, nunca el total de la Sale.
 - **Ningún pago inventado** (parte 1 de GH-2133): sin On-the-spot payment, o con uno ilegible, no hay línea del pago, $0, renglón vacío ni error, y se puede anular igual. La cifra es siempre la de la lectura nueva, aunque difiera de la que tenía la pantalla.
