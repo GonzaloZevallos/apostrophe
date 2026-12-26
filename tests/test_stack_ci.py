@@ -16,6 +16,8 @@ end-to-end is judged by GitHub CI only (owner's rule, GH-699): `npm --prefix web
 the workflow's permissions, concurrency, fetch depth, fork guard, hidden-file uploads and output
 names are pinned; a job that installs Chromium first drops the Microsoft apt sources with the one
 pinned `APT_CLEANUP_RUN` step (GH-1587), and no other step names them.
+Chromium is installed only by `CHROMIUM_RUN` (the script that limits and retries it): no `run:`
+calls `playwright install`, and that step has no `env:` or `continue-on-error`.
 When `stack.yaml` has `docs:`, `docs.generate` is a known step that exactly one gated job runs
 and it is in no `checks`, `CI_ONLY` or `CI_FORMS` entry; the system adds the `docs` check, so
 none is declared and no declared command reads the generator's paths.
@@ -58,12 +60,14 @@ PYTEST_RUN = (
     "uv run --no-project pytest -n auto --reruns 1 --cov --cov-report= -o junit_family=xunit1 "
     '--junitxml="$RUNNER_TEMP/pytest-${{ matrix.shard }}.xml" -- $PATHS'
 )
-CHROMIUM_RUN = "npx --prefix web playwright install --with-deps chromium"
+CHROMIUM_RUN = "bash scripts/ci/install-browser.sh"
 APT_CLEANUP_RUN = (
     "{ sudo grep -RlZF packages.microsoft.com /etc/apt/sources.list.d/ || true; } "
     "| xargs -0r sudo rm -fv"
 )
 APT_SOURCE_HOST = "packages.microsoft.com"
+# `\s` and `\\` so that a shell line continuation between the two words does not hide the call.
+PLAYWRIGHT_INSTALL = re.compile(r"playwright[\s\\]+install")
 VITEST_RUN = "npm --prefix web test -- --coverage $VITEST_ARGS"
 E2E_RUN = 'npm --prefix web run e2e -- --shard="$SHARD" $E2E_ARGS'
 SECURITY_INSTALL_RUN = 'bash scripts/security/install.sh "$RUNNER_TEMP/security-tools"'
@@ -122,8 +126,9 @@ PUSH_BRANCHES = ["master", "agentic-ci/**"]
 
 # Commands that only CI runs, each with the reason it is not a local check.
 CI_ONLY: dict[str, str] = {
-    "npx --prefix web playwright install --with-deps chromium": (
-        "the runner needs the root `--with-deps` form of `setup.web-browsers`"
+    CHROMIUM_RUN: (
+        "runs the root `--with-deps` form of `setup.web-browsers`, which the runner needs, with a "
+        "limit per attempt and retries"
     ),
     APT_CLEANUP_RUN: (
         "drops the apt sources served from packages.microsoft.com before `--with-deps` runs "
@@ -466,7 +471,8 @@ def _judge_problems(jobs: Data) -> list[str]:
 def _browser_problems(workflow: Data) -> list[str]:
     """A job that runs vitest or Playwright needs Chromium first (the census test launches it);
     a job that installs Chromium drops the Microsoft apt sources at an earlier step, and no step
-    that names them is anything but the pinned cleanup string."""
+    that names them is anything but the pinned cleanup string. The install is the shared script,
+    never `playwright install` in a `run:`, and its step has no `env:` or `continue-on-error`."""
     problems: list[str] = []
     for job_id, job in cast("Data", workflow["jobs"]).items():
         steps = _steps(job)
@@ -483,6 +489,17 @@ def _browser_problems(workflow: Data) -> list[str]:
             )
         for step in steps:
             run = step.get("run")
+            if PLAYWRIGHT_INSTALL.search(str(run)):
+                problems.append(
+                    f"job {job_id!r} calls `playwright install` itself, "
+                    f"not `{CHROMIUM_RUN}`: {run!r}"
+                )
+            if str(run).strip() == CHROMIUM_RUN:
+                problems.extend(
+                    f"job {job_id!r} carries `{key}` on the `{CHROMIUM_RUN}` step"
+                    for key in ("env", "continue-on-error")
+                    if key in step
+                )
             if "run" in step and (
                 not isinstance(run, str) or (APT_SOURCE_HOST in run and run != APT_CLEANUP_RUN)
             ):
@@ -1254,6 +1271,49 @@ def test_an_apt_cleanup_after_the_chromium_install_is_refused(job: str) -> None:
     steps.remove(cleanup)
     steps.insert(next(i for i, s in enumerate(steps) if s.get("run") == CHROMIUM_RUN) + 1, cleanup)
     assert f"job {job!r} {APT_MISSING}" in _problems(workflow)
+
+
+def _install_step(workflow: Data, job: str) -> Data:
+    return next(s for s in workflow["jobs"][job]["steps"] if s.get("run") == CHROMIUM_RUN)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "npx --prefix web playwright install --with-deps chromium",
+        "npx --prefix web playwright install chromium",
+        "npx --prefix web playwright \\\n  install --with-deps chromium",
+    ],
+)
+@pytest.mark.parametrize("job", APT_JOBS)
+def test_a_job_that_calls_playwright_install_itself_is_refused(job: str, command: str) -> None:
+    workflow = _mutated()
+    _install_step(workflow, job)["run"] = command
+    refusal = f"job {job!r} calls `playwright install` itself, not `{CHROMIUM_RUN}`: {command!r}"
+    assert refusal in _problems(workflow)
+
+
+@pytest.mark.parametrize(("key", "value"), [("env", {"A": "1"}), ("continue-on-error", True)])
+@pytest.mark.parametrize("job", APT_JOBS)
+def test_env_or_continue_on_error_on_the_chromium_install_is_refused(
+    job: str, key: str, value: object
+) -> None:
+    workflow = _mutated()
+    step = _install_step(workflow, job)
+    step[key] = value
+    refusal = f"job {job!r} carries `{key}` on the `{CHROMIUM_RUN}` step"
+    assert refusal in _problems(workflow)
+    # A `run: |` block ends in a newline and is the same command.
+    step["run"] = CHROMIUM_RUN + "\n"
+    assert refusal in _problems(workflow)
+
+
+@pytest.mark.parametrize("job", APT_JOBS)
+def test_a_chromium_install_that_swallows_its_failure_is_refused(job: str) -> None:
+    workflow = _mutated()
+    _install_step(workflow, job)["run"] = CHROMIUM_RUN + " || true"
+    refusal = f"job {job!r} runs an unknown step: {CHROMIUM_RUN} || true"
+    assert refusal in _problems(workflow)
 
 
 def test_an_apt_cleanup_step_that_is_not_a_string_is_refused() -> None:

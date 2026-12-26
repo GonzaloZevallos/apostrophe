@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import date
 from functools import partial
+from pathlib import Path
 from typing import Protocol, cast
 
 from fastapi import Depends, FastAPI, Request
@@ -41,8 +42,13 @@ from app.db import make_engine
 from app.error_records.adapters.api_failures import MARKER_HEADERS, record_failure, route_templates
 from app.error_records.adapters.file_store import FileErrorRecords
 from app.error_records.adapters.front_reports_router import router as front_reports_router
+from app.error_records.adapters.place_table_files import PlaceTableFiles
 from app.error_records.adapters.uvicorn_log import filter_server_log
-from app.error_records.application.front_reports import FrontReports
+from app.error_records.application.front_reports import (
+    FrontReports,
+    NoPlaceTables,
+    PlaceTables,
+)
 from app.error_records.application.recorder import ErrorRecorder, ErrorRecords, NoErrorRecords
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
@@ -253,6 +259,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await ticker_task
 
 
+def _place_tables(directory: Path | None) -> PlaceTables:
+    return NoPlaceTables() if directory is None else PlaceTableFiles(directory)
+
+
 def create_app(
     settings: Settings | None = None,
     engine: Engine | None = None,
@@ -293,7 +303,9 @@ def create_app(
     error_recorder = ErrorRecorder(error_records, settings.release, clock)
     app.state.error_recorder = error_recorder
     # One per app: it holds the limit of what the front may make this installation keep.
-    app.state.front_reports = FrontReports(error_recorder, clock)
+    app.state.front_reports = FrontReports(
+        error_recorder, clock, _place_tables(settings.place_tables_dir)
+    )
     # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
     pinned_catalog_failures: UnexpectedFailures = error_recorder
     app.state.pinned_catalog_failures = pinned_catalog_failures

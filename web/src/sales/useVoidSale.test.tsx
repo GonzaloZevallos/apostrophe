@@ -9,7 +9,7 @@ import SALE from '../api/fixtures/sale-detail.json'
 import { ApiError, NetworkError } from '../api/client'
 import { keys } from '../api/keys'
 import { SheetRouterProvider } from '../components/useSheetStack'
-import { HOME, SALES } from '../routes'
+import { HOME, pathTo, SALE as SALE_ROUTE, SALES } from '../routes'
 import { useVoidSale } from './useVoidSale'
 
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
@@ -224,7 +224,7 @@ describe('the deletion', () => {
 
     expect(screen.result.current).toMatchObject({ question: null, deleting: true, busy: true, leaving: false })
     expect(screen.ask()).toBe(false)
-    expect(sent()).toEqual([['/sales/10', expect.anything()]])
+    expect(sent()).toEqual([[pathTo(SALE_ROUTE, { id: 10 }), expect.anything()]])
     await finish(screen, end, deleted)
   })
 

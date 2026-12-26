@@ -62,7 +62,7 @@ def _path(header: str) -> str | None:
         raise _failure("holds text the scan does not recognise")
     path = name.removeprefix("b/")
     # The runner replaces what is not UTF-8, so the name would not be the file's.
-    if "�" in path:
+    if "\ufffd" in path:
         raise _failure("names a path that is not UTF-8")
     if any(part in ("", ".", "..") for part in path.split("/")):
         raise _failure("names a path that cannot be a file of the repository")

@@ -12,7 +12,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 
 ## Qué es
 
-**Planned in GH-1905 (not yet in the code)**, salvo el mensaje de una pantalla que se rompe al dibujarse, que ya existe ([Crash message](crash-message.md)):
+**Planned in GH-1905 (not yet in the code)**, salvo el mensaje de una pantalla que se rompe al dibujarse, o de la app que no se puede dibujar entera, que ya existe ([Crash message](crash-message.md)):
 
 Un error inesperado de la app deja un **Error record** en la computadora que corre la instalación, sin datos personales. El Operator los lee con un solo comando. Ningún User los ve y ninguna pantalla los muestra. Cuando el error afecta a la persona, la app le muestra un mensaje legible y una forma de seguir, nunca una pantalla en blanco.
 
@@ -42,7 +42,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Un release que falta o está mal formado, o un git que falta o falla, nunca frena el arranque ni muestra un aviso nuevo. Tampoco cuesta el registro: el error se guarda igual, con `unknown`.
 - Los registros ya guardados con `unknown` quedan como están; nunca se completan después.
 - La app no decide si un error está arreglado: da el commit, y la comparación la hace el Operator.
-- **Planned in GH-1905 (not yet in the code)**: el release de un error del front.
+- El release de un error del front es el commit del que se construyó el front, o `unknown`.
 
 ## Qué se registra
 
@@ -51,9 +51,10 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Una falla de la base de datos al guardar la marca de primer uso del Onboarding, aunque el User reciba la respuesta de siempre. Cada pedido que falla deja un solo registro, con la plantilla de su ruta. Como una lectura posterior vuelve a intentar guardar la marca, el conteo dice cuántos pedidos fallaron, no cuántos Businesses o Users están afectados.
 - Una Sale que muestra "Payment can't be shown". Cada respuesta que trae una o más Sales así deja un solo registro. Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
+- Un error no capturado en el front, y una pantalla que se rompe al dibujarse, cuando hay una Session.
+
 **Planned in GH-1905 (not yet in the code)**:
 
-- Un error no capturado en el front, y una pantalla que se rompe al dibujarse. Hoy el Crash message se muestra pero no deja ningún registro.
 - Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
 
 ## Qué no se registra
@@ -71,7 +72,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 ## Reglas del registro
 
 - **Planned in GH-1905 (not yet in the code)**: **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
-- **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). Una falla ya capturada en el Onboarding también conserva su respuesta cuando no se puede registrar (`get_first_run` en `app/onboarding/adapters/first_run_router.py`). Una respuesta con una Sale que muestra "Payment can't be shown" tampoco cambia, ni cambian sus líneas de log de ventas, cuando no se puede registrar (`UnreconciledReporter.report` en `app/sales/adapters/unreconciled.py`). **Planned in GH-1905 (not yet in the code)**: en el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
+- **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). Una falla ya capturada en el Onboarding también conserva su respuesta cuando no se puede registrar (`get_first_run` en `app/onboarding/adapters/first_run_router.py`). Una respuesta con una Sale que muestra "Payment can't be shown" tampoco cambia, ni cambian sus líneas de log de ventas, cuando no se puede registrar (`UnreconciledReporter.report` en `app/sales/adapters/unreconciled.py`). En el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
 - Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
 - El directorio sale de `APOSTROPHE_ERROR_RECORDS_DIR`; por defecto es `~/apostrophe-error-records`. Lo usa una sola app en marcha a la vez.
 - Rotan y tienen un tope fijo de tamaño, de unos 10 MB en total; primero se descartan los más antiguos. La cifra la puede ajustar el Tech Lead, pero siempre hay un tope fijo.
@@ -79,7 +80,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## El endpoint de los errores del front
 
-`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. Todavía ninguna parte del front lo llama, así que por ahora un error del front sigue sin dejar registro.
+`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama cuando nadie atrapó un error, o cuando se rompe una pantalla al dibujarse, y hay una Session.
 
 **Qué recibe**
 
@@ -104,7 +105,15 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 **Qué guarda**
 
-- El tipo, la plantilla de la ruta y el release del propio reporte, nunca el del servidor, con el lugar `unmapped`.
+- El tipo, la plantilla de la ruta y el release del propio reporte, nunca el del servidor, y el lugar en el código (`FrontReports` en `app/error_records/application/front_reports.py`).
+- El lugar es el archivo y la declaración del fuente, por ejemplo `src/api/stock.ts#getStock`, así que errores en lugares distintos forman grupos distintos. Sale de las tablas que escribe el build del front en `web/place-tables/` (`web/scripts/placeTables.ts`, `PlaceTableFiles` en `app/error_records/adapters/place_table_files.py`), que nunca se sirven.
+- Se toma el primer frame que se resuelve, salteando `src/api/client.ts` cuando otro frame se resuelve (`chosen_place` en `app/error_records/domain/place_table.py`).
+- El lugar queda `unmapped` cuando ningún frame se resuelve, y eso nunca cambia la respuesta ni deja una línea de log (`FrontReports`, `PlaceTable.place_at`). Pasa cuando:
+  - no hay tabla para el chunk, o está dañada;
+  - la posición es de código que no es del front;
+  - la pestaña tiene un build más viejo que el checkout, o de más de los 30 días que se guardan las tablas (`prune` en `web/scripts/placeTables.ts`);
+  - el nombre de la declaración no es ASCII.
+- Un directorio de tablas roto o que falta no avisa nada: solo se nota porque los errores del front salen como `unmapped` en `scripts/list-errors.sh`.
 - Los frames se controlan pero no se guardan. Ningún valor de un frame ni el Business llega a un registro o a una línea de log.
 
 **El límite**
@@ -134,9 +143,9 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Se rompe Home | El mismo mensaje, solo con **Reload**: **Go to Home** llevaría a la misma falla |
 | Se rompe una pantalla antes de iniciar sesión | Lo mismo, solo con **Reload** |
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
-| La app falla por fuera de sus rutas y no se puede dibujar entera | **Planned in GH-1905 (not yet in the code)**: el mismo mensaje, sin la Navigation |
+| La app falla por fuera de sus rutas y no se puede dibujar entera | El mismo mensaje, sin la Navigation |
 | Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
-| Un error sin efecto visible | No se muestra nada. **Planned in GH-1905 (not yet in the code)**: se registra |
+| Un error sin efecto visible | No se muestra nada. Si nadie lo atrapó y hay una Session, se registra |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
 - La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.
@@ -148,10 +157,13 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 - El release no dice si la computadora tenía cambios locales sin commitear.
 - No está verificado si git puede responder en la instalación publicada (Render), así que ahí no se promete un commit; si no puede, valen las reglas de "El release".
-- El registro que sale de un Front report no dice el lugar en el código: lleva `unmapped`. Por eso, en el comando del Operator todos los errores del front del mismo tipo comparten una sola línea, que muestra solo la ruta más reciente.
-- **Planned in GH-1905 (not yet in the code)**: Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
-- **Planned in GH-1905 (not yet in the code)**: Un error del front que no llega a la instalación se puede perder.
-- **Planned in GH-1905 (not yet in the code)**: En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
+- Los errores del front del mismo tipo que quedan `unmapped` (ver "El endpoint de los errores del front") comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente (`list_errors` en `app/error_records/application/list_errors.py`).
+- Si el frame donde ocurrió el error no se resuelve y otro sí, el registro nombra ese otro, que puede ser el de quien lo llamó (`FrontReports` en `app/error_records/application/front_reports.py`).
+- Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
+- Tampoco deja registro un error que ocurre antes de que la app sepa que hay una Session (la primera respuesta de `/auth/me`).
+- Un `throw null` o un `throw undefined` que nadie atrapa no deja registro cuando llega como error no capturado. Dentro de una promesa llega como un rechazo sin atrapar, y ese sí se registra.
+- Un error del front que no llega a la instalación se puede perder, y una falla del propio reporte es silenciosa.
+- En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
 - La rotación y el tope borran los registros viejos.
 
 ## Métricas
@@ -160,11 +172,11 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
-3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no. Ya se cumple cuando se rompe algo dentro de las rutas de la app, con las métricas de [Crash message](crash-message.md); falta lo que falla por fuera de ellas.
+3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no. Ya se cumple cuando se rompe algo dentro de las rutas de la app y cuando falla algo que las envuelve, con las métricas y los límites de [Crash message](crash-message.md).
 4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
 5. **La falla de la marca de primer uso queda registrada sin que el User lo note.** Cada pedido en el que la base de datos no puede guardar la marca deja exactamente un registro, sin ningún dato de muestra marcado, y una lectura sana no deja ninguno. La respuesta es la misma aunque el registro no se pueda escribir. Lo prueban los tests.
 6. **La instalación recibe un error del front sin riesgo.** Lo prueban los tests:
-   - Un reporte válido con Session, dentro del límite y con el guardado funcionando, deja exactamente un registro con su tipo, su plantilla de ruta, su propio release y el lugar `unmapped`.
+   - Un reporte válido con Session, dentro del límite y con el guardado funcionando, deja exactamente un registro con su tipo, su plantilla de ruta, su propio release y el lugar que dan las tablas del build, o `unmapped` si ningún frame se resuelve.
    - Ningún texto libre, dato de muestra marcado, valor de un frame ni id de Business llega a un registro o a una línea de log, y ninguna respuesta de error repite lo que eligió quien mandó el pedido.
    - Sin Session no se registra nada, y lo que pasa cualquiera de los dos límites se descarta.
    - Un reporte descartado o que no se pudo guardar responde 204 igual, ningún cuerpo produce un 500 y una falla al registrar no crea otro registro.

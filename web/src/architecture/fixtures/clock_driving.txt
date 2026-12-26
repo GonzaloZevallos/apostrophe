@@ -1,0 +1,7 @@
+await page.clock.install({ time: START })
+await page.clock.pauseAt(later)
+await page.clock.runFor(50)
+await context.clock.fastForward(1000)
+await page.clock
+  .resume()
+await page.clock.setSystemTime(START)
