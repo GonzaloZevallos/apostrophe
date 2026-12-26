@@ -19,6 +19,7 @@ import {
   DETAIL_PART_PAID_METHOD_60,
   DETAIL_UNKNOWN,
   DETAIL_UNPAID,
+  DETAIL_VOID_LONG,
   SALE_DETAIL_STUBS,
   TWELVE_PRODUCTS,
   UNKNOWN_PAYMENT_SALES,
@@ -427,14 +428,14 @@ describe('the states that judge the answers of a confirmation', () => {
       (state) => state.screen,
     )
     expect(flagged.sort()).toEqual(expected.sort())
-    expect(flagged).toHaveLength(12)
+    expect(flagged).toHaveLength(13)
   })
 })
 
 describe('the stubbed Sale details of the payment block', () => {
   it('are bodies the API type accepts', () => {
     const typed = SALE_DETAIL_STUBS satisfies readonly SaleDetail[]
-    expect(typed).toHaveLength(7)
+    expect(typed).toHaveLength(8)
   })
 
   const read = (sale: (typeof SALE_DETAIL_STUBS)[number], symbol = '$', decimals = 0) =>
@@ -471,6 +472,31 @@ describe('the stubbed Sale details of the payment block', () => {
     const me = state?.reads?.find((stub) => stub.path.test('/auth/me'))
     expect(me?.body).toMatchObject({ money: { symbol: 'ABCD', decimals: 2 } })
     expect(state?.reads?.find((stub) => stub.path.test(SALE.replace(':id', '5')))?.body).toBe(DETAIL_PART_PAID_ABCD)
+  })
+})
+
+describe('the walked Void confirmation with long texts', () => {
+  const state = STATES.find((candidate) => candidate.screen === 'VentaConfirmarAnularLargo')
+
+  it('walks VentaBorrar\'s steps on the long stub, judged as a confirmation and with no offenders borrowed', () => {
+    const borrar = STATES.find((candidate) => candidate.screen === 'VentaBorrar')
+    expect(state).toMatchObject({ answers: true, route: borrar?.route, steps: borrar?.steps, visible: borrar?.visible })
+    expect(state?.offendersAs).toBeUndefined()
+    expect(state?.reads).toHaveLength(1)
+    expect(state?.reads?.[0]?.path.test(SALE.replace(':id', '5'))).toBe(true)
+    expect(state?.reads?.[0]).toMatchObject({ status: 200, body: DETAIL_VOID_LONG })
+  })
+
+  it('carries two names of sixty characters and nine-digit figures in void_effect only', () => {
+    const { customer, void_effect: effect, payment_method: method, total, lines } = DETAIL_VOID_LONG
+    expect(customer.name).toMatch(/^\S{60}$/)
+    expect(method?.name).toHaveLength(60)
+    expect(effect.on_the_spot?.method).toHaveLength(60)
+    expect(String(Math.abs(effect.on_the_spot?.amount ?? 0))).toHaveLength(9)
+    expect(String(Math.abs(effect.balance_after?.balance ?? 0))).toHaveLength(9)
+    expect(total).toBeLessThan(100_000)
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line.line_total).toBeLessThan(100_000)
   })
 })
 
