@@ -22,7 +22,7 @@
   flex: none;
 }
 
-/* The date look: the long date in the date line's tokens, the same values `.inicio-cabecera__fecha` draws. */
+/* The date look: the long date in the date line's tokens. */
 .phone-header-row__date {
   margin: 0;
   font-size: var(--tamano-fila);

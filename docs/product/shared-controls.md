@@ -1,6 +1,7 @@
 ## Jobs
 
 - Cuando abro un formulario o un detalle en una Sheet, quiero encontrar "Close" siempre en el mismo lugar, para salir sin buscarlo.
+- Cuando paso de una pestaña a otra, muchas veces con una sola mano y un cliente esperando, quiero que lo que se repite en todas quede siempre en el mismo lugar, para tocarlo sin volver a buscarlo.
 - Cuando leo una Sheet o un formulario de Settings, quiero que el título y el contenido empiecen en la misma línea, para recorrerlo de un vistazo.
 - Cuando cargo un dato en cualquier formulario, quiero que cada control se vea y se lea igual en todas las pantallas, para completarlo rápido desde el teléfono sin dudar qué es cada cosa.
 - Cuando uso el texto agrandado, quiero que los controles sigan completos y con aire, para leerlos y tocarlos sin equivocarme.
@@ -15,7 +16,7 @@
 
 ## Alcance
 
-Esta definición dice cómo se ven los controles compartidos de los formularios. No cambia qué hace, valida ni guarda ninguno. Cada regla vale en todas las pantallas que usan el control, en claro y en oscuro, en el teléfono y en la computadora.
+Esta definición dice cómo se ven los controles compartidos de los formularios y en qué lugar queda lo que se repite entre las pestañas. No cambia qué hace, valida ni guarda ninguno. Cada regla vale en todas las pantallas que usan el control, en claro y en oscuro, en el teléfono y en la computadora.
 
 ## Reglas
 
@@ -31,6 +32,33 @@ Esta definición dice cómo se ven los controles compartidos de los formularios.
   - Las partes de un mismo control no cuentan como controles separados: la cifra, la abreviatura de la Unit y los botones − y + de un Quantity field son un solo control.
   - Es un mínimo: nunca achica un espacio que ya es mayor.
 - **Accesibilidad:** cada control conserva su rol y su nombre accesible.
+
+## Lo que se repite entre pestañas no se mueve
+
+Un elemento que se repite entre pantallas ocupa el mismo lugar y mide lo mismo en todas, también mientras cargan. La regla vale para los Tab roots: Home, Analysis, Sales, Customers y Products, y en la computadora también Expenses. Las tarjetas, los detalles y las Sheets siguen las reglas de sus propios encabezados.
+
+- **Cómo se compara:** en el mismo dispositivo y al mismo ancho, con la página arriba de todo, sin un teclado de texto abierto y con los mismos avisos generales de la app a la vista. Una diferencia de más de 0,5 px es un defecto.
+- **Qué no se mueve en el teléfono:**
+  - el avatar "Settings": su caja completa;
+  - el título, o la fecha en Home y Analysis: su borde izquierdo y su centro vertical. El tamaño y el largo del texto pueden ser distintos;
+  - la barra de abajo con su +.
+- **Una sola fila de encabezado en el teléfono:** la comparten todos los Tab roots. Lleva el título o la fecha, las acciones de la pestaña si las tiene y, al final, el avatar.
+  - Tiene un único alto mínimo de 44 px, un único espacio de arriba y un único borde derecho, tenga o no un botón redondo. El avatar queda donde lo dejan Customers y Products, que llevan ese botón.
+  - Ninguna pestaña tiene reglas de CSS propias para su encabezado.
+  - Qué muestra cada pestaña en la fila lo decide `docs/product/navigation.md` y la definición de cada capacidad.
+  - La fila de Customers que se ve detrás de la Sheet de Customer nuevo, sin avatar, conserva el mismo alto.
+- **Mientras carga, falla o está vacía:** la fila tiene el mismo alto, y el avatar y el título o la fecha están en el mismo lugar que con datos, también sin conexión.
+- **En la computadora:** no se mueven la barra lateral ni el título de la página, que conserva su borde de arriba y su borde izquierdo.
+  - La única excepción permanente es el borde de arriba del título de Home, porque el nombre del Business va arriba de él (navigation.md, criterio 37). Su borde izquierdo sí coincide.
+  - Otra diferencia del título que no salga del mismo encabezado compartido se mide, se escribe en el pull request y se nombra como excepción en el test. Nunca se saltea en silencio.
+- **Una pestaña nueva** cumple la regla desde el primer día, porque el control toma las pestañas del registro de pantallas.
+- Si un dibujo muestra otra cosa, gana este texto.
+
+### Métricas
+
+1. **Nada compartido se mueve:** un test e2e recorre todos los Tab roots a 320, 390 y 1280 px, en claro, y falla cuando un elemento de esta sección cambia más de 0,5 px entre dos pestañas. La falla nombra el elemento, las dos pestañas y la diferencia. `DESIGN_STANDARDS.md`, "Visual bar", nombra ese test.
+2. **Tampoco al cargar:** diferencias de más de 0,5 px en el alto de la fila o en el lugar del avatar entre los estados de carga, error, vacío y con datos de una misma pestaña del teléfono: 0.
+3. **Ninguna lista a mano:** agregar un Tab root lo suma al control sin editar el test.
 
 ## Encabezado de una Sheet
 
