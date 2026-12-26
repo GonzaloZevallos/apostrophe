@@ -240,15 +240,15 @@ Es el orden que aprobó el dueño (GH-1649, parte 3, decisión 1 del humano). La
 ### Carga
 
 - Un solo `useLoading(quantityUnit.kind === 'loading')`, y el `aria-busy` del `<form>` sale del mismo valor: mientras carga, `main` y el formulario llevan `aria-busy`, y después ninguno de los dos. `paused` cuenta como cargando: sin conexión y con los Products retenidos, el formulario está ocupado, el lugar del rechazo queda vacío, no se manda nada y el Offline notice es el único mensaje.
-- Sin Unit: mientras carga, el lugar queda vacío, la ranura de la introducción también y no se manda nada; con el Product no encontrado o sin Unit, guardar muestra el rechazo genérico en el formulario abierto, y en la rama bloqueada solo se ve el aviso de "Producto que ya no está".
+- Sin Unit: mientras carga, el lugar queda vacío, la ranura de la introducción también, Save se ve no disponible y ocupado (`aria-disabled` y `aria-busy`, con el desvanecido de siempre, sin cambiar de texto, tamaño ni lugar, y sin el `disabled` nativo, que sigue solo mientras se envía) y no se manda nada. Sin Product elegido en el formulario abierto, Save no cambia. Con el Product no encontrado o sin Unit, guardar muestra el rechazo genérico en el formulario abierto, y en la rama bloqueada solo se ve el aviso de "Producto que ya no está".
 
 ### Guardar, en este orden
 
-1. Si `refusalBeforeSave` rechaza, o la Unit no está lista (cargando incluido), se llama a `markChecked()` y se vuelve antes de `save()` y antes de la confirmación de edición.
+1. Mientras la Unit carga, el envío vuelve apenas después de `preventDefault()`, antes de `markChecked()` y de cualquier cambio de estado. Si no, cuando `refusalBeforeSave` rechaza o la Unit no está lista (sin Product, no encontrado o lectura fallida), se llama a `markChecked()` y se vuelve antes de `save()` y antes de la confirmación de edición.
 2. Después el costo: `tooManyDecimalsMessage` o `GENERIC_REFUSAL` van a `formError`, solo cuando la cantidad pasó.
 3. Después se manda. La cantidad del cuerpo sale solo del valor de envío del hook (1,25 en `kilogram` sale "1.25"), y sin Unit lista no se arma ningún cuerpo; `buildBody` ya no tiene la rama del Product faltante. En la rama bloqueada la fecha del cuerpo es hoy.
 
-Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y con 2,5 tipeado, se ve un solo rechazo, en el lugar del campo, sin `formError` y sin pedido. En el paso del Onboarding, sin Unit lista no se guarda nada y no se llega a "Paso 2 hecho"; un toque de Save mientras carga no muestra nada en pantalla, solo el `aria-busy` (observación abierta para el dueño).
+Un toque de Save muestra a lo sumo un mensaje: sin Product, con un costo malo y con 2,5 tipeado, se ve un solo rechazo, en el lugar del campo, sin `formError` y sin pedido. En el paso del Onboarding, sin Unit lista no se guarda nada y no se llega a "Paso 2 hecho". Mientras carga, un toque de Save o Enter en Total cost no manda nada ni deja un rechazo para después; cuando llega la Unit, Save queda disponible, nada se envía solo y el siguiente toque guarda una vez. Vale igual en el formulario abierto y en el paso del Onboarding.
 
 ### Rechazos del servidor
 

@@ -164,8 +164,20 @@ test('while the Unit loads the slot stays empty and nothing is sent', async () =
     initial: entry({ quantity: 2 }),
     held: ['products'],
   })
-  await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+  const saveButton = await screen.findByRole('button', { name: 'Save' })
+  expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+  expect(saveButton).toHaveAttribute('aria-busy', 'true')
+  expect(saveButton).toBeEnabled()
+  await userEvent.click(saveButton)
 
+  expect(alerts()).toHaveLength(0)
+  expect(screen.queryByText(STOCK_TEXT.guardasLosCambios)).toBeNull()
+  harness.expectNothingSent()
+
+  harness.release('products')
+  await readyQuantity('Flour')
+  expect(saveButton).not.toHaveAttribute('aria-disabled')
+  expect(saveButton).not.toHaveAttribute('aria-busy')
   expect(alerts()).toHaveLength(0)
   expect(screen.queryByText(STOCK_TEXT.guardasLosCambios)).toBeNull()
   harness.expectNothingSent()
@@ -185,7 +197,11 @@ test('offline with the Products held: nothing is sent, no refusal shows and the 
     if (found === null) throw new Error('no form yet')
     return found
   })
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const saveButton = screen.getByRole('button', { name: 'Save' })
+  expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+  expect(saveButton).toHaveAttribute('aria-busy', 'true')
+  expect(saveButton).toBeEnabled()
+  await userEvent.click(saveButton)
 
   expect(form).toHaveAttribute('aria-busy', 'true')
   expect(alerts()).toHaveLength(0)
