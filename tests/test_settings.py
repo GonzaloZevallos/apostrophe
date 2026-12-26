@@ -405,3 +405,16 @@ def test_from_env_reads_the_release_and_never_refuses_it(
         monkeypatch.setenv("APOSTROPHE_RELEASE", raw)
 
     assert Settings.from_env().release == expected
+
+
+def test_from_env_reads_place_tables_from_the_checkouts_front(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "k")
+    checkout = Path(__file__).resolve().parents[1]
+
+    assert Settings.from_env().place_tables_dir == checkout / "web" / "place-tables"
+
+
+def test_settings_built_by_hand_read_no_place_tables() -> None:
+    assert Settings(secret_key="k").place_tables_dir is None

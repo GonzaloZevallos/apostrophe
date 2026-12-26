@@ -15,6 +15,8 @@ from httpx2 import Response
 from sqlalchemy.engine import Engine
 
 from app.error_records.adapters.file_store import FileErrorRecords
+from app.error_records.adapters.place_table_files import PlaceTableFiles
+from app.error_records.domain.front_report import Frame
 from app.settings import Settings
 from tests.conftest import FRONT_HEADERS, NOW, SETTINGS, MovableClock, open_business
 
@@ -283,3 +285,108 @@ def test_a_body_that_cannot_be_read_keeps_its_answer(
     assert not_utf_8.status_code == 400
     assert not_utf_8.json() == {"detail": "There was an error parsing the body"}
     assert records(records_dir) == []
+
+
+STOCK = "src/api/stock.ts#getStock"
+SALE = "src/sales/Sale.tsx#Sale"
+CHUNK = FRAME["chunk"]
+TABLE = {"places": [STOCK, SALE], "lines": {"12": [[0, 0], [100, 1]]}}
+
+
+class TestWithPlaceTables:
+    """The same endpoint over a temporary place tables directory."""
+
+    @pytest.fixture
+    def tables_dir(self, tmp_path: Path) -> Path:
+        directory = tmp_path / "web" / "place-tables"
+        directory.mkdir(parents=True)
+        (directory / f"{CHUNK}.json").write_text(json.dumps(TABLE), encoding="utf-8")
+        return directory
+
+    @pytest.fixture
+    def settings(self, records_dir: Path, tables_dir: Path) -> Settings:
+        web_dist = tables_dir.parent / "dist"
+        web_dist.mkdir()
+        (web_dist / "index.html").write_text(
+            '<html lang="en"><body>shell</body></html>', encoding="utf-8"
+        )
+        return replace(
+            SETTINGS,
+            error_records_dir=records_dir,
+            release=SERVER_RELEASE,
+            place_tables_dir=tables_dir,
+            web_dist=web_dist,
+        )
+
+    def test_errors_at_different_places_are_stored_with_their_source(
+        self, client: TestClient, records_dir: Path
+    ) -> None:
+        assert_accepted(client.post(URL, json=REPORT))
+        assert_accepted(client.post(URL, json=with_frame(column=100)))
+
+        assert [stored["place"] for stored in records(records_dir)] == [STOCK, SALE]
+
+    def test_a_damaged_table_changes_nothing_but_the_place(
+        self,
+        answering: TestClient,
+        records_dir: Path,
+        tables_dir: Path,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        (tables_dir / f"{CHUNK}.json").write_text(MARKER, encoding="utf-8")
+
+        assert_accepted(answering.post(URL, json=REPORT))
+
+        assert records(records_dir) == [record()]
+        assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+        assert MARKER not in caplog.text
+
+    @pytest.mark.parametrize(
+        "chunk", ["../x.js", f"{MARKER}/x.js", f"..{MARKER}.js"], ids=["up", "path", "dots"]
+    )
+    def test_a_chunk_that_is_not_a_file_name_opens_no_table(
+        self,
+        client: TestClient,
+        records_dir: Path,
+        caplog: pytest.LogCaptureFixture,
+        monkeypatch: pytest.MonkeyPatch,
+        chunk: str,
+    ) -> None:
+        opened: list[Frame] = []
+        monkeypatch.setattr(
+            PlaceTableFiles, "table_for", lambda self, frame: opened.append(frame)
+        )
+        caplog.set_level(logging.DEBUG)
+
+        answer = client.post(URL, json=with_frame(chunk=chunk))
+
+        assert_invalid(answer)
+        assert opened == []
+        assert records(records_dir) == []
+        assert chunk not in answer.text + caplog.text
+
+    def test_marked_data_as_a_chunk_name_goes_nowhere(
+        self, client: TestClient, records_dir: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        caplog.set_level(logging.DEBUG)
+
+        answer = client.post(URL, json=with_frame(chunk=f"{MARKER}.js"))
+
+        assert_accepted(answer)
+        assert records(records_dir) == [record()]
+        assert MARKER not in stored(records_dir) + caplog.text
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            f"/place-tables/{CHUNK}.json",
+            f"/%2e%2e/place-tables/{CHUNK}.json",
+            f"/..%2fplace-tables%2f{CHUNK}.json",
+        ],
+        ids=["plain", "encoded dots", "encoded slashes"],
+    )
+    def test_the_tables_are_never_served(self, client: TestClient, path: str) -> None:
+        answer = client.get(path)
+
+        assert answer.status_code == 404
+        assert STOCK not in answer.text

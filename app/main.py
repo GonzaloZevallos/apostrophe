@@ -41,8 +41,13 @@ from app.db import make_engine
 from app.error_records.adapters.api_failures import MARKER_HEADERS, record_failure, route_templates
 from app.error_records.adapters.file_store import FileErrorRecords
 from app.error_records.adapters.front_reports_router import router as front_reports_router
+from app.error_records.adapters.place_table_files import PlaceTableFiles
 from app.error_records.adapters.uvicorn_log import filter_server_log
-from app.error_records.application.front_reports import FrontReports
+from app.error_records.application.front_reports import (
+    FrontReports,
+    NoPlaceTables,
+    PlaceTables,
+)
 from app.error_records.application.recorder import ErrorRecorder, ErrorRecords, NoErrorRecords
 from app.expenses.adapters.babel_defaults import BabelCategoryDefaults
 from app.expenses.adapters.default_categories import ExpenseCategoriesOpening
@@ -293,7 +298,12 @@ def create_app(
     error_recorder = ErrorRecorder(error_records, settings.release, clock)
     app.state.error_recorder = error_recorder
     # One per app: it holds the limit of what the front may make this installation keep.
-    app.state.front_reports = FrontReports(error_recorder, clock)
+    place_tables: PlaceTables = (
+        NoPlaceTables()
+        if settings.place_tables_dir is None
+        else PlaceTableFiles(settings.place_tables_dir)
+    )
+    app.state.front_reports = FrontReports(error_recorder, clock, place_tables)
     # The pinned catalog records through its own `UnexpectedFailures` port (ADR-0006).
     pinned_catalog_failures: UnexpectedFailures = error_recorder
     app.state.pinned_catalog_failures = pinned_catalog_failures
