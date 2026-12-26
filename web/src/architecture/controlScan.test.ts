@@ -283,3 +283,25 @@ test('a Boton variant the table does not have, or one that cannot be read, is an
   ])
   expect(useBoton('<Boton variant={elegida}>a</Boton>').errors).toEqual(['src/Pantalla.tsx:2 variant cannot be read'])
 })
+
+test('a local ButtonAnchor draws its variant at the call site, and the component around it is no wrapper', () => {
+  const found = scanControls([
+    ...VISUAL,
+    {
+      path: 'src/Pantalla.tsx',
+      source: `function ButtonAnchor({ href, variant, icon, children }: Props) {
+  const { className, ariaLabel, content } = botonVisual({ variant, icon, children })
+  return <a href={href} className={className} aria-label={ariaLabel}>{content}</a>
+}
+
+export default function Pantalla() {
+  return <ButtonAnchor href="/x" variant="secondary" icon="inicio">a</ButtonAnchor>
+}`,
+    },
+    { path: 'src/Otra.tsx', source: 'export default function Otra() {\n  return <Pantalla />\n}' },
+  ])
+  expect(found.errors).toEqual([])
+  expect(found.controls).toEqual([
+    { file: 'src/Pantalla.tsx', line: 7, tag: 'ButtonAnchor', classes: ['boton', 'boton--suave'] },
+  ])
+})
