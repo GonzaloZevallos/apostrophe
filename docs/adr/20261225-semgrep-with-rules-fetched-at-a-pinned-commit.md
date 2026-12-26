@@ -41,6 +41,37 @@ Este repositorio es público, así que tener las reglas adentro sería distribui
 muestra: el instalador las baja cada vez, en la máquina que las va a usar, y quien conecte el escaneo no debe
 publicar el directorio instalado.
 
+## Reglas que se sacan
+
+La lista `REMOVED_RULE_FILES` de `install.sh` nombra archivos de reglas de esos directorios que no se instalan. Cada
+uno tiene una sola regla. Una regla se saca solo si marca una construcción por su mera presencia y además cada
+coincidencia en el repositorio se leyó y es segura; que haya muchas no es razón. Se borran sin `-f`, así un nombre
+que quedó viejo hace fallar la instalación.
+
+- `python.lang.security.audit.formatted-sql-query`: marca cualquier consulta armada con texto. Lo que se interpola
+  son constantes, literales, un booleano o nombres del esquema entre comillas.
+- `python.sqlalchemy.security.sqlalchemy-execute-raw-query`: la misma construcción, sobre las mismas líneas y con los
+  mismos valores.
+- `python.sqlalchemy.security.audit.avoid-sqlalchemy-text`: marca cualquier texto SQL formateado. Los nombres de
+  tabla son literales de cada migración.
+- `javascript.lang.security.audit.detect-non-literal-regexp`: marca cualquier `RegExp` que no sea literal. Las
+  entradas son datos del repositorio, texto escapado, enteros o ayudas de las pruebas.
+- `javascript.lang.security.html-in-template-string`: marca cualquier plantilla con etiquetas. Son herramientas de
+  diseño locales, con datos del repositorio, y mensajes de los chequeos.
+- `python.lang.security.audit.dangerous-subprocess-use-audit`: marca cualquier comando que no sea literal. Todos son
+  listas de argumentos, sin shell.
+- `python.lang.security.audit.dynamic-urllib-use-detected`: marca cualquier URL que no sea literal. Una tiene una
+  base HTTPS fija y la otra es el servidor local de muestra.
+- `python.lang.security.use-defused-xml`: marca el `import`. Las dos coincidencias leen informes junit de nuestras
+  propias corridas.
+- `python.lang.security.use-defused-xml-parse`: marca cualquier parseo de XML que no sea literal. Es el mismo origen.
+
+**Lo que se pierde:** sin las tres reglas de SQL, esas reglas ya no van a marcar una consulta armada con una f-string
+que se agregue después. Lo mismo vale para las otras construcciones de la lista.
+
+Se quedan, aunque sus coincidencias de hoy son seguras, `unsafe-dynamic-method` y `prototype-pollution-loop`: no está
+claro que marquen por la mera presencia, porque apuntan a una forma acotada de usar una clave que viene de afuera.
+
 ## El costo
 
 El análisis entre archivos de Semgrep es más débil que el de CodeQL: un flujo que entra por un archivo y llega a
@@ -96,6 +127,8 @@ Sobre una instalación real, con archivos inventados:
   `x.d.mts.ts`;
 - con un `HOME` temporal vacío no se escribe nada en él;
 - el ID empieza con `rules.` y es idéntico desde dos carpetas de instalación;
+- `REMOVED_RULE_FILES`: que cada archivo siga teniendo una sola regla y que su razón siga valiendo. Si uno ya no
+  existe, la instalación falla;
 - ejecutables falsos `semgrep`, `pysemgrep` y `semgrep-core` primeros en `PATH` nunca se ejecutan;
 - un paquete `semgrep` falso en `PYTHONPATH` nunca se importa;
 - las reglas que usan `paths:` (hoy ninguna): correr un archivo que deban alcanzar, en una ruta como la del
@@ -109,6 +142,11 @@ Sobre una instalación real, con archivos inventados:
   una interfaz. No hay otra versión para probar: 1.190.0 era la más nueva publicada el 2026-12-26.
 - Un archivo que por sus palabras ninguna regla puede alcanzar no se parsea, así que no se sabe si parsea.
 - Semgrep lee parte del Python roto sin informar error de parseo.
+- **Reglas de flujo de datos (`taint`):** con la máquina cargada, Semgrep puede no informar un hallazgo en una función
+  muy grande, sin ningún error. Se vio el 2026-12-26 con `insecure-object-assign` en
+  `scripts/design/comparisons.mjs`: en el árbol completo apareció en unas corridas y en otras no, y al correr ese
+  archivo solo apareció siempre. La causa probable es el tiempo interno de ese análisis, que `--timeout=0` no saca.
+  Ese hallazgo se corrigió, así que no necesita entrada.
 
 ## Árbol completo
 
