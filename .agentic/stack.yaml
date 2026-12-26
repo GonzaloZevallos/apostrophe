@@ -14,7 +14,7 @@ setup:
   merge-driver: git config merge.regen.driver "cp %B %A"
 checks:
   tests: uv run --no-project pytest -n auto
-  tests-fast: uv run --no-project pytest -n auto -p no:cacheprovider tests/architecture tests/docs/test_parallel_branches.py tests/migrations tests/test_business_isolation.py tests/test_gated_routes.py tests/test_browser_protection.py tests/test_stack_affected.py tests/test_stack_ci.py tests/test_stack_parallel_writers.py
+  tests-fast: uv run --no-project pytest -n auto -p no:cacheprovider tests/architecture tests/docs/test_parallel_branches.py tests/migrations tests/test_business_isolation.py tests/test_gated_routes.py tests/test_browser_protection.py tests/test_stack_affected.py tests/test_stack_ci.py tests/test_stack_parallel_writers.py tests/docs/test_docs_repo.py tests/docs/test_front.py tests/test_adr_numbers.py tests/test_e2e_screen_specs.py tests/test_refusal_codes.py tests/test_contract_shapes.py
   lint: uv run --no-project ruff check .
   types: uv run --no-project mypy app tests scripts
   web-types: npm --prefix web run typecheck
@@ -78,6 +78,13 @@ parallel_checks: true
 # share `tests-fast` can start up to 8 workers where it started 4.
 # The shared-state inventory above holds:
 # `tests-fast` carries `-p no:cacheprovider`, so `.pytest_cache` keeps one writer (`tests`).
+# Repository rules (GH-2197): `tests-fast` also runs the docs reach, front docs, ADR number, e2e
+# screen map, refusal code and contract shape tests, the ones that failed most on GitHub. All of
+# `tests/docs` stays out: it holds the slow generator tests. Measured 2026-12-26, 16 cores, `-n 4`,
+# wall time, 1-minute load average before -> after: 1489 tests in 366.6 s (11.35 -> 12.84) before,
+# 1624 tests in 389.7 s (18.39 -> 17.56) after. The machine was never idle and the second run had
+# the higher load, so these are upper bounds. The issue's "129 tests in 16 seconds with 4
+# workers" for the added files is the owner's figure, not this measurement.
 # Read at a task's base, like every key here.
 delivery_checks:
   - tests-fast
@@ -92,6 +99,8 @@ delivery_checks:
 # of ADR-0067. A suite in `full_on_ci` (below) is the exception to that rerun; the merge gate
 # leaves its full command to GitHub only once agentic-system #1565 lands.
 # Each form exits non-zero when it selects nothing. `tests` (pytest) has none, on purpose.
+# The vitest form also runs the whole-tree guards whatever the diff (ADR-0039): alone when it
+# selects nothing (it then exits 1) or too much (it then exits 9).
 affected_checks:
   web-tests: uv run --no-project python scripts/affected.py vitest {base}
 # `full_on_ci` (agentic-system #1558): the full form of these suites runs on GitHub only; the
@@ -171,11 +180,13 @@ forbidden:
 # median is above `tests-fast` alone (94.8 s): the reserved `docs` check is now the slowest check
 # of a delivery, and the gate takes its time instead of `tests-fast`'s. This is the known cost
 # of part 4 (GH-468). Validate mode removes only the 0.09 s stale comparison (ADR-0066
-# measurements table), so the check's cost is unchanged. No other check may read
-# `docs/architecture/generated/**` or `docs/api/**`
-# (tests/test_stack_ci.py checks the declared commands). `parallel_checks` stays true: `generate`
+# measurements table), so the check's cost is unchanged. `parallel_checks` stays true: `generate`
 # writes only inside those paths and temporary directories (ADR-0066 item 4), so the paths have
-# one writer; this extends the shared-state inventory above.
+# one writer; this extends the shared-state inventory above. Other checks do read owned paths:
+# `tests` does, and since GH-2197 `tests-fast` does too (`tests/docs/test_docs_repo.py` and
+# `tests/test_adr_numbers.py`). The overlap is accepted, with no locking: `docs` writes only at
+# the end of its run and CI judges the committed files. No check command names an owned path
+# (tests/test_stack_ci.py checks the declared commands).
 docs:
   generate: uv run --no-project python -m scripts.docs.generate
   paths: ["docs/architecture/generated/**", "docs/api/**", "docs/architecture/decisiones.md"]
