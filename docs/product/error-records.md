@@ -52,6 +52,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Una Sale que muestra "Payment can't be shown". Cada respuesta que trae una o más Sales así deja un solo registro. Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
 - Un error no capturado en el front, y una pantalla que se rompe al dibujarse, cuando hay una Session.
+- Un error inesperado que atrapa una pantalla de gastos (al guardar o borrar un gasto, o al crear una categoría), cuando hay una Session. La pantalla muestra lo mismo que antes.
 
 **Planned in GH-1905 (not yet in the code)**:
 
@@ -80,7 +81,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## El endpoint de los errores del front
 
-`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama cuando nadie atrapó un error, o cuando se rompe una pantalla al dibujarse, y hay una Session.
+`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama cuando nadie atrapó un error, cuando una pantalla de gastos atrapa un error inesperado, o cuando se rompe una pantalla al dibujarse, y hay una Session.
 
 **Qué recibe**
 
