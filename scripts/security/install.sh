@@ -17,6 +17,8 @@
 #              `uv lock --project scripts/security/tools/pip-audit`.
 #   the rules  RULES_COMMIT below, a full commit id. Check RULE_DIRECTORIES against the tree at
 #              that commit, and read its LICENSE: the rules are never copied into this repository.
+#   After bumping Semgrep or the rules, repeat the checks listed in
+#   docs/adr/20261225-semgrep-with-rules-fetched-at-a-pinned-commit.md.
 #
 # A run that fails leaves any previous rules in place, but its target must not be used: gitleaks,
 # Semgrep or pip-audit may already be new.
