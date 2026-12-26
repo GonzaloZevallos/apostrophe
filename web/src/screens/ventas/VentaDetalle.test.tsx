@@ -1087,7 +1087,7 @@ test.each([
   expectNoAssignNotice()
 })
 
-test('Sale 10’s assignment succeeding on Sale 11 shows nothing there and leaves its Share free', async () => {
+test('Sale 10’s assignment succeeding on Sale 11 shows nothing and leaves nothing busy, there or back on Sale 10', async () => {
   stubShare()
   const put = heldRequest()
   fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
@@ -1100,6 +1100,12 @@ test('Sale 10’s assignment succeeding on Sale 11 shows nothing there and leave
 
   expectStayedOnSale11(app)
   expect(invalidated(app, '10')).toBe(true)
+  expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Assign customer' })).toBeEnabled()
+
+  // The fake still answers Sale 10 with no Customer, so a notice or a wait left behind would show.
+  await goBackToSale10(app)
+  expectNoAssignNotice()
   expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Assign customer' })).toBeEnabled()
 })

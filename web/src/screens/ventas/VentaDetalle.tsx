@@ -31,9 +31,10 @@
  * other screen's refusal handling) and the detail is invalidated so it refreshes
  * with the customer now on it; lines are never repriced (PRD, "Detalle de venta").
  * A gone answer on the assign itself — the sale or the chosen customer deleted
- * meanwhile (`sale.not_found`, `sale.customer_not_found`) — follows the same gone
- * path `removeSale` already takes: `GONE_NOTICE` on `Ventas` (PRD: "assigning a
- * customer, deleting or undoing shows 'Eso ya no está. La lista ya está al día.'").
+ * meanwhile (`sale.not_found`, `sale.customer_not_found`) — follows, on that entry,
+ * the same gone path `removeSale` already takes: `GONE_NOTICE` on `Ventas` (PRD:
+ * "assigning a customer, deleting or undoing shows 'Eso ya no está. La lista ya está
+ * al día.'").
  *
  * Opened from a Customer's Account (`accountEntry`), the back arrow names that Customer once a
  * loaded Sale gives the name (`useBackParent`); a later read that fails keeps it. A gone Sale
@@ -284,10 +285,10 @@ function VentaDetalleScreen() {
     const { caught } = failed
     if (caught instanceof ApiError && isGone(caught.code)) {
       // The sale, or the customer just chosen, is gone (a partner deleted
-      // either meanwhile): the same gone path `removeSale` takes below.
-      // `refetchType: 'none'`: this screen's own `keys.sale(saleId)` query is
-      // still mounted for one more tick and would otherwise refetch into a 404
-      // the browser logs on its own (keys.ts).
+      // either meanwhile): on the entry, the same gone path `removeSale` takes below.
+      // `refetchType: 'none'`: on the entry, this screen's own Sale query is still
+      // mounted for one more tick and would otherwise refetch into a 404 the
+      // browser logs on its own (keys.ts). Off it, the list is only left stale.
       invalidateResource(queryClient, 'sales', { refetchType: 'none' })
       if (onEntry) navigate(SALES, { replace: true, state: gone() })
       return
