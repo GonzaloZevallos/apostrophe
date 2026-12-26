@@ -480,7 +480,11 @@ VULNERABLE = pip_report(audited("made-up", "1.0", "PYSEC-0000-1"))
         ([], 0, "the report is not an object"),
         ({"fixes": []}, 0, "the report has no dependencies"),
         ({"dependencies": {}}, 0, "the report has no dependencies"),
-        (pip_report({"name": "made-up", "skip_reason": CHILD_OUTPUT}), 0, "was skipped"),
+        (
+            pip_report({"name": "made-up", "skip_reason": CHILD_OUTPUT}),
+            0,
+            "a dependency was skipped",
+        ),
         (pip_report(7), 0, "a dependency is incomplete"),
         (pip_report({"version": "1.0", "vulns": []}), 0, "a dependency is incomplete"),
         (pip_report({"name": "made-up", "vulns": []}), 0, "a dependency is incomplete"),
@@ -497,8 +501,6 @@ def test_a_pip_audit_answer_that_cannot_be_trusted_raises_in_our_own_words(
     with pytest.raises(ToolFailureError) as raised:
         read_pip_audit_report(answered(document, exit_code))
 
-    if problem == "was skipped":
-        problem = "a dependency was skipped"
     assert str(raised.value) == f"pip-audit failed: {problem} (exit code {exit_code})"
     assert raised.value.__context__ is None
 
