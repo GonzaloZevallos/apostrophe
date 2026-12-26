@@ -73,6 +73,8 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 - The fix deletes its entry; a file move updates `path` if the entry is still valid.
 - `code` never holds a secret: fix a hardcoded credential or reword its harmless placeholder. A real leaked key is rotated; an exception never replaces that.
 - The exceptions file is public; inline and tool-native suppressions are refused. Only its shape is checked for now, so review checks `expires`.
+- `npm audit`, run by `scripts/security/scan.py`, checks the locked packages of all platforms, dev, optional and peer ones included. A high or critical advisory fails; a lower one is printed. It runs in `full`, in `change` with no resolved base, and in a `change` that touches the npm or Python manifest or lock, the scan itself or an audit exception.
+- Known limit: moving a package between two versions with the same advisory is not introduced, so only the `full` run reports it.
 
 ## 9. Business isolation and privacy
 
