@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-25
-summary: "El análisis estático de seguridad es Semgrep y no CodeQL: `scripts/security/install.sh` instala una versión exacta desde su propio lock y baja las reglas de `semgrep/semgrep-rules` en un commit fijo, solo los directorios `security` de Python, `cryptography`, SQLAlchemy, FastAPI, JavaScript, navegador, TypeScript y React. La licencia de las reglas no permite distribuirlas, así que ninguna entra al repositorio. El costo es un análisis entre archivos más débil"
+summary: "El análisis estático de seguridad es Semgrep y no CodeQL: `scripts/security/install.sh` instala una versión exacta desde su propio lock y baja las reglas de `semgrep/semgrep-rules` en un commit fijo, solo los directorios `security` de Python, `cryptography`, SQLAlchemy, FastAPI, JavaScript, navegador, TypeScript y React, menos unas reglas de ruido. La licencia de las reglas no permite distribuirlas, así que ninguna entra al repositorio. El costo es un análisis entre archivos más débil"
 ---
 
 # Semgrep, con las reglas bajadas en un commit fijo
@@ -55,8 +55,9 @@ que quedó viejo hace fallar la instalación.
   tabla son literales de cada migración.
 - `javascript.lang.security.audit.detect-non-literal-regexp`: marca cualquier `RegExp` que no sea literal. Las
   entradas son datos del repositorio, texto escapado, enteros o ayudas de las pruebas.
-- `javascript.lang.security.html-in-template-string`: marca cualquier plantilla con etiquetas. Son herramientas de
-  diseño locales, con datos del repositorio, y mensajes de los chequeos.
+- `javascript.lang.security.html-in-template-string`: marca cualquier plantilla con etiquetas. Son mensajes de los
+  chequeos y herramientas de diseño locales, con datos del repositorio. Las notas de la planilla comparativa pueden
+  sumar el texto de un error del navegador; se dibuja en la máquina de quien la genera.
 - `python.lang.security.audit.dangerous-subprocess-use-audit`: marca cualquier comando que no sea literal. Todos son
   listas de argumentos, sin shell.
 - `python.lang.security.audit.dynamic-urllib-use-detected`: marca cualquier URL que no sea literal. Una tiene una

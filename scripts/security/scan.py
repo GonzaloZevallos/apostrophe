@@ -35,7 +35,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -147,6 +147,44 @@ def _resolve_base(root: Path, runner: Runner, event: str | None, ref: str | None
     return merge_base_from_git(result.exit_code, result.stdout)
 
 
+@dataclass(frozen=True)
+class _Narrowing:
+    """What a run compares with the base, and how far each scanner goes. As built by default,
+    nothing comes from the base and both scanners take the whole scope."""
+
+    base_entries: tuple[ExceptionEntry, ...] = ()
+    renames: dict[str, str] = field(default_factory=dict)
+    gitleaks_scope: Scope = Scope.WHOLE
+    # The paths Semgrep is narrowed to; None for the whole scope.
+    semgrep_paths: set[str] | None = None
+
+
+def _narrowing(
+    root: Path,
+    runner: Runner,
+    mode: Mode,
+    base: str | None,
+    head_entries: Sequence[ExceptionEntry],
+) -> _Narrowing:
+    if mode is Mode.FULL or base is None:
+        return _Narrowing()
+    base_entries = _base_entries(root, runner, base)
+    renames = _renames(root, runner, base)
+    changed = set(_changed_paths(root, runner, base))
+    if any(map(_belongs_to_the_scan, changed)):
+        return _Narrowing(base_entries, renames)
+    same_leak_entries = _entries_of(head_entries, Tool.GITLEAKS) == _entries_of(
+        base_entries, Tool.GITLEAKS
+    )
+    return _Narrowing(
+        base_entries,
+        renames,
+        Scope.CHANGED if same_leak_entries else Scope.WHOLE,
+        # Any change to the exceptions file, not only to Semgrep's entries, widens Semgrep.
+        None if _FILE_NAME in changed else changed,
+    )
+
+
 def _needs_audits(root: Path, runner: Runner, mode: Mode, base: str | None) -> bool:
     """Whether the dependency audits run."""
     if mode is Mode.FULL or base is None:
@@ -186,25 +224,10 @@ def scan(
         raise ToolFailureError("git", "the repository is shallow, or would not say")
 
     head_entries = load_committed_exceptions(root)
-    base_entries: tuple[ExceptionEntry, ...] = ()
-    renames: dict[str, str] = {}
-    scope = Scope.WHOLE
-    # The paths Semgrep is narrowed to; None for the whole scope.
-    narrowed: set[str] | None = None
-    if mode is Mode.CHANGE and base is not None:
-        base_entries = _base_entries(root, runner, base)
-        renames = _renames(root, runner, base)
-        changed = set(_changed_paths(root, runner, base))
-        touched = any(map(_belongs_to_the_scan, changed))
-        # Any change to the exceptions file, not only to Semgrep's entries.
-        if not touched and _FILE_NAME not in changed:
-            narrowed = changed
-        if not touched and _entries_of(head_entries, Tool.GITLEAKS) == _entries_of(
-            base_entries, Tool.GITLEAKS
-        ):
-            scope = Scope.CHANGED
+    narrowing = _narrowing(root, runner, mode, base, head_entries)
+    narrowed = narrowing.semgrep_paths
 
-    log_range = f"{base}..HEAD" if scope is Scope.CHANGED else "HEAD"
+    log_range = f"{base}..HEAD" if narrowing.gitleaks_scope is Scope.CHANGED else "HEAD"
     commits = git_output(
         root, runner, "could not count the commits", "rev-list", "--count", log_range
     )
@@ -224,7 +247,7 @@ def scan(
         base_findings = analysed_base.findings
         not_read_at_base = analysed_base.not_fully_read
         semgrep_scope = Scope.CHANGED
-    scopes = {Tool.GITLEAKS: scope, Tool.SEMGREP: semgrep_scope}
+    scopes = {Tool.GITLEAKS: narrowing.gitleaks_scope, Tool.SEMGREP: semgrep_scope}
     if audits:
         # One cache for both commits, so that an unchanged package is asked about once.
         with tempfile.TemporaryDirectory(prefix="pip-audit-cache-") as directory:
@@ -239,8 +262,8 @@ def scan(
         head=head,
         base=base_findings,
         head_entries=head_entries,
-        base_entries=base_entries,
-        renames=renames,
+        base_entries=narrowing.base_entries,
+        renames=narrowing.renames,
         scopes=scopes,
     )
     return ScanResult(
