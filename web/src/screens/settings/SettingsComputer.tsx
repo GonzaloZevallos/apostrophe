@@ -1,7 +1,7 @@
 /**
  * `SettingsComputer`, the list of Configuración's eight groups (`ConfiguracionCompu.dc.html`):
- * a card route, so the bar or the rail shows and "+ Nueva venta" does not. Nothing else is listed (no language, no
- * placeholder): a group that does not exist is not drawn.
+ * a card route, so the bar or the rail shows, and the rail has its "+ Nueva venta".
+ * Nothing else is listed (no language, no placeholder): a group that does not exist is not drawn.
  *
  * Every link goes through `InAppLink`, which is what lets a group's "Cerrar" and
  * this list's back go through history (`useBackOr`). The "‹ parent" arrow is the shell's

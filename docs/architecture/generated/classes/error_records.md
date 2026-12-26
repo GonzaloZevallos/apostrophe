@@ -22,6 +22,12 @@ classDiagram
   }
   class front_report {
   }
+  class front_reports {
+  }
+  class front_reports_router {
+  }
+  class front_reports_schemas {
+  }
   class list_errors {
   }
   class place {
@@ -39,6 +45,11 @@ classDiagram
   file_store --> record
   file_store --> recorder
   front_report --> record
+  front_reports --> front_report
+  front_reports --> recorder
+  front_reports_router --> front_reports
+  front_reports_router --> front_reports_schemas
+  front_reports_schemas --> front_report
   list_errors --> record
   recorder --> place
   recorder --> record
@@ -94,7 +105,7 @@ classDiagram
     since : datetime #124; None
   }
   class ErrorRecorder {
-    record(kind: str, place: str, route: str) None
+    record(kind: str, place: str, route: str, release: str #124; None) None
     record_failure(failure: Exception, route: str) None
     start() None
   }
@@ -105,6 +116,9 @@ classDiagram
   class ErrorRecordsReader {
     read() StoredRecords
   }
+  class FrontReports {
+    report(business_id: int, front_report: FrontReport) None
+  }
   class NoErrorRecords {
     append(record: ErrorRecord)* None
     start()* None
@@ -113,6 +127,9 @@ classDiagram
     since : datetime
   }
   class OnlyDamagedLines {
+  }
+  class ReportLimiter {
+    admits(business_id: int, now: datetime) bool
   }
   class StoredRecords {
     has_damaged_line : bool
@@ -134,6 +151,18 @@ classDiagram
   }
   class FileErrorRecordsReader {
     read() StoredRecords
+  }
+  class FrameIn {
+    chunk
+    column
+    line
+  }
+  class FrontReportIn {
+    frames : list~FrameIn~
+    kind
+    release
+    route
+    to_front_report() FrontReport
   }
   class RouteUnderTwoPrefixes {
   }

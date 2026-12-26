@@ -16,7 +16,14 @@ import pytest
 
 from scripts.security.exceptions import FingerprintLocation, load_exceptions
 from scripts.security.process import ProcessResult, Runner, ToolFailureError, run
-from scripts.security.samples import AUDIT_PACKAGE, PLACEHOLDER, PLANTED, RESOLVED, Core
+from scripts.security.samples import (
+    AUDIT_PACKAGE,
+    PIP_AUDIT_PACKAGE,
+    PLACEHOLDER,
+    PLANTED,
+    RESOLVED,
+    Core,
+)
 from scripts.security.scan import main
 
 TODAY = date(2030, 1, 15)
@@ -26,6 +33,7 @@ FINGERPRINT = f"{'1' * 40}:dir/a.txt:{RULE}:3"
 CHILD_OUTPUT = "what-the-child-printed"
 EXCEPTIONS = "security-exceptions.toml"
 PACKAGE = "made-up-package"
+PYTHON_PACKAGE = "made-up-python-package"
 ADVISORY = "GHSA-aaaa-bbbb-cccc"
 # What `FakeRunner` says about a package: its advisory and the severity of it.
 HIGH = (ADVISORY, "high")
@@ -82,10 +90,34 @@ class Repo:
         return self.git("rev-parse", "HEAD")
 
 
+def uv_lock(*packages: str) -> str:
+    """What `FakeRunner` reads as a lock: its export is one pinned line for each package."""
+    return "".join(f"# locked {each}\n" for each in (PYTHON_PACKAGE, *packages))
+
+
+def pip_audit_report(
+    requirements: Path, vulnerable: Mapping[str, tuple[str, str]]
+) -> tuple[set[str], str, int]:
+    """The packages of the file, pip-audit's report about them and its exit code."""
+    lines = requirements.read_text().splitlines()
+    pairs = dict(line.split()[0].split("==") for line in lines)
+    dependencies = [
+        {
+            "name": name,
+            "version": version,
+            "vulns": [{"id": vulnerable[name][0]}] if name in vulnerable else [],
+        }
+        for name, version in pairs.items()
+    ]
+    code = 1 if set(pairs) & set(vulnerable) else 0
+    return set(pairs), json.dumps({"dependencies": dependencies}), code
+
+
 class FakeRunner:
     """Real git; for gitleaks, a report of `fingerprints` where the command says it goes; for
-    npm, a report of the lock it is run on, where only the packages in `vulnerable` have an
-    advisory. Any other command is an error."""
+    npm, a report of the lock it is run on, and for `uv export` and pip-audit the same for the
+    Python lock, where only the packages in `vulnerable` have an advisory. Any other command is
+    an error."""
 
     def __init__(
         self,
@@ -96,8 +128,10 @@ class FakeRunner:
         self.fingerprints = fingerprints
         self.stderr = stderr
         self.vulnerable = vulnerable or {}
-        # The packages of each lock npm was run on.
+        # The packages of each lock npm was run on, and of each file pip-audit was.
         self.audited: list[set[str]] = []
+        self.python_audited: list[set[str]] = []
+        self.caches: list[str] = []
         self.calls: list[list[str]] = []
         self.roots: list[Path] = []
 
@@ -109,6 +143,18 @@ class FakeRunner:
         if list(command[:2]) == ["npm", "audit"]:
             packages, document, code = npm_report(cwd, self.vulnerable)
             self.audited.append(packages)
+            return ProcessResult(code, document, CHILD_OUTPUT)
+        if list(command[:2]) == ["uv", "export"]:
+            locked = (cwd / "uv.lock").read_text().splitlines()
+            exported = "".join(
+                f"{line.split()[-1]}==1.0 --hash=sha256:{'0' * 64}\n" for line in locked
+            )
+            return ProcessResult(0, exported, CHILD_OUTPUT)
+        if Path(command[0]).name == "pip-audit":
+            requirements = Path(command[command.index("-r") + 1])
+            packages, document, code = pip_audit_report(requirements, self.vulnerable)
+            self.python_audited.append(packages)
+            self.caches.append(command[command.index("--cache-dir") + 1])
             return ProcessResult(code, document, CHILD_OUTPUT)
         assert Path(command[0]).name == "gitleaks", "a command no test answers"
         report = Path(command[command.index("--report-path") + 1])
@@ -128,10 +174,13 @@ def repo(tmp_path: Path) -> Repo:
     (tmp_path / "root").mkdir()
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "gitleaks").write_text("")
+    pip_audit = tmp_path / "tools" / "pip-audit" / "bin" / "pip-audit"
+    pip_audit.parent.mkdir(parents=True)
+    pip_audit.write_text("")
     made = Repo(tmp_path / "root")
     made.git("init", "--quiet", "--initial-branch", "master")
     made.write(EXCEPTIONS, "")
-    made.write("uv.lock", "version = 1\n")
+    made.write("uv.lock", uv_lock())
     made.write("pyproject.toml", "[project]\n")
     made.write("web/package.json", "{}\n")
     made.write("web/package-lock.json", npm_lock(PACKAGE))
@@ -147,7 +196,7 @@ def passing_sample(core: Core, runner: Runner, today: date) -> None:
     """A self-check that passed, for the tests about the real scan."""
 
 
-def passing_audit_sample(runner: Runner, today: date) -> None:
+def passing_audit_sample(tools_dir: Path, runner: Runner, today: date) -> None:
     """An audit self-check that passed, for the tests about the real scan."""
 
 
@@ -162,8 +211,8 @@ def scan(repo: Repo, runner: FakeRunner, mode: str, *rest: str) -> int:
     )
 
 
-AUDITED = "dependency audits (npm only): ran"
-NOT_AUDITED = "dependency audits (npm only): did not run"
+AUDITED = "dependency audits (npm and Python): ran"
+NOT_AUDITED = "dependency audits (npm and Python): did not run"
 
 
 def test_a_full_run_with_no_findings_passes_and_reports_the_range(
@@ -719,7 +768,7 @@ def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
     repo: Repo, capsys: Output
 ) -> None:
     runner = SeeingRunner(repo.root)
-    runner.vulnerable = {AUDIT_PACKAGE: (ADVISORY, "critical")}
+    runner.vulnerable = dict.fromkeys((AUDIT_PACKAGE, PIP_AUDIT_PACKAGE), (ADVISORY, "critical"))
 
     assert main(["full", str(repo.tools)], root=repo.root, runner=runner, today=TODAY) == 0
 
@@ -730,13 +779,14 @@ def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
         assert history == (True, "HEAD")
     assert real == (False, "HEAD")
     assert runner.audited == [{AUDIT_PACKAGE}, {PACKAGE}]
+    assert runner.python_audited == [{PIP_AUDIT_PACKAGE}, {PYTHON_PACKAGE}]
     assert capsys.readouterr().out.splitlines()[0] == "range: HEAD"
 
 
 @pytest.mark.parametrize(
     ("path", "content"),
     [
-        ("uv.lock", "version = 2\n"),
+        ("uv.lock", uv_lock("another")),
         ("pyproject.toml", "[project]\nname = 'made-up'\n"),
         ("web/package.json", '{"private": true}\n'),
         ("web/package-lock.json", npm_lock(PACKAGE, "another")),
@@ -772,7 +822,8 @@ def test_a_file_that_only_looks_like_a_dependency_file_audits_nothing(
 
     assert scan(repo, runner, "change") == 0
 
-    assert runner.audited == []
+    assert runner.audited == runner.python_audited == []
+    assert not any(each[0] in ("npm", "uv") for each in runner.calls)
 
 
 def excused(*, tool: str = "npm-audit", reason: str = "invented", package: str = PACKAGE) -> str:
@@ -955,7 +1006,7 @@ def test_an_audit_self_check_that_does_not_pass_exits_2_before_the_real_scan(
 ) -> None:
     dates: list[date] = []
 
-    def blind(runner: Runner, today: date) -> None:
+    def blind(tools_dir: Path, runner: Runner, today: date) -> None:
         dates.append(today)
         raise ToolFailureError("self-check", "made up")
 
@@ -979,7 +1030,7 @@ def test_an_audit_self_check_that_does_not_pass_exits_2_before_the_real_scan(
 def test_the_audit_self_check_does_not_run_when_the_audits_do_not(repo: Repo) -> None:
     one_more_commit(repo)
 
-    def unwanted(runner: Runner, today: date) -> None:
+    def unwanted(tools_dir: Path, runner: Runner, today: date) -> None:
         raise ToolFailureError("self-check", "it ran")
 
     code = main(
@@ -992,3 +1043,71 @@ def test_the_audit_self_check_does_not_run_when_the_audits_do_not(repo: Repo) ->
     )
 
     assert code == 0
+
+
+def add_python_package(repo: Repo, name: str) -> None:
+    """A change on top of `origin/master` that adds `name` to the Python lock."""
+    start_change(repo)
+    repo.write("uv.lock", uv_lock(name))
+    repo.commit()
+
+
+def test_a_python_advisory_only_at_head_fails_the_change(repo: Repo, capsys: Output) -> None:
+    add_python_package(repo, "another")
+    runner = FakeRunner(vulnerable={"another": HIGH, PYTHON_PACKAGE: HIGH})
+
+    assert scan(repo, runner, "change") == 1
+
+    out = capsys.readouterr().out.splitlines()
+    assert f"FAIL pip-audit rule {ADVISORY} at package another: 1 of 1 not excused" in out
+    assert (
+        f"forgiven, already at the base: pip-audit rule {ADVISORY} at package {PYTHON_PACKAGE}: "
+        "1 of 1 not excused" in out
+    )
+    assert runner.python_audited == [{PYTHON_PACKAGE, "another"}, {PYTHON_PACKAGE}]
+    # HEAD and the base share one cache, gone with the run.
+    (cache,) = set(runner.caches)
+    assert not Path(cache).exists()
+
+
+def test_removing_a_pip_audit_entry_that_is_still_needed_fails_the_change(
+    repo: Repo, capsys: Output
+) -> None:
+    repo.write(EXCEPTIONS, excused(tool="pip-audit", package=PYTHON_PACKAGE))
+    repo.commit()
+    start_change(repo)
+    repo.write(EXCEPTIONS, "")
+    repo.commit()
+
+    assert scan(repo, FakeRunner(vulnerable={PYTHON_PACKAGE: HIGH}), "change") == 1
+
+    assert f"FAIL pip-audit rule {ADVISORY}" in capsys.readouterr().out
+
+
+class UnreachableService(FakeRunner):
+    """pip-audit as it answers when PyPI cannot be asked: exit 1 and no report."""
+
+    def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        if Path(command[0]).name == "pip-audit":
+            return ProcessResult(1, "", CHILD_OUTPUT)
+        return super().__call__(command, cwd)
+
+
+def test_a_pypi_failure_exits_2_without_what_pip_audit_printed(repo: Repo, capsys: Output) -> None:
+    assert scan(repo, UnreachableService(), "full") == 2
+
+    assert capsys.readouterr() == (
+        "the scan could not be done: pip-audit failed: the report is not JSON (exit code 1)\n",
+        "",
+    )
+
+
+def test_a_missing_pip_audit_binary_exits_2(repo: Repo, capsys: Output) -> None:
+    (repo.tools / "pip-audit" / "bin" / "pip-audit").unlink()
+
+    assert scan(repo, FakeRunner(), "full") == 2
+
+    assert capsys.readouterr().out == (
+        "the scan could not be done: pip-audit failed: no binary in the tools directory, "
+        "install it with scripts/security/install.sh\n"
+    )

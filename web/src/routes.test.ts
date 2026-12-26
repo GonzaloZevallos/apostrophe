@@ -1183,6 +1183,33 @@ describe("pathTo and isPublicPath", () => {
   });
 });
 
+describe("offersGoToHome", () => {
+  const { offersGoToHome } = routes;
+
+  test.each(["/", "//"])("is false for Home written %s", (pathname) => {
+    expect(offersGoToHome(pathname)).toBe(false);
+  });
+
+  test.each([
+    ["Sign in", routes.LOGIN],
+    ["an Invitation", pathTo(routes.INVITATION, { token: "abc" })],
+    ["a Reset link", pathTo(routes.RESET, { token: "abc" })],
+  ])("is false for %s, with or without a trailing slash", (_, pathname) => {
+    expect(offersGoToHome(pathname)).toBe(false);
+    expect(offersGoToHome(`${pathname}/`)).toBe(false);
+  });
+
+  test.each([
+    ["a screen", routes.EXPENSES],
+    ["Analysis", routes.ANALYSIS],
+    ["Onboarding", routes.ONBOARDING],
+    ["an unknown address", "/no-such-screen"],
+  ])("is true for %s, with or without a trailing slash", (_, pathname) => {
+    expect(offersGoToHome(pathname)).toBe(true);
+    expect(offersGoToHome(`${pathname}/`)).toBe(true);
+  });
+});
+
 interface Source {
   path: string;
   content: string;

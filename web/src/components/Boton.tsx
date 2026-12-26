@@ -51,7 +51,7 @@ interface BotonCommon {
   ariaControls?: string
   /** For a button whose action is waiting on data: it reads as busy to assistive technology. */
   ariaBusy?: boolean
-  /** For a control that must stay in the tab order and keep its look while it does nothing (a notice whose retry is in flight): never the native `disabled`. */
+  /** For a control that must stay in the tab order while it does nothing (a notice whose retry is in flight): never the native `disabled`. A `.boton` fades as it does when disabled; other kinds (such as `notice`) keep their look unless their own CSS says otherwise. */
   ariaDisabled?: boolean
 }
 

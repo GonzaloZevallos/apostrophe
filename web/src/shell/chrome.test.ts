@@ -9,7 +9,7 @@ import { kindOf, SCREENS, screen as declare, screenOf, type Screen, type ScreenI
 import { chromeOf, type Chrome } from './chrome'
 
 const ROOT: Chrome = { rail: true, railNuevaVenta: true, bar: true, backArrow: false }
-const CARD: Chrome = { rail: true, railNuevaVenta: false, bar: true, backArrow: true }
+const CARD: Chrome = { rail: true, railNuevaVenta: true, bar: true, backArrow: true }
 const FORM: Chrome = { rail: true, railNuevaVenta: false, bar: false, backArrow: false }
 const MODAL_FORM: Chrome = { ...FORM, rail: false }
 /** Gastos: a card under Análisis on the phone, a root of the side rail on a computer. The rail
@@ -84,7 +84,7 @@ test.each(Object.entries(EXPECTED).flatMap(([id, [phone, computer]]) => [
   expect(chromeOf(screenOf(id as ScreenId), viewport)).toEqual(expected)
 })
 
-test('a two-pane detail is a card: no "+ Nueva venta" in the rail and its rail stays', () => {
+test('a two-pane detail is a card: its rail stays and keeps "+ Nueva venta"', () => {
   const detail = declare({
     id: 'customer',
     path: '/x',

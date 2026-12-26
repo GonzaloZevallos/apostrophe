@@ -1,14 +1,18 @@
-"""`scripts/security/install.sh`, run as a process, with no network: its two refusals, and what it
-does when the Semgrep rules cannot be fetched or lack a listed directory."""
+"""`scripts/security/install.sh`, run as a process, and the pip-audit project it syncs, with no
+network: its two refusals, the pip-audit sync, and what it does when the Semgrep rules cannot be
+fetched or lack a listed directory."""
 
 from __future__ import annotations
 
 import os
 import re
 import subprocess
+import tomllib
 from pathlib import Path
+from typing import Any
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "security" / "install.sh"
+TOOL_PROJECT = SCRIPT.parent / "tools" / "pip-audit"
 
 
 def _install(
@@ -101,3 +105,58 @@ def test_a_listed_rules_directory_that_is_missing_fails_the_install(tmp_path: Pa
     assert re.search(r"\b(?:python|javascript|typescript)/(?:[\w.-]+/)*security\b", result.stderr)
     assert "CI infrastructure" not in result.stderr
     assert _nothing_published(tmp_path / "tools")
+
+
+def _fake(directory: Path, name: str, script: str) -> None:
+    (directory / name).write_text(f"#!/bin/sh\n{script}\n")
+    (directory / name).chmod(0o755)
+
+
+def test_pip_audit_is_synced_frozen_into_the_target_before_the_gitleaks_download(
+    tmp_path: Path,
+) -> None:
+    fake, log = _fake_tools(tmp_path, git_exit=0)
+    record = tmp_path / "record"
+    listed = re.search(r"^RULE_DIRECTORIES=\(\n(.*?)^\)", SCRIPT.read_text(), re.M | re.S)
+    assert listed is not None
+    # The rules come before any `uv`, so this `git` checks out one rule file for each directory.
+    checkout = (
+        'while [ "$1" != -C ]; do shift; done\n'
+        'if [ "$3" = checkout ]; then\n'
+        f"  for each in {' '.join(listed[1].split())}; do\n"
+        '    mkdir -p "$2/$each" && : > "$2/$each/made-up.yaml"\n'
+        "  done\n"
+        "fi"
+    )
+    _fake(fake, "git", checkout)
+    _fake(fake, "uname", 'case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac')
+    _fake(fake, "uv", f'printf "%s\\n" "$UV_PROJECT_ENVIRONMENT" "$@" > "{record}"\nexit 7')
+
+    result = _install(tmp_path, "tools", path_first=fake, retry_delay="0")
+
+    # The exit status of the fake `uv`: the script stopped there, and `curl` was never called.
+    assert result.returncode == 7
+    assert not log.exists()
+    environment, *arguments = record.read_text().splitlines()
+    assert environment == str(tmp_path / "tools" / "pip-audit")
+    assert arguments[:2] == ["sync", "--frozen"]
+    assert arguments[2] == "--project" and len(arguments) == 4
+    assert (tmp_path / arguments[3]).resolve() == TOOL_PROJECT
+
+
+def _toml(name: str) -> dict[str, Any]:
+    return tomllib.loads((TOOL_PROJECT / name).read_text(encoding="utf-8"))
+
+
+def test_the_tool_project_pins_one_pip_audit_and_its_lock_agrees() -> None:
+    project, lock = _toml("pyproject.toml"), _toml("uv.lock")
+
+    (requirement,) = project["project"]["dependencies"]
+    name, _, version = requirement.partition("==")
+    assert name == "pip-audit" and version.replace(".", "").isdigit()
+    assert "build-system" not in project
+    packages = {each["name"]: each for each in lock["package"]}
+    assert packages["pip-audit"]["version"] == version
+    assert packages[project["project"]["name"]]["metadata"]["requires-dist"] == [
+        {"name": name, "specifier": f"=={version}"}
+    ]

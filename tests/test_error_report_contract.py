@@ -1,22 +1,27 @@
 """`web/src/api/errorReports.json` is what the API and the front agree on: the marker
 header, and the kinds, route templates and fields of a Front report. The front
-checks its side in `web/src/api/errorReports.test.ts`; the API never reads the file."""
+checks its side in `web/src/api/errorReports.test.ts`; the API never reads the file.
+The body `POST /error-reports` takes is checked against the file's example too."""
 
 import json
 from collections.abc import Callable
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.error_records.adapters.api_failures import MARKER_HEADER
+from app.error_records.adapters.front_reports_schemas import FrameIn, FrontReportIn
 from app.error_records.domain.front_report import (
     ROUTE_TEMPLATES,
     Frame,
     FrontErrorKind,
     FrontReport,
 )
+from app.settings import Settings
+from tests.conftest import SETTINGS
 
 CONTRACT = Path(__file__).resolve().parents[1] / "web" / "src" / "api" / "errorReports.json"
 
@@ -138,3 +143,55 @@ def test_a_domain_that_changes_the_frames_is_refused(
 
     with pytest.raises(AssertionError, match="the domain changes the example's frames"):
         assert_is_the_contract(CONTRACT.read_text(encoding="utf-8"))
+
+
+def assert_is_the_body(example: dict[str, Any]) -> None:
+    assert set(example) == set(FrontReportIn.model_fields), "body fields"
+    frame_keys = set(FrameIn.model_fields)
+    assert all(set(frame) == frame_keys for frame in example["frames"]), "body frame fields"
+
+
+def test_the_endpoint_takes_the_fields_of_the_example() -> None:
+    assert_is_the_body(json.loads(CONTRACT.read_text(encoding="utf-8"))["example"])
+
+
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [
+        (lambda d: d["example"].pop("release"), "body fields"),
+        (lambda d: d["example"].update(message="x"), "body fields"),
+        (lambda d: d["example"]["frames"][0].pop("column"), "body frame fields"),
+    ],
+    ids=["missing field", "extra field", "missing frame field"],
+)
+def test_an_example_that_differs_from_the_body_is_refused(change: Change, refusal: str) -> None:
+    with pytest.raises(AssertionError, match=refusal):
+        assert_is_the_body(json.loads(altered(change))["example"])
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return replace(SETTINGS, error_records_dir=tmp_path / "records")
+
+
+@pytest.fixture
+def money_scale() -> int:
+    """No amount is involved."""
+    return 2
+
+
+def test_posting_the_example_leaves_its_record(client: TestClient, tmp_path: Path) -> None:
+    example = json.loads(CONTRACT.read_text(encoding="utf-8"))["example"]
+
+    answer = client.post("/error-reports", json=example)
+
+    assert answer.status_code == 204
+    (stored,) = (tmp_path / "records").glob("errors-*.jsonl")
+    record = json.loads(stored.read_text(encoding="ascii"))
+    del record["when"]
+    assert record == {
+        "release": example["release"],
+        "kind": example["kind"],
+        "place": "unmapped",
+        "route": example["route"],
+    }

@@ -91,6 +91,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   onlineManager.setOnline(true)
   Reflect.deleteProperty(navigator, 'share')
+  Reflect.deleteProperty(navigator, 'clipboard')
+  Reflect.deleteProperty(window, 'isSecureContext')
 })
 
 test('shows each line with its quantity with its unit and price with no unit, shipping, the note and the Total, all from the API', async () => {
@@ -818,10 +820,11 @@ function holdNext(): (response: Response) => Promise<void> {
 }
 
 /** The page loaded with `sale`; every later request is the test's to queue. */
-async function openSale(sale: unknown = SALE, state?: unknown): Promise<void> {
+async function openSale(sale: unknown = SALE, state?: unknown): Promise<ReturnType<typeof renderDetalle>> {
   vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, sale))
-  renderDetalle(state)
+  const rendered = renderDetalle(state)
   await screen.findByText('Sale #2')
+  return rendered
 }
 
 const voidButton = () => screen.getByRole('button', { name: 'Void' })
@@ -899,7 +902,7 @@ test('a tap while Undo is deleting reads nothing', async () => {
   await tap('Undo')
   await tap('Void')
 
-  expect(voidButton()).not.toHaveAttribute('aria-busy')
+  expect(voidButton()).toHaveAttribute('aria-busy', 'true')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
@@ -947,22 +950,131 @@ test('a read finding the sale gone, opened from the Account, replaces the page w
   expect(screen.queryByRole('heading', { name: `Sale #${SALE.number}` })).not.toBeInTheDocument()
 })
 
-// An assignment belongs to the Sale and the history entry it was made on. The router moves one
-// component instance from Sale 10 to Sale 11, as the app does.
+/** Goes to Sale 11 and waits for its loaded heading, so that nothing below is absent only because
+ * the page is still loading. */
+async function goToSale11(router: ReturnType<typeof renderDetalle>['router']): Promise<void> {
+  vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(200, { ...SALE, id: 11, number: 3 }))
+  await act(() => router.navigate(pathTo(SALE_ROUTE, { id: 11 })))
+  await screen.findByRole('heading', { level: 1, name: 'Sale #3' })
+}
 
-const NO_CUSTOMER = { ...SALE, customer: null, payment_state: null, still_owed: null }
+test('the "Sale saved" bar and its Undo stay on their own Sale', async () => {
+  const { router } = await openSale(SALE, saleJustSaved())
+  expect(screen.getByText('Sale saved')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+
+  await goToSale11(router)
+
+  expect(screen.queryByText('Sale saved')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+})
+
+/** The browser APIs behind Share and Copy, on a secure page. */
+function stubShareAndCopy() {
+  const share = vi.fn(() => Promise.resolve())
+  const writeText = vi.fn(() => Promise.resolve())
+  Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+  return { share, writeText }
+}
+
+/** Share and Copy really act when tapped. */
+async function expectShareAndCopyWork({ share, writeText }: ReturnType<typeof stubShareAndCopy>): Promise<void> {
+  await tap('Share')
+  expect(share).toHaveBeenCalledWith({ text: expect.stringContaining('Sale #2') })
+  await tap('Copy')
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Sale #2'))
+  expect(await screen.findByText('Bill copied')).toBeInTheDocument()
+}
+
+const NO_CUSTOMER = { ...SALE, customer: null }
+const assignButton = () => screen.getByRole('button', { name: 'Assign customer' })
+const undoButton = () => screen.getByRole('button', { name: 'Undo' })
+
+function expectFaded(): void {
+  expect(voidButton()).toHaveAttribute('aria-busy', 'true')
+  expect(voidButton()).toHaveAttribute('aria-disabled', 'true')
+  // Never the native `disabled`, so Void keeps the focus.
+  expect(voidButton()).toBeEnabled()
+  expect(undoButton()).toBeDisabled()
+  expect(assignButton()).toBeDisabled()
+}
+
+function expectWorking(): void {
+  expect(voidButton()).not.toHaveAttribute('aria-busy')
+  expect(voidButton()).not.toHaveAttribute('aria-disabled')
+  expect(voidButton()).toBeEnabled()
+  expect(undoButton()).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
+}
+
+// The two held deletions finish inside the 5-second Undo window, which keeps counting meanwhile.
+
+test('while Undo deletes, Void, Undo and Assign customer are off, Share and Copy work, and a failure gives all three back', async () => {
+  const browser = stubShareAndCopy()
+  await openSale(NO_CUSTOMER, saleJustSaved())
+  const answer = holdNext()
+
+  await tap('Undo')
+
+  expectFaded()
+  await expectShareAndCopyWork(browser)
+
+  await answer(jsonResponse(500, {}))
+
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expectWorking()
+})
+
+test('while "Yes, void" deletes, the same three are off behind the question, and a failure gives them back with the focus on Void', async () => {
+  await openSale(NO_CUSTOMER, saleJustSaved())
+  const read = holdNext()
+  await tap('Void')
+  // The read before the question: busy only.
+  expect(voidButton()).toHaveAttribute('aria-busy', 'true')
+  expect(voidButton()).not.toHaveAttribute('aria-disabled')
+  await read(jsonResponse(200, NO_CUSTOMER))
+  const answer = holdNext()
+
+  await tap('Yes, void')
+
+  expect(question()).toBeInTheDocument()
+  expectFaded()
+
+  await answer(jsonResponse(500, {}))
+
+  expect(question()).not.toBeInTheDocument()
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expectWorking()
+  expect(voidButton()).toHaveFocus()
+})
+
+test('a deletion running on Sale 10 neither fades Sale 11 nor shows it the failure', async () => {
+  const { router } = await openSale(SALE, saleJustSaved())
+  const answer = holdNext()
+  await tap('Undo')
+
+  await goToSale11(router)
+
+  expect(voidButton()).not.toHaveAttribute('aria-busy')
+  expect(voidButton()).not.toHaveAttribute('aria-disabled')
+
+  await answer(jsonResponse(500, {}))
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Sale #3' })).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// An assignment belongs to the Sale and the history entry it was made on. The router goes from
+// Sale 10 to Sale 11 on the same route, as the app does.
+
 const SALE_11 = { ...NO_CUSTOMER, id: 11, number: 3 }
 const GONE_WORDS = 'That is gone. The list is up to date.'
 const REFUSED_WORDS = 'This sale already has a customer.'
 
 const refusedAnswer = () => jsonResponse(409, { code: 'sale.customer_already_assigned' })
 const goneSaleAnswer = () => jsonResponse(404, { code: 'sale.not_found' })
-
-/** A device that can share, so the title row draws Share (`share.ts`, `canShare`). */
-function stubShare(): void {
-  vi.stubGlobal('isSecureContext', true)
-  Object.defineProperty(navigator, 'share', { value: vi.fn(() => Promise.resolve()), configurable: true })
-}
 
 /** A request the test ends when it chooses: with an answer, or as a dropped connection. */
 function heldRequest() {
@@ -1022,7 +1134,8 @@ async function assignNico(): Promise<void> {
 
 type App = Awaited<ReturnType<typeof openSale10>>
 
-async function goToSale11({ router }: App): Promise<void> {
+/** As `goToSale11`, over `fakeTwoSales`: it queues no answer of its own. */
+async function moveToSale11({ router }: App): Promise<void> {
   await act(() => router.navigate(pathTo(SALE_ROUTE, { id: 11 })))
   await screen.findByRole('heading', { name: 'Sale #3' })
 }
@@ -1077,7 +1190,7 @@ test.each([
   fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
   const app = await openSale10()
   await assignNico()
-  await goToSale11(app)
+  await moveToSale11(app)
 
   await settle(put)
   await assignmentEnded(app)
@@ -1090,12 +1203,12 @@ test.each([
 })
 
 test('Sale 10’s assignment succeeding on Sale 11 shows nothing and leaves nothing busy, there or back on Sale 10', async () => {
-  stubShare()
+  stubShareAndCopy()
   const put = heldRequest()
   fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
   const app = await openSale10()
   await assignNico()
-  await goToSale11(app)
+  await moveToSale11(app)
 
   await put.answer(jsonResponse(200, { ...SALE, customer: NICO }))
   await assignmentEnded(app)
@@ -1103,17 +1216,35 @@ test('Sale 10’s assignment succeeding on Sale 11 shows nothing and leaves noth
   expectStayedOnSale11(app)
   expect(invalidated(app, '10')).toBe(true)
   expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Assign customer' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
 
   // The fake still answers Sale 10 with no Customer, so a notice or a wait left behind would show.
   await goBackToSale10(app)
   expectNoAssignNotice()
   expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Assign customer' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
+})
+
+test('a success arriving on another history entry of the same Sale shows nothing and leaves nothing busy', async () => {
+  stubShareAndCopy()
+  const put = heldRequest()
+  fakeTwoSales({ 'PUT /sales/10/customer': () => put.promise })
+  const app = await openSale10()
+  await assignNico()
+  // Same Sale, so the screen stays mounted: only the history entry changes.
+  await act(() => app.router.navigate(pathTo(SALE_ROUTE, { id: 10 })))
+
+  await put.answer(jsonResponse(200, { ...SALE, customer: NICO }))
+  await assignmentEnded(app)
+
+  // The fake still answers Sale 10 with no Customer, so a notice or a wait left behind would show.
+  expectNoAssignNotice()
+  expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
 })
 
 test('leaving for Sale 11 before Sale 10’s new detail arrives does not leave Sale 11 busy', async () => {
-  stubShare()
+  stubShareAndCopy()
   const reread = heldRequest()
   let gets = 0
   fakeTwoSales({
@@ -1125,10 +1256,10 @@ test('leaving for Sale 11 before Sale 10’s new detail arrives does not leave S
   await waitFor(() => expect(gets).toBe(2))
   expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled()
 
-  await goToSale11(app)
+  await moveToSale11(app)
 
   expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Assign customer' })).toBeEnabled()
+  expect(assignButton()).toBeEnabled()
 })
 
 test.each([
@@ -1140,7 +1271,7 @@ test.each([
   await assignNico()
   expect(await screen.findByText(words)).toBeInTheDocument()
 
-  await goToSale11(app)
+  await moveToSale11(app)
 
   expectNoAssignNotice()
   expect(screen.queryByText(words)).not.toBeInTheDocument()
@@ -1159,7 +1290,7 @@ test('"Customer assigned" showing on Sale 10 does not follow the seller to Sale 
   await assignNico()
   expect(await screen.findByText('Customer assigned')).toBeInTheDocument()
 
-  await goToSale11(app)
+  await moveToSale11(app)
 
   expect(screen.queryByText('Customer assigned')).not.toBeInTheDocument()
 })
@@ -1174,7 +1305,7 @@ async function createThenLeave(app: App): Promise<void> {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Create customer' })).toBeEnabled())
   await tap('Create customer')
   await act(() => app.router.navigate(-2))
-  await goToSale11(app)
+  await moveToSale11(app)
 }
 
 function fakeLateCreate(post: Held, overrides: Record<string, () => Response | Promise<Response>>): void {

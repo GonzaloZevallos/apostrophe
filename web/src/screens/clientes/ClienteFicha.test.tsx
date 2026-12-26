@@ -286,7 +286,7 @@ test('the "New sale to <name>" link is an in-app entry from this file, carrying 
   expect(screen.getByText('Nueva venta para 3')).toBeInTheDocument()
 })
 
-test('on a computer the customer\'s card under the real shell keeps "Nueva venta a <name>" and the rail has no "+ Nueva venta"', async () => {
+test('on a computer the customer\'s card under the real shell keeps "Nueva venta a <name>" and the rail has "+ Nueva venta"', async () => {
   stubViewport('computer')
   api.mockImplementation(
     dispatchFetch({
@@ -308,15 +308,15 @@ test('on a computer the customer\'s card under the real shell keeps "Nueva venta
     ],
     { initialEntries: [pathTo(CUSTOMER, { id: 3 })] },
   )
-  const { container } = render(
+  render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
 
   expect(await screen.findByRole('link', { name: 'New sale to Fer' })).toHaveAttribute('href', SALE_NEW)
-  const rail = container.querySelector('.riel-lateral') as HTMLElement
-  expect(within(rail).queryByRole('link', { name: /^New sale/ })).not.toBeInTheDocument()
+  const [rail] = screen.getAllByRole('navigation', { name: 'Navigation' })
+  expect(within(rail as HTMLElement).getByRole('link', { name: 'New sale' })).toHaveAttribute('href', SALE_NEW)
 })
 
 const OWING_CUSTOMER = {

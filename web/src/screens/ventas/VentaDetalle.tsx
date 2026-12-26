@@ -20,11 +20,11 @@
  * asignado" shows in place — no navigation, so it is a local `AvisoExito`, not a
  * history-state toast.
  *
- * One component instance serves Sale 10 and then Sale 11, so an assignment carries its
- * Sale id in the mutation's variables, and its answer changes the screen only on the
- * history entry it was made from (the Sale's page or its Customer sheet). The notice,
- * the failure and the wait for the new detail each keep their Sale's id. The cache work
- * runs wherever the seller is.
+ * The screen is keyed by the Sale, and an assignment can outlive it: the request carries
+ * its Sale id in the mutation's variables, and its answer changes the screen only if the
+ * page that made it is still mounted, on the history entry it was made from (the Sale's
+ * page or its Customer sheet). The notice, the failure and the wait for the new detail
+ * each keep their Sale's id. The cache work runs wherever the seller is.
  *
  * If a partner assigned one first, `sale.customer_already_assigned`
  * shows its own fixed message (through `RefusalCode`/`resolveOverride`, like every
@@ -131,11 +131,13 @@ interface AssignOrigin {
 
 type AssignFailure = { saleId: string; kind: 'offline' } | { saleId: string; kind: 'refused'; message: string }
 
-/** One sheet stack per screen (ADR-0027): Asignar cliente is level 1, Nuevo cliente level 2. */
+/** One sheet stack per screen (ADR-0027): Asignar cliente is level 1, Nuevo cliente level 2.
+ * The screen is keyed by the Sale, so no notice, wait or Undo window outlives its Sale. */
 export default function VentaDetalle() {
+  const { id: saleId = '' } = useParams<{ id: string }>()
   return (
     <SheetStackProvider>
-      <VentaDetalleScreen />
+      <VentaDetalleScreen key={saleId} />
     </SheetStackProvider>
   )
 }
@@ -228,8 +230,8 @@ function VentaDetalleScreen() {
   // still answer the detail from before it). Holds the id of the Sale it waits for.
   const [awaitingAssigned, setAwaitingAssigned] = useState<string | null>(null)
 
-  // Variables only: a mutation paused offline takes each render's `mutationFn`, and that
-  // render's `saleId` may be another Sale's by then.
+  // Variables only: a request paused offline is sent later, to the Sale it was made on,
+  // whatever has rendered since.
   const assignMutation = useMutation({
     mutationFn: (assignment: { saleId: string; customerId: number }) =>
       assignCustomer(assignment.saleId, assignment.customerId),
@@ -430,7 +432,7 @@ function VentaDetalleScreen() {
           language={i18n.language}
           payment={sale}
           onAssign={sale.customer === null ? openAssignSheet : undefined}
-          assignDisabled={refreshing}
+          assignDisabled={refreshing || deleting}
         />
 
         <SaleDetailCard
@@ -456,7 +458,13 @@ function VentaDetalleScreen() {
         </div>
 
         <div className="venta-detalle__botones">
-          <Boton variant="secondary" icon="tacho" ariaBusy={voiding.busy ? true : undefined} onClick={askToVoid}>
+          <Boton
+            variant="secondary"
+            icon="tacho"
+            ariaBusy={voiding.busy || deleting ? true : undefined}
+            ariaDisabled={deleting ? true : undefined}
+            onClick={askToVoid}
+          >
             {t('sales:detail.void')}
           </Boton>
         </div>
