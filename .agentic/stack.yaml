@@ -177,16 +177,16 @@ forbidden:
 # average (1 min) before -> after each: 202.3 s (16.43 -> 34.65), 245.6 s (34.36 -> 35.53),
 # 187.2 s (34.92 -> 28.70), 241.9 s (28.70 -> 33.69), 192.7 s (33.69 -> 27.65). Median 202.3 s,
 # worst 245.6 s (load 34.36 -> 35.53); the machine was never idle, so these are upper bounds. That
-# median was above `tests-fast` alone as measured then (94.8 s): the reserved `docs` check was
-# the slowest check of a delivery, and the gate took its time instead of `tests-fast`'s, the
-# known cost of part 4 (GH-468). `tests-fast` has grown since (GH-2197, under `delivery_checks`),
-# and the two have not been measured under the same load. Validate mode removes only the 0.09 s stale comparison (ADR-0066
-# measurements table), so the check's cost is unchanged. `parallel_checks` stays true: `generate`
-# writes only inside those paths and temporary directories (ADR-0066 item 4), so the paths have
-# one writer; this extends the shared-state inventory above. Other checks do read owned paths:
-# `tests` does, and since GH-2197 `tests-fast` does too (`tests/docs/test_docs_repo.py` and
-# `tests/test_adr_numbers.py`). The overlap is accepted, with no locking: `docs` writes only at
-# the end of its run and CI judges the committed files. No check command names an owned path
+# median was above `tests-fast` alone as measured then (94.8 s): the reserved `docs` check was the
+# slowest check of a delivery, and the gate took its time instead of `tests-fast`'s, the known cost
+# of part 4 (GH-468). `tests-fast` has grown since (GH-2197, under `delivery_checks`), and the two
+# have not been measured under the same load. Validate mode removes only the 0.09 s stale comparison
+# (ADR-0066 measurements table), so the check's cost is unchanged. `parallel_checks` stays true:
+# `generate` writes only inside those paths and temporary directories (ADR-0066 item 4), so the
+# paths have one writer; this extends the shared-state inventory above. Other checks do read owned
+# paths: `tests` does, and since GH-2197 `tests-fast` does too (`tests/docs/test_docs_repo.py` and
+# `tests/test_adr_numbers.py`). The overlap is accepted, with no locking: `docs` writes only at the
+# end of its run and CI judges the committed files. No check command names an owned path
 # (tests/test_stack_ci.py checks the declared commands).
 docs:
   generate: uv run --no-project python -m scripts.docs.generate
