@@ -152,7 +152,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 - El registro que sale de un Front report no dice el lugar en el código: lleva `unmapped`. Por eso, en el comando del Operator todos los errores del front del mismo tipo comparten una sola línea, que muestra solo la ruta más reciente.
 - Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - Tampoco deja registro un error que ocurre antes de que la app sepa que hay una Session (la primera respuesta de `/auth/me`).
-- Un `throw null` o un `throw undefined` que nadie atrapa no deja registro.
+- Un `throw null` o un `throw undefined` que nadie atrapa no deja registro cuando llega como error no capturado. Dentro de una promesa llega como un rechazo sin atrapar, y ese sí se registra.
 - Un error del front que no llega a la instalación se puede perder, y una falla del propio reporte es silenciosa.
 - En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
 - La rotación y el tope borran los registros viejos.

@@ -94,6 +94,10 @@ for (const [width, viewport] of Object.entries(WIDTHS)) {
     const report = JSON.parse(reports[0] ?? '') as { route: string; frames: unknown[] }
     expect(report.route).toBe(CUSTOMER_PAYMENT)
     expect(report.frames.length).toBeGreaterThan(0)
+    // The crash is a caught error; an `error` event shows the `window` hooks are installed too.
+    await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { error: new RangeError() })))
+    await expect.poll(() => reports.length).toBe(2)
+    expect(JSON.parse(reports[1] ?? '')).toMatchObject({ kind: 'RangeError' })
     // The panes are in the page, so none being visible is the rule's doing.
     await expect(deadPanes(page).first()).toBeAttached()
     await expect(deadPanes(page).filter({ visible: true })).toHaveCount(0)

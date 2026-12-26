@@ -3,7 +3,7 @@ import { ApiError, FRONT_HEADER, NetworkError, UnreadableAnswer } from '../api/c
 import errorReports from '../api/errorReports.json'
 import { keys } from '../api/keys'
 import { queryClient } from '../queryClient'
-import { CUSTOMER_PAYMENT, HOME, pathTo } from '../routes'
+import { CUSTOMER, CUSTOMER_PAYMENT, HOME, pathTo } from '../routes'
 import { reportUnexpected } from './report'
 
 const fetched = vi.fn<typeof fetch>()
@@ -88,11 +88,11 @@ describe('reportUnexpected', () => {
 
   it('sends nothing of the message, the page address or the stack addresses', () => {
     const marked = 'marked-ana-perez'
-    window.history.replaceState(null, '', `/customers/${marked}/payment?q=${marked}#${marked}`)
+    window.history.replaceState(null, '', `${pathTo(CUSTOMER_PAYMENT, { id: marked })}?q=${marked}#${marked}`)
     const error = thrownAt(
       new Error(`${marked}\n    at ${window.location.origin}/assets/${marked}.js:1:1`),
       `/assets/index.js?token=${marked}#${marked}:2:3`,
-      `/customers/${marked}:4:5`,
+      `${pathTo(CUSTOMER, { id: marked })}:4:5`,
     )
     error.name = marked
 
