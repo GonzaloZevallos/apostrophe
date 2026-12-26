@@ -1,0 +1,11 @@
+# The Semgrep that scripts/security/install.sh installs from uv.lock, apart from the root
+# project. To bump it, change the version here and run `uv lock` in this directory.
+[project]
+name = "apostrophe-semgrep"
+version = "0"
+requires-python = "==3.13.*"
+dependencies = ["semgrep==1.190.0"]
+
+[tool.uv]
+package = false
+required-version = ">=0.12.13,<0.13"
