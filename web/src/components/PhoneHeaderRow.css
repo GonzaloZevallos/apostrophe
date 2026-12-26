@@ -22,10 +22,10 @@
   flex: none;
 }
 
-/* The date look: the long date in the size, weight and letter spacing of `.inicio-cabecera__fecha`. */
+/* The date look: the long date in the date line's tokens, the same values `.inicio-cabecera__fecha` draws. */
 .phone-header-row__date {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: var(--tamano-fila);
+  font-weight: var(--fecha-peso);
+  letter-spacing: var(--fecha-tracking);
 }
