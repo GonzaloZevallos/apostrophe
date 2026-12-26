@@ -47,6 +47,12 @@ def release_or_unknown(raw: str) -> str:
     return raw if _fits(raw, _MAX_RELEASE, _RELEASE) else UNKNOWN_RELEASE
 
 
+def is_place(value: object) -> bool:
+    """Whether the record accepts `value` as its place: a caller that reads a place from
+    somewhere untrusted asks this first, so a bad one never costs the record."""
+    return _fits(value, _MAX_PLACE, _PLACE)
+
+
 def _is_segment(segment: str) -> bool:
     if _PARAMETER.fullmatch(segment):
         return True
@@ -88,7 +94,7 @@ class ErrorRecord:
         if when is None or not (
             _fits(self.release, _MAX_RELEASE, _RELEASE)
             and _fits(self.kind, _MAX_KIND, _KIND)
-            and _fits(self.place, _MAX_PLACE, _PLACE)
+            and is_place(self.place)
             and _is_route(self.route)
         ):
             raise InvalidErrorRecord()

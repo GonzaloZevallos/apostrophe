@@ -8,6 +8,7 @@ import pytest
 from app.error_records.domain.record import (
     ErrorRecord,
     InvalidErrorRecord,
+    is_place,
     release_or_unknown,
 )
 
@@ -264,3 +265,19 @@ def test_when_refuses(when: object) -> None:
     wrong: Any = when
 
     refuse(when=wrong)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("src/api/stock.ts#getStock", True),
+        ("a" * 300, True),
+        ("a" * 301, False),
+        ("/home/user/app.py", False),
+        ("two words", False),
+        (None, False),
+    ],
+    ids=["a place", "longest", "too long", "absolute", "a space", "not text"],
+)
+def test_is_place_answers_the_records_own_place_rule(value: object, expected: bool) -> None:
+    assert is_place(value) is expected
