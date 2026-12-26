@@ -519,7 +519,7 @@ describe('the walked Void confirmation with long texts', () => {
   const effect = stub.void_effect
   const spot = { amount: BIG, method: stub.payment_method?.name ?? '' }
   const after = { balance: -BIG, standing: 'credit' as const }
-  const line = (changes: object) => ({ lines: stub.lines.map((each) => ({ ...each, ...changes })) })
+  const line = (changes: Partial<(typeof stub.lines)[number]>) => ({ lines: stub.lines.map((each) => ({ ...each, ...changes })) })
 
   it.each<[string, Partial<typeof stub>, string]>([
     ['a Customer name with a space', { customer: { ...stub.customer, name: `${'a'.repeat(30)} ${'b'.repeat(29)}` } }, 'customer.name is not 60 characters without spaces'],
