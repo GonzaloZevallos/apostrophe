@@ -607,7 +607,7 @@ Remove each directory it prints, by its printed path: `rm -rf <printed path>`.
 - A replacement machine needs `git`, `uv` 0.12, Node 24, `age` and your own SSH access. In a
   fresh clone of `master` run `uv venv --python 3.13`, `uv sync --locked`,
   `npm --prefix web ci` and `npm --prefix web run build`; each must exit 0, or fix what it
-  reports. The same machine rebuilds only if moved back: `git pull` on `master` first.
+  reports. The same machine rebuilds only if its checkout was moved back: `git pull` on `master` first.
 - The checkout is at least as new as the release that made the copy (`git log -1` shows its
   date; if older, pull): startup migrates a schema forward and never back.
 - `.env` holds the saved `APOSTROPHE_SECRET_KEY` and the literal absolute database URL
