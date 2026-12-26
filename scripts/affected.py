@@ -7,17 +7,16 @@ is sound for this codebase alone, so this wrapper adds what each one cannot see:
 - `vitest` runs `--changed=<base>` (after checking that it selects something: vitest itself
   exits 0 on an empty selection), then the guard set: the tests that read the whole tree
   (found from the tree itself on every run, never listed by hand). The guard set runs
-  whatever the diff: on an empty selection it runs alone and the form then exits 1; over
-  `MAX_LOCAL_SELECTED_FILES` selected files that are not guards it runs alone and the form
-  then exits `TOO_LARGE_EXIT` (9), which leaves the full suite to CI. A red guard run
-  returns its own code in both.
+  whatever the diff: on an empty selection, or over `MAX_LOCAL_SELECTED_FILES` selected
+  files that are not guards, it runs alone and the form then exits `TOO_LARGE_EXIT` (9),
+  which leaves the full suite to CI. A red guard run returns its own code in both.
 - `e2e` runs Playwright's `--only-changed=<base>` only when every changed path is a spec
   or a spec helper and the selection is not empty (Playwright exits 0 on an empty one); any
   other path exits 1 without building, so the gate runs the full form.
 
-An empty change list, a git failure and an empty selection never exit 0 (1, or the code of
-a red guard run on an empty selection): the gate then runs the full check. The wrapper never
-passes a flag that accepts an empty selection.
+An empty change list, a git failure and an empty e2e selection exit 1: the gate then runs
+the full check. No empty selection ever exits 0, and the wrapper never passes a flag that
+accepts one.
 """
 
 from __future__ import annotations
@@ -68,7 +67,8 @@ _HELPER_SUFFIXES = ("", ".ts", ".tsx", "/index.ts")
 # here. 150 minus the 121 guards the `web/src` discovery found on 2026-12-26 (ADR-0039).
 MAX_LOCAL_SELECTED_FILES = 29
 # agentic-system ADR-0125: for a check CI runs in full (`full_on_ci`), exit 9 of the affected
-# form means "decided nothing, left to CI"; exit 1 is a red.
+# form means "decided nothing, left to CI"; exit 1 is a red. `vitest` exits it on a selection
+# that is too large and on an empty one.
 TOO_LARGE_EXIT = 9
 
 WEB_PREFIX: Final = "web/"
@@ -220,8 +220,8 @@ def _vitest(base: str, run: Runner, web: Path) -> int:
         return listed.returncode
     guards = discover_guards(web)
     if not listed.stdout.strip():
-        _say("affected: nothing selected -> guards only, then full")
-        return _run_guards(guards, run) or 1
+        _say("affected: nothing selected -> guards only, full on GitHub")
+        return _run_guards(guards, run) or TOO_LARGE_EXIT
     count = selected_besides_guards(listed.stdout.splitlines(), guards)
     if count > MAX_LOCAL_SELECTED_FILES:
         _say(

@@ -119,8 +119,9 @@ salía antes de la pasada de guards cuando `--changed` no seleccionaba nada y cu
 selección era demasiado grande. Los rojos aparecían recién en GitHub (GH-2197).
 
 - **Selección vacía:** el wrapper imprime
-  `affected: nothing selected -> guards only, then full` y corre los guards solos. Si
-  fallan, sale con el código de esa corrida; si pasan, sale con 1, como antes.
+  `affected: nothing selected -> guards only, full on GitHub` y corre los guards solos. Si
+  fallan, sale con el código de esa corrida; si pasan, sale con `TOO_LARGE_EXIT` (9). Antes
+  salía con 1, que para un chequeo `full_on_ci` es un rojo sin ningún test que arreglar.
 - **Selección demasiado grande:** imprime
   `affected: too large (<n> files besides the guards, limit 29) -> guards only, full on GitHub`
   y corre los guards solos. Si fallan, sale con el código de esa corrida; si pasan, sale con
@@ -140,12 +141,14 @@ selección era demasiado grande. Los rojos aparecían recién en GitHub (GH-2197
   (17,20 -> 14,49). La máquina nunca estuvo libre y la segunda corrida tuvo más carga, así que
   la diferencia no se puede atribuir solo a los 16 archivos nuevos.
 - **Costo conocido:** un diff que no selecciona ningún test del front ahora paga la pasada de
-  guards, y la paga dos veces si el gate vuelve a correr el chequeo completo.
+  guards. El descubrimiento lee cada archivo de test de `web/src` y `web/scripts` y sus
+  imports de un nivel.
 
 Reemplaza, del agregado del 2026-12-24: **El límite** (la constante, su valor y que el
 wrapper no ejecutaba ningún test), **Qué se cuenta** (los guards ya no entran), **Margen** y
 **El conjunto de guards crece con el árbol** (el árbol ya no gasta el límite). Siguen
-vigentes **Sale con 9, no con 1**, que ahora vale cuando los guards pasan, y **Riesgo
-conocido**. De la decisión original reemplaza el orden de los puntos 3 y 8 (c), donde los
-guards corrían solo después de una selección no vacía y en verde (un `--changed` en rojo
-sigue sin correrlos), y la carpeta del punto 4.
+vigentes **Sale con 9, no con 1**, que ahora vale cuando los guards pasan, también con la
+selección vacía, y **Riesgo conocido**. De la decisión original reemplaza, en los puntos 3 y
+8 (c), que una selección vacía salga con 1 y que los guards corran solo después de una
+selección no vacía y en verde (un `--changed` en rojo sigue sin correrlos); la carpeta del
+punto 4; y, en las consecuencias, que el descubrimiento lea solo `web/src`.

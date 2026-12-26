@@ -255,16 +255,16 @@ def test_vitest_runs_the_guards_after_a_passing_changed_run(
     assert f"affected: guards ({len(guards)} files)" in capsys.readouterr().err
 
 
-def test_vitest_exits_one_when_changed_selects_no_test_file(
+def test_vitest_exits_nine_when_changed_selects_no_test_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # `vitest run --changed` itself exits 0 here; the wrapper must not, even with green guards.
     runner = FakeRunner(diff=["app/main.py"], selected=[], npm_codes=[0])
 
-    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 1
+    assert main(["vitest", BASE], runner, _guarded_tree(tmp_path)) == 9
 
     assert runner.npm_commands == [GUARD_RUN]
-    assert "affected: nothing selected -> guards only, then full" in capsys.readouterr().err
+    assert "affected: nothing selected -> guards only, full on GitHub" in capsys.readouterr().err
 
 
 def test_a_red_guard_run_on_an_empty_selection_returns_its_own_code(tmp_path: Path) -> None:
@@ -278,7 +278,7 @@ def test_a_red_guard_run_on_an_empty_selection_returns_its_own_code(tmp_path: Pa
 def test_an_empty_selection_with_no_guard_runs_no_npm(tmp_path: Path) -> None:
     runner = FakeRunner(diff=["app/main.py"], selected=[])
 
-    assert main(["vitest", BASE], runner, _unguarded_tree(tmp_path)) == 1
+    assert main(["vitest", BASE], runner, _unguarded_tree(tmp_path)) == 9
 
     assert runner.npm_commands == []
 

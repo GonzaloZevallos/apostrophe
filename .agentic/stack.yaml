@@ -100,7 +100,7 @@ delivery_checks:
 # leaves its full command to GitHub only once agentic-system #1565 lands.
 # Each form exits non-zero when it selects nothing. `tests` (pytest) has none, on purpose.
 # The vitest form also runs the whole-tree guards whatever the diff (ADR-0039): alone when it
-# selects nothing (it then exits 1) or too much (it then exits 9).
+# selects nothing or too much. It then exits 9 (left to CI), or with a red guard run's own code.
 affected_checks:
   web-tests: uv run --no-project python scripts/affected.py vitest {base}
 # `full_on_ci` (agentic-system #1558): the full form of these suites runs on GitHub only; the
@@ -177,9 +177,10 @@ forbidden:
 # average (1 min) before -> after each: 202.3 s (16.43 -> 34.65), 245.6 s (34.36 -> 35.53),
 # 187.2 s (34.92 -> 28.70), 241.9 s (28.70 -> 33.69), 192.7 s (33.69 -> 27.65). Median 202.3 s,
 # worst 245.6 s (load 34.36 -> 35.53); the machine was never idle, so these are upper bounds. That
-# median is above `tests-fast` alone (94.8 s): the reserved `docs` check is now the slowest check
-# of a delivery, and the gate takes its time instead of `tests-fast`'s. This is the known cost
-# of part 4 (GH-468). Validate mode removes only the 0.09 s stale comparison (ADR-0066
+# median was above `tests-fast` alone as measured then (94.8 s): the reserved `docs` check was
+# the slowest check of a delivery, and the gate took its time instead of `tests-fast`'s, the
+# known cost of part 4 (GH-468). `tests-fast` has grown since (GH-2197, under `delivery_checks`),
+# and the two have not been measured under the same load. Validate mode removes only the 0.09 s stale comparison (ADR-0066
 # measurements table), so the check's cost is unchanged. `parallel_checks` stays true: `generate`
 # writes only inside those paths and temporary directories (ADR-0066 item 4), so the paths have
 # one writer; this extends the shared-state inventory above. Other checks do read owned paths:
