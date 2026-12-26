@@ -66,9 +66,9 @@ def _fake_tools(root: Path, *, git_exit: int) -> tuple[Path, Path]:
 
 
 def _nothing_published(target: Path) -> bool:
-    return not (target / "semgrep-rules").exists() and not (
-        target / ".semgrep-rules.partial"
-    ).exists()
+    return (
+        not (target / "semgrep-rules").exists() and not (target / ".semgrep-rules.partial").exists()
+    )
 
 
 def test_a_rules_fetch_that_keeps_failing_is_retried_then_blamed_on_the_infrastructure(
