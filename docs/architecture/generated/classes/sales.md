@@ -461,6 +461,9 @@ classDiagram
     find(key: SaveKey) HeldSaveKey #124; None
     hold(key: SaveKey, fingerprint: str, sale_id: int, answer: str) None
   }
+  class UnexpectedStates {
+    record(kind: str, place: str, route: str) None
+  }
   class VoidEffect {
     balance_after : BalanceAfter #124; None
     on_the_spot : OnTheSpotEffect #124; None
@@ -699,6 +702,9 @@ classDiagram
     most_sold_product_ids : list~int~
     recent_customer_ids : list~int~
     of(ids: NewSaleSuggestionIds) 'SuggestionsOut'
+  }
+  class UnreconciledReporter {
+    report(numbers: Sequence~int~) None
   }
   class VoidEffectOut {
     balance_after : BalanceAfterOut #124; None

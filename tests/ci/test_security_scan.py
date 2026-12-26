@@ -6,13 +6,15 @@ Every finding is invented: a commit id of one repeated digit, a made-up rule nam
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from scripts.security.process import ProcessResult, run
+from scripts.security.process import ProcessResult, Runner, ToolFailureError, run
+from scripts.security.samples import PLANTED, Core
 from scripts.security.scan import main
 
 TODAY = date(2030, 1, 15)
@@ -52,9 +54,11 @@ class FakeRunner:
         self.fingerprints = fingerprints
         self.stderr = stderr
         self.calls: list[list[str]] = []
+        self.roots: list[Path] = []
 
     def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
         self.calls.append(list(command))
+        self.roots.append(cwd)
         if Path(command[0]).name != "gitleaks":
             return run(command, cwd)
         report = Path(command[command.index("--report-path") + 1])
@@ -85,8 +89,13 @@ def repo(tmp_path: Path) -> Repo:
 Output = pytest.CaptureFixture[str]
 
 
+def passing_sample(core: Core, runner: Runner) -> None:
+    """A self-check that passed, for the tests about the real scan."""
+
+
 def scan(repo: Repo, runner: FakeRunner, mode: str, *rest: str) -> int:
-    return main([mode, str(repo.tools), *rest], root=repo.root, runner=runner, today=TODAY)
+    argv = [mode, str(repo.tools), *rest]
+    return main(argv, root=repo.root, runner=runner, today=TODAY, sample=passing_sample)
 
 
 def test_a_full_run_with_no_findings_passes_and_reports_the_range(
@@ -172,7 +181,12 @@ def test_without_a_given_date_the_clock_says_an_old_entry_has_expired(
     repo.write(EXCEPTIONS, entry("2000-01-01", fingerprint=FINGERPRINT))
     repo.commit()
 
-    code = main(["full", str(repo.tools)], root=repo.root, runner=FakeRunner(FINGERPRINT))
+    code = main(
+        ["full", str(repo.tools)],
+        root=repo.root,
+        runner=FakeRunner(FINGERPRINT),
+        sample=passing_sample,
+    )
 
     assert code == 1
     assert "FAIL expired entry 1" in capsys.readouterr().out
@@ -499,7 +513,8 @@ def test_a_shallow_clone_exits_2(repo: Repo, capsys: Output) -> None:
     repo.git("clone", "--quiet", "--depth", "1", repo.root.as_uri(), str(clone))
     runner = FakeRunner()
 
-    assert main(["full", str(repo.tools)], root=clone, runner=runner, today=TODAY) == 2
+    argv = ["full", str(repo.tools)]
+    assert main(argv, root=clone, runner=runner, today=TODAY, sample=passing_sample) == 2
 
     assert "the repository is shallow" in capsys.readouterr().out
 
@@ -537,3 +552,83 @@ def test_merges_in_range_are_counted(repo: Repo, capsys: Output) -> None:
     out = capsys.readouterr().out
     assert "commits in range: 2" in out
     assert "merges in range whose own changes are not seen: 1" in out
+
+
+@pytest.mark.parametrize(
+    ("raised", "said"),
+    [
+        (ToolFailureError("self-check", "made up"), "self-check failed: made up"),
+        (RuntimeError(CHILD_OUTPUT), "RuntimeError"),
+    ],
+    ids=["failed", "crashed"],
+)
+def test_a_self_check_that_does_not_pass_exits_2_before_anything_runs_on_the_root(
+    repo: Repo, capsys: Output, raised: Exception, said: str
+) -> None:
+    def sample(core: Core, runner: Runner) -> None:
+        raise raised
+
+    runner = FakeRunner()
+
+    argv = ["change", str(repo.tools)]
+    assert main(argv, root=repo.root, runner=runner, today=TODAY, sample=sample) == 2
+
+    assert capsys.readouterr() == (f"the scan could not be done: {said}\n", "")
+    assert runner.calls == []
+
+
+def test_the_default_self_check_is_the_real_one_and_a_blind_gitleaks_does_not_pass_it(
+    repo: Repo, capsys: Output
+) -> None:
+    runner = FakeRunner()
+
+    assert main(["full", str(repo.tools)], root=repo.root, runner=runner, today=TODAY) == 2
+
+    out = capsys.readouterr().out
+    assert "the planted key in plain.txt was not caught over " in out
+    scanned = [
+        root for call, root in zip(runner.calls, runner.roots, strict=True) if "--log-opts" in call
+    ]
+    assert scanned
+    assert repo.root.resolve() not in {each.resolve() for each in runner.roots}
+
+
+class SeeingRunner(FakeRunner):
+    """A gitleaks that reports the planted keys anywhere but in `real_root`, which is clean."""
+
+    def __init__(self, real_root: Path) -> None:
+        super().__init__()
+        self.real_root = real_root.resolve()
+        self.ranges: list[tuple[bool, str]] = []
+
+    def __call__(self, command: Sequence[str], cwd: Path) -> ProcessResult:
+        if Path(command[0]).name != "gitleaks":
+            return super().__call__(command, cwd)
+        on_sample = cwd.resolve() != self.real_root
+        self.ranges.append((on_sample, command[command.index("--log-opts") + 1].split()[-1]))
+        entries = []
+        if on_sample:
+            commit = run(["git", "rev-parse", "HEAD"], cwd).stdout.strip()
+            entries = [
+                {
+                    "RuleID": each.rule,
+                    "Fingerprint": f"{commit}:{each.path}:{each.rule}:{each.line}",
+                }
+                for each in PLANTED
+            ]
+        Path(command[command.index("--report-path") + 1]).write_text(json.dumps(entries))
+        return ProcessResult(10 if entries else 0, "", "")
+
+
+def test_the_real_root_is_scanned_once_the_default_self_check_has_passed(
+    repo: Repo, capsys: Output
+) -> None:
+    runner = SeeingRunner(repo.root)
+
+    assert main(["full", str(repo.tools)], root=repo.root, runner=runner, today=TODAY) == 0
+
+    (narrow, history, real) = runner.ranges
+    assert narrow[0] and re.fullmatch(r"[0-9a-f]{40}\.\.HEAD", narrow[1])
+    assert history == (True, "HEAD")
+    assert real == (False, "HEAD")
+    assert capsys.readouterr().out.splitlines()[0] == "range: HEAD"

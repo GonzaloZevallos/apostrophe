@@ -40,10 +40,11 @@ import { SHOWN_EN } from '../../test/shownLanguage'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { readNewSaleState } from '../../components/feedback'
 import { isInApp } from '../../components/useBackOr'
-import { SIN_CONEXION_MENSAJE } from '../../copy/common'
+import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ClienteFicha from './ClienteFicha'
 import CustomerCardBehind from './CustomerCardBehind'
+import GatedLayout from '../../shell/GatedLayout'
 import { accountRowKey } from './accountRows'
 import CobroRoute from './CobroRoute'
 import Shell from '../../shell/Shell'
@@ -1630,24 +1631,6 @@ test('a first account read that failed is replaced by the rows when a later read
   expectNoAccountNotice()
 })
 
-test('with rows drawn, a read that fails keeps them and shows no notice', async () => {
-  let failedReads = 0
-  const answer = stubAccount(() => jsonResponse(200, OWING_ACCOUNT))
-  renderFicha('1')
-  await screen.findByText('Left owing')
-
-  answer.account = () => {
-    failedReads += 1
-    return jsonResponse(500, {})
-  }
-  readAgain()
-  await waitFor(() => expect(failedReads).toBe(1))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 30)))
-
-  expect(within(accountRegion()).getByText('Left owing')).toBeInTheDocument()
-  expectNoAccountNotice()
-})
-
 // The card's markers: which Account row is which (`data-account-row`, the shared key) and
 // whether the card has settled (`data-account-settled`, on its root).
 
@@ -1858,6 +1841,20 @@ test('the Account shows no Loading while an account it already read is read agai
   await act(async () => again.answer(jsonResponse(200, EMPTY_ACCOUNT)))
 })
 
+test('a Customer re-read that fails during the first account read leaves the failed line and no Loading', async () => {
+  const account = heldResponse()
+  const answer = stubBoth()
+  answer.account = () => account.response
+  renderFicha('1')
+  await screen.findByRole('link', { name: 'New sale to Ana' })
+
+  answer.customer = () => jsonResponse(500, {})
+  readAgain()
+
+  expect(await within(accountRegion()).findByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+  expect(accountLoading()).not.toBeInTheDocument()
+})
+
 test('the card behind a sheet draws the Account rows with no links', async () => {
   api.mockImplementation(
     dispatchFetch({
@@ -1877,4 +1874,271 @@ test('the card behind a sheet draws the Account rows with no links', async () =>
   expect(await screen.findByText('Sale #3')).toBeInTheDocument()
   expect(screen.getByText('Sale #1')).toBeInTheDocument()
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
+})
+
+// A failed re-read over a card already shown keeps the card and says so on the Account heading line
+// (newest-first.md, "Cuando la cuenta no se puede leer"). jsdom applies no container query, so both
+// generic sentences are in the DOM: messages are counted by role, never by sentence.
+
+/** Every failure message on screen: the delete toast is a `status` too and is not one. */
+function failureMessages(): HTMLElement[] {
+  return [...screen.queryAllByRole('status'), ...screen.queryAllByRole('alert')].filter(
+    (element) => element.textContent !== CUSTOMERS_TEXT.paymentDeleted,
+  )
+}
+
+/** The one message, which is on the heading line: "Account" stays and "running balance" is gone. */
+function expectMessageOnTheHeadingLine(kind: 'offline' | 'generic'): void {
+  const messages = failureMessages()
+  expect(messages).toHaveLength(1)
+  const message = messages[0] as HTMLElement
+  if (kind === 'offline') {
+    expect(message).toHaveAttribute('role', 'status')
+    expect(message).toHaveTextContent(new RegExp(`^${SIN_CONEXION_MENSAJE}$`))
+  } else {
+    expect(message).toHaveAttribute('role', 'alert')
+    expect(within(message).getByText(ERROR_GENERICO_MENSAJE)).toBeInTheDocument()
+  }
+  const heading = screen.getByRole('heading', { name: 'Account' })
+  expect(heading.parentElement).toContainElement(message)
+  expect(screen.queryByRole('heading', { name: CUSTOMERS_TEXT.accountHeading })).not.toBeInTheDocument()
+}
+
+/** The Balance, the account's row and "New sale to <name>" of Ana's card. */
+function expectCardKept(): void {
+  expect(screen.getByText('Owes you').parentElement).toHaveTextContent('$ 11.000')
+  expect(screen.getByText('Left owing')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'New sale to Ana' })).toBeInTheDocument()
+}
+
+const FAILED_READS = [
+  { title: 'is dropped', fail: networkFailure, kind: 'offline' as const },
+  { title: 'answers 500', fail: () => jsonResponse(500, {}), kind: 'generic' as const },
+]
+
+test.each(FAILED_READS)(
+  'with rows, an account re-read that $title says so on the heading line until a read succeeds',
+  async ({ fail, kind }) => {
+    const answer = stubAccount(() => jsonResponse(200, OWING_ACCOUNT))
+    renderFicha('1')
+    await screen.findByText('Left owing')
+    expect(failureMessages()).toEqual([])
+
+    answer.account = fail
+    readAgain()
+    await waitFor(() => expectMessageOnTheHeadingLine(kind))
+    expectCardKept()
+
+    const next = heldResponse()
+    let asked = 0
+    answer.account = () => {
+      asked += 1
+      return next.response
+    }
+    readAgain()
+    await waitFor(() => expect(asked).toBe(1))
+    await act(async () => undefined)
+    expectMessageOnTheHeadingLine(kind)
+
+    await act(async () => next.answer(jsonResponse(200, OWING_ACCOUNT)))
+    await waitFor(() => expect(failureMessages()).toEqual([]))
+    expect(screen.getByRole('heading', { name: CUSTOMERS_TEXT.accountHeading })).toBeInTheDocument()
+  },
+)
+
+/** Ana's card with both reads answering whatever `answer` holds at the time. */
+function stubBoth(account: () => Response = () => jsonResponse(200, OWING_ACCOUNT)) {
+  const answer: Record<'customer' | 'account', () => Response | Promise<Response>> = {
+    customer: () => jsonResponse(200, OWING_CUSTOMER),
+    account,
+  }
+  api.mockImplementation(
+    dispatchFetch({
+      'GET /customers/1': () => answer.customer(),
+      'GET /customers/1/account': () => answer.account(),
+    }),
+  )
+  return answer
+}
+
+test('a Payment deleted with both reloads failing leaves the old Balance, the rows, New sale and one message', async () => {
+  const answer = stubBoth(() => jsonResponse(200, accountFixture))
+  const base = api.getMockImplementation() as typeof fetch
+  api.mockImplementation((input, init) => {
+    if (init?.method !== 'DELETE') return base(input, init)
+    answer.customer = networkFailure
+    answer.account = networkFailure
+    return Promise.resolve(new Response(null, { status: 204 }))
+  })
+  renderFicha('1')
+  await screen.findByText('Payment · Cash')
+
+  await userEvent.click(screen.getAllByRole('button', { name: CUSTOMERS_TEXT.deletePayment })[0] as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: COMMON_TEXT.yesDelete }))
+
+  await waitFor(() => expectMessageOnTheHeadingLine('offline'))
+  expect(screen.getByText('Owes you').parentElement).toHaveTextContent('$ 11.000')
+  expect(screen.getByText('Payment · Cash')).toBeInTheDocument()
+  expect(screen.getByText('Payment · Transfer')).toBeInTheDocument()
+  expect(screen.getByText('Sale #3')).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: CUSTOMERS_TEXT.deletePayment })).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'New sale to Ana' })).toBeInTheDocument()
+})
+
+test.each(FAILED_READS)(
+  'with rows, a Customer re-read alone that $title keeps the card and says so on the heading line',
+  async ({ fail, kind }) => {
+    const answer = stubBoth()
+    renderFicha('1')
+    await screen.findByText('Left owing')
+
+    answer.customer = fail
+    readAgain()
+
+    await waitFor(() => expectMessageOnTheHeadingLine(kind))
+    expectCardKept()
+  },
+)
+
+test.each(FAILED_READS)(
+  'with no rows, a Customer re-read that $title keeps the card and says so once under the heading',
+  async ({ fail, kind }) => {
+    const answer = stubBoth(() => jsonResponse(200, EMPTY_ACCOUNT))
+    const { queryClient } = renderFichaWithClient('1')
+    await waitFor(() => expect(queryClient.getQueryData(keys.customerAccount('1'))).toBeDefined())
+
+    answer.customer = fail
+    readAgain()
+
+    await waitFor(() => expect(failureMessages()).toHaveLength(1))
+    const text = kind === 'offline' ? SIN_CONEXION_MENSAJE : ERROR_GENERICO_MENSAJE
+    expect(within(accountRegion()).getByText(text)).toBeInTheDocument()
+    // Under the heading, not on its line.
+    const headingLine = screen.getByRole('heading', { name: CUSTOMERS_TEXT.accountHeading }).parentElement
+    expect(headingLine).not.toContainElement(failureMessages()[0] as HTMLElement)
+    expect(within(accountRegion()).queryByText('apostrophe needs a connection.') !== null).toBe(kind === 'offline')
+    expect(screen.getByRole('link', { name: 'New sale to Ana' })).toBeInTheDocument()
+  },
+)
+
+test.each([
+  { account: FAILED_READS[1], customer: FAILED_READS[0] },
+  { account: FAILED_READS[0], customer: FAILED_READS[1] },
+])('when both re-reads fail differently, the account read $account.title is the one said', async ({ account, customer }) => {
+  const answer = stubBoth()
+  const { queryClient } = renderFichaWithClient('1')
+  await screen.findByText('Left owing')
+
+  answer.account = account!.fail
+  answer.customer = customer!.fail
+  readAgain()
+
+  await waitFor(() => {
+    expect(queryClient.getQueryState(keys.customer('1'))?.error).toBeTruthy()
+    expectMessageOnTheHeadingLine(account!.kind)
+  })
+})
+
+test('a gone answer to a Customer re-read replaces the card already shown', async () => {
+  const answer = stubBoth()
+  renderFicha('1')
+  await screen.findByText('Left owing')
+
+  answer.customer = () => jsonResponse(404, { detail: 'no such customer', code: 'customer.not_found' })
+  readAgain()
+
+  expect(await screen.findByText('That is gone.')).toBeInTheDocument()
+  expect(screen.queryByText('Left owing')).not.toBeInTheDocument()
+})
+
+test('a re-read that fails behind the delete dialog leaves the dialog and its focused button in place', async () => {
+  const answer = stubBoth(() => jsonResponse(200, accountFixture))
+  renderFicha('1')
+  await screen.findByText('Payment · Cash')
+  await userEvent.click(screen.getAllByRole('button', { name: CUSTOMERS_TEXT.deletePayment })[0] as HTMLElement)
+  const dialog = screen.getByRole('alertdialog')
+  const focused = document.activeElement
+  expect(dialog).toContainElement(focused as HTMLElement)
+
+  answer.customer = networkFailure
+  answer.account = networkFailure
+  readAgain()
+  await waitFor(() => expect(failureMessages()).toHaveLength(1))
+
+  expect(screen.getByRole('alertdialog')).toBe(dialog)
+  expect(document.activeElement).toBe(focused)
+})
+
+/** The card under the real `GatedLayout`, whose `me` read answers whatever `answer.me` holds. */
+function renderGatedFicha() {
+  const answer = stubBoth()
+  const me = { answer: (): Response | Promise<Response> => jsonResponse(200, ME) }
+  const card = api.getMockImplementation() as typeof fetch
+  api.mockImplementation((input, init) => (input === '/auth/me' ? Promise.resolve(me.answer()) : card(input, init)))
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter(
+    [{ element: <GatedLayout />, children: [{ path: CUSTOMER, element: <ClienteFicha /> }] }],
+    { initialEntries: [pathTo(CUSTOMER, { id: 1 })] },
+  )
+  render(
+    <QueryClientProvider client={queryClient}>
+      <SheetRouterProvider router={router}>
+        <RouterProvider router={router} />
+      </SheetRouterProvider>
+    </QueryClientProvider>,
+  )
+  return { answer, me, queryClient }
+}
+
+test('on return to the app with me, the Customer and the account all failing, the card stays with one message', async () => {
+  const { answer, me, queryClient } = renderGatedFicha()
+  await screen.findByText('Left owing')
+
+  me.answer = networkFailure
+  answer.customer = networkFailure
+  answer.account = networkFailure
+  readAgain()
+
+  await waitFor(() => {
+    expect(queryClient.getQueryState(keys.me())?.error).toBeTruthy()
+    expectMessageOnTheHeadingLine('offline')
+  })
+  expectCardKept()
+})
+
+test('a failed re-read of me alone says nothing on the card', async () => {
+  const { me, queryClient } = renderGatedFicha()
+  await screen.findByText('Left owing')
+
+  me.answer = () => jsonResponse(500, {})
+  readAgain()
+  await waitFor(() => expect(queryClient.getQueryState(keys.me())?.error).toBeTruthy())
+  await act(async () => undefined)
+
+  expect(failureMessages()).toEqual([])
+  expectCardKept()
+})
+
+test('the card behind Edit customer says nothing when its reads fail', async () => {
+  const answer = stubBoth()
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MoneyFormatProvider format={ME.money}>
+        <CustomerCardBehind customerId="1" />
+      </MoneyFormatProvider>
+    </QueryClientProvider>,
+  )
+  await screen.findByText('Left owing')
+
+  answer.customer = () => jsonResponse(500, {})
+  answer.account = networkFailure
+  readAgain()
+  await waitFor(() => expect(queryClient.getQueryState(keys.customerAccount('1'))?.error).toBeTruthy())
+  await waitFor(() => expect(queryClient.getQueryState(keys.customer('1'))?.error).toBeTruthy())
+  await act(async () => undefined)
+
+  expect(failureMessages()).toEqual([])
+  expect(screen.getByText(CUSTOMERS_TEXT.accountHeading)).toBeInTheDocument()
+  expect(screen.getByText('Left owing')).toBeInTheDocument()
 })

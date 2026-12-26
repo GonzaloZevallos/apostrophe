@@ -563,4 +563,12 @@ export const SALES_STATES: readonly WalkState[] = [
     visible: SALES_TEXT.assignCustomer,
     offendersAs: 'VentaDetalle',
   },
+  {
+    // The crash card, with the bar and the back arrow: the detail's lines are read with no guard, so `null` throws while it draws.
+    screen: 'sale/crash-card',
+    route: SALE.replace(':id', '{owing_sale}'),
+    steps: [],
+    visible: common('common:somethingWentWrong'),
+    reads: [{ path: SALE_DETAIL_PATH, status: 200, body: { ...DETAIL_UNPAID, lines: null } }],
+  },
 ]
