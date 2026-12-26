@@ -96,11 +96,11 @@ function linesUnder(title: string): (string | null)[] {
 }
 
 test.each([
-  ['a string as one line', 'Back to $ 9.000 from 12/09', ['Back to $ 9.000 from 12/09']],
+  ['a string as one line', 'Back to $ 9.000 from 12/09', ['Back to $\u00a09.000 from 12/09']],
   [
     'a list as one line each, keeping every symbol beside its figure',
     ['Its payment of $ 5.000 (Cash) is deleted too.', 'Back to $ 9.000 from 12/09'],
-    ['Its payment of $ 5.000 (Cash) is deleted too.', 'Back to $ 9.000 from 12/09'],
+    ['Its payment of $\u00a05.000 (Cash) is deleted too.', 'Back to $\u00a09.000 from 12/09'],
   ],
 ])('the detail shows %s', (_name, detail, expected) => {
   render(

@@ -162,7 +162,7 @@ Una lectura descartada no muestra nada ni lleva a ningún lado, termine como ter
 
 ### La línea del pago (parte 1 de GH-2133)
 
-Anular una Sale borra también su On-the-spot payment. La confirmación lo dice en una línea propia, debajo de la pregunta y antes de "This can't be undone.": "Its payment of {monto} ({medio}) is deleted too." (`sales:detail.confirm.paymentDeleted`). Por ejemplo, "Its payment of $5.000 (Cash) is deleted too."
+Anular una Sale borra también su On-the-spot payment. La confirmación lo dice en una línea propia, debajo de la pregunta y antes de "This can't be undone.": "Its payment of {monto} ({medio}) is deleted too." (`sales:detail.confirm.paymentDeleted`). Por ejemplo, "Its payment of $ 5.000 (Cash) is deleted too."
 
 - El monto y el medio salen solo de `void_effect.on_the_spot` (`void-effect.md`), en la Sale recién leída, nunca de la copia que ya tenía la pantalla. Es lo que se pagó en el momento, también cuando fue parcial, y nunca el total de la Sale. El front no calcula nada, y el monto va en el Money format del Business.
 - Aparece con o sin Customer.

@@ -52,12 +52,12 @@ function detailLines(): (string | null)[] {
 
 describe('a readable On-the-spot payment', () => {
   test.each([
-    ['paid in full', paidOnTheSpot(11000, 'Cash'), 'Its payment of $ 11.000 (Cash) is deleted too.'],
-    ['paid in part, so not the total', paidOnTheSpot(4000, 'Bank transfer'), 'Its payment of $ 4.000 (Bank transfer) is deleted too.'],
+    ['paid in full', paidOnTheSpot(11000, 'Cash'), 'Its payment of $\u00a011.000 (Cash) is deleted too.'],
+    ['paid in part, so not the total', paidOnTheSpot(4000, 'Bank transfer'), 'Its payment of $\u00a04.000 (Bank transfer) is deleted too.'],
     [
       'on a Sale with no Customer',
       { customer: null, ...paidOnTheSpot(11000, 'Cash') },
-      'Its payment of $ 11.000 (Cash) is deleted too.',
+      'Its payment of $\u00a011.000 (Cash) is deleted too.',
     ],
   ])('is named before "This can\'t be undone." when %s', (_name, changes, line) => {
     renderConfirm(saleWith(changes))
@@ -102,7 +102,7 @@ test('asks the question and hands each answer to its callback', async () => {
   renderConfirm(saleWith({}), { onConfirm, onCancel })
 
   expect(screen.getByRole('alertdialog')).toHaveAccessibleName(
-    'Delete the sale of $ 11.000 from 14/09? 3,5 g go back to stock.',
+    'Delete the sale of $ 11.000 from 14/09? 3,5\u00a0g go back to stock.',
   )
   await user.click(screen.getByRole('button', { name: 'No, keep it' }))
   expect(onCancel).toHaveBeenCalledOnce()
