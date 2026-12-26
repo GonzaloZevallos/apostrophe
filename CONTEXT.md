@@ -779,7 +779,7 @@ Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, e
 _Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
 
 **Front report**:
-Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Todavía ninguna ruta lo recibe. _In the app_: no tiene palabra propia.
+Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada. No es el Error record: sus frames nunca se guardan. Lo recibe `POST /error-reports`, con Session y dentro de un límite, y todavía ninguna parte del front lo manda (docs/product/error-records.md). _In the app_: no tiene palabra propia.
 _Avoid_: crash report, client error, telemetry, stack trace
 
 **Void effect**:
