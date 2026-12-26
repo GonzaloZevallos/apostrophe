@@ -4,6 +4,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -12,6 +13,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -20,6 +22,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -28,6 +31,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -82,6 +86,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/tapBudget.spec.ts"
   ],
@@ -93,6 +98,7 @@
     "web/e2e/inicioCobrar.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/panel.spec.ts",
     "web/e2e/passwords.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
@@ -155,6 +161,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/priceModal.spec.ts",
@@ -170,6 +177,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/withdrawals.spec.ts"
   ],
@@ -185,6 +193,7 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/leaveWithBack.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/panel.spec.ts",
     "web/e2e/paymentReveal.spec.ts",
     "web/e2e/payments.spec.ts",
@@ -201,6 +210,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/tapBudget.spec.ts"
   ],
@@ -212,6 +222,7 @@
     "web/e2e/inicioCobrar.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/panel.spec.ts",
     "web/e2e/passwords.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
@@ -259,6 +270,7 @@
     "web/e2e/flow.spec.ts",
     "web/e2e/insets.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/phoneChrome.spec.ts",
     "web/e2e/pressed.spec.ts",
     "web/e2e/priceModal.spec.ts",
@@ -277,6 +289,7 @@
     "web/e2e/insets.spec.ts",
     "web/e2e/leaveWithBack.spec.ts",
     "web/e2e/navigation.spec.ts",
+    "web/e2e/nothingSharedMoves.spec.ts",
     "web/e2e/onboarding.spec.ts",
     "web/e2e/paymentReveal.spec.ts",
     "web/e2e/payments.spec.ts",

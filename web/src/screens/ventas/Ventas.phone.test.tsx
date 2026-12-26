@@ -80,6 +80,26 @@ test('on the computer the period tabs stay the plain tab list', () => {
   expect(group.querySelector('.pestanas__celdas')).toBeNull()
 })
 
+test('on the phone the title and the avatar are alone in one row, title first', () => {
+  stubViewport(false)
+  renderVentas()
+
+  const title = screen.getByText('Sales')
+  const avatar = screen.getByRole('link', { name: 'Settings' })
+  expect(title.previousElementSibling).toBeNull()
+  expect(title.nextElementSibling).toBe(avatar)
+  expect(avatar.nextElementSibling).toBeNull()
+})
+
+test('on the computer the title sits beside the period tabs, with no row around it and no avatar', () => {
+  stubViewport(true)
+  renderVentas()
+
+  const title = screen.getByText('Sales')
+  expect(title.parentElement).toBe(screen.getByRole('group', { name: 'Period' }).parentElement)
+  expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
+})
+
 test('before its first answer the list is only the loading state: no figure, no empty text', () => {
   stubViewport(false)
   renderVentas()
