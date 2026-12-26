@@ -775,7 +775,7 @@ El registro que deja un error inesperado de la API o del front en la computadora
 _Avoid_: log, crash report, trace, telemetry, incident, alert
 
 **Crash message**:
-Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección; salvo en Home y en las direcciones públicas, suma debajo Go to Home, que abre Home con una carga completa. Ninguna de las dos acciones conserva lo tipeado. Nunca muestra texto técnico ni deja un Error record, y no es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
+Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, o de la app entera cuando no se puede dibujar, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección; salvo en Home y en las direcciones públicas, suma debajo Go to Home, que abre Home con una carga completa. Ninguna de las dos acciones conserva lo tipeado. Nunca muestra texto técnico ni deja un Error record, y no es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
 _Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
 
 **Front report**:

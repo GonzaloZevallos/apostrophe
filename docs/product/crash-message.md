@@ -5,11 +5,9 @@
 
 # Crash message
 
-Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no existe.
-
 ## Qué es
 
-El Crash message es lo que la app muestra cuando una pantalla se rompe al dibujarse: una tarjeta con el Attention icon, la oración "Something went wrong." y el botón **Reload**, y debajo de ella, según la dirección, la acción **Go to Home**. Ocupa el lugar de lo que se rompió, en cualquier dirección de la app, con la sesión iniciada o no. Reemplaza a la página de error propia del router, que mostraba texto técnico y ningún paso claro para seguir.
+El Crash message es lo que la app muestra cuando una pantalla se rompe al dibujarse, o cuando la app falla por fuera de sus rutas y no se puede dibujar entera: una tarjeta con el Attention icon, la oración "Something went wrong." y el botón **Reload**, y debajo de ella, según la dirección, la acción **Go to Home**. Ocupa el lugar de lo que se rompió, en cualquier dirección de la app, con la sesión iniciada o no. Reemplaza a la página de error propia del router, que mostraba texto técnico y ningún paso claro para seguir.
 
 Vale primero para el teléfono, y también para la computadora y para quien todavía no inició sesión (Sign in, Invitation, Reset).
 
@@ -27,6 +25,7 @@ Vale primero para el teléfono, y también para la computadora y para quien toda
 | Una pantalla, o el marco de una sección (Home, Settings, Products, Customers) | Se queda donde esa dirección la muestra normalmente |
 | El marco que la dibuja o alguno que lo contiene (`Shell`, `GatedLayout`, `Root`) | No se muestra |
 | Onboarding, Sign in, Invitation, Reset | No se muestra: estas direcciones nunca la tienen |
+| Algo por fuera de las rutas: la app no se puede dibujar entera | No se muestra |
 | Una dirección desconocida | Como la muestra normalmente esa dirección: hoy lleva a Home, así que vale el caso de Home |
 
 - Un formulario o una Sheet que en el teléfono no muestra la barra tampoco la muestra cuando se rompe: las salidas son Reload y Go to Home.
@@ -75,11 +74,18 @@ Es la segunda acción, para salir de una pantalla que se rompe cada vez.
 
 ## Fuera de las rutas
 
-**Planned in GH-1905 (not yet in the code)**: el mismo mensaje cuando la app falla por fuera de sus rutas y no se puede dibujar entera.
+Cuando la app falla por fuera de sus rutas, por ejemplo en un provider que las envuelve o en el router mismo, y no se puede dibujar entera, muestra la misma tarjeta, sin la Navigation. Go to Home sigue la misma regla que en una pantalla rota, y las dos acciones son cargas completas.
+
+Límites:
+
+- Una falla antes de que la app se dibuje por primera vez, como al cargar su código, todavía deja la página en blanco.
+- Si falla la propia tarjeta, nada la reemplaza.
+- La dirección puede cambiar después de dibujada la tarjeta (con Back, o por una respuesta tardía que termina la Session). La tarjeta conserva las acciones que tenía, y Reload carga la dirección nueva.
 
 ## Reglas
 
 - Toda ruta que dibuja algo usa `CrashScreen` como su `errorElement`, sin ningún envoltorio. Lo pone un solo lugar de `web/src/router.tsx` para toda la tabla de rutas, y un test las recorre y falla si a alguna le falta.
+- Por fuera de las rutas, `App` envuelve todo lo que dibuja en `AppBoundary` (`web/src/components/AppBoundary.tsx`), que muestra la misma `CrashScreen`.
 - La tarjeta no recibe props ni depende del router, de una lectura ni de un provider de la app, así que se puede dibujar donde sea que haya fallado algo.
 - Nada lee el error capturado, y la tarjeta no agrega ningún registro ni reporte.
 - Ningún código de producción tiene un switch o parámetro que sirva solo para romper una pantalla.
@@ -94,7 +100,7 @@ Es la segunda acción, para salir de una pantalla que se rompe cada vez.
 
 ## Métricas
 
-1. **Siempre el mismo mensaje.** Cuando se rompe una pantalla, el marco de una sección o un marco de la app, con la sesión iniciada o no, hay exactamente un aviso con "Something went wrong." y 0 apariciones del texto del error o de la página del router. Hay 0 rutas que dibujan algo sin la tarjeta. Lo prueba `web/src/router.crash.test.tsx`: rompe pantallas representativas, los cuatro marcos de sección, `Shell`, `GatedLayout`, `Root`, Onboarding y Sign in, y cubre las demás rutas, Invitation y Reset incluidas, con el recorrido de la tabla.
+1. **Siempre el mismo mensaje.** Cuando se rompe una pantalla, el marco de una sección o un marco de la app, o la app falla por fuera de sus rutas, con la sesión iniciada o no, hay exactamente un aviso con "Something went wrong." y 0 apariciones del texto del error o de la página del router. Hay 0 rutas que dibujan algo sin la tarjeta. Lo prueba `web/src/router.crash.test.tsx`: rompe pantallas representativas, los cuatro marcos de sección, `Shell`, `GatedLayout`, `Root`, Onboarding y Sign in, y cubre las demás rutas, Invitation y Reset incluidas, con el recorrido de la tabla. Lo de afuera de las rutas lo prueba `web/src/App.crash.test.tsx`, que rompe los providers y el router.
 2. **Reload recarga de verdad.** Un toque hace una carga completa de la misma dirección. Lo prueba `web/e2e/crashScreen.spec.ts`.
 3. **Nada muerto parece vivo.** Con un formulario roto hay 0 paneles muertos a la vista, en el teléfono y en la computadora, y una lista viva sigue presente y usable. Lo prueban los dos archivos anteriores y `web/src/components/CrashScreen.css.test.ts`.
 4. **Cumple en el teléfono.** El Mobile check recorre el estado `sale/crash-card`, con las dos acciones, con 0 infractores nuevos. Reconoce la tarjeta por el texto de Reload, porque la oración también es el comienzo de otro mensaje.

@@ -12,7 +12,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 
 ## Qué es
 
-**Planned in GH-1905 (not yet in the code)**, salvo el mensaje de una pantalla que se rompe al dibujarse, que ya existe ([Crash message](crash-message.md)):
+**Planned in GH-1905 (not yet in the code)**, salvo el mensaje de una pantalla que se rompe al dibujarse, o de la app que no se puede dibujar entera, que ya existe ([Crash message](crash-message.md)):
 
 Un error inesperado de la app deja un **Error record** en la computadora que corre la instalación, sin datos personales. El Operator los lee con un solo comando. Ningún User los ve y ninguna pantalla los muestra. Cuando el error afecta a la persona, la app le muestra un mensaje legible y una forma de seguir, nunca una pantalla en blanco.
 
@@ -134,7 +134,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Se rompe Home | El mismo mensaje, solo con **Reload**: **Go to Home** llevaría a la misma falla |
 | Se rompe una pantalla antes de iniciar sesión | Lo mismo, solo con **Reload** |
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
-| La app falla por fuera de sus rutas y no se puede dibujar entera | **Planned in GH-1905 (not yet in the code)**: el mismo mensaje, sin la Navigation |
+| La app falla por fuera de sus rutas y no se puede dibujar entera | El mismo mensaje, sin la Navigation |
 | Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
 | Un error sin efecto visible | No se muestra nada. **Planned in GH-1905 (not yet in the code)**: se registra |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
@@ -160,7 +160,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
-3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no. Ya se cumple cuando se rompe algo dentro de las rutas de la app, con las métricas de [Crash message](crash-message.md); falta lo que falla por fuera de ellas.
+3. **Nunca una pantalla en blanco.** Después de un error del front, la persona lee un mensaje claro y puede seguir, con la sesión iniciada o no. Ya se cumple cuando se rompe algo dentro de las rutas de la app y cuando falla algo que las envuelve, con las métricas y los límites de [Crash message](crash-message.md).
 4. **El release sirve para comparar.** Con el arranque normal y git disponible, todo registro nuevo de la API lleva el commit completo que estaba corriendo, sin que el Operator configure nada; en cualquier otro caso lleva un commit válido puesto a mano o `unknown`, y la app arranca siempre. Lo prueban los tests.
 5. **La falla de la marca de primer uso queda registrada sin que el User lo note.** Cada pedido en el que la base de datos no puede guardar la marca deja exactamente un registro, sin ningún dato de muestra marcado, y una lectura sana no deja ninguno. La respuesta es la misma aunque el registro no se pueda escribir. Lo prueban los tests.
 6. **La instalación recibe un error del front sin riesgo.** Lo prueban los tests:
