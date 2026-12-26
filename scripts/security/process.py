@@ -1,5 +1,5 @@
 """How the security scripts start another program: with the inherited settings of git, gitleaks,
-npm, uv and pip removed, and with failures that never carry what the program printed."""
+Semgrep, npm, uv and pip removed, and with failures that never carry what the program printed."""
 
 from __future__ import annotations
 
@@ -41,7 +41,8 @@ def _is_inherited_setting(name: str) -> bool:
     """Whether `name` could change what git reads or what a scanner covers, asks or reports."""
     if name.lower().startswith("npm_config_"):
         return name.lower() != _KEPT_NPM
-    return name.startswith(("GIT_", "GITLEAKS_", "UV_", "PIP_")) and name not in _KEPT_UV
+    scanners = ("GITLEAKS_", "SEMGREP_")
+    return name.startswith(("GIT_", "UV_", "PIP_", *scanners)) and name not in _KEPT_UV
 
 
 def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
@@ -51,7 +52,6 @@ def cleaned_environment(inherited: Mapping[str, str]) -> dict[str, str]:
     merge: the scan of merges redoes each merge, and a clone's own driver would change what it
     reports. Another custom driver needs a pin of its own, and the other settings of a
     repository's `.git/config` still apply."""
-    """`inherited` with nothing left that changes what git reads or what a scanner reports."""
     kept = {name: value for name, value in inherited.items() if not _is_inherited_setting(name)}
     return {
         **kept,

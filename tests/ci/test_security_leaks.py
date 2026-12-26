@@ -74,7 +74,7 @@ def test_the_whole_command_that_reads_the_merges(log_range: str) -> None:
     ]
 
 
-def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_eight() -> None:
+def test_the_cleaned_environment_drops_git_and_scanner_variables_and_pins_eight() -> None:
     inherited = {
         "PATH": "/usr/bin",
         "GITHUB_SHA": "kept",
@@ -84,6 +84,8 @@ def test_the_cleaned_environment_drops_git_and_gitleaks_variables_and_pins_eight
         "GIT_NO_REPLACE_OBJECTS": "0",
         "GITLEAKS_CONFIG": "permissive.toml",
         "GITLEAKS_CONFIG_TOML": "[allowlist]",
+        "SEMGREP_RULES": "p/permissive",
+        "SEMGREP_APP_TOKEN": "a-token",
     }
 
     assert cleaned_environment(inherited) == {
