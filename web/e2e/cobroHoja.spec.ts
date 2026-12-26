@@ -217,7 +217,11 @@ for (const viewport of VIEWPORTS) {
     for (const origin of ORIGINS) {
       // One business per origin: Close, then a partial save, then the payment that settles Carla, each
       // from the page freshly loaded and scrolled (one setup serves the three, which keeps the suite short).
-      test(`from ${origin}: Close, a partial save and a full payment return to the same offset and focus`, async ({ page }) => {
+      const title =
+        origin === 'card'
+          ? 'Close returns to the same offset, a partial save and a full payment show the new row; focus returns'
+          : 'Close, a partial save and a full payment return to the same offset and focus'
+      test(`from ${origin}: ${title}`, async ({ page }) => {
         test.setTimeout(300_000)
         await makeDebtor(page)
         // Each page is made long enough to scroll, so the offset restored is a real one.
@@ -233,10 +237,13 @@ for (const viewport of VIEWPORTS) {
           // The origins keep the control near the top; scroll so it sits 100 px below it, or as far as the page goes.
           await opener.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 100))
           await expect(opener).toBeInViewport()
+          // Only a save from the card leaves the place behind: it shows the Payment's row (GH-2080).
+          const reveals = origin === 'card' && how !== 'close'
           const before = await scrollY(page)
           expect(before).toBeGreaterThan(50)
           await opener.click()
           await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeVisible()
+          const saved = reveals ? savedPaymentRow(page) : null
 
           if (how === 'close') {
             await page.getByRole('button', { name: 'Close' }).click()
@@ -249,8 +256,13 @@ for (const viewport of VIEWPORTS) {
           }
           await expectPath(page, ORIGIN_PATH[origin])
           await expect(page.getByRole('dialog')).toHaveCount(0)
+          const row = await saved
+          const expectPlace = async () => {
+            if (row === null) await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(2)
+            else await expect.poll(() => rowProblems(page, row, { atOffset: true })).toEqual([])
+          }
 
-          await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(2)
+          await expectPlace()
           if (how !== 'full') {
             await expect(openerOn(page, origin)).toBeFocused()
           } else if (origin === 'customers') {
@@ -266,7 +278,7 @@ for (const viewport of VIEWPORTS) {
             await expect(page.locator(':focus')).toHaveText('Carla Cobrar')
           }
           // Moving through the page afterwards finds it where it was left.
-          await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(2)
+          await expectPlace()
         }
       })
     }
@@ -300,3 +312,4 @@ import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 // Imported down here, not at the top: the toast rule (`e2eToastRule.test.ts`) lists this spec's
 // sites by line number, and a line above them would move every one.
 import { FRONT_HEADER } from '../src/api/client.js'
+import { rowProblems, savedPaymentRow } from './helpers/accountRow.js'

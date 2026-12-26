@@ -25,6 +25,8 @@ import { debtorsOf } from '../../test/debtors'
 import { DEBTORS_PATH, withoutDebtorsQuery } from '../../test/debtorsRead'
 import { aProduct } from '../../test/products'
 
+// ScrollSync takes the entry on the return to the card (ScrollSync.test.tsx): left out, so the cases read what the save wrote.
+vi.mock('../../shell/ScrollSync', () => ({ default: () => null }))
 const ME = { email: 'a@b.com', business_name: 'Business', today: '2026-10-03', money: { symbol: '$', decimals: 0 } }
 const OWING = { id: 1, name: 'Ana Pérez', phone: '+5491122334455', phone_display: '+54 9 11 2233-4455', vip: false, balance: 11000, owing_since: '2026-09-14', standing: 'owes' }
 const ACCOUNT = {
