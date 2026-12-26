@@ -487,16 +487,57 @@ describe('the walked Void confirmation with long texts', () => {
     expect(state?.reads?.[0]).toMatchObject({ status: 200, body: DETAIL_VOID_LONG })
   })
 
+  const stub = DETAIL_VOID_LONG
+  const nineDigits = (figure: number | undefined): boolean => /^\d{9}$/.test(String(Math.abs(figure ?? 0)))
+
+  /** Every number under `value` too large for the page behind the question, named by its path: a Total that long overflows at 320 px (#1396). */
+  function largeFigures(value: unknown, path: string): string[] {
+    if (typeof value === 'number') return Math.abs(value) < 100_000 ? [] : [`${path} is a large figure outside void_effect`]
+    if (typeof value !== 'object' || value === null) return []
+    return Object.entries(value).flatMap(([key, inner]) => largeFigures(inner, path === '' ? key : `${path}.${key}`))
+  }
+
+  /** Why `candidate` is not the long stub this state needs; empty when it is. */
+  function longStubProblems(candidate: typeof stub): string[] {
+    const { void_effect: effect, ...outside } = candidate
+    const { customer, payment_method: method, lines } = outside
+    const problems: string[] = []
+    if (!/^\S{60}$/.test(customer.name)) problems.push('customer.name is not 60 characters without spaces')
+    if (method?.name.length !== 60) problems.push('payment_method.name is not 60 characters')
+    if (effect.on_the_spot?.method.length !== 60) problems.push('void_effect.on_the_spot.method is not 60 characters')
+    if (!nineDigits(effect.on_the_spot?.amount)) problems.push('void_effect.on_the_spot.amount is not nine digits')
+    if (!nineDigits(effect.balance_after?.balance)) problems.push('void_effect.balance_after.balance is not nine digits')
+    if (lines.length === 0) problems.push('there is no line')
+    return [...problems, ...largeFigures(outside, '')]
+  }
+
   it('carries two names of sixty characters and nine-digit figures in void_effect only', () => {
-    const { customer, void_effect: effect, payment_method: method, total, lines } = DETAIL_VOID_LONG
-    expect(customer.name).toMatch(/^\S{60}$/)
-    expect(method?.name).toHaveLength(60)
-    expect(effect.on_the_spot?.method).toHaveLength(60)
-    expect(String(Math.abs(effect.on_the_spot?.amount ?? 0))).toHaveLength(9)
-    expect(String(Math.abs(effect.balance_after?.balance ?? 0))).toHaveLength(9)
-    expect(total).toBeLessThan(100_000)
-    expect(lines.length).toBeGreaterThan(0)
-    for (const line of lines) expect(line.line_total).toBeLessThan(100_000)
+    expect(longStubProblems(stub)).toEqual([])
+  })
+
+  const BIG = 123_456_789
+  const effect = stub.void_effect
+  const spot = { amount: BIG, method: stub.payment_method?.name ?? '' }
+  const after = { balance: -BIG, standing: 'credit' as const }
+  const line = (changes: object) => ({ lines: stub.lines.map((each) => ({ ...each, ...changes })) })
+
+  it.each<[string, Partial<typeof stub>, string]>([
+    ['a Customer name with a space', { customer: { ...stub.customer, name: `${'a'.repeat(30)} ${'b'.repeat(29)}` } }, 'customer.name is not 60 characters without spaces'],
+    ['a Customer name of 59 characters', { customer: { ...stub.customer, name: 'a'.repeat(59) } }, 'customer.name is not 60 characters without spaces'],
+    ['a short method name', { payment_method: { id: 2, name: 'Cash', icon: 'banknote' } }, 'payment_method.name is not 60 characters'],
+    ['a short On-the-spot method', { void_effect: { ...effect, on_the_spot: { ...spot, method: 'Cash' } } }, 'void_effect.on_the_spot.method is not 60 characters'],
+    ['an eight-digit On-the-spot amount', { void_effect: { ...effect, on_the_spot: { ...spot, amount: 12_345_678 } } }, 'void_effect.on_the_spot.amount is not nine digits'],
+    ['no Balance', { void_effect: { ...effect, balance_after: null } }, 'void_effect.balance_after.balance is not nine digits'],
+    ['a ten-digit Balance', { void_effect: { ...effect, balance_after: { ...after, balance: -1_234_567_890 } } }, 'void_effect.balance_after.balance is not nine digits'],
+    ['no line', { lines: [] }, 'there is no line'],
+    ['a nine-digit total', { total: BIG }, 'total is a large figure outside void_effect'],
+    ['a nine-digit line total', line({ line_total: BIG }), 'lines.0.line_total is a large figure outside void_effect'],
+    ['a nine-digit price', line({ price_per_gram: BIG }), 'lines.0.price_per_gram is a large figure outside void_effect'],
+    ['a nine-digit still_owed', { still_owed: BIG }, 'still_owed is a large figure outside void_effect'],
+    ['a nine-digit paid', { paid: BIG }, 'paid is a large figure outside void_effect'],
+    ['a nine-digit shipping', { shipping_charged: BIG }, 'shipping_charged is a large figure outside void_effect'],
+  ])('rejects a stub with %s', (_name, changes, problem) => {
+    expect(longStubProblems({ ...stub, ...changes })).toEqual([problem])
   })
 })
 
