@@ -1,11 +1,24 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ApiError, FRONT_HEADER, NetworkError, del, get, getBlob, patch, post, put, putBody } from './client'
+import { ApiError, FRONT_HEADER, NetworkError, UnparseableAnswer, UnreadableAnswer, del, get, getBlob, patch, post, put, putBody } from './client'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+/** A response whose body arrives in part and then loses the connection. */
+function cutResponse(status: number): Response {
+  let sent = false
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent) return controller.error(new TypeError('network error'))
+      sent = true
+      controller.enqueue(new TextEncoder().encode('{"code":'))
+    },
+  })
+  return new Response(body, { status })
 }
 
 afterEach(() => {
@@ -41,6 +54,24 @@ describe('get', () => {
 
     const error = await get('/business').catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(NetworkError)
+  })
+
+  test('an accepted body cut off midway is a NetworkError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(cutResponse(200)))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'network error' })
+  })
+
+  test('a 200 that is not JSON is an UnparseableAnswer, an UnreadableAnswer and no NetworkError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>secret', { status: 200 })))
+
+    const error = await get('/business').catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(UnparseableAnswer)
+    expect(error).toBeInstanceOf(UnreadableAnswer)
+    expect(error).not.toBeInstanceOf(NetworkError)
+    expect(error).toMatchObject({ message: 'quantity.unreadable' })
   })
 
   test('an unrecognised refusal body still becomes an ApiError, not a crash', async () => {

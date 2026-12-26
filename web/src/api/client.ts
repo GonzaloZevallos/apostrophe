@@ -35,6 +35,19 @@ export class UnreadableAnswer extends Error {
   }
 }
 
+/** An accepted body that arrived whole but is not JSON. */
+export class UnparseableAnswer extends UnreadableAnswer {}
+
+/** The one reader of a JSON body. A body that is not JSON arrived whole, and is what
+ * `unparseable` makes of it; any other failure is the connection lost midway. */
+async function readJson(response: Response, unparseable: () => Error): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch (caught) {
+    throw caught instanceof SyntaxError ? unparseable() : new NetworkError()
+  }
+}
+
 interface ErrorBody {
   code?: unknown
   count?: unknown
@@ -90,7 +103,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  return (await readJson(response, () => new UnparseableAnswer())) as T
 }
 
 /** A binary read: the answer is an image, never JSON. `no-store` so a re-read after a
