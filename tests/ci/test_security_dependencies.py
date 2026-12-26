@@ -633,6 +633,18 @@ def test_a_base_with_no_npm_files_still_has_its_python_findings(tmp_path: Path) 
     assert findings == (python_found("PYSEC-0000-1", "windows-only"),)
 
 
+@pytest.mark.parametrize("at_base", [True, False])
+def test_an_empty_export_is_never_a_clean_commit(tmp_path: Path, at_base: bool) -> None:
+    head = commit(tmp_path, {**NPM_FILES, **PYTHON_FILES})
+    runner = FakePython("# nothing locked\n")
+
+    with pytest.raises(ToolFailureError) as raised:
+        audit_commit(tmp_path, head, tools(tmp_path), tmp_path / "cache", runner, at_base=at_base)
+
+    assert str(raised.value) == "pip-audit failed: the export holds no pinned requirement"
+    assert runner.files == []
+
+
 def test_a_failed_export_is_a_tool_failure(tmp_path: Path) -> None:
     head = commit(tmp_path, {**NPM_FILES, **PYTHON_FILES})
 
