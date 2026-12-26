@@ -1,8 +1,11 @@
 /**
  * Section 9 holds in the browser too (plan, invariants): no module but
- * `api/client.ts` calls `fetch`, nothing calls `XMLHttpRequest`, and nothing touches
- * `console`, `localStorage`, `sessionStorage`, `indexedDB` or the Cache API. The
+ * `api/client.ts` and `errorReports/report.ts` calls `fetch`, nothing calls `XMLHttpRequest`,
+ * and nothing touches `console`, `localStorage`, `sessionStorage`, `indexedDB` or the Cache API. The
  * service worker carries none of these either, and has no `fetch` handler.
+ *
+ * `errorReports/report.ts` sends a Front report outside the client, so that a failed report can
+ * neither report itself nor send the person to sign in.
  *
  * ADR-0026: only `theme.ts` names `localStorage`, for the one `tema=oscuro` entry.
  *
@@ -38,7 +41,11 @@ interface Rule {
 }
 
 const RULES: Rule[] = [
-  { name: 'fetch', pattern: /\bfetch\s*\(/, allow: (path) => path.endsWith('api/client.ts') },
+  {
+    name: 'fetch',
+    pattern: /\bfetch\s*\(/,
+    allow: (path) => path.endsWith('api/client.ts') || path === 'src/errorReports/report.ts',
+  },
   { name: 'XMLHttpRequest', pattern: /\bXMLHttpRequest\b/ },
   { name: 'console', pattern: /\bconsole\s*\./ },
   {
