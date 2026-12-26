@@ -1,14 +1,13 @@
 ---
 status: accepted
 date: 2026-12-25
-summary: "El análisis estático de seguridad es Semgrep y no CodeQL: `scripts/security/install.sh` instala una versión exacta desde su propio lock y baja las reglas de `semgrep/semgrep-rules` en un commit fijo, solo los directorios `security` de Python, `cryptography`, SQLAlchemy, FastAPI, JavaScript, navegador, TypeScript y React. La licencia de las reglas no permite distribuirlas, así que ninguna entra al repositorio. El costo es un análisis entre archivos más débil"
+summary: "El análisis estático de seguridad es Semgrep y no CodeQL: `scripts/security/install.sh` instala una versión exacta desde su propio lock y baja las reglas de `semgrep/semgrep-rules` en un commit fijo, solo los directorios `security` de Python, `cryptography`, SQLAlchemy, FastAPI, JavaScript, navegador, TypeScript y React, menos unas reglas de ruido. La licencia de las reglas no permite distribuirlas, así que ninguna entra al repositorio. El costo es un análisis entre archivos más débil"
 ---
 
 # Semgrep, con las reglas bajadas en un commit fijo
 
 GH-2116 (parte 1 de GH-1973). El instalador de seguridad deja Semgrep y sus reglas junto a gitleaks. El módulo que
-lo corre, `scripts/security/static_analysis.py`, ya existe (GH-2149), pero `python -m scripts.security.scan` todavía no
-lo llama: conectarlo es de las partes siguientes, que suman a este ADR.
+lo corre es `scripts/security/static_analysis.py` (GH-2149), y `python -m scripts.security.scan` lo llama (GH-2118).
 
 ## Por qué Semgrep y no CodeQL
 
@@ -40,6 +39,38 @@ License v1.0 y remite a <https://semgrep.dev/legal/rules-license> (texto actuali
 Este repositorio es público, así que tener las reglas adentro sería distribuirlas. Por eso no entra ninguna regla ni
 muestra: el instalador las baja cada vez, en la máquina que las va a usar, y quien conecte el escaneo no debe
 publicar el directorio instalado.
+
+## Reglas que se sacan
+
+La lista `REMOVED_RULE_FILES` de `install.sh` nombra archivos de reglas de esos directorios que no se instalan. Cada
+uno tiene una sola regla. Una regla se saca solo si marca una construcción por su mera presencia y además cada
+coincidencia en el repositorio se leyó y es segura; que haya muchas no es razón. Se borran sin `-f`, así un nombre
+que quedó viejo hace fallar la instalación.
+
+- `python.lang.security.audit.formatted-sql-query`: marca cualquier consulta armada con texto. Lo que se interpola
+  son constantes, literales, un booleano o nombres del esquema entre comillas.
+- `python.sqlalchemy.security.sqlalchemy-execute-raw-query`: la misma construcción, sobre las mismas líneas y con los
+  mismos valores.
+- `python.sqlalchemy.security.audit.avoid-sqlalchemy-text`: marca cualquier texto SQL formateado. Los nombres de
+  tabla son literales de cada migración.
+- `javascript.lang.security.audit.detect-non-literal-regexp`: marca cualquier `RegExp` que no sea literal. Las
+  entradas son datos del repositorio, texto escapado, enteros o ayudas de las pruebas.
+- `javascript.lang.security.html-in-template-string`: marca cualquier plantilla con etiquetas. Son mensajes de los
+  chequeos y herramientas de diseño locales, con datos del repositorio. Las notas de la planilla comparativa pueden
+  sumar el texto de un error del navegador; se dibuja en la máquina de quien la genera.
+- `python.lang.security.audit.dangerous-subprocess-use-audit`: marca cualquier comando que no sea literal. Todos son
+  listas de argumentos, sin shell.
+- `python.lang.security.audit.dynamic-urllib-use-detected`: marca cualquier URL que no sea literal. Una tiene una
+  base HTTPS fija y la otra es el servidor local de muestra.
+- `python.lang.security.use-defused-xml`: marca el `import`. Las dos coincidencias leen informes junit de nuestras
+  propias corridas.
+- `python.lang.security.use-defused-xml-parse`: marca cualquier parseo de XML que no sea literal. Es el mismo origen.
+
+**Lo que se pierde:** sin las tres reglas de SQL, esas reglas ya no van a marcar una consulta armada con una f-string
+que se agregue después. Lo mismo vale para las otras construcciones de la lista.
+
+Se quedan, aunque sus coincidencias de hoy son seguras, `unsafe-dynamic-method` y `prototype-pollution-loop`: no está
+claro que marquen por la mera presencia, porque apuntan a una forma acotada de usar una clave que viene de afuera.
 
 ## El costo
 
@@ -88,6 +119,29 @@ Semgrep desde ese árbol, nombrando cada archivo. El comando exacto está en `bu
   pedido. Cualquier otro error, incluidos un tiempo agotado, falta de memoria o una regla rota, hace fallar la corrida,
   porque Semgrep termina con código 0 aun con errores en el informe.
 
+### Qué escanea cada corrida
+
+`scan.py` elige el alcance de Semgrep y `static_analysis.py` elige los archivos.
+
+- **Todo el alcance en HEAD, sin escanear la base** (no se perdona nada): en `full`, en un `change` sin base resuelta, y
+  en uno que toca `scripts/security/`, `scripts/docs/ci-fetch.sh` o `scripts/ci_changes.py`, o que cambia
+  `security-exceptions.toml` de cualquier forma.
+- **Solo las rutas cambiadas, en HEAD y en la base** (se perdona lo que ya estaba): en cualquier otro `change`. Un
+  archivo movido va con sus dos nombres.
+
+El alcance de gitleaks es otro: compara solo sus propias entradas, porque una entrada de otra herramienta no cambia qué
+claves puede excusar. Semgrep se amplía ante cualquier cambio del archivo de excepciones. Ampliar Semgrep no cambia el
+rango de commits de gitleaks ni cuándo corren las auditorías de dependencias.
+
+La salida nombra con `not fully read:` las rutas que no se leyeron completas en HEAD y con `not read at base:` las de la
+base.
+
+### Las muestras
+
+Cada corrida empieza por un repositorio descartable con un archivo inseguro en `app/` y otro en `web/src/`, armados en
+tiempo de ejecución, uno de ellos en una línea con el comentario que suprime hallazgos. Los dos tienen que fallar en
+`change` y en `full`, cada uno con su regla, ruta y línea; si no, el escaneo no se puede hacer.
+
 ## Qué repetir al subir Semgrep o las reglas
 
 Sobre una instalación real, con archivos inventados:
@@ -96,6 +150,8 @@ Sobre una instalación real, con archivos inventados:
   `x.d.mts.ts`;
 - con un `HOME` temporal vacío no se escribe nada en él;
 - el ID empieza con `rules.` y es idéntico desde dos carpetas de instalación;
+- `REMOVED_RULE_FILES`: que cada archivo siga teniendo una sola regla y que su razón siga valiendo. Si uno ya no
+  existe, la instalación falla;
 - ejecutables falsos `semgrep`, `pysemgrep` y `semgrep-core` primeros en `PATH` nunca se ejecutan;
 - un paquete `semgrep` falso en `PYTHONPATH` nunca se importa;
 - las reglas que usan `paths:` (hoy ninguna): correr un archivo que deban alcanzar, en una ruta como la del
@@ -107,8 +163,15 @@ Sobre una instalación real, con archivos inventados:
 
 - **Parseo parcial:** `web/src/api/paymentMethods.ts` no parsea completo: queda sin analizar la llave de cierre de
   una interfaz. No hay otra versión para probar: 1.190.0 era la más nueva publicada el 2026-12-26.
+- Para una ruta de `PARSED_IN_PART`, el escaneo imprime `not read at base:` aunque solo quedó sin leer un fragmento, y
+  sus hallazgos de la base siguen contando.
 - Un archivo que por sus palabras ninguna regla puede alcanzar no se parsea, así que no se sabe si parsea.
 - Semgrep lee parte del Python roto sin informar error de parseo.
+- **Reglas de flujo de datos (`taint`):** con la máquina cargada, Semgrep puede no informar un hallazgo en una función
+  muy grande, sin ningún error. Se vio el 2026-12-26 con `insecure-object-assign` en
+  `scripts/design/comparisons.mjs`: en el árbol completo apareció en unas corridas y en otras no, y al correr ese
+  archivo solo apareció siempre. La causa probable es el tiempo interno de ese análisis, que `--timeout=0` no saca.
+  Ese hallazgo se corrigió, así que no necesita entrada.
 
 ## Árbol completo
 

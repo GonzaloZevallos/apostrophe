@@ -28,7 +28,8 @@ import Icono from './Icono'
 
 export interface ConfirmDialogProps {
   title: string
-  detail: string
+  /** One sentence, or a list with each sentence on its own line. */
+  detail: string | readonly string[]
   /** A second sentence after the detail, on its own line with an attention icon. */
   attention?: string
   confirmText: string
@@ -65,6 +66,7 @@ export default function ConfirmDialog({
   const registered = layer != null
   const inLayer = phone && layer?.host != null
   const [opener] = useState(() => document.activeElement)
+  const lines = typeof detail === 'string' ? [detail] : detail
 
   // A: register (on both viewports) and make sure "No" has focus. Its cleanup only releases.
   useLayoutEffect(() => {
@@ -105,7 +107,12 @@ export default function ConfirmDialog({
     <div ref={root} className="confirmacion" role="alertdialog" aria-modal="true" aria-label={title}>
       <span className="confirmacion__texto">
         <span className="confirmacion__titulo">{money.keepTogether(title)}</span>
-        <span className="confirmacion__detalle">{money.keepTogether(detail)}</span>
+        {/* Keyed by place, so new words (a language switch) are written into the same element. */}
+        {lines.map((line, place) => (
+          <span key={place} className="confirmacion__detalle">
+            {money.keepTogether(line)}
+          </span>
+        ))}
         {attention !== undefined && (
           <span className="confirmacion__atencion">
             <Icono nombre="atencion" />

@@ -9,8 +9,9 @@
  * in the API but are left out here, as they were before this rebuild.
  * "Borrás
  * la venta" is confirmed
- * with `Antes de borrar`, naming the date and the amount of the Sale read again at the tap
- * (`useVoidSale`); "Venta guardada" with
+ * with `Antes de borrar` (`VoidSaleConfirm`), drawn from the Sale read again at the tap
+ * (`useVoidSale`, which also owns the deletion that Void and Undo share: this screen only draws it,
+ * navigates and shows its notices); "Venta guardada" with
  * Deshacer (`Estados`) is this screen's own banner, read once through
  * `readFeedback`/`clearSaleJustSaved` and cleared from history state so a refresh
  * or Back never resurrects it. "Asignar cliente" (`assign-customer`) shows only
@@ -32,7 +33,7 @@
  * with the customer now on it; lines are never repriced (PRD, "Detalle de venta").
  * A gone answer on the assign itself — the sale or the chosen customer deleted
  * meanwhile (`sale.not_found`, `sale.customer_not_found`) — follows, on that entry,
- * the same gone path `removeSale` already takes: `GONE_NOTICE` on `Ventas` (PRD:
+ * the same gone path a deletion takes: `GONE_NOTICE` on `Ventas` (PRD:
  * "assigning a customer, deleting or undoing shows 'Eso ya no está. La lista ya está
  * al día.'").
  *
@@ -50,22 +51,16 @@ import { matchPath, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError, NetworkError } from '../../api/client'
 import type { Customer } from '../../api/customers'
 import { invalidateResource, keys } from '../../api/keys'
-import { assignCustomer, deleteSale, getSale, type SaleDetail } from '../../api/sales'
+import { assignCustomer, getSale } from '../../api/sales'
 import { isGone, resolveOverride, type RefusalCode } from '../../api/refusals'
 import AvisoExito from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
-import ConfirmDialog from '../../components/ConfirmDialog'
 import { clearSaleJustSaved, gone, readFeedback, SALE_SAVED, toast } from '../../components/feedback'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import GoneScreen from '../../components/GoneScreen'
 import SinConexion from '../../components/SinConexion'
 import Loading from '../../components/Loading'
 import { SheetStackProvider, useRouterHandle, useSheet } from '../../components/useSheetStack'
-import { isUnit, type Unit } from '../../domain/units'
-import { formatDateShort } from '../../format/dates'
-import type { MoneyFormatter } from '../../format/money'
-import { useMoney } from '../../format/moneyContext'
-import { formatQuantityByUnit } from '../../format/quantity'
 import { GENERIC_REFUSAL } from './NuevaVenta'
 import NuevaVentaCliente from './NuevaVentaCliente'
 import SaleBillButton from './SaleBillButton'
@@ -75,7 +70,8 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
-import { useVoidSale } from '../../sales/useVoidSale'
+import { type FailedStep, useVoidSale } from '../../sales/useVoidSale'
+import VoidSaleConfirm from '../../sales/VoidSaleConfirm'
 import { useBackParent } from '../../shell/useBackParent'
 import ContentArea from '../../components/ContentArea'
 
@@ -93,31 +89,6 @@ const ASSIGN_OVERRIDES: Partial<Record<RefusalCode, { message: string; refetch: 
 
 export const UNDO_WINDOW_MS = 5000
 
-/** What goes back to Stock, one figure per Unit in server order, or null when any entry cannot be
- * read (not an object, a quantity that is not a number, a Unit that is not one of the seven):
- * the confirmation then says it without a figure rather than invent one. Never throws. */
-function stockBackText(value: unknown): string | null {
-  if (!Array.isArray(value)) return null
-  const list: readonly unknown[] = value
-  const entries: { unit: Unit; quantity: number }[] = []
-  for (const entry of list) {
-    if (typeof entry !== 'object' || entry === null) return null
-    if (!('quantity' in entry) || !('unit' in entry)) return null
-    const { quantity, unit } = entry
-    if (typeof quantity !== 'number' || !isUnit(unit)) return null
-    entries.push({ unit, quantity })
-  }
-  return formatQuantityByUnit(entries)
-}
-
-function deleteTitle(sale: SaleDetail, money: MoneyFormatter): string {
-  const total = money.money(sale.total)
-  const day = formatDateShort(sale.date)
-  const quantity = stockBackText(sale.total_quantity_by_unit)
-  if (quantity === null || quantity === '') return SALES_TEXT.deleteSaleConfirmNoQuantity(total, day)
-  return SALES_TEXT.deleteSaleConfirm(total, day, quantity)
-}
-
 const DELETE_TOAST = 'common:saleDeleted'
 const UNDO_TOAST = 'common:saleDeletedStockBack'
 
@@ -128,6 +99,8 @@ interface AssignOrigin {
   pageKey: string | null
   sheetKey: string
 }
+
+type FailureNotice = { saleId: string; kind: 'offline' | 'failed' }
 
 type AssignFailure = { saleId: string; kind: 'offline' } | { saleId: string; kind: 'refused'; message: string }
 
@@ -143,7 +116,6 @@ export default function VentaDetalle() {
 }
 
 function VentaDetalleScreen() {
-  const money = useMoney()
   const { id } = useParams<{ id: string }>()
   const saleId = id ?? ''
   const location = useLocation()
@@ -179,7 +151,7 @@ function VentaDetalleScreen() {
     return () => clearTimeout(timer)
   }, [undoAvailable])
 
-  const { data, error, isPending, isError } = useQuery({
+  const { data, error, isPending, isError, fetchStatus } = useQuery({
     queryKey: keys.sale(saleId),
     queryFn: () => getSale(saleId),
   })
@@ -202,21 +174,34 @@ function VentaDetalleScreen() {
     if (saleGone && accountCustomerId !== undefined) forgetGoneSale()
   }, [saleGone, accountCustomerId, forgetGoneSale])
 
-  // Kept with its Sale's id, so another Sale's page never draws it.
-  const [voidNotice, setVoidNotice] = useState<{ saleId: string; kind: 'offline' | 'failed' } | null>(null)
+  // Each kept with its Sale's id, so another Sale's page never draws it: the failed read's, below
+  // Void, and the failed deletion's, below the title.
+  const [voidNotice, setVoidNotice] = useState<FailureNotice | null>(null)
+  const [deletionNotice, setDeletionNotice] = useState<FailureNotice | null>(null)
+  function notify(step: FailedStep, kind: FailureNotice['kind']): void {
+    const show = step === 'read' ? setVoidNotice : setDeletionNotice
+    show({ saleId, kind })
+  }
+  function clearNotices(): void {
+    setVoidNotice(null)
+    setDeletionNotice(null)
+  }
   const voidOpener = useRef<HTMLElement | null>(null)
-  const voiding = useVoidSale(saleId, data?.number, {
-    onGone: () => {
-      forgetGoneSale()
-      navigate(SALES, { replace: true, state: gone() })
+  const voiding = useVoidSale(
+    saleId,
+    data?.number,
+    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus },
+    {
+      onGone: () => {
+        forgetGoneSale()
+        navigate(SALES, { replace: true, state: gone() })
+      },
+      onOffline: (step) => notify(step, 'offline'),
+      onFailed: (step) => notify(step, 'failed'),
+      onDeleted: ({ reason }) =>
+        navigate(SALES, { replace: true, state: toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) }),
     },
-    onOffline: () => setVoidNotice({ saleId, kind: 'offline' }),
-    onFailed: () => setVoidNotice({ saleId, kind: 'failed' }),
-  })
-
-  const [deleting, setDeleting] = useState(false)
-  const [deleteOffline, setDeleteOffline] = useState(false)
-  const [deleteFailed, setDeleteFailed] = useState(false)
+  )
 
   const assignSheet = useSheet(1)
   // The page's history entry at the "Assign customer" tap.
@@ -252,7 +237,7 @@ function VentaDetalleScreen() {
   // The one share of the screen, called before the error and pending returns: the title row taps
   // `onTap`, the block taps `onCopy`.
   const share = useSaleBillShare({
-    state: data === undefined ? { kind: 'loading' } : { kind: 'ready', bill: data.bill },
+    state: data === undefined || voiding.leaving ? { kind: 'loading' } : { kind: 'ready', bill: data.bill },
     refreshing,
     onCopied: () => setNotice('copied'),
   })
@@ -287,7 +272,7 @@ function VentaDetalleScreen() {
     const { caught } = failed
     if (caught instanceof ApiError && isGone(caught.code)) {
       // The sale, or the customer just chosen, is gone (a partner deleted
-      // either meanwhile): on the entry, the same gone path `removeSale` takes below.
+      // either meanwhile): on the entry, the same gone path a deletion takes above.
       // `refetchType: 'none'`: on the entry, this screen's own Sale query is still
       // mounted for one more tick and would otherwise refetch into a 404 the
       // browser logs on its own (keys.ts). Off it, the list is only left stale.
@@ -308,46 +293,27 @@ function VentaDetalleScreen() {
   }
 
   function askToVoid(event: MouseEvent<HTMLElement>): void {
-    if (deleting || !voiding.ask()) return
+    if (!voiding.ask()) return
     voidOpener.current = event.currentTarget
-    setVoidNotice(null)
-    setDeleteOffline(false)
-    setDeleteFailed(false)
+    clearNotices()
   }
 
-  async function removeSale(reason: 'borrar' | 'deshacer'): Promise<void> {
-    setDeleting(true)
-    setVoidNotice(null)
-    setDeleteOffline(false)
-    setDeleteFailed(false)
-    try {
-      await deleteSale(saleId)
-      // `refetchType: 'none'` (keys.ts): the sale just deleted is this screen's own
-      // `keys.sale(saleId)`, still mounted for one more tick — refetching it now
-      // would only answer 404. Ventas still gets a fresh list on its next mount,
-      // since the invalidated query is left stale.
-      invalidateResource(queryClient, 'sales', { refetchType: 'none' })
-      // Deshacer's own toast names the grams going back to stock (sales.md, PM
-      // adjustment 4); the explicit "Borrar venta" confirmation already named them
-      // in its question, so its toast stays the plain, existing one.
-      navigate(SALES, {
-        replace: true,
-        state: toast(reason === 'deshacer' ? UNDO_TOAST : DELETE_TOAST),
-      })
-    } catch (caught) {
-      if (caught instanceof ApiError && isGone(caught.code)) {
-        invalidateResource(queryClient, 'sales', { refetchType: 'none' })
-        navigate(SALES, { replace: true, state: gone() })
-      } else if (caught instanceof NetworkError) {
-        setDeleteOffline(true)
-      } else {
-        setDeleteFailed(true)
-      }
-    } finally {
-      setDeleting(false)
-      voiding.close()
-    }
-  }
+  const loading = (
+    <ContentArea as="main" className="pantalla">
+      <div className="cuerpo">
+        <div className="encabezado__fila">
+          <span className="encabezado__titulo" />
+        </div>
+        <Loading />
+        <div className="venta-detalle__acciones">
+          <SaleBillButton share={share} hasBill />
+        </div>
+      </div>
+    </ContentArea>
+  )
+
+  // Before the error branches: the page's own read may find the deleted Sale gone while it leaves.
+  if (voiding.leaving) return loading
 
   if (isError) {
     if (saleGone) {
@@ -371,21 +337,7 @@ function VentaDetalleScreen() {
     )
   }
 
-  if (isPending || data === undefined) {
-    return (
-      <ContentArea as="main" className="pantalla">
-        <div className="cuerpo">
-          <div className="encabezado__fila">
-            <span className="encabezado__titulo" />
-          </div>
-          <Loading />
-          <div className="venta-detalle__acciones">
-            <SaleBillButton share={share} hasBill />
-          </div>
-        </div>
-      </ContentArea>
-    )
-  }
+  if (isPending || data === undefined) return loading
   const sale = data
 
   return (
@@ -413,18 +365,17 @@ function VentaDetalleScreen() {
             <span className="venta-guardada__texto">{t(SALE_SAVED)}</span>
             <Boton
               variant="undo"
-              disabled={deleting}
+              disabled={voiding.deleting}
               onClick={() => {
-                voiding.cancel()
-                void removeSale('deshacer')
+                clearNotices()
+                voiding.undo()
               }}
             >
               {SALES_TEXT.undo}
             </Boton>
           </div>
         )}
-        {deleteOffline && <SinConexion />}
-        {deleteFailed && <ErrorGenerico />}
+        {deletionNotice?.saleId === saleId && (deletionNotice.kind === 'offline' ? <SinConexion /> : <ErrorGenerico />)}
 
         <SaleCustomerCard
           customerName={sale.customer?.name ?? null}
@@ -432,7 +383,7 @@ function VentaDetalleScreen() {
           language={i18n.language}
           payment={sale}
           onAssign={sale.customer === null ? openAssignSheet : undefined}
-          assignDisabled={refreshing || deleting}
+          assignDisabled={refreshing || voiding.deleting}
         />
 
         <SaleDetailCard
@@ -461,8 +412,8 @@ function VentaDetalleScreen() {
           <Boton
             variant="secondary"
             icon="tacho"
-            ariaBusy={voiding.busy || deleting ? true : undefined}
-            ariaDisabled={deleting ? true : undefined}
+            ariaBusy={voiding.busy ? true : undefined}
+            ariaDisabled={voiding.deleting ? true : undefined}
             onClick={askToVoid}
           >
             {t('sales:detail.void')}
@@ -482,14 +433,12 @@ function VentaDetalleScreen() {
       )}
 
       {voiding.question !== null && (
-        <ConfirmDialog
-          title={deleteTitle(voiding.question, money)}
+        <VoidSaleConfirm
+          sale={voiding.question}
           returnFocusTo={voidOpener}
-          detail={COMMON_TEXT.cannotUndo}
-          confirmText={t('sales:detail.yesVoid')}
-          cancelText={COMMON_TEXT.noKeep}
           onConfirm={() => {
-            if (!deleting) void removeSale('borrar')
+            clearNotices()
+            voiding.confirmVoid()
           }}
           onCancel={voiding.close}
         />

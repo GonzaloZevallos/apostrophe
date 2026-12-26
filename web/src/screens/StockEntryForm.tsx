@@ -340,6 +340,8 @@ export default function StockEntryForm({
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
+    // A submit before the Unit is read is dropped whole, so it leaves no refusal for later.
+    if (unitLoading) return
     // The quantity first: a refusal shows in the quantity row only, and nothing else is checked or asked.
     if (quantity.refusalBeforeSave !== null || quantityUnit.kind !== 'ready' || sendable === null) {
       setFormError(null)
@@ -596,7 +598,13 @@ export default function StockEntryForm({
               </span>
             )}
             {pinned && phone && deleteButton}
-            <Boton textOnly="submit" type="submit" disabled={sending}>
+            <Boton
+              textOnly="submit"
+              type="submit"
+              disabled={sending}
+              ariaDisabled={unitLoading ? true : undefined}
+              ariaBusy={unitLoading ? true : undefined}
+            >
               {mode === 'nuevo' ? STOCK_TEXT.guardaLaEntrada : COMMON_TEXT.save}
             </Boton>
             {!(pinned && phone) && deleteButton}

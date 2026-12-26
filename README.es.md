@@ -210,8 +210,9 @@ La guía completa (entrar desde el celular, correr todos los controles, cambiar 
 está en [docs/development.md](docs/development.md), en inglés.
 
 Todavía no está en internet ([#12](https://github.com/GonzaloZevallos/apostrophe/issues/12)).
-El hosting que tengo planeado (Render, Turso, UptimeRobot y una copia diaria cifrada) está
-en [deploy/README.md](deploy/README.md).
+La copia diaria cifrada existe como un comando que el dueño corre o agenda; Render, Turso y
+UptimeRobot son el hosting planeado. Las dos cosas están explicadas en
+[deploy/README.md](deploy/README.md).
 
 ## Entrar desde afuera con un Cloudflare Tunnel
 

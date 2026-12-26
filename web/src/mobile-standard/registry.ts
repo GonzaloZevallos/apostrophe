@@ -66,6 +66,7 @@ export const STATE_NAMES: readonly string[] = [
   'DescartarVenta',
   'VentaAsignarCliente',
   'VentaBorrar',
+  'VentaConfirmarAnularLargo',
   'CobroDesdeClientes',
   'CobroDesdeInicio',
   'CobroBorrar',

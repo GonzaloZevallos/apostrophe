@@ -612,6 +612,21 @@ async function openVoidConfirmation(figures: unknown): Promise<string> {
   return sentence.textContent ?? ''
 }
 
+test("the Void confirmation names the payment of the Sale read at the tap, not the page's", async () => {
+  const paid = (amount: number, method: string) =>
+    jsonResponse(200, { ...SALE, void_effect: { on_the_spot: { amount, method }, balance_after: null } })
+  vi.mocked(fetch).mockResolvedValueOnce(paid(1000, 'Cash'))
+  vi.mocked(fetch).mockResolvedValueOnce(paid(4000, 'Transferencia'))
+  renderDetalle()
+  await screen.findByText('Sale #2')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Void' }))
+  const dialog = await screen.findByRole('alertdialog')
+
+  expect(within(dialog).getByText(`Its payment of $${NBSP}4.000 (Transferencia) is deleted too.`, { normalizer: (text) => text })).toBeVisible()
+  expect(within(dialog).queryByText(/\(Cash\)/)).not.toBeInTheDocument()
+})
+
 test.each([
   ['kilograms', [{ unit: 'kilogram', quantity: 1.5 }], `1,5${NBSP}kg`],
   ['units', [{ unit: 'unit', quantity: 5 }], `5${NBSP}u`],
@@ -1027,7 +1042,7 @@ test('while Undo deletes, Void, Undo and Assign customer are off, Share and Copy
   expectWorking()
 })
 
-test('while "Yes, void" deletes, the same three are off behind the question, and a failure gives them back with the focus on Void', async () => {
+test('while "Yes, void" deletes, the same three are off, and a failure gives them back with the focus on Void', async () => {
   await openSale(NO_CUSTOMER, saleJustSaved())
   const read = holdNext()
   await tap('Void')
@@ -1039,7 +1054,7 @@ test('while "Yes, void" deletes, the same three are off behind the question, and
 
   await tap('Yes, void')
 
-  expect(question()).toBeInTheDocument()
+  expect(question()).not.toBeInTheDocument()
   expectFaded()
 
   await answer(jsonResponse(500, {}))
