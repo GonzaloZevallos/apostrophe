@@ -20,16 +20,20 @@ Todo lo que está arriba de Collect y aparece o desaparece solo porque el total 
 
 ### Fila por fila
 
-- **Total:** tiene un solo alto con la marca de carga (mientras los precios cargan o si su lectura falló), con la cifra y sin ninguna de las dos (una línea sin precio o un envío rechazado).
-- **Change:** con algo tipeado en Received y una elección que no es "Owes it", la fila ocupa una línea aunque no haya ninguna cifra de Change. Con Received en blanco o con "Owes it" no ocupa lugar. Con la cifra a la vista, "Change" va en el borde izquierdo y la cifra en el derecho.
-- **"Prices updated for {dd/mm}":** su lugar se reserva mientras la fila Date, shipping and note está abierta, o mientras la fecha es distinta de la que tenía la venta al abrir Collect. Alcanza también cuando la oración ocupa más de una línea, y puede quedar vacío, por ejemplo con la fila abierta en la fecha de apertura. No es la Re-pricing note del glosario.
-- **Marca de carga de la fila Date, shipping and note:** la Collect Sheet no la muestra; la carga se ve en la fila Total. El New sale register conserva la suya.
+- **Total:** tiene un solo alto con la marca de carga (mientras los precios cargan o si su lectura falló), con la cifra y sin ninguna de las dos (una línea sin precio o un envío rechazado). No lleva una reserva propia: el alto lo da la línea de su etiqueta, que está siempre.
+- **Change:** con algo tipeado en Received y una elección que no es "Owes it", la fila ocupa una línea aunque no haya ninguna cifra de Change. La reserva sale de lo tipeado, nunca de si hay cifra. Con Received en blanco (solo espacios cuenta como en blanco) o con "Owes it" no ocupa lugar. Con la cifra a la vista, "Change" va en el borde izquierdo y la cifra en el derecho.
+- **"Prices updated for {dd/mm}":** su lugar se reserva mientras la fila Date, shipping and note está abierta, o mientras la fecha es distinta de la que tenía la venta al abrir Collect. Alcanza también cuando la oración ocupa más de una línea, y puede quedar vacío, por ejemplo con la fila abierta en la fecha de apertura. Cerrar la fila en la fecha de apertura lo libera. No es la Re-pricing note del glosario.
+- **Marca de carga de la fila Date, shipping and note:** la Collect Sheet no la muestra; la carga se ve en la fila Total. El New sale register conserva la suya y no reserva el lugar del aviso.
 
 ## Lo que sí puede mover
 
 - **Lo que la vendedora tiene que arreglar:** una línea sin precio, una cantidad inválida o un Shipping charged inválido. Su explicación puede correr los campos. Aun así, Collect conserva su posición y su tamaño en el teléfono, y su ancho y su alto en la computadora.
-- **Lo que la vendedora hace ella misma:** abrir la fila de la fecha, empezar a tipear Received o cambiar cómo le pagan. No es un corrimiento causado por el total.
+- **Lo que la vendedora hace ella misma:** abrir o cerrar la fila de la fecha, empezar a tipear Received o borrarlo, o cambiar cómo le pagan. No es un corrimiento causado por el total.
 - **Un guardado que falla:** su mensaje todavía mueve el botón. El lugar de esos mensajes lo resuelve la parte 2 de GH-2178.
+
+## Límite conocido
+
+El alto de una línea se pide con la unidad `1lh`, que necesita Safari 16.4 o posterior. En un iPhone con una versión anterior la fila Change no reserva su línea, y los campos pueden correrse cuando la cifra llega o se va. El Gate corre solo en Chromium, así que no lo ve.
 
 ## Fuera de esta capacidad (por ahora)
 
@@ -40,13 +44,14 @@ Todo lo que está arriba de Collect y aparece o desaparece solo porque el total 
 
 ## Métricas
 
-Se miden en `web/e2e/collectTotalLayout.spec.ts`, con el total cargando, a la vista y fallido, y en los tests de componente. Todos pasan en el Gate.
+El lugar en pantalla se mide en `web/e2e/collectTotalLayout.spec.ts`, con la fila de la fecha abierta, Received tipeado y el total cargando, a la vista y fallido. Los tests de componente no ven el lugar: comprueban cuándo se pide la reserva, que esté vacía y que no anuncie nada. Todos corren en el Gate.
 
 - **Teléfono (320 y 390 px):** diferencias en la posición o el tamaño de Collect entre los tres estados: 0. Con el cuerpo de la Sheet arriba de todo, diferencias en el lugar del campo Received, del borde inferior de la fila Change y del borde superior del pie: 0. El botón solo no alcanza como prueba, porque el pie es fijo.
 - **Computadora (1280x900):** diferencias en la posición o el tamaño de Collect entre los tres estados: 0. Cambios en el desplazamiento del diálogo: 0.
-- **Con algo para arreglar:** diferencias en la posición o el tamaño de Collect en el teléfono: 0; en su ancho o su alto en la computadora: 0.
+- **Con algo para arreglar (se mide con un Shipping charged rechazado):** diferencias en la posición o el tamaño de Collect en el teléfono: 0; en su ancho o su alto en la computadora: 0.
 - **Fila Total:** altos distintos entre sus tres estados: 0.
-- **Fila Change:** con la cifra a la vista, "Change" y la cifra quedan a 1 px o menos de los dos bordes de la fila. Lugar ocupado con Received en blanco o con "Owes it": 0.
+- **Fila Change:** con la cifra a la vista, "Change" y la cifra quedan a 1 px o menos de los dos bordes de la fila. Lugar ocupado con Received en blanco o con "Owes it": 0 (los tests de componente comprueban que no se pide la reserva o que la fila no está).
 - **Lugares reservados vacíos:** textos mostrados o anunciados: 0.
 - Textos de la app agregados o cambiados: 0. Altos fijos en píxeles: 0.
+- **Sin medir en pantalla:** una línea sin precio, una cantidad inválida, la fila de la fecha cerrada con otra fecha y el aviso cuando ocupa más de una línea.
 - No hay medición de uso en la app; la vara de fondo sigue siendo la venta registrada desde el teléfono en menos de un minuto (sales.md, criterio 1).
