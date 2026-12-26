@@ -1,7 +1,7 @@
 /**
  * `PriceHistory` (`VerTodas.dc.html`): a variety's whole price history, newest first, as the
- * API answers it, with "Rige desde". A card (the shell draws its "‹ <variety>") and no "+ Nueva venta" (the route
- * declares `chrome: 'card'`). Each row's delete asks "Antes de borrar" first, worded by
+ * API answers it, with "Rige desde". A card (the shell draws its "‹ <variety>"; the route declares `chrome: 'card'`,
+ * so a computer's rail has its "+ Nueva venta"). Each row's delete asks "Antes de borrar" first, worded by
  * `priceDeleteNotice.ts` from the history alone (ADR-0003: it never mentions sales).
  */
 
