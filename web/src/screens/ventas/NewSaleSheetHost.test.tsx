@@ -14,6 +14,7 @@ import { inAppState } from '../../components/inAppState'
 import { SheetRouterProvider, sheetDepth } from '../../components/useSheetStack'
 import FlashProvider from '../../flash/FlashProvider'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { takeJustRecorded } from '../../justRecorded'
 import { SALE_NEW, SALES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { METHODS_ANSWER } from '../../test-payment-methods'
@@ -174,6 +175,8 @@ afterEach(() => {
   typesAnswer = null
   listOffline = false
   productsOn = () => PRODUCTS
+  // A saved Sale leaves the reveal's note, and no `ScrollSync` is mounted here to take it.
+  takeJustRecorded()
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -401,6 +404,8 @@ describe('a save', () => {
     await saveWithLine(m)
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(55, 'Ana'))
     expect(path(m)).toBe(SALE_NEW)
+    // The caller owns its exit: no note for the Customer's card either.
+    expect(takeJustRecorded()).toBeNull()
   })
 })
 

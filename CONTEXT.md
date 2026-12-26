@@ -787,5 +787,5 @@ Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-s
 _Avoid_: void preview, refund, reversal, Undo, delete impact
 
 **Payment reveal**:
-Lo que hace la ficha de un Customer al volver de guardar un Payment abierto desde ella: empieza arriba y muestra entera la fila de ese Payment en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
+Lo que hace la ficha de un Customer al volver de guardar un Payment o una Sale abiertos desde ella: empieza arriba y muestra entera la fila de ese Payment o de esa Sale en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
 _Avoid_: highlight, jump, auto-scroll, scroll restoration, note
