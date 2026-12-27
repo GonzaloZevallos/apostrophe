@@ -65,6 +65,7 @@
     "tooLarge": "Enter a smaller quantity."
   },
   "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
+  "priceWithUnit": "{{amount}} x {{unitAbbr}}",
   "priceForm": {
     "listPriceHelp": "Per {{name}}, in whole pesos",
     "bulkMinimumLabel": "Minimum in {{name}}",

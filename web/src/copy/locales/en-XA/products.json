@@ -107,6 +107,7 @@
     "tooLarge": "⟦Èňťèř å šṁåłłèř ǫûåňťìťý.·~·~·~·~·⟧"
   },
   "openingStockIntro": "⟦Ťèłł ûš ĥöŵ ṁåňý {{unitPluralLower}} ýöû ĥåṽè řìĝĥť ňöŵ.·~·~·~·~·~·~·⟧",
+  "priceWithUnit": "⟦{{amount}} ẋ {{unitAbbr}}·~⟧",
   "priceForm": {
     "listPriceHelp": "⟦Ṗèř {{name}}, ìň ŵĥöłè ṗèšöš·~·~·~·⟧",
     "bulkMinimumLabel": "⟦Ṁìňìṁûṁ ìň {{name}}·~·~⟧",
