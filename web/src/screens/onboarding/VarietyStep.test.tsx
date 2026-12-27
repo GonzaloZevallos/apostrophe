@@ -31,6 +31,7 @@ interface Stored {
   id: number
   name: string
   price: number | null
+  unit?: unknown
 }
 
 /** The API's side: the varieties it holds, and what it answers from them. */
@@ -95,7 +96,8 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response
   if (key === 'POST /api/products') {
     if (nameRefusal !== null) return Promise.resolve(json({ code: nameRefusal }, 422))
     const body = JSON.parse(String(init?.body)) as { name: string }
-    const created: Stored = { id: nextId++, name: body.name, price: null }
+    // As the real API does when `unit` is omitted.
+    const created: Stored = { id: nextId++, name: body.name, price: null, unit: 'gram' }
     varieties.push(created)
     return Promise.resolve(json({ id: created.id, name: created.name, archived: false, current_price: null }, 201))
   }
@@ -118,6 +120,7 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response
       json({
         id: found.id,
         name: found.name,
+        unit: found.unit,
         archived: false,
         current_price:
           found.price === null
@@ -339,21 +342,29 @@ test('two unpriced varieties and one priced: the first price save stays on step 
   expect(count('POST /api/products')).toBe(0)
 })
 
-test('arriving with only a priced variety shows "Hecho" with its name and price; its action goes to step 2 and writes nothing', async () => {
-  varieties = [{ id: 1, name: 'Mango Bomb', price: 11000 }]
-  const user = userEvent.setup()
-  const router = renderStep()
+test.each([
+  ['unit', 'unit', '$ 11.000 x u'],
+  ['gram', 'gram', '$ 11.000 x g'],
+  ['unknown', 'furlong', '$ 11.000'],
+  ['missing', undefined, '$ 11.000'],
+])(
+  'arriving with only a priced variety (%s Unit) shows "Hecho" with its name and price; its action goes to step 2 and writes nothing',
+  async (_case, unit, line) => {
+    varieties = [{ id: 1, name: 'Mango Bomb', price: 11000, unit }]
+    const user = userEvent.setup()
+    const router = renderStep()
 
-  expect(await screen.findByText('Mango Bomb')).toBeInTheDocument()
-  expect(await screen.findByText('$ 11.000 x g')).toBeInTheDocument()
-  expect(screen.getByText(CHECKLIST_DONE)).toBeInTheDocument()
-  expect(screen.queryByLabelText(/^Name/)).not.toBeInTheDocument()
-  expect(screen.queryByLabelText(/^List price/)).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Mango Bomb')).toBeInTheDocument()
+    expect(await screen.findByText(line)).toBeInTheDocument()
+    expect(screen.getByText(CHECKLIST_DONE)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Name/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^List price/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-  await waitFor(() => expect(router.state.location.pathname).toBe(ONBOARDING_STOCK))
-  expect(calls.filter((call) => call.startsWith('POST'))).toEqual([])
-})
+    await waitFor(() => expect(router.state.location.pathname).toBe(ONBOARDING_STOCK))
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([])
+  },
+)
 
 test('a "Hecho" read that answers no price today refetches the progress and shows the price form', async () => {
   varieties = [{ id: 1, name: 'Mango Bomb', price: 11000 }]
