@@ -146,7 +146,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
 | La app falla por fuera de sus rutas y no se puede dibujar entera | El mismo mensaje, sin la Navigation |
 | Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
-| Un error sin efecto visible | No se muestra nada. Si hay una Session, se registra cuando nadie lo atrapó, y también cuando es un error inesperado al leer las sugerencias de New sale |
+| Un error sin efecto visible | No se muestra nada. Si hay una Session, se registra cuando nadie lo atrapó, y también cuando es un error inesperado en una de las acciones de gastos o de ventas que nombra "Qué se registra", como la lectura de las sugerencias de New sale, o anular o deshacer una Sale desde su página cuando la persona ya salió de ella |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
 - La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.
