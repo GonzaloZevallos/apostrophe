@@ -1,11 +1,12 @@
 /**
- * The one way the front reports an error nobody handled (docs/product/error-records.md). The
- * body is built field by field from closed lists, so no message, name, stack text or real
- * address has a way in. It never throws, never changes the screen, and sends through plain
- * `fetch`, not `client.ts`: a failed report can neither report itself nor send the person to
- * sign in.
+ * The one way the front reports an unexpected error, whether nobody handled it or a screen
+ * caught it itself (docs/product/error-records.md). The body is built field by field from closed
+ * lists, so no message, name, stack text or real address has a way in. It never throws, never
+ * changes the screen, and sends through plain `fetch`, not `client.ts`: a failed report can
+ * neither report itself nor send the person to sign in.
  */
 
+import { CancelledError } from '@tanstack/react-query'
 import { ApiError, FRONT_HEADER, NetworkError, UnreadableAnswer } from '../api/client'
 import { keys } from '../api/keys'
 import { queryClient } from '../queryClient'
@@ -56,9 +57,11 @@ function read(caught: unknown): StackReading {
   })
 }
 
-/** Errors the product already answers for: a refusal, a lost network, a cancellation. */
+/** Errors the product already answers for: a refusal, a lost network, and a cancellation, by the
+ * User (`AbortError`) or by the app (react-query's `CancelledError`). */
 function isExpected(caught: unknown): boolean {
   if (caught instanceof ApiError || caught instanceof NetworkError) return true
+  if (caught instanceof CancelledError) return true
   return caught instanceof DOMException && caught.name === 'AbortError'
 }
 

@@ -1,6 +1,13 @@
 /** `useVoidSale` at the hook seam: the real router handle and QueryClient, `fetch` faked. */
 
-import { type FetchStatus, onlineManager, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
+import {
+  CancelledError,
+  type FetchStatus,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { type ReactNode, StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
@@ -9,6 +16,7 @@ import SALE from '../api/fixtures/sale-detail.json'
 import { ApiError, NetworkError } from '../api/client'
 import { keys } from '../api/keys'
 import { SheetRouterProvider } from '../components/useSheetStack'
+import { queryClient } from '../queryClient'
 import { HOME, pathTo, SALE as SALE_ROUTE, SALES } from '../routes'
 import { deletionOf, useVoidSale } from './useVoidSale'
 
@@ -696,5 +704,87 @@ describe('deletionOf', () => {
     await deletion(client, Promise.resolve('deleted'))
 
     expect(deletionOf(client, saleId, saleNumber)).toBeUndefined()
+  })
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client.
+describe('the reports', () => {
+  // The stack of an error thrown under test names files that are not the app's, so it would be
+  // ignored as foreign (see `errorReports/report.test.ts`).
+  const stackTraceLimit = Error.stackTraceLimit
+  beforeEach(() => {
+    Error.stackTraceLimit = 0
+    queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  })
+  afterEach(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+
+  /** Every write and read answers nothing, so `api/client.ts` throws a real `TypeError`. */
+  function answersNothing(): void {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      url === '/error-reports' ? new Response(null, { status: 204 }) : (undefined as unknown as Response),
+    )
+  }
+  const reports = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/error-reports')
+  const kinds = () => reports().map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+  test('an unexpected failure of the read sends one report', async () => {
+    answersNothing()
+    const { ask, called } = renderVoid()
+
+    ask()
+
+    await waitFor(() => expect(called()).toEqual(['onFailed']))
+    expect(kinds()).toEqual(['TypeError'])
+  })
+
+  test('a read the app cancels sends no report', async () => {
+    const end = holdRead()
+    const screen = renderVoid()
+    const fetchQuery = vi.spyOn(screen.client, 'fetchQuery')
+    screen.ask()
+    const read = fetchQuery.mock.results[0]?.value as Promise<unknown>
+    const rejected = expect(read).rejects.toBeInstanceOf(CancelledError)
+
+    act(() => screen.result.current.cancel())
+    await rejected
+    await settle()
+    await end(fresh)
+
+    expect(reports()).toEqual([])
+  })
+
+  test('an unexpected failure of the deletion sends one report with the page open', async () => {
+    answersNothing()
+    const screen = renderVoid()
+
+    await screen.tap('undo')
+
+    await waitFor(() => expect(screen.called()).toEqual(['onFailed']))
+    expect(kinds()).toEqual(['TypeError'])
+  })
+
+  test('an unexpected failure of the deletion sends one report after leaving the page', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url === '/error-reports') return new Response(null, { status: 204 })
+      await held
+      return undefined as unknown as Response
+    })
+    const screen = renderVoid()
+    await screen.tap('undo')
+    await act(() => screen.router.navigate(HOME))
+    act(() => screen.unmount())
+
+    release()
+
+    await waitFor(() => expect(screen.client.isMutating()).toBe(0))
+    await settle()
+    expect(kinds()).toEqual(['TypeError'])
+    expect(screen.called()).toEqual([])
   })
 })
