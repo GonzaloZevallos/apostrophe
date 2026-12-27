@@ -1,21 +1,29 @@
 /**
- * The one way the front reports an error nobody handled (docs/product/error-records.md). The
+ * The one way the front sends a Front report (docs/product/error-records.md): for an error nobody
+ * handled, for a bug inside a query or a mutation, and for an answer the client cannot handle. The
  * body is built field by field from closed lists, so no message, name, stack text or real
  * address has a way in. It never throws, never changes the screen, and sends through plain
  * `fetch`, not `client.ts`: a failed report can neither report itself nor send the person to
  * sign in.
+ *
+ * `api/client.ts` and `queryClient.ts` import this module, which imports both: nothing of theirs
+ * is read at module load, only inside functions.
  */
 
-import { ApiError, NetworkError, UnreadableAnswer } from '../api/client'
-import { FRONT_HEADER } from '../api/frontHeader'
-import { keys } from '../api/keys'
-import { queryClient } from '../queryClient'
-import { screenAtPath } from '../routes'
-import { readStack, type Frame, type StackReading } from './stackFrames'
+import { CancelledError } from '@tanstack/react-query'
+import { ApiError, NetworkError, UnreadableAnswer } from '../api/client.ts'
+import { FRONT_HEADER } from '../api/frontHeader.ts'
+import { keys } from '../api/keys.ts'
+import { queryClient } from '../queryClient.ts'
+import { screenAtPath } from '../routes.ts'
+import { readStack, type Frame, type StackReading } from './stackFrames.ts'
 
-/** The kind by the class of what was thrown, most specific first. `error.name` is free text. */
+/** The kinds of an answer the front cannot handle. */
+export type AnswerKind = 'UnreadableAnswer' | 'ServerErrorNotFromApi' | 'UnknownRefusal'
+
+/** The kind by the built-in class of what was thrown, most specific first. `error.name` is free
+ * text. */
 const KINDS: readonly (readonly [abstract new (...args: never[]) => unknown, string])[] = [
-  [UnreadableAnswer, 'UnreadableAnswer'],
   [DOMException, 'DOMException'],
   [AggregateError, 'AggregateError'],
   [EvalError, 'EvalError'],
@@ -57,9 +65,16 @@ function read(caught: unknown): StackReading {
   })
 }
 
-/** Errors the product already answers for: a refusal, a lost network, a cancellation. */
+function kindOf(caught: unknown): string {
+  if (caught instanceof UnreadableAnswer) return 'UnreadableAnswer'
+  return KINDS.find(([type]) => caught instanceof type)?.[1] ?? 'OtherThrown'
+}
+
+/** Errors the product already answers for: a refusal, a lost network, a cancellation. A refusal
+ * it cannot handle is reported by the client, through `reportAnswer`. */
 function isExpected(caught: unknown): boolean {
   if (caught instanceof ApiError || caught instanceof NetworkError) return true
+  if (caught instanceof CancelledError) return true
   return caught instanceof DOMException && caught.name === 'AbortError'
 }
 
@@ -78,18 +93,21 @@ function send(report: FrontReport): void {
   }
 }
 
-export function reportUnexpected(caught: unknown): void {
+/** The one path out: sends one report for `thrown`, of the kind `kindFound` gives (none when it
+ * gives none), with the frames of `source`'s stack. It never throws. */
+function reportOnce(thrown: unknown, source: unknown, kindFound: () => string | undefined): void {
   try {
-    if (isExpected(caught)) return
-    const object = typeof caught === 'object' || typeof caught === 'function' ? caught : null
+    const kind = kindFound()
+    if (kind === undefined) return
+    const object = typeof thrown === 'object' || typeof thrown === 'function' ? thrown : null
     if (object !== null && reported.has(object)) return
     // A Session is known by `me` in the cache, which every session boundary clears.
     if (queryClient.getQueryData(keys.me()) === undefined) return
-    const { frames, isForeign } = read(caught)
+    const { frames, isForeign } = read(source)
     if (isForeign) return
     if (object !== null) reported.add(object)
     send({
-      kind: KINDS.find(([type]) => caught instanceof type)?.[1] ?? 'OtherThrown',
+      kind,
       route: screenAtPath(window.location.pathname)?.path ?? '',
       release: __APP_RELEASE__,
       frames,
@@ -97,4 +115,14 @@ export function reportUnexpected(caught: unknown): void {
   } catch {
     // Exempt: the reporter's own failure is silent, so that it never causes another report.
   }
+}
+
+export function reportUnexpected(caught: unknown): void {
+  reportOnce(caught, caught, () => (isExpected(caught) ? undefined : kindOf(caught)))
+}
+
+/** For an answer the client cannot handle, `error` being what it throws for it. The frames are
+ * `entry`'s, made where the request started, so they name the function that asked. */
+export function reportAnswer(error: Error, kind: AnswerKind, entry: Error): void {
+  reportOnce(error, entry, () => kind)
 }

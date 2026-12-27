@@ -4,9 +4,9 @@
  * turned into a `Date`). Every screen that needs either reads it through `keys.me()`.
  */
 
-import { get } from './client'
-import type { MoneyFormat } from '../format/money'
-import type { ShownLanguage } from './language'
+import { get } from './client.ts'
+import type { MoneyFormat } from '../format/money.ts'
+import type { ShownLanguage } from './language.ts'
 
 export interface Me {
   email: string

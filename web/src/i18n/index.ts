@@ -1,8 +1,8 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import { missingKeyHandler } from './missingKeys'
-import { productionOptions } from './options'
-import { englishBundle, loadLocale, type LocaleLoader } from './resources'
+import { missingKeyHandler } from './missingKeys.ts'
+import { productionOptions } from './options.ts'
+import { englishBundle, loadLocale, type LocaleLoader } from './resources.ts'
 
 const english = englishBundle()
 

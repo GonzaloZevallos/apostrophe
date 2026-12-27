@@ -1,3 +1,4 @@
+import { CancelledError } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError, UnreadableAnswer } from '../api/client'
 import { FRONT_HEADER } from '../api/frontHeader'
@@ -5,7 +6,7 @@ import errorReports from '../api/errorReports.json'
 import { keys } from '../api/keys'
 import { queryClient } from '../queryClient'
 import { CUSTOMER, CUSTOMER_PAYMENT, HOME, pathTo } from '../routes'
-import { reportUnexpected } from './report'
+import { reportAnswer, reportUnexpected } from './report'
 
 const fetched = vi.fn<typeof fetch>()
 
@@ -117,6 +118,7 @@ describe('reportUnexpected', () => {
     ['an ApiError', new ApiError(500, 'unknown')],
     ['a NetworkError', new NetworkError()],
     ['a cancellation', new DOMException('cancelled', 'AbortError')],
+    ['a cancellation by TanStack Query', new CancelledError()],
     [
       'a stack with no frame of the app',
       Object.assign(new Error('x'), { stack: 'Error: x\n    at run (chrome-extension://abc/content.js:1:1)' }),
@@ -186,5 +188,65 @@ describe('reportUnexpected', () => {
 
     expect(() => reportUnexpected(proxy)).not.toThrow()
     expect(fetched).not.toHaveBeenCalled()
+  })
+})
+
+describe('reportAnswer', () => {
+  const answer = () => new ApiError(500, 'unknown')
+  const entry = () => thrownAt(new Error(), '/assets/customers-Bx1.js:3:5')
+
+  it('sends the kind it is given with the frames of the entry, not of the error', () => {
+    window.history.replaceState(null, '', pathTo(CUSTOMER_PAYMENT, { id: 7 }))
+
+    reportAnswer(thrownAt(answer(), '/assets/client.js:1:1'), 'ServerErrorNotFromApi', entry())
+
+    expect(errorReports.kinds).toContain('ServerErrorNotFromApi')
+    expect(bodies()).toEqual([
+      { kind: 'ServerErrorNotFromApi', route: CUSTOMER_PAYMENT, release: __APP_RELEASE__, frames: [{ chunk: 'customers-Bx1.js', line: 3, column: 4 }] },
+    ])
+  })
+
+  it('sends one report for one error, and none again when the error reaches reportUnexpected', () => {
+    const error = new UnreadableAnswer()
+
+    reportAnswer(error, 'UnreadableAnswer', entry())
+    reportAnswer(error, 'UnreadableAnswer', entry())
+    reportUnexpected(error)
+
+    expect(fetched).toHaveBeenCalledOnce()
+  })
+
+  it('sends nothing without a Session', () => {
+    queryClient.clear()
+
+    reportAnswer(answer(), 'UnknownRefusal', entry())
+
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when no frame of the entry is the app’s, whatever the error’s stack says', () => {
+    const foreign = Object.assign(new Error(), { stack: 'Error\n    at run (chrome-extension://abc/content.js:1:1)' })
+
+    reportAnswer(thrownAt(answer(), '/assets/client.js:1:1'), 'UnknownRefusal', foreign)
+
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it('leaves the error’s own stack as it was', () => {
+    const error = answer()
+    const { stack } = error
+
+    reportAnswer(error, 'UnknownRefusal', entry())
+
+    expect(error.stack).toBe(stack)
+  })
+
+  it('never throws, even when the request cannot be made', () => {
+    fetched.mockImplementation(() => {
+      throw new TypeError('Failed to fetch')
+    })
+
+    expect(() => reportAnswer(answer(), 'UnknownRefusal', entry())).not.toThrow()
+    expect(fetched).toHaveBeenCalledOnce()
   })
 })
