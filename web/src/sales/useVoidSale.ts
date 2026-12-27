@@ -8,11 +8,19 @@
  * The deletion ("El borrado compartido"): one keyed mutation, so it ends even if the seller
  * leaves, and every page of that Sale reads from the mutation cache whether it is running or done:
  * any page of a Sale deleted this way leaves, and only one that saw it running announces it.
+ * While it runs, the page holds back a gone answer of its own read.
  * Its options do cache work only; what the screen hears goes through the page that is still there.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type FetchStatus, type Mutation, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query'
+import {
+  type FetchStatus,
+  type Mutation,
+  type QueryClient,
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { ApiError, NetworkError } from '../api/client'
 import { cancelFirstLoads, invalidateResource, keys, restartFrozenFirstLoads } from '../api/keys'
 import { isGone } from '../api/refusals'
@@ -58,6 +66,22 @@ function isOfSale(variables: unknown, saleId: string, saleNumber: number | undef
   if (typeof variables !== 'object' || variables === null) return false
   if (!('saleId' in variables) || !('saleNumber' in variables)) return false
   return variables.saleId === saleId && variables.saleNumber === saleNumber
+}
+
+/** Every deletion of the Sale in the cache, read at the moment of asking. */
+function deletionsOf(queryClient: QueryClient, saleId: string, saleNumber: number | undefined) {
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: keys.saleDeletion() })
+    .filter((mutation) => isOfSale(mutation.state.variables, saleId, saleNumber))
+}
+
+/** For what happens outside a render, where the hook's `deleting` would be old. A failed
+ * deletion counts as none. */
+export function deletionOf(queryClient: QueryClient, saleId: string, saleNumber: number): 'success' | 'pending' | undefined {
+  const statuses = deletionsOf(queryClient, saleId, saleNumber).map((mutation) => mutation.state.status)
+  if (statuses.includes('success')) return 'success'
+  return statuses.includes('pending') ? 'pending' : undefined
 }
 
 function isGoneAnswer(error: unknown): boolean {
@@ -137,6 +161,8 @@ export function useVoidSale(
   // A read that failed for another reason keeps the page on its error.
   const readBroke = readError !== null && !readGone
   const leaving = done !== undefined && !readBroke
+  // While it holds, a gone answer of the page's read is this seller's own deletion, or may be.
+  const holding = running !== undefined || done !== undefined || mine.some((record) => record.mutation === handled)
 
   useEffect(() => {
     if (!leaving || done?.variables === undefined || fetchStatus === 'fetching') return
@@ -162,10 +188,7 @@ export function useVoidSale(
 
   /** Asked of the cache at tap time, so two taps in one tick send one DELETE. */
   function findRunning(): object | undefined {
-    return queryClient
-      .getMutationCache()
-      .findAll({ mutationKey: keys.saleDeletion(), status: 'pending' })
-      .find((mutation) => isOfSale(mutation.state.variables, saleId, saleNumber))
+    return deletionsOf(queryClient, saleId, saleNumber).find((mutation) => mutation.state.status === 'pending')
   }
 
   const close = useCallback(() => {
@@ -276,5 +299,5 @@ export function useVoidSale(
   }
 
   const deleting = running !== undefined
-  return { ask, cancel, confirmVoid, undo, busy: reading || deleting, deleting, leaving, question, close }
+  return { ask, cancel, confirmVoid, undo, busy: reading || deleting, deleting, leaving, holding, question, close }
 }
