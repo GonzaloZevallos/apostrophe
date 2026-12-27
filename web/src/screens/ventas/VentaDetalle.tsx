@@ -190,7 +190,7 @@ function VentaDetalleScreen() {
   const voiding = useVoidSale(
     saleId,
     data?.number,
-    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus },
+    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key },
     {
       onGone: () => {
         forgetGoneSale()
@@ -198,8 +198,11 @@ function VentaDetalleScreen() {
       },
       onOffline: (step) => notify(step, 'offline'),
       onFailed: (step) => notify(step, 'failed'),
-      onDeleted: ({ reason }) =>
-        navigate(SALES, { replace: true, state: toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) }),
+      onDeleted: ({ reason, announce }) =>
+        navigate(SALES, {
+          replace: true,
+          state: announce ? toast(reason === 'undo' ? UNDO_TOAST : DELETE_TOAST) : undefined,
+        }),
     },
   )
 
