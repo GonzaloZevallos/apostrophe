@@ -8,7 +8,8 @@
  * The deletion ("El borrado compartido"): one keyed mutation, so it ends even if the seller
  * leaves, and every page of that Sale reads from the mutation cache whether it is running or done:
  * any page of a Sale deleted this way leaves, and only one that saw it running announces it.
- * Its options do cache work only; what the screen hears goes through the page that is still there.
+ * Its options do cache work and send the deletion's unexpected error to the error records; what
+ * the screen hears goes through the page that is still there.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -18,6 +19,7 @@ import { cancelFirstLoads, invalidateResource, keys, restartFrozenFirstLoads } f
 import { isGone } from '../api/refusals'
 import { type DeletedSale, deleteSale, getSale, type SaleDetail } from '../api/sales'
 import { useRouterHandle } from '../components/useSheetStack'
+import { reportUnexpected } from '../errorReports/report'
 
 export type DeletionReason = 'void' | 'undo'
 export type FailedStep = 'read' | 'deletion'
@@ -81,7 +83,8 @@ export function useVoidSale(
   const leftFor = useRef<{ record: object; entry: string } | null>(null)
 
   // No callback here may touch the screen or read this render's Sale: they run after unmount.
-  // Nothing is returned either, so no refetch delays `success`.
+  // Nothing is returned either, so no refetch delays `success`. Running after unmount is also why
+  // the deletion's error is reported here and not in the `onError` passed to `mutate`.
   const { mutate } = useMutation({
     mutationKey: keys.saleDeletion(),
     mutationFn: (deletion: Deletion) => deleteSale(deletion.saleId),
@@ -102,7 +105,8 @@ export function useVoidSale(
       invalidateResource(queryClient, 'stock')
       restartFrozenFirstLoads(queryClient)
     },
-    onError: (_error, deletion) => {
+    onError: (error, deletion) => {
+      reportUnexpected(error)
       void queryClient.invalidateQueries({ queryKey: keys.sale(deletion.saleId), exact: true, refetchType: 'none' })
     },
   })
@@ -201,6 +205,7 @@ export function useVoidSale(
         onGone()
       }
     } catch (caught) {
+      reportUnexpected(caught)
       if (dropped()) return
       setReading(false)
       close()

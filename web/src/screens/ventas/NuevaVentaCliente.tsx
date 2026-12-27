@@ -31,6 +31,7 @@ import Loading from '../../components/Loading'
 import { SearchField } from '../../components/SearchField'
 import SinConexion from '../../components/SinConexion'
 import { SheetLevel, useSheet } from '../../components/useSheetStack'
+import { reportUnexpected } from '../../errorReports/report'
 import CustomerFields, { type CustomerFieldsValue } from '../clientes/CustomerFields'
 import { usePhoneCountryField } from '../clientes/usePhoneCountryField'
 import {
@@ -111,6 +112,7 @@ export default function NuevaVentaCliente({ allowNone, onChosen }: NuevaVentaCli
       // closed the sheets closes nothing more.
       creator.closeAll()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && caught.status === 401) {
         // The session boundary already cleared the cache and is navigating to
         // Entrar (queryClient.ts's MutationCache.onError); nothing left to show.

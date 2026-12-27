@@ -5,10 +5,12 @@
  * `useSaleDraft`, the way `NewSaleSheetHost` does.
  */
 
-import { onlineManager } from '@tanstack/react-query'
+import { onlineManager, QueryClient } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+import { keys } from '../../api/keys'
+import { queryClient } from '../../queryClient'
 import type { PricedSale } from '../../sales/pricing'
 import type { DraftChoice } from '../../sales/saleDraft'
 import { newSaveKey } from '../../sales/saveKey'
@@ -1349,4 +1351,36 @@ describe('the shipping amount', () => {
     expect(await screen.findByText(noPriceLine('Rosa'))).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Shipping cannot be negative')
   })
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the harness's. The stack
+// of an error thrown under test names files that are not the app's, so it would be ignored as
+// foreign (see `errorReports/report.test.ts`).
+test('a save that fails unexpectedly after it was accepted sends one report and shows the not-saved text', async () => {
+  const stackTraceLimit = Error.stackTraceLimit
+  Error.stackTraceLimit = 0
+  queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  const removeQueries = QueryClient.prototype.removeQueries
+  let broken = false
+  const spy = vi.spyOn(QueryClient.prototype, 'removeQueries').mockImplementation(function (this: QueryClient, filters) {
+    if (!broken && String(filters?.queryKey) === String(keys.panel())) {
+      broken = true
+      throw new TypeError('the Panel cannot be dropped')
+    }
+    removeQueries.call(this, filters)
+  })
+  onTestFinished(() => {
+    spy.mockRestore()
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+  const user = userEvent.setup()
+  mount({ priced: pricedOf(3000), proposal: 2 })
+  await ready()
+
+  await user.click(collect())
+
+  expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument()
+  const reports = vi.mocked(fetch).mock.calls.filter(([path]) => path === '/error-reports')
+  expect(reports.map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)).toEqual(['TypeError'])
 })
