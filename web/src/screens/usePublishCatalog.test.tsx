@@ -158,7 +158,7 @@ test('a network failure is offline and refetches', async () => {
 })
 
 test('any other error is failed with the generic message and refetches', async () => {
-  // A 200 whose body is not JSON makes the client throw a SyntaxError: neither kind of error.
+  // A 200 whose body is not JSON makes the client throw an UnparseableAnswer: neither kind of error.
   const api = fakeFetch(() => Promise.resolve(new Response('not json', { status: 200 })))
   const { view } = mount()
   await waitFor(() => expect(api.gets()).toBe(1))
