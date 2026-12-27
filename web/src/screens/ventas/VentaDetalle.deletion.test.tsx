@@ -15,7 +15,7 @@ import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { keys } from '../../api/keys'
-import { CUSTOMER, pathTo, SALE as SALE_ROUTE, SALES } from '../../routes'
+import { CUSTOMER, CUSTOMERS, pathTo, SALE as SALE_ROUTE, SALES } from '../../routes'
 import { FROM_ACCOUNT } from '../../sales/accountEntry'
 import Shell from '../../shell/Shell'
 import VentaDetalle from './VentaDetalle'
@@ -304,7 +304,7 @@ test('after a success, the same id with another Sale number opens normally', asy
 
 const GONE_LINK = { name: 'Back to Sales' }
 const saleReads = () =>
-  vi.mocked(fetch).mock.calls.filter(([input, init]) => input === '/sales/10' && (init?.method ?? 'GET') === 'GET').length
+  vi.mocked(fetch).mock.calls.filter(([input, init]) => input === SALE_10 && (init?.method ?? 'GET') === 'GET').length
 const arrows = () => screen.queryAllByRole('button', { name: /^‹ / }).map((back) => back.textContent)
 
 /** Reads the Sale again on the page already open, and holds the answer. */
@@ -428,8 +428,8 @@ const NICO = { id: 5, name: 'Nico', phone: null, phone_display: null, vip: false
 /** The Sale, the sheet's search, and an empty list for whatever else the sheet reads. */
 const answerByPath = async (input: RequestInfo | URL) => {
   const path = String(input)
-  if (path.startsWith('/sales/')) return json(200, NO_CUSTOMER)
-  return json(200, path.startsWith('/customers') ? [NICO] : [])
+  if (path === SALE_10) return json(200, NO_CUSTOMER)
+  return json(200, path.startsWith(CUSTOMERS) ? [NICO] : [])
 }
 
 /** Chooses a Customer for the Sale and holds the assignment's answer. */
