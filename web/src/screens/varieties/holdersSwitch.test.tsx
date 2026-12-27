@@ -93,7 +93,7 @@ test('priceDeleteNotice follows a switch in the same node', async () => {
 
   await switchToMarkers()
 
-  expect(within(dialog).getByText(/de:common\.returnsTo/)).toBe(notice)
+  expect(within(dialog).getByText(/de:products\.returnsTo/)).toBe(notice)
   expect(notice.textContent).not.toContain('Back to')
-  expect(missesFor(['common:returnsTo'])).toEqual([])
+  expect(missesFor(['products:returnsTo'])).toEqual([])
 })

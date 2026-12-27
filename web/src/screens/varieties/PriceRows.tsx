@@ -39,7 +39,7 @@ interface Props {
   varietyId: number
   history: PriceRow[]
   currentPriceId: number | null
-  /** The Product's Unit: the Bulk minimum of each row is written in it. */
+  /** The Product's Unit: the Bulk minimum of each row and the delete confirmation's price are written in it. */
   unit: unknown
   limit?: number
   /** An archived variety's price rows: no delete beside any of them. */
@@ -117,7 +117,7 @@ export default function PriceRows({ varietyId, history, currentPriceId, unit, li
       {deleting !== null && (
         <ConfirmDialog
           title={VARIETIES_TEXT.borrasElPrecioDesde(formatDateShort(deleting.effective_from))}
-          detail={deleteNotice(history, deleting.id, t, money)}
+          detail={deleteNotice(history, deleting.id, t, money, unit)}
           confirmText={COMMON_TEXT.yesDelete}
           cancelText={COMMON_TEXT.noKeep}
           onConfirm={() => {

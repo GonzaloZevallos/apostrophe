@@ -27,7 +27,8 @@
   },
   "todayPrices": {
     "title": "Today's prices",
-    "listLabel": "Price per gram"
+    "listLabel": "Price per {{name}}",
+    "listLabelNoUnit": "Price"
   },
   "row": {
     "hidden": "Hidden",
@@ -66,6 +67,9 @@
   },
   "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
   "priceWithUnit": "{{amount}} x {{unitAbbr}}",
+  "returnsTo": "Back to {{amount}} x {{unitAbbr}} from {{date}}",
+  "returnsToNoUnit": "Back to {{amount}} from {{date}}",
+  "costPerUnit": "{{amount}} per {{name}}",
   "priceForm": {
     "listPriceHelp": "Per {{name}}, in whole pesos",
     "bulkMinimumLabel": "Minimum in {{name}}",

@@ -18,19 +18,27 @@ const E3 = { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price:
 
 describe('deleteNotice', () => {
   test('with an earlier entry, says the price that applies again and its date', () => {
-    expect(deleteNotice([E3, E2, E1], 3, testT, money)).toBe('Back to $ 10.500 x g from 01/09')
+    expect(deleteNotice([E3, E2, E1], 3, testT, money, 'gram')).toBe('Back to $ 10.500 x g from 01/09')
+  })
+
+  test('for a Product sold by unit, the price that applies again is per u', () => {
+    expect(deleteNotice([E3, E2, E1], 3, testT, money, 'unit')).toBe('Back to $ 10.500 x u from 01/09')
+  })
+
+  test('with an unknown Unit, names no Unit and never assumes gram', () => {
+    expect(deleteNotice([E3, E2, E1], 3, testT, money, 'pound')).toBe('Back to $ 10.500 from 01/09')
   })
 
   test('for the first (oldest) entry, says there is no price before the next one', () => {
-    expect(deleteNotice([E3, E2, E1], 1, testT, money)).toBe('There will be no price before 01/09')
+    expect(deleteNotice([E3, E2, E1], 1, testT, money, 'gram')).toBe('There will be no price before 01/09')
   })
 
   test('for the only entry, says the variety is left with no price', () => {
-    expect(deleteNotice([E1], 1, testT, money)).toBe('No price: cannot be sold')
+    expect(deleteNotice([E1], 1, testT, money, 'gram')).toBe('No price: cannot be sold')
   })
 
   test('never mentions sales', () => {
-    const notice = deleteNotice([E3, E2, E1], 3, testT, money)
+    const notice = deleteNotice([E3, E2, E1], 3, testT, money, 'gram')
     expect(notice.toLowerCase()).not.toContain('venta')
   })
 })
