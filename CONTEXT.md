@@ -44,8 +44,7 @@ _In the app_: Current price
 _Avoid_: today's price, active price
 
 **List price**:
-El precio por gramo de un Product cuando no se aplica ninguna otra regla.
-_In the app_: Price per gram
+El precio de un Product por cada una de su propia Unit (una unidad, un kilo, un gramo) cuando no se aplica ninguna otra regla. Si la Unit falta o es desconocida, se muestra sin nombrar ninguna y nunca se supone `gram` (docs/product/product-unit.md). _In the app_: Price per {Unit} ("Price per unit", "Price per kilo", "Price per gram"), o Price si la Unit falta o es desconocida.
 _Avoid_: base price, regular price
 
 **Bulk price**:
@@ -59,8 +58,8 @@ _Avoid_: threshold, minimum order
 _In the app_: Minimum in grams; Minimum in {abreviatura de la Unit} con otra Unit conocida ("Minimum in u", "Minimum in kg"); Minimum si la Unit falta o es desconocida.
 
 **Bulk step**:
-Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista (docs/product/bulk-steps.md). _In the app_: todavía no tiene palabra propia.
-_Avoid_: tier, price break, volume discount, escalón
+Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista. Desde la parte 6 el front tiene en `bulkStepRules.ts` las reglas y los textos de rechazo de las filas del formulario de precio, pero ninguna pantalla los usa todavía (docs/product/bulk-steps.md). _In the app_: todavía ninguna pantalla lo muestra; sus rechazos dicen Step N, con el número de su fila.
+_Avoid_: tier, price break, volume discount, escalón, level, scale, bracket, bulk rule
 
 ## Customers y lo que se debe
 

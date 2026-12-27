@@ -359,7 +359,7 @@ function VarietyPageView({
           </div>
         )}
 
-        <TodayPricesCard rows={todayPriceRows(variety.current_price, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
+        <TodayPricesCard rows={todayPriceRows(variety.current_price, variety.unit, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
 
         <VarietyPricesSection
           varietyId={varietyId}

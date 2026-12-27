@@ -185,3 +185,24 @@ describe("the state block's price Unit", () => {
     expect(price).toHaveTextContent(/^\$ 11\.000$/)
   })
 })
+
+describe("the Unit in the Today's prices card", () => {
+  // The stock row (`STOCK`) says `gram` in every case here: only the Product's own Unit may name the price.
+  test("names the Product's Unit, not its stock row's", async () => {
+    renderVarietiesInShell([PAGE], api({ ...LIVE, 'GET /api/products/1': product(PRICE, false, 'unit') }))
+
+    expect(within(await card()).getByText('Price per unit')).toBeInTheDocument()
+  })
+
+  test("names the Product's Unit on an archived Product's page", async () => {
+    renderVarietiesInShell([PAGE], api({ ...ARCHIVED, 'GET /api/products/1': product(PRICE, true, 'unit') }))
+
+    expect(within(await card()).getByText('Price per unit')).toBeInTheDocument()
+  })
+
+  test("names no Unit when the Product's is unknown, whatever its stock row says", async () => {
+    renderVarietiesInShell([PAGE], api({ ...LIVE, 'GET /api/products/1': product(PRICE, false, 'furlong') }))
+
+    expect(within(await card()).getByText('Price')).toBeInTheDocument()
+  })
+})
