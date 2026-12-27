@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
+import { queryClient } from '../queryClient'
 import { ApiError } from './client'
 import { keys } from './keys'
 import { EMPTY_SUGGESTIONS, SUGGESTIONS_KEYS, useSaleSuggestions } from './saleSuggestions'
@@ -126,6 +127,29 @@ test('a network error gives no suggestions, silently', async () => {
   expect(result.current).toEqual(EMPTY_SUGGESTIONS)
   expect(onError).not.toHaveBeenCalled()
   expect(consoleError).not.toHaveBeenCalled()
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client. The
+// stack of an error thrown under test names files that are not the app's, so it would be ignored as
+// foreign (see `errorReports/report.test.ts`).
+test('a body that is not JSON sends one report and gives no suggestions', async () => {
+  const stackTraceLimit = Error.stackTraceLimit
+  Error.stackTraceLimit = 0
+  queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  onTestFinished(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+  fetchMock.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/error-reports' ? new Response(null, { status: 204 }) : new Response('not json', { status: 200 }),
+    ),
+  )
+
+  const { result } = renderHook(() => useSaleSuggestions('2026-11-19'), { wrapper })
+
+  await waitFor(() => expect(result.current).toEqual(EMPTY_SUGGESTIONS))
+  expect(fetchMock.mock.calls.filter(([path]) => path === '/error-reports')).toHaveLength(1)
 })
 
 interface Schema {

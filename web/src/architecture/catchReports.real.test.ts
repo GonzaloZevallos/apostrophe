@@ -32,15 +32,6 @@ const EXEMPT_DIRECTORIES: CatchLists['exemptDirectories'] = {
   '/src/mobile-standard/': 'Tooling, not run by the app.',
 }
 
-const PENDING_SALES = {
-  '/src/screens/ventas/CollectSheet.tsx': 1,
-  '/src/screens/ventas/NuevaVenta.tsx': 1,
-  '/src/screens/ventas/NuevaVentaCliente.tsx': 1,
-  '/src/sales/useUndoSale.ts': 1,
-  '/src/sales/useVoidSale.ts': 1,
-  '/src/api/saleSuggestions.ts': 1,
-}
-
 const PENDING_CUSTOMERS_AND_SHARED = {
   '/src/screens/clientes/Cobro.tsx': 1,
   '/src/screens/clientes/ClienteFicha.tsx': 1,
@@ -112,7 +103,6 @@ const LISTS: CatchLists = {
   exemptFiles: EXEMPT_FILES,
   exemptDirectories: EXEMPT_DIRECTORIES,
   pending: [
-    PENDING_SALES,
     PENDING_CUSTOMERS_AND_SHARED,
     PENDING_SETTINGS_ACCESS_AND_BUSINESS,
     PENDING_SETTINGS_LISTS,

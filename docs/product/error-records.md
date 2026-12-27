@@ -52,7 +52,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Una Sale que muestra "Payment can't be shown". Cada respuesta que trae una o más Sales así deja un solo registro. Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
 
 - Un error no capturado en el front, y una pantalla que se rompe al dibujarse, cuando hay una Session.
-- Un error inesperado que atrapa una pantalla de gastos (al guardar o borrar un gasto, o al crear una categoría), cuando hay una Session. Registrarlo no cambia lo que muestra la pantalla.
+- Un error inesperado que atrapa una pantalla de gastos (al guardar o borrar un gasto, o al crear una categoría) o de ventas (al guardar una Sale, deshacerla o anularla, al crear un Customer mientras se asigna uno a una Sale, o al leer las sugerencias de New sale), cuando hay una Session. Registrarlo no cambia lo que muestra la pantalla.
 
 **Planned in GH-1905 (not yet in the code)**:
 
@@ -81,7 +81,7 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## El endpoint de los errores del front
 
-`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama cuando nadie atrapó un error, cuando una pantalla de gastos atrapa un error inesperado, o cuando se rompe una pantalla al dibujarse, y hay una Session.
+`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama cuando nadie atrapó un error, cuando una pantalla atrapa un error inesperado en una de las acciones de gastos o de ventas que nombra "Qué se registra", o cuando se rompe una pantalla al dibujarse, y hay una Session.
 
 **Qué recibe**
 
@@ -146,7 +146,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
 | La app falla por fuera de sus rutas y no se puede dibujar entera | El mismo mensaje, sin la Navigation |
 | Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
-| Un error sin efecto visible | No se muestra nada. Si nadie lo atrapó y hay una Session, se registra |
+| Un error sin efecto visible | No se muestra nada. Si hay una Session, se registra cuando nadie lo atrapó, y también cuando es un error inesperado al leer las sugerencias de New sale |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
 - La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.

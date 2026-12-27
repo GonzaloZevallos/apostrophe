@@ -2,11 +2,13 @@
  * New sale's suggestions (`GET /sales/suggestions`, docs/product/sales.md): ids only, they
  * shorten choices and never set a price, an amount or a quantity. Fetched once per New sale
  * opening and keyed on the opening date (`keys.saleFormSuggestions`), never on the edited sale date.
- * Every failure but a lost session resolves to no suggestions, silently; while the read is pending
- * the hook answers `null`, so a screen can tell "not yet" from "none".
+ * Every failure but a lost session resolves to no suggestions, silently for the User (an unexpected
+ * one is recorded); while the read is pending the hook answers `null`, so a screen can tell "not
+ * yet" from "none".
  */
 
 import { useQuery } from '@tanstack/react-query'
+import { reportUnexpected } from '../errorReports/report'
 import { ApiError, get } from './client'
 import { keys } from './keys'
 
@@ -51,11 +53,13 @@ export async function fetchSaleSuggestions(on: string): Promise<SaleSuggestions>
 }
 
 /** A lost session (401) is rethrown so `QueryCache.onError` sends the seller to sign in; every other
- * failure (another status, a dropped network, a malformed body) is no suggestions. */
+ * failure (another status, a dropped network, a malformed body) is no suggestions, with nothing
+ * shown to the User; an unexpected one is recorded. */
 async function suggestionsOrEmpty(on: string): Promise<SaleSuggestions> {
   try {
     return await fetchSaleSuggestions(on)
   } catch (error) {
+    reportUnexpected(error)
     if (error instanceof ApiError && error.status === 401) throw error
     return EMPTY_SUGGESTIONS
   }
