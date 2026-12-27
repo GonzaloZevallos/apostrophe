@@ -1,4 +1,4 @@
-/** "Stock and entries" on a variety's page: each Stock entry's cost names its own movement's Unit. */
+/** "Stock and entries" on a Product's page: each Stock entry's cost names its own movement's Unit. */
 
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
