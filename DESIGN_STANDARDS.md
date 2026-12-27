@@ -13,29 +13,28 @@ The owner's four product and design criteria. Each one's full text lives where i
 
 ## Drawing as guide
 
-The drawing is a guide, not an exact spec. A difference from the drawing is fixed only when it changes what the person understands or does. A pixel or layout difference that changes neither is not a finding and opens no issue.
+The drawing is a guide, not an exact spec. A difference from the drawing is fixed only when it changes what the person understands or does. A pixel or layout difference from a drawing that changes neither is not a finding and opens no issue. That judges only the difference from a drawing: a visual fault in the running app is always a finding, with or without a drawing, on phone and computer ("Visual bar").
 
 - A difference from the drawing is a finding only if the owner, on the phone, would read or do something differently. That covers:
   - a change of meaning (wording, label or icon);
   - a control, step or field that is missing, extra or reordered;
   - a figure or state that is hidden or shown differently;
   - a tap target too small.
-- Colour, contrast and size count only when they carry meaning or legibility. A status told by colour alone breaks the Stock status rule, and text the owner can no longer read on the phone also counts. Otherwise, colour shade and font weight do not count.
-- A difference that breaks a written rule (the icon and text rule, the attention icon, the mobile standard) is a finding against that rule, not against the drawing.
-- `docs/product/` and the ADRs win over a drawing. A difference from the drawing alone is never a finding. A difference from the written definition always is.
+- A difference from the drawing in colour, contrast or size counts only when it carries meaning or legibility. A status told by colour alone breaks the Stock status rule, and text the owner can no longer read on the phone also counts. Otherwise, a difference from the drawing in colour shade or font weight does not count.
+- A difference that breaks a written rule (the icon and text rule, the attention icon, the mobile standard, the Visual bar) is a finding against that rule, not against the drawing.
+- `docs/product/` and the ADRs win over a drawing. A difference from the drawing alone, with no written rule broken and no visual fault in the running app, is never a finding. A difference from the written definition always is.
 - A product decision held only in a drawing (fixed copy, the order of a flow) binds only once it is written into `docs/product/`. Until then it is a guide like the rest of the drawing.
-- Tie-breaker: "would the owner, on the phone, read or do something differently?" If not, it is not a finding.
+- Tie-breaker for a difference from a drawing: "would the owner, on the phone, read or do something differently?" If not, that difference is not a finding.
 
 ## Phone first
 
-Working on the phone comes before polish. When a choice is needed, the flow working on the phone ships first; visual polish is a later, separate task.
+When a choice is needed, the flow working on the phone ships first, and the computer never wins a trade against the phone.
 
-- "Working on the phone" means three things:
+- What ships first is judged by "Working on the phone", which means three things:
   - the flow can be completed on a phone-sized screen;
   - touch targets meet the mobile standard;
   - the gate is green, Mobile check included.
-- Polish is never opened from a finding. It becomes a separate task only when the owner or PM chooses to schedule it.
-- A polish gap never blocks a task and never reopens a phone flow that has shipped.
+- Meeting that definition does not finish a touched screen, because the "Visual bar" still applies: a visual fault on a screen the task touches is fixed in that task before it merges, and one found elsewhere opens its own issue.
 
 ## Assume nothing
 
@@ -137,6 +136,35 @@ A figure the eye scans down a column, along a row or in a total draws its digits
 
 ## Visual bar
 
-**Newest first.** Every list of things that already happened goes from newest to oldest. The only exception is a list whose own job is to deal with the oldest first: "Owed to you" in Customers and Home, the Record payment preview, and the Reminder with its Sales still owing. Charts are not lists and stay left to right.
+The owner's rules for every screen of the running app, on the phone and on the computer unless a rule says otherwise. A screen task reads this section first.
 
-**Nothing shared moves.** An element that repeats across screens has the same box on all of them, also while loading. Test: `web/e2e/nothingSharedMoves.spec.ts` (the five Tab roots at 320 and 390 px; on a computer, the side rail and the page titles of the computer's root tabs at 1280 px, with data only, the titles' top edge apart from the spec's named exceptions).
+1. **Nothing overlaps, is cut or touches an edge.** Fails: less than 8 px between a control and a divider, an edge or another control; an open list, a focus outline or a label covered or cut. Passes: at least 8 px, and all three seen whole. Test: `web/e2e/mobile.spec.ts` rules `answer-covered`, `h-scroll` and `name-overflow`, at phone sizes; `web/e2e/sharedControls.spec.ts` for the gap between a payment method's name and its "Move … up" button; review for the rest, including the general 8 px, open lists and focus outlines.
+2. **Nothing shared moves.** Fails: an element repeated across screens (initials, title, bottom bar, side menu, Close, main button) whose box differs between screens or while loading; hover, focus or selection that changes a size or a place. Passes: the same box on all of them, also while loading. Test: `web/e2e/nothingSharedMoves.spec.ts`, on the phone for the initials, title or date, header row, bottom bar and + of the five Tab roots at 320 and 390 px, light theme, in five states (loading, error, empty, data, offline), and on the computer for the side rail and the root page titles at 1280 px, light theme, with data only, where the test holds the title tops listed in `TITLE_TOP_OFFSETS` at their listed offsets from Analysis, so it does not prove that those tops are equal; the list grants no exception. Also `mobile.spec.ts` rules `chrome-shift` and `content-shift` when data arrives, at phone sizes, and `web/e2e/sheetHeader.spec.ts` for the Close and title edges on the forms it opens. Review for the rest: other screens, the rail in other states, dark theme, hover, focus and selection.
+3. **One control, one look.** Fails: a screen that makes its own search, date, form field, text link, main button or money prefix. Passes: each is one shared piece with one height, padding and type. Test: `sharedControls.spec.ts` for the side padding of the icon-and-word buttons it opens and the size of the +; review for the rest.
+4. **Nothing as the browser draws it.** Fails: a frame, clear button, date text or focus outline left as the browser draws it. Passes: each drawn by the app. Test: `mobile.spec.ts` rule `raw-control` (native fieldset frame, native search clear button, unpadded textarea), at phone sizes; review for the rest, including date text, focus outlines and the computer.
+5. **Rows line up.** Fails: a row's lines with different left edges, its figures with different right edges, or a row that grows because of a button. Passes: one left edge, one right edge and no growth. Test: review.
+6. **Rows behave alike.** Fails: an action one kind of row offers and the others in the list do not; a row that stands for something with its own page and does not open it. Passes: every kind offers it, and the row opens the page. Test: review. Origin: #1948.
+7. **Pinned main button.** Fails: on a phone form, a main button that is not fixed at the bottom or has no space around it; content showing below a fixed button; a last row that cannot be scrolled fully into view. Passes: the button stays fixed with space around it, as part of a solid band down to the bottom bar. The Sheet's pinned action and its known exceptions are ADR-0062. Test: `web/e2e/settings.spec.ts` for position and nothing covered, on the phone, in Business, Prices, Currency and decimals, Catalog message and Integrations; review for the rest, including the solid band and Sheets. Origin: #1947.
+8. **Row actions by sliding.** Fails: on the phone, a list row's action drawn on the closed row, or reachable only by sliding; on the computer, an action the row has that is not visible. Passes: on the phone, sliding the row reveals its actions, and a keyboard and a screen reader reach them another way; on the computer they stay visible. The rule does not by itself justify adding an action. Test: review. Origin: #1834.
+9. **Order by dragging.** Fails: the seller's own order set with arrows or with "Up" and "Down", or with no keyboard way. Passes: it is set by dragging, and also by keyboard. Test: review. Origin: #1836.
+10. **Computer layout** (computer only). Fails: a stretched phone screen, forms of different widths, an off-centre dialog or unbalanced panels. Passes: its own layout, with one form width, centred dialogs and balanced panels. Test: review.
+11. **Questions open in the middle** (computer only). Fails: a question that stops the seller and has to be scrolled to, sits under something else or is too wide to read. Passes: it opens in the middle of the window, above everything, at a readable width. Test: review. Origin: #1894.
+12. **Composed as a whole** (computer only). Fails: a screen that opens on an empty half with an instruction, columns that do not share edges, or a browser scroll bar in the middle. Passes: it opens on something useful, with shared edges and no such bar. Test: review. Origin: #1899.
+13. **A field looks like a field** (phone and computer). Fails: a field that cannot be told apart from its background, or an empty one that does not say what goes in it. Passes: it reads as a field on whatever background it stands, and says what goes in it. Test: review. Origin: #1895.
+14. **Say it before saving** (phone and computer). Fails: what the seller enters does not fit what the business has, and the app is silent until saved. Passes: the app says so before saving; it informs and does not by itself forbid saving. Test: review. Origin: #1896.
+15. **Quiet highlight** (phone and computer). Fails: a heavy box, a side bar, or a highlight that differs between places. Passes: a thin accent line on a field and a soft rounded fill on a row, the same everywhere. Test: review. Origin: #1895.
+16. **Say why a figure changed** (phone and computer). Fails: a figure the app changes by itself with no reason next to it. Passes: the reason is next to the figure. Test: review. Origin: #1897.
+17. **A word matches the data.** Fails: a price or quantity with a fixed "g" or another Unit than its Product's. Passes: it shows its Product's Unit. Test: review.
+18. **Looked at, not assumed.** Fails: a touched screen delivered without being opened in one of these views. Passes: before delivery, whoever builds opens every touched screen at 320, 390, 1024, 1280 and 1440, light and dark, with long, empty and loading content. Test: review.
+19. **Newest first.** Every list of things that already happened goes from newest to oldest. The only exception is a list whose own job is to deal with the oldest first: "Owed to you" in Customers and Home, the Record payment preview, and the Reminder with its Sales still owing. Charts are not lists and stay left to right. Fails: any other such list that shows the oldest first. Passes: the newest is first. Test: `web/src/screens/clientes/accountRows.test.ts` and `ClienteFicha.test.tsx` for the Customer account; review for every other list. Origin: #1946.
+
+### How the bar applies
+
+- A touched screen is one whose look or behaviour the change alters, through a shared piece too. All its faults are fixed in that task, even older ones or ones that already have an issue.
+- Until #1834 and #1836 are delivered, a task that touches a screen without the slide or the drag names that issue and need not build it, as long as it does not make the fault worse. A new list or row gets no exception. Each exception ends when its issue is delivered.
+- A plainly broken result that no rule names is still a fault. A matter of taste or a doubt goes to the owner without blocking.
+- A rule's stated result wins over an older drawing. If the rule leaves open a visible choice that departs from an approved drawing, the owner decides.
+- The change that builds a rule updates the written definition of that screen. A head-on conflict with an ADR goes to the owner.
+- A required view nobody looked at is not a pass: the task does not merge until someone looks or the owner accepts the gap. A state that cannot occur is reported as not applicable, with the reason.
+- Exceptions backed by an ADR (for example ADR-0062) or a dated owner decision stand. Other notes in product docs and lists of known offenders in tests excuse nothing. A new exception comes only from the owner, with a date.
+- Maintenance: the issue that fixes an owner's correction also adds or sharpens the rule here, in the same pull request.
