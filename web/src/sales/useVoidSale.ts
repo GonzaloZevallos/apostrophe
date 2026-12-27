@@ -84,7 +84,8 @@ export function deletionOf(queryClient: QueryClient, saleId: string, saleNumber:
   return statuses.includes('pending') ? 'pending' : undefined
 }
 
-function isGoneAnswer(error: unknown): boolean {
+/** The answer of a request about a record that no longer exists. */
+export function isGoneAnswer(error: unknown): boolean {
   return error instanceof ApiError && isGone(error.code)
 }
 

@@ -53,7 +53,7 @@ import { ApiError, NetworkError } from '../../api/client'
 import type { Customer } from '../../api/customers'
 import { invalidateResource, keys } from '../../api/keys'
 import { assignCustomer, getSale } from '../../api/sales'
-import { isGone, resolveOverride, type RefusalCode } from '../../api/refusals'
+import { resolveOverride, type RefusalCode } from '../../api/refusals'
 import AvisoExito from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
 import { clearSaleJustSaved, gone, readFeedback, SALE_SAVED, toast } from '../../components/feedback'
@@ -71,7 +71,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
-import { deletionOf, type FailedStep, useVoidSale } from '../../sales/useVoidSale'
+import { deletionOf, type FailedStep, isGoneAnswer, useVoidSale } from '../../sales/useVoidSale'
 import VoidSaleConfirm from '../../sales/VoidSaleConfirm'
 import { useBackParent } from '../../shell/useBackParent'
 import ContentArea from '../../components/ContentArea'
@@ -201,7 +201,7 @@ function VentaDetalleScreen() {
 
   // A gone answer that the Sale's own deletion may explain waits for that deletion's answer: it
   // draws no gone screen and no error, and forgets nothing.
-  const readGone = error instanceof ApiError && isGone(error.code)
+  const readGone = isGoneAnswer(error)
   const saleGone = readGone && !voiding.holding
   const readFailed = isError && !(readGone && voiding.holding)
 
@@ -267,7 +267,7 @@ function VentaDetalleScreen() {
     // Asked of the cache now: the render's `deleting` is as old as the choice. A deleted Sale
     // has nothing to show or read; one being deleted may answer gone for that reason alone.
     const deletion = deletionOf(queryClient, origin.saleId, origin.saleNumber)
-    const goneAnswer = failed !== null && failed.caught instanceof ApiError && isGone(failed.caught.code)
+    const goneAnswer = failed !== null && isGoneAnswer(failed.caught)
     if (deletion === 'success' || (deletion === 'pending' && goneAnswer)) {
       invalidateResource(queryClient, 'sales', { refetchType: 'none' })
       return
