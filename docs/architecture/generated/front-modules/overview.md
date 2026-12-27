@@ -113,6 +113,7 @@ src_screens-->src_components
 src_screens-->src_copy
 src_screens-->src_customerTypes
 src_screens-->src_domain
+src_screens-->src_errorReports
 src_screens-->src_flash
 src_screens-->src_format
 src_screens-->src_i18n

@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, matchRoutes, useLocation } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Catalog, ArchivedAttributes } from '../../api/catalog'
+import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import FlashProvider from '../../flash/FlashProvider'
@@ -163,7 +164,7 @@ function renderPage(path: string, overrides: Answers = {}, state: unknown = null
     { initialEntries: [VARIETIES, { pathname: path.split('#')[0], hash: path.includes('#') ? `#${path.split('#')[1]}` : '', state }], initialIndex: 1 },
   )
   render(<RouterProvider router={router} />)
-  return { router, fetchMock }
+  return { router, fetchMock, queryClient }
 }
 
 function putOf(fetchMock: ReturnType<typeof vi.fn>): { url: string; body: unknown } {
@@ -323,6 +324,20 @@ describe('the state block', () => {
     expect(screen.queryByRole('list', { name: '24K Gold' })).not.toBeInTheDocument()
     expect(document.querySelector('[aria-busy="true"]')).toBeNull()
     expect(screen.queryByText(/\d+ g/)).not.toBeInTheDocument()
+  })
+})
+
+describe('a movements answer that cannot be parsed', () => {
+  test('leaves the page up', async () => {
+    const { queryClient } = renderPage(VARIETY_ONE, {
+      'GET /stock/products/1/movements': () => new Response('<html>', { status: 200 }),
+    })
+
+    // The entries come from `GET /stock`, so only the settled movements read tells anything.
+    await waitFor(() => expect(queryClient.getQueryState(keys.stockMovements('1'))?.status).toBe('error'))
+
+    expect(await stateRows()).toHaveLength(3)
+    expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
   })
 })
 

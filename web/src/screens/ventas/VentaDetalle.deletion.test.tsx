@@ -250,3 +250,48 @@ test('the same id with another Sale number opens normally, while the old one del
   expect(screen.getByRole('heading', { name: 'Sale #9' })).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 })
+
+/** Voids Sale 10 from a second entry of its page, so going back twice reaches the older one. */
+async function voidFromNewerPage(): Promise<App> {
+  const app = await openSale()
+  await reopen(app)
+  const end = await startDeletion('Void')
+  await end(deleted)
+  await expectSales('Sale deleted', app)
+  return app
+}
+
+const goBackToOlderPage = ({ router }: App) => act(() => router.navigate(-2))
+
+test('going back to an older page of a voided Sale ends on Sales, with no toast, gone notice or gone screen', async () => {
+  const app = await voidFromNewerPage()
+  vi.mocked(fetch).mockImplementation(async () => gone())
+  const goneScreenDrawn = watchForGoneScreen()
+
+  await goBackToOlderPage(app)
+
+  expect((await screen.findByText('sales list')).textContent).toBe('sales list')
+  expect(app.router.state.historyAction).toBe('REPLACE')
+  expect(goneScreenDrawn()).toBe(false)
+})
+
+test('an older page of a voided Sale whose own read fails offline shows that error', async () => {
+  const app = await voidFromNewerPage()
+  vi.mocked(fetch).mockImplementation(async () => offline())
+
+  await goBackToOlderPage(app)
+
+  expect(await screen.findByText("You're offline")).toBeInTheDocument()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+})
+
+test('after a success, the same id with another Sale number opens normally', async () => {
+  const app = await voidFromNewerPage()
+  vi.mocked(fetch).mockImplementation(async () => json(200, { ...NO_CUSTOMER, number: 9 }))
+
+  await act(() => app.router.navigate(SALE_10))
+
+  expect(await screen.findByRole('heading', { name: 'Sale #9' })).toBeInTheDocument()
+  expectWorking()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+})

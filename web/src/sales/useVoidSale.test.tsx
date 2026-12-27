@@ -38,8 +38,10 @@ interface Page {
   saleNumber: number | undefined
   readError: Error | null
   fetchStatus: FetchStatus
+  /** The history entry the page was rendered for: it changes only through `show`. */
+  entry: string
 }
-const PAGE: Page = { saleId: '10', saleNumber: SALE.number, readError: null, fetchStatus: 'idle' }
+const PAGE: Omit<Page, 'entry'> = { saleId: '10', saleNumber: SALE.number, readError: null, fetchStatus: 'idle' }
 
 function renderVoid({ client = new QueryClient(), strict = true } = {}) {
   const router = createMemoryRouter([{ path: '*', element: null }], { initialEntries: [SALES] })
@@ -52,10 +54,11 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
     )
     return strict ? <StrictMode>{tree}</StrictMode> : tree
   }
+  const page: Page = { ...PAGE, entry: router.state.location.key }
   const hook = renderHook(
-    ({ saleId, saleNumber, readError, fetchStatus }: Page) =>
-      useVoidSale(saleId, saleNumber, { customerId: SALE.customer.id, readError, fetchStatus }, callbacks),
-    { wrapper, initialProps: PAGE },
+    ({ saleId, saleNumber, readError, fetchStatus, entry }: Page) =>
+      useVoidSale(saleId, saleNumber, { customerId: SALE.customer.id, readError, fetchStatus, entry }, callbacks),
+    { wrapper, initialProps: page },
   )
   const ask = (): boolean => {
     let accepted = false
@@ -64,7 +67,7 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
     })
     return accepted
   }
-  const show = (page: Partial<Page>) => hook.rerender({ ...PAGE, ...page })
+  const show = (changes: Partial<Page>) => hook.rerender({ ...page, ...changes })
   const tap = (action: 'confirmVoid' | 'undo') => act(async () => hook.result.current[action]())
   const called = () => Object.entries(callbacks).flatMap(([name, spy]) => spy.mock.calls.map(() => name))
   const cached = () => client.getQueryCache().find({ queryKey: keys.voidRead('10'), exact: true })
@@ -210,6 +213,77 @@ describe('the deletion', () => {
     return read
   }
 
+  /** A query on screen with no cache, each of whose reads ends when the test says. */
+  function firstLoad(client: QueryClient, queryKey: readonly unknown[], options: { gcTime?: number; staleTime?: number } = {}) {
+    const releases: ((value: string) => void)[] = []
+    const read = vi.fn(() => new Promise<string>((resolve) => releases.push(resolve)))
+    const shown: unknown[] = []
+    new QueryObserver(client, { queryKey, queryFn: read, ...options }).subscribe(({ data }) => shown.push(data))
+    /** Ends the latest read first, so an older one that is still kept would answer last. */
+    const release = (...values: string[]) =>
+      act(async () => {
+        const ends = values.map((value, index) => () => releases[index]?.(value))
+        ends.reverse().forEach((end) => end())
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    return { read, shown, release }
+  }
+
+  /** The options of the reads outside every resource prefix, at their real call sites. */
+  const frozen = { gcTime: 0, staleTime: Infinity }
+  const frozenReads: [string, readonly unknown[]][] = [
+    ['Home', keys.panel()],
+    ['an Analysis', keys.analysis('2026-12')],
+    ['a Record payment preview', keys.paymentPreview('1', '2026-12-26', 5000)],
+  ]
+  const firstLoads: [string, readonly unknown[], (typeof frozen)?][] = [
+    ['a Sales list', keys.sales('2026-12-01', '2026-12-31')],
+    ['Stock', keys.stock()],
+    ['a Customer', keys.customer('1')],
+    ["a Customer's account", keys.customerAccount('1')],
+    ['search', keys.search('ana')],
+    ['Catalog', keys.catalog()],
+    ["another Sale's page", keys.sale('11')],
+    ...frozenReads.map(([name, key]): [string, readonly unknown[], typeof frozen] => [name, key, frozen]),
+  ]
+  test.each(firstLoads)('%s still on its first load at the success is read again', async (_name, queryKey, options) => {
+    vi.mocked(fetch).mockResolvedValueOnce(deleted())
+    const screen = renderVoid()
+    const query = firstLoad(screen.client, queryKey, options)
+
+    await screen.tap('undo')
+    await waitFor(() => expect(query.read).toHaveBeenCalledTimes(2))
+    await query.release('before', 'after')
+
+    expect(screen.client.getQueryData(queryKey)).toBe('after')
+    expect(query.shown).not.toContain('before')
+    expect(query.read).toHaveBeenCalledTimes(2)
+  })
+
+  test("the deleted Sale's own first load is left running", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(deleted())
+    const screen = renderVoid()
+    const query = firstLoad(screen.client, keys.sale('10'))
+
+    await screen.tap('undo')
+    await waitFor(() => expect(screen.called()).toEqual(['onDeleted']))
+    await query.release('own')
+
+    expect(screen.client.getQueryData(keys.sale('10'))).toBe('own')
+    expect(query.read).toHaveBeenCalledTimes(1)
+  })
+
+  test('a Home, an Analysis and a preview that already have their figures are not read again', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(deleted())
+    const screen = renderVoid()
+    const reads = await Promise.all(frozenReads.map(([, key]) => watch(screen.client, key)))
+
+    await screen.tap('undo')
+    await waitFor(() => expect(screen.called()).toEqual(['onDeleted']))
+
+    reads.forEach((read) => expect(read).not.toHaveBeenCalled())
+  })
+
   test.each(['confirmVoid', 'undo'] as const)('%s sends one DELETE, also with two taps in one tick', async (action) => {
     vi.mocked(fetch).mockResolvedValueOnce(fresh())
     const screen = renderVoid()
@@ -316,7 +390,7 @@ describe('the deletion', () => {
 
     await screen.tap('confirmVoid')
 
-    await waitFor(() => expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'void' }))
+    await waitFor(() => expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'void', announce: true }))
     expect(list).toHaveBeenCalledTimes(1)
     expect(customer).toHaveBeenCalledTimes(1)
     expect(sale).not.toHaveBeenCalled()
@@ -346,7 +420,7 @@ describe('the deletion', () => {
     screen.show({})
 
     expect(screen.result.current.leaving).toBe(true)
-    expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo' }]])
+    expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: true }]])
   })
 
   test('leaves even if the answer arrives before a render shows the deletion pending', async () => {
@@ -374,7 +448,7 @@ describe('the deletion', () => {
     await finish(reopened, end, deleted)
 
     expect(sent()).toHaveLength(1)
-    expect(reopened.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void' }]])
+    expect(reopened.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'void', announce: true }]])
     expect(first.called()).toEqual([])
   })
 
@@ -389,7 +463,7 @@ describe('the deletion', () => {
     expect(screen.called()).toEqual([])
   })
 
-  test('from Sale 10 to 11 and back to 10, there is no late toast', async () => {
+  test('from Sale 10 to 11 and back to 10, it leaves with no late toast', async () => {
     const end = holdRead()
     const screen = renderVoid()
     await screen.tap('undo')
@@ -398,8 +472,50 @@ describe('the deletion', () => {
     await finish(screen, end, deleted)
     screen.show({})
 
-    expect(screen.result.current.leaving).toBe(false)
-    expect(screen.called()).toEqual([])
+    expect(screen.result.current.leaving).toBe(true)
+    expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: false }]])
+  })
+
+  test.each([true, false])('an instance mounted after the success leaves without announcing, StrictMode %s', async (strict) => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    first.unmount()
+    await finish(first, end, deleted)
+
+    const later = renderVoid({ client: first.client, strict })
+
+    expect(later.result.current.leaving).toBe(true)
+    expect(later.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: false }]])
+  })
+
+  test('two pages that saw it running announce it once between them', async () => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    const second = renderVoid({ client: first.client })
+
+    await finish(first, end, deleted)
+
+    const announced = [first, second].flatMap((screen) => screen.callbacks.onDeleted.mock.calls.map(([call]) => call.announce))
+    expect(announced.sort()).toEqual([false, true])
+  })
+
+  test.each([
+    ['while it was pending', true],
+    ['only after the success', false],
+  ])('moved to a second entry of that Sale rendered %s, it leaves once, announcing %s', async (_name, pending) => {
+    const end = holdRead()
+    const screen = renderVoid()
+    await screen.tap('undo')
+    await act(() => screen.router.navigate(SALES, { state: { sheet: 1 } }))
+    const entry = screen.router.state.location.key
+    if (pending) screen.show({ entry })
+
+    await finish(screen, end, deleted)
+    screen.show({ entry })
+
+    expect(screen.callbacks.onDeleted.mock.calls).toEqual([[{ reason: 'undo', announce: pending }]])
   })
 
   test.each<[string, Partial<Page>, boolean, number]>([
@@ -428,7 +544,7 @@ describe('the deletion', () => {
     await screen.tap('undo')
 
     await waitFor(() => expect(screen.called()).toEqual(['onFailed', 'onDeleted']))
-    expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'undo' })
+    expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'undo', announce: true })
     expect(sent()).toHaveLength(2)
   })
 })
