@@ -12,6 +12,7 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Disposición de Analysis](product/analysis-layout.md)
 - [Back arrow](product/back-arrow.md)
 - [Brand](product/brand.md)
+- [Bulk step rows](product/bulk-step-rows.md)
 - [Bulk steps](product/bulk-steps.md)
 - [Catalog](product/catalog.md)
 - [Collect button](product/collect-button.md)

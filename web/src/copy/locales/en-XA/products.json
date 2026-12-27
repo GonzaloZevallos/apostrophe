@@ -117,7 +117,13 @@
     "bulkMinimumLabel": "⟦Ṁìňìṁûṁ ìň {{name}}·~·~⟧",
     "bulkMinimumLabelNoUnit": "⟦Ṁìňìṁûṁ·~·⟧",
     "bulkMinimumHelp": "⟦Ḟřöṁ ĥöŵ ṁåňý {{unitPluralLower}} ìť åṗṗłìèš·~·~·~·~·⟧",
-    "bulkMinimumInvalidNoUnit": "⟦Çĥèçķ ťĥè ṁìňìṁûṁ èňťèřèđ·~·~·~·~·⟧"
+    "bulkMinimumInvalidNoUnit": "⟦Çĥèçķ ťĥè ṁìňìṁûṁ èňťèřèđ·~·~·~·~·⟧",
+    "stepsHelp": "⟦Öṗťìöňåł · ťĥè ĥìĝĥèšť šťèṗ řèåçĥèđ åṗṗłìèš·~·~·~·~·~·~·~·~⟧",
+    "addStep": "⟦Åđđ å šťèṗ·~·~⟧",
+    "removeStep": "⟦Řèṁöṽè šťèṗ {{bulkStep}}·~·~·⟧",
+    "stepMinimumName": "⟦Ṁìňìṁûṁ öḟ šťèṗ {{bulkStep}}, ìň {{unitPluralLower}}·~·~·~·~⟧",
+    "stepMinimumNameWithoutUnit": "⟦Ṁìňìṁûṁ öḟ šťèṗ {{bulkStep}}·~·~·~⟧",
+    "stepPriceName": "⟦Ṗřìçè öḟ šťèṗ {{bulkStep}}·~·~·⟧"
   },
   "quantityField": {
     "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
