@@ -12,23 +12,22 @@ const BULK = { list_price: 10, bulk_price: 8 }
 
 function rowOf(over: Partial<CatalogRowInput> = {}) {
   return catalogRow(
-    { name: 'Lemon', currentPrice: PRICED, isBulkPricing: false, status: 'ok', hidden: false, ...over },
+    { name: 'Lemon', currentPrice: PRICED, isBulkPricing: false, status: 'ok', hidden: false, unit: 'gram', ...over },
     money,
     testT,
   )
 }
 
 describe('the price line', () => {
-  test('a current price reads through the existing price copy', () => {
+  test('a current price reads in the Unit it is given', () => {
     const row = rowOf()
-    expect(row.priceLine).toBe(testT('common:pricePerGram', { amount: money.money(10) }))
-    expect(row.priceLine).toContain(money.money(10))
+    expect(row.priceLine).toBe('$ 10,00 x g')
     expect(row.hint).toBeNull()
   })
 
   test('the Bulk part follows when Bulk pricing is on and a bulk price is set', () => {
     const row = rowOf({ currentPrice: BULK, isBulkPricing: true })
-    expect(row.priceLine).toBe(`${testT('common:pricePerGram', { amount: money.money(10) })} · Bulk ${money.money(8)}`)
+    expect(row.priceLine).toBe('$ 10,00 x g · Bulk $ 8,00')
   })
 
   test('the Bulk part is left out with no bulk price', () => {
@@ -45,6 +44,22 @@ describe('the price line', () => {
     const row = rowOf({ currentPrice: null, isBulkPricing: true })
     expect(row.priceLine).toBe('No price')
     expect(row.hint).toBe('A product needs a price before you can sell it.')
+  })
+})
+
+describe('the Unit the price is written in', () => {
+  test.each([
+    ['unit', 'unit', '$ 10,00 x u', '$ 10,00 x u · Bulk $ 8,00', 'Lemon, $ 10,00 x u', 'Lemon, $ 10,00 x u · Bulk $ 8,00'],
+    ['gram', 'gram', '$ 10,00 x g', '$ 10,00 x g · Bulk $ 8,00', 'Lemon, $ 10,00 x g', 'Lemon, $ 10,00 x g · Bulk $ 8,00'],
+    ['unknown', 'furlong', '$ 10,00', '$ 10,00 · Bulk $ 8,00', 'Lemon, $ 10,00', 'Lemon, $ 10,00 · Bulk $ 8,00'],
+    ['missing', undefined, '$ 10,00', '$ 10,00 · Bulk $ 8,00', 'Lemon, $ 10,00', 'Lemon, $ 10,00 · Bulk $ 8,00'],
+  ])('%s Unit, with and without a Bulk price', (_case, unit, line, bulkLine, name, bulkName) => {
+    const plain = rowOf({ unit })
+    expect(plain.priceLine).toBe(line)
+    expect(plain.accessibleName).toBe(name)
+    const bulk = rowOf({ unit, currentPrice: BULK, isBulkPricing: true })
+    expect(bulk.priceLine).toBe(bulkLine)
+    expect(bulk.accessibleName).toBe(bulkName)
   })
 })
 
@@ -66,7 +81,7 @@ test('hidden passes through as given', () => {
 })
 
 describe('the accessible name', () => {
-  const price = testT('common:pricePerGram', { amount: money.money(10) })
+  const price = '$ 10,00 x g'
 
   test('a plain product is the name and the price line', () => {
     expect(rowOf().accessibleName).toBe(`Lemon, ${price}`)

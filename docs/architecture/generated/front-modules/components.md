@@ -136,6 +136,7 @@ src_components_SelectorPago_tsx-->src_components_SinConexion_tsx
 src_components_SelectorPago_tsx-->src_components_fixedSets_ts
 src_components_Selector_tsx-->src_components_Boton_tsx
 src_components_Selector_tsx-->src_components_Icono_tsx
+src_components_Selector_tsx-->src_components_SearchField_tsx
 src_components_Selector_tsx-->src_components_Sheet_tsx
 src_components_Selector_tsx-->src_components_assignRef_ts
 src_components_Selector_tsx-->src_components_selectorSearch_ts
