@@ -79,3 +79,44 @@ VariedadArchivada: lo construido no se pudo capturar: shot: the page changed whi
 ```
 
 Esa versión de la captura no nombraba elementos, así que no se puede afirmar que aquella diferencia fuera la misma. No se corrió la captura en `6a199e58` ni en su padre porque la corrida se pudo leer.
+
+## Resultado (GH-2108)
+
+La causa se corrigió en la captura, para todas las pantallas: un ancho o un alto cambió cuando sus valores sin redondear difieren en 1/128 px o más (`resizedBy`, `scripts/design/shot.mjs`), y `snapshotInPage` ya no los redondea. La página del producto archivado no cambió.
+
+### Antes: roja
+
+Commit `eddf71eab` (sin la corrección), 2026-12-26, en el contenedor:
+
+```
+scripts/design/screen-images.sh --out <dir>      # sin --apply
+```
+
+Salida (estado 1; las otras 70 filas, `ok`):
+
+```
+VariedadArchivada: lo construido no se pudo capturar: shot: the page changed while it was shot (built); difference (built): first miss at frame 1 at offset 274; frames read 2 of 2, complete; failing: height 1 (largest 0.0000019073486328125); path #1: height 4.125 -> 4.124998092651367 at frame 1
+retries: 0 rows, 0 attempts
+```
+
+Es la misma diferencia medida arriba. Los tests y la corrección se escribieron mientras esta corrida seguía andando: el contenedor ya había cargado los módulos sin corregir, como lo muestra la nota.
+
+### En Chromium local
+
+La geometría medida (el ícono de "Restaurar", desplazado, sin tamaños inyectados) sí se reproduce fuera del contenedor: sin la corrección, `takeShot` la rechaza. Es un caso de `web/src/design/take-shot.test.ts`, junto al de una banda que pasa de 4,125 a 4,124998092651367 px.
+
+### Después: verde
+
+Commit `22286927b` (el código final; después sólo cambió documentación), 2026-12-26, en el contenedor:
+
+```
+scripts/design/screen-images.sh --out <dir> --twice      # sin --apply
+```
+
+Estado 0. Todas las filas `ok` en las dos pasadas, `VariedadArchivada` incluida:
+
+```
+VariedadArchivada: ok
+retries: 0 rows, 0 attempts
+rows differing between two captures: 0 of 71
+```
