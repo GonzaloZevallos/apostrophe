@@ -324,4 +324,16 @@ describe('invalidateResource refetchType', () => {
 
     await waitFor(() => expect(calls).toHaveLength(2)) // the default every other mutation still relies on.
   })
+
+  test('"none" still reads a mounted first-run query again: it is not the deleted record', async () => {
+    const queryClient = new QueryClient()
+    const queryFn = vi.fn(() => Promise.resolve('data'))
+    await queryClient.fetchQuery({ queryKey: keys.firstRun(), queryFn })
+    // The Shell's read on a card, which stays mounted when the card is left.
+    new QueryObserver(queryClient, { queryKey: keys.firstRun(), queryFn, staleTime: Infinity }).subscribe(() => undefined)
+
+    invalidateResource(queryClient, 'varieties', { refetchType: 'none' })
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2))
+  })
 })

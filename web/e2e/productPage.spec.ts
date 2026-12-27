@@ -6,7 +6,8 @@
  * actions end at or above the bottom navigation's top.
  */
 
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, gateTest as test } from './fixtures.js'
 import { MOBILE_STATE_FILE } from './env.js'
 import { newCell, THEMES, type Theme } from './mobile/cells.js'
 import { guardWrites } from './mobile/network.js'

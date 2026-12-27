@@ -31,6 +31,7 @@ export default function CatalogMessageStep({ onDirtyChange, onProgress }: StepBo
   return (
     <>
       <CatalogMessageForm
+        actions="inline"
         submitLabel={COMMON_TEXT.save}
         onDirtyChange={onDirty}
         onSaved={() => void run(() => sendPass('header_footer', 'done'))}

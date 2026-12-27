@@ -43,6 +43,7 @@ import type { PaymentMethod } from '../../api/payments'
 import Boton from '../../components/Boton'
 import { SALE, SALES, pathTo } from '../../routes'
 import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
+import { reportUnexpected } from '../../errorReports/report'
 import { readNewSaleState, saleJustSaved } from '../../components/feedback'
 import Icono from '../../components/Icono'
 import LeaveConfirm from '../../components/LeaveConfirm'
@@ -595,6 +596,7 @@ function NuevaVentaForm() {
       disarm()
       navigate(pathTo(SALE, { id: saved.id }), { replace: true, state: saleJustSaved() })
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof ApiError && caught.status === 401) {
         // The session boundary already cleared the cache and is navigating to
         // Entrar (queryClient.ts's MutationCache.onError).

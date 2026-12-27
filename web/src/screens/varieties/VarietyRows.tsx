@@ -1,5 +1,6 @@
 /** The list's rows: a variety's status, name, "Oculta" when the catalog hides it, figures and price. */
 
+import { useTranslation } from 'react-i18next'
 import MarcaEstado from '../../components/MarcaEstado'
 import PaneRowLink from '../../components/PaneRowLink'
 import { useMoney } from '../../format/moneyContext'
@@ -8,7 +9,7 @@ import type { Unit } from '../../domain/units'
 import { VARIETY, pathTo } from '../../routes'
 import { detailFor, soldOutWordingFor, type StockDetailSubject, type StockSideNoteSubject } from '../../stock/detail'
 import { VARIETIES_TEXT } from '../../copy/varieties'
-import { COMMON_TEXT } from '../../copy/common'
+import { priceWithUnit } from '../../copy/readers/priceWithUnit'
 import type { Variety } from '../Variedades'
 
 /** The stock figures a row reads: `VarietyStock` satisfies it. */
@@ -34,6 +35,7 @@ export function VarietyRows({
   computer: boolean
 }) {
   const money = useMoney()
+  const { t } = useTranslation()
   return (
     <div className="lista-variedades">
       {rows.map(({ variety, row }) => (
@@ -54,7 +56,7 @@ export function VarietyRows({
             <span className={variety.current_price === null ? 'variedad-fila__precio' : 'variedad-fila__precio cifra-s'}>
               {variety.current_price === null
                 ? VARIETIES_TEXT.sinPrecioNoSe
-                : COMMON_TEXT.pricePerGram(money.money(variety.current_price.list_price))}
+                : priceWithUnit(money.money(variety.current_price.list_price), variety.unit, t)}
             </span>
           </span>
         </PaneRowLink>

@@ -15,6 +15,7 @@ import { ApiError, NetworkError } from '../api/client'
 import { invalidateResource, keys } from '../api/keys'
 import { isGone } from '../api/refusals'
 import { deleteSale } from '../api/sales'
+import { reportUnexpected } from '../errorReports/report'
 import { SALE_SAVED_TOAST_MS } from '../flash/FlashProvider'
 import type { UndoResult } from '../flash/flashReducer'
 import { useFlash } from '../flash/useFlash'
@@ -45,6 +46,7 @@ export function useUndoSale(): { announceSaved: (args: { saleId: number; name: s
       try {
         await mutateAsync(String(id))
       } catch (error) {
+        reportUnexpected(error)
         const result = undoOutcome(error)
         if (result !== null) showNow({ kind: 'undoResult', result })
         return

@@ -146,17 +146,20 @@ describe('New product on a phone', () => {
     expect(document.querySelector('.behind-pane')).toBeNull()
   })
 
-  test('a flip across 900 px keeps what was typed, on the same input', async () => {
+  test('a flip across 900 px keeps what was typed, on the same input, and the picked Unit', async () => {
     renderApp({ pathname: VARIETY_NEW }, 'phone')
 
     const name = await screen.findByRole('textbox', NAME)
     await userEvent.type(name, 'Blue Dream')
+    await userEvent.click(screen.getByRole('radio', { name: 'Liter' }))
     flipViewport('computer')
     expect(screen.getByRole('textbox', NAME)).toBe(name)
     expect(name).toHaveValue('Blue Dream')
+    expect(screen.getByRole('radio', { name: 'Liter' })).toBeChecked()
     flipViewport('phone')
     expect(screen.getByRole('textbox', NAME)).toBe(name)
     expect(name).toHaveValue('Blue Dream')
+    expect(screen.getByRole('radio', { name: 'Liter' })).toBeChecked()
   })
 })
 

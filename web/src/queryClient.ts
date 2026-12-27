@@ -10,12 +10,16 @@
  * outside the router, so `setCurrentPath`/`setNavigate` let the router keep them
  * current (`Root.tsx`'s `RouterSync`). Before the router has mounted once, there is no
  * navigate function yet and a 401 does nothing — the same as on a public route.
+ *
+ * Every failure of a query or a mutation also goes to `reportUnexpected` first, which sends a Front
+ * report for a bug and none for what the product already answers for.
  */
 
-import { HOME } from './routes'
+import { HOME } from './routes.ts'
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
-import { ApiError } from './api/client'
-import { handleUnauthorized } from './session'
+import { ApiError } from './api/client.ts'
+import { reportUnexpected } from './errorReports/report.ts'
+import { handleUnauthorized } from './session.ts'
 
 let currentPath = HOME
 let navigateRef: ((path: string) => void) | null = null
@@ -29,6 +33,7 @@ export function setNavigate(fn: (path: string) => void): void {
 }
 
 function onError(error: unknown): void {
+  reportUnexpected(error)
   if (error instanceof ApiError && error.status === 401 && navigateRef !== null) {
     handleUnauthorized({ queryClient, navigate: navigateRef }, currentPath)
   }

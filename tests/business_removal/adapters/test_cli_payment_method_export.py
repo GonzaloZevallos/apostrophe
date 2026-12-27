@@ -24,7 +24,7 @@ from tests.business_removal.adapters.seed import (
     seeded_days,
     set_env,
 )
-from tests.conftest import MovableClock
+from tests.conftest import FRONT_HEADERS, MovableClock
 
 
 def _count(db_path: Path, table: str, business_name: str) -> int:
@@ -47,7 +47,7 @@ def test_the_export_carries_each_payment_s_method_by_id_and_current_name_and_del
     set_env(monkeypatch, db_path, export_dir)
 
     app, engine = build_app(db_path, clock)
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.headers["Authorization"] = f"Bearer {token}"
         methods = client.get("/api/payment-methods").json()
         first, second = methods[0], methods[1]
@@ -112,7 +112,7 @@ def test_the_export_carries_an_expense_s_method_by_id_and_name_and_removal_succe
     set_env(monkeypatch, db_path, export_dir)
 
     app, engine = build_app(db_path, clock)
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.headers["Authorization"] = f"Bearer {token}"
         created = client.post("/api/payment-methods", json={"name": "Tarjeta"})
         assert created.status_code == 201, created.text

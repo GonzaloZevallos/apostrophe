@@ -139,11 +139,11 @@ export function formatDateShort(iso: string): string {
   return `${day}/${month}`
 }
 
-/** The "Rige desde" chip's text: `"Hoy 15/10"` for today, else `"02/10"` (no year, no
- * "Hoy"). Equality is the whole date, so the same day of another year is not today. The caller
- * passes its `t`, so the word "Hoy" is resolved on that render and follows a language switch. */
+/** A date field's text: `"Today 15/10"` for today, else `formatDate`, so another year shows.
+ * Equality is the whole date, so the same day of another year is not today. The caller passes
+ * its `t`, so the word "Today" is resolved on that render and follows a language switch. */
 export function chipDate(iso: string, todayIso: string, t: TFunction): string {
-  return iso === todayIso ? t('common:todayWith', { date: formatDateShort(iso) }) : formatDateShort(iso)
+  return iso === todayIso ? t('common:todayWith', { date: formatDateShort(iso) }) : formatDate(iso, todayIso)
 }
 
 /** Always with the year: for a card or a detail with no "today" to compare against. */

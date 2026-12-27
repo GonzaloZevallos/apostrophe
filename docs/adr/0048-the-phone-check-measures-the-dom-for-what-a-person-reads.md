@@ -9,6 +9,9 @@ summary: "la prueba de teléfono mide el DOM por lo que una persona lee"
 ADR-0029 left a known gap: colours set inline in components are invisible to its rule
 check. The phone check (`web/e2e/mobile.spec.ts`, GH-80) reads the page itself.
 
+Amended by docs/adr/20261222-el-chequeo-de-telefono-admite-reglas-de-disposicion-y-tamanos-de-computadora.md:
+layout rules, computer sizes, the `screens` form and a third growth of the offender lists.
+
 ## Decision
 
 - **The DOM check is the authority for what a person reads.** The README table and

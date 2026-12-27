@@ -27,7 +27,8 @@
   },
   "todayPrices": {
     "title": "⟦Ťöđåý'š ṗřìçèš·~·~·⟧",
-    "listLabel": "⟦Ṗřìçè ṗèř ĝřåṁ·~·~·⟧"
+    "listLabel": "⟦Ṗřìçè ṗèř {{name}}·~·~⟧",
+    "listLabelNoUnit": "⟦Ṗřìçè·~⟧"
   },
   "row": {
     "hidden": "⟦Ĥìđđèň·~·⟧",
@@ -107,17 +108,26 @@
     "tooLarge": "⟦Èňťèř å šṁåłłèř ǫûåňťìťý.·~·~·~·~·⟧"
   },
   "openingStockIntro": "⟦Ťèłł ûš ĥöŵ ṁåňý {{unitPluralLower}} ýöû ĥåṽè řìĝĥť ňöŵ.·~·~·~·~·~·~·⟧",
-  "quantityField": {
-    "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
-    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧",
-    "nameWithoutProduct": "⟦Ǫûåňťìťý·~·⟧"
-  },
+  "priceWithUnit": "⟦{{amount}} ẋ {{unitAbbr}}·~⟧",
+  "returnsTo": "⟦ßåçķ ťö {{amount}} ẋ {{unitAbbr}} ḟřöṁ {{date}}·~·~·~⟧",
+  "returnsToNoUnit": "⟦ßåçķ ťö {{amount}} ḟřöṁ {{date}}·~·~·⟧",
+  "costPerUnit": "⟦{{amount}} ṗèř {{name}}·~⟧",
   "priceForm": {
+    "listPriceHelp": "⟦Ṗèř {{name}}, ìň ŵĥöłè ṗèšöš·~·~·~·⟧",
+    "bulkMinimumLabel": "⟦Ṁìňìṁûṁ ìň {{name}}·~·~⟧",
+    "bulkMinimumLabelNoUnit": "⟦Ṁìňìṁûṁ·~·⟧",
+    "bulkMinimumHelp": "⟦Ḟřöṁ ĥöŵ ṁåňý {{unitPluralLower}} ìť åṗṗłìèš·~·~·~·~·⟧",
+    "bulkMinimumInvalidNoUnit": "⟦Çĥèçķ ťĥè ṁìňìṁûṁ èňťèřèđ·~·~·~·~·⟧",
     "stepsHelp": "⟦Öṗťìöňåł · ťĥè ĥìĝĥèšť šťèṗ řèåçĥèđ åṗṗłìèš·~·~·~·~·~·~·~·~⟧",
     "addStep": "⟦Åđđ å šťèṗ·~·~⟧",
     "removeStep": "⟦Řèṁöṽè šťèṗ {{bulkStep}}·~·~·⟧",
     "stepMinimumName": "⟦Ṁìňìṁûṁ öḟ šťèṗ {{bulkStep}}, ìň {{unitPluralLower}}·~·~·~·~⟧",
     "stepMinimumNameWithoutUnit": "⟦Ṁìňìṁûṁ öḟ šťèṗ {{bulkStep}}·~·~·~⟧",
     "stepPriceName": "⟦Ṗřìçè öḟ šťèṗ {{bulkStep}}·~·~·⟧"
+  },
+  "quantityField": {
+    "name": "⟦Ǫûåňťìťý öḟ {{product}} ìň {{unitPluralLower}}·~·~·~⟧",
+    "nameWithoutUnit": "⟦Ǫûåňťìťý öḟ {{product}}·~·~·⟧",
+    "nameWithoutProduct": "⟦Ǫûåňťìťý·~·⟧"
   }
 }

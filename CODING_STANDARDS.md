@@ -59,13 +59,20 @@ outranks every other; 10 says the frontend's; 11 names the database; 12 the gene
 
 ## 7. Observability
 
-- Nothing is emitted yet, on purpose. A capability that starts emitting says what and
-  where in its plan, under section 9's rules for personal data.
+- A capability that starts emitting says what and where in its plan (section 9 applies); each new capability's plan says how a failure in it is noticed.
+- An API failure the app did not decide on leaves one [Error record](docs/product/error-records.md), with its five fields and no personal data.
 
 ## 8. Security and performance
 
-- A change that widens what an input reaches says in its plan what it now allows and
-  to whom. A change whose cost grows with data says so, with the shape of the cost.
+- A change that widens what an input reaches says in its plan what it now allows and to whom. A change whose cost grows with data says so, with the shape of the cost.
+- Workflow actions are pinned by commit, `uses: owner/name@<40 hex> # vX.Y.Z` (`tests/ci/test_workflow_pins.py`). To bump one by hand, find the new tag's commit with
+  `git ls-remote --tags https://github.com/<owner>/<name>` (the `^{}` line if any, not the tag object), replace it in every file, update the comment. No Dependabot: nothing warns of an outdated action.
+- A security finding is excused only in `security-exceptions.toml`, one `[[exception]]` per finding: `tool`, `rule`, `reason`, `expires` (TOML date, at most 365 days ahead) and
+  `package` (`npm-audit`, `pip-audit`), `path` and `code` (`semgrep`; `code` is the first matched line) or `fingerprint` (`gitleaks`, `commit:file:rule:line`). The secret scan reads merge resolutions too, under the merge's id.
+- Add an entry only for a finding the plan or brief names; review objects to any other (a `path`-only edit after a file move is exempt). The fix deletes its entry; a file move updates `path` if the entry is still valid.
+- `code` never holds a secret: fix a hardcoded credential or reword its harmless placeholder. A real leaked key is rotated; an exception never replaces that.
+- The exceptions file is public; inline and tool-native suppressions are refused. Connected today: gitleaks, Semgrep, `npm audit` and `pip-audit` (CI job `security`, and weekly). Both audits check the packages of all platforms, dev, optional and peer ones or every extra and group included. For `npm audit` a high or critical advisory fails and a lower one is printed; every `pip-audit` finding fails, as its output has no severity. They run in `full`, in `change` with no resolved base, and in a `change` that touches the npm or Python manifest or lock, the scan itself or an audit exception. The scanners' own lock files (`scripts/security/tools/`) are not audited. In either ecosystem, a move between two versions with the same advisory is not introduced, so only `full` reports it. Locally: `bash scripts/security/install.sh <dir outside the repo>`, then `uv run --no-project python -m scripts.security.scan <change|full> <dir>`. Semgrep checks the Python, TypeScript and JavaScript files under `app`, `scripts`, `deploy`, `web/src` and `web/scripts`, tests and fixtures left out, with the `security` rules of the directories `install.sh` lists, at its pinned rules commit, less the noise rules. It scans all of them, forgiving nothing, in `full`, in `change` with no resolved base and in a `change` that touches the scan or `security-exceptions.toml`; otherwise the changed files, forgiving what was already at the base. To bump Semgrep or its rules, follow the header of `scripts/security/install.sh`, then the checklist of the [Semgrep ADR](docs/adr/20261225-semgrep-with-rules-fetched-at-a-pinned-commit.md).
+- `change` fails an entry the change adds or edits if expired or over 365 days ahead; `full` does so for every entry and also fails unused ones; review still judges the reason and whether the plan or brief names the finding. A squash or rebase merge, or a rewritten branch, invalidates gitleaks fingerprints. GitHub's failed-workflow email is the only notice of a red weekly run; GitHub disables schedules in a public repository after 60 days without activity. Logs are public.
 
 ## 9. Business isolation and privacy
 
@@ -124,16 +131,16 @@ React, Vite and TypeScript in `web/`, built from the design in `docs/product/des
 
 ### Phone
 
-What "feels like an app" means below the 900 px computer breakpoint (the computer layouts
-are out of its scope). The app ships to phones as this same web app, so whatever the web
-does on a phone is the final app. The same eight requirements, with the same labels, are in
-the design README's "En el celular"; the two texts are one rule.
+What "feels like an app" means below the 900 px computer breakpoint (the computer layouts are out of its scope;
+`DESIGN_STANDARDS.md`, "Visual bar", holds for both). The app ships to phones as this same web app, so whatever the web does
+on a phone is the final app. The same eight requirements, with the same labels, are in the design README's "En el celular"; the two texts are one rule.
 
 Each part is **checked** (`web/e2e/mobile.spec.ts` fails on it, under the named `Rule` of
 `web/src/mobile-standard/violation.ts`) or **review** (a reviewer enforces it). Where
 `docs/product/accounts.md` (the installed shell), ADR-0027, ADR-0028, ADR-0029 or ADR-0048
 already decides a point, this section cites it and does not restate it. An area's product
-doc may record a deliberate exception; without one, this standard wins over an area issue.
+doc may record a deliberate exception (for a Visual bar rule only the owner grants one, with
+its date); without one, this standard wins over an area issue.
 
 1. **Chrome.**
    - Checked: the bottom bar with its +, and the header, are inside the viewport at load
@@ -142,42 +149,39 @@ doc may record a deliberate exception; without one, this standard wins over an a
      getting-in screen has neither; the header is there where the screen has one. A sheet or confirmation is judged by the screen beneath
      it, and covered chrome (inside `[inert]` or `[aria-hidden="true"]`, or beneath an open
      modal dialog) passes; forbidden chrome that is present and uncovered is reported.
-   - Review: the bar and header are fixed; content is padded so nothing sits behind them.
-     Insets and `dvh` are the installed shell's (accounts.md): the `--inset-*` tokens, and
-     never `100vh`.
+   - Review: the bar and header are fixed; content is padded so nothing sits behind them. Insets and
+     `dvh` are the installed shell's (accounts.md): the `--inset-*` tokens, and never `100vh`.
 2. **Touch.**
-   - Checked: every visible button, link and input is at least 44x44 CSS px, the native
-     date control included, and a text action gets padding, not just its line height
-     (`touch-target`); the only exemption is a link inside running text. `user-select: none`
-     and `touch-action: manipulation` on buttons, tabs and the bar (`user-select`,
-     `touch-action`).
-   - Review: 8 px between neighbours; nothing depends on hover; every button and row has an
+   - Checked: every visible button, link and input is at least 44x44 CSS px, the native date control
+     included, and a text action gets padding, not just its line height (`touch-target`); the only
+     exemption is a link inside running text. `user-select: none` and `touch-action: manipulation`
+     on buttons, tabs and the bar (`user-select`, `touch-action`).
+   - Review: **Nothing overlaps, is cut or touches an edge** ("Visual bar"); nothing depends on hover; every button and row has an
      `:active` state and no default tap highlight (both the installed shell's, accounts.md).
 3. **Inputs.**
-   - Checked: font-size of at least 16 px on every input, select and date (`input-font`);
-     an `autocomplete` value on every visible input: `username` on the login email,
-     `organization` on the business name, `current-password`, `new-password`, and `off` on a
-     customer's name and phone (`autocomplete`); `inputmode="decimal"` on grams and
-     on money when the Money format has decimals, `inputmode="numeric"` on money when it has
-     0 decimals (`inputmode`); `type="email"` and `type="tel"`
-     (`input-type`).
+   - Checked: font-size of at least 16 px on every input, select and date (`input-font`); an
+     `autocomplete` value on every visible input: `username` on the login email, `organization` on
+     the business name, `current-password`, `new-password`, and `off` on a customer's name and phone
+     (`autocomplete`); `inputmode="decimal"` on grams and on money when the Money format has
+     decimals, `inputmode="numeric"` on money when it has 0 decimals (`inputmode`); `type="email"`
+     and `type="tel"` (`input-type`).
    - Review: `enterkeyhint`, except on Nueva venta's lines, which sales.md's tests check.
      The keyboard is by outcome only: the focused field stays in view and the submit is
      reachable by scrolling. The viewport meta is the installed shell's; nobody changes it
      outside #77 (ADR-0028).
-4. **Forms and sheets** (review as a whole; their controls fall under the checked rules of
-   touch, inputs and readability).
-   - A sheet that holds fields or a list is full screen on the phone, with "Cerrar" on top;
-     its primary action is fixed at the bottom within thumb reach while the keyboard is
-     closed (pinning it above the keyboard is each screen's decision, as Nueva venta did,
-     ADR-0028).
-   - A sheet is a history entry: system back and Escape close it, and the background scroll
-     is locked (ADR-0027).
-   - A confirmation ("Antes de borrar", "¿Descartás la venta?") is a short dialog with two
-     buttons of at least 44 px, not a sheet. Escape and system back dismiss it as its "No"
-     does.
-   - A getting-in screen (Entrar, NegocioNuevo, Invitacion, Reset) is a screen, not a sheet:
-     it keeps its centred column, and every other rule applies to it in full.
+4. **Forms and sheets** (review as a whole; their controls fall under the checked rules of touch, inputs and readability).
+   - A sheet that holds fields or a list is full screen on the phone, with "Cerrar" on top; its primary action is fixed at the
+     bottom within thumb reach while the keyboard is closed (pinning it above the keyboard is each screen's decision, as Nueva
+     venta did, ADR-0028).
+   - A Settings form saved with a main button has it fixed at the bottom while the keyboard is closed, on short and long forms,
+     through `PinnedActions`. Its errors and the offline notice go above the button. The button never covers content, and toasts
+     sit above it. A screen that saves on each tap gets no button. The only exceptions are the ones in `docs/product/navigation.md`,
+     "Excepción conocida". Onboarding steps do not have it yet; that is not an exception to **Pinned main button**.
+   - A sheet is a history entry: system back and Escape close it, and the background scroll is locked (ADR-0027).
+   - A confirmation ("Antes de borrar", "¿Descartás la venta?") is a short dialog with two buttons of at least 44 px, not a sheet.
+     Escape and system back dismiss it as its "No" does.
+   - A getting-in screen (Entrar, NegocioNuevo, Invitacion, Reset) is a screen, not a sheet: it keeps its centred column, and
+     every other rule applies to it in full.
 5. **Layout.**
    - Checked: no horizontal page scroll at 320 px or at 130 % (246 CSS px) (`h-scroll`); a
      long name truncates with an ellipsis (`name-overflow`); a figure never splits across
@@ -186,8 +190,7 @@ doc may record a deliberate exception; without one, this standard wins over an a
    - Review: lists, not tables, on the phone.
 6. **Gestures.**
    - Checked: `overscroll-behavior: none` on `html` and `body` (`overscroll`).
-   - Review: system back follows history (ADR-0027); scrolling regions use `contain`
-     (accounts.md).
+   - Review: system back follows history (ADR-0027); scrolling regions use `contain` (accounts.md).
 7. **Loading** (checked), with the API held:
    - the content area is shaped like its final layout and carries `aria-busy="true"`
      (`blank-while-loading`, `aria-busy`);
@@ -202,48 +205,46 @@ doc may record a deliberate exception; without one, this standard wins over an a
    `web/src/copy/emptyStates.ts`; screens render from it, and the check forbids every
    wording in it while data loads. A literal copy in a screen fails its guard.
 8. **Readability** (checked).
-   - Every text node is at least 4.5:1 against its effective background, in both themes,
-     with no large-text relaxation (`contrast`); a background the arithmetic cannot prove is
-     reported, never passed (`contrast-unprovable`). No text is under 12 px, with no
-     exemption (`text-size`).
+   - Every text node is at least 4.5:1 against its effective background, in both themes, with no
+     large-text relaxation (`contrast`); a background the arithmetic cannot prove is reported, never
+     passed (`contrast-unprovable`). No text is under 12 px, with no exemption (`text-size`).
    - A disabled control's own label is exempt; a reason shown in words beside it is not.
      Icon-only tokens (`--tenue` chevrons) are not measured.
    - The README's contrast table stays the token guard (ADR-0029); the DOM check is the
      authority for what a person reads (ADR-0048).
 
-**New forms, sheets and routes** (review): a new form, sheet, confirmation or shared
-`Estados` state is added to the walked states (`WalkState`, in
-`web/src/mobile-standard/states*.ts`), so the check visits it; a new route is registered in
-`scripts/design/screens.json`, and a front route missing from it fails the check. A walk
-step that cannot reach its screen is reported as `unreachable`, never skipped.
+**New forms, sheets and routes** (review): a new form, sheet, confirmation or shared `Estados` state is added to the walked states
+(`WalkState`, in `web/src/mobile-standard/states*.ts`), so the check visits it; a new route is registered in `scripts/design/screens.json`,
+and a front route missing from it fails the check. A walk step that cannot reach its screen is reported as `unreachable`, never skipped.
 
 **The offender list.** A failure the app has today is listed, never skipped:
-`web/src/mobile-standard/offenders/<rule>.json`, one file per rule, each entry one screen,
-rule, target and issue (the allowed numbers are `AREA_ISSUES` in `web/src/mobile-standard/offenders/index.ts`:
-an existing entry keeps its area issue, and a new finding cites the open follow-up opened
-for it), with
-optional `sizes` and `themes`. It can only shrink: the run fails on a new offender, on an
-entry whose cell now passes, and on an entry with no valid issue number. It grows only
-by a trade, or by the real cells of a row new to the screens registry (the conditions are in
-`docs/product/gate.md`). There is no
-network lookup; review checks that the number is a real, open area issue. An area issue is
-not done while its own screens are still on the list. The list is valid only against the
-pinned fixture and date (ADR-0048); a change to either is a change to the lists, in the
-same diff. One rule has no file: `tabular-figures` (a figure outside its figure class) is
-fixed, never listed, and the loader refuses an entry for it.
+`web/src/mobile-standard/offenders/<rule>.json`, one file per rule, each entry one screen, rule,
+target and issue (the allowed numbers are `AREA_ISSUES` in
+`web/src/mobile-standard/offenders/index.ts`: an existing entry keeps its area issue, and a new
+finding cites the open follow-up opened for it), with optional `sizes` and `themes`. Instead of
+`screen`, an entry may give `screens`, a non-empty list of names (never both), which lists each cell
+for every one of them. It can only shrink: the run fails on a new offender, on an entry whose cell
+now passes, and on an entry with no valid issue number. It grows only by a trade, by the real cells
+of a row new to the screens registry, or by the cells of a screen, size and rule judged for the
+first time (the conditions are in `docs/product/gate.md`). There is no network lookup; review checks
+that the number is a real, open area issue. An area issue is not done while its own screens are
+still on the list. The list is valid only against the pinned fixture and date (ADR-0048); a change
+to either is a change to the lists, in the same diff. One rule has no file: `tabular-figures` (a
+figure outside its figure class) is fixed, never listed, and the loader refuses an entry for it.
 
-**Attached.** Every area PR (one whose issue is in `AREA_ISSUES`) attaches the check's result: the
-`mobile` project of `npm --prefix web run e2e`, and the offender counts that
-`scripts/design/compare.sh` prints (`COMPARE_MOBILE=1` runs the check there too). The real
-keyboard and the real-device pass stay by eye (accounts.md, ADR-0028).
+**Attached.** Every area PR (one whose issue is in `AREA_ISSUES`) attaches the check's result: the `mobile` project
+of `npm --prefix web run e2e`, and the offender counts that `scripts/design/compare.sh` prints (`COMPARE_MOBILE=1`
+runs the check there too). The real keyboard and the real-device pass stay by eye (accounts.md, ADR-0028).
+
+### Layout, phone and computer
+`raw-control` (checked, four phone sizes): no fieldset with its native frame, native search clear button or unpadded textarea.
 
 ## 11. Database naming
 
-`tests/migrations/test_naming.py` machine-checks every rule below stated as **checked**,
-against a real SQLite schema reflected two ways (`upgrade_to_head` and
-`app.tables.metadata.create_all`), never against an object's `.name` in the metadata. A
-allowlist is empty, since #75 renamed the last two breaks: a new break is fixed in the
-schema, never listed, and no allowlist exists to put it on.
+`tests/migrations/test_naming.py` machine-checks every rule below stated as **checked**, against a
+real SQLite schema reflected two ways (`upgrade_to_head` and `app.tables.metadata.create_all`),
+never against an object's `.name` in the metadata. A allowlist is empty, since #75 renamed the last
+two breaks: a new break is fixed in the schema, never listed, and no allowlist exists to put it on.
 
 ### Checked
 

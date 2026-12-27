@@ -94,7 +94,7 @@ def test_a_download_that_always_fails_names_the_tool_and_says_download_failure(
     assert result.returncode != 0
     assert (
         "::error title=CI infrastructure::could not download demo 1.0.0 from GitHub releases "
-        "after retries; this is a download failure, not a docs failure"
+        "after retries; this is a download failure\n"
     ) in result.stderr
     assert not file.exists()
 

@@ -15,14 +15,17 @@ subgraph src["src"]
   src_copy["copy"]
   src_customerTypes["customerTypes"]
   src_domain["domain"]
+  src_errorReports["errorReports"]
   src_flash["flash"]
   src_fontsReady_ts["fontsReady.ts"]
   src_format["format"]
   src_i18n["i18n"]
+  src_justRecorded_ts["justRecorded.ts"]
   src_main_tsx["main.tsx"]
   src_paymentReturn_ts["paymentReturn.ts"]
   src_phone["phone"]
   src_queryClient_ts["queryClient.ts"]
+  src_release_d_ts["release.d.ts"]
   src_results["results"]
   src_router_tsx["router.tsx"]
   src_routes_ts["routes.ts"]
@@ -46,6 +49,7 @@ src_Root_tsx-->src_shell
 src_api-->src_components
 src_api-->src_copy
 src_api-->src_domain
+src_api-->src_errorReports
 src_api-->src_format
 src_api-->src_i18n
 src_api-->src_sales
@@ -66,6 +70,9 @@ src_customerTypes-->src_api
 src_customerTypes-->src_copy
 src_domain-->src_components
 src_domain-->src_format
+src_errorReports-->src_api
+src_errorReports-->src_queryClient_ts
+src_errorReports-->src_routes_ts
 src_flash-->src_api
 src_flash-->src_components
 src_format-->src_copy
@@ -73,6 +80,7 @@ src_format-->src_domain
 src_i18n-->src_api
 src_i18n-->src_copy
 src_main_tsx-->src_App_tsx
+src_main_tsx-->src_errorReports
 src_main_tsx-->src_fontsReady_ts
 src_main_tsx-->src_i18n
 src_main_tsx-->src_shell
@@ -86,6 +94,7 @@ src_results-->src_copy
 src_results-->src_domain
 src_results-->src_format
 src_router_tsx-->src_Root_tsx
+src_router_tsx-->src_components
 src_router_tsx-->src_routes_ts
 src_router_tsx-->src_screens
 src_router_tsx-->src_shell
@@ -93,9 +102,11 @@ src_sales-->src_api
 src_sales-->src_components
 src_sales-->src_copy
 src_sales-->src_domain
+src_sales-->src_errorReports
 src_sales-->src_flash
 src_sales-->src_format
 src_sales-->src_i18n
+src_sales-->src_routes_ts
 src_sales-->src_screens
 src_sales-->src_share
 src_screens-->src_api
@@ -104,9 +115,11 @@ src_screens-->src_components
 src_screens-->src_copy
 src_screens-->src_customerTypes
 src_screens-->src_domain
+src_screens-->src_errorReports
 src_screens-->src_flash
 src_screens-->src_format
 src_screens-->src_i18n
+src_screens-->src_justRecorded_ts
 src_screens-->src_paymentReturn_ts
 src_screens-->src_phone
 src_screens-->src_results
@@ -128,6 +141,7 @@ src_shell-->src_copy
 src_shell-->src_flash
 src_shell-->src_format
 src_shell-->src_i18n
+src_shell-->src_justRecorded_ts
 src_shell-->src_routes_ts
 src_shell-->src_sales
 src_shell-->src_screens

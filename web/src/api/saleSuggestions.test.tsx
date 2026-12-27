@@ -3,7 +3,9 @@ import { resolve } from 'node:path'
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+import { queryClient } from '../queryClient'
+import { installAppStacks } from '../test/appStacks'
 import { ApiError } from './client'
 import { keys } from './keys'
 import { EMPTY_SUGGESTIONS, SUGGESTIONS_KEYS, useSaleSuggestions } from './saleSuggestions'
@@ -128,6 +130,29 @@ test('a network error gives no suggestions, silently', async () => {
   expect(consoleError).not.toHaveBeenCalled()
 })
 
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client. The
+// stack of an error thrown under test names files that are not the app's, so it would be ignored as
+// foreign (see `errorReports/report.test.ts`).
+test('a body that is not JSON sends one report and gives no suggestions', async () => {
+  const stackTraceLimit = Error.stackTraceLimit
+  Error.stackTraceLimit = 0
+  queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  onTestFinished(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+  fetchMock.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/error-reports' ? new Response(null, { status: 204 }) : new Response('not json', { status: 200 }),
+    ),
+  )
+
+  const { result } = renderHook(() => useSaleSuggestions('2026-11-19'), { wrapper })
+
+  await waitFor(() => expect(result.current).toEqual(EMPTY_SUGGESTIONS))
+  expect(fetchMock.mock.calls.filter(([path]) => path === '/error-reports')).toHaveLength(1)
+})
+
 interface Schema {
   properties?: Record<string, unknown>
 }
@@ -147,4 +172,57 @@ test('SUGGESTIONS_KEYS equal the properties of SuggestionsOut in the OpenAPI sna
   // the comparison rejects a drifted list
   expect(sameSet(['recent_customer_ids', 'most_sold_product_ids'], server)).toBe(false)
   expect(sameSet([...SUGGESTIONS_KEYS, 'limit'], server)).toBe(false)
+})
+
+describe('the Front report of a failure the hook hides', () => {
+  let restoreStacks = () => {}
+  let answer: () => Response
+
+  beforeEach(() => {
+    restoreStacks = installAppStacks()
+    queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+    fetchMock.mockImplementation(async (path: string) => (path === '/error-reports' ? new Response(null, { status: 204 }) : answer()))
+  })
+
+  afterEach(() => {
+    restoreStacks()
+    queryClient.clear()
+  })
+
+  /** Opens the hook and gives the kinds of the reports sent once it has settled. */
+  async function reportedKinds(): Promise<string[]> {
+    const { result } = renderHook(() => useSaleSuggestions('2026-11-19'), { wrapper })
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(result.current).toEqual(EMPTY_SUGGESTIONS)
+    return fetchMock.mock.calls
+      .filter(([path]) => path === '/error-reports')
+      .map(([, init]) => (JSON.parse(String((init as RequestInit).body)) as { kind: string }).kind)
+  }
+
+  test('a bug inside the read sends one report', async () => {
+    answer = () => {
+      const response = json(BODY)
+      // Stands for a bug in the read: what the client gets is not a `Response` it can read.
+      Object.defineProperty(response, 'status', {
+        get: () => {
+          throw new TypeError('boom')
+        },
+      })
+      return response
+    }
+
+    await expect(reportedKinds()).resolves.toEqual(['TypeError'])
+  })
+
+  test('an unparseable accepted body sends one report in total', async () => {
+    answer = () => new Response('<html>', { status: 200 })
+
+    await expect(reportedKinds()).resolves.toEqual(['UnreadableAnswer'])
+  })
+
+  test('a body of the wrong shape sends none', async () => {
+    answer = () => json({ recent_customer_ids: ['a'] })
+
+    await expect(reportedKinds()).resolves.toEqual([])
+  })
 })

@@ -34,7 +34,7 @@ _Avoid_: variety, varieties, strain, item, SKU, article, product word
 _In the app_: Product; la pestaña es Products.
 
 **Price entry**:
-El List price de un Product, y opcionalmente un Bulk price con su Bulk minimum, y opcionalmente un VIP price, que rige desde una fecha en adelante. Nunca se edita una vez que se registra: una Price entry posterior la reemplaza desde su propia fecha. Una Price entry equivocada se elimina, nunca se reescribe; una Sale no se ve afectada porque cada Sale line registra el precio al que se vendió. Una regla desactivada al momento de registrar no guarda nada para esa regla. Planned in GH-318 (not yet in the code): lo que cambia junto a esta Price entry se cuenta en el bloque de cierre de abajo. _In the app_: Price (price history).
+El List price de un Product, y opcionalmente sus Bulk steps (de 0 a 5, cada uno un Bulk price con su Bulk minimum; por ahora se registra uno como máximo) y un VIP price, que rige desde una fecha en adelante. Nunca se edita una vez que se registra: una Price entry posterior la reemplaza desde su propia fecha, y una equivocada se elimina, nunca se reescribe; una Sale no se ve afectada porque cada Sale line registra el precio al que se vendió. Una regla desactivada al momento de registrar no guarda nada para esa regla. Planned in GH-318 (not yet in the code): lo que cambia junto a esta Price entry se cuenta en el bloque de cierre de abajo. _In the app_: Price (price history).
 _Avoid_: price change, price update, tariff
 _In the app_: Price (price history)
 
@@ -44,8 +44,7 @@ _In the app_: Current price
 _Avoid_: today's price, active price
 
 **List price**:
-El precio por gramo de un Product cuando no se aplica ninguna otra regla.
-_In the app_: Price per gram
+El precio de un Product por cada una de su propia Unit (una unidad, un kilo, un gramo) cuando no se aplica ninguna otra regla. Si la Unit falta o es desconocida, se muestra sin nombrar ninguna y nunca se supone `gram` (docs/product/product-unit.md). _In the app_: Price per {Unit} ("Price per unit", "Price per kilo", "Price per gram"), o Price si la Unit falta o es desconocida.
 _Avoid_: base price, regular price
 
 **Bulk price**:
@@ -54,9 +53,13 @@ _Avoid_: discount, wholesale price
 _In the app_: Bulk price
 
 **Bulk minimum**:
-La cantidad de un Product desde la cual se aplica su Bulk price. La alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit.
+La cantidad de un Product desde la cual se aplica su Bulk price; la alcanza la Bulk basis de la Unit de ese Product en la Sale entera, nunca una Sale line sola ni las líneas de otra Unit. El formulario New price de un Product existente lo pide en la Unit de ese Product, con su etiqueta, su ayuda ("From how many kilos it applies") y su teclado según esa Unit; si la Unit falta o es desconocida, la etiqueta es "Minimum", sin ayuda y con teclado decimal, y nunca se supone `gram` (docs/product/product-unit.md).
 _Avoid_: threshold, minimum order
-_In the app_: Minimum in grams
+_In the app_: Minimum in grams; Minimum in {abreviatura de la Unit} con otra Unit conocida ("Minimum in u", "Minimum in kg"); Minimum si la Unit falta o es desconocida.
+
+**Bulk step**:
+Un Bulk price con su Bulk minimum dentro de una Price entry: desde qué cantidad de un Product rige y a qué precio por su Unit. Una Price entry tiene de 0 a 5, en orden estricto, y se aplica el más alto que se alcanza; en el formulario de precio cada uno es una fila del bloque "Bulk price". Hasta una parte posterior de GH-1762 se registra uno como máximo por Price entry y ninguna pantalla muestra esas filas. _In the app_: step.
+_Avoid_: tier, bracket, level, volume discount
 
 ## Customers y lo que se debe
 
@@ -214,7 +217,7 @@ _In the app_: Cash
 _Avoid_: cash flow, balance, profit
 
 **Sold quantity**:
-Lo que se vendió en un período, por Unit: una cantidad en cada Unit, nunca sumada con la de otra. En la API es el `quantity_sold_by_unit` de cada período de `/panel` y de la cabecera del mes y las filas de semana y de mes de `/analysis`: un `{unit, quantity}` por Unit, en el orden del enum, armado solo con las Sales del período, y `[]` cuando no se vendió nada; un período vacío lee su cero de `product_units` (Archived products incluidos). La fila de un Product conserva su propio `quantity_sold`, `quantity_gifted` y `unit`. Home la muestra sin el sufijo "sold", que solo escriben la tarjeta del teléfono de Analysis y la cabecera del mes. La regla completa está en `docs/product/sold-quantity.md`.
+Lo que se vendió en un período, por Unit: una cantidad en cada Unit, nunca sumada con la de otra; en la API es el `quantity_sold_by_unit` de cada período de `/panel` y de `/analysis`, y la fila de un Product conserva su propio `quantity_sold`, `quantity_gifted` y `unit`. En pantalla se muestra solo en Analysis, en las filas y tarjetas de semana y de mes y en "By product"; el subtítulo de ventas de Home y la línea de la cabecera del mes de Analysis no la muestran para ningún Business (GH-1817). La regla completa está en `docs/product/sold-quantity.md`.
 _In the app_: sold
 _Avoid_: grams sold, total sold
 
@@ -328,7 +331,7 @@ De las últimas 8 semanas de lunes a domingo, la que tiene el total de Sales má
 _Avoid_: top week, record week
 
 **Best weekday**:
-Desde el First record, el día de la semana con el total de Sales más alto; en un empate gana el día que viene antes de lunes a domingo, y no se marca ninguno cuando todos son $0. _In the app_: Best day.
+Desde el First record, el día de la semana con el total de Sales más alto; en un empate gana el día que viene antes de lunes a domingo, y no hay ninguno cuando todos son $0. La API lo sigue marcando, pero la pantalla no muestra ninguna marca: se reconoce por la barra más larga y su cifra (docs/product/analysis-layout.md). _In the app_: no tiene palabra propia.
 _Avoid_: peak day, top day
 
 **Stock shortfall**:
@@ -377,7 +380,7 @@ Lo que frena el adivinado de contraseñas al iniciar sesión y en un Password ch
 _Avoid_: rate limit, throttle, ban, captcha
 
 **Restore drill**:
-Un script que el Operator ejecuta a mano para restaurar el backup en un destino de prueba, nunca en la app en marcha. Informa el chequeo de integridad, los conteos de filas y la hora del último cambio de la copia restaurada.
+La prueba que el Operator ejecuta a mano, `python -m scripts.drill <copy.age> --identity <file>`, para saber si una Sealed copy se puede recuperar: la abre en un directorio temporal propio, que borra antes de imprimir, y pasa solo si la base de datos está sana, se pudo leer entera y cada tabla tiene la cantidad de filas registrada en la copia; nunca toca la app en marcha ni compara con la base viva. Interrumpida con Ctrl+C, al cerrar la terminal o con un `kill` común, también borra lo descifrado y termina sin veredicto, con `drill interrupted: this run gives no verdict on the copy.` y 128 más el número de la señal; si no puede confirmar el borrado, no pasa y lo avisa, y un final forzado (como un SIGKILL, un corte de luz o `Ctrl+\`) puede dejar `apostrophe-drill-*` sin aviso en el directorio temporal del sistema o en `TMPDIR`. Se corre sobre las Sealed copies que hace `python -m scripts.daily_copy`; las copias del formato anterior no las puede abrir (docs/product/restore-drill.md).
 _Avoid_: backup test, recovery check, DR test
 
 **Spreadsheet import**:
@@ -474,7 +477,7 @@ Un aviso que el vendedor toca para abrir aquello a lo que apunta. Su oración ll
 _Avoid_: banner, card button, row, callout, alert
 
 **Design capture**:
-La captura lado a lado del archivo de diseño de una pantalla y la app construida, adjunta a un PR como evidencia de revisión y juzgada a ojo contra el Drawing as guide. Nunca es un paso del Gate. En el teléfono la captura se toma en el viewport real del teléfono, sin agrandarlo nunca (scroll y unión); una pantalla que la herramienta no puede capturar queda not-captured y se informa como "not compared", nunca como AE 0 ni como un pase, y nunca bloquea. Su regla completa vive en `docs/product/design-capture.md`.
+La captura lado a lado del archivo de diseño de una pantalla y la app construida, adjunta a un PR como evidencia de revisión y juzgada a ojo contra el Drawing as guide; nunca es un paso del Gate, y en el teléfono se toma en su viewport real, sin agrandarlo nunca (scroll y unión). Una pantalla que la herramienta no puede capturar queda not-captured y se informa como "not compared", nunca como AE 0 ni como un pase; eso no bloquea por sí solo, pero nunca reemplaza la mirada a la app en marcha que pide la Visual bar. Su regla completa vive en `docs/product/design-capture.md`.
 _Avoid_: screenshot test, visual regression test, snapshot, gate step
 
 **Screen image**:
@@ -518,11 +521,11 @@ El control del Gate que recorre las filas de teléfono del registro de pantallas
 _Avoid_: mobile test, phone audit, lint, allowlist
 
 **Drawing as guide**:
-Una diferencia con el dibujo es un hallazgo solo cuando el dueño, en el teléfono, leería o haría algo distinto. La definición escrita del producto y los ADRs ganan sobre el dibujo. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
+Una diferencia con el dibujo es un hallazgo solo cuando el dueño, en el teléfono, leería o haría algo distinto; la definición escrita del producto y los ADRs ganan sobre el dibujo. Juzga solo la diferencia con un dibujo: una falla visual de la app en marcha es siempre un hallazgo, con dibujo o sin él (Visual bar). En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
 _Avoid_: exact spec, pixel-perfect, design fidelity, mockup diff
 
 **Phone first**:
-Cuando hay que elegir, sale primero el flujo que funciona en el teléfono. El pulido es una tarea posterior que el dueño o PM elige programar. La computadora conserva todas las capacidades pero no recibe pulido dedicado. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
+Cuando hay que elegir, sale primero el flujo que funciona en el teléfono, y la computadora, que conserva todas las capacidades, nunca le gana al teléfono. No sirve para descartar ni postergar una falla visual en ninguno de los dos: la de una pantalla que la tarea toca se arregla en esa tarea, y la encontrada en otro lado abre su propio issue. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
 _Avoid_: mobile-only, responsive, mobile first, polish pass
 
 **Stored language**:
@@ -546,7 +549,7 @@ El idioma en que se escribe la documentación funcional y técnica del producto,
 _Avoid_: Product language, locale, idioma de la app, traducción
 
 **Unit**:
-Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con una abreviatura propia en las palabras del Catalog (u, g, kg, l, ml, m, cm); todo chequeo pasa solo por `Unit.admits` / `Unit.check`, que rechaza con el único `quantity.too_many_decimals`; las Sale lines, las Stock entries (de cualquier origen), el Low-stock threshold, el Bulk minimum de una Price entry nueva y las líneas de los Stock withdrawals (al registrar y al editar) se chequean contra la Unit de su Product, y `QuantityByUnit` agrupa sin sumar nunca dos Units distintas. Todo Product tiene una, obligatoria, y todavía ninguna pantalla la deja elegir. Desde #1363 el Catalog la muestra al final de cada precio y en el Bulk minimum ("From 1,5 kg: $12.000/kg"), que escribe solo `_quantity(quantity, unit, words)`, el único formateador de cantidades del backend, con las mismas cifras, coma decimal y abreviatura que `formatQuantity` de las pantallas, pero sin punto de miles y con espacio común ("1250 g" en el Catalog, "1.250 g" en pantalla). Desde la parte 9 de GH-390 cada respuesta de stock lleva la Unit de su Product; desde la parte 3 de GH-1378 la lista de Products (vista Stock del celular y computadora), la sección de stock y el bloque de estado de la página de un Product (también la de un Archived product), See all y All entries escriben cada cifra de stock con `checkedQuantityText` y la Unit de la fila de la respuesta de Stock ("1,25 kg", "5 u"), y una cantidad ilegible o una Unit desconocida (no es una de las siete) hace fallar toda la lectura del Stock (`refuseUnreadable`, seguro porque el servidor manda centésimos exactos); la confirmación de eliminación de una Stock entry sigue en gramos hasta #1376, y el umbral y Home hasta #1377. Desde la parte 2 de GH-1582 el texto de archivar un Product ("You have 2 kg left.", con la Unit de su fila de Stock) y el Bulk minimum de cada fila de precio ("From 1,5 kg · $ 12.000", con la Unit del Product, en su página, en la de un Archived product y en Price history) se escriben con `quantityText` en la Unit del Product, con la cifra de pantalla y la abreviatura del Catalog; cuando la Unit o la cifra no se pueden leer no muestran ninguna cifra ni "g" ("It still has stock.", "It has a shortfall.", "Bulk price: $X"). Desde la parte 10 de GH-390 las lecturas de Sales llevan en cada Sale line la Unit actual de su Product; desde #1395 el texto del Sale bill escribe la cantidad de cada línea con `formatQuantity` ("1,25 kg") y el sufijo del precio mayorista con la abreviatura de esa Unit ("/kg"), desde #1391 la tarjeta de la lista de Sales escribe así la cantidad de su primera línea ("1,25 kg"; "5 g" en `gram`), y desde GH-1394 el detalle de una Sale la muestra en cada línea, gramos incluidos ("10 g ×"). Desde la parte 5 de GH-1616 cada fila de Product de Analysis escribe lo vendido y lo regalado en la Unit de su fila (`unit`, leída con `readRowUnit`; las cantidades con `readRowQuantity`); la regla está en **Sold quantity**. La cuenta del Customer no muestra cantidades. Desde la parte 1 de GH-1376 las respuestas de un Stock withdrawal llevan `total_quantity_by_unit`, armado con `QuantityByUnit` en el caso de uso de stock (una Unit faltante es `UnitMissing`, nunca gram por defecto), y desde la parte 4 de GH-1376 es el único total del retiro, porque `WithdrawalOut.total_quantity` se retiró. En el código: `Unit`, `Product.unit` y `QuantityByUnit`; la devuelven `GET /api/products`, `GET /api/products/{id}`, las Sale lines de las lecturas de Sales y las filas de Product de `GET /analysis` como `unit`. Desde la parte 3 de GH-390 la API deja cambiar la Unit de un Product mientras no tenga Product history ni esté archivado (`product.unit_locked` si no), y devuelve si está bloqueada en cada respuesta de Product como `unit_locked`; desde #1450 rechaza, después del bloqueo, un cambio cuya nueva Unit no admite el Bulk minimum de alguna Price entry del Product o su Low-stock threshold, con `quantity.too_many_decimals` y un `field` (`bulk_minimum` o `low_stock_threshold`) que nunca repite el valor.
+Cómo mide un Business un Product: una de siete claves fijas (unit, gram, kilogram, liter, milliliter, meter, centimeter), cada una con sus decimales de 0 a 2, que solo validan lo que se ingresa y deciden cómo se muestra (ADR-0056), y con su abreviatura (u, g, kg, l, ml, m, cm); dos Units distintas nunca se suman, y una que falta o es desconocida nunca se supone `gram`. Todo Product tiene una, obligatoria: se elige en New product, donde arranca marcada "Unit", y se cambia en Edit product mientras el Product no tenga Product history ni esté archivado; el Onboarding, el Spreadsheet import y un `POST /api/products` sin `unit` crean en `gram`. En el código es `Unit`, `Product.unit` y `QuantityByUnit`; la elección y el formulario de precio se definen en `docs/product/product-unit.md`, y los chequeos y cómo se escribe cada cantidad en `docs/product/quantity.md`. _In the app_: Sold by.
 _Avoid_: measure, UoM, unit of measure, unidad de medida
 
 ## Planned in GH-1063 (not yet in the code)
@@ -695,7 +698,7 @@ Eliminar con un toque, sin confirmación, la última Sale guardada desde New sal
 _Avoid_: revert, rollback, cancel sale, void, anular, deshacer venta
 
 **Offline notice**:
-El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global y en el aviso en línea, sin prometer ni ofrecer reintentar (docs/product/offline-notice.md). Nunca hay más de un banner global en pantalla (en el teléfono flota en `.aviso-flotante`, en la computadora va en el flujo arriba de la columna del Shell o de la página sin Shell); un aviso en línea, en el lugar de avisos de una pantalla después de una solicitud que falló, es el mismo aviso en su segundo lugar y puede verse junto al banner. Su única excepción con nombre es el aviso de falla de la Customer search ("Customers did not load." con "Try again"), decisión del dueño del 2026-12-08, GH-1013; _In the app_: You're offline.
+El aviso de atención que muestra la app cuando una solicitud falla porque se cayó la red, con el título "You're offline" y el detalle "apostrophe needs a connection.", igual en el banner global (nunca más de uno en pantalla) y en el aviso en línea de una pantalla, que puede verse junto al banner; no promete ni ofrece reintentar (docs/product/offline-notice.md). Tiene dos excepciones con nombre: el aviso de falla de la Customer search ("Customers did not load." con "Try again", decisión del dueño del 2026-12-08, GH-1013) y la línea del título de la cuenta de un Customer con filas en pantalla, que muestra solo el título, sin el detalle (GH-2043). _In the app_: You're offline.
 _Avoid_: No connection, error banner, network error, sin conexión, toast, offline banner, connection error, alert, banner
 
 **Recorder**:
@@ -731,17 +734,65 @@ Lo que costaron los Gifts con fecha en un período, de sus Lots tal como están 
 _Avoid_: gifted quantity, gift value, giveaway cost, quantity_gifted, costo regalado
 
 **Quantity field**:
-El único control compartido para tipear o mover con − / + la cantidad de un Product en su propia Unit: la cifra va entre − y +, con la abreviatura de la Unit como sufijo, se lee solo con `parseQuantityInput`, se rechaza solo con `quantityRefusal` y muestra el rechazo recién al salir del campo, una sola vez; sin Product su nombre accesible es "Quantity". Lo montan cada línea de "Take from stock" (parte 2 de GH-1516), la fila de línea de la Sheet de New sale, todavía sin ruta (parte 4 de GH-1517), y desde la parte 2 de GH-1649 el formulario de Stock entry en sus dos ramas, en la Sheet de Stock entry y en el paso de stock del Onboarding, donde reemplaza al campo "Grams" (docs/product/quantity-field.md). En el código es `QuantityField` (`web/src/components/`); _In the app_: su nombre accesible, "Quantity of {product} in {unit plural}".
+El único control compartido para tipear o mover con − / + la cantidad de un Product en su propia Unit: la cifra va entre − y +, con la abreviatura de la Unit como sufijo, se lee solo con `parseQuantityInput`, se rechaza solo con `quantityRefusal` y muestra el rechazo recién al salir del campo, una sola vez; sin Product su nombre accesible es "Quantity". Lo montan cada línea de "Take from stock", la fila de línea de New sale en el teléfono y, desde GH-1787, en el New sale register, y el formulario de Stock entry, en su Sheet y en el paso de stock del Onboarding (docs/product/quantity-field.md). En el código es `QuantityField` (`web/src/components/`); _In the app_: su nombre accesible, "Quantity of {product} in {unit plural}".
 _Avoid_: stepper, QuantityStepper, number input, spinner, quantity picker, cantidad, Grams field
 
 **New sale register**:
-La disposición de New sale para la computadora: la Tabla de resultados de Products a la izquierda y, a la derecha, el panel de la Sale in progress ("Sale in progress"), con Customer, líneas, la fila Date, shipping and note y la barra con el total y Collect fija abajo, siempre a la vista a cualquier alto; la página nunca scrollea, solo las líneas y la tabla, cuyo campo de búsqueda queda fijo arriba. En el teléfono, agregar un Product que ya está no hace nada y solo el + de su fila lo sube; en el New sale register, Add o Enter sube su línea el mismo paso que su +. No calcula ninguna cifra y no es un diálogo. En el código es `NewSaleRegister`, que hasta la parte que lo monta no tiene ruta. _In the app_: Sale (título del panel) y Sale in progress (nombre accesible del panel).
+La disposición de New sale para la computadora: la Tabla de resultados de Products a la izquierda y, a la derecha, el panel de la Sale in progress, con Customer, líneas (cada una con su Quantity field, su precio por unidad y su total), la fila Date, shipping and note y la barra con el total y Collect fija abajo, siempre a la vista; Add o Enter sobre un Product que ya está sube su línea el mismo paso que su +. No calcula ninguna cifra y no es un diálogo; en el código es `NewSaleRegister`, que monta `NewSaleSheetHost` en `sale-new` a ancho computadora. _In the app_: Sale (título del panel) y Sale in progress (nombre accesible del panel).
 _Avoid_: POS, register screen, checkout, desktop form, caja
 
 **Starting place**:
 La pantalla desde la que se abrió New sale dentro de la app, marcada por la entrada (el + de la barra, el "+ New sale" de la barra lateral, el link de la ficha de un Customer o "Add my first sale" del Onboarding) con `inAppState`. Close, "Yes, discard it", el gesto de volver y, desde la parte 1 de GH-1750, un guardado exitoso (con el aviso "Sale to {name} saved") llevan a ella en una sola acción; sin Starting place, New sale va a Sales. Es parte de cómo llegó quien vende, no de la Sale in progress, así que sobrevive a una recarga.
 _Avoid_: origin, return path, referrer, previous page, back target
 
-**Bulk step**:
-Un Bulk price con su Bulk minimum dentro de una Price entry: desde qué cantidad de un Product rige y a qué precio por su Unit. Una Price entry tiene de 0 a 5, en orden estricto, y se aplica el más alto que se alcanza; en el formulario de precio cada uno es una fila del bloque "Bulk price". Hasta una parte posterior de GH-1762 se registra uno como máximo por Price entry y ninguna pantalla muestra esas filas. _In the app_: step.
-_Avoid_: tier, bracket, level, volume discount
+**Same-name notice**:
+El aviso que dice, mientras se tipea el nombre de un Customer, que el Business ya tiene hasta tres Customers con ese mismo nombre, y muestra el teléfono y la última Sale de cada uno. Informa y nunca rechaza un nombre, y nunca habla de un nombre distinto del que está en el campo; todavía ninguna pantalla lo monta (docs/product/same-name-notice.md). _In the app_: A customer with this name already exists.
+_Avoid_: duplicate warning, duplicate error, name conflict, Customer search, merge
+
+**Shared control**:
+Una pieza de formulario que usan varias pantallas, como un campo, un grupo de opciones, un botón o la ayuda de un campo, y que se ve igual en todas porque su aspecto se define en un solo lugar. Su regla completa vive en `docs/product/shared-controls.md`. En la app: no tiene palabra propia.
+_Avoid_: widget, UI kit, form element, screen override
+
+**API documentation**:
+Las páginas que describen la API y que la propia app puede servir en `/docs`, `/redoc` y `/openapi.json`. Están apagadas por defecto y responden como cualquier dirección desconocida; solo el Operator las prende, con `APOSTROPHE_API_DOCS=1`, y entonces las ve cualquiera que pueda llegar a la app. No es la referencia generada en `docs/api/`, que sale del código sin una app en marcha. En la app: no tiene palabra propia.
+_Avoid_: Swagger, API reference, developer portal, docs
+
+**Tunnel**:
+La conexión que abre un programa (`cloudflared`) desde la misma computadora que corre la app y que le da a la instalación una dirección pública https sin abrir ningún puerto; para la app es un proxy de esa misma computadora, así que su único valor en `APOSTROPHE_TRUSTED_PROXIES` es `127.0.0.1/32`. Funciona a la vez que la entrada por http desde la red de casa: la cookie de la Session es `Secure` por el Tunnel y no lo es para un dispositivo de casa, según la regla de docs/product/tunnel.md, y sus instrucciones están en `README.md`. _In the app_: no tiene palabra propia.
+_Avoid_: VPN, port forwarding, published install, deploy, ngrok
+
+**Sealed copy**:
+Un solo archivo cifrado con `age` que tiene la base de datos de la instalación, con todos los Businesses, y la cantidad de filas de cada tabla registrada cuando se hizo; se abre solo con la identidad del Operator, también con el comando estándar `age -d`. La hace y la sube al repositorio privado `python -m scripts.daily_copy`, que el Operator corre a mano porque ninguna copia está programada (docs/product/daily-copy.md), y el Restore drill la abre y compara esos conteos con los de la base que trae (docs/product/sealed-copy.md). _In the app_: no tiene palabra propia.
+_Avoid_: backup, dump, snapshot, archive, encrypted backup, Business export
+
+**Newest first**:
+La regla de que toda lista de cosas que ya pasaron va de lo más nuevo a lo más viejo, salvo una cuyo propio job es ocuparse primero de lo más viejo: "Owed to you" en Customers y Home, la vista previa de Record payment y el Reminder con sus Sales still owing; un gráfico no es una lista y va de izquierda a derecha. Por ahora se aplica solo a la cuenta del Customer, y su regla completa vive en `docs/product/newest-first.md`. En la app: no tiene palabra propia.
+_Avoid_: reverse order, descending, latest first, sort order, orden cronológico
+
+**Error record**:
+El registro que deja un error inesperado de la API o del front en la computadora de la instalación, armado solo con cinco campos permitidos: cuándo, release, plantilla de la ruta, tipo de error y lugar en el código. Nunca lleva datos personales, el texto del error, el Business ni el User, y solo lo lee el Operator, con un comando que los agrupa por tipo y lugar (docs/product/error-records.md). _In the app_: no tiene palabra propia.
+_Avoid_: log, crash report, trace, telemetry, incident, alert
+
+**Crash message**:
+Lo que la app muestra en el lugar de una pantalla que se rompió al dibujarse, o de la app entera cuando no se puede dibujar, en cualquier dirección y con la sesión iniciada o no: el Attention icon, una sola oración y Reload, que vuelve a cargar por completo la misma dirección; salvo en Home y en las direcciones públicas, suma debajo Go to Home, que abre Home con una carga completa. Ninguna de las dos acciones conserva lo tipeado. Nunca muestra texto técnico y el mensaje en sí no registra nada: la rotura de una pantalla, con una Session, se reporta aparte (Front report). No es el Offline notice ni el mensaje de una acción que no terminó (docs/product/crash-message.md). _In the app_: Something went wrong.
+_Avoid_: error page, error boundary, crash report, Offline notice, Error record, pantalla de error
+
+**Front report**:
+Lo que el front dice de una falla suya: tipo de error, plantilla de la ruta, release y frames, comprobado antes de que se registre nada; no es el Error record, porque sus frames nunca se guardan. Lo recibe `POST /error-reports`, con Session y dentro de un límite. El front lo manda, una sola vez por falla y solo con una Session, cuando nadie atrapó un error, cuando se rompe una pantalla al dibujarse, cuando recibe una respuesta que no sabe manejar, cuando se lanza un error dentro de una consulta o de un guardado, o cuando una pantalla atrapa uno inesperado al guardar o borrar un gasto, crear una categoría, guardar, deshacer o anular una Sale, crear un Customer mientras se asigna uno a una Sale o leer las sugerencias de New sale, y nunca por una falla que la API ya registró (docs/product/error-records.md). _In the app_: no tiene palabra propia.
+_Avoid_: crash report, client error, telemetry, stack trace
+
+**Void effect**:
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: no tiene palabra propia; se lee en las líneas del pago y del Balance de la confirmación de Void del detalle de la Sale ("Its payment of {amount} ({method}) is deleted too." y, según la situación, "{customer} will owe you {amount}.", "{customer} will have a credit of {amount}." o "{customer} will owe you nothing.").
+_Avoid_: void preview, refund, reversal, Undo, delete impact
+
+**Payment reveal**:
+Lo que hace la ficha de un Customer al volver de guardar un Payment o una Sale abiertos desde ella: empieza arriba y muestra entera la fila de ese Payment o de esa Sale en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
+_Avoid_: highlight, jump, auto-scroll, scroll restoration, note
+
+**Analysis layout**:
+Cómo se ubican y se leen las cifras de Analysis: la escala de las barras por día de la semana, las columnas y la segunda línea de las tablas, el lugar del selector de mes y de las marcas, y los títulos de sección. Nunca decide una cifra ni su cálculo, y su regla completa vive en `docs/product/analysis-layout.md`. En la app: no tiene palabra propia.
+_Avoid_: dashboard layout, grid, redesign
+
+**Visual bar**:
+Las reglas del dueño sobre cómo se tiene que ver y comportar toda pantalla de la app en marcha, en el teléfono y en la computadora, cada una con un nombre estable, qué falla, qué pasa y su test o "review". Una tarea arregla antes de fusionarse las fallas de las pantallas que toca, y solo el dueño da una excepción nueva, con fecha. Su texto completo vive en `DESIGN_STANDARDS.md`, "Visual bar"; en la app no tiene palabra propia.
+_Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Drawing as guide

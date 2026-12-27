@@ -63,7 +63,7 @@ test('an icon-only button draws the icon its action maps to, hidden from assisti
   )
 })
 
-test('the link variant renders the design\'s underline class, not the filled .boton', () => {
+test('the link variant renders the link-variant class, not the filled .boton', () => {
   render(
     <Boton variant="link" onClick={() => {}}>
       Agregar otra variedad
@@ -133,7 +133,7 @@ test.each([
   ['undo', 'Deshacer'],
   ['back', '‹ Sales'],
   ['link', 'Ver todas'],
-] as const)('the %s kind is text only, drawn as the underlined link', (variant, word) => {
+] as const)('the %s kind is text only, drawn in the link-variant class', (variant, word) => {
   render(<Boton variant={variant}>{word}</Boton>)
   const button = screen.getByRole('button', { name: word })
   expect(button.className).toBe('boton--enlace')

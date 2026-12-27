@@ -78,6 +78,8 @@ export interface CollectSpec {
   onClose?: () => void
   onSaved?: (sale: SavedSale) => void
   onSavingChange?: (saving: boolean) => void
+  /** Passed to the Sheet as it is: with none, it offers no way to choose a Customer. */
+  onChooseCustomer?: () => void
 }
 
 export interface RenderedCollect {
@@ -231,6 +233,7 @@ export function renderCollect(spec: CollectSpec): RenderedCollect {
         }}
         onSaved={spec.onSaved ?? (() => undefined)}
         onSavingChange={spec.onSavingChange ?? (() => undefined)}
+        onChooseCustomer={spec.onChooseCustomer}
         computer={false}
         computerClass="pantalla cobro-modal"
         computerDialog

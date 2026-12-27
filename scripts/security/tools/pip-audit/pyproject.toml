@@ -1,0 +1,7 @@
+# The scanner's own environment: `scripts/security/install.sh` syncs it frozen. Its lock is apart
+# from the app's, and nothing audits it. No build system, so uv never installs this project.
+[project]
+name = "security-pip-audit"
+version = "0"
+requires-python = ">=3.13"
+dependencies = ["pip-audit==2.10.1"]

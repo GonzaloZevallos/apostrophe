@@ -11,7 +11,7 @@ import type { CopyKey } from './i18n/resources.generated.ts'
  * Every screen under `Shell` is declared once with `screen()` and is exactly one `kind` per viewport (the
  * Onboarding's forms too, though `OnboardingLayout` draws them instead of `Shell`):
  *   - `root`: a place of its own (the bar or the rail marks it); shows the bar and "+ Nueva venta".
- *   - `card`: a detail; shows the bar and a "‹ parent" arrow, no "+ Nueva venta".
+ *   - `card`: a detail; shows the bar and "+ Nueva venta", plus a "‹ parent" arrow.
  *   - `form`: a form or sheet; shows neither, and closes with "Cerrar".
  * Every route outside `Shell` (the public pages and the catch-all) is declared with
  * `outside()`; a route is one or the other, never both, never neither.
@@ -236,7 +236,8 @@ interface ScreenBase {
   /**
    * Marks a card whose parent's word depends on the record shown (a variety's name). Such a
    * leaf draws its back only from an override the screen declared for this very record
-   * (`useBackParent`), and nothing until then. Only a screen marked here may call the hook.
+   * (`useBackParent`), and nothing until then. The hook also accepts a Sale, which is not marked:
+   * its back shows its parent until the screen declares a word (`BackTitledScreen`).
    */
   backLabel?: 'record'
   /** The route is a modal on a computer: the shell draws no side rail behind its scrim. The
@@ -463,7 +464,8 @@ export const SCREENS = [
   screen({ id: 'onboarding-done', path: ONBOARDING_DONE, declaredKind: 'form', titleKey: 'common:done', parent: 'home' }),
 ] as const satisfies readonly Screen[]
 
-/** The ids marked `backLabel: 'record'`: the only screens `useBackParent` accepts, by type. */
+/** The ids marked `backLabel: 'record'`; `useBackParent` accepts these and `sale`, by type
+ * (`BackTitledScreen`). */
 export type RecordLabelledScreen = Extract<(typeof SCREENS)[number], { backLabel: 'record' }>['id']
 
 /** The Onboarding's screens: drawn by `OnboardingLayout`, outside `Shell` (onboarding.md). */
@@ -598,4 +600,11 @@ export function screenAtPath(pathname: string): Screen | undefined {
 /** Whether `path` is one of the public pages (Entrar, an invitation, a reset). */
 export function isPublicPath(path: string): boolean {
   return [LOGIN, INVITATION, RESET].some((template) => matchesTemplate(path, template))
+}
+
+/** Whether the crash card at `pathname` offers Go to Home beside Reload: everywhere but Home
+ * and the public pages, with or without a trailing slash (crash-message.md). */
+export function offersGoToHome(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || HOME
+  return path !== HOME && !isPublicPath(path)
 }

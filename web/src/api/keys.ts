@@ -4,7 +4,7 @@
  * mutation invalidates.
  */
 
-import type { QueryClient } from '@tanstack/react-query'
+import { hashKey, type QueryClient } from '@tanstack/react-query'
 
 export type Resource =
   | 'me'
@@ -92,6 +92,12 @@ export const keys = {
   saleFormCustomers: () => ['sale-form', 'customers'] as const,
   sales: (dateFrom: string, dateTo: string) => [PREFIX.sales, { dateFrom, dateTo }] as const,
   sale: (id: string) => [PREFIX.sales, id] as const,
+  // The read before the Void question (`useVoidSale`): never `sale(id)`, whose failed read
+  // would replace the Sale's page with an error screen.
+  voidRead: (id: string) => [PREFIX.sales, 'void-read', id] as const,
+  // The mutation key of the Sale page's one deletion (`useVoidSale`): it names mutations, not
+  // queries, so it sits outside the `Resource` prefixes and nothing invalidates it.
+  saleDeletion: () => ['sale-deletion'] as const,
   stock: () => [PREFIX.stock] as const,
   archivedStock: () => [PREFIX.stock, 'archived'] as const,
   stockEntry: (id: string) => [PREFIX.stock, 'entries', id] as const,
@@ -136,18 +142,27 @@ export const keys = {
   // "Registrar cobro"'s own preview (plan, "keys.ts"): a dry-run of the settlement,
   // never cached across calls (`gcTime: 0` at the call site) and outside the
   // `Resource`/`PREFIX` invalidation system, the same way `saleFormVarieties` is —
-  // the last answer always wins, and no write anywhere ever needs to invalidate it.
+  // the last answer always wins, and no write invalidates it. Deleting a Sale restarts one
+  // still on its first load (`restartFrozenFirstLoads`).
+  paymentPreviewAll: () => ['payment-form', 'preview'] as const,
   paymentPreview: (customerId: string, paidOn: string, amount: number) =>
-    ['payment-form', 'preview', customerId, paidOn, amount] as const,
+    [...keys.paymentPreviewAll(), customerId, paidOn, amount] as const,
+  // The Same-name notice's read (`api/customers.ts`, frozen there). Outside `PREFIX.customers` on
+  // purpose: a Save invalidates `customers` before the form closes, and a refetch would match the
+  // Customer just created. The typed name is in the key, in memory only, and dropped once unused.
+  sameName: (name: string, customerId: number | null) => ['customer-form', 'same-name', { name, customerId }] as const,
   // `Analisis`'s own read (plan, "API client"): frozen the same way `catalog` is
   // (`gcTime: 0`, `staleTime: Infinity` at the call site) — the screen always
-  // fetches on open, so this key is never invalidated by a write elsewhere either.
-  analysis: (month: string) => ['analysis', month] as const,
+  // fetches on open, so this key is never invalidated by a write elsewhere either; only a
+  // first load still running when a Sale is deleted is restarted (`restartFrozenFirstLoads`).
+  analysisAll: () => ['analysis'] as const,
+  analysis: (month: string) => [...keys.analysisAll(), month] as const,
   // Inicio's own panel (plan, "Front": "gcTime: 0, staleTime: Infinity and no
   // refetch on focus or reconnect"), frozen in `api/panel.ts` (`panelQuery`) the same
   // way `catalog` is: never refetched while Home shows it, so it sits outside the
   // `Resource`/`PREFIX` system and nothing invalidates it. A payments write drops it
-  // (`DROPS_PANEL`) so the next mount fetches its own answer, never a stale one.
+  // (`DROPS_PANEL`) so the next mount fetches its own answer, never a stale one, and a Sale's
+  // deletion restarts a first load still running (`restartFrozenFirstLoads`).
   panel: () => ['panel'] as const,
   // The Onboarding's one read (`api/onboarding.ts`), frozen the same way and for the same
   // reason: outside the `Resource`/`PREFIX` system, set by its own writes.
@@ -208,7 +223,12 @@ const FIRST_RUN_WRITES: readonly Resource[] = ['varieties', 'stock', 'pinnedCata
  * 9: nothing of that kind belongs there, caught by the e2e run's own zero-message
  * assertion). The default (`undefined`, TanStack's own 'active') is unchanged for
  * every other call site, where the screen invalidating stays on the same page and
- * wants its own query refetched right away. */
+ * wants its own query refetched right away.
+ *
+ * The first-run read never takes it, and always refetches a mounted query: `/first-run` is
+ * not the deleted record, so it cannot answer that 404, and the Shell keeps it mounted from
+ * a card to a root, so nothing else would read it again and its missing-price line would
+ * stay wrong. */
 export function invalidateResource(
   queryClient: QueryClient,
   resource: Resource,
@@ -225,8 +245,42 @@ export function invalidateResource(
     queryClient.removeQueries({ queryKey: keys.panel() })
   }
   if (FIRST_RUN_WRITES.includes(resource)) {
-    queryClient.invalidateQueries({ queryKey: keys.firstRun(), refetchType: options?.refetchType })
+    queryClient.invalidateQueries({ queryKey: keys.firstRun() })
   }
+}
+
+/** Cancels the queries on screen still on their first load under `resources` and what each one
+ * cross-stales (one level, as `invalidateResource`), leaving the exact key `except` alone.
+ * `query-core` reuses a running request when the query has no data, so a refetch alone would keep
+ * an answer from before the write. It only cancels: the caller must refetch the same resources, or
+ * the screen stays on Loading. */
+export function cancelFirstLoads(queryClient: QueryClient, resources: Resource[], except: readonly unknown[]): void {
+  const spared = hashKey(except)
+  for (const affected of resources.flatMap((resource) => [resource, ...(CROSS_INVALIDATES[resource] ?? [])])) {
+    void queryClient.cancelQueries({
+      queryKey: [PREFIX[affected]],
+      type: 'active',
+      predicate: ({ state, queryHash }) => state.data === undefined && queryHash !== spared,
+    })
+  }
+}
+
+/** Starts again the frozen reads (Home, Analysis, the Record payment preview) on screen still on
+ * their first load: no invalidation reaches them. One with data or an error is left alone. */
+export function restartFrozenFirstLoads(queryClient: QueryClient): void {
+  const prefixes = [keys.panel(), keys.analysisAll(), keys.paymentPreviewAll()]
+  // Picked before cancelling: a cancelled query is `idle`.
+  const running = new Set(
+    prefixes.flatMap((queryKey) =>
+      queryClient.getQueryCache().findAll({
+        queryKey,
+        type: 'active',
+        predicate: ({ state }) => state.data === undefined && state.fetchStatus !== 'idle',
+      }),
+    ),
+  )
+  void queryClient.cancelQueries({ predicate: (query) => running.has(query) })
+  void queryClient.refetchQueries({ predicate: (query) => running.has(query) })
 }
 
 /** A save that changed a Product's Unit: its name and prices read in that Unit (`varieties`),

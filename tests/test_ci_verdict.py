@@ -25,6 +25,7 @@ def needs(
     checks: str = "success",
     web: str = "success",
     docs: str = "success",
+    security: str = "success",
     coverage: str = "success",
 ) -> dict[str, object]:
     """A `needs` object with every job passing unless a keyword says otherwise."""
@@ -38,6 +39,7 @@ def needs(
         "checks": {"result": checks, "outputs": {}},
         "web": {"result": web, "outputs": {}},
         "docs": {"result": docs, "outputs": {}},
+        "security": {"result": security, "outputs": {}},
         "coverage": {"result": coverage, "outputs": {}},
     }
 
@@ -45,7 +47,7 @@ def needs(
 def test_everything_succeeding_passes_with_one_line_per_job() -> None:
     ok, lines = verdict(needs())
     assert ok
-    assert len(lines) == 9
+    assert len(lines) == 10
     assert not any("warning" in line for line in lines)
 
 
@@ -94,7 +96,7 @@ def test_a_skipped_changes_job_fails() -> None:
     assert lines == ["changes: skipped"]
 
 
-@pytest.mark.parametrize("job", ["checks", "web", "docs"])
+@pytest.mark.parametrize("job", ["checks", "web", "docs", "security"])
 @pytest.mark.parametrize("result", ["failure", "cancelled", "skipped"])
 def test_an_always_job_that_is_not_success_fails(job: str, result: str) -> None:
     given = needs()
@@ -184,6 +186,14 @@ def test_a_missing_gating_suite_fails_by_name() -> None:
     ok, lines = verdict(given)
     assert not ok
     assert "web: missing" in lines
+
+
+def test_a_missing_security_job_fails_by_name() -> None:
+    given = needs()
+    del given["security"]
+    ok, lines = verdict(given)
+    assert not ok
+    assert "security: missing" in lines
 
 
 def test_a_malformed_job_entry_fails_by_name() -> None:

@@ -11,6 +11,7 @@
 import { del, get, put } from './client'
 import type { Unit } from '../domain/units'
 import type { PricingRule } from '../sales/pricing'
+import type { Standing } from './payments.ts'
 
 /** A quantity the API sends, in the Unit of the entry that carries it
  * (`total_quantity_by_unit`) — read for the delete confirmation's one figure per
@@ -162,6 +163,13 @@ export interface SaleDetail extends Omit<Sale, 'lines' | 'customer'> {
   total_quantity_by_unit: { unit: Unit; quantity: QuantityOut }[]
   /** The sale bill, or `null` when the server could not build one. */
   bill: SaleBill | null
+  /** What Voiding the sale would do to the money, worked out by the API: the On-the-spot
+   * payment deleted with it and the Customer's Balance without it; each `null` when it
+   * cannot be given. */
+  void_effect: {
+    on_the_spot: { amount: number; method: string } | null
+    balance_after: { balance: number; standing: Standing } | null
+  }
 }
 
 /** The quantity a deleted sale gave back to one product's stock. */

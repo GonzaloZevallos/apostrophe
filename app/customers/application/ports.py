@@ -38,6 +38,16 @@ class Balances(Protocol):
         ...
 
 
+class LastSales(Protocol):
+    """The date of each customer's latest Sale (CONTEXT.md: Sale), paid or not. Built for
+    one business: the statement filters on it. The implementation,
+    `app.sales.adapters.last_sales.SqlLastSales`, is wired in `app/main.py`."""
+
+    def last_sold_on(self, customer_ids: Collection[int]) -> Mapping[int, date]:
+        """A date per id that has a Sale recorded; an id with none is absent."""
+        ...
+
+
 class Customers(Protocol):
     """The customers of one business: the business is fixed when the store is built, so
     nothing here can reach another business's customers (docs/adr/0004). `add` and

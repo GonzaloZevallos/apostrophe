@@ -61,7 +61,20 @@ export function coversScreen(fixedElements, viewport) {
 }
 
 const keyOf = (entry) => `${entry.path}\u0000${entry.ordinal}`
-const sizeOf = (entry) => ({ width: entry.width, height: entry.height })
+const hundredths = (value) => Math.round(value * 100) / 100
+// The census prints sizes rounded to 0.01 px, after they were compared unrounded; the diagnostic prints them as read.
+const sizeOf = (entry) => ({ width: hundredths(entry.width), height: hundredths(entry.height) })
+const readSizeOf = (entry) => ({ width: entry.width, height: entry.height })
+
+// The size rule of every capture (GH-2108): a width or height changed when its unrounded values differ by
+// 1/128 px or more. Below that it is the float noise of layout: Chromium reads one same box 4.125 px high in
+// one frame and 4.124998092651367 in the next, on identical pixels.
+const SIZE_STEP = 1 / 128
+
+// How much a width or height changed, signed: 0 under `SIZE_STEP`. The one place two reads of a size are
+// compared: changed is `!== 0`, shrank is `< 0`.
+const resizedBy = (before, after) => (Math.abs(after - before) < SIZE_STEP ? 0 : after - before)
+
 // Flags named like a field of the change itself are dropped, so they cannot shadow it.
 const flagsOf = ({
   index: _index,
@@ -76,7 +89,7 @@ const flagsOf = ({
   ...flags
 }) => flags
 
-// The elements whose size differs between two snapshots, matched on tag-and-class path plus
+// The elements whose size changed (`resizedBy`) between two snapshots, matched on tag-and-class path plus
 // their ordinal among same-path elements in document order. An element on one side only has
 // null on the other; each path whose count differs is its own entry.
 export function sizesChanged(before, after) {
@@ -87,7 +100,7 @@ export function sizesChanged(before, after) {
     const other = afterByKey.get(keyOf(entry))
     if (other === undefined) {
       changes.push({ ...flagsOf(entry), path: entry.path, ordinal: entry.ordinal, before: sizeOf(entry), after: null })
-    } else if (entry.width !== other.width || entry.height !== other.height) {
+    } else if (resizedBy(entry.width, other.width) !== 0 || resizedBy(entry.height, other.height) !== 0) {
       changes.push({
         ...flagsOf(entry),
         path: entry.path,
@@ -386,16 +399,16 @@ export function regionMiss(metrics, clip, side, { layer = false } = {}) {
 
 // The size rule, on drawn elements, before and after the viewport grew: the page may only have
 // become taller. A miss is a top that moves (an element that is fixed or sticky, or inside one,
-// is exempt from the top only), a width that changes, a height that shrinks, a node that was
-// replaced, or a path whose count changed. Records are `{ path, ordinal, top, width, height,
-// pinned, same_node }` plus the count per path.
+// is exempt from the top only), a width that changes, a height that shrinks (both by 1/128 px or
+// more, `resizedBy`), a node that was replaced, or a path whose count changed. Records are
+// `{ path, ordinal, top, width, height, pinned, same_node }` plus the count per path.
 export function sizeRecordMiss(before, after, side) {
   const afterByKey = new Map(after.entries.map((entry) => [keyOf(entry), entry]))
   const missed = before.entries.some((entry) => {
     const other = afterByKey.get(keyOf(entry))
     if (other === undefined) return true
     if (entry.same_node === false || other.same_node === false) return true
-    if (entry.width !== other.width || other.height < entry.height) return true
+    if (resizedBy(entry.width, other.width) !== 0 || resizedBy(entry.height, other.height) < 0) return true
     return entry.top !== other.top && !(entry.pinned && other.pinned)
   })
   const paths = new Set([...Object.keys(before.counts), ...Object.keys(after.counts)])
@@ -408,42 +421,169 @@ export function sizeRecordMiss(before, after, side) {
 // (`{ entries, counts }`, entries as in `sizeRecordMiss` plus `same_node` from the identity pass).
 // A miss is a scroll that did not land, a document or viewport that changed, a different inline
 // `--vv-alto`, a count that changed, an element that is not pinned whose page top (`top + scrollTop`),
-// width or height changed or whose node was replaced, or a pinned element whose size changed (its top
-// moves with the scroll and is not compared).
+// width or height changed (`resizedBy`) or whose node was replaced, or a pinned element whose size changed
+// (its top moves with the scroll and is not compared).
 // The snapshot reads a top rounded to 0.01 px in the page, so the same top read at two scroll offsets can
 // differ by that step (a .005 that rounds up in one read and down in the other): a comparison of layout
 // values, not a rounding done here.
 const PAGE_TOP_SLOP = 0.011
 
 export function shiftMiss(frame0, frameN, side) {
-  const missed =
-    frame0.scrollTop !== frame0.offset ||
-    frameN.scrollTop !== frameN.offset ||
-    frame0.scrollHeight !== frameN.scrollHeight ||
-    frame0.viewport.width !== frameN.viewport.width ||
-    frame0.viewport.height !== frameN.viewport.height ||
-    frame0.vvAlto !== frameN.vvAlto ||
-    entriesShifted(frame0, frameN) ||
-    countsChanged(frame0.snapshot.counts, frameN.snapshot.counts)
-  return missed ? named('the page changed while it was shot', side) : null
+  return frameDifferences(frame0, frameN).length > 0 ? named('the page changed while it was shot', side) : null
 }
 
-function entriesShifted(frame0, frameN) {
+// Everything that differs between two reads of the page: every condition of `shiftMiss`, never only the first,
+// and any one of them refuses the shot. Each is `{ condition, before, after }`, plus `path` for a count, plus
+// `path`, `ordinal` and `order` (the place in `frame0`'s snapshot, null when it is not there) for an element.
+export function frameDifferences(frame0, frameN) {
+  const found = []
+  const add = (condition, before, after, rest = {}) => found.push({ condition, ...rest, before, after })
+  if (frame0.scrollTop !== frame0.offset) add('top read scroll', frame0.offset, frame0.scrollTop)
+  if (frameN.scrollTop !== frameN.offset) add('scroll', frameN.offset, frameN.scrollTop)
+  if (frame0.scrollHeight !== frameN.scrollHeight) add('scrollHeight', frame0.scrollHeight, frameN.scrollHeight)
+  for (const axis of ['width', 'height']) {
+    if (frame0.viewport[axis] !== frameN.viewport[axis]) add(`viewport ${axis}`, frame0.viewport[axis], frameN.viewport[axis])
+  }
+  if (frame0.vvAlto !== frameN.vvAlto) add('--vv-alto', numberOrNull(frame0.vvAlto), numberOrNull(frameN.vvAlto))
+  entryDifferences(frame0, frameN, add)
+  countDifferences(frame0.snapshot, frameN.snapshot, add)
+  return found
+}
+
+function numberOrNull(value) {
+  const number = Number.parseFloat(value ?? '')
+  return Number.isFinite(number) ? number : null
+}
+
+function entryDifferences(frame0, frameN, add) {
   const byKey = new Map(frameN.snapshot.entries.map((entry) => [keyOf(entry), entry]))
-  return frame0.snapshot.entries.some((entry) => {
+  frame0.snapshot.entries.forEach((entry, order) => {
+    const element = { path: entry.path, ordinal: entry.ordinal, order }
     const other = byKey.get(keyOf(entry))
-    if (other === undefined) return true
-    if (entry.same_node === false || other.same_node === false) return true
-    if (entry.width !== other.width || entry.height !== other.height) return true
-    if (Boolean(entry.pinned) !== Boolean(other.pinned)) return true
-    if (entry.pinned) return false
-    return Math.abs(entry.top + frame0.scrollTop - (other.top + frameN.scrollTop)) > PAGE_TOP_SLOP
+    if (other === undefined) return add('missing', readSizeOf(entry), null, element)
+    if (entry.same_node === false || other.same_node === false) add('replaced', readSizeOf(entry), readSizeOf(other), element)
+    for (const axis of ['width', 'height']) {
+      if (resizedBy(entry[axis], other[axis]) !== 0) add(axis, entry[axis], other[axis], element)
+    }
+    if (Boolean(entry.pinned) !== Boolean(other.pinned)) add('pinned', Boolean(entry.pinned), Boolean(other.pinned), element)
+    else if (!entry.pinned) {
+      const [before, after] = [entry.top + frame0.scrollTop, other.top + frameN.scrollTop]
+      if (Math.abs(before - after) > PAGE_TOP_SLOP) add('top', before, after, element)
+    }
   })
 }
 
-function countsChanged(before, after) {
-  const paths = new Set([...Object.keys(before), ...Object.keys(after)])
-  return [...paths].some((path) => (before[path] ?? 0) !== (after[path] ?? 0))
+// A path whose count changed, and each element of it that the top read does not have.
+function countDifferences(before, after, add) {
+  const known = new Set(before.entries.map(keyOf))
+  const paths = new Set([...Object.keys(before.counts), ...Object.keys(after.counts)])
+  for (const path of paths) {
+    const [was, now] = [before.counts[path] ?? 0, after.counts[path] ?? 0]
+    if (was === now) continue
+    for (const entry of after.entries) {
+      if (entry.path !== path || known.has(keyOf(entry))) continue
+      add('added', null, readSizeOf(entry), { path, ordinal: entry.ordinal, order: null })
+    }
+    add('count', was, now, { path })
+  }
+}
+
+// The order the note lists conditions in.
+const CONDITIONS = [
+  'top read scroll',
+  'scroll',
+  'scrollHeight',
+  'viewport width',
+  'viewport height',
+  '--vv-alto',
+  'count',
+  'width',
+  'height',
+  'top',
+  'pinned',
+  'missing',
+  'added',
+  'replaced',
+]
+// How many distinct elements the note lists; its counts are over all of them.
+const LISTED_ELEMENTS = 20
+
+const readName = ({ frame }) => (frame === null ? 'second top read' : `frame ${frame}`)
+
+const valueText = (value) => {
+  if (value === null) return 'none'
+  return typeof value === 'object' ? `${value.width}x${value.height}` : String(value)
+}
+
+const changeSize = ({ before, after }) =>
+  typeof before === 'number' && typeof after === 'number' ? Math.abs(after - before) : null
+
+function largestOf(differences) {
+  return differences.reduce((best, next) => ((changeSize(next) ?? 0) > (changeSize(best) ?? 0) ? next : best))
+}
+
+function groupBy(items, nameOf) {
+  const groups = new Map()
+  for (const item of items) {
+    const name = nameOf(item)
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name).push(item)
+  }
+  return [...groups.values()]
+}
+
+const byCondition = (differences) =>
+  groupBy(differences, (d) => d.condition).sort((a, b) => CONDITIONS.indexOf(a[0].condition) - CONDITIONS.indexOf(b[0].condition))
+
+function countText(differences) {
+  return byCondition(differences)
+    .map((group) => {
+      const sizes = group.map(changeSize).filter((size) => size !== null)
+      const largest = sizes.length ? ` (largest ${sizes.reduce((a, b) => Math.max(a, b))})` : ''
+      return `${group[0].condition} ${group.length}${largest}`
+    })
+    .join(', ')
+}
+
+// One condition of the page or of one element: its largest change, and the reads where it occurs.
+function changeText(group, label) {
+  const { before, after } = largestOf(group)
+  const reads = [...new Set(group.map((d) => readName(d.at)))].join(', ')
+  return `${label} ${valueText(before)} -> ${valueText(after)} at ${reads}`
+}
+
+function elementText(differences) {
+  const changes = groupBy(differences, (d) => d.condition).map((group) => changeText(group, group[0].condition))
+  return `${differences[0].path} #${differences[0].ordinal}: ${changes.join(' / ')}`
+}
+
+// The elements in the order of the top read's snapshot, with the ones that are not in it at the end.
+function listedElements(differences) {
+  const order = (element) => element[0].order ?? Number.MAX_SAFE_INTEGER
+  const elements = groupBy(
+    differences.filter((d) => d.ordinal !== undefined),
+    keyOf,
+  )
+  return elements.sort((a, b) => order(a) - order(b))
+}
+
+// The record of a miss (`scrollShot`, take-shot.mjs) as one line of fixed English: only the side, condition
+// names, tag-and-class paths, ordinals, numbers and booleans, never page text.
+export function differenceNote({ side, miss, planned, framesRead, ending, differences }) {
+  const where = miss.frame === null ? 'the second top read' : `frame ${miss.frame} at offset ${miss.offset}`
+  const parts = [`difference (${side}): first miss at ${where}`, `frames read ${framesRead} of ${planned ?? 'no frame plan'}, ${ending}`]
+  if (differences.length) parts.push(`failing: ${countText(differences)}`)
+  const page = differences.filter((d) => d.ordinal === undefined)
+  for (const condition of byCondition(page)) {
+    for (const group of groupBy(condition, (d) => d.path ?? '')) {
+      const { condition: name, path } = group[0]
+      parts.push(`page: ${changeText(group, path === undefined ? name : `${name} ${path}`)}`)
+    }
+  }
+  const elements = listedElements(differences)
+  parts.push(...elements.slice(0, LISTED_ELEMENTS).map(elementText))
+  if (elements.length > LISTED_ELEMENTS) parts.push(`and ${elements.length - LISTED_ELEMENTS} more`)
+  return parts.join('; ')
 }
 
 // A scrolled shot has one scroller, the document. An element outside any layer that scrolls (its

@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from app.products.domain.product import (
+    BulkTerms,
     CustomerTypePriceNotBelowList,
     DuplicateEffectiveDate,
     InvalidName,
@@ -90,6 +91,81 @@ def test_a_bulk_price_is_positive_and_lower_than_the_list_price_from_some_grams(
         PriceEntry.of(date(2026, 1, 1), 11_000, bulk_price, bulk_minimum)
 
 
+def _steps(*pairs: tuple[int, str]) -> tuple[BulkTerms, ...]:
+    return tuple(BulkTerms(price, Quantity.of(minimum)) for price, minimum in pairs)
+
+
+FIVE_STEPS = ((10_000, "10"), (9_000, "20"), (8_000, "30"), (7_000, "40"), (6_000, "50"))
+
+
+@pytest.mark.parametrize(
+    "pairs",
+    [
+        (),
+        ((10_000, "10"),),
+        FIVE_STEPS,
+        ((10_000, "0.01"), (9_999, "0.02"), (9_998, "7.25")),
+    ],
+    ids=["none", "one", "five", "hundredths"],
+)
+def test_a_price_entry_keeps_up_to_five_bulk_steps_in_the_order_given(
+    pairs: tuple[tuple[int, str], ...],
+) -> None:
+    entry = PriceEntry(date(2026, 1, 1), 11_000, _steps(*pairs))
+
+    assert entry.steps == _steps(*pairs)
+
+
+TOO_MANY = "a price entry has at most five bulk steps"
+PRICE_NOT_POSITIVE = "the bulk price must be positive"
+PRICE_NOT_BELOW_LIST = "the bulk price must be lower than the list price"
+MINIMUM_NOT_POSITIVE = "the bulk minimum must be more than zero grams"
+MINIMUM_NOT_HIGHER = "each bulk minimum must be higher than the one before"
+PRICE_NOT_LOWER = "each bulk price must be lower than the one before"
+
+
+@pytest.mark.parametrize(
+    ("pairs", "message"),
+    [
+        ((*FIVE_STEPS, (5_000, "60")), TOO_MANY),
+        (((10_000, "10"), (9_000, "10")), MINIMUM_NOT_HIGHER),
+        (((10_000, "10"), (9_000, "9.99")), MINIMUM_NOT_HIGHER),
+        (((10_000, "10"), (10_000, "20")), PRICE_NOT_LOWER),
+        (((9_000, "10"), (10_000, "20")), PRICE_NOT_LOWER),
+        (((10_000, "10"), (9_000, "20"), (8_000, "20")), MINIMUM_NOT_HIGHER),
+        (((11_000, "10"),), PRICE_NOT_BELOW_LIST),
+        (((12_000, "10"),), PRICE_NOT_BELOW_LIST),
+        (((10_000, "10"), (11_000, "20")), PRICE_NOT_BELOW_LIST),
+        (((0, "10"),), PRICE_NOT_POSITIVE),
+        (((10_000, "10"), (0, "20")), PRICE_NOT_POSITIVE),
+        (((10_000, "0"),), MINIMUM_NOT_POSITIVE),
+        (((10_000, "10"), (9_000, "0")), MINIMUM_NOT_POSITIVE),
+        # Several rules broken: the count, then each step, then each pair, minimums first.
+        (((0, "0"),) * 6, TOO_MANY),
+        (((10_000, "10"), (10_000, "10"), (9_000, "0")), MINIMUM_NOT_POSITIVE),
+        (((10_000, "10"), (10_000, "10")), MINIMUM_NOT_HIGHER),
+    ],
+)
+def test_bulk_steps_that_break_a_rule_are_refused_with_its_fixed_message(
+    pairs: tuple[tuple[int, str], ...], message: str
+) -> None:
+    with pytest.raises(InvalidPriceEntry) as refused:
+        PriceEntry(date(2026, 1, 1), 11_000, _steps(*pairs))
+
+    assert refused.value.code == "variety.price_entry_invalid"
+    assert str(refused.value) == message
+
+
+def test_a_price_entry_built_from_a_bulk_price_and_minimum_has_that_one_step() -> None:
+    bare = PriceEntry.of(date(2026, 1, 1), 11_000)
+    bulk = PriceEntry.of(date(2026, 1, 1), 11_000, 10_000, Quantity.of(10), id=4, vip_price=9_000)
+
+    assert bare.steps == ()
+    assert bulk == PriceEntry(
+        date(2026, 1, 1), 11_000, _steps((10_000, "10")), vip_price=9_000, id=4
+    )
+
+
 def _gold() -> Product:
     variety = Product(ProductName.of("24K Gold"), unit=Unit.GRAM)
     variety.record_price(PriceEntry.of(date(2026, 1, 1), 11_000, 10_000, Quantity.of(10), id=1))
@@ -150,14 +226,14 @@ def test_a_vip_price_needs_no_bulk_terms_and_a_bulk_price_needs_no_vip_price() -
     only_vip = PriceEntry.of(date(2026, 1, 1), 11_000, vip_price=9_000)
     only_bulk = PriceEntry.of(date(2026, 1, 1), 11_000, 10_000, Quantity.of(10))
 
-    assert only_vip.bulk is None
+    assert only_vip.steps == ()
     assert only_bulk.vip_price is None
 
 
 def test_a_vip_price_is_never_compared_with_the_bulk_price() -> None:
     entry = PriceEntry.of(date(2026, 1, 1), 11_000, 8_000, Quantity.of(10), vip_price=10_500)
 
-    assert (entry.bulk is not None and entry.bulk.price, entry.vip_price) == (8_000, 10_500)
+    assert (entry.steps, entry.vip_price) == (_steps((8_000, "10")), 10_500)
 
 
 @pytest.mark.parametrize("vip_price", [11_000, 12_000])
@@ -271,3 +347,14 @@ def test_a_misfit_threshold_alone_reports_the_low_stock_threshold() -> None:
         product.require_unit_fits(Unit.UNIT, Quantity.of("1.5"))
 
     assert exc_info.value.refusal_fields == {"field": "low_stock_threshold"}
+
+
+def test_a_unit_that_only_the_third_step_of_a_past_entry_does_not_fit_is_refused() -> None:
+    past = PriceEntry(date(2025, 1, 1), 11_000, _steps((10_000, "1"), (9_000, "2"), (8_000, "2.5")))
+    current = PriceEntry.of(date(2026, 1, 1), 12_000)
+    product = Product(ProductName.of("Maceta"), Unit.GRAM, price_entries=(past, current))
+
+    with pytest.raises(QuantityTooManyDecimals) as exc_info:
+        product.require_unit_fits(Unit.UNIT, None)
+
+    assert exc_info.value.refusal_fields == {"field": "bulk_minimum"}

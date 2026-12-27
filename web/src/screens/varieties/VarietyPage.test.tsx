@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, matchRoutes, useLocation } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Catalog, ArchivedAttributes } from '../../api/catalog'
+import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import FlashProvider from '../../flash/FlashProvider'
@@ -163,7 +164,7 @@ function renderPage(path: string, overrides: Answers = {}, state: unknown = null
     { initialEntries: [VARIETIES, { pathname: path.split('#')[0], hash: path.includes('#') ? `#${path.split('#')[1]}` : '', state }], initialIndex: 1 },
   )
   render(<RouterProvider router={router} />)
-  return { router, fetchMock }
+  return { router, fetchMock, queryClient }
 }
 
 function putOf(fetchMock: ReturnType<typeof vi.fn>): { url: string; body: unknown } {
@@ -326,6 +327,20 @@ describe('the state block', () => {
   })
 })
 
+describe('a movements answer that cannot be parsed', () => {
+  test('leaves the page up', async () => {
+    const { queryClient } = renderPage(VARIETY_ONE, {
+      'GET /stock/products/1/movements': () => new Response('<html>', { status: 200 }),
+    })
+
+    // The entries come from `GET /stock`, so only the settled movements read tells anything.
+    await waitFor(() => expect(queryClient.getQueryState(keys.stockMovements('1'))?.status).toBe('error'))
+
+    expect(await stateRows()).toHaveLength(3)
+    expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
+  })
+})
+
 describe('the removal action and the catalog anchor', () => {
   test.each([
     ['delete', 'Delete product', 'Archive product'],
@@ -476,7 +491,7 @@ describe("an archived variety's summary line and its one action", () => {
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent(/^18 g\s*Archived$/)
     expect(rows[1]).toHaveTextContent('$ 11.000 x g')
-    expect(screen.getByText('Archived')).toHaveClass('insignia')
+    expect(screen.getByText('Archived', { selector: '.insignia' })).toHaveClass('insignia')
     expect(screen.queryByText('Hidden') !== null).toBe(hidden)
     expect(rows[2]).toHaveTextContent(hidden ? 'Hidden' : /^$/)
     expect(screen.queryByText(/baja|ok|sold out|no entries/)).not.toBeInTheDocument()
@@ -612,11 +627,13 @@ describe('the actions and the sections', () => {
     expect(screen.getByRole('link', { name: 'New price' })).toHaveAttribute('href', pathTo(VARIETY_PRICE_NEW, { id: 1 }))
   })
 
-  test('the page is a detail: "‹ Products", the bar with its +, and no rail "+ New sale"', async () => {
+  test('the page is a detail: "‹ Products", the bar with its +, and "New sale" in the rail alone', async () => {
     const { router } = renderPage(VARIETY_ONE)
 
     const back = await screen.findByRole('button', { name: '‹ Products' })
-    expect(screen.queryByRole('link', { name: /New sale/ })).not.toBeInTheDocument()
+    // The rail is in the markup on a phone too (CSS hides it): it is the first navigation.
+    const [rail] = screen.getAllByRole('navigation', { name: 'Navigation' })
+    expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([within(rail as HTMLElement).getByRole('link', { name: 'New sale' })])
     expect(screen.getByRole('link', { name: 'Vender' })).toBeInTheDocument()
     expect(screen.getAllByRole('navigation').length).toBeGreaterThan(0)
     await userEvent.click(back)

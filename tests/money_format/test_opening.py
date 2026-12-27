@@ -19,7 +19,7 @@ from app.money_format.adapters.reader import SqlMoneyFormat
 from app.money_format.adapters.tables import MoneyFormatRow
 from app.shared.language import BusinessLanguage
 from app.shared.money import MoneyFormat
-from tests.conftest import PASSWORD, SETTINGS, TEST_HASHER, MovableClock, invite
+from tests.conftest import FRONT_HEADERS, PASSWORD, SETTINGS, TEST_HASHER, MovableClock, invite
 from tests.fakes.telegram import FakeTelegram
 
 
@@ -59,7 +59,7 @@ def test_a_failing_opening_persists_no_business_and_the_invitation_stays_usable(
     body = {"business_name": "Nuevo", "email": "nuevo@example.com", "password": PASSWORD}
 
     # The database is migrated when the app starts, so the invitation is issued inside.
-    with TestClient(app, raise_server_exceptions=False) as test_client:
+    with TestClient(app, raise_server_exceptions=False, headers=FRONT_HEADERS) as test_client:
         token = invite(engine, clock())
         app.state.business_opening = CompositeOpening(MoneyFormatOpening, _RaisingOpening)
         refused = test_client.post(f"/invitations/{token}/accept", json=body)
@@ -108,7 +108,7 @@ def test_an_opening_given_scale_2_stores_it_and_the_helper_reads_it(
         upkeep_ticker=False,
         opening_money_scale=2,
     )
-    with TestClient(app) as http:
+    with TestClient(app, headers=FRONT_HEADERS) as http:
         accepted = http.post(
             f"/invitations/{invite(engine, clock())}/accept",
             json={"business_name": "Dos", "email": "dos@example.com", "password": PASSWORD},

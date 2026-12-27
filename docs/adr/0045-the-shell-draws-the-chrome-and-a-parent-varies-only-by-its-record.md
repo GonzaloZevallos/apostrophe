@@ -47,3 +47,9 @@ and route param. Until the card declares one, such a leaf draws no arrow and no 
 instead of the static parent "‹ Variedades" for a request: the plan's invariant 4 for GH-166 wins
 over "a card is never without one" in the Consequences below. `chromeOf` and `modalOnComputer`
 (point 1) and the self-drawn-arrow scan (point 3) are unchanged.
+
+## Amendment (GH-1888)
+
+Since GH-1888 the rail's "+ New sale" shows on every screen whose computer kind is not `form`.
+The "defect" the context above lists (the button on a card) no longer applies. The decision
+stands: `chromeOf` still decides the chrome from the screen's kind in the registry.

@@ -1,8 +1,9 @@
 /**
- * A record-labelled card's back word (`routes.ts`, `backLabel: 'record'`): a variety's page
- * says "‹ Variedades" or "‹ Archivadas", its prices and entries say "‹ <the variety's name>".
- * The word is known only once the record has loaded, so the screen declares it here and
- * `BackArrow` draws it; until then the leaf shows no back at all.
+ * A card's back word that only a loaded record knows: a variety's page says "‹ Variedades" or
+ * "‹ Archivadas", its prices and entries say "‹ <the variety's name>", and a Sale opened from a
+ * Customer's Account says "‹ <the Customer's name>". The screen declares it here and `BackArrow`
+ * draws it. Until then a record-labelled leaf (`routes.ts`, `backLabel: 'record'`) shows no back
+ * at all, and a Sale shows its registry parent.
  *
  * Shell owns one slot (`BackParentContext`). The hook writes `{ screen, param, override }` into
  * it in a layout effect, never during render, and its cleanup clears the slot only when the
@@ -11,7 +12,7 @@
  *
  * An `undefined` override declares nothing (the record has not loaded, or is gone).
  *
- * `screen` is typed `RecordLabelledScreen`: a call from an unmarked screen does not compile
+ * `screen` is typed `BackTitledScreen`: a call from any other screen does not compile
  * (`useBackParent.types.test.ts`), so no runtime check stands in for it.
  */
 
@@ -22,8 +23,11 @@ import type { RecordLabelledScreen } from '../routes'
 /** The archived variety's parent is another screen; any other record shows its name. */
 export type BackOverride = { parent: 'varieties-archived' } | { title: string }
 
+/** The screens that may declare a back word: the record-labelled ones, and a Sale. */
+export type BackTitledScreen = RecordLabelledScreen | 'sale'
+
 export interface BackParentSlot {
-  screen: RecordLabelledScreen
+  screen: BackTitledScreen
   /** The route's `:id` the override was declared for. */
   param: string | undefined
   override: BackOverride
@@ -38,7 +42,7 @@ export interface BackParentStore {
 
 export const BackParentContext = createContext<BackParentStore | undefined>(undefined)
 
-export function useBackParent(screen: RecordLabelledScreen, override: BackOverride | undefined): void {
+export function useBackParent(screen: BackTitledScreen, override: BackOverride | undefined): void {
   const store = useContext(BackParentContext)
   const param = useParams<{ id: string }>().id
   // The effect depends on the override's primitives, so a fresh object each render re-writes nothing.

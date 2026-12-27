@@ -11,10 +11,11 @@
  */
 
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import Insignia from '../../components/Insignia'
 import MarcaEstado from '../../components/MarcaEstado'
 import type { Status } from '../../api/stock'
-import { COMMON_TEXT } from '../../copy/common'
+import { priceWithUnit } from '../../copy/readers/priceWithUnit'
 import { VARIETIES_TEXT } from '../../copy/varieties'
 import type { Unit } from '../../domain/units'
 import { useMoney } from '../../format/moneyContext'
@@ -28,12 +29,13 @@ export type ProductState =
       kind: 'active'
       quantity: number
       unit: Unit
+      productUnit: Unit
       status: Status
       daysLeft: number | null
       price: CurrentPrice
       hidden: boolean | null
     }
-  | { kind: 'archived'; quantity: number; unit: Unit; price: CurrentPrice; hidden: boolean | null }
+  | { kind: 'archived'; quantity: number; unit: Unit; productUnit: Unit; price: CurrentPrice; hidden: boolean | null }
 
 /** The one frame of three rows both the block and its loading shape are drawn in. */
 function Rows({
@@ -70,11 +72,16 @@ export function ProductStateBlockLoading({ labelledBy }: { labelledBy: string })
 
 export function ProductStateBlock({ labelledBy, state }: { labelledBy: string; state: ProductState }) {
   const money = useMoney()
+  const { t } = useTranslation()
   const active = state.kind === 'active'
   const price =
-    state.price === null
-      ? NO_PRICE_TODAY
-      : money.keepTogether(COMMON_TEXT.pricePerGram(money.money(state.price.list_price)))
+    state.price === null ? (
+      NO_PRICE_TODAY
+    ) : (
+      <span className="cifra-n nowrap">
+        {money.keepTogether(priceWithUnit(money.money(state.price.list_price), state.productUnit, t))}
+      </span>
+    )
   const daysLeft = state.kind === 'active' ? state.daysLeft : null
   const hasThird = daysLeft !== null || state.hidden === true
   return (

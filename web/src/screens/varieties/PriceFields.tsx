@@ -6,10 +6,15 @@
  * `priceFieldRules.ts`, so a second host maps a refusal to a field without restating any rule.
  */
 
+import type { TFunction } from 'i18next'
 import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
 import MoneyInput from '../../components/MoneyInput'
 import { useMoney } from '../../format/moneyContext'
+import { inputModeFor } from '../../format/quantity'
 import type { PricingSettings } from '../../api/pricingSettings'
+import { UNIT_TEXT } from '../../copy/units'
+import type { Unit } from '../../domain/units'
 import { ariaOf, fieldIds, type FieldAria } from './fieldIds'
 import type { PriceErrors, PriceValues } from './priceFieldRules'
 import { PRICE_DISCOUNT_HELP, PRICE_FROM_GRAMS_HELP, PRICE_PER_GRAM_HELP, VARIETIES_TEXT } from '../../copy/varieties'
@@ -52,9 +57,46 @@ function AmountInput({ className, value, onChange, required, aria }: AmountInput
   )
 }
 
+/** What the fields say and ask for in one Unit; a help line that is `undefined` is not drawn. */
+interface UnitFields {
+  listHelp: string | undefined
+  minimumLabel: string
+  minimumHelp: string | undefined
+  inputMode: 'numeric' | 'decimal'
+}
+
+/** The one place that tells the Units apart for what is drawn. */
+function unitFields(t: TFunction, unit: Unit | null): UnitFields {
+  if (unit === 'gram') {
+    return {
+      listHelp: PRICE_PER_GRAM_HELP,
+      minimumLabel: VARIETIES_TEXT.minimoEnGramos,
+      minimumHelp: PRICE_FROM_GRAMS_HELP,
+      inputMode: 'decimal',
+    }
+  }
+  if (unit === null) {
+    return {
+      listHelp: undefined,
+      minimumLabel: t('products:priceForm.bulkMinimumLabelNoUnit'),
+      minimumHelp: undefined,
+      inputMode: 'decimal',
+    }
+  }
+  const words = UNIT_TEXT[unit]
+  return {
+    listHelp: t('products:priceForm.listPriceHelp', { name: words.nameLower() }),
+    minimumLabel: t('products:priceForm.bulkMinimumLabel', { name: words.abbr() }),
+    minimumHelp: t('products:priceForm.bulkMinimumHelp', { unitPluralLower: words.plural() }),
+    inputMode: inputModeFor(unit),
+  }
+}
+
 export interface PriceFieldsProps {
   /** The switches in force: a rule that is off has no field. */
   settings: PricingSettings
+  /** The Product's Unit, `null` when it is missing or unknown: the texts and keyboard follow it. */
+  unit: Unit | null
   values: PriceValues
   errors: PriceErrors
   onChange: (field: keyof PriceValues, value: string) => void
@@ -66,7 +108,9 @@ export interface PriceFieldsProps {
   ownLabels?: boolean
 }
 
-export default function PriceFields({ settings, values, errors, onChange, ownLabels = false }: PriceFieldsProps) {
+export default function PriceFields({ settings, unit, values, errors, onChange, ownLabels = false }: PriceFieldsProps) {
+  const { t } = useTranslation()
+  const texts = unitFields(t, unit)
   const base = useId()
   const list = fieldIds(`${base}-lista`)
   const bulk = fieldIds(`${base}-mayor`)
@@ -81,9 +125,11 @@ export default function PriceFields({ settings, values, errors, onChange, ownLab
           value={values.listPrice}
           onChange={(value) => onChange('listPrice', value)}
           required
-          aria={ariaOf(ownLabels, list, errors.listPrice)}
+          aria={ariaOf(ownLabels, { ...list, help: texts.listHelp === undefined ? undefined : list.help }, errors.listPrice)}
         />
-        <span id={list.help} className="campo__ayuda" data-copy="help">{PRICE_PER_GRAM_HELP}</span>
+        {texts.listHelp !== undefined && (
+          <span id={list.help} className="campo__ayuda" data-copy="help">{texts.listHelp}</span>
+        )}
         <FieldError id={list.error} message={errors.listPrice} />
       </label>
       {settings.is_bulk_pricing && (
@@ -100,15 +146,17 @@ export default function PriceFields({ settings, values, errors, onChange, ownLab
             <FieldError id={bulk.error} message={errors.bulkPrice} />
           </label>
           <label className="campo">
-            <span id={minimum.label} className="campo__rotulo">{VARIETIES_TEXT.minimoEnGramos}</span>
+            <span id={minimum.label} className="campo__rotulo">{texts.minimumLabel}</span>
             <input
               className="campo__input"
-              inputMode="decimal"
+              inputMode={texts.inputMode}
               value={values.bulkMinimum}
               onChange={(event) => onChange('bulkMinimum', event.target.value)}
-              {...ariaOf(ownLabels, minimum, errors.bulkMinimum)}
+              {...ariaOf(ownLabels, { ...minimum, help: texts.minimumHelp === undefined ? undefined : minimum.help }, errors.bulkMinimum)}
             />
-            <span id={minimum.help} className="campo__ayuda" data-copy="help">{PRICE_FROM_GRAMS_HELP}</span>
+            {texts.minimumHelp !== undefined && (
+              <span id={minimum.help} className="campo__ayuda" data-copy="help">{texts.minimumHelp}</span>
+            )}
             <FieldError id={minimum.error} message={errors.bulkMinimum} />
           </label>
         </>

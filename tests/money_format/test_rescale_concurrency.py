@@ -36,7 +36,7 @@ from app.shared.money import MoneyFormat
 from app.shared.payment_method import PaymentMethodId
 from app.shared.quantity import Quantity
 from tests.business_removal.adapters.seed import PINNED, build_app
-from tests.conftest import MovableClock
+from tests.conftest import FRONT_HEADERS, MovableClock
 from tests.money_format.rescale_world import World, apply, dump, money_format_of
 
 SEEDED_TOTAL = Decimal(112233)
@@ -108,7 +108,7 @@ def _total(world: World) -> Decimal:
     """The month's expenses total the API answers for the business."""
     application, engine = build_app(world.path, MovableClock(PINNED), 0)
     try:
-        with TestClient(application) as client:
+        with TestClient(application, headers=FRONT_HEADERS) as client:
             client.headers["Authorization"] = f"Bearer {world.token}"
             answered = client.get("/expenses", params={"month": "2026-10"})
     finally:
@@ -123,7 +123,7 @@ def _sale_totals(world: World) -> list[Decimal]:
     """The total of every sale the API lists for the business, sorted."""
     application, engine = build_app(world.path, MovableClock(PINNED), 0)
     try:
-        with TestClient(application) as client:
+        with TestClient(application, headers=FRONT_HEADERS) as client:
             client.headers["Authorization"] = f"Bearer {world.token}"
             answered = client.get("/sales")
     finally:

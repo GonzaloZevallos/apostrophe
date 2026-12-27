@@ -4,6 +4,7 @@ state the design's screens show has to exist after seeding."""
 
 import ast
 import importlib.util
+import io
 import json
 import os
 import sqlite3
@@ -11,10 +12,11 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -23,9 +25,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.db import make_engine
+from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, TODAY, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, TODAY, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "design" / "sample_app.py"
@@ -57,6 +60,26 @@ class ClientApi:
         return int(
             load_script().ensure_vip_type_on(cast(FastAPI, self.client.app).state.engine, self)
         )
+
+
+def test_the_http_seed_sends_the_front_header_on_a_write_and_not_on_a_read() -> None:
+    sent: list[urllib.request.Request] = []
+
+    def record(request: urllib.request.Request) -> io.BytesIO:
+        sent.append(request)
+        return io.BytesIO()
+
+    api = load_script().HttpApi("http://sample.test")
+    api.opener = SimpleNamespace(open=record)
+
+    api.call("POST", "/customers", {"name": "Ana"})
+    api.call("GET", "/customers")
+
+    write, read = sent
+    # `Request` keeps its header names capitalized.
+    name = FRONT_HEADER_NAME.capitalize()
+    assert write.get_header(name) == FRONT_HEADER_VALUE
+    assert read.get_header(name) is None
 
 
 def test_the_sample_business_has_every_state_the_design_shows(client: TestClient) -> None:
@@ -128,7 +151,7 @@ def test_reset_token_opens_a_live_reset_link(tmp_path: Path) -> None:
         upkeep_ticker=False,
         clock=MovableClock(NOW),
     )
-    with TestClient(app) as web:
+    with TestClient(app, headers=FRONT_HEADERS) as web:
         accepted = web.post(
             f"/invitations/{invite}/accept",
             json={"email": sample_app.EMAIL, "password": PASSWORD, "business_name": "La Huerta"},
@@ -355,7 +378,7 @@ def test_the_vip_type_is_made_from_a_fresh_interpreter_that_loaded_no_app_module
         upkeep_ticker=False,
         clock=MovableClock(NOW),
     )
-    with TestClient(app) as web:
+    with TestClient(app, headers=FRONT_HEADERS) as web:
         accepted = web.post(
             f"/invitations/{invite}/accept",
             json={"email": sample_app.EMAIL, "password": PASSWORD, "business_name": "La Huerta"},
@@ -526,3 +549,55 @@ def test_the_pinned_today_is_the_pinned_instant_s_date() -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("APOSTROPHE_")}
 
     assert sample_app.sample_today(env, True) == PINNED_INSTANT.date()
+
+
+def test_the_server_env_names_its_own_variables_inside_the_workdir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sample_app = load_script()
+    for name in [name for name in os.environ if name.startswith("APOSTROPHE_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("APOSTROPHE_SECRET_KEY", "inherited-secret")
+    workdir = tmp_path.resolve() / "sample"
+
+    env = sample_app.server_env("http://127.0.0.1:9", workdir)
+
+    ours = {name: value for name, value in env.items() if name.startswith("APOSTROPHE_")}
+    # Compared apart, so that a failure never prints the generated secret.
+    fresh = ours.pop("APOSTROPHE_SECRET_KEY", "") not in ("", "inherited-secret")
+    assert fresh
+    assert ours == {
+        "APOSTROPHE_DATABASE_URL": f"sqlite:///{workdir / 'sample.db'}",
+        "APOSTROPHE_ERROR_RECORDS_DIR": str(workdir / "error-records"),
+        "APOSTROPHE_PUBLIC_URL": "http://127.0.0.1:9",
+        "APOSTROPHE_WEB_DIST": "web/dist",
+    }
+    assert not workdir.exists()
+
+
+def test_the_server_env_keeps_no_apostrophe_variable_of_the_shell(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("APOSTROPHE_ERROR_RECORDS_DIR", "/inherited/records")
+    monkeypatch.setenv("APOSTROPHE_TRUSTED_PROXIES", "127.0.0.1/32")
+    monkeypatch.setenv("SAMPLE_UNRELATED", "kept")
+
+    env = load_script().server_env("http://127.0.0.1:9", tmp_path)
+
+    assert env["APOSTROPHE_ERROR_RECORDS_DIR"] == str(tmp_path.resolve() / "error-records")
+    assert "APOSTROPHE_TRUSTED_PROXIES" not in env
+    assert env["SAMPLE_UNRELATED"] == "kept"
+
+
+def test_the_server_env_of_a_relative_workdir_names_absolute_paths_inside_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    env = load_script().server_env("http://127.0.0.1:9", Path("sample"))
+
+    records = Path(env["APOSTROPHE_ERROR_RECORDS_DIR"])
+    database = Path(env["APOSTROPHE_DATABASE_URL"].removeprefix("sqlite:///"))
+    assert records.is_absolute()
+    assert records.parent == tmp_path.resolve() / "sample"
+    assert database.parent == records.parent

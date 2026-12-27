@@ -15,17 +15,27 @@
  *   - A restore or keep waits until no Loading marker is on the page and the document height
  *     has held for two frames, then sets `min(offset, maximum scroll)` once. A touch, a wheel,
  *     a key or a new navigation ends the wait. The 5 s ceiling is only a net.
+ *   - The one exception (Payment reveal, docs/product/payment-reveal.md): the first change of
+ *     path after a save left a note (a Payment or a Sale, `justRecorded.ts`) takes that note.
+ *     If it leads to that Customer's card, nothing is decided by `decideScroll`: the page goes to the top,
+ *     the same wait holds until the settled card shows the row, and the row is revealed in the
+ *     clear band (`revealPlan.ts`), unless the page has left the top by then. When the wait ends
+ *     on that card (reveal, input or ceiling) the offset remembered is where the page is.
  * The scroller (the window by default) is injected so a test drives frames by hand.
  */
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 import { LOADING_MARKER } from '../components/Loading'
+import { takeJustRecorded } from '../justRecorded'
+import { CUSTOMER, pathTo } from '../routes'
+import { revealOffset } from './revealPlan'
+import { revealTarget } from './revealTarget'
 import { decideScroll, type PlaceInHistory } from './scrollPlan'
 import { CEILING_MS, MAX_REMEMBERED, SETTLE_FRAMES, type Scroller } from './scroller'
 import { useViewport } from './useViewport'
 
-/** The seller's own inputs: any of them ends a pending restore. */
+/** The seller's own inputs: any of them ends a pending wait. */
 const INPUT_EVENTS = ['touchstart', 'wheel', 'keydown'] as const
 
 /** The window as a scroller: the only place the page is actually scrolled. */
@@ -34,6 +44,10 @@ const windowScroller: Scroller = {
   maxY: () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
   height: () => document.documentElement.scrollHeight,
   setY: (top) => window.scrollTo({ top, left: 0, behavior: 'instant' }),
+  reveal: (row, band) => {
+    const top = revealOffset({ row, band, y: windowScroller.y(), maxY: windowScroller.maxY() })
+    if (top !== 'stay') windowScroller.setY(top)
+  },
   onScroll: (listener) => {
     window.addEventListener('scroll', listener, { passive: true })
     return () => window.removeEventListener('scroll', listener)
@@ -65,9 +79,16 @@ function remember(offsets: Map<string, number>, entry: string, offset: number): 
 
 type WaitEnd = 'applied' | 'input' | 'ceiling'
 
-/** Waits for the page to settle, then sets `min(target, maximum)` once. The returned function
- * stops the wait without calling `onEnd`. */
-function waitThenScroll(scroller: Scroller, target: number, onEnd: (how: WaitEnd) => void): () => void {
+interface Wait {
+  /** Asked every frame: while it is false the page is not settled. */
+  ready: () => boolean
+  /** Runs once, only when the wait ends as applied. */
+  apply: () => void
+}
+
+/** The one wait for the page to settle: then `apply`, then `onEnd`. Input or the ceiling run only
+ * `onEnd`. The returned function stops the wait without calling either. */
+function waitThenScroll(scroller: Scroller, { ready, apply }: Wait, onEnd: (how: WaitEnd) => void): () => void {
   let stable = 0
   let lastHeight = scroller.height()
   let stopped = false
@@ -92,13 +113,14 @@ function waitThenScroll(scroller: Scroller, target: number, onEnd: (how: WaitEnd
   function end(how: WaitEnd): void {
     if (stopped) return
     stop()
-    if (how === 'applied') scroller.setY(Math.min(target, scroller.maxY()))
+    // Before `onEnd`, which lets the scroll listener write again: it must see the offset applied.
+    if (how === 'applied') apply()
     onEnd(how)
   }
   function step(): void {
     cancelFrame = null
     const height = scroller.height()
-    if (loading() || height !== lastHeight) stable = 0
+    if (loading() || !ready() || height !== lastHeight) stable = 0
     else stable += 1
     lastHeight = height
     if (stable >= SETTLE_FRAMES) end('applied')
@@ -113,7 +135,7 @@ interface Sync {
   entry: string
   place: PlaceInHistory
   offsets: Map<string, number>
-  /** A restore or keep is waiting for this entry: its offset is not written meanwhile. */
+  /** A restore, keep or reveal is waiting for this entry: its offset is not written meanwhile. */
   pending: boolean
   cancelWait: (() => void) | null
 }
@@ -156,6 +178,31 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
     }
     if (current.entry === entry) return stopWaiting
 
+    // Taken on the first change of screen after the save, whatever it leads to.
+    const recorded = current.place.pathname === place.pathname ? null : takeJustRecorded()
+    if (recorded !== null && place.pathname === pathTo(CUSTOMER, { id: recorded.customerId })) {
+      current.entry = entry
+      current.place = place
+      current.pending = true
+      scroller.setY(0)
+      remember(current.offsets, entry, 0)
+      const reveal: Wait = {
+        ready: () => revealTarget(recorded) !== null,
+        apply: () => {
+          // A page away from the top was moved by the seller: it stays theirs.
+          if (scroller.y() > 0) return
+          const target = revealTarget(recorded)
+          if (target !== null) scroller.reveal(target.row, target.band)
+        },
+      }
+      current.cancelWait = waitThenScroll(scroller, reveal, () => {
+        current.cancelWait = null
+        current.pending = false
+        remember(current.offsets, entry, scroller.y())
+      })
+      return stopWaiting
+    }
+
     const decision = decideScroll(current.place, place, action, viewportNow.current)
     const previous = current.offsets.get(current.entry)
     // The target's offset is read before the entry switches.
@@ -179,7 +226,8 @@ export default function ScrollSync({ scroller = windowScroller }: { scroller?: S
       return stopWaiting
     }
     current.pending = true
-    current.cancelWait = waitThenScroll(scroller, target, (how) => {
+    const wait: Wait = { ready: () => true, apply: () => scroller.setY(Math.min(target, scroller.maxY())) }
+    current.cancelWait = waitThenScroll(scroller, wait, (how) => {
       current.cancelWait = null
       current.pending = false
       if (how === 'input') remember(current.offsets, entry, scroller.y())

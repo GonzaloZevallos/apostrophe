@@ -1055,3 +1055,40 @@ candidates:
   sources:
   - finding
   added_at: '2026-10-26T04:57:50.974+00:00'
+- slug: developer
+  category: process-suite-red
+  lesson: In e2e specs only CI can run, do not assume native browser behaviour such as input part order, locale effects or key handling; assert what holds either way, or set the value by a method that does not depend on it.
+  confidence: low
+  seen_in:
+  - GH-1871
+  sources:
+  - finding
+  - return
+  added_at: '2026-12-24T05:27:26.050+00:00'
+- slug: developer
+  category: standard-other
+  lesson: When a registry entry, comment or note says a test proves a claim, open each test you name and confirm it asserts that exact claim; add the assertion or name the test that does.
+  confidence: medium
+  seen_in:
+  - GH-1871
+  sources:
+  - finding
+  added_at: '2026-12-24T05:27:26.050+00:00'
+- slug: ux_designer
+  category: design
+  lesson: 'Follow each wrong or refused input past the action: state what gets saved or silently dropped, how the user notices, and whether recovery still works after saving, including what it costs.'
+  confidence: medium
+  seen_in:
+  - GH-1871
+  sources:
+  - design
+  added_at: '2026-12-24T05:27:26.050+00:00'
+- slug: ui_designer
+  category: design
+  lesson: Do not state that content fits at a width unless you rendered it with its longest real value; otherwise mark it unverified and name the width and value to check.
+  confidence: medium
+  seen_in:
+  - GH-1871
+  sources:
+  - design
+  added_at: '2026-12-24T05:27:26.050+00:00'

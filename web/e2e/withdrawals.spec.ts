@@ -8,6 +8,7 @@
  * times 400: the promotion ends at 4 g ($ 1.600) and the own use at 2 g ($ 800).
  */
 
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { PRODUCT_LABEL, STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { expect, test } from './fixtures.js'
 import { openStockSegment } from './helpers/stockSegment.js'
@@ -19,6 +20,7 @@ import { watchConsole } from './console.js'
 import { openAnalysis, openTakeFromStock } from './helpers/openScreens.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
+import { pickGram } from './helpers/soldBy.js'
 
 test('a seller records, edits and deletes withdrawals and reads Marketing and Own use', async ({
   page,
@@ -34,6 +36,7 @@ test('a seller records, edits and deletes withdrawals and reads Marketing and Ow
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.goto(VARIETIES)
   await openStockSegment(page)
@@ -132,12 +135,13 @@ test('a withdrawal of 2 kg and 3 u reads each line in its Unit, the Total "3 u Â
     ['Harina', 'kilogram'],
     ['Velas', 'unit'],
   ] as const) {
-    const registered = await page.request.post('/api/products', { data: { name } })
+    const registered = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name } })
     expect(registered.status()).toBe(201)
     const { id } = (await registered.json()) as { id: number }
-    const edited = await page.request.patch(`/api/products/${id}`, { data: { name, unit } })
+    const edited = await page.request.patch(`/api/products/${id}`, { headers: FRONT_HEADER, data: { name, unit } })
     expect(edited.status()).toBe(200)
     const opening = await page.request.post('/stock/entries', {
+      headers: FRONT_HEADER,
       data: { product_id: id, origin: 'opening_stock', quantity: '10' },
     })
     expect(opening.status()).toBe(201)
@@ -147,6 +151,7 @@ test('a withdrawal of 2 kg and 3 u reads each line in its Unit, the Total "3 u Â
   const reason = reasons[0]
   if (reason === undefined) throw new Error('a new business has no withdrawal reasons')
   const recorded = await page.request.post('/stock/withdrawals', {
+    headers: FRONT_HEADER,
     data: {
       reason_id: reason.id,
       lines: [

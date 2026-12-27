@@ -208,6 +208,32 @@ describe('the list', () => {
     expect(screen.queryByText('Sir Jack')).toBeNull()
   })
 
+  test("a price reads in the Product's own Unit, the stock figure in its Stock row's", async () => {
+    renderApp(VARIETIES_PATH, {
+      answers: {
+        'GET /api/products': () => json(200, [aProduct({ id: 1, unit: 'unit', current_price: price(12000) })]),
+        'GET /stock': () => json(200, { total: 5, products: [stockRow(1, { quantity: 5, unit: 'gram' })], entries: [] }),
+      },
+    })
+
+    const row = await screen.findByRole('link', { name: /x u/ })
+
+    expect(within(row).getByText('$ 12.000 x u')).toBeInTheDocument()
+    expect(within(row).getByText('5 g')).toBeInTheDocument()
+  })
+
+  test('a Product with a Unit the front does not know shows the amount alone, never per gram', async () => {
+    renderApp(VARIETIES_PATH, {
+      answers: {
+        'GET /api/products': () => json(200, [{ ...aProduct({ id: 1, current_price: price(12000) }), unit: 'furlong' }]),
+        'GET /stock': () => json(200, { total: 5, products: [stockRow(1, { quantity: 5, unit: 'gram' })], entries: [] }),
+      },
+    })
+
+    // The exact string matcher takes the element's whole text: "$ 12.000 x g" would not match.
+    expect(await screen.findByText('$ 12.000')).toBeInTheDocument()
+  })
+
   test('the summary line counts what is not ok by word, in stock-status order', async () => {
     renderApp(VARIETIES_PATH)
     await tapStock()
@@ -552,7 +578,7 @@ describe('New product', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add the product' }))
 
     expect(await screen.findByText('Product saved')).toBeInTheDocument()
-    expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Sour Diesel' } }])
+    expect(writes(fetchMock)).toEqual([{ call: 'POST /api/products', body: { name: 'Sour Diesel', unit: 'unit' } }])
     expect(router.state.location.pathname).toBe(VARIETIES_PATH)
   })
 
@@ -593,6 +619,21 @@ describe('New product', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, discard it' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(VARIETIES_PATH))
+  })
+
+  test('only a Unit picked asks before discarding; back on "Unit" with no name, "Close" just leaves', async () => {
+    const { router } = renderApp(VARIETIES_PATH)
+    await userEvent.click(await screen.findByRole('link', { name: 'New product' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Gram' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(await screen.findByText('Discard the product?')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'No, keep typing' }))
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Unit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(VARIETIES_PATH))
+    expect(screen.queryByText('Discard the product?')).not.toBeInTheDocument()
   })
 
   test('a direct link has no history: "Close" goes to the list', async () => {
@@ -737,20 +778,21 @@ describe.each([
     const [titleRow, summary, actions] = children as [HTMLElement, HTMLElement, HTMLElement]
 
     if (computer) {
-      expect(titleRow).toHaveClass('cabecera-fila', 'cabecera-fila--envoltura')
+      // No wrapper: the title is the body's first child, and there is no avatar anywhere in the screen.
+      expect(titleRow).toBe(within(main).getByRole('heading', { level: 1, name: 'Products' }))
+      expect(titleRow).toHaveClass('encabezado__titulo')
+      expect(within(main).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
     } else {
       // The phone's title block is a plain div that scrolls with the screen.
       expect(titleRow.tagName).toBe('DIV')
       expect(titleRow.tagName).not.toBe('HEADER')
       expect(['fixed', 'sticky']).not.toContain(getComputedStyle(titleRow).position)
     }
-    const title = within(titleRow).getByRole('heading', { level: 1, name: 'Products' })
-    expect(title).toHaveClass('encabezado__titulo')
-    expect(titleRow.firstElementChild).toBe(title)
     // The Settings avatar is the phone's entry; the computer draws none.
-    if (computer) {
-      expect(titleRow.children).toHaveLength(1)
-    } else {
+    if (!computer) {
+      const title = within(titleRow).getByRole('heading', { level: 1, name: 'Products' })
+      expect(title).toHaveClass('encabezado__titulo')
+      expect(titleRow.firstElementChild).toBe(title)
       // Exactly the title, "New product" and Settings, in that order: no element for Publish catalog.
       expect(titleRow.children).toHaveLength(3)
       const [heading, add, settings] = Array.from(titleRow.children)

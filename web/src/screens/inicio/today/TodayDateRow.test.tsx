@@ -1,7 +1,7 @@
 /**
  * `TodayDateRow`, the first slot of the new phone Today's header, through the same memory data router
  * `HomeLayoutView` is mounted in: the Business day from the session is the date line whatever the
- * phone's clock says, the line is plain text, and the Editar slot is inert.
+ * phone's clock says, the line is plain text, and the avatar is the row's only control.
  */
 
 import { cleanup, render, screen, within } from '@testing-library/react'
@@ -25,7 +25,7 @@ async function mountRow() {
   render(<RouterProvider router={router} />)
   const date = await screen.findByText('Thursday 29 October')
   const row = date.parentElement as HTMLElement
-  return { date, row, slot: date.nextElementSibling as HTMLElement }
+  return { date, row }
 }
 
 beforeEach(() => {
@@ -56,24 +56,17 @@ describe('the date row', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home')
   })
 
-  test('the slot after the date is empty and inert: no name, no role, nothing focusable', async () => {
-    const { row, slot } = await mountRow()
+  test('the row holds the date, then the avatar, and nothing else, in the header every phone view shares', async () => {
+    const { row, date } = await mountRow()
 
-    expect(slot).toBeEmptyDOMElement()
-    expect(slot).toHaveAttribute('aria-hidden', 'true')
-    expect(slot).not.toHaveAttribute('role')
-    expect(slot).not.toHaveAttribute('tabindex')
-    expect(slot).not.toHaveAttribute('aria-label')
-    expect(slot).not.toHaveAttribute('title')
-    expect(slot.querySelector('*')).toBeNull()
-    expect(within(row).getAllByRole('link')).toHaveLength(1)
-    expect(within(row).getByRole('link', { name: 'Settings' })).toBeInTheDocument()
-    expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+    expect([...row.children]).toEqual([date, within(row).getByRole('link', { name: 'Settings' })])
+    expect(row.parentElement).toHaveClass('inicio-cabecera')
   })
 
-  test('the row holds the date, the slot and the avatar in that order', async () => {
-    const { row, date, slot } = await mountRow()
+  test('the avatar is the row\'s only interactive element', async () => {
+    const { row } = await mountRow()
 
-    expect([...row.children]).toEqual([date, slot, within(row).getByRole('link', { name: 'Settings' })])
+    const avatar = within(row).getByRole('link', { name: 'Settings' })
+    expect([...row.querySelectorAll('a, button, input, select, textarea, [tabindex]')]).toEqual([avatar])
   })
 })

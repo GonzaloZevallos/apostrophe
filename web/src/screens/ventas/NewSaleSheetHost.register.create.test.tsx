@@ -32,7 +32,12 @@ const mountComputer = (options: Parameters<typeof mountHost>[0] = {}): Harness =
 
 const typeahead = () => screen.getByRole('combobox', { name: 'Customer' })
 const productsSearch = () => screen.getByRole('combobox', { name: 'Search products' })
-const rosaRow = () => screen.getByRole('button', { name: 'Edit Rosa' })
+// The whole line: its price and total sit beside the Edit button, whose name would hide them.
+const rosaRow = () => {
+  const found = screen.getAllByRole('listitem').find((item) => within(item).queryByRole('button', { name: 'Edit Rosa' }) !== null)
+  if (found === undefined) throw new Error('no line for Rosa')
+  return found
+}
 
 /** Types `query` in the register's Customer field and picks its Create option: the form opens at level 1. */
 async function createFromTypeahead(h: Harness, query: string): Promise<void> {

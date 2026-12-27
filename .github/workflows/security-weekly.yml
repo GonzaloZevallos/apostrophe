@@ -1,0 +1,31 @@
+name: Security weekly
+
+# The whole history of master, scanned in `full` mode: every finding and every exception is judged,
+# so it can turn red with no change. It is not part of `ci:` and blocks no landing.
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The timeout only guards against a hang.
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.13"
+      - run: uv venv --python 3.13
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: bash scripts/security/install.sh "$RUNNER_TEMP/security-tools"
+      - run: uv run --no-project python -m scripts.security.scan full "$RUNNER_TEMP/security-tools"

@@ -283,6 +283,7 @@ export type NombreIcono =
   | 'salirSesion'
   | 'archivar'
   | 'restaurar'
+  | 'recargar'
   | 'probar'
   | 'salidaStock'
   | 'atencion'

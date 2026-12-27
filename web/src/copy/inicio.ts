@@ -46,10 +46,9 @@ export const INICIO_TEXT = {
   vendisteEsteMes: 'You sold this month',
   regalaste: 'You gave away',
   giftsWithoutCost: 'without cost',
-  /** The sales subtitle's count and average. Home gives it no amount: `SoldQuantity` writes those after it. Amounts
-   * given here follow after " · ", only to render the shape `en.baseline.json` records (it never changes): the committed row
-   * renders `12 · average $ 11.000 · 3,5 g`, so the baseline test refuses any copy function without that join. Home passes
-   * no amount, and `SoldQuantity` writes the separator between the lead and the amounts. */
+  /** The sales subtitle's count and average. Home gives it no amount. Amounts given here follow after " · ",
+   * only to render the shape `en.baseline.json` records (it never changes): the committed row renders
+   * `12 · average $ 11.000 · 3,5 g`, so the baseline test refuses any copy function without that join. */
   n0Promedio12: (count: string | number, average_sale: string | number, ...sold: (string | number)[]) =>
     [`${count} · average ${average_sale}`, ...sold].join(' · '),
   pendingCostNote: 'includes pending cost',

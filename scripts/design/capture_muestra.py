@@ -333,6 +333,7 @@ def _seeded(day: date) -> _ClientApi:
     from app.accounts.application.invitations import invite_new_business
     from app.accounts.domain.password import PasswordHasher, ScryptParams
     from app.db import make_engine
+    from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
     from app.main import create_app
     from app.settings import Settings
 
@@ -352,6 +353,7 @@ def _seeded(day: date) -> _ClientApi:
     accepted = client.post(
         f"/invitations/{token}/accept",
         json={"business_name": "La Huerta", "email": _EMAIL, "password": _PASSWORD},
+        headers={FRONT_HEADER_NAME: FRONT_HEADER_VALUE},
     )
     assert accepted.status_code == 201, accepted.status_code
     client.headers["Authorization"] = f"Bearer {accepted.json()['token']}"

@@ -1,6 +1,6 @@
 import { act, fireEvent, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { type ReactElement, type ReactNode, useMemo } from 'react'
+import { createRef, type ReactElement, type ReactNode, useMemo } from 'react'
 import { createMemoryRouter, RouterProvider, useBlocker, useNavigate } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { useLeaveQuestion } from '../screens/ventas/leaveQuestion'
@@ -84,6 +84,58 @@ test('without an attention line nothing extra shows, no sentence and no icon', (
   expect(screen.getByRole('alertdialog').querySelector('svg')).toBeNull()
 })
 
+/** What stands under the title, each element's text in order; each must be a detail line. */
+function linesUnder(title: string): (string | null)[] {
+  const heading = screen.getByText(title)
+  const lines = Array.from(heading.parentElement?.children ?? []).slice(1)
+  for (const line of lines) {
+    expect(line.tagName).toBe('SPAN')
+    expect(line).toHaveClass('confirmacion__detalle', { exact: true })
+  }
+  return lines.map((line) => line.textContent)
+}
+
+test.each([
+  ['a string as one line', 'Back to $ 9.000 from 12/09', ['Back to $\u00a09.000 from 12/09']],
+  [
+    'a list as one line each, keeping every symbol beside its figure',
+    ['Its payment of $ 5.000 (Cash) is deleted too.', 'Back to $ 9.000 from 12/09'],
+    ['Its payment of $\u00a05.000 (Cash) is deleted too.', 'Back to $\u00a09.000 from 12/09'],
+  ],
+])('the detail shows %s', (_name, detail, expected) => {
+  render(
+    <ConfirmDialog
+      title="Delete the sale?"
+      detail={detail}
+      confirmText="Yes, void"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />,
+  )
+
+  expect(linesUnder('Delete the sale?')).toEqual(expected)
+})
+
+test('a string detail that changes its words stays the same element', () => {
+  const dialog = (detail: string) => (
+    <ConfirmDialog
+      title="Delete the price?"
+      detail={detail}
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />
+  )
+  const { rerender } = render(dialog('Back to the price from 12/09'))
+  const line = screen.getByText('Back to the price from 12/09')
+
+  rerender(dialog('Back to the price from 13/09'))
+
+  expect(screen.getByText('Back to the price from 13/09')).toBe(line)
+})
+
 function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () => void } }) {
   return (
     <ConfirmDialog
@@ -96,6 +148,38 @@ function Opener({ answers }: { answers?: { onConfirm: () => void; onCancel: () =
     />
   )
 }
+
+test('on close, focus goes to the named target rather than the element focused when it opened', async () => {
+  const target = createRef<HTMLButtonElement>()
+  const dialog = (
+    <ConfirmDialog
+      title="Delete the sale?"
+      detail="It cannot be undone"
+      confirmText="Yes, delete it"
+      cancelText="No, keep it"
+      returnFocusTo={target}
+      onConfirm={() => undefined}
+      onCancel={() => undefined}
+    />
+  )
+  const page = (open: boolean) => (
+    <>
+      <button ref={target}>Ask</button>
+      <button>Elsewhere</button>
+      {open && dialog}
+    </>
+  )
+  const { rerender } = render(page(false))
+  screen.getByRole('button', { name: 'Elsewhere' }).focus()
+  rerender(page(true))
+  // "No" takes focus in a microtask.
+  await act(async () => undefined)
+  expect(screen.getByRole('button', { name: 'No, keep it' })).toHaveFocus()
+
+  rerender(page(false))
+
+  expect(screen.getByRole('button', { name: 'Ask' })).toHaveFocus()
+})
 
 const locked = () => document.documentElement.classList.contains('html--confirmando')
 

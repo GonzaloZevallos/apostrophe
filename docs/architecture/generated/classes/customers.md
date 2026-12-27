@@ -4,31 +4,54 @@
 
 ## Packages
 
+Edges between layers are not drawn.
+
+#### domain
+
+```mermaid
+classDiagram
+  class customer {
+  }
+  class domain {
+  }
+  class same_name {
+  }
+  same_name --> customer
+```
+
+#### application
+
+```mermaid
+classDiagram
+  class application {
+  }
+  class errors {
+  }
+  class manage_customers {
+  }
+  class ports {
+  }
+  class same_name {
+  }
+  manage_customers --> errors
+  manage_customers --> ports
+  same_name --> errors
+  same_name --> ports
+```
+
+#### adapters
+
 ```mermaid
 classDiagram
   class adapters {
   }
-  class application {
-  }
-  class customer {
-  }
   class customer_type_lookup {
-  }
-  class customers {
   }
   class customers_in_type {
   }
-  class domain {
-  }
-  class errors {
-  }
   class import_port {
   }
-  class manage_customers {
-  }
   class phone_countries_router {
-  }
-  class ports {
   }
   class router {
   }
@@ -39,29 +62,12 @@ classDiagram
   class tables {
   }
   customers_in_type --> tables
-  import_port --> customer
-  import_port --> manage_customers
   import_port --> sql_customers
   import_port --> tables
-  manage_customers --> customer
-  manage_customers --> errors
-  manage_customers --> ports
-  ports --> customer
-  router --> application
-  router --> customer
   router --> customer_type_lookup
-  router --> errors
-  router --> ports
   router --> schemas
   router --> sql_customers
-  schemas --> customer
-  schemas --> errors
-  schemas --> manage_customers
-  schemas --> ports
-  sql_customers --> customer
-  sql_customers --> errors
   sql_customers --> tables
-  tables --> customer
 ```
 
 ## domain
@@ -104,11 +110,16 @@ classDiagram
     optional(raw: str #124; None, country: PhoneCountry #124; None) PhoneNumber #124; None
     plus_digits(raw: str) str #124; None
   }
+  class SameNameMatch {
+    customer
+    last_sale_on : date #124; None
+  }
   Customer --> CustomerName : name
   CustomerNameTooLong --|> CustomerRuleBroken
   InvalidPhoneNumber --|> CustomerRuleBroken
   MissingCustomerName --|> CustomerRuleBroken
   PhoneNeedsCountryCode --|> CustomerRuleBroken
+  SameNameMatch --> Customer : customer
 ```
 
 ## application
@@ -143,6 +154,9 @@ classDiagram
     get(customer_id: int) Customer #124; None
     phone_taken(phone: PhoneNumber) bool
     save(customer: Customer) Customer
+  }
+  class LastSales {
+    last_sold_on(customer_ids: Collection~int~) Mapping~int, date~
   }
   class PhoneTaken {
     code : ClassVar~str~
@@ -210,6 +224,18 @@ classDiagram
   class PhoneLocalOut {
     country : str
     text : str
+  }
+  class SameNameIn {
+    customer_id : int #124; None
+    name : str
+  }
+  class SameNameOut {
+    customer_type_id : int #124; None
+    id : int
+    last_sale_on : date #124; None
+    name : str
+    phone_display : str #124; None
+    of(match: SameNameMatch) 'SameNameOut'
   }
   class SqlCustomerTypeLookup {
     exists(type_id: int) bool

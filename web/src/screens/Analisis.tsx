@@ -6,8 +6,8 @@
  * (CODING_STANDARDS.md section 10, "The backend decides; the front shows"): this
  * screen only formats and lays out what it is given. It adds no money or grams of
  * its own, compares no amounts to pick a label, and works out no period boundary —
- * `month.previous`/`month.next` alone drive the month nav, and `best` on a week or
- * weekday row alone drives its mark.
+ * `month.previous`/`month.next` alone drive the month nav, and `best` on a week row
+ * alone drives its mark. The weekdays carry no mark: their bars, on one scale, say it.
  *
  * The query is frozen the same way Catalogo's is (`gcTime: 0`, `staleTime:
  * Infinity`, no refetch on focus or reconnect): a seller who reopens this screen
@@ -29,7 +29,6 @@ import { keys } from '../api/keys'
 import type { Me } from '../api/me'
 import { formatMonthLong } from '../format/dates'
 import { useMoney } from '../format/moneyContext'
-import { SoldQuantity } from '../results/SoldQuantity'
 import Loading from '../components/Loading'
 import ExpensesCard from './analisis/ExpensesCard'
 import ErrorGenerico from '../components/ErrorGenerico'
@@ -40,7 +39,7 @@ import { WithdrawalLines } from './analisis/CostLines'
 import { pendingMark } from './analisis/pendingSuffix'
 import Bar from './analisis/Bar'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
-import { BEST_WEEKDAY_MARK, BEST_WEEK_MARK, BEST_WEEK_TABLE_MARK } from './analisis/marks'
+import { BEST_WEEK_MARK, BEST_WEEK_TABLE_MARK } from './analisis/marks'
 import { TablaMeses, TablaSemanas, TablaVariedades } from './AnalisisTablas'
 import { TarjetasMeses, TarjetasSemanas, TarjetasVariedades } from './AnalisisTarjetas'
 import { useViewport } from '../shell/useViewport'
@@ -65,7 +64,7 @@ export {
   SINCE_FIRST_RECORD_LABEL,
   VARIETY_TOTAL_NOTE,
 }
-export { BEST_WEEKDAY_MARK, BEST_WEEK_MARK, BEST_WEEK_TABLE_MARK, NoBestWeekLine }
+export { BEST_WEEK_MARK, BEST_WEEK_TABLE_MARK, NoBestWeekLine }
 
 const WEEKDAY_LABEL: Record<number, string> = {
   1: ANALYSIS_TEXT.lun,
@@ -124,7 +123,7 @@ function ExpenseBreakdownView({
   const money = useMoney()
   return (
     <div className="analisis__gastos">
-      <span className="pie">{title}</span>
+      <h2 className="seccion analisis__titulo">{title}</h2>
       {breakdown.categories.map((category) => (
         <div key={category.category_id} className="gastos__categoria-cabecera">
           <span className="gastos__categoria-nombre">{category.name}</span>
@@ -175,18 +174,10 @@ function AnalisisContenido({
           <span className="cifra-xl analisis__monto-cifra">{money.money(m.sales)}</span>
         </div>
         <span className="pie">
-          <SoldQuantity
-            sold={m.sold}
-            zero="collapsed"
-            suffix={COMMON_TEXT.soldSuffix}
-            amountClassName="analisis__monto-cifra cifra-n"
-            tail={
-              <span aria-describedby={giftMark !== '' ? giftMarkId : undefined}>
-                {gift.amount !== null && <span className="analisis__monto-cifra cifra-n">{gift.amount}</span>}
-                {ANALYSIS_TEXT.regalados}
-              </span>
-            }
-          />
+          <span aria-describedby={giftMark !== '' ? giftMarkId : undefined}>
+            {gift.amount !== null && <span className="analisis__monto-cifra cifra-n">{gift.amount}</span>}
+            {ANALYSIS_TEXT.regalados}
+          </span>
           {(m.average_margin.percent !== null || averageMarginMark !== '') &&
             ANALYSIS_TEXT.margenPromedio}
           {m.average_margin.percent !== null && (
@@ -227,7 +218,7 @@ function AnalisisContenido({
          (phone) are never both in the DOM: `useViewport()` picks one. */}
       <div className="analisis__columnas">
         <div className="analisis__principal">
-          <span className="pie">{ANALYSIS_TEXT.porVariedad}</span>
+          <h2 className="seccion analisis__titulo">{ANALYSIS_TEXT.porVariedad}</h2>
           {m.products.length === 0 && <span className="pie">{t(EMPTY_STATE_KEYS.analysisEmptyMonth)}</span>}
           {m.products.length > 0 &&
             (phone ? (
@@ -236,14 +227,14 @@ function AnalisisContenido({
               <TablaVariedades products={m.products} />
             ))}
 
-          <span className="pie">{ANALYSIS_TEXT.semanaASemanaUltimas}</span>
+          <h2 className="seccion analisis__titulo">{ANALYSIS_TEXT.semanaASemanaUltimas}</h2>
           {phone ? (
             <TarjetasSemanas weeks={data.weeks} noSales={noSales} />
           ) : (
             <TablaSemanas weeks={data.weeks} ids={ids} noSales={noSales} />
           )}
 
-          <span className="pie">{ANALYSIS_TEXT.mesAMesUltimos}</span>
+          <h2 className="seccion analisis__titulo">{ANALYSIS_TEXT.mesAMesUltimos}</h2>
           {phone ? (
             <TarjetasMeses months={data.months} noSales={noSales} />
           ) : (
@@ -252,24 +243,27 @@ function AnalisisContenido({
         </div>
 
         <aside className="analisis__aside">
-          <span className="pie">{ANALYSIS_TEXT.porDiaDeLa}</span>
-          <div className="analisis__dias">
-            {data.weekdays.map((day) => (
-              <div key={day.weekday} className="analisis__dia">
-                <span>{WEEKDAY_LABEL[day.weekday]}</span>
-                <Bar value={day.sales} max={maxWeekdaySales} />
-                <span className="analisis__dia-cifra cifra-n">{money.money(day.sales)}</span>
-                <span>{day.count}{ANALYSIS_TEXT.ventas}</span>
-                {day.best && <span className="analisis__marca-mejor">{BEST_WEEKDAY_MARK}</span>}
-              </div>
-            ))}
+          <h2 className="seccion analisis__titulo">{ANALYSIS_TEXT.porDiaDeLa}</h2>
+          <div className="analisis__dias-marco">
+            <div className="analisis__dias">
+              {data.weekdays.map((day) => (
+                <div key={day.weekday} className="analisis__dia">
+                  <span>{WEEKDAY_LABEL[day.weekday]}</span>
+                  <Bar value={day.sales} max={maxWeekdaySales} />
+                  <span className="analisis__dia-texto">
+                    <span className="analisis__dia-cifra cifra-n">{money.money(day.sales)}</span>
+                    <span>{day.count}{ANALYSIS_TEXT.ventas}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
           {data.since_first_record !== null && (
             <div role="group" aria-labelledby={historyLabelId} className="analisis__historico">
-              <span id={historyLabelId} className="pie">
+              <h2 id={historyLabelId} className="seccion analisis__titulo">
                 {SINCE_FIRST_RECORD_LABEL}
-              </span>
+              </h2>
               <AmountRow
                 variant="row"
                 label={COMMON_TEXT.sales}

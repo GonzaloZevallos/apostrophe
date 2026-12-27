@@ -14,6 +14,7 @@ import { inAppState } from '../../components/inAppState'
 import { SheetRouterProvider, sheetDepth } from '../../components/useSheetStack'
 import FlashProvider from '../../flash/FlashProvider'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { takeJustRecorded } from '../../justRecorded'
 import { SALE_NEW, SALES } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { METHODS_ANSWER } from '../../test-payment-methods'
@@ -174,6 +175,8 @@ afterEach(() => {
   typesAnswer = null
   listOffline = false
   productsOn = () => PRODUCTS
+  // A saved Sale leaves the reveal's note, and no `ScrollSync` is mounted here to take it.
+  takeJustRecorded()
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -401,6 +404,8 @@ describe('a save', () => {
     await saveWithLine(m)
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(55, 'Ana'))
     expect(path(m)).toBe(SALE_NEW)
+    // The caller owns its exit: no note for the Customer's card either.
+    expect(takeJustRecorded()).toBeNull()
   })
 })
 
@@ -860,7 +865,8 @@ describe('the Customer type', () => {
       await waitFor(() => expect(typesCalls()).toBe(1))
       await settle()
       expect(screen.getAllByText(OFFLINE)).toHaveLength(1)
-      const searchBlock = within(sheet()).getByRole('searchbox', { name: 'Search products' }).closest('label')?.parentElement
+      const searchBlock = within(sheet()).getByRole('searchbox', { name: 'Search products' }).closest<HTMLElement>('.nv-productos')
+      expect(searchBlock).not.toBeNull()
       expect(searchBlock).toContainElement(screen.getByText(OFFLINE))
       const productCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('/api/products')).length
       const before = productCalls()

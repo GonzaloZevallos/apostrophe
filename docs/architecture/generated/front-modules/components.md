@@ -9,6 +9,7 @@ flowchart LR
 subgraph src["src"]
   subgraph src_components["components"]
     src_components_AnswerButton_tsx["AnswerButton.tsx"]
+    src_components_AppBoundary_tsx["AppBoundary.tsx"]
     src_components_AuthPage_tsx["AuthPage.tsx"]
     src_components_Avatar_tsx["Avatar.tsx"]
     src_components_AvisoAmbar_tsx["AvisoAmbar.tsx"]
@@ -21,6 +22,7 @@ subgraph src["src"]
     src_components_ConfirmDialog_tsx["ConfirmDialog.tsx"]
     src_components_ConfirmLayer_tsx["ConfirmLayer.tsx"]
     src_components_ContentArea_tsx["ContentArea.tsx"]
+    src_components_CrashScreen_tsx["CrashScreen.tsx"]
     src_components_DateRow_tsx["DateRow.tsx"]
     src_components_ErrorGenerico_tsx["ErrorGenerico.tsx"]
     src_components_FieldRefusal_tsx["FieldRefusal.tsx"]
@@ -41,6 +43,9 @@ subgraph src["src"]
     src_components_PasswordField_tsx["PasswordField.tsx"]
     src_components_PaymentMethodGlyph_tsx["PaymentMethodGlyph.tsx"]
     src_components_Pestanas_tsx["Pestanas.tsx"]
+    src_components_PhoneHeaderRow_css["PhoneHeaderRow.css"]
+    src_components_PhoneHeaderRow_tsx["PhoneHeaderRow.tsx"]
+    src_components_PinnedActions_tsx["PinnedActions.tsx"]
     src_components_QuantityField_tsx["QuantityField.tsx"]
     src_components_QuantityInput_tsx["QuantityInput.tsx"]
     src_components_ReglaInsignia_tsx["ReglaInsignia.tsx"]
@@ -52,6 +57,7 @@ subgraph src["src"]
     src_components_Sheet_tsx["Sheet.tsx"]
     src_components_SinConexion_tsx["SinConexion.tsx"]
     src_components_UnitIntroSlot_tsx["UnitIntroSlot.tsx"]
+    src_components_assignRef_ts["assignRef.ts"]
     src_components_botonVisual_tsx["botonVisual.tsx"]
     src_components_confirmLayerContext_ts["confirmLayerContext.ts"]
     src_components_feedback_ts["feedback.ts"]
@@ -60,6 +66,7 @@ subgraph src["src"]
     src_components_inAppState_ts["inAppState.ts"]
     src_components_keyboard_ts["keyboard.ts"]
     src_components_paymentMethodIcons_ts["paymentMethodIcons.ts"]
+    src_components_reloadPage_ts["reloadPage.ts"]
     src_components_selectorSearch_ts["selectorSearch.ts"]
     src_components_typeEquals_ts["typeEquals.ts"]
     src_components_useBackOr_ts["useBackOr.ts"]
@@ -69,10 +76,12 @@ subgraph src["src"]
     src_components_useLoading_ts["useLoading.ts"]
     src_components_useQuantityText_ts["useQuantityText.ts"]
     src_components_useReturnToPlace_ts["useReturnToPlace.ts"]
+    src_components_useRevealRefusal_ts["useRevealRefusal.ts"]
     src_components_useSheetStack_ts["useSheetStack.ts"]
     src_components_useVisualViewport_ts["useVisualViewport.ts"]
   end
 end
+src_components_AppBoundary_tsx-->src_components_CrashScreen_tsx
 src_components_AuthPage_tsx-->src_components_BrandMark_tsx
 src_components_AuthPage_tsx-->src_components_ContentArea_tsx
 src_components_AvisoAmbar_tsx-->src_components_Icono_tsx
@@ -88,6 +97,12 @@ src_components_ConfirmDialog_tsx-->src_components_confirmLayerContext_ts
 src_components_ConfirmLayer_tsx-->src_components_confirmLayerContext_ts
 src_components_ConfirmLayer_tsx-->src_components_useVisualViewport_ts
 src_components_ContentArea_tsx-->src_components_useLoading_ts
+src_components_CrashScreen_tsx-->src_components_Boton_tsx
+src_components_CrashScreen_tsx-->src_components_ContentArea_tsx
+src_components_CrashScreen_tsx-->src_components_Icono_tsx
+src_components_CrashScreen_tsx-->src_components_botonVisual_tsx
+src_components_CrashScreen_tsx-->src_components_reloadPage_ts
+src_components_DateRow_tsx-->src_components_FieldRefusal_tsx
 src_components_ErrorGenerico_tsx-->src_components_AvisoAmbar_tsx
 src_components_FieldRefusal_tsx-->src_components_AvisoAmbar_tsx
 src_components_GoneScreen_tsx-->src_components_BotonLink_tsx
@@ -104,12 +119,15 @@ src_components_PaymentMethodGlyph_tsx-->src_components_Icono_tsx
 src_components_PaymentMethodGlyph_tsx-->src_components_paymentMethodIcons_ts
 src_components_Pestanas_tsx-->src_components_botonVisual_tsx
 src_components_Pestanas_tsx-->src_components_fixedSets_ts
+src_components_PhoneHeaderRow_tsx-->src_components_PhoneHeaderRow_css
+src_components_PhoneHeaderRow_tsx-->src_components_SettingsAvatar_tsx
 src_components_QuantityField_tsx-->src_components_FieldRefusal_tsx
 src_components_QuantityField_tsx-->src_components_useQuantityText_ts
 src_components_QuantityInput_tsx-->src_components_FieldRefusal_tsx
 src_components_QuantityInput_tsx-->src_components_useQuantityText_ts
 src_components_ReglaInsignia_tsx-->src_components_Insignia_tsx
 src_components_SearchField_tsx-->src_components_Icono_tsx
+src_components_SearchField_tsx-->src_components_assignRef_ts
 src_components_SegmentedChoice_tsx-->src_components_fixedSets_ts
 src_components_SelectorPago_tsx-->src_components_FieldRefusal_tsx
 src_components_SelectorPago_tsx-->src_components_SegmentedChoice_tsx
@@ -118,7 +136,9 @@ src_components_SelectorPago_tsx-->src_components_SinConexion_tsx
 src_components_SelectorPago_tsx-->src_components_fixedSets_ts
 src_components_Selector_tsx-->src_components_Boton_tsx
 src_components_Selector_tsx-->src_components_Icono_tsx
+src_components_Selector_tsx-->src_components_SearchField_tsx
 src_components_Selector_tsx-->src_components_Sheet_tsx
+src_components_Selector_tsx-->src_components_assignRef_ts
 src_components_Selector_tsx-->src_components_selectorSearch_ts
 src_components_Selector_tsx-->src_components_useLoading_ts
 src_components_Selector_tsx-->src_components_useSheetStack_ts

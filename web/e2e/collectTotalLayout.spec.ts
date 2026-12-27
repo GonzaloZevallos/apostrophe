@@ -1,0 +1,228 @@
+/**
+ * What is above Collect keeps its height while the total loads, arrives, goes or fails
+ * (`docs/product/collect-button.md`). jsdom sees no layout, so this is what proves that the space is
+ * held. The pricing read of a date is held, released or failed with `page.route`, and every
+ * measurement comes after an assertion that only its state satisfies.
+ *
+ * Each state is one step that reaches the state and then measures it with `measure`, so another state
+ * (a save that fails) is one more step.
+ */
+
+import type { Locator, Page } from '@playwright/test'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
+import { SALE_NEW } from '../src/routes.js'
+import { expect, test } from './fixtures.js'
+import {
+  collectDialog,
+  expectNewSaleOpen,
+  fillSaleLine,
+  isComputerLayout,
+  openCollect,
+  setSaleDate,
+  setShipping,
+} from './helpers/sale.js'
+import { businessToday } from './helpers/seed.js'
+import { signUpNewBusiness } from './helpers/signup.js'
+
+const VIEWPORTS = [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 900 },
+]
+
+const FAILED_PHONE = 'Something went wrong. Try again.'
+const FAILED_COMPUTER = 'The products could not load. Reload this screen to try again.'
+
+const daysBefore = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
+const dayAndMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`
+const isProductsOn = (date: string) => (url: URL) => url.pathname === '/api/products' && url.searchParams.get('on') === date
+
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('no box')
+  return box
+}
+
+/** A Product at $ 1.000 from a month ago and at $ 2.000 from today, so a past date re-prices the sale. */
+async function addRepricedProduct(page: Page, today: string): Promise<void> {
+  const registered = await page.request.post('/api/products', { headers: FRONT_HEADER, data: { name: 'Rosa' } })
+  expect(registered.ok(), await registered.text()).toBe(true)
+  const product: { id: number } = await registered.json()
+  for (const [from, price] of [[daysBefore(today, 30), 1000], [today, 2000]] as const) {
+    const priced = await page.request.post(`/api/products/${product.id}/prices`, {
+      headers: FRONT_HEADER,
+      data: { effective_from: from, list_price: price },
+    })
+    expect(priced.ok(), await priced.text()).toBe(true)
+  }
+}
+
+/** The parts of Collect the measurements and their assertions read. */
+function partsOf(page: Page) {
+  const dialog = collectDialog(page)
+  return {
+    dialog,
+    button: dialog.locator('button[type="submit"]'),
+    total: dialog.getByText('Total', { exact: true }).locator('..'),
+    received: dialog.getByLabel('Received', { exact: true }),
+    // The Sheet's last status region: it is under Received, and empty it has no words to be found by.
+    change: dialog.getByRole('status').last(),
+  }
+}
+
+/** The loading mark in the Total row: hidden from readers, so it is found by that and by the row's words. */
+async function expectLoadingMark(total: Locator): Promise<void> {
+  await expect(total.locator('[aria-hidden="true"]')).toHaveCount(1)
+  await expect(total).toHaveText(/^Total\s*$/)
+}
+
+/** The scroll of every box the button sits in, the dialog's own among them. */
+async function scrollOf(button: Locator): Promise<number[]> {
+  return button.evaluate((element) => {
+    const offsets: number[] = []
+    for (let node = element.parentElement; node !== null; node = node.parentElement) offsets.push(node.scrollTop)
+    return offsets
+  })
+}
+
+async function scrollToTop(button: Locator): Promise<void> {
+  await button.evaluate((element) => {
+    for (let node = element.parentElement; node !== null; node = node.parentElement) node.scrollTop = 0
+  })
+}
+
+/**
+ * A field that takes the focus is scrolled to the centre once the visual viewport settles
+ * (`shell/keepFocusVisible.ts`): when the keyboard resizes it, or after a moment without a resize.
+ * That scroll is the seller's, not the total's, so a resize is told here and it happens before the
+ * measurement rather than at some point during it.
+ */
+async function settleFocusScroll(page: Page): Promise<void> {
+  await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event('resize')))
+}
+
+async function measure(page: Page, computer: boolean) {
+  const { button, total, received, change } = partsOf(page)
+  await settleFocusScroll(page)
+  const totalHeight = (await boxOf(total)).height
+  if (computer) return { totalHeight, button: await boxOf(button), scroll: await scrollOf(button), phone: null }
+  // The foot is sticky on a phone, so the button alone proves nothing: what is above it is read from the top.
+  await scrollToTop(button)
+  const changeBox = await boxOf(change)
+  return {
+    totalHeight,
+    button: await boxOf(button),
+    scroll: null,
+    phone: {
+      received: await boxOf(received),
+      changeBottom: changeBox.y + changeBox.height,
+      footTop: (await boxOf(button.locator('..'))).y,
+    },
+  }
+}
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`Collect at ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('the button and what is above it stay put while the total loads, arrives, goes and fails', async ({ page }) => {
+      await signUpNewBusiness(page)
+      const today = await businessToday(page)
+      const dateA = daysBefore(today, 2)
+      const dateB = daysBefore(today, 3)
+      await addRepricedProduct(page, today)
+      await page.goto(SALE_NEW)
+      await expectNewSaleOpen(page)
+      await fillSaleLine(page, 1, { variety: 'Rosa', grams: '2' })
+      const computer = await isComputerLayout(page)
+      const failure = page.getByText(computer ? FAILED_COMPUTER : FAILED_PHONE, { exact: true })
+      const { dialog, button, total, received, change } = partsOf(page)
+      const notice = dialog.getByText(`Prices updated for ${dayAndMonth(dateA)}`, { exact: true })
+
+      await test.step('set-up: today, Received typed and the date row open', async () => {
+        await openCollect(page)
+        await expect(total).toContainText('$ 4.000')
+        await received.fill('5000')
+        await expect(change).toContainText('Change')
+        await dialog.getByRole('button', { name: /^Date, shipping and note/ }).click()
+        await expect(dialog.getByLabel('Date', { exact: true })).toBeVisible()
+      })
+
+      const loading = await test.step('loading', async () => {
+        let release: () => void = () => undefined
+        const released = new Promise<void>((resolve) => (release = resolve))
+        let asked: () => void = () => undefined
+        const held = new Promise<void>((resolve) => (asked = resolve))
+        await page.route(isProductsOn(dateA), async (route) => {
+          asked()
+          await released
+          await route.continue()
+        })
+        await setSaleDate(page, dateA)
+        await held
+        await expectLoadingMark(total)
+        await expect(change).toBeEmpty()
+        await expect(failure).toHaveCount(0)
+        return { measured: await measure(page, computer), release }
+      })
+
+      const arrived = await test.step('arrived', async () => {
+        loading.release()
+        await expect(total).toContainText('$ 2.000')
+        await expect(change).toContainText('$ 3.000')
+        await expect(notice).toBeVisible()
+        const measured = await measure(page, computer)
+        const row = await boxOf(change)
+        const label = await boxOf(change.getByText('Change', { exact: true }))
+        const figure = await boxOf(change.getByText('$ 3.000', { exact: true }))
+        expect(Math.abs(label.x - row.x)).toBeLessThanOrEqual(1)
+        expect(Math.abs(figure.x + figure.width - (row.x + row.width))).toBeLessThanOrEqual(1)
+        return measured
+      })
+
+      const toFix = await test.step('something to fix: a refused Shipping charged', async () => {
+        await setShipping(page, '-5')
+        // Back to the field the other states are measured from, so the dialog's scroll is comparable.
+        await dialog.getByLabel('Date', { exact: true }).focus()
+        await expect(dialog.getByRole('alert')).toContainText('Shipping cannot be negative')
+        await expect(total).toHaveText(/^Total\s*$/)
+        await expect(total.locator('[aria-hidden="true"]')).toHaveCount(0)
+        const measured = await measure(page, computer)
+        await setShipping(page, '0')
+        await expect(total).toContainText('$ 2.000')
+        return measured
+      })
+
+      const failed = await test.step('failed', async () => {
+        await page.route(isProductsOn(dateB), (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }))
+        await setSaleDate(page, dateB)
+        await expect(failure).toBeVisible()
+        await expectLoadingMark(total)
+        await expect(change).toBeEmpty()
+        return measure(page, computer)
+      })
+
+      expect(arrived, 'arrived against loading').toEqual(loading.measured)
+      expect(failed, 'failed against loading').toEqual(loading.measured)
+      expect(toFix.totalHeight, 'the Total row with neither mark nor figure').toBe(loading.measured.totalHeight)
+      // The refusal may move the fields, and on a computer the centred dialog with them; never the button's size.
+      if (computer) {
+        expect({ width: toFix.button.width, height: toFix.button.height }).toEqual({
+          width: loading.measured.button.width,
+          height: loading.measured.button.height,
+        })
+        expect(toFix.scroll).toEqual(loading.measured.scroll)
+      } else {
+        expect(toFix.button).toEqual(loading.measured.button)
+      }
+      await expect(button).toBeVisible()
+    })
+  })
+}

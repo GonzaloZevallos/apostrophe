@@ -10,7 +10,7 @@
  * (ADR-0004).
  */
 
-import { CUSTOMERS, CUSTOMER_EDIT, SALE_NEW, paymentLink, pathTo } from '../../routes'
+import { CUSTOMERS, CUSTOMER_EDIT, SALE, SALE_NEW, paymentLink, pathTo } from '../../routes'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router'
@@ -44,8 +44,9 @@ import Loading from '../../components/Loading'
 import { formatDateShort } from '../../format/dates'
 import type { MoneyFormatter } from '../../format/money'
 import { useMoney } from '../../format/moneyContext'
+import AccountHeading from './AccountHeading'
 import AccountRowLine from './AccountRowLine'
-import { deleteRowIndices, rowKey } from './accountRows'
+import { rowKey, shownRows } from './accountRows'
 import { COMMON_TEXT } from '../../copy/common'
 import { CUSTOMERS_TEXT } from '../../copy/customers'
 import ContentArea from '../../components/ContentArea'
@@ -62,17 +63,20 @@ function deletePaymentTitle(payment: { amount: number; method: string; paid_on: 
 function CardFrame({
   editTo,
   ref,
+  settled,
   after,
   children,
 }: {
   editTo?: string
   ref?: Ref<HTMLElement>
+  /** Nothing the card draws is still being read; the root says so with `data-account-settled`. */
+  settled?: boolean
   /** What sits after the body, outside it (the delete-payment dialog). */
   after?: ReactNode
   children: ReactNode
 }) {
   return (
-    <ContentArea as="main" className="pantalla" ref={ref}>
+    <ContentArea as="main" className="pantalla" ref={ref} data-account-settled={settled ? '' : undefined}>
       <div className="cuerpo">
         <CustomerCardTopRow editTo={editTo} />
         {children}
@@ -103,7 +107,7 @@ export default function ClienteFicha() {
   const [deletePaymentOffline, setDeletePaymentOffline] = useState(false)
   const [deletePaymentFailed, setDeletePaymentFailed] = useState(false)
 
-  const { data, error, isPending, isError, isFetching } = useQuery({
+  const { data, error, isFetching } = useQuery({
     queryKey: keys.customer(customerId),
     queryFn: () => getCustomer(customerId),
   })
@@ -120,9 +124,10 @@ export default function ClienteFicha() {
   // short of it would clamp the offset.
   const root = useRef<HTMLElement>(null)
   const accountAnswered = account.isError || (account.data !== undefined && !account.isFetching)
+  const settled = data !== undefined && !isFetching && accountAnswered
   useReturnToPlace({
     root,
-    ready: data !== undefined && !isFetching && accountAnswered,
+    ready: settled,
     customerId,
     fallback: cardHeading,
   })
@@ -157,10 +162,13 @@ export default function ClienteFicha() {
     }
   }
 
-  if (isError) {
-    if (error instanceof ApiError && isGone(error.code)) {
-      return <GoneScreen label={COMMON_TEXT.customers} to={CUSTOMERS} />
-    }
+  // Only the Customer read says the Customer is gone, even over a card already shown.
+  if (error instanceof ApiError && isGone(error.code)) {
+    return <GoneScreen label={COMMON_TEXT.customers} to={CUSTOMERS} />
+  }
+
+  // With nothing to draw, the whole card is the failure or the loading marker.
+  if (data === undefined) {
     if (error instanceof NetworkError) {
       return (
         <CardFrame>
@@ -169,15 +177,14 @@ export default function ClienteFicha() {
         </CardFrame>
       )
     }
-    return (
-      <CardFrame>
-        <CustomerCardHeader live />
-        <ErrorGenerico />
-      </CardFrame>
-    )
-  }
-
-  if (isPending || data === undefined) {
+    if (error !== null) {
+      return (
+        <CardFrame>
+          <CustomerCardHeader live />
+          <ErrorGenerico />
+        </CardFrame>
+      )
+    }
     return (
       <CardFrame>
         <CustomerCardHeader live />
@@ -187,7 +194,10 @@ export default function ClienteFicha() {
   }
 
   const rows = account.data?.rows ?? []
-  const deleteIndices = deleteRowIndices(rows)
+  // One failure for the card's two reads, the account's first. Both keep their `error` while they
+  // read again over cached data, so it stays until a read succeeds.
+  const readError = account.error ?? error
+  const failure = readError === null ? undefined : readError instanceof NetworkError ? 'offline' : 'generic'
 
   const confirmDialog =
     confirmingDelete === null ? null : (
@@ -202,7 +212,12 @@ export default function ClienteFicha() {
     )
 
   return (
-    <CardFrame ref={root} editTo={pathTo(CUSTOMER_EDIT, { id: customerId })} after={confirmDialog}>
+    <CardFrame
+      ref={root}
+      settled={settled}
+      editTo={pathTo(CUSTOMER_EDIT, { id: customerId })}
+      after={confirmDialog}
+    >
       <CustomerCardHeader live customer={data} />
       {feedback !== null && <Notice {...feedback} />}
       {accountGone && <Notice kind="notice" refusal={GONE_NOTICE} />}
@@ -236,12 +251,14 @@ export default function ClienteFicha() {
       )}
 
       <section className="cuenta-cliente" aria-labelledby="cuenta-cliente-titulo">
-        <h2 id="cuenta-cliente-titulo" className="rotulo cuenta-cliente__encabezado">
-          {CUSTOMERS_TEXT.accountHeading}
-        </h2>
-        {rows.map((row, index) => (
-          <AccountRowLine key={rowKey(row)} row={row}>
-            {deleteIndices.has(index) && row.kind !== 'sale' && (
+        <AccountHeading live failure={rows.length > 0 ? failure : undefined} />
+        {/* The first read only: a re-read keeps what is drawn. Never beside the failed-read line. */}
+        {account.isPending && failure === undefined && <Loading />}
+        {/* A failed read with nothing to draw must not look like an empty history. */}
+        {rows.length === 0 && failure !== undefined && (failure === 'offline' ? <SinConexion /> : <ErrorGenerico />)}
+        {shownRows(rows).map((row) => (
+          <AccountRowLine key={rowKey(row)} row={row} to={row.kind === 'sale' ? pathTo(SALE, { id: row.sale.id }) : undefined}>
+            {row.kind === 'payment' && (
               <Boton
                 variant="icon"
                 action="delete"

@@ -2,7 +2,7 @@
  * `HomeLayout`, the one header of Home and Analysis, through the real route table (`router.tsx`,
  * `<App />`, the real `Shell`) at `/`, `/analysis` and `/expenses`, with the API faked at `fetch`.
  * The header is a plain div outside every content area: it shows with the view loading and in
- * error, it holds the date line, an empty inert slot, the avatar and the segment on the phone,
+ * error, it holds on the phone the date line and the avatar in one row, then the segment,
  * and exactly one h1 (hidden on the phone). The scroll and history rules of the segment itself
  * are `HomeViewSwitch.router.test.tsx`'s.
  */
@@ -89,19 +89,19 @@ describe.each([
     expect(h1).not.toHaveClass('visualmente-oculto')
   })
 
-  test('on the phone it reads the date line, the empty slot, the avatar, the segment and the h1, in that order', async () => {
+  test('on the phone it reads the date line, the avatar, the segment and the h1, in that order', async () => {
     const h1 = await open(path, 'phone')
     const header = headerOf(h1)
 
     const date = within(header).getByText('Saturday, October 3')
-    const slot = date.nextElementSibling as HTMLElement
-    expect(slot).toBeEmptyDOMElement()
-    expect(slot).not.toHaveAttribute('role')
-    expect(slot).not.toHaveAttribute('tabindex')
     const avatar = within(header).getByRole('link', { name: 'Settings' })
+    // The date and the avatar are the first and last direct children of one row, with nothing between.
+    expect(date.previousElementSibling).toBeNull()
+    expect(date.nextElementSibling).toBe(avatar)
+    expect(avatar.nextElementSibling).toBeNull()
     const group = within(header).getByRole('group', { name: 'Home view' })
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(follows(date, slot) && follows(slot, avatar) && follows(avatar, group) && follows(group, h1)).toBe(true)
+    expect(follows(avatar, group) && follows(group, h1)).toBe(true)
     // Not a banner: the chrome's own header is the only <header>.
     expect(header.tagName).toBe('DIV')
     expect(within(header).queryByText('La Huerta')).not.toBeInTheDocument()

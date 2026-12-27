@@ -14,10 +14,12 @@ import type { PricingSettings } from '../../api/pricingSettings'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import { expectIconAndTextRule } from '../../test/iconAndTextRule'
+import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { inAppState } from '../../components/inAppState'
 import { SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { SETTINGS as SETTINGS_PATH, SETTINGS_PRICES } from '../../routes'
 import PricingGroup, { PAST_SALES_LINE } from './PricingGroup'
+import { stubViewport } from '../../test-viewport'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -32,6 +34,7 @@ const ME: Me = { email: 'vos@lahuerta.com', business_name: 'La Huerta', today: '
 const SETTINGS: PricingSettings = { is_bulk_pricing: true, is_vip_customers: false }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -223,4 +226,78 @@ test('the group obeys the icon and text rule: "Save the prices" is a text-only s
   expect(save.querySelector('svg')).toBeNull()
   expect(screen.getByRole('button', { name: 'Close' }).textContent).toBe('')
   expectIconAndTextRule(document.body)
+})
+
+const saveButton = () => screen.getByRole('button', { name: 'Save the prices' })
+
+test('on the phone "Save the prices" is in the pinned row and still submits the form', async () => {
+  stubViewport('phone')
+  const fetchMock = serving((body) => jsonResponse(200, body))
+  renderGroup(fetchMock)
+  await screen.findByRole('switch', { name: 'Customer types' })
+
+  await userEvent.click(saveButton())
+
+  expect(await screen.findByText('Prices saved')).toBeInTheDocument()
+  expect(saveButton().parentElement).toHaveClass('pinned-actions__row')
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+})
+
+/** The elements come one after the other in the document. */
+function expectInOrder(...elements: HTMLElement[]): void {
+  elements.slice(1).forEach((element, index) => {
+    const previous = elements[index] as HTMLElement
+    expect(previous.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+}
+
+/** Renders Prices whose save is answered by `put`, flips a switch and saves. */
+async function savePrices(put: () => Promise<Response>): Promise<void> {
+  renderGroup(
+    vi.fn((url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? put()
+        : Promise.resolve(jsonResponse(200, url === '/api/customer-types' ? [] : SETTINGS)),
+    ),
+  )
+  await userEvent.click(await screen.findByRole('switch', { name: 'Customer types' }))
+  await userEvent.click(saveButton())
+}
+
+const failed = () => Promise.resolve(jsonResponse(500, { detail: 'boom' }))
+const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
+
+for (const [what, put, message] of [
+  ['the generic error', failed, ERROR_GENERICO_MENSAJE],
+  ['the offline notice', dropped, SIN_CONEXION_MENSAJE],
+] as const) {
+  test(`on the phone ${what} is in the pinned row, above "Save the prices", and nothing is scrolled`, async () => {
+    stubViewport('phone')
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+    await savePrices(put)
+
+    const notice = await screen.findByText(message)
+    expect(saveButton().parentElement).toHaveClass('pinned-actions__row')
+    expect(saveButton().parentElement).toContainElement(notice)
+    expectInOrder(notice, saveButton())
+    expect(scroll).not.toHaveBeenCalled()
+  })
+}
+
+test('on the computer nothing is pinned: switches, help lines, notice, then "Save the prices"', async () => {
+  stubViewport('computer')
+
+  await savePrices(failed)
+
+  const notice = await screen.findByText(ERROR_GENERICO_MENSAJE)
+  expect(saveButton().parentElement).toBe(saveButton().closest('form'))
+  expectInOrder(
+    screen.getByRole('switch', { name: 'Bulk price' }),
+    screen.getByRole('switch', { name: 'Customer types' }),
+    screen.getByText('Customer types have no price yet.'),
+    screen.getByText(PAST_SALES_LINE),
+    notice,
+    saveButton(),
+  )
 })

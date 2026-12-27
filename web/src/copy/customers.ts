@@ -8,10 +8,12 @@
 import { baselineArgs, counted, FIXTURE } from './baselineArgs.ts'
 import { COMMON_TEXT } from './common.ts'
 import type * as Self from './customers.ts'
-import { SAMPLES, type LimitedCopy } from './limits.ts'
+import { SAMPLES, type KeyedCopy, type LimitedCopy } from './limits.ts'
 import { SHELL_TEXT } from './shell.ts'
 
 export const LANGUAGE: 'es' | 'en' = 'en'
+/** The keyed texts live in `locales/en/customers.json`; `CUSTOMERS_TEXT` moves there with #351. */
+export const NAMESPACE = 'customers'
 
 export const LONG_REFUSALS: readonly string[] = []
 
@@ -148,7 +150,7 @@ export function phoneLengthsText(lengths: readonly number[]): string {
 
 /** The ledger's fixed words, registered with the filled placeholder the screen shows
  * (`SAMPLES`' worst cases), so `copy/copyLimits.test.ts` measures them. */
-export const LIMITED_COPY: readonly LimitedCopy[] = [
+export const LIMITED_COPY: readonly (LimitedCopy | KeyedCopy)[] = [
   { kind: 'notice', text: CUSTOMERS_TEXT.debtorsUnavailable },
   { kind: 'help', text: CUSTOMERS_TEXT.saleTitle },
   { kind: 'help', text: CUSTOMERS_TEXT.nothingToPay },
@@ -160,6 +162,7 @@ export const LIMITED_COPY: readonly LimitedCopy[] = [
   { kind: 'notice', text: CUSTOMERS_TEXT.reminderNotPrepared },
   { kind: 'help', text: CUSTOMERS_TEXT.remindName(SAMPLES.name) },
   { kind: 'help', text: CUSTOMERS_TEXT.debtorAge(99) },
+  { kind: 'notice', key: 'customers:sameName.title' },
 ]
 
 

@@ -14,6 +14,7 @@ import ContentArea from '../../components/ContentArea'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import type { CustomerView } from '../../sales/newSaleView'
 import { MOST_SOLD_ROWS } from '../../sales/productList'
+import { lineEditOf } from '../../sales/saleLines'
 import { saleFormProductsQuery } from '../../sales/saleFormQueries'
 import { useNewSalePricing } from '../../sales/useNewSalePricing'
 import { useSaleDraft } from '../../sales/useSaleDraft'
@@ -140,25 +141,38 @@ function viewOf(customer: number | null | 'pending'): CustomerView {
   return { kind: 'known', name: 'Ana', typeId: customer, typeName: 'Mayorista' }
 }
 
-function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }, second = false }: {
+function Harness({ initialCustomer = null, format = { symbol: '$', decimals: 0 }, second = false, heldAdds }: {
+  heldAdds?: (() => void)[]
   initialCustomer?: number | null | 'pending'
   format?: { symbol: string; decimals: number }
   second?: boolean
 }) {
   return (
     <MoneyFormatProvider format={format}>
-      <List initialCustomer={initialCustomer} second={second} />
+      <List initialCustomer={initialCustomer} second={second} heldAdds={heldAdds} />
     </MoneyFormatProvider>
   )
 }
 
 /** The list as the host wires it: the one `useNewSalePricing` gives the reads, the price result, the line read and the names. */
-function List({ initialCustomer, second }: { initialCustomer: number | null | 'pending'; second: boolean }) {
+function List({ initialCustomer, second, heldAdds }: {
+  initialCustomer: number | null | 'pending'
+  second: boolean
+  /** Given, an add is not applied at once: it waits here until the test runs it. */
+  heldAdds: (() => void)[] | undefined
+}) {
   const draft = useSaleDraft({ today: TODAY })
   const [customer, setCustomer] = useState<number | null | 'pending'>(initialCustomer)
   const { reads, pricing, lineRead, nameOf } = useNewSalePricing({ state: draft.state, customer: viewOf(customer) })
+  /** Rosa's line as the line detail would confirm it, with a quantity of 2. */
+  const editRosa = (gift: boolean, specialText: string) => {
+    const edit = lineEditOf({ quantityText: '2', gift, specialText }, 'gram', { symbol: '$', decimals: 0 })
+    if (edit.ok) draft.editLine(1, edit.edit)
+  }
   return (
     <>
+      <button type="button" onClick={() => editRosa(true, '')}>gift Rosa</button>
+      <button type="button" onClick={() => editRosa(false, '700')}>special Rosa</button>
       <button type="button" onClick={() => draft.setDate(OTHER_DAY)}>change date</button>
       <button type="button" onClick={() => draft.setDate(THIRD_DAY)}>change to third date</button>
       <button type="button" onClick={() => draft.writeQuantity(1, '0,35', false)}>type 0.35</button>
@@ -178,7 +192,7 @@ function List({ initialCustomer, second }: { initialCustomer: number | null | 'p
         <NuevaVentaProductos
           {...reads}
           customerTypeId={customer}
-          draft={draft}
+          draft={heldAdds === undefined ? draft : { ...draft, addProduct: (id) => heldAdds.push(() => draft.addProduct(id)) }}
           pricing={pricing}
           lineRead={lineRead}
           nameOf={nameOf}
@@ -872,7 +886,7 @@ const search = async (text: string) => {
 const names = (expected: string[]) =>
   screen.getAllByRole('listitem').map((item) => expected.find((name) => (item.textContent ?? '').startsWith(name)) ?? item.textContent)
 
-test('the search field is a search keyboard field with its label, placeholder and no clear control', async () => {
+test('the search field is a search keyboard field with its label and placeholder, and no scan or barcode control', async () => {
   renderList()
   const input = await screen.findByRole('searchbox', { name: 'Search products' })
   expect(input).toHaveAttribute('type', 'search')
@@ -882,6 +896,45 @@ test('the search field is a search keyboard field with its label, placeholder an
   expect(input).toHaveAttribute('placeholder', 'Search by name')
   expect(screen.queryByRole('button', { name: /scan|barcode|clear/i })).toBeNull()
   expect(screen.queryByRole('combobox')).toBeNull()
+
+  await userEvent.type(input, '   ')
+
+  expect(screen.getAllByRole('button', { name: 'Clear' })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /scan|barcode/i })).toBeNull()
+})
+
+test('Clear cancels the focus move still pending after an add, and focus stays in the field', async () => {
+  productsByDate.set(TODAY, [...PRODUCTS, product(5, 'Lirio', price(250))])
+  const heldAdds: (() => void)[] = []
+  renderList({ heldAdds })
+  await search('lir')
+  await click('Add Lirio')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  act(() => heldAdds.forEach((add) => add()))
+
+  expect(await screen.findByRole('heading', { name: 'In the sale · 1' })).toBeInTheDocument()
+  expect(lineOf('Lirio')).toBeInTheDocument()
+  expect(field()).toHaveFocus()
+})
+
+test('clearing leaves the sale as it was and brings back the same sections, rows and order', async () => {
+  renderList()
+  await click('Add Árbol')
+  await screen.findByRole('heading', { name: 'In the sale · 1' })
+  const shown = () => ({
+    sections: screen.getAllByRole('heading').map((heading) => heading.textContent),
+    rows: screen.getAllByRole('listitem').map((item) => item.textContent),
+    sale: screen.getByLabelText('totals').textContent,
+  })
+  const before = shown()
+  await search('ros')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+  expect(field()).toHaveValue('')
+  expect(field()).toHaveFocus()
+  expect(shown()).toEqual(before)
 })
 
 test('the match ignores case and accents and the results follow the name order, not the Most sold order', async () => {
@@ -1092,4 +1145,75 @@ test('on a failed read the search field stays beside the error and no results or
   expect(field()).toHaveValue('ros')
   expect(screen.queryByText(/Results/)).toBeNull()
   expect(screen.queryByRole('listitem')).toBeNull()
+})
+
+/** The money figures a line shows, in reading order: its price, then its total when it has one. */
+const figuresOf = (item: HTMLElement) => within(item).queryAllByText(/^\$\s?[\d.]+$/).map((node) => node.textContent?.replace(/\s/g, ''))
+
+test('a line shows its total only when its quantity is not 1, judged on the quantity and not on its text', async () => {
+  renderList()
+  await click('Add Árbol')
+  const item = await lineItem('Árbol')
+  expect(figuresOf(item)).toEqual(['$500'])
+  await userEvent.click(within(item).getByRole('button', { name: 'Add one Árbol' }))
+  expect(figuresOf(item)).toEqual(['$500', '$1.000'])
+  await userEvent.clear(within(item).getByRole('textbox'))
+  await userEvent.type(within(item).getByRole('textbox'), '1,00')
+  expect(figuresOf(item)).toEqual(['$500'])
+})
+
+test('the line total is read apart from the "Edit" button, whose name would hide it', async () => {
+  renderList()
+  await click('Add Rosa')
+  await click('type 10')
+  const item = await lineItem('Rosa')
+  const total = within(item).getByText(/^\$\s?8\.000$/)
+  expect(total).toHaveClass('cifra-n')
+  expect(within(item).getByRole('button', { name: 'Edit Rosa' })).not.toContainElement(total)
+  expect(total).not.toHaveAttribute('aria-hidden')
+})
+
+test('a Bulk minimum reached by another line moves every affected total', async () => {
+  productsByDate.set(TODAY, [product(1, 'Rosa', price(1000, 800, 10)), product(4, 'Tulipán', price(300, 270, 5))])
+  renderList()
+  await click('Add Tulipán')
+  await userEvent.click(within(await lineItem('Tulipán')).getByRole('button', { name: 'Add one Tulipán' }))
+  expect(figuresOf(await lineItem('Tulipán'))).toEqual(['$300', '$600'])
+  await click('Add Rosa')
+  await click('type 10')
+  expect(figuresOf(await lineItem('Rosa'))).toEqual(['$800', '$8.000'])
+  expect(figuresOf(await lineItem('Tulipán'))).toEqual(['$270', '$540'])
+})
+
+test('a Gift or Special price line keeps its price cell, gets no mark and shows its total', async () => {
+  renderList()
+  await click('Add Rosa')
+  await click('gift Rosa')
+  const item = await lineItem('Rosa')
+  expect(figuresOf(item)).toEqual(['$0', '$0'])
+  await click('special Rosa')
+  expect(figuresOf(item)).toEqual(['$350', '$700'])
+  expect(within(item).queryByText(/gift|special/i)).toBeNull()
+})
+
+test('a refused, unpriced, gone or loading line shows no total', async () => {
+  productsByDate.set(OTHER_DAY, [product(1, 'Rosa', null)])
+  renderList()
+  await click('Add Rosa')
+  await click('type 2.5')
+  const item = await lineItem('Rosa')
+  expect(figuresOf(item)).toHaveLength(2)
+  await click('type bad')
+  expect(figuresOf(item)).toEqual([])
+  await click('type 2.5')
+  await click('customer pending')
+  await waitFor(() => expect(figuresOf(item)).toEqual([]))
+  await click('customer arrives')
+  await click('change date')
+  expect(await within(item).findByText('No price')).toBeInTheDocument()
+  expect(figuresOf(item)).toEqual([])
+  productsByDate.set(THIRD_DAY, [product(2, 'Árbol', price(700))])
+  await click('change to third date')
+  expect(await screen.findByText(GONE)).toBeInTheDocument()
+  expect(figuresOf(await lineItem('Rosa'))).toEqual([])
 })

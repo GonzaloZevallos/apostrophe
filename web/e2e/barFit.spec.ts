@@ -474,7 +474,7 @@ test.describe.serial('bar and rail fit', () => {
     await expect(bottomBar(page)).toBeVisible()
 
     const stale = await applyTextScale(page, BOTTOM_BAR, TEXT_SCALE)
-    await bottomBar(page).locator('a').first().evaluate((link) => link.setAttribute('style', 'font-size: 10px !important'))
+    await bottomBar(page).locator('a').first().evaluate((link) => link.style.setProperty('font-size', '10px', 'important'))
     await expect(expectTextScaled(page, stale, TEXT_SCALE)).rejects.toThrow(/font-size of the scaled elements/)
 
     const lost = await applyTextScale(page, BOTTOM_BAR, TEXT_SCALE)

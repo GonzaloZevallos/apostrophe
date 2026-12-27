@@ -60,13 +60,9 @@ for (const viewport of COMPUTERS) {
     await expect(page.locator(NOTICE)).toHaveCount(1)
 
     const notice = await box(page, NOTICE)
-    const header = await title.evaluate((element) => {
-      // On a computer `.cabecera-fila--envoltura` dissolves (`display: contents`) and has no box
-      // of its own, so the title row's top is then the title's.
-      const row = element.closest('.cabecera-fila')?.getBoundingClientRect()
-      return row !== undefined && row.height > 0 ? row.top : element.getBoundingClientRect().top
-    })
-    expect(notice.bottom, 'the notice ends at or above the title row').toBeLessThanOrEqual(header)
+    // A computer draws no row around the title, so the title's own box is what the notice must clear.
+    const header = await title.evaluate((element) => element.getBoundingClientRect().top)
+    expect(notice.bottom, 'the notice ends at or above the title').toBeLessThanOrEqual(header)
 
     const column = await box(page, COLUMN)
     expect(notice.left, 'notice left inside the column').toBeGreaterThanOrEqual(column.left)

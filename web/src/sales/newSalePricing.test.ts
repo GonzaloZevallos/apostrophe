@@ -176,7 +176,7 @@ describe('a pending Customer type', () => {
 
   test('a list or bulk line is not in fixed', () => {
     const result = pendingOf([draftLineOf(1)])
-    expect(result).toEqual({ kind: 'typePending', fixed: new Map() })
+    expect(result).toEqual({ kind: 'typePending', fixed: new Map(), unpricedIds: [] })
   })
 
   test('removing the first Gift keeps the others on their own products', () => {
@@ -202,8 +202,21 @@ describe('a pending Customer type', () => {
     expect(newSaleReady(PENDING)).toBe(false)
   })
 
-  test('collectStateOf is loading', () => {
-    expect(collectStateOf(pendingOf(MIXED), nameOf)).toEqual({ kind: 'loading' })
+  test('collectStateOf is loading while every line has a price on the date', () => {
+    expect(collectStateOf(pendingOf([draftLineOf(1)]), nameOf)).toEqual({ kind: 'loading' })
+  })
+
+  test('a line with no price on the date is known without the type: collectStateOf names it, in draft order', () => {
+    // Product 9 is not offered, so its line is refused; product 2 has no price that day.
+    const lines = [draftLineOf(9), draftLineOf(1), { ...draftLineOf(3), specialPrice: 700 }, draftLineOf(2)]
+    const result = pricedSaleOf({ ...PENDING, products: THREE, lineRead: lineReadOf(lines), shipping: '0', format: FORMAT, draftIds: [9, 1, 3, 2] })
+    expect(collectStateOf(result, (id) => `product ${id}`)).toEqual({
+      kind: 'unpriced',
+      lines: [
+        { id: 9, name: 'product 9' },
+        { id: 2, name: 'product 2' },
+      ],
+    })
   })
 })
 

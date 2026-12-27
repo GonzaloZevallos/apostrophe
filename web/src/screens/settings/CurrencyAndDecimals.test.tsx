@@ -15,10 +15,12 @@ import Ventas from '../ventas/Ventas'
 import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest'
 import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
-import { COMMON_TEXT } from '../../copy/common'
+import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
+import { COMMON_TEXT, SIN_CONEXION_MENSAJE } from '../../copy/common'
 import { SETTINGS_TEXT } from '../../copy/settings'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { SALES, SETTINGS_CURRENCY } from '../../routes'
+import { stubViewport } from '../../test-viewport'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import CurrencyAndDecimals from './CurrencyAndDecimals'
 
@@ -49,6 +51,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -204,4 +207,102 @@ test('a mounted Sales list writes its total with the new symbol after Save, with
   await waitFor(() => expect(screen.getAllByText('US$ 11.000')).toHaveLength(3))
   expect(screen.queryByText('$ 11.000')).not.toBeInTheDocument()
   expect(router.state.location.pathname).toBe(SETTINGS_CURRENCY)
+})
+
+const saveButton = () => screen.getByRole('button', { name: COMMON_TEXT.save })
+
+test('on the phone Save is in the pinned row and still submits the form', async () => {
+  stubViewport('phone')
+  const user = userEvent.setup()
+  const fetchMock = fetchReturning(jsonResponse(200, { symbol: '$', decimals: 0 }))
+  renderForm(fetchMock)
+
+  await user.click(saveButton())
+
+  expect(await screen.findByText(SETTINGS_TEXT.currencySaved)).toBeInTheDocument()
+  expect(saveButton().parentElement).toHaveClass('pinned-actions__row')
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+})
+
+/** The elements come one after the other in the document. */
+function expectInOrder(...elements: HTMLElement[]): void {
+  elements.slice(1).forEach((element, index) => {
+    const previous = elements[index] as HTMLElement
+    expect(previous.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+}
+
+const answering = (status: number, code: string) => () => Promise.resolve(jsonResponse(status, { code }))
+const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
+const busy = answering(503, 'money_format.busy')
+const BUSY_SENTENCE = 'The app is busy right now. Nothing was saved, so try again in a moment.'
+
+/** Renders the form at a viewport, its save answered by `save`, and taps Save. */
+async function saveAt(viewport: 'phone' | 'computer', save: () => Promise<Response>) {
+  stubViewport(viewport)
+  const user = userEvent.setup()
+  renderForm(vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(save))
+  await user.click(saveButton())
+  return user
+}
+
+for (const [what, save, message] of [
+  ['the lowering refusal', answering(409, 'money_format.decimals_below_recorded'), LOWERING_REFUSAL],
+  ['the rescale refusal', busy, BUSY_SENTENCE],
+  ['the generic error', answering(500, 'boom'), ERROR_GENERICO_MENSAJE],
+  ['the offline notice', dropped, SIN_CONEXION_MENSAJE],
+] as const) {
+  test(`on the phone ${what} is in the pinned row, above Save, and nothing is scrolled`, async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+    await saveAt('phone', save)
+
+    const notice = await screen.findByText(message)
+    expect(saveButton().parentElement).toHaveClass('pinned-actions__row')
+    expect(saveButton().parentElement).toContainElement(notice)
+    expectInOrder(screen.getByText(/11\.000/), notice, saveButton())
+    expect(scroll).not.toHaveBeenCalled()
+  })
+}
+
+test('on the computer nothing is pinned: symbol, decimals, Example, notice, then Save', async () => {
+  await saveAt('computer', busy)
+
+  const notice = await screen.findByText(BUSY_SENTENCE)
+  expect(saveButton().parentElement).toBe(saveButton().closest('form'))
+  expectInOrder(
+    screen.getByRole('textbox', { name: new RegExp(SETTINGS_TEXT.currencySymbol) }),
+    screen.getByRole('radiogroup', { name: SETTINGS_TEXT.currencyDecimals }),
+    screen.getByText(/11\.000/),
+    notice,
+    saveButton(),
+  )
+})
+
+const refusedSymbol = () =>
+  Promise.resolve(jsonResponse(422, { code: 'money_format.symbol_invalid', field: 'symbol' }))
+
+test('on the phone each symbol refusal is scrolled into view, outside the pinned row, without taking focus', async () => {
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+  const user = await saveAt('phone', refusedSymbol)
+  const first = await screen.findByRole('alert')
+  expect(scroll.mock.contexts[0]).toBe(first)
+
+  await user.click(saveButton())
+
+  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+  const refusal = screen.getByRole('alert')
+  expect(refusal).toHaveTextContent(SYMBOL_REFUSAL)
+  expect(scroll.mock.contexts[1]).toBe(refusal)
+  expect(saveButton().parentElement).not.toContainElement(refusal)
+  expect(refusal).not.toHaveFocus()
+})
+
+test('on the computer a refused symbol scrolls nothing', async () => {
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+  await saveAt('computer', refusedSymbol)
+
+  expect(await screen.findByText(SYMBOL_REFUSAL)).toBeInTheDocument()
+  expect(scroll).not.toHaveBeenCalled()
 })

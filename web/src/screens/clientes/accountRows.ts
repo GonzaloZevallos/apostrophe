@@ -1,7 +1,6 @@
 /**
- * Which of a customer's account rows carries "Delete payment" (`payments.md`, "En
- * pantalla": it exists on every later payment, once). A later payment is exactly one
- * `payment` row; a sale row is never a later payment.
+ * A customer's account rows: the order the screens show them in (`newest-first.md`),
+ * what each one says (`payments.md`, "En pantalla") and its React key.
  */
 
 import type { AccountRow, HowPaid, SaleAccountRow } from '../../api/payments'
@@ -70,19 +69,18 @@ export function ledgerRowView(row: AccountRow, money: MoneyFormatter): LedgerRow
   return assertNever(row)
 }
 
-/**
- * The index of each later payment's row: every `payment` row, never a `sale` row's.
- * The API gives one row per payment, so each is deletable exactly once.
- */
-export function deleteRowIndices(rows: readonly AccountRow[]): ReadonlySet<number> {
-  const indices = new Set<number>()
-  rows.forEach((row, index) => {
-    if (row.kind === 'payment') indices.add(index)
-  })
-  return indices
+/** The account as the screens show it, newest first: the API's ledger reversed, in a new array
+ * and never sorted again. */
+export function shownRows(rows: readonly AccountRow[]): AccountRow[] {
+  return [...rows].reverse()
 }
 
-/** A row's React key, from the id its own kind carries (never its index). */
+/** The key of the row of this Sale or Payment: the one place its shape is written. */
+export function accountRowKey({ kind, id }: { kind: AccountRow['kind']; id: number }): string {
+  return `${kind}-${id}`
+}
+
+/** A row's key, from the id its own kind carries (never its index). */
 export function rowKey(row: AccountRow): string {
-  return row.kind === 'sale' ? `sale-${row.sale.id}` : `payment-${row.payment.id}`
+  return accountRowKey({ kind: row.kind, id: row.kind === 'sale' ? row.sale.id : row.payment.id })
 }

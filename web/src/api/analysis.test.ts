@@ -19,6 +19,46 @@ const fresh = (): Analysis => structuredClone(analysisFixture)
 const grams = (quantity: number) => [{ unit: 'gram', quantity }]
 const UNREADABLE = 'pending quantity is not a readable quantity'
 
+/** Finds a period by its date, so no test depends on the list order: a week by its first day, a month row by its month. */
+function weekOf<Week extends { first_day: string }>(weeks: readonly Week[], firstDay: string): Week {
+  const week = weeks.find((one) => one.first_day === firstDay)
+  if (week === undefined) throw new Error(`no week starts on ${firstDay}`)
+  return week
+}
+
+function monthOf<Row extends { month: string }>(rows: readonly Row[], month: string): Row {
+  const row = rows.find((one) => one.month === month)
+  if (row === undefined) throw new Error(`no month row ${month}`)
+  return row
+}
+
+describe('the order of the periods', () => {
+  test('lists weeks and months from the current one back, and leaves the wire as it was', () => {
+    const wire = fresh()
+    const view = toAnalysisView(wire)
+
+    expect(view.weeks.map((week) => week.first_day)).toEqual([
+      '2026-09-28',
+      '2026-09-21',
+      '2026-09-14',
+      '2026-09-07',
+      '2026-08-31',
+      '2026-08-24',
+      '2026-08-17',
+      '2026-08-10',
+    ])
+    expect(view.months.map((row) => row.month)).toEqual([
+      '2026-10',
+      '2026-09',
+      '2026-08',
+      '2026-07',
+      '2026-06',
+      '2026-05',
+    ])
+    expect(wire).toEqual(analysisFixture)
+  })
+})
+
 describe('toAnalysisView', () => {
   test('maps every pending figure of the fixture to gram lists and figures', () => {
     const wire = fresh()
@@ -33,15 +73,16 @@ describe('toAnalysisView', () => {
       { quantity: 0, unit: 'gram' },
     ])
     expect(view.month.products.map((p) => p.margin.pending.quantity)).toEqual([0, 2.5, 0])
-    expect(view.weeks.map((w) => w.profit.pending_by_unit)).toEqual(
-      wire.weeks.map((w) => w.profit.pending_quantity_by_unit),
-    )
-    expect(view.weeks.map((w) => w.cost_of_goods.pending_by_unit)).toEqual(
-      wire.weeks.map((w) => w.cost_of_goods.pending_quantity_by_unit),
-    )
-    expect(view.months.map((m) => m.profit.pending_by_unit)).toEqual(
-      wire.months.map((m) => m.profit.pending_quantity_by_unit),
-    )
+    expect(view.weeks).toHaveLength(wire.weeks.length)
+    for (const week of view.weeks) {
+      const sent = weekOf(wire.weeks, week.first_day)
+      expect(week.profit.pending_by_unit).toEqual(sent.profit.pending_quantity_by_unit)
+      expect(week.cost_of_goods.pending_by_unit).toEqual(sent.cost_of_goods.pending_quantity_by_unit)
+    }
+    expect(view.months).toHaveLength(wire.months.length)
+    for (const row of view.months) {
+      expect(row.profit.pending_by_unit).toEqual(monthOf(wire.months, row.month).profit.pending_quantity_by_unit)
+    }
     expect(view.since_first_record?.profit.pending_by_unit).toEqual(grams(9.5))
     expect(view.since_first_record?.shortfall?.pending_by_unit).toEqual(grams(3))
   })
@@ -52,7 +93,7 @@ describe('toAnalysisView', () => {
     expect(view.month.shortfall?.amount).toBe(wire.month.shortfall?.amount)
     expect(view.month.shortfall?.all_pending).toBe(false)
     expect(view.month.withdrawals[0]).toMatchObject({ amount: null, pending: true })
-    expect(view.weeks[5]?.profit.amount).toBe(wire.weeks[5]?.profit.amount)
+    expect(weekOf(view.weeks, '2026-09-14').profit.amount).toBe(weekOf(wire.weeks, '2026-09-14').profit.amount)
     expect(view.today).toBe(wire.today)
   })
 
@@ -131,8 +172,8 @@ describe('the Profit figure', () => {
 
   test('a week with pending reads its list as it came, and one without reads []', () => {
     const view = toAnalysisView(fresh())
-    expect(view.weeks[5]?.profit.pending_by_unit).toEqual(grams(6))
-    expect(view.weeks[0]?.profit.pending_by_unit).toEqual([])
+    expect(weekOf(view.weeks, '2026-09-14').profit.pending_by_unit).toEqual(grams(6))
+    expect(weekOf(view.weeks, '2026-08-10').profit.pending_by_unit).toEqual([])
   })
 
   test('keeps the order it receives, never sorting by Unit or by size', () => {
@@ -141,8 +182,8 @@ describe('the Profit figure', () => {
       { unit: 'gram', quantity: 5 },
       { unit: 'unit', quantity: 1 },
     ]
-    Reflect.set(wire.weeks[0]?.profit ?? {}, 'pending_quantity_by_unit', entries)
-    expect(toAnalysisView(wire).weeks[0]?.profit.pending_by_unit).toEqual(entries)
+    Reflect.set(weekOf(wire.weeks, '2026-08-10').profit, 'pending_quantity_by_unit', entries)
+    expect(weekOf(toAnalysisView(wire).weeks, '2026-08-10').profit.pending_by_unit).toEqual(entries)
   })
 
   describe.each(PROFITS)('%s', (_path, holder) => {
@@ -324,12 +365,12 @@ describe('the Sold of every period', () => {
     expect(view.month.sold).toEqual({ byUnit: [{ unit: 'gram', quantity: 2800 }], productUnits: ['gram'] })
     expect(view.weeks).toHaveLength(wire.weeks.length)
     expect(view.months).toHaveLength(wire.months.length)
-    for (const [i, week] of view.weeks.entries()) {
-      expect(week.sold.byUnit).toEqual(inHundredths(wire.weeks[i]?.quantity_sold_by_unit ?? []))
+    for (const week of view.weeks) {
+      expect(week.sold.byUnit).toEqual(inHundredths(weekOf(wire.weeks, week.first_day).quantity_sold_by_unit))
       expect(week.sold.productUnits).toEqual(['gram'])
     }
-    for (const [i, row] of view.months.entries()) {
-      expect(row.sold.byUnit).toEqual(inHundredths(wire.months[i]?.quantity_sold_by_unit ?? []))
+    for (const row of view.months) {
+      expect(row.sold.byUnit).toEqual(inHundredths(monthOf(wire.months, row.month).quantity_sold_by_unit))
     }
   })
 
@@ -343,11 +384,14 @@ describe('the Sold of every period', () => {
       productUnits: ['unit', 'gram', 'kilogram'],
     }
     expect(view.month.sold).toEqual(mixed)
-    expect(view.weeks.at(-1)?.sold).toEqual(mixed)
-    expect(view.weeks[0]?.sold.byUnit).toEqual(inHundredths(analysisFixture.weeks[0]?.quantity_sold_by_unit ?? []))
-    expect(view.weeks[0]?.sold.productUnits).toEqual(mixed.productUnits)
-    expect(view.months.at(-1)?.sold).toEqual(mixed)
-    expect(view.months[0]?.sold.byUnit).toEqual(inHundredths(analysisFixture.months[0]?.quantity_sold_by_unit ?? []))
+    expect(weekOf(view.weeks, '2026-09-28').sold).toEqual(mixed)
+    const allGramWeek = weekOf(view.weeks, '2026-08-10').sold
+    expect(allGramWeek.byUnit).toEqual(inHundredths(weekOf(analysisFixture.weeks, '2026-08-10').quantity_sold_by_unit))
+    expect(allGramWeek.productUnits).toEqual(mixed.productUnits)
+    expect(monthOf(view.months, '2026-10').sold).toEqual(mixed)
+    expect(monthOf(view.months, '2026-05').sold.byUnit).toEqual(
+      inHundredths(monthOf(analysisFixture.months, '2026-05').quantity_sold_by_unit),
+    )
   })
 
   test('the Product rows keep their own Unit and carry no period Sold', () => {
@@ -437,8 +481,8 @@ describe('the productUnits of every period', () => {
 
   test('an empty week of a mixed Business keeps the Business\'s Units and an empty list', () => {
     const view = toAnalysisView(structuredClone(analysisMixedWithEmptyPeriods))
-    expect(view.weeks.at(-1)?.sold).toEqual({ byUnit: [], productUnits: ['unit', 'gram', 'kilogram'] })
-    expect(view.months.at(-1)?.sold).toEqual({ byUnit: [], productUnits: ['unit', 'gram', 'kilogram'] })
+    expect(weekOf(view.weeks, '2026-09-28').sold).toEqual({ byUnit: [], productUnits: ['unit', 'gram', 'kilogram'] })
+    expect(monthOf(view.months, '2026-10').sold).toEqual({ byUnit: [], productUnits: ['unit', 'gram', 'kilogram'] })
     expect(view.month.sold.byUnit).toHaveLength(2)
   })
 })

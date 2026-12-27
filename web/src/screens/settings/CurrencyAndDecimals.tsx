@@ -9,6 +9,9 @@
  * icon. The Example is the amount written by `formatMoneyIn` from the unsaved values, without
  * validating them. A save sets the module format and the `me` cache, then invalidates every
  * query, so every mounted screen writes money with the new format at once (ADR-0083).
+ *
+ * On a phone Save is pinned (`PinnedActions`), with the notices that belong to no field above it,
+ * and the symbol refusal, which stays beside its field, is brought into view (`useRevealRefusal`).
  */
 
 import { type FormEvent, useState } from 'react'
@@ -24,8 +27,10 @@ import Boton from '../../components/Boton'
 import ErrorGenerico from '../../components/ErrorGenerico'
 import { type FixedValue, MONEY_DECIMALS } from '../../components/fixedSets'
 import Icono from '../../components/Icono'
+import PinnedActions from '../../components/PinnedActions'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import SinConexion from '../../components/SinConexion'
+import { useRevealRefusal } from '../../components/useRevealRefusal'
 import { COMMON_TEXT } from '../../copy/common'
 import { SETTINGS_TEXT } from '../../copy/settings'
 import { moneyFormatter } from '../../format/money'
@@ -76,6 +81,7 @@ export default function CurrencyAndDecimals() {
   const [offline, setOffline] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const symbolErrorRef = useRevealRefusal<HTMLSpanElement>(symbolError)
 
   function clearFeedback(): void {
     setSymbolError(null)
@@ -142,7 +148,7 @@ export default function CurrencyAndDecimals() {
             {SETTINGS_TEXT.currencySymbolHint}
           </span>
           {symbolError !== null && (
-            <span className="campo__error" role="alert">
+            <span className="campo__error" role="alert" ref={symbolErrorRef}>
               {symbolError}
             </span>
           )}
@@ -167,23 +173,25 @@ export default function CurrencyAndDecimals() {
             )}
           </output>
         </div>
-        {loweringRefused && (
-          <div className="motivos__aviso" role="alert">
-            <Icono nombre="atencion" />
-            <span>{refusalText(t, { key: REFUSAL_KEY[LOWERING_CODE] })}</span>
-          </div>
-        )}
-        {rescaleRefusal !== null && (
-          <div className="motivos__aviso" role="alert">
-            <Icono nombre="atencion" />
-            <span>{rescaleRefusal}</span>
-          </div>
-        )}
-        {failed && <ErrorGenerico />}
-        {offline && <SinConexion />}
-        <Boton textOnly="submit" type="submit" disabled={saving}>
-          {COMMON_TEXT.save}
-        </Boton>
+        <PinnedActions>
+          {loweringRefused && (
+            <div className="motivos__aviso" role="alert">
+              <Icono nombre="atencion" />
+              <span>{refusalText(t, { key: REFUSAL_KEY[LOWERING_CODE] })}</span>
+            </div>
+          )}
+          {rescaleRefusal !== null && (
+            <div className="motivos__aviso" role="alert">
+              <Icono nombre="atencion" />
+              <span>{rescaleRefusal}</span>
+            </div>
+          )}
+          {failed && <ErrorGenerico />}
+          {offline && <SinConexion />}
+          <Boton textOnly="submit" type="submit" disabled={saving}>
+            {COMMON_TEXT.save}
+          </Boton>
+        </PinnedActions>
       </form>
     </SettingsGroup>
   )

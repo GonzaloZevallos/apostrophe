@@ -290,3 +290,61 @@ describe('the order of the locked branch', () => {
     expect(before(chip, cost)).toBe(true)
   })
 })
+
+describe('Save while the Unit loads', () => {
+  const writes = (requests: readonly { method: string }[]) => requests.filter(({ method }) => method !== 'GET')
+
+  test('is unavailable and busy, and a tap on it leaves nothing behind', async () => {
+    const harness = renderStockForm({ products: [EGGS], archived: [], stock: STOCK, host: 'step', held: ['products'] })
+
+    await pendingQuantity()
+    const save = screen.getByRole('button', { name: SAVE })
+    expect(save).toHaveAttribute('aria-disabled', 'true')
+    expect(save).toHaveAttribute('aria-busy', 'true')
+    expect(save).toBeEnabled()
+
+    await userEvent.click(save)
+    expect(alerts()).toHaveLength(0)
+    harness.expectNothingSent()
+
+    harness.release('products')
+    const quantity = await readyQuantity('Eggs')
+    expect(save).not.toHaveAttribute('aria-disabled')
+    expect(save).not.toHaveAttribute('aria-busy')
+    expect(alerts()).toHaveLength(0)
+    expect(screen.queryByText(ABOVE_ZERO)).toBeNull()
+    harness.expectNothingSent()
+
+    await userEvent.type(quantity, '3')
+    await userEvent.click(save)
+    await waitFor(() => expect(writes(harness.requests)).toHaveLength(1))
+    expect(harness.lastBody()).toMatchObject({ product_id: 5, quantity: '3' })
+  })
+
+  test('Enter in Total cost leaves nothing behind', async () => {
+    const harness = renderStockForm({ products: [EGGS], archived: [], stock: STOCK, host: 'step', held: ['products'] })
+
+    await pendingQuantity()
+    const save = screen.getByRole('button', { name: SAVE })
+    expect(save).toHaveAttribute('aria-disabled', 'true')
+    expect(save).toHaveAttribute('aria-busy', 'true')
+    expect(save).toBeEnabled()
+
+    await userEvent.type(costField(), '9000{Enter}')
+    expect(alerts()).toHaveLength(0)
+    harness.expectNothingSent()
+
+    harness.release('products')
+    const quantity = await readyQuantity('Eggs')
+    expect(save).not.toHaveAttribute('aria-disabled')
+    expect(save).not.toHaveAttribute('aria-busy')
+    expect(alerts()).toHaveLength(0)
+    expect(screen.queryByText(ABOVE_ZERO)).toBeNull()
+    harness.expectNothingSent()
+
+    await userEvent.type(quantity, '3')
+    await userEvent.click(save)
+    await waitFor(() => expect(writes(harness.requests)).toHaveLength(1))
+    expect(harness.lastBody()).toMatchObject({ product_id: 5, quantity: '3' })
+  })
+})
