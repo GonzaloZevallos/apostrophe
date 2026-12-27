@@ -32,6 +32,7 @@ Esta definición dice cómo se ven los controles compartidos de los formularios 
   - Las partes de un mismo control no cuentan como controles separados: la cifra, la abreviatura de la Unit y los botones − y + de un Quantity field son un solo control.
   - Es un mínimo: nunca achica un espacio que ya es mayor.
 - **Accesibilidad:** cada control conserva su rol y su nombre accesible.
+- **Botón principal no disponible:** cómo se ve el botón principal mientras no se puede usar lo define [unavailable-button.md](unavailable-button.md).
 
 ## Lo que se repite entre pestañas no se mueve
 
