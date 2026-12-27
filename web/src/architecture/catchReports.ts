@@ -24,7 +24,7 @@ import ts from 'typescript'
 import type { SourceFile } from './closingGuards'
 
 const REPORT = 'reportUnexpected'
-const SENDER = ['', 'src', 'errorReports', 'report'].join('\u002f')
+const SENDER = '/src/errorReports/report'
 
 /** Every scanned file, with the lines of its offending catches. */
 export type FoundCatches = Record<string, number[]>
