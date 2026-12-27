@@ -48,7 +48,7 @@ export default function HomeLayoutView({ newTodayPhone }: { newTodayPhone: boole
 
   return (
     <>
-      <div className={today ? 'today-header' : 'inicio-cabecera'}>
+      <div className="inicio-cabecera">
         {slot}
         {phone && <HomeViewSwitch />}
         <h1 className={phone ? 'encabezado__titulo visualmente-oculto' : 'encabezado__titulo'}>{t(screen.titleKey)}</h1>

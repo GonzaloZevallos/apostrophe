@@ -23,6 +23,8 @@ import {
   rowCapture,
   scrollPlan,
   shiftMiss,
+  frameDifferences,
+  differenceNote,
   shotReason,
   shotStepReason,
   sizeRecordMiss,
@@ -33,6 +35,7 @@ import {
   viewportFixed,
   viewportMovedReason,
   viewportUnchanged,
+  type DifferenceRecord,
   type FixedElement,
   type FrameRead,
   type Pinned,
@@ -780,6 +783,172 @@ describe('shiftMiss', () => {
 
   it('names the side it was given', () => {
     expect(shiftMiss(read(), later({ scrollHeight: 1 }), 'design')).toBe('shot: the page changed while it was shot (design)')
+  })
+
+  describe('frameDifferences', () => {
+    const failing = (frame0: FrameRead, frameN: FrameRead) => frameDifferences(frame0, frameN).filter((d) => d.failing)
+    const main = { path: 'main', ordinal: 0, order: 0, failing: true }
+
+    it('is empty for the same page one frame further down', () => {
+      expect(frameDifferences(read(), later({}))).toEqual([])
+    })
+
+    it('reports a scroll that did not land, on either read', () => {
+      expect(failing(read({ scrollTop: 1 }), later({ scrollTop: 843 }, [entry('main', { top: -742 }), barShifted]))).toEqual([
+        { condition: 'top read scroll', failing: true, before: 0, after: 1 },
+        { condition: 'scroll', failing: true, before: 844, after: 843 },
+      ])
+    })
+
+    it('reports a different scrollHeight, viewport width and viewport height', () => {
+      expect(failing(read(), later({ scrollHeight: 2001, viewport: { width: 380, height: 700 } }))).toEqual([
+        { condition: 'scrollHeight', failing: true, before: 2000, after: 2001 },
+        { condition: 'viewport width', failing: true, before: PHONE.width, after: 380 },
+        { condition: 'viewport height', failing: true, before: PHONE.height, after: 700 },
+      ])
+    })
+
+    it('reports --vv-alto as a parsed number, or null when it does not parse, and still as changed', () => {
+      expect(failing(read({ vvAlto: '844px' }), later({ vvAlto: 'secret text' }))).toEqual([
+        { condition: '--vv-alto', failing: true, before: 844, after: null },
+      ])
+      expect(failing(read({ vvAlto: null }), later({ vvAlto: '812.5px' }))).toEqual([
+        { condition: '--vv-alto', failing: true, before: null, after: 812.5 },
+      ])
+    })
+
+    it('reports a missing element, a replaced node, width, height, pinned and top, all at once', () => {
+      const before = [entry('main'), entry('p'), entry('div.bar', { top: 784, pinned: true }), entry('nav')]
+      const after = [
+        entry('main', { top: 100 - 844 + 5, width: 391, height: 59, same_node: false }),
+        entry('div.bar', { top: 12, pinned: false }),
+        entry('nav', { top: 100 - 844 }),
+      ]
+      expect(failing(read({}, before), later({}, after))).toEqual([
+        { ...main, condition: 'replaced', before: { width: 390, height: 60 }, after: { width: 391, height: 59 } },
+        { ...main, condition: 'width', before: 390, after: 391 },
+        { ...main, condition: 'height', before: 60, after: 59 },
+        { ...main, condition: 'top', before: 100, after: 105 },
+        { condition: 'missing', failing: true, path: 'p', ordinal: 0, order: 1, before: { width: 390, height: 60 }, after: null },
+        { condition: 'pinned', failing: true, path: 'div.bar', ordinal: 0, order: 2, before: true, after: false },
+      ])
+    })
+
+    it('reports a changed count, and the element that came with it as added', () => {
+      const added = entry('p', { width: 10, height: 20 })
+      const more = withCounts(later({}, [...scrolled, added]), { main: 1, 'div.bar': 1, p: 1 })
+      expect(failing(read(), more)).toEqual([
+        { condition: 'added', failing: true, path: 'p', ordinal: 0, order: null, before: null, after: { width: 10, height: 20 } },
+        { condition: 'count', failing: true, path: 'p', before: 0, after: 1 },
+      ])
+    })
+
+    it('lists a raw width or height 1/128 px apart that the rounded values hide, without failing', () => {
+      const before = [entry('main', { width: 100.01, height: 60, rawWidth: 100.006, rawHeight: 60 })]
+      const after = [entry('main', { top: -744, width: 100.01, height: 60, rawWidth: 100.014, rawHeight: 60.007 })]
+      const first = read({}, before)
+      const next = later({}, after)
+      expect(frameDifferences(first, next)).toEqual([
+        { ...main, condition: 'width', failing: false, before: 100.006, after: 100.014 },
+      ])
+      expect(shiftMiss(first, next, 'built')).toBeNull()
+      expect(sizesChanged(first.snapshot, next.snapshot)).toEqual([])
+    })
+
+    it('reports the unrounded sizes of a failing width, and keeps them out of sizesChanged', () => {
+      const first = read({}, [entry('main', { width: 100.02, rawWidth: 100.015625 })])
+      const next = later({}, [entry('main', { top: -744, width: 100.03, rawWidth: 100.03125 })])
+      expect(frameDifferences(first, next).filter((d) => d.path === 'main')).toEqual([
+        { ...main, condition: 'width', before: 100.015625, after: 100.03125 },
+      ])
+      expect(sizesChanged(first.snapshot, next.snapshot)).toStrictEqual([
+        { pinned: false, same_node: true, path: 'main', ordinal: 0, before: { width: 100.02, height: 60 }, after: { width: 100.03, height: 60 } },
+      ])
+    })
+  })
+
+  describe('differenceNote', () => {
+    type Listed = DifferenceRecord['differences'][number]
+    const at = (frame: number | null, offset: number) => ({ frame, offset })
+    const record = (differences: Listed[], over: Partial<DifferenceRecord> = {}): DifferenceRecord => ({
+      side: 'built',
+      miss: at(1, 844),
+      planned: 3,
+      framesRead: 3,
+      ending: 'complete',
+      differences,
+      ...over,
+    })
+    const height = (path: string, order: number, before: number, after: number, over: Partial<Listed> = {}): Listed => ({
+      at: at(1, 844),
+      condition: 'height',
+      failing: true,
+      path,
+      ordinal: 0,
+      order,
+      before,
+      after,
+      ...over,
+    })
+
+    it('says which read missed, how far the reading got and how it ended', () => {
+      expect(differenceNote(record([]))).toBe('difference (built): first miss at frame 1 at offset 844; frames read 3 of 3, complete')
+      expect(differenceNote(record([], { miss: at(null, 0), planned: null, framesRead: 0, ending: 'stopped' }))).toBe(
+        'difference (built): first miss at the second top read; frames read 0 of no frame plan, stopped',
+      )
+      expect(differenceNote(record([], { framesRead: 2, ending: 'reading failed' }))).toContain('frames read 2 of 3, reading failed')
+    })
+
+    it('gives counts and largest changes, then the page conditions, then each element once', () => {
+      const note = differenceNote(
+        record([
+          { at: at(null, 0), condition: 'width', failing: false, path: 'p', ordinal: 0, order: 0, before: 10.25, after: 10.265625 },
+          { at: at(1, 844), condition: 'scrollHeight', failing: true, before: 2000, after: 2060 },
+          { at: at(1, 844), condition: 'count', failing: true, path: 'li.row', before: 3, after: 4 },
+          height('div.card', 1, 60, 64),
+          height('div.card', 1, 60, 120.5, { at: at(2, 1688) }),
+          { at: at(2, 1688), condition: 'missing', failing: true, path: 'nav', ordinal: 2, order: 2, before: { width: 3, height: 4 }, after: null },
+        ]),
+      )
+      expect(note).toBe(
+        'difference (built): first miss at frame 1 at offset 844; frames read 3 of 3, complete' +
+          '; failing: scrollHeight 1 (largest 60), count 1 (largest 1), height 2 (largest 60.5), missing 1' +
+          '; not failing today (raw): width 1 (largest 0.015625)' +
+          '; page: scrollHeight 2000 -> 2060 at frame 1' +
+          '; page: count li.row 3 -> 4 at frame 1' +
+          '; div.card #0: height 60 -> 120.5 at frame 1, frame 2' +
+          '; nav #2: missing 3x4 -> none at frame 2' +
+          '; p #0: width (not failing today) 10.25 -> 10.265625 at second top read',
+      )
+    })
+
+    it('cuts the list at 20 distinct elements and keeps the counts over all of them', () => {
+      const raw: Listed = { at: at(1, 844), condition: 'width', failing: false, path: 'i', ordinal: 0, order: 0, before: 1, after: 1.5 }
+      const many = Array.from({ length: 25 }, (_, n) => height(`div.n${n}`, n + 1, 1, 2))
+      const again = many.map((d) => ({ ...d, at: at(2, 1688) }))
+      const added = height('em', 0, 0, 0, { condition: 'added', order: null, before: null, after: { width: 1, height: 1 } })
+      const note = differenceNote(record([raw, added, ...[...many].reverse(), ...again]))
+      expect(note).toContain('height 50 (largest 1)')
+      expect(note).toContain('div.n0 #0: ')
+      expect(note).toContain('div.n19 #0: ')
+      expect(note).not.toContain('div.n20 #0')
+      expect(note).not.toContain('em #0')
+      expect(note).not.toContain('i #0:')
+      expect(note.endsWith('; and 7 more')).toBe(true)
+      const few = differenceNote(record([raw, added, height('div.z', 5, 1, 2)]))
+      expect(few.indexOf('div.z #0')).toBeLessThan(few.indexOf('em #0'))
+      expect(few.indexOf('em #0')).toBeLessThan(few.indexOf('i #0'))
+    })
+
+    it('prints no page text and is no failure note', () => {
+      const first = read({ vvAlto: 'secret words' }, [entry('main', { label: 'Juan Pérez' })])
+      const next = later({ vvAlto: '812px' }, [entry('main', { top: -700, label: 'Ana Gómez' })])
+      const listed = frameDifferences(first, next).map((d) => ({ at: at(1, 844), ...d }))
+      const note = differenceNote(record(listed))
+      expect(note).toContain('page: --vv-alto none -> 812 at frame 1')
+      expect(note).not.toMatch(/secret|Juan|Ana|Gómez|px/)
+      expect(note).not.toMatch(/no se pudo capturar|la pantalla falló|tipografía local no disponible|se abortó un pedido de tipografía/)
+    })
   })
 })
 

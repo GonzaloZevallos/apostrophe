@@ -14,6 +14,8 @@ export type SizeEntry = {
   top?: number;
   pinned?: boolean;
   same_node?: boolean;
+  rawWidth?: number;
+  rawHeight?: number;
   [flag: string]: string | number | boolean | null | undefined;
 };
 export type Snapshot = { entries: ReadonlyArray<SizeEntry>; counts: Readonly<Record<string, number>> };
@@ -136,6 +138,26 @@ export type FrameRead = {
   snapshot: Snapshot;
 };
 export function shiftMiss(frame0: FrameRead, frameN: FrameRead, side: Side): string | null;
+export type Difference = {
+  condition: string;
+  failing: boolean;
+  path?: string;
+  ordinal?: number;
+  order?: number | null;
+  before: number | boolean | Size | null;
+  after: number | boolean | Size | null;
+};
+export function frameDifferences(frame0: FrameRead, frameN: FrameRead): Difference[];
+export type ReadAt = { frame: number | null; offset: number };
+export type DifferenceRecord = {
+  side: Side;
+  miss: ReadAt;
+  planned: number | null;
+  framesRead: number;
+  ending: 'complete' | 'stopped' | 'reading failed' | 'computing failed';
+  differences: Array<Difference & { at: ReadAt }>;
+};
+export function differenceNote(record: DifferenceRecord): string;
 export function innerScrollMiss(
   metrics: { scrollHeight: number; innerHeight: number },
   scrollers: ReadonlyArray<{ scrollHeight: number; clientHeight: number }>,

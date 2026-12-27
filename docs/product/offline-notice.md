@@ -227,7 +227,7 @@ Lo que cuenta como teléfono o computadora lo decide solo `useViewport` (`web/sr
 
   100 % en verde.
 - **Nada tapado (criterio 1)**: `web/e2e/offlineBanner.spec.ts`, en `/sales` a 900x800 y a 1280x900 y sin conexión, cumple tres cosas en los dos viewports:
-  - el borde inferior del aviso queda a la altura del borde superior del `.cabecera-fila` que contiene el título "Sales", o por encima;
+  - el borde inferior del aviso queda a la altura del borde superior del título "Sales", o por encima;
   - el aviso queda dentro de `.columna-principal` en sentido horizontal;
   - el punto central del "+ New sale" de la barra lateral cae sobre ese link (`elementFromPoint`), y un clic real en él llega a New sale.
 

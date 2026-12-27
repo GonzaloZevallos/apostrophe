@@ -25,6 +25,7 @@ import { TOLERANCE, gatherInPage, unscaled } from './textScale.mjs'
 import {
   PROBE_CSS,
   coversScreen,
+  frameDifferences,
   hiddenRule,
   innerScrollMiss,
   layerMiss,
@@ -355,12 +356,13 @@ export async function nodeIdentity(page, before, beforeHandle, after, afterHandl
 // (a full-page shot makes Chromium resize the viewport for a moment, and `captureBeyondViewport` does
 // too: docs/adr/0052), settles, and only then is checked: the sizes before and after the growth, then
 // that the region fits the viewport. The shot is a plain one, with the section's clip when there is one.
-// A miss, a timeout included, is `sideOutcome(reason, null)`.
-export async function takeShot(page, { block, ofFirstText, census, side }) {
+// A miss, a timeout included, is `sideOutcome(reason, null)`. `onDifference`, when given, is told what
+// differed after a miss of the scrolled shot (`reportMiss`); it changes nothing of the outcome.
+export async function takeShot(page, { block, ofFirstText, census, side, onDifference }) {
   const handles = []
   try {
     if (census) await bounded(census.before(page))
-    return await shotSteps(page, { block, ofFirstText, census, side }, handles)
+    return await shotSteps(page, { block, ofFirstText, census, side, onDifference }, handles)
   } catch (error) {
     const kind = stepKind(error)
     return kind === 'timeout'
@@ -371,14 +373,14 @@ export async function takeShot(page, { block, ofFirstText, census, side }) {
   }
 }
 
-export async function shotSteps(page, { block, ofFirstText, census, side }, handles) {
+export async function shotSteps(page, { block, ofFirstText, census, side, onDifference }, handles) {
   const viewport = page.viewportSize()
   const metrics = await bounded(page.evaluate(readMetrics))
   const beforeHandle = await bounded(page.evaluateHandle(allElements))
   handles.push(beforeHandle)
   const fixed = await bounded(page.evaluate(fixedInPage, beforeHandle))
   const plan = planShot(metrics, fixed, viewport)
-  if (plan.mode === 'scroll') return scrollShot(page, { block, ofFirstText, census, side }, handles)
+  if (plan.mode === 'scroll') return scrollShot(page, { block, ofFirstText, census, side, onDifference }, handles)
   let before = null
   if (plan.mode === 'grow') {
     before = await sizeSnapshot(page, beforeHandle)
@@ -437,11 +439,72 @@ function naturalPlace(pinned, rect, scrollTop, viewport) {
   return stuck ? null : { top: rect.top + scrollTop, bottom: rect.bottom + scrollTop }
 }
 
+// One planned frame: scrolled to and settled, then read, and `use`d, with the frame's stylesheet on the
+// page. `{ unsettled }` when it did not settle, else `{ value }`, what `use` answered.
+async function atFrame(page, { frame, at, placed, ofFirstText, handles, top }, use) {
+  const last = await scrollSettled(page, frame.offset, ofFirstText)
+  if (last.reason) return { unsettled: last }
+  const sheet = await bounded(page.evaluateHandle(adoptSheetInPage, hiddenRule(placed.units, at, placed.assignment)))
+  try {
+    return { value: await use(await readFrame(page, frame.offset, handles, top)) }
+  } finally {
+    await Promise.allSettled([page.evaluate(dropSheetInPage, sheet).then(() => sheet.dispose())])
+  }
+}
+
+// After the first miss, only for the note: every read made so far is compared with the top read, then the
+// planned frames that are left are read, with no screenshot, up to the first settle failure or error. The
+// record goes to `onDifference` once. Nothing thrown here gets out: the row keeps its reason.
+async function reportMiss(onDifference, { side, top, reads, planned, planFrames, frameAt }) {
+  const record = {
+    side,
+    miss: reads[reads.length - 1].at,
+    planned,
+    framesRead: reads.filter(({ at }) => at.frame !== null).length,
+    ending: 'complete',
+    differences: [],
+  }
+  const compare = ({ at, read }) => {
+    for (const difference of frameDifferences(top, read)) record.differences.push({ at, ...difference })
+  }
+  let failure = 'computing failed'
+  try {
+    reads.forEach(compare)
+    failure = 'reading failed'
+    const plan = planFrames()
+    record.planned = plan.frames?.length ?? null
+    if ('reason' in plan) {
+      record.ending = 'stopped'
+      return
+    }
+    for (let at = record.framesRead; at < plan.frames.length; at += 1) {
+      const frame = plan.frames[at]
+      failure = 'reading failed'
+      const { unsettled, value } = await frameAt(frame, at, plan.placed, (now) => now.read)
+      if (unsettled) {
+        record.ending = 'stopped'
+        return
+      }
+      record.framesRead += 1
+      failure = 'computing failed'
+      compare({ at: { frame: at, offset: frame.offset }, read: value })
+    }
+  } catch {
+    record.ending = failure
+  } finally {
+    try {
+      await onDifference(record)
+    } catch {
+      // The note is lost; the row's outcome is not its business.
+    }
+  }
+}
+
 // A phone page at its real viewport, frame by frame (docs/adr/0052, GH-491). The viewport is never
 // changed. Every decision is `shot.mjs`'s: `planShot` chose this path, `scrollPlan` the frames,
 // `stickyPlacement` where each pinned element is drawn, `hiddenRule` the stylesheet of each frame
 // and `shiftMiss` whether the page held still. Nothing here rounds: `stitch` copies rows.
-async function scrollShot(page, { block, ofFirstText, census, side }, handles) {
+async function scrollShot(page, { block, ofFirstText, census, side, onDifference }, handles) {
   const refused = (reason, kind) => sideOutcome(reason, null, kind)
   const viewport = page.viewportSize()
   let last = await scrollSettled(page, 0, ofFirstText)
@@ -470,30 +533,43 @@ async function scrollShot(page, { block, ofFirstText, census, side }, handles) {
   last = await scrollSettled(page, 0, ofFirstText)
   if (last.reason) return refused(last.reason, last.kind)
   const again = await readFrame(page, 0, handles, top)
+  // The frames and where each pinned element goes; a refusal keeps the frames when they were planned.
+  const planFrames = () => {
+    const frames = framesOf(metrics, viewport, dpr, clip, pinned, side)
+    if ('reason' in frames) return frames
+    const placed = stickyPlacement(pinned, frames.frames, viewport, side, dpr)
+    return 'reason' in placed ? { frames: frames.frames, reason: placed.reason } : { frames: frames.frames, placed }
+  }
+  const frameAt = (frame, at, placed, use) => atFrame(page, { frame, at, placed, ofFirstText, handles, top }, use)
+  const reads = [{ at: { frame: null, offset: 0 }, read: again.read }]
+  const explain = async (planned, plan) => {
+    if (onDifference) await reportMiss(onDifference, { side, top: top.read, reads, planned, planFrames: plan, frameAt })
+  }
   const moved = shiftMiss(top.read, again.read, side)
-  if (moved) return refused(moved)
-  const frames = framesOf(metrics, viewport, dpr, clip, pinned, side)
-  if ('reason' in frames) return refused(frames.reason)
-  const placed = stickyPlacement(pinned, frames.frames, viewport, side, dpr)
-  if ('reason' in placed) return refused(placed.reason)
+  if (moved) {
+    await explain(null, planFrames)
+    return refused(moved)
+  }
+  const plan = planFrames()
+  if ('reason' in plan) return refused(plan.reason)
   census?.atShot(page)
   const shots = []
-  for (const [at, frame] of frames.frames.entries()) {
-    last = await scrollSettled(page, frame.offset, ofFirstText)
-    if (last.reason) return refused(last.reason, last.kind)
-    const sheet = await bounded(page.evaluateHandle(adoptSheetInPage, hiddenRule(placed.units, at, placed.assignment)))
-    try {
-      const now = await readFrame(page, frame.offset, handles, top)
-      const miss = shiftMiss(top.read, now.read, side)
-      if (miss) return refused(miss)
-      shots.push(await bounded(page.screenshot(SHOT)))
-    } finally {
-      await Promise.allSettled([page.evaluate(dropSheetInPage, sheet).then(() => sheet.dispose())])
+  for (const [at, frame] of plan.frames.entries()) {
+    const { unsettled, value: miss } = await frameAt(frame, at, plan.placed, async (now) => {
+      reads.push({ at: { frame: at, offset: frame.offset }, read: now.read })
+      const missed = shiftMiss(top.read, now.read, side)
+      if (!missed) shots.push(await bounded(page.screenshot(SHOT)))
+      return missed
+    })
+    if (unsettled) return refused(unsettled.reason, unsettled.kind)
+    if (miss) {
+      await explain(plan.frames.length, () => plan)
+      return refused(miss)
     }
   }
   last = await scrollSettled(page, 0, ofFirstText)
   if (last.reason) return refused(last.reason, last.kind)
-  return sideOutcome(null, stitch(shots, frames.frames, dpr))
+  return sideOutcome(null, stitch(shots, plan.frames, dpr))
 }
 
 // The frames of the page: the plan without any break first, then one break at the natural top of each
