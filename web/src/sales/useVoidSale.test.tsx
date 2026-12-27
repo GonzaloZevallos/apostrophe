@@ -55,9 +55,11 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
     return strict ? <StrictMode>{tree}</StrictMode> : tree
   }
   const page: Page = { ...PAGE, entry: router.state.location.key }
+  // The page's own read: not one of `callbacks`, so `called()` does not list it.
+  const refetch = vi.fn()
   const hook = renderHook(
     ({ saleId, saleNumber, readError, fetchStatus, entry }: Page) =>
-      useVoidSale(saleId, saleNumber, { customerId: SALE.customer.id, readError, fetchStatus, entry }, callbacks),
+      useVoidSale(saleId, saleNumber, { customerId: SALE.customer.id, readError, fetchStatus, entry, refetch }, callbacks),
     { wrapper, initialProps: page },
   )
   const ask = (): boolean => {
@@ -71,7 +73,7 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
   const tap = (action: 'confirmVoid' | 'undo') => act(async () => hook.result.current[action]())
   const called = () => Object.entries(callbacks).flatMap(([name, spy]) => spy.mock.calls.map(() => name))
   const cached = () => client.getQueryCache().find({ queryKey: keys.voidRead('10'), exact: true })
-  return { ...hook, client, router, callbacks, ask, show, tap, called, cached }
+  return { ...hook, client, router, callbacks, refetch, ask, show, tap, called, cached }
 }
 
 beforeEach(() => {
@@ -546,5 +548,60 @@ describe('the deletion', () => {
     await waitFor(() => expect(screen.called()).toEqual(['onFailed', 'onDeleted']))
     expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'undo', announce: true })
     expect(sent()).toHaveLength(2)
+  })
+
+  test.each([true, false])('ending gone, a reopened page reads the Sale again once, StrictMode %s', async (strict) => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    first.unmount()
+    const reopened = renderVoid({ client: first.client, strict })
+
+    await finish(reopened, end, notFound)
+    reopened.show({})
+
+    expect(reopened.refetch).toHaveBeenCalledTimes(1)
+    expect(reopened.called()).toEqual([])
+    expect(first.refetch).not.toHaveBeenCalled()
+  })
+
+  test('ending gone, the page that started it is told and reads nothing again', async () => {
+    const end = holdRead()
+    const screen = renderVoid()
+    await screen.tap('undo')
+
+    await finish(screen, end, notFound)
+
+    expect(screen.called()).toEqual(['onGone'])
+    expect(screen.refetch).not.toHaveBeenCalled()
+  })
+
+  test('ending gone, a reopened page whose own read already answered gone reads nothing again', async () => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    first.unmount()
+    const reopened = renderVoid({ client: first.client })
+    reopened.show({ readError: new ApiError(404, 'sale.not_found') })
+
+    await finish(reopened, end, notFound)
+
+    expect(reopened.refetch).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['come back to', true, 1],
+    ['still away', false, 0],
+  ])('left and %s, a deletion ending gone calls nothing and rereads accordingly', async (_name, back, reads) => {
+    const end = holdRead()
+    const screen = renderVoid()
+    await screen.tap('undo')
+
+    await act(() => screen.router.navigate(HOME))
+    if (back) await act(() => screen.router.navigate(-1))
+    await finish(screen, end, notFound)
+
+    expect(screen.called()).toEqual([])
+    expect(screen.refetch).toHaveBeenCalledTimes(reads)
   })
 })

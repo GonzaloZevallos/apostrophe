@@ -151,7 +151,7 @@ function VentaDetalleScreen() {
     return () => clearTimeout(timer)
   }, [undoAvailable])
 
-  const { data, error, isPending, isError, fetchStatus } = useQuery({
+  const { data, error, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey: keys.sale(saleId),
     queryFn: () => getSale(saleId),
   })
@@ -190,7 +190,7 @@ function VentaDetalleScreen() {
   const voiding = useVoidSale(
     saleId,
     data?.number,
-    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key },
+    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key, refetch },
     {
       onGone: () => {
         forgetGoneSale()

@@ -32,14 +32,15 @@ interface Deletion {
 /** The deletion records already announced, by any page: one toast per record. */
 const announced = new WeakSet<Mutation<DeletedSale, Error, Deletion>>()
 
-/** What the hook needs of the page: its cached Sale's Customer, how its own read stands and the
- * history entry it was rendered for. The router's own state moves ahead of the page inside a
- * navigation's transition, so it cannot say which entry a render is of. */
+/** What the hook needs of the page: its cached Sale's Customer, how its own read stands, how to
+ * read the Sale again and the history entry it was rendered for. The router's own state moves
+ * ahead of the page inside a navigation's transition, so it cannot say which entry a render is of. */
 interface SalePage {
   customerId: number | null
   readError: Error | null
   fetchStatus: FetchStatus
   entry: string
+  refetch: () => unknown
 }
 
 interface VoidCallbacks {
@@ -59,10 +60,14 @@ function isOfSale(variables: unknown, saleId: string, saleNumber: number | undef
   return variables.saleId === saleId && variables.saleNumber === saleNumber
 }
 
+function isGoneAnswer(error: unknown): boolean {
+  return error instanceof ApiError && isGone(error.code)
+}
+
 export function useVoidSale(
   saleId: string,
   saleNumber: number | undefined,
-  { customerId, readError, fetchStatus, entry }: SalePage,
+  { customerId, readError, fetchStatus, entry, refetch }: SalePage,
   { onGone, onOffline, onFailed, onDeleted }: VoidCallbacks,
 ) {
   const queryClient = useQueryClient()
@@ -79,6 +84,10 @@ export function useVoidSale(
   // The record this instance saw running, with the entry it saw it on, and what it last left for.
   const [seen, setSeen] = useState<{ record: object; entry: string } | null>(null)
   const leftFor = useRef<{ record: object; entry: string } | null>(null)
+  // The record whose gone answer this instance took to Sales itself. State: rendering reads it.
+  const [handled, setHandled] = useState<object | null>(null)
+  // The record this instance has already read the Sale again for.
+  const rereadFor = useRef<object | null>(null)
 
   // No callback here may touch the screen or read this render's Sale: they run after unmount.
   // Nothing is returned either, so no refetch delays `success`.
@@ -124,8 +133,9 @@ export function useVoidSale(
     setSeen(null)
   }
   const done = mine.find((record) => record.status === 'success')
+  const readGone = isGoneAnswer(readError)
   // A read that failed for another reason keeps the page on its error.
-  const readBroke = readError !== null && !(readError instanceof ApiError && isGone(readError.code))
+  const readBroke = readError !== null && !readGone
   const leaving = done !== undefined && !readBroke
 
   useEffect(() => {
@@ -136,6 +146,18 @@ export function useVoidSale(
     const announce = seen?.record === done.mutation && seen.entry === entry && !announced.has(done.mutation)
     if (announce) announced.add(done.mutation)
     onDeleted({ reason: done.variables.reason, announce })
+  })
+
+  // A deletion seen running that found the Sale already gone, and that this instance did not take
+  // to Sales: someone else deleted it first, so the page reads it again to find out.
+  useEffect(() => {
+    const ended = mine.find((record) => record.mutation === seen?.record)
+    if (ended === undefined || !isGoneAnswer(ended.error)) return
+    if (ended.mutation === handled || readGone) return
+    if (router.state.location.key !== entry) return
+    if (rereadFor.current === ended.mutation) return
+    rereadFor.current = ended.mutation
+    void refetch()
   })
 
   /** Asked of the cache at tap time, so two taps in one tick send one DELETE. */
@@ -175,7 +197,7 @@ export function useVoidSale(
 
   function report(caught: unknown, step: FailedStep): void {
     if (caught instanceof NetworkError) onOffline(step)
-    else if (caught instanceof ApiError && isGone(caught.code)) onGone()
+    else if (isGoneAnswer(caught)) onGone()
     // A 401 is the session boundary's (`queryClient.ts`).
     else if (!(caught instanceof ApiError && caught.status === 401)) onFailed(step)
   }
@@ -221,19 +243,23 @@ export function useVoidSale(
 
   function send(reason: DeletionReason): void {
     if (saleNumber === undefined || findRunning() !== undefined) return
-    const sent = { entry: router.state.location.key, left: false }
+    const sent: { entry: string; left: boolean; record?: object } = { entry: router.state.location.key, left: false }
     sentFrom.current = sent
     // Per-call callbacks run only while this instance is mounted.
     mutate(
       { saleId, saleNumber, customerId, reason },
       {
         onError: (caught) => {
-          if (!sent.left) report(caught, 'deletion')
+          if (sent.left) return
+          // Before `onGone`, so no render sees the record failed and not handled.
+          if (isGoneAnswer(caught) && sent.record !== undefined) setHandled(sent.record)
+          report(caught, 'deletion')
         },
       },
     )
     // The page that sent it has seen it, even if the answer beats the next render.
     const record = findRunning()
+    sent.record = record
     if (record !== undefined) setSeen({ record, entry })
   }
 
