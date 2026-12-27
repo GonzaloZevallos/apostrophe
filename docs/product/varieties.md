@@ -918,6 +918,7 @@ GH-850 lleva el marco de la página de un Product (activa y archivada) hacia `do
     - sin Current price hoy, la única línea "No price for today.", sin ningún dígito, símbolo de moneda ni control dentro de la tarjeta;
     - un Archived product con precio muestra sus filas, y uno sin precio la única línea;
     - la fila de precio del bloque de estado tiene el mismo texto de dinero que el valor del List price de la tarjeta;
+    - con el Product en `unit` y la fila de Stock en `gram`, la etiqueta es "Price per unit" en la página activa y en la archivada, y con el Product en una Unit desconocida y la fila de Stock en `gram`, es "Price".
     - con la fila de Stock en `gram` y el Product en `unit`, activo y archivado, el bloque de estado muestra el Stock en "g" y el precio con "x u"; con una Unit desconocida en el Product, el precio es el monto solo (`product-unit.md`, "Cómo se escribe un precio con su Unit").
   - **El orden**: la tarjeta va después de las acciones y antes de Prices, fijado por el test de estructura del criterio 39, cuya única edición es agregar "Today's prices" primero.
   - **Sin regresiones**: los tests existentes de New price, del historial de precios y de "See all" pasan sin editar. La única otra aserción editada es una migración de localizador en `VarietyPage.test.tsx` (`/No price/` acotado a `/No price: cannot be sold/`), listada en el PR.
