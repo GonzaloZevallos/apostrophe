@@ -202,3 +202,24 @@ varios cuadros y recorta al `clip`.
 Date: 2026-10-27.
 
 > Extended by ADR-0076: a side that misses for load, `shot-timeout` and the rest-after-shot misses included, is captured again whole from a fresh context unless it wrote. The shot method above is unchanged.
+
+## Amendment (GH-2108), 2026-12-26
+
+Cambia cómo se comparan los tamaños y describe el diagnóstico que sumó la parte 1 de GH-1908. El texto anterior
+queda como estaba: donde dice que `shiftMiss` falla con «otro ancho o alto» u «otro tamaño», vale la regla de
+abajo. La medición que la motiva está en
+[GH-1908-archived-product-capture.md](../evidence/GH-1908-archived-product-capture.md).
+
+- **La regla de tamaño.** El ancho o el alto de un elemento cambió cuando sus valores sin redondear difieren en
+  1/128 px o más. `snapshotInPage` devuelve `width` y `height` como los da el navegador, y `resizedBy`
+  (`shot.mjs`) es el único lugar que compara dos lecturas de un tamaño. No hay excepción por pantalla, lado ni
+  tipo de elemento.
+- **Sus tres lectores.** `shiftMiss` entre cuadros (a través de `frameDifferences`), `sizeRecordMiss` cuando el
+  viewport crece (un ancho que cambia, o un alto que se achica en 1/128 px o más) y `sizesChanged` en el censo.
+- **Qué se redondea.** El censo redondea a 0,01 px al imprimir, después de comparar, así que un cambio listado
+  puede mostrar dos valores iguales. El diagnóstico no redondea. `top` sigue como estaba: se lee redondeado a
+  0,01 px y se compara con `PAGE_TOP_SLOP`.
+- **El diagnóstico de una falla.** Cuando `shiftMiss` rechaza y quien llama pide la diferencia, la captura lee
+  los cuadros planeados que faltan, sin sacar ninguna imagen, y arma una línea en inglés (`differenceNote`) con
+  todo lo que difirió (`frameDifferences`). No cambia la razón ni el resultado, y una fila que pasa no lee nada
+  de más. Toda diferencia que lista es una que rechaza la captura.

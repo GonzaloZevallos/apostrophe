@@ -90,6 +90,7 @@ import MoneyInput from '../../components/MoneyInput'
 import Selector from '../../components/Selector'
 import SinConexion from '../../components/SinConexion'
 import Sheet, { SheetActions } from '../../components/Sheet'
+import { reportUnexpected } from '../../errorReports/report'
 import { useTranslation } from 'react-i18next'
 import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
@@ -269,6 +270,7 @@ export default function CollectSheet({
     try {
       sale = await save.mutateAsync(body)
     } catch (caught) {
+      reportUnexpected(caught)
       if (mountedRef.current) {
         if (caught instanceof ApiError && caught.status === 401) {
           // Left to the session boundary (queryClient's MutationCache.onError): nothing to show here.

@@ -7,12 +7,22 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { STOCK_TEXT } from '../../copy/stock'
 import { VARIETIES_TEXT } from '../../copy/varieties'
+import type { Unit } from '../../domain/units'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
 import { NO_PRICE_TODAY } from '../Variedades'
 import { ProductStateBlock, ProductStateBlockLoading, type ProductState } from './ProductStateBlock'
 
 const PRICE = { id: 3, effective_from: '2026-09-25', list_price: 11000, bulk_price: null, bulk_minimum: null, vip_price: null }
-const ACTIVE: ProductState = { kind: 'active', quantity: 30, unit: 'gram', status: 'ok', daysLeft: 12, price: PRICE, hidden: false }
+const ACTIVE: ProductState = {
+  kind: 'active',
+  quantity: 30,
+  unit: 'gram',
+  productUnit: 'gram',
+  status: 'ok',
+  daysLeft: 12,
+  price: PRICE,
+  hidden: false,
+}
 
 function draw(node: React.ReactNode): HTMLElement {
   render(
@@ -42,6 +52,28 @@ describe('ProductStateBlock', () => {
     expect(rows[2]).toHaveTextContent(VARIETIES_TEXT.oculta)
   })
 
+  test("the price reads in the Product's Unit", () => {
+    const { rows } = block({ ...ACTIVE, productUnit: 'unit' })
+    expect(rows[1]).toHaveTextContent(/^\$ 11\.000 x u$/)
+  })
+
+  test('the price of a Product sold by gram reads per gram', () => {
+    const { rows } = block(ACTIVE)
+    expect(rows[1]).toHaveTextContent(/^\$ 11\.000 x g$/)
+  })
+
+  test('an unknown Unit leaves the amount alone', () => {
+    const unknownUnit: string = 'furlong'
+    const { rows } = block({ ...ACTIVE, productUnit: unknownUnit as Unit })
+    expect(rows[1]).toHaveTextContent(/^\$ 11\.000$/)
+  })
+
+  test("the price takes the Product's Unit and the Stock figure keeps the stock row's", () => {
+    const { rows } = block({ kind: 'archived', quantity: 18, unit: 'gram', productUnit: 'unit', price: PRICE, hidden: false })
+    expect(within(rows[0]).getByText('18 g')).toBeInTheDocument()
+    expect(rows[1]).toHaveTextContent(/^\$ 11\.000 x u$/)
+  })
+
   test('no price shows "No price"', () => {
     const { rows } = block({ ...ACTIVE, price: null })
     expect(rows[1]).toHaveTextContent(NO_PRICE_TODAY)
@@ -65,7 +97,7 @@ describe('ProductStateBlock', () => {
   })
 
   test('an archived Product shows Archived and Hidden, and no status or days left', () => {
-    const { rows } = block({ kind: 'archived', quantity: -5, unit: 'gram', price: PRICE, hidden: true })
+    const { rows } = block({ kind: 'archived', quantity: -5, unit: 'gram', productUnit: 'gram', price: PRICE, hidden: true })
     expect(rows[0]).toHaveTextContent(VARIETIES_TEXT.archivada)
     expect(rows[0]).toHaveTextContent('-5')
     expect(rows[0]).not.toHaveTextContent(STOCK_TEXT.statusOk)
@@ -74,7 +106,7 @@ describe('ProductStateBlock', () => {
   })
 
   test('an archived Product that is not hidden has an empty third row', () => {
-    const { rows } = block({ kind: 'archived', quantity: 0, unit: 'gram', price: null, hidden: false })
+    const { rows } = block({ kind: 'archived', quantity: 0, unit: 'gram', productUnit: 'gram', price: null, hidden: false })
     expect(rows[1]).toHaveTextContent(NO_PRICE_TODAY)
     expect(rows[2].textContent).toBe('')
     expect(rows[2].childNodes).toHaveLength(0)

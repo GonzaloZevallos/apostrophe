@@ -1,10 +1,10 @@
 /**
  * The one way the front sends a Front report (docs/product/error-records.md): for an error nobody
- * handled, for a bug inside a query or a mutation, and for an answer the client cannot handle. The
- * body is built field by field from closed lists, so no message, name, stack text or real
- * address has a way in. It never throws, never changes the screen, and sends through plain
- * `fetch`, not `client.ts`: a failed report can neither report itself nor send the person to
- * sign in.
+ * handled, for an unexpected one a screen caught itself, for a bug inside a query or a mutation,
+ * and for an answer the client cannot handle. The body is built field by field from closed lists,
+ * so no message, name, stack text or real address has a way in. It never throws, never changes
+ * the screen, and sends through plain `fetch`, not `client.ts`: a failed report can neither report
+ * itself nor send the person to sign in.
  *
  * `api/client.ts` and `queryClient.ts` import this module, which imports both: nothing of theirs
  * is read at module load, only inside functions.
@@ -70,8 +70,9 @@ function kindOf(caught: unknown): string {
   return KINDS.find(([type]) => caught instanceof type)?.[1] ?? 'OtherThrown'
 }
 
-/** Errors the product already answers for: a refusal, a lost network, a cancellation. A refusal
- * it cannot handle is reported by the client, through `reportAnswer`. */
+/** Errors the product already answers for: a refusal, a lost network, and a cancellation, by the
+ * User (`AbortError`) or by the app (react-query's `CancelledError`). A refusal it cannot handle
+ * is reported by the client, through `reportAnswer`. */
 function isExpected(caught: unknown): boolean {
   if (caught instanceof ApiError || caught instanceof NetworkError) return true
   if (caught instanceof CancelledError) return true

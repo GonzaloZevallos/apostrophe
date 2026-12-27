@@ -10,13 +10,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { createMemoryRouter, Link, Outlet, RouterProvider, useNavigate } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError, get } from '../api/client'
 import { keys } from '../api/keys'
 import ContentArea from '../components/ContentArea'
 import panelFixture from '../api/fixtures/panel.json'
 import { panelQuery } from '../api/panel'
 import FlashProvider, { SALE_SAVED_TOAST_MS } from '../flash/FlashProvider'
+import { queryClient } from '../queryClient'
 import { useUndoSale } from './useUndoSale'
 
 function json(status: number, body: unknown): Response {
@@ -313,4 +314,27 @@ test("Home's panel keeps its figures through Undo and a re-render, and is fetche
   await user.click(screen.getByRole('button', { name: 'toggle panel' }))
 
   await waitFor(() => expect(calls('GET', 'panel')).toBe(2))
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client. The
+// stack of an error thrown under test names files that are not the app's, so it would be ignored as
+// foreign (see `errorReports/report.test.ts`).
+test('an unexpected failure of the DELETE sends one report and shows the failure notice', async () => {
+  const stackTraceLimit = Error.stackTraceLimit
+  Error.stackTraceLimit = 0
+  queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  onTestFinished(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+  // Resolving nothing makes `api/client.ts` throw a real `TypeError`.
+  deleteAnswers(() => Promise.resolve(undefined as unknown as Response))
+  renderApp()
+  const { user, undo } = await saveAndOpenUndo()
+
+  await user.click(undo)
+
+  expect(await screen.findByText(/The sale is still saved\. Delete it from its detail in Sales\./)).toBeInTheDocument()
+  const reports = fetchMock.mock.calls.filter(([url]) => url === '/error-reports')
+  expect(reports.map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)).toEqual(['TypeError'])
 })

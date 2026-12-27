@@ -86,6 +86,86 @@ function problemsOf(source: string): string[] {
   return problems
 }
 
+const MAIN_BUTTON = '.boton:not(.boton--suave):not(.boton--destructivo):not(.boton--critico)'
+const UNAVAILABLE_MAIN = [`${MAIN_BUTTON}:disabled`, `${MAIN_BUTTON}[aria-disabled='true']`]
+const UNAVAILABLE_ANY = ['.boton:disabled', ".boton[aria-disabled='true']"]
+const UNAVAILABLE_LOOK = ['background: var(--acento-suave)', 'color: var(--acento)', 'opacity: 1']
+
+/** The unavailable look of the shared button (`docs/product/unavailable-button.md`). */
+function unavailableProblemsOf(source: string): string[] {
+  const problems: string[] = []
+  const rules = rulesOf(source)
+  for (const selector of UNAVAILABLE_MAIN) {
+    const found = bodiesOf(source, selector)
+      .split(';')
+      .map((each) => each.trim().replace(/\s+/g, ' '))
+      .filter((each) => each !== '')
+      .sort()
+    if (found.join('; ') !== UNAVAILABLE_LOOK.join('; ')) {
+      problems.push(`${selector}: declares [${found.join('; ')}], not [${UNAVAILABLE_LOOK.join('; ')}]`)
+    }
+  }
+  for (const selector of UNAVAILABLE_ANY) {
+    for (const [property, value] of [['opacity', '0.6'], ['cursor', 'default']] as const) {
+      const found = declared(bodiesOf(source, selector), property)
+      if (found.join() !== value) problems.push(`${selector}: ${property} is [${found.join()}], not ${value}`)
+    }
+  }
+  const base = rules.findIndex((rule) => rule.selectors.some((each) => UNAVAILABLE_ANY.includes(each)))
+  const main = rules.findIndex((rule) => rule.selectors.some((each) => UNAVAILABLE_MAIN.includes(each)))
+  if (main !== -1 && main < base) problems.push('the main button rule comes before .boton:disabled')
+  for (const rule of rules) {
+    if (!/(?:^|[\s;])(?:opacity|color|background(?:-color)?):/.test(rule.body)) continue
+    for (const selector of rule.selectors) {
+      // A variant named inside `:not(...)` is excluded by the selector, and so is its state.
+      const matched = selector.replace(/:not\([^()]*\)/g, '')
+      if (/\.boton--(?:suave|destructivo|critico)/.test(matched) && /:disabled|\[aria-disabled/.test(matched)) {
+        problems.push(`${selector}: repaints an unavailable variant`)
+      }
+    }
+  }
+  return problems
+}
+
+describe('unavailable main button CSS', () => {
+  test('the shipped stylesheet paints it pale green and leaves the variants faded', () => {
+    expect(unavailableProblemsOf(STRIPPED)).toEqual([])
+  })
+
+  test('refuses an added border, a missing half and a variant with its own disabled opacity', () => {
+    const problems = unavailableProblemsOf(`
+      .boton:disabled, .boton[aria-disabled='true'] { opacity: 0.6; cursor: default; }
+      ${MAIN_BUTTON}:disabled {
+        background: var(--acento-suave); color: var(--acento); opacity: 1; border: 1px solid;
+      }
+      .boton--suave:disabled { opacity: 0.4; }
+      .pantalla .boton--critico[aria-disabled='true'] { background-color: red; }
+    `)
+    expect(problems).toEqual([
+      `${MAIN_BUTTON}:disabled: declares [background: var(--acento-suave); border: 1px solid; color: var(--acento); opacity: 1], not [background: var(--acento-suave); color: var(--acento); opacity: 1]`,
+      `${MAIN_BUTTON}[aria-disabled='true']: declares [], not [background: var(--acento-suave); color: var(--acento); opacity: 1]`,
+      '.boton--suave:disabled: repaints an unavailable variant',
+      ".pantalla .boton--critico[aria-disabled='true']: repaints an unavailable variant",
+    ])
+  })
+
+  test('refuses a duplicate declaration, a changed base fade and the rule written before the base', () => {
+    const problems = unavailableProblemsOf(`
+      ${MAIN_BUTTON}:disabled, ${MAIN_BUTTON}[aria-disabled='true'] {
+        background: var(--acento-suave); color: var(--acento); opacity: 1; opacity: 1;
+      }
+      .boton:disabled { opacity: 1; cursor: default; }
+    `)
+    expect(problems).toContain(
+      `${MAIN_BUTTON}:disabled: declares [background: var(--acento-suave); color: var(--acento); opacity: 1; opacity: 1], not [background: var(--acento-suave); color: var(--acento); opacity: 1]`,
+    )
+    expect(problems).toContain('.boton:disabled: opacity is [1], not 0.6')
+    expect(problems).toContain(".boton[aria-disabled='true']: opacity is [], not 0.6")
+    expect(problems).toContain(".boton[aria-disabled='true']: cursor is [], not default")
+    expect(problems).toContain('the main button rule comes before .boton:disabled')
+  })
+})
+
 describe('shared form controls CSS', () => {
   test('the shipped stylesheet declares each shared control as planned', () => {
     expect(problemsOf(STRIPPED)).toEqual([])

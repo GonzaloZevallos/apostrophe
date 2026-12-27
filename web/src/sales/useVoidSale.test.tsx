@@ -1,6 +1,13 @@
 /** `useVoidSale` at the hook seam: the real router handle and QueryClient, `fetch` faked. */
 
-import { type FetchStatus, onlineManager, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
+import {
+  CancelledError,
+  type FetchStatus,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { type ReactNode, StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
@@ -9,8 +16,9 @@ import SALE from '../api/fixtures/sale-detail.json'
 import { ApiError, NetworkError } from '../api/client'
 import { keys } from '../api/keys'
 import { SheetRouterProvider } from '../components/useSheetStack'
+import { queryClient } from '../queryClient'
 import { HOME, pathTo, SALE as SALE_ROUTE, SALES } from '../routes'
-import { useVoidSale } from './useVoidSale'
+import { deletionOf, useVoidSale } from './useVoidSale'
 
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 type Ending = () => Response
@@ -55,9 +63,21 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
     return strict ? <StrictMode>{tree}</StrictMode> : tree
   }
   const page: Page = { ...PAGE, entry: router.state.location.key }
+  // The page's own read: not one of `callbacks`, so `called()` does not list it.
+  const refetch = vi.fn()
+  // What every render was told to hold, so a value that lasts one commit is still seen.
+  const holdings: boolean[] = []
   const hook = renderHook(
-    ({ saleId, saleNumber, readError, fetchStatus, entry }: Page) =>
-      useVoidSale(saleId, saleNumber, { customerId: SALE.customer.id, readError, fetchStatus, entry }, callbacks),
+    ({ saleId, saleNumber, readError, fetchStatus, entry }: Page) => {
+      const voiding = useVoidSale(
+        saleId,
+        saleNumber,
+        { customerId: SALE.customer.id, readError, fetchStatus, entry, refetch },
+        callbacks,
+      )
+      holdings.push(voiding.holding)
+      return voiding
+    },
     { wrapper, initialProps: page },
   )
   const ask = (): boolean => {
@@ -71,7 +91,7 @@ function renderVoid({ client = new QueryClient(), strict = true } = {}) {
   const tap = (action: 'confirmVoid' | 'undo') => act(async () => hook.result.current[action]())
   const called = () => Object.entries(callbacks).flatMap(([name, spy]) => spy.mock.calls.map(() => name))
   const cached = () => client.getQueryCache().find({ queryKey: keys.voidRead('10'), exact: true })
-  return { ...hook, client, router, callbacks, ask, show, tap, called, cached }
+  return { ...hook, client, router, callbacks, refetch, holdings, ask, show, tap, called, cached }
 }
 
 beforeEach(() => {
@@ -546,5 +566,225 @@ describe('the deletion', () => {
     await waitFor(() => expect(screen.called()).toEqual(['onFailed', 'onDeleted']))
     expect(screen.callbacks.onDeleted).toHaveBeenCalledWith({ reason: 'undo', announce: true })
     expect(sent()).toHaveLength(2)
+  })
+
+  test.each([true, false])('ending gone, a reopened page reads the Sale again once, StrictMode %s', async (strict) => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    first.unmount()
+    const reopened = renderVoid({ client: first.client, strict })
+
+    await finish(reopened, end, notFound)
+    reopened.show({})
+
+    expect(reopened.refetch).toHaveBeenCalledTimes(1)
+    expect(reopened.called()).toEqual([])
+    expect(first.refetch).not.toHaveBeenCalled()
+  })
+
+  test('ending gone, the page that started it is told and reads nothing again', async () => {
+    const end = holdRead()
+    const screen = renderVoid()
+    await screen.tap('undo')
+
+    await finish(screen, end, notFound)
+
+    expect(screen.called()).toEqual(['onGone'])
+    expect(screen.refetch).not.toHaveBeenCalled()
+  })
+
+  test('ending gone, a reopened page whose own read already answered gone reads nothing again', async () => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    first.unmount()
+    const reopened = renderVoid({ client: first.client })
+    reopened.show({ readError: new ApiError(404, 'sale.not_found') })
+
+    await finish(reopened, end, notFound)
+
+    expect(reopened.refetch).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['come back to', true, 1],
+    ['still away', false, 0],
+  ])('left and %s, a deletion ending gone calls nothing and rereads accordingly', async (_name, back, reads) => {
+    const end = holdRead()
+    const screen = renderVoid()
+    await screen.tap('undo')
+
+    await act(() => screen.router.navigate(HOME))
+    if (back) await act(() => screen.router.navigate(-1))
+    await finish(screen, end, notFound)
+
+    expect(screen.called()).toEqual([])
+    expect(screen.refetch).toHaveBeenCalledTimes(reads)
+  })
+
+  test.each<[string, Ending, boolean]>([
+    ['a success', deleted, true],
+    ['a gone answer', notFound, false],
+    ['a failure', serverError, false],
+  ])('a reopened page holds a gone read while the deletion is pending, and after %s: %s', async (_name, ending, held) => {
+    const end = holdRead()
+    const first = renderVoid()
+    expect(first.result.current.holding).toBe(false)
+    await first.tap('undo')
+    first.unmount()
+    const reopened = renderVoid({ client: first.client })
+    expect(reopened.result.current.holding).toBe(true)
+
+    await finish(reopened, end, ending)
+
+    expect(reopened.result.current.holding).toBe(held)
+  })
+
+  test('on the page that started it, no render stops holding once the deletion ends gone', async () => {
+    const end = holdRead()
+    const screen = renderVoid()
+    await screen.tap('undo')
+    const before = screen.holdings.length
+
+    await finish(screen, end, notFound)
+
+    expect(screen.holdings.length).toBeGreaterThan(before)
+    expect(screen.holdings.slice(before)).not.toContain(false)
+  })
+
+  test('after a failure, leaving and reopening holds, tells and reads nothing', async () => {
+    const end = holdRead()
+    const first = renderVoid()
+    await first.tap('undo')
+    await finish(first, end, serverError)
+    first.unmount()
+
+    const reopened = renderVoid({ client: first.client })
+    reopened.show({ readError: new ApiError(404, 'sale.not_found') })
+
+    expect(reopened.result.current).toMatchObject({ holding: false, deleting: false, leaving: false })
+    expect(reopened.called()).toEqual([])
+    expect(reopened.refetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('deletionOf', () => {
+  const variables = { saleId: '10', saleNumber: SALE.number, customerId: null, reason: 'void' }
+  async function deletion(client: QueryClient, end: Promise<unknown>): Promise<void> {
+    const mutation = client.getMutationCache().build(client, {
+      mutationKey: keys.saleDeletion(),
+      mutationFn: (_variables: typeof variables) => end,
+    })
+    void mutation.execute(variables).catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  const running = () => new Promise<never>(() => undefined)
+  const failure = () => Promise.reject(new ApiError(404, 'sale.not_found'))
+
+  test.each<[string, (() => Promise<unknown>)[], 'success' | 'pending' | undefined]>([
+    ['no deletion', [], undefined],
+    ['one running', [running], 'pending'],
+    ['one that failed', [failure], undefined],
+    ['a failed one and then a successful retry', [failure, async () => 'deleted'], 'success'],
+    ['a failed one and then a running retry', [failure, running], 'pending'],
+    ['a running one before a successful one', [running, async () => 'deleted'], 'success'],
+  ])('with %s, answers %s', async (_name, deletions, expected) => {
+    const client = new QueryClient()
+    for (const end of deletions) await deletion(client, end())
+
+    expect(deletionOf(client, '10', SALE.number)).toBe(expected)
+  })
+
+  test.each([
+    ['another Sale number', '10', SALE.number + 1],
+    ['another Sale', '11', SALE.number],
+  ])('asked about %s, it knows of no deletion', async (_name, saleId, saleNumber) => {
+    const client = new QueryClient()
+    await deletion(client, Promise.resolve('deleted'))
+
+    expect(deletionOf(client, saleId, saleNumber)).toBeUndefined()
+  })
+})
+
+// The sender knows there is a Session by `me` in the app's own cache, not the test's client.
+describe('the reports', () => {
+  // The stack of an error thrown under test names files that are not the app's, so it would be
+  // ignored as foreign (see `errorReports/report.test.ts`).
+  const stackTraceLimit = Error.stackTraceLimit
+  beforeEach(() => {
+    Error.stackTraceLimit = 0
+    queryClient.setQueryData(keys.me(), { email: 'ana@x.com' })
+  })
+  afterEach(() => {
+    Error.stackTraceLimit = stackTraceLimit
+    queryClient.clear()
+  })
+
+  /** Every write and read answers nothing, so `api/client.ts` throws a real `TypeError`. */
+  function answersNothing(): void {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      url === '/error-reports' ? new Response(null, { status: 204 }) : (undefined as unknown as Response),
+    )
+  }
+  const reports = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === '/error-reports')
+  const kinds = () => reports().map(([, init]) => (JSON.parse(String(init?.body)) as { kind: unknown }).kind)
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+  test('an unexpected failure of the read sends one report', async () => {
+    answersNothing()
+    const { ask, called } = renderVoid()
+
+    ask()
+
+    await waitFor(() => expect(called()).toEqual(['onFailed']))
+    expect(kinds()).toEqual(['TypeError'])
+  })
+
+  test('a read the app cancels sends no report', async () => {
+    const end = holdRead()
+    const screen = renderVoid()
+    const fetchQuery = vi.spyOn(screen.client, 'fetchQuery')
+    screen.ask()
+    const read = fetchQuery.mock.results[0]?.value as Promise<unknown>
+    const rejected = expect(read).rejects.toBeInstanceOf(CancelledError)
+
+    act(() => screen.result.current.cancel())
+    await rejected
+    await settle()
+    await end(fresh)
+
+    expect(reports()).toEqual([])
+  })
+
+  test('an unexpected failure of the deletion sends one report with the page open', async () => {
+    answersNothing()
+    const screen = renderVoid()
+
+    await screen.tap('undo')
+
+    await waitFor(() => expect(screen.called()).toEqual(['onFailed']))
+    expect(kinds()).toEqual(['TypeError'])
+  })
+
+  test('an unexpected failure of the deletion sends one report after leaving the page', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url === '/error-reports') return new Response(null, { status: 204 })
+      await held
+      return undefined as unknown as Response
+    })
+    const screen = renderVoid()
+    await screen.tap('undo')
+    await act(() => screen.router.navigate(HOME))
+    act(() => screen.unmount())
+
+    release()
+
+    await waitFor(() => expect(screen.client.isMutating()).toBe(0))
+    await settle()
+    expect(kinds()).toEqual(['TypeError'])
+    expect(screen.called()).toEqual([])
   })
 })

@@ -452,6 +452,15 @@ textarea.campo__input {
   cursor: default;
 }
 
+/* An unavailable main button stays readable instead of fading (unavailable-button.md): the one
+ * look for the whole app, so no screen or component repaints it. */
+.boton:not(.boton--suave):not(.boton--destructivo):not(.boton--critico):disabled,
+.boton:not(.boton--suave):not(.boton--destructivo):not(.boton--critico)[aria-disabled='true'] {
+  background: var(--acento-suave);
+  color: var(--acento);
+  opacity: 1;
+}
+
 .boton--suave {
   background: var(--superficie);
   color: var(--tinta);
@@ -7229,7 +7238,8 @@ a.boton--enlace {
   min-height: var(--alto-tocable);
   padding: 0 var(--espacio-xs);
 }
-/* While a deletion runs Deshacer fades like Void and Assign customer (`.boton:disabled`). */
+/* While a deletion runs Deshacer fades like Void and Assign customer (`.boton:disabled`, the
+ * fade of the buttons that are not main ones). */
 .venta-guardada .boton--enlace:disabled {
   opacity: 0.6;
   cursor: default;
@@ -7562,7 +7572,8 @@ a.boton--enlace {
 }
 
 /* A tappable notice whose action is in flight keeps its card, icon and sentence and takes the
- * app's disabled look (`.boton:disabled`), with no native `disabled`, so focus stays on it. */
+ * faded look that non-main buttons keep (`.boton:disabled`), with no native `disabled`, so focus
+ * stays on it. */
 .boton-aviso[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
@@ -8590,26 +8601,13 @@ a.boton--enlace {
   padding: calc(var(--espacio-lg) + var(--inset-arriba)) 0 var(--espacio-sm);
 }
 
-.selector-lista__buscar {
+/* Only places the shared `SearchField`: it stays in view under the status bar. On a phone the
+ * sheet body already pads the sides. No background: the rows scroll in their own box. */
+.selector-lista__busqueda {
   position: sticky;
   top: var(--inset-arriba);
   flex: none;
-  height: var(--alto-tocable);
-  box-sizing: border-box;
-  padding: 0 var(--espacio-lg);
-  border: 0;
-  border-radius: var(--radio-campo);
-  background: var(--superficie);
-  color: var(--tinta);
-  font: inherit;
-  font-size: 16px;
-}
-
-/* The default placeholder grey fails contrast on the dark surface: the same ink as the
- * secondary text, which holds on both themes. */
-.selector-lista__buscar::placeholder {
-  color: var(--tinta2);
-  opacity: 1;
+  padding: 0 0 var(--espacio-sm);
 }
 
 /* The app's shared search field (`SearchField`): a controlled filter input, not a `Selector`.
@@ -8794,6 +8792,10 @@ a.boton--enlace {
   .selector-desplegable--arriba {
     top: auto;
     bottom: calc(100% + var(--espacio-xs));
+  }
+
+  .selector-lista__busqueda {
+    padding: var(--espacio-sm);
   }
 }
 /* ===== end Selector ===== */

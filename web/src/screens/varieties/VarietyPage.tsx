@@ -207,11 +207,19 @@ function VarietyPageView({
       const shown = archived ? archivedAttributes?.shown : catalogRow?.shown
       const hidden = sourceError !== null || shown === undefined ? null : !shown
       const state: ProductState = archived
-        ? { kind: 'archived', quantity: row.quantity, unit: row.unit, price: variety.current_price, hidden }
+        ? {
+            kind: 'archived',
+            quantity: row.quantity,
+            unit: row.unit,
+            productUnit: variety.unit,
+            price: variety.current_price,
+            hidden,
+          }
         : {
             kind: 'active',
             quantity: row.quantity,
             unit: row.unit,
+            productUnit: variety.unit,
             status: row.status,
             daysLeft: row.days_left,
             price: variety.current_price,
@@ -351,7 +359,7 @@ function VarietyPageView({
           </div>
         )}
 
-        <TodayPricesCard rows={todayPriceRows(variety.current_price, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
+        <TodayPricesCard rows={todayPriceRows(variety.current_price, variety.unit, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
 
         <VarietyPricesSection
           varietyId={varietyId}

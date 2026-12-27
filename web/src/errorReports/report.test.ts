@@ -118,7 +118,7 @@ describe('reportUnexpected', () => {
     ['an ApiError', new ApiError(500, 'unknown')],
     ['a NetworkError', new NetworkError()],
     ['a cancellation', new DOMException('cancelled', 'AbortError')],
-    ['a cancellation by TanStack Query', new CancelledError()],
+    ['a cancellation by the app', new CancelledError()],
     [
       'a stack with no frame of the app',
       Object.assign(new Error('x'), { stack: 'Error: x\n    at run (chrome-extension://abc/content.js:1:1)' }),

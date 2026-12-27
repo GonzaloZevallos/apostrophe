@@ -2,19 +2,22 @@
  * Testing Library, `fetch` faked, the responses whose order matters held until the test ends them. */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import SALE from '../../api/fixtures/sale-detail.json'
+import type { Me } from '../../api/me'
 import { readFeedback, saleJustSaved } from '../../components/feedback'
 import Notice from '../../components/Notice'
 import { SheetRouterProvider } from '../../components/useSheetStack'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
+import { SHOWN_EN } from '../../test/shownLanguage'
 import { keys } from '../../api/keys'
-import { CUSTOMER, pathTo, SALE as SALE_ROUTE, SALES } from '../../routes'
+import { CUSTOMER, CUSTOMERS, pathTo, SALE as SALE_ROUTE, SALES } from '../../routes'
 import { FROM_ACCOUNT } from '../../sales/accountEntry'
+import Shell from '../../shell/Shell'
 import VentaDetalle from './VentaDetalle'
 
 const NO_CUSTOMER = { ...SALE, customer: null }
@@ -44,13 +47,23 @@ function VentasProbe() {
   return <span>sales list{feedback !== null && <Notice {...feedback} />}</span>
 }
 
-async function openSale(state: unknown = saleJustSaved()) {
+const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
+
+interface Harness {
+  /** Draws the back arrow that shows what the screen declared. */
+  inShell?: boolean
+  /** Holds every navigation to Sales, so the Sale's page stays mounted until it resolves. */
+  salesLoader?: () => Promise<null>
+}
+
+async function openSale(state: unknown = saleJustSaved(), { inShell = false, salesLoader }: Harness = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const pages = [
+    { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe />, loader: salesLoader },
+    { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
+  ]
   const router = createMemoryRouter(
-    [
-      { path: SALES, element: <VentasProbe /> },
-      { path: SALE_ROUTE, element: <VentaDetalle /> },
-    ],
+    inShell ? [{ element: <Outlet context={ME} />, children: [{ element: <Shell />, children: pages }] }] : pages,
     { initialEntries: [{ pathname: SALE_10, state }] },
   )
   render(
@@ -189,7 +202,6 @@ test.each(TOASTS)('a page reopened while "%s" deletes is faded, and leaves with 
 test.each<[string, Ending]>([
   ['fails', failed],
   ['is offline', offline],
-  ['finds it gone', gone],
 ])('a page reopened while a deletion that %s runs gets all three back, with no notice', async (_case, ending) => {
   const app = await openSale()
   const end = await startDeletion('Undo')
@@ -294,4 +306,220 @@ test('after a success, the same id with another Sale number opens normally', asy
   expect(await screen.findByRole('heading', { name: 'Sale #9' })).toBeInTheDocument()
   expectWorking()
   expect(app.router.state.location.pathname).toBe(SALE_10)
+})
+
+const GONE_LINK = { name: 'Back to Sales' }
+const saleReads = () =>
+  vi.mocked(fetch).mock.calls.filter(([input, init]) => input === SALE_10 && (init?.method ?? 'GET') === 'GET').length
+const arrows = () => screen.queryAllByRole('button', { name: /^‹ / }).map((back) => back.textContent)
+
+/** Reads the Sale again on the page already open, and holds the answer. */
+async function readAgain({ queryClient }: App) {
+  const end = holdNext()
+  await act(async () => void queryClient.refetchQueries({ queryKey: keys.sale('10') }))
+  return end
+}
+
+/** An error answer is drawn some ticks after it arrives: an absence means nothing before. */
+const readFailed = ({ queryClient }: App) =>
+  waitFor(() => expect(queryClient.getQueryState(keys.sale('10'))?.status).toBe('error'))
+
+/** Opened from the Account, voided, left and opened again, with that page's read held. */
+async function reopenFromAccount() {
+  const account = { ...FROM_ACCOUNT, from: pathTo(CUSTOMER, { id: SALE.customer.id }) }
+  vi.mocked(fetch).mockImplementation(async () => json(200, SALE))
+  const app = await openSale(account, { inShell: true })
+  const cached = [keys.customer(String(SALE.customer.id)), keys.customerAccount(String(SALE.customer.id))]
+  cached.forEach((key) => app.queryClient.setQueryData(key, {}))
+  const end = await startDeletion('Void')
+  const endRead = holdNext()
+  await reopen(app, account)
+  const saved = () => cached.map((key) => app.queryClient.getQueryData(key) !== undefined)
+  return { app, end, endRead, saved }
+}
+
+test.each<[string, Ending]>([
+  ['succeeds', deleted],
+  ['fails', failed],
+])('a read finding the Sale gone is held until the deletion, which %s, answers', async (_case, ending) => {
+  const { app, end, endRead, saved } = await reopenFromAccount()
+  const goneScreenDrawn = watchForGoneScreen()
+
+  await endRead(gone)
+  await readFailed(app)
+
+  expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
+  expect(arrows()).toEqual([`‹ ${SALE.customer.name}`])
+  expect(saved()).toEqual([true, true])
+  expect(goneScreenDrawn()).toBe(false)
+  expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
+  expect(button('Void')).toHaveAttribute('aria-disabled', 'true')
+
+  await end(ending)
+
+  if (ending === deleted) {
+    await expectSales('Sale deleted', app)
+    expect(goneScreenDrawn()).toBe(false)
+  } else {
+    expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+    expect(arrows()).toEqual(['‹ Sales'])
+    expect(saved()).toEqual([false, false])
+  }
+})
+
+test.each<[string, Ending, string]>([
+  ['offline', offline, "You're offline"],
+  ['with another error', failed, 'Something went wrong. Try again.'],
+])('a read failing %s while the deletion is pending draws its error', async (_case, ending, words) => {
+  const app = await openSale()
+  await startDeletion('Void')
+  const endRead = holdNext()
+  await reopen(app)
+
+  await endRead(ending)
+
+  expect(await screen.findByText(words)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
+})
+
+test('with none of the Sale cached, a gone read shows the gone screen while the deletion is pending', async () => {
+  const app = await openSale()
+  await startDeletion('Void')
+  await act(() => app.router.navigate(SALES))
+  app.queryClient.removeQueries({ queryKey: keys.sale('10') })
+  const endRead = holdNext()
+  await act(() => app.router.navigate(SALE_10))
+
+  await endRead(gone)
+
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+})
+
+test('someone else had deleted it first: the reopened page reads it again once and says it is gone', async () => {
+  const app = await openSale()
+  const end = await startDeletion('Void')
+  await reopen(app)
+  expectFaded()
+  vi.mocked(fetch).mockImplementation(async () => gone())
+  const before = saleReads()
+
+  await end(gone)
+
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+  expect(saleReads()).toBe(before + 1)
+})
+
+test('the page that started it, its own read gone while pending, never draws the gone screen', async () => {
+  // Sales is held: a page that leaves at once would unmount before its gone screen could show.
+  let arrive: () => void = () => undefined
+  const arrival = new Promise<null>((resolve) => (arrive = () => resolve(null)))
+  const app = await openSale(saleJustSaved(), { salesLoader: () => arrival })
+  const end = await startDeletion('Void')
+  const endRead = await readAgain(app)
+  await endRead(gone)
+  await readFailed(app)
+  const goneScreenDrawn = watchForGoneScreen()
+
+  await end(gone)
+  await waitFor(() => expect(app.router.state.navigation.state).toBe('loading'))
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+  expect(goneScreenDrawn()).toBe(false)
+  // The deletion's ending has been rendered, on the page still there.
+  expect(button('Void')).not.toHaveAttribute('aria-disabled')
+  await act(async () => arrive())
+  await expectSales(GONE_WORDS, app)
+  expect(goneScreenDrawn()).toBe(false)
+})
+
+const NICO = { id: 5, name: 'Nico', phone: null, phone_display: null, vip: false }
+/** The Sale, the sheet's search, and an empty list for whatever else the sheet reads. */
+const answerByPath = async (input: RequestInfo | URL) => {
+  const path = String(input)
+  if (path === SALE_10) return json(200, NO_CUSTOMER)
+  return json(200, path.startsWith(CUSTOMERS) ? [NICO] : [])
+}
+
+/** Chooses a Customer for the Sale and holds the assignment's answer. */
+async function startAssignment() {
+  await tap('Assign customer')
+  const nico = await screen.findByText('Nico')
+  const end = holdNext()
+  await userEvent.click(nico)
+  await waitFor(() => expect(screen.queryByText('Pick a customer')).not.toBeInTheDocument())
+  return end
+}
+
+const alreadyAssigned: Ending = () => json(409, { code: 'sale.customer_already_assigned' })
+const assigned: Ending = () => json(200, { ...SALE, customer: NICO })
+
+test('an assignment answering gone while the deletion is pending does nothing on screen', async () => {
+  vi.mocked(fetch).mockImplementation(answerByPath)
+  const app = await openSale()
+  const list = keys.sales('2026-12-01', '2026-12-31')
+  app.queryClient.setQueryData(list, [])
+  const endAssignment = await startAssignment()
+  const end = await startDeletion('Undo')
+  const before = saleReads()
+
+  await endAssignment(gone)
+
+  expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
+  expect(app.router.state.location.pathname).toBe(SALE_10)
+  expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(app.queryClient.getQueryState(list)?.isInvalidated).toBe(true)
+  expect(saleReads()).toBe(before)
+
+  await end(deleted)
+  await expectSales('Sale deleted · its stock goes back', app)
+})
+
+test('a gone read held after an assignment keeps the bill busy until the deletion answers', async () => {
+  vi.mocked(fetch).mockImplementation(answerByPath)
+  const app = await openSale()
+  const endAssignment = await startAssignment()
+  const end = await startDeletion('Undo')
+  const endRead = holdNext()
+  await endAssignment(assigned)
+
+  await endRead(gone)
+  await readFailed(app)
+
+  expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
+  expect(button('Copy')).toBeDisabled()
+  expect(button('Copy')).toHaveAttribute('aria-busy', 'true')
+  expect(button('Assign customer')).toBeDisabled()
+
+  await end(failed)
+
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
+})
+
+test.each<[string, Ending]>([
+  ['a success', assigned],
+  ['"already assigned"', alreadyAssigned],
+  ['a gone answer', gone],
+])('after the deletion succeeds, %s of the assignment reads and shows nothing', async (_case, ending) => {
+  vi.mocked(fetch).mockImplementation(answerByPath)
+  const app = await openSale()
+  const endAssignment = await startAssignment()
+  const end = await startDeletion('Undo')
+  // Still being read at the success, so the page has not left yet.
+  const endRead = await readAgain(app)
+  await end(deleted)
+  const before = saleReads()
+
+  await endAssignment(ending)
+
+  expect(saleReads()).toBe(before)
+  expect(screen.queryByText('Customer assigned')).not.toBeInTheDocument()
+  expect(screen.queryByText('sales list')).not.toBeInTheDocument()
+
+  await endRead(gone)
+
+  await expectSales('Sale deleted · its stock goes back', app)
+  expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
+  expect(saleReads()).toBe(before)
 })

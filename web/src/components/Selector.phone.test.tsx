@@ -3,8 +3,8 @@
  * its rows, search, clearing row, empty set, the `selected` mark and loading.
  */
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { testT } from '../i18n/testing'
@@ -28,9 +28,13 @@ function field() {
   return screen.getByRole('button', { name: /^Category/ })
 }
 
+/** Every button of the list but the search's own Clear, which is not a row. */
 function rowTexts(): (string | null)[] {
-  return within(screen.getByRole('dialog'))
+  const dialog = within(screen.getByRole('dialog'))
+  const clear = dialog.queryByRole('button', { name: 'Clear' })
+  return dialog
     .getAllByRole('button')
+    .filter((button) => button !== clear)
     .map((button) => button.textContent)
 }
 
@@ -146,6 +150,33 @@ describe('search', () => {
     await user.click(field())
     expect(screen.getByRole('searchbox')).toHaveValue('')
     expect(rowTexts()).toHaveLength(10)
+  })
+
+  test.each([
+    ['a tap', (user: UserEvent, clear: HTMLElement) => user.click(clear)],
+    [
+      'Enter',
+      (user: UserEvent, clear: HTMLElement) => {
+        act(() => clear.focus())
+        return user.keyboard('{Enter}')
+      },
+    ],
+  ])('clearing with %s keeps the list open and focus in the field, and picks nothing', async (_name, clearWith) => {
+    const user = userEvent.setup()
+    const onPick = vi.fn()
+    const { depth } = renderForm(<Controlled {...base} required options={numbered(12)} onPick={onPick} />)
+    await user.click(field())
+    const search = screen.getByRole('searchbox', { name: 'Search' })
+    await user.type(search, '1')
+    const open = depth()
+    await clearWith(user, screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(rowTexts()).toHaveLength(13)
+    expect(onPick).not.toHaveBeenCalled()
+    expect(submitSpy).not.toHaveBeenCalled()
+    expect(depth()).toBe(open)
   })
 
   test('Enter in the search field submits nothing and keeps focus inside the dialog', async () => {
