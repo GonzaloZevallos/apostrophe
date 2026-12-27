@@ -152,7 +152,7 @@ En la lista de Products:
 
 En el Onboarding:
 
-- Es la línea que muestra el paso 1 ya hecho, con el Product guardado, su List price de hoy y "Done" (`onboarding.md`, `VarietyDone`).
+- Es la línea que muestra el paso 1 ya hecho (`VarietyDone`), con el Product guardado, su List price de hoy y "Done". El paso está definido en `onboarding.md`.
 - La Unit sale de la misma lectura del Product que da el precio, sin ningún pedido nuevo.
 - El Onboarding crea en `gram`, así que lo más común es leer "x g". Otra Unit aparece cuando el Product se creó o se cambió fuera del Onboarding.
 
@@ -198,9 +198,9 @@ Criterios de éxito, que se comprueban con las pruebas:
 15. La lista nunca dice una Unit que el Product no tiene: con `undefined`, `null` o un texto desconocido se ve el monto solo, nunca "x g".
 16. En la lista, un Product en `gram` se lee igual que antes, carácter por carácter ("$ 1.000 x g").
 17. El nombre accesible de la fila de la lista dice el mismo precio y la misma Unit que se ven.
-18. En el Onboarding, la línea del precio guardado se lee en la Unit del Product: "$ 1.000 x u" en `unit`, "$ 1.000 x g" en `gram`, igual que antes, y "$ 1.000" con una Unit desconocida. La prueba de `VarietyDone` cubre los tres casos con el texto exacto.
+18. En el Onboarding, la línea del precio guardado se lee en la Unit del Product: "$ 1.000 x u" en `unit`, "$ 1.000 x g" en `gram`, igual que antes, y "$ 1.000" con una Unit que falta o es desconocida. La prueba del paso 1 (`VarietyStep.test.tsx`) cubre los cuatro casos con el texto exacto.
 19. New sale muestra el monto solo para todo Product, y ningún archivo de producción lee `COMMON_TEXT.perGram`.
-20. `catalogRow` sigue la misma regla en la línea de precio y en el nombre accesible, con y sin Bulk price; su prueba cubre `unit`, `gram` y una Unit desconocida.
+20. `catalogRow` sigue la misma regla en la línea de precio y en el nombre accesible, con y sin Bulk price; su prueba cubre `unit`, `gram`, una Unit desconocida y una que falta.
 21. Escribir la Unit de un precio no cambia ningún monto, total, redondeo ni Pricing rule.
 
 ## Límites conocidos
@@ -211,6 +211,7 @@ Criterios de éxito, que se comprueban con las pruebas:
 - Restaurar un Archived product conserva la Unit que tenía, no la que se haya marcado en New product al intentar usar el mismo nombre.
 - Un Product creado por unidad y sin precio podría ser retomado por el Onboarding, cuyos campos de precio hablan de gramos; queda para #1760.
 - Fuera de la lista de Products y de la línea del precio guardado en el Onboarding, los precios y los costos de "Cómo se escribe un precio con su Unit" siguen por gramo para todo Product: el bloque de estado, el aviso antes de eliminar un precio, "Price per gram" en Today's prices y el costo de una Stock entry en la página del Product. Como los Products nuevos nacen en "Unit", más de ellos llegan a esos textos.
+- La línea del precio guardado en el Onboarding todavía no lleva la clase `cifra-n`, así que sus dígitos no son Tabular figures, tampoco cuando la Unit falta o es desconocida y la línea es solo el monto. Afecta solo el ancho de los dígitos, y ninguna prueba lo controla.
 - `catalogRow`, el modelo de la fila para la futura vista Catalog del celular, ya escribe el precio en la Unit del Product, pero todavía ninguna pantalla lo usa; lo pone en pantalla la parte 2 de GH-846.
 - La ayuda del List price dice "in whole pesos" también en un Business que usa decimales; queda para #330.
 - El nombre de la Unit es "Kilogram", pero otros textos dicen "kilo" o "kilos", como las ayudas del formulario de precio.
