@@ -1,6 +1,7 @@
-/** The model of one row in the phone Products Catalog view: price line, hint, badge, hidden and the accessible name. Pure: types only. */
+/** The model of one row in the phone Products Catalog view: price line, hint, badge, hidden and the accessible name. Pure: no React and no `api/*`. */
 
 import type { TFunction } from 'i18next'
+import { priceWithUnit } from '../../copy/readers/priceWithUnit'
 import type { MoneyAmount, MoneyFormatter } from '../../format/money'
 
 export type CatalogRowStatus = 'no_entries' | 'sold_out' | 'low' | 'ok'
@@ -8,6 +9,8 @@ export type CatalogRowStatus = 'no_entries' | 'sold_out' | 'low' | 'ok'
 export interface CatalogRowInput {
   name: string
   currentPrice: { list_price: MoneyAmount; bulk_price: MoneyAmount | null } | null
+  /** The Product's Unit as received; one that is missing or unknown leaves the amount alone. */
+  unit: unknown
   isBulkPricing: boolean
   /** From GET /stock; undefined when /stock has no row for the product. */
   status?: CatalogRowStatus
@@ -25,7 +28,7 @@ export interface CatalogRowModel {
 function priceLineOf(input: CatalogRowInput, money: MoneyFormatter, t: TFunction): string {
   const price = input.currentPrice
   if (price === null) return t('products:row.noPrice')
-  const base = t('common:pricePerGram', { amount: money.money(price.list_price) })
+  const base = priceWithUnit(money.money(price.list_price), input.unit, t)
   if (!input.isBulkPricing || price.bulk_price === null) return base
   return base + t('products:row.bulk', { amount: money.money(price.bulk_price) })
 }

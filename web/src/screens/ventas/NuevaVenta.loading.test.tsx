@@ -118,6 +118,8 @@ test('a date change keeps what was typed and shows compact bars where prices wer
   await user.type(screen.getByLabelText('Shipping'), '00')
   expect(screen.getAllByText('$ 2.000').length).toBeGreaterThanOrEqual(1)
 
+  expect(screen.getByText('$ 1.000')).toBeInTheDocument()
+
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-10-01' } })
 
   // Everything typed is still there, and the form never went blank.
@@ -128,7 +130,7 @@ test('a date change keeps what was typed and shows compact bars where prices wer
   expect(screen.getAllByRole('progressbar')).toHaveLength(1)
   const form = document.querySelector<HTMLElement>('form.nueva-venta')
   expect(form?.querySelector('[aria-busy="true"].nueva-venta__cuerpo')).not.toBeNull()
-  expect(screen.queryByText('$ 1.000 x g')).not.toBeInTheDocument()
+  expect(screen.queryByText('$ 1.000')).not.toBeInTheDocument()
   expect(screen.queryByText('$ 2.000')).not.toBeInTheDocument()
   expect(screen.queryByText('$ 0')).not.toBeInTheDocument()
   expect(document.querySelectorAll('.cargando--compacto').length).toBeGreaterThanOrEqual(2)
@@ -141,7 +143,7 @@ test('a date change keeps what was typed and shows compact bars where prices wer
 
   answer(`/api/products?on=2026-10-01`, [ROSA_YESTERDAY])
 
-  expect(await screen.findByText('$ 1.500 x g')).toBeInTheDocument()
+  expect(await screen.findByText('$ 1.500')).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   expect(document.querySelector('.cargando--compacto')).toBeNull()
   expect(screen.getByLabelText('Line 1 grams')).toHaveValue('2')
