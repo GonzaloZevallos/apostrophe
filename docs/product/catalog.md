@@ -302,7 +302,7 @@ Criterios de éxito:
 - Listar Archived products en la pantalla del Catalog.
 - La posición del símbolo (siempre antes de la cifra) y un formato de plata propio del Catalog distinto del Money format del Business.
 - Un presupuesto de toques propio para la pantalla del Catalog, o volver a poner en Products un link a ella.
-- Elegir la Unit de un Product en alguna pantalla, o cambiar la redacción "Price per gram" o la etiqueta "Minimum in grams" de las pantallas de la app (#330, #318).
+- Elegir la Unit de un Product en alguna pantalla, o cambiar la redacción "Price per gram" o la etiqueta "Minimum in grams" de las pantallas de la app: no son del Catalog, y los define `product-unit.md`.
 - Reenviar o forzar la edición de los Pinned catalogs existentes al hacer el deploy de la parte 8 de GH-390 o de #1363.
 - Renombrar los campos con grams de los schemas del Catalog y de Telegram.
 - Renombrar la clave `catalog.price_per_gram_line`.
