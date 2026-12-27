@@ -24,11 +24,6 @@ const EXEMPT_FILES: CatchLists['exemptFiles'] = {
   '/src/phone/device.ts': { count: 1, reason: PROBE },
   '/src/phone/detectCountry.ts': { count: 1, reason: PROBE },
   '/src/i18n/parity.ts': { count: 1, reason: 'Tooling, not run by the app.' },
-  '/src/api/client.ts': {
-    count: 1,
-    reason:
-      'The `.catch(() => ({}))` on a refusal body: a `throw new ApiError` always follows, and importing `report.ts` there would be an import cycle.',
-  },
 }
 
 const EXEMPT_DIRECTORIES: CatchLists['exemptDirectories'] = {
