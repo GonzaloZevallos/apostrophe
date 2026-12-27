@@ -128,6 +128,19 @@ test('deleting says what takes the entry\'s place, then toasts "Price deleted"',
   expect(writes(fetchMock)).toEqual([{ call: 'DELETE /api/products/1/prices/3', body: undefined }])
 })
 
+test('the delete confirmation names the price that applies again in the Unit of the Product', async () => {
+  const user = userEvent.setup()
+  renderVarieties(
+    [pathTo(VARIETY_PRICES, { id: 1 })],
+    api({ 'GET /api/products/1': () => jsonResponse(200, { ...VARIETY_ROW, unit: 'unit' }) }),
+  )
+
+  await user.click((await screen.findAllByRole('button', { name: 'Delete this price' }))[0]!)
+
+  const dialog = await screen.findByRole('alertdialog')
+  expect(within(dialog).getByText('Back to $ 10.500 x u from 01/09')).toBeInTheDocument()
+})
+
 test('a delete marks the catalog stale', async () => {
   const user = userEvent.setup()
   const { queryClient } = renderVarieties(

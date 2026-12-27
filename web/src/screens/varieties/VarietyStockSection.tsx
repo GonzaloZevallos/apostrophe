@@ -17,6 +17,7 @@ import { checkedQuantityText } from '../../format/quantity'
 import { VARIETY_ENTRIES, WITHDRAWAL, pathTo } from '../../routes'
 import { ORIGIN_LABEL } from '../originLabel'
 import { VARIETIES_TEXT } from '../../copy/varieties'
+import { savedCost } from '../../copy/readers/priceWithUnit'
 import { OUT_OF_DATE_JOINER } from '../../copy/pinnedCatalog'
 
 const LAST = 3
@@ -65,7 +66,7 @@ export default function VarietyStockSection({
                   {formatDate(movement.date, today)}{OUT_OF_DATE_JOINER}{t(ORIGIN_LABEL[movement.origin])}
                 </span>
                 {movement.cost_per_gram !== null && (
-                  <span className="fila-entrada__linea2 cifra-n">{money.money(movement.cost_per_gram)}{VARIETIES_TEXT.elGramo}</span>
+                  <span className="fila-entrada__linea2 cifra-n">{savedCost(money.money(movement.cost_per_gram), movement.unit, t)}</span>
                 )}
               </span>
               <span className="fila-entrada__cifras">
