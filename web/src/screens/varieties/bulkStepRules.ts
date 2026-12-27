@@ -34,6 +34,11 @@ type Kind =
   | 'priceNotLower'
   | 'tooMany'
 
+/** The kinds that name the previous row. */
+type ComparisonKind = 'minimumNotHigher' | 'priceNotLower'
+/** The kinds that name their own row only. */
+type RowKind = Exclude<Kind, ComparisonKind | 'tooMany'>
+
 /** The server's codes, plain strings because `contract.json` does not list them yet. */
 const SERVER_KINDS = {
   'variety.bulk_step_incomplete': 'incomplete',
@@ -111,10 +116,13 @@ function readPrice(text: string, money: MoneyFormat): Field<number> {
 }
 
 /** The one place a refusal gets its words, for the app's and the server's refusals alike.
- * `row` is `null` for the error of the whole form. */
-function messageOf(kind: Kind, row: number | null, previousRow?: number): string {
+ * The error of the whole form has no row; a comparison also names the row it compares with. */
+function messageOf(kind: 'tooMany'): string
+function messageOf(kind: RowKind, row: number): string
+function messageOf(kind: ComparisonKind, row: number, previousRow: number): string
+function messageOf(kind: Kind, row?: number, previousRow?: number): string {
   const key = `refusals:bulkStep.${kind}` as const
-  if (row === null) return instanceText(key)
+  if (row === undefined) return instanceText(key)
   return instanceText(key, { bulkStep: row, previousBulkStep: previousRow })
 }
 
@@ -126,16 +134,19 @@ function filledRows(rows: readonly BulkStepRow[], { unit, money }: BulkStepsCont
   )
 }
 
-/** The first rule a row breaks, or `null`. A comparison is skipped when a value it needs is
- * blank or broke a rule of its own. */
-function kindOfRow({ minimum, price }: FilledRow, previous: FilledRow | undefined, listPrice: number | null): Kind | null {
-  if (minimum === null || price === null) return 'incomplete'
+/** The words for the first rule a row breaks, or `null`. A comparison is skipped when a value it
+ * needs is blank or broke a rule of its own. */
+function refusalOfRow({ row, minimum, price }: FilledRow, previous: FilledRow | undefined, listPrice: number | null): string | null {
+  if (minimum === null || price === null) return messageOf('incomplete', row)
   if (!minimum.ok || !price.ok) {
-    return FIELD_FAULTS.find((kind) => (!minimum.ok && minimum.fault === kind) || (!price.ok && price.fault === kind)) ?? null
+    const fault = FIELD_FAULTS.find((kind) => (!minimum.ok && minimum.fault === kind) || (!price.ok && price.fault === kind))
+    return fault === undefined ? null : messageOf(fault, row)
   }
-  if (previous?.minimum?.ok && minimum.value.hundredths <= previous.minimum.value.hundredths) return 'minimumNotHigher'
-  if (listPrice !== null && price.value >= listPrice) return 'priceNotBelowList'
-  if (previous?.price?.ok && price.value >= previous.price.value) return 'priceNotLower'
+  if (previous?.minimum?.ok && minimum.value.hundredths <= previous.minimum.value.hundredths) {
+    return messageOf('minimumNotHigher', row, previous.row)
+  }
+  if (listPrice !== null && price.value >= listPrice) return messageOf('priceNotBelowList', row)
+  if (previous?.price?.ok && price.value >= previous.price.value) return messageOf('priceNotLower', row, previous.row)
   return null
 }
 
@@ -145,9 +156,8 @@ export function readBulkSteps(rows: readonly BulkStepRow[], context: BulkStepsCo
   const steps: BulkStep[] = []
   const refusals: BulkStepRefusal[] = []
   filled.forEach((current, index) => {
-    const previous = filled[index - 1]
-    const kind = kindOfRow(current, previous, context.listPrice)
-    if (kind !== null) refusals.push({ row: current.row, message: messageOf(kind, current.row, previous?.row) })
+    const message = refusalOfRow(current, filled[index - 1], context.listPrice)
+    if (message !== null) refusals.push({ row: current.row, message })
     else if (current.minimum?.ok && current.price?.ok) {
       steps.push({ price: current.price.value, minimum: current.minimum.value.wire })
     }
@@ -165,12 +175,12 @@ export function bulkStepServerRefusal(
 ): BulkStepRefusal | { row: null; message: string } | null {
   if (!isKeyOf(SERVER_KINDS, code)) return null
   const kind = SERVER_KINDS[code]
-  if (kind === 'tooMany') return { row: null, message: messageOf(kind, null) }
+  if (kind === 'tooMany') return { row: null, message: messageOf(kind) }
   if (step === undefined) return null
   const sent = rows.flatMap((typed, index) => (isBlank(typed) ? [] : [index + 1]))
   const row = sent[step - 1]
-  const previous = sent[step - 2]
-  const needsPrevious = kind === 'minimumNotHigher' || kind === 'priceNotLower'
-  if (row === undefined || (needsPrevious && previous === undefined)) return null
-  return { row, message: messageOf(kind, row, previous) }
+  if (row === undefined) return null
+  if (kind !== 'minimumNotHigher' && kind !== 'priceNotLower') return { row, message: messageOf(kind, row) }
+  const previousRow = sent[step - 2]
+  return previousRow === undefined ? null : { row, message: messageOf(kind, row, previousRow) }
 }
