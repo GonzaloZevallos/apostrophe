@@ -88,6 +88,7 @@ src_main_tsx-->src_styles
 src_main_tsx-->src_theme
 src_main_tsx-->src_theme_ts
 src_queryClient_ts-->src_api
+src_queryClient_ts-->src_errorReports
 src_queryClient_ts-->src_routes_ts
 src_queryClient_ts-->src_session_ts
 src_results-->src_copy
