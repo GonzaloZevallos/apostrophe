@@ -32,5 +32,6 @@ export const PLACEHOLDERS: Record<string, keyof typeof SAMPLES> = {
   quantity: 'quantity',
   toDate: 'date',
   total: 'amount',
+  unitAbbr: 'name',
   unitPluralLower: 'name',
 }

@@ -94,6 +94,11 @@ function decode(shot: { png: Buffer | null; failure: string | null }): PNG {
 
 const changed = named('the page changed while it was shot', 'built')
 
+// What a page does on a scroll, done inside the `scrollTo` call: a `scroll` event arrives only at the
+// browser's next rendering update, which a read of the page can beat.
+const onScrollTo = (react: string) =>
+  `<script>{ const jump = window.scrollTo.bind(window); window.scrollTo = (to) => { jump(to); ${react} } }</script>`
+
 describe('takeShot on a phone page (scroll and stitch)', () => {
   it('refuses a page that jumps on its first scroll', async () => {
     const shot = await shoot(
@@ -308,11 +313,6 @@ describe('takeShot reading on after a miss', () => {
     }
   }
 
-  // What a page does on a scroll, done inside the `scrollTo` call: a `scroll` event arrives only at the
-  // browser's next rendering update, which a read of the page can beat.
-  const onScrollTo = (react: string) =>
-    `<script>{ const jump = window.scrollTo.bind(window); window.scrollTo = (to) => { jump(to); ${react} } }</script>`
-
   // 3000 px: frames at 0, 812, 1624 and 2188. The hero grows on the first scroll, so frame 1 misses;
   // `later` runs on every scroll beyond it.
   const jumps = (later = '') =>
@@ -398,5 +398,39 @@ describe('takeShot reading on after a miss', () => {
     expect(passing.shot.failure).toBeNull()
     expect(passing.scrolls).toEqual([0, 0, 0, 812, 988, 0])
     expect(records).toEqual([])
+  }, TAKE_SHOT_TEST_MS)
+})
+
+// The sizes `takeShot` compares between two frames are the browser's own, unrounded (GH-2108).
+describe('takeShot on a size that moves by less than 1/128 px', () => {
+  // A 33 px band squashed from the top to 4.125 px, and to 33 times `second` on the first scroll. The page is
+  // 820 px tall, so the second frame is 8 px down: further down, Chromium's floats lose the difference.
+  const squashed = (second: number) =>
+    html(
+      `<div id="squashed" style="height:33px;transform-origin:top;transform:scaleY(0.125);background:${RED}"></div>${bands([787, GREEN])}
+       ${onScrollTo(`if (scrollY > 0) document.getElementById('squashed').style.transform = 'scaleY(${second})'`)}`,
+    )
+
+  it('takes a page whose height goes from 4.125 to 4.124998092651367 px between frames', async () => {
+    const shot = await shoot(squashed(0.12499994))
+    expect(decode(shot).height).toBe((33 + 787) * CAPTURE_SCALE)
+  }, TAKE_SHOT_TEST_MS)
+
+  it('refuses a page whose height shrinks by 1/64 px between frames', async () => {
+    const shot = await shoot(squashed(4.109375 / 33))
+    expect(shot).toEqual({ png: null, failure: changed })
+  }, TAKE_SHOT_TEST_MS)
+
+  // The measured geometry (docs/evidence/GH-1908-archived-product-capture.md), with no injected size: the
+  // "Restaurar" icon at its place on the page, whose path Chromium reads as 4.125 px high at offset 0 and
+  // 4.124996185302734 px at offset 175, the second frame of this page.
+  it('takes a page whose icon path reads a different height once it is scrolled', async () => {
+    const icon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="display:block"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4.5h4.5"/></svg>`
+    const shot = await shoot(
+      html(
+        `<div style="height:231.3125px"></div><button style="display:block;border:0;padding:0">${icon}</button>${bands([733.6875, GREEN])}`,
+      ),
+    )
+    expect(decode(shot).height).toBe((VIEWPORT.height + 175) * CAPTURE_SCALE)
   }, TAKE_SHOT_TEST_MS)
 })

@@ -208,6 +208,32 @@ describe('the list', () => {
     expect(screen.queryByText('Sir Jack')).toBeNull()
   })
 
+  test("a price reads in the Product's own Unit, the stock figure in its Stock row's", async () => {
+    renderApp(VARIETIES_PATH, {
+      answers: {
+        'GET /api/products': () => json(200, [aProduct({ id: 1, unit: 'unit', current_price: price(12000) })]),
+        'GET /stock': () => json(200, { total: 5, products: [stockRow(1, { quantity: 5, unit: 'gram' })], entries: [] }),
+      },
+    })
+
+    const row = await screen.findByRole('link', { name: /x u/ })
+
+    expect(within(row).getByText('$ 12.000 x u')).toBeInTheDocument()
+    expect(within(row).getByText('5 g')).toBeInTheDocument()
+  })
+
+  test('a Product with a Unit the front does not know shows the amount alone, never per gram', async () => {
+    renderApp(VARIETIES_PATH, {
+      answers: {
+        'GET /api/products': () => json(200, [{ ...aProduct({ id: 1, current_price: price(12000) }), unit: 'furlong' }]),
+        'GET /stock': () => json(200, { total: 5, products: [stockRow(1, { quantity: 5, unit: 'gram' })], entries: [] }),
+      },
+    })
+
+    // The exact string matcher takes the element's whole text: "$ 12.000 x g" would not match.
+    expect(await screen.findByText('$ 12.000')).toBeInTheDocument()
+  })
+
   test('the summary line counts what is not ok by word, in stock-status order', async () => {
     renderApp(VARIETIES_PATH)
     await tapStock()

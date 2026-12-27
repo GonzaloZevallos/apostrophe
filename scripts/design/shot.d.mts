@@ -14,8 +14,6 @@ export type SizeEntry = {
   top?: number;
   pinned?: boolean;
   same_node?: boolean;
-  rawWidth?: number;
-  rawHeight?: number;
   [flag: string]: string | number | boolean | null | undefined;
 };
 export type Snapshot = { entries: ReadonlyArray<SizeEntry>; counts: Readonly<Record<string, number>> };
@@ -140,7 +138,6 @@ export type FrameRead = {
 export function shiftMiss(frame0: FrameRead, frameN: FrameRead, side: Side): string | null;
 export type Difference = {
   condition: string;
-  failing: boolean;
   path?: string;
   ordinal?: number;
   order?: number | null;
