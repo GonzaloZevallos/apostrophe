@@ -314,6 +314,10 @@ async function readAgain({ queryClient }: App) {
   return end
 }
 
+/** An error answer is drawn some ticks after it arrives: an absence means nothing before. */
+const readFailed = ({ queryClient }: App) =>
+  waitFor(() => expect(queryClient.getQueryState(keys.sale('10'))?.status).toBe('error'))
+
 /** Opened from the Account, voided, left and opened again, with that page's read held. */
 async function reopenFromAccount() {
   const account = { ...FROM_ACCOUNT, from: pathTo(CUSTOMER, { id: SALE.customer.id }) }
@@ -336,6 +340,7 @@ test.each<[string, Ending]>([
   const goneScreenDrawn = watchForGoneScreen()
 
   await endRead(gone)
+  await readFailed(app)
 
   expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
   expect(arrows()).toEqual([`‹ ${SALE.customer.name}`])
@@ -367,7 +372,7 @@ test.each<[string, Ending, string]>([
 
   await endRead(ending)
 
-  expect(screen.getByText(words)).toBeInTheDocument()
+  expect(await screen.findByText(words)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
 })
 
@@ -381,7 +386,7 @@ test('with none of the Sale cached, a gone read shows the gone screen while the 
 
   await endRead(gone)
 
-  expect(screen.getByRole('link', GONE_LINK)).toBeInTheDocument()
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
 })
 
 test('someone else had deleted it first: the reopened page reads it again once and says it is gone', async () => {
@@ -404,6 +409,7 @@ test('the page that started it, its own read gone while pending, never draws the
   const end = await startDeletion('Void')
   const endRead = await readAgain(app)
   await endRead(gone)
+  await readFailed(app)
   expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
   const goneScreenDrawn = watchForGoneScreen()
 
@@ -465,6 +471,7 @@ test('a gone read held after an assignment keeps the bill busy until the deletio
   await endAssignment(assigned)
 
   await endRead(gone)
+  await readFailed(app)
 
   expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
   expect(button('Copy')).toBeDisabled()
@@ -473,7 +480,7 @@ test('a gone read held after an assignment keeps the bill busy until the deletio
 
   await end(failed)
 
-  expect(screen.getByRole('link', GONE_LINK)).toBeInTheDocument()
+  expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
 })
 
 test.each<[string, Ending]>([
