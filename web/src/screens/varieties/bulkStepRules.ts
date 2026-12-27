@@ -136,7 +136,7 @@ function filledRows(rows: readonly BulkStepRow[], { unit, money }: BulkStepsCont
 
 /** The words for the first rule a row breaks, or `null`. A comparison is skipped when a value it
  * needs is blank or broke a rule of its own. */
-function refusalOfRow({ row, minimum, price }: FilledRow, previous: FilledRow | undefined, listPrice: number | null): string | null {
+function messageOfRow({ row, minimum, price }: FilledRow, previous: FilledRow | undefined, listPrice: number | null): string | null {
   if (minimum === null || price === null) return messageOf('incomplete', row)
   if (!minimum.ok || !price.ok) {
     const fault = FIELD_FAULTS.find((kind) => (!minimum.ok && minimum.fault === kind) || (!price.ok && price.fault === kind))
@@ -156,7 +156,7 @@ export function readBulkSteps(rows: readonly BulkStepRow[], context: BulkStepsCo
   const steps: BulkStep[] = []
   const refusals: BulkStepRefusal[] = []
   filled.forEach((current, index) => {
-    const message = refusalOfRow(current, filled[index - 1], context.listPrice)
+    const message = messageOfRow(current, filled[index - 1], context.listPrice)
     if (message !== null) refusals.push({ row: current.row, message })
     else if (current.minimum?.ok && current.price?.ok) {
       steps.push({ price: current.price.value, minimum: current.minimum.value.wire })
