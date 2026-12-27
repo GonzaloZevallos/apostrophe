@@ -1,10 +1,10 @@
 /**
- * The computer's three tables (variety, week, month) and the cost sub-row under each week
+ * The computer's three tables (variety, week, month) and the second line under each week
  * and month (`AnalisisCompu.dc.html`). Rendered only at computer width, chosen once by
  * `useViewport()` in `AnalisisContenido`; the phone renders cards instead.
  */
 
-import { Fragment, type ReactNode } from 'react'
+import { Fragment } from 'react'
 import type { AnalysisView } from '../api/analysis'
 import { formatDateShort, formatMonthLong } from '../format/dates'
 import { useMoney } from '../format/moneyContext'
@@ -18,29 +18,24 @@ import { isAmountFigure, type PeriodFigure, type PeriodFigureKind, periodFigures
 import { productPendingMark } from './analisis/pendingSuffix'
 import NoBestWeekLine from './analisis/NoBestWeekLine'
 
-/** The week and month tables' figure columns after the Period one, in the order of the row
- * (`AnalisisCompu.dc.html`). Every cell is the `periodFigures` entry of its kind: the table
- * only lays the figures out. */
+/** The week and month tables' figure columns after the Sales one, in the order of the row
+ * (`docs/product/analysis-layout.md`). Every cell is the `periodFigures` entry of its kind,
+ * and every amount of another kind goes to the row's second line: the table only lays the
+ * figures out. */
 const PERIOD_COLUMNS: readonly { kind: PeriodFigureKind; header: string }[] = [
   { kind: 'averageSale', header: ANALYSIS_TEXT.ventaPromedio },
   { kind: 'sold', header: ANALYSIS_TEXT.vendido },
-  { kind: 'gifted', header: ANALYSIS_TEXT.regalaste },
-  { kind: 'expenses', header: COMMON_TEXT.expenses },
-  { kind: 'purchases', header: ANALYSIS_TEXT.compras },
   { kind: 'profit', header: COMMON_TEXT.profit },
   { kind: 'cash', header: COMMON_TEXT.cash },
 ]
 
-const COST_KINDS: readonly PeriodFigureKind[] = ['costOfGoods', 'shortfall', 'withdrawal']
-
-/** The Sales column, which comes first after the Period one and is the card's headline. */
-const SALES_HEADER = COMMON_TEXT.sales
+const COLUMN_KINDS = new Set<PeriodFigureKind>(PERIOD_COLUMNS.map((column) => column.kind))
 
 function PeriodHeaders({ periodHeader }: { periodHeader: string }) {
   return (
     <tr>
-      <th className="analisis__celda-periodo">{periodHeader}</th>
-      <th className="analisis__num">{SALES_HEADER}</th>
+      <th>{periodHeader}</th>
+      <th className="analisis__num">{COMMON_TEXT.sales}</th>
       {PERIOD_COLUMNS.map((column) => (
         <th key={column.kind} className="analisis__num">
           {column.header}
@@ -50,27 +45,32 @@ function PeriodHeaders({ periodHeader }: { periodHeader: string }) {
   )
 }
 
+/** An amount of a week or month row, in an element of its own that never wraps. */
+function Amount({ children }: { children: string }) {
+  return <span className="analisis__monto-cifra">{children}</span>
+}
+
 /** One figure cell: the amount, or the "No sales" words, then the pending marker. */
-function FigureCell({ figure, children }: { figure: PeriodFigure | undefined; children?: ReactNode }) {
+function FigureCell({ figure }: { figure: PeriodFigure | undefined }) {
   if (figure?.kind === 'sold') {
     return (
       <td className="analisis__num cifra-n">
         <SoldQuantity sold={figure.sold} zero="collapsed" amountClassName="cifra-n" />
-        {children}
       </td>
     )
   }
+  const amount = figure?.parts.amount ?? null
   return (
     <td className="analisis__num cifra-n">
-      {figure?.parts.amount}
+      {amount !== null && <Amount>{amount}</Amount>}
       {figure?.parts.none}
       {figure?.parts.marker}
-      {children}
     </td>
   )
 }
 
-/** The Sales cell and every figure cell of a week or month row. */
+/** The Sales cell, with the Best week mark (the Best week is chosen by Sales), and every
+ * figure cell of a week or month row. */
 function PeriodCells({
   sales,
   figures,
@@ -82,21 +82,24 @@ function PeriodCells({
 }) {
   return (
     <>
-      <td className="analisis__num cifra-n">{sales}</td>
-      {PERIOD_COLUMNS.map((column) => (
-        <FigureCell key={column.kind} figure={figures.find((entry) => entry.kind === column.kind)}>
-          {column.kind === 'profit' && best && (
+      <td className="analisis__num cifra-n">
+        <Amount>{sales}</Amount>
+        {best && (
+          <>
+            {' '}
             <span className="analisis__etiqueta-mejor">{BEST_WEEK_TABLE_MARK}</span>
-          )}
-        </FigureCell>
+          </>
+        )}
+      </td>
+      {PERIOD_COLUMNS.map((column) => (
+        <FigureCell key={column.kind} figure={figures.find((entry) => entry.kind === column.kind)} />
       ))}
     </>
   )
 }
 
-/** The computer tables' sub-row under a week or month: the same cost figures the phone's
- * card shows, spanning the row's columns (`AnalisisCompu.dc.html`). The cell is never sticky;
- * the block inside it is. */
+/** The computer tables' second line under a week or month: every amount of the row that has
+ * no column, in the order `periodFigures` returns them, spanning the row's columns. */
 function CostSubRow({
   figures,
   current,
@@ -113,9 +116,15 @@ function CostSubRow({
         <div role="group" aria-labelledby={labelId} className="analisis__costos">
           {figures
             .filter(isAmountFigure)
-            .filter((entry) => COST_KINDS.includes(entry.kind))
+            .filter((entry) => !COLUMN_KINDS.has(entry.kind))
             .map((entry, index) => (
-              <AmountRow key={index} variant="compact" label={entry.before.trimEnd()} value={entry.parts} />
+              <AmountRow
+                key={index}
+                variant="compact"
+                // The card writes "expenses" in lowercase; the line's label is capitalised.
+                label={entry.kind === 'expenses' ? COMMON_TEXT.expenses : entry.before.trimEnd()}
+                value={entry.parts}
+              />
             ))}
         </div>
       </td>
@@ -144,7 +153,7 @@ export function TablaVariedades({ products }: { products: AnalysisView['month'][
             <tr key={variety.product_id}>
               <td>{variety.name}</td>
               <td className="analisis__num cifra-n">
-                {money.money(variety.sales_without_shipping)}
+                {money.keepTogether(money.money(variety.sales_without_shipping))}
               </td>
               <td className="analisis__num cifra-n">
                 {variety.share_percent !== null ? `${variety.share_percent}%` : ''}
@@ -152,12 +161,12 @@ export function TablaVariedades({ products }: { products: AnalysisView['month'][
               <td className="analisis__num cifra-n">{rowQuantityText(variety.quantity_sold, variety.unit)}</td>
               <td className="analisis__num cifra-n">{rowQuantityText(variety.quantity_gifted, variety.unit)}</td>
               <td className="analisis__num cifra-n">
-                {money.money(variety.cost.costed)}
+                {money.keepTogether(money.money(variety.cost.costed))}
                 {productPendingMark(variety.cost.pending)}
               </td>
               <td className="analisis__num analisis__celda-margen cifra-n">
                 <span className="cifra-n">
-                  {money.money(variety.margin.amount)}
+                  {money.keepTogether(money.money(variety.margin.amount))}
                   {productPendingMark(variety.margin.pending)}
                 </span>
                 {variety.margin.percent !== null && (
@@ -195,7 +204,7 @@ export function TablaSemanas({
             return (
               <Fragment key={week.first_day}>
                 <tr className={current ? 'analisis__fila-actual' : undefined}>
-                  <td id={`${ids}-wt-${week.first_day}`} className="analisis__celda-periodo">
+                  <td id={`${ids}-wt-${week.first_day}`}>
                     {formatDateShort(week.first_day)}
                   </td>
                   <PeriodCells sales={money.money(week.sales)} figures={figures} best={week.best} />
@@ -237,7 +246,7 @@ export function TablaMeses({
             return (
               <Fragment key={row.month}>
                 <tr>
-                  <td id={`${ids}-mt-${row.month}`} className="analisis__celda-periodo">
+                  <td id={`${ids}-mt-${row.month}`}>
                     {formatMonthLong(row.month)}
                   </td>
                   <PeriodCells sales={money.money(row.sales)} figures={figures} />

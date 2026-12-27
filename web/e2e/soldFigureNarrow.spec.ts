@@ -26,8 +26,8 @@ const COMPUTER = { width: 1280, height: 800 }
 
 /** The Sold column's place in a week or month row: Period, Sales, Average sale, Sold. */
 const SOLD_COLUMN = 3
-/** Cells of a week or month row; the cost sub-row under it has one. */
-const ROW_CELLS = 9
+/** Cells of a week or month row; the second line under it has one. */
+const ROW_CELLS = 6
 
 type Sold = { unit: string; quantity: number }[]
 
