@@ -22,7 +22,7 @@ import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ApiError, NetworkError, UnreadableAnswer, get } from '../../api/client'
+import { ApiError, NetworkError, UnparseableAnswer, UnreadableAnswer, get } from '../../api/client'
 import { archivedCatalogQueryOptions, catalogQueryOptions } from '../../api/catalog'
 import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
 import { keys } from '../../api/keys'
@@ -164,7 +164,11 @@ function VarietyPageView({
   }, [anchored, location.hash])
 
   // A movements answer the front cannot read is refused whole, like a Stock answer: no row dropped, none in a guessed Unit.
-  const unreadableMovements = movementsQuery.error instanceof UnreadableAnswer ? movementsQuery.error : null
+  // One that is not even JSON says nothing about its figures, and leaves the page up.
+  const unreadableMovements =
+    movementsQuery.error instanceof UnreadableAnswer && !(movementsQuery.error instanceof UnparseableAnswer)
+      ? movementsQuery.error
+      : null
   const failure = varietyQuery.error ?? pricesQuery.error ?? stockQuery.error ?? unreadableMovements
   if (gone || (failure instanceof ApiError && isGone(failure.code))) {
     return <GoneScreen label={COMMON_TEXT.varieties} to={VARIETIES} />
