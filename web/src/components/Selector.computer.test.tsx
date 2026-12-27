@@ -178,6 +178,62 @@ describe('search in the dropdown', () => {
     expect(search).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option 1' }).id)
   })
 
+  test('Enter on Clear empties the search and picks nothing', async () => {
+    const user = userEvent.setup()
+    const onPick = vi.fn()
+    renderForm(<Controlled {...base} required options={numbered(12)} onPick={onPick} />)
+    await user.click(field())
+    const search = screen.getByRole('searchbox', { name: 'Search' })
+    await user.type(search, '1')
+    await user.keyboard('{ArrowDown}')
+    expect(search).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option 10' }).id)
+    // Tab closes the dropdown by design, so × takes the focus directly.
+    act(() => screen.getByRole('button', { name: 'Clear' }).focus())
+    await user.keyboard('{Enter}')
+    expect(onPick).not.toHaveBeenCalled()
+    expect(submitSpy).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(12)
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(search).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option 1' }).id)
+  })
+
+  test('clearing with the pointer keeps the dropdown open and focus in the field', async () => {
+    const user = userEvent.setup()
+    const onPick = vi.fn()
+    renderForm(<Controlled {...base} required options={numbered(12)} onPick={onPick} />)
+    await user.click(field())
+    const search = screen.getByRole('searchbox', { name: 'Search' })
+    await user.type(search, '1')
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  test('a press on the space around the field leaves focus in it, so the keys still work', async () => {
+    const user = userEvent.setup()
+    const onDocument = vi.fn()
+    document.addEventListener('keydown', onDocument)
+    renderForm(<Controlled {...base} required options={numbered(12)} />)
+    await user.click(field())
+    const search = screen.getByRole('searchbox', { name: 'Search' })
+    // The space around the field has no role or name of its own: it is what stands before the list.
+    const around = screen.getByRole('listbox').previousElementSibling
+    if (around === null) throw new Error('the list has nothing before it')
+    await user.click(around)
+    expect(search).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(search).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Option 2' }).id)
+    onDocument.mockClear()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(field()).toHaveFocus()
+    expect(onDocument).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', onDocument)
+  })
+
   test('no search at 8 options; the empty set shows its message', async () => {
     const user = userEvent.setup()
     const { unmount } = renderForm(<Controlled {...base} required options={numbered(8)} />)
