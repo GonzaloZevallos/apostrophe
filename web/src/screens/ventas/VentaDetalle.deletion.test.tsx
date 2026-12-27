@@ -49,11 +49,17 @@ function VentasProbe() {
 
 const ME: Me = { email: 'ana@x.com', business_name: 'La Huerta', today: '2026-10-03', shown_language: SHOWN_EN, money: { symbol: '$', decimals: 0 } }
 
-/** `inShell` draws the back arrow that shows what the screen declared. */
-async function openSale(state: unknown = saleJustSaved(), { inShell = false } = {}) {
+interface Harness {
+  /** Draws the back arrow that shows what the screen declared. */
+  inShell?: boolean
+  /** Holds every navigation to Sales, so the Sale's page stays mounted until it resolves. */
+  salesLoader?: () => Promise<null>
+}
+
+async function openSale(state: unknown = saleJustSaved(), { inShell = false, salesLoader }: Harness = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const pages = [
-    { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe /> },
+    { path: SALES, handle: { screen: 'sales' }, element: <VentasProbe />, loader: salesLoader },
     { path: SALE_ROUTE, handle: { screen: 'sale' }, element: <VentaDetalle /> },
   ]
   const router = createMemoryRouter(
@@ -405,21 +411,24 @@ test('someone else had deleted it first: the reopened page reads it again once a
 })
 
 test('the page that started it, its own read gone while pending, never draws the gone screen', async () => {
-  const app = await openSale()
-  await tap('Void')
-  await screen.findByRole('alertdialog')
-  // Answered outside `act`, which would batch away a gone screen that lasts one commit.
-  let answerDeletion: (response: Response) => void = () => undefined
-  vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (answerDeletion = resolve)))
-  await tap('Yes, void')
+  // Sales is held: a page that leaves at once would unmount before its gone screen could show.
+  let arrive: () => void = () => undefined
+  const arrival = new Promise<null>((resolve) => (arrive = () => resolve(null)))
+  const app = await openSale(saleJustSaved(), { salesLoader: () => arrival })
+  const end = await startDeletion('Void')
   const endRead = await readAgain(app)
   await endRead(gone)
   await readFailed(app)
-  expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
   const goneScreenDrawn = watchForGoneScreen()
 
-  answerDeletion(await gone())
+  await end(gone)
+  await waitFor(() => expect(app.router.state.navigation.state).toBe('loading'))
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 
+  expect(goneScreenDrawn()).toBe(false)
+  // The deletion's ending has been rendered, on the page still there.
+  expect(button('Void')).not.toHaveAttribute('aria-disabled')
+  await act(async () => arrive())
   await expectSales(GONE_WORDS, app)
   expect(goneScreenDrawn()).toBe(false)
 })
@@ -505,12 +514,12 @@ test.each<[string, Ending]>([
   await endAssignment(ending)
 
   expect(saleReads()).toBe(before)
+  expect(screen.queryByText('Customer assigned')).not.toBeInTheDocument()
   expect(screen.queryByText('sales list')).not.toBeInTheDocument()
 
   await endRead(gone)
 
   await expectSales('Sale deleted · its stock goes back', app)
-  expect(screen.queryByText('Customer assigned')).not.toBeInTheDocument()
   expect(screen.queryByText(GONE_WORDS)).not.toBeInTheDocument()
   expect(saleReads()).toBe(before)
 })
