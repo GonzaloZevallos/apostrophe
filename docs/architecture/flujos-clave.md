@@ -432,39 +432,39 @@ La revisión no abre la base ni escribe en el repositorio. Pasa si la copia del 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant P as Página (VentaDetalle)
-    participant H as useVoidSale
-    participant A as API
-    participant C as Cachés
-    P->>H: toca "Anular"
-    H->>A: GET /sales/{id}
-    A-->>H: la venta, para preguntar
-    P->>H: confirma
-    H->>C: guarda el registro del borrado, pendiente
-    H->>A: DELETE /sales/{id}
-    P->>C: si su lectura responde que no está, muestra la venta igual
-    A-->>H: respuesta del borrado
-    H->>C: si salió bien, marca ventas, stock y clientes como viejos
-    C-->>H: el registro pasa a éxito o a error
-    H-->>P: con éxito, va a Ventas con un aviso
-    H->>A: si otro ya la había borrado, la página vuelve a leerla una vez
-    P->>C: una asignación que responde tarde pregunta por el borrado
+    participant Pagina
+    participant useVoidSale
+    participant API
+    participant Caches
+    Pagina->>useVoidSale: toca "Anular"
+    useVoidSale->>API: GET /sales/{id}
+    API-->>useVoidSale: la venta, para preguntar
+    Pagina->>useVoidSale: confirma
+    useVoidSale->>Caches: guarda el registro del borrado, pendiente
+    useVoidSale->>API: DELETE /sales/{id}
+    Pagina->>Caches: si su lectura responde que no está, muestra la venta igual
+    API-->>useVoidSale: respuesta del borrado
+    useVoidSale->>Caches: si salió bien, marca ventas, stock y clientes como viejos
+    Caches-->>useVoidSale: el registro pasa a éxito o a error
+    useVoidSale-->>Pagina: con éxito, va a Ventas con un aviso
+    useVoidSale->>API: si otro ya la había borrado, la página vuelve a leerla una vez
+    Pagina->>Caches: una asignación que responde tarde pregunta por el borrado
 ```
 
 ### Fuentes
 
 | Paso | Archivo | Símbolo |
 | --- | --- | --- |
-| 1 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | `askToVoid` |
-| 2 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `read` |
-| 3 | [web/src/api/sales.ts](../../web/src/api/sales.ts) | `getSale` |
-| 4 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `confirmVoid` |
-| 5 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `send` |
-| 6 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `useVoidSale` |
-| 7 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | `readFailed` |
+| 1 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | askToVoid |
+| 2 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | read |
+| 3 | [web/src/api/sales.ts](../../web/src/api/sales.ts) | getSale |
+| 4 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | confirmVoid |
+| 5 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | send |
+| 6 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
+| 7 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | readFailed |
 | 8 | [app/sales/adapters/router.py](../../app/sales/adapters/router.py) | `delete_sale` |
-| 9 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `useVoidSale` |
-| 10 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `useVoidSale` |
-| 11 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | `onDeleted` |
-| 12 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `refetch` |
-| 13 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `deletionOf` |
+| 9 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
+| 10 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | useVoidSale |
+| 11 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | onDeleted |
+| 12 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | refetch |
+| 13 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | deletionOf |
