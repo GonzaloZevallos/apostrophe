@@ -9,12 +9,12 @@
  *   `continue` outside nested functions (read bluntly: jump targets are not followed), so a
  *   catch that rethrows only some errors does not pass.
  *
- * A `.catch(` needs an inline function with a block body. A catch with no binding, or with a
- * destructured one, passes only when it throws.
+ * A `.catch(` needs an inline function with a block body that is not a generator. A catch with
+ * no binding, or with a destructured one, passes only when it throws.
  *
- * Limits: `onError` callbacks and the second argument of `.then` are not covered, and a nested
- * scope that shadows the import is not resolved. The rule proves the call is written, not that
- * a report is sent.
+ * Limits: `onError` callbacks, the second argument of `.then` and a catch written with element
+ * access (`p['catch'](...)`) are not covered, and a nested scope that shadows the import is not
+ * resolved. The rule proves the call is written, not that a report is sent.
  *
  * `findUnreportedCatches` reads source text; `compareCatches` holds the result against the
  * exempt and pending lists of `catchReports.real.test.ts`.
@@ -81,10 +81,11 @@ function plainName(name: ts.BindingName | undefined): string | undefined {
   return name !== undefined && ts.isIdentifier(name) ? name.text : undefined
 }
 
-/** The handler of a `.catch(`, or `undefined` when it is not an inline function with a block. */
+/** The handler of a `.catch(`, or `undefined` when it is not an inline function whose block runs. */
 function inlineHandler(handler: ts.Expression | undefined): Catch | undefined {
   if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return undefined
-  if (!ts.isBlock(handler.body)) return undefined
+  // Calling a generator only builds it: its block never runs.
+  if (!ts.isBlock(handler.body) || handler.asteriskToken !== undefined) return undefined
   const [first] = handler.parameters
   const parameter = first?.dotDotDotToken === undefined ? plainName(first?.name) : undefined
   return { body: handler.body, parameter }

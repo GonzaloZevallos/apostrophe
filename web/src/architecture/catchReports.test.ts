@@ -12,7 +12,7 @@ function offenders(source: string, path = PATH): number {
 }
 
 const inTry = (clause: string): string => `${IMPORT}function f() { try { g() } ${clause} }`
-const inLoop = (body: string): string => inTry(`catch (caught) { ${body} }`)
+const inCatch = (body: string): string => inTry(`catch (caught) { ${body} }`)
 const onPromise = (handler: string): string => `${IMPORT}g().catch(${handler})`
 
 describe('a catch that passes', () => {
@@ -53,9 +53,10 @@ describe('a catch that offends', () => {
     ['imports the name as a type', inTry(silent).replace('{ reportUnexpected }', '{ type reportUnexpected }')],
     ['returns early before the last throw', inTry('catch (caught) { if (x) return null; throw caught }')],
     ['throws only sometimes', inTry('catch (caught) { if (x) throw caught; show() }')],
-    ['breaks in an inner loop before the throw', inLoop('for (;;) { break } throw caught')],
+    ['breaks in an inner loop before the throw', inCatch('for (;;) { break } throw caught')],
     ['continues an outer loop before the throw', `${IMPORT}function f() { out: for (;;) { try { g() } catch (caught) { if (x) continue out; throw caught } } }`],
     ['names its .catch( handler', onPromise('handle')],
+    ['has a generator .catch( handler, whose body never runs', onPromise('function* (caught) { reportUnexpected(caught) }')],
     ['has a .catch( expression body', onPromise('(caught) => reportUnexpected(caught)')],
     ['has no .catch( handler', onPromise('')],
     ['is an optional .catch( that says nothing', `${IMPORT}g()?.catch(() => {})`],
