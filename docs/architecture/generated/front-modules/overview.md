@@ -49,6 +49,7 @@ src_Root_tsx-->src_shell
 src_api-->src_components
 src_api-->src_copy
 src_api-->src_domain
+src_api-->src_errorReports
 src_api-->src_format
 src_api-->src_i18n
 src_api-->src_sales
@@ -101,6 +102,7 @@ src_sales-->src_api
 src_sales-->src_components
 src_sales-->src_copy
 src_sales-->src_domain
+src_sales-->src_errorReports
 src_sales-->src_flash
 src_sales-->src_format
 src_sales-->src_i18n
