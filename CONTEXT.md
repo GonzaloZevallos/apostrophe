@@ -332,7 +332,7 @@ De las últimas 8 semanas de lunes a domingo, la que tiene el total de Sales má
 _Avoid_: top week, record week
 
 **Best weekday**:
-Desde el First record, el día de la semana con el total de Sales más alto; en un empate gana el día que viene antes de lunes a domingo, y no se marca ninguno cuando todos son $0. _In the app_: Best day.
+Desde el First record, el día de la semana con el total de Sales más alto; en un empate gana el día que viene antes de lunes a domingo, y no hay ninguno cuando todos son $0. La API lo sigue marcando, pero la pantalla no muestra ninguna marca: se reconoce por la barra más larga y su cifra (docs/product/analysis-layout.md). _In the app_: no tiene palabra propia.
 _Avoid_: peak day, top day
 
 **Stock shortfall**:
@@ -783,9 +783,13 @@ Lo que el front dice de un error suyo: tipo de error, plantilla de la ruta, rele
 _Avoid_: crash report, client error, telemetry, stack trace
 
 **Void effect**:
-Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: no tiene palabra propia; se lee en la línea del pago de la confirmación de Void del detalle de la Sale ("Its payment of {amount} ({method}) is deleted too."), y el Balance todavía no se muestra.
+Lo que pasaría con la plata si se anulara una Sale en este momento: el On-the-spot payment que se borra con ella y el Balance de su Customer sin esa Sale, con su situación. Se calcula al leer el detalle de la Sale y nunca se guarda; una cifra que no se puede dar es null, nunca 0, y los Payments posteriores nunca figuran como borrados (docs/product/void-effect.md). En la API es `void_effect`; _In the app_: no tiene palabra propia; se lee en las líneas del pago y del Balance de la confirmación de Void del detalle de la Sale ("Its payment of {amount} ({method}) is deleted too." y, según la situación, "{customer} will owe you {amount}.", "{customer} will have a credit of {amount}." o "{customer} will owe you nothing.").
 _Avoid_: void preview, refund, reversal, Undo, delete impact
 
 **Payment reveal**:
 Lo que hace la ficha de un Customer al volver de guardar un Payment o una Sale abiertos desde ella: empieza arriba y muestra entera la fila de ese Payment o de esa Sale en la cuenta, una sola vez y sin quitarle la página a quien vende si ya la tocó. Es la única excepción a volver al lugar donde se estaba, y su regla completa vive en `docs/product/payment-reveal.md`. En la app: no tiene palabra propia.
 _Avoid_: highlight, jump, auto-scroll, scroll restoration, note
+
+**Analysis layout**:
+Cómo se ubican y se leen las cifras de Analysis: la escala de las barras por día de la semana, las columnas y la segunda línea de las tablas, el lugar del selector de mes y de las marcas, y los títulos de sección. Nunca decide una cifra ni su cálculo, y su regla completa vive en `docs/product/analysis-layout.md`. En la app: no tiene palabra propia.
+_Avoid_: dashboard layout, grid, redesign

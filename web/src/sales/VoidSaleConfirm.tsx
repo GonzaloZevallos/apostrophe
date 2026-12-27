@@ -3,6 +3,7 @@
  * is the Sale read for this question; how it is deleted belongs to whoever draws it.
  */
 
+import type { TFunction } from 'i18next'
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SaleDetail } from '../api/sales'
@@ -54,6 +55,29 @@ function onTheSpotPayment(voidEffect: unknown, money: MoneyFormatter): { amount:
   return shown === money.magnitude(0) ? null : { amount: shown, method }
 }
 
+/** How the Customer's Balance ends up without the Sale, as the finished line from
+ * `void_effect.balance_after`, or null when it cannot be read: no Customer name, no finite figure,
+ * a standing that is none of the three, or an owes or credit figure that shows as zero. The
+ * standing chooses the sentence, never the figure's sign. Never throws. */
+function balanceAfterLine(customer: unknown, voidEffect: unknown, money: MoneyFormatter, t: TFunction): string | null {
+  if (typeof customer !== 'object' || customer === null || !('name' in customer)) return null
+  const { name } = customer
+  if (typeof name !== 'string' || name.trim() === '') return null
+  if (typeof voidEffect !== 'object' || voidEffect === null || !('balance_after' in voidEffect)) return null
+  const after = voidEffect.balance_after
+  if (typeof after !== 'object' || after === null) return null
+  if (!('balance' in after) || !('standing' in after)) return null
+  const { balance, standing } = after
+  // Checked before any formatter sees it: `magnitude` throws on NaN and Infinity.
+  if (typeof balance !== 'number' || !Number.isFinite(balance)) return null
+  if (standing === 'settled') return t('sales:detail.confirm.willOweNothing', { customer: name })
+  if (standing !== 'owes' && standing !== 'credit') return null
+  const amount = money.magnitude(balance)
+  if (amount === money.magnitude(0)) return null
+  if (standing === 'owes') return t('sales:detail.confirm.willOwe', { customer: name, amount })
+  return t('sales:detail.confirm.willHaveCredit', { customer: name, amount })
+}
+
 export interface VoidSaleConfirmProps {
   sale: SaleDetail
   onConfirm: () => void
@@ -66,11 +90,12 @@ export default function VoidSaleConfirm({ sale, onConfirm, onCancel, returnFocus
   const { t } = useTranslation()
   const payment = onTheSpotPayment(sale.void_effect, money)
   const paymentLine = payment === null ? [] : [t('sales:detail.confirm.paymentDeleted', payment)]
+  const balanceLine = balanceAfterLine(sale.customer, sale.void_effect, money, t)
 
   return (
     <ConfirmDialog
       title={deleteTitle(sale, money)}
-      detail={[...paymentLine, t('common:cannotUndo')]}
+      detail={[...paymentLine, ...(balanceLine === null ? [] : [balanceLine]), t('common:cannotUndo')]}
       confirmText={t('sales:detail.yesVoid')}
       cancelText={t('common:noKeep')}
       onConfirm={onConfirm}

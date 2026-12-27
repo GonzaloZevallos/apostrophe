@@ -206,6 +206,37 @@ describe('the Received/Change helper', () => {
     expect(change()).toHaveTextContent('Change $ 500')
   })
 
+  // jsdom sees no layout: the class is what holds the line; the e2e spec proves that it does.
+  const HELD = 'cobro__vuelto--held'
+
+  test('with Received typed and no figure, the Change row is held in flow, empty and silent', async () => {
+    const user = userEvent.setup()
+    mount({ priced: pricedOf(3000) })
+    await ready()
+    await user.type(received(), '2999')
+    expect(change()).toHaveClass(HELD)
+    expect(change()).toBeEmptyDOMElement()
+    await user.clear(received())
+    await user.type(received(), 'abc')
+    expect(change()).toHaveClass(HELD)
+    expect(change()).toBeEmptyDOMElement()
+  })
+
+  test('with Received blank the Change row is not held, and it stays held once the figure appears', async () => {
+    const user = userEvent.setup()
+    mount({ priced: pricedOf(3000) })
+    await ready()
+    expect(change()).not.toHaveClass(HELD)
+    await user.type(received(), '   ')
+    expect(change()).not.toHaveClass(HELD)
+    await user.clear(received())
+    await user.type(received(), '3500')
+    expect(change()).toHaveTextContent('Change $ 500')
+    expect(change()).toHaveClass(HELD)
+    await user.clear(received())
+    expect(change()).not.toHaveClass(HELD)
+  })
+
   test('what was typed is kept after a failed save', async () => {
     stubFetch('rejected')
     const user = userEvent.setup()

@@ -107,7 +107,7 @@ function minorToDecimalString(minor: number, decimals: number): string {
  * `toFixed`, no `float` product. A figure that is not whole is shown at the business's decimals,
  * half up away from zero. */
 export function moneyFormatter(format: MoneyFormat): MoneyFormatter {
-  const keepPattern = new RegExp(`${escapedForRegExp(format.symbol)} (?=\\d)`, 'g')
+  const keepPattern = new RegExp(`${escapedForRegExp(format.symbol)} (?=-?\\d)`, 'g')
   const written = (amount: MoneyAmount, gap: string): string => {
     const { negative, figure } = figureOf(amount, format.decimals)
     return `${format.symbol}${gap}${negative ? '-' : ''}${figure}`
