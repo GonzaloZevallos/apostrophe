@@ -159,6 +159,33 @@ describe("the Today's prices card", () => {
   })
 })
 
+/** The stock row is in `gram` (18), so a price in another Unit can only come from the Product. */
+describe("the state block's price Unit", () => {
+  async function stateRows(): Promise<HTMLElement[]> {
+    await card()
+    const list = within(screen.getByRole('main')).getByRole('list', { name: '24K Gold' })
+    return within(list).getAllByRole('listitem')
+  }
+
+  test.each([
+    { kind: 'active', routes: LIVE, archived: false },
+    { kind: 'archived', routes: ARCHIVED, archived: true },
+  ])("an $kind Product's price reads in the Product's Unit, its Stock in the stock row's", async ({ routes, archived }) => {
+    renderVarietiesInShell([PAGE], api({ ...routes, 'GET /api/products/1': product(PRICE, archived, 'unit') }))
+
+    const [stock, price] = await stateRows()
+    expect(stock).toHaveTextContent('18 g')
+    expect(price).toHaveTextContent(/^\$ 11\.000 x u$/)
+  })
+
+  test('an unknown Unit on the Product leaves the amount alone, whatever the stock row says', async () => {
+    renderVarietiesInShell([PAGE], api({ ...LIVE, 'GET /api/products/1': product(PRICE, false, 'furlong') }))
+
+    const [, price] = await stateRows()
+    expect(price).toHaveTextContent(/^\$ 11\.000$/)
+  })
+})
+
 describe("the Unit in the Today's prices card", () => {
   // The stock row (`STOCK`) says `gram` in every case here: only the Product's own Unit may name the price.
   test("names the Product's Unit, not its stock row's", async () => {
