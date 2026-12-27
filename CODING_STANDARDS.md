@@ -131,16 +131,16 @@ React, Vite and TypeScript in `web/`, built from the design in `docs/product/des
 
 ### Phone
 
-What "feels like an app" means below the 900 px computer breakpoint (the computer layouts
-are out of its scope). The app ships to phones as this same web app, so whatever the web
-does on a phone is the final app. The same eight requirements, with the same labels, are in
-the design README's "En el celular"; the two texts are one rule.
+What "feels like an app" means below the 900 px computer breakpoint (the computer layouts are out of its scope;
+`DESIGN_STANDARDS.md`, "Visual bar", holds for both). The app ships to phones as this same web app, so whatever the web does
+on a phone is the final app. The same eight requirements, with the same labels, are in the design README's "En el celular"; the two texts are one rule.
 
 Each part is **checked** (`web/e2e/mobile.spec.ts` fails on it, under the named `Rule` of
 `web/src/mobile-standard/violation.ts`) or **review** (a reviewer enforces it). Where
 `docs/product/accounts.md` (the installed shell), ADR-0027, ADR-0028, ADR-0029 or ADR-0048
 already decides a point, this section cites it and does not restate it. An area's product
-doc may record a deliberate exception; without one, this standard wins over an area issue.
+doc may record a deliberate exception (for a Visual bar rule only the owner grants one, with
+its date); without one, this standard wins over an area issue.
 
 1. **Chrome.**
    - Checked: the bottom bar with its +, and the header, are inside the viewport at load
@@ -156,7 +156,7 @@ doc may record a deliberate exception; without one, this standard wins over an a
      included, and a text action gets padding, not just its line height (`touch-target`); the only
      exemption is a link inside running text. `user-select: none` and `touch-action: manipulation`
      on buttons, tabs and the bar (`user-select`, `touch-action`).
-   - Review: 8 px between neighbours; nothing depends on hover; every button and row has an
+   - Review: **Nothing overlaps, is cut or touches an edge** ("Visual bar"); nothing depends on hover; every button and row has an
      `:active` state and no default tap highlight (both the installed shell's, accounts.md).
 3. **Inputs.**
    - Checked: font-size of at least 16 px on every input, select and date (`input-font`); an
@@ -175,8 +175,8 @@ doc may record a deliberate exception; without one, this standard wins over an a
      venta did, ADR-0028).
    - A Settings form saved with a main button has it fixed at the bottom while the keyboard is closed, on short and long forms,
      through `PinnedActions`. Its errors and the offline notice go above the button. The button never covers content, and toasts
-     sit above it. A screen that saves on each tap gets no button. The only exceptions are the ones in
-     `docs/product/navigation.md`, "Excepción conocida". Onboarding steps are outside this rule for now.
+     sit above it. A screen that saves on each tap gets no button. The only exceptions are the ones in `docs/product/navigation.md`,
+     "Excepción conocida". Onboarding steps do not have it yet; that is not an exception to **Pinned main button**.
    - A sheet is a history entry: system back and Escape close it, and the background scroll is locked (ADR-0027).
    - A confirmation ("Antes de borrar", "¿Descartás la venta?") is a short dialog with two buttons of at least 44 px, not a sheet.
      Escape and system back dismiss it as its "No" does.

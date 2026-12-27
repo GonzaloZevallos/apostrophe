@@ -478,7 +478,7 @@ Un aviso que el vendedor toca para abrir aquello a lo que apunta. Su oración ll
 _Avoid_: banner, card button, row, callout, alert
 
 **Design capture**:
-La captura lado a lado del archivo de diseño de una pantalla y la app construida, adjunta a un PR como evidencia de revisión y juzgada a ojo contra el Drawing as guide. Nunca es un paso del Gate. En el teléfono la captura se toma en el viewport real del teléfono, sin agrandarlo nunca (scroll y unión); una pantalla que la herramienta no puede capturar queda not-captured y se informa como "not compared", nunca como AE 0 ni como un pase, y nunca bloquea. Su regla completa vive en `docs/product/design-capture.md`.
+La captura lado a lado del archivo de diseño de una pantalla y la app construida, adjunta a un PR como evidencia de revisión y juzgada a ojo contra el Drawing as guide; nunca es un paso del Gate, y en el teléfono se toma en su viewport real, sin agrandarlo nunca (scroll y unión). Una pantalla que la herramienta no puede capturar queda not-captured y se informa como "not compared", nunca como AE 0 ni como un pase; eso no bloquea por sí solo, pero nunca reemplaza la mirada a la app en marcha que pide la Visual bar. Su regla completa vive en `docs/product/design-capture.md`.
 _Avoid_: screenshot test, visual regression test, snapshot, gate step
 
 **Screen image**:
@@ -522,11 +522,11 @@ El control del Gate que recorre las filas de teléfono del registro de pantallas
 _Avoid_: mobile test, phone audit, lint, allowlist
 
 **Drawing as guide**:
-Una diferencia con el dibujo es un hallazgo solo cuando el dueño, en el teléfono, leería o haría algo distinto. La definición escrita del producto y los ADRs ganan sobre el dibujo. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
+Una diferencia con el dibujo es un hallazgo solo cuando el dueño, en el teléfono, leería o haría algo distinto; la definición escrita del producto y los ADRs ganan sobre el dibujo. Juzga solo la diferencia con un dibujo: una falla visual de la app en marcha es siempre un hallazgo, con dibujo o sin él (Visual bar). En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
 _Avoid_: exact spec, pixel-perfect, design fidelity, mockup diff
 
 **Phone first**:
-Cuando hay que elegir, sale primero el flujo que funciona en el teléfono. El pulido es una tarea posterior que el dueño o PM elige programar. La computadora conserva todas las capacidades pero no recibe pulido dedicado. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
+Cuando hay que elegir, sale primero el flujo que funciona en el teléfono, y la computadora, que conserva todas las capacidades, nunca le gana al teléfono. No sirve para descartar ni postergar una falla visual en ninguno de los dos: la de una pantalla que la tarea toca se arregla en esa tarea, y la encontrada en otro lado abre su propio issue. En la app: no tiene palabra propia; la regla vive en DESIGN_STANDARDS.md.
 _Avoid_: mobile-only, responsive, mobile first, polish pass
 
 **Stored language**:
@@ -793,3 +793,7 @@ _Avoid_: highlight, jump, auto-scroll, scroll restoration, note
 **Analysis layout**:
 Cómo se ubican y se leen las cifras de Analysis: la escala de las barras por día de la semana, las columnas y la segunda línea de las tablas, el lugar del selector de mes y de las marcas, y los títulos de sección. Nunca decide una cifra ni su cálculo, y su regla completa vive en `docs/product/analysis-layout.md`. En la app: no tiene palabra propia.
 _Avoid_: dashboard layout, grid, redesign
+
+**Visual bar**:
+Las reglas del dueño sobre cómo se tiene que ver y comportar toda pantalla de la app en marcha, en el teléfono y en la computadora, cada una con un nombre estable, qué falla, qué pasa y su test o "review". Una tarea arregla antes de fusionarse las fallas de las pantallas que toca, y solo el dueño da una excepción nueva, con fecha. Su texto completo vive en `DESIGN_STANDARDS.md`, "Visual bar"; en la app no tiene palabra propia.
+_Avoid_: polish, pixel-perfect, style guide, UI guidelines, design fidelity, Drawing as guide
