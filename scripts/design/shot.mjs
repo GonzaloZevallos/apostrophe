@@ -74,6 +74,7 @@ const SIZE_STEP = 1 / 128
 // How much a width or height changed, signed: 0 under `SIZE_STEP`. The one place two reads of a size are
 // compared: changed is `!== 0`, shrank is `< 0`.
 const resizedBy = (before, after) => (Math.abs(after - before) < SIZE_STEP ? 0 : after - before)
+
 // Flags named like a field of the change itself are dropped, so they cannot shadow it.
 const flagsOf = ({
   index: _index,
@@ -399,8 +400,8 @@ export function regionMiss(metrics, clip, side, { layer = false } = {}) {
 // The size rule, on drawn elements, before and after the viewport grew: the page may only have
 // become taller. A miss is a top that moves (an element that is fixed or sticky, or inside one,
 // is exempt from the top only), a width that changes, a height that shrinks (both by 1/128 px or
-// more, `resizedBy`), a node that was replaced, or a path whose count changed. Records are `{ path, ordinal, top, width, height,
-// pinned, same_node }` plus the count per path.
+// more, `resizedBy`), a node that was replaced, or a path whose count changed. Records are
+// `{ path, ordinal, top, width, height, pinned, same_node }` plus the count per path.
 export function sizeRecordMiss(before, after, side) {
   const afterByKey = new Map(after.entries.map((entry) => [keyOf(entry), entry]))
   const missed = before.entries.some((entry) => {
