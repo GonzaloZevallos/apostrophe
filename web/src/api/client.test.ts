@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ApiError, FRONT_HEADER, NetworkError, UNKNOWN_CODE, UnparseableAnswer, UnreadableAnswer, del, get, getBlob, patch, post, put, putBody } from './client'
+import { ApiError, NetworkError, UNKNOWN_CODE, UnparseableAnswer, UnreadableAnswer, del, get, getBlob, patch, post, put, putBody } from './client'
+import { FRONT_HEADER } from './frontHeader'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

@@ -1,5 +1,6 @@
 """The front's own header is one name and value on both sides: `app/front_header.py` for the
-server and the Python callers, `FRONT_HEADER` in `web/src/api/client.ts` for the front."""
+server and the Python callers, `FRONT_HEADER` in
+`web/src/api/frontHeader.ts` for the front."""
 
 import re
 from pathlib import Path
@@ -9,7 +10,7 @@ import pytest
 from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CLIENT_TS = REPO_ROOT / "web" / "src" / "api" / "client.ts"
+FRONT_HEADER_TS = REPO_ROOT / "web" / "src" / "api" / "frontHeader.ts"
 
 
 def declaration(name: str, value: str) -> str:
@@ -19,12 +20,12 @@ def declaration(name: str, value: str) -> str:
 def assert_declares_front_header(source: str) -> None:
     found = len(re.findall(re.escape(declaration(FRONT_HEADER_NAME, FRONT_HEADER_VALUE)), source))
     assert found == 1, (
-        f"client.ts declares FRONT_HEADER as app/front_header.py says {found} times, not once"
+        f"frontHeader.ts declares FRONT_HEADER as app/front_header.py says {found} times, not once"
     )
 
 
 def test_the_front_declares_the_header_of_app_front_header() -> None:
-    assert_declares_front_header(CLIENT_TS.read_text(encoding="utf-8"))
+    assert_declares_front_header(FRONT_HEADER_TS.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(

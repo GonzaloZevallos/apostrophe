@@ -13,7 +13,7 @@
  * model page zoom, not text size.
  */
 
-import { FRONT_HEADER } from '../src/api/client.js'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { SALE_NEW, SALES, VARIETIES } from '../src/routes.js'
 import { expect, test, withToastRecorder, type WorkerServer } from './fixtures.js'

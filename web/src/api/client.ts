@@ -6,6 +6,8 @@
  * `ApiError`.
  */
 
+import { FRONT_HEADER } from './frontHeader.ts'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -60,10 +62,6 @@ interface ErrorBody {
  * a server error apart by name, not by repeating this literal (open review
  * finding: a renamed sentinel would otherwise silently fall through unnoticed). */
 export const UNKNOWN_CODE = 'unknown'
-
-/** The front's own header, the same name and value as `app/front_header.py`: a request
- * that carries it came from the app. */
-export const FRONT_HEADER = { 'X-Apostrophe-Front': '1' } as const
 
 /** The `ApiError` a refused answer's parsed body stands for. A body that is not an object
  * (`null` included) carries no code. */

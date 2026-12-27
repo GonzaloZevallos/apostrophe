@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, FRONT_HEADER, NetworkError, UnreadableAnswer } from '../api/client'
+import { ApiError, NetworkError, UnreadableAnswer } from '../api/client'
+import { FRONT_HEADER } from '../api/frontHeader'
 import errorReports from '../api/errorReports.json'
 import { keys } from '../api/keys'
 import { queryClient } from '../queryClient'

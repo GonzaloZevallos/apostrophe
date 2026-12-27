@@ -11,7 +11,7 @@
  * every `goto` and the sink asserted empty at the end, as every e2e spec does.
  */
 
-import { FRONT_HEADER } from '../src/api/client.js'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { LOGIN, SETTINGS_APPEARANCE } from '../src/routes.js'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.js'

@@ -7,7 +7,7 @@
  * the sale's from the response.
  */
 
-import { FRONT_HEADER } from '../../src/api/client.js'
+import { FRONT_HEADER } from '../../src/api/frontHeader.js'
 import { STOCK_COST_LABEL, VARIETY_NAME_LABEL } from './labels.js'
 import {
   CUSTOMER,

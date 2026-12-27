@@ -311,5 +311,5 @@ test.describe('Record payment on a phone over a long breakdown', () => {
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 // Imported down here, not at the top: the toast rule (`e2eToastRule.test.ts`) lists this spec's
 // sites by line number, and a line above them would move every one.
-import { FRONT_HEADER } from '../src/api/client.js'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { rowProblems, savedPaymentRow } from './helpers/accountRow.js'

@@ -6,7 +6,8 @@
  * sign in.
  */
 
-import { ApiError, FRONT_HEADER, NetworkError, UnreadableAnswer } from '../api/client'
+import { ApiError, NetworkError, UnreadableAnswer } from '../api/client'
+import { FRONT_HEADER } from '../api/frontHeader'
 import { keys } from '../api/keys'
 import { queryClient } from '../queryClient'
 import { screenAtPath } from '../routes'
