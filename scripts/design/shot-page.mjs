@@ -34,8 +34,9 @@ export function fixedInPage(elements) {
 
 // One entry per drawn element (width and height above 0): its index among all the elements, its
 // tag-and-class path, its ordinal among the drawn elements of that path in document order, its top in
-// document coordinates, its size (rounded to 0.01, and unrounded), whether it is pinned (computed `position` fixed or sticky, or
-// inside such an element), and whether it is `.pantalla` or holds one. Also the count per path,
+// document coordinates (rounded to 0.01), its size as the browser gives it, unrounded (`resizedBy` in `shot.mjs`
+// compares it), whether it is pinned (computed `position` fixed or sticky, or inside such an element), and
+// whether it is `.pantalla` or holds one. Also the count per path,
 // whether the 900 px query matches, and the inline `--vv-alto`.
 export function snapshotInPage(elements) {
   const seen = {}
@@ -62,11 +63,8 @@ export function snapshotInPage(elements) {
       path,
       ordinal,
       top: Math.round((rect.top + window.scrollY) * 100) / 100,
-      width: Math.round(rect.width * 100) / 100,
-      height: Math.round(rect.height * 100) / 100,
-      // Unrounded, beside the rounded ones: only the diagnostic of a miss reads them (`shot.mjs`).
-      rawWidth: rect.width,
-      rawHeight: rect.height,
+      width: rect.width,
+      height: rect.height,
       pinned,
       pantalla: element.classList.contains('pantalla') || element.querySelector('.pantalla') !== null,
     })

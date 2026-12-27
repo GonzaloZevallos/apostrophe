@@ -786,34 +786,33 @@ describe('shiftMiss', () => {
   })
 
   describe('frameDifferences', () => {
-    const failing = (frame0: FrameRead, frameN: FrameRead) => frameDifferences(frame0, frameN).filter((d) => d.failing)
-    const main = { path: 'main', ordinal: 0, order: 0, failing: true }
+    const main = { path: 'main', ordinal: 0, order: 0 }
 
     it('is empty for the same page one frame further down', () => {
       expect(frameDifferences(read(), later({}))).toEqual([])
     })
 
     it('reports a scroll that did not land, on either read', () => {
-      expect(failing(read({ scrollTop: 1 }), later({ scrollTop: 843 }, [entry('main', { top: -742 }), barShifted]))).toEqual([
-        { condition: 'top read scroll', failing: true, before: 0, after: 1 },
-        { condition: 'scroll', failing: true, before: 844, after: 843 },
+      expect(frameDifferences(read({ scrollTop: 1 }), later({ scrollTop: 843 }, [entry('main', { top: -742 }), barShifted]))).toEqual([
+        { condition: 'top read scroll', before: 0, after: 1 },
+        { condition: 'scroll', before: 844, after: 843 },
       ])
     })
 
     it('reports a different scrollHeight, viewport width and viewport height', () => {
-      expect(failing(read(), later({ scrollHeight: 2001, viewport: { width: 380, height: 700 } }))).toEqual([
-        { condition: 'scrollHeight', failing: true, before: 2000, after: 2001 },
-        { condition: 'viewport width', failing: true, before: PHONE.width, after: 380 },
-        { condition: 'viewport height', failing: true, before: PHONE.height, after: 700 },
+      expect(frameDifferences(read(), later({ scrollHeight: 2001, viewport: { width: 380, height: 700 } }))).toEqual([
+        { condition: 'scrollHeight', before: 2000, after: 2001 },
+        { condition: 'viewport width', before: PHONE.width, after: 380 },
+        { condition: 'viewport height', before: PHONE.height, after: 700 },
       ])
     })
 
     it('reports --vv-alto as a parsed number, or null when it does not parse, and still as changed', () => {
-      expect(failing(read({ vvAlto: '844px' }), later({ vvAlto: 'secret text' }))).toEqual([
-        { condition: '--vv-alto', failing: true, before: 844, after: null },
+      expect(frameDifferences(read({ vvAlto: '844px' }), later({ vvAlto: 'secret text' }))).toEqual([
+        { condition: '--vv-alto', before: 844, after: null },
       ])
-      expect(failing(read({ vvAlto: null }), later({ vvAlto: '812.5px' }))).toEqual([
-        { condition: '--vv-alto', failing: true, before: null, after: 812.5 },
+      expect(frameDifferences(read({ vvAlto: null }), later({ vvAlto: '812.5px' }))).toEqual([
+        { condition: '--vv-alto', before: null, after: 812.5 },
       ])
     })
 
@@ -824,45 +823,57 @@ describe('shiftMiss', () => {
         entry('div.bar', { top: 12, pinned: false }),
         entry('nav', { top: 100 - 844 }),
       ]
-      expect(failing(read({}, before), later({}, after))).toEqual([
+      expect(frameDifferences(read({}, before), later({}, after))).toEqual([
         { ...main, condition: 'replaced', before: { width: 390, height: 60 }, after: { width: 391, height: 59 } },
         { ...main, condition: 'width', before: 390, after: 391 },
         { ...main, condition: 'height', before: 60, after: 59 },
         { ...main, condition: 'top', before: 100, after: 105 },
-        { condition: 'missing', failing: true, path: 'p', ordinal: 0, order: 1, before: { width: 390, height: 60 }, after: null },
-        { condition: 'pinned', failing: true, path: 'div.bar', ordinal: 0, order: 2, before: true, after: false },
+        { condition: 'missing', path: 'p', ordinal: 0, order: 1, before: { width: 390, height: 60 }, after: null },
+        { condition: 'pinned', path: 'div.bar', ordinal: 0, order: 2, before: true, after: false },
       ])
     })
 
     it('reports a changed count, and the element that came with it as added', () => {
       const added = entry('p', { width: 10, height: 20 })
       const more = withCounts(later({}, [...scrolled, added]), { main: 1, 'div.bar': 1, p: 1 })
-      expect(failing(read(), more)).toEqual([
-        { condition: 'added', failing: true, path: 'p', ordinal: 0, order: null, before: null, after: { width: 10, height: 20 } },
-        { condition: 'count', failing: true, path: 'p', before: 0, after: 1 },
+      expect(frameDifferences(read(), more)).toEqual([
+        { condition: 'added', path: 'p', ordinal: 0, order: null, before: null, after: { width: 10, height: 20 } },
+        { condition: 'count', path: 'p', before: 0, after: 1 },
       ])
     })
 
-    it('lists a raw width or height 1/128 px apart that the rounded values hide, without failing', () => {
-      const before = [entry('main', { width: 100.01, height: 60, rawWidth: 100.006, rawHeight: 60 })]
-      const after = [entry('main', { top: -744, width: 100.01, height: 60, rawWidth: 100.014, rawHeight: 60.007 })]
-      const first = read({}, before)
-      const next = later({}, after)
-      expect(frameDifferences(first, next)).toEqual([
-        { ...main, condition: 'width', failing: false, before: 100.006, after: 100.014 },
+    it('refuses a width 1/128 px apart that rounds to the same 0.01, and lets a smaller height step pass', () => {
+      const first = read({}, [entry('main', { width: 100.006, height: 60 })])
+      const next = later({}, [entry('main', { top: -744, width: 100.014, height: 60.007 })])
+      expect(frameDifferences(first, next)).toEqual([{ ...main, condition: 'width', before: 100.006, after: 100.014 }])
+      expect(shiftMiss(first, next, 'built')).toBe(MISS)
+      expect(sizesChanged(first.snapshot, next.snapshot)).toStrictEqual([
+        { pinned: false, same_node: true, path: 'main', ordinal: 0, before: { width: 100.01, height: 60 }, after: { width: 100.01, height: 60.01 } },
       ])
-      expect(shiftMiss(first, next, 'built')).toBeNull()
-      expect(sizesChanged(first.snapshot, next.snapshot)).toEqual([])
     })
 
-    it('reports the unrounded sizes of a failing width, and keeps them out of sizesChanged', () => {
-      const first = read({}, [entry('main', { width: 100.02, rawWidth: 100.015625 })])
-      const next = later({}, [entry('main', { top: -744, width: 100.03, rawWidth: 100.03125 })])
+    it('reports the unrounded sizes of a changed width, and sizesChanged prints them rounded', () => {
+      const first = read({}, [entry('main', { width: 100.015625 })])
+      const next = later({}, [entry('main', { top: -744, width: 100.03125 })])
       expect(frameDifferences(first, next).filter((d) => d.path === 'main')).toEqual([
         { ...main, condition: 'width', before: 100.015625, after: 100.03125 },
       ])
       expect(sizesChanged(first.snapshot, next.snapshot)).toStrictEqual([
         { pinned: false, same_node: true, path: 'main', ordinal: 0, before: { width: 100.02, height: 60 }, after: { width: 100.03, height: 60 } },
+      ])
+    })
+
+    it('reports the unrounded size of an element that is missing, added or replaced', () => {
+      const size = { width: 10.015625, height: 4.125 }
+      const gone = later({}, [barShifted])
+      expect(frameDifferences(read({}, [entry('main', size), base[1] as Entry]), gone)).toContainEqual(
+        expect.objectContaining({ condition: 'missing', before: size, after: null }),
+      )
+      const more = withCounts(later({}, [...scrolled, entry('p', size)]), { main: 1, 'div.bar': 1, p: 1 })
+      expect(frameDifferences(read(), more)).toContainEqual(expect.objectContaining({ condition: 'added', after: size }))
+      const swapped = later({}, [entry('main', { top: -744, same_node: false, ...size }), barShifted])
+      expect(frameDifferences(read({}, [entry('main', size), base[1] as Entry]), swapped)).toEqual([
+        { ...main, condition: 'replaced', before: size, after: size },
       ])
     })
   })
@@ -882,7 +893,6 @@ describe('shiftMiss', () => {
     const height = (path: string, order: number, before: number, after: number, over: Partial<Listed> = {}): Listed => ({
       at: at(1, 844),
       condition: 'height',
-      failing: true,
       path,
       ordinal: 0,
       order,
@@ -902,42 +912,36 @@ describe('shiftMiss', () => {
     it('gives counts and largest changes, then the page conditions, then each element once', () => {
       const note = differenceNote(
         record([
-          { at: at(null, 0), condition: 'width', failing: false, path: 'p', ordinal: 0, order: 0, before: 10.25, after: 10.265625 },
-          { at: at(1, 844), condition: 'scrollHeight', failing: true, before: 2000, after: 2060 },
-          { at: at(1, 844), condition: 'count', failing: true, path: 'li.row', before: 3, after: 4 },
+          { at: at(1, 844), condition: 'scrollHeight', before: 2000, after: 2060 },
+          { at: at(1, 844), condition: 'count', path: 'li.row', before: 3, after: 4 },
           height('div.card', 1, 60, 64),
           height('div.card', 1, 60, 120.5, { at: at(2, 1688) }),
-          { at: at(2, 1688), condition: 'missing', failing: true, path: 'nav', ordinal: 2, order: 2, before: { width: 3, height: 4 }, after: null },
+          { at: at(2, 1688), condition: 'missing', path: 'nav', ordinal: 2, order: 2, before: { width: 3, height: 4 }, after: null },
         ]),
       )
       expect(note).toBe(
         'difference (built): first miss at frame 1 at offset 844; frames read 3 of 3, complete' +
           '; failing: scrollHeight 1 (largest 60), count 1 (largest 1), height 2 (largest 60.5), missing 1' +
-          '; not failing today (raw): width 1 (largest 0.015625)' +
           '; page: scrollHeight 2000 -> 2060 at frame 1' +
           '; page: count li.row 3 -> 4 at frame 1' +
           '; div.card #0: height 60 -> 120.5 at frame 1, frame 2' +
-          '; nav #2: missing 3x4 -> none at frame 2' +
-          '; p #0: width (not failing today) 10.25 -> 10.265625 at second top read',
+          '; nav #2: missing 3x4 -> none at frame 2',
       )
     })
 
     it('cuts the list at 20 distinct elements and keeps the counts over all of them', () => {
-      const raw: Listed = { at: at(1, 844), condition: 'width', failing: false, path: 'i', ordinal: 0, order: 0, before: 1, after: 1.5 }
       const many = Array.from({ length: 25 }, (_, n) => height(`div.n${n}`, n + 1, 1, 2))
       const again = many.map((d) => ({ ...d, at: at(2, 1688) }))
       const added = height('em', 0, 0, 0, { condition: 'added', order: null, before: null, after: { width: 1, height: 1 } })
-      const note = differenceNote(record([raw, added, ...[...many].reverse(), ...again]))
+      const note = differenceNote(record([added, ...[...many].reverse(), ...again]))
       expect(note).toContain('height 50 (largest 1)')
       expect(note).toContain('div.n0 #0: ')
       expect(note).toContain('div.n19 #0: ')
       expect(note).not.toContain('div.n20 #0')
       expect(note).not.toContain('em #0')
-      expect(note).not.toContain('i #0:')
-      expect(note.endsWith('; and 7 more')).toBe(true)
-      const few = differenceNote(record([raw, added, height('div.z', 5, 1, 2)]))
+      expect(note.endsWith('; and 6 more')).toBe(true)
+      const few = differenceNote(record([added, height('div.z', 5, 1, 2)]))
       expect(few.indexOf('div.z #0')).toBeLessThan(few.indexOf('em #0'))
-      expect(few.indexOf('em #0')).toBeLessThan(few.indexOf('i #0'))
     })
 
     it('prints no page text and is no failure note', () => {
@@ -1131,6 +1135,53 @@ describe('sizeRecordMiss', () => {
     const before = state([rec('div.secret-name', 0, 100, 300, 50)])
     const after = state([rec('div.secret-name', 0, 999, 300, 50)])
     expect(sizeRecordMiss(before, after, 'built')).not.toMatch(/secret|\d/)
+  })
+})
+
+// A width or height changed when its raw values differ by 1/128 px or more (GH-2108). The first pair is the
+// one measured on the archived Product page (docs/evidence/GH-1908-archived-product-capture.md).
+describe('the size rule of the three readers', () => {
+  type Sizes = { width: number; height: number }
+  const icon = (sizes: Sizes): Snapshot => ({
+    entries: [{ path: 'path', ordinal: 0, top: 235, pinned: false, same_node: true, ...sizes }],
+    counts: { path: 1 },
+  })
+  const frame = (sizes: Sizes): FrameRead => ({ offset: 0, scrollTop: 0, scrollHeight: 1118, viewport: PHONE, vvAlto: null, snapshot: icon(sizes) })
+  const shifted = (before: Sizes, after: Sizes) => shiftMiss(frame(before), frame(after), 'built')
+  const grown = (before: Sizes, after: Sizes) => sizeRecordMiss(icon(before), icon(after), 'built')
+  const SHIFTED = 'shot: the page changed while it was shot (built)'
+  const GROWN = 'shot: the page changed when the viewport grew (built)'
+  const measured = { width: 4.125, height: 4.125 }
+
+  it('reads the measured 4.125 and 4.124998092651367 px as the same size', () => {
+    const after = { width: 4.125, height: 4.124998092651367 }
+    expect(shifted(measured, after)).toBeNull()
+    expect(grown(measured, after)).toBeNull()
+    expect(sizesChanged(icon(measured), icon(after))).toStrictEqual([])
+  })
+
+  it.each([
+    ['width 1/128 px smaller', { width: 4.1171875, height: 4.125 }],
+    ['width 1/64 px smaller', { width: 4.109375, height: 4.125 }],
+    ['height 1/128 px smaller', { width: 4.125, height: 4.1171875 }],
+    ['height 1/64 px smaller', { width: 4.125, height: 4.109375 }],
+  ])('refuses a %s', (_name, after) => {
+    expect(shifted(measured, after)).toBe(SHIFTED)
+    expect(grown(measured, after)).toBe(GROWN)
+    expect(sizesChanged(icon(measured), icon(after))).toHaveLength(1)
+  })
+
+  it('refuses a width 1/128 px larger, and lets a height grow while the viewport grew', () => {
+    expect(grown(measured, { width: 4.1328125, height: 4.125 })).toBe(GROWN)
+    expect(grown(measured, { width: 4.125, height: 4.1328125 })).toBeNull()
+    expect(shifted(measured, { width: 4.125, height: 4.1328125 })).toBe(SHIFTED)
+  })
+
+  it('prints the census sizes rounded to 0.01, also for an element on one side only', () => {
+    const raw = { width: 10.015625, height: 4.124998092651367 }
+    const empty: Snapshot = { entries: [], counts: {} }
+    expect(sizesChanged(icon(raw), empty)).toContainEqual(expect.objectContaining({ before: { width: 10.02, height: 4.12 }, after: null }))
+    expect(sizesChanged(empty, icon(raw))).toContainEqual(expect.objectContaining({ before: null, after: { width: 10.02, height: 4.12 } }))
   })
 })
 
