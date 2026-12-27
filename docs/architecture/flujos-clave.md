@@ -1,6 +1,6 @@
 # Flujos clave
 
-Seis recorridos, de punta a punta, tal como el código los hace hoy: iniciar sesión, registrar una venta con pago en el acto, mover stock, abrir un Business nuevo, una falla inesperada de la API y la copia diaria con su revisión. Cada diagrama numera sus flechas con `autonumber` y termina en una tabla **Fuentes** con una fila por flecha: el paso, el archivo y el símbolo que lo define. Las flechas de vuelta (`-->>`) también llevan número. Los componentes que intervienen están en [componentes.md](componentes.md).
+Siete recorridos, de punta a punta, tal como el código los hace hoy: iniciar sesión, registrar una venta con pago en el acto, mover stock, abrir un Business nuevo, una falla inesperada de la API, la copia diaria con su revisión y anular una venta. Cada diagrama numera sus flechas con `autonumber` y termina en una tabla **Fuentes** con una fila por flecha: el paso, el archivo y el símbolo que lo define. Las flechas de vuelta (`-->>`) también llevan número. Los componentes que intervienen están en [componentes.md](componentes.md).
 
 ## Iniciar sesión
 
@@ -424,3 +424,47 @@ sequenceDiagram
 | 7 | [scripts/daily_copy.py](../../scripts/daily_copy.py) | `main` |
 
 La revisión no abre la base ni escribe en el repositorio. Pasa si la copia del paso 6 tiene como mucho 26 horas. Un listado que no se completa se reintenta hasta diez minutos; uno mal formado, no. Una señal corta la revisión con una línea que no da veredicto y el código 128 más el número de la señal.
+
+## Anular una venta
+
+"Anular" y "Deshacer" comparten una sola mutación de borrado. Vive en la caché, así que termina aunque quien vende salga de la página, y cualquier página de esa venta lee de ahí cómo va. Mientras está pendiente, la página no muestra que la venta ya no está aunque su propia lectura lo responda.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Página (VentaDetalle)
+    participant H as useVoidSale
+    participant A as API
+    participant C as Cachés
+    P->>H: toca "Anular"
+    H->>A: GET /sales/{id}
+    A-->>H: la venta, para preguntar
+    P->>H: confirma
+    H->>C: guarda el registro del borrado, pendiente
+    H->>A: DELETE /sales/{id}
+    P->>C: si su lectura responde que no está, muestra la venta igual
+    A-->>H: respuesta del borrado
+    H->>C: si salió bien, marca ventas, stock y clientes como viejos
+    C-->>H: el registro pasa a éxito o a error
+    H-->>P: con éxito, va a Ventas con un aviso
+    H->>A: si otro ya la había borrado, la página vuelve a leerla una vez
+    P->>C: una asignación que responde tarde pregunta por el borrado
+```
+
+### Fuentes
+
+| Paso | Archivo | Símbolo |
+| --- | --- | --- |
+| 1 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | `askToVoid` |
+| 2 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `read` |
+| 3 | [web/src/api/sales.ts](../../web/src/api/sales.ts) | `getSale` |
+| 4 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `confirmVoid` |
+| 5 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `send` |
+| 6 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `useVoidSale` |
+| 7 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | `readFailed` |
+| 8 | [app/sales/adapters/router.py](../../app/sales/adapters/router.py) | `delete_sale` |
+| 9 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `useVoidSale` |
+| 10 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `useVoidSale` |
+| 11 | [web/src/screens/ventas/VentaDetalle.tsx](../../web/src/screens/ventas/VentaDetalle.tsx) | `onDeleted` |
+| 12 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `refetch` |
+| 13 | [web/src/sales/useVoidSale.ts](../../web/src/sales/useVoidSale.ts) | `deletionOf` |

@@ -355,7 +355,7 @@ test.each<[string, Ending]>([
     await expectSales('Sale deleted', app)
     expect(goneScreenDrawn()).toBe(false)
   } else {
-    expect(screen.getByRole('link', GONE_LINK)).toBeInTheDocument()
+    expect(await screen.findByRole('link', GONE_LINK)).toBeInTheDocument()
     expect(arrows()).toEqual(['‹ Sales'])
     expect(saved()).toEqual([false, false])
   }
@@ -406,14 +406,19 @@ test('someone else had deleted it first: the reopened page reads it again once a
 
 test('the page that started it, its own read gone while pending, never draws the gone screen', async () => {
   const app = await openSale()
-  const end = await startDeletion('Void')
+  await tap('Void')
+  await screen.findByRole('alertdialog')
+  // Answered outside `act`, which would batch away a gone screen that lasts one commit.
+  let answerDeletion: (response: Response) => void = () => undefined
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (answerDeletion = resolve)))
+  await tap('Yes, void')
   const endRead = await readAgain(app)
   await endRead(gone)
   await readFailed(app)
   expect(screen.getByRole('heading', { name: 'Sale #2' })).toBeInTheDocument()
   const goneScreenDrawn = watchForGoneScreen()
 
-  await end(gone)
+  answerDeletion(await gone())
 
   await expectSales(GONE_WORDS, app)
   expect(goneScreenDrawn()).toBe(false)
