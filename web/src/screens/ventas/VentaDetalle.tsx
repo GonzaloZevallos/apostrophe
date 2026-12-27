@@ -40,7 +40,8 @@
  * Opened from a Customer's Account (`accountEntry`), the back arrow names that Customer once a
  * loaded Sale gives the name (`useBackParent`); a later read that fails keeps it. A gone Sale
  * declares nothing, and drops the Customer card's cached reads so going back never shows the old
- * Account.
+ * Account. While a deletion of the Sale is pending, a gone answer of the read is held back: the
+ * Sale stays as it was until the deletion answers.
  */
 
 import { CUSTOMER, SALES } from '../../routes'
@@ -52,7 +53,7 @@ import { ApiError, NetworkError } from '../../api/client'
 import type { Customer } from '../../api/customers'
 import { invalidateResource, keys } from '../../api/keys'
 import { assignCustomer, getSale } from '../../api/sales'
-import { isGone, resolveOverride, type RefusalCode } from '../../api/refusals'
+import { resolveOverride, type RefusalCode } from '../../api/refusals'
 import AvisoExito from '../../components/AvisoExito'
 import Boton from '../../components/Boton'
 import { clearSaleJustSaved, gone, readFeedback, SALE_SAVED, toast } from '../../components/feedback'
@@ -70,7 +71,7 @@ import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
 import { accountEntry } from '../../sales/accountEntry'
 import { useSaleBillShare } from '../../sales/useSaleBillShare'
-import { type FailedStep, useVoidSale } from '../../sales/useVoidSale'
+import { deletionOf, type FailedStep, isGoneAnswer, useVoidSale } from '../../sales/useVoidSale'
 import VoidSaleConfirm from '../../sales/VoidSaleConfirm'
 import { useBackParent } from '../../shell/useBackParent'
 import ContentArea from '../../components/ContentArea'
@@ -96,6 +97,7 @@ const UNDO_TOAST = 'common:saleDeletedStockBack'
  * the history entries of that Sale's page and of the sheet over it (ADR-0027). */
 interface AssignOrigin {
   saleId: string
+  saleNumber: number
   pageKey: string | null
   sheetKey: string
 }
@@ -151,17 +153,12 @@ function VentaDetalleScreen() {
     return () => clearTimeout(timer)
   }, [undoAvailable])
 
-  const { data, error, isPending, isError, fetchStatus } = useQuery({
+  const { data, error, isError, fetchStatus, refetch } = useQuery({
     queryKey: keys.sale(saleId),
     queryFn: () => getSale(saleId),
   })
 
-  const saleGone = error instanceof ApiError && isGone(error.code)
   const accountPath = accountEntry(location.state)
-  const customerName = data?.customer?.name
-  const namesCustomer = accountPath !== null && !saleGone && customerName !== undefined && customerName.trim() !== ''
-  useBackParent('sale', namesCustomer ? { title: customerName } : undefined)
-
   const accountCustomerId = accountPath === null ? undefined : matchPath(CUSTOMER, accountPath)?.params.id
   const forgetGoneSale = useCallback(() => {
     invalidateResource(queryClient, 'sales', { refetchType: 'none' })
@@ -169,10 +166,6 @@ function VentaDetalleScreen() {
     queryClient.removeQueries({ queryKey: keys.customer(accountCustomerId) })
     queryClient.removeQueries({ queryKey: keys.customerAccount(accountCustomerId) })
   }, [accountCustomerId, queryClient])
-
-  useEffect(() => {
-    if (saleGone && accountCustomerId !== undefined) forgetGoneSale()
-  }, [saleGone, accountCustomerId, forgetGoneSale])
 
   // Each kept with its Sale's id, so another Sale's page never draws it: the failed read's, below
   // Void, and the failed deletion's, below the title.
@@ -190,7 +183,7 @@ function VentaDetalleScreen() {
   const voiding = useVoidSale(
     saleId,
     data?.number,
-    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key },
+    { customerId: data?.customer?.id ?? null, readError: error, fetchStatus, entry: location.key, refetch },
     {
       onGone: () => {
         forgetGoneSale()
@@ -205,6 +198,20 @@ function VentaDetalleScreen() {
         }),
     },
   )
+
+  // A gone answer that the Sale's own deletion may explain waits for that deletion's answer: it
+  // draws no gone screen and no error, and forgets nothing.
+  const readGone = isGoneAnswer(error)
+  const saleGone = readGone && !voiding.holding
+  const readFailed = isError && !(readGone && voiding.holding)
+
+  const customerName = data?.customer?.name
+  const namesCustomer = accountPath !== null && !saleGone && customerName !== undefined && customerName.trim() !== ''
+  useBackParent('sale', namesCustomer ? { title: customerName } : undefined)
+
+  useEffect(() => {
+    if (saleGone && accountCustomerId !== undefined) forgetGoneSale()
+  }, [saleGone, accountCustomerId, forgetGoneSale])
 
   const assignSheet = useSheet(1)
   // The page's history entry at the "Assign customer" tap.
@@ -233,8 +240,8 @@ function VentaDetalleScreen() {
 
   const assignedCustomerArrived = data !== undefined && data.customer !== null
   // Derived while rendering, not in an effect: the wait ends the render the detail shows the
-  // customer, or the query errors. Only the read of the Sale it waits for can end it.
-  if (awaitingAssigned === saleId && (isError || assignedCustomerArrived)) setAwaitingAssigned(null)
+  // customer, or the read fails. Only the read of the Sale it waits for can end it.
+  if (awaitingAssigned === saleId && (readFailed || assignedCustomerArrived)) setAwaitingAssigned(null)
   const refreshing = assignMutation.isPending || (awaitingAssigned === saleId && data?.customer === null)
 
   // The one share of the screen, called before the error and pending returns: the title row taps
@@ -257,6 +264,14 @@ function VentaDetalleScreen() {
       () => null,
       (caught: unknown) => ({ caught }),
     )
+    // Asked of the cache now: the render's `deleting` is as old as the choice. A deleted Sale
+    // has nothing to show or read; one being deleted may answer gone for that reason alone.
+    const deletion = deletionOf(queryClient, origin.saleId, origin.saleNumber)
+    const goneAnswer = failed !== null && isGoneAnswer(failed.caught)
+    if (deletion === 'success' || (deletion === 'pending' && goneAnswer)) {
+      invalidateResource(queryClient, 'sales', { refetchType: 'none' })
+      return
+    }
     // Judged once, after the request settles: is the seller still where they made it?
     const { key } = router.state.location
     const onEntry = mounted.current && (key === origin.pageKey || key === origin.sheetKey)
@@ -273,7 +288,7 @@ function VentaDetalleScreen() {
     }
 
     const { caught } = failed
-    if (caught instanceof ApiError && isGone(caught.code)) {
+    if (goneAnswer) {
       // The sale, or the customer just chosen, is gone (a partner deleted
       // either meanwhile): on the entry, the same gone path a deletion takes above.
       // `refetchType: 'none'`: on the entry, this screen's own Sale query is still
@@ -318,7 +333,7 @@ function VentaDetalleScreen() {
   // Before the error branches: the page's own read may find the deleted Sale gone while it leaves.
   if (voiding.leaving) return loading
 
-  if (isError) {
+  if (readFailed) {
     if (saleGone) {
       return <GoneScreen label={COMMON_TEXT.sales} to={SALES} />
     }
@@ -340,7 +355,7 @@ function VentaDetalleScreen() {
     )
   }
 
-  if (isPending || data === undefined) return loading
+  if (data === undefined) return loading
   const sale = data
 
   return (
@@ -431,7 +446,9 @@ function VentaDetalleScreen() {
         // when the seller may already be on another Sale.
         <NuevaVentaCliente
           allowNone={false}
-          onChosen={(customer) => void onCustomerChosen(customer, { saleId, pageKey, sheetKey: location.key })}
+          onChosen={(customer) =>
+            void onCustomerChosen(customer, { saleId, saleNumber: sale.number, pageKey, sheetKey: location.key })
+          }
         />
       )}
 
