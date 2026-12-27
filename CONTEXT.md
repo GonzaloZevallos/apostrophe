@@ -59,8 +59,8 @@ _Avoid_: threshold, minimum order
 _In the app_: Minimum in grams; Minimum in {abreviatura de la Unit} con otra Unit conocida ("Minimum in u", "Minimum in kg"); Minimum si la Unit falta o es desconocida.
 
 **Bulk step**:
-Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista (docs/product/bulk-steps.md). _In the app_: todavía no tiene palabra propia.
-_Avoid_: tier, price break, volume discount, escalón
+Un par de Bulk price y Bulk minimum de una Price entry, que tiene de 0 a 5, ordenados del Bulk minimum más bajo al más alto: los mínimos suben estrictamente y los precios bajan estrictamente, todos por debajo del List price. La app nunca reordena los que alguien tipeó, y las respuestas de la API los listan en `steps`. Hasta una parte posterior de GH-1762 solo se puede registrar uno por Price entry, y ninguna pantalla lee la lista. Desde la parte 6 el front tiene en `bulkStepRules.ts` las reglas y los textos de rechazo de las filas del formulario de precio, pero ninguna pantalla los usa todavía (docs/product/bulk-steps.md). _In the app_: todavía ninguna pantalla lo muestra; sus rechazos dicen Step N, con el número de su fila.
+_Avoid_: tier, price break, volume discount, escalón, level, scale, bracket, bulk rule
 
 ## Customers y lo que se debe
 
