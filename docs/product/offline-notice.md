@@ -10,7 +10,7 @@
 
 ## Qué es
 
-El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, con dos excepciones con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
+El Offline notice es el único aviso que la app muestra cuando una solicitud falla porque se cayó la red, también si se cayó mientras la respuesta estaba llegando (ver "Cuando la conexión se corta a mitad de una respuesta"), con dos excepciones con nombre (abajo, "Excepciones"). Es un solo componente, `web/src/components/SinConexion.tsx`, y se usa en dos lugares:
 
 - **Banner global**: donde ya estaba el banner, en el shell y en las Tab roots (Home, Sales, Customers, Expenses y las demás), cuando la app abierta pierde la red.
 - **Aviso en línea**: dentro de un formulario o una pantalla, en el lugar de avisos que ya tenía, después de una solicitud que falló por falta de red: Settings → Business al guardar, el formulario del Customer, los Products de New sale, Settings → Business → Withdrawal reasons al eliminar un motivo y, desde la parte 2 de GH-872, el lugar de rechazo en línea de la Collect Sheet cuando el guardado de la Sale falla con `NetworkError` (ver "Collect Sheet"). #1420 suma la fila de Customer de la Sheet de New sale cuando falla la lectura de Customer types; la parte 1 de GH-871 todavía no lo dibuja (decisión 1 del humano en GH-1402): con esa lectura fallida, la Sheet solo deja las marcas de precio y no ofrece Collect.
@@ -23,16 +23,26 @@ En Withdrawal reasons, solo el fallo de red muestra el Offline notice; un rechaz
 
 ![Offline notice en el teléfono](../assets/screens/EstadosSinConexion.webp)
 
+## Cuando la conexión se corta a mitad de una respuesta (GH-1905)
+
+Una conexión que se corta mientras la respuesta está llegando cuenta como falta de red (`NetworkError`), igual que una solicitud que nunca tuvo respuesta. Vale para una respuesta aceptada y para una rechazada.
+
+- Cada pantalla muestra el mensaje sin conexión que ya tenía: normalmente el Offline notice, y en su lugar el propio de Undo, de la Customer search, de los botones de reintento sin red y de la línea del título de la cuenta de un Customer. No hay ningún texto nuevo.
+- No deja un Error record, porque no es una falla de la app ([Error records](error-records.md)).
+- Una respuesta que llega entera pero no se puede interpretar no es falta de red: la pantalla muestra lo mismo de siempre ante ese error.
+- Un 401 que llega entero sigue yendo al inicio de sesión, con cualquier cuerpo. Si la conexión se corta mientras llega su cuerpo, se lee como falta de red y la solicitud siguiente va al inicio de sesión.
+- **Límite:** un guardado que se corta a mitad de la respuesta puede haber llegado al servidor. La app no puede saberlo, el aviso no lo dice, y volver a guardar puede registrarlo dos veces.
+
 ## Collect Sheet (parte 2 de GH-872)
 
 La Collect Sheet (`CollectSheet.tsx`) y el Anfitrión de New sale siguen sin ruta (`web/scripts/docs/front-exclude.json`, D-62e6dc23) hasta que la parte flip de GH-496 los monte; el formulario viejo de New sale no cambia. Para la vendedora no cambia nada en pantalla hasta el flip.
 
-- **Qué falla muestra el aviso.** Solo un guardado que no recibió respuesta del servidor (`NetworkError`) muestra el Offline notice, con el Attention icon, en el lugar de rechazo en línea de la Collect Sheet, arriba de Collect y sin el envoltorio del banner. Todo otro rechazo que sí tuvo respuesta (un 4xx que no es el rechazo del Payment method, o un 5xx) sigue mostrando `sales:saleNotSaved`, y el rechazo del Payment method no cambia. Decir "You're offline" cuando el servidor respondió sería falso.
+- **Qué falla muestra el aviso.** Solo un guardado que no recibió la respuesta del servidor, o que la perdió a la mitad (`NetworkError`), muestra el Offline notice, con el Attention icon, en el lugar de rechazo en línea de la Collect Sheet, arriba de Collect y sin el envoltorio del banner. Todo otro rechazo cuya respuesta llegó entera (un 4xx que no es el rechazo del Payment method, o un 5xx) sigue mostrando `sales:saleNotSaved`, y el rechazo del Payment method no cambia. Decir "You're offline" cuando la respuesta del servidor llegó entera sería falso.
 - **Uno solo a la vez.** Un único estado de falla decide cuál se ve, así que nunca se ven el Offline notice y "sale not saved" juntos. El aviso de la falla anterior se va en el momento en que se vuelve a tocar Collect, al elegir otro medio o con un guardado exitoso, y si el reintento falla aparece el que corresponde a la nueva falla.
 - **Nada se pierde.** Tras un guardado fallido se conservan las líneas, el Payment method, la fecha, el Shipping charged, la Note y el Received; Collect se puede volver a tocar y el volver vuelve a estar permitido: como la Sale in progress sigue sin guardar, el siguiente volver pregunta "Discard the sale?" una sola vez.
 - **Mientras guarda.** Mientras el guardado de Collect está en curso, ni Close, ni Escape, ni el volver del sistema salen de New sale ni descartan la Sale in progress. Close y Escape ya no actuaban durante un guardado; el volver del sistema lo retiene `useLeaveGuard` con su `hold` opcional, que el anfitrión arma como `() => collectSavingRef.current`: una referencia propia del anfitrión que alimentan solo el `onSavingChange` de Collect y `onCollect`, no la que comparte Create customer, así que el guardado de Create customer no retiene el volver. Mientras `hold` da true, la navegación bloqueada se resetea en el acto (`blocker.reset()`), antes de pintar y sin pregunta. Si Collect se desmonta en medio del guardado, pone esa referencia en falso, así que la retención nunca queda pegada. No hay mensaje ni texto nuevo que lo explique: el estado en curso de Collect es la explicación. Los demás usuarios de `useLeaveGuard`, sin `hold`, no cambian.
 - **Tras un guardado exitoso.** La vendedora vuelve al origen con el aviso "Sale to {name} saved" y Undo, como hoy, y se refrescan Sales, Customers (y el Balance), Payments, la búsqueda, el Stock y las New sale suggestions (`invalidateResource(qc, 'sales')`, que por CROSS_INVALIDATES cubre customers, payments y search; `invalidateResource(qc, 'stock')`; `keys.saleFormSuggestionsAll()`), sin esperar esas lecturas ni retrasar el aviso ni la salida. Un guardado fallido no refresca nada.
-- **Límites, dichos y no prometidos.** El Panel de Home no se refresca (`keys.panel()` nunca se invalida), igual que Undo deja a un Home en pantalla con sus cifras; queda para la parte flip. La app no sabe si un guardado que perdió la conexión llegó al servidor: un fallo de red se trata como no registrado, y nada garantiza que un reintento no cree una segunda Sale; esa protección es #1686, que bloquea el flip #1683. Collect no tiene tiempo límite: un guardado que ni responde ni falla retiene el volver hasta que el navegador se rinde y aparece el Offline notice (sale-in-progress.md, Collect Sheet, Huecos conocidos).
+- **Límites, dichos y no prometidos.** El Panel de Home no se refresca (`keys.panel()` nunca se invalida), igual que Undo deja a un Home en pantalla con sus cifras; queda para la parte flip. La app no sabe si un guardado que perdió la conexión llegó al servidor: uno que se cortó a mitad de la respuesta puede haberse registrado ya. La app trata un fallo de red como no registrado, pero eso es lo que hace ella, no un hecho del servidor, así que un reintento puede crear una segunda Sale; esa protección es #1686, que bloquea el flip #1683. Collect no tiene tiempo límite: un guardado que ni responde ni falla retiene el volver hasta que el navegador se rinde y aparece el Offline notice (sale-in-progress.md, Collect Sheet, Huecos conocidos).
 
 Antes de esta parte, en el anfitrión sin ruta un volver del sistema durante un guardado lento podía salir de New sale y tirar la venta, un fallo de red mostraba el genérico "sale not saved" y las listas quedaban viejas tras guardar.
 
@@ -54,7 +64,7 @@ Al volver a la app se lee de nuevo `GET /auth/me`, la lectura que sostiene todas
 - **Con la sesión ya cargada**, una nueva lectura de `GET /auth/me` que falla, por red o por un error del servidor, no saca nada de la pantalla por sí sola: si es la única que falla, la pantalla actual no se desmonta y conserva lo tipeado y cualquier Sheet abierta. El nombre del Business, el idioma, el Money format y la fecha de hoy siguen siendo los de la última lectura que salió bien.
 - **Si además fallan las lecturas propias de la pantalla**, vale la regla de esa pantalla. La ficha del Customer queda entera; la lista de Customers y algunos formularios todavía se reemplazan por su aviso (abajo, "Límites conocidos").
 - **Nada nuevo anuncia la falla de `GET /auth/me`**, en ninguna pantalla. Cada pantalla sigue avisando sus propias lecturas fallidas, y el banner global sigue avisando que el dispositivo está sin conexión.
-- **Un 401** sigue yendo al inicio de sesión.
+- **Un 401** que llega entero sigue yendo al inicio de sesión, con cualquier cuerpo. Si la conexión se corta mientras llega su cuerpo, se lee como falta de red y la solicitud siguiente va al inicio de sesión.
 - **Una primera lectura fallida**, sin nada cargado todavía, sigue mostrando el aviso en línea de `GatedLayout` si faltó la red, o el reintento genérico ante cualquier otro error.
 
 ### Límites conocidos
@@ -109,7 +119,7 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - No cambia la única excepción que ya existe: la lista de Products de New sale vuelve a leer sola al reconectar o al volver a la app tras un fallo (`sale-in-progress.md`).
 - No reemplaza el aviso de falla de la Customer search, que es de esa Sheet (arriba, "Excepciones").
 - No depende del service worker ni del origen (accounts.md, Sin red).
-- En la Collect Sheet no dice si un guardado que perdió la conexión llegó al servidor ni evita una segunda Sale en un reintento.
+- No dice si un guardado que perdió la conexión llegó al servidor, ni en la Collect Sheet ni en ninguna otra pantalla, y en la Collect Sheet no evita una segunda Sale en un reintento.
 - En la ficha de un Customer no promete trabajo sin conexión: se puede seguir leyendo la ficha y abrir "New sale to <name>", pero guardar esa Sale necesita conexión.
 - No promete que la lista de Customers ni los formularios nombrados arriba ("Límites conocidos") conserven lo que muestran cuando fallan sus propias lecturas.
 
@@ -120,6 +130,10 @@ Un botón que, tras un fallo de red, vuelve a pedir algo cuando se lo toca no es
 - **Aviso de atención en ambos temas**: Attention icon, `role=status` y solo tokens en claro y oscuro; 0 infractores nuevos en el proyecto e2e móvil.
 - **Fiel al dibujo**: las Design captures en claro y oscuro de `EstadosSinConexion` y de Settings → Business tras un guardado fallido muestran lo que dice el estado 'Sin conexión', salvo la mitad aceptada como fuera.
 - **Aviso en línea fuera del conteo del banner** (aclaración del PM en la parte 1 de GH-871): avisos en línea dibujados dentro de `div.aviso-sin-conexion`: 0.
+
+## Métricas (conexión cortada a mitad de una respuesta, GH-1905)
+
+- **Se lee como falta de red (Vitest, con la API simulada en `fetch`)**: un cuerpo que se corta a la mitad, en una respuesta aceptada y en una rechazada, da un `NetworkError` y manda 0 reportes de error. Un cuerpo que llega entero pero no se puede interpretar no da un `NetworkError`.
 
 ## Métricas (Collect Sheet, parte 2 de GH-872)
 
