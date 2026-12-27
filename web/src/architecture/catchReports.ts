@@ -162,7 +162,7 @@ export function compareCatches(found: FoundCatches, lists: CatchLists): string[]
   for (const [path, lines] of scanned) {
     const count = expected.get(path) ?? 0
     if (isExemptByDirectory(path) || lines.length === count) continue
-    failures.push(`${path}: expected ${count} offending catches, found ${lines.length} (lines ${lines.join(', ')}). ${WAYS_OUT}`)
+    failures.push(`${path}: expected ${count} offending catches, found ${lines.length} (lines ${lines.join(', ')})`)
   }
-  return failures
+  return failures.map((failure) => `${failure}. ${WAYS_OUT}`)
 }

@@ -75,6 +75,8 @@ describe('a catch that offends', () => {
   })
 })
 
+const WAYS_OUT = 'Report the error (`reportUnexpected` first, or rethrow), or correct the list.'
+
 describe('the lists', () => {
   const found = {
     '/src/screens/Pending.tsx': [3, 9],
@@ -141,11 +143,12 @@ describe('the lists', () => {
     const failures = compareCatches(found, { ...lists, ...change })
 
     expect(failures[0]).toContain(failure)
+    expect(failures.filter((line) => !line.endsWith(WAYS_OUT))).toEqual([])
   })
 
   test('name the file, both counts and the two ways out for an unlisted file', () => {
     expect(compareCatches(found, { ...lists, pending: [] })).toEqual([
-      '/src/screens/Pending.tsx: expected 0 offending catches, found 2 (lines 3, 9). Report the error (`reportUnexpected` first, or rethrow), or correct the list.',
+      `/src/screens/Pending.tsx: expected 0 offending catches, found 2 (lines 3, 9). ${WAYS_OUT}`,
     ])
   })
 })
