@@ -41,9 +41,11 @@ class SpyOwingSales:
         self._calls["still_owing"] += 1
         return self._real.owed_of(customer_ids)
 
-    def settlement_of(self, customer_id: int) -> CustomerSettlement:
+    def settlement_of(
+        self, customer_id: int, without_sale_id: int | None = None
+    ) -> CustomerSettlement:
         self._calls["settlement_of"] += 1
-        return self._real.settlement_of(customer_id)
+        return self._real.settlement_of(customer_id, without_sale_id)
 
 
 @pytest.fixture

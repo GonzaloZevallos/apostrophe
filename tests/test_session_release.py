@@ -42,7 +42,7 @@ from scripts.stress.squeezed_mobile_app import (
     create_squeezed_mobile_app,
     squeezed_engine,
 )
-from tests.conftest import PASSWORD, SETTINGS, invite
+from tests.conftest import FRONT_HEADERS, PASSWORD, SETTINGS, invite
 from tests.fakes.telegram import FakeTelegram
 
 LOCALES = Path(__file__).resolve().parent / "fixtures" / "locales"
@@ -183,7 +183,7 @@ def _status(client: TestClient) -> dict[str, Any]:
 def test_the_real_upkeep_syncs_the_pin_on_a_pool_of_one(squeezed_app: FastAPI) -> None:
     roomy = cast(Engine, squeezed_app.state.engine)
     url = roomy.url.render_as_string(hide_password=False)
-    with TestClient(squeezed_app) as client:
+    with TestClient(squeezed_app, headers=FRONT_HEADERS) as client:
         _sign_in(client, url, cast(Clock, squeezed_app.state.clock)())
         product = client.post("/api/products", json={"name": "V1"}).json()
         client.post(

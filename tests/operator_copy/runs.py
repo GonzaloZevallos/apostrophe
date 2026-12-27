@@ -2,7 +2,8 @@
 the same lines across languages (docs/adr/0050 and its amendment).
 
 `run_operator_commands` drives `accounts.adapters.cli.main`, `business_removal.adapters.cli.main`
-and the removal use cases, `spreadsheet_import.adapters.cli.run` and `report.print_report`,
+and the removal use cases, `spreadsheet_import.adapters.cli.run`, `report.print_report` and
+`error_records.adapters.cli.main`,
 and hands back every line they printed, every key `OperatorText` rendered and every value
 passed to it (the data a line carries).
 """
@@ -42,6 +43,7 @@ from app.business_removal.domain.business_ref import BusinessRef
 from app.business_removal.domain.naming import terminal_name
 from app.business_removal.domain.schema import Column, ColumnType, ForeignKey, Schema, Table
 from app.db import make_engine
+from app.error_records.adapters import cli as errors_cli
 from app.settings import Settings
 from app.shared.copy import OperatorText
 from app.shared.language import Language
@@ -66,10 +68,12 @@ from tests.business_removal.adapters.seed import (
     set_env,
 )
 from tests.business_removal.money_fakes import FakeMoneyFormat
-from tests.conftest import NOW, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, MovableClock
+from tests.error_records.stored import line as stored_line
+from tests.error_records.stored import store
 from tests.spreadsheet_import.test_cli import _save_mapping, _save_workbook, _workbook
 
-GROUPS = ("accounts", "removal", "import", "report")
+GROUPS = ("accounts", "removal", "import", "report", "errors")
 OWNER_EMAIL = "duena@example.com"
 UNKNOWN_EMAIL = "nadie@example.com"
 LEAVING_BUSINESS = "La Huerta"
@@ -149,7 +153,7 @@ def _accounts(
 ) -> None:
     db_path = root / "accounts.db"
     application, engine = build_app(db_path, CLOCK)
-    with TestClient(application) as client:
+    with TestClient(application, headers=FRONT_HEADERS) as client:
         accept_invitation(client, engine, CLOCK, LEAVING_BUSINESS, OWNER_EMAIL)
     engine.dispose()
     _env(monkeypatch, db_path, export_dir)
@@ -388,7 +392,7 @@ def _import(capture: Capture, root: Path, text: OperatorText) -> None:
     db_path = root / "import.db"
     clock = MovableClock(NOW)
     application, engine = build_app(db_path, clock)
-    with TestClient(application) as client:
+    with TestClient(application, headers=FRONT_HEADERS) as client:
         accept_invitation(client, engine, clock, IMPORT_BUSINESS, "importa@example.com")
     business_id = str(_business_id(db_path))
     xlsx = _save_workbook(_workbook(), root)
@@ -452,6 +456,21 @@ def _report(capture: Capture, text: OperatorText) -> None:
     capture.data.add(IMPORT_BUSINESS)
 
 
+# -- the recorded errors ------------------------------------------------------------------
+
+
+def _errors(capture: Capture, monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+    records = root / "error-records"
+    damaged = b"{\n"
+    store(records / "incomplete", stored_line(route="") + damaged, since=None)
+    store(records / "none")
+    store(records / "damaged", damaged)
+    # The last one is never made: a missing directory.
+    for scenario in ("incomplete", "none", "damaged", "missing"):
+        monkeypatch.setenv("APOSTROPHE_ERROR_RECORDS_DIR", str(records / scenario))
+        _call(capture, "errors", scenario, partial(errors_cli.main, []))
+
+
 # -- all of it ---------------------------------------------------------------------------
 
 
@@ -499,6 +518,8 @@ def run_operator_commands(
         _import(capture, root, text)
     if "report" in groups:
         _report(capture, text)
+    if "errors" in groups:
+        _errors(capture, monkeypatch, root)
     return capture
 
 

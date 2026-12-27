@@ -5,12 +5,15 @@ a business, a figure or a name.
 `GET` builds its whole answer first, with no write, and only then settles the stamps it
 found due, once and in one commit. Settling is the one write a read makes, so it must
 never change what the read answers: a database that cannot take the write
-(`OperationalError`, and only that) is rolled back and logged by class name, and the
-answer already built goes out as it was. Anything else propagates.
+(`OperationalError`, and only that) is rolled back, logged by class name and handed to
+the `UnexpectedFailures` port, which keeps an Error record of it, and the answer already
+built goes out as it was, whether or not the record could be kept. Anything else
+propagates.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections.abc import Callable
 from datetime import date
@@ -32,10 +35,12 @@ from app.onboarding.application.ports import (
     BotFacts,
     CatalogFacts,
     StockFacts,
+    UnexpectedFailures,
     UserFacts,
     VarietyFacts,
 )
 from app.onboarding.application.read_first_run import FirstRunSources, read_first_run
+from app.route_template import route_template_of
 
 router = APIRouter(prefix="/first-run", tags=["onboarding"])
 logger = logging.getLogger("apostrophe.onboarding")
@@ -80,16 +85,29 @@ SourcesDep = Annotated[FirstRunSources, Depends(get_sources)]
 
 @router.get("")
 def get_first_run(
-    sources: SourcesDep, first_runs: FirstRunsDep, session: SessionDep, clock: ClockDep
+    request: Request,
+    sources: SourcesDep,
+    first_runs: FirstRunsDep,
+    session: SessionDep,
+    clock: ClockDep,
 ) -> FirstRunOut:
     read = read_first_run(sources)
     answer = FirstRunOut.of(read)
+    failure: OperationalError | None = None
     if read.decision.due:
         try:
             settle_first_run(read.decision.due, clock(), first_runs, session)
         except OperationalError as exc:
             session.rollback()
             logger.warning("first run stamp failed: %s", type(exc).__name__)
+            failure = exc
+    # Outside the `except`, so a log handler that fails has no exception to print.
+    if failure is not None:
+        # A record that cannot be kept changes nothing for the answer.
+        with contextlib.suppress(Exception):
+            # Starlette's `State` is untyped; `create_app` always assigns the port.
+            failures = cast(UnexpectedFailures, request.app.state.onboarding_failures)
+            failures.record_failure(failure, route_template_of(request.scope))
     return answer
 
 

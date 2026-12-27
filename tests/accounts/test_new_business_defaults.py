@@ -17,6 +17,7 @@ from app.settings import Settings
 from app.shared.copy import compile_po
 from app.shared.language import ENGLISH, Language
 from tests.conftest import (
+    FRONT_HEADERS,
     PASSWORD,
     SETTINGS,
     MovableClock,
@@ -129,7 +130,7 @@ def _stored_businesses(engine: Engine) -> list[int]:
 
 @pytest.fixture
 def unforgiving_client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app, raise_server_exceptions=False) as test_client:
+    with TestClient(app, raise_server_exceptions=False, headers=FRONT_HEADERS) as test_client:
         yield test_client
 
 

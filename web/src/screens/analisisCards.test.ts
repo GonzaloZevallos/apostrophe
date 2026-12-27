@@ -66,8 +66,8 @@ function reason(id: number, name: string, amount: number): ReasonCostView {
 }
 
 /** A week the fixture's own reading gives, so its Sold is built by the reader; the figures below override it. */
-const [fixtureWeek] = toAnalysisView(analysisFixture).weeks
-if (fixtureWeek === undefined) throw new Error('fixture has no week')
+const fixtureWeek = toAnalysisView(analysisFixture).weeks.find((one) => one.first_day === '2026-08-10')
+if (fixtureWeek === undefined) throw new Error('fixture has no week of 10/08')
 
 const week: AnalysisWeekView = {
   ...fixtureWeek,
@@ -537,10 +537,11 @@ describe('monthCard', () => {
 })
 
 describe('the Sold figure of a period', () => {
-  const [mixedWeek] = toAnalysisView(structuredClone(analysisMixed)).weeks.slice(-1)
-  if (mixedWeek === undefined) throw new Error('variant has no week')
+  const mixedWeek = toAnalysisView(structuredClone(analysisMixed)).weeks.find((one) => one.first_day === '2026-09-28')
+  if (mixedWeek === undefined) throw new Error('variant has no week of 28/09')
 
   test('carries the period Sold as read, and isAmountFigure refuses it', () => {
+    expect(mixedWeek.sold.byUnit.map((entry) => entry.unit)).toEqual(['unit', 'kilogram'])
     const figures = periodFigures(mixedWeek, money)
     const sold = figures.find((entry) => entry.kind === 'sold')
     expect(sold).toEqual({ kind: 'sold', sold: mixedWeek.sold })

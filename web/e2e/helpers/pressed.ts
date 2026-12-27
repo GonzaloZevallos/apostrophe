@@ -1,7 +1,8 @@
 /**
  * Reading a control while a finger is down on it (GH-77, GH-102, GH-149): the one seam
  * `pressed.spec.ts` and `sales.spec.ts` press through. The pointer is always released
- * outside the control, so a press never turns into a click (it would flip a switch).
+ * outside the control, so a press never turns into a click (it would flip a switch, or
+ * empty a search field).
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -11,6 +12,8 @@ export interface Look {
   boxShadow: string
   /** The element's own fill, or the first non-transparent ancestor's when its own is transparent. */
   fill: string
+  /** The `::before` fill, transparent when it draws no box: where a cue inside a control shows. */
+  before: string
 }
 
 export interface Probe {
@@ -38,10 +41,13 @@ export async function probe(page: Page, selector: string | Locator, scroll: bool
         break
       }
     }
+    const pseudo = getComputedStyle(element, '::before')
+    const drawn = pseudo.content !== 'none' && pseudo.content !== 'normal'
+    const before = drawn ? pseudo.backgroundColor : 'rgba(0, 0, 0, 0)'
     const box = element.getBoundingClientRect()
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
-    return { look: { transform, boxShadow, fill }, x, y, covered: !element.contains(document.elementFromPoint(x, y)) }
+    return { look: { transform, boxShadow, fill, before }, x, y, covered: !element.contains(document.elementFromPoint(x, y)) }
   }, scroll)
 }
 

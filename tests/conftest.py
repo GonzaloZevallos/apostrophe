@@ -4,6 +4,7 @@ can move, and clients signed in to two different businesses."""
 import os
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -16,6 +17,7 @@ from app.accounts.application.invitations import invite_new_business
 from app.accounts.domain.account import Email
 from app.accounts.domain.password import PasswordHasher, ScryptParams
 from app.db import make_engine
+from app.front_header import FRONT_HEADER_NAME, FRONT_HEADER_VALUE
 from app.main import create_app
 from app.products.adapters.sql_products import SqlProducts
 from app.products.domain.product import Product, ProductName
@@ -31,6 +33,9 @@ TODAY = date(2026, 10, 2)
 CLIENT_EMAIL = "uno@example.com"
 OTHER_EMAIL = "otro@example.com"
 PASSWORD = "correct horse battery staple"
+# What a write by cookie or anonymously carries, as the front's own do; a client built by a
+# test takes it as `TestClient(app, headers=FRONT_HEADERS)`.
+FRONT_HEADERS = {FRONT_HEADER_NAME: FRONT_HEADER_VALUE}
 SETTINGS = Settings(secret_key="test-secret-key", database_url="sqlite://")
 # Cheap enough for a suite that opens two businesses per test; never used outside tests.
 TEST_HASHER = PasswordHasher(ScryptParams(n=16, r=1, p=1))
@@ -69,6 +74,7 @@ def open_business(
     accepted = client.post(
         f"/invitations/{invite(engine, clock())}/accept",
         json={"business_name": name, "email": email, "password": PASSWORD},
+        headers=FRONT_HEADERS,
     )
     assert accepted.status_code == 201, accepted.text
     token: str = accepted.json()["token"]
@@ -83,9 +89,8 @@ def signed_in(client: TestClient, token: str) -> TestClient:
 
 def add_product(engine: Engine, email: str, name: str, unit: Unit) -> int:
     """Test-only: a Product of the business `email` belongs to, measured in `unit`, made
-    through the products adapter's own `add`. The API creates every Product in grams, so
-    this is the only way a test gets another Unit. The GH-390 part that adds the route to
-    set a Product's Unit replaces it and deletes it."""
+    through the products adapter's own `add`, for a test that wants the Product in place
+    without a request. `POST /api/products` takes a `unit` too."""
     with Session(engine) as session:
         user = SqlAccounts(session).user_by_email(Email.of(email))
         assert user is not None, f"no user {email}"
@@ -102,6 +107,14 @@ def reason_id(client: TestClient, name: str) -> int:
     and "Own use" are the two every business starts with)."""
     listed = client.get("/api/withdrawal-reasons").json()
     return int(next(reason["id"] for reason in listed if reason["name"] == name))
+
+
+@pytest.fixture(autouse=True)
+def _error_records_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keeps every test, and the processes it starts, away from the default Error records
+    directory. Function-scoped because two tests must not share a directory. It does not
+    create the directory."""
+    monkeypatch.setenv("APOSTROPHE_ERROR_RECORDS_DIR", str(tmp_path / "error-records"))
 
 
 @pytest.fixture
@@ -161,14 +174,14 @@ def app(
 
 @pytest.fixture
 def anonymous_client(app: FastAPI) -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         yield test_client
 
 
 @pytest.fixture
 def client(app: FastAPI, engine: Engine, clock: MovableClock) -> Iterator[TestClient]:
     """Signed in to a business of its own, carrying the token as a bearer header."""
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         token = open_business(test_client, engine, clock, "Primer Negocio", CLIENT_EMAIL)
         yield signed_in(test_client, token)
 
@@ -178,7 +191,7 @@ def other_client(
     app: FastAPI, engine: Engine, clock: MovableClock, client: TestClient
 ) -> Iterator[TestClient]:
     """Signed in to a second business, on the same database as `client`."""
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=FRONT_HEADERS) as test_client:
         token = open_business(test_client, engine, clock, "Otro Negocio", OTHER_EMAIL)
         yield signed_in(test_client, token)
 

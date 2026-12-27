@@ -36,9 +36,18 @@
  * drawn over it, and the button's name stays the full text.
  *
  * Under the Total, first in the `inert={saving}` block, sits `DateShippingNoteRow` (date, shipping,
- * note). The Note writes the draft, which the body already reads.
+ * note). The Note writes the draft, which the body already reads. Loading shows in the Total row only.
  *
- * "Owes it" arrives with GH-944. A save that fails always releases the Sheet (`onSavingChange(false)`,
+ * What is above Collect keeps its height while the total loads, arrives, goes or fails
+ * (`docs/product/collect-button.md`): the row holds the reprice note's lines (`noteHold`), and Change
+ * keeps its line while Received is typed.
+ *
+ * "Owes it" is always offered, last in "How they pay". With no Customer the line saying owing needs one
+ * follows from the choice and the draft, not from a tap on Collect (`docs/product/owes-it.md`); the tap
+ * still sends nothing and focuses the field. With `onChooseCustomer`, the line carries "Choose a customer";
+ * the Sheet only asks: the host closes it, has the Customer chosen and opens it again.
+ *
+ * A save that fails always releases the Sheet (`onSavingChange(false)`,
  * Close works again) and keeps the method and the lines. A 401 is left to the session boundary and
  * shows nothing. The refusal that the chosen method is no longer available (`isMethodUnavailable`,
  * the same predicate New sale uses) marks the method in the Selector, reads the list again, and
@@ -81,6 +90,7 @@ import MoneyInput from '../../components/MoneyInput'
 import Selector from '../../components/Selector'
 import SinConexion from '../../components/SinConexion'
 import Sheet, { SheetActions } from '../../components/Sheet'
+import { reportUnexpected } from '../../errorReports/report'
 import { useTranslation } from 'react-i18next'
 import { COMMON_TEXT } from '../../copy/common'
 import { SALES_TEXT } from '../../copy/sales'
@@ -120,6 +130,8 @@ export interface CollectSheetProps {
   onSaved: (sale: SavedSale) => void
   /** Told true when a save starts and false when it ends, however it ends. */
   onSavingChange: (saving: boolean) => void
+  /** The way out of owing with no Customer: with it, the owing line carries "Choose a customer". */
+  onChooseCustomer?: () => void
   /** The Sheet frame, passed through (`computerClass` is the host's own frame on a computer). */
   computer: boolean
   computerClass: string
@@ -135,6 +147,7 @@ export default function CollectSheet({
   onClose,
   onSaved,
   onSavingChange,
+  onChooseCustomer,
   computer,
   computerClass,
   computerDialog,
@@ -154,8 +167,9 @@ export default function CollectSheet({
   const labelRef = useRef<HTMLSpanElement>(null)
   const [received, setReceived] = useState('')
   const [short, setShort] = useState(false)
-  // What stopped the last Collect, and the one cause that set it: it shows only while that cause holds.
-  const [refusal, setRefusal] = useState<'method' | 'customer' | null>(null)
+  // The last Collect was stopped for want of a method: it shows only while the choice is not owing.
+  // Owing with no Customer needs no such state: its line follows from the choice and the draft.
+  const [refusal, setRefusal] = useState<'method' | null>(null)
   // The method the server said is no longer available: kept in the field with the mark, never offered.
   const [methodGone, setMethodGone] = useState<{ id: number; name: string } | null>(null)
   // Every id this Sheet was refused for, kept for its whole life: never offered and never sent again,
@@ -212,6 +226,8 @@ export default function CollectSheet({
   const owing = effectiveChoice(state.choice, state.proposedMethodId, methodOptions.offeredIds)?.kind === 'owing'
   const showShort = short && total !== null
   const change = total === null ? null : changeFor(received, total, money.format)
+  // The Change row keeps its line from the typed Received, never from the figure, which goes with the total.
+  const holdsChange = received.trim() !== ''
 
   // The label is measured on mount, when its text or the saving state changes, and on every resize.
   // The full text is always in it, so the label can come back to it. With no figure the label is the short
@@ -254,6 +270,7 @@ export default function CollectSheet({
     try {
       sale = await save.mutateAsync(body)
     } catch (caught) {
+      reportUnexpected(caught)
       if (mountedRef.current) {
         if (caught instanceof ApiError && caught.status === 401) {
           // Left to the session boundary (queryClient's MutationCache.onError): nothing to show here.
@@ -303,7 +320,8 @@ export default function CollectSheet({
     })
     const stopping = errors.find((error) => error.field === 'method' || error.field === 'customer')
     if (stopping !== undefined) {
-      setRefusal(stopping.field === 'customer' ? 'customer' : 'method')
+      // The owing line is already drawn; only the method refusal appears on the tap.
+      if (stopping.field === 'method') setRefusal('method')
       focusMethodField()
       return
     }
@@ -326,7 +344,6 @@ export default function CollectSheet({
 
   const payView = howTheyPayView({
     choice: state.choice,
-    customerId: state.customerId,
     proposedMethodId: state.proposedMethodId,
     offeredIds: methodOptions.offeredIds,
     methodOptions: methodOptions.selector.options,
@@ -335,10 +352,24 @@ export default function CollectSheet({
     owesItLabel: SALES_TEXT.owesIt,
   })
   // The lines under the field: each has an id, and the field points at exactly the ones drawn.
-  // A refusal of this Collect replaces the "no longer available" line, as it always did.
+  // Owing with no Customer says so as soon as it is chosen; it, or a refusal of this Collect, replaces the
+  // "no longer available" line.
   const lines: { id: string; node: ReactNode }[] = []
-  if (refusal === 'customer' && owing && state.customerId === null) {
-    lines.push({ id: refusalId, node: <FieldRefusal id={refusalId}>{SALES_TEXT.owingNeedsCustomer}</FieldRefusal> })
+  if (owing && state.customerId === null) {
+    // The link sits under the sentence and is no part of the field's description, which is the sentence's id.
+    lines.push({
+      id: refusalId,
+      node: (
+        <>
+          <FieldRefusal id={refusalId}>{SALES_TEXT.owingNeedsCustomer}</FieldRefusal>
+          {onChooseCustomer !== undefined && (
+            <Boton variant="link" onClick={onChooseCustomer}>
+              {SALES_TEXT.chooseCustomer}
+            </Boton>
+          )}
+        </>
+      ),
+    })
   } else if (refusal === 'method' && !owing) {
     lines.push({ id: refusalId, node: <FieldRefusal id={refusalId}>{SALES_TEXT.noMethodToCollect}</FieldRefusal> })
   } else if (methodGone !== null) {
@@ -347,13 +378,9 @@ export default function CollectSheet({
       node: <FieldRefusal id={refusalId}>{t('common:paymentMethodUnavailable')}</FieldRefusal>,
     })
   }
-  // With "Owes it" in the list the Selector's own empty/failed message never shows (the list is not
-  // empty), so the Sheet says it. An empty list is read on the server's list, before the refused ids go.
-  if (
-    !methodOptions.selector.loading &&
-    state.customerId !== null &&
-    (methodOptions.failure !== null || methodOptions.offeredIds?.length === 0)
-  ) {
+  // "Owes it" is always in the list, so the Selector's own empty/failed message never shows (the list is
+  // not empty) and the Sheet says it. An empty list is read on the server's list, before the refused ids go.
+  if (!methodOptions.selector.loading && (methodOptions.failure !== null || methodOptions.offeredIds?.length === 0)) {
     lines.push({
       id: listLineId,
       node:
@@ -415,7 +442,7 @@ export default function CollectSheet({
           <DateShippingNoteRow
             draft={draft}
             repriceNote={view.note === null ? null : SALES_TEXT.repriceNote(formatDateShort(view.note.date))}
-            noteLoading={view.figure.kind === 'loading'}
+            noteHold={{ sentence: SALES_TEXT.repriceNote(formatDateShort(state.date)), openingDate: snapshot.date }}
             shippingRefusal={shippingRefusal}
           />
           {/* A tap on a field whose list failed reads the list again; the Selector shows its own failure line. */}
@@ -459,7 +486,7 @@ export default function CollectSheet({
                   {SALES_TEXT.receivedHelp}
                 </span>
               </div>
-              <div role="status" className="cobro__vuelto">
+              <div role="status" className={holdsChange ? 'cobro__vuelto cobro__vuelto--held' : 'cobro__vuelto'}>
                 {change !== null && (
                   <>
                     <span>{SALES_TEXT.changeLabel}</span> <span className="cifra-n cobro__importe">{money.money(change)}</span>

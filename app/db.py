@@ -4,6 +4,8 @@ The engine is not a module global: `create_app` hangs it on `app.state.engine`, 
 tests inject an in-memory one without touching the environment.
 """
 
+import contextlib
+import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any, Literal, cast, overload
@@ -101,6 +103,8 @@ def make_engine(url: str, auth_token: str | None = None) -> Engine:
     # spreadsheet-import statement can carry a seller's own text, a customer's name or
     # phone number as a bound parameter (CODING_STANDARDS §9, the plan's invariant).
     engine = create_engine(url, hide_parameters=True, **kwargs)
+    if driver == "pysqlite":
+        event.listen(engine, "do_connect", _create_a_missing_database_file_private)
     if make_url(url).get_backend_name() == "sqlite":
         event.listen(engine, "connect", _enable_sqlite_foreign_keys)
     return engine
@@ -111,6 +115,21 @@ def _enable_sqlite_foreign_keys(
 ) -> None:
     # SQLite ignores FOREIGN KEY clauses unless asked, per connection.
     dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
+
+def _create_a_missing_database_file_private(
+    _dialect: Dialect,
+    _record: ConnectionPoolEntry,
+    cargs: list[Any],
+    cparams: dict[str, Any],
+) -> None:
+    if cparams.get("uri") or cargs[0] == ":memory:":
+        return
+    # OSError: the file is already there, another process created it first, or SQLite is
+    # about to report the real error (a missing parent) itself. realpath: SQLite follows
+    # a dangling link and creates its target, which must be private too.
+    with contextlib.suppress(OSError):
+        os.close(os.open(os.path.realpath(cargs[0]), os.O_CREAT | os.O_EXCL, 0o600))
 
 
 def get_session(request: Request) -> Iterator[Session]:

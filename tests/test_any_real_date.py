@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from app import clock as app_clock
 from app.db import make_engine
 from app.main import create_app
-from tests.conftest import NOW, PASSWORD, SETTINGS, TEST_HASHER, MovableClock, invite
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, SETTINGS, TEST_HASHER, MovableClock, invite
 from tests.fakes.telegram import FakeTelegram
 
 REAL_DATE = NOW + timedelta(days=400)
@@ -51,7 +51,7 @@ def _world() -> Iterator[tuple[TestClient, MovableClock, Callable[[], str]]]:
         upkeep_ticker=False,
     )
     try:
-        with TestClient(app) as web:
+        with TestClient(app, headers=FRONT_HEADERS) as web:
             yield web, clock, lambda: invite(engine, clock())
     finally:
         engine.dispose()

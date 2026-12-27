@@ -41,11 +41,11 @@ const readyOn = (port: number): RegExp =>
   new RegExp(`Uvicorn running on http://${E2E_HOST.replace(/\./g, '\\.')}:${port}\\b`)
 
 // One cell walks every registry screen twice (loaded, then held); a cell's own budget.
-// Measured (GH-53 integration, ADR-0048): all eight cells together, pinned to two cores
-// (`taskset -c 0,1 npx playwright test --project=mobile --workers=3 --timeout=1800000`), took 238.9 to 246.2 s each,
-// slowest 430x932 claro at 246.2 s: a margin of 59% under 600 s (the rule is at least 25%). On a
-// loaded 16-core box the slowest cells took 294 to 305 s (GH-53 delivery gate), about half the
-// ceiling. The CI job is not measured: CI is off for billing (human decision, GH-53).
+// Eight cells at three workers in CI (run 51514560130): 324 to 330 s each, a margin of 45%
+// under 600 s (the rule is at least 25%). One cell alone (375x812 claro, GH-1958), pinned to two
+// cores of a 16-core box at load 4 to 10 from other jobs: 432 s = open 114, settle 143,
+// quiet 101, steps 39, collectors 19, rest 16. No wait was changed:
+// docs/evidence/GH-1958-phone-cell-time.md.
 const MOBILE_TEST_TIMEOUT_MS = 600_000
 
 // Read once. The caller names the directory (a run never overwrites an earlier one); the
@@ -75,6 +75,9 @@ export default defineConfig({
   // so a run on a 2-vCPU CI box and on a 16-core one are the same shape.
   workers: 3,
   outputDir: OUTPUT_DIR,
+  // Fails the run on any Content-Security-Policy violation recorded in it, whatever the
+  // retries did (`e2e/cspViolations.ts`).
+  globalTeardown: './e2e/cspTeardown.ts',
   // `json` feeds `scripts/ci_flaky.py` (GH-563): a test that failed and then passed is marked there,
   // which junit does not say. `junit.xml` stays for `scripts/e2e_failures.py`.
   reporter: [
@@ -99,7 +102,7 @@ export default defineConfig({
   // every request for that host to its own worker's real server.
   projects: [
     // Listed first on purpose: Playwright queues projects in this order, and the eight phone
-    // cells are the longest tests by far (about 4 min each alone, 6 under load), so queued last
+    // cells are the longest tests by far (324 to 330 s each in CI), so queued last
     // they left two workers idle while the last round of cells ran, and the whole run crossed
     // the gate's 1500 s with every test green. The order is pinned by
     // src/architecture/e2eShape.test.ts.
@@ -114,7 +117,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      testMatch: /(mobile|homeDateLine|productPage|expensesTitleRow|confirmLayer|chartsSpike|saleDetailFigure|soldFigureSplit)\.spec\.ts/,
+      testMatch: /(mobile|homeDateLine|productPage|expensesTitleRow|confirmLayer|chartsSpike|saleDetailFigure|soldFigureSplit|layoutRules)\.spec\.ts/,
       dependencies: ['mobile-setup'],
       fullyParallel: true,
       timeout: MOBILE_TEST_TIMEOUT_MS,
@@ -124,7 +127,7 @@ export default defineConfig({
     // original specs, which keep the first server and the real clock, never match it.
     {
       name: 'secure-origin',
-      testIgnore: [/catalogInsecureOrigin\.spec\.ts/, /(mobile|homeDateLine|productPage|expensesTitleRow|confirmLayer|chartsSpike|saleDetailFigure|soldFigureSplit)\.(spec|setup)\.ts/, /phoneCountry\.spec\.ts/],
+      testIgnore: [/catalogInsecureOrigin\.spec\.ts/, /(mobile|homeDateLine|productPage|expensesTitleRow|confirmLayer|chartsSpike|saleDetailFigure|soldFigureSplit|layoutRules)\.(spec|setup)\.ts/, /phoneCountry\.spec\.ts/, /datesEnUs\.spec\.ts/],
     },
     // GH-686: the Phone country is detected from the device's language and zone, so its spec
     // needs a device that is not Argentine. A non-default locale is a project here, never a
@@ -133,6 +136,13 @@ export default defineConfig({
       name: 'phone-country-uy',
       testMatch: /phoneCountry\.spec\.ts/,
       use: { locale: 'es-UY', timezoneId: 'America/Montevideo', viewport: { width: 390, height: 844 } },
+    },
+    // A device in another language, whose date input would write month first: the date field's
+    // own text must be the only one visible. It keeps the global Argentine zone.
+    {
+      name: 'dates-en-us',
+      testMatch: /datesEnUs\.spec\.ts/,
+      use: { locale: 'en-US', viewport: { width: 390, height: 844 } },
     },
     {
       name: 'insecure-origin',

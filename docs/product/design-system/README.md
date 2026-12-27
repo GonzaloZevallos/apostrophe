@@ -289,7 +289,8 @@ el de prueba incluido.
 ## En el celular
 
 Qué significa "se siente como una app" por debajo de los 900 px del punto de corte de la
-compu (los diseños de compu quedan fuera). La app llega al celular como esta misma web, así
+compu (los diseños de compu quedan fuera; la "Visual bar" de `DESIGN_STANDARDS.md` vale para
+los dos). La app llega al celular como esta misma web, así
 que lo que la web hace en el celular es la app final. Son los mismos ocho requisitos, con
 las mismas etiquetas, que la subsección "Phone" de `CODING_STANDARDS.md` §10: los dos textos
 son una sola regla.
@@ -298,8 +299,8 @@ Cada parte es **chequeada** (`web/e2e/mobile.spec.ts` falla, con la `Rule` que s
 `web/src/mobile-standard/violation.ts`) o **de revisión** (la hace cumplir quien revisa).
 Donde `docs/product/accounts.md` (el shell instalado), ADR-0027, ADR-0028, ADR-0029 o
 ADR-0048 ya decidieron un punto, acá se cita y no se repite. El documento de producto de un
-área puede registrar una excepción deliberada; sin una, esta regla manda sobre el issue del
-área.
+área puede registrar una excepción deliberada (para una regla de la Visual bar solo la da el
+dueño, con su fecha); sin una, esta regla manda sobre el issue del área.
 
 1. **Chrome.**
    - Chequeado: la barra inferior con su +, y el encabezado, están dentro de la pantalla al
@@ -318,7 +319,7 @@ ADR-0048 ya decidieron un punto, acá se cita y no se repite. El documento de pr
      línea (`touch-target`); la única excepción es un enlace dentro de un texto corrido.
      `user-select: none` y `touch-action: manipulation` en botones, pestañas y barra
      (`user-select`, `touch-action`).
-   - Revisión: 8 px entre vecinos; nada depende del hover; todo botón y fila tiene estado
+   - Revisión: **Nothing overlaps, is cut or touches an edge** ("Visual bar"); nada depende del hover; todo botón y fila tiene estado
      `:active` y no hay resaltado de toque por defecto (los dos, del shell instalado,
      accounts.md).
 3. **Campos.**
@@ -339,6 +340,16 @@ ADR-0048 ya decidieron un punto, acá se cita y no se repite. El documento de pr
      arriba; su acción principal queda fija abajo, al alcance del pulgar, mientras el
      teclado está cerrado (fijarla sobre el teclado lo decide cada pantalla, como Nueva
      venta, ADR-0028).
+   - Un formulario de Settings que se guarda con un botón principal lo tiene fijo abajo
+     mientras el teclado está cerrado, sea el formulario corto o largo, con `PinnedActions`.
+     Sus errores y el Offline notice van arriba del botón. El botón nunca tapa contenido y los
+     toasts se ubican arriba de él. Una pantalla que guarda con cada toque no lleva botón. Las
+     únicas excepciones son las de `docs/product/navigation.md`, "Excepción conocida". Los
+     pasos del Onboarding todavía no lo tienen; eso no es una excepción a **Pinned main button**.
+   - Fuera de una `Sheet`, esa fila es fija y se mide; no es sticky. Una fila sticky se suelta
+     donde termina el formulario, y después del formulario puede haber contenido; al ser fija
+     no ocupa lugar, así que se mide su alto para reservarlo abajo. ADR-0062 cubre sólo la
+     `Sheet`.
    - Una hoja es una entrada del historial: el "atrás" del sistema y Escape la cierran, y el
      scroll de fondo está bloqueado (ADR-0027).
    - Una confirmación ("Antes de borrar", "¿Descartás la venta?") es un diálogo corto con dos
@@ -392,10 +403,13 @@ chequeo. Un paso que no llega a su pantalla se informa como `unreachable`, nunca
 `web/src/mobile-standard/offenders/<regla>.json`, un archivo por regla, cada entrada una
 pantalla, una regla, un elemento y un issue (los números permitidos son `AREA_ISSUES`, en
 `web/src/mobile-standard/offenders/index.ts`: una entrada existente conserva su issue de
-área, y un hallazgo nuevo cita el seguimiento abierto para él), con `sizes` y `themes` opcionales. Sólo puede achicarse: la corrida falla ante un
+área, y un hallazgo nuevo cita el seguimiento abierto para él), con `sizes` y `themes` opcionales. En lugar de
+`screen`, una entrada puede dar `screens`, una lista no vacía de nombres (nunca los dos), que lista
+cada celda para todas ellas. Sólo puede achicarse: la corrida falla ante un
 infractor nuevo, ante una entrada cuya celda ya pasa y ante una entrada sin número de issue
-válido. Sólo crece por un canje o por las celdas reales de una fila nueva del registro de
-pantallas (las condiciones están en `docs/product/gate.md`). No consulta ninguna red; quien revisa comprueba que el número sea un issue de área
+válido. Sólo crece por un canje, por las celdas reales de una fila nueva del registro de
+pantallas o por las celdas de una pantalla, un tamaño y una regla que se juzgan por primera vez
+(las condiciones están en `docs/product/gate.md`). No consulta ninguna red; quien revisa comprueba que el número sea un issue de área
 real y abierto. Un issue de área no está terminado mientras sus pantallas sigan en la lista.
 Vale sólo para el dato y la fecha fijos (ADR-0048); cambiar cualquiera de los dos es
 cambiar las listas, en el mismo diff.

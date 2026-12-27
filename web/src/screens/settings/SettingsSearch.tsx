@@ -1,12 +1,13 @@
 /**
  * `SettingsSearch`, the field of the Settings search on the phone home, and its results. It is
- * presentational: the state comes from `useSettingsSearch`. The one `<input>` is never unmounted, so
- * the keyboard stays up while search opens and closes. Search opens on a tap or on typing
- * (`onClickCapture`, `onChange`), never on focus. The tap handler is the capture form because the
- * control scan (`controlScan.ts`) reads an `onClick` on an `<input>` as a tap on something that is
- * not a control. While search is open "Cancel" closes it (the same as back); the × clears only the
- * text and puts focus back in the field through `inputRef`. Every text is a copy key; Cancel is the
- * shared one.
+ * presentational: the state comes from `useSettingsSearch`. The field is the shared `SearchField`,
+ * always rendered in the same place, so its input is never unmounted and the keyboard stays up while
+ * search opens and closes. Search opens on a tap or on typing (`onClickCapture`, `onChange`), never
+ * on focus. The tap handler passed to `SearchField` is the capture form because the control scan
+ * (`controlScan.ts`) reads an `onClick` on an `<input>` as a tap on something that is not a control.
+ * While search is open "Cancel" closes it (the same as back). The × belongs to `SearchField`: it
+ * focuses the field and clears the text through the same `onChange`, and `open` does nothing while
+ * search is already open. Every text is a copy key; Cancel is the shared one.
  *
  * Two refs and a counter bring focus back. `inputRef` is the field; `titleRef` is the page's `h1`
  * (the home owns it). `search.focusReturn` counts the closes of a search opened here. The one effect
@@ -34,6 +35,7 @@ import Boton from '../../components/Boton'
 import { EMPTY_STATE_KEYS } from '../../copy/emptyStates'
 import Icono from '../../components/Icono'
 import InAppLink from '../../components/InAppLink'
+import { SearchField } from '../../components/SearchField'
 import { shownRowsByGroup, type SettingsRowContext } from './settingsRows'
 import { searchSettingsRows } from './settingsSearch'
 import type { SettingsSearchState } from './useSettingsSearch'
@@ -76,40 +78,18 @@ export default function SettingsSearch({ search, ctx, isSettled, titleRef }: Set
     <div>
       <div className="ajustes-inicio__busqueda">
         <div className="ajustes-inicio__campo">
-          <input
-            ref={inputRef}
-            className="ajustes-inicio__entrada"
-            type="search"
-            autoComplete="off"
-            enterKeyHint="search"
+          <SearchField
+            label={t('settings:search.label')}
             placeholder={t('settings:search.placeholder')}
-            aria-label={t('settings:search.label')}
+            clearLabel={t('settings:search.clear')}
             value={text}
+            inputRef={inputRef}
             onClickCapture={open}
-            onChange={(event) => {
-              setText(event.target.value)
+            onChange={(value) => {
+              setText(value)
               open()
             }}
           />
-          <span className="ajustes-inicio__lupa" aria-hidden="true">
-            <Icono nombre="buscar" />
-          </span>
-          {text === '' ? null : (
-            <span className="ajustes-inicio__borrar">
-              <Boton
-                variant="icon"
-                action="close"
-                ariaLabel={t('settings:search.clear')}
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                }}
-                onClick={() => {
-                  inputRef.current?.focus()
-                  setText('')
-                }}
-              />
-            </span>
-          )}
         </div>
         {isOpen ? (
           <span className="ajustes-inicio__cancelar">

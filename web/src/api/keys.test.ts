@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { invalidateResource, keys } from './keys'
+import { invalidateProductUnit, invalidateResource, keys } from './keys'
 import type { Variety } from '../screens/Variedades'
 
 function clientWithData(): QueryClient {
@@ -25,6 +25,17 @@ describe('keys', () => {
     expect(keys.variety('v1')).toEqual(['varieties', 'v1'])
     expect(keys.varietyPrices('v1')).toEqual(['varieties', 'v1', 'prices'])
     expect(keys.expenseCategories()).toEqual(['expense-categories'])
+  })
+
+  test('a Product\'s new Unit marks both the products and the stock reads stale', () => {
+    const queryClient = clientWithData()
+    queryClient.setQueryData(keys.varieties(), [])
+    queryClient.setQueryData(keys.stock(), {})
+
+    invalidateProductUnit(queryClient)
+
+    expect(isInvalidated(queryClient, keys.varieties())).toBe(true)
+    expect(isInvalidated(queryClient, keys.stock())).toBe(true)
   })
 
   test('the first-run read keys outside every resource prefix', () => {
@@ -312,5 +323,17 @@ describe('invalidateResource refetchType', () => {
     invalidateResource(queryClient, 'sales')
 
     await waitFor(() => expect(calls).toHaveLength(2)) // the default every other mutation still relies on.
+  })
+
+  test('"none" still reads a mounted first-run query again: it is not the deleted record', async () => {
+    const queryClient = new QueryClient()
+    const queryFn = vi.fn(() => Promise.resolve('data'))
+    await queryClient.fetchQuery({ queryKey: keys.firstRun(), queryFn })
+    // The Shell's read on a card, which stays mounted when the card is left.
+    new QueryObserver(queryClient, { queryKey: keys.firstRun(), queryFn, staleTime: Infinity }).subscribe(() => undefined)
+
+    invalidateResource(queryClient, 'varieties', { refetchType: 'none' })
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2))
   })
 })

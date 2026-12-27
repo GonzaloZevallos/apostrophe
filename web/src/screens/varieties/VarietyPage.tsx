@@ -1,11 +1,11 @@
 /**
  * `VarietyPage` (`VariedadDetalle.dc.html`; varieties.md, "A variety's page"): one variety
  * on its own page. It receives its id only as a prop (`VarietyRoute` is the one reader of
- * the route's `:id`). A detail (the shell draws its back: "‹ Variedades", or "‹ Archivadas"), no "+ Nueva venta" (the route declares
- * `chrome: 'card'`). One summary line; "+ Entrada", "Nuevo precio" and "Sacar del stock" (the
+ * the route's `:id`). A detail (the shell draws its back: "‹ Variedades", or "‹ Archivadas"; the route declares
+ * `chrome: 'card'`, so a computer's rail has its "+ Nueva venta"). One summary line; "+ Entrada", "Nuevo precio" and "Sacar del stock" (the
  * withdrawal form with this variety chosen); four read-only
- * sections. Forms open over the page by history state (`varietyForms.ts`); the rename form
- * is rendered here, so are the other two (`ThresholdForm`, `CatalogAttributesForm`), and a state that
+ * sections. Forms open over the page by history state (`varietyForms.ts`); the "Edit product"
+ * form is rendered here, so are the other two (`ThresholdForm`, `CatalogAttributesForm`), and a state that
  * names no form renders nothing.
  *
  * Stock, status and days left are what `GET /stock` answered; whether the variety is shown
@@ -22,7 +22,7 @@ import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ApiError, NetworkError, UnreadableAnswer, get } from '../../api/client'
+import { ApiError, NetworkError, UnparseableAnswer, UnreadableAnswer, get } from '../../api/client'
 import { archivedCatalogQueryOptions, catalogQueryOptions } from '../../api/catalog'
 import { pricingSettingsQueryOptions } from '../../api/pricingSettings'
 import { keys } from '../../api/keys'
@@ -30,6 +30,8 @@ import type { Me } from '../../api/me'
 import { isGone } from '../../api/refusals'
 import { readArchivedStock, readMovements, readStock } from '../../api/stock'
 import { unitOf } from '../../stock/detail'
+import { isUnit } from '../../domain/units'
+import { UNIT_TEXT } from '../../copy/units'
 import type { VarietyDetail } from '../../api/varieties'
 import type { SuccessToast } from '../../components/AvisoExito'
 import ErrorGenerico from '../../components/ErrorGenerico'
@@ -162,7 +164,11 @@ function VarietyPageView({
   }, [anchored, location.hash])
 
   // A movements answer the front cannot read is refused whole, like a Stock answer: no row dropped, none in a guessed Unit.
-  const unreadableMovements = movementsQuery.error instanceof UnreadableAnswer ? movementsQuery.error : null
+  // One that is not even JSON says nothing about its figures, and leaves the page up.
+  const unreadableMovements =
+    movementsQuery.error instanceof UnreadableAnswer && !(movementsQuery.error instanceof UnparseableAnswer)
+      ? movementsQuery.error
+      : null
   const failure = varietyQuery.error ?? pricesQuery.error ?? stockQuery.error ?? unreadableMovements
   if (gone || (failure instanceof ApiError && isGone(failure.code))) {
     return <GoneScreen label={COMMON_TEXT.varieties} to={VARIETIES} />
@@ -201,11 +207,19 @@ function VarietyPageView({
       const shown = archived ? archivedAttributes?.shown : catalogRow?.shown
       const hidden = sourceError !== null || shown === undefined ? null : !shown
       const state: ProductState = archived
-        ? { kind: 'archived', quantity: row.quantity, unit: row.unit, price: variety.current_price, hidden }
+        ? {
+            kind: 'archived',
+            quantity: row.quantity,
+            unit: row.unit,
+            productUnit: variety.unit,
+            price: variety.current_price,
+            hidden,
+          }
         : {
             kind: 'active',
             quantity: row.quantity,
             unit: row.unit,
+            productUnit: variety.unit,
             status: row.status,
             daysLeft: row.days_left,
             price: variety.current_price,
@@ -243,10 +257,11 @@ function VarietyPageView({
   let open: { label: string; node: ReactNode } | null = null
   if (!archived && form === 'rename') {
     open = {
-      label: VARIETIES_TEXT.renombrarVariedad,
+      label: t('products:edit.title'),
       node: (
         <RenameForm
           variety={variety}
+          hasPrices={pricesQuery.data.length > 0}
           onDone={onSaved}
           onCancel={leaveForm}
           onDirtyChange={onDirtyChange}
@@ -302,11 +317,20 @@ function VarietyPageView({
   return (
     <ContentArea as="main" className="pantalla">
       <div className="cuerpo">
-        <div className="encabezado-fila">
-          <h1 id={titleId} className="encabezado__titulo">{variety.name}</h1>
-          {!archived && (
-            <Boton variant="icon" action="edit" ariaLabel={VARIETIES_TEXT.editarNombre} onClick={() => openForm('rename')} />
-          )}
+        <div className="variedad-encabezado">
+          <div className="encabezado-fila">
+            <h1 id={titleId} className="encabezado__titulo">{variety.name}</h1>
+            {!archived && (
+              <Boton
+                variant="icon"
+                action="edit"
+                ariaLabel={t('products:edit.title')}
+                className="variedad-editar"
+                onClick={() => openForm('rename')}
+              />
+            )}
+          </div>
+          {isUnit(variety.unit) && <p className="variedad-unidad">{t('products:page.soldBy', { name: UNIT_TEXT[variety.unit].name() })}</p>}
         </div>
         {stateBlock}
 
@@ -335,7 +359,7 @@ function VarietyPageView({
           </div>
         )}
 
-        <TodayPricesCard rows={todayPriceRows(variety.current_price, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
+        <TodayPricesCard rows={todayPriceRows(variety.current_price, variety.unit, settingsQuery.data?.is_bulk_pricing === true, money, t)} />
 
         <VarietyPricesSection
           varietyId={varietyId}

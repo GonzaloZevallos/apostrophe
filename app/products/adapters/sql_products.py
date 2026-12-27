@@ -36,6 +36,15 @@ class ListedCurrentPrice:
     bulk_minimum: Quantity | None
 
 
+class UnstorableBulkSteps(RuntimeError):
+    """The columns hold one Bulk step, so saving more would drop steps without saying so.
+    No request can build that entry. Temporary: removed, with its test, by the part of
+    GH-1762 that stores several steps."""
+
+    def __init__(self) -> None:
+        super().__init__("a price entry with more than one bulk step cannot be stored yet")
+
+
 class SqlProducts:
     """The `Products` port over SQLAlchemy, for one business. Every statement filters
     on that business; a variety of another business is, from here, a variety that does
@@ -147,14 +156,13 @@ class SqlProducts:
         if row is None:
             # Deleted by a partner since it was read: the caller asks its own lookup.
             raise ReferenceRefused
+        # Built before the row changes, so a refused entry leaves the loaded row as it was.
+        added = [self._entry_row(e) for e in product.price_entries if e.id is None]
         row.name = product.name.value
         row.name_key = product.name.key
         row.archived_at = product.archived_at
         kept = {e.id for e in product.price_entries if e.id is not None}
-        row.price_entries = [
-            *(r for r in row.price_entries if r.id in kept),
-            *(self._entry_row(e) for e in product.price_entries if e.id is None),
-        ]
+        row.price_entries = [*(r for r in row.price_entries if r.id in kept), *added]
         flush_or_refuse(self._session)
         return self._product(row)
 
@@ -264,12 +272,15 @@ class SqlProducts:
         return None if units is None else self._stored(units)
 
     def _entry_row(self, entry: PriceEntry) -> PriceEntryRow:
+        if len(entry.steps) > 1:
+            raise UnstorableBulkSteps
+        step = entry.steps[0] if entry.steps else None
         return PriceEntryRow(
             business_id=self._business_id,
             effective_on=entry.effective_from,
             list_price=self._stored(entry.list_price),
-            bulk_price=self._stored_or_none(entry.bulk.price if entry.bulk else None),
-            bulk_minimum_hundredths=entry.bulk.minimum.hundredths if entry.bulk else None,
+            bulk_price=self._stored_or_none(None if step is None else step.price),
+            bulk_minimum_hundredths=None if step is None else step.minimum.hundredths,
         )
 
     def _product(self, row: ProductRow) -> Product:

@@ -14,7 +14,7 @@ setup:
   merge-driver: git config merge.regen.driver "cp %B %A"
 checks:
   tests: uv run --no-project pytest -n auto
-  tests-fast: uv run --no-project pytest -n auto -p no:cacheprovider tests/architecture tests/docs/test_parallel_branches.py tests/migrations tests/test_business_isolation.py tests/test_gated_routes.py tests/test_stack_affected.py tests/test_stack_ci.py tests/test_stack_parallel_writers.py
+  tests-fast: uv run --no-project pytest -n auto -p no:cacheprovider tests/architecture tests/docs/test_parallel_branches.py tests/migrations tests/test_business_isolation.py tests/test_gated_routes.py tests/test_browser_protection.py tests/test_stack_affected.py tests/test_stack_ci.py tests/test_stack_parallel_writers.py tests/docs/test_docs_repo.py tests/docs/test_front.py tests/test_adr_numbers.py tests/test_e2e_screen_specs.py tests/test_refusal_codes.py tests/test_contract_shapes.py
   lint: uv run --no-project ruff check .
   types: uv run --no-project mypy app tests scripts
   web-types: npm --prefix web run typecheck
@@ -49,7 +49,9 @@ parallel_checks: true
 # `delivery_checks` (agentic-system ADR-0064): the fast tier every subtask delivery and
 # re-delivery runs, with the affected forms below where declared. The full tier is all of
 # `checks`: it runs once per task in `full_checks` on the integrated head, and the merge gate
-# runs it too. Measured 2026-10-26, 16 cores, each check alone then in parallel as the gate runs
+# runs it too. Once agentic-system #1565 lands, the landing gates leave the full run of a suite in
+# `full_on_ci` (below) to GitHub.
+# Measured 2026-10-26, 16 cores, each check alone then in parallel as the gate runs
 # them (table in .agentic/tasks/GH-442.md; the machine was never idle, load 17-72, so every
 # figure is an upper bound). Declaring every check (A) took 345.3 s at best (load 26.86 -> 34.89),
 # median 424.6 s: over the ~300 s goal, and `tests` was the slowest check (345.3 s), not
@@ -63,7 +65,7 @@ parallel_checks: true
 # load 29.82 -> 22.02). Its cost: a failure outside those paths is found at `full_checks`, after
 # the subtasks are integrated, not at the Developer's delivery. `web-tests` stays in: on a
 # web diff its affected form took 83.9-90.4 s (loads 41.00 -> 38.37 and 53.46 -> 47.99), and
-# an app-only diff selects nothing, so it reruns in full (180.3 s alone, load 40.89 -> 41.12).
+# an app-only diff selected nothing, so it then reran in full (180.3 s alone, load 40.89 -> 41.12).
 # `web-e2e` is no longer a local check: GitHub CI judges e2e (GH-699). `web-build` leaves the
 # fast tier too (GH-476) and, after GH-543, the checks altogether; it still runs in CI's `web` job.
 # Worker counts (GH-819): `tests` and `tests-fast` run `-n auto`, and the count is no longer a
@@ -76,6 +78,13 @@ parallel_checks: true
 # share `tests-fast` can start up to 8 workers where it started 4.
 # The shared-state inventory above holds:
 # `tests-fast` carries `-p no:cacheprovider`, so `.pytest_cache` keeps one writer (`tests`).
+# Repository rules (GH-2197): `tests-fast` also runs the docs reach, front docs, ADR number, e2e
+# screen map, refusal code and contract shape tests, the ones that failed most on GitHub. All of
+# `tests/docs` stays out: it holds the slow generator tests. Measured 2026-12-26, 16 cores, `-n 4`,
+# wall time, 1-minute load average before -> after: 1489 tests in 366.6 s (11.35 -> 12.84) before,
+# 1624 tests in 389.7 s (18.39 -> 17.56) after. The machine was never idle and the second run had
+# the higher load, so these are upper bounds. The issue's "129 tests in 16 seconds with 4
+# workers" for the added files is the owner's figure, not this measurement.
 # Read at a task's base, like every key here.
 delivery_checks:
   - tests-fast
@@ -87,10 +96,20 @@ delivery_checks:
 # Affected-only forms (agentic-system ADR-0046, ours ADR-0039): the Developer's and the
 # reviewer's gates run these with `{base}` replaced by the task base sha, and rerun the
 # check in full when one fails. The merge gate runs the full commands above; CI runs the selection
-# of ADR-0067.
+# of ADR-0067. A suite in `full_on_ci` (below) is the exception to that rerun; the merge gate
+# leaves its full command to GitHub only once agentic-system #1565 lands.
 # Each form exits non-zero when it selects nothing. `tests` (pytest) has none, on purpose.
+# The vitest form also runs the whole-tree guards whatever the diff (ADR-0039): alone when it
+# selects nothing or too much. It then exits 9 (left to CI), or with a red guard run's own code.
 affected_checks:
   web-tests: uv run --no-project python scripts/affected.py vitest {base}
+# `full_on_ci` (agentic-system #1558): the full form of these suites runs on GitHub only; the
+# owner's machine runs their affected form. GitHub always runs them in full on the push to
+# `master`, after the merge. On a pull request, an `agentic-ci/**` push or a dispatch, CI runs the
+# selection of ADR-0067, so a break outside that selection can first go red on `master`: an
+# accepted risk. The landing gates honour this key only once agentic-system #1565 lands.
+# Pinned by tests/test_stack_ci.py. Read at a task's base, like every key here.
+full_on_ci: [web-tests]
 # Paths whose change can affect anything, so a gate runs everything. Here `*` crosses `/`.
 affected_fallback:
   - .github/workflows/*
@@ -117,6 +136,9 @@ affected_fallback:
   - scripts/ci_changes.py
   - scripts/ci_vitest.py
   - scripts/e2e_screen_specs.json
+  - scripts/ci_e2e.py
+  - scripts/e2e_times.py
+  - scripts/e2e_times.json
   - scripts/__init__.py
 # The product's design (agentic-system ADR-0040): the static prototype the design roles walk,
 # the screen a walk starts from, and the two commands they may run instead of a browser.
@@ -155,14 +177,17 @@ forbidden:
 # average (1 min) before -> after each: 202.3 s (16.43 -> 34.65), 245.6 s (34.36 -> 35.53),
 # 187.2 s (34.92 -> 28.70), 241.9 s (28.70 -> 33.69), 192.7 s (33.69 -> 27.65). Median 202.3 s,
 # worst 245.6 s (load 34.36 -> 35.53); the machine was never idle, so these are upper bounds. That
-# median is above `tests-fast` alone (94.8 s): the reserved `docs` check is now the slowest check
-# of a delivery, and the gate takes its time instead of `tests-fast`'s. This is the known cost
-# of part 4 (GH-468). Validate mode removes only the 0.09 s stale comparison (ADR-0066
-# measurements table), so the check's cost is unchanged. No other check may read
-# `docs/architecture/generated/**` or `docs/api/**`
-# (tests/test_stack_ci.py checks the declared commands). `parallel_checks` stays true: `generate`
-# writes only inside those paths and temporary directories (ADR-0066 item 4), so the paths have
-# one writer; this extends the shared-state inventory above.
+# median was above `tests-fast` alone as measured then (94.8 s): the reserved `docs` check was the
+# slowest check of a delivery, and the gate took its time instead of `tests-fast`'s, the known cost
+# of part 4 (GH-468). `tests-fast` has grown since (GH-2197, under `delivery_checks`), and the two
+# have not been measured under the same load. Validate mode removes only the 0.09 s stale comparison
+# (ADR-0066 measurements table), so the check's cost is unchanged. `parallel_checks` stays true:
+# `generate` writes only inside those paths and temporary directories (ADR-0066 item 4), so the
+# paths have one writer; this extends the shared-state inventory above. Other checks do read owned
+# paths: `tests` does, and since GH-2197 `tests-fast` does too (`tests/docs/test_docs_repo.py` and
+# `tests/test_adr_numbers.py`). The overlap is accepted, with no locking: `docs` writes only at the
+# end of its run and CI judges the committed files. No check command names an owned path
+# (tests/test_stack_ci.py checks the declared commands).
 docs:
   generate: uv run --no-project python -m scripts.docs.generate
   paths: ["docs/architecture/generated/**", "docs/api/**", "docs/architecture/decisiones.md"]
@@ -170,15 +195,18 @@ docs:
 # `ci`: the check-run name of ci.yml that gates a merge (agentic-system ADR-0045, GH-216
 # amendment): with it, `agentic merge` decides from GitHub's CI on the reviewed head instead of
 # rerunning every check locally. Only `ci-ok` is named: it `needs` every other job (changes,
-# checks, web, docs, pytest, vitest, e2e-shard, e2e, coverage) and reads the `changes` flags, so a suite
-# skipped as unaffected counts as passed and a suite that failed or was skipped without a "false"
-# flag does not. Every check below runs in a job `ci-ok` needs, in full or in shards
-# (tests/test_stack_ci.py, CI_FORMS; ADR-0054, ADR-0067). `docs` runs no declared check:
+# checks, web, docs, security, pytest, vitest, e2e-shard, e2e, coverage) and reads the `changes`
+# flags, so a suite skipped as unaffected counts as passed and a suite that failed or was skipped
+# without a "false" flag does not. Every check below runs in a job `ci-ok` needs: in full, in shards
+# or as the selection of ADR-0067, so outside the push to `master` `web-tests` may run only selected
+# test files (tests/test_stack_ci.py, CI_FORMS; ADR-0054, ADR-0067). `docs` runs no declared check:
 # `generate`, which fails only when generation fails, the owned-path guard (warnings only), the
-# Mermaid render, the offline link check and the OpenAPI breaking-change check (ADR-0066). e2e runs only in CI, as CI_ONLY (tests/test_stack_ci.py): the
-# owner's rule is that GitHub CI judges end-to-end tests (GH-699), and it gates the merge through
-# `ci-ok`, which needs `e2e`. `ci-ok` needs every job except those `UNGATED_JOBS` declares
-# (tests/test_stack_ci.py): `regen` commits master's owned docs after a merge and gates nothing.
+# Mermaid render, the offline link check and the OpenAPI breaking-change check (ADR-0066).
+# `security` runs no declared check either: the secret scan is CI_ONLY. e2e runs only in CI, as
+# CI_ONLY (tests/test_stack_ci.py): the owner's rule is that GitHub CI judges end-to-end tests
+# (GH-699), and it gates the merge through `ci-ok`, which needs `e2e`. `ci-ok` needs every job except
+# those `UNGATED_JOBS` declares (tests/test_stack_ci.py): `regen` commits master's owned docs after a
+# merge and gates nothing.
 ci: [ci-ok]
 # `ci_dispatch` (agentic-system commit 0ca8e14c, PR #476, GH-462): how the system judges a head that
 # touches `.github/` without trusting that head's own workflow. It dispatches the base's
@@ -187,7 +215,8 @@ ci: [ci-ok]
 # (`DISPATCH_KEYS = ("workflow", "sha_input")`) and it requires `ci:`. Here the workflow is master's
 # `ci.yml`, which selects the head's suites against its merge-base with master (ADR-0072, ADR-0067
 # addendum GH-562). The owner's rule holds: no check is skipped before merge; only where it runs
-# changes. Read at a task's base, like every key here.
+# changes. The merge is judged by CI's selection (ADR-0067), and a suite in `full_on_ci` has its
+# guaranteed full run on the push to `master`. Read at a task's base, like every key here.
 ci_dispatch:
   workflow: ci.yml
   sha_input: sha
@@ -199,7 +228,8 @@ ci_dispatch:
 # runner keeps (pytest `--lf`, Playwright `--last-failed`), and both are refused here: `--lf`
 # would give `.pytest_cache` a second writer, and web/scripts/e2e.sh gives every run a new output
 # directory, so `.last-run.json` is never found again. vitest has no such cache. So a red check
-# reruns whole, as today, and the retry of ONE test happens inside CI (`--reruns 1`,
+# reruns whole, as today (a suite in `full_on_ci` excepted), and the retry of ONE test happens
+# inside CI (`--reruns 1`,
 # `retries: 1`, vitest `retry: 1`, all only under `CI`), not here. Validation: #360 gives no
 # command that validates this file; the pins in tests/test_stack_ci.py (`_rerun_form_problems`)
 # are the whole proof: a form added later must name a declared check, carry `command` and

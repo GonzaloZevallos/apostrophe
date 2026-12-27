@@ -21,6 +21,7 @@ from sqlalchemy.engine import Engine
 from app.main import create_app
 from app.money_schema import MoneyAmount
 from tests.conftest import (
+    FRONT_HEADERS,
     PASSWORD,
     SETTINGS,
     TEST_HASHER,
@@ -43,7 +44,7 @@ def test_a_business_opened_by_invitation_stores_its_amounts_in_hundredths(
         telegram=FakeTelegram(),
         upkeep_ticker=False,
     )
-    with TestClient(production) as http:
+    with TestClient(production, headers=FRONT_HEADERS) as http:
         accepted = http.post(
             f"/invitations/{invite(engine, clock())}/accept",
             json={"business_name": "Nuevo", "email": "nuevo@example.com", "password": PASSWORD},

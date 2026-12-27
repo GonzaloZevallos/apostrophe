@@ -231,6 +231,9 @@ classDiagram
     stock_entries_count() int
     stocked_variety_ids() set~int~
   }
+  class UnexpectedFailures {
+    record_failure(failure: Exception, route: str) None
+  }
   class UserFacts {
     user_count() int
   }

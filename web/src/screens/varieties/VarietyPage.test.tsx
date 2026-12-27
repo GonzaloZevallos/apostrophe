@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { Outlet, RouterProvider, createMemoryRouter, matchRoutes, useLocation } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Catalog, ArchivedAttributes } from '../../api/catalog'
+import { keys } from '../../api/keys'
 import type { Me } from '../../api/me'
 import { SHOWN_EN } from '../../test/shownLanguage'
 import FlashProvider from '../../flash/FlashProvider'
@@ -163,7 +164,7 @@ function renderPage(path: string, overrides: Answers = {}, state: unknown = null
     { initialEntries: [VARIETIES, { pathname: path.split('#')[0], hash: path.includes('#') ? `#${path.split('#')[1]}` : '', state }], initialIndex: 1 },
   )
   render(<RouterProvider router={router} />)
-  return { router, fetchMock }
+  return { router, fetchMock, queryClient }
 }
 
 function putOf(fetchMock: ReturnType<typeof vi.fn>): { url: string; body: unknown } {
@@ -326,6 +327,20 @@ describe('the state block', () => {
   })
 })
 
+describe('a movements answer that cannot be parsed', () => {
+  test('leaves the page up', async () => {
+    const { queryClient } = renderPage(VARIETY_ONE, {
+      'GET /stock/products/1/movements': () => new Response('<html>', { status: 200 }),
+    })
+
+    // The entries come from `GET /stock`, so only the settled movements read tells anything.
+    await waitFor(() => expect(queryClient.getQueryState(keys.stockMovements('1'))?.status).toBe('error'))
+
+    expect(await stateRows()).toHaveLength(3)
+    expect(screen.queryByText(ERROR_GENERICO_MENSAJE)).not.toBeInTheDocument()
+  })
+})
+
 describe('the removal action and the catalog anchor', () => {
   test.each([
     ['delete', 'Delete product', 'Archive product'],
@@ -476,7 +491,7 @@ describe("an archived variety's summary line and its one action", () => {
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent(/^18 g\s*Archived$/)
     expect(rows[1]).toHaveTextContent('$ 11.000 x g')
-    expect(screen.getByText('Archived')).toHaveClass('insignia')
+    expect(screen.getByText('Archived', { selector: '.insignia' })).toHaveClass('insignia')
     expect(screen.queryByText('Hidden') !== null).toBe(hidden)
     expect(rows[2]).toHaveTextContent(hidden ? 'Hidden' : /^$/)
     expect(screen.queryByText(/baja|ok|sold out|no entries/)).not.toBeInTheDocument()
@@ -612,11 +627,13 @@ describe('the actions and the sections', () => {
     expect(screen.getByRole('link', { name: 'New price' })).toHaveAttribute('href', pathTo(VARIETY_PRICE_NEW, { id: 1 }))
   })
 
-  test('the page is a detail: "‹ Products", the bar with its +, and no rail "+ New sale"', async () => {
+  test('the page is a detail: "‹ Products", the bar with its +, and "New sale" in the rail alone', async () => {
     const { router } = renderPage(VARIETY_ONE)
 
     const back = await screen.findByRole('button', { name: '‹ Products' })
-    expect(screen.queryByRole('link', { name: /New sale/ })).not.toBeInTheDocument()
+    // The rail is in the markup on a phone too (CSS hides it): it is the first navigation.
+    const [rail] = screen.getAllByRole('navigation', { name: 'Navigation' })
+    expect(screen.getAllByRole('link', { name: /New sale/ })).toEqual([within(rail as HTMLElement).getByRole('link', { name: 'New sale' })])
     expect(screen.getByRole('link', { name: 'Vender' })).toBeInTheDocument()
     expect(screen.getAllByRole('navigation').length).toBeGreaterThan(0)
     await userEvent.click(back)
@@ -831,7 +848,7 @@ describe('the openers push a history entry, so Back closes the form', () => {
     await act(() => router.navigate('.', { state }))
 
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Rename product')).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit product')).not.toBeInTheDocument()
     expect(screen.queryByText(/Próximamente/)).not.toBeInTheDocument()
   })
 })
@@ -841,33 +858,33 @@ describe('renaming from the page', () => {
     const user = userEvent.setup()
     const { router } = renderPage(VARIETY_ONE)
 
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
 
     expect(router.state.location.state).toEqual({ form: 'rename' })
-    expect(await screen.findByText('Rename product')).toBeInTheDocument()
+    expect(await screen.findByText('Edit product')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('24K Gold')
   })
 
   test('"Close" goes back by history and the form is gone', async () => {
     const user = userEvent.setup()
     const { router } = renderPage(VARIETY_ONE)
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
 
     await user.click(await screen.findByRole('button', { name: 'Close' }))
 
     await waitFor(() => expect(router.state.location.state).toBeNull())
-    expect(screen.queryByText('Rename product')).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit product')).not.toBeInTheDocument()
   })
 
   test('Back closes the form', async () => {
     const user = userEvent.setup()
     const { router } = renderPage(VARIETY_ONE)
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
-    await screen.findByText('Rename product')
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
+    await screen.findByText('Edit product')
 
     await act(() => router.navigate(-1))
 
-    expect(screen.queryByText('Rename product')).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit product')).not.toBeInTheDocument()
   })
 
   test('saving renames, closes the form and toasts "Product saved"', async () => {
@@ -875,21 +892,21 @@ describe('renaming from the page', () => {
     const { fetchMock } = renderPage(VARIETY_ONE, {
       'PATCH /api/products/1': () => json(200, { ...VARIETY_ROW, name: 'Gold' }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
     const field = await screen.findByLabelText('Name')
     await user.clear(field)
     await user.type(field, 'Gold')
-    await user.click(screen.getByRole('button', { name: 'Save the name' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Product saved')).toBeInTheDocument()
-    expect(screen.queryByText('Rename product')).not.toBeInTheDocument()
+    expect(screen.queryByText('Edit product')).not.toBeInTheDocument()
     expect(writes(fetchMock)).toEqual(['PATCH /api/products/1'])
   })
 
   test('leaving with a changed name asks first, and keeping stays on the form', async () => {
     const user = userEvent.setup()
     const { router } = renderPage(VARIETY_ONE)
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
     await user.type(await screen.findByLabelText('Name'), ' 2')
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -903,7 +920,7 @@ describe('renaming from the page', () => {
   test('discarding leaves the form without saving', async () => {
     const user = userEvent.setup()
     const { router, fetchMock } = renderPage(VARIETY_ONE)
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
     await user.type(await screen.findByLabelText('Name'), ' 2')
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
@@ -916,14 +933,76 @@ describe('renaming from the page', () => {
   test('a name already taken is refused inline and keeps what was typed', async () => {
     const user = userEvent.setup()
     renderPage(VARIETY_ONE, { 'PATCH /api/products/1': () => json(409, { code: 'variety.name_taken' }) })
-    await user.click(await screen.findByRole('button', { name: 'Edit name' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
     const field = await screen.findByLabelText('Name')
     await user.clear(field)
     await user.type(field, 'Otra')
-    await user.click(screen.getByRole('button', { name: 'Save the name' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('A product with that name already exists')
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Otra')
+  })
+})
+
+describe('the Unit a Product is sold by', () => {
+  test('an active Product reads its Unit near the name, as text', async () => {
+    renderPage(VARIETY_ONE, { 'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit: 'liter' }) })
+
+    expect(await screen.findByText('Sold by: Liter')).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  test('an archived Product reads its Unit too', async () => {
+    renderPage(VARIETY_ONE, {
+      'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit: 'unit', archived: true }),
+      'GET /stock?archived=true': () => json(200, stockOf(STOCK_ROW)),
+    })
+
+    expect(await screen.findByText('Sold by: Unit')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit product' })).not.toBeInTheDocument()
+  })
+
+  test('a Unit the front does not know draws no line, and the form checks none', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit: 'stone' }) })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
+
+    expect(await screen.findByRole('radiogroup', { name: 'Sold by' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { checked: true })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Sold by:/)).not.toBeInTheDocument()
+  })
+
+  test('the form is handed the Product\'s lock', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'GET /api/products/1': () => json(200, { ...VARIETY_ROW, unit_locked: true }) })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
+
+    expect(await screen.findByText(/^Can't change: this Product already has/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Unit' })).not.toBeInTheDocument()
+  })
+
+  test('a Product with a Price entry of any date warns that saved prices keep their amounts', async () => {
+    const user = userEvent.setup()
+    renderPage(VARIETY_ONE, { 'GET /api/products/1': () => json(200, NO_PRICE_ROW) })
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
+
+    await user.click(await screen.findByRole('radio', { name: 'Unit' }))
+
+    expect(screen.getByText('Saved prices keep their amounts, now per u.')).toBeInTheDocument()
+  })
+
+  test('leaving with only a picked Unit asks first', async () => {
+    const user = userEvent.setup()
+    const { fetchMock } = renderPage(VARIETY_ONE)
+    await user.click(await screen.findByRole('button', { name: 'Edit product' }))
+    await user.click(await screen.findByRole('radio', { name: 'Unit' }))
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(await screen.findByText('Discard the change?')).toBeInTheDocument()
+    expect(writes(fetchMock)).toEqual([])
   })
 })
 

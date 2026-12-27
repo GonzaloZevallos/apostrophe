@@ -9,7 +9,7 @@
  * the console holds nothing.
  */
 
-import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_PRICES } from '../src/routes.js'
+import type { Page } from '@playwright/test'; import { CATALOG, HOME, LOGIN, SETTINGS, SETTINGS_BUSINESS, SETTINGS_CATALOG_MESSAGE, SETTINGS_CURRENCY, SETTINGS_INTEGRATIONS, SETTINGS_PRICES } from '../src/routes.js'
 import { expectPath } from './helpers/url.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
@@ -19,7 +19,7 @@ import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { openGastos } from './helpers/openScreens.js'
 import { settingsEntry } from './helpers/chrome.js'
 import { settingsRow } from './helpers/settingsHome.js'
-import { uniqueTag } from './helpers/unique.js'
+import { uniqueTag } from './helpers/unique.js'; import { expectEndsAboveRow, expectNoOverlap, expectPinnedAtBottom, expectReservesRow, openKeyboard, pinnedRow, scrollToEnd } from './helpers/pinnedActions.js'
 
 const PASSWORD = 'correcthorsebattery'
 const NEW_PASSWORD = 'unanuevaclave99'
@@ -162,4 +162,223 @@ test('on a computer the Settings list stays in view beside the open page, its ro
 
   await expect(prices).toBeInViewport()
   expect(consoleMessages).toEqual([])
+})
+
+/** The toast on screen, only to measure where it floats: `expectToast` is what says it was shown. */
+const toastOf = (page: Page) => page.locator('.aviso-exito')
+
+/** Business on the phone, with its Save and name field. */
+async function openBusiness(page: Page) {
+  await signUpNewBusiness(page, {
+    businessName: `Flores Fijas ${uniqueTag()}`,
+    email: `duena-fija-${uniqueTag()}@example.com`,
+  })
+  await page.goto(SETTINGS_BUSINESS)
+  const name = page.getByRole('textbox', { name: 'Business name' })
+  await expect(name).toBeVisible()
+  return { name, save: page.getByRole('button', { name: 'Save' }) }
+}
+
+test('on the phone Business keeps Save fixed at the bottom, clear of the name and of the toast', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  const { name, save } = await openBusiness(page)
+
+  await expectPinnedAtBottom(page, save)
+  await expectReservesRow(page, save)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, save)
+  await expectEndsAboveRow(name, save)
+
+  await expectToast(page, 'Saved', () => save.click())
+  await expectNoOverlap(toastOf(page), pinnedRow(save))
+  expect(consoleMessages).toEqual([])
+})
+
+test('on a short phone with the language control Save stays fixed and the last content is seen whole', async ({
+  page,
+}) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await page.route('**/business', async (route) => {
+    if (route.request().method() !== 'GET' || route.request().resourceType() === 'document') {
+      await route.fallback()
+      return
+    }
+    const response = await route.fetch()
+    const business: object = await response.json()
+    await route.fulfill({ response, json: { ...business, selectable_languages: ['en', 'de'] } })
+  })
+  const { save } = await openBusiness(page)
+  await page.setViewportSize({ width: 390, height: 300 })
+  const languages = page.getByRole('radiogroup', { name: 'Language' })
+
+  await expectPinnedAtBottom(page, save)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, save)
+  await expectEndsAboveRow(languages, save)
+  expect(consoleMessages).toEqual([])
+})
+
+test('on the phone with the keyboard open Save is unpinned, one tap saves once, and toasts stay off it', async ({
+  page,
+}) => {
+  const { name, save } = await openBusiness(page)
+  let saves = 0
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') saves += 1
+  })
+  const toast = toastOf(page)
+  const half = (page.viewportSize()?.height ?? 0) / 2
+
+  await openKeyboard(page, name, save)
+  await save.scrollIntoViewIfNeeded()
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await expectToast(page, 'Saved', () => save.click())
+  expect(saves).toBe(1)
+
+  // With focus still in the field, a toast goes to the top.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await openKeyboard(page, name, save)
+  await expectToast(page, 'Saved', () => name.press('Enter'))
+  expect((await toast.boundingBox())?.y).toBeLessThan(half / 2)
+  await expectNoOverlap(toast, save)
+
+  await page.context().setOffline(true)
+  const offline = page.getByRole('status').filter({ hasText: "You're offline" })
+  await expect(offline).toBeVisible()
+  await expect(name).toBeFocused()
+  expect((await offline.boundingBox())?.y).toBeLessThan(half / 2)
+  await expectNoOverlap(offline, save)
+  await expectNoOverlap(offline, name)
+  await page.context().setOffline(false)
+})
+
+test('on a short phone Currency keeps Save and a rescale refusal fixed, clear of the Example', async ({ page }) => {
+  await signUpNewBusiness(page, {
+    businessName: `Flores de Moneda ${uniqueTag()}`,
+    email: `duena-moneda-${uniqueTag()}@example.com`,
+  })
+  await page.route('**/api/money-format', async (route) => {
+    if (route.request().method() !== 'PUT') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ status: 503, json: { code: 'money_format.busy' } })
+  })
+  await page.setViewportSize({ width: 320, height: 400 })
+  await page.goto(SETTINGS_CURRENCY)
+  const save = page.getByRole('button', { name: 'Save' })
+
+  await save.click()
+  await expect(pinnedRow(save).getByRole('alert')).toContainText('The app is busy right now.')
+
+  await expectReservesRow(page, save)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, save)
+  await expectEndsAboveRow(page.getByRole('status').filter({ hasText: '11.000' }), save)
+})
+
+test('on the phone Prices keeps "Save the prices" fixed at the bottom, clear of the text and of the toast', async ({
+  page,
+}) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  await signUpNewBusiness(page, {
+    businessName: `Flores de Precios ${uniqueTag()}`,
+    email: `duena-precios-${uniqueTag()}@example.com`,
+  })
+  await page.goto(SETTINGS_PRICES)
+  const save = page.getByRole('button', { name: 'Save the prices' })
+
+  await expectPinnedAtBottom(page, save)
+  await scrollToEnd(page)
+  await expectEndsAboveRow(page.getByText('Sales already made keep the price'), save)
+
+  await expectToast(page, 'Prices saved', () => save.click())
+  await expectNoOverlap(toastOf(page), pinnedRow(save))
+  expect(consoleMessages).toEqual([])
+})
+
+/** A new business on `path`, 320 px wide from before any field takes focus. */
+async function openNarrow(page: Page, path: string, height: number): Promise<void> {
+  await signUpNewBusiness(page, {
+    businessName: `Flores Angostas ${uniqueTag()}`,
+    email: `duena-angosta-${uniqueTag()}@example.com`,
+  })
+  await page.setViewportSize({ width: 320, height })
+  await page.goto(path)
+}
+
+test('at 320 px Integrations keeps Test it fixed, with the notice above it and the toast off the row', async ({ page }) => {
+  const consoleMessages: string[] = []
+  watchConsole(page, consoleMessages)
+  // The test itself is real; only the answer says an older pinned message was left.
+  await page.route('**/pinned-catalog/test', async (route) => {
+    const response = await route.fetch()
+    const result: object = await response.json()
+    await route.fulfill({ response, json: { ...result, previous_pin_left: true } })
+  })
+  await openNarrow(page, SETTINGS_INTEGRATIONS, 568)
+  const testIt = page.getByRole('button', { name: 'Test it' })
+
+  await expectPinnedAtBottom(page, testIt)
+  await scrollToEnd(page)
+  await expectPinnedAtBottom(page, testIt)
+  await expectEndsAboveRow(page.getByRole('link', { name: 'Go to the catalog' }), testIt)
+
+  await page.getByLabel('Bot token', { exact: true }).fill('123456:fake-token-for-e2e')
+  await page.getByLabel('Your chat', { exact: true }).fill('111111')
+  await expectToast(page, 'Test sent', () => testIt.click())
+  // Measured first: the toast leaves after 3 s.
+  await expectNoOverlap(toastOf(page), pinnedRow(testIt))
+
+  const notice = page.getByText('The previous pinned message stays as it is')
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  await expect(testIt).toBeInViewport({ ratio: 1 })
+  await expectPinnedAtBottom(page, testIt)
+  await expectNoOverlap(notice, testIt)
+  expect(consoleMessages).toEqual([])
+})
+
+test('at 320 px a header and then a footer refusal of the Catalog message end above the pinned row', async ({ page }) => {
+  await openNarrow(page, SETTINGS_CATALOG_MESSAGE, 300)
+  const header = page.getByLabel('Header', { exact: true })
+  const footer = page.getByLabel('Footer', { exact: true })
+  const save = page.getByRole('button', { name: 'Save the message' })
+
+  // The refused field is out of view when the answer arrives: below it first, then above it.
+  await header.fill('x'.repeat(501))
+  await scrollToEnd(page)
+  await expect(header).not.toBeInViewport({ ratio: 1 })
+  await save.click()
+  await expect(() => expectEndsAboveRow(page.getByText('The header is too long'), save)).toPass()
+
+  await header.fill('Hola')
+  await footer.fill('x'.repeat(501))
+  await page.evaluate(() => window.scrollTo(0, 0))
+  // The refusal is drawn under this field, so it too starts out of view.
+  await expect(footer).not.toBeInViewport({ ratio: 1 })
+  await save.click()
+  await expect(() => expectEndsAboveRow(page.getByText('The footer is too long'), save)).toPass()
+})
+
+test('with the keyboard open on a Catalog message field, Save the message is unpinned and saves once', async ({ page }) => {
+  await openNarrow(page, SETTINGS_CATALOG_MESSAGE, 844)
+  const footer = page.getByLabel('Footer', { exact: true })
+  const save = page.getByRole('button', { name: 'Save the message' })
+  let saves = 0
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/catalog/header-footer')) saves += 1
+  })
+
+  await footer.fill('Consultas por privado.')
+  await openKeyboard(page, footer, save)
+  await save.scrollIntoViewIfNeeded()
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await expectToast(page, 'Catalog saved', () => save.click())
+  expect(saves).toBe(1)
 })

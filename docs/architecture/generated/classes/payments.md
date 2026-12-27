@@ -488,7 +488,7 @@ classDiagram
   }
   class SqlOwingSales {
     owed_of(customer_ids: Collection~int~) Mapping~int, int~
-    settlement_of(customer_id: int) CustomerSettlement
+    settlement_of(customer_id: int, without_sale_id: int #124; None) CustomerSettlement
     still_owing(customer_ids: Collection~int~) frozenset~int~
   }
   class SqlPayments {

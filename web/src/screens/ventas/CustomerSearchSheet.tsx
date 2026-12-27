@@ -26,10 +26,11 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Customer } from '../../api/customers'
 import AvisoAmbar from '../../components/AvisoAmbar'
 import Boton from '../../components/Boton'
-import Icono from '../../components/Icono'
+import { SearchField } from '../../components/SearchField'
 import { SheetLevel, useSheet } from '../../components/useSheetStack'
 import { SALES_TEXT } from '../../copy/sales'
 import { customerRows, highlightRanges, RECENT_ROWS, searchView } from '../../sales/customerSearch'
@@ -83,6 +84,7 @@ function CustomerRow({ customer, query, onChoose }: { customer: Customer; query:
 }
 
 export default function CustomerSearchSheet({ onChoose, onContinueWithout, onCreate, recent }: CustomerSearchSheetProps) {
+  const { t } = useTranslation()
   const level = useContext(SheetLevel)
   const closer = useSheet(level + 1)
   const covered = useSheet(level + 2).isOpen
@@ -134,25 +136,17 @@ export default function CustomerSearchSheet({ onChoose, onContinueWithout, onCre
             <span className="panel__titulo">{TEXT.title}</span>
             <Boton variant="icon" action="close" ariaLabel={TEXT.close} onClick={closer.close} />
           </div>
-          <label className="campo campo--buscar">
-            <span className="campo__rotulo visualmente-oculto">{TEXT.searchLabel}</span>
-            <span className="campo--buscar__icono">
-              <Icono nombre="buscar" />
-            </span>
-            <input
-              ref={field}
-              className="campo__input campo--buscar__input"
-              type="search"
-              autoComplete="off"
-              enterKeyHint="search"
-              aria-describedby={hintId}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.preventDefault()
-              }}
-            />
-          </label>
+          <SearchField
+            label={TEXT.searchLabel}
+            clearLabel={t('products:searchClear')}
+            value={query}
+            onChange={setQuery}
+            inputRef={field}
+            describedBy={hintId}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.preventDefault()
+            }}
+          />
           <p id={hintId} className="customer-search__hint">
             {TEXT.hint}
           </p>

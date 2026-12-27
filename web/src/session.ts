@@ -8,10 +8,10 @@
  * with `credentials: 'include'`.
  */
 
-import { HOME, isPublicPath, LOGIN, ONBOARDING } from './routes'
+import { HOME, isPublicPath, LOGIN, ONBOARDING } from './routes.ts'
 import type { QueryClient } from '@tanstack/react-query'
-import { get, post } from './api/client'
-import { resetToBootLanguage } from './i18n/language'
+import { get, post } from './api/client.ts'
+import { resetToBootLanguage } from './i18n/language.ts'
 
 export interface SessionActions {
   queryClient: QueryClient

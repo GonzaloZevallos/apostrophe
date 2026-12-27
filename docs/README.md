@@ -7,17 +7,27 @@ Punto de entrada de la documentación técnica de apostrophe, en español. Desde
 Cada capacidad tiene su página en [docs/product/](product/):
 
 - [Accounts](product/accounts.md)
+- [API documentation](product/api-documentation.md)
 - [Análisis](product/analysis.md)
+- [Disposición de Analysis](product/analysis-layout.md)
+- [Back arrow](product/back-arrow.md)
 - [Brand](product/brand.md)
+- [Bulk step rows](product/bulk-step-rows.md)
+- [Bulk steps](product/bulk-steps.md)
 - [Catalog](product/catalog.md)
+- [Collect button](product/collect-button.md)
 - [Confirmation](product/confirmation.md)
 - [Costo y márgenes](product/cost-and-margins.md)
 - [Clientes](product/customers.md)
 - [Customer types](product/customer-types.md)
+- [Copia diaria](product/daily-copy.md)
+- [Sealed copy](product/sealed-copy.md)
+- [Restore drill](product/restore-drill.md)
 - [Decisiones del dueño](product/decisiones-del-dueño.md)
 - [Design capture](product/design-capture.md)
 - [Design direction](product/design-direction.md)
 - [Drawing as guide](product/drawing-as-guide.md)
+- [Error records](product/error-records.md)
 - [Expenses](product/expenses.md)
 - [Gate](product/gate.md)
 - [Icon and text rule](product/icon-and-text-rule.md)
@@ -28,14 +38,17 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Mobile check](product/mobile-check.md)
 - [Navigation](product/navigation.md)
 - [Offline notice](product/offline-notice.md)
+- [Owes it](product/owes-it.md)
 - [Onboarding](product/onboarding.md)
 - [Pagos](product/payments.md)
 - [Payment methods](product/payment-methods.md)
+- [Payment reveal](product/payment-reveal.md)
 - [Payment state](product/payment-state.md)
 - [Phone first](product/phone-first.md)
 - [Pinned catalog](product/pinned-catalog.md)
 - [Pricing settings](product/pricing-settings.md)
 - [Product language](product/product-language.md)
+- [Unit de un Product](product/product-unit.md)
 - [Products search](product/products-search.md)
 - [Cantidad](product/quantity.md)
 - [Quantity field](product/quantity-field.md)
@@ -52,15 +65,19 @@ Cada capacidad tiene su página en [docs/product/](product/):
 - [Sales view](product/sales-view.md)
 - [Selector](product/selector.md)
 - [Customer search](product/customer-search.md)
+- [Same-name notice](product/same-name-notice.md)
 - [Re-pricing note](product/re-pricing-note.md)
 - [Settings](product/settings.md)
+- [Controles compartidos](product/shared-controls.md)
 - [Shipping charged](product/shipping-charged.md)
 - [Starting place](product/starting-place.md)
 - [Stock](product/stock.md)
 - [Stored language](product/stored-language.md)
 - [Elección de tema y paleta](product/theme-choice.md)
+- [Tunnel](product/tunnel.md)
 - [Undo](product/undo.md)
 - [Varieties](product/varieties.md)
+- [Void effect](product/void-effect.md)
 
 El contrato de diseño del front está en [el sistema de diseño](product/design-system/).
 
@@ -74,5 +91,5 @@ El contrato de diseño del front está en [el sistema de diseño](product/design
 ## Cómo se corre
 
 - [Development](development.md): levantarlo en la máquina, correr los controles y cambiar el esquema (en inglés).
-- [Deploy](../deploy/README.md): Render, Turso, UptimeRobot y la copia diaria cifrada.
+- [Deploy](../deploy/README.md): Render, Turso, UptimeRobot y las copias cifradas de la base (hoy no hay ninguna copia programada).
 - La presentación del proyecto está en el [README](../README.md), en inglés y en [español](../README.es.md).

@@ -1,0 +1,147 @@
+# Security findings that are accepted for a while, one `[[exception]]` table per finding.
+# Each has `tool`, `rule`, `reason`, `expires` (a TOML date, at most 365 days ahead) and the
+# tool's location: `package` (npm-audit, pip-audit), `path` and `code` (semgrep) or
+# `fingerprint` (gitleaks). This file is public. Read CODING_STANDARDS.md section 8 before
+# adding an entry.
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "1d4c54b58e34c4f5e0f1eee5a6900a9e5edf9364:tests/test_no_secrets.py:age-secret-key:112"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "4efb9330f05877e14d235f5bda6e5c4501d14283:tests/test_no_secrets.py:age-secret-key:117"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:age-secret-key:57"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "8c48e37c4ed3b92219c45f8e28315e64f89e7c54:tests/test_no_secrets.py:age-secret-key:117"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "a772ac016021edf3adfaabb2b6610d1485242604:tests/test_no_secrets.py:age-secret-key:112"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "b26b58ff145477083792223f17256ae915741dcb:tests/test_no_secrets.py:age-secret-key:112"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "age-secret-key"
+fingerprint = "c3c39a52f69d38df2f3f273a1680f97e661002c9:tests/test_no_secrets.py:age-secret-key:117"
+reason = "Invented age identity with no valid checksum, the bad example that tests the repository's own secret scanner."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "generic-api-key"
+fingerprint = "22433194d7373e99d64479046d4f6882b9229cf9:tests/test_no_secrets.py:generic-api-key:82"
+reason = "Invented assignment, the bad example that tests the repository's own secret scanner, not a credential of any service."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "generic-api-key"
+fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:generic-api-key:78"
+reason = "Invented assignment, the bad example that tests the repository's own secret scanner, not a credential of any service."
+expires = 2027-03-25
+
+[[exception]]
+tool = "gitleaks"
+rule = "jwt"
+fingerprint = "840765d050b2fa05bed3c28afeaf2aab9b1bd6bb:tests/test_no_secrets.py:jwt:64"
+reason = "Invented JWT-shaped example that tests the repository's own secret scanner, not a token any service issued."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.detect-redos"
+path = "web/src/i18n/keyShape.ts"
+code = "return KEY_SHAPE.test(text)"
+reason = "Linear pattern: each repeated group starts with a dot that the classes around it exclude, so there is one way to match."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop"
+path = "web/scripts/i18n/baseline.ts"
+code = "value = (value as Record<string, unknown>)[token]"
+reason = "The loop only reads, each step behind `Object.hasOwn`; nothing is assigned through the key."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.unsafe-dynamic-method"
+path = "web/src/components/paymentMethodIcons.ts"
+code = "return PAYMENT_METHOD_ICON_NAME[paymentMethodIconKey(key)]()"
+reason = "The key is one of a fixed set: `paymentMethodIconKey` turns anything else into the default."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "javascript.lang.security.audit.unsafe-dynamic-method"
+path = "web/src/screens/varieties/renderVarieties.tsx"
+code = "const override = overrides[key]"
+reason = "Test harness: the functions it calls are the ones each test passes in, and the app does not ship it."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.insecure-file-permissions"
+path = "app/business_removal/adapters/export_file.py"
+code = "os.chmod(resolved, 0o700)"
+reason = "0o700 is a directory open to its owner alone, the least that lets the owner use it."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.insecure-file-permissions"
+path = "app/error_records/adapters/file_store.py"
+code = "os.chmod(directory, 0o700)"
+reason = "0o700 is a directory open to its owner alone, the least that lets the owner use it."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.regex_dos"
+path = "scripts/docs/adr_ids.py"
+code = "_DATED_NAME = re.compile(r\"^([0-9]{8})((?:-[a-z0-9]+)+)\\.md$\")"
+reason = "Each repetition starts with a hyphen its class excludes, so it cannot backtrack badly; it reads this repository's file names."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.regex_dos"
+path = "scripts/docs/adr_ids.py"
+code = "JOINED_PREFIX = re.compile(rf\"(docs/adr/|ADR-) (?={ID_TEXT}|[0-9]{{8}})\")"
+reason = "The id pattern it looks ahead for splits at hyphens only, so it cannot backtrack badly; it reads this repository's documents."
+expires = 2027-03-25
+
+[[exception]]
+tool = "semgrep"
+rule = "python.lang.security.audit.regex_dos"
+path = "app/error_records/domain/place_table.py"
+code = "_SOURCE_PLACE = re.compile(rf\"src/(?:{_SEGMENT}/)*{_SEGMENT}#[A-Za-z_$][A-Za-z0-9_$]*\")"
+reason = "`is_place` bounds the length before the pattern runs, no segment can hold the `/` that separates it from the next, so it does not backtrack over them, and our own build writes the table."
+expires = 2027-03-25

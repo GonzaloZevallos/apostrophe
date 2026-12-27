@@ -62,3 +62,38 @@ export function registerCustomer(body: CustomerIn): Promise<Customer> {
 export function editCustomer(id: string, body: CustomerPatchIn): Promise<Customer> {
   return patch<Customer>(`/customers/${encodeURIComponent(id)}`, body)
 }
+
+/** A Customer who already has the name asked about, as `POST /customers/same-name` answers it. */
+export interface SameNameMatch {
+  id: number
+  name: string
+  /** The number grouped for reading, worked out by the API; `null` when there is no number. */
+  phone_display: string | null
+  customer_type_id: number | null
+  /** The date of the last Sale (ISO), `null` when there is none. */
+  last_sale_on: string | null
+}
+
+/** A POST so the typed name travels in the body and never in a URL. `customerId` is the Customer
+ * being edited, `null` when registering one. */
+export function findSameName(name: string, customerId: number | null): Promise<SameNameMatch[]> {
+  return post<SameNameMatch[]>('/customers/same-name', { name, customer_id: customerId })
+}
+
+/**
+ * The whole policy of the Same-name notice's read, so its reader cannot choose a weaker one: no
+ * answer is kept once unused, shown as a placeholder or refreshed by itself, a failure is not
+ * retried, and a blank name asks nothing. The name is sent as typed.
+ */
+export function sameNameQueryOptions(name: string, customerId: number | null) {
+  return queryOptions({
+    queryKey: keys.sameName(name, customerId),
+    queryFn: () => findSameName(name, customerId),
+    enabled: name.trim() !== '',
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+}

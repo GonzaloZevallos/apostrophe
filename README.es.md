@@ -190,14 +190,35 @@ npm --prefix web ci
 npm --prefix web run build    # el front, que sirve el backend desde web/dist
 scripts/serve.sh              # http://localhost:8000
 scripts/invite-business.sh    # imprime un link de un solo uso para abrir el primer negocio
+scripts/list-errors.sh        # lista los errores registrados, agrupados por tipo y lugar
 ```
+
+Que `scripts/list-errors.sh` termine bien no quiere decir que no haya errores: leé lo que imprime.
+
+Antes de actualizar: si tu `APOSTROPHE_TRUSTED_PROXIES` confía en todas las direcciones,
+corregilo (ver `.env.example`), o la app no va a arrancar.
+
+Cada Error record dice qué release estaba corriendo: el commit de git en el que estaba el
+código cuando arrancó la app. `scripts/serve.sh` se lo pide a git, así que normalmente
+`APOSTROPHE_RELEASE` se deja sin valor: lo que responde git le gana, y un valor puesto a mano
+queda viejo en la próxima actualización. Un registro dice `unknown` cuando git no pudo
+responder, o la app se arrancó de otra forma, y no había un valor válido (de 7 a 40 caracteres
+hexadecimales en minúscula). Los registros se guardan en `APOSTROPHE_ERROR_RECORDS_DIR`, por
+defecto `~/apostrophe-error-records`; una sola app en marcha puede usar cada directorio.
 
 La guía completa (entrar desde el celular, correr todos los controles, cambiar el esquema)
 está en [docs/development.md](docs/development.md), en inglés.
 
 Todavía no está en internet ([#12](https://github.com/GonzaloZevallos/apostrophe/issues/12)).
-El hosting que tengo planeado (Render, Turso, UptimeRobot y una copia diaria cifrada) está
-en [deploy/README.md](deploy/README.md).
+La copia diaria cifrada existe como un comando que el dueño corre o agenda; Render, Turso y
+UptimeRobot son el hosting planeado. Las dos cosas están explicadas en
+[deploy/README.md](deploy/README.md).
+
+## Entrar desde afuera con un Cloudflare Tunnel
+
+La red de casa por http y un Cloudflare Tunnel por https pueden funcionar a la vez. Los
+valores exactos, lo que nunca hay que hacer y cómo comprobarlo están en
+[la sección del Tunnel del README en inglés](README.md#reach-it-from-outside-through-a-cloudflare-tunnel).
 
 ## Documentación
 

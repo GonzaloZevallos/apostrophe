@@ -230,7 +230,8 @@ function headerSite(page: Page): Site {
     name: 'month header',
     container: line,
     figure: line.locator('span[aria-describedby] > span'),
-    neighbour: line.locator('span').first(),
+    // The Average margin figure, the other figure of the line.
+    neighbour: line.getByText(/^-?[\d.,]+%$/),
     mark: line.getByText(QUANTITIES),
   }
 }
@@ -248,15 +249,13 @@ async function analysisPhone(page: Page, part: Part): Promise<Site[]> {
   return part === 'all' ? sites.map((site) => ({ ...site, figure: null, neighbour: null })) : sites
 }
 
-function tableCell(page: Page, tableHeader: string, rowHas: Locator): Site {
+/** The "You gave away" figure on the second line of a week or month row: the group named by the row's
+ * Period cell holds one labelled group per figure. */
+function secondLine(page: Page, tableHeader: string, rowHas: Locator): Site {
   const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: tableHeader, exact: true }) })
-  const row = table.getByRole('row').filter({ has: rowHas })
-  const cell = row.getByRole('cell').nth(PERIOD_GIFT_COLUMN)
-  return { name: `${tableHeader} table`, container: cell, figure: null, neighbour: null, mark: null }
+  const line = table.getByRole('row').filter({ has: rowHas }).getByRole('group', { name: INICIO_TEXT.regalaste, exact: true })
+  return { name: `${tableHeader} table`, container: line, figure: null, neighbour: null, mark: null }
 }
-
-/** The "You gave away" column's place in a week or month row: Period, Sales, Average sale, Sold, You gave away. */
-const PERIOD_GIFT_COLUMN = 4
 
 async function openAnalysis(page: Page, part: Part, size: { width: number; height: number }): Promise<void> {
   await signUpNewBusiness(page)
@@ -340,9 +339,10 @@ test.describe('computer width', () => {
   test('the weeks and months tables keep the document from scrolling sideways with the mixed mark', async ({ page }) => {
     await openAnalysis(page, 'part', COMPUTER)
     const sites = [
-      tableCell(page, COMMON_TEXT.week, page.getByRole('cell', { name: WEEK_TITLE, exact: true })),
-      // The months table's row is the one whose gifted cell carries the mark.
-      tableCell(page, COMMON_TEXT.month, page.getByRole('cell').filter({ hasText: QUANTITIES })),
+      // The week's second line is the group named by its Period cell.
+      secondLine(page, COMMON_TEXT.week, page.getByRole('group', { name: WEEK_TITLE, exact: true })),
+      // The months table's row is the one whose second line carries the mark.
+      secondLine(page, COMMON_TEXT.month, page.getByRole('cell').filter({ hasText: QUANTITIES })),
     ]
     for (const site of sites) await expectSite(page, site, 'part', QUANTITIES, true)
   })

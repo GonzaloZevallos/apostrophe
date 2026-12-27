@@ -24,7 +24,7 @@ from tests.business_removal.adapters.seed import (
     seed,
     set_env,
 )
-from tests.conftest import MovableClock
+from tests.conftest import FRONT_HEADERS, MovableClock
 
 NO_PHONE_NAME = "Sin Numero"
 VIP_NAME = "Cliente Vip"
@@ -61,7 +61,7 @@ def test_an_exported_customer_has_no_channel_and_the_ids_exported_are_the_ids_de
     set_env(monkeypatch, db_path, export_dir)
 
     app, engine = build_app(db_path, clock)
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         client.headers["Authorization"] = f"Bearer {token}"
         switches = client.put(
             "/pricing-settings", json={"is_bulk_pricing": False, "is_vip_customers": True}

@@ -10,7 +10,8 @@
  * "Miércoles 30 de septiembre", the longest Spanish date, so the same CSS lays it out.
  */
 
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, gateTest as test } from './fixtures.js'
 import { MOBILE_STATE_FILE } from './env.js'
 import { applyTextScale, expectTextScaled, TEXT_SCALE } from './helpers/textScale.js'
 import { newCell, THEMES, type Theme } from './mobile/cells.js'
@@ -42,9 +43,9 @@ interface Measure {
 async function measureRow(page: Page, index: number): Promise<Measure> {
   return page.evaluate(
     ({ header, at }) => {
-      const row = document.querySelectorAll(`${header} > .inicio-cabecera__fila`)[at]
+      const row = document.querySelectorAll(`${header} > .phone-header-row`)[at]
       if (row === undefined) throw new Error(`no date row ${at}`)
-      const date = row.querySelector<HTMLElement>('.inicio-cabecera__fecha')
+      const date = row.querySelector<HTMLElement>('.phone-header-row__date')
       const avatar = row.querySelector<HTMLElement>('.inicio__avatar')
       if (date === null || avatar === null) throw new Error('the row has no date or no avatar')
       const avatarBox = avatar.getBoundingClientRect()
@@ -91,16 +92,16 @@ for (const theme of THEMES) {
       })
       await page.goto(route)
       await settle(page)
-      await expect(page.locator('.inicio-cabecera__fecha')).toHaveText('Wednesday, September 30')
+      await expect(page.locator('.phone-header-row__date')).toHaveText('Wednesday, September 30')
 
       // Spanish, on a copy of the whole row under the same header.
       await page.evaluate(
         ({ header, text }) => {
           const parent = document.querySelector(header)
-          const row = parent?.querySelector('.inicio-cabecera__fila')
+          const row = parent?.querySelector('.phone-header-row')
           if (parent === null || parent === undefined || row === null || row === undefined) throw new Error('no date row')
           const copy = row.cloneNode(true) as HTMLElement
-          const date = copy.querySelector('.inicio-cabecera__fecha')
+          const date = copy.querySelector('.phone-header-row__date')
           if (date === null) throw new Error('no date in the copy')
           date.textContent = text
           parent.appendChild(copy)

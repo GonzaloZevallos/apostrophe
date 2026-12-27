@@ -49,5 +49,6 @@
   "paid": null,
   "total_quantity": 4.5,
   "total_quantity_by_unit": [{ "unit": "gram", "quantity": 4.5 }],
-  "bill": null
+  "bill": null,
+  "void_effect": { "on_the_spot": { "amount": 3500, "method": "Cash" }, "balance_after": null }
 }

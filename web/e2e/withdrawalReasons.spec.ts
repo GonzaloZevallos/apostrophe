@@ -20,6 +20,7 @@ import { settingsEntry } from './helpers/chrome.js'
 import { settingsRow } from './helpers/settingsHome.js'
 import { expectBusinessNameOnPhone, signUpNewBusiness } from './helpers/signup.js'
 import { uniqueTag } from './helpers/unique.js'
+import { pickGram } from './helpers/soldBy.js'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -37,6 +38,7 @@ test('a seller adds a withdrawal reason, records a withdrawal with it and reads 
   await page.goto(VARIETIES)
   await page.getByRole('link', { name: 'New product' }).click()
   await page.getByLabel(VARIETY_NAME_LABEL, { exact: true }).fill('Rosa')
+  await pickGram(page)
   await expectToast(page, 'Product saved', () => page.getByRole('button', { name: 'Add the product' }).click())
   await page.goto(VARIETIES)
   await openStockSegment(page)

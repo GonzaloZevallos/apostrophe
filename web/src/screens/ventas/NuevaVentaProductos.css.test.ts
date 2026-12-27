@@ -48,6 +48,9 @@ function rowProblems(source: string): string[] {
   expectIn(`${ROW} .quantity-field`, /flex:\s*0 0 auto/, 'flex is not 0 0 auto')
   expectIn(`${ROW} .quantity-field`, /margin-inline-start:\s*auto/, 'margin-inline-start is not auto')
   expectIn(`${ROW} .quantity-field`, /align-self:\s*center/, 'is not centred')
+  expectIn('.nv-productos__total', /flex:\s*0 0 100%/, 'does not take its own line')
+  expectIn('.nv-productos__total', /text-align:\s*end/, 'is not at the end')
+  expectIn('.nv-productos__total', /white-space:\s*nowrap/, 'may split the figure')
   expectIn('.nv-productos__paso', /flex-shrink:\s*0/, 'the step class is gone')
   for (const gone of ['.nv-productos__pasos', '.nv-productos__cantidad', '.nv-productos__paso-vacio']) {
     if (source.includes(gone)) problems.push(`${gone} is still declared`)
@@ -83,6 +86,9 @@ describe('New sale line row CSS', () => {
         '.nv-productos__cantidad is still declared',
         '.nv-productos__paso-vacio is still declared',
         '.nv-productos__linea: does not wrap',
+        '.nv-productos__total: does not take its own line',
+        '.nv-productos__total: is not at the end',
+        '.nv-productos__total: may split the figure',
         '.nv-productos__paso: the step class is gone',
       ]),
     )

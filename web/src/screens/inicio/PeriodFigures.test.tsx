@@ -11,7 +11,7 @@ import panelFixture from '../../api/fixtures/panel.json'
 import { toPanelView, type PanelAnswer, type PanelClosedPeriodView } from '../../api/panel'
 import { GIFT_COSTS, closedPeriod } from '../../test-panelBuilders'
 import { MoneyFormatProvider } from '../../format/MoneyFormatProvider'
-import { panelEmptySeveralUnits } from '../../api/fixtures/unitVariants'
+import { panelEmptyNoUnits, panelEmptyOneUnit, panelEmptySeveralUnits, panelMixed } from '../../api/fixtures/unitVariants'
 import PeriodPanel, { PeriodFigures } from './PeriodFigures'
 
 function Business({ children }: { children: ReactNode }) {
@@ -293,16 +293,25 @@ function salesSubtitle(headline: string): Element {
   return subtitle
 }
 
-test('the Home sales subtitle keeps today\'s markup for an all-gram period and an empty period', () => {
+test('the Home sales subtitle is the count and the average, with nothing after them', () => {
   render(<PeriodFigures tab="week" period={WEEK} />)
-  expect(salesSubtitle('You sold this week').innerHTML).toBe(
-    '<span class="nowrap">5 sales · average $ 8.400</span> · <span class="nowrap cifra-n">28 g</span>',
-  )
+  expect(salesSubtitle('You sold this week').textContent).toBe('5 sales · average $ 8.400')
+  expect(screen.queryByText(/28 g/)).toBeNull()
 })
 
-test('the Home sales subtitle of an empty period with several Units keeps today\'s markup', () => {
-  render(<PeriodFigures tab="week" period={toPanelView(panelEmptySeveralUnits).periods.week} />)
-  expect(salesSubtitle('You sold this week').innerHTML).toBe(
-    '<span class="nowrap">0 sales</span> · <span class="nowrap cifra-n">0 g</span> · <span class="nowrap cifra-n">0 kg</span>',
-  )
+test.each([
+  ['one Unit', panelEmptyOneUnit],
+  ['several Units', panelEmptySeveralUnits],
+  ['no Unit', panelEmptyNoUnits],
+])('the Home sales subtitle of an empty period with %s is only the count', (_name, answer) => {
+  render(<PeriodFigures tab="week" period={toPanelView(answer).periods.week} />)
+  expect(salesSubtitle('You sold this week').textContent).toBe('0 sales')
+})
+
+test.each([
+  ['week', 'You sold this week'],
+  ['month', 'You sold this month'],
+] as const)('the Home sales subtitle of a %s with several Units sold names no quantity', (tab, heading) => {
+  render(<PeriodFigures tab={tab} period={toPanelView(panelMixed).periods[tab]} />)
+  expect(salesSubtitle(heading).textContent).toMatch(/^\d+ sales · average \$ [\d.]+$/)
 })

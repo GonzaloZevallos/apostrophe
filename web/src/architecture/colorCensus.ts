@@ -124,6 +124,7 @@ const at = (...paths: string[]): string[] => paths.map((path) => `src/${path}`)
  * (`CustomerCardBehind`, `CustomersBehind`) had no test asserting its "Owes you" and "Owed to you".
  */
 export const COLOR_CENSUS: readonly CensusEntry[] = [
+  { selector: ".date-row:has(.date-row__input[aria-invalid='true'])", component: 'DateRow (error ring)', carries: 'the error sentence below the row, as an alert with its icon', tests: at('components/DateRow.test.tsx', 'components/FieldRefusal.test.tsx') },
   { selector: '.campo__error', component: 'PasswordField and every form field error', carries: 'the error sentence itself, as an alert', tests: at('components/PasswordField.test.tsx') },
   { selector: '.boton--destructivo', component: 'Boton (destructive)', carries: 'the button label and the trash icon', tests: at('components/Boton.test.tsx') },
   { selector: '.boton--critico', component: 'Boton (critical)', carries: 'the button label and the trash icon', tests: at('components/Boton.test.tsx') },
@@ -156,6 +157,7 @@ export const COLOR_CENSUS: readonly CensusEntry[] = [
   { selector: '.owed-summary__amount--old', component: 'OwedSummary legend', carries: 'the word "Over 30 days" naming the line that holds the amount', tests: at('screens/clientes/OwedSummary.test.tsx') },
   { selector: '.debtor-row__age--amber', component: 'DebtorRow', carries: 'the age wording itself ("12 days ago")', tests: at('screens/clientes/DebtorRow.test.tsx') },
   { selector: '.debtor-row__age--red', component: 'DebtorRow', carries: 'the age wording itself ("34 days ago")', tests: at('screens/clientes/DebtorRow.test.tsx') },
+  { selector: '.cuenta-cliente__aviso', component: 'AccountHeading', carries: `the words of the message: "You're offline" or "Something went wrong."`, tests: at('screens/clientes/AccountHeading.test.tsx') },
   { selector: '.cuenta-cliente__fila', component: 'AccountRowLine', carries: 'decorative: the line between account rows, each row names what happened', tests: at('screens/clientes/ClienteFicha.test.tsx') },
   { selector: '.cuenta-cliente__saldo.monto-deuda', component: 'AccountRowLine', carries: 'the word "balance" before the figure (below zero the row reads "In your favor")', tests: at('screens/clientes/ClienteFicha.test.tsx') },
   { selector: '.marca-estado--sold_out .marca-estado__forma', component: 'MarcaEstado', carries: 'a square and the word "sold out"', tests: at('components/MarcaEstado.test.tsx') },

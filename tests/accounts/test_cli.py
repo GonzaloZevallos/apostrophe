@@ -8,7 +8,7 @@ from app.accounts.adapters.cli import main
 from app.db import make_engine
 from app.main import create_app
 from app.settings import Settings
-from tests.conftest import NOW, PASSWORD, TEST_HASHER, MovableClock
+from tests.conftest import FRONT_HEADERS, NOW, PASSWORD, TEST_HASHER, MovableClock
 from tests.fakes.telegram import FakeTelegram
 
 CLOCK = MovableClock(NOW)  # the CLI and the app under test share one clock
@@ -36,7 +36,7 @@ def test_the_command_prints_a_link_that_opens_a_business(
         upkeep_ticker=False,
         clock=CLOCK,
     )
-    with TestClient(app) as client:
+    with TestClient(app, headers=FRONT_HEADERS) as client:
         accepted = client.post(f"/invitations/{token}/accept", json=NEW_USER)
     assert accepted.status_code == 201
 

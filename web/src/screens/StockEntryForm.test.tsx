@@ -293,3 +293,103 @@ test('when the archived list cannot be reached, the product button is named by t
   expect(await screen.findByRole('button', { name: /^Product/ })).toHaveTextContent('Old Gelato')
   expect(screen.queryByRole('button', { name: testT('common:offlineRetry') })).toBeNull()
 })
+
+test('the Origin choice is a group named by its title, and the unit cost line is field help', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/products') return Promise.resolve(jsonResponse(200, VARIETIES))
+      if (url === '/stock') return Promise.resolve(jsonResponse(200, STOCK_VIEW))
+      return Promise.resolve(jsonResponse(500, {}))
+    }),
+  )
+  renderInStack(<StockEntryForm mode="nuevo" today="2026-10-03" onSaved={vi.fn()} />)
+
+  expect(await screen.findByRole('group', { name: 'Origin' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /^Product/ }))
+  await userEvent.click(await screen.findByRole('button', { name: VARIETIES[0]?.name }))
+  await userEvent.type(await screen.findByRole('textbox', { name: /^Quantity of/ }), '10')
+  await userEvent.type(screen.getByLabelText(/^Total cost/), '9000')
+  const unitCost = await screen.findByText(/^It comes to/)
+  expect(unitCost).toHaveClass('campo__ayuda')
+  expect(unitCost).not.toHaveClass('pie')
+})
+
+const SAVE = 'Save the entry'
+const ABOVE_ZERO = 'Enter a quantity above 0.'
+
+/** A `fetch` whose Products read waits until `release`; it records every write. */
+function holdProducts() {
+  let release = (): void => undefined
+  const products = new Promise<Response>((resolve) => {
+    release = () => resolve(jsonResponse(200, VARIETIES))
+  })
+  const fetchMock = vi.fn((input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url === '/api/products') return products
+    if (url === '/stock') return Promise.resolve(jsonResponse(200, STOCK_VIEW))
+    if (url === '/stock/entries' && init?.method === 'POST') return Promise.resolve(jsonResponse(201, {}))
+    return Promise.resolve(jsonResponse(500, {}))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const writes = () => fetchMock.mock.calls.filter(([, init]) => init?.method !== undefined && init.method !== 'GET')
+  return { release, writes }
+}
+
+test('while the Unit loads, Save is unavailable and busy, and a tap on it leaves nothing behind', async () => {
+  const { release, writes } = holdProducts()
+  const onSaved = vi.fn()
+  renderInStack(<StockEntryForm mode="nuevo" today="2026-10-03" preselectedVarietyId={3} onSaved={onSaved} />)
+
+  const save = await screen.findByRole('button', { name: SAVE })
+  expect(save).toHaveAttribute('aria-disabled', 'true')
+  expect(save).toHaveAttribute('aria-busy', 'true')
+  expect(save).toBeEnabled()
+
+  await userEvent.click(save)
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  expect(writes()).toHaveLength(0)
+
+  release()
+  const quantity = await readyQuantity('Sir Jack')
+  expect(save).not.toHaveAttribute('aria-disabled')
+  expect(save).not.toHaveAttribute('aria-busy')
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  expect(screen.queryByText(ABOVE_ZERO)).toBeNull()
+  expect(writes()).toHaveLength(0)
+
+  await userEvent.type(quantity, '30')
+  await userEvent.type(screen.getByLabelText(/^Total cost/), '9000')
+  await userEvent.click(save)
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  expect(writes()).toHaveLength(1)
+})
+
+test('while the Unit loads, Enter in Total cost leaves nothing behind', async () => {
+  const { release, writes } = holdProducts()
+  const onSaved = vi.fn()
+  renderInStack(<StockEntryForm mode="nuevo" today="2026-10-03" preselectedVarietyId={3} onSaved={onSaved} />)
+
+  const save = await screen.findByRole('button', { name: SAVE })
+  expect(save).toHaveAttribute('aria-disabled', 'true')
+  expect(save).toHaveAttribute('aria-busy', 'true')
+  expect(save).toBeEnabled()
+
+  await userEvent.type(screen.getByLabelText(/^Total cost/), '9000{Enter}')
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  expect(writes()).toHaveLength(0)
+
+  release()
+  const quantity = await readyQuantity('Sir Jack')
+  expect(save).not.toHaveAttribute('aria-disabled')
+  expect(save).not.toHaveAttribute('aria-busy')
+  expect(screen.queryAllByRole('alert')).toHaveLength(0)
+  expect(screen.queryByText(ABOVE_ZERO)).toBeNull()
+  expect(writes()).toHaveLength(0)
+
+  await userEvent.type(quantity, '30')
+  await userEvent.click(save)
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  expect(writes()).toHaveLength(1)
+})

@@ -122,6 +122,21 @@ def test_resume_skips_an_optional_step_passed_out_of_order() -> None:
     assert result.resume == Step.VARIETY
 
 
+@pytest.mark.parametrize(
+    ("stored", "skipped"),
+    [
+        (onboarding(header_footer=Pass.SKIPPED), Step.CATALOG_MESSAGE),
+        (onboarding(bot=Pass.SKIPPED), Step.BOT),
+        (onboarding(partner=Pass.SKIPPED), Step.PARTNER),
+        (onboarding(categories=Pass.SKIPPED), Step.CATEGORIES),
+    ],
+    ids=["header_footer", "bot", "partner", "categories"],
+)
+def test_skipping_an_optional_step_never_resumes_on_it(stored: Onboarding, skipped: Step) -> None:
+    """The front never releases a skip that landed: it relies on leaving the step."""
+    assert progress(facts((PRICED,), entries=1), stored).resume != skipped
+
+
 def test_resume_is_finish_when_every_step_is_done_or_passed_and_it_has_not_ended() -> None:
     result = progress(facts((PRICED,), entries=1), ALL_PASSED)
 

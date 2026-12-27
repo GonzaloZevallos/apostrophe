@@ -4,6 +4,20 @@
     "stock": "Stock",
     "label": "Products view"
   },
+  "page": {
+    "soldBy": "Sold by: {{name}}"
+  },
+  "edit": {
+    "title": "Edit product",
+    "soldBy": "Sold by",
+    "savedPrices": "Saved prices keep their amounts, now per {{name}}.",
+    "locked": "Can't change: this Product already has sales, stock or withdrawals.",
+    "refusal": {
+      "unitLocked": "Cannot change: this product already has sales, stock or withdrawals.",
+      "bulkMinimum": "A saved bulk minimum has too many decimals for this unit. Pick another unit.",
+      "warnBelow": "Warn when below has too many decimals for this unit. Pick another unit."
+    }
+  },
   "searchLabel": "Search products",
   "searchPlaceholder": "Search products",
   "searchClear": "Clear",
@@ -13,7 +27,8 @@
   },
   "todayPrices": {
     "title": "Today's prices",
-    "listLabel": "Price per gram"
+    "listLabel": "Price per {{name}}",
+    "listLabelNoUnit": "Price"
   },
   "row": {
     "hidden": "Hidden",
@@ -34,7 +49,7 @@
   "unit": {
     "unit": { "name": "Unit", "plural": "units", "pluralCapitalized": "Units", "abbr": "u", "nameLower": "unit" },
     "gram": { "name": "Gram", "plural": "grams", "pluralCapitalized": "Grams", "abbr": "g", "nameLower": "gram" },
-    "kilogram": { "name": "Kilo", "plural": "kilos", "pluralCapitalized": "Kilos", "abbr": "kg", "nameLower": "kilo" },
+    "kilogram": { "name": "Kilogram", "plural": "kilos", "pluralCapitalized": "Kilos", "abbr": "kg", "nameLower": "kilo" },
     "liter": { "name": "Liter", "plural": "liters", "pluralCapitalized": "Liters", "abbr": "l", "nameLower": "liter" },
     "milliliter": { "name": "Milliliter", "plural": "milliliters", "pluralCapitalized": "Milliliters", "abbr": "ml", "nameLower": "milliliter" },
     "meter": { "name": "Meter", "plural": "meters", "pluralCapitalized": "Meters", "abbr": "m", "nameLower": "meter" },
@@ -51,6 +66,23 @@
     "tooLarge": "Enter a smaller quantity."
   },
   "openingStockIntro": "Tell us how many {{unitPluralLower}} you have right now.",
+  "priceWithUnit": "{{amount}} x {{unitAbbr}}",
+  "returnsTo": "Back to {{amount}} x {{unitAbbr}} from {{date}}",
+  "returnsToNoUnit": "Back to {{amount}} from {{date}}",
+  "costPerUnit": "{{amount}} per {{name}}",
+  "priceForm": {
+    "listPriceHelp": "Per {{name}}, in whole pesos",
+    "bulkMinimumLabel": "Minimum in {{name}}",
+    "bulkMinimumLabelNoUnit": "Minimum",
+    "bulkMinimumHelp": "From how many {{unitPluralLower}} it applies",
+    "bulkMinimumInvalidNoUnit": "Check the minimum entered",
+    "stepsHelp": "Optional · the highest step reached applies",
+    "addStep": "Add a step",
+    "removeStep": "Remove step {{bulkStep}}",
+    "stepMinimumName": "Minimum of step {{bulkStep}}, in {{unitPluralLower}}",
+    "stepMinimumNameWithoutUnit": "Minimum of step {{bulkStep}}",
+    "stepPriceName": "Price of step {{bulkStep}}"
+  },
   "quantityField": {
     "name": "Quantity of {{product}} in {{unitPluralLower}}",
     "nameWithoutUnit": "Quantity of {{product}}",

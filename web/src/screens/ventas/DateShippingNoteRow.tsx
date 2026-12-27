@@ -13,7 +13,10 @@
  * Optional props, all driven by the caller: `repriceNote` (the sentence only, no amounts) and
  * `noteLoading` fill one `role="status"` container that is always mounted, so it is the same node when
  * the row opens or closes and is empty with neither; it sits under the summary collapsed and under the
- * date control open. `shippingRefusal` is a `FieldRefusal`: under the shipping field when open (the
+ * date control open. With `noteHold`, that container shares one grid cell with an invisible sizer drawn
+ * beside it while the row is open or the date is not `openingDate`, so the sentence's lines are held
+ * before it arrives and after it goes; the sizer draws its words from `data-sizer`, so it adds no text,
+ * and without `noteHold` none of this is drawn. `shippingRefusal` is a `FieldRefusal`: under the shipping field when open (the
  * field's `aria-describedby` lists the refusal when it shows),
  * under the title and summary when collapsed. The body wrapper is always mounted so `aria-controls`
  * always resolves. Nothing here adds or multiplies money: the shipping amount shown is the one `parseShipping` read.
@@ -38,6 +41,8 @@ export interface DateShippingNoteRowProps {
   repriceNote?: string | null
   /** True while the prices reload: the compact loading mark takes the note's place. */
   noteLoading?: boolean
+  /** Keeps the note's place: the sentence to size it by and the date the sale had when Collect opened. */
+  noteHold?: { sentence: string; openingDate: string } | null
   /** Why the shipping amount is refused, as words; `null` or absent shows nothing. */
   shippingRefusal?: string | null
   /** The row's title; absent shows `SALES_TEXT.dateShippingNoteTitle`. */
@@ -48,6 +53,7 @@ export default function DateShippingNoteRow({
   draft,
   repriceNote = null,
   noteLoading = false,
+  noteHold = null,
   shippingRefusal = null,
   title = SALES_TEXT.dateShippingNoteTitle,
 }: DateShippingNoteRowProps) {
@@ -69,6 +75,11 @@ export default function DateShippingNoteRow({
   if (state.note.trim() !== '') parts.push(SALES_TEXT.dateShippingNoteSummaryNote)
   const summary = parts.join(' · ')
   const shippingDescription = shippingRefusal !== null ? refusalOpenId : undefined
+  const note = (
+    <div role="status">
+      {noteLoading ? <Loading compacto /> : repriceNote !== null ? <span className="campo__ayuda">{repriceNote}</span> : null}
+    </div>
+  )
 
   return (
     <div>
@@ -94,9 +105,19 @@ export default function DateShippingNoteRow({
             />
           </div>
         )}
-        <div role="status">
-          {noteLoading ? <Loading compacto /> : repriceNote !== null ? <span className="campo__ayuda">{repriceNote}</span> : null}
-        </div>
+        {noteHold === null ? (
+          note
+        ) : (
+          <div className="cobro__repreciado">
+            {note}
+            {(expanded || state.date !== noteHold.openingDate) && (
+              // The span stays inline inside a plain block, as the sentence does in the status: same line box.
+              <div>
+                <span className="campo__ayuda cobro__repreciado-medida" aria-hidden="true" data-sizer={noteHold.sentence} />
+              </div>
+            )}
+          </div>
+        )}
         {!expanded && shippingRefusal !== null && <FieldRefusal id={refusalCollapsedId}>{shippingRefusal}</FieldRefusal>}
         {expanded && (
           <>

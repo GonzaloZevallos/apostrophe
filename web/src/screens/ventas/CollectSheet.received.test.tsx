@@ -1,8 +1,8 @@
 /**
  * The Collect Sheet's Received/Change helper, its Total row and the Collect label fallback, at the
  * component seam (Testing Library, `fetch` faked, the same mounting as `CollectSheet.test.tsx`) and
- * at the request-body seam (the one `POST /sales` body captured at fetch). Owing is reached through
- * the draft, since the "Owes it" option arrives with GH-944.
+ * at the request-body seam (the one `POST /sales` body captured at fetch). Owing is set on the draft
+ * directly, not picked in the Selector.
  */
 
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -204,6 +204,37 @@ describe('the Received/Change helper', () => {
     act(() => held.draft?.setChoice({ kind: 'paid', payment_method_id: 1 }))
     expect(received()).toHaveValue('3500')
     expect(change()).toHaveTextContent('Change $ 500')
+  })
+
+  // jsdom sees no layout: the class is what holds the line; the e2e spec proves that it does.
+  const HELD = 'cobro__vuelto--held'
+
+  test('with Received typed and no figure, the Change row is held in flow, empty and silent', async () => {
+    const user = userEvent.setup()
+    mount({ priced: pricedOf(3000) })
+    await ready()
+    await user.type(received(), '2999')
+    expect(change()).toHaveClass(HELD)
+    expect(change()).toBeEmptyDOMElement()
+    await user.clear(received())
+    await user.type(received(), 'abc')
+    expect(change()).toHaveClass(HELD)
+    expect(change()).toBeEmptyDOMElement()
+  })
+
+  test('with Received blank the Change row is not held, and it stays held once the figure appears', async () => {
+    const user = userEvent.setup()
+    mount({ priced: pricedOf(3000) })
+    await ready()
+    expect(change()).not.toHaveClass(HELD)
+    await user.type(received(), '   ')
+    expect(change()).not.toHaveClass(HELD)
+    await user.clear(received())
+    await user.type(received(), '3500')
+    expect(change()).toHaveTextContent('Change $ 500')
+    expect(change()).toHaveClass(HELD)
+    await user.clear(received())
+    expect(change()).not.toHaveClass(HELD)
   })
 
   test('what was typed is kept after a failed save', async () => {

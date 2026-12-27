@@ -9,6 +9,7 @@
 
 import { expect, test } from './fixtures.js'
 import { watchConsole } from './console.js'
+import { finishStep } from './helpers/onboarding.js'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { expectOnlyTheThemeStored } from './helpers/storage.js'
 import { fillSaleLine, openNewSale, payInFull, saveSale } from './helpers/sale.js'
@@ -22,7 +23,7 @@ async function priceAVariety(page: import('@playwright/test').Page, name: string
   await expect(page.getByRole('heading', { name: 'Add your first product' })).toBeVisible()
   await page.getByLabel(/^Name/).fill(name)
   await page.getByLabel(/^List price/).fill('9000')
-  await page.getByRole('button', { name: 'Save the product' }).click()
+  await finishStep(page, 'Save the product', 'Add what you have today')
 }
 
 test('a new business goes from the invitation to Nueva venta from "Done"', async ({
@@ -35,24 +36,18 @@ test('a new business goes from the invitation to Nueva venta from "Done"', async
   await expect(page).toHaveURL(/\/onboarding\/variety$/)
   await priceAVariety(page, 'Rosa')
 
-  await expect(page.getByRole('heading', { name: 'Add what you have today' })).toBeVisible()
   await expect(page.getByText('Rosa', { exact: true })).toBeVisible()
   await (await stockEntryQuantity(page, 'Rosa')).fill('500')
   // The intro slot holds all seven Units' lines in one cell; only the Product's Unit is visible.
   await expect(page.getByText(/^Tell us how many .* you have right now\.$/).filter({ visible: true })).toHaveCount(1)
   await page.getByRole('button', { name: 'Save the entry' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await finishStep(page, 'Continue', 'How your catalog looks')
 
-  await expect(page.getByRole('heading', { name: 'How your catalog looks' })).toBeVisible()
-  await page.getByRole('button', { name: 'Leave as is' }).click()
-  await expect(page.getByRole('heading', { name: 'Connect your Telegram bot' })).toBeVisible()
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Send the link to your partner' })).toBeVisible()
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Expense categories' })).toBeVisible()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await finishStep(page, 'Leave as is', 'Connect your Telegram bot')
+  await finishStep(page, 'Skip', 'Send the link to your partner')
+  await finishStep(page, 'Skip', 'Expense categories')
+  await finishStep(page, 'Continue', 'Done')
 
-  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
   await expect(page.getByText('Done · 1 product', { exact: true })).toHaveCount(1)
   await expect(page.getByText('Done · 1 entry', { exact: true })).toHaveCount(1)
   await openNewSale(page, 'onboardingDone')
@@ -73,7 +68,6 @@ test('a new business goes from the invitation to Nueva venta from "Done"', async
 test('leaving after step 1 keeps it, and opening /onboarding resumes at step 2', async ({ page }) => {
   await signUpNewBusiness(page, { stayInOnboarding: true })
   await priceAVariety(page, 'Lirio')
-  await expect(page.getByRole('heading', { name: 'Add what you have today' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Close' }).click()
   await expectPath(page, HOME)
@@ -87,16 +81,13 @@ test('leaving after step 1 keeps it, and opening /onboarding resumes at step 2',
 test('the catalog message saved in step 3 reads the same in Configuración', async ({ page }) => {
   await signUpNewBusiness(page, { stayInOnboarding: true })
   await priceAVariety(page, 'Jazmín')
-  await expect(page.getByRole('heading', { name: 'Add what you have today' })).toBeVisible()
   await expect(page.getByText('Jazmín', { exact: true })).toBeVisible()
   await (await stockEntryQuantity(page, 'Jazmín')).fill('300')
   await page.getByRole('button', { name: 'Save the entry' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await finishStep(page, 'Continue', 'How your catalog looks')
 
-  await expect(page.getByRole('heading', { name: 'How your catalog looks' })).toBeVisible()
   await page.getByLabel('Header', { exact: true }).fill('🌸 Catálogo de Jazmín 🌸')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('heading', { name: 'Connect your Telegram bot' })).toBeVisible()
+  await finishStep(page, 'Save', 'Connect your Telegram bot')
 
   await page.goto(SETTINGS_CATALOG_MESSAGE)
   await expect(page.getByLabel('Header', { exact: true })).toHaveValue('🌸 Catálogo de Jazmín 🌸')

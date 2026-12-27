@@ -27,6 +27,7 @@ export const COPY_OWNER: Record<string, Owner> = {
   'common.ts': 'none',
   'logoRefusals.ts': 'none',
   'logoSettings.ts': 'none',
+  'priceForm.ts': 'none',
   'productsPublish.ts': 'none',
   'units.ts': 'none',
 }
@@ -36,6 +37,7 @@ export const NO_OWNER_REASON: Record<string, string> = {
   'emptyStates.ts': 'it exports only keys',
   'logoRefusals.ts': 'it exports only keys',
   'logoSettings.ts': 'it exports only keys',
+  'priceForm.ts': 'it exports only keys',
   'productsPublish.ts': 'it exports only keys',
   'units.ts': 'keys only',
   'common.ts': 'its @deprecated texts object and its two messages are held equal to their keys by common.deprecated.test.ts',

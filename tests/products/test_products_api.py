@@ -3,12 +3,15 @@
 from datetime import UTC, date, datetime
 from typing import Any
 
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.customer_types.adapters.tables import CustomerTypePriceRow
+from app.shared.unit import Unit
 from tests.conftest import MovableClock
 from tests.fakes.archive import archive_by_hand
 from tests.pricing_switches import set_switches
@@ -97,9 +100,48 @@ def test_a_price_entry_is_recorded_and_becomes_the_current_price(
 
     entry = _price(client, variety["id"], **GOLD_JANUARY)
 
-    assert entry == {"id": entry["id"], **GOLD_JANUARY, "vip_price": None}
+    assert entry == {
+        "id": entry["id"],
+        **GOLD_JANUARY,
+        "vip_price": None,
+        "steps": [{"price": 10_000, "minimum": 10}],
+    }
     listed = client.get(f"/api/products/{variety['id']}").json()
     assert listed["current_price"] == {**entry, "type_prices": []}
+
+
+@pytest.mark.parametrize(
+    ("sent", "bulk_price", "bulk_minimum", "steps"),
+    [
+        (GOLD_JANUARY, 10_000, 10, [{"price": 10_000, "minimum": 10}]),
+        ({"effective_from": "2026-01-01", "list_price": 11_000}, None, None, []),
+    ],
+    ids=["one-step", "no-step"],
+)
+def test_every_price_answer_lists_the_bulk_steps_of_the_entry(
+    client: TestClient,
+    engine: Engine,
+    sent: dict[str, Any],
+    bulk_price: int | None,
+    bulk_minimum: int | None,
+    steps: list[dict[str, int]],
+) -> None:
+    set_switches(engine, bulk=True, vip=False)
+    variety_id = _register(client)["id"]
+
+    answers = [
+        _price(client, variety_id, **sent),
+        client.get("/api/products").json()[0]["current_price"],
+        client.get(f"/api/products/{variety_id}").json()["current_price"],
+        client.get(f"/api/products/{variety_id}/prices").json()[0],
+    ]
+
+    for answer in answers:
+        assert (answer["steps"], answer["bulk_price"], answer["bulk_minimum"]) == (
+            steps,
+            bulk_price,
+            bulk_minimum,
+        )
 
 
 def test_grams_with_two_decimals_go_in_and_out_as_numbers(
@@ -544,11 +586,16 @@ def test_a_vip_price_with_cents_is_stored_in_hundredths_and_answered_in_currency
     )
 
     assert entry["vip_price"] == 10.5
+    steps = [{"price": 11.25, "minimum": 10}]
+    assert entry["steps"] == steps
     assert [row[2] for row in _vip_rows(engine)] == [1_050]
     current = client.get(f"/api/products/{variety_id}").json()["current_price"]
     assert current["vip_price"] == 10.5
+    assert current["steps"] == steps
     assert current["type_prices"] == [{"customer_type_id": vip_type, "price": 10.5}]
-    assert client.get(f"/api/products/{variety_id}/prices").json()[0]["vip_price"] == 10.5
+    shown = client.get(f"/api/products/{variety_id}/prices").json()[0]
+    assert shown["vip_price"] == 10.5
+    assert shown["steps"] == steps
     refused = client.post(
         f"/api/products/{variety_id}/prices",
         json={"effective_from": "2026-02-01", "list_price": 12.5, "vip_price": 12.5},
@@ -565,16 +612,30 @@ def test_a_registered_product_reads_gram_on_the_list_and_on_the_detail(client: T
     assert client.get(f"/api/products/{product['id']}").json()["unit"] == "gram"
 
 
-def test_a_unit_sent_on_create_is_ignored_like_any_unknown_field(client: TestClient) -> None:
-    response = client.post("/api/products", json={"name": "Aceite", "unit": "liter"})
+@pytest.mark.parametrize("unit", [u.value for u in Unit])
+def test_a_unit_sent_on_create_is_kept_on_the_list_and_on_the_detail(
+    client: TestClient, unit: str
+) -> None:
+    response = client.post("/api/products", json={"name": "Aceite", "unit": unit})
 
     assert response.status_code == 201
-    assert response.json()["unit"] == "gram"
-    assert client.get(f"/api/products/{response.json()['id']}").json()["unit"] == "gram"
+    assert response.json()["unit"] == unit
+    assert [p["unit"] for p in client.get("/api/products").json()] == [unit]
+    assert client.get(f"/api/products/{response.json()['id']}").json()["unit"] == unit
 
 
-def test_openapi_lists_the_seven_unit_keys(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()["components"]["schemas"]["Unit"]
+@pytest.mark.parametrize("unit", ["pound", "", None])
+def test_an_unknown_unit_or_null_on_create_is_refused_and_creates_nothing(
+    client: TestClient, unit: str | None
+) -> None:
+    response = client.post("/api/products", json={"name": "Aceite", "unit": unit})
+
+    assert response.status_code == 422
+    assert client.get("/api/products").json() == []
+
+
+def test_openapi_lists_the_seven_unit_keys(app: FastAPI) -> None:
+    schema = app.openapi()["components"]["schemas"]["Unit"]
 
     assert schema["enum"] == [
         "unit",

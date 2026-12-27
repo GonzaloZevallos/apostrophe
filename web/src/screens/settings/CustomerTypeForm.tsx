@@ -115,7 +115,7 @@ export default function CustomerTypeForm({
 
   return (
     <form className="formulario" onSubmit={onSubmit} aria-label={title}>
-      <div className="ajustes-grupo__encabezado">
+      <div className="encabezado-fila">
         <span className="panel__titulo">{title}</span>
         <Boton variant="icon" action="close" ariaLabel={t('common:close')} onClick={onCancel} />
       </div>

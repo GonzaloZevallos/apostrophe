@@ -1,0 +1,10 @@
+﻿2026-12-24T05:09:47.7871595Z 
+2026-12-24T05:09:47.7871595Z [2mRunning [22m4[2m tests using [22m3[2m workers, shard 1 of 4[22m
+2026-12-24T05:09:47.7871595Z   [32m✓[39m  [2m  1 [22m[mobile-setup] › e2e/mobile.setup.ts:11:1 › seed the mobile server[2m (3.9s)[22m
+2026-12-24T05:09:47.7871595Z [WebServer] INFO:     Application startup complete.
+2026-12-24T05:09:47.7871595Z   ✓    3 [mobile] › e2e/chartsSpike.spec.ts:90:3 › the manifest readers › finds a non-entry chunk two chunks share (6ms)
+2026-12-24T05:09:47.7871595Z   ✘    2 [mobile] › e2e/expensesTitleRow.spec.ts:131:1 › a tap on the back lands on Analysis (1.6s)
+2026-12-24T05:09:47.7871595Z   -    4 e2e/phone/invented.spec.ts:7:3 › waits for the sheet (5s)
+2026-12-24T05:09:47.7871595Z   1) [mobile] › e2e/expensesTitleRow.spec.ts:131:1 › a tap on the back lands on Analysis ────
+2026-12-24T05:09:47.7871595Z  ✓ src/invented.test.ts (3 tests) 12ms
+2026-12-24T05:09:47.7871595Z   4 passed (17.2m)
