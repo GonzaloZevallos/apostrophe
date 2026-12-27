@@ -427,7 +427,7 @@ La revisión no abre la base ni escribe en el repositorio. Pasa si la copia del 
 
 ## Anular una venta
 
-"Anular" y "Deshacer" comparten una sola mutación de borrado. Vive en la caché, así que termina aunque quien vende salga de la página, y cualquier página de esa venta lee de ahí cómo va. Mientras está pendiente, la página no muestra que la venta ya no está aunque su propia lectura lo responda.
+"Anular" y "Deshacer" comparten una sola mutación de borrado. Vive en la caché, así que termina aunque quien vende salga de la página, y cualquier página de esa venta lee de ahí cómo va. Mientras está pendiente, una página que todavía tiene los datos de la venta la sigue mostrando aunque su propia lectura responda que ya no está. Sin esos datos, muestra la pantalla de venta que ya no está.
 
 ```mermaid
 sequenceDiagram
@@ -442,11 +442,11 @@ sequenceDiagram
     Pagina->>useVoidSale: confirma
     useVoidSale->>Caches: guarda el registro del borrado, pendiente
     useVoidSale->>API: DELETE /sales/{id}
-    Pagina->>Caches: si su lectura responde que no está, muestra la venta igual
+    Pagina->>Pagina: si su lectura responde que no está y tiene la venta, la sigue mostrando
     API-->>useVoidSale: respuesta del borrado
     useVoidSale->>Caches: si salió bien, marca ventas, stock y clientes como viejos
     Caches-->>useVoidSale: el registro pasa a éxito o a error
-    useVoidSale-->>Pagina: con éxito, va a Ventas con un aviso
+    useVoidSale-->>Pagina: con éxito va a Ventas, con aviso solo si lo vio pendiente y nadie avisó antes
     useVoidSale->>API: si otro ya la había borrado, la página vuelve a leerla una vez
     Pagina->>Caches: una asignación que responde tarde pregunta por el borrado
 ```
