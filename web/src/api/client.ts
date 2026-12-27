@@ -27,8 +27,9 @@ export class NetworkError extends Error {
   }
 }
 
-/** A stock answer carried a quantity the front cannot read exactly. The message is a constant:
- * no part of the answer, and so no figure, goes into an error. */
+/** A stock answer carried a quantity the front cannot read exactly, or, as an
+ * `UnparseableAnswer`, any accepted body was not JSON. The message is a constant: no part of the
+ * answer, and so no figure, goes into an error. */
 export class UnreadableAnswer extends Error {
   constructor() {
     super('quantity.unreadable')

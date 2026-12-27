@@ -242,7 +242,8 @@ test('a dropped network on the list shows Sin conexión, never the empty-list te
 })
 
 test('a server error on the list shows the generic retry, never the empty-list text', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('boom', { status: 500 }))
+  // A Response per request, as `fetch` answers: a body can be read only once.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })))
   renderClientes()
 
   expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
@@ -1480,7 +1481,8 @@ test('a failed refresh after figures were shown drops to the flat list with the 
 })
 
 test('with both reads failing only the generic panel shows, and no node holds the notice sentence', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('boom', { status: 500 }))
+  // A Response per request, as `fetch` answers: a body can be read only once.
+  vi.mocked(fetch).mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })))
   renderClientes()
 
   expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument()
