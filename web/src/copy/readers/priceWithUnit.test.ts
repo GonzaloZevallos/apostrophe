@@ -1,7 +1,7 @@
 /** A price with its Unit, resolved through the i18n instance in `en`. */
 
-import i18n from 'i18next'
 import { expect, test } from 'vitest'
+import { testT } from '../../i18n/testing'
 import { priceWithUnit } from './priceWithUnit'
 
 test.each([
@@ -13,9 +13,9 @@ test.each([
   ['meter', '$ 1.000 x m'],
   ['centimeter', '$ 1.000 x cm'],
 ])('a price in %s reads %s', (unit, text) => {
-  expect(priceWithUnit('$ 1.000', unit, i18n.t)).toBe(text)
+  expect(priceWithUnit('$ 1.000', unit, testT)).toBe(text)
 })
 
 test.each([undefined, null, 'furlong'])('the Unit %s leaves the amount alone, never per gram', (unit) => {
-  expect(priceWithUnit('$ 1.000', unit, i18n.t)).toBe('$ 1.000')
+  expect(priceWithUnit('$ 1.000', unit, testT)).toBe('$ 1.000')
 })
