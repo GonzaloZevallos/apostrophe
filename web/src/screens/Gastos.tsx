@@ -27,6 +27,7 @@ import { formatDate, formatMonthLong, parseMonth, shiftMonth } from '../format/d
 import type { MoneyFormatter } from '../format/money'
 import { useMoney } from '../format/moneyContext'
 import { isGone } from '../api/refusals'
+import { reportUnexpected } from '../errorReports/report'
 import { SheetStackProvider } from '../components/useSheetStack'
 import GoneNotice from '../components/GoneNotice'
 import ErrorGenerico, { ERROR_GENERICO_MENSAJE } from '../components/ErrorGenerico'
@@ -79,6 +80,7 @@ function DeleteConfirm({
       invalidateResource(queryClient, 'expenses')
       onDone()
     } catch (caught) {
+      reportUnexpected(caught)
       if (caught instanceof NetworkError) {
         setOffline(true)
       } else if (caught instanceof ApiError && isGone(caught.code)) {

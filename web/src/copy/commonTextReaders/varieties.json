@@ -20,7 +20,6 @@
   "web/src/screens/varieties/VarietyPricesSection.tsx",
   "web/src/screens/varieties/VarietyRemoval.tsx",
   "web/src/screens/varieties/VarietyRoute.tsx",
-  "web/src/screens/varieties/VarietyRows.tsx",
   "web/src/screens/varieties/VarietySheet.test.tsx",
   "web/src/screens/varieties/VarietyThresholdSection.tsx",
   "web/src/screens/varieties/renderVarieties.tsx"

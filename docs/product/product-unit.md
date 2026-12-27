@@ -4,12 +4,14 @@
 - Cuando uno de mis Products no se vende por peso, quiero decir por qué se vende, para poder ponerle precio, cargarle stock y venderlo en esa Unit.
 - Cuando pongo un precio nuevo en un Product que no vendo por gramo, quiero que el formulario me pida cada valor en la Unit de ese Product, para escribir bien el precio y el Bulk minimum la primera vez, sin tener que descifrar qué quiere decir el formulario.
 - Cuando pongo un precio nuevo con Bulk price en un Product que no vendo por gramo y me equivoco en su Bulk minimum, quiero que el formulario me diga qué ingresar según cómo se mide ese Product, para corregirlo y guardar el precio sin adivinar.
+- Cuando un cliente me pregunta cuánto cuesta algo, o reviso mis precios en el celular, quiero que cada precio de la lista de Products diga por qué Unit es, en la Unit propia de ese Product, para pasarlo bien sin abrir el Product ni acordarme de cómo lo vendo.
+- Cuando miro el precio de un Product mientras configuro mi Business o registro una Sale, quiero que nunca nombre una Unit en la que ese Product no se vende, para confiar en la cifra y cobrarla sin dudar.
 
 # Unit de un Product
 
-El vendedor elige en qué **Unit** se vende un Product al crearlo, en el formulario "New product", y la ve en la página del Product. Mientras el Product no tenga Product history, la puede cambiar desde el formulario "Edit product". Después queda bloqueada, y la pantalla dice por qué. El formulario "New price" de un Product existente pide, lee y rechaza su Bulk minimum en esa Unit, y la nombra en la ayuda del List price.
+El vendedor elige en qué **Unit** se vende un Product al crearlo, en el formulario "New product", y la ve en la página del Product. Mientras el Product no tenga Product history, la puede cambiar desde el formulario "Edit product". Después queda bloqueada, y la pantalla dice por qué. El formulario "New price" de un Product existente pide, lee y rechaza su Bulk minimum en esa Unit, y la nombra en la ayuda del List price. La lista de Products y la línea del precio guardado en el Onboarding escriben el precio de cada Product en su propia Unit.
 
-Este archivo define la elección de la Unit en pantalla y al crear un Product por la API y, en el formulario de precio, las etiquetas, las ayudas, el teclado y los rechazos que dependen de la Unit. Las reglas del servidor sobre cantidades y decimales están en `quantity.md`, y el resto de la página del Product en `varieties.md`. Si otro archivo de `docs/product/` o el glosario todavía dice que ninguna pantalla deja elegir o cambiar la Unit, dice que todo Product está o nace en `gram` o que ninguna ruta de alta deja fijar otra Unit, nombra el lápiz "Edit name", da "Check the grams entered" como único texto del Bulk minimum en el formulario de precio, o da la etiqueta o las ayudas en gramos como las únicas de ese formulario, vale lo que dice este.
+Este archivo define la elección de la Unit en pantalla y al crear un Product por la API, cómo se escribe un precio con su Unit y, en el formulario de precio, las etiquetas, las ayudas, el teclado y los rechazos que dependen de la Unit. Las reglas del servidor sobre cantidades y decimales están en `quantity.md`, y el resto de la página del Product en `varieties.md`. Si otro archivo de `docs/product/` o el glosario todavía dice que ninguna pantalla deja elegir o cambiar la Unit, dice que todo Product está o nace en `gram` o que ninguna ruta de alta deja fijar otra Unit, nombra el lápiz "Edit name", da "Check the grams entered" como único texto del Bulk minimum en el formulario de precio, o da la etiqueta o las ayudas en gramos como las únicas de ese formulario, vale lo que dice este.
 
 ## Las siete Units
 
@@ -123,6 +125,46 @@ El formulario "New price" de un Product existente lee el Bulk minimum en la Unit
 
 ![El formulario New price en el teléfono](../assets/screens/PrecioNuevo.webp)
 
+## Cómo se escribe un precio con su Unit
+
+Un precio se escribe con la Unit propia de su Product. Los montos son ejemplos: cada uno sigue el Money format del Business.
+
+| Lugar | `gram` | `unit` | Unit que falta o es desconocida |
+|---|---|---|---|
+| Línea de precio de la lista de Products y su nombre accesible; precio en el bloque de estado de la página del Product; línea del precio guardado en el Onboarding | $ 1.000 x g | $ 1.000 x u | $ 1.000 |
+| Aviso antes de eliminar un precio | Back to $ 1.000 x g from 12/09 | Back to $ 1.000 x u from 12/09 | Back to $ 1.000 from 12/09 |
+| Etiqueta del List price en Today's prices | Price per gram | Price per unit | Price |
+| Costo de una Stock entry, solo en "Stock and entries" de la página del Product | $ 5.000 per gram | $ 5.000 per unit | $ 5.000 |
+
+**Por ahora siguen esta tabla en pantalla la lista de Products y la línea del precio guardado en el Onboarding.** Los demás lugares todavía escriben el precio o el costo por gramo para todo Product, hasta que los cambie su propia parte.
+
+- Las otras cinco Units siguen la misma forma con su abreviatura: "x kg", "x l", "x ml", "x m" y "x cm".
+- Una Unit que falta o que no es una de las siete deja el monto solo. Nunca se supone `gram`.
+- New sale y las filas del historial de precios muestran el monto solo, sin ninguna Unit, para todo Product, también los que se venden en `gram` (en New sale, decisión del dueño del 2026-12-26).
+- "See all" y "All entries" conservan su forma con barra ("$ 5.000/u").
+
+En la lista de Products:
+
+- La Unit del precio es la del propio Product (`variety.unit`). La cifra de stock de la misma fila sigue usando la Unit de su fila de la respuesta de Stock, y una Unit desconocida en esa respuesta muestra el error genérico de la lista (`varieties.md`).
+- El nombre accesible de la fila es su texto visible, así que dice el mismo precio y la misma Unit que la pantalla.
+- Un Product sin precio hoy dice "No price: cannot be sold". La fila no muestra el Bulk price.
+- La fila es la misma en las vistas Catalog y Stock del celular, en la lista de la computadora y en la que queda detrás de una Sheet.
+
+En el Onboarding:
+
+- Es la línea que muestra el paso 1 ya hecho (`VarietyDone`), con el Product guardado, su List price de hoy y "Done". El paso está definido en `onboarding.md`.
+- La Unit sale de la misma lectura del Product que da el precio, sin ningún pedido nuevo.
+- El Onboarding crea en `gram`, así que lo más común es leer "x g". Otra Unit aparece cuando el Product se creó o se cambió fuera del Onboarding.
+
+En el modelo de la fila del Catalog (`catalogRow`, `varieties.md`), que todavía ninguna pantalla usa:
+
+- Recibe la Unit del Product tal como llega y escribe la línea de precio con la misma regla. El nombre accesible se arma con esa línea.
+- El Bulk price se suma después y no lleva Unit: "$ 1.000 x u · Bulk $ 800".
+
+El texto "monto x Unit" lo escribe solo `priceWithUnit(amount, unit, t)` (`web/src/copy/readers/priceWithUnit.ts`), con la clave `products:priceWithUnit`. Recibe el monto ya escrito y no importa nada de `api/*` ni de `screens/*`.
+
+![Products en el teléfono](../assets/screens/Productos.webp)
+
 ## Página del Product
 
 Debajo del nombre y arriba del bloque de estado se lee "Sold by: {unitName}", como texto que no se toca. También se ve en un Product archivado, que no tiene lápiz ni formulario. Si la Unit falta o no es una de las siete, la línea no se dibuja.
@@ -152,15 +194,25 @@ Criterios de éxito, que se comprueban con las pruebas:
 11. En New product se elige cualquiera de las siete Units, "Gram" incluida, cada una con un área táctil de al menos 44x44 en el teléfono, y el Product se crea exactamente en esa Unit.
 12. El vendedor nunca pierde la elección sin saberlo: un guardado rechazado o fallido conserva el nombre y la Unit, y salir con una Unit distinta de "Unit" pregunta primero, aunque no haya nombre. Volver a "Unit" sin nombre no deja nada sin guardar.
 13. El Onboarding, el Spreadsheet import y un pedido a la API sin `unit` siguen creando en `gram`. Un pedido con una Unit desconocida se rechaza y no crea nada.
+14. Desde la lista de Products sola se sabe por qué Unit es cada precio, en cualquiera de las siete. La prueba de `priceWithUnit` cubre u, g, kg, l, ml, m y cm, y el e2e del teléfono crea un Product por unidad con precio y lee en Products el texto exacto con "x u".
+15. La lista nunca dice una Unit que el Product no tiene: con `undefined`, `null` o un texto desconocido se ve el monto solo, nunca "x g".
+16. En la lista, un Product en `gram` se lee igual que antes, carácter por carácter ("$ 1.000 x g").
+17. El nombre accesible de la fila de la lista dice el mismo precio y la misma Unit que se ven.
+18. En el Onboarding, la línea del precio guardado se lee en la Unit del Product: "$ 1.000 x u" en `unit`, "$ 1.000 x g" en `gram`, igual que antes, y "$ 1.000" con una Unit que falta o es desconocida. La prueba del paso 1 (`VarietyStep.test.tsx`) cubre los cuatro casos con el texto exacto.
+19. New sale muestra el monto solo para todo Product, y ningún archivo de producción lee `COMMON_TEXT.perGram`.
+20. `catalogRow` sigue la misma regla en la línea de precio y en el nombre accesible, con y sin Bulk price; su prueba cubre `unit`, `gram`, una Unit desconocida y una que falta.
+21. Escribir la Unit de un precio no cambia ningún monto, total, redondeo ni Pricing rule.
 
 ## Límites conocidos
 
 - El Onboarding no deja elegir la Unit, y no hay una Unit por defecto que el vendedor pueda configurar.
 - Quien vende por peso y no mira "Sold by" al crear obtiene un Product en "Unit". Lo puede corregir en "Edit product" hasta que el Product tenga Product history.
-- Ni el aviso "Product saved" ni la fila nueva de la lista nombran la Unit elegida: se ve recién en la página del Product.
+- Ni el aviso "Product saved" ni la fila de un Product recién creado, todavía sin precio, nombran la Unit elegida: se ve en la página del Product y, cuando ya tiene precio, en la línea de precio de la lista.
 - Restaurar un Archived product conserva la Unit que tenía, no la que se haya marcado en New product al intentar usar el mismo nombre.
 - Un Product creado por unidad y sin precio podría ser retomado por el Onboarding, cuyos campos de precio hablan de gramos; queda para #1760.
-- Today's prices sigue diciendo "Price per gram", y New sale también habla de gramos. Los textos de stock, Home y Analysis tampoco cambian con esta parte. Como los Products nuevos nacen en "Unit", más de ellos llegan a esos textos.
+- Fuera de la lista de Products y de la línea del precio guardado en el Onboarding, los precios y los costos de "Cómo se escribe un precio con su Unit" siguen por gramo para todo Product: el bloque de estado, el aviso antes de eliminar un precio, "Price per gram" en Today's prices y el costo de una Stock entry en la página del Product. Como los Products nuevos nacen en "Unit", más de ellos llegan a esos textos.
+- La línea del precio guardado en el Onboarding todavía no lleva la clase `cifra-n`, así que sus dígitos no son Tabular figures, tampoco cuando la Unit falta o es desconocida y la línea es solo el monto. Afecta solo el ancho de los dígitos, y ninguna prueba lo controla.
+- `catalogRow`, el modelo de la fila para la futura vista Catalog del celular, ya escribe el precio en la Unit del Product, pero todavía ninguna pantalla lo usa; lo pone en pantalla la parte 2 de GH-846.
 - La ayuda del List price dice "in whole pesos" también en un Business que usa decimales; queda para #330.
 - El nombre de la Unit es "Kilogram", pero otros textos dicen "kilo" o "kilos", como las ayudas del formulario de precio.
 - El rechazo por un Bulk minimum guardado no dice qué precio lo causa, y con Bulk price desactivado ese mínimo no se ve en la lista de precios.

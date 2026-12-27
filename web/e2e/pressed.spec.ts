@@ -32,9 +32,9 @@ import {
   VARIETIES,
 } from '../src/routes.js'
 import { EXEMPT } from '../src/architecture/pressedExempt.js'
-import { composite, contrastRatio, parseColour } from '../src/test/contrast.js'
 import { expect, test } from './fixtures.js'
 import { expectToast } from './helpers/toast.js'
+import { effectiveRatio, ink } from './helpers/ink.js'
 import type { Page } from '@playwright/test'
 import { signUpNewBusiness } from './helpers/signup.js'
 import { watchConsole } from './console.js'
@@ -427,28 +427,6 @@ test.describe('signed out', () => {
     })
   }
 })
-
-/** What the eye gets from a control: its fill and its ink, both shown at its `opacity`. */
-interface Ink {
-  backgroundColor: string
-  color: string
-  opacity: string
-}
-
-async function ink(page: Page, selector: string): Promise<Ink> {
-  return page.locator(selector).first().evaluate((element) => {
-    const { backgroundColor, color, opacity } = getComputedStyle(element)
-    return { backgroundColor, color, opacity }
-  })
-}
-
-/** The ratio the eye gets from a control that rests on `backdrop` (an opaque background). */
-function effectiveRatio(look: Ink, backdrop: string): number {
-  const opacity = Number(look.opacity)
-  const fill = composite(parseColour(look.backgroundColor), opacity, parseColour(backdrop))
-  const text = composite(parseColour(look.color), opacity, fill)
-  return contrastRatio(text, fill)
-}
 
 test.describe('Undo', () => {
   test.use({ viewport: PHONE })
