@@ -9,13 +9,13 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keys } from '../../api/keys'
-import { ERROR_GENERICO_MENSAJE } from '../../components/ErrorGenerico'
 import { queryClient } from '../../queryClient'
 import { EXPENSES, EXPENSE_NEW } from '../../routes'
 import { stubViewport } from '../../test-viewport'
 import { type FetchImpl, ME, chooseCategory, jsonResponse, renderExpenses } from './renderExpenses'
 
 const CATEGORIES = [{ id: 1, name: 'Packaging' }]
+const GENERIC_ERROR = 'Something went wrong. Try again.'
 const EXPENSE = { id: 9, spent_on: '2026-10-01', category_id: 1, amount: 4500, detail: 'Bolsas', payment_method: null }
 const MONTH = { month: '2026-10', total: 4500, categories: [{ id: 1, name: 'Packaging', subtotal: 4500, expenses: [EXPENSE] }] }
 
@@ -70,7 +70,7 @@ test('saving an expense that fails unexpectedly sends one report and shows the g
 
   await saveNewExpense()
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(ERROR_GENERICO_MENSAJE)
+  expect(await screen.findByRole('alert')).toHaveTextContent(GENERIC_ERROR)
   await waitFor(() => expect(reportedKinds()).toEqual(['TypeError']))
 })
 
@@ -81,7 +81,7 @@ test('creating a category that fails unexpectedly sends one report and shows the
   await userEvent.type(screen.getByLabelText('New category name'), 'Flete')
   await userEvent.click(screen.getByRole('button', { name: 'Create category' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(ERROR_GENERICO_MENSAJE)
+  expect(await screen.findByRole('alert')).toHaveTextContent(GENERIC_ERROR)
   await waitFor(() => expect(reportedKinds()).toEqual(['TypeError']))
 })
 
@@ -92,7 +92,7 @@ test('deleting an expense that fails unexpectedly sends one report and shows the
   await userEvent.click(await screen.findByRole('button', { name: 'Delete expense' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Yes, delete it' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(ERROR_GENERICO_MENSAJE)
+  expect(await screen.findByRole('alert')).toHaveTextContent(GENERIC_ERROR)
   await waitFor(() => expect(reportedKinds()).toEqual(['TypeError']))
 })
 
