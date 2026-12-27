@@ -6,6 +6,14 @@
  * `ApiError`.
  */
 
+import { reportAnswer, type AnswerKind } from '../errorReports/report.ts'
+import { isRefusalCode } from '../i18n/refusalTable.ts'
+import { FRONT_HEADER } from './frontHeader.ts'
+
+/** The header by which the API says it already recorded the failure: `marker` in
+ * `errorReports.json`. */
+const API_FAILURE_MARKER = 'X-Apostrophe-Api-Failure'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -61,27 +69,41 @@ interface ErrorBody {
  * finding: a renamed sentinel would otherwise silently fall through unnoticed). */
 export const UNKNOWN_CODE = 'unknown'
 
-/** The front's own header, the same name and value as `app/front_header.py`: a request
- * that carries it came from the app. */
-export const FRONT_HEADER = { 'X-Apostrophe-Front': '1' } as const
+/** What a refused answer is to the Front report when the front cannot handle it. The API records
+ * its own failures, a 401 is a session boundary, and a code the front has words for is handled,
+ * except `RequestInvalid` on a write: there the front sent something malformed. */
+function unhandled(response: Response, method: string, code: string): AnswerKind | undefined {
+  const { status } = response
+  if (status >= 500 && status < 600) {
+    return response.headers.has(API_FAILURE_MARKER) || isRefusalCode(code) ? undefined : 'ServerErrorNotFromApi'
+  }
+  if (status < 400 || status >= 500 || status === 401) return undefined
+  return !isRefusalCode(code) || (code === 'RequestInvalid' && method !== 'GET') ? 'UnknownRefusal' : undefined
+}
 
-/** The `ApiError` a refused answer's parsed body stands for. A body that is not an object
- * (`null` included) carries no code. */
-function refusal(status: number, body: unknown): ApiError {
+/** The `ApiError` a refused answer's parsed body stands for, reported when the front cannot
+ * handle it. A body that is not an object (`null` included, and one that is not JSON) carries no
+ * code. */
+function refusal(response: Response, method: string, body: unknown, entry: Error): ApiError {
   const parsed: ErrorBody = typeof body === 'object' && body !== null ? body : {}
   const code = typeof parsed.code === 'string' ? parsed.code : UNKNOWN_CODE
-  return new ApiError(status, code, {
+  const error = new ApiError(response.status, code, {
     ...(typeof parsed.count === 'number' ? { count: parsed.count } : {}),
     ...(typeof parsed.field === 'string' ? { field: parsed.field } : {}),
   })
+  const kind = unhandled(response, method, code)
+  if (kind !== undefined) reportAnswer(error, kind, entry)
+  return error
 }
 
 /** Calls `fetch` for every path here, adding `FRONT_HEADER` to anything but a GET: a thrown
  * `fetch` is a `NetworkError`, a response that is not ok an `ApiError` built from its JSON
- * `code`/`count`/`field`, or a `NetworkError` when that body is cut off. */
+ * `code`/`count`/`field`, or a `NetworkError` when that body is cut off. `entry` is made by the
+ * caller before its first `await`, for the frames of a Front report. */
 async function request(
   path: string,
   init: RequestInit & { method: string; headers: Record<string, string> },
+  entry: Error,
 ): Promise<Response> {
   const sent =
     init.method === 'GET' ? init : { ...init, headers: { ...init.headers, ...FRONT_HEADER } }
@@ -92,12 +114,14 @@ async function request(
     throw new NetworkError()
   }
   if (!response.ok) {
-    throw refusal(response.status, await readJson(response, () => refusal(response.status, {})))
+    const judged = (body: unknown) => refusal(response, init.method, body, entry)
+    throw judged(await readJson(response, () => judged({})))
   }
   return response
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const entry = new Error()
   const response = await request(path, {
     method,
     credentials: 'include',
@@ -108,20 +132,25 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
         ? { Accept: 'application/json' }
         : { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  }, entry)
   if (response.status === 204) return undefined as T
-  return (await readJson(response, () => new UnparseableAnswer())) as T
+  return (await readJson(response, () => {
+    const error = new UnparseableAnswer()
+    reportAnswer(error, 'UnreadableAnswer', entry)
+    return error
+  })) as T
 }
 
 /** A binary read: the answer is an image, never JSON. `no-store` so a re-read after a
  * change never shows the old bytes. `text/html` is never accepted (docs/adr/0024). */
 export async function getBlob(path: string): Promise<Blob> {
+  const entry = new Error()
   const response = await request(path, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
     headers: { Accept: 'image/png, image/jpeg, application/json' },
-  })
+  }, entry)
   try {
     return await response.blob()
   } catch {
@@ -132,12 +161,13 @@ export async function getBlob(path: string): Promise<Blob> {
 /** A raw upload: `body` goes to `fetch` as it is, never stringified, with the caller's
  * `Content-Type`. */
 export async function putBody(path: string, body: Blob, contentType: string): Promise<void> {
+  const entry = new Error()
   await request(path, {
     method: 'PUT',
     credentials: 'include',
     headers: { Accept: 'application/json', 'Content-Type': contentType },
     body,
-  })
+  }, entry)
 }
 
 export function get<T>(path: string): Promise<T> {

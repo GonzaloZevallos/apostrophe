@@ -12,10 +12,10 @@
  */
 
 import { useEffect, useSyncExternalStore } from 'react'
-import type { Me } from '../api/me'
-import i18n, { installLocale } from '.'
-import { missingKeyHandler } from './missingKeys'
-import { loadLocale, type LocaleLoader } from './resources'
+import type { Me } from '../api/me.ts'
+import i18n, { installLocale } from './index.ts'
+import { missingKeyHandler } from './missingKeys.ts'
+import { loadLocale, type LocaleLoader } from './resources.ts'
 
 const ENGLISH = 'en'
 

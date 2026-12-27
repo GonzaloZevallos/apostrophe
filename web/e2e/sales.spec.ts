@@ -47,7 +47,7 @@
  * there.
  */
 
-import { FRONT_HEADER } from '../src/api/client.js'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { OWING, businessToday, seedSale, signUp } from './helpers/seed.js'
 import { pickGram } from './helpers/soldBy.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'

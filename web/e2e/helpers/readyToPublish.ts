@@ -5,7 +5,7 @@
  * have something to offer (a priced variety with stock): `seedRecords` makes one.
  */
 
-import { FRONT_HEADER } from '../../src/api/client.js'
+import { FRONT_HEADER } from '../../src/api/frontHeader.js'
 import type { Page } from '@playwright/test'
 
 /** The e2e bot's one started private chat: only a send to it, or to an `@channel`, is accepted. */

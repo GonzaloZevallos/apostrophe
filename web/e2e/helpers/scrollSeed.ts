@@ -6,7 +6,7 @@
  * `customerSheet.spec.ts` and `cobroHoja.spec.ts` do.
  */
 
-import { FRONT_HEADER } from '../../src/api/client.js'
+import { FRONT_HEADER } from '../../src/api/frontHeader.js'
 import { VARIETY_NAME_LABEL } from './labels.js'
 import { OWING } from './paymentMethod.js'
 import type { Page } from '@playwright/test'

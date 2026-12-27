@@ -6,7 +6,7 @@
  * its name. The plain back arrow wraps a long name whole and keeps a 44 px target both ways.
  */
 
-import { FRONT_HEADER } from '../src/api/client.js'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import type { Locator, Page } from '@playwright/test'
 import {
   CUSTOMER,

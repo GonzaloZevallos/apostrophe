@@ -8,7 +8,7 @@
  * nothing overflows the page sideways. On a computer the tabs keep the plain list.
  */
 
-import { FRONT_HEADER } from '../src/api/client.js'
+import { FRONT_HEADER } from '../src/api/frontHeader.js'
 import { VARIETY_NAME_LABEL } from './helpers/labels.js'
 import { paidInCash } from './helpers/paymentMethod.js'
 import { SALES, VARIETIES } from '../src/routes.js'

@@ -8,6 +8,7 @@ Lo que lleva la marca **Planned in GH-1905 (not yet in the code)** todavía no e
 - **Operator (release):** Cuando encuentro un error en los Error records, sobre todo después de actualizar la instalación, quiero saber qué versión de la API estaba corriendo cuando falló, para saber si una actualización ya lo arregló o si todavía tengo que hacerlo arreglar.
 - **Operator (marca de primer uso):** Cuando reviso la instalación, después de una actualización o de que un vendedor me diga que algo se rompió, quiero que una falla al guardar la marca de primer uso del Onboarding aparezca junto con los demás errores inesperados, para poder hacer arreglar la causa sin que un vendedor tenga que notarla o reproducirla.
 - **Operator (errores del front):** Cuando algo se rompe en el front mientras un vendedor con la sesión iniciada está trabajando, quiero que mi propia instalación guarde un Error record con qué tipo de error fue, en qué pantalla y en qué release, sin datos personales, para enterarme y hacerlo arreglar sin que el vendedor tenga que notarlo, recordarlo o describirlo.
+- **Operator (fallas que el front atrapa):** Cuando la app recibe una respuesta que no sabe manejar, o choca con un bug mientras carga o guarda algo para un vendedor con la sesión iniciada, quiero que la instalación guarde un solo Error record de eso, sin datos personales, para encontrar dónde se rompió y hacerlo arreglar sin depender de que el vendedor lo note, lo recuerde o lo describa.
 - **User:** Cuando la app falla mientras trabajo, quiero que me lo diga con claridad y tener una forma de seguir, para volver al trabajo sin preguntarme si la app está muerta.
 
 ## Qué es
@@ -50,29 +51,51 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 - Una falla del Upkeep por fuera de las causas que explica Out of date.
 - Una falla de la base de datos al guardar la marca de primer uso del Onboarding, aunque el User reciba la respuesta de siempre. Cada pedido que falla deja un solo registro, con la plantilla de su ruta. Como una lectura posterior vuelve a intentar guardar la marca, el conteo dice cuántos pedidos fallaron, no cuántos Businesses o Users están afectados.
 - Una Sale que muestra "Payment can't be shown". Cada respuesta que trae una o más Sales así deja un solo registro. Puede registrarse en cada lectura, así que su conteo dice cuántas veces se notó, no cuántas Sales están afectadas. El registro nunca identifica la Sale ni su Customer.
-
 - Un error no capturado en el front, y una pantalla que se rompe al dibujarse, cuando hay una Session.
 - Un error inesperado que atrapa una pantalla de gastos (al guardar o borrar un gasto, o al crear una categoría) o de ventas (al guardar una Sale, deshacerla o anularla, al crear un Customer mientras se asigna uno a una Sale, o al leer las sugerencias de New sale), cuando hay una Session. Registrarlo no cambia lo que muestra la pantalla.
+- Una respuesta que el front no sabe manejar, cuando hay una Session: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
+- Un error lanzado dentro de una consulta (query) o de un guardado (mutation) del front, cuando hay una Session.
 
-**Planned in GH-1905 (not yet in the code)**:
+Las dos últimas siguen la tabla de "Las fallas que el front atrapa".
 
-- Una respuesta que el front no sabe manejar: una ilegible, un error de servidor que no vino de la API, o un rechazo para el que el front no tiene palabras.
+## Las fallas que el front atrapa
+
+Vale solo con una Session y dentro del límite de reportes. Un código "conocido" es uno para el que el front tiene palabras (`isRefusalCode` en `web/src/i18n/refusalTable.ts`). La "marca" es el encabezado con el que la API avisa que ya registró la falla (`marker` en `web/src/api/errorReports.json`).
+
+| Situación | Registro que agrega el front |
+|---|---|
+| Respuesta aceptada cuyo cuerpo no se puede interpretar | Uno, `UnreadableAnswer` |
+| 5xx sin la marca y con un código que no es conocido, o sin código | Uno, `ServerErrorNotFromApi` |
+| 5xx con la marca, o con un código conocido | Ninguno |
+| 4xx distinto de 401, sin código o con uno desconocido | Uno, `UnknownRefusal` |
+| `RequestInvalid` en cualquier método salvo GET | Uno, `UnknownRefusal` |
+| `RequestInvalid` en un GET | Ninguno |
+| 401 con cualquier cuerpo, o cualquier otro rechazo conocido | Ninguno |
+| Conexión perdida en cualquier momento, también a mitad de la respuesta, o una cancelación | Ninguno |
+| Error lanzado dentro de una consulta o de un guardado | Uno, con el tipo de lo que se lanzó |
+| Una misma falla que llega al cliente de la API y a la caché de consultas o de guardados | Uno en total |
+
+- Un rechazo cuyo cuerpo no se puede interpretar se juzga por su estado, como una respuesta sin código. Nunca se registra como `SyntaxError` ni como `UnreadableAnswer`.
+- Una repetición posterior es otra falla y puede dejar otro registro.
+- Las fallas de funciones distintas de la API se distinguen por su lugar en el código, que es el de la función que hizo el pedido, siempre que el navegador conserve esa función en el stack. En un iPhone puede no conservarla (ver "Límites conocidos").
+- Las respuestas las juzga el cliente de la API (`web/src/api/client.ts`, con `reportAnswer`); los errores lanzados dentro de una consulta o de un guardado los reportan las dos cachés (`web/src/queryClient.ts`, con `reportUnexpected`). Los dos usan el mismo camino de envío, en `web/src/errorReports/report.ts`.
+- Quien vende no nota nada: cada pantalla muestra lo mismo que sin el reporte, también cuando reportar falla.
 
 ## Qué no se registra
 
-- Los rechazos que la app explica, el Login brake incluido.
+- Los rechazos que la app explica, el Login brake incluido. La única excepción es un `RequestInvalid` en un método que no es GET: quiere decir que el front mandó algo mal formado.
 - Una Session vencida.
 - Una página que no existe.
+- Un teléfono sin señal.
 - Las causas de Telegram que ya explica Out of date: Telegram caído, el bot no puede enviar, mensaje eliminado, texto demasiado largo.
 
 **Planned in GH-1905 (not yet in the code)**:
 
-- Un teléfono sin señal.
 - Las fallas de los scripts propios del Operator, que las ve en la terminal.
 
 ## Reglas del registro
 
-- **Planned in GH-1905 (not yet in the code)**: **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro.
+- **Una falla cuenta una sola vez.** Si la registró la API, el front no agrega otro registro. Si la misma falla llega a dos lugares del front, se reporta una sola vez.
 - **Registrar nunca empeora las cosas.** En la API, si un registro no se puede escribir, la respuesta original no cambia y esa falla no genera otro registro (`record_failure` en `app/error_records/adapters/api_failures.py`). Una falla ya capturada en el Onboarding también conserva su respuesta cuando no se puede registrar (`get_first_run` en `app/onboarding/adapters/first_run_router.py`). Una respuesta con una Sale que muestra "Payment can't be shown" tampoco cambia, ni cambian sus líneas de log de ventas, cuando no se puede registrar (`UnreconciledReporter.report` en `app/sales/adapters/unreconciled.py`). En el front, si un registro no se puede mandar, la persona no ve nada de más y esa falla no genera más reportes.
 - Los registros viven en la computadora de la instalación, sin ningún servicio externo, y sobreviven a un reinicio y a una actualización de la instalación. El porqué de guardarlos en archivos está en [su ADR](../adr/20261224-error-records-live-in-capped-files-on-the-installations-machine-never-in-a-table.md).
 - El directorio sale de `APOSTROPHE_ERROR_RECORDS_DIR`; por defecto es `~/apostrophe-error-records`. Lo usa una sola app en marcha a la vez.
@@ -81,7 +104,12 @@ El release de un registro de la API es el commit de git que estaba corriendo. Es
 
 ## El endpoint de los errores del front
 
-`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama cuando nadie atrapó un error, cuando una pantalla atrapa un error inesperado en una de las acciones de gastos o de ventas que nombra "Qué se registra", o cuando se rompe una pantalla al dibujarse, y hay una Session.
+`POST /error-reports` recibe un Front report y lo convierte en un solo Error record. El front lo llama, siempre con una Session, en estos casos:
+
+- nadie atrapó un error;
+- se rompe una pantalla al dibujarse;
+- una pantalla atrapa un error inesperado en una de las acciones de gastos o de ventas que nombra "Qué se registra";
+- llega una respuesta que el front no sabe manejar, o se lanza un error dentro de una consulta o de un guardado, según la tabla de "Las fallas que el front atrapa".
 
 **Qué recibe**
 
@@ -146,7 +174,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 | Se rompe el marco de la app (`Shell`, `GatedLayout`, `Root`) | El mismo mensaje, sin la Navigation |
 | La app falla por fuera de sus rutas y no se puede dibujar entera | El mismo mensaje, sin la Navigation |
 | Algo que la persona acaba de hacer no terminó por un error inesperado | El mensaje de siempre, "Something went wrong. Try again.". **Planned in GH-1905 (not yet in the code)**: nunca falla en silencio |
-| Un error sin efecto visible | No se muestra nada. Si hay una Session, se registra cuando nadie lo atrapó, y también cuando es un error inesperado en una de las acciones de gastos o de ventas que nombra "Qué se registra", como la lectura de las sugerencias de New sale, o anular o deshacer una Sale desde su página cuando la persona ya salió de ella |
+| Un error sin efecto visible | No se muestra nada. Con una Session, se registra si nadie lo atrapó, si ocurrió dentro de una consulta o de un guardado, y también cuando es un error inesperado en una de las acciones de gastos o de ventas que nombra "Qué se registra", como la lectura de las sugerencias de New sale, o anular o deshacer una Sale desde su página cuando la persona ya salió de ella |
 | Se cayó la red | El Offline notice, como siempre; no se registra nada |
 
 - La Navigation se queda donde la pantalla rota la muestra normalmente, si todavía funciona. Un formulario o una Sheet no tiene barra en el teléfono, así que las salidas son las del mensaje: **Reload** y **Go to Home**.
@@ -156,12 +184,18 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 ## Límites conocidos
 
+Que no haya registros no quiere decir que no haya habido errores:
+
 - El release no dice si la computadora tenía cambios locales sin commitear.
 - No está verificado si git puede responder en la instalación publicada (Render), así que ahí no se promete un commit; si no puede, valen las reglas de "El release".
 - Los errores del front del mismo tipo que quedan `unmapped` (ver "El endpoint de los errores del front") comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente (`list_errors` en `app/error_records/application/list_errors.py`).
 - Si el frame donde ocurrió el error no se resuelve y otro sí, el registro nombra ese otro, que puede ser el de quien lo llamó (`FrontReports` en `app/error_records/application/front_reports.py`).
+- En un iPhone, el registro de una respuesta que el front no sabe manejar puede no decir qué función de la API hizo el pedido. Hasta donde se sabe (no está verificado en un dispositivo), el motor de su navegador saca del stack a una función que solo devuelve otra llamada, y así están escritas muchas de las funciones de la API. Esos registros pueden quedar con el lugar `src/api/client.ts#send`, y entonces los del mismo tipo comparten una sola línea en el comando del Operator, que muestra solo la ruta más reciente. La falla se registra igual, con su tipo, su ruta y su release. Un error lanzado dentro de una consulta o de un guardado conserva su propio stack, así que no lo alcanza de la misma manera.
 - Un error del front antes de iniciar sesión muestra el mensaje pero no deja registro.
 - Tampoco deja registro un error que ocurre antes de que la app sepa que hay una Session (la primera respuesta de `/auth/me`).
+- Un guardado que no usa una mutation se registra igual cuando el front no sabe manejar su respuesta, porque la juzga el cliente de la API. Un bug lanzado en el código propio de ese guardado no deja registro si la pantalla lo atrapa, salvo en las acciones de gastos y de ventas que nombra "Qué se registra".
+- Una fila ilegible en una lista que igual se muestra no deja registro.
+- Un bug que una pantalla atrapa en su propio código, por fuera de las consultas y los guardados, no deja registro, salvo en las acciones de gastos y de ventas que nombra "Qué se registra".
 - Un `throw null` o un `throw undefined` que nadie atrapa no deja registro cuando llega como error no capturado. Dentro de una promesa llega como un rechazo sin atrapar, y ese sí se registra.
 - Un error del front que no llega a la instalación se puede perder, y una falla del propio reporte es silenciosa.
 - En una ráfaga, el límite puede descartar algunos errores del front, así que el conteo puede ser menor que el real.
@@ -169,7 +203,7 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
 
 ## Métricas
 
-**Planned in GH-1905 (not yet in the code)**, salvo la 4, la 5, la 6 y la parte ya entregada de la 3:
+**Planned in GH-1905 (not yet in the code)**, salvo la 4, la 5, la 6, la 7 y la parte ya entregada de la 3:
 
 1. **El Operator encuentra el error.** Después de un error inesperado de la API, o del front con un User con sesión iniciada, un solo comando lo muestra agrupado, también después de un reinicio o de una actualización, y alcanza para abrir una tarea sin preguntarle nada al vendedor.
 2. **No se registra nada personal.** Ningún dato de muestra marcado aparece en un registro ni en la salida del comando; lo prueba un test.
@@ -181,6 +215,12 @@ La regla completa de una pantalla que se rompe al dibujarse vive en [Crash messa
    - Ningún texto libre, dato de muestra marcado, valor de un frame ni id de Business llega a un registro o a una línea de log, y ninguna respuesta de error repite lo que eligió quien mandó el pedido.
    - Sin Session no se registra nada, y lo que pasa cualquiera de los dos límites se descarta.
    - Un reporte descartado o que no se pudo guardar responde 204 igual, ningún cuerpo produce un 500 y una falla al registrar no crea otro registro.
+7. **Una falla que el front atrapa queda registrada una sola vez, sin que el User lo note.** Lo prueban los tests:
+   - Con una Session, cada situación que se registra según la tabla de "Las fallas que el front atrapa" manda un solo reporte, y cada una marcada "Ninguno" no manda nada. Sin Session no se manda nada.
+   - La misma falla que llega al cliente de la API y a una caché manda un solo reporte.
+   - Las fallas de funciones distintas de la API llevan frames distintos cuando el navegador conserva en el stack la función que hizo el pedido; en un iPhone no se promete (ver "Límites conocidos").
+   - Ningún reporte lleva texto del error, valores del pedido, ids reales, el Business ni el User.
+   - Quien llama al cliente de la API recibe lo mismo aunque reportar falle, y un reporte que falla no causa otro.
 
 ## Fuera de alcance
 

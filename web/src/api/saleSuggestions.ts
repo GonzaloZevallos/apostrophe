@@ -8,7 +8,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { reportUnexpected } from '../errorReports/report'
+import { reportUnexpected } from '../errorReports/report.ts'
 import { ApiError, get } from './client'
 import { keys } from './keys'
 
@@ -54,7 +54,9 @@ export async function fetchSaleSuggestions(on: string): Promise<SaleSuggestions>
 
 /** A lost session (401) is rethrown so `QueryCache.onError` sends the seller to sign in; every other
  * failure (another status, a dropped network, a malformed body) is no suggestions, with nothing
- * shown to the User; an unexpected one is recorded. */
+ * shown to the User. None of them reaches the cache, so what was thrown goes to `reportUnexpected`
+ * here: it records a bug and drops an `ApiError` or a `NetworkError` (the client reports the
+ * answers it cannot handle). */
 async function suggestionsOrEmpty(on: string): Promise<SaleSuggestions> {
   try {
     return await fetchSaleSuggestions(on)
