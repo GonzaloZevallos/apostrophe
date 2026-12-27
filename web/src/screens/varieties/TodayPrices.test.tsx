@@ -46,8 +46,8 @@ const ARCHIVED = {
   'GET /stock/products/1/movements': () => jsonResponse(200, []),
 }
 
-function product(price: PriceFixture | null, archived = false) {
-  return () => jsonResponse(200, { id: 1, name: '24K Gold', current_price: price, archived, removal: null })
+function product(price: PriceFixture | null, archived = false, unit: string = 'gram') {
+  return () => jsonResponse(200, { id: 1, name: '24K Gold', unit, current_price: price, archived, removal: null })
 }
 
 function settings(isBulkPricing: boolean) {
@@ -156,5 +156,26 @@ describe("the Today's prices card", () => {
     expect(value).toBe(money.keepTogether(money.money(11000)))
     const stateBlock = within(screen.getByRole('main')).getByRole('list', { name: '24K Gold' })
     expect(stateBlock.textContent).toContain(value)
+  })
+})
+
+describe("the Unit in the Today's prices card", () => {
+  // The stock row (`STOCK`) says `gram` in every case here: only the Product's own Unit may name the price.
+  test("names the Product's Unit, not its stock row's", async () => {
+    renderVarietiesInShell([PAGE], api({ ...LIVE, 'GET /api/products/1': product(PRICE, false, 'unit') }))
+
+    expect(within(await card()).getByText('Price per unit')).toBeInTheDocument()
+  })
+
+  test("names the Product's Unit on an archived Product's page", async () => {
+    renderVarietiesInShell([PAGE], api({ ...ARCHIVED, 'GET /api/products/1': product(PRICE, true, 'unit') }))
+
+    expect(within(await card()).getByText('Price per unit')).toBeInTheDocument()
+  })
+
+  test("names no Unit when the Product's is unknown, whatever its stock row says", async () => {
+    renderVarietiesInShell([PAGE], api({ ...LIVE, 'GET /api/products/1': product(PRICE, false, 'furlong') }))
+
+    expect(within(await card()).getByText('Price')).toBeInTheDocument()
   })
 })
