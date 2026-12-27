@@ -205,7 +205,7 @@ Criterios de éxito, que se comprueban con las pruebas:
 15. La lista nunca dice una Unit que el Product no tiene: con `undefined`, `null` o un texto desconocido se ve el monto solo, nunca "x g".
 16. En la lista, un Product en `gram` se lee igual que antes, carácter por carácter ("$ 1.000 x g").
 17. El nombre accesible de la fila de la lista dice el mismo precio y la misma Unit que se ven.
-18. En las siete Units, el aviso antes de eliminar un precio nombra la Unit del Product con su abreviatura, y el costo de una Stock entry en "Stock and entries" nombra la de su movimiento con su palabra; "g" o "gram" aparece solo en `gram`. Las pruebas de `returnNotice` y `savedCost` cubren las siete y una Unit desconocida, las de `deleteNotice` cubren `unit`, `gram` y una Unit desconocida, y las de `VarietyStockSection` cubren `unit` y `gram`.
+18. En las siete Units, el aviso antes de eliminar un precio nombra la Unit del Product con su abreviatura, y el costo de una Stock entry en "Stock and entries" nombra la de su movimiento con su palabra; "g" o "gram" aparece solo en `gram`. Las pruebas de `returnNotice` y `savedCost` cubren las siete y una Unit desconocida, las de `deleteNotice` cubren `unit`, `gram` y una Unit desconocida, las de `VarietyStockSection` cubren `unit` y `gram`, y la de `PriceHistory` lee el aviso con "x u" en la confirmación.
 19. En un Product en `gram`, esos dos textos se leen igual que antes, carácter por carácter ("Back to $ 1.000 x g from 12/09" y "$ 5.000 per gram").
 20. Con una Unit que falta o es desconocida, `returnNotice`, `deleteNotice` y `savedCost` dan el monto sin Unit ("Back to $ 1.000 from 12/09" y "$ 5.000"), nunca gramos. Se comprueba en las pruebas de esas funciones, no en `VarietyStockSection`, que nunca se dibuja con una Unit desconocida.
 
@@ -217,6 +217,7 @@ Criterios de éxito, que se comprueban con las pruebas:
 - Restaurar un Archived product conserva la Unit que tenía, no la que se haya marcado en New product al intentar usar el mismo nombre.
 - Un Product creado por unidad y sin precio podría ser retomado por el Onboarding, cuyos campos de precio hablan de gramos; queda para #1760.
 - Tres lugares de "Cómo se escribe un precio con su Unit" siguen por gramo para todo Product: el bloque de estado, el precio guardado del Onboarding y "Price per gram" en Today's prices. Como los Products nuevos nacen en "Unit", más de ellos llegan a esos textos.
+- El costo de una Stock entry con un nombre de Unit largo ("per centimeter") y un monto grande no se revisó en pantalla en un teléfono de 320 px de ancho.
 - `catalogRow`, el modelo de la fila para la futura vista Catalog del celular, todavía escribe "x g" para todo Product. Ninguna pantalla lo usa; la parte 2 de GH-846 tiene que pasarlo a `priceWithUnit` antes de ponerlo en pantalla.
 - La ayuda del List price dice "in whole pesos" también en un Business que usa decimales; queda para #330.
 - El nombre de la Unit es "Kilogram", pero otros textos dicen "kilo" o "kilos", como las ayudas del formulario de precio y el costo de una Stock entry.
